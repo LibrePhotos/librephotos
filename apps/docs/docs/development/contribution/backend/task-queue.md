@@ -180,6 +180,13 @@ manage.py run_workers  (supervisor: one per host or container)
   standalone builds) slot 0 stays (`keep_warm=1`): starting a spawned worker costs two seconds of
   imports, which the minutely upload sweeper would otherwise pay every minute. Up to 1.6.0 and in 1.7.0
   previews, `N_max` workers ran from the start and idled on a 1 s poll at about 110 MB each.
+- <Since version="1.7.0" /> **Free heap back to the system.** glibc keeps the memory a task freed in its heaps
+  for the next allocation, so a worker's resident size only grows during a scan. On Linux the worker calls
+  `malloc_trim(0)` (`api/runtime/heap.py`) after a task at most every `heap_release_seconds` (10 s, in
+  `WorkerSettings`) and once when it finds nothing to claim. One worker scanning the 159-file benchmark
+  library held 130 MB of its own at the end without it and 107 MB with it, in the same time (156 s and 157 s). A
+  call takes about 100 ms after a task that freed a lot and 4 ms otherwise. The call is skipped on other platforms
+  and with a libc that has no `malloc_trim` (musl).
 - **Stop.** POSIX: `SIGTERM`/`SIGINT`. Windows has no `SIGTERM`, so the standalone launcher starts the
   supervisor with `--stop-file <BASE_DATA>/workers-<pid>.stop` and creates that file to stop it; the
   supervisor looks for it every half second. The supervisor sets a shared stop event, workers finish their task, and after 25 s the rest are

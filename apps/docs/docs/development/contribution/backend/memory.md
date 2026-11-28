@@ -45,6 +45,11 @@ of in each worker saves its size once per worker; loading it in neither saves it
   share one copy instead of each importing its own on its first photo.
   `api/tests/infra/test_setup_footprint.py` fails when `django.setup()` loads one of them.
 
+## Between tasks
+
+A task worker hands the free part of its heap back to the system after its tasks (`malloc_trim`, see
+[the task queue](task-queue.md#processes)), so the memory a scan freed is not held until the worker exits.
+
 ## Measuring
 
 [memray](https://bloomberg.github.io/memray/) runs on Linux only, so run it in the backend container. Install it

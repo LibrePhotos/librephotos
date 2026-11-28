@@ -21,6 +21,7 @@ from api.jobs import payload, store
 from api.jobs.release_guard import ReleaseGuard
 from api.jobs.worker_settings import WorkerSettings
 from api.models.task_queue import HEAVY_QUEUE, QUEUES, QueuedTask, WorkerProcess
+from api.runtime import heap
 
 logger = logging.getLogger(__name__)
 
@@ -131,6 +132,8 @@ class Worker:
         self.exit_process = exit_process
         self.database_failures = 0
         self.idle_since = time.monotonic()
+        self.heap_released_at = time.monotonic()
+        self.heap_dirty = False
 
     def run(self) -> int:
         global _state, _stop
@@ -152,7 +155,10 @@ class Worker:
         while not self.stop.is_set():
             if self.run_one():
                 self.idle_since = time.monotonic()
+                self.heap_dirty = True
+                self.release_heap(force=False)
             else:
+                self.release_heap(force=True)
                 if self.slot >= self.limits[0]:
                     self._park(f"outside the {self.limits[0]} parallel workers")
                     return EXIT_PARKED
@@ -167,6 +173,17 @@ class Worker:
                 logger.info("worker %s: %s MB, recycling", self.name, rss_mb())
                 return EXIT_RECYCLE
         return 0
+
+    def release_heap(self, force: bool) -> None:
+        limit = self.settings.heap_release_seconds
+        if not limit or not self.heap_dirty:
+            return
+        now = time.monotonic()
+        if not force and now - self.heap_released_at < limit:
+            return
+        heap.release_free_memory()
+        self.heap_released_at = now
+        self.heap_dirty = False
 
     def idle_too_long(self) -> bool:
         limit = self.settings.idle_exit_seconds
