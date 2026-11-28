@@ -39,6 +39,11 @@ of in each worker saves its size once per worker; loading it in neither saves it
 - **The SSO adapter is installed by the module that serves SSO.** `api/views/sso.py` sets
   `OpenIDConnectProvider.oauth2_adapter_class` when it is imported, which the URLconf does. In 1.7.0 previews
   `ApiConfig.ready()` imported it, and with it allauth's views and drf-spectacular, into every process.
+- **Signal modules load no scan code.** `django.setup()` imports every module in `SIGNAL_MODULES`; those import
+  the scan pipeline, numpy and pyvips only inside the receiver that needs them. The fork server imports them on
+  purpose (`api.thumbnails.decoding` is in `TASK_MODULES` of `api/jobs/worker_preload.py`), so the task workers
+  share one copy instead of each importing its own on its first photo.
+  `api/tests/infra/test_setup_footprint.py` fails when `django.setup()` loads one of them.
 
 ## Measuring
 

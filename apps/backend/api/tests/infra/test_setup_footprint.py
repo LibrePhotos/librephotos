@@ -7,6 +7,7 @@ import unittest
 from api.tests.stubs import BACKEND_ROOT
 
 WEB_ONLY = ("librephotos.urls", "api.admin", "api.views.sso")
+SCAN_ONLY = ("api.directory_watcher", "api.jobs.upload_import", "numpy", "pyvips")
 
 _PROBE = """
 import json
@@ -47,3 +48,6 @@ class SetupFootprintTest(unittest.TestCase):
 
     def test_django_setup_loads_no_web_only_module(self) -> None:
         self.assertEqual(set(), self.loaded & set(WEB_ONLY))
+
+    def test_django_setup_loads_no_scan_pipeline_module(self) -> None:
+        self.assertEqual(set(), self.loaded & set(SCAN_ONLY))

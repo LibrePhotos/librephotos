@@ -10,6 +10,7 @@ TASK_MODULES = (
     "api.jobs.worker",
     "api.directory_watcher",
     "api.directory_watcher.processing_jobs",
+    "api.thumbnails.decoding",
 )
 
 

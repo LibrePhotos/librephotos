@@ -15,7 +15,6 @@ from typing import Any
 from django.db.models.signals import pre_delete
 from django.utils import timezone
 
-from api.jobs.upload_import import seal_upload_imports
 from api.models import (
     AlbumAuto,
     AlbumPlace,
@@ -167,6 +166,8 @@ def _seal_upload_imports(user: User) -> None:
     One open import job per user (``lrj_one_open_upload_import``): a second
     deleted user's open job would collide with the first one's.
     """
+    from api.jobs.upload_import import seal_upload_imports
+
     seal_upload_imports(LongRunningJob.objects.owned_by(user))
 
 
