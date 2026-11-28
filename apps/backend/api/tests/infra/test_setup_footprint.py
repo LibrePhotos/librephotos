@@ -6,7 +6,7 @@ import unittest
 
 from api.tests.stubs import BACKEND_ROOT
 
-WEB_ONLY = ("librephotos.urls", "api.admin")
+WEB_ONLY = ("librephotos.urls", "api.admin", "api.views.sso")
 
 _PROBE = """
 import json

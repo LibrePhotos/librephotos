@@ -147,14 +147,6 @@ class CallbackUrlTest(TestCase):
         self.assertNotIn("backend", url)
 
     def test_the_provider_actually_uses_our_adapter(self):
-        """The whole login redirect hangs off this being installed.
-
-        ``OAuth2Provider.redirect()`` builds its own adapter from
-        ``oauth2_adapter_class`` rather than using the one the view holds, so if
-        ApiConfig.ready() stopped setting it, the login redirect would silently go
-        back to allauth's unreachable http://backend/... callback while the token
-        exchange kept using ours.
-        """
         from allauth.socialaccount.providers.openid_connect.provider import (
             OpenIDConnectProvider,
         )

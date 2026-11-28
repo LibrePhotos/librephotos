@@ -36,6 +36,9 @@ of in each worker saves its size once per worker; loading it in neither saves it
   stay installed everywhere (the cascade of a deleted user reaches `django_admin_log`), and the admin stays,
   because the SSO settings link to its Social applications page.
   `api/tests/infra/test_setup_footprint.py` fails when `django.setup()` loads a web-only module.
+- **The SSO adapter is installed by the module that serves SSO.** `api/views/sso.py` sets
+  `OpenIDConnectProvider.oauth2_adapter_class` when it is imported, which the URLconf does. In 1.7.0 previews
+  `ApiConfig.ready()` imported it, and with it allauth's views and drf-spectacular, into every process.
 
 ## Measuring
 
