@@ -30,6 +30,8 @@ It works without a server. Everything you do to your own pictures stays on your 
 
 <Since version="1.7.0" />
 
+On Windows, the simplest way is to get [LibrePhotos Viewer from the Microsoft Store](https://apps.microsoft.com/detail/9PPB50KW4X52): Windows installs and updates it, and it needs no administrator rights (see [The Microsoft Store build](#the-microsoft-store-build)). To use the installer from GitHub instead:
+
 1. Download [**librephotos-desktop-windows-x64-setup.exe**](https://github.com/LibrePhotos/librephotos/releases/latest/download/librephotos-desktop-windows-x64-setup.exe) from the latest release (64-bit Windows 10 or 11). The same file is there as `librephotos-desktop-<version>-windows-x64-setup.exe`, next to `SHA256SUMS-desktop` to check the download: in PowerShell, `Get-FileHash .\librephotos-desktop-windows-x64-setup.exe` must print the SHA-256 listed for it.
 2. Run it. Windows may show **Windows protected your PC**, because the installer is not signed yet: click **More info**, then **Run anyway**.
 3. Choose who the app is for. **Install just for me** needs no administrator rights and installs into `%LOCALAPPDATA%\Programs\LibrePhotos Viewer`. **Install for anyone using this computer** asks an administrator and installs into `C:\Program Files\LibrePhotos Viewer`. Either way **LibrePhotos Viewer** is added to the Start menu.
@@ -47,7 +49,7 @@ Linux builds don't exist yet. To build the app yourself, see [Development: Deskt
 
 ### The Microsoft Store build
 
-<Since version="1.7.0" /> The app is being prepared for the Microsoft Store and is not listed there yet. The Store build is the same app; Windows installs, updates and removes it, and it needs no administrator rights.
+<Since version="1.7.0" /> Get it from the [Microsoft Store](https://apps.microsoft.com/detail/9PPB50KW4X52), or search for **LibrePhotos Viewer** in the Store app. The Store build is the same app; Windows installs, updates and removes it, and it needs no administrator rights.
 
 - **Making it your photo viewer:** the Store build never changes which app opens your pictures either. Choose **Set as default photo viewer** in the **⋮** menu of the viewer, or go to **Settings** → **Apps** → **Default apps** → **LibrePhotos Viewer**, and pick it for the formats you want. It is also listed under **Open with**.
 - **Switching from the installer:** keep the installer build installed until you have started the Store build once. On its first start the Store build copies your library, search index and settings from the installer build (once; caches are rebuilt), and you stay signed in to your server. Then uninstall the installer build. Leave **Delete the application data** unticked to keep its copy of the library, or tick it to remove that copy. From then on the two copies are separate.

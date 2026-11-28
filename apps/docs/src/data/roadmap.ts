@@ -39,14 +39,6 @@ export const STATUS_ORDER: readonly Status[] = ["in-progress", "beta", "planned"
 
 export const ROADMAP: readonly RoadmapItem[] = [
   {
-    id: "viewer-microsoft-store",
-    track: "install",
-    status: "in-progress",
-    title: "LibrePhotos Viewer in the Microsoft Store",
-    body: "The desktop app, installed and updated by Windows. The package is built and waits for its listing.",
-    link: "/docs/user-guide/desktop#the-microsoft-store-build",
-  },
-  {
     id: "viewer-mac-app-store",
     track: "install",
     status: "in-progress",
@@ -140,6 +132,14 @@ export const ROADMAP: readonly RoadmapItem[] = [
     title: "LibrePhotos Viewer for Windows and Mac",
     body: "A desktop photo viewer that works on its own and with your server: an installer for Windows, a disk image for Mac.",
     link: "/docs/user-guide/desktop#installing-it",
+  },
+  {
+    id: "viewer-microsoft-store",
+    track: "install",
+    version: "1.7.0",
+    title: "LibrePhotos Viewer in the Microsoft Store",
+    body: "The desktop app, installed and updated by Windows, without administrator rights.",
+    link: "/docs/user-guide/desktop#the-microsoft-store-build",
   },
   {
     id: "windows-installer",

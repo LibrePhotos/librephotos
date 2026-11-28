@@ -6,8 +6,8 @@ sidebar_position: 7
 
 <Since version="1.7.0" />
 
-:::note Not in the Store yet
-The package is built and tested on every desktop CI run, but nothing is submitted until a maintainer reserves the name in Partner Center and fills in the identity below. Until then the Store package carries placeholder identity values and only the [installer](../user-guide/desktop/index.md#installing-it) is released.
+:::note In the Store
+LibrePhotos Viewer is listed in the Microsoft Store as [`9PPB50KW4X52`](https://apps.microsoft.com/detail/9PPB50KW4X52) since 28 November 2026. Its identity is set as described in [Submitting to the Store](#submitting-to-the-store); updates go through the steps under [Later updates from CI](#later-updates-from-ci). Install counts and reviews are in Partner Center under **Insights** > **Acquisitions**.
 :::
 
 The [desktop app](./desktop.md) ships two ways on Windows: the NSIS installer attached to every GitHub release, and an MSIX package for the Microsoft Store. Both contain the same `librephotos-viewer.exe`; the Store package only adds a manifest, its logos and a resource index around it.
