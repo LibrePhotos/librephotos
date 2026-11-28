@@ -28,6 +28,7 @@ from api.runtime import binaries, sidecars
 from api.runtime.features import feature_enabled
 from api.thumbnails import thumbhash
 from api.video import color
+from api.video.ffmpeg_budget import thumbnail_threads
 from api.video.no_metadata import NO_METADATA
 
 if TYPE_CHECKING:
@@ -509,14 +510,17 @@ def create_animated_thumbnail(
 ) -> None:
     """Write the first VIDEO_PREVIEW_SECONDS of a video, ``output_height`` high, as an mp4."""
     output = _media_path(output_path, hash, ".mp4")
+    threads = thumbnail_threads()
     command = [
         "-y",
+        *threads,
         "-i",
         input_path,
         "-to",
         str(settings.VIDEO_PREVIEW_SECONDS),
         "-vcodec",
         "libx264",
+        *threads,
         "-crf",
         str(settings.VIDEO_PREVIEW_CRF),
         "-an",
@@ -539,6 +543,7 @@ def create_thumbnail_for_video(
     output = _media_path(output_path, hash, file_type)
     command = [
         "-y",
+        *thumbnail_threads(),
         "-i",
         input_path,
         "-ss",

@@ -29,6 +29,8 @@ Otherwise the RAW is rendered with LibRaw through [rawpy](https://github.com/let
 
 As a powerful and versatile multimedia framework, FFmpeg equips users with a comprehensive suite of tools to seamlessly convert videos in various formats. The open-source nature of FFmpeg results in continuous updates and improvements that keep pace with evolving industry standards.
 
+<Since version="1.7.0" /> A video's thumbnail, its animated preview and the frames Scan Faces reads run with `-threads` from `api.video.ffmpeg_budget.thumbnail_threads()`: half the cores, at most 4 (`THUMBNAIL_THREADS`), for the decoder and, for the preview, the x264 encoder too. ffmpeg otherwise starts a thread per core and a frame buffer for each, so on 12 cores one 1080p preview took 465 MB and four scan workers making previews at once took 880 MB; with 4 threads a preview takes 275 MB (in 1.6 times the time of one alone, about the same when the workers share the cores) and a frame 80 MB instead of 130 MB in the same time. Up to 1.6.0 these ran with ffmpeg's defaults; the live and cached conversions keep their own budget (`cpu_share`).
+
 ### Source of truth for processing
 
 Big thumbnails act as a source of truth for all subsequent processing like finding faces, calculating similarity, finding objects etc. The reason for that is twofold: First, we know that all files will be compatible with the machine learning pipelines, because it's only one format, second all file dimensions are limited to a certain format, which will prevent a possible explosion of resource use.

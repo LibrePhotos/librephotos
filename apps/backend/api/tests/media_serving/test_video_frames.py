@@ -21,10 +21,20 @@ class FrameArgsTest(SimpleTestCase):
         with mock.patch.object(frames.color, "video_filter", return_value=None):
             args = frames.frame_args("/v.mov", 12.3456, "/tmp/f.jpg", "bt709")
 
-        self.assertEqual(["-y", "-ss", "12.346", "-i", "/v.mov"], args[:5])
+        self.assertEqual(["-y", "-ss", "12.346"], args[:3])
+        self.assertEqual(["-i", "/v.mov"], args[5:7])
         self.assertIn("-frames:v", args)
         self.assertNotIn("-filter:v", args)
         self.assertEqual("/tmp/f.jpg", args[-1])
+
+    def test_the_decoder_gets_at_most_four_threads(self) -> None:
+        with (
+            mock.patch.object(frames.color, "video_filter", return_value=None),
+            mock.patch("api.video.ffmpeg_budget.os.cpu_count", return_value=32),
+        ):
+            args = frames.frame_args("/v.mov", 1.0, "/tmp/f.jpg", "bt709")
+
+        self.assertEqual(["-threads", "4"], args[3:5])
 
     def test_an_hdr_video_is_tonemapped(self) -> None:
         with mock.patch.object(
