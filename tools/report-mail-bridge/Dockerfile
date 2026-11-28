@@ -1,6 +1,6 @@
 # The report mail bridge: one compiled Bun binary on Debian slim, which keeps
 # /bin/sh for Coolify's health check. Builds natively on amd64 and arm64.
-FROM oven/bun:1.4.4 AS build
+FROM oven/bun:1.4.5 AS build
 WORKDIR /app
 COPY . .
 RUN bun install --frozen-lockfile --production \
