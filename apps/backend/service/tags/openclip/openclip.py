@@ -603,9 +603,7 @@ class OpenCLIP:
         """Embed every thing's prompts with the text tower, average them per
         thing and cache the result."""
         logger.info("%s: building tag embeddings (first run only)...", MODEL_NAME)
-        # A session of its own unless queries already loaded the text tower:
-        # it is dropped again once the tags are embedded.
-        session = self.text_session or inference_session(TEXTUAL_PATH)
+        session = self.text_session or inference_session(TEXTUAL_PATH, mapped=True)
         prompts = [prompt for entry in entries for prompt in entry.prompts]
         owners = np.repeat(
             np.arange(len(entries)), [len(entry.prompts) for entry in entries]
@@ -664,13 +662,8 @@ class OpenCLIP:
         self.tag_embeddings = cache
 
     def embed_text_raw(self, text: str) -> npt.NDArray[np.float32]:
-        """A search query through the text tower, unnormalised, shape (dim,).
-
-        The text tower is a session of its own, loaded with the first query
-        and kept until unload.
-        """
         if self.text_session is None:
-            self.text_session = inference_session(TEXTUAL_PATH)
+            self.text_session = inference_session(TEXTUAL_PATH, mapped=True)
         return self._run_text(self.text_session, [text])[0]
 
     def embed_query(self, query: str) -> npt.NDArray[np.float32]:

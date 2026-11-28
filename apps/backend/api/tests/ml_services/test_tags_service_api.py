@@ -79,6 +79,8 @@ class TagsServiceBase(SimpleTestCase):
         tags_main.app.config["TESTING"] = False
         self.client = test_client(tags_main.app)
         tags_main.tagger_instances.clear()
+        tags_main.query_encoders.clear()
+        tags_main.query_embedding.cache_clear()
         tags_main.app.extensions["librephotos_sidecar"].last_request_time = None
         self.model_cls = MagicMock(name="OpenCLIP")
         patcher = patch.object(tags_main, "OpenCLIP", self.model_cls)
@@ -187,6 +189,37 @@ class TagsServiceTestCase(TagsServiceBase):
 
         self.assertEqual(response.get_json(), {"emb": [0.0, 1.0], "magnitude": 1.0})
         self.model.embed_query.assert_called_once_with("a dog")
+
+    def test_a_repeated_query_is_embedded_once(self):
+        self.model.embed_query.return_value = np.array([0.0, 1.0], np.float32)
+
+        for _ in range(3):
+            response = self.client.post("/query-embeddings", json={"query": "a dog"})
+
+        self.assertEqual(response.get_json(), {"emb": [0.0, 1.0], "magnitude": 1.0})
+        self.model.embed_query.assert_called_once_with("a dog")
+
+    def test_the_text_tower_stays_when_the_image_tower_is_unloaded(self):
+        self.model.embed_query.return_value = np.array([1.0, 0.0], np.float32)
+        self.model.predict.return_value = {"tags": []}
+        self._post(image_path="/a.jpg")
+        self.client.post("/query-embeddings", json={"query": "a dog"})
+
+        self.client.get("/unload-model")
+
+        self.assertEqual({}, tags_main.tagger_instances)
+        self.assertIn(MODEL_NAME, tags_main.query_encoders)
+
+    def test_the_text_tower_is_loaded_before_the_first_search(self):
+        tags_main.warm_up_queries()
+
+        self.model.embed_query.assert_called_once_with("photo")
+
+    def test_a_missing_text_tower_does_not_stop_the_sidecar(self):
+        self.model.embed_query.side_effect = RuntimeError("model file missing")
+
+        with self.assertLogs("tags", "WARNING"):
+            tags_main.warm_up_queries()
 
     # -------------------------------------------------------------- errors
     def test_missing_file_is_a_400_that_keeps_the_loaded_model(self):

@@ -298,8 +298,12 @@ class OpenCLIPTaggerTest(SimpleTestCase):
         )
         self.sessions_made = []
 
-        def make_session(path):
+        self.mapped_sessions = []
+
+        def make_session(path, mapped=False):
             self.sessions_made.append(os.path.basename(path))
+            if mapped:
+                self.mapped_sessions.append(os.path.basename(path))
             return (
                 self.text_session
                 if path.endswith("textual.onnx")
@@ -622,6 +626,15 @@ class OpenCLIPTaggerTest(SimpleTestCase):
         self.assertIs(tagger.text_session, self.text_session)
         tagger.unload()
         self.assertIsNone(tagger.text_session)
+
+    def test_the_text_tower_is_mapped_from_disk(self):
+        self.text_session.output = lambda feed: np.stack(
+            [_direction(1.0) for _ in feed["input_ids"]]
+        )
+
+        OpenCLIP().embed_query("fox")
+
+        self.assertEqual(["textual.onnx"], self.mapped_sessions)
 
     def test_a_query_is_the_mean_direction_of_its_words_and_a_photo_of_them(self):
         def text_output(feed):
