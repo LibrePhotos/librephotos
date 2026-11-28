@@ -5,7 +5,7 @@
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Task queue and parallel workers | LibrePhotos</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://docs.librephotos.com/img/logo-round.png"><meta data-rh="true" name="twitter:image" content="https://docs.librephotos.com/img/logo-round.png"><meta data-rh="true" property="og:url" content="https://docs.librephotos.com/docs/development/contribution/backend/task-queue"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Task queue and parallel workers | LibrePhotos"><meta data-rh="true" name="description" content="Design of the task queue that replaces django-q2, and of the memory-aware worker count (#3073)."><meta data-rh="true" property="og:description" content="Design of the task queue that replaces django-q2, and of the memory-aware worker count (#3073)."><link data-rh="true" rel="icon" href="/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://docs.librephotos.com/docs/development/contribution/backend/task-queue"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/development/contribution/backend/task-queue" hreflang="en"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/development/contribution/backend/task-queue" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://docs.librephotos.com/docs/development/"},{"@type":"ListItem","position":2,"name":"Contribution","item":"https://docs.librephotos.com/docs/development/contribution/"},{"@type":"ListItem","position":3,"name":"Backend","item":"https://docs.librephotos.com/docs/development/contribution/backend/"},{"@type":"ListItem","position":4,"name":"Task queue and parallel workers","item":"https://docs.librephotos.com/docs/development/contribution/backend/task-queue"}]}</script><link rel="alternate" type="application/rss+xml" href="/blog/rss.xml" title="LibrePhotos RSS Feed">
 <link rel="alternate" type="application/atom+xml" href="/blog/atom.xml" title="LibrePhotos Atom Feed"><link rel="stylesheet" href="/assets/css/styles.6f9eb98f.css">
-<script src="/assets/js/runtime~main.847e6d1a.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.86881178.js" defer="defer"></script>
 <script src="/assets/js/main.e79717ec.js" defer="defer"></script>
 </head>
 <body>
@@ -81,12 +81,26 @@ queued it&quot;, without retries (#2945).</p>
 <li class="">The supervisor replaces <code>qcluster</code>, its sentinel, pusher and monitor. Workers are started with
 multiprocessing <code>spawn</code> on every platform, so Linux and Windows behave alike, and in the standalone
 build from the <code>librephotos-worker</code> link as today.</li>
+<li class=""><strong>The standalone build.</strong> Nuitka leaves <code>sys.executable</code> pointing at a <code>python.exe</code> the distribution
+does not have, so <code>standalone.run_manage</code> points <code>multiprocessing.set_executable</code> at the
+<code>librephotos-worker</code> link, or at the binary itself when the link is gone (the 1.6.0 WinError 2). A
+spawned worker runs the entry script again as <code>__parents_main__</code> without calling <code>main()</code>, so
+<code>librephotos_standalone.py</code> and <code>librephotos/standalone.py</code> both call <code>bootstrap_process()</code> at import:
+the standard handles, the hidden child consoles and the console log redirect are set up in every
+process. Whether the process is the compiled build is read from <code>standalone.py</code>&#x27;s own <code>__compiled__</code>,
+not from <code>__main__</code>, which in a spawned worker is multiprocessing&#x27;s bootstrap. The supervisor itself
+and the sidecars are plain <code>subprocess</code> children of the binary (<code>standalone.child_command</code>), each
+under its own name, so closing the launcher takes the whole application down. On Windows the
+launcher&#x27;s job object holds all of them, also a sidecar whose starter has exited since, so
+<code>own_process_ids</code> finds every one at shutdown. The web server stays in the launcher&#x27;s own process
+with one uvicorn worker and <code>WEB_THREADS</code> threads: more workers would need the same spawn through
+the binary, and one is enough for a desktop.</li>
 <li class=""><code>N_max</code> processes start; <code>W</code> (the effective width) changes at runtime without a restart, from the
 setting, the capacity check and the memory left. Workers above <code>W</code> idle on a 1 s poll and cost their
 idle RSS (~110 MB), which the budget counts.</li>
 <li class=""><strong>Stop.</strong> POSIX: <code>SIGTERM</code>/<code>SIGINT</code>. Windows has no <code>SIGTERM</code>, so the standalone launcher starts the
-supervisor with <code>--stop-on-stdin-eof</code> and a pipe on stdin; closing it (or the launcher dying) is the
-stop. The supervisor sets a shared stop event, workers finish their task, and after 25 s the rest are
+supervisor with <code>--stop-file &lt;BASE_DATA&gt;/workers-&lt;pid&gt;.stop</code> and creates that file to stop it; the
+supervisor looks for it every half second. The supervisor sets a shared stop event, workers finish their task, and after 25 s the rest are
 killed and their tasks requeued. Processes are always stopped by PID tree, never by a command-line
 filter.</li>
 <li class=""><strong>Graceful in the task.</strong> <code>api.jobs.worker_runtime.checkpoint()</code> raises <code>WorkerStopping</code> (a
