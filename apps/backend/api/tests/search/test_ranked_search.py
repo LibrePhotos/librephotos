@@ -1,4 +1,5 @@
 import datetime
+import threading
 from unittest.mock import patch
 
 import requests
@@ -6,6 +7,7 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from api.search import ranked
 from api.search.ranked import ANY_SIMILARITY, FEW_PLACE_MATCHES, PLACELESS_FUSION
 from api.search.semantic import OPENCLIP
 from api.tests.utils import (
@@ -79,6 +81,34 @@ class RankedSearchTest(TestCase):
                 self.looks_like_beach.image_hash,
             ],
         )
+
+    def test_the_query_embedding_is_fetched_while_the_words_are_matched(self):
+        words_matched = threading.Event()
+        seen = {}
+        real_lexical = ranked._lexical
+
+        def embedding(text):
+            seen["thread"] = threading.current_thread().name
+            seen["overlapped"] = words_matched.wait(5)
+            return [0.1] * 512, 1.0
+
+        def lexical(*args):
+            found = real_lexical(*args)
+            words_matched.set()
+            return found
+
+        with (
+            patch(
+                "api.search.ranked.calculate_query_embeddings", side_effect=embedding
+            ),
+            patch("api.search.ranked._lexical", side_effect=lexical),
+            patch("api.search.ranked.search_ranked_embedding", return_value=[]),
+        ):
+            response = self.client.get(SEARCH_URL, {"search": "beach"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(seen["overlapped"])
+        self.assertTrue(seen["thread"].startswith("query-embedding"))
 
     def test_weak_meaning_matches_are_left_out(self):
         found = self._search({"search": "beach"}, [(self.city.image_hash, 0.05)])

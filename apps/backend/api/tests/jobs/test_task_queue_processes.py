@@ -4,6 +4,8 @@ import sys
 import tempfile
 from collections import Counter
 from pathlib import Path
+from unittest import skipUnless
+from unittest.mock import patch
 
 from django.db import connection
 from django.test import TestCase, TransactionTestCase
@@ -101,9 +103,44 @@ class SpawnEntryTest(TestCase):
 
         self.assertEqual(0, completed.returncode)
 
-    def test_workers_start_in_a_new_interpreter_not_a_fork_of_the_supervisor(self):
+    def test_workers_are_never_a_fork_of_the_supervisor(self):
         from api.jobs.pool import Pool, PoolSettings
 
         pool = Pool(PoolSettings(workers=1))
 
-        self.assertEqual("spawn", pool.context.get_start_method())
+        expected = "forkserver" if sys.platform == "linux" else "spawn"
+        self.assertEqual(expected, pool.context.get_start_method())
+
+    def test_spawn_starts_the_workers_where_there_is_no_fork_server(self):
+        from api.jobs import pool
+
+        with patch.object(pool, "forks_workers", return_value=False):
+            self.assertEqual("spawn", pool.worker_start().context.get_start_method())
+
+    @skipUnless(sys.platform == "linux", "the fork server is Linux only")
+    def test_the_fork_server_loads_django_and_the_task_modules_once(self):
+        from api.jobs import pool
+
+        start = pool.worker_start()
+        queue = start.context.Queue()
+        process = start.process(target=_loaded_before_start, args=(queue,))
+        process.start()
+        loaded = queue.get(timeout=120)
+        process.join(30)
+
+        self.assertEqual(0, process.exitcode)
+        self.assertEqual({"preloaded": True, "frozen": True}, loaded)
+
+
+def _loaded_before_start(queue: multiprocessing.Queue) -> None:
+    import gc
+
+    queue.put(
+        {
+            "preloaded": all(
+                name in sys.modules
+                for name in ("api.jobs.worker_preload", "api.directory_watcher")
+            ),
+            "frozen": gc.get_freeze_count() > 0,
+        }
+    )

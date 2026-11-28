@@ -13,6 +13,7 @@ import os
 
 from api.runtime import binaries
 from api.video import color
+from api.video.ffmpeg_budget import thumbnail_threads
 
 # Seeking to a frame and writing it is under a second for a phone video; a
 # 4K HEVC frame on a slow ARM box a few. ffmpeg still running after this is
@@ -37,6 +38,7 @@ def frame_args(
         "-y",
         "-ss",
         f"{seconds:.3f}",
+        *thumbnail_threads(),
         "-i",
         input_path,
         "-frames:v",

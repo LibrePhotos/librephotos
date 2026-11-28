@@ -12,3 +12,5 @@ class WorkerSettings:
     recycle_rss_mb: int = 0
     memory_limit_mb: int = 0
     watchdog_seconds: float = 2.0
+    idle_exit_seconds: float = 0.0
+    keep_warm: int = 0

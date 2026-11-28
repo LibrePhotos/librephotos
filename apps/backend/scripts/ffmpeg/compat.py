@@ -575,6 +575,7 @@ def with_editlist_retry(args: list[str], output: Path) -> str:
 def thumbnail_args(source: Path, output: Path, transfer: str | None) -> list[str]:
     args = [
         "-y",
+        *ffmpeg_budget.thumbnail_threads(),
         "-i",
         str(source),
         "-ss",
@@ -597,12 +598,14 @@ def thumbnail(source: Path, out: Path, transfer: str | None) -> str:
 def preview_args(source: Path, output: Path, transfer: str | None) -> list[str]:
     return [
         "-y",
+        *ffmpeg_budget.thumbnail_threads(),
         "-i",
         str(source),
         "-to",
         str(PREVIEW_SECONDS),
         "-vcodec",
         "libx264",
+        *ffmpeg_budget.thumbnail_threads(),
         "-crf",
         str(PREVIEW_CRF),
         "-an",

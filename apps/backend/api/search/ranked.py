@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from collections import defaultdict
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from uuid import UUID
@@ -39,6 +40,7 @@ MAX_RESULTS = 5000
 MIN_FIRST_NAME = 3
 NO_LIBRARIES = LibrarySearch()
 DEFAULT_TOPK = 100
+QUERY_EMBEDDINGS = ThreadPoolExecutor(thread_name_prefix="query-embedding")
 
 
 def vocabulary(user: User, language: str = "") -> Vocabulary:
@@ -202,12 +204,14 @@ def _ranked(
     if not has_words and search.like is None:
         shared_words = _shared_words(search.libraries)
         return fuse(_newest(filtered), shared_words, FUSION)[:MAX_RESULTS]
-    lexical = _lexical(search, filtered, parsed) if has_words else []
-    embedding = (
-        _query_embedding(parsed, search.like)
-        if parsed.semantic_text or search.like is not None
+    wants_embedding = bool(parsed.semantic_text) or search.like is not None
+    pending = (
+        QUERY_EMBEDDINGS.submit(_query_embedding, parsed, search.like)
+        if wants_embedding
         else None
     )
+    lexical = _lexical(search, filtered, parsed) if has_words else []
+    embedding = pending.result() if pending is not None else None
     semantic = (
         _semantic(search, filtered, parsed, embedding, fusion.semantic_floor)
         if embedding is not None

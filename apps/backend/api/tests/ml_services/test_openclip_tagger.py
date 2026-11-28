@@ -298,8 +298,12 @@ class OpenCLIPTaggerTest(SimpleTestCase):
         )
         self.sessions_made = []
 
-        def make_session(path):
+        self.mapped_sessions = []
+
+        def make_session(path, mapped=False):
             self.sessions_made.append(os.path.basename(path))
+            if mapped:
+                self.mapped_sessions.append(os.path.basename(path))
             return (
                 self.text_session
                 if path.endswith("textual.onnx")
@@ -610,8 +614,8 @@ class OpenCLIPTaggerTest(SimpleTestCase):
 
     def test_text_queries_use_their_own_session_and_keep_it(self):
         tagger = OpenCLIP()
-        first = tagger.embed_text_raw("a fox")
-        tagger.embed_text_raw("an owl")
+        first = tagger.embed_texts_raw(["a fox"])[0]
+        tagger.embed_texts_raw(["an owl"])
 
         self.assertEqual(first.shape, (DIM,))
         np.testing.assert_allclose(first, 1.0)  # raw, not normalised
@@ -622,6 +626,16 @@ class OpenCLIPTaggerTest(SimpleTestCase):
         self.assertIs(tagger.text_session, self.text_session)
         tagger.unload()
         self.assertIsNone(tagger.text_session)
+
+    def test_the_text_tower_is_mapped_from_disk_and_runs_once_a_query(self):
+        self.text_session.output = lambda feed: np.stack(
+            [_direction(1.0) for _ in feed["input_ids"]]
+        )
+
+        OpenCLIP().embed_query("fox")
+
+        self.assertEqual(["textual.onnx"], self.mapped_sessions)
+        self.assertEqual(1, len(self.text_session.calls))
 
     def test_a_query_is_the_mean_direction_of_its_words_and_a_photo_of_them(self):
         def text_output(feed):

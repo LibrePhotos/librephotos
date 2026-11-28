@@ -7,7 +7,9 @@ run (``/generate-tags`` with ``with_embedding``), re-embeds photos in batches
 search query into an embedding (``/query-embeddings``).
 """
 
+import functools
 import os
+import threading
 
 import numpy as np
 from openclip.openclip import (
@@ -30,6 +32,9 @@ MAX_TAGS = DEFAULT_MAX_TAGS
 MIN_PROBABILITY = DEFAULT_MIN_PROBABILITY
 
 tagger_instances: dict[str, OpenCLIP] = {}
+query_encoders: dict[str, OpenCLIP] = {}
+query_encoder_lock = threading.Lock()
+QUERY_CACHE_SIZE = 256
 log = logger("tags")
 
 
@@ -139,14 +144,35 @@ def image_embeddings() -> ResponseReturnValue:
     return body, 200
 
 
+def get_query_encoder() -> OpenCLIP:
+    with query_encoder_lock:
+        if MODEL_NAME not in query_encoders:
+            query_encoders[MODEL_NAME] = OpenCLIP()
+        return query_encoders[MODEL_NAME]
+
+
+@functools.lru_cache(maxsize=QUERY_CACHE_SIZE)
+def query_embedding(query: str) -> tuple[tuple[float, ...], float]:
+    embedding = get_query_encoder().embed_query(query)
+    return tuple(embedding.tolist()), float(np.linalg.norm(embedding))
+
+
 @app.route("/query-embeddings", methods=["POST"])
 def query_embeddings() -> ResponseReturnValue:
     (query,) = json_fields("query")
-    embedding = get_tagger().embed_query(str(query))
-    return {"emb": embedding.tolist(), "magnitude": float(np.linalg.norm(embedding))}
+    embedding, magnitude = query_embedding(str(query))
+    return {"emb": list(embedding), "magnitude": magnitude}
+
+
+def warm_up_queries() -> None:
+    try:
+        get_query_encoder().embed_query("photo")
+    except Exception as error:
+        log.warning("tags: the text tower is not loaded yet: %s", error)
 
 
 def serve() -> None:
+    warm_up_queries()
     serve_forever(app, "tags")
 
 

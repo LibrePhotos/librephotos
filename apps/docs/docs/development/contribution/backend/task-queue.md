@@ -135,13 +135,21 @@ manage.py run_workers  (supervisor: one per host or container)
 ├── scheduler thread     due schedules → tasks, catch_up=False
 ├── reaper thread        expired leases → queued / failed; leases of dead workers at once
 ├── capacity thread      every 30 s: capacity check → width W (shared multiprocessing.Value)
-└── worker 0 .. N_max-1  spawned processes; worker i claims only while i < W
-      └── lease thread, memory watchdog thread
+└── fork server         Linux: Django and the task modules loaded once (api.jobs.worker_preload)
+    └── worker 0 .. N_max-1  forked from it; worker i claims only while i < W
+          └── lease thread, memory watchdog thread
 ```
 
-- The supervisor replaces `qcluster`, its sentinel, pusher and monitor. Workers are started with
-  multiprocessing `spawn` on every platform, so Linux and Windows behave alike, and in the standalone
-  build from the `librephotos-worker` link as today.
+- The supervisor replaces `qcluster`, its sentinel, pusher and monitor.
+- <Since version="1.7.0" /> On Linux, run from source (the Docker images), workers are started with
+  multiprocessing `forkserver`: a fresh interpreter, started by the supervisor before any of its threads
+  run, imports `api.jobs.worker_preload` (`django.setup()`, the scan pipeline modules, its database
+  connections closed, `gc.freeze()`) and forks every worker from that state. A worker is still never a fork
+  of the supervisor (no threads, locks or connections are inherited), and the pages of Django and the
+  imported modules are shared between the workers instead of copied into each: about 30 MB of a worker's
+  own instead of 110 MB, and a worker starts in milliseconds. Windows, macOS and the standalone builds keep
+  `spawn` (the standalone build starts its workers from the `librephotos-worker` link). Up to 1.6.0 and
+  in 1.7.0 previews, every platform used `spawn`.
 - **The standalone build.** Nuitka leaves `sys.executable` pointing at a `python.exe` the distribution
   does not have, so `standalone.run_manage` points `multiprocessing.set_executable` at the
   `librephotos-worker` link, or at the binary itself when the link is gone (the 1.6.0 WinError 2). A
@@ -156,9 +164,19 @@ manage.py run_workers  (supervisor: one per host or container)
   `own_process_ids` finds every one at shutdown. The web server stays in the launcher's own process
   with one uvicorn worker and `WEB_THREADS` threads: more workers would need the same spawn through
   the binary, and one is enough for a desktop.
-- `N_max` processes start; `W` (the effective width) changes at runtime without a restart, from the
-  setting, the capacity check and the memory left. Workers above `W` idle on a 1 s poll and cost their
-  idle RSS (~110 MB), which the budget counts.
+- `W` (the effective width) changes at runtime without a restart, from the setting, the capacity check
+  and the memory left; at most `N_max` workers run.
+- <Since version="1.7.0" /> **Workers on demand.** The supervisor starts a worker only for work: every
+  second, while fewer than `W` workers run, it counts the tasks that are due (`queued` with `run_after`
+  passed; a capped queue, `geocode` or `heavy`, counts up to its cap) plus those running on its host
+  (`store.demand`), and starts workers up to `min(W, that count)`.
+  A worker that found nothing to claim for `TASK_WORKER_IDLE_EXIT_SECONDS` (30 s) exits (`EXIT_IDLE`, 6,
+  its `WorkerProcess` row turns inactive) and is not replaced until there is work again, so an idle
+  server runs no worker, and the memory a scan left in its workers goes back 30 s after the queue drained
+  instead of when each worker reached its recycle size. On spawn platforms (Windows, macOS, the
+  standalone builds) slot 0 stays (`keep_warm=1`): starting a spawned worker costs two seconds of
+  imports, which the minutely upload sweeper would otherwise pay every minute. Up to 1.6.0 and in 1.7.0
+  previews, `N_max` workers ran from the start and idled on a 1 s poll at about 110 MB each.
 - **Stop.** POSIX: `SIGTERM`/`SIGINT`. Windows has no `SIGTERM`, so the standalone launcher starts the
   supervisor with `--stop-file <BASE_DATA>/workers-<pid>.stop` and creates that file to stop it; the
   supervisor looks for it every half second. The supervisor sets a shared stop event, workers finish their task, and after 25 s the rest are
@@ -236,6 +254,8 @@ one host). Reverse geocoding calls it per provider (Nominatim 1.1 s), and geoloc
 - **Soft limit per worker.** Above `soft_limit` (`0.75 × hard_limit`) the next `checkpoint()` raises
   `WorkerStopping`: the task is requeued without an attempt and the worker exits to be replaced. A task
   without checkpoints finishes first. This covers the inside of long tasks, which `max_rss` never did.
+- **Idle.** A worker idle for `TASK_WORKER_IDLE_EXIT_SECONDS` exits and gives all of its memory back
+  (see *Workers on demand*).
 - **Machine.** When the capacity check sees less than `low_water` available memory (the larger of
   512 MB and 10 % of the limit), it lowers `W` by one per round, down to 1; it raises it back by one per
   round once there is room again.
@@ -255,7 +275,7 @@ one host). Reverse geocoding calls it per provider (Nominatim 1.1 s), and geoloc
 ```
 budget  = 0.6 × available at start (0.8 for Fast), at most 0.8 × total
 fixed   = web 300 MB + the enabled sidecars (SIDECAR_MB) + one face service (FACE_COSTS)
-          (available counts what LibrePhotos' own workers and sidecars hold, so it does not shrink as they run)
+          (available counts what LibrePhotos' own running workers and sidecars hold, so it does not shrink as they run; a worker that stopped, idle or parked, counts nothing)
 N_cpu   = Gentle 1 · Balanced clamp(cores // 2, 1, 4) · Fast clamp(cores - 1, 1, 8)
 N_ram   = floor((budget - fixed) / lane_ram)            lane_ram: 600 MB light, 750 MB heavy (CPU)
 N_vram  = floor((vram_free - 512 MB) / vram_per_lane)   only with a GPU provider
@@ -271,8 +291,8 @@ import* switches itself back to *Balanced* once the queue has been empty for 10 
 library scan. `WORKER_CONCURRENCY` stays a hard override (also of `N_max`). `N_max` is `W` of *Fast* at
 start, so switching up needs no restart unless the machine got bigger. The supervisor runs a process only for the slots below the current width: a worker whose slot falls
 outside it exits once it is idle (`EXIT_PARKED`, 5, its `WorkerProcess` row turns inactive) and is started
-again when the width grows, so a narrower width gives its memory back. Each worker is a spawned interpreter
-with its own copy of Django (about 110 MB idle), so a parked slot saves that much.
+again when the width grows, so a narrower width gives its memory back. A spawned worker (Windows, macOS,
+standalone) has its own copy of Django (about 110 MB idle); a forked one on Linux about 30 MB of its own.
 
 **Where it shows.** The first-time setup gets a step after the library path: what was detected ("4 cores,
 8 GB (container limit), no GPU"), the three intentions with the resulting workers and memory budget each,

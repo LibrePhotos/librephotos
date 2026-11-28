@@ -19,6 +19,15 @@ if [[ "$(uname -m)" == "aarch64"* ]]; then
 fi
 export OPENBLAS_NUM_THREADS=1
 export OPENBLAS_MAIN_FREE=1
+allocator_default() {
+    if [[ -z "${!1+set}" ]]; then
+        export "$1=$2"
+    elif [[ -z "${!1}" ]]; then
+        unset "$1"
+    fi
+}
+allocator_default MALLOC_ARENA_MAX 2
+allocator_default MALLOC_MMAP_THRESHOLD_ 131072
 
 # An NVIDIA GPU passed to the container: show it and default to the first one.
 # A CUDA_VISIBLE_DEVICES set on the container wins. The ML models reach any GPU
@@ -182,4 +191,4 @@ fi
 stop_startup_page
 trap - TERM INT
 rm -f "$startup_status_file"
-uvicorn "${args[@]}" 2>&1 | tee "$logs_dir/uvicorn_django.log"
+python -m librephotos.web_server "${args[@]}" 2>&1 | tee "$logs_dir/uvicorn_django.log"

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from django.db import IntegrityError, connection, transaction
-from django.db.models import Exists, F, OuterRef
+from django.db.models import Count, Exists, F, OuterRef
 from django.utils import timezone
 
 from api.jobs import payload
@@ -308,6 +308,19 @@ def requeue_expired() -> int:
     for task in expired:
         _lost(task, "its worker went away (lease expired)")
     return len(expired)
+
+
+def demand(host: str, caps: Mapping[str, int]) -> int:
+    ready = QueuedTask.objects.filter(status=QUEUED, run_after__lte=timezone.now())
+    by_queue = dict(
+        ready.values("queue").annotate(count=Count("id")).values_list("queue", "count")
+    )
+    claimable = sum(
+        min(count, caps[queue]) if queue in caps else count
+        for queue, count in by_queue.items()
+    )
+    running = QueuedTask.objects.filter(status=RUNNING, worker__startswith=f"{host}:")
+    return claimable + running.count()
 
 
 def requeue_worker(worker: str, reason: str) -> list[QueuedTask]:

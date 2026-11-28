@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 EXIT_RECYCLE = 3
 EXIT_MEMORY = 4
 EXIT_PARKED = 5
+EXIT_IDLE = 6
 MB = 1024 * 1024
 MAX_DATABASE_BACKOFF_SECONDS = 60.0
 
@@ -129,6 +130,7 @@ class Worker:
         self.running = _Running()
         self.exit_process = exit_process
         self.database_failures = 0
+        self.idle_since = time.monotonic()
 
     def run(self) -> int:
         global _state, _stop
@@ -148,10 +150,15 @@ class Worker:
 
     def _loop(self) -> int:
         while not self.stop.is_set():
-            if not self.run_one():
+            if self.run_one():
+                self.idle_since = time.monotonic()
+            else:
                 if self.slot >= self.limits[0]:
-                    self._park()
+                    self._park(f"outside the {self.limits[0]} parallel workers")
                     return EXIT_PARKED
+                if self.idle_too_long():
+                    self._park("idle")
+                    return EXIT_IDLE
                 time.sleep(self.idle_seconds())
             if self.running.drain:
                 return EXIT_RECYCLE
@@ -160,6 +167,12 @@ class Worker:
                 logger.info("worker %s: %s MB, recycling", self.name, rss_mb())
                 return EXIT_RECYCLE
         return 0
+
+    def idle_too_long(self) -> bool:
+        limit = self.settings.idle_exit_seconds
+        if not limit or self.slot < self.settings.keep_warm:
+            return False
+        return time.monotonic() - self.idle_since >= limit
 
     def idle_seconds(self) -> float:
         poll = self.settings.poll_seconds
@@ -230,12 +243,8 @@ class Worker:
         )
         db.connections.close_all()
 
-    def _park(self) -> None:
-        logger.info(
-            "worker %s: outside the %s parallel workers, stopping",
-            self.name,
-            self.limits[0],
-        )
+    def _park(self, reason: str) -> None:
+        logger.info("worker %s: %s, stopping", self.name, reason)
         try:
             WorkerProcess.objects.filter(
                 name=f"{socket.gethostname()}:{self.slot}"

@@ -135,7 +135,7 @@ class OpenCLIPGoldenTests(SimpleTestCase):
     def test_embeddings_are_raw_512_d(self):
         model = self.model()
         image = model.embed_image_raw(self.landscape)
-        text = model.embed_text_raw("a receipt")
+        text = model.embed_texts_raw(["a receipt"])[0]
         self.assertEqual(image.shape, (1, 512))
         self.assertEqual(text.shape, (512,))
         # Unnormalised: the search thresholds are on this scale.
@@ -167,6 +167,6 @@ class OpenCLIPGoldenTests(SimpleTestCase):
         receipt, landscape = model.embed_images_raw([self.receipt, self.landscape])
         for query, expected in (("a shopping receipt", 0), ("a blue sky", 1)):
             with self.subTest(query=query):
-                text = model.embed_text_raw(query)
+                text = model.embed_texts_raw([query])[0]
                 scores = [float(text @ receipt), float(text @ landscape)]
                 self.assertEqual(int(np.argmax(scores)), expected, scores)

@@ -189,6 +189,8 @@ ONNX Runtime keeps a memory arena per model: once a model has needed a buffer, i
 
 The services also start with `OPENBLAS_NUM_THREADS=1` unless you set it: they do their heavy work in ONNX Runtime, and otherwise every one of them reserved buffers for a thread per core.
 
+<Since version="1.7.0" /> The Docker images start every process with two settings of glibc's memory allocator unless you set them: `MALLOC_ARENA_MAX=2` (at most two heaps per process instead of eight per core, each of which kept its own free memory) and `MALLOC_MMAP_THRESHOLD_=131072` (a buffer of 128 KB or more, a decoded photo, a thumbnail, an ONNX Runtime tensor, comes from the system and goes back to it when freed, where glibc otherwise raised this limit to 32 MB after the first large buffer and kept the freed ones in the heap). Measured on a scan of 159 files on 12 cores with four workers, the container's peak went from 3.25 GB to 2.33 GB in the same time; the workers, the Things service and the thumbnail service each held about a third less. Set either to an empty value to get glibc's default back.
+
 :::warning
 Do not cap the container so hard that the first scan cannot finish. Face detection and captioning load sizeable models; below roughly 2 GB of memory the backend will be killed by the kernel — and *that* really is an out-of-memory kill.
 :::
@@ -196,6 +198,8 @@ Do not cap the container so hard that the first scan cannot finish. Face detecti
 #### Requests at the same time
 
 Two settings size the web API, separately from the background workers. `WEB_CONCURRENCY` is the number of uvicorn worker processes that answer requests. The bundled `.env` sets it through `gunniWorkers` (default `2`); the backend image defaults to `1` and the single-container image to `4`. `WEB_THREADS` (default `16`) is how many requests each worker serves at once, each holding a thread while it runs. With more than one worker, each is restarted after `WEB_MAX_REQUESTS` requests.
+
+<Since version="1.7.0" /> In the Docker images (Linux) with more than one worker, the web server loads Django once and forks its workers from that process (`python -m librephotos.web_server`, a thin launcher around uvicorn), so the workers share the memory of the loaded code instead of each loading its own copy: the parent holds about 100 MB and each further worker about 30 MB of its own, where up to 1.6.0 every worker took about 110 MB. A worker restarted after `WEB_MAX_REQUESTS` is forked again from the same parent. With one worker, `--reload` (`DEBUG=1`) and on Windows and macOS uvicorn starts as before.
 
 | Variable | `.env` key | Default | What it does |
 | --- | --- | --- | --- |
