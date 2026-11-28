@@ -135,13 +135,21 @@ manage.py run_workers  (supervisor: one per host or container)
 ├── scheduler thread     due schedules → tasks, catch_up=False
 ├── reaper thread        expired leases → queued / failed; leases of dead workers at once
 ├── capacity thread      every 30 s: capacity check → width W (shared multiprocessing.Value)
-└── worker 0 .. N_max-1  spawned processes; worker i claims only while i < W
-      └── lease thread, memory watchdog thread
+└── fork server         Linux: Django and the task modules loaded once (api.jobs.worker_preload)
+    └── worker 0 .. N_max-1  forked from it; worker i claims only while i < W
+          └── lease thread, memory watchdog thread
 ```
 
-- The supervisor replaces `qcluster`, its sentinel, pusher and monitor. Workers are started with
-  multiprocessing `spawn` on every platform, so Linux and Windows behave alike, and in the standalone
-  build from the `librephotos-worker` link as today.
+- The supervisor replaces `qcluster`, its sentinel, pusher and monitor.
+- <Since version="1.7.0" /> On Linux, run from source (the Docker images), workers are started with
+  multiprocessing `forkserver`: a fresh interpreter, started by the supervisor before any of its threads
+  run, imports `api.jobs.worker_preload` (`django.setup()`, the scan pipeline modules, its database
+  connections closed, `gc.freeze()`) and forks every worker from that state. A worker is still never a fork
+  of the supervisor (no threads, locks or connections are inherited), and the pages of Django and the
+  imported modules are shared between the workers instead of copied into each: about 30 MB of a worker's
+  own instead of 110 MB, and a worker starts in milliseconds. Windows, macOS and the standalone builds keep
+  `spawn` (the standalone build starts its workers from the `librephotos-worker` link). Up to 1.6.0 and
+  in 1.7.0 previews, every platform used `spawn`.
 - **The standalone build.** Nuitka leaves `sys.executable` pointing at a `python.exe` the distribution
   does not have, so `standalone.run_manage` points `multiprocessing.set_executable` at the
   `librephotos-worker` link, or at the binary itself when the link is gone (the 1.6.0 WinError 2). A
@@ -271,8 +279,8 @@ import* switches itself back to *Balanced* once the queue has been empty for 10 
 library scan. `WORKER_CONCURRENCY` stays a hard override (also of `N_max`). `N_max` is `W` of *Fast* at
 start, so switching up needs no restart unless the machine got bigger. The supervisor runs a process only for the slots below the current width: a worker whose slot falls
 outside it exits once it is idle (`EXIT_PARKED`, 5, its `WorkerProcess` row turns inactive) and is started
-again when the width grows, so a narrower width gives its memory back. Each worker is a spawned interpreter
-with its own copy of Django (about 110 MB idle), so a parked slot saves that much.
+again when the width grows, so a narrower width gives its memory back. A spawned worker (Windows, macOS,
+standalone) has its own copy of Django (about 110 MB idle); a forked one on Linux about 30 MB of its own.
 
 **Where it shows.** The first-time setup gets a step after the library path: what was detected ("4 cores,
 8 GB (container limit), no GPU"), the three intentions with the resulting workers and memory budget each,
