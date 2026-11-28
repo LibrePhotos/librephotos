@@ -1,9 +1,10 @@
 import multiprocessing
 import sys
 import types
-from unittest import skipUnless
+from unittest import mock, skipUnless
 
 import uvicorn._subprocess
+from django.conf import settings
 from django.test import SimpleTestCase
 
 from librephotos import web_server
@@ -42,3 +43,29 @@ class PreloadTest(SimpleTestCase):
         web_server.fork_workers(module)
 
         self.assertEqual("fork", module.__dict__["spawn"].get_start_method())
+
+
+class ParentLoadsTest(SimpleTestCase):
+    def test_the_routes_are_loaded_and_indexed(self):
+        self.assertGreater(web_server.load_urlconf(), 100)
+        self.assertIn(settings.ROOT_URLCONF, sys.modules)
+
+    def test_the_routes_are_loaded_before_the_heap_is_frozen(self):
+        calls: list[str] = []
+        with (
+            mock.patch.object(
+                web_server.importlib,
+                "import_module",
+                side_effect=calls.append,
+            ),
+            mock.patch.object(
+                web_server, "load_urlconf", side_effect=lambda: calls.append("routes")
+            ),
+            mock.patch.object(
+                web_server.gc, "freeze", side_effect=lambda: calls.append("freeze")
+            ),
+            mock.patch.object(web_server, "fork_workers"),
+        ):
+            web_server.preload()
+
+        self.assertEqual([web_server.APPLICATION_MODULE, "routes", "freeze"], calls)
