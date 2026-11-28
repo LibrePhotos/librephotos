@@ -31,6 +31,11 @@ of in each worker saves its size once per worker; loading it in neither saves it
 - **`run_workers` skips Django's system checks** (`requires_system_checks = ()`). The URL check imported the
   whole URLconf into the supervisor, which never serves a request. `migrate`, which the entrypoint runs first,
   still runs every check.
+- **The admin is registered by the URLconf.** `INSTALLED_APPS` has `SimpleAdminConfig`, which does not import
+  every app's `admin.py`, and `librephotos/urls.py` calls `admin.autodiscover()`. The admin's tables and models
+  stay installed everywhere (the cascade of a deleted user reaches `django_admin_log`), and the admin stays,
+  because the SSO settings link to its Social applications page.
+  `api/tests/infra/test_setup_footprint.py` fails when `django.setup()` loads a web-only module.
 
 ## Measuring
 

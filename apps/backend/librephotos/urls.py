@@ -118,6 +118,8 @@ from librephotos.converters import (
 )
 from nextcloud import views as nextcloud_views
 
+admin.autodiscover()
+
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     remember_me = serializers.BooleanField(
