@@ -191,4 +191,4 @@ fi
 stop_startup_page
 trap - TERM INT
 rm -f "$startup_status_file"
-uvicorn "${args[@]}" 2>&1 | tee "$logs_dir/uvicorn_django.log"
+python -m librephotos.web_server "${args[@]}" 2>&1 | tee "$logs_dir/uvicorn_django.log"

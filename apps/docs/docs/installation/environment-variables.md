@@ -199,6 +199,8 @@ Do not cap the container so hard that the first scan cannot finish. Face detecti
 
 Two settings size the web API, separately from the background workers. `WEB_CONCURRENCY` is the number of uvicorn worker processes that answer requests. The bundled `.env` sets it through `gunniWorkers` (default `2`); the backend image defaults to `1` and the single-container image to `4`. `WEB_THREADS` (default `16`) is how many requests each worker serves at once, each holding a thread while it runs. With more than one worker, each is restarted after `WEB_MAX_REQUESTS` requests.
 
+<Since version="1.7.0" /> In the Docker images (Linux) with more than one worker, the web server loads Django once and forks its workers from that process (`python -m librephotos.web_server`, a thin launcher around uvicorn), so the workers share the memory of the loaded code instead of each loading its own copy: the parent holds about 100 MB and each further worker about 30 MB of its own, where up to 1.6.0 every worker took about 110 MB. A worker restarted after `WEB_MAX_REQUESTS` is forked again from the same parent. With one worker, `--reload` (`DEBUG=1`) and on Windows and macOS uvicorn starts as before.
+
 | Variable | `.env` key | Default | What it does |
 | --- | --- | --- | --- |
 | `WEB_CONCURRENCY` | `gunniWorkers` | `1` (backend image), `4` (single-container image) | Number of uvicorn worker processes. Above `1` each worker is recycled after `WEB_MAX_REQUESTS` requests, so a recycled one never takes the whole API down. |

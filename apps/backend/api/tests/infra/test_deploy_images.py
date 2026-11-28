@@ -184,7 +184,7 @@ def startup_page_problems(script: str) -> list[str]:
     lines = _code_lines(script)
     serve = _first(lines, r"librephotos\.startup_page serve\b.*&$")
     stop = _first(lines, r"^stop_startup_page$")
-    uvicorn = _first(lines, r"^uvicorn\b")
+    uvicorn = _first(lines, r"^(uvicorn|python -m librephotos\.web_server)\b")
     if serve is None or stop is None or uvicorn is None:
         return ["starts no start-up page in the background, or never stops it"]
     problems = []
