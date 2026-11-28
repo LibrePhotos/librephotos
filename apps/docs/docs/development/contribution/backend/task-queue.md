@@ -164,9 +164,19 @@ manage.py run_workers  (supervisor: one per host or container)
   `own_process_ids` finds every one at shutdown. The web server stays in the launcher's own process
   with one uvicorn worker and `WEB_THREADS` threads: more workers would need the same spawn through
   the binary, and one is enough for a desktop.
-- `N_max` processes start; `W` (the effective width) changes at runtime without a restart, from the
-  setting, the capacity check and the memory left. Workers above `W` idle on a 1 s poll and cost their
-  idle RSS (~110 MB), which the budget counts.
+- `W` (the effective width) changes at runtime without a restart, from the setting, the capacity check
+  and the memory left; at most `N_max` workers run.
+- <Since version="1.7.0" /> **Workers on demand.** The supervisor starts a worker only for work: every
+  second, while fewer than `W` workers run, it counts the tasks that are due (`queued` with `run_after`
+  passed; a capped queue, `geocode` or `heavy`, counts up to its cap) plus those running on its host
+  (`store.demand`), and starts workers up to `min(W, that count)`.
+  A worker that found nothing to claim for `TASK_WORKER_IDLE_EXIT_SECONDS` (30 s) exits (`EXIT_IDLE`, 6,
+  its `WorkerProcess` row turns inactive) and is not replaced until there is work again, so an idle
+  server runs no worker, and the memory a scan left in its workers goes back 30 s after the queue drained
+  instead of when each worker reached its recycle size. On spawn platforms (Windows, macOS, the
+  standalone builds) slot 0 stays (`keep_warm=1`): starting a spawned worker costs two seconds of
+  imports, which the minutely upload sweeper would otherwise pay every minute. Up to 1.6.0 and in 1.7.0
+  previews, `N_max` workers ran from the start and idled on a 1 s poll at about 110 MB each.
 - **Stop.** POSIX: `SIGTERM`/`SIGINT`. Windows has no `SIGTERM`, so the standalone launcher starts the
   supervisor with `--stop-file <BASE_DATA>/workers-<pid>.stop` and creates that file to stop it; the
   supervisor looks for it every half second. The supervisor sets a shared stop event, workers finish their task, and after 25 s the rest are
@@ -244,6 +254,8 @@ one host). Reverse geocoding calls it per provider (Nominatim 1.1 s), and geoloc
 - **Soft limit per worker.** Above `soft_limit` (`0.75 × hard_limit`) the next `checkpoint()` raises
   `WorkerStopping`: the task is requeued without an attempt and the worker exits to be replaced. A task
   without checkpoints finishes first. This covers the inside of long tasks, which `max_rss` never did.
+- **Idle.** A worker idle for `TASK_WORKER_IDLE_EXIT_SECONDS` exits and gives all of its memory back
+  (see *Workers on demand*).
 - **Machine.** When the capacity check sees less than `low_water` available memory (the larger of
   512 MB and 10 % of the limit), it lowers `W` by one per round, down to 1; it raises it back by one per
   round once there is room again.
@@ -263,7 +275,7 @@ one host). Reverse geocoding calls it per provider (Nominatim 1.1 s), and geoloc
 ```
 budget  = 0.6 × available at start (0.8 for Fast), at most 0.8 × total
 fixed   = web 300 MB + the enabled sidecars (SIDECAR_MB) + one face service (FACE_COSTS)
-          (available counts what LibrePhotos' own workers and sidecars hold, so it does not shrink as they run)
+          (available counts what LibrePhotos' own running workers and sidecars hold, so it does not shrink as they run; a worker that stopped, idle or parked, counts nothing)
 N_cpu   = Gentle 1 · Balanced clamp(cores // 2, 1, 4) · Fast clamp(cores - 1, 1, 8)
 N_ram   = floor((budget - fixed) / lane_ram)            lane_ram: 600 MB light, 750 MB heavy (CPU)
 N_vram  = floor((vram_free - 512 MB) / vram_per_lane)   only with a GPU provider

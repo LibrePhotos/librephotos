@@ -130,9 +130,9 @@ def _gpu() -> Gpu | None:
 def held_mb() -> tuple[int, int]:
     sidecars = supervisor.sidecar_rss_mb()
     workers = sum(
-        WorkerProcess.objects.filter(host=supervisor.socket.gethostname()).values_list(
-            "rss_mb", flat=True
-        )
+        WorkerProcess.objects.filter(
+            host=supervisor.socket.gethostname(), active=True
+        ).values_list("rss_mb", flat=True)
     )
     total = sum(sum(sizes.values()) for sizes in sidecars.values())
     return total + workers, len(sidecars.get(FACE, {}))

@@ -8,12 +8,13 @@ from constance.test import override_config
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from api.jobs import parallel
+from api.jobs import parallel, store
 from api.jobs.pool import Pool, PoolSettings
 from api.jobs.queue import enqueue_task
-from api.jobs.worker import EXIT_PARKED, Worker
+from api.jobs.worker import EXIT_IDLE, EXIT_PARKED, Worker
 from api.jobs.worker_settings import WorkerSettings
 from api.models import LongRunningJob, WorkerProcess
+from api.models.task_queue import GEOCODE_QUEUE
 from api.runtime import supervisor
 from api.runtime.capacity import (
     BALANCED,
@@ -182,6 +183,107 @@ class WorkersOutsideTheWidthTest(TestCase):
         self.pool.limits[0] = 6
         self.pool.start_missing()
         self.assertEqual([0, 1, 2, 3, 4, 5], self.started)
+
+
+class WorkersOnDemandTest(TestCase):
+    def setUp(self):
+        self.pool = Pool(PoolSettings(workers=8, sizer=lambda: (4, 1), on_demand=True))
+        self.pool.resize()
+        self.started: list[int] = []
+        starting = patch.object(self.pool, "start_worker", side_effect=self.start)
+        starting.start()
+        self.addCleanup(starting.stop)
+
+    def start(self, slot: int) -> None:
+        self.started.append(slot)
+        self.pool.processes[slot] = gone_process(0)
+
+    def test_an_empty_queue_starts_no_worker(self):
+        self.pool.start_missing()
+
+        self.assertEqual([], self.started)
+
+    def test_queued_tasks_start_one_worker_each_up_to_the_width(self):
+        enqueue_task(print)
+        enqueue_task(print)
+        self.pool.start_missing()
+        self.assertEqual([0, 1], self.started)
+
+        for _ in range(5):
+            enqueue_task(print)
+        self.pool.start_missing()
+        self.assertEqual([0, 1, 2, 3], self.started)
+
+    def test_a_capped_queue_wants_no_more_workers_than_its_cap(self):
+        for _ in range(5):
+            store.add(print, (), {}, store.Placement(queue=GEOCODE_QUEUE))
+
+        self.pool.start_missing()
+
+        self.assertEqual([0], self.started)
+
+    def test_a_warm_worker_stays_without_work(self):
+        self.pool.settings.worker.keep_warm = 1
+
+        self.pool.start_missing()
+
+        self.assertEqual([0], self.started)
+
+    def test_an_idle_worker_is_not_started_again_without_work(self):
+        enqueue_task(print)
+        self.pool.start_missing()
+        from api.models import QueuedTask
+
+        QueuedTask.objects.all().delete()
+        self.pool.processes[0] = gone_process(EXIT_IDLE)
+        self.pool.replace(0, self.pool.processes[0])
+        self.pool.start_missing()
+
+        self.assertEqual([0], self.started)
+        self.assertEqual({}, self.pool.processes)
+        self.assertEqual({}, self.pool.restart_at)
+
+
+class IdleWorkerTest(TestCase):
+    def test_a_worker_without_work_stops_after_its_idle_time(self):
+        settings = WorkerSettings(poll_seconds=0.01, idle_exit_seconds=0.05)
+        worker = Worker(1, Never(), [4, 1], settings)
+        worker._register()
+
+        self.assertEqual(EXIT_IDLE, worker._loop())
+        self.assertFalse(WorkerProcess.objects.get(slot=1).active)
+
+    def test_a_stopped_worker_holds_no_memory_in_the_plan(self):
+        settings = WorkerSettings(poll_seconds=0.01, idle_exit_seconds=0.05)
+        worker = Worker(1, Never(), [4, 1], settings)
+        worker._register()
+        running = Worker(2, Never(), [4, 1], WorkerSettings())
+        running._register()
+        WorkerProcess.objects.update(rss_mb=500)
+        worker._loop()
+
+        with patch.object(parallel.supervisor, "sidecar_rss_mb", return_value={}):
+            self.assertEqual((500, 0), parallel.held_mb())
+
+    def test_a_warm_worker_does_not_stop_when_idle(self):
+        settings = WorkerSettings(idle_exit_seconds=0.01, keep_warm=1)
+        worker = Worker(0, Never(), [4, 1], settings)
+        worker.idle_since -= 60
+
+        self.assertFalse(worker.idle_too_long())
+
+    def test_work_resets_the_idle_time(self):
+        settings = WorkerSettings(idle_exit_seconds=30)
+        worker = Worker(1, Never(), [4, 1], settings)
+        worker.idle_since -= 60
+        self.assertTrue(worker.idle_too_long())
+
+        with patch.object(worker, "run_one", side_effect=[True, False]):
+            worker.stop = Mock(is_set=Mock(side_effect=[False, False, True]))
+            with patch("api.jobs.worker.time.sleep"):
+                worker._loop()
+
+        self.assertFalse(worker.idle_too_long())
 
 
 class FastFirstImportTest(TestCase):

@@ -20,10 +20,10 @@ from django import db
 from django.db.models import F
 
 from api.jobs import legacy_import, scheduler, store
-from api.jobs.worker import EXIT_MEMORY, EXIT_PARKED, EXIT_RECYCLE
+from api.jobs.worker import EXIT_IDLE, EXIT_MEMORY, EXIT_PARKED, EXIT_RECYCLE
 from api.jobs.worker_entry import worker_main
 from api.jobs.worker_settings import WorkerSettings
-from api.models.task_queue import WorkerProcess
+from api.models.task_queue import HEAVY_QUEUE, WorkerProcess
 from librephotos.standalone import standalone_executable
 
 logger = logging.getLogger(__name__)
@@ -32,6 +32,7 @@ STOP_GRACE_SECONDS = 25.0
 QUICK_EXIT_SECONDS = 30.0
 MAX_RESTART_DELAY_SECONDS = 60.0
 PRELOAD_MODULE = "api.jobs.worker_preload"
+STOPPED_ON_THEIR_OWN = (EXIT_PARKED, EXIT_IDLE)
 
 
 @dataclass
@@ -57,6 +58,7 @@ class PoolSettings:
     watchdog: Callable[[], object] | None = None
     scaler: SidecarScaler | None = None
     scale_seconds: float = 5.0
+    on_demand: bool = False
 
 
 @dataclass(frozen=True)
@@ -235,8 +237,19 @@ class Pool:
             self.start_missing()
         db.close_old_connections()
 
+    def wanted(self) -> int:
+        width = int(self.limits[0])
+        if not self.settings.on_demand or len(self.processes) >= width:
+            return width
+        warm = min(width, self.settings.worker.keep_warm)
+        caps = {**store.CAPS, HEAVY_QUEUE: int(self.limits[1])}
+        return max(warm, min(width, store.demand(self.host, caps)))
+
     def start_missing(self) -> None:
+        wanted = self.wanted()
         for slot in range(int(self.limits[0])):
+            if len(self.processes) >= wanted:
+                return
             if slot not in self.processes and slot not in self.restart_at:
                 self.start_worker(slot)
 
@@ -257,9 +270,13 @@ class Pool:
     def replace(self, slot: int, process: BaseProcess) -> None:
         code = process.exitcode
         process.join(0)
-        if code == EXIT_PARKED:
+        if code in STOPPED_ON_THEIR_OWN:
             del self.processes[slot]
-            logger.info("worker %s stopped: outside the parallel workers", slot)
+            logger.info(
+                "worker %s stopped: %s",
+                slot,
+                "idle" if code == EXIT_IDLE else "outside the parallel workers",
+            )
             return
         reason = {
             EXIT_RECYCLE: "recycled",

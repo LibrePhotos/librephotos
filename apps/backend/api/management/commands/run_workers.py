@@ -4,7 +4,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandParser
 
 from api.jobs import parallel
-from api.jobs.pool import Pool, PoolSettings
+from api.jobs.pool import Pool, PoolSettings, forks_workers
 from api.jobs.worker_settings import WorkerSettings
 from api.runtime import capacity
 from api.runtime.sidecar_scaler import ReplicaScaler
@@ -26,7 +26,10 @@ class Command(BaseCommand):
                 worker=WorkerSettings(
                     recycle_rss_mb=settings.TASK_WORKER_RECYCLE_RSS_MB,
                     memory_limit_mb=settings.TASK_WORKER_MEMORY_LIMIT_MB,
+                    idle_exit_seconds=settings.TASK_WORKER_IDLE_EXIT_SECONDS,
+                    keep_warm=0 if forks_workers() else 1,
                 ),
+                on_demand=True,
                 sizer=parallel.Sizer(workers),
                 every_minute=parallel.FastFirstImport(),
                 watchdog=check_services,
