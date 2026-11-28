@@ -17,6 +17,7 @@ import rawpy
 from PIL import EpsImagePlugin, Image, ImageFile, ImageOps
 
 pillow_heif.register_heif_opener()
+pyvips.cache_set_max(0)
 # The Pillow path decodes the whole image into memory, so a crafted JPEG XL or BMP
 # declaring absurd dimensions must be refused from its header, before any allocation:
 # Pillow warns above this many pixels and raises DecompressionBombError above twice

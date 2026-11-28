@@ -15,6 +15,8 @@ Moreover, the utilization of pyvips as a Python interface facilitates seamless i
 
 libvips comes bundled with `pyvips-binary`; what that build cannot decode (HEIC, JPEG XL, BMP, JPEG 2000) is decoded by Pillow with `pillow-heif` and `pillow-jxl-plugin` and handed back to pyvips (`api/thumbnails/decoding.py`).
 
+<Since version="1.7.0" /> libvips' operation cache is off (`pyvips.cache_set_max(0)`) in every process that renders: `api/thumbnails/decoding.py` sets it on import, which every Django process does when it starts, and so does the thumbnail service. The cache keeps up to 100 recent operations with their pixels so that an identical operation can be answered again, but a scan decodes every photo once, so it only held about 100 MB of decoded photos per worker and per thumbnail service until the process ended. Measured on a scan of 159 files with four workers: the container's peak went from 2.26 GB to 1.69 GB and the workers from 891 MB to 308 MB at that moment, and the scan took 97 s instead of 110 s.
+
 The original is decoded once, at the big thumbnail's size; the two smaller thumbnails are resized from that image (`create_static_thumbnails` in `api/thumbnails/render.py`). Thumbnails are WebP at quality 95 and encoder effort 2, which encodes twice as fast as libwebp's default effort 4 at the same file size.
 
 ### LibRaw via rawpy (RAW images)
