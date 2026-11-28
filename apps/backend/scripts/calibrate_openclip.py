@@ -256,7 +256,7 @@ def openclip_embeddings(paths, texts):
     model = OpenCLIP()
     images = model.embed_images_raw([str(p) for p in paths])
     keep = [i for i, e in enumerate(images) if e is not None]
-    texts_emb = np.array([model.embed_text_raw(t) for t in texts])
+    texts_emb = np.array([model.embed_texts_raw([t])[0] for t in texts])
     return (
         model,
         [paths[i] for i in keep],
