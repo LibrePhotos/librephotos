@@ -141,6 +141,9 @@ manage.py run_workers  (supervisor: one per host or container)
 ```
 
 - The supervisor replaces `qcluster`, its sentinel, pusher and monitor.
+- <Since version="1.7.0" /> `run_workers` starts without Django's system checks (`requires_system_checks = ()`):
+  the URL check imported every view and serializer into the supervisor, about 19 MB it never used.
+  `migrate`, which runs before it, still runs them.
 - <Since version="1.7.0" /> On Linux, run from source (the Docker images), workers are started with
   multiprocessing `forkserver`: a fresh interpreter, started by the supervisor before any of its threads
   run, imports `api.jobs.worker_preload` (`django.setup()`, the scan pipeline modules, its database

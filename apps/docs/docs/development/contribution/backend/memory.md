@@ -28,6 +28,9 @@ of in each worker saves its size once per worker; loading it in neither saves it
 - **The web parent loads the URLconf.** `librephotos.web_server.preload()` imports `librephotos.asgi`, then
   `load_urlconf()` imports `librephotos.urls` (every view and serializer) and builds the resolver's reverse
   index before `gc.freeze()`. Up to 1.7.0 previews each forked worker did this on its first request.
+- **`run_workers` skips Django's system checks** (`requires_system_checks = ()`). The URL check imported the
+  whole URLconf into the supervisor, which never serves a request. `migrate`, which the entrypoint runs first,
+  still runs every check.
 
 ## Measuring
 
