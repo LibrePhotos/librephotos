@@ -5,7 +5,7 @@
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Task queue and parallel workers | LibrePhotos</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://docs.librephotos.com/img/social/default.jpg"><meta data-rh="true" name="twitter:image" content="https://docs.librephotos.com/img/social/default.jpg"><meta data-rh="true" property="og:url" content="https://docs.librephotos.com/docs/development/contribution/backend/task-queue"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Task queue and parallel workers | LibrePhotos"><meta data-rh="true" name="description" content="Design of the task queue that replaces django-q2, and of the memory-aware worker count (#3073)."><meta data-rh="true" property="og:description" content="Design of the task queue that replaces django-q2, and of the memory-aware worker count (#3073)."><link data-rh="true" rel="icon" href="/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://docs.librephotos.com/docs/development/contribution/backend/task-queue"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/development/contribution/backend/task-queue" hreflang="en"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/development/contribution/backend/task-queue" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://docs.librephotos.com/docs/development/"},{"@type":"ListItem","position":2,"name":"Contribution","item":"https://docs.librephotos.com/docs/development/contribution/"},{"@type":"ListItem","position":3,"name":"Backend","item":"https://docs.librephotos.com/docs/development/contribution/backend/"},{"@type":"ListItem","position":4,"name":"Task queue and parallel workers","item":"https://docs.librephotos.com/docs/development/contribution/backend/task-queue"}]}</script><link rel="alternate" type="application/rss+xml" href="/blog/rss.xml" title="LibrePhotos RSS Feed">
 <link rel="alternate" type="application/atom+xml" href="/blog/atom.xml" title="LibrePhotos Atom Feed"><link rel="stylesheet" href="/assets/css/styles.748d7b35.css">
-<script src="/assets/js/runtime~main.cba9a455.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.5f672144.js" defer="defer"></script>
 <script src="/assets/js/main.dfcaa571.js" defer="defer"></script>
 </head>
 <body>
@@ -88,6 +88,52 @@ When the database has a migration this code lacks, the worker stops claiming and
 tasks finish under their leases (#2848).</p>
 <p><strong>A task whose function is gone</strong> fails at claim time with &quot;<code>&lt;path&gt;</code> no longer exists, an older release
 queued it&quot;, without retries (#2945).</p>
+<p><strong>A job task retried after a kill takes over its job.</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The first claim of a
+task with a <code>job_id</code> hands it the job&#x27;s unstarted row (<code>claimed_by_task</code>), which makes it the job&#x27;s head.
+The head holds the job until it returns: <code>store.succeed</code> first lets go of it (<code>claimed_by_task = NULL</code>,
+its own commit), then ends the head row. When a head that still holds its job is lost, <code>_lost</code> settles
+the job in the same transaction:</p>
+<ul>
+<li class="">Its worker is gone (<code>requeue_worker</code>, from <code>Pool.replace</code> after the process exited, also after the
+memory watchdog&#x27;s <code>EXIT_MEMORY</code>, or from <code>Pool.shutdown</code> after its kill) and the job left no trace (no
+other task with its <code>job_id</code>, no counted item, <code>CountedJobItem</code>): the row&#x27;s <code>started_at</code> is cleared, so
+the retry&#x27;s <code>LongRunningJob.claim</code> succeeds and the work starts again from the beginning.</li>
+<li class="">It left a trace: the head was killed part way through queuing its pieces (<code>scan_photos</code> queues one
+task per file group, each its own commit) or through counting items itself. Running it again would
+reset the progress and the items counted already would never count again, and leaving it would stop
+the job short of its target, so the job is failed (&quot;... before it had queued all of the job&#x27;s work&quot;).</li>
+<li class="">Its lease expired on a host that cannot see the holder (<code>requeue_expired</code> of another host): the head
+may still be running, so the job is failed (&quot;its worker went away (lease expired)&quot;). The retry gets
+<code>None</code>, its chained step is cancelled, and the stalled head&#x27;s <code>complete()</code>, <code>set_result()</code> and
+<code>update_progress()</code> are refused because the job has ended.</li>
+<li class="">It was the last attempt: the job is failed, since nothing else would end it.</li>
+</ul>
+<p>A takeover starts the job over: the reopen also clears its <code>result</code> and its progress counters, so the
+first attempt&#x27;s counts do not carry into the second.</p>
+<p>A head that returned has let go of its job, so a kill between its return and the end of its row leaves
+the job to its pieces. A kill after its last commit and before it returns counts as cut short: Scan
+Faces queues all its chunks in one <code>enqueue_group</code> transaction, so a kill in that short window fails a
+job whose work was all queued. Up to 1.7.0 every retry got <code>None</code> and returned, its chained step ran, and the job
+stayed running, refusing a new start with <code>job_already_running</code>, until the stuck-job cleanup failed it
+after <code>STUCK_JOB_HOURS</code>.</p>
+<p><strong>A lapsed lease of a worker that still runs its task is renewed.</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> After a
+laptop or VM suspend, or a database outage longer than the lease, the supervisor&#x27;s reaper (every 30 s)
+often runs before the worker&#x27;s renewal (every minute). <code>Pool.requeue_expired</code> hands <code>store.requeue_expired</code>
+a check (<code>Pool.still_runs</code>) that renews the lease instead of requeueing the task when the holder is one of
+the pool&#x27;s live processes and that process&#x27;s <code>WorkerProcess</code> row, which the worker&#x27;s own renewal writes
+every minute under the same lock as its task, still names the task (a restarted process clears the
+name when it registers). A worker that moved on (it could not record the end of a task, logged
+the <code>DatabaseError</code> and claimed the next one) or a new process that got an old one&#x27;s name no longer names
+it. The reaper vouches for a task for at most <code>VOUCH_LIMIT</code> (three leases) without the worker&#x27;s own
+heartbeat moving, so a process that hangs with the interpreter lock held still loses its task. Only a
+holder that is gone, moved on, hung, or runs under another host&#x27;s supervisor loses its task.</p>
+<p><strong>Docker stops the workers without the grace period.</strong> The backend image runs <code>entrypoint.sh</code> under bash
+as PID 1, which clears its traps before it starts uvicorn, so a <code>docker stop</code> never reaches
+<code>run_workers</code> as <code>SIGTERM</code>, and Docker&#x27;s default <code>stop_grace_period</code> of 10 s is shorter than the
+supervisor&#x27;s 25 s anyway. <code>Pool.shutdown</code> then neither kills nor requeues anything: the workers die with
+the container, and their tasks stay <code>running</code> until their leases run out, about 10 minutes after the
+restart. A job head among them is then failed by the expiry rule above, not taken over. A restart
+outside Docker (the standalone build, <code>run_workers</code> by hand) goes through <code>Pool.shutdown</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="processes">Processes<a href="#processes" class="hash-link" aria-label="Direct link to Processes" title="Direct link to Processes" translate="no">​</a></h2>
 <div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">manage.py run_workers  (supervisor: one per host or container)</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">├── scheduler thread     due schedules → tasks, catch_up=False</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">├── reaper thread        expired leases → queued / failed; leases of dead workers at once</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">├── capacity thread      every 30 s: capacity check → width W (shared multiprocessing.Value)</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">└── fork server         Linux: Django and the task modules loaded once (api.jobs.worker_preload)</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">    └── worker 0 .. N_max-1  forked from it; worker i claims only while i &lt; W</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">          └── lease thread, memory watchdog thread</span><br></div></code></pre></div></div>
 <ul>
@@ -141,7 +187,9 @@ and with a libc that has no <code>malloc_trim</code> (musl).</li>
 <li class=""><strong>Stop.</strong> POSIX: <code>SIGTERM</code>/<code>SIGINT</code>. Windows has no <code>SIGTERM</code>, so the standalone launcher starts the
 supervisor with <code>--stop-file &lt;BASE_DATA&gt;/workers-&lt;pid&gt;.stop</code> and creates that file to stop it; the
 supervisor looks for it every half second. The supervisor sets a shared stop event, workers finish their task, and after 25 s the rest are
-killed and their tasks requeued. Processes are always stopped by PID tree, never by a command-line
+killed and their tasks requeued. <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> A worker that exited during those 25 s
+(over its memory limit, a crash) has its task requeued as well; one that outlives its kill keeps its
+task under its lease rather than having its job taken over. Processes are always stopped by PID tree, never by a command-line
 filter.</li>
 <li class=""><strong>Graceful in the task.</strong> <code>api.jobs.worker_runtime.checkpoint()</code> raises <code>WorkerStopping</code> (a
 <code>BaseException</code>, so a task&#x27;s <code>except Exception</code> does not swallow it) when the worker must stop or
@@ -201,8 +249,10 @@ one host). Reverse geocoding calls it per provider (Nominatim 1.1 s), and geoloc
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="memory">Memory<a href="#memory" class="hash-link" aria-label="Direct link to Memory" title="Direct link to Memory" translate="no">​</a></h2>
 <ul>
 <li class=""><strong>Hard limit per worker.</strong> The watchdog thread reads the worker&#x27;s RSS every 2 s; above
-<code>hard_limit</code> it requeues the task (an attempt counts) and exits at once. The supervisor starts a new
-worker and records <code>recycled_for</code> (shown in the admin).</li>
+<code>hard_limit</code> it exits at once (<code>EXIT_MEMORY</code>). <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The supervisor requeues its
+task (an attempt counts) once the process is gone, then starts a new worker and records <code>recycled_for</code>
+(shown in the admin). Up to 1.7.0 the watchdog requeued the task itself while the worker&#x27;s main thread
+could still commit.</li>
 <li class=""><strong>Soft limit per worker.</strong> Above <code>soft_limit</code> (<code>0.75 × hard_limit</code>) the next <code>checkpoint()</code> raises
 <code>WorkerStopping</code>: the task is requeued without an attempt and the worker exits to be replaced. A task
 without checkpoints finishes first. This covers the inside of long tasks, which <code>max_rss</code> never did.</li>
