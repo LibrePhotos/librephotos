@@ -34,8 +34,18 @@ in-app "What's new" card. Format, front matter and release steps: `.github/relea
 $ node scripts/build-releases.mjs           # regenerate src/data/releases.json, commit it
 $ node scripts/check-release-posts.mjs      # front matter, em dashes, required blocks (CI runs it)
 $ node scripts/release-body.mjs 1.3.0       # print the GitHub release body
+$ node scripts/social-cards.mjs             # render the link preview of new posts (needs Chrome or Edge)
 $ node --test "scripts/**/*.test.mjs"       # tests of the scripts
 ```
+
+Link previews: a link to a release post in Discord, Reddit, Mastodon or a chat app shows
+`static/img/social/<slug>.jpg` and the post's `summary`; every other page shows
+`static/img/social/default.jpg` (`src/theme/BlogPostPage/Metadata`). `scripts/social-cards.mjs` renders
+each card from the post's front matter: the version, the first three `highlights` titles (or the parts of
+the title after the version) and the dark copy of the post's first screenshot (else `timeline`). It renders
+only missing cards; pass a version (`node scripts/social-cards.mjs 1.7.0`) after changing a post, or
+`--all` after changing the design in `scripts/lib/social-cards.mjs`. Set `CHROME_PATH` if the browser is
+not found. `check-release-posts.mjs` fails when a post has no card.
 
 ### Marking features that are not released yet
 

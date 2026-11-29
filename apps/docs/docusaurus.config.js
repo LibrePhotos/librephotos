@@ -96,7 +96,7 @@ const config = {
   themeConfig:
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
-      image: "img/logo-round.png",
+      image: "img/social/default.jpg",
       colorMode: { respectPrefersColorScheme: true },
       navbar: {
         title: "LibrePhotos",
