@@ -131,6 +131,7 @@ async function renderLayout() {
 describe("protected layout", () => {
   it("paints the app shell first for a signed-in user, never a loader", async () => {
     setAuthCookie("access", "token");
+    setAuthCookie("refresh", "token");
     await renderLayout();
 
     expect(stubs.painted[0]).toBe("shell");

@@ -1,4 +1,15 @@
 import { useAuthStore } from "@/stores/auth";
+import { endSession, startSession, suspendSession } from "@/features/auth/session";
+
+jest.mock("@/features/auth/session", () => {
+  const actual: typeof import("@/features/auth/session") = jest.requireActual("@/features/auth/session");
+  return {
+    userIdOf: actual.userIdOf,
+    startSession: jest.fn(async () => undefined),
+    endSession: jest.fn(async () => undefined),
+    suspendSession: jest.fn(async () => undefined),
+  };
+});
 
 /** An unsigned access token whose payload is `claims`, base64url without padding (as JWTs are). */
 function token(claims: object): string {
@@ -48,5 +59,48 @@ describe("auth store: user id from the access token", () => {
       expect(access.split(".")[1].length % 4).not.toBe(0); // the payload needs padding
       expect(await userIdAfterLogin(access)).toBe(7);
     });
+  });
+});
+
+describe("auth store: the local data follows the session", () => {
+  beforeEach(() => jest.clearAllMocks());
+  afterEach(() => {
+    useAuthStore.setState({ status: "unknown", userId: null });
+  });
+
+  it("signs in only once the local data belongs to the new account", async () => {
+    let statusDuringReset: string | null = null;
+    jest.mocked(startSession).mockImplementationOnce(async () => {
+      statusDuringReset = useAuthStore.getState().status;
+    });
+
+    await useAuthStore.getState().onLoggedIn(token({ user_id: 7 }), "refresh");
+
+    expect(startSession).toHaveBeenCalledTimes(1);
+    expect(statusDuringReset).toBe("unknown");
+    expect(useAuthStore.getState()).toMatchObject({ status: "authenticated", userId: 7 });
+  });
+
+  it("logs out only once the local data is wiped", async () => {
+    useAuthStore.setState({ status: "authenticated", userId: 7 });
+    let statusDuringWipe: string | null = null;
+    jest.mocked(endSession).mockImplementationOnce(async () => {
+      statusDuringWipe = useAuthStore.getState().status;
+    });
+
+    await useAuthStore.getState().logOut();
+
+    expect(statusDuringWipe).toBe("authenticated");
+    expect(useAuthStore.getState()).toMatchObject({ status: "unauthenticated", userId: null });
+  });
+
+  it("stops syncing, and keeps the data, when the server ends the session", () => {
+    useAuthStore.setState({ status: "authenticated", userId: 7 });
+
+    useAuthStore.getState().onLoggedOut();
+
+    expect(suspendSession).toHaveBeenCalledTimes(1);
+    expect(endSession).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().status).toBe("unauthenticated");
   });
 });

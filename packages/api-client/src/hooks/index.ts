@@ -64,7 +64,7 @@ export function useLoginMutation(options?: { onSuccess?: () => void }) {
 
 export function useLogoutMutation(options?: {
   getRefreshToken: () => Promise<string | null> | string | null;
-  onSuccess?: () => void;
+  onSuccess?: () => void | Promise<void>;
 }) {
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -73,9 +73,9 @@ export function useLogoutMutation(options?: {
       const refresh = options ? await options.getRefreshToken() : null;
       if (refresh) await endpoints.logout(client, refresh);
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       queryClient.clear();
-      options?.onSuccess?.();
+      await options?.onSuccess?.();
     },
   });
 }

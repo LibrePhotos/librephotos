@@ -106,6 +106,17 @@ export function cancelSync(): void {
   controller?.abort();
 }
 
+export async function stopSync(): Promise<void> {
+  while (inFlight) {
+    const running = inFlight;
+    controller?.abort();
+    await running.then(
+      () => undefined,
+      () => undefined
+    );
+  }
+}
+
 /**
  * Enqueue a full sync and drain the queue. Single-flight: concurrent callers
  * share the one in-flight drain (the jobs themselves are deduped by key, so an

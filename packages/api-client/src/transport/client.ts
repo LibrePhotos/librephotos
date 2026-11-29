@@ -125,6 +125,31 @@ function isBinary(value: unknown): value is Blob | ArrayBuffer | ArrayBufferView
   );
 }
 
+const REFRESH_ENDPOINT = "/auth/token/refresh/";
+
+const REFUSED_REFRESH = new Set([400, 401]);
+
+type Refreshed =
+  | { kind: "token"; access: string }
+  | { kind: "signedOut" }
+  | { kind: "superseded" }
+  | { kind: "unavailable"; status?: number; error?: unknown };
+
+const NO_TOKEN = "the token refresh answered without a token";
+
+function refreshUnavailable(endpoint: string, refreshed: { status?: number; error?: unknown }): Error {
+  const { status } = refreshed;
+  if (status !== undefined) {
+    const retryable = status === 429 || status >= 500 ? status : 503;
+    return new ApiError(retryable, endpoint, `API error: token refresh answered ${status}`);
+  }
+  return refreshed.error instanceof Error ? refreshed.error : new Error(NO_TOKEN);
+}
+
+function sessionChanged(endpoint: string): ApiError {
+  return new ApiError(401, endpoint, "API error: the session changed while the token was refreshed");
+}
+
 /**
  * Build the injectable, React-free fetch transport with a single-flight refresh
  * interceptor. Adapted from apps/frontend `api_client/api.ts` and the original
@@ -148,34 +173,40 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     return `${base.replace(/\/+$/, "")}/api`;
   };
 
-  let refreshInFlight: Promise<string | null> | null = null;
+  let refreshInFlight: Promise<Refreshed> | null = null;
 
-  const refreshToken = async (): Promise<string | null> => {
+  const askForAccess = async (refresh: string): Promise<Refreshed> => {
+    let res: Response;
+    let data: unknown;
+    try {
+      res = await doFetch(`${resolveRoot()}${REFRESH_ENDPOINT}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh }),
+        ...(config.useCredentials ? { credentials: "include" } : {}),
+      });
+      if (REFUSED_REFRESH.has(res.status)) return { kind: "signedOut" };
+      if (!res.ok) return { kind: "unavailable", status: res.status };
+      data = await res.json();
+    } catch (error) {
+      return { kind: "unavailable", error };
+    }
+    const access = typeof data === "object" && data !== null && "access" in data ? data.access : undefined;
+    return typeof access === "string" ? { kind: "token", access } : { kind: "unavailable", error: new Error(NO_TOKEN) };
+  };
+
+  const refreshToken = async (): Promise<Refreshed> => {
     if (refreshInFlight) return refreshInFlight;
 
-    refreshInFlight = (async () => {
-      const refresh = await tokens.getRefreshToken();
-      if (!refresh) return null;
-      try {
-        const res = await doFetch(`${resolveRoot()}/auth/token/refresh/`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ refresh }),
-          ...(config.useCredentials ? { credentials: "include" } : {}),
-        });
-        if (res.ok) {
-          const data: unknown = await res.json();
-          const access = typeof data === "object" && data !== null && "access" in data ? data.access : undefined;
-          // A refresh answer without a token string counts as no new token.
-          if (typeof access === "string") {
-            await tokens.setAccessToken(access);
-            return access;
-          }
-        }
-      } catch {
-        // Network / parse failure — treated as "no new token".
-      }
-      return null;
+    refreshInFlight = (async (): Promise<Refreshed> => {
+      const sent = await tokens.getRefreshToken();
+      if (!sent) return { kind: "signedOut" };
+      const answer = await askForAccess(sent);
+      if (answer.kind !== "token") return answer;
+      const stored = await tokens.getRefreshToken();
+      if (stored !== sent) return stored ? { kind: "superseded" } : { kind: "signedOut" };
+      await tokens.setAccessToken(answer.access);
+      return answer;
     })();
 
     try {
@@ -187,21 +218,29 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
 
   const authHeader = async (endpoint: string): Promise<string | null> => {
     // Never attach (or refresh) a token on the refresh endpoint itself.
-    if (endpoint.includes("/auth/token/refresh/")) return null;
+    if (endpoint.includes(REFRESH_ENDPOINT)) return null;
     const access = await tokens.getAccessToken();
     if (!access) return null;
     const exp = decodeJwtExp(access);
     if (exp !== null && isExpiryClose(exp)) {
       const refreshed = await refreshToken();
-      return refreshed ?? access;
+      if (refreshed.kind === "token") return refreshed.access;
+      if (refreshed.kind === "superseded") throw sessionChanged(endpoint);
+      return await tokens.getAccessToken();
     }
     return access;
+  };
+
+  const ownedByAnotherSession = async (session: string | null): Promise<boolean> => {
+    const stored = await tokens.getRefreshToken();
+    return stored !== null && stored !== session;
   };
 
   const request = async <T>(endpoint: string, requestOptions: RequestOptions = {}): Promise<T> => {
     const { responseType = "auto", ...options } = requestOptions;
     const headers = new Headers(options.headers ?? {});
 
+    const session = await tokens.getRefreshToken();
     const token = await authHeader(endpoint);
     if (token) headers.set("Authorization", `Bearer ${token}`);
 
@@ -229,10 +268,11 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     let response = await doFetch(`${resolveRoot()}${endpoint}`, init);
 
     // Reactive refresh + single retry on 401.
-    if (response.status === 401 && !endpoint.includes("/auth/token/")) {
-      const newToken = await refreshToken();
-      if (newToken) {
-        headers.set("Authorization", `Bearer ${newToken}`);
+    if (response.status === 401 && !endpoint.includes("/auth/token/") && !(await ownedByAnotherSession(session))) {
+      const refreshed = await refreshToken();
+      if (refreshed.kind === "unavailable") throw refreshUnavailable(endpoint, refreshed);
+      if (refreshed.kind === "token") {
+        headers.set("Authorization", `Bearer ${refreshed.access}`);
         response = await doFetch(`${resolveRoot()}${endpoint}`, { ...init, headers });
       }
     }
@@ -245,7 +285,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         parsedBody = undefined;
       }
       if (response.status === 500) config.onServerError?.(endpoint, response.clone());
-      if (response.status === 401) {
+      if (response.status === 401 && !(await ownedByAnotherSession(session))) {
         if (config.onUnauthorized) {
           await config.onUnauthorized(endpoint, response.clone());
         } else if (!endpoint.includes("/auth/token/obtain/")) {

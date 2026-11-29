@@ -69,6 +69,14 @@ Your login is stored securely on the device. After the first sign-in the app
 begins downloading a copy of your library in the background (see
 [Offline mode](#offline-mode)).
 
+<Since version="1.8.0" /> **Log out** removes that copy from the phone, together
+with edits made offline that were not sent yet, the backup queue and the cached
+thumbnails. Signing in to another account or another server starts from an empty
+copy, with backup off until you turn it on for that account. When the server
+ends your session (after 7 days, or when the refresh token was revoked), the copy
+stays for your next sign-in. A server that is restarting or out of reach no
+longer signs you out.
+
 ## Offline mode
 
 After the first sync, the app keeps a **local mirror** of your library —

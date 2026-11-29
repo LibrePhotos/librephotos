@@ -7,6 +7,7 @@ import { isScrolling } from "@/sync/activity";
 import { useTheme } from "@/theme";
 import { prefetchTimeline } from "@/features/timeline/useMirrorTimeline";
 import { useTimelineFilterStore } from "@/features/timeline/timelineFilter";
+import { resumeStoredSession } from "@/features/auth/session";
 import { openDb } from "./client";
 import { createLiveQueryClient, DbProvider, type DbChangeSubscribe } from "./provider";
 
@@ -30,6 +31,7 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
       await runMigrations(executor, {
         onWipe: (err) => console.warn("[db] migration failed, wiping and rebuilding the mirror", err),
       });
+      await resumeStoredSession(db);
       const queries = createLiveQueryClient();
       const warm = prefetchTimeline(queries, db, useTimelineFilterStore.getState().filter);
       await Promise.race([warm, new Promise((resolve) => setTimeout(resolve, WARM_UP_BUDGET_MS))]);

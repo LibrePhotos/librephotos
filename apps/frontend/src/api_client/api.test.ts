@@ -3,6 +3,7 @@
  * is safe to show a user, so it must stay null whenever the backend did not
  * actually send a readable message. See issue #492.
  */
+import { endpoints } from "@librephotos/api-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defined } from "../util/defined.test-utils";
 import { apiClient, ApiError } from "./api";
@@ -326,6 +327,68 @@ describe("apiClient token refresh", () => {
     });
 
     expect(calls.filter(call => call.url.endsWith("/auth/token/refresh/"))).toHaveLength(0);
+  });
+});
+
+describe("apiClient refresh across a logout", () => {
+  beforeEach(() => {
+    window.history.pushState({}, "", "/settings");
+    clearCookies();
+    pageLoads.length = 0;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    clearCookies();
+  });
+
+  it("never writes the access cookie back or resends a request once the logout cleared the cookies", async () => {
+    const { apiClient: client } = await freshClient();
+    const { clearAuthCookies, getAuthCookie, hasLiveSession } = await import("./authCookies");
+    const { redirectToLogin } = await import("./session");
+    setCookie("access", fakeJwt(300));
+    setCookie("refresh", "refresh-before-logout");
+    let answerRefresh: (response: Response) => void = () => undefined;
+    let favorites = 0;
+    const calls = stubFetch([
+      [endsWith("/auth/token/refresh/"), () => new Promise<Response>(resolve => (answerRefresh = resolve))],
+      [endsWith("/auth/token/blacklist/"), () => json({})],
+      [
+        endsWith("/photosedit/favorite/"),
+        () => {
+          favorites += 1;
+          return favorites === 1 ? json({ detail: "expired" }, 401) : json({ ok: true });
+        },
+      ],
+    ]);
+
+    const favorite = client.post("/photosedit/favorite/", { image_hashes: ["x"], favorite: true });
+    await later(undefined);
+    await endpoints.logout(client, getAuthCookie("refresh"));
+    clearAuthCookies();
+    redirectToLogin();
+    answerRefresh(json({ access: fakeJwt(600) }));
+
+    await expect(favorite).rejects.toMatchObject({ status: 401 });
+    expect(getAuthCookie("access")).toBeUndefined();
+    expect(hasLiveSession()).toBe(false);
+    expect(calls.filter(call => call.url.endsWith("/photosedit/favorite/"))).toHaveLength(1);
+    expect(pageLoads).toEqual(["/login"]);
+  });
+
+  it("keeps the session when the refresh cannot reach the server", async () => {
+    const { apiClient: client } = await freshClient();
+    setCookie("access", fakeJwt(300));
+    setCookie("refresh", "refresh-token");
+    stubFetch([
+      [endsWith("/auth/token/refresh/"), () => json({}, 502)],
+      [url => url.includes("/photos/"), () => json({ detail: "expired" }, 401)],
+    ]);
+
+    await expect(client.get("/photos/1/")).rejects.toMatchObject({ status: 502 });
+
+    expect(document.cookie).toContain("refresh=refresh-token");
+    expect(pageLoads).toEqual([]);
   });
 });
 

@@ -1,0 +1,185 @@
+import { sql } from "drizzle-orm";
+import type { SyncPhotosResponse } from "@librephotos/api-client";
+import { createTestDb, insertLocalAlbum, insertLocalAsset, type TestDb } from "@librephotos/local-db/testing";
+import { enqueueBackups, localDataAccount, markDone, setBackupConfig, setMetaNumber, META_FAVORITE_MIN_RATING } from "@librephotos/local-db";
+import { favoritePhotos } from "@/mutations/actions";
+import { runHashPass } from "../device/hasher";
+import { FakeHasher } from "../device/__tests__/fake-media";
+import type { SyncPullParams } from "../remote/source";
+import { cancelSync, isSyncing, needsInitialSeed, syncAll } from "../orchestrator";
+import {
+  accountKey,
+  activeAccount,
+  enterAccount,
+  enterStoredAccount,
+  leaveAccount,
+  pauseAccount,
+  type Account,
+} from "../account";
+import { FakeSource, emptyStore, photoItem } from "./fake-source";
+
+const A: Account = { serverUrl: "https://a.example", userId: 1 };
+const B: Account = { serverUrl: "https://b.example", userId: 2 };
+const sameUserOtherServer: Account = { serverUrl: "https://b.example", userId: 1 };
+
+class HeldPhotos extends FakeSource {
+  private release: () => void = () => undefined;
+  readonly fetched: Promise<void>;
+  private markFetched: () => void = () => undefined;
+
+  constructor(...args: ConstructorParameters<typeof FakeSource>) {
+    super(...args);
+    this.fetched = new Promise((resolve) => (this.markFetched = resolve));
+  }
+
+  override async photos(p: SyncPullParams): Promise<SyncPhotosResponse> {
+    this.markFetched();
+    await new Promise<void>((resolve) => (this.release = resolve));
+    return await super.photos(p);
+  }
+
+  answer(): void {
+    this.release();
+  }
+}
+
+async function count(t: TestDb, table: string): Promise<number> {
+  const row = await t.db.get<{ n: number }>(sql.raw(`SELECT COUNT(*) AS n FROM ${table}`));
+  return row.n;
+}
+
+function storeOf(...ids: string[]) {
+  const store = emptyStore();
+  store.photo = ids.map((id, i) => photoItem(id, { image_hash: `hash-${id}`, last_modified: 1000 + i }));
+  return store;
+}
+
+describe("account change on one phone", () => {
+  let t: TestDb;
+  beforeEach(async () => {
+    t = createTestDb();
+    await setMetaNumber(t.db, META_FAVORITE_MIN_RATING, 4);
+  });
+  afterEach(async () => {
+    await pauseAccount();
+    t.close();
+  });
+
+  it("never applies a page fetched before the drain was cancelled", async () => {
+    const source = new HeldPhotos(storeOf("a1"));
+    const drain = syncAll(t.db, source, { skipIntegrity: true }).catch(() => undefined);
+    await source.fetched;
+
+    cancelSync();
+    source.answer();
+    await drain;
+
+    expect(await count(t, "remote_photo")).toBe(0);
+  });
+
+  it("logout waits for the drain, then wipes the mirror, outbox and upload queue", async () => {
+    await enterAccount(t.db, A);
+    const source = new HeldPhotos(storeOf("a1"));
+    const drain = syncAll(t.db, source, { skipIntegrity: true }).catch(() => undefined);
+    await source.fetched;
+    await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
+
+    const logout = leaveAccount(t.db);
+    expect(activeAccount()).toBeNull();
+    source.answer();
+    await logout;
+    await drain;
+
+    expect(isSyncing()).toBe(false);
+    for (const table of ["remote_photo", "outbox", "upload_queue", "sync_state", "job_queue"]) {
+      expect(await count(t, table)).toBe(0);
+    }
+    expect(await localDataAccount(t.db)).toBeNull();
+  });
+
+  it("holds the next login until the wipe is done", async () => {
+    await enterAccount(t.db, A);
+    await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
+    const seen: number[] = [];
+
+    const logout = leaveAccount(t.db);
+    const login = enterAccount(t.db, B, {
+      beforeActive: async () => {
+        seen.push(await count(t, "outbox"));
+      },
+    });
+    await Promise.all([logout, login]);
+
+    expect(seen).toEqual([0]);
+    expect(activeAccount()).toEqual(B);
+    expect(await localDataAccount(t.db)).toBe(accountKey(B));
+  });
+
+  it("resets for another user or another server after a session that only expired, and seeds from zero", async () => {
+    await enterAccount(t.db, A);
+    await syncAll(t.db, new FakeSource(storeOf("a1", "a2")), { skipIntegrity: true });
+    await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
+    await pauseAccount();
+
+    await enterAccount(t.db, sameUserOtherServer);
+
+    expect(await count(t, "remote_photo")).toBe(0);
+    expect(await count(t, "outbox")).toBe(0);
+    expect(await needsInitialSeed(t.db)).toBe(true);
+
+    await pauseAccount();
+    await enterAccount(t.db, B);
+    await syncAll(t.db, new FakeSource(storeOf("b-old")), { skipIntegrity: true });
+    const ids = await t.db.all<{ id: string }>(sql`SELECT id FROM remote_photo ORDER BY id`);
+    expect(ids.map((r) => r.id)).toEqual(["b-old"]);
+  });
+
+  it("keeps the data of the same account when its session comes back", async () => {
+    await enterAccount(t.db, A);
+    await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
+    await pauseAccount();
+
+    await enterStoredAccount(t.db, async () => ({ ...A }));
+
+    expect(await count(t, "outbox")).toBe(1);
+    expect(activeAccount()).toEqual(A);
+  });
+
+  it("stays signed out when nothing is stored", async () => {
+    await enterStoredAccount(t.db, async () => null);
+    expect(activeAccount()).toBeNull();
+  });
+
+  it("backs the device up to the new account after the switch", async () => {
+    await enterAccount(t.db, A);
+    await setBackupConfig(t.db, { enabled: true });
+    await insertLocalAsset(t.db, { id: "dev1" });
+    await insertLocalAlbum(t.db, { id: "__library__", backupSelection: 1, assetIds: ["dev1"] });
+    const hasher = new FakeHasher();
+    hasher.map.set("dev1", "m1");
+    await runHashPass(t.db, hasher, { userId: A.userId, now: 1, yield: async () => undefined });
+    expect(await enqueueBackups(t.db, 1)).toBe(1);
+    await markDone(t.db, "dev1", "pA");
+
+    await leaveAccount(t.db);
+    await enterAccount(t.db, B);
+    await setBackupConfig(t.db, { enabled: true });
+    await insertLocalAsset(t.db, { id: "dev1" });
+    await insertLocalAlbum(t.db, { id: "__library__", backupSelection: 1, assetIds: ["dev1"] });
+    const hashed = await runHashPass(t.db, hasher, { userId: B.userId, now: 2, yield: async () => undefined });
+
+    expect(hashed.hashed).toBe(1);
+    expect(await enqueueBackups(t.db, 2)).toBe(1);
+    const row = await t.db.get<{ hash: string }>(sql`SELECT hash FROM local_asset WHERE id = 'dev1'`);
+    expect(row.hash).toBe(`m1${B.userId}`);
+  });
+
+  it("forgets the thumbnail files with the rows", async () => {
+    const forgotten: string[] = [];
+    await enterAccount(t.db, A, { forgetFiles: async () => void forgotten.push("enter A") });
+    await enterAccount(t.db, A, { forgetFiles: async () => void forgotten.push("enter A again") });
+    await leaveAccount(t.db, { forgetFiles: async () => void forgotten.push("leave") });
+
+    expect(forgotten).toEqual(["enter A", "leave"]);
+  });
+});

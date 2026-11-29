@@ -1,4 +1,4 @@
-import { decodeJwtClaims } from "@librephotos/api-client";
+import { decodeJwtClaims, decodeJwtExp } from "@librephotos/api-client";
 import { fromUnixSeconds } from "../util/dateUtils";
 import { isCookiePath, readCookie, removeCookie, writeCookie } from "./documentCookie";
 
@@ -64,6 +64,13 @@ function visibleCookieFolders() {
 /** A JWT cookie's value, or undefined when it is not set. */
 export function getAuthCookie(name: "access" | "refresh"): string | undefined {
   return readCookie(name);
+}
+
+export function hasLiveSession(now: number = Date.now()): boolean {
+  const refresh = getAuthCookie("refresh");
+  if (!refresh) return false;
+  const exp = decodeJwtExp(refresh);
+  return exp === null || exp * 1000 > now;
 }
 
 /**

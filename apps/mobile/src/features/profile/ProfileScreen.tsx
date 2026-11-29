@@ -26,7 +26,7 @@ export function ProfileScreen() {
   const theme = useTheme();
   const router = useRouter();
   const userId = useAuthStore((s) => s.userId);
-  const onLoggedOut = useAuthStore((s) => s.onLoggedOut);
+  const logOut = useAuthStore((s) => s.logOut);
   const serverUrl = useSettingsStore((s) => s.serverUrl);
   const user = useUserSelfDetailsQuery(userId ?? undefined);
   const { data: pending } = useReactiveQuery(["outbox-pending"], (db) => pendingOutboxCount(db), 0, { tables: ["outbox"] });
@@ -36,9 +36,7 @@ export function ProfileScreen() {
 
   const logout = useLogoutMutation({
     getRefreshToken: () => tokenStorage.getRefreshToken(),
-    onSuccess: () => {
-      void Promise.resolve(tokenStorage.clearTokens()).then(onLoggedOut);
-    },
+    onSuccess: logOut,
   });
 
   const name = user.data
@@ -101,6 +99,7 @@ export function ProfileScreen() {
 
         <Pressable
           testID="logout-button"
+          disabled={logout.isPending}
           onPress={() => logout.mutate()}
           style={{ backgroundColor: theme.card, borderRadius: 14, paddingVertical: 14, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8 }}
         >

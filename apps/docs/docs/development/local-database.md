@@ -221,6 +221,14 @@ Grid tiles find their offline thumbnail through one loader (`apps/mobile/src/com
 - `DatabaseGate.tsx`: open, migrate, warm up, and bridge the change listener to the hub. The listener forwards each event's table name, so the hub can skip queries that do not read it.
 - `provider.tsx`: `DbProvider` and `useReactiveQuery`.
 
+<Since version="1.8.0" /> The local data belongs to one account, the pair of server address and user id recorded in `app_meta` (`localDataAccount`). `apps/mobile/src/sync/account.ts` keeps it that way, one step at a time:
+
+- Logging out (`leaveAccount`) refuses new sync runs at once, cancels the running drain and waits for it (`stopSync`), clears the tokens, then wipes every table (`wipeLocalData`) and deletes the thumbnail files. The mirror, the outbox, the upload queue and the `local_asset` hashes, which carry the user id, all go.
+- Signing in (`enterAccount`) waits for that, then wipes again when the data belongs to another server or user, records the new account in the same batch, and only then stores the tokens; the login screen flips to the app after it. The device is then scanned and hashed again for the new account, so its photos can be backed up there; backup starts off for every account.
+- A session the server ended (its refresh token was refused) only stops syncing (`pauseAccount`) and keeps the data for the same account's next sign-in.
+- On start, `DatabaseGate` and the background task adopt the account in secure storage the same way (`enterStoredAccount`), and every sync run uses the account active when it started: `runSync` refuses to run without one, and uploads and thumbnail downloads only ever get that account's access token, sent to its server.
+- `pullEntityStep` checks the abort signal again before it applies a page, so a page fetched before a cancel is dropped.
+
 The mobile lint rules keep it that way: only `client.ts`, `DatabaseGate.tsx` and the key-value preferences store (its own file) may import `expo-sqlite`, and nothing imports `drizzle-orm/expo-sqlite` or `better-sqlite3`. The app's jest `node` project runs the sync and mutation tests on the package's test database; the database's own tests live in the package.
 
 ### Desktop

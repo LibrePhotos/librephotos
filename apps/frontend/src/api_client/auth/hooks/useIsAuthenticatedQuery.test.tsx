@@ -10,6 +10,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { clearAuthCookies, setAuthCookie } from "../../authCookies";
 import { useIsAuthenticatedQuery } from "./useIsAuthenticatedQuery";
 
+function jwtExpiringAt(exp: number): string {
+  return `e30.${btoa(JSON.stringify({ exp })).replace(/=+$/, "")}.sig`;
+}
+
 type Snapshot = { data: boolean | undefined; isLoading: boolean };
 
 let root: Root | undefined;
@@ -50,10 +54,24 @@ afterEach(() => {
 });
 
 describe("useIsAuthenticatedQuery", () => {
-  it("knows on the first render that a user with an access cookie is signed in", async () => {
+  it("knows on the first render that a user with a session is signed in", async () => {
     setAuthCookie("access", "token");
+    setAuthCookie("refresh", "token");
     await mount();
     expect(renders[0]).toEqual({ data: true, isLoading: false });
+  });
+
+  it("does not count an access cookie without a refresh token as a session", async () => {
+    setAuthCookie("access", "written-back-after-logout");
+    await mount();
+    expect(renders[0]).toEqual({ data: false, isLoading: false });
+  });
+
+  it("does not count a refresh token that has expired as a session", async () => {
+    setAuthCookie("access", "token");
+    setAuthCookie("refresh", jwtExpiringAt(Math.floor(Date.now() / 1000) - 60));
+    await mount();
+    expect(renders[0]).toEqual({ data: false, isLoading: false });
   });
 
   it("knows on the first render that a user without one is not", async () => {

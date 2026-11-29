@@ -263,6 +263,15 @@ Everything below is relative to
   a gesture never re-renders per frame. The photo editor's canvas (`editor/canvas/useStageGestures.ts`)
   uses the same hook.
 
+### Token refresh and the end of a session {#session-end}
+
+<Since version="1.8.0" /> The shared transport (`packages/api-client/src/transport/client.ts`) refreshes a token for the session that sent the request, and only for it. The web, the mobile app and the desktop app all use it, each with its own token supplier (cookies, expo-secure-store, the desktop's session with its Rust mirror and keychain).
+
+- A request remembers the refresh token stored when it was sent. When its 401 arrives after another session's refresh token was stored (a sign-out followed by a sign-in), it is neither refreshed nor retried, and it signs nobody out: it rejects with an `ApiError` 401.
+- A refresh stores its new access token, and retries the requests waiting for it, only if the stored refresh token is still the one it sent. After a logout (nothing stored) the requests fail as signed out; after a sign-in as someone else (another token stored) they fail without touching that session. A refresh that answers after the logout can no longer write the access cookie back, and a queued request is never sent with it.
+- Only the refresh endpoint's own 400 or 401 ends the session (`clearTokens` and `onAuthError`, or the platform's `onUnauthorized`). A network error, a 5xx, the 429 throttle or an answer without a token keeps the tokens, and the request rejects with a retryable error: the network error itself, or an `ApiError` with the refresh's status (a 5xx or 429; any other status is reported as 503). The web shows its "server unreachable" screen for those, and the mobile outbox retries them instead of dropping the edit.
+- On the web, "signed in" means a `refresh` cookie whose token has not expired (`hasLiveSession` in `api_client/authCookies.ts`), so an `access` cookie alone never sends the login page back into the app.
+
 ### The API client outside the browser {#native-transports}
 
 <Since version="1.7.0" /> `packages/api-client` has three entry points: `@librephotos/api-client` (everything, for the web and mobile apps), `@librephotos/api-client/core` (`src/core.ts`: the schemas, the transport, `endpoints`, the media URL helpers and `ResponseParseError`, without the TanStack Query hooks and the polling helpers, so it needs only zod), and the narrower `schemas`, `transport` and `hooks`. The [desktop app](../../desktop.md) imports `core`, through a Vite alias like the web app, and `node scripts/check-shared-deps.mjs` checks its zod (and React or React Query, if it ever declares them) against the package's peer ranges along with the web and mobile apps'.

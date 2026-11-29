@@ -1,7 +1,8 @@
 import { create } from "zustand";
-import { decodeJwtExp, userIdFromAccessToken } from "@librephotos/api-client";
+import { decodeJwtExp } from "@librephotos/api-client";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { useSettingsStore } from "@/stores/settings";
+import { endSession, startSession, suspendSession, userIdOf } from "@/features/auth/session";
 
 export type AuthStatus = "unknown" | "authenticated" | "unauthenticated";
 
@@ -17,6 +18,7 @@ type AuthState = {
   bootstrap: () => Promise<void>;
   onLoggedIn: (access: string, refresh: string) => Promise<void>;
   onLoggedOut: () => void;
+  logOut: () => Promise<void>;
 };
 
 export const useAuthStore = create<AuthState>(set => ({
@@ -34,18 +36,24 @@ export const useAuthStore = create<AuthState>(set => ({
     // Tokens without a server to spend them on are useless, so treat a missing
     // URL as signed out and send the user back to the login screen.
     if (refresh && serverUrl) {
-      set({ status: "authenticated", userId: userIdFromAccessToken(access) });
+      set({ status: "authenticated", userId: userIdOf(access, refresh) });
     } else {
       set({ status: "unauthenticated", userId: null });
     }
   },
   async onLoggedIn(access, refresh) {
-    await tokenStorage.setTokens(access, refresh);
+    const { serverUrl } = useSettingsStore.getState();
+    await startSession(serverUrl, access, refresh);
     // Touch decodeJwtExp so an unparseable token surfaces immediately in dev.
     decodeJwtExp(access);
-    set({ status: "authenticated", userId: userIdFromAccessToken(access) });
+    set({ status: "authenticated", userId: userIdOf(access, refresh) });
   },
   onLoggedOut() {
+    void suspendSession();
+    set({ status: "unauthenticated", userId: null });
+  },
+  async logOut() {
+    await endSession();
     set({ status: "unauthenticated", userId: null });
   },
 }));
