@@ -24,6 +24,7 @@ import {
   leaveAccount,
   endedByServer,
   type Account,
+  type PendingFlag,
 } from "../account";
 import { FakeSource, emptyStore, photoItem } from "./fake-source";
 
@@ -55,6 +56,27 @@ class HeldPhotos extends FakeSource {
 async function count(t: TestDb, table: string): Promise<number> {
   const row = await t.db.get<{ n: number }>(sql.raw(`SELECT COUNT(*) AS n FROM ${table}`));
   return row.n;
+}
+
+class KeychainFlag implements PendingFlag {
+  value = false;
+  refuse = false;
+  set = async (): Promise<void> => {
+    if (this.refuse) throw new Error("keychain locked");
+    this.value = true;
+  };
+  clear = async (): Promise<void> => {
+    this.value = false;
+  };
+  isSet = async (): Promise<boolean> => this.value;
+}
+
+async function refuseLogoutMarker(t: TestDb): Promise<void> {
+  await t.db.run(
+    sql.raw(
+      "CREATE TRIGGER refuse_logout_marker BEFORE INSERT ON app_meta WHEN NEW.key = 'logout_pending' BEGIN SELECT RAISE(ABORT, 'disk full'); END"
+    )
+  );
 }
 
 function storeOf(...ids: string[]) {
@@ -206,7 +228,7 @@ describe("account change on one phone", () => {
       forgetFiles: async () => void steps.push("forget files"),
     });
 
-    expect(result).toEqual({ told: false, complete: true });
+    expect(result).toEqual({ told: false, finished: "done" });
     expect(steps).toEqual(["tell, pending=true", "clear tokens", "forget files"]);
     expect(await count(t, "outbox")).toBe(0);
     expect(await logoutPending(t.db)).toBe(false);
@@ -292,7 +314,7 @@ describe("account change on one phone", () => {
       forgetFiles: async () => Promise.reject(failing),
     });
 
-    expect(result).toEqual({ told: true, complete: false });
+    expect(result).toEqual({ told: true, finished: "retrying" });
     expect(await count(t, "outbox")).toBe(0);
     expect(await logoutPending(t.db)).toBe(true);
 
@@ -314,12 +336,102 @@ describe("account change on one phone", () => {
     const result = await leaveAccount(t.db);
     batch.mockRestore();
 
-    expect(result.complete).toBe(false);
+    expect(result.finished).toBe("retrying");
     expect(activeAccount()).toBeNull();
     expect(await logoutPending(t.db)).toBe(true);
     expect(await count(t, "outbox")).toBe(1);
 
     expect(await enterStoredAccount(t.db, async () => ({ ...A }))).toBe("loggedOut");
     expect(await count(t, "outbox")).toBe(0);
+  });
+
+  it("keeps the logout in the keychain while the server is told when the database marker cannot be written", async () => {
+    await enterAccount(t.db, A);
+    await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
+    await refuseLogoutMarker(t);
+    const flag = new KeychainFlag();
+    let pendingWhileTelling = false;
+
+    const result = await leaveAccount(t.db, {
+      pendingFlag: flag,
+      tellServer: async () => {
+        pendingWhileTelling = (await logoutPending(t.db)) || (await flag.isSet());
+        return true;
+      },
+    });
+
+    expect(pendingWhileTelling).toBe(true);
+    expect(result).toEqual({ told: true, finished: "done" });
+    expect(flag.value).toBe(false);
+  });
+
+  it("finishes a logout on the next start when only the keychain marker survived the kill", async () => {
+    await enterAccount(t.db, A);
+    await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
+    const flag = new KeychainFlag();
+    flag.value = true;
+    const steps: string[] = [];
+
+    const resumed = await enterStoredAccount(t.db, async () => ({ ...A }), {
+      pendingFlag: flag,
+      clearTokens: async () => void steps.push("clear tokens"),
+    });
+
+    expect(resumed).toBe("loggedOut");
+    expect(steps).toEqual(["clear tokens"]);
+    expect(await count(t, "outbox")).toBe(0);
+    expect(flag.value).toBe(false);
+    expect(activeAccount()).toBeNull();
+  });
+
+  it("clears the tokens and wipes before it tells the server when no marker can be written", async () => {
+    await enterAccount(t.db, A);
+    await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
+    await refuseLogoutMarker(t);
+    const flag = new KeychainFlag();
+    flag.refuse = true;
+    const steps: string[] = [];
+
+    const result = await leaveAccount(t.db, {
+      pendingFlag: flag,
+      clearTokens: async () => void steps.push("clear tokens"),
+      forgetFiles: async () => void steps.push("forget files"),
+      tellServer: async () => {
+        steps.push(`tell, outbox=${await count(t, "outbox")}`);
+        return true;
+      },
+    });
+
+    expect(steps).toEqual(["clear tokens", "forget files", "tell, outbox=0"]);
+    expect(result).toEqual({ told: true, finished: "done" });
+  });
+
+  it("reports a logout it cannot retry when the markers and the wipe all fail", async () => {
+    await enterAccount(t.db, A);
+    await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
+    await refuseLogoutMarker(t);
+    const flag = new KeychainFlag();
+    flag.refuse = true;
+    const batch = jest.spyOn(t.db, "batch").mockRejectedValueOnce(new Error("disk full"));
+
+    const result = await leaveAccount(t.db, { pendingFlag: flag });
+    batch.mockRestore();
+
+    expect(result.finished).toBe("stranded");
+    expect(await logoutPending(t.db)).toBe(false);
+    expect(await count(t, "outbox")).toBe(1);
+  });
+
+  it("clears the keychain marker with the wipe of the next sign-in", async () => {
+    await enterAccount(t.db, A);
+    await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
+    await endedByServer(t.db);
+    const flag = new KeychainFlag();
+    flag.value = true;
+
+    expect(await enterAccount(t.db, A, { pendingFlag: flag })).toBe(true);
+
+    expect(await count(t, "outbox")).toBe(0);
+    expect(flag.value).toBe(false);
   });
 });

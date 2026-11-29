@@ -24,22 +24,24 @@ Promise: once a logout has cleared the cookies, no tab holds an access token aga
 | `Server_refresh` | `CustomTokenRefreshView`: a refresh token not blacklisted gets a new access token |
 | `RefreshToken_resolve` | `refreshToken`: with `CheckCookieBeforeStore` the answer is stored, and the waiting requests retried, only if the refresh cookie is still the one it sent |
 | `Server_retry` | the retried request reaches the server |
-| `UseLogoutMutation_send`, `UseLogoutMutation_settled` | `useLogoutMutation`: with `LogoutFirst` `beginLogout()` and `clearAuthCookies()` first, then `apiClient.refreshSettled()` |
+| `UseLogoutMutation_send`, `UseLogoutMutation_settled` | `useLogoutMutation`: with `LogoutFirst` `beginLogout()` and `clearAuthCookies()` first, then `endpoints.logout` waits for `apiClient.refreshSettled()` |
+| `UseLogoutMutation_timeout` | `endpoints.logout`: with `BoundedWait` the wait ends after 10 s (`waitAtMost`); with `CancelLate` `apiClient.cancelRefreshes()` aborts the refreshes still in flight and waits for them to settle before the logout is posted |
 | `Server_blacklist` | `LogoutView`: blacklist the refresh token, clear the `jwt` cookie |
 | `UseLogoutMutation_onSettled` | `clearAuthCookies()`, `redirectToLogin()` |
 | `ExpireSession_clear` | a tab whose refresh answer was not stored ends its session (`expireSession`), and its logout call clears the `jwt` cookie again |
 
-Constants: `ReqsA`, `ReqsB` (requests per tab), `CheckCookieBeforeStore` (the code), `RetryWithCurrent` (the proposed fix for finding 3: a 401 for a token that is no longer the access cookie retries with the cookie), `LogoutFirst` (the code), `RefreshOnlyForSession` (the code).
+Constants: `ReqsA`, `ReqsB` (requests per tab), `CheckCookieBeforeStore` (the code), `RetryWithCurrent` (the proposed fix for finding 3: a 401 for a token that is no longer the access cookie retries with the cookie), `LogoutFirst` (the code), `RefreshOnlyForSession` (the code), `BoundedWait` (the code), `CancelLate` (the code). The model treats a cancelled refresh as one step: a fetch aborted before its answer arrived never applies that answer's `Set-Cookie`, and one that had its answer already is `RefreshToken_resolve` before the cancel.
 
-| Config | CheckCookieBeforeStore | RetryWithCurrent | LogoutFirst | RefreshOnlyForSession | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|---|
-| SessionRefresh | TRUE | FALSE | TRUE | TRUE | current code | ok | |
-| SessionRefreshUnguarded | FALSE | FALSE | FALSE | FALSE | mutation | SignedOutStaysSignedOut | |
-| SessionRefreshRetry | FALSE | FALSE | FALSE | FALSE | mutation | NoRetryAfterLogout | |
-| SessionRefreshJwtLate | TRUE | FALSE | FALSE | TRUE | mutation | JwtGoneAfterLogout | |
-| SessionRefreshCapturedToken | TRUE | FALSE | TRUE | FALSE | mutation (the second version of this fix) | JwtGoneAfterLogout | |
-| SessionRefreshStampede | TRUE | FALSE | TRUE | TRUE | current code | OneRefreshPerTab | #3 |
-| SessionRefreshFixed | TRUE | TRUE | TRUE | TRUE | fixed model | ok | |
+| Config | CheckCookieBeforeStore | RetryWithCurrent | LogoutFirst | RefreshOnlyForSession | BoundedWait | CancelLate | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|---|
+| SessionRefresh | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | current code | ok | |
+| SessionRefreshUnguarded | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | mutation | SignedOutStaysSignedOut | |
+| SessionRefreshRetry | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | mutation | NoRetryAfterLogout | |
+| SessionRefreshJwtLate | TRUE | FALSE | FALSE | TRUE | FALSE | FALSE | mutation | JwtGoneAfterLogout | |
+| SessionRefreshCapturedToken | TRUE | FALSE | TRUE | FALSE | FALSE | FALSE | mutation (the second version of this fix) | JwtGoneAfterLogout | |
+| SessionRefreshTimeout | TRUE | FALSE | TRUE | TRUE | TRUE | FALSE | mutation (the third version of this fix) | JwtGoneAfterLogout | |
+| SessionRefreshStampede | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | current code | OneRefreshPerTab | #3 |
+| SessionRefreshFixed | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | fixed model | ok | |
 
 - #3: a 401 that arrives after a refresh finished starts a second refresh for the same expired token.
 

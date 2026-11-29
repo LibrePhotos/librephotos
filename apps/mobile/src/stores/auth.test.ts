@@ -6,7 +6,7 @@ jest.mock("@/features/auth/session", () => {
   return {
     userIdOf: actual.userIdOf,
     startSession: jest.fn(async () => true),
-    endSession: jest.fn(async () => true),
+    endSession: jest.fn(async () => ({ told: true, finished: "done" })),
     sessionEndedByServer: jest.fn(async () => "signedOut"),
   };
 });
@@ -87,10 +87,10 @@ describe("auth store: the local data follows the session", () => {
     let statusDuringWipe: string | null = null;
     jest.mocked(endSession).mockImplementationOnce(async () => {
       statusDuringWipe = useAuthStore.getState().status;
-      return { told: false, complete: true };
+      return { told: false, finished: "done" };
     });
 
-    expect(await useAuthStore.getState().logOut(async () => false)).toEqual({ told: false, complete: true });
+    expect(await useAuthStore.getState().logOut(async () => false)).toEqual({ told: false, finished: "done" });
 
     expect(statusDuringWipe).toBe("authenticated");
     expect(useAuthStore.getState()).toMatchObject({ status: "unauthenticated", userId: null });
@@ -120,7 +120,28 @@ describe("auth store: the local data follows the session", () => {
     jest.mocked(endSession).mockRejectedValueOnce(new Error("database closed"));
 
     await expect(useAuthStore.getState().logOut(async () => true)).rejects.toThrow("database closed");
-    expect(useAuthStore.getState()).toMatchObject({ status: "unauthenticated", notice: "dataNotRemoved" });
+    expect(useAuthStore.getState()).toMatchObject({ status: "unauthenticated", notice: "dataLeftBehind" });
+  });
+
+  it("promises a retry only when the logout is still marked", async () => {
+    useAuthStore.setState({ status: "authenticated", userId: 7 });
+    jest.mocked(endSession).mockResolvedValueOnce({ told: true, finished: "retrying" });
+    await useAuthStore.getState().logOut(async () => true);
+    expect(useAuthStore.getState().notice).toBe("dataNotRemoved");
+
+    useAuthStore.setState({ status: "authenticated", userId: 7 });
+    jest.mocked(endSession).mockResolvedValueOnce({ told: true, finished: "stranded" });
+    await useAuthStore.getState().logOut(async () => true);
+    expect(useAuthStore.getState().notice).toBe("dataLeftBehind");
+  });
+
+  it("stops syncing when the server refuses the refresh of a background task, before any status is known", () => {
+    useAuthStore.setState({ status: "unknown", userId: null });
+
+    useAuthStore.getState().onLoggedOut();
+
+    expect(sessionEndedByServer).toHaveBeenCalledTimes(1);
+    expect(useAuthStore.getState().status).toBe("unauthenticated");
   });
 
   it("ignores a stale 401 that arrives while nobody is signed in", () => {

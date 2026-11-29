@@ -53,22 +53,35 @@ A refusal is a 400 or 401 from the refresh endpoint. A refresh that keeps failin
 
 ## MobileLogout
 
-Promise: the app never hangs on a start or a logout, and once the user asked to log out it comes to rest only signed out, with no tokens, no local data and no cached files left unless a failed step left them, in which case the logout stays marked for the next start. This holds whether the server could be told or not and wherever the app was killed. `MobileSession` treats the logout as one step; this model splits it.
+Promise: the app never hangs on a start or a logout; once the user asked to log out it is never signed in again and comes to rest only signed out, with no tokens, no local data and no cached files left unless a failed step left them, in which case the logout stays marked for the next start; a marked logout is finished eventually; and the "tries again when it starts" notice shows only while a marker exists. This holds whether the server could be told or not and wherever the app was killed. `MobileSession` treats the logout as one step; this model splits it.
 
 | Action | Code |
 |---|---|
-| `AskLogout` | `ProfileScreen` -> `stores/auth.ts` `logOut` -> `sync/account.ts` `leaveAccount`: `markLogoutPending` (`app_meta.logout_pending`) |
+| `AskLogout` | `ProfileScreen` -> `stores/auth.ts` `logOut` -> `features/auth/session.ts` `endSession` (reads the refresh token first) -> `sync/account.ts` `leaveAccount`: `markPending` writes the keychain marker (`logoutFlag`, `lib/tokenStorage.ts`) and `app_meta.logout_pending`; either write may fail |
 | `Stop` | `stopSync()` |
-| `Tell` | `features/auth/session.ts` `tellServerLoggedOut`: the blacklist, best effort with a timeout; a failure only shows a message |
-| `Clear`, `Files`, `Wipe` | `clearTokens`, `deleteThumbFiles` plus the expo-image caches, `wipeLocalData` (which drops the marker) |
-| `Fail` | a step throws (keychain locked, file system busy, database closed); with `CatchFailures` it is skipped, `finishLogout` marks the logout pending again, `logOut` sets the signed-out status in a `finally`, and `DatabaseGate` always reaches ready |
-| `Kill`, `Relaunch` | the app is killed between two steps, or opened again later |
-| `Boot` | the next start: `DatabaseGate` and the background task -> `enterStoredAccount`; a pending marker finishes the logout |
-| `RefusedRefresh` | `onAuthError` -> `endedByServer`: a pending marker finishes the logout, otherwise the data stays |
+| `Tell` | `tellServerLoggedOut` with the refresh token read before the logout: the blacklist, best effort with a timeout; a failure only shows a message |
+| `Clear`, `Files` | `clearTokens`, `deleteThumbFiles` plus the expo-image caches |
+| `Wipe` | `wipeLocalData`; with `KeyMarker` its batch writes `logout_pending` again when an earlier step failed (`keepLogoutPending`) |
+| `Settle` | the end of `finishLogout`: nothing left clears the keychain marker; something left marks both again and the notice is `dataNotRemoved` (a marker exists) or `dataLeftBehind` (none could be written) |
+| `Fail` | a step throws (keychain locked, file system busy, database closed); with `CatchFailures` it is skipped and `logOut` sets the signed-out status in a `finally` |
+| `Kill`, `Relaunch` | the app is killed between two steps, or opened again later; `Relaunch` is also Retry on `DatabaseGate`'s error |
+| `Boot` | `DatabaseGate`: `openDb` and `runMigrations` (the rebuild after a failed migration included); with `GateCatches` a throw shows an error with Retry instead of the spinner |
+| `Check` | `resumeStoredSession` -> `enterStoredAccount`: either marker finishes the logout; a throw signs out (`dataNotChecked`) |
+| `RefusedRefresh` | `onAuthError` -> `endedByServer`: a marker finishes the logout, otherwise the data stays |
 
-| Config | Durable | CatchFailures | MaxCrashes | MaxFailures | Kind | Expected |
-|---|---|---|---|---|---|---|
-| MobileLogout | TRUE | TRUE | 2 | 1 | current code | ok |
-| MobileLogoutCrashes | TRUE | TRUE | 3 | 2 | current code, more kills and failures | ok |
-| MobileLogoutNotDurable | FALSE | FALSE | 2 | 0 | mutation (the first version of this fix) | LoggedOutMeansWiped |
-| MobileLogoutThrows | TRUE | FALSE | 2 | 1 | mutation (the second version of this fix) | NeverStuck |
+With `WipeFirstWhenUnmarked` a logout whose two marker writes both failed clears the tokens at once, then stops the drain, wipes and tells the server last. `MaxMarkFailures` bounds the failed marker writes, `MaxFailures` the failed steps (a failed start counts as one), `MaxCrashes` the kills. `FairSpec` adds weak fairness on every step but `AskLogout`, `Fail` and `Kill`, for `MarkerFinishes`.
+
+| Config | Durable | CatchFailures | GateCatches | KeyMarker | WipeFirstWhenUnmarked | NoticeFromMarker | MaxCrashes | MaxFailures | MaxMarkFailures | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| MobileLogout | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | 2 | 1 | 1 | current code | ok |
+| MobileLogoutCrashes | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | 3 | 2 | 1 | current code, more kills and failures | ok |
+| MobileLogoutNoMarker | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | 2 | 1 | 2 | current code, both marker writes fail (NeverStuck, HonestNotice, MarkerFinishes) | ok |
+| MobileLogoutNoMarkerLeft | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | 2 | 1 | 2 | current code, known limit | LoggedOutMeansWiped |
+| MobileLogoutNotDurable | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | 2 | 0 | 0 | mutation (the first version of this fix) | LoggedOutMeansWiped |
+| MobileLogoutThrows | TRUE | FALSE | FALSE | FALSE | FALSE | FALSE | 2 | 1 | 0 | mutation (the second version of this fix) | NeverStuck |
+| MobileLogoutMarkFails | TRUE | TRUE | FALSE | FALSE | FALSE | FALSE | 2 | 0 | 1 | mutation (the third version: a failed marker write is ignored) | LoggedOutMeansWiped |
+| MobileLogoutNoticeLies | TRUE | TRUE | FALSE | FALSE | FALSE | FALSE | 2 | 1 | 1 | mutation (the third version: the notice promises a retry without a marker) | HonestNotice |
+| MobileLogoutMarkerLost | TRUE | TRUE | TRUE | FALSE | FALSE | FALSE | 1 | 1 | 0 | mutation (the third version: the wipe drops the marker before the re-mark) | MarkerFinishes (liveness) |
+| MobileLogoutGateHangs | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | 2 | 1 | 1 | mutation (the third version of `DatabaseGate`: a throwing migration leaves the spinner) | NeverStuck |
+
+Known limit (`MobileLogoutNoMarkerLeft`): when the keychain and the database both refuse the marker and the app is killed before the tokens are cleared (two keychain calls) or before the wipe, nothing on the phone records the logout. The next start then signs in again or keeps the data. Nothing durable is left to write to, so the code only makes that window as short as it can.

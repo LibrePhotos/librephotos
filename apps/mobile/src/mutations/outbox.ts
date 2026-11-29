@@ -128,6 +128,10 @@ export async function dropOutboxRow(db: AppDatabase, id: number): Promise<void> 
   await db.run(sql`DELETE FROM outbox WHERE id = ${id}`);
 }
 
+export async function releaseOutboxRow(db: AppDatabase, row: Pick<OutboxRow, "id" | "state">): Promise<void> {
+  await db.run(sql`UPDATE outbox SET state = ${row.state}, inflight_at = NULL WHERE id = ${row.id}`);
+}
+
 /** Transient failure (network/5xx): bump attempts, set the backoff window. */
 export async function failOutboxRow(
   db: AppDatabase,

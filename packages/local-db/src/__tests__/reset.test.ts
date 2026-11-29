@@ -40,8 +40,18 @@ describe("wipeLocalData for an account change", () => {
     expect(await logoutPending(t.db)).toBe(false);
   });
 
+  it("keeps the logout pending in the same batch when an earlier logout step failed", async () => {
+    await markLogoutPending(t.db);
+
+    await wipeLocalData(t.db, { keepLogoutPending: true });
+
+    expect(await logoutPending(t.db)).toBe(true);
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM outbox")).toBe(0);
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM app_meta")).toBe(1);
+  });
+
   it("records the new account in the same batch", async () => {
-    await wipeLocalData(t.db, "2@https://b.example", 5);
+    await wipeLocalData(t.db, { account: "2@https://b.example", now: 5 });
 
     expect(await localDataAccount(t.db)).toBe("2@https://b.example");
     expect(rawCount(t, "SELECT COUNT(*) AS c FROM app_meta")).toBe(1);

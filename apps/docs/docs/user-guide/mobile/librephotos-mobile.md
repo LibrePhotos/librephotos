@@ -73,12 +73,17 @@ begins downloading a copy of your library in the background (see
 with edits made offline that were not sent yet, the backup queue and the cached
 thumbnails. It works offline too: the app then says that the server could not be
 told, and the sign-in stays valid on the server until it expires. If the app is
-closed in the middle of a logout, or something on the phone could not be removed,
-it says so and finishes the logout the next time it starts.
+closed in the middle of a logout, it finishes the logout the next time it starts.
+If something on the phone could not be removed, the login screen says so: either
+the app tries again when it starts, or, when the phone could not even record the
+logout, it asks you to sign in and log out again. If the app cannot open its data
+on the phone (for example when the storage is full), it shows a message with
+**Retry** instead of loading forever.
 Signing in to another account or another server starts from an empty copy, with
 backup off until you turn it on for that account. When the server ends your
 session (after 7 days, or when the refresh token was revoked), the copy stays for
-your next sign-in. A server that is restarting or out of reach no longer signs
+your next sign-in, and so do the edits you made offline that were not sent yet:
+they are sent once you sign in to the same account again. A server that is restarting or out of reach no longer signs
 you out.
 
 ## Offline mode

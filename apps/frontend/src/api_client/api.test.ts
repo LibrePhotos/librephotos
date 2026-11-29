@@ -385,6 +385,47 @@ describe("apiClient refresh across a logout", () => {
     expect(pageLoads).toEqual(["/login"]);
   });
 
+  it("cancels a refresh still running when the logout stops waiting, before it tells the server", async () => {
+    const { apiClient: client } = await freshClient();
+    const { clearAuthCookies, getAuthCookie } = await import("./authCookies");
+    const { beginLogout } = await import("./session");
+    setCookie("access", fakeJwt(300));
+    setCookie("refresh", "refresh-before-logout");
+    let answerRefresh: (response: Response) => void = () => undefined;
+    let refreshSignal: AbortSignal | null | undefined;
+    let cancelledBeforeBlacklist: boolean | null = null;
+    const calls = stubFetch([
+      [
+        endsWith("/auth/token/refresh/"),
+        call => {
+          refreshSignal = call.init.signal;
+          return new Promise<Response>(resolve => (answerRefresh = resolve));
+        },
+      ],
+      [
+        endsWith("/auth/token/blacklist/"),
+        () => {
+          cancelledBeforeBlacklist = refreshSignal?.aborted ?? null;
+          return json({});
+        },
+      ],
+      [endsWith("/photosedit/favorite/"), () => json({ detail: "expired" }, 401)],
+    ]);
+
+    const favorite = client.post("/photosedit/favorite/", { image_hashes: ["x"], favorite: true });
+    await later(undefined);
+    const refresh = getAuthCookie("refresh");
+    beginLogout();
+    clearAuthCookies();
+    await endpoints.logout(client, refresh, 20);
+    answerRefresh(json({ access: fakeJwt(600) }));
+
+    await expect(favorite).rejects.toThrow("cancelled");
+    expect(cancelledBeforeBlacklist).toBe(true);
+    expect(getAuthCookie("access")).toBeUndefined();
+    expect(calls.filter(call => call.url.endsWith("/photosedit/favorite/"))).toHaveLength(1);
+  });
+
   it("starts no refresh for a 401 that arrives after the logout cleared the cookies", async () => {
     const { apiClient: client } = await freshClient();
     const { clearAuthCookies, getAuthCookie } = await import("./authCookies");

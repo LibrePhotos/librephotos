@@ -139,14 +139,14 @@ export function invalidateAfter(
   }, delayMs);
 }
 
-export async function waitAtMost(promise: Promise<unknown> | undefined, waitMs: number): Promise<void> {
-  if (!promise) return;
+export async function waitAtMost(promise: Promise<unknown> | undefined, waitMs: number): Promise<boolean> {
+  if (!promise) return true;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise<void>(resolve => {
-    timer = setTimeout(resolve, waitMs);
+  const limit = new Promise<boolean>(resolve => {
+    timer = setTimeout(() => resolve(false), waitMs);
   });
   try {
-    await Promise.race([promise.then(() => undefined), limit]);
+    return await Promise.race([promise.then(() => true), limit]);
   } finally {
     clearTimeout(timer);
   }

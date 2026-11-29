@@ -2,12 +2,12 @@ import { create } from "zustand";
 import { decodeJwtExp } from "@librephotos/api-client";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { useSettingsStore } from "@/stores/settings";
-import { endSession, sessionEndedByServer, startSession, userIdOf } from "@/features/auth/session";
+import { endSession, sessionEndedByServer, startSession, userIdOf, type TellServer } from "@/features/auth/session";
 import type { LogoutResult } from "@/sync/account";
 
 export type AuthStatus = "unknown" | "authenticated" | "unauthenticated";
 
-export type SignOutNotice = "serverNotTold" | "dataNotRemoved" | "dataNotChecked";
+export type SignOutNotice = "serverNotTold" | "dataNotRemoved" | "dataLeftBehind" | "dataNotChecked";
 
 export class SignInOvertakenError extends Error {
   constructor() {
@@ -16,8 +16,9 @@ export class SignInOvertakenError extends Error {
   }
 }
 
-function noticeOf({ told, complete }: LogoutResult): SignOutNotice | null {
-  if (!complete) return "dataNotRemoved";
+function noticeOf({ told, finished }: LogoutResult): SignOutNotice | null {
+  if (finished === "retrying") return "dataNotRemoved";
+  if (finished === "stranded") return "dataLeftBehind";
   return told ? null : "serverNotTold";
 }
 
@@ -35,7 +36,7 @@ type AuthState = {
   onLoggedIn: (access: string, refresh: string) => Promise<void>;
   onLoggedOut: () => void;
   onLoggedOutLocally: (notice?: SignOutNotice | null) => void;
-  logOut: (tellServer: () => Promise<boolean>) => Promise<LogoutResult>;
+  logOut: (tellServer: TellServer) => Promise<LogoutResult>;
 };
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -69,7 +70,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ status: "authenticated", userId: userIdOf(access, refresh), notice: null });
   },
   onLoggedOut() {
-    if (get().status !== "authenticated") return;
+    if (get().status === "unauthenticated") return;
     void sessionEndedByServer();
     set({ status: "unauthenticated", userId: null });
   },
@@ -77,7 +78,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ status: "unauthenticated", userId: null, notice });
   },
   async logOut(tellServer) {
-    let result: LogoutResult = { told: false, complete: false };
+    let result: LogoutResult = { told: false, finished: "stranded" };
     try {
       result = await endSession(tellServer);
       return result;

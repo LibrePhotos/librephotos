@@ -66,7 +66,12 @@ export async function logoutPending(db: AppDatabase): Promise<boolean> {
   return (await getMeta(db, META_LOGOUT_PENDING)) !== null;
 }
 
-export async function wipeLocalData(db: AppDatabase, account: string | null = null, now = Date.now()): Promise<void> {
+export type WipeOptions = { account?: string | null; keepLogoutPending?: boolean; now?: number };
+
+export async function wipeLocalData(
+  db: AppDatabase,
+  { account = null, keepLogoutPending = false, now = Date.now() }: WipeOptions = {}
+): Promise<void> {
   const tables = await db.all<{ name: string }>(
     sql`SELECT name FROM sqlite_master
         WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'local_asset_fts%'
@@ -78,5 +83,8 @@ export async function wipeLocalData(db: AppDatabase, account: string | null = nu
     ...(account === null
       ? []
       : [sql`INSERT INTO app_meta (key, value, updated_at) VALUES (${META_ACCOUNT}, ${account}, ${now})`]),
+    ...(keepLogoutPending
+      ? [sql`INSERT INTO app_meta (key, value, updated_at) VALUES (${META_LOGOUT_PENDING}, ${"1"}, ${now})`]
+      : []),
   ]);
 }

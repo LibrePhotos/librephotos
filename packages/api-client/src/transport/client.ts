@@ -150,6 +150,17 @@ function refreshUnavailable(endpoint: string, refreshed: { status?: number; erro
   return refreshed.error instanceof Error ? refreshed.error : new Error(NO_TOKEN);
 }
 
+const REFRESH_CANCELLED = "the token refresh was cancelled by a logout";
+
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
+
 function sessionChanged(endpoint: string): ApiError {
   return new ApiError(401, endpoint, "API error: the session changed while the token was refreshed");
 }
@@ -177,22 +188,26 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     return `${base.replace(/\/+$/, "")}/api`;
   };
 
-  const flights = new Map<string, Promise<Refreshed>>();
+  const flights = new Map<string, { answer: Promise<Refreshed>; cancel: AbortController }>();
   let failing: { refresh: string; since: number; left: number } | null = null;
 
-  const askForAccess = async (refresh: string): Promise<Refreshed> => {
+  const askForAccess = async (refresh: string, signal: AbortSignal): Promise<Refreshed> => {
     let res: Response;
     let data: unknown;
     try {
-      res = await doFetch(`${resolveRoot()}${REFRESH_ENDPOINT}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refresh }),
-        ...(config.useCredentials ? { credentials: "include" } : {}),
-      });
+      res = await untilAborted(
+        doFetch(`${resolveRoot()}${REFRESH_ENDPOINT}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh }),
+          signal,
+          ...(config.useCredentials ? { credentials: "include" } : {}),
+        }),
+        signal
+      );
       if (REFUSED_REFRESH.has(res.status)) return { kind: "signedOut" };
       if (!res.ok) return { kind: "unavailable", status: res.status };
-      data = await res.json();
+      data = await untilAborted(res.json(), signal);
     } catch (error) {
       return { kind: "unavailable", error };
     }
@@ -222,11 +237,12 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     return stored ? { kind: "superseded" } : { kind: "signedOut" };
   };
 
-  const settle = async (sent: string): Promise<Refreshed> => {
+  const settle = async (sent: string, signal: AbortSignal): Promise<Refreshed> => {
     try {
       const ended = await sessionNow(sent);
       if (ended) return ended;
-      const answer = await askForAccess(sent);
+      const answer = await askForAccess(sent, signal);
+      if (signal.aborted) return { kind: "unavailable", error: signal.reason };
       if (answer.kind === "unavailable") return outlivedRefreshToken(sent) ? { kind: "signedOut" } : answer;
       if (failing?.refresh === sent) failing = null;
       if (answer.kind !== "token" || (await storeIfCurrent(sent, answer.access))) return answer;
@@ -239,10 +255,11 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
   const refreshToken = (sent: string | null): Promise<Refreshed> => {
     if (!sent) return Promise.resolve({ kind: "signedOut" });
     const joined = flights.get(sent);
-    if (joined) return joined;
-    const flight = settle(sent);
-    flights.set(sent, flight);
-    return flight;
+    if (joined) return joined.answer;
+    const cancel = new AbortController();
+    const answer = settle(sent, cancel.signal);
+    flights.set(sent, { answer, cancel });
+    return answer;
   };
 
   const authHeader = async (
@@ -267,7 +284,13 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
   };
 
   const refreshSettled = async (): Promise<void> => {
-    await Promise.all([...flights.values()]);
+    await Promise.all([...flights.values()].map(flight => flight.answer));
+  };
+
+  const cancelRefreshes = async (): Promise<void> => {
+    const pending = [...flights.values()];
+    for (const flight of pending) flight.cancel.abort(new Error(REFRESH_CANCELLED));
+    await Promise.all(pending.map(flight => flight.answer));
   };
 
   const request = async <T>(endpoint: string, requestOptions: RequestOptions = {}): Promise<T> => {
@@ -358,5 +381,6 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     getBlob: (endpoint: string) => request<Blob>(endpoint, { method: "GET", responseType: "blob" }),
     resolveBaseUrl: resolveRoot,
     refreshSettled,
+    cancelRefreshes,
   };
 }

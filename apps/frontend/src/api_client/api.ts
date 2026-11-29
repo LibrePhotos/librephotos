@@ -191,6 +191,9 @@ export const apiClient: ApiClient = {
   refreshSettled: async () => {
     await Promise.all([sharedClient.refreshSettled?.(), quietApiClient.refreshSettled?.()]);
   },
+  cancelRefreshes: async () => {
+    await Promise.all([sharedClient.cancelRefreshes?.(), quietApiClient.cancelRefreshes?.()]);
+  },
 };
 
 // Create QueryClient

@@ -42,6 +42,7 @@ import {
   nextOutboxRow,
   pendingOutboxCount,
   reclaimStaleInflight,
+  releaseOutboxRow,
 } from "@/mutations/outbox";
 
 export { pendingOutboxCount };
@@ -79,11 +80,15 @@ export type DrainOptions = {
 
 export type OutboxReplayResult = { replayed: number; dropped: number; remaining: number };
 
+function isSignedOut(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 401;
+}
+
 /** True for a hard client error we should NOT retry (drop the row). */
 function isPermanent(err: unknown): boolean {
   if (!(err instanceof ApiError)) return false;
   // 408/429 are retryable despite being 4xx; everything else 4xx is permanent.
-  if (err.status === 408 || err.status === 429) return false;
+  if (err.status === 401 || err.status === 408 || err.status === 429) return false;
   return err.status >= 400 && err.status < 500;
 }
 
@@ -215,6 +220,11 @@ export async function drainOutbox(
       await deleteOutboxRow(db, row.id);
       replayed += 1;
     } catch (err) {
+      if (isSignedOut(err)) {
+        await releaseOutboxRow(db, row);
+        opts.log?.({ op: "replay", entity: row.kind, level: "warn", message: "kept until the next sign-in: the session ended" });
+        break;
+      }
       if (isPermanent(err)) {
         await dropOutboxRow(db, row.id);
         dropped += 1;

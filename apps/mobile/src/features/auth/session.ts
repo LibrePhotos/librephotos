@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { ApiError, endpoints, userIdFromAccessToken, type ApiClient } from "@librephotos/api-client";
 import type { AppDatabase } from "@librephotos/local-db";
 import { openDb } from "@/db/client";
-import { serverStorage, tokenStorage } from "@/lib/tokenStorage";
+import { logoutFlag, serverStorage, tokenStorage } from "@/lib/tokenStorage";
 import {
   endedByServer,
   enterAccount,
@@ -45,13 +45,17 @@ async function forgetFiles(): Promise<void> {
 
 const forgetting: AccountSeams = {
   forgetFiles,
+  pendingFlag: logoutFlag,
   clearTokens: async () => {
     await tokenStorage.clearTokens();
   },
 };
 
-export async function tellServerLoggedOut(client: ApiClient, timeoutMs = TELL_SERVER_TIMEOUT_MS): Promise<boolean> {
-  const refresh = await tokenStorage.getRefreshToken();
+export async function tellServerLoggedOut(
+  client: ApiClient,
+  refresh: string | null,
+  timeoutMs = TELL_SERVER_TIMEOUT_MS
+): Promise<boolean> {
   if (!refresh) return true;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<false>((resolve) => {
@@ -72,9 +76,9 @@ export async function startSession(serverUrl: string | null, access: string, ref
   const db = await localDb();
   const account = accountOf(serverUrl, access, refresh);
   const storeTokens = () => tokenStorage.setTokens(access, refresh);
-  if (account) return await enterAccount(db, account, { forgetFiles, beforeActive: storeTokens });
-  const { complete } = await leaveAccount(db, { forgetFiles });
-  if (!complete) return false;
+  if (account) return await enterAccount(db, account, { forgetFiles, pendingFlag: logoutFlag, beforeActive: storeTokens });
+  const { finished } = await leaveAccount(db, { forgetFiles, pendingFlag: logoutFlag });
+  if (finished !== "done") return false;
   await storeTokens();
   return true;
 }
@@ -83,12 +87,27 @@ export function resumeStoredSession(db: AppDatabase): Promise<Resumed> {
   return enterStoredAccount(db, storedAccount, forgetting);
 }
 
-export async function endSession(tellServer: () => Promise<boolean>): Promise<LogoutResult> {
+export type TellServer = (refresh: string | null) => Promise<boolean>;
+
+async function storedRefresh(): Promise<string | null> {
   try {
-    return await leaveAccount(await localDb(), { ...forgetting, tellServer });
+    return await tokenStorage.getRefreshToken();
   } catch {
-    await forgetting.clearTokens?.().catch(() => undefined);
-    return { told: false, complete: false };
+    return null;
+  }
+}
+
+export async function endSession(tellServer: TellServer): Promise<LogoutResult> {
+  const refresh = await storedRefresh();
+  try {
+    return await leaveAccount(await localDb(), { ...forgetting, tellServer: () => tellServer(refresh) });
+  } catch {
+    const flagged = await logoutFlag.set().then(
+      () => true,
+      () => false
+    );
+    await Promise.resolve(tokenStorage.clearTokens()).catch(() => undefined);
+    return { told: false, finished: flagged ? "retrying" : "stranded" };
   }
 }
 

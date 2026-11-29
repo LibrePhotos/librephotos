@@ -124,6 +124,33 @@ describe("drainOutbox", () => {
     expect(row.next_attempt_at).toBeGreaterThan(1000);
   });
 
+  it("keeps every row, uncounted, and stops the pass when the session ended with a 401", async () => {
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: false });
+    const toasts: unknown[] = [];
+    const ex = makeExecutor({
+      favorite: async () => {
+        ex.calls.push("favorite");
+        throw new ApiError(401, "/photosedit/favorite/", "the session ended");
+      },
+    });
+
+    const res = await drainOutbox(t.db, ex, { onToast: (toast) => toasts.push(toast) });
+
+    expect(res).toEqual({ replayed: 0, dropped: 0, remaining: 2 });
+    expect(ex.calls).toEqual(["favorite"]);
+    expect(toasts).toEqual([]);
+    const rows = await t.db.all<{ state: string; attempts: number }>(sql`SELECT state, attempts FROM outbox ORDER BY id`);
+    expect(rows).toEqual([
+      { state: "pending", attempts: 0 },
+      { state: "pending", attempts: 0 },
+    ]);
+
+    const after = makeExecutor();
+    expect(await drainOutbox(t.db, after)).toEqual({ replayed: 2, dropped: 0, remaining: 0 });
+    expect(after.calls).toEqual(["favorite", "favorite"]);
+  });
+
   it("5xx is treated as transient (kept, not dropped)", async () => {
     await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
     const exec = makeExecutor({

@@ -917,6 +917,59 @@
       "mutation": "a logout step that throws is not caught, so the logout never sets the signed-out status and every start re-runs it and stays on the spinner"
     },
     {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutNoMarker.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutNoMarkerLeft.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LoggedOutMeansWiped"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Known limit: when the keychain and the database both refuse the logout marker and the app is killed before the tokens are cleared or the data is wiped, nothing on the phone records the logout, so the next start signs in again or keeps the data"
+      }
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutMarkFails.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LoggedOutMeansWiped"
+      },
+      "mutation": "a failed write of the logout marker is ignored and there is no second copy, so a kill while the server is told signs the same user back in with their data"
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutNoticeLies.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "HonestNotice"
+      },
+      "mutation": "the notice says the app tries again at the next start although no marker could be written"
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutMarkerLost.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "MarkerFinishes"
+      },
+      "mutation": "the wipe drops the marker before a failed step re-marks it, so a kill in between leaves the cached files behind for good"
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutGateHangs.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverStuck"
+      },
+      "mutation": "DatabaseGate does not catch a failing openDb or runMigrations, so the app stays on its spinner"
+    },
+    {
       "spec": "mobile-device/MobileSession.tla",
       "config": "mobile-device/MobileSession.cfg",
       "expect": "ok"
@@ -1042,6 +1095,15 @@
         "name": "SignedOutStaysSignedOut"
       },
       "mutation": "refreshToken stores its answer without checking the refresh cookie, so the access cookie comes back after the logout"
+    },
+    {
+      "spec": "web-core/SessionRefresh.tla",
+      "config": "web-core/SessionRefreshTimeout.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "JwtGoneAfterLogout"
+      },
+      "mutation": "the logout posts after its 10 s wait without cancelling the refresh still in flight, whose late answer re-sets the jwt cookie after the logout cleared it"
     }
   ]
 }

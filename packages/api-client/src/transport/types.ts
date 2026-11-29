@@ -79,4 +79,5 @@ export interface ApiClient {
   /** Resolve the current `<baseUrl>/api` root — handy for building media URLs. */
   resolveBaseUrl(): string;
   refreshSettled?(): Promise<void>;
+  cancelRefreshes?(): Promise<void>;
 }

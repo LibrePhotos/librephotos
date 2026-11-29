@@ -36,3 +36,5 @@ Constants: `ResetMode` (`"none"`: the code before the fix, `"wipe"`: a wipe at l
 | AccountSwitchFixed | "safe" | FALSE | fixed model without the apply guard | ok |
 | AccountSwitchNaiveWipe | "wipe" | TRUE | mutation | NoForeignRows |
 | AccountSwitchReplay | "none" | TRUE | mutation | NoCrossReplay |
+
+Not modelled here: a replay answered 401 (the session ended) puts its row back without counting an attempt and stops the pass, so the outbox waits for the next sign-in instead of dropping one row per 401. The outbox replay model of the sync-cursor batch (`OutboxReplay`, #3178) is the place to add it once both are on dev.

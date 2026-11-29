@@ -1,94 +1,141 @@
 ----------------------------- MODULE MobileLogout -----------------------------
 (***************************************************************************)
 (* The steps of a mobile logout, with the app killed between any two of    *)
-(* them, steps that fail, and what the next start makes of it.             *)
+(* them, steps and marker writes that fail, and what the next start makes  *)
+(* of it.                                                                  *)
 (*                                                                         *)
 (* Durable (the code): ProfileScreen -> stores/auth.ts logOut ->            *)
 (* features/auth/session.ts endSession -> sync/account.ts leaveAccount:    *)
-(* mark logout_pending in app_meta, stop the drain and wait for it, tell   *)
-(* the server (best effort: offline, a 5xx or a timeout only shows a        *)
-(* notice), clear the tokens, delete the thumbnail files and the image     *)
-(* caches, then wipeLocalData, which drops the marker with the data. At    *)
-(* the next start (DatabaseGate, the background task: enterStoredAccount)  *)
-(* a pending marker finishes the logout; otherwise stored tokens sign the  *)
-(* app in. A refused refresh (onAuthError -> endedByServer) finishes a      *)
-(* pending logout too. wipeAndRebuild after a failed migration keeps the   *)
-(* marker, so it is not a step here.                                        *)
+(* mark the logout pending, stop the drain and wait for it, tell the       *)
+(* server (best effort: offline, a 5xx or a timeout only shows a notice),  *)
+(* clear the tokens, delete the thumbnail files and the image caches,      *)
+(* wipeLocalData (which drops app_meta.logout_pending with the data), then *)
+(* settle: clear the keychain marker when nothing is left, else mark both  *)
+(* again. At the next start (DatabaseGate, the background task:            *)
+(* enterStoredAccount) a marker finishes the logout; otherwise stored      *)
+(* tokens sign the app in. A refused refresh (onAuthError -> endedByServer) *)
+(* finishes a marked logout too. wipeAndRebuild after a failed migration   *)
+(* keeps app_meta.logout_pending, so it is not a step here.                 *)
 (*                                                                         *)
+(* KeyMarker (the code): a second copy of the marker in the keychain       *)
+(* (logoutFlag in lib/tokenStorage.ts), written before the database one,   *)
+(* the wipe keeps app_meta.logout_pending in its batch when an earlier     *)
+(* step failed, and a failed step marks both again. Without it (the third  *)
+(* version of this fix) only app_meta is marked, a failed write is         *)
+(* ignored, and a failed step re-marks only after a successful wipe.       *)
+(* WipeFirstWhenUnmarked (the code): when neither marker could be written, *)
+(* clear the tokens at once, then stop the drain and wipe, and tell the    *)
+(* server last.                                                            *)
+(* NoticeFromMarker (the code): "the app tries again when it starts" only  *)
+(* while a marker exists; otherwise the notice says the data was left.     *)
 (* CatchFailures (the code): finishLogout tries every step; a failed one    *)
-(* leaves its leftovers and the marker, logOut sets the signed-out status  *)
-(* in a finally, and DatabaseGate reaches ready whatever the start-up      *)
-(* check does. Without it a failing step throws, and at a start the app    *)
-(* stays on its spinner.                                                    *)
-(*                                                                         *)
+(* leaves its leftovers, logOut sets the signed-out status in a finally,   *)
+(* and a failed start-up check signs out (dataNotChecked).                 *)
+(* GateCatches (the code): DatabaseGate shows an error with Retry when      *)
+(* openDb or runMigrations throws, instead of its spinner.                  *)
 (* ~Durable (the first version of the fix): useLogoutMutation's onSuccess, *)
 (* so nothing happens when the server cannot be told; then stop, clear the *)
-(* tokens, wipe, delete the files; no marker, so a start with tokens signs *)
-(* in and one without keeps the data.                                       *)
+(* tokens, wipe, delete the files; no marker.                              *)
 (***************************************************************************)
 EXTENDS Naturals
 
-CONSTANTS Durable, CatchFailures, MaxCrashes, MaxFailures
+CONSTANTS Durable, CatchFailures, GateCatches, KeyMarker, WipeFirstWhenUnmarked, NoticeFromMarker,
+          MaxCrashes, MaxFailures, MaxMarkFailures
 
-VARIABLES pc, asked, marker, tokens, data, files, blacklisted, crashes, failures
+VARIABLES pc, order, asked, marker, keyMarker, tokens, data, files, blacklisted, notice,
+          crashes, failures, markFailures
 
-vars == <<pc, asked, marker, tokens, data, files, blacklisted, crashes, failures>>
+vars == <<pc, order, asked, marker, keyMarker, tokens, data, files, blacklisted, notice,
+          crashes, failures, markFailures>>
 
-Steps == {"in", "stop", "tell", "clear", "files", "wipe", "out", "boot", "stuck"}
+Steps == {"in", "stop", "tell", "clear", "files", "wipe", "settle", "out", "boot", "check", "failed", "stuck"}
 
 TypeOK ==
   /\ pc \in Steps
-  /\ {asked, marker, tokens, data, files, blacklisted} \subseteq BOOLEAN
+  /\ order \in {"tellFirst", "wipeFirst", "boot"}
+  /\ {asked, marker, keyMarker, tokens, data, files, blacklisted} \subseteq BOOLEAN
+  /\ notice \in {"none", "retry", "left"}
   /\ crashes \in 0..MaxCrashes
   /\ failures \in 0..MaxFailures
+  /\ markFailures \in 0..MaxMarkFailures
 
 Init ==
-  /\ pc = "in" /\ asked = FALSE /\ marker = FALSE
-  /\ tokens = TRUE /\ data = TRUE /\ files = TRUE /\ blacklisted = FALSE
-  /\ crashes = 0 /\ failures = 0
+  /\ pc = "in" /\ order = "tellFirst" /\ asked = FALSE /\ marker = FALSE /\ keyMarker = FALSE
+  /\ tokens = TRUE /\ data = TRUE /\ files = TRUE /\ blacklisted = FALSE /\ notice = "none"
+  /\ crashes = 0 /\ failures = 0 /\ markFailures = 0
 
 After(step) ==
-  IF Durable
-  THEN CASE step = "stop" -> "tell" [] step = "tell" -> "clear" [] step = "clear" -> "files"
-         [] step = "files" -> "wipe" [] OTHER -> "out"
-  ELSE CASE step = "tell" -> "stop" [] step = "stop" -> "clear" [] step = "clear" -> "wipe"
+  IF ~Durable
+  THEN CASE step = "tell" -> "stop" [] step = "stop" -> "clear" [] step = "clear" -> "wipe"
          [] step = "wipe" -> "files" [] OTHER -> "out"
+  ELSE IF order = "wipeFirst"
+  THEN CASE step = "clear" -> "stop" [] step = "stop" -> "files" [] step = "files" -> "wipe"
+         [] step = "wipe" -> "settle" [] step = "settle" -> "tell" [] OTHER -> "out"
+  ELSE CASE step = "stop" -> "tell" [] step = "tell" -> "clear" [] step = "clear" -> "files"
+         [] step = "files" -> "wipe" [] step = "wipe" -> "settle" [] OTHER -> "out"
 
-\* The user taps Log out.
-AskLogout ==
+Misses(ok) == IF ok THEN 0 ELSE 1
+
+Left == tokens \/ data \/ files
+
+\* The user taps Log out: markPending writes the keychain marker, then app_meta.
+AskLogout(dbOk, keyOk) ==
   /\ pc = "in"
-  /\ asked' = TRUE
-  /\ IF Durable THEN marker' = TRUE /\ pc' = "stop" ELSE pc' = "tell" /\ UNCHANGED marker
+  /\ (Durable \/ dbOk) /\ (KeyMarker \/ keyOk)
+  /\ markFailures + Misses(dbOk) + Misses(keyOk) <= MaxMarkFailures
+  /\ markFailures' = markFailures + Misses(dbOk) + Misses(keyOk)
+  /\ asked' = TRUE /\ notice' = "none"
+  /\ IF Durable
+     THEN LET unmarked == WipeFirstWhenUnmarked /\ ~dbOk /\ ~(KeyMarker /\ keyOk)
+          IN /\ marker' = dbOk /\ keyMarker' = (KeyMarker /\ keyOk)
+             /\ order' = IF unmarked THEN "wipeFirst" ELSE "tellFirst"
+             /\ pc' = IF unmarked THEN "clear" ELSE "stop"
+     ELSE pc' = "tell" /\ order' = "tellFirst" /\ UNCHANGED <<marker, keyMarker>>
   /\ UNCHANGED <<tokens, data, files, blacklisted, crashes, failures>>
 
 \* stopSync(): cancel the drain and wait for it.
 Stop ==
   /\ pc = "stop" /\ pc' = After("stop")
-  /\ UNCHANGED <<asked, marker, tokens, data, files, blacklisted, crashes, failures>>
+  /\ UNCHANGED <<order, asked, marker, keyMarker, tokens, data, files, blacklisted, notice, crashes, failures, markFailures>>
 
-\* POST /auth/token/blacklist/; ok = the server answered.
+\* POST /auth/token/blacklist/ with the refresh token read before the logout; ok = the server answered.
 Tell(ok) ==
   /\ pc = "tell"
   /\ blacklisted' = (blacklisted \/ ok)
   /\ pc' = IF Durable \/ ok THEN After("tell") ELSE "in"
-  /\ UNCHANGED <<asked, marker, tokens, data, files, crashes, failures>>
+  /\ UNCHANGED <<order, asked, marker, keyMarker, tokens, data, files, notice, crashes, failures, markFailures>>
 
 Clear ==
   /\ pc = "clear" /\ tokens' = FALSE /\ pc' = After("clear")
-  /\ UNCHANGED <<asked, marker, data, files, blacklisted, crashes, failures>>
+  /\ UNCHANGED <<order, asked, marker, keyMarker, data, files, blacklisted, notice, crashes, failures, markFailures>>
 
 Files ==
   /\ pc = "files" /\ files' = FALSE /\ pc' = After("files")
-  /\ UNCHANGED <<asked, marker, tokens, data, blacklisted, crashes, failures>>
+  /\ UNCHANGED <<order, asked, marker, keyMarker, tokens, data, blacklisted, notice, crashes, failures, markFailures>>
 
-\* wipeLocalData: one batch, app_meta with it; finishLogout marks the logout
-\* pending again when an earlier step left something behind.
+\* wipeLocalData: one batch, app_meta with it. With KeyMarker the batch writes
+\* app_meta.logout_pending again when an earlier step left something behind
+\* (keepLogoutPending); without it the marker goes with the data.
 Wipe ==
-  /\ pc = "wipe" /\ data' = FALSE
-  /\ marker' = (Durable /\ (tokens \/ files))
-  /\ pc' = After("wipe")
-  /\ UNCHANGED <<asked, tokens, files, blacklisted, crashes>>
-  /\ UNCHANGED failures
+  /\ pc = "wipe" /\ data' = FALSE /\ marker' = (KeyMarker /\ (tokens \/ files)) /\ pc' = After("wipe")
+  /\ UNCHANGED <<order, asked, keyMarker, tokens, files, blacklisted, notice, crashes, failures, markFailures>>
+
+\* finishLogout's end: nothing left clears the keychain marker (a failed delete
+\* keeps it); something left marks both again (each write may fail), and the
+\* notice says whether the next start retries.
+Settle(dbOk, keyOk) ==
+  /\ pc = "settle"
+  /\ markFailures + Misses(dbOk) + Misses(keyOk) <= MaxMarkFailures
+  /\ markFailures' = markFailures + Misses(dbOk) + Misses(keyOk)
+  /\ IF Left
+     THEN /\ keyMarker' = (keyMarker \/ (KeyMarker /\ keyOk))
+          /\ marker' = (marker \/ (dbOk /\ (KeyMarker \/ ~data)))
+     ELSE /\ keyMarker' = (keyMarker /\ ~keyOk)
+          /\ UNCHANGED marker
+  /\ notice' = IF ~Left THEN "none"
+               ELSE IF ~NoticeFromMarker \/ marker' \/ keyMarker' THEN "retry" ELSE "left"
+  /\ pc' = After("settle")
+  /\ UNCHANGED <<order, asked, tokens, data, files, blacklisted, crashes, failures>>
 
 \* A step throws (the keychain is locked, the file system is busy, the
 \* database is closed). With CatchFailures it is skipped and its leftovers stay.
@@ -96,41 +143,77 @@ Fail ==
   /\ pc \in {"clear", "files", "wipe"} /\ failures < MaxFailures
   /\ failures' = failures + 1
   /\ pc' = IF CatchFailures THEN After(pc) ELSE "stuck"
-  /\ UNCHANGED <<asked, marker, tokens, data, files, blacklisted, crashes>>
+  /\ UNCHANGED <<order, asked, marker, keyMarker, tokens, data, files, blacklisted, notice, crashes, markFailures>>
 
 Kill ==
-  /\ pc \notin {"in", "out", "boot", "stuck"} /\ crashes < MaxCrashes
+  /\ pc \in {"stop", "tell", "clear", "files", "wipe", "settle", "boot", "check"} /\ crashes < MaxCrashes
   /\ pc' = "boot" /\ crashes' = crashes + 1
-  /\ UNCHANGED <<asked, marker, tokens, data, files, blacklisted, failures>>
+  /\ UNCHANGED <<order, asked, marker, keyMarker, tokens, data, files, blacklisted, notice, failures, markFailures>>
 
-\* The app is opened again later.
+\* The app is closed and opened again later, or Retry on DatabaseGate's error.
 Relaunch ==
-  /\ pc \in {"out", "stuck"} /\ crashes < MaxCrashes
-  /\ pc' = "boot" /\ crashes' = crashes + 1
-  /\ UNCHANGED <<asked, marker, tokens, data, files, blacklisted, failures>>
+  /\ pc \in {"out", "stuck", "failed"}
+  /\ pc' = "boot"
+  /\ UNCHANGED <<order, asked, marker, keyMarker, tokens, data, files, blacklisted, notice, crashes, failures, markFailures>>
 
-\* The next start: bootstrap, DatabaseGate -> resumeStoredSession.
-Boot ==
+\* DatabaseGate: openDb and runMigrations (the rebuild after a failed migration
+\* included); ok = they did not throw.
+Boot(ok) ==
   /\ pc = "boot"
-  /\ pc' = IF Durable /\ marker THEN "clear" ELSE IF tokens THEN "in" ELSE "out"
-  /\ UNCHANGED <<asked, marker, tokens, data, files, blacklisted, crashes, failures>>
+  /\ failures + Misses(ok) <= MaxFailures
+  /\ failures' = failures + Misses(ok)
+  /\ notice' = "none"
+  /\ pc' = IF ok THEN "check" ELSE IF GateCatches THEN "failed" ELSE "stuck"
+  /\ UNCHANGED <<order, asked, marker, keyMarker, tokens, data, files, blacklisted, crashes, markFailures>>
 
-\* The stored refresh token is refused: onAuthError -> onLoggedOut.
+\* resumeStoredSession: a marker in app_meta or the keychain finishes the
+\* logout; ok = the check did not throw.
+Check(ok) ==
+  /\ pc = "check"
+  /\ failures + Misses(ok) <= MaxFailures
+  /\ failures' = failures + Misses(ok)
+  /\ IF ~ok
+     THEN pc' = (IF CatchFailures THEN "out" ELSE "stuck") /\ UNCHANGED order
+     ELSE IF Durable /\ (marker \/ keyMarker)
+     THEN pc' = "clear" /\ order' = "boot"
+     ELSE pc' = (IF tokens THEN "in" ELSE "out") /\ UNCHANGED order
+  /\ UNCHANGED <<asked, marker, keyMarker, tokens, data, files, blacklisted, notice, crashes, markFailures>>
+
+\* The stored refresh token is refused: onAuthError -> onLoggedOut -> endedByServer.
 RefusedRefresh ==
   /\ pc = "in" /\ tokens /\ blacklisted
-  /\ IF Durable /\ marker
-       THEN pc' = "clear" /\ UNCHANGED tokens
-       ELSE pc' = "out" /\ tokens' = FALSE
-  /\ UNCHANGED <<asked, marker, data, files, blacklisted, crashes, failures>>
+  /\ IF Durable /\ (marker \/ keyMarker)
+       THEN pc' = "clear" /\ order' = "boot" /\ UNCHANGED tokens
+       ELSE pc' = "out" /\ tokens' = FALSE /\ UNCHANGED order
+  /\ UNCHANGED <<asked, marker, keyMarker, data, files, blacklisted, notice, crashes, failures, markFailures>>
 
-Spec == Init /\ [][AskLogout \/ Stop \/ (\E ok \in BOOLEAN : Tell(ok)) \/ Clear \/ Files \/ Wipe
-                   \/ Fail \/ Kill \/ Relaunch \/ Boot \/ RefusedRefresh]_vars
+Next ==
+  \/ \E dbOk, keyOk \in BOOLEAN : AskLogout(dbOk, keyOk) \/ Settle(dbOk, keyOk)
+  \/ Stop \/ (\E ok \in BOOLEAN : Tell(ok) \/ Boot(ok) \/ Check(ok))
+  \/ Clear \/ Files \/ Wipe \/ Fail \/ Kill \/ Relaunch \/ RefusedRefresh
+
+Spec == Init /\ [][Next]_vars
+
+FairSpec ==
+  /\ Spec
+  /\ WF_vars(Stop) /\ WF_vars(\E ok \in BOOLEAN : Tell(ok)) /\ WF_vars(Clear) /\ WF_vars(Files)
+  /\ WF_vars(Wipe) /\ WF_vars(\E dbOk, keyOk \in BOOLEAN : Settle(dbOk, keyOk))
+  /\ WF_vars(\E ok \in BOOLEAN : Boot(ok)) /\ WF_vars(\E ok \in BOOLEAN : Check(ok)) /\ WF_vars(Relaunch)
 
 \* The app never hangs: a start or a logout always reaches a screen.
 NeverStuck == pc # "stuck"
 
+\* Once the user asked to log out, the app is never signed in again.
+NeverSignedBackIn == asked => pc # "in"
+
 \* Once the user asked to log out, the app comes to rest only signed out, and
 \* whatever is still left behind (a failed step) is marked for the next start.
 LoggedOutMeansWiped ==
-  (asked /\ pc \in {"in", "out"}) => (pc = "out" /\ (marker \/ (~tokens /\ ~data /\ ~files)))
+  (asked /\ pc \in {"in", "out"}) => (pc = "out" /\ (marker \/ keyMarker \/ ~Left))
+
+\* The notice promises a retry at the next start only while a marker exists.
+HonestNotice == notice = "retry" => (marker \/ keyMarker)
+
+\* A marked logout is finished: the tokens, the data and the files go.
+MarkerFinishes == (marker \/ keyMarker) ~> ~Left
 ===============================================================================

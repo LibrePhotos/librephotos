@@ -3,16 +3,25 @@ import { stopSync } from "./orchestrator";
 
 export type Account = { serverUrl: string; userId: number };
 
+export type PendingFlag = {
+  set: () => Promise<void>;
+  clear: () => Promise<void>;
+  isSet: () => Promise<boolean>;
+};
+
 export type AccountSeams = {
   forgetFiles?: () => Promise<void>;
   beforeActive?: () => Promise<void>;
   clearTokens?: () => Promise<void>;
   tellServer?: () => Promise<boolean>;
+  pendingFlag?: PendingFlag;
 };
 
-export type Resumed = "loggedOut" | "logoutUnfinished" | "entered" | "signedOut";
+export type Finished = "done" | "retrying" | "stranded";
 
-export type LogoutResult = { told: boolean; complete: boolean };
+export type Resumed = "loggedOut" | "logoutUnfinished" | "logoutStranded" | "entered" | "signedOut";
+
+export type LogoutResult = { told: boolean; finished: Finished };
 
 export function accountKey(account: Account): string {
   return `${account.userId}@${account.serverUrl}`;
@@ -58,13 +67,33 @@ async function attempt(step: (() => Promise<unknown>) | undefined): Promise<bool
   }
 }
 
-async function finishLogout(db: AppDatabase, seams: AccountSeams): Promise<boolean> {
-  const cleared = await attempt(seams.clearTokens);
+async function markPending(db: AppDatabase, seams: AccountSeams): Promise<boolean> {
+  const flag = seams.pendingFlag;
+  const flagged = flag ? await attempt(() => flag.set()) : false;
+  const marked = await attempt(() => markLogoutPending(db));
+  return flagged || marked;
+}
+
+async function isPending(db: AppDatabase, seams: AccountSeams): Promise<boolean> {
+  if (await logoutPending(db)) return true;
+  return (await seams.pendingFlag?.isSet()) ?? false;
+}
+
+function resumedOf(finished: Finished): Resumed {
+  if (finished === "done") return "loggedOut";
+  return finished === "retrying" ? "logoutUnfinished" : "logoutStranded";
+}
+
+async function finishLogout(db: AppDatabase, seams: AccountSeams, tokensCleared = false): Promise<Finished> {
+  const cleared = tokensCleared || (await attempt(seams.clearTokens));
   const forgot = await attempt(seams.forgetFiles);
-  const wiped = await attempt(() => wipeLocalData(db));
-  if (cleared && forgot && wiped) return true;
-  if (wiped) await attempt(() => markLogoutPending(db));
-  return false;
+  const wiped = await attempt(() => wipeLocalData(db, { keepLogoutPending: !(cleared && forgot) }));
+  if (cleared && forgot && wiped) {
+    const flag = seams.pendingFlag;
+    if (flag) await attempt(() => flag.clear());
+    return "done";
+  }
+  return (await markPending(db, seams)) ? "retrying" : "stranded";
 }
 
 async function adopt(db: AppDatabase, account: Account, seams: AccountSeams, startedAt: number): Promise<boolean> {
@@ -72,9 +101,10 @@ async function adopt(db: AppDatabase, account: Account, seams: AccountSeams, sta
     active = null;
     await stopSync();
     const key = accountKey(account);
-    if ((await logoutPending(db)) || (await localDataAccount(db)) !== key) {
+    if ((await isPending(db, seams)) || (await localDataAccount(db)) !== key) {
       await attempt(seams.forgetFiles);
-      await wipeLocalData(db, key);
+      await wipeLocalData(db, { account: key });
+      await seams.pendingFlag?.clear();
     }
   }
   if (leaves !== startedAt) return false;
@@ -96,10 +126,10 @@ export function enterStoredAccount(
 ): Promise<Resumed> {
   const startedAt = leaves;
   return serially(async (): Promise<Resumed> => {
-    if (await logoutPending(db)) {
+    if (await isPending(db, seams)) {
       active = null;
       await stopSync();
-      return (await finishLogout(db, seams)) ? "loggedOut" : "logoutUnfinished";
+      return resumedOf(await finishLogout(db, seams));
     }
     const account = await readStored();
     if (!account) return "signedOut";
@@ -107,15 +137,24 @@ export function enterStoredAccount(
   });
 }
 
+async function tell(seams: AccountSeams): Promise<boolean> {
+  return seams.tellServer ? await seams.tellServer().catch(() => false) : true;
+}
+
 export function leaveAccount(db: AppDatabase, seams: AccountSeams = {}): Promise<LogoutResult> {
   stopAccepting();
   return serially(async (): Promise<LogoutResult> => {
     active = null;
-    const marked = await attempt(() => markLogoutPending(db));
+    const marked = await markPending(db, seams);
+    if (!marked) {
+      const cleared = await attempt(seams.clearTokens);
+      await stopSync();
+      const finished = await finishLogout(db, seams, cleared);
+      return { told: await tell(seams), finished };
+    }
     await stopSync();
-    const told = seams.tellServer ? await seams.tellServer().catch(() => false) : true;
-    const complete = await finishLogout(db, seams);
-    return { told, complete: marked && complete };
+    const told = await tell(seams);
+    return { told, finished: await finishLogout(db, seams) };
   });
 }
 
@@ -124,7 +163,7 @@ export function endedByServer(db: AppDatabase, seams: AccountSeams = {}): Promis
   return serially(async (): Promise<Resumed> => {
     active = null;
     await stopSync();
-    if (!(await logoutPending(db))) return "signedOut";
-    return (await finishLogout(db, seams)) ? "loggedOut" : "logoutUnfinished";
+    if (!(await isPending(db, seams))) return "signedOut";
+    return resumedOf(await finishLogout(db, seams));
   });
 }

@@ -39,10 +39,18 @@
 (* nothing stored the session ended and the 401 stands. Before, a request  *)
 (* sent before the logout refreshed with its captured token after the       *)
 (* cookies were cleared, and the answer re-set the jwt cookie.             *)
+(* BoundedWait: the code -- endpoints.logout waits at most 10 s for         *)
+(* refreshSettled (waitAtMost), then posts the logout anyway.              *)
+(* CancelLate: the code -- a refresh still in flight when that wait ends   *)
+(* is cancelled (cancelRefreshes aborts its fetch and settles it) before   *)
+(* the logout is posted, so its answer can no longer set the jwt cookie    *)
+(* after the logout cleared it. Without it a refresh answered after the    *)
+(* timeout re-sets the jwt cookie, and this tab, ending, never clears it.  *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS ReqsA, ReqsB, CheckCookieBeforeStore, RetryWithCurrent, LogoutFirst, RefreshOnlyForSession
+CONSTANTS ReqsA, ReqsB, CheckCookieBeforeStore, RetryWithCurrent, LogoutFirst, RefreshOnlyForSession,
+          BoundedWait, CancelLate
 
 Tabs == {"A", "B"}
 Reqs == ReqsA \cup ReqsB
@@ -171,6 +179,17 @@ UseLogoutMutation_settled ==
   /\ logout' = "sent"
   /\ UNCHANGED <<access, refreshCk, blacklisted, req, sentWith, refresh, refreshes, loggedOut, wroteAfterLogout, jwt, clearing, sessionOf>>
 
+(* waitAtMost ran out: with CancelLate the refresh's fetch is aborted, its *)
+(* waiting requests fail, and the flight settles before the logout is sent. *)
+UseLogoutMutation_timeout ==
+  /\ BoundedWait /\ logout = "waiting" /\ refresh["A"] # "none"
+  /\ logout' = "sent"
+  /\ IF CancelLate
+     THEN /\ refresh' = [refresh EXCEPT !["A"] = "none"]
+          /\ req' = [r \in Reqs |-> IF TabOf(r) = "A" /\ req[r] = "waiting" THEN "failed" ELSE req[r]]
+     ELSE UNCHANGED <<refresh, req>>
+  /\ UNCHANGED <<access, refreshCk, blacklisted, sentWith, refreshes, loggedOut, wroteAfterLogout, jwt, clearing, sessionOf>>
+
 (* expireSession in a tab whose refresh answer was not stored: its logout  *)
 (* call (logOutOnServer) clears the jwt cookie.                             *)
 ExpireSession_clear(t) ==
@@ -194,7 +213,8 @@ UseLogoutMutation_onSettled ==
 Next ==
   \/ \E r \in Reqs : Request_send(r) \/ Server_answer(r) \/ Request_on401(r) \/ Server_retry(r)
   \/ \E t \in Tabs : Server_refresh(t) \/ RefreshToken_resolve(t) \/ ExpireSession_clear(t)
-  \/ UseLogoutMutation_send \/ UseLogoutMutation_settled \/ Server_blacklist \/ UseLogoutMutation_onSettled
+  \/ UseLogoutMutation_send \/ UseLogoutMutation_settled \/ UseLogoutMutation_timeout
+  \/ Server_blacklist \/ UseLogoutMutation_onSettled
 
 Spec == Init /\ [][Next]_vars
 

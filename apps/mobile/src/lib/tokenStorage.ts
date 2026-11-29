@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import type { TokenSupplier } from "@librephotos/api-client";
+import type { PendingFlag } from "@/sync/account";
 
 /**
  * JWT storage backed by expo-secure-store (Keychain / Keystore), NOT
@@ -9,6 +10,7 @@ import type { TokenSupplier } from "@librephotos/api-client";
 const ACCESS_KEY = "librephotos.access";
 const REFRESH_KEY = "librephotos.refresh";
 const SERVER_KEY = "librephotos.serverUrl";
+const LOGOUT_PENDING_KEY = "librephotos.logoutPending";
 
 /**
  * The server URL is persisted next to the tokens because the two only mean
@@ -62,4 +64,10 @@ export const tokenStorage: TokenSupplier & {
       await SecureStore.deleteItemAsync(REFRESH_KEY);
       await SecureStore.deleteItemAsync(ACCESS_KEY);
     }),
+};
+
+export const logoutFlag: PendingFlag = {
+  set: () => SecureStore.setItemAsync(LOGOUT_PENDING_KEY, "1"),
+  clear: () => SecureStore.deleteItemAsync(LOGOUT_PENDING_KEY),
+  isSet: async () => (await SecureStore.getItemAsync(LOGOUT_PENDING_KEY)) !== null,
 };

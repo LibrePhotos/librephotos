@@ -39,7 +39,7 @@ export function ProfileScreen() {
   const [loggingOut, setLoggingOut] = useState(false);
   const logOutHere = () => {
     setLoggingOut(true);
-    void logOut(() => tellServerLoggedOut(client));
+    void logOut((refresh) => tellServerLoggedOut(client, refresh));
   };
 
   const name = user.data

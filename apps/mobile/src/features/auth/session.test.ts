@@ -6,13 +6,17 @@ import { useSettingsStore } from "@/stores/settings";
 import { resumeStoredSession } from "@/features/auth/session";
 
 const mockSecure = new Map<string, string>();
+const mockSecureRefused = new Set<string>();
 const mockForgotten: string[] = [];
 const mockFiles = { fail: false };
 const mockDb: { current: TestDb | null } = { current: null };
 
 jest.mock("expo-secure-store", () => ({
   getItemAsync: async (key: string) => mockSecure.get(key) ?? null,
-  setItemAsync: async (key: string, value: string) => void mockSecure.set(key, value),
+  setItemAsync: async (key: string, value: string) => {
+    if (mockSecureRefused.has(key)) throw new Error("keychain locked");
+    mockSecure.set(key, value);
+  },
   deleteItemAsync: async (key: string) => void mockSecure.delete(key),
 }));
 jest.mock("expo-image", () => ({
@@ -38,6 +42,14 @@ function token(claims: object): string {
   return `e30.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.sig`;
 }
 
+async function refuseLogoutMarker(t: TestDb): Promise<void> {
+  await t.db.run(
+    sql.raw(
+      "CREATE TRIGGER refuse_logout_marker BEFORE INSERT ON app_meta WHEN NEW.key = 'logout_pending' BEGIN SELECT RAISE(ABORT, 'disk full'); END"
+    )
+  );
+}
+
 async function outboxRows(t: TestDb): Promise<number> {
   return (await t.db.get<{ n: number }>(sql`SELECT COUNT(*) AS n FROM outbox`)).n;
 }
@@ -48,6 +60,7 @@ describe("the mobile session against the local data", () => {
     t = createTestDb();
     mockDb.current = t;
     mockSecure.clear();
+    mockSecureRefused.clear();
     mockForgotten.length = 0;
     mockFiles.fail = false;
     useSettingsStore.getState().setServerUrl("https://a.example");
@@ -70,7 +83,7 @@ describe("the mobile session against the local data", () => {
 
     const result = await useAuthStore.getState().logOut(async () => false);
 
-    expect(result).toEqual({ told: false, complete: true });
+    expect(result).toEqual({ told: false, finished: "done" });
     expect(useAuthStore.getState().notice).toBe("serverNotTold");
     expect(await outboxRows(t)).toBe(0);
     expect(mockSecure.has("librephotos.refresh")).toBe(false);
@@ -100,10 +113,59 @@ describe("the mobile session against the local data", () => {
 
     const result = await useAuthStore.getState().logOut(async () => true);
 
-    expect(result).toEqual({ told: true, complete: false });
+    expect(result).toEqual({ told: true, finished: "retrying" });
     expect(mockForgotten).toEqual(["thumb files", "image disk cache", "image memory cache"]);
     expect(await outboxRows(t)).toBe(0);
     expect(await logoutPending(t.db)).toBe(true);
     expect(useAuthStore.getState()).toMatchObject({ status: "unauthenticated", notice: "dataNotRemoved" });
+  });
+
+  it("tells the server with the refresh token it had, while the logout is kept in the keychain", async () => {
+    await refuseLogoutMarker(t);
+    const seen: { refresh: string | null; pending: boolean }[] = [];
+
+    const result = await useAuthStore.getState().logOut(async (refresh) => {
+      seen.push({ refresh, pending: mockSecure.has("librephotos.logoutPending") || (await logoutPending(t.db)) });
+      return true;
+    });
+
+    expect(seen).toEqual([{ refresh: "refresh-7", pending: true }]);
+    expect(result).toEqual({ told: true, finished: "done" });
+    expect(mockSecure.has("librephotos.logoutPending")).toBe(false);
+  });
+
+  it("finishes a logout recorded only in the keychain on the next start", async () => {
+    mockSecure.set("librephotos.logoutPending", "1");
+
+    expect(await resumeStoredSession(t.db)).toBe("loggedOut");
+    expect(await outboxRows(t)).toBe(0);
+    expect(mockSecure.has("librephotos.refresh")).toBe(false);
+    expect(mockSecure.has("librephotos.logoutPending")).toBe(false);
+  });
+
+  it("signs out and wipes before it tells the server when neither marker can be written", async () => {
+    await refuseLogoutMarker(t);
+    mockSecureRefused.add("librephotos.logoutPending");
+    const seen: { refresh: string | null; stored: boolean; outbox: number }[] = [];
+
+    const result = await useAuthStore.getState().logOut(async (refresh) => {
+      seen.push({ refresh, stored: mockSecure.has("librephotos.refresh"), outbox: await outboxRows(t) });
+      return true;
+    });
+
+    expect(seen).toEqual([{ refresh: "refresh-7", stored: false, outbox: 0 }]);
+    expect(result).toEqual({ told: true, finished: "done" });
+    expect(useAuthStore.getState().notice).toBeNull();
+  });
+
+  it("does not promise a retry when no marker could be kept", async () => {
+    await refuseLogoutMarker(t);
+    mockSecureRefused.add("librephotos.logoutPending");
+    mockFiles.fail = true;
+
+    const result = await useAuthStore.getState().logOut(async () => true);
+
+    expect(result.finished).toBe("stranded");
+    expect(useAuthStore.getState()).toMatchObject({ status: "unauthenticated", notice: "dataLeftBehind" });
   });
 });

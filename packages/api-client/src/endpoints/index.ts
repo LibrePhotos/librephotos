@@ -33,7 +33,7 @@ export async function logout(
   refresh: string | undefined,
   waitMs = LOGOUT_WAIT_MS
 ): Promise<S.LogoutResponse> {
-  await waitAtMost(client.refreshSettled?.(), waitMs);
+  if (!(await waitAtMost(client.refreshSettled?.(), waitMs))) await client.cancelRefreshes?.();
   const res = await client.post<unknown>("/auth/token/blacklist/", { refresh });
   return parseResponse(S.LogoutResponse, res, "logout response");
 }
