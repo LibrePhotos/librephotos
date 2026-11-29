@@ -2740,7 +2740,6 @@ export async function fetchRewind(client: ApiClient, year?: number): Promise<S.R
 
 /** Pull parameters for a keyset-paginated delta feed. */
 export type SyncPullParams = {
-  /** Loop-continuation cursor (server `next_cursor`); omit/null for a seed pull. */
   cursor?: string | null;
   /** Page size (server caps at 1000). */
   pageSize?: number;

@@ -14158,7 +14158,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "next_cursor of the previous page; none for a seed pull"
+            "description": "The stored resume_cursor; none for a seed pull"
           },
           {
             "in": "query",
@@ -14206,7 +14206,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "next_cursor of the previous page; none for a seed pull"
+            "description": "The stored resume_cursor; none for a seed pull"
           },
           {
             "in": "query",
@@ -14254,7 +14254,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "next_cursor of the previous page; none for a seed pull"
+            "description": "The stored resume_cursor; none for a seed pull"
           },
           {
             "in": "query",
@@ -14302,7 +14302,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "next_cursor of the previous page; none for a seed pull"
+            "description": "The stored resume_cursor; none for a seed pull"
           },
           {
             "in": "query",
@@ -14350,7 +14350,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "next_cursor of the previous page; none for a seed pull"
+            "description": "The stored resume_cursor; none for a seed pull"
           },
           {
             "in": "query",
@@ -14426,7 +14426,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "next_cursor of the previous page; none for a seed pull"
+            "description": "The stored resume_cursor; none for a seed pull"
           },
           {
             "in": "query",
@@ -14474,7 +14474,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "next_cursor of the previous page; none for a seed pull"
+            "description": "The stored resume_cursor; none for a seed pull"
           },
           {
             "in": "query",
@@ -14522,7 +14522,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "next_cursor of the previous page; none for a seed pull"
+            "description": "The stored resume_cursor; none for a seed pull"
           },
           {
             "in": "query",
@@ -32285,19 +32285,23 @@
         "properties": {
           "v": {
             "type": "integer",
-            "description": "The envelope's version, 1"
+            "description": "The envelope's version, 2"
           },
           "tombstones": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The ids of rows deleted or no longer visible since the cursor; [] on a seed pull"
+            "description": "The ids of rows deleted or no longer visible since the previous pass; only on the first page of a pass, [] on a seed pull"
           },
           "next_cursor": {
             "type": "string",
             "nullable": true,
-            "description": "Pass it as cursor for the next page; null once a page is empty"
+            "description": "Pass it as cursor for the next page; null once a page is shorter than page_size"
+          },
+          "resume_cursor": {
+            "type": "string",
+            "description": "Store it after applying the page and pass it as cursor to resume; on the last page it starts the next pass"
           },
           "total": {
             "type": "integer",
@@ -32317,6 +32321,7 @@
         "required": [
           "items",
           "next_cursor",
+          "resume_cursor",
           "server_time",
           "tombstones",
           "v"
@@ -32453,19 +32458,23 @@
         "properties": {
           "v": {
             "type": "integer",
-            "description": "The envelope's version, 1"
+            "description": "The envelope's version, 2"
           },
           "tombstones": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The ids of rows deleted or no longer visible since the cursor; [] on a seed pull"
+            "description": "The ids of rows deleted or no longer visible since the previous pass; only on the first page of a pass, [] on a seed pull"
           },
           "next_cursor": {
             "type": "string",
             "nullable": true,
-            "description": "Pass it as cursor for the next page; null once a page is empty"
+            "description": "Pass it as cursor for the next page; null once a page is shorter than page_size"
+          },
+          "resume_cursor": {
+            "type": "string",
+            "description": "Store it after applying the page and pass it as cursor to resume; on the last page it starts the next pass"
           },
           "total": {
             "type": "integer",
@@ -32485,6 +32494,7 @@
         "required": [
           "items",
           "next_cursor",
+          "resume_cursor",
           "server_time",
           "tombstones",
           "v"
@@ -32619,19 +32629,23 @@
         "properties": {
           "v": {
             "type": "integer",
-            "description": "The envelope's version, 1"
+            "description": "The envelope's version, 2"
           },
           "tombstones": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The ids of rows deleted or no longer visible since the cursor; [] on a seed pull"
+            "description": "The ids of rows deleted or no longer visible since the previous pass; only on the first page of a pass, [] on a seed pull"
           },
           "next_cursor": {
             "type": "string",
             "nullable": true,
-            "description": "Pass it as cursor for the next page; null once a page is empty"
+            "description": "Pass it as cursor for the next page; null once a page is shorter than page_size"
+          },
+          "resume_cursor": {
+            "type": "string",
+            "description": "Store it after applying the page and pass it as cursor to resume; on the last page it starts the next pass"
           },
           "total": {
             "type": "integer",
@@ -32651,6 +32665,7 @@
         "required": [
           "items",
           "next_cursor",
+          "resume_cursor",
           "server_time",
           "tombstones",
           "v"
@@ -32700,19 +32715,23 @@
         "properties": {
           "v": {
             "type": "integer",
-            "description": "The envelope's version, 1"
+            "description": "The envelope's version, 2"
           },
           "tombstones": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The ids of rows deleted or no longer visible since the cursor; [] on a seed pull"
+            "description": "The ids of rows deleted or no longer visible since the previous pass; only on the first page of a pass, [] on a seed pull"
           },
           "next_cursor": {
             "type": "string",
             "nullable": true,
-            "description": "Pass it as cursor for the next page; null once a page is empty"
+            "description": "Pass it as cursor for the next page; null once a page is shorter than page_size"
+          },
+          "resume_cursor": {
+            "type": "string",
+            "description": "Store it after applying the page and pass it as cursor to resume; on the last page it starts the next pass"
           },
           "total": {
             "type": "integer",
@@ -32732,6 +32751,7 @@
         "required": [
           "items",
           "next_cursor",
+          "resume_cursor",
           "server_time",
           "tombstones",
           "v"
@@ -32778,19 +32798,23 @@
         "properties": {
           "v": {
             "type": "integer",
-            "description": "The envelope's version, 1"
+            "description": "The envelope's version, 2"
           },
           "tombstones": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The ids of rows deleted or no longer visible since the cursor; [] on a seed pull"
+            "description": "The ids of rows deleted or no longer visible since the previous pass; only on the first page of a pass, [] on a seed pull"
           },
           "next_cursor": {
             "type": "string",
             "nullable": true,
-            "description": "Pass it as cursor for the next page; null once a page is empty"
+            "description": "Pass it as cursor for the next page; null once a page is shorter than page_size"
+          },
+          "resume_cursor": {
+            "type": "string",
+            "description": "Store it after applying the page and pass it as cursor to resume; on the last page it starts the next pass"
           },
           "total": {
             "type": "integer",
@@ -32810,6 +32834,7 @@
         "required": [
           "items",
           "next_cursor",
+          "resume_cursor",
           "server_time",
           "tombstones",
           "v"
@@ -32821,19 +32846,23 @@
         "properties": {
           "v": {
             "type": "integer",
-            "description": "The envelope's version, 1"
+            "description": "The envelope's version, 2"
           },
           "tombstones": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The ids of rows deleted or no longer visible since the cursor; [] on a seed pull"
+            "description": "The ids of rows deleted or no longer visible since the previous pass; only on the first page of a pass, [] on a seed pull"
           },
           "next_cursor": {
             "type": "string",
             "nullable": true,
-            "description": "Pass it as cursor for the next page; null once a page is empty"
+            "description": "Pass it as cursor for the next page; null once a page is shorter than page_size"
+          },
+          "resume_cursor": {
+            "type": "string",
+            "description": "Store it after applying the page and pass it as cursor to resume; on the last page it starts the next pass"
           },
           "total": {
             "type": "integer",
@@ -32853,6 +32882,7 @@
         "required": [
           "items",
           "next_cursor",
+          "resume_cursor",
           "server_time",
           "tombstones",
           "v"
@@ -32864,19 +32894,23 @@
         "properties": {
           "v": {
             "type": "integer",
-            "description": "The envelope's version, 1"
+            "description": "The envelope's version, 2"
           },
           "tombstones": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The ids of rows deleted or no longer visible since the cursor; [] on a seed pull"
+            "description": "The ids of rows deleted or no longer visible since the previous pass; only on the first page of a pass, [] on a seed pull"
           },
           "next_cursor": {
             "type": "string",
             "nullable": true,
-            "description": "Pass it as cursor for the next page; null once a page is empty"
+            "description": "Pass it as cursor for the next page; null once a page is shorter than page_size"
+          },
+          "resume_cursor": {
+            "type": "string",
+            "description": "Store it after applying the page and pass it as cursor to resume; on the last page it starts the next pass"
           },
           "total": {
             "type": "integer",
@@ -32896,6 +32930,7 @@
         "required": [
           "items",
           "next_cursor",
+          "resume_cursor",
           "server_time",
           "tombstones",
           "v"
@@ -32965,19 +33000,23 @@
         "properties": {
           "v": {
             "type": "integer",
-            "description": "The envelope's version, 1"
+            "description": "The envelope's version, 2"
           },
           "tombstones": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The ids of rows deleted or no longer visible since the cursor; [] on a seed pull"
+            "description": "The ids of rows deleted or no longer visible since the previous pass; only on the first page of a pass, [] on a seed pull"
           },
           "next_cursor": {
             "type": "string",
             "nullable": true,
-            "description": "Pass it as cursor for the next page; null once a page is empty"
+            "description": "Pass it as cursor for the next page; null once a page is shorter than page_size"
+          },
+          "resume_cursor": {
+            "type": "string",
+            "description": "Store it after applying the page and pass it as cursor to resume; on the last page it starts the next pass"
           },
           "total": {
             "type": "integer",
@@ -32997,6 +33036,7 @@
         "required": [
           "items",
           "next_cursor",
+          "resume_cursor",
           "server_time",
           "tombstones",
           "v"

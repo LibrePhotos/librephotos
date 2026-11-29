@@ -16,10 +16,11 @@ from rest_framework.test import APIClient
 
 from api.directory_watcher import processing_jobs
 from api.directory_watcher.processing_jobs import classify_media
-from api.models import PhotoOcr
+from api.models import Photo, PhotoOcr
 from api.tests.utils import (
     create_test_album_thing,
     create_test_photo,
+    create_test_photos,
     create_test_user,
 )
 
@@ -329,3 +330,32 @@ class ClassifyMediaKeepsScreenshotOnDocumentErrorTest(TestCase):
             classify_media(user, uuid.uuid4())
         photo.refresh_from_db()
         self.assertTrue(photo.is_screenshot)
+
+
+class ResetToAutoIsAtomicTest(TestCase):
+    def test_a_failure_past_the_first_batch_resets_no_photo(self):
+        user = create_test_user()
+        client = APIClient(raise_request_exception=False)
+        client.force_authenticate(user=user)
+        photos = create_test_photos(number_of_photos=201, owner=user)
+        Photo.objects.filter(owner=user).update(category_source="user")
+        detect = processing_jobs.detect_media_category
+        calls: list[int] = []
+
+        def fails_on_the_last(photo: Photo) -> tuple[bool, bool | None]:
+            calls.append(1)
+            if len(calls) == len(photos):
+                raise RuntimeError("detector failed")
+            return detect(photo)
+
+        with patch.object(processing_jobs, "detect_media_category", fails_on_the_last):
+            response = client.post(
+                URL,
+                {"image_hashes": [p.image_hash for p in photos], "category": "auto"},
+                format="json",
+            )
+
+        self.assertEqual(500, response.status_code)
+        self.assertEqual(
+            {"user"}, set(Photo.objects.values_list("category_source", flat=True))
+        )

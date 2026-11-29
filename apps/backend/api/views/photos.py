@@ -625,18 +625,16 @@ class SetPhotosCategory(BulkPhotoMutationView):
         # document detector has no evidence, so the photo is not a document.
         from api.directory_watcher.processing_jobs import detect_media_category
 
-        now = timezone.now()
         reset: list[Photo] = []
         for photo in photos.select_related("ocr", "main_file", "metadata").iterator():
             is_screenshot, is_document = detect_media_category(photo)
             photo.is_screenshot = is_screenshot
             photo.is_document = bool(is_document)
             photo.category_source = CategorySource.AUTO
-            photo.last_modified = now
             reset.append(photo)
         Photo.objects.bulk_update(
             reset,
-            ["is_screenshot", "is_document", "category_source", "last_modified"],
+            ["is_screenshot", "is_document", "category_source"],
             batch_size=200,
         )
         return len(reset)

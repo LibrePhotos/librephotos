@@ -1,10 +1,4 @@
 /**
- * Test doubles for the delta engine: an in-memory RemoteSyncSource that serves
- * keyset-paginated pages exactly like the backend (`api/views/sync.py`) — order
- * by (last_modified, id), cursor = last returned key, `total` only on the
- * cursorless seed request, tombstones only on cursored requests. Item builders
- * produce valid wire shapes for each entity.
- *
  * This is a helper, not a test file (no `.test.ts` suffix), so jest does not run
  * it directly.
  */
@@ -33,12 +27,14 @@ import type { SyncEntity } from "@librephotos/local-db";
 
 /* ---- cursor codec (opaque token; client never inspects it) ------------- */
 
-export function encodeCursor(lastModified: number, id: string | number): string {
-  return Buffer.from(`${lastModified}|${id}`).toString("base64");
+export type CursorKind = "c" | "r";
+
+export function encodeCursor(lastModified: number, id: string | number, kind: CursorKind = "r"): string {
+  return Buffer.from(`${lastModified}|${id}|${kind}`).toString("base64");
 }
-function decodeCursor(token: string): { lm: number; id: string } {
-  const [lm, id] = Buffer.from(token, "base64").toString("utf8").split("|");
-  return { lm: Number(lm), id: id ?? "" };
+export function decodeCursor(token: string): { lm: number; id: string; kind: CursorKind } {
+  const [lm, id, kind] = Buffer.from(token, "base64").toString("utf8").split("|");
+  return { lm: Number(lm), id: id ?? "", kind: kind === "c" ? "c" : "r" };
 }
 
 type Keyed = { id: string | number; last_modified: number | null };
@@ -52,31 +48,33 @@ function cmp(a: Keyed, b: Keyed): number {
 
 export type PageOverrides = { tombstones?: string[] };
 
-/** Serve one keyset page, mirroring the backend envelope contract. */
 export function keysetPage<T extends Keyed>(
   items: T[],
   params: SyncPullParams,
   overrides: PageOverrides = {}
 ): SyncEnvelope<T> {
   const sorted = [...items].sort(cmp);
+  const from = params.cursor ? decodeCursor(params.cursor) : null;
   let start = 0;
-  if (params.cursor) {
-    const { lm, id } = decodeCursor(params.cursor);
+  if (from) {
     start = sorted.findIndex(
-      (i) => (i.last_modified ?? 0) > lm || ((i.last_modified ?? 0) === lm && String(i.id) > id)
+      (i) => (i.last_modified ?? 0) > from.lm || ((i.last_modified ?? 0) === from.lm && String(i.id) > from.id)
     );
     if (start === -1) start = sorted.length;
   }
   const pageSize = params.pageSize ?? 1000;
   const slice = sorted.slice(start, start + pageSize);
   const last = slice[slice.length - 1];
-  const next_cursor = last ? encodeCursor(last.last_modified ?? 0, last.id) : null;
+  const full = slice.length === pageSize;
+  const at = last ? { lm: last.last_modified ?? 0, id: String(last.id) } : (from ?? { lm: 0, id: "" });
+  const resume_cursor = encodeCursor(at.lm, at.id, full ? "c" : "r");
+  const startsPass = from != null && from.kind === "r";
   return {
-    v: 1 as const,
+    v: 2 as const,
     items: slice,
-    // Tombstones only surface on cursored (non-seed) pulls, like the backend.
-    tombstones: params.cursor ? (overrides.tombstones ?? []) : [],
-    next_cursor,
+    tombstones: startsPass ? (overrides.tombstones ?? []) : [],
+    next_cursor: full ? resume_cursor : null,
+    resume_cursor,
     ...(params.cursor ? {} : { total: items.length }),
     server_time: new Date(0).toISOString(),
   };

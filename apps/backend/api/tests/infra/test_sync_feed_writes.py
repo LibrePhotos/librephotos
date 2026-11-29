@@ -8,6 +8,7 @@ does not list in ``SYNCED_FIELDS``, and on a column of a related row the feed
 starts to send without a writer that bumps the photo.
 """
 
+import re
 import uuid
 from datetime import datetime, timedelta
 from unittest import mock
@@ -21,6 +22,7 @@ from rest_framework.test import APIClient
 from api.models import AlbumThing, Person, Photo, Tag, Thumbnail
 from api.models.synced import SyncedModel
 from api.models.tag import refresh_tag_photo_counts
+from api.tests.stubs import BACKEND_ROOT
 from api.tests.utils import (
     create_test_album_thing,
     create_test_library_share,
@@ -28,6 +30,7 @@ from api.tests.utils import (
     create_test_photo,
     create_test_tag,
     create_test_user,
+    legacy_sync_cursor,
     share_test_photos,
 )
 from api.thumbnails import placeholders, render
@@ -302,7 +305,7 @@ class LibraryShareChangesResendSharedPhotosTest(TestCase):
         self.client.force_authenticate(user=self.recipient)
 
     def _pull_since(self, cursor: datetime) -> list[dict[str, object]]:
-        token = sync.encode_cursor(cursor, uuid.UUID(int=2**128 - 1))
+        token = legacy_sync_cursor(cursor, uuid.UUID(int=2**128 - 1))
         response = self.client.get("/api/sync/photos/", {"cursor": token})
         return response.json()["items"]
 
@@ -350,3 +353,45 @@ class LibraryShareChangesResendSharedPhotosTest(TestCase):
         items = self._pull_since(before)
         self.assertEqual([item["id"] for item in items], [str(self.photo.pk)])
         self.assertEqual(items[0]["latitude"], 52.5)
+
+
+HAND_STAMPS = (
+    re.compile(r"\.last_modified\s*=(?!=)"),
+    re.compile(r"setattr\([^,]+,\s*[\"']last_modified[\"']"),
+)
+PROJECT_PACKAGES = ("api", "nextcloud", "librephotos", "chunked_upload")
+
+
+class StampAtWriteTimeTest(TestCase):
+    def test_no_code_stamps_last_modified_on_a_row_it_writes_later(self):
+        found = [
+            f"{path.relative_to(BACKEND_ROOT)}:{number}"
+            for package in PROJECT_PACKAGES
+            for path in sorted((BACKEND_ROOT / package).rglob("*.py"))
+            if not {"tests", "migrations"} & set(path.relative_to(BACKEND_ROOT).parts)
+            for number, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), start=1
+            )
+            if any(stamp.search(line) for stamp in HAND_STAMPS)
+        ]
+
+        self.assertEqual([], found)
+
+    def test_a_bulk_update_naming_last_modified_still_stamps_at_the_write(self):
+        photo = create_test_photo(owner=create_test_user())
+        stale = timezone.now() - timedelta(days=1)
+        photo.last_modified = stale
+        photo.rating = 3
+
+        Photo.objects.bulk_update([photo], ["rating", "last_modified"])
+
+        self.assertGreater(_last_modified(photo), stale + timedelta(hours=23))
+
+    def test_a_bulk_update_of_last_modified_alone_stamps_at_the_write(self):
+        photo = create_test_photo(owner=create_test_user())
+        stale = timezone.now() - timedelta(days=1)
+        photo.last_modified = stale
+
+        Photo.objects.bulk_update([photo], ["last_modified"])
+
+        self.assertGreater(_last_modified(photo), stale + timedelta(hours=23))

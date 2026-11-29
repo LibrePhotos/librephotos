@@ -8,6 +8,7 @@ built raw (a constraint test) says why with ``# raw-create: <reason>``.
 """
 
 import atexit
+import base64
 import datetime
 import json
 import multiprocessing
@@ -632,6 +633,11 @@ def create_test_photo(**kwargs):
         PhotoMetadata.objects.create(photo=photo, **metadata_fields)
 
     return photo
+
+
+def legacy_sync_cursor(last_modified: datetime.datetime, pk: object) -> str:
+    raw = f"{last_modified.isoformat()}|{pk}"
+    return base64.urlsafe_b64encode(raw.encode()).decode()
 
 
 def create_test_photos(number_of_photos=1, **kwargs):

@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING
 from django.core.validators import MinLengthValidator
 from django.db import models
 from django.db.models import Count, F, Q, QuerySet
-from django.utils import timezone
 
 from api.models.person_group import PersonGroup
 from api.models.photo import Photo, visible_photo_q
@@ -146,28 +145,19 @@ def person_ids_for_photos(photos: QuerySet[Photo]) -> list[int]:
 
 
 def refresh_person_face_counts(person_ids: Collection[int]) -> int:
-    """Recompute ``face_count`` for ``person_ids`` (``_calculate_face_count``).
-
-    Hiding, trashing or restoring a photo is a queryset UPDATE, which leaves
-    the stored count of the people on it behind. ``last_modified`` is set by
-    hand, so the delta-sync feed carries the new count. Returns the number
-    of people whose count changed.
-    """
     counted = counted_face_q("faces__") & Q(
         faces__photo__owner=F("cluster_owner")  # owner-scope: the person's own photos
     )
     people = Person.objects.filter(pk__in=person_ids).annotate(
         counted=Count("faces", filter=counted)
     )
-    now = timezone.now()
     changed = []
     for person in people:
         counted_faces = getattr(person, "counted")
         if person.face_count != counted_faces:
             person.face_count = counted_faces
-            person.last_modified = now
             changed.append(person)
-    Person.objects.bulk_update(changed, ["face_count", "last_modified"])
+    Person.objects.bulk_update(changed, ["face_count"])
     return len(changed)
 
 

@@ -253,6 +253,7 @@ export function createJobHandlers(seams: JobSeams): JobHandlers {
       const entity = SYNC_ENTITIES.find((e) => e === payload.entity);
       if (!entity) return;
       const page = payload.page ?? 0;
+      const reseeded = payload.reseeded === true;
 
       const step = await pullEntityStep(ctx.db, seams.source, entity, {
         ...seams.pull,
@@ -263,6 +264,7 @@ export function createJobHandlers(seams: JobSeams): JobHandlers {
         // pass must keep the durable count or the seed bar would jump back to 0
         // on every app launch.
         resetProgress: page === 0,
+        allowReseed: !reseeded,
       });
 
       return {
@@ -273,7 +275,7 @@ export function createJobHandlers(seams: JobSeams): JobHandlers {
           : `${entity} page ${page}: +${step.applied}/-${step.deleted}${step.done ? " (caught up)" : ""}`,
         enqueue: step.done
           ? []
-          : [{ kind: "remote_delta", payload: { entity, page: page + 1 } }],
+          : [{ kind: "remote_delta", payload: { entity, page: page + 1, reseeded: reseeded || step.reseeded } }],
       };
     },
 
