@@ -41,13 +41,13 @@ Promise: two completions of the same bytes under two upload ids make one Photo p
 
 | Action | Backend |
 |---|---|
-| `CheckPhoto` | `apps/backend/api/views/upload.py` `UploadPhotosChunkedComplete.publish_and_import`: `apps/backend/api/photos/upload_copies.py` `hold_uploads(folder)` (`LockFix`: a PostgreSQL session advisory lock keyed by the folder's real path, taken before the transaction and released after its commit; on SQLite the IMMEDIATE write lock of the transaction), then `existing_photo` (`holding_content(image_hash)`, the owner's photos) |
-| `CheckPath` | with `LinkPublish`: `upload_copies.publish` walks `<name>`, `<name>_<hash><ext>`, `<name>_<hash>_1<ext>`, ... (P, Q, R). A free name takes the temporary copy (`stage_beside`, made before the lock): `os.link` (`Publish = "link"`), or, where there are no hard links, `open(path, "xb")` to reserve it and `os.replace` (`"rename"`). A name holding the same bytes is imported in place (`StrayFix`); any other file is passed by. Before the fix, `target_path`: `os.path.exists(photo_path)`, then `calculate_hash`; same hash answered "duplicated", a different one picked `<name>_<hash><ext>` |
+| `CheckPhoto` | `apps/backend/api/views/upload.py` `UploadPhotosChunkedComplete.publish_and_import`: `apps/backend/api/photos/upload_copies.py` `hold_uploads(folder)`, the first statement in the transaction (`LockFix`: `pg_advisory_xact_lock` keyed by the folder's real path, held to the commit or rollback; on SQLite the IMMEDIATE write lock of the transaction), then `existing_photo` (`holding_content(image_hash)`, the owner's photos, a fresh READ COMMITTED snapshot after the lock) |
+| `CheckPath` | with `LinkPublish`: `upload_copies.publish` walks `upload_copies.candidate_names`: `<name>`, `<name>_<hash><ext>`, `<name>_<hash>_1<ext>` up to `_1000` (P, then the owner's Q and R: the hash is md5 plus the owner's id). A name whose file has another size is passed by without hashing it. A free name takes the temporary copy (`stage_beside`, made before the lock): `os.link` (`Publish = "link"`), or, where there are no hard links, `open(path, "xb")` to reserve it and `os.replace` (`"rename"`). A name holding the same bytes is imported in place (`StrayFix`); any other file is passed by. Before the fix, `target_path`: `os.path.exists(photo_path)`, then `calculate_hash`; same hash answered "duplicated", a different one picked `<name>_<hash><ext>` |
 | `Fill` | the second step of `"rename"` (`os.replace`), or of the `"stream"` mutation (the first fallback, which copied into the reserved name) |
 | `CopyCheck` | before the fix, `copy_and_import`: `copied_here = not os.path.exists(photo_path)` |
 | `CopyStart`, `CopyEnd` | before the fix, `copy_and_import`: `shutil.copyfile` (opens the target with `"wb"`, truncating what is there) |
 | `ImpRead` | `import_photo` -> `apps/backend/api/directory_watcher/file_handlers.py` `create_new_image`: `is_valid_media`, `calculate_hash`, `_photo_of_path` (the owner's photos; Postgres, READ COMMITTED) |
-| `ImpCommit` | `import_photo`: `transaction.atomic()` commits the Photo, `apps/backend/api/jobs/upload_import.py` `attach_upload` and `enqueue_task`; the lock goes after the commit |
+| `ImpCommit` | `import_photo`: `transaction.atomic()` commits the Photo, `apps/backend/api/jobs/upload_import.py` `attach_upload` and `enqueue_task`; the lock goes with the commit (`ReleaseAtCommit`) |
 | `Imp` | SQLite: `ImpRead` and `ImpCommit` as one step (`transaction_mode` IMMEDIATE) |
 | `ImpFail` | `import_photo` raises: its savepoint rolls back. `upload_copies.discard_unheld` removes a file this request put there that no committed Photo of any owner holds (before the fix: "the copy it made"). `apps/backend/chunked_upload/views.py` `ChunkedUploadCompleteView` reopens the upload, and the client sees an error |
 | `Delete` | `UploadPhotosChunkedComplete.delete_chunked_upload`, then the 200 answer |
@@ -58,9 +58,11 @@ Constants:
 
 - `C` (completions), `SQLite`, `MayFail` (one `import_photo` failure), `MayCrash` (one kill), `MaxReuploads`.
 - Switches for the fix: `LockFix` (the lock from the photo check to the commit), `StrayFix` (a file at the name that holds the same bytes is imported, not answered "duplicated") and `LinkPublish` (the code since the fix: the copy is published under the lock without replacing anything, and only a file this request put there is removed).
-- Scenarios: `SharedRoot` (the second completion is another user's, into the same folder), `LockByFolder` (the lock is the folder's, as in the code, rather than the user's; SQLite's lock is one for the whole database either way), `ForeignP` (`<name>` holds other bytes before the uploads start) and `Publish` (`"link"`, `"rename"`, or the `"stream"` mutation).
+- Scenarios: `SharedRoot` (the second completion is another user's, into the same folder), `LockByFolder` (the lock is the folder's, as in the code, rather than the user's; SQLite's lock is one for the whole database either way), `ForeignP` (`<name>` holds other bytes before the uploads start), `Publish` (`"link"`, `"rename"`, or the `"stream"` mutation) and `ReleaseAtCommit` (FALSE: the mutation of a lock that outlives its commit).
 
-Every config uses `C = {c1, c2}` and `MaxReuploads = 1`. Unless the table says otherwise, `SharedRoot = FALSE`, `LockByFolder = TRUE`, `ForeignP = FALSE` and `Publish = "link"`.
+`Next` stutters once every completion is over (`Done`), and every config sets `CHECK_DEADLOCK TRUE`: a state where a completion can never go on (a lock nobody releases) is a deadlock, not a pass.
+
+Every config uses `C = {c1, c2}` and `MaxReuploads = 1`. Unless the table says otherwise, `SharedRoot = FALSE`, `LockByFolder = TRUE`, `ForeignP = FALSE`, `Publish = "link"` and `ReleaseAtCommit = TRUE`.
 
 | Config | SQLite | MayFail | MayCrash | LockFix | StrayFix | LinkPublish | Other | Kind | Expected | Finding |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -78,10 +80,13 @@ Every config uses `C = {c1, c2}` and `MaxReuploads = 1`. Unless the table says o
 | UC_code_rename_sqlite | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | ForeignP, `"rename"` | current code without hard links | ok | |
 | UC_code_shared | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | SharedRoot | current code, two users in one folder | ok | |
 | UC_code_shared_sqlite | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | SharedRoot | current code, two users in one folder | ok | |
+| UC_code_shared_foreign | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | SharedRoot, ForeignP | current code, two users, other bytes at the name, each user's own hashed names | ok | |
+| UC_code_shared_foreign_sqlite | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | SharedRoot, ForeignP | the same on SQLite | ok | |
 | UC_code_broken_nolock | FALSE | TRUE | TRUE | FALSE | TRUE | TRUE | | mutation (the code without the lock) | OnePhotoPerContent | |
 | UC_code_broken_nostray | FALSE | TRUE | TRUE | TRUE | FALSE | TRUE | | mutation (the code without the in-place import) | NoFalseSuccess | |
 | UC_code_broken_userlock | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | SharedRoot, LockByFolder FALSE | mutation (a per-user lock) | PhotoFileOnDisk | |
 | UC_code_broken_stream | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | `"stream"` | mutation (copy into the reserved name under the lock) | NoTruncatedFile | |
+| UC_code_broken_neverrelease | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | ReleaseAtCommit FALSE | mutation (the lock outlives the commit) | deadlock | |
 | UC_old | FALSE | TRUE | TRUE | FALSE | FALSE | FALSE | | mutation (the code before the fix) | NoFalseSuccess | |
 | UC_fixed | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | | model of the first proposed fix (copy in place) | ok | |
 | UC_fixed_sqlite | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | | model of the first proposed fix (copy in place) | ok | |

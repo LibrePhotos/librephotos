@@ -363,6 +363,14 @@
     },
     {
       "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_broken_neverrelease.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A lock kept past the commit leaves the other completion waiting forever"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
       "config": "uploads/UC_code_broken_nolock.cfg",
       "expect": {
         "status": "invariant",
@@ -415,6 +423,16 @@
     {
       "spec": "uploads/UploadComplete.tla",
       "config": "uploads/UC_code_shared.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_shared_foreign.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_shared_foreign_sqlite.cfg",
       "expect": "ok"
     },
     {

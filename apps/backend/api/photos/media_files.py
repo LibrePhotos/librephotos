@@ -136,6 +136,8 @@ def is_valid_media(path: str, user: User | None, name: str | None = None) -> boo
             the content: a RAW name is taken when LibRaw opens the file, and
             a sidecar name not at all (an upload is a photo or a video).
     """
+    if _is_empty(path):
+        return False
     if is_video(path=path):
         # Once per file of a scan: feature_enabled caches the site switches.
         video_on = feature_enabled("VIDEO")
@@ -147,6 +149,13 @@ def is_valid_media(path: str, user: User | None, name: str | None = None) -> boo
     if is_metadata(path=path) or is_raw(path=path):
         return True
     return _can_decode(path)
+
+
+def _is_empty(path: str) -> bool:
+    try:
+        return os.path.getsize(path) == 0
+    except OSError:
+        return False
 
 
 def _libraw_opens(path: str) -> bool:

@@ -6,21 +6,25 @@ import shutil
 import tempfile
 import threading
 from contextlib import contextmanager
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from django.db import DEFAULT_DB_ALIAS, connections
+from django.db import DEFAULT_DB_ALIAS, connections, transaction
 from django.test import Client, TestCase
 
 from api.directory_watcher import file_handlers
 from api.models import Photo
 from api.photos import upload_copies
+from api.photos.media_files import is_valid_media
 from api.photos.upload_copies import folder_lock_key
 from api.tests.uploads.test_upload_into_album import COMPLETE_URL, UPLOAD_URL, bearer
 from api.tests.utils import ONE_PIXEL_PNG, create_test_user
+from chunked_upload.models import ChunkedUpload
 
 FIRST = ONE_PIXEL_PNG
 OTHER = ONE_PIXEL_PNG + b"\x00other bytes"
 real_copyfile = shutil.copyfile
+real_atomic = transaction.atomic
 
 
 class CompletionTestBase(TestCase):
@@ -70,6 +74,12 @@ class CompletionTestBase(TestCase):
 
     def photos(self):
         return list(Photo.objects.owned_by(self.user).select_related("main_file"))
+
+    def temporary_copy(self, payload):
+        path = os.path.join(self.upload_dir, ".upload-test.part")
+        with open(path, "wb") as handle:
+            handle.write(payload)
+        return path
 
     def assert_no_temporary_files(self):
         leftovers = [
@@ -227,6 +237,69 @@ class ConcurrentCompletionTest(CompletionTestBase):
         self.assertEqual(numbered, photo.main_file.path)
         self.assert_no_temporary_files()
 
+    def test_a_folder_without_a_free_name_refuses_the_upload_for_good(self):
+        os.makedirs(self.upload_dir)
+        for name in ("one.png", self.hashed_name(FIRST)):
+            with open(self.library_path(name), "wb") as handle:
+                handle.write(OTHER)
+        numbered = self.hashed_name(FIRST).replace(".png", "_1.png")
+        with open(self.library_path(numbered), "wb") as handle:
+            handle.write(OTHER)
+        upload_id, payload = self.stage(FIRST)
+
+        with patch("api.photos.upload_copies.NUMBERED_NAMES", 1):
+            answer = self.complete((upload_id, payload))
+
+        self.assertEqual(409, answer.status_code, answer.content)
+        self.assertFalse(ChunkedUpload.objects.filter(upload_id=upload_id).exists())
+        self.assertEqual([], self.photos())
+        self.assert_no_temporary_files()
+
+    def test_a_name_holding_a_file_of_another_size_is_not_hashed(self):
+        os.makedirs(self.upload_dir)
+        with open(self.library_path(), "wb") as handle:
+            handle.write(OTHER)
+
+        with patch(
+            "api.photos.upload_copies.calculate_hash",
+            wraps=upload_copies.calculate_hash,
+        ) as hashes:
+            answer = self.complete(self.stage(FIRST))
+
+        self.assertEqual(200, answer.status_code, answer.content)
+        hashed = [call.args[1] for call in hashes.call_args_list]
+        self.assertNotIn(self.library_path(), hashed)
+
+    def test_a_rename_refused_by_an_open_handle_keeps_its_error(self):
+        os.makedirs(self.upload_dir)
+        refused = PermissionError("the reserved name is open elsewhere")
+        with (
+            patch("api.photos.upload_copies.os.link", side_effect=PermissionError),
+            patch("api.photos.upload_copies.os.replace", side_effect=refused),
+            patch("api.photos.upload_copies.os.remove", side_effect=PermissionError),
+        ):
+            with self.assertRaises(PermissionError) as raised:
+                upload_copies.publish(
+                    self.user,
+                    self.temporary_copy(FIRST),
+                    [self.library_path()],
+                    hashlib.md5(FIRST).hexdigest() + str(self.user.id),
+                )
+
+        self.assertIs(refused, raised.exception)
+        self.assertEqual(b"", self.bytes_at(self.library_path()))
+        answer = self.complete(self.stage(FIRST))
+        self.assertEqual(200, answer.status_code, answer.content)
+        renamed = self.library_path(self.hashed_name(FIRST))
+        self.assertEqual(FIRST, self.bytes_at(renamed))
+
+    def test_an_empty_file_is_no_media(self):
+        os.makedirs(self.upload_dir)
+        for name in ("empty.dng", "empty.cr3", "empty.xmp", "empty.jpg"):
+            open(self.library_path(name), "wb").close()
+
+            self.assertFalse(is_valid_media(self.library_path(name), self.user))
+
     def test_one_folder_is_one_lock_however_it_is_spelled(self):
         os.makedirs(self.upload_dir)
         spelled = os.path.join(self.upload_dir, "..", "web") + os.sep
@@ -237,20 +310,21 @@ class ConcurrentCompletionTest(CompletionTestBase):
         )
 
 
-class FakeFolderLock:
+class ImmediateWriteLock:
     def __init__(self):
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.settled = threading.Event()
         self.resume = threading.Event()
 
     @contextmanager
-    def hold(self, folder):
+    def atomic(self, *args, **kwargs):
         if not self.lock.acquire(blocking=False):
             self.settled.set()
             self.lock.acquire()
             self.resume.wait()
         try:
-            yield
+            with real_atomic(*args, **kwargs):
+                yield
         finally:
             self.lock.release()
 
@@ -258,8 +332,11 @@ class FakeFolderLock:
 class CompletionInsideTheLockTest(CompletionTestBase):
     def setUp(self):
         super().setUp()
-        self.folder_lock = FakeFolderLock()
-        patch("api.views.upload.hold_uploads", self.folder_lock.hold).start()
+        self.folder_lock = ImmediateWriteLock()
+        patch(
+            "api.views.upload.transaction",
+            SimpleNamespace(atomic=self.folder_lock.atomic),
+        ).start()
         self.copies = []
         self.beside = None
         real_publish = upload_copies.publish

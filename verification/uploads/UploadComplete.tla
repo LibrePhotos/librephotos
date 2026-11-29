@@ -7,16 +7,20 @@
 EXTENDS Naturals, Sequences, FiniteSets
 
 CONSTANTS C, SQLite, MayFail, MayCrash, MaxReuploads, LockFix, StrayFix,
-          LinkPublish, SharedRoot, LockByFolder, ForeignP, Publish
+          LinkPublish, SharedRoot, LockByFolder, ForeignP, Publish,
+          ReleaseAtCommit
 
-Paths == {"P", "Q", "R"}
-Names == <<"P", "Q", "R">>
+Paths == {"P", "Q1", "R1", "Q2", "R2"}
 Terminal == {"done", "gaveup"}
 NoLock == "nolock"
 Keys == {"folder", "u1", "u2"}
 
 Second == CHOOSE x \in C : TRUE
 Owner(c) == IF SharedRoot /\ c = Second THEN "u2" ELSE "u1"
+
+\* upload_copies.candidate_names: <name>, then <name>_<hash>, <name>_<hash>_1;
+\* the hash is md5 + the owner's id, so the hashed names are the owner's
+Names(c) == IF Owner(c) = "u1" THEN <<"P", "Q1", "R1">> ELSE <<"P", "Q2", "R2">>
 
 \* the lock a completion takes: the upload folder's (upload_copies.hold_uploads,
 \* the code), or the user's (LockByFolder FALSE). SQLite's IMMEDIATE write lock
@@ -55,6 +59,9 @@ PhotoOfAt(c, p) ==
   \E i \in 1..Len(photos) : photos[i].path = p /\ photos[i].owner = Owner(c)
 
 Release(c) == lock' = [k \in Keys |-> IF lock[k] = c THEN NoLock ELSE lock[k]]
+
+\* ReleaseAtCommit FALSE: the mutation of a lock that outlives its commit
+CommitRelease(c) == IF ReleaseAtCommit THEN Release(c) ELSE UNCHANGED lock
 
 ImportStep == IF SQLite THEN "imp" ELSE "impRead"
 
@@ -98,7 +105,7 @@ CheckPathCopy(c) ==
             /\ Release(c)
             /\ UNCHANGED <<path, copiedHere>>
        [] OTHER ->
-            /\ path' = [path EXCEPT ![c] = "Q"]
+            /\ path' = [path EXCEPT ![c] = Names(c)[2]]
             /\ pc' = [pc EXCEPT ![c] = "copyCheck"]
             /\ UNCHANGED <<answer, lock, copiedHere>>
   /\ UNCHANGED <<found, hashOk, noPhoto, disk, copying, photos, reuploads,
@@ -106,22 +113,22 @@ CheckPathCopy(c) ==
 
 \* LinkPublish (the code since the fix): the staged file was copied to a hidden
 \* temporary file before the lock (upload_copies.stage_beside). publish walks
-\* the names <name>, <name>_<hash>, <name>_<hash>_1, ... (P, Q, R): a free name
+\* the names <name>, <name>_<hash>, <name>_<hash>_1 (Names(c)): a free name
 \* takes the copy; a name holding the same bytes is imported in place
 \* (StrayFix; create_new_image hands back a Photo already there); a name
 \* holding anything else (other bytes, an empty reserved file) is passed by.
 Free(p) == disk[p] = "none"
 Usable(p) == disk[p] \in {"none", "full"}
-FirstUsable == Names[CHOOSE k \in 1..3 : Usable(Names[k]) /\
-                       \A j \in 1..(k - 1) : ~Usable(Names[j])]
+FirstUsable(c) == Names(c)[CHOOSE k \in 1..3 : Usable(Names(c)[k]) /\
+                       \A j \in 1..(k - 1) : ~Usable(Names(c)[j])]
 
 \* Publish: "link" os.link (the code); "rename" (the code where there are no
 \* hard links) reserves the name with open(path, "xb"), then os.replace from
 \* the temporary file; "stream" (the first fallback, a mutation) copies into
 \* the "xb" file, a truncated file at the name until the copy ends.
 CheckPathLink(c) ==
-  /\ \E k \in 1..3 : Usable(Names[k])
-  /\ LET t == FirstUsable IN
+  /\ \E k \in 1..3 : Usable(Names(c)[k])
+  /\ LET t == FirstUsable(c) IN
      /\ path' = [path EXCEPT ![c] = t]
      /\ CASE Free(t) ->
                /\ disk' = [disk EXCEPT ![t] =
@@ -206,7 +213,7 @@ ImpCommit(c) ==
   /\ pc[c] = "impCommit"
   /\ AddPhoto(c, found[c], hashOk[c], noPhoto[c])
   /\ pc' = [pc EXCEPT ![c] = "delete"]
-  /\ Release(c)
+  /\ CommitRelease(c)
   /\ UNCHANGED <<path, copiedHere, found, hashOk, noPhoto, disk, copying,
                  answer, reuploads, usedFail, usedCrash>>
 
@@ -216,7 +223,7 @@ Imp(c) ==
   /\ AddPhoto(c, PhotoOfAt(c, path[c]), disk[path[c]] = "full",
               disk[path[c]] = "none")
   /\ pc' = [pc EXCEPT ![c] = "delete"]
-  /\ Release(c)
+  /\ CommitRelease(c)
   /\ UNCHANGED <<path, copiedHere, found, hashOk, noPhoto, disk, copying,
                  answer, reuploads, usedFail, usedCrash>>
 
@@ -278,14 +285,21 @@ Retry(c) ==
   /\ UNCHANGED <<path, copiedHere, found, hashOk, noPhoto, disk, copying,
                  photos, usedFail, usedCrash, lock>>
 
-Next == \E c \in C :
+Step == \E c \in C :
   \/ CheckPhoto(c) \/ CheckPath(c) \/ Fill(c) \/ CopyCheck(c) \/ CopyStart(c)
   \/ CopyEnd(c) \/ ImpRead(c) \/ ImpCommit(c) \/ Imp(c) \/ ImpFail(c)
   \/ Delete(c) \/ Crash(c) \/ Retry(c)
 
-Spec == Init /\ [][Next]_vars
-
 Quiescent == \A c \in C : pc[c] \in Terminal
+
+\* every request ends: once all are over the system stutters, and any other
+\* state without a next step is a deadlock (CHECK_DEADLOCK TRUE), such as a
+\* completion waiting on a lock nobody will release
+Done == Quiescent /\ UNCHANGED vars
+
+Next == Step \/ Done
+
+Spec == Init /\ [][Next]_vars
 
 TypeOK ==
   /\ pc \in [C -> {"checkPhoto", "checkPath", "fill", "copyCheck",
