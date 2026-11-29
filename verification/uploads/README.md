@@ -19,21 +19,22 @@ Promise: every byte below the offset the server answers is on disk once no reque
 | Action | Backend |
 |---|---|
 | `Send` | `apps/backend/chunked_upload/views.py` `ChunkedUploadView._post` -> `get_chunked_upload`, `check_chunk` (the row's offset must equal the chunk's start) |
-| `Claim` | `ChunkedUploadView.write_next_chunk` -> `apps/backend/chunked_upload/models.py` `claim_chunk` (conditional UPDATE `offset` start -> end where `status=UPLOADING`) |
-| `Write` | `models.py` `write_chunk` (`open(path, "r+b")`, seek, write) |
-| `WriteFail` | `write_chunk` raises: `write_next_chunk` calls `give_back_chunk` (conditional on `offset` still = end) |
-| `Kill` | the web process dies mid-request: no except block runs, nothing gives the chunk back |
+| `Claim` | `ChunkedUploadView.write_next_chunk` -> `apps/backend/chunked_upload/models.py` `claim_chunk` (conditional UPDATE `offset` start -> end where `status=UPLOADING`); with `ClaimInTxn` inside the `transaction.atomic()` that also writes, holding the row (PostgreSQL) or the database (SQLite IMMEDIATE) until the commit |
+| `Write` | `models.py` `write_chunk` (`open(path, "r+b")`, seek, write); with `ClaimInTxn` the commit that makes the new offset visible |
+| `WriteFail` | `write_chunk` raises: with `ClaimInTxn` the transaction rolls the claim back; before the fix `give_back_chunk` (conditional on `offset` still = end) |
+| `Kill` | the web process dies mid-request: no except block runs; with `ClaimInTxn` the database rolls the open transaction back |
 | `Complete` | `ChunkedUploadCompleteView._post`: `claim_completion`, `md5_check`, `reopen` on a mismatch |
 
-Constants: `N` (chunks), `MaxFaults` (write failures plus kills), `WriteFirst` (the proposed fix: write the bytes, then claim).
+Constants: `N` (chunks), `MaxFaults` (write failures plus kills), `ClaimInTxn` (the code since the fix: claim and write in one transaction), `WriteFirst` (an alternative fix: write the bytes, then claim).
 
-| Config | N | MaxFaults | WriteFirst | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|
-| CU_current | 3 | 1 | FALSE | current code | OffsetCoversBytes | #20 |
-| CU_nofault | 3 | 0 | FALSE | current code, no faults | ok | |
-| CU_fixed_writefirst | 3 | 2 | TRUE | fixed model | ok | |
+| Config | N | MaxFaults | ClaimInTxn | WriteFirst | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|
+| CU_current | 3 | 2 | TRUE | FALSE | current code | ok | #20 (fixed) |
+| CU_broken_claimoutsidetxn | 3 | 2 | FALSE | FALSE | mutation (the code before the fix) | OffsetCoversBytes | |
+| CU_nofault | 3 | 0 | FALSE | FALSE | code before the fix, no faults | ok | |
+| CU_fixed_writefirst | 3 | 2 | FALSE | TRUE | model of the alternative fix | ok | |
 
-- #20: the chunk is claimed before it is written, so a kill between the claim and the write leaves a hole below the offset and the upload can never complete.
+- #20 (fixed): the chunk was claimed in its own statement before it was written, so a kill between the claim and the write left a hole below the offset and the upload could never complete. The claim now commits with the write.
 
 ## UploadComplete
 

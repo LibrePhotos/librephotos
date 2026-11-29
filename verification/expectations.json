@@ -229,15 +229,17 @@
     },
     {
       "spec": "uploads/ChunkedUpload.tla",
-      "config": "uploads/CU_current.cfg",
+      "config": "uploads/CU_broken_claimoutsidetxn.cfg",
       "expect": {
         "status": "invariant",
         "name": "OffsetCoversBytes"
       },
-      "bug": {
-        "finding": 20,
-        "description": "Chunk claimed before it is written: a kill leaves a hole below the offset and the upload can never complete"
-      }
+      "mutation": "Claiming the chunk in its own transaction before the write leaves a hole below the offset after a kill"
+    },
+    {
+      "spec": "uploads/ChunkedUpload.tla",
+      "config": "uploads/CU_current.cfg",
+      "expect": "ok"
     },
     {
       "spec": "uploads/ChunkedUpload.tla",
