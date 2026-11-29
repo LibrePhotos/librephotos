@@ -71,6 +71,9 @@ const config = {
         theme: {
           customCss: require.resolve("./src/css/custom.css"),
         },
+        sitemap: {
+          ignorePatterns: ["/impressum", "/datenschutz"],
+        },
       }),
     ],
   ],
@@ -215,6 +218,19 @@ const config = {
               {
                 label: "Demo",
                 href: "https://demo.librephotos.app/",
+              },
+            ],
+          },
+          {
+            title: "Legal",
+            items: [
+              {
+                label: "Impressum",
+                to: "/impressum",
+              },
+              {
+                label: "Datenschutz / Privacy",
+                to: "/datenschutz",
               },
             ],
           },
