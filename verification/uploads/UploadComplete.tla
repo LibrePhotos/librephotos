@@ -4,7 +4,8 @@
 \* api/views/upload.py UploadPhotosChunkedComplete.on_completion.
 EXTENDS Naturals, Sequences, FiniteSets
 
-CONSTANTS C, SQLite, MayFail, MayCrash, MaxReuploads, LockFix, StrayFix
+CONSTANTS C, SQLite, MayFail, MayCrash, MaxReuploads, LockFix, StrayFix,
+          LinkPublish
 
 Paths == {"P", "Q"}
 Terminal == {"done", "gaveup"}
@@ -38,7 +39,10 @@ PhotoAt(p) == \E i \in 1..Len(photos) : photos[i].path = p
 Release == lock' = NoLock
 
 \* target_path: Photo.objects.owned_by(user).holding_content(image_hash)
-\* (LockFix: a per-user lock held from here to the commit, the proposed fix)
+\* (LockFix: a per-user lock held from here to the commit; in the code,
+\* UploadPhotosChunkedComplete.publish_and_import takes it with
+\* upload_copies.hold_uploads, select_for_update of the User row on PostgreSQL
+\* and the IMMEDIATE write lock on SQLite, then asks existing_photo)
 CheckPhoto(c) ==
   /\ pc[c] = "checkPhoto"
   /\ LockFix => lock = NoLock
@@ -52,11 +56,11 @@ CheckPhoto(c) ==
   /\ UNCHANGED <<path, copiedHere, found, hashOk, noPhoto, disk, copying,
                  photos, reuploads, usedFail, usedCrash>>
 
-\* target_path: os.path.exists(photo_path), then calculate_hash(user, photo_path):
+\* Before the fix (LinkPublish FALSE), target_path:
+\* os.path.exists(photo_path), then calculate_hash(user, photo_path):
 \* answer_duplicate when the file there hashes the same; the
 \* "<name>_<hash><ext>" path (Q) when it does not (a copy still being written).
-CheckPath(c) ==
-  /\ pc[c] = "checkPath"
+CheckPathCopy(c) ==
   /\ CASE disk["P"] = "none" ->
             /\ path' = [path EXCEPT ![c] = "P"]
             /\ pc' = [pc EXCEPT ![c] = "copyCheck"]
@@ -78,6 +82,35 @@ CheckPath(c) ==
             /\ UNCHANGED <<answer, lock, copiedHere>>
   /\ UNCHANGED <<found, hashOk, noPhoto, disk, copying, photos, reuploads,
                  usedFail, usedCrash>>
+
+\* LinkPublish (the code since the fix): the staged file was copied to a hidden
+\* temporary file before the lock (api/photos/upload_copies.py stage_beside);
+\* publish links it to P, which fails on an existing name instead of replacing
+\* it, so P is never partial. A complete file at P that hashes the same is
+\* imported in place, whether or not a Photo holds it (create_new_image then
+\* hands back that Photo).
+CheckPathLink(c) ==
+  /\ path' = [path EXCEPT ![c] = "P"]
+  /\ CASE disk["P"] = "none" ->
+            /\ disk' = [disk EXCEPT !["P"] = "full"]
+            /\ copiedHere' = [copiedHere EXCEPT ![c] = TRUE]
+            /\ pc' = [pc EXCEPT ![c] = IF SQLite THEN "imp" ELSE "impRead"]
+            /\ UNCHANGED <<answer, lock>>
+       [] StrayFix ->
+            /\ copiedHere' = [copiedHere EXCEPT ![c] = FALSE]
+            /\ pc' = [pc EXCEPT ![c] = IF SQLite THEN "imp" ELSE "impRead"]
+            /\ UNCHANGED <<disk, answer, lock>>
+       [] OTHER ->
+            /\ answer' = [answer EXCEPT ![c] = "dup"]
+            /\ pc' = [pc EXCEPT ![c] = "done"]
+            /\ Release
+            /\ UNCHANGED <<disk, copiedHere>>
+  /\ UNCHANGED <<found, hashOk, noPhoto, copying, photos, reuploads,
+                 usedFail, usedCrash>>
+
+CheckPath(c) ==
+  /\ pc[c] = "checkPath"
+  /\ IF LinkPublish THEN CheckPathLink(c) ELSE CheckPathCopy(c)
 
 \* copy_and_import: copied_here = not os.path.exists(photo_path)
 CopyCheck(c) ==
@@ -141,13 +174,16 @@ Imp(c) ==
                  answer, reuploads, usedFail, usedCrash>>
 
 \* import_photo raises (database error, attach_upload IntegrityError, ...):
-\* the transaction rolls back, copy_and_import removes "the copy it made",
+\* the transaction rolls back, copy_and_import removes "the copy it made"
+\* (LinkPublish: only a file it linked there and no Photo holds,
+\* upload_copies.discard_unheld, still under the lock),
 \* ChunkedUploadCompleteView reopens the upload, the client sees an error.
 ImpFail(c) ==
   /\ MayFail /\ ~usedFail
   /\ pc[c] \in {"impCommit", "imp"}
   /\ usedFail' = TRUE
-  /\ disk' = IF copiedHere[c] /\ disk[path[c]] # "none"
+  /\ disk' = IF /\ copiedHere[c] /\ disk[path[c]] # "none"
+                  /\ LinkPublish => ~PhotoAt(path[c])
                THEN [disk EXCEPT ![path[c]] = "none"] ELSE disk
   /\ answer' = [answer EXCEPT ![c] = "error"]
   /\ pc' = [pc EXCEPT ![c] = "retry"]

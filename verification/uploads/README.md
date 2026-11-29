@@ -41,40 +41,44 @@ Promise: two completions of the same bytes by one user under two upload ids (a c
 
 | Action | Backend |
 |---|---|
-| `CheckPhoto` | `apps/backend/api/views/upload.py` `UploadPhotosChunkedComplete.target_path`: `Photo.objects.owned_by(user).holding_content(image_hash)`; with `LockFix` a per-user lock taken here and held to the commit |
-| `CheckPath` | `target_path`: `os.path.exists(photo_path)`, then `apps/backend/api/photos/media_files.py` `calculate_hash`; same hash answers "duplicated", a different one picks `<name>_<hash><ext>` (path Q) |
-| `CopyCheck` | `UploadPhotosChunkedComplete.copy_and_import`: `copied_here = not os.path.exists(photo_path)` |
-| `CopyStart`, `CopyEnd` | `copy_and_import`: `shutil.copyfile` (opens the target with `"wb"`, truncating what is there) |
+| `CheckPhoto` | `apps/backend/api/views/upload.py` `UploadPhotosChunkedComplete.publish_and_import`: `apps/backend/api/photos/upload_copies.py` `hold_uploads` (the `User` row `select_for_update` on PostgreSQL, the IMMEDIATE write lock on SQLite, held to the commit; `LockFix`), then `existing_photo` (`holding_content(image_hash)`) |
+| `CheckPath` | with `LinkPublish`: `upload_copies.publish`, `os.link` from the temporary copy (`stage_beside`, made before the lock) to the name, which fails on an existing name; an existing file that hashes the same is imported in place (`StrayFix`), a different one moves on to `<name>_<hash><ext>`. Before the fix, `target_path`: `os.path.exists(photo_path)`, then `calculate_hash`; same hash answered "duplicated", a different one picked `<name>_<hash><ext>` (path Q) |
+| `CopyCheck` | before the fix, `copy_and_import`: `copied_here = not os.path.exists(photo_path)` |
+| `CopyStart`, `CopyEnd` | before the fix, `copy_and_import`: `shutil.copyfile` (opens the target with `"wb"`, truncating what is there) |
 | `ImpRead` | `import_photo` -> `apps/backend/api/directory_watcher/file_handlers.py` `create_new_image`: `is_valid_media`, `calculate_hash`, `_photo_of_path` (Postgres, READ COMMITTED) |
 | `ImpCommit` | `import_photo`: `transaction.atomic()` commits the Photo, `apps/backend/api/jobs/upload_import.py` `attach_upload` and `enqueue_task` |
 | `Imp` | SQLite: `ImpRead` and `ImpCommit` as one step (`transaction_mode` IMMEDIATE) |
-| `ImpFail` | `import_photo` raises: rollback, `copy_and_import` removes "the copy it made", `apps/backend/chunked_upload/views.py` `ChunkedUploadCompleteView` reopens the upload, the client sees an error |
+| `ImpFail` | `import_photo` raises: its savepoint rolls back, `upload_copies.discard_unheld` removes a file this request linked that no Photo holds (before the fix: "the copy it made"), `apps/backend/chunked_upload/views.py` `ChunkedUploadCompleteView` reopens the upload, the client sees an error |
 | `Delete` | `UploadPhotosChunkedComplete.delete_chunked_upload`, then the 200 answer |
 | `Crash` | the web process is killed mid-request: the upload stays COMPLETE and the copy stays on disk |
 | `Retry` | the client starts over (`apps/mobile/src/sync/upload/worker.ts` `processItem`: `GET /api/exists`, then a new chunked upload and completion) |
 
-Constants: `C` (completions), `SQLite`, `MayFail` (one `import_photo` failure), `MayCrash` (one kill), `MaxReuploads`; switches `LockFix` (the proposed per-user lock from the photo check to the commit) and `StrayFix` (the proposed fix: a file at the path that no Photo holds is imported, not answered "duplicated").
+Constants: `C` (completions), `SQLite`, `MayFail` (one `import_photo` failure), `MayCrash` (one kill), `MaxReuploads`; switches `LockFix` (the per-user lock from the photo check to the commit), `StrayFix` (a file at the path that no Photo holds is imported, not answered "duplicated") and `LinkPublish` (the code since the fix: the copy is published by a hard link under the lock, and only a file this request linked is removed).
 
 Every config uses `C = {c1, c2}` and `MaxReuploads = 1`.
 
-| Config | SQLite | MayFail | MayCrash | LockFix | StrayFix | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|---|---|
-| UC_dup_pg | FALSE | FALSE | FALSE | FALSE | FALSE | current code | OnePhotoPerContent | #5 |
-| UC_dup_sqlite | TRUE | FALSE | FALSE | FALSE | FALSE | current code | OnePhotoPerContent | #5 |
-| UC_hash_pg | FALSE | FALSE | FALSE | FALSE | FALSE | current code | PhotoHashRight | #5 |
-| UC_file_fail_pg | FALSE | TRUE | FALSE | FALSE | FALSE | current code | PhotoFileOnDisk | #5 |
-| UC_file_fail_sqlite | TRUE | TRUE | FALSE | FALSE | FALSE | current code | PhotoFileOnDisk | #5 |
-| UC_success_crash_pg | FALSE | FALSE | TRUE | FALSE | FALSE | current code | NoFalseSuccess | #10 |
-| UC_success_crash_sqlite | TRUE | FALSE | TRUE | FALSE | FALSE | current code | NoFalseSuccess | #10 |
-| UC_fixed | FALSE | TRUE | TRUE | TRUE | TRUE | fixed model | ok | |
-| UC_fixed_sqlite | TRUE | TRUE | TRUE | TRUE | TRUE | fixed model | ok | |
-| UC_fixed_broken_nolock | FALSE | TRUE | TRUE | FALSE | TRUE | mutation (fix without the lock) | OnePhotoPerContent | |
-| UC_fixed_broken_nostray | FALSE | TRUE | TRUE | TRUE | FALSE | mutation (fix without the stray-file import) | NoFalseSuccess | |
+| Config | SQLite | MayFail | MayCrash | LockFix | StrayFix | LinkPublish | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|---|
+| UC_dup_pg | FALSE | FALSE | FALSE | TRUE | TRUE | TRUE | current code | ok | #5 (fixed) |
+| UC_dup_sqlite | TRUE | FALSE | FALSE | TRUE | TRUE | TRUE | current code | ok | #5 (fixed) |
+| UC_hash_pg | FALSE | FALSE | FALSE | TRUE | TRUE | TRUE | current code | ok | #5 (fixed) |
+| UC_file_fail_pg | FALSE | TRUE | FALSE | TRUE | TRUE | TRUE | current code | ok | #5 (fixed) |
+| UC_file_fail_sqlite | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | current code | ok | #5 (fixed) |
+| UC_success_crash_pg | FALSE | FALSE | TRUE | TRUE | TRUE | TRUE | current code | ok | #10 (fixed) |
+| UC_success_crash_sqlite | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | current code | ok | #10 (fixed) |
+| UC_code | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |  |
+| UC_code_sqlite | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |  |
+| UC_code_broken_nolock | FALSE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation (the code without the lock) | OnePhotoPerContent |  |
+| UC_code_broken_nostray | FALSE | TRUE | TRUE | TRUE | FALSE | TRUE | mutation (the code without the stray-file import) | NoFalseSuccess |  |
+| UC_fixed | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | model of the first proposed fix (copy in place) | ok |  |
+| UC_fixed_sqlite | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | model of the first proposed fix (copy in place) | ok |  |
+| UC_fixed_broken_nolock | FALSE | TRUE | TRUE | FALSE | TRUE | FALSE | mutation (that fix without the lock) | OnePhotoPerContent |  |
+| UC_fixed_broken_nostray | FALSE | TRUE | TRUE | TRUE | FALSE | FALSE | mutation (that fix without the stray-file import) | NoFalseSuccess |  |
 
-The current-code configs each check one property; the fixed and mutation configs check all four.
+The `UC_dup_*`, `UC_hash_pg`, `UC_file_fail_*` and `UC_success_crash_*` configs each check the one property their finding broke; the others check all four.
 
-- #5: the same bytes completed twice at once make two Photos, or a failing completion `os.remove`s the file the other one committed. UC_hash_pg is the same race seen from the hash: one completion hashes and imports the file while the other's `copyfile` has truncated it, so the Photo's hash is of a partial file.
-- #10: a web process killed after the copy and before the import leaves the file on disk with no Photo; the re-upload is answered "duplicated" with `photo_id` None and the photo is never imported.
+- #5 (fixed): the same bytes completed twice at once made two Photos, or a failing completion `os.remove`d the file the other one committed. UC_hash_pg is the same race seen from the hash: one completion hashes and imports the file while the other's `copyfile` has truncated it, so the Photo's hash is of a partial file.
+- #10 (fixed): a web process killed after the copy and before the import left the file on disk with no Photo; the re-upload was answered "duplicated" with `photo_id` None and the photo was never imported. The file is now imported in place.
 
 ## UploadImportJob
 
