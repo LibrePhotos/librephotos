@@ -24,6 +24,7 @@ vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
   useCurrentUserSelfDetailsQuery: () => ({ data: { username: "admin", is_superuser: false } }),
 }));
 vi.mock("../../hooks/useAuth", () => ({ useAuth: () => ({ isAuthenticated: true }) }));
+vi.mock("../demo/useDemoSite", () => ({ useDemoSite: () => null }));
 vi.mock("../upload/UploadContext", async importOriginal => ({
   ...(await importOriginal<typeof import("../upload/UploadContext")>()),
   useOptionalUpload: () => stubs.queue,

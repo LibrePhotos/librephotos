@@ -16,6 +16,8 @@ Visitors sign in with one shared account. The login page shows its name and pass
 
 They can browse everything the account has: the timeline, photos and videos, the info panel with similar photos, People, Places, Events, Things, albums, search and the map. The app shows a **Demo, view only** badge next to the account menu, and hides upload, **Select**, editing, sharing, rating and delete.
 
+<Since version="1.8.0" /> Every page of a demo links the **Impressum** and **Datenschutz / Privacy** pages of the LibrePhotos documentation: under the sign-in card, at the bottom of the sidebar, at the end of the account menu on a phone and in the header of shared pages. German law requires them on every page of the official demo. A server without `DEMO_SITE` shows neither link.
+
 The server refuses every change with `403` and the error code `demo_site_read_only`: uploads, scans, edits, deletes, sharing, settings, user admin, password changes and job starts, for every account, admins included. Only signing in, refreshing a sign-in and signing out still work. A change the web app still offers somewhere is answered with a message saying the demo is view only.
 
 ## 1. Prepare the library
