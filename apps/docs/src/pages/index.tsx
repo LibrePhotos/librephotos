@@ -19,8 +19,7 @@ const DESCRIPTION =
 // Who took the sample photos in the screenshots, kept next to them.
 const CREDITS_URL = "https://github.com/LibrePhotos/librephotos/blob/dev/apps/docs/static/img/shots/CREDITS.md";
 const DEMO_URL = "https://demo.librephotos.app/";
-// Every release from 1.2.0 on carries the zip (standalone-windows workflow), so /latest/download always resolves.
-const WINDOWS_ZIP_URL = "https://github.com/LibrePhotos/librephotos/releases/latest/download/librephotos-windows-x64.zip";
+const RELEASE_DOWNLOAD = "https://github.com/LibrePhotos/librephotos/releases/latest/download";
 
 /**
  * The timeline as the app shows it, in the theme the page is read in. Lazy on purpose: the server
@@ -54,6 +53,61 @@ function WindowsIcon() {
   );
 }
 
+function AppleIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M8.286 7.008c-3.216 0-4.286 3.23-4.286 5.92 0 3.229 2.143 8.072 4.286 8.072 1.165-.05 1.799-.538 3.214-.538 1.406 0 1.607.538 3.214.538s4.286-3.229 4.286-5.381c-.03-.011-2.649-.434-2.679-3.23-.02-2.336 2.589-3.165 2.679-3.23-1.096-1.61-2.788-2.13-3.214-2.151-1.113-.087-2.201.538-2.679.538-.504 0-1.607-.538-2.678-.538z" />
+      <path d="M12 4a2 2 0 0 0 2-2a2 2 0 0 0-2 2" />
+    </svg>
+  );
+}
+
+type ServerDownload = { id: string; title: string; sub: string; href: string; icon: ReactNode };
+
+const SERVER_DOWNLOADS: ServerDownload[] = [
+  {
+    id: "windows",
+    title: "Download for Windows",
+    sub: "Installer, no Docker or admin rights",
+    href: `${RELEASE_DOWNLOAD}/LibrePhotos-Setup.exe`,
+    icon: <WindowsIcon />,
+  },
+  {
+    id: "mac",
+    title: "Download for Mac",
+    sub: "Apple silicon, macOS 14 or newer",
+    href: `${RELEASE_DOWNLOAD}/LibrePhotos-Server-macos-arm64.dmg`,
+    icon: <AppleIcon />,
+  },
+];
+
+function ServerDownloads() {
+  return (
+    <ul className={styles.downloads}>
+      {SERVER_DOWNLOADS.map((d) => (
+        <li key={d.id}>
+          <a className={styles.downloadLink} href={d.href}>
+            <span className={styles.downloadIcon}>{d.icon}</span>
+            <span>
+              <strong>{d.title}</strong>
+              <span className={styles.downloadSub}>{d.sub}</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Hero() {
   return (
     <header className={styles.hero}>
@@ -74,18 +128,11 @@ function Hero() {
               Try the demo
             </a>
           </div>
-          <a className={styles.windowsLink} href={WINDOWS_ZIP_URL}>
-            <span className={styles.windowsIcon}>
-              <WindowsIcon />
-            </span>
-            <span>
-              <strong>Download for Windows</strong>
-              <span className={styles.windowsSub}>One program, no Docker or Python needed</span>
-            </span>
-          </a>
+          <ServerDownloads />
           <p className={styles.heroNote}>
-            Runs with Docker, Kubernetes or Unraid, or as a standalone program on Windows (
-            <Link to="/docs/installation/windows-standalone">how it works</Link>). Android app included.
+            Runs with Docker, Kubernetes or Unraid, or as an app on{" "}
+            <Link to="/docs/installation/windows-standalone">Windows</Link> and{" "}
+            <Link to="/docs/installation/macos">Mac</Link>. Android app included.
             Independent and funded by the people who use it: <Link href={SPONSORS_URL}>sponsoring</Link> keeps
             it that way.
           </p>
@@ -152,7 +199,7 @@ function Icon({ children }: { children: ReactNode }) {
 const PATHS: Path[] = [
   {
     title: "Install",
-    body: "Pick a deployment: a single container, Docker Compose, Kubernetes, Unraid, or the standalone Windows build. Most people are done in ten minutes.",
+    body: "Pick a deployment: a single container, Docker Compose, Kubernetes, Unraid, or the Windows and Mac apps. Most people are done in ten minutes.",
     to: "/docs/installation",
     cta: "Installation guides",
     icon: (
