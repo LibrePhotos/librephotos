@@ -121,12 +121,14 @@ class StaleWorkerTest(TestCase):
 
 def _after(
     competing: Callable[[], None],
-) -> Callable[[QueuedTask, str, QuerySet[QueuedTask]], bool]:
+) -> Callable[..., bool]:
     real = store._lost
 
-    def lost(task: QueuedTask, reason: str, rows: QuerySet[QueuedTask]) -> bool:
+    def lost(
+        task: QueuedTask, reason: str, rows: QuerySet[QueuedTask], *, worker_gone: bool
+    ) -> bool:
         competing()
-        return real(task, reason, rows)
+        return real(task, reason, rows, worker_gone=worker_gone)
 
     return lost
 

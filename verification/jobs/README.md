@@ -55,26 +55,38 @@ QueueLease last confirmed against `fix/race-queue-lease` (#3170) on 002f132c5.
 
 ## JobRetry
 
-Promise: a job's head task (e.g. `scan_photos`, `cluster_all_faces`) that the queue retries after a kill still does the work before its row is gone, the step chained after it (`queue.enqueue_chain`) starts only after that work, and the job row eventually ends.
+Promise: when the queue runs a job's head task (`scan_photos`, `cluster_all_faces`, ...) again after a kill or a stall, two attempts never work on the job at once, only the attempt that owns the job writes its outcome or progress, the head row is gone only once the work ran or the job failed, the step chained after it (`queue.enqueue_chain`) starts only after that work, a job that completed reached its target, and the job ends without the stuck-job cleanup.
 
 | Action | Backend |
 |---|---|
-| `ClaimTask` | `apps/backend/api/jobs/store.py` `claim` -> `_hand_job_to` (hands the unstarted job row to the task, `claimed_by_task`; a later claim of the same task clears the unfinished row's `started_at`) |
+| `ClaimTask` | `apps/backend/api/jobs/store.py` `claim` -> `_hand_job_to` (hands the unstarted job row to the head: `LongRunningJob.claimed_by_task`) |
 | `ClaimJob` | `apps/backend/api/models/long_running_job.py` `LongRunningJob.claim` (UPDATE where `finished=False` and `started_at IS NULL`; None makes the task return) |
-| `Work` | the task's work, then `LongRunningJob.complete` -> `LongRunningJob._end` |
-| `Succeed` | `store.succeed` (`_job_went_through` decides whether `_release_successors` queues or cancels the chained step) |
-| `CrashAndRequeue` | a hard kill, then `apps/backend/api/jobs/pool.py` `Pool.replace` -> `store.requeue_worker` -> `store._lost` |
-| `FailStuck` | `apps/backend/api/jobs/cleanup.py` `fail_stuck_jobs` (unfinished, silent for `STUCK_JOB_HOURS`, named by no open task) |
+| `Work` | an inline head's work, then `LongRunningJob.complete` |
+| `Begin` | a fan-out head: `update_progress(current=0, target=N)` and one `enqueue_task` per item (`scan_jobs.scan_photos`, `processing_jobs._begin_photo_scan` and `_queue_per_photo_tasks`, `date_rules_job.reapply_date_rules`, `library_write.write_photos`) |
+| `Piece` | a piece: `apps/backend/api/directory_watcher/utils.py` `update_scan_counter(job_id, item=...)` (counts once per `CountedJobItem`, finishes the job at its target) |
+| `Succeed` | `store.succeed`, fenced to the holder (#3170); `_job_went_through` queues or cancels the chained step |
+| `Crash`, `Lost(TRUE)` | a hard kill, then `apps/backend/api/jobs/pool.py` `Pool.replace` or `Pool.shutdown` -> `store.requeue_worker` -> `store._lost(..., worker_gone=True)` -> `_settle_job` |
+| `Stall`, `Renew` | a live attempt misses renewing its lease (`Worker._renew`), and may renew before the reaper |
+| `Reaper`, `Lost(FALSE)` | `store.requeue_expired` -> `store._lost(..., worker_gone=False)` -> `_settle_job` |
+| `FailStuck` | `apps/backend/api/jobs/cleanup.py` `fail_stuck_jobs` |
 
-Constants: `MaxAttempts`, `MaxCrashes`; `ReclaimOnRetry` is the code since #3171 (a retry of the same task takes over the job row its earlier attempt started; FALSE is the code before it).
+Constants: `MaxAttempts`, `MaxCrashes`, `FanOut` (the head fans out to two pieces), `AllowStall`, `Design` (`"fixed"` the code since #3171, `"old"` the code before it, `"reclaim"` the first version of #3171, which reopened the job row at every later claim of the head), and the mutations of `"fixed"`: `TraceCheck = FALSE` (reopen without checking for other tasks or counted items of the job) and `FailOnExpiry = FALSE` (leave the job as it is when the lease expired).
 
-| Config | MaxAttempts | MaxCrashes | ReclaimOnRetry | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|
-| JobRetry | 3 | 2 | TRUE | current code | ok | #6, fixed in #3171 |
-| JobRetryNoReclaim | 3 | 2 | FALSE | mutation (code before #3171) | SucceededMeansWorked | |
-| JobRetryFixed | 3 | 2 | TRUE | fixed model (now the same as JobRetry) | ok | |
+The code (`_settle_job`, in `_lost`'s transaction): when the head's worker is gone and the job left no trace (no other task with its `job_id`, no `CountedJobItem`), the unfinished job row it holds gets `started_at = NULL`, so the retry's `LongRunningJob.claim` takes it over. When the lease expired instead, the attempt may still be alive, so a held job that left no trace is failed: the retry gets None and cancels the chained step, and the stalled attempt's `complete` is refused (the job ended). On the last attempt a held job that left no trace is failed too. A job that left a trace keeps going: its pieces finish it.
 
-JobRetry last confirmed against `fix/race-job-retry-takeover` (#3171) on 002f132c5. The model has no pause at a checkpoint (`store.release` without an attempt); the code takes over the job row there too, since it keys on the task, not the attempt.
+| Config | Design | TraceCheck | FailOnExpiry | FanOut | AllowStall | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|
+| JobRetry | fixed | TRUE | TRUE | FALSE | TRUE | current code | ok | #6, fixed in #3171 |
+| JobRetryFanOut | fixed | TRUE | TRUE | TRUE | TRUE | current code | ok | |
+| JobRetryNoReclaim | old | | | FALSE | FALSE | mutation (code before #3171) | SucceededMeansWorked | |
+| JobRetryReclaimFanOut | reclaim | | | TRUE | FALSE | mutation (first version of #3171) | NoStuckJob | |
+| JobRetryReclaimStall | reclaim | | | FALSE | TRUE | mutation (first version of #3171) | NoTwoAttemptsWork | |
+| JobRetryNoTraceCheck | fixed | FALSE | TRUE | TRUE | FALSE | mutation | NoStuckJob | |
+| JobRetryNoExpiryFail | fixed | TRUE | FALSE | FALSE | TRUE | mutation | SucceededMeansWorked | |
+
+All run with `MaxAttempts = 3`, `MaxCrashes = 2` and at most one stall.
+
+JobRetry last confirmed against `fix/race-job-retry-takeover` (#3171) on 002f132c5. Not modelled: a fan-out is one step, so a head killed half way through queuing its pieces (some pieces queued, so a trace) leaves the rest unqueued as before; a stalled attempt that fanned out after its job was failed still queues pieces, which count nothing into the ended job; `update_progress` still writes the counters of an ended row.
 
 - #6: up to #3171, after a kill, the retried head task got None from `LongRunningJob.claim`, "succeeded" without working, the next chain step ran, and the job counted as running for 24 h.
 

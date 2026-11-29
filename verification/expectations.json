@@ -33,6 +33,20 @@
     },
     {
       "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryFanOut.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryNoExpiryFail.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SucceededMeansWorked"
+      },
+      "mutation": "No job fail on a lease expiry: the retry of a stalled head gets None and succeeds, so the chained step runs while the stalled attempt still works"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
       "config": "jobs/JobRetryNoReclaim.cfg",
       "expect": {
         "status": "invariant",
@@ -42,8 +56,30 @@
     },
     {
       "spec": "jobs/JobRetry.tla",
-      "config": "jobs/JobRetryFixed.cfg",
-      "expect": "ok"
+      "config": "jobs/JobRetryNoTraceCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStuckJob"
+      },
+      "mutation": "Reopen without the trace check: a head killed after its fan-out is retried, resets the progress and queues its pieces again, and the items counted already are never counted again"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryReclaimFanOut.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStuckJob"
+      },
+      "mutation": "Reopen at every later claim of the head (the first version of #3171): a fan-out head retried after its pieces started ends its job at 1 of 2, never finished"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryReclaimStall.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoTwoAttemptsWork"
+      },
+      "mutation": "Reopen at every later claim of the head (the first version of #3171): the retry of a stalled head works on the job beside the stalled attempt"
     },
     {
       "spec": "jobs/QueueLease.tla",

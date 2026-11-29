@@ -142,14 +142,24 @@ tasks finish under their leases (#2848).
 **A task whose function is gone** fails at claim time with "`<path>` no longer exists, an older release
 queued it", without retries (#2945).
 
-**A retried job task takes over its job.** <Since version="1.8.0" /> The first claim of a task with a
-`job_id` hands it the job's unstarted row (`claimed_by_task`). When the queue claims that same task again
-(requeued after its worker was killed, or paused at a checkpoint on a deploy), the claim clears the
-unfinished row's `started_at` in the same transaction, so the task's `LongRunningJob.claim` succeeds and
-the job's work starts again. Another task of the job (a chunk) still finds the job started, and a job
-that ended meanwhile (cancelled, failed by the stuck-job cleanup) is left alone. Up to 1.7.0 the retry
-got `None` and returned, its chained step ran, and the job stayed running, refusing a new start with
-`job_already_running`, until the stuck-job cleanup failed it after `STUCK_JOB_HOURS`.
+**A job task retried after a kill takes over its job.** <Since version="1.8.0" /> The first claim of a
+task with a `job_id` hands it the job's unstarted row (`claimed_by_task`), which makes it the job's head.
+When the head is lost, `_lost` settles the job in the same transaction, but only while the job left no
+trace: no other task with its `job_id` and no counted item (`CountedJobItem`).
+
+- Its worker is gone (`requeue_worker`: killed for memory, by the watchdog, by `Pool.shutdown` after 25 s
+  on a deploy): the unfinished row's `started_at` is cleared, so the retry's `LongRunningJob.claim`
+  succeeds and the work starts again from the beginning.
+- Its lease expired (`requeue_expired`): the attempt may still be running, so the job is failed ("its
+  worker went away (lease expired)"). The retry gets `None` and its chained step is cancelled, and the
+  stalled attempt's `complete()` is refused because the job has ended. A new start is accepted at once.
+- The last attempt is lost: the job is failed too, since nothing else would end it.
+
+A head that already fanned out (pieces queued, or items counted) is left alone, as before: its retry gets
+`None` and the pieces finish the job. Re-running its fan-out would reset the progress and queue the items
+again, and the items counted already would never count again, so the job would stop short of its target.
+Up to 1.7.0 every retry got `None` and returned, its chained step ran, and the job stayed running, refusing
+a new start with `job_already_running`, until the stuck-job cleanup failed it after `STUCK_JOB_HOURS`.
 
 ## Processes
 
