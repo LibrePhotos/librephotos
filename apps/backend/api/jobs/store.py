@@ -182,7 +182,17 @@ def claim(
         if not claimed:
             return None
         task.refresh_from_db()
+        if task.job_id:
+            _hand_job_to(task)
         return task
+
+
+def _hand_job_to(task: QueuedTask) -> None:
+    open_job = LongRunningJob.objects.filter(job_id=task.job_id, finished=False)
+    open_job.filter(claimed_by_task=task.pk).update(started_at=None)
+    open_job.filter(claimed_by_task__isnull=True, started_at__isnull=True).update(
+        claimed_by_task=task.pk
+    )
 
 
 def renew(task_id: int, worker: str) -> bool:

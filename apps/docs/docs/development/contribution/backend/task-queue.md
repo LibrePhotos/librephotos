@@ -142,6 +142,15 @@ tasks finish under their leases (#2848).
 **A task whose function is gone** fails at claim time with "`<path>` no longer exists, an older release
 queued it", without retries (#2945).
 
+**A retried job task takes over its job.** <Since version="1.8.0" /> The first claim of a task with a
+`job_id` hands it the job's unstarted row (`claimed_by_task`). When the queue claims that same task again
+(requeued after its worker was killed, or paused at a checkpoint on a deploy), the claim clears the
+unfinished row's `started_at` in the same transaction, so the task's `LongRunningJob.claim` succeeds and
+the job's work starts again. Another task of the job (a chunk) still finds the job started, and a job
+that ended meanwhile (cancelled, failed by the stuck-job cleanup) is left alone. Up to 1.7.0 the retry
+got `None` and returned, its chained step ran, and the job stayed running, refusing a new start with
+`job_already_running`, until the stuck-job cleanup failed it after `STUCK_JOB_HOURS`.
+
 ## Processes
 
 ```

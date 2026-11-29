@@ -309,6 +309,7 @@ class LongRunningJob(models.Model):
     job_id = models.CharField(max_length=36, unique=True, db_index=True)
     queued_at = models.DateTimeField(default=datetime.now, null=False)
     started_at = models.DateTimeField(null=True)
+    claimed_by_task = models.PositiveIntegerField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True)
     started_by = models.ForeignKey(
         User, on_delete=models.SET(get_deleted_user), default=None
