@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('api', '0247_thumbnail_revision'),
+        ('api', '0249_job_claimed_by_task'),
     ]
 
     operations = [
