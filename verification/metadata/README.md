@@ -51,28 +51,31 @@ Promise: a rescan never takes away the rating the user gave last. One rating edi
 
 | Action | Backend |
 |---|---|
-| `SetRating` | `apps/backend/api/metadata/edits.py` `set_rating`: UPDATE `photo.rating`, `apps/backend/api/metadata/jobs.py` `queue_rating_write` -> `enqueue_task(write_photo_ratings)` (one job per edit) |
-| `JobLoad` | `jobs.py` `_write_each`: `Photo.objects.filter(id__in=...)`, the rating now |
-| `JobWrite` | `apps/backend/api/metadata/photo_writer.py` `_write_rating` -> `write_photo_metadata`: ExifTool writes `XMP:Rating`; nothing records the written value in `PhotoMetadata.file_rating` |
+| `SetRating` | `apps/backend/api/metadata/edits.py` `set_rating`: UPDATE `photo.rating` and `rating_edits + 1` (with write-back off also `rating_edits_written`), `apps/backend/api/metadata/jobs.py` `queue_rating_write` -> `enqueue_task(write_photo_ratings)` (one job per edit) |
+| `JobLoad` | `jobs.py` `_write_each`: `Photo.objects.filter(id__in=...)`, the rating and `rating_edits` now |
+| `JobWrite` | `apps/backend/api/metadata/photo_writer.py` `_write_rating` -> `write_photo_metadata`: ExifTool writes `XMP:Rating`; up to 1.7.0 nothing recorded the written value in `PhotoMetadata.file_rating` |
 | `JobRemember` | only with `Fix = "remember"`: `file_rating` := the value written (as `_remember_file_keywords` / `_remember_file_description` do) |
-| `JobClearPending` | only with `Fix = "pending"`: one conditional UPDATE clears the write-pending mark where `rating` = the value written |
+| `JobClearPending` | `Fix = "pending"`: one conditional UPDATE clears the write-pending mark where `rating` = the value written. `Fix = "counters"` (the code): `photo_writer._remember_file_rating` sets `rating_edits_written` where `rating_edits` is still the loaded value, and then `file_rating` := the value written, in one transaction |
 | `JobLost` | the write never lands: worker hard-killed, ExifTool error (logged and swallowed), queue failure, or "Write edits to files" switched off |
-| `ScanRead` | a full rescan: `apps/backend/api/metadata/photo_reader.py` `read_file_values` |
-| `ScanApply` | `apps/backend/api/models/photo_metadata.py` `PhotoMetadata._apply_file_rating`: a file rating that differs from `file_rating` wins, then `file_rating` := the file's rating |
+| `ScanRead` | a full rescan: `apps/backend/api/metadata/photo_reader.py` `extract_exif_data` reads `rating_edits` and `rating_edits_written`, then `read_file_values` |
+| `ScanApply` | `apps/backend/api/models/photo_metadata.py` `PhotoMetadata._apply_file_rating`: a file rating that differs from `file_rating` wins, then `file_rating` := the file's rating; with `"counters"` it is skipped while the counters read differ, and `_save_file_rating` writes it with `UPDATE ... WHERE rating_edits = rating_edits_written = <the value read>` |
 
-Constants: `Ratings`, `MaxEdits`, `CanLose` (writes may be lost), `Fix`: `"none"` (the code), `"remember"` (record the written rating), `"edited"` (a rating edited since the last read wins), `"pending"` (the proposed fix: a write-pending mark the scan respects).
+Constants: `Ratings`, `MaxEdits`, `CanLose` (writes may be lost), `Fix`: `"none"` (the code up to 1.7.0), `"remember"` (record the written rating), `"edited"` (a rating edited since the last read wins), `"pending"` (the fix proposed with the finding: a write-pending mark the scan respects), `"counters"` (the code since migration 0248: the mark is `rating_edits_written` differing from `rating_edits`, and the job clears it only while no rating edit came since it loaded the photo), `"counters_read_only"` (mutation: the scan checks the mark at its read only).
 
 Every config uses `Ratings = {0, 2, 5}` and `MaxEdits = 3`, and checks `NoRevert`.
 
 | Config | Fix | CanLose | Kind | Expected | Finding |
 |---|---|---|---|---|---|
-| RatingWriteBackCode | "none" | FALSE | current code | NoRevert | #13 |
-| RatingWriteBackCodeLost | "none" | TRUE | current code, lost writes | NoRevert | #13 |
+| RatingWriteBackCode | "counters" | FALSE | current code | ok | #13 fixed |
+| RatingWriteBackCodeLost | "counters" | TRUE | current code, lost writes | ok | #13 fixed |
+| RatingWriteBackNoMark | "none" | TRUE | mutation (up to 1.7.0) | NoRevert | |
+| RatingWriteBackReadOnlyCheck | "counters_read_only" | TRUE | mutation | NoRevert | |
 | RatingWriteBackRemember | "remember" | FALSE | rejected fix | NoRevert | |
 | RatingWriteBackEdited | "edited" | TRUE | rejected fix | NoRevert | |
-| RatingWriteBack | "pending" | TRUE | fixed model | ok | |
+| RatingWriteBack | "pending" | TRUE | proposed fix | ok | |
 
-- #13: `_write_rating` does not remember the rating it wrote, so a rescan after the write-back sees a "changed" file and restores an older rating.
+- #13 (fixed): up to 1.7.0 `_write_rating` did not remember the rating it wrote, so a rescan after the write-back saw a "changed" file and restored an older rating. The regression test is `apps/backend/api/tests/metadata/test_rescan_after_rating_write_back.py`. Not modelled: one worker per write job; two jobs of one photo on two workers can land in the wrong order, and then the file holds the older rating.
+- `RatingWriteBackReadOnlyCheck` shows why the scan's write must be conditional: a rating set and written while the scan reads the file must win over the file value it read.
 - The two rejected fixes show why the simpler ideas are not enough: remembering the written rating still loses to a stale job write followed by a rescan, and "the user's edit wins until the next read" loses to a stale job write landing after that read.
 
 ## RowLostUpdate

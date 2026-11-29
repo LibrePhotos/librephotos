@@ -664,26 +664,30 @@
     {
       "spec": "metadata/RatingWriteBack.tla",
       "config": "metadata/RatingWriteBackCode.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "NoRevert"
-      },
-      "bug": {
-        "finding": 13,
-        "description": "A rescan after rating write-back restores an older rating"
-      }
+      "expect": "ok"
     },
     {
       "spec": "metadata/RatingWriteBack.tla",
       "config": "metadata/RatingWriteBackCodeLost.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackNoMark.cfg",
       "expect": {
         "status": "invariant",
         "name": "NoRevert"
       },
-      "bug": {
-        "finding": 13,
-        "description": "A rescan after a lost rating write-back (kill, ExifTool error, write-back off) restores an older rating"
-      }
+      "mutation": "Nothing marks a pending write (up to 1.7.0): a rescan after a rating write-back restores an older rating"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackReadOnlyCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "The scan checks the pending mark only at its read: a rating set and written while it reads the file is reverted"
     },
     {
       "spec": "metadata/RatingWriteBack.tla",
