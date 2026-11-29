@@ -247,12 +247,41 @@ class ConcurrentCompletionTest(CompletionTestBase):
             handle.write(OTHER)
         upload_id, payload = self.stage(FIRST)
 
-        with patch("api.photos.upload_copies.NUMBERED_NAMES", 1):
+        with open(
+            self.library_path(numbered.replace("_1.png", "_taken.png")), "wb"
+        ) as handle:
+            handle.write(OTHER)
+
+        with (
+            patch("api.photos.upload_copies.NUMBERED_NAMES", 1),
+            patch("api.photos.upload_copies.secrets.token_hex", return_value="taken"),
+        ):
             answer = self.complete((upload_id, payload))
 
         self.assertEqual(409, answer.status_code, answer.content)
         self.assertFalse(ChunkedUpload.objects.filter(upload_id=upload_id).exists())
         self.assertEqual([], self.photos())
+        self.assert_no_temporary_files()
+
+    def test_a_folder_past_its_numbered_names_takes_a_random_one(self):
+        os.makedirs(self.upload_dir)
+        numbered = self.hashed_name(FIRST).replace(".png", "_1.png")
+        for name in ("one.png", self.hashed_name(FIRST), numbered):
+            with open(self.library_path(name), "wb") as handle:
+                handle.write(OTHER)
+
+        with (
+            patch("api.photos.upload_copies.NUMBERED_NAMES", 1),
+            patch("api.photos.upload_copies.secrets.token_hex", return_value="5eed"),
+        ):
+            answer = self.complete(self.stage(FIRST))
+
+        self.assertEqual(200, answer.status_code, answer.content)
+        [photo] = self.photos()
+        self.assertEqual(
+            self.library_path(numbered.replace("_1.png", "_5eed.png")),
+            photo.main_file.path,
+        )
         self.assert_no_temporary_files()
 
     def test_a_name_holding_a_file_of_another_size_is_not_hashed(self):

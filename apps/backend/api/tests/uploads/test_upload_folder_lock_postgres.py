@@ -7,7 +7,7 @@ import threading
 import time
 from unittest.mock import patch
 
-from django.db import connection, transaction
+from django.db import connection
 from django.test import Client, TransactionTestCase
 
 from api.models import Photo
@@ -97,15 +97,15 @@ class UploadFolderLockPostgresTest(TransactionTestCase):
         paused = threading.Event()
         release = threading.Event()
 
-        def complete_and_hold_the_commit():
-            with transaction.atomic():
-                answer = self.complete(first, "one.png")
-                paused.set()
-                if not release.wait(WAIT_SECONDS):
-                    raise TimeoutError("the test never let the commit go")
-            return answer
+        def hold_the_commit(*args, **kwargs):
+            if paused.is_set():
+                return
+            paused.set()
+            if not release.wait(WAIT_SECONDS):
+                raise TimeoutError("the test never let the commit go")
 
-        holder, held = in_thread(complete_and_hold_the_commit)
+        self.enqueue.side_effect = hold_the_commit
+        holder, held = in_thread(lambda: self.complete(first, "one.png"))
         try:
             self.assertTrue(paused.wait(WAIT_SECONDS))
             waiter, waited = in_thread(lambda: self.complete(second, "two.png"))
@@ -125,6 +125,7 @@ class UploadFolderLockPostgresTest(TransactionTestCase):
         self.assertIn("value", waited)
         self.assertEqual(200, held["value"].status_code, held["value"].content)
         self.assertEqual(200, waited["value"].status_code, waited["value"].content)
+        self.enqueue.assert_called_once()
         [photo] = self.photos()
         answer = json.loads(waited["value"].content)
         self.assertEqual("Photo duplicated. No new import performed.", answer["detail"])

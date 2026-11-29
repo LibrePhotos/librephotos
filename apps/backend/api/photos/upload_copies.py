@@ -1,5 +1,6 @@
 import contextlib
 import os
+import secrets
 import shutil
 import uuid
 import zlib
@@ -48,6 +49,7 @@ def candidate_names(folder: str, filename: str, image_hash: str) -> Iterator[str
     yield os.path.join(folder, hashed + extension)
     for number in range(1, NUMBERED_NAMES + 1):
         yield os.path.join(folder, f"{hashed}_{number}{extension}")
+    yield os.path.join(folder, f"{hashed}_{secrets.token_hex(8)}{extension}")
 
 
 def stage_beside(staged_path: str, folder: str) -> str:

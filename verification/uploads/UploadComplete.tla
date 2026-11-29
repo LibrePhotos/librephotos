@@ -8,7 +8,7 @@ EXTENDS Naturals, Sequences, FiniteSets
 
 CONSTANTS C, SQLite, MayFail, MayCrash, MaxReuploads, LockFix, StrayFix,
           LinkPublish, SharedRoot, LockByFolder, ForeignP, Publish,
-          ReleaseAtCommit
+          ReleaseAtCommit, NamesTaken
 
 Paths == {"P", "Q1", "R1", "Q2", "R2"}
 Terminal == {"done", "gaveup"}
@@ -33,7 +33,9 @@ VARIABLES pc, path, copiedHere, found, hashOk, noPhoto, disk, copying,
 vars == <<pc, path, copiedHere, found, hashOk, noPhoto, disk, copying,
           photos, answer, reuploads, usedFail, usedCrash, lock>>
 
-\* ForeignP: P holds a file with other bytes before the uploads start
+\* ForeignP: P holds a file with other bytes before the uploads start;
+\* NamesTaken: every name of u1 does (the folder has no free name left)
+Taken0(p) == (ForeignP /\ p = "P") \/ (NamesTaken /\ p \in {"P", "Q1", "R1"})
 Init ==
   /\ pc = [c \in C |-> "checkPhoto"]
   /\ path = [c \in C |-> "P"]
@@ -41,7 +43,7 @@ Init ==
   /\ found = [c \in C |-> FALSE]
   /\ hashOk = [c \in C |-> FALSE]
   /\ noPhoto = [c \in C |-> FALSE]
-  /\ disk = [p \in Paths |-> IF ForeignP /\ p = "P" THEN "foreign" ELSE "none"]
+  /\ disk = [p \in Paths |-> IF Taken0(p) THEN "foreign" ELSE "none"]
   /\ copying = {}
   /\ photos = <<>>
   /\ answer = [c \in C |-> "none"]
@@ -126,7 +128,17 @@ FirstUsable(c) == Names(c)[CHOOSE k \in 1..3 : Usable(Names(c)[k]) /\
 \* hard links) reserves the name with open(path, "xb"), then os.replace from
 \* the temporary file; "stream" (the first fallback, a mutation) copies into
 \* the "xb" file, a truncated file at the name until the copy ends.
-CheckPathLink(c) ==
+\* no name is usable: NoFreeNameError, a 409 that deletes the staged upload;
+\* the client may upload the file again (Retry)
+NoFreeName(c) ==
+  /\ \A k \in 1..3 : ~Usable(Names(c)[k])
+  /\ answer' = [answer EXCEPT ![c] = "error"]
+  /\ pc' = [pc EXCEPT ![c] = "retry"]
+  /\ Release(c)
+  /\ UNCHANGED <<path, copiedHere, disk, found, hashOk, noPhoto, copying,
+                 photos, reuploads, usedFail, usedCrash>>
+
+CheckPathName(c) ==
   /\ \E k \in 1..3 : Usable(Names(c)[k])
   /\ LET t == FirstUsable(c) IN
      /\ path' = [path EXCEPT ![c] = t]
@@ -150,6 +162,10 @@ CheckPathLink(c) ==
                /\ UNCHANGED <<disk, copiedHere>>
   /\ UNCHANGED <<found, hashOk, noPhoto, copying, photos, reuploads,
                  usedFail, usedCrash>>
+
+CheckPathLink(c) ==
+  \/ NoFreeName(c)
+  \/ CheckPathName(c)
 
 \* the second step of "rename" (os.replace) or "stream" (the copy ends)
 Fill(c) ==
@@ -333,5 +349,5 @@ NoFalseSuccess == Quiescent =>
 NoTruncatedFile == \A p \in Paths : disk[p] # "partial"
 
 \* a file with other bytes is never replaced
-ForeignKept == ForeignP => disk["P"] = "foreign"
+ForeignKept == \A p \in Paths : Taken0(p) => disk[p] = "foreign"
 ====

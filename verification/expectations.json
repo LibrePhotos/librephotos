@@ -412,6 +412,16 @@
     },
     {
       "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_no_free_name.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_no_free_name_sqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
       "config": "uploads/UC_code_rename.cfg",
       "expect": "ok"
     },
