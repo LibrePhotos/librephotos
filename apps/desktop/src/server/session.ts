@@ -73,6 +73,11 @@ const tokens: TokenSupplier = {
   getAccessToken: () => session.access,
   getRefreshToken: () => session.refresh,
   setAccessToken: token => setAccess(token),
+  setAccessTokenFor: (refresh, token) => {
+    if (session.refresh !== refresh) return false;
+    setAccess(token);
+    return true;
+  },
   clearTokens: () => forget(EXPIRED),
 };
 

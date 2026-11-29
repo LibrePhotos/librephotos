@@ -20,11 +20,13 @@
  */
 import * as TaskManager from "expo-task-manager";
 import * as BackgroundTask from "expo-background-task";
-import { userIdFromAccessToken } from "@librephotos/api-client";
 import { appendSyncLog, runMigrations, type AppDatabase, type SyncLogEntry } from "@librephotos/local-db";
 import { openDb } from "@/db/client";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { runSync } from "../run";
+import { activeAccount } from "../account";
+import { resumeStoredSession, tellServerLoggedOut } from "@/features/auth/session";
+import { apiClient } from "@/lib/apiClient";
 
 /** BGTaskScheduler identifier (iOS) / WorkManager unique name (Android). */
 export const BACKGROUND_SYNC_TASK = "librephotos-background-sync";
@@ -84,11 +86,11 @@ export async function runBackgroundPass(): Promise<void> {
   const refresh = await tokenStorage.getRefreshToken();
   if (!refresh) return; // signed out — nothing to do
 
-  const access = await tokenStorage.getAccessToken();
-  const userId = userIdFromAccessToken(access);
-
   const { db, executor } = await openDb();
   await runMigrations(executor);
+  await resumeStoredSession(db, (refresh) => tellServerLoggedOut(apiClient, refresh));
+  const account = activeAccount();
+  if (!account) return;
 
   const log = (entry: SyncLogEntry): void => {
     appendSyncLog(db, entry, Date.now()).catch(() => undefined);
@@ -102,7 +104,7 @@ export async function runBackgroundPass(): Promise<void> {
     // behind them — except that anything left over stays queued instead of
     // being forgotten when the OS suspends us.
     const result = await runSync(db, {
-      userId,
+      userId: account.userId,
       reason: "foreground",
       maxJobs: BG_JOB_BUDGET,
     });

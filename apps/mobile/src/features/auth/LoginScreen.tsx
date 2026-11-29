@@ -18,6 +18,7 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
   const theme = useTheme();
   const setServerUrl = useSettingsStore((s) => s.setServerUrl);
   const onLoggedIn = useAuthStore((s) => s.onLoggedIn);
+  const notice = useAuthStore((s) => s.notice);
 
   const [server, setServer] = useState("");
   const [username, setUsername] = useState("");
@@ -93,6 +94,12 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
           secureTextEntry
           style={inputStyle}
         />
+
+        {notice && !error ? (
+          <Text testID="login-notice" style={{ color: theme.muted }}>
+            {t(`login.${notice}`)}
+          </Text>
+        ) : null}
 
         {error ? (
           <Text testID="login-error" style={{ color: "#dc2626" }}>

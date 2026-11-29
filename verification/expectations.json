@@ -904,6 +904,307 @@
         "finding": 17,
         "description": "A merge racing a label loses a face_count update (SQLite)"
       }
+    },
+    {
+      "spec": "desktop-io/DesktopSession.tla",
+      "config": "desktop-io/DesktopSession.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/DesktopSession.tla",
+      "config": "desktop-io/DesktopSessionFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/DesktopSession.tla",
+      "config": "desktop-io/DesktopSessionLogoutOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OwnTokenOnly"
+      },
+      "mutation": "refreshToken stores its answer without checking the refresh token, so a refresh answered after sign-out restores the access token in JS and Rust"
+    },
+    {
+      "spec": "desktop-io/DesktopSession.tla",
+      "config": "desktop-io/DesktopSessionSharedFlight.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverSignsOutAnotherSession"
+      },
+      "mutation": "one refresh flight shared by every session, so a request of the new account waits on the old account's refused refresh and signs itself out"
+    },
+    {
+      "spec": "desktop-io/DesktopSession.tla",
+      "config": "desktop-io/DesktopSessionStaleRefused.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverSignsOutAnotherSession"
+      },
+      "mutation": "a 401 clears the tokens even when another session's refresh token is stored now, so the old account's refused refresh signs the new account out"
+    },
+    {
+      "spec": "desktop-io/DesktopSession.tla",
+      "config": "desktop-io/DesktopSessionSwitch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoForeignWhileSignedIn"
+      },
+      "mutation": "refreshToken stores its answer without checking the refresh token, so the old account's token lands in the new account's session"
+    },
+    {
+      "spec": "desktop-io/SessionTransient.tla",
+      "config": "desktop-io/SessionTransient.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/SessionTransient.tla",
+      "config": "desktop-io/SessionTransientClears.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "KeepsValidRefresh"
+      },
+      "mutation": "a network error, 5xx or 429 on the refresh clears the tokens and deletes a valid refresh token from the keychain"
+    },
+    {
+      "spec": "desktop-io/SessionTransient.tla",
+      "config": "desktop-io/SessionTransientFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/AuthFlip.tla",
+      "config": "mobile-device/AuthFlip.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/AuthFlip.tla",
+      "config": "mobile-device/AuthFlipClears.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SignedOutOnlyWhenRefused"
+      },
+      "mutation": "a network error, 5xx or 429 on the refresh signs the user out and deletes a valid refresh token"
+    },
+    {
+      "spec": "mobile-device/AuthFlip.tla",
+      "config": "mobile-device/AuthFlipFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogout.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutCrashes.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutNotDurable.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LoggedOutMeansWiped"
+      },
+      "mutation": "logout only after the server answered and no logout_pending marker, so being offline or a kill between the steps leaves the tokens or the data behind"
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutThrows.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverStuck"
+      },
+      "mutation": "a logout step that throws is not caught, so the logout never sets the signed-out status and every start re-runs it and stays on the spinner"
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutNoMarker.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutNoMarkerLeft.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LoggedOutMeansWiped"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Known limit: when the keychain refuses the logout marker and the app is killed before the next keychain call clears the tokens, or before the database marker or the wipe, nothing on the phone records the logout, so the next start signs in again or keeps the data"
+      }
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutMarkFails.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LoggedOutMeansWiped"
+      },
+      "mutation": "a failed write of the logout marker is ignored and there is no second copy, so a kill while the server is told signs the same user back in with their data"
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutNoticeLies.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "HonestNotice"
+      },
+      "mutation": "the notice says the app tries again at the next start although no marker could be written"
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutMarkerLost.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "MarkerFinishes"
+      },
+      "mutation": "the wipe drops the marker before a failed step re-marks it, so a kill in between leaves the cached files behind for good"
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutGateHangs.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverStuck"
+      },
+      "mutation": "DatabaseGate does not catch a failing openDb or runMigrations, so the app stays on its spinner"
+    },
+    {
+      "spec": "mobile-device/MobileSession.tla",
+      "config": "mobile-device/MobileSession.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/MobileSession.tla",
+      "config": "mobile-device/MobileSessionBackup.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BackedUpMeansThisAccount"
+      },
+      "mutation": "logout keeps the upload queue and the user-suffixed hashes, so the device counts as backed up for the next account"
+    },
+    {
+      "spec": "mobile-device/MobileSession.tla",
+      "config": "mobile-device/MobileSessionFixedBrokenNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRequestAsOtherAccount"
+      },
+      "mutation": "logout wipes, but refreshToken stores its answer without checking the refresh token"
+    },
+    {
+      "spec": "mobile-device/MobileSession.tla",
+      "config": "mobile-device/MobileSessionMirror.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MirrorIsTheSessions"
+      },
+      "mutation": "logout neither stops the drain nor wipes the local data"
+    },
+    {
+      "spec": "mobile-device/MobileSession.tla",
+      "config": "mobile-device/MobileSessionRefresh.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRequestAsOtherAccount"
+      },
+      "mutation": "neither the refresh guard nor the wipe: the old account's refreshed token is used inside the new session"
+    },
+    {
+      "spec": "mobile-sync/AccountSwitch.tla",
+      "config": "mobile-sync/AccountSwitchCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/AccountSwitch.tla",
+      "config": "mobile-sync/AccountSwitchFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/AccountSwitch.tla",
+      "config": "mobile-sync/AccountSwitchNaiveWipe.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoForeignRows"
+      },
+      "mutation": "logout wipes without stopping the drain and waiting for it"
+    },
+    {
+      "spec": "mobile-sync/AccountSwitch.tla",
+      "config": "mobile-sync/AccountSwitchReplay.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoCrossReplay"
+      },
+      "mutation": "logout keeps the outbox, so the next account replays the old account's edits"
+    },
+    {
+      "spec": "web-core/SessionRefresh.tla",
+      "config": "web-core/SessionRefresh.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-core/SessionRefresh.tla",
+      "config": "web-core/SessionRefreshFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-core/SessionRefresh.tla",
+      "config": "web-core/SessionRefreshJwtLate.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "JwtGoneAfterLogout"
+      },
+      "mutation": "the logout posts first and clears the cookies afterwards, so this tab's refresh answer re-sets the jwt cookie after the logout cleared it"
+    },
+    {
+      "spec": "web-core/SessionRefresh.tla",
+      "config": "web-core/SessionRefreshCapturedToken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "JwtGoneAfterLogout"
+      },
+      "mutation": "a 401 refreshes with the token the request captured even after the logout cleared the cookies, and the answer re-sets the jwt cookie"
+    },
+    {
+      "spec": "web-core/SessionRefresh.tla",
+      "config": "web-core/SessionRefreshRetry.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRetryAfterLogout"
+      },
+      "mutation": "refreshToken retries the waiting requests without checking the refresh cookie, so a request is sent after the logout"
+    },
+    {
+      "spec": "web-core/SessionRefresh.tla",
+      "config": "web-core/SessionRefreshStampede.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneRefreshPerTab"
+      },
+      "bug": {
+        "finding": 3,
+        "description": "A 401 that arrives after a refresh finished starts a second refresh for the same expired token"
+      }
+    },
+    {
+      "spec": "web-core/SessionRefresh.tla",
+      "config": "web-core/SessionRefreshUnguarded.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SignedOutStaysSignedOut"
+      },
+      "mutation": "refreshToken stores its answer without checking the refresh cookie, so the access cookie comes back after the logout"
+    },
+    {
+      "spec": "web-core/SessionRefresh.tla",
+      "config": "web-core/SessionRefreshTimeout.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "JwtGoneAfterLogout"
+      },
+      "mutation": "the logout posts after its 10 s wait without cancelling the refresh still in flight, whose late answer re-sets the jwt cookie after the logout cleared it"
     }
   ]
 }

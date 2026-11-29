@@ -1,8 +1,8 @@
 import { authKeys } from "@librephotos/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { getAuthCookie } from "../../authCookies";
+import { hasLiveSession } from "../../authCookies";
 
-const hasAccessCookie = () => !!getAuthCookie("access");
+const isSignedIn = () => hasLiveSession();
 
 /**
  * Whether the user is signed in: a synchronous cookie read. It is also the initial data, so the
@@ -12,6 +12,6 @@ const hasAccessCookie = () => !!getAuthCookie("access");
 export const useIsAuthenticatedQuery = () =>
   useQuery({
     queryKey: authKeys.isAuthenticated(),
-    queryFn: hasAccessCookie,
-    initialData: hasAccessCookie,
+    queryFn: isSignedIn,
+    initialData: isSignedIn,
   });

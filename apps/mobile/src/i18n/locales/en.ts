@@ -28,6 +28,10 @@ export const en = {
     signingIn: "Signing in…",
     missingServer: "Enter your server URL first",
     failed: "Sign-in failed. Check your server URL and credentials.",
+    serverNotTold: "Logged out on this phone. The server could not be reached, so it was not told.",
+    dataNotRemoved: "Logged out. Some data on this phone could not be removed yet; the app tries again when it starts.",
+    dataLeftBehind: "Logged out, but some data on this phone could not be removed. Sign in and log out again to remove it.",
+    dataNotChecked: "The data on this phone could not be checked, so you were signed out. Sign in again.",
   },
   tabs: {
     photos: "Photos",
@@ -328,6 +332,9 @@ export const en = {
     jobKindUploadAsset: "Uploading a photo",
     jobKindThumbPrefetch: "Caching thumbnails",
     jobKindIntegrityCheck: "Verifying the mirror",
+  },
+  database: {
+    openFailed: "The data on this phone could not be opened. Free up some storage, then try again.",
   },
   offline: {
     banner: "Offline — changes are saved and will sync later",

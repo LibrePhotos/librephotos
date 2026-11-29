@@ -7,6 +7,7 @@
 import { sql } from "drizzle-orm";
 import { runBatch } from "./batch";
 import { MIGRATIONS_TABLE } from "./migrate";
+import { getMeta, META_ACCOUNT, META_LOGOUT_PENDING, setMeta } from "./queries/app-meta";
 import type { AppDatabase } from "./types";
 import type { SyncEntity } from "./queries/sync-state";
 
@@ -53,7 +54,24 @@ export async function clearEntity(db: AppDatabase, entity: SyncEntity): Promise<
   ]);
 }
 
-export async function wipeLocalData(db: AppDatabase): Promise<void> {
+export async function localDataAccount(db: AppDatabase): Promise<string | null> {
+  return await getMeta(db, META_ACCOUNT);
+}
+
+export async function markLogoutPending(db: AppDatabase, now = Date.now()): Promise<void> {
+  await setMeta(db, META_LOGOUT_PENDING, "1", now);
+}
+
+export async function logoutPending(db: AppDatabase): Promise<boolean> {
+  return (await getMeta(db, META_LOGOUT_PENDING)) !== null;
+}
+
+export type WipeOptions = { account?: string | null; keepLogoutPending?: boolean; now?: number };
+
+export async function wipeLocalData(
+  db: AppDatabase,
+  { account = null, keepLogoutPending = false, now = Date.now() }: WipeOptions = {}
+): Promise<void> {
   const tables = await db.all<{ name: string }>(
     sql`SELECT name FROM sqlite_master
         WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'local_asset_fts%'
@@ -62,5 +80,11 @@ export async function wipeLocalData(db: AppDatabase): Promise<void> {
   await runBatch(db, [
     ...tables.map(({ name }) => sql`DELETE FROM ${sql.identifier(name)}`),
     sql`DELETE FROM local_asset_fts`,
+    ...(account === null
+      ? []
+      : [sql`INSERT INTO app_meta (key, value, updated_at) VALUES (${META_ACCOUNT}, ${account}, ${now})`]),
+    ...(keepLogoutPending
+      ? [sql`INSERT INTO app_meta (key, value, updated_at) VALUES (${META_LOGOUT_PENDING}, ${"1"}, ${now})`]
+      : []),
   ]);
 }

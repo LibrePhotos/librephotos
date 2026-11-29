@@ -31,3 +31,5 @@ export async function setMetaNumber(db: AppDatabase, key: string, value: number,
 /** Known app_meta keys (avoids magic strings across the sync engine). */
 export const META_FAVORITE_MIN_RATING = "favorite_min_rating";
 export const META_LAST_INTEGRITY = "last_integrity";
+export const META_ACCOUNT = "account";
+export const META_LOGOUT_PENDING = "logout_pending";

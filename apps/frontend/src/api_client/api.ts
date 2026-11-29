@@ -26,6 +26,11 @@ const cookieTokens: TokenSupplier = {
   getAccessToken: () => getAuthCookie("access") ?? null,
   getRefreshToken: () => getAuthCookie("refresh") ?? null,
   setAccessToken: token => setAuthCookie("access", token),
+  setAccessTokenFor: (refresh, token) => {
+    if (getAuthCookie("refresh") !== refresh) return false;
+    setAuthCookie("access", token);
+    return true;
+  },
   clearTokens: clearAuthCookies,
 };
 
@@ -183,6 +188,12 @@ export const apiClient: ApiClient = {
   patch: <T>(endpoint: string, data?: unknown) => call(endpoint, () => sharedClient.patch<T>(endpoint, data)),
   delete: <T>(endpoint: string, data?: unknown) => call(endpoint, () => sharedClient.delete<T>(endpoint, data)),
   resolveBaseUrl: () => sharedClient.resolveBaseUrl(),
+  refreshSettled: async () => {
+    await Promise.all([sharedClient.refreshSettled?.(), quietApiClient.refreshSettled?.()]);
+  },
+  cancelRefreshes: async () => {
+    await Promise.all([sharedClient.cancelRefreshes?.(), quietApiClient.cancelRefreshes?.()]);
+  },
 };
 
 // Create QueryClient

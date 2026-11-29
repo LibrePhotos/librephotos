@@ -1,5 +1,3 @@
-import type { QueryClient, QueryKey } from "@tanstack/react-query";
-
 /*
  * How the apps follow background jobs (web and mobile). Every refetchInterval and every imperative
  * poll goes through this module, so the cadence is named in one place. Timers belong here: lint bans
@@ -123,12 +121,16 @@ export function coalesce(run: () => void, { waitMs, maxWaitMs }: CoalesceOptions
   };
 }
 
+type QueryKey = readonly unknown[];
+
+type QueryInvalidator = { invalidateQueries(filters: { queryKey: QueryKey }): Promise<unknown> };
+
 /**
  * Invalidates the given queries after a short delay. The delay lets the writes that follow a
  * response land before the reads are refetched.
  */
 export function invalidateAfter(
-  client: QueryClient,
+  client: QueryInvalidator,
   queryKeys: readonly QueryKey[],
   delayMs: number = INVALIDATE_SETTLE_MS
 ): void {
@@ -137,4 +139,17 @@ export function invalidateAfter(
       void client.invalidateQueries({ queryKey });
     }
   }, delayMs);
+}
+
+export async function waitAtMost(promise: Promise<unknown> | undefined, waitMs: number): Promise<boolean> {
+  if (!promise) return true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<boolean>(resolve => {
+    timer = setTimeout(() => resolve(false), waitMs);
+  });
+  try {
+    return await Promise.race([promise.then(() => true), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

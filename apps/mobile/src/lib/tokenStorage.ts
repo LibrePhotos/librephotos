@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import type { TokenSupplier } from "@librephotos/api-client";
+import type { PendingFlag } from "@/sync/account";
 
 /**
  * JWT storage backed by expo-secure-store (Keychain / Keystore), NOT
@@ -9,6 +10,8 @@ import type { TokenSupplier } from "@librephotos/api-client";
 const ACCESS_KEY = "librephotos.access";
 const REFRESH_KEY = "librephotos.refresh";
 const SERVER_KEY = "librephotos.serverUrl";
+const LOGOUT_PENDING_KEY = "librephotos.logoutPending";
+const NO_REFRESH = "none";
 
 /**
  * The server URL is persisted next to the tokens because the two only mean
@@ -28,20 +31,63 @@ export const serverStorage = {
   },
 };
 
+let tokenWrites: Promise<unknown> = Promise.resolve();
+
+function oneAtATime<T>(step: () => Promise<T>): Promise<T> {
+  const run = tokenWrites.then(step);
+  tokenWrites = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
+
 export const tokenStorage: TokenSupplier & {
   setTokens(access: string, refresh: string): Promise<void>;
+  setAccessTokenFor(refresh: string, token: string): Promise<boolean>;
 } = {
-  getAccessToken: () => SecureStore.getItemAsync(ACCESS_KEY),
-  getRefreshToken: () => SecureStore.getItemAsync(REFRESH_KEY),
-  async setAccessToken(token: string) {
-    await SecureStore.setItemAsync(ACCESS_KEY, token);
-  },
-  async setTokens(access: string, refresh: string) {
-    await SecureStore.setItemAsync(ACCESS_KEY, access);
-    await SecureStore.setItemAsync(REFRESH_KEY, refresh);
-  },
-  async clearTokens() {
-    await SecureStore.deleteItemAsync(ACCESS_KEY);
-    await SecureStore.deleteItemAsync(REFRESH_KEY);
-  },
+  getAccessToken: () => oneAtATime(() => SecureStore.getItemAsync(ACCESS_KEY)),
+  getRefreshToken: () => oneAtATime(() => SecureStore.getItemAsync(REFRESH_KEY)),
+  setAccessToken: (token: string) => oneAtATime(() => SecureStore.setItemAsync(ACCESS_KEY, token)),
+  setAccessTokenFor: (refresh: string, token: string) =>
+    oneAtATime(async () => {
+      if ((await SecureStore.getItemAsync(REFRESH_KEY)) !== refresh) return false;
+      await SecureStore.setItemAsync(ACCESS_KEY, token);
+      return true;
+    }),
+  setTokens: (access: string, refresh: string) =>
+    oneAtATime(async () => {
+      await SecureStore.setItemAsync(ACCESS_KEY, access);
+      await SecureStore.setItemAsync(REFRESH_KEY, refresh);
+    }),
+  clearTokens: () =>
+    oneAtATime(async () => {
+      await SecureStore.deleteItemAsync(REFRESH_KEY);
+      await SecureStore.deleteItemAsync(ACCESS_KEY);
+    }),
 };
+
+export const logoutFlag: PendingFlag = {
+  set: () =>
+    oneAtATime(async () => {
+      const refresh = await SecureStore.getItemAsync(REFRESH_KEY);
+      await SecureStore.setItemAsync(LOGOUT_PENDING_KEY, refresh ?? NO_REFRESH);
+    }),
+  clear: () => oneAtATime(() => SecureStore.deleteItemAsync(LOGOUT_PENDING_KEY)),
+  isPending: () =>
+    oneAtATime(async () => {
+      const marked = await SecureStore.getItemAsync(LOGOUT_PENDING_KEY);
+      if (marked === null) return false;
+      const stored = await SecureStore.getItemAsync(REFRESH_KEY);
+      if (stored === null || stored === marked) return true;
+      await SecureStore.deleteItemAsync(LOGOUT_PENDING_KEY).catch(() => undefined);
+      return false;
+    }),
+};
+
+export function pendingLogoutRefresh(): Promise<string | null> {
+  return oneAtATime(async () => {
+    const marked = await SecureStore.getItemAsync(LOGOUT_PENDING_KEY);
+    return marked === null || marked === NO_REFRESH ? null : marked;
+  });
+}

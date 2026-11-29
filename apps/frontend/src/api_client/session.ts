@@ -21,6 +21,10 @@ let phase: "open" | "ending" = "open";
  */
 type LogOutOnServer = (refreshToken: string | undefined) => Promise<void>;
 
+export function beginLogout(): void {
+  phase = "ending";
+}
+
 /** Log out was asked for, and the server told: load the login page. */
 export function redirectToLogin(): void {
   phase = "ending";

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { waitAtMost } from "../polling";
 import * as S from "../schemas";
 import { Photoset } from "../schemas";
 import { ApiError, runningJobId } from "../transport/client";
@@ -25,7 +26,14 @@ export async function login(client: ApiClient, credentials: S.LoginPost): Promis
  * Blacklist the refresh token. Without one (`undefined`, left out of the body) the server answers
  * 401; it clears the auth cookies either way.
  */
-export async function logout(client: ApiClient, refresh: string | undefined): Promise<S.LogoutResponse> {
+const LOGOUT_WAIT_MS = 10_000;
+
+export async function logout(
+  client: ApiClient,
+  refresh: string | undefined,
+  waitMs = LOGOUT_WAIT_MS
+): Promise<S.LogoutResponse> {
+  if (!(await waitAtMost(client.refreshSettled?.(), waitMs))) await client.cancelRefreshes?.();
   const res = await client.post<unknown>("/auth/token/blacklist/", { refresh });
   return parseResponse(S.LogoutResponse, res, "logout response");
 }

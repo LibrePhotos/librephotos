@@ -17,6 +17,7 @@ export interface TokenSupplier {
   getRefreshToken(): string | null | Promise<string | null>;
   /** Persist a freshly refreshed access token. */
   setAccessToken(token: string): void | Promise<void>;
+  setAccessTokenFor?(refresh: string, token: string): boolean | Promise<boolean>;
   /** Clear all tokens (called on unrecoverable auth failure / logout). */
   clearTokens(): void | Promise<void>;
 }
@@ -77,4 +78,6 @@ export interface ApiClient {
   getBlob(endpoint: string): Promise<Blob>;
   /** Resolve the current `<baseUrl>/api` root — handy for building media URLs. */
   resolveBaseUrl(): string;
+  refreshSettled?(): Promise<void>;
+  cancelRefreshes?(): Promise<void>;
 }

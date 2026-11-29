@@ -1,0 +1,72 @@
+import { sql } from "drizzle-orm";
+import { createTestDb, rawCount, type TestDb } from "../testing";
+import { insertLocalAlbum, insertLocalAsset, remotePhoto, seedRemotePhotos } from "../fixtures";
+import { localDataAccount, logoutPending, markLogoutPending, wipeLocalData } from "../reset";
+import { getMeta, setMeta } from "../queries/app-meta";
+import { wipeAndRebuild } from "../migrate";
+
+describe("wipeLocalData for an account change", () => {
+  let t: TestDb;
+  beforeEach(async () => {
+    t = createTestDb();
+    await seedRemotePhotos(t.db, [remotePhoto({ id: "pA", imageHash: "privateA" })]);
+    await insertLocalAsset(t.db, { id: "dev1", hash: "m11" });
+    await insertLocalAlbum(t.db, { id: "cam", backupSelection: 1, assetIds: ["dev1"] });
+    await t.db.run(
+      sql`INSERT INTO upload_queue (asset_id, state, progress, attempts, enqueued_at, server_photo_id)
+          VALUES ('dev1', 'done', 1, 0, 1, 'pA')`
+    );
+    await t.db.run(sql`INSERT INTO outbox (created_at, kind, payload) VALUES (1, 'favorite', '{}')`);
+    await setMeta(t.db, "account", "1@https://a.example");
+  });
+  afterEach(() => t.close());
+
+  it("drops the old account's mirror, outbox, upload queue and user-suffixed hashes", async () => {
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM upload_queue")).toBe(1);
+    await wipeLocalData(t.db);
+
+    for (const table of ["remote_photo", "outbox", "upload_queue", "local_asset", "local_album", "app_meta"]) {
+      expect(rawCount(t, `SELECT COUNT(*) AS c FROM ${table}`)).toBe(0);
+    }
+    expect(await localDataAccount(t.db)).toBeNull();
+  });
+
+  it("ends a pending logout with the wipe", async () => {
+    await markLogoutPending(t.db);
+    expect(await logoutPending(t.db)).toBe(true);
+
+    await wipeLocalData(t.db);
+
+    expect(await logoutPending(t.db)).toBe(false);
+  });
+
+  it("keeps the logout pending in the same batch when an earlier logout step failed", async () => {
+    await markLogoutPending(t.db);
+
+    await wipeLocalData(t.db, { keepLogoutPending: true });
+
+    expect(await logoutPending(t.db)).toBe(true);
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM outbox")).toBe(0);
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM app_meta")).toBe(1);
+  });
+
+  it("records the new account in the same batch", async () => {
+    await wipeLocalData(t.db, { account: "2@https://b.example", now: 5 });
+
+    expect(await localDataAccount(t.db)).toBe("2@https://b.example");
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM app_meta")).toBe(1);
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM upload_queue")).toBe(0);
+  });
+
+  it("keeps the account record and a pending logout through a rebuild after a failed migration", async () => {
+    await markLogoutPending(t.db, 7);
+    await setMeta(t.db, "last_integrity", "x");
+
+    await wipeAndRebuild(t.executor);
+
+    expect(await localDataAccount(t.db)).toBe("1@https://a.example");
+    expect(await logoutPending(t.db)).toBe(true);
+    expect(await getMeta(t.db, "last_integrity")).toBeNull();
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM outbox")).toBe(1);
+  });
+});

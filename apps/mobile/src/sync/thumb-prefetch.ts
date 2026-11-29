@@ -28,6 +28,10 @@ async function ensureDir(): Promise<void> {
   if (!info.exists) await FileSystem.makeDirectoryAsync(THUMB_DIR, { intermediates: true });
 }
 
+export async function deleteThumbFiles(): Promise<void> {
+  await FileSystem.deleteAsync(THUMB_DIR, { idempotent: true });
+}
+
 function pathFor(photoId: string): string {
   return `${THUMB_DIR}${photoId}.jpg`;
 }

@@ -20,6 +20,52 @@ describe("logout", () => {
     });
   });
 
+  it("waits for the client's refreshes to settle before it tells the server", async () => {
+    const { client, requests } = fakeServer({});
+    let settle: () => void = () => undefined;
+    const settled = new Promise<void>(resolve => (settle = resolve));
+    const logout = endpoints.logout({ ...client, refreshSettled: () => settled }, "r1");
+    await Promise.resolve();
+
+    expect(requests).toHaveLength(0);
+    settle();
+    await logout;
+    expect(requests).toHaveLength(1);
+  });
+
+  it("cancels the refreshes that did not settle in time, and only then tells the server", async () => {
+    const { client, requests } = fakeServer({});
+    const order: string[] = [];
+    const stuck = {
+      ...client,
+      refreshSettled: () => new Promise<void>(() => undefined),
+      cancelRefreshes: async () => {
+        order.push(`cancel, ${requests.length} sent`);
+      },
+    };
+    await endpoints.logout(stuck, "r1", 5);
+    expect(order).toEqual(["cancel, 0 sent"]);
+    expect(requests).toHaveLength(1);
+  });
+
+  it("cancels nothing when the refreshes settle in time", async () => {
+    const { client, requests } = fakeServer({});
+    let cancelled = false;
+    await endpoints.logout(
+      {
+        ...client,
+        refreshSettled: async () => undefined,
+        cancelRefreshes: async () => {
+          cancelled = true;
+        },
+      },
+      "r1",
+      5
+    );
+    expect(cancelled).toBe(false);
+    expect(requests).toHaveLength(1);
+  });
+
   it("leaves a missing refresh token out of the body, as the web always sent it", async () => {
     const { client, requests } = fakeServer({});
     await endpoints.logout(client, undefined);
