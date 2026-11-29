@@ -171,6 +171,8 @@ CLIENT_PATHS = {
         "api.views.legacy_date_albums.LegacyDateAlbumViewSet get=retrieve"
     ),
     "/api/albums/user/list/": "api.views.albums.AlbumUserListViewSet get=list",
+    "/api/albums/user/merge/": "api.views.albums.AlbumUserViewSet post=merge",
+    "/api/albums/user/bulk-delete/": "api.views.albums.AlbumUserViewSet post=bulk_delete",
     "/api/albums/user/shared/fromme/": "api.views.sharing.SharedFromMeAlbumUserListViewSet get=list",
     "/api/albums/user/shared/tome/": "api.views.sharing.SharedToMeAlbumUserListViewSet get=list",
     "/api/auth/password/reset/": "api.views.password_reset.PasswordResetView",

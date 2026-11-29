@@ -755,6 +755,51 @@ class AlbumPhotosChangedSerializer(serializers.Serializer[None]):
     count = serializers.IntegerField()
 
 
+class AlbumUserMergeRequest(serializers.Serializer[None]):
+    target_album_id = serializers.IntegerField(min_value=1)
+    source_album_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), allow_empty=False, max_length=1000
+    )
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        source_ids = attrs["source_album_ids"]
+        if len(set(source_ids)) != len(source_ids):
+            raise serializers.ValidationError(
+                {"source_album_ids": "Album ids must be unique"},
+                code="duplicate_albums",
+            )
+        if attrs["target_album_id"] in source_ids:
+            raise serializers.ValidationError(
+                {"source_album_ids": "The target album cannot be merged into itself"},
+                code="self_merge",
+            )
+        return attrs
+
+
+class AlbumUserMergeResponseSerializer(serializers.Serializer[None]):
+    merged = serializers.IntegerField()
+    photos_moved = serializers.IntegerField()
+    members_moved = serializers.IntegerField()
+
+
+class AlbumUserBulkDeleteRequest(serializers.Serializer[None]):
+    album_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), allow_empty=False, max_length=1000
+    )
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        album_ids = attrs["album_ids"]
+        if len(set(album_ids)) != len(album_ids):
+            raise serializers.ValidationError(
+                {"album_ids": "Album ids must be unique"}, code="duplicate_albums"
+            )
+        return attrs
+
+
+class AlbumUserBulkDeleteResponseSerializer(serializers.Serializer[None]):
+    deleted = serializers.IntegerField()
+
+
 class AlbumMembershipRequest(serializers.Serializer[None]):
     """Your own switches in an album shared with you (#464): what the other
     members see of the photos you add. Absent ones are kept."""
