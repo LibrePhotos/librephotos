@@ -90,6 +90,43 @@
   background: var(--app-chrome);
 }
 
+.sponsor p + p {
+  margin-top: 0.85rem;
+}
+
+.maintainer {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin: 0 0 1.25rem;
+}
+
+.maintainerPhoto {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 3px var(--app-surface);
+}
+
+.maintainer figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.maintainer strong {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.maintainer span {
+  font-size: 0.875rem;
+  color: var(--app-dimmed);
+}
+
 .sponsorCards {
   display: grid;
   gap: 0.6rem;

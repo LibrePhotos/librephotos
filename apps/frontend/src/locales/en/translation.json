@@ -4348,7 +4348,7 @@
       "places": "places on the map",
       "elsewhere": "Storing your {{size}} elsewhere would cost about",
       "ours": "LibrePhotos, on your own server",
-      "ask": "LibrePhotos is free and open source, built by a handful of volunteers in their spare time. If it saves you money, please consider giving a little back.",
+      "ask": "Hi, I'm Niaz, and I maintain LibrePhotos. There are no investors and no ads behind it: it's paid for by the people who use it. If it replaces a cloud subscription for you, putting a part of that toward LibrePhotos keeps it independent.",
       "footer": "Or <translate>help translate</translate>. You will only see this once."
     }
   },
@@ -4387,8 +4387,8 @@
     "stayedhome": "All of this stayed at home.",
     "private": "Every face, place and caption was worked out on your own server. No ads, and nobody trained an AI on your memories.",
     "saved": "saved this year compared to the cheapest cloud plan that fits your library",
-    "ask": "LibrePhotos is made by volunteers. If your Rewind made you smile, help keep it going.",
-    "askstar": "LibrePhotos is free and open source, made by volunteers. A star on GitHub helps others find it."
+    "ask": "Another year of your photos, on your own server. LibrePhotos is funded by the people who use it, and a monthly sponsorship keeps it independent.",
+    "askstar": "A star on GitHub helps other people find LibrePhotos. It takes a second."
   },
   "yourplaces": {
     "title": "Your places",

@@ -8,6 +8,7 @@ import { shotInfo } from "@site/src/components/Screenshot/manifest";
 import { shotPath } from "@site/src/data/shots";
 import Tour from "@site/src/components/landing/Tour";
 import WhatsNew from "@site/src/components/landing/WhatsNew";
+import { Sponsor, SPONSORS_URL } from "@site/src/components/landing/Sponsor";
 import landing from "@site/src/components/landing/landing.module.css";
 
 import styles from "./index.module.css";
@@ -15,11 +16,9 @@ import styles from "./index.module.css";
 const DESCRIPTION =
   "LibrePhotos is a self-hosted, open source photo management service. Faces, places, events and semantic search, with every photo and every byte of metadata staying on your own machine.";
 
-const SPONSORS_URL = "https://github.com/sponsors/derneuere";
 // Who took the sample photos in the screenshots, kept next to them.
 const CREDITS_URL = "https://github.com/LibrePhotos/librephotos/blob/dev/apps/docs/static/img/shots/CREDITS.md";
 const DEMO_URL = "https://demo.librephotos.app/";
-const PAYPAL_URL = "https://www.paypal.com/donate/?hosted_button_id=5JWVM2UR4LM96";
 // Every release from 1.2.0 on carries the zip (standalone-windows workflow), so /latest/download always resolves.
 const WINDOWS_ZIP_URL = "https://github.com/LibrePhotos/librephotos/releases/latest/download/librephotos-windows-x64.zip";
 
@@ -86,8 +85,9 @@ function Hero() {
           </a>
           <p className={styles.heroNote}>
             Runs with Docker, Kubernetes or Unraid, or as a standalone program on Windows (
-            <Link to="/docs/installation/windows-standalone">how it works</Link>). Android app included. Built
-            by volunteers, so <Link href={SPONSORS_URL}>sponsoring</Link> keeps it going.
+            <Link to="/docs/installation/windows-standalone">how it works</Link>). Android app included.
+            Independent and funded by the people who use it: <Link href={SPONSORS_URL}>sponsoring</Link> keeps
+            it that way.
           </p>
           <p className={styles.heroNote}>
             Just want a picture viewer for your PC or Mac, with no server? Try{" "}
@@ -228,72 +228,6 @@ function ChevronIcon() {
     >
       <path d="m9 6 6 6-6 6" />
     </svg>
-  );
-}
-
-function Sponsor() {
-  return (
-    <section id="sponsor" className={styles.section}>
-      <div className="container">
-        <div className={landing.sponsor}>
-          <div>
-            <p className={styles.eyebrow}>Support the project</p>
-            <h2 className={styles.h2}>No company. No product key. Just people who want their photos back.</h2>
-            <p className={styles.sectionLead}>
-              LibrePhotos is maintained by volunteers in their spare time. There is no venture money and nothing
-              is held back for a paid tier. If it saves you a subscription, consider passing a little of that on.
-              Sponsorship pays for the hardware the models are tested on and the hours that go into releases.
-            </p>
-            <ul className={landing.sponsorFacts}>
-              <li>
-                <strong>MIT</strong>licensed, forever
-              </li>
-              <li>
-                <strong>0</strong>trackers or phone-home
-              </li>
-              <li>
-                <strong>100%</strong>volunteer built
-              </li>
-            </ul>
-          </div>
-          <div className={landing.sponsorCards}>
-            <Link href={SPONSORS_URL} className={landing.sponsorCard} data-tonal="">
-              <span className={landing.sponsorIcon}>
-                <Icon>
-                  <path d="M19.5 12.572 12 20l-7.5-7.428A5 5 0 1 1 12 6.006a5 5 0 1 1 7.5 6.572" />
-                </Icon>
-              </span>
-              <span>
-                <strong>Sponsor on GitHub</strong>
-                <span>Monthly or one-off, from a few euros. Shows up in the release notes.</span>
-              </span>
-            </Link>
-            <Link href={PAYPAL_URL} className={landing.sponsorCard}>
-              <span className={landing.sponsorIcon}>
-                <Icon>
-                  <path d="M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 10h18M7 15h.01M11 15h2" />
-                </Icon>
-              </span>
-              <span>
-                <strong>Donate with PayPal</strong>
-                <span>A one-time thank you, no account on GitHub needed.</span>
-              </span>
-            </Link>
-            <Link to="/docs/development" className={landing.sponsorCard}>
-              <span className={landing.sponsorIcon}>
-                <Icon>
-                  <path d="m7 8-4 4 4 4M17 8l4 4-4 4M14 4l-4 16" />
-                </Icon>
-              </span>
-              <span>
-                <strong>Contribute code or translations</strong>
-                <span>Every pull request and Weblate string counts just as much.</span>
-              </span>
-            </Link>
-          </div>
-        </div>
-      </div>
-    </section>
   );
 }
 

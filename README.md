@@ -125,7 +125,7 @@ The Docker Compose-based dev environment lives in [`deploy/compose/`](deploy/com
 - 🧪 **Testing**: If you want to help find bugs, use the ```dev``` tag and update it regularly. If you find a bug, open an issue.
 - 🧑‍🤝‍🧑 **Outreach**: Talk about this project with other people and help them to get started too!
 - 🌐 **Translations**: Make LibrePhotos accessible to more people with [weblate](https://hosted.weblate.org/engage/librephotos/).
-- 💸 [**Donate**](https://github.com/sponsors/derneuere) to the developers of LibrePhotos
+- 💸 [**Sponsor**](https://github.com/sponsors/derneuere) Niaz, who maintains LibrePhotos. No investors, no ads: LibrePhotos is funded by the people who use it
 
 ## License
 

@@ -27,7 +27,7 @@ Whatever you have — a partial report is better than none:
 
 ### What to expect
 
-LibrePhotos is maintained by volunteers, so we cannot promise a fixed
+LibrePhotos is maintained by a small independent team, so we cannot promise a fixed
 response time. We will acknowledge your report, tell you whether we consider
 it a vulnerability, and let you know when a fix ships.
 
