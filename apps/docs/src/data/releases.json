@@ -17,7 +17,8 @@
           "title": "Edit your photos, RAW files too",
           "body": "Press E in the photo viewer to crop, straighten and adjust light and colour, in a Simple or an Advanced mode. Your original file is never changed, and Revert to original takes an edit back.",
           "learn_more": "/docs/user-guide/editing-photos",
-          "open_in_app": "/"
+          "open_in_app": "/",
+          "shot": "photo-editor"
         },
         {
           "id": "better-search",

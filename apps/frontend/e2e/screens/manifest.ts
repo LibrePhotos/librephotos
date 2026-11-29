@@ -47,7 +47,7 @@ async function openPhotoEditor(page: Page) {
   await openFirstPhoto(page);
   await page.getByRole("dialog").getByRole("button", { name: "Edit (E)" }).click();
   await page.getByRole("img", { name: "Edited photo" }).waitFor();
-  await page.getByText("Opening the editor").waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Fit" }).waitFor();
 }
 
 /** Drags a file over the timeline as if from the desktop, which shows the upload drop overlay. */
