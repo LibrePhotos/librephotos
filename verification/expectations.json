@@ -79,10 +79,7 @@
         "status": "invariant",
         "name": "NoDoubleExecution"
       },
-      "bug": {
-        "finding": 4,
-        "description": "Limit of the fenced fix: a stalled worker still runs the task body while a second worker runs it again"
-      }
+      "mutation": "Lease limit: a fenced worker that keeps running after its lease was taken still executes the body a second time; the fix also stops a worker whose renew fails"
     },
     {
       "spec": "jobs/QueueLease.tla",
@@ -287,7 +284,7 @@
         "name": "OneRunAtATime"
       },
       "bug": {
-        "finding": null,
+        "finding": 24,
         "description": "A step without a heartbeat that outlasts the 15 min lease lets a second follow-up run start"
       }
     },
@@ -505,7 +502,7 @@
         "name": "ReadyHasFile"
       },
       "bug": {
-        "finding": null,
+        "finding": 25,
         "description": "An older save's late _after_store deletes the file of a newer version's ready rendition"
       }
     },
