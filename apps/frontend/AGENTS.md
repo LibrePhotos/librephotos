@@ -23,6 +23,9 @@ green CI run. To develop against a local backend, copy `.env.development.example
 
 ## Rules
 
+- A change to stateful code (API layer, upload queue, editor state, selection; listed in
+  `verification/stateful-paths.json`) is formally verified with TLA+ in the same PR: see the root `AGENTS.md`
+  and `verification/README.md`.
 - No `any`, written or inherited (`JSON.parse`, an untyped mock, a catch-all prop), and no assertion
   that claims more than the value is, `!` included. Narrow unknown data with a type guard or parse it
   with its zod schema. In tests, use `defined()` from `src/util/defined.test-utils.ts` when a value
