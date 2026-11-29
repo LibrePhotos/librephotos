@@ -8,6 +8,12 @@ sidebar_position: 2
 
 LibrePhotos provides several ways to browse your photo library. You can switch between views using the sidebar (the tabs at the bottom of the screen on a phone) or the dropdown in the title of the **Photos** page, which also holds Favorites, Videos, Hidden, Archive and the other views below.
 
+### Buttons in the page header {#header-buttons}
+
+The buttons at the right of a page's header, such as the media type, **Sort**, **Filter** and **Select**, show their names on a computer and only their icons on a phone. Hover over or focus an icon to see its name.
+
+<Since version="1.7.0" /> They also turn into icons on a wider screen when their names would leave the page's title too little room, for example on a tablet or in a narrow window with the sidebar open, so a long title such as a search for several words stays readable. Up to 1.6.0 the title was squeezed to a few letters per line there.
+
 ### Timeline (Home)
 
 The default view showing all your photos grouped by date, from newest to oldest. A **scroll scrubber** on the right edge lets you quickly jump to any date — click or drag it to navigate through large libraries.

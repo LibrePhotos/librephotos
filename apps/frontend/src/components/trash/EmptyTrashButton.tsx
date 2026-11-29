@@ -1,6 +1,6 @@
 import { Photoset } from "@librephotos/api-client";
-import { ActionIcon, Button, Loader, useMantineTheme } from "@mantine/core";
-import { useDisclosure, useMediaQuery } from "@mantine/hooks";
+import { ActionIcon, Button, Loader } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import { IconTrashX } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { useFetchDateAlbumsQuery } from "../../api_client/albums/hooks";
 import { useEmptyTrashMutation, useFollowEmptyTrashJob } from "../../api_client/photos/hooks";
 import { ICON_SIZE, TOOLBAR_ACTION_SIZE, TOOLBAR_CONTROL_HEIGHT } from "../../uiConstants";
 import { DisabledReason } from "../common/DisabledReason";
+import { useCompactToolbar } from "../common/useCompactToolbar";
 import { ConfirmModal } from "../modals/ConfirmModal";
 
 type Props = Readonly<{
@@ -25,8 +26,7 @@ type Props = Readonly<{
  */
 export function EmptyTrashButton({ total, shownCount }: Props): React.JSX.Element | null {
   const { t } = useTranslation();
-  const theme = useMantineTheme();
-  const compact = useMediaQuery(`(max-width: ${theme.breakpoints.sm})`);
+  const compact = useCompactToolbar();
   const [confirmOpen, { open, close }] = useDisclosure(false);
   const emptyTrash = useEmptyTrashMutation();
   const jobId = useFollowEmptyTrashJob();

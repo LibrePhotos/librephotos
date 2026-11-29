@@ -127,7 +127,7 @@ Things to know:
 
 ## Sorting album lists
 
-**My albums**, **Events**, **Things**, **Places**, **People**, **Tags** and **Folders** have a **Sort** button at the right of their header; on a phone it is an icon (on **People**, it is in the header's **⋮**). It names the current order, for example **Sort: Name**. Click it and pick:
+**My albums**, **Events**, **Things**, **Places**, **People**, **Tags** and **Folders** have a **Sort** button at the right of their header; on a phone, or when the header is [too narrow for its names](./viewing-photos.md#header-buttons), it is an icon (on **People**, it is in the header's **⋮**). It names the current order, for example **Sort: Name**. Click it and pick:
 
 - under **Sort by**, what to sort on;
 - under **Order**, which way round: **A to Z** or **Z to A** for names, **Most first** or **Fewest first** for numbers, **Newest first** or **Oldest first** for dates;
@@ -200,7 +200,7 @@ Empty albums stay on **My albums** with a *No cover* tile, also when you remove 
 
 ### From photos you select
 
-1. Select one or more photos from any view: click **Select** at the right of the page header (an icon on a phone) and click the photos, or tick a photo's checkbox. The selection bar appears under the header while you select; its **✕** or the **Escape** key ends selecting and clears the selection. On a phone the bar only has the **+** and **⋮** buttons (favorite, share, download and move to trash are in the **⋮**), and menus open as a sheet from the bottom of the screen
+1. Select one or more photos from any view: click **Select** at the right of the page header (an icon on a phone or [in a narrow header](./viewing-photos.md#header-buttons)) and click the photos, or tick a photo's checkbox. The selection bar appears under the header while you select; its **✕** or the **Escape** key ends selecting and clears the selection. On a phone the bar only has the **+** and **⋮** buttons (favorite, share, download and move to trash are in the **⋮**), and menus open as a sheet from the bottom of the screen
 2. Click the **+** button (**Add to album or tags**) in the selection bar
 3. Click **"Album"**
 4. Either:

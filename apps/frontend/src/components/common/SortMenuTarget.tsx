@@ -1,9 +1,9 @@
-import { ActionIcon, Button, Indicator, Menu, Tooltip, useMantineTheme } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
+import { ActionIcon, Button, Indicator, Menu, Tooltip } from "@mantine/core";
 import { IconArrowsSort as ArrowsSort, IconChevronDown as ChevronDown } from "@tabler/icons-react";
 import React from "react";
 import { ICON_SIZE, TOOLBAR_ACTION_SIZE, TOOLBAR_CONTROL_HEIGHT } from "../../uiConstants";
 import { toolbarLook } from "./toolbarLook";
+import { useCompactToolbar } from "./useCompactToolbar";
 
 type Props = Readonly<{
   name: string;
@@ -12,13 +12,12 @@ type Props = Readonly<{
 }>;
 
 export function SortMenuTarget({ name, label, active }: Props) {
-  const theme = useMantineTheme();
-  const isPhone = useMediaQuery(`(max-width: ${theme.breakpoints.sm})`, undefined, { getInitialValueInEffect: false });
+  const compact = useCompactToolbar();
   const look = toolbarLook(active);
 
   return (
     <Menu.Target>
-      {isPhone ? (
+      {compact ? (
         <Indicator size={8} offset={4} disabled={!active}>
           <Tooltip label={name} position="bottom">
             <ActionIcon {...look} size={TOOLBAR_ACTION_SIZE} aria-label={name}>
