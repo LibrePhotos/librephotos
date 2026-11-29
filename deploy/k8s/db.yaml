@@ -31,7 +31,10 @@ spec:
               key: DB_USER
               name: database
         - name: POSTGRES_DB
-          value: librephotos
+          valueFrom:
+            configMapKeyRef:
+              key: DB_NAME
+              name: backend
         # On a fresh volume the image first runs a temporary server that only
         # listens on the Unix socket. Checking over TCP keeps the Pod NotReady
         # until the real server is up, so a restore (README.md) cannot start
@@ -42,31 +45,25 @@ spec:
         startupProbe:
           exec:
             command:
-            - pg_isready
-            - -h
-            - localhost
-            - -U
-            - librephotos
+            - /bin/sh
+            - -c
+            - 'pg_isready -h localhost -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
           periodSeconds: 5
           timeoutSeconds: 5
           failureThreshold: 60
         livenessProbe:
           exec:
             command:
-            - pg_isready
-            - -h
-            - localhost
-            - -U
-            - librephotos
+            - /bin/sh
+            - -c
+            - 'pg_isready -h localhost -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
           timeoutSeconds: 5
         readinessProbe:
           exec:
             command:
-            - pg_isready
-            - -h
-            - localhost
-            - -U
-            - librephotos
+            - /bin/sh
+            - -c
+            - 'pg_isready -h localhost -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
           timeoutSeconds: 5
         ports:
         - containerPort: 5432
