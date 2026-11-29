@@ -349,3 +349,28 @@ class NeverStartedBaselineTest(TestCase):
         )
 
         self.assertEqual(list(photos), [new])
+
+
+class EnqueueTaskAtTest(TestCase):
+    def test_the_task_waits_for_its_time(self):
+        from api.jobs import store
+        from api.jobs.queue import enqueue_task_at
+        from api.models.task_queue import QUEUES, QueuedTask
+
+        later = timezone.now() + datetime.timedelta(minutes=5)
+        enqueue_task_at(task_without_job_id, 1, at=later)
+
+        self.assertEqual(
+            [later], list(QueuedTask.objects.values_list("run_after", flat=True))
+        )
+        self.assertIsNone(store.claim("test-runner", QUEUES))
+
+    def test_a_second_open_task_with_the_same_key_is_dropped(self):
+        from api.jobs.queue import enqueue_task_at
+        from api.models.task_queue import QueuedTask
+
+        later = timezone.now() + datetime.timedelta(minutes=5)
+        enqueue_task_at(task_without_job_id, 1, at=later, dedupe_key="rating:1")
+        enqueue_task_at(task_without_job_id, 1, at=later, dedupe_key="rating:1")
+
+        self.assertEqual(1, QueuedTask.objects.count())

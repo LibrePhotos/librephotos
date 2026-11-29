@@ -1,23 +1,27 @@
 import uuid
 from collections.abc import Callable
 from datetime import timedelta
-from unittest.mock import ANY, patch
+from unittest.mock import patch
 
 from django.db import connection
 from django.test import TransactionTestCase
 from django.utils import timezone
 
 from api.metadata import edits
-from api.metadata.jobs import write_photo_ratings
+from api.metadata.jobs import retry_rating_writes, write_photo_ratings
 from api.metadata.photo_writer import FIELD_WRITERS, RATING_WRITE_TRIES
 from api.metadata.tags import Tags
-from api.metadata.writer import WRITE_BYTES_PER_SECOND, WRITE_TIMEOUT_SECONDS
+from api.metadata.writer import (
+    WRITE_BYTES_PER_SECOND,
+    WRITE_TIMEOUT_SECONDS,
+    MetadataWriteError,
+)
 from api.models import Photo
 from api.models.photo_metadata import PhotoMetadata
 from api.models.task_queue import QueuedTask
 from api.models.user import User
 from api.tests.metadata.test_rescan_merge import FileStandIn, RescanTestCase
-from api.tests.queue_recorder import run_queued
+from api.tests.queue_recorder import queued_calls, run_queued
 from api.tests.utils import create_test_photo, create_test_user
 
 A_LONG_VIDEO = 10 * 1024**3
@@ -78,7 +82,12 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
 
     def queued_rating_writes(self) -> list[QueuedTask]:
         return list(
-            QueuedTask.objects.filter(func="api.metadata.jobs.write_photo_ratings")
+            QueuedTask.objects.filter(
+                func__in=[
+                    "api.metadata.jobs.write_photo_ratings",
+                    "api.metadata.jobs.retry_rating_writes",
+                ]
+            )
         )
 
     def recording_writes(self, written: list[object]) -> Callable[..., None]:
@@ -181,6 +190,9 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
         ends = timezone.now() + timedelta(minutes=3)
         self.claim_for_another_job(ends)
         self.run_job(self.queued.pop(0))
+        Photo.objects.filter(pk=self.photo.pk).update(
+            rating_writer_until=timezone.now() - timedelta(seconds=1)
+        )
 
         with (
             patch("api.metadata.photo_writer.write_metadata", side_effect=self.land),
@@ -215,45 +227,83 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
                 side_effect=edit_on_every_write,
             ) as write,
             patch("api.metadata.jobs.enqueue_task"),
-            patch("api.jobs.queue.enqueue_task_at") as requeue,
+            patch("api.jobs.queue.enqueue_task") as requeue,
         ):
             write_photo_ratings(self.queued.pop(0), True)
 
         self.assertEqual(RATING_WRITE_TRIES, write.call_count)
-        requeue.assert_called_once_with(
-            write_photo_ratings, [self.photo.pk], True, at=ANY
-        )
+        requeue.assert_called_once_with(retry_rating_writes, [self.photo.pk])
 
     def test_another_job_waits_out_a_write_as_long_as_exiftools_timeout(
         self,
     ) -> None:
         self.rate(2)
+        claim_left: list[timedelta] = []
+
+        def measure_the_claim() -> None:
+            until = Photo.objects.get(pk=self.photo.pk).rating_writer_until
+            claim_left.append(until - timezone.now())
+
+        self.during_write = measure_the_claim
+        with patch("api.metadata.writer.os.path.getsize", return_value=A_LONG_VIDEO):
+            self.run_job(self.queued.pop(0))
+
+        timeout = WRITE_TIMEOUT_SECONDS + A_LONG_VIDEO / WRITE_BYTES_PER_SECOND
+        [left] = claim_left
+        self.assertGreater(left, timedelta(seconds=timeout))
+
+    def test_a_retry_after_the_lease_ran_out_renews_the_claim(self) -> None:
+        self.rate(2)
         first = self.queued.pop(0)
         written: list[object] = []
-        started = timezone.now()
 
-        def another_job_near_the_timeout() -> None:
-            self.queued.clear()
+        def edit_while_the_lease_runs_out() -> None:
             self.rate(0)
-            timeout = WRITE_TIMEOUT_SECONDS + A_LONG_VIDEO / WRITE_BYTES_PER_SECOND
-            with patch(
-                "django.utils.timezone.now",
-                return_value=started + timedelta(seconds=timeout - 1),
-            ):
-                write_photo_ratings(self.queued.pop(0), True)
+            Photo.objects.filter(pk=self.photo.pk).update(
+                rating_writer_until=timezone.now() - timedelta(minutes=1)
+            )
+            self.during_write = another_job_during_the_retry
 
-        self.during_write = another_job_near_the_timeout
-        with (
-            patch("api.metadata.writer.os.path.getsize", return_value=A_LONG_VIDEO),
-            patch(
-                "api.metadata.photo_writer.write_metadata",
-                side_effect=self.recording_writes(written),
-            ),
+        def another_job_during_the_retry() -> None:
+            write_photo_ratings(self.queued.pop(0), True)
+
+        self.during_write = edit_while_the_lease_runs_out
+        with patch(
+            "api.metadata.photo_writer.write_metadata",
+            side_effect=self.recording_writes(written),
         ):
             write_photo_ratings(first, True)
 
         self.assertEqual([2, 0], written)
         self.assertEqual(0, self.file.values["rating"])
+
+    def test_a_renewal_without_the_claim_fails(self) -> None:
+        from api.metadata import rating_claim
+
+        self.rate(2)
+        first = self.queued.pop(0)
+        written: list[object] = []
+        holds = rating_claim.holds_rating_write
+
+        def taken_over_before_the_renewal(photo, claim) -> bool:
+            held = holds(photo, claim)
+            self.claim_for_another_job(timezone.now() + timedelta(minutes=3))
+            return held
+
+        self.during_write = lambda: self.rate(0)
+        with (
+            patch(
+                "api.metadata.photo_writer.write_metadata",
+                side_effect=self.recording_writes(written),
+            ),
+            patch(
+                "api.metadata.photo_writer.holds_rating_write",
+                side_effect=taken_over_before_the_renewal,
+            ),
+        ):
+            write_photo_ratings(first, True)
+
+        self.assertEqual([2], written)
 
     def test_a_writer_whose_claim_was_taken_over_writes_no_more(self) -> None:
         self.rate(2)
@@ -360,13 +410,165 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
         from api.metadata.jobs import write_pending_ratings
 
         self.rate(2)
+        self.queued.clear()
         self.user.save_metadata_to_disk = User.SaveMetadata.OFF
         self.user.save(update_fields=["save_metadata_to_disk"])
 
         self.assertEqual(1, write_pending_ratings())
+        with patch("api.metadata.photo_writer.write_metadata") as write:
+            self.assertEqual(1, run_queued())
+
+        write.assert_not_called()
+        self.assertEqual((1, 1), self.counters())
+
+    def test_a_retry_writes_where_the_owner_writes_when_it_runs(self) -> None:
+        self.rate(2)
+        self.queued.clear()
+        retry_rating_writes_later = [self.photo.pk]
+        self.user.save_metadata_to_disk = User.SaveMetadata.MEDIA_FILE
+        self.user.save(update_fields=["save_metadata_to_disk"])
+
+        with patch("api.metadata.photo_writer.write_metadata") as write:
+            self.assertEqual(0, retry_rating_writes(retry_rating_writes_later))
+
+        self.assertFalse(write.call_args.kwargs["use_sidecar"])
+
+    def test_the_sweep_skips_a_photo_whose_write_is_queued_for_later(self) -> None:
+        from api.metadata.jobs import write_pending_ratings
+
+        self.rate(2)
+        self.claim_for_another_job(timezone.now() + timedelta(minutes=3))
+        self.run_job(self.queued.pop(0))
+        Photo.objects.filter(pk=self.photo.pk).update(
+            rating_writer=None, rating_writer_until=None
+        )
+
+        self.assertEqual(0, write_pending_ratings())
+        self.assertEqual(1, len(self.queued_rating_writes()))
+
+    def test_the_sweep_waits_while_rating_writes_are_queued(self) -> None:
+        from api.jobs.queue import enqueue_task
+        from api.metadata.jobs import write_pending_ratings
+
+        self.rate(2)
+        enqueue_task(write_photo_ratings, self.queued.pop(0), True)
+
+        self.assertEqual(0, write_pending_ratings())
+        self.assertEqual(1, len(self.queued_rating_writes()))
+
+    def test_the_sweep_takes_at_most_its_limit(self) -> None:
+        from api.metadata.jobs import write_pending_ratings
+
+        other = create_test_photo(owner=self.user)
+        Photo.objects.filter(pk__in=[self.photo.pk, other.pk]).update(rating_edits=1)
+
+        with patch("api.metadata.jobs.PENDING_RATINGS_PER_RUN", 1):
+            self.assertEqual(1, write_pending_ratings())
+
+        [task] = self.queued_rating_writes()
+        self.assertEqual(1, len(queued_calls()[0].args[0]))
+        self.assertEqual("", task.dedupe_key)
+
+    def test_jobs_that_find_the_photo_claimed_queue_one_write(self) -> None:
+        self.rate(2)
+        self.claim_for_another_job(timezone.now() + timedelta(minutes=3))
+
+        self.run_job([self.photo.pk])
+        self.run_job([self.photo.pk])
+
+        [task] = self.queued_rating_writes()
+        self.assertEqual(f"rating:{self.photo.pk}", task.dedupe_key)
+
+    def test_a_retry_writes_nothing_once_the_rating_was_written(self) -> None:
+        self.rate(2)
+        self.run_job(self.queued.pop(0))
+
+        with patch("api.metadata.photo_writer.write_metadata") as write:
+            self.assertEqual(0, retry_rating_writes([self.photo.pk]))
+
+        write.assert_not_called()
+
+    def test_a_photo_that_keeps_failing_is_left_out_of_the_sweep(self) -> None:
+        from api.metadata.jobs import write_pending_ratings
+        from api.metadata.rating_claim import RATING_WRITE_MAX_FAILURES
+
+        self.rate(2)
+        self.queued.clear()
+        refused = MetadataWriteError("sidecar", "read-only file system")
+        with patch("api.metadata.photo_writer.write_metadata", side_effect=refused):
+            for _ in range(RATING_WRITE_MAX_FAILURES):
+                self.assertEqual(1, write_photo_ratings([self.photo.pk], True))
+
+        self.assertEqual(0, write_pending_ratings())
+        self.run_job([self.photo.pk])
+        self.assertEqual(0, Photo.objects.get(pk=self.photo.pk).rating_write_failures)
+        self.assertEqual(2, self.file.values["rating"])
+
+    def test_a_failed_write_is_left_to_the_sweep(self) -> None:
+        from api.metadata.jobs import write_pending_ratings
+
+        self.rate(2)
+        self.queued.clear()
+        refused = MetadataWriteError("sidecar", "read-only file system")
+        with patch("api.metadata.photo_writer.write_metadata", side_effect=refused):
+            self.assertEqual(1, write_photo_ratings([self.photo.pk], True))
 
         self.assertEqual([], self.queued_rating_writes())
-        self.assertEqual((1, 1), self.counters())
+        self.assertEqual(1, Photo.objects.get(pk=self.photo.pk).rating_write_failures)
+        self.assertEqual(1, write_pending_ratings())
+
+    def test_the_cleanup_service_schedules_the_pending_rating_writes(self) -> None:
+        from django.core.management import call_command
+
+        from api.metadata.jobs import PENDING_RATINGS_FUNC
+        from api.models.task_queue import TaskSchedule
+
+        call_command("start_job_cleanup_service")
+
+        self.assertEqual(
+            [TaskSchedule.HOURLY],
+            list(
+                TaskSchedule.objects.filter(func=PENDING_RATINGS_FUNC).values_list(
+                    "schedule_type", flat=True
+                )
+            ),
+        )
+
+    def test_writing_ratings_to_files_during_a_rescan_keeps_the_rating(self) -> None:
+        Photo.objects.filter(pk=self.photo.pk).update(rating=3)
+
+        def write_ratings_to_files() -> None:
+            photo = Photo.objects.select_related("main_file", "owner").get(
+                pk=self.photo.pk
+            )
+            with patch(
+                "api.metadata.photo_writer.write_metadata", side_effect=self.land
+            ):
+                FIELD_WRITERS["rating"](photo, True)
+
+        self.file.during_read = write_ratings_to_files
+
+        self.assertEqual(3, self.scan().rating)
+        self.assertEqual(3, self.file.values["rating"])
+        self.assertEqual(3, self.scan().rating)
+
+    def test_a_restore_racing_a_rating_edit_keeps_the_edit(self) -> None:
+        self.file.during_read = lambda: self.rate(3)
+
+        self.restore_from_file()
+
+        self.assertEqual(3, self.rating())
+        edits_made, edits_written = self.counters()
+        self.assertNotEqual(edits_made, edits_written)
+        self.assertEqual(3, self.scan().rating)
+
+    def test_the_writer_exiftool_stops_with_its_worker(self) -> None:
+        from api.metadata import writer
+
+        with patch.object(writer, "ExifToolProcess") as process:
+            writer._start_process()
+
+        process.assert_called_once_with(die_with_parent=True)
 
     def test_a_skipped_write_does_not_pass_for_the_files_rating(self) -> None:
         self.rate(3)
@@ -441,3 +643,24 @@ def driver_in_transaction() -> bool:
     if connection.vendor == "sqlite":
         return bool(connection.connection.in_transaction)
     return not connection.get_autocommit()
+
+
+class RatingWithWriteBackOffTest(RescanTestCase):
+    def test_a_rating_set_with_write_back_off_is_not_pending(self) -> None:
+        self.rate(2)
+
+        photo = Photo.objects.get(pk=self.photo.pk)
+        self.assertEqual(photo.rating_edits, photo.rating_edits_written)
+
+    def test_a_rating_set_with_write_back_off_while_a_job_writes_stays_pending(
+        self,
+    ) -> None:
+        Photo.objects.filter(pk=self.photo.pk).update(
+            rating_writer=uuid.uuid4(),
+            rating_writer_until=timezone.now() + timedelta(minutes=3),
+        )
+
+        self.rate(2)
+
+        photo = Photo.objects.get(pk=self.photo.pk)
+        self.assertEqual((1, 0), (photo.rating_edits, photo.rating_edits_written))

@@ -1,6 +1,6 @@
 -------------------------- MODULE RatingWriteBack --------------------------
 (* A rating edit, its write-back jobs on one or more workers, "Restore from
-   file", and a rescan of the same file.
+   file", "Write metadata to files", and a rescan of the same file.
 
    SetRating   edits.set_rating: UPDATE photo.rating and rating_edits + 1,
                queue_rating_write -> enqueue_task(write_photo_ratings), one job
@@ -22,13 +22,23 @@
 
    Fix = "fenced" (the code), photo_writer._write_rating and
    api.metadata.rating_claim, with no database transaction open across
-   ExifTool:
-   JobClaim    claim_rating_write: UPDATE ... SET rating_writer = <token>,
-               rating_writer_until = now + the lease WHERE the photo is free
-               or its claim ended. A job that finds it claimed queues itself
-               again for rating_writer_until (enqueue_task_at), so here it
-               stays queued until the photo is free.
-   JobRenew    renew_rating_write: UPDATE ... SET rating_writer_until = now +
+   ExifTool, every time taken from the database clock:
+   JobClaim    a write_photo_ratings job (an edit, a restore that could not
+               end the write, "Write metadata to files"), _write_rating:
+               claim_rating_write, UPDATE ... SET rating_writer = <token>,
+               rating_writer_until = Now() + the lease WHERE the photo is free
+               or its claim ended, then mark_rating_pending: UPDATE ... SET
+               rating_edits = rating_edits + 1 WHERE rating_edits =
+               rating_edits_written, so a write that starts while none is
+               pending counts as pending. A job that finds the photo claimed
+               queues retry_rating_writes for rating_writer_until
+               (enqueue_task_at, key rating:<photo id>). Fix =
+               "fenced_unmarked" (mutation): without the mark.
+   JobRetry    retry_rating_writes (the delayed task, the re-queue after a
+               release, the sweep): write_pending_rating writes nothing when
+               the write is no longer pending, else claims like JobClaim; a
+               claimed photo keeps the task waiting.
+   JobRenew    renew_rating_write: UPDATE ... SET rating_writer_until = Now() +
                rating_write_lease WHERE rating_writer = <token>, then a short
                read of the rating and rating_edits. The lease is ExifTool's
                write timeout for the target (writer.write_timeout, after which
@@ -45,32 +55,46 @@
                rating_edits, so the rating counts as not written.
    JobRelease  release_rating_write: clear the claim WHERE rating_writer =
                <token>.
-   JobCheck    when a write is still pending, queue a new job.
+   JobCheck    when a write is still pending, queue retry_rating_writes.
    JobFail     an ExifTool error: the job releases its claim and ends; the
                pending write is left to the sweep.
-   Sweep       jobs.write_pending_ratings, hourly: a job for each photo whose
-               write is pending and that nobody holds.
+   Sweep       jobs.write_pending_ratings, hourly: a job for the photos whose
+               write is pending and that nobody holds, only when no rating
+               write is queued.
    LeaseExpire a claim of a killed worker ends.
    LiveExpire  with LiveExpiry, the claim of a live holder ends: its host slept
                or its database calls stalled longer than the lease. With
                "fenced" this is only possible outside the ExifTool write
-               unless Stall (a host that sleeps during the write, or an
-               ExifTool process that outlives its killed worker).
+               unless Stall (a host that sleeps during the write, the database
+               clock jumping, or, off Linux, an ExifTool process that outlives
+               its killed worker).
+   LibraryWrite, SetRatingOff
+               with LibraryWrites, "Write metadata to files" (library_write ->
+               FIELD_WRITERS["rating"], a write_photo_ratings-like job), and a
+               rating set while write-back is off (set_rating moves
+               rating_edits_written with rating_edits while no job holds the
+               photo, rating_written_unless_claimed), which is what leaves a
+               file behind its rating.
    RestoreStart, RestoreRead, RestoreApply
                with Restores, edits.revert_all ("Restore from file"): with
-               "fenced" it claims the photo like a job, reads the file, sets
-               the rating and file_rating to the file's, bumps rating_edits
-               and, only while it still holds the claim, rating_edits_written
-               with it (end_restored_rating); without the claim it leaves the
-               write pending and queues one, so the holder or the new job
-               writes the restored rating. With "claimed" (the code before
-               this round) it sets rating_edits_written = rating_edits only.
+               "fenced" it claims the photo like a job, reads rating_edits,
+               then the file, and in one UPDATE ... WHERE rating_edits = <read>
+               (save_restored_rating) sets the rating to the file's, bumps
+               rating_edits and, while it holds the claim, rating_edits_written
+               with it; file_rating in the same transaction. Without the claim
+               the write stays pending and one is queued. When the rating was
+               edited meanwhile the UPDATE matches nothing and a write is
+               queued: the edit wins. Fix = "fenced_split_restore" (mutation,
+               an earlier version of the fix): photo.save() sets the rating,
+               end_restored_rating bumps the counters, and metadata.save() sets
+               file_rating, three steps (RestoreSave, RestoreEnd, RestoreMeta).
+               With "claimed" it sets rating_edits_written = rating_edits only.
 
-   Fix = "claimed" (mutation, the code before this round): a fixed lease that
-   is never renewed, a job that finds the photo claimed drops itself, the
-   record checks rating_edits only, and the release queues a job when a write
-   is pending. Fix = "unclaimed" (mutation): the same writer without the
-   claim.
+   Fix = "claimed" (mutation, an earlier version of the fix): a fixed lease
+   that is never renewed, a job that finds the photo claimed drops itself,
+   the record checks rating_edits only, and the release queues a job when a
+   write is pending. Fix = "unclaimed" (mutation): the same writer without
+   the claim.
    JobLost     the write never lands: a worker killed (with a claim it keeps
                the claim until the lease ends), an ExifTool error, or a queue
                failure. MaxLost bounds how many (0: no bound), which the
@@ -81,59 +105,74 @@
                from file_rating the photo takes the file's rating; file_rating
                := the file's rating. Fix = "edited": a rating the user edited
                since the last read wins. With "pending", "counters", "claimed"
-               and "fenced" the scan leaves the rating alone while a write is
-               pending at its read or at its write, or when the rating was
-               edited in between (PhotoMetadata._save_file_rating:
+               and the "fenced" ones the scan leaves the rating alone while a
+               write is pending at its read or at its write, or when the rating
+               was edited in between (PhotoMetadata._save_file_rating:
                UPDATE ... WHERE rating_edits = rating_edits_written = <read>).
                Fix = "counters_read_only" (mutation): only the mark at the
                read is checked.
    The file is never changed by another app in this model, so any move of
-   photo.rating away from the user's last value is a revert. *)
+   photo.rating away from the user's last choice is a revert. A restore is
+   that choice from its start until a rating edit comes. *)
 EXTENDS Naturals
 
 CONSTANTS Ratings, MaxEdits, Fix, CanLose, Workers, KeepsEdits, Tries,
-          LiveExpiry, Stall, MaxExpiries, Restores, MaxLost
+          LiveExpiry, Stall, MaxExpiries, Restores, MaxLost, LibraryWrites
 
-VARIABLES db, file, fr, last, edited, jobs, jpc, jval, jedits, jtries, claim,
-          spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval
+VARIABLES db, file, fr, last, edited, jobs, rjobs, jpc, jval, jedits, jtries,
+          claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost,
+          rpc, rval, redits, rlast
 
-vars == <<db, file, fr, last, edited, jobs, jpc, jval, jedits, jtries, claim,
-          spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval>>
+vars == <<db, file, fr, last, edited, jobs, rjobs, jpc, jval, jedits, jtries,
+          claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost,
+          rpc, rval, redits, rlast>>
 
 RestoreId == 100
-Fenced == Fix = "fenced"
-Claimed == Fix \in {"claimed", "unclaimed", "fenced"}
-Marked == Fix \in {"pending", "counters", "counters_read_only", "claimed", "unclaimed", "fenced"}
+Fenced == Fix \in {"fenced", "fenced_split_restore", "fenced_unmarked"}
+Claimed == Fix = "claimed" \/ Fix = "unclaimed" \/ Fenced
+Marked == Fix \in {"pending", "counters", "counters_read_only", "claimed", "unclaimed"} \/ Fenced
+SplitRestore == Fix = "fenced_split_restore"
 
 Init ==
-  /\ db = 0 /\ file = 0 /\ fr = 0 /\ last = 0 /\ edited = FALSE /\ jobs = 0
+  /\ db = 0 /\ file = 0 /\ fr = 0 /\ last = 0 /\ edited = FALSE /\ jobs = 0 /\ rjobs = 0
   /\ jpc = [w \in Workers |-> "idle"] /\ jval = [w \in Workers |-> 0] /\ jedits = [w \in Workers |-> 0]
   /\ jtries = [w \in Workers |-> 0] /\ claim = 0
   /\ spc = "idle" /\ sval = 0 /\ edits = 0 /\ pend = FALSE /\ spend = FALSE /\ sedits = 0
-  /\ nedits = 0 /\ expiries = 0 /\ lost = 0 /\ rpc = "idle" /\ rval = 0
+  /\ nedits = 0 /\ expiries = 0 /\ lost = 0 /\ rpc = "idle" /\ rval = 0 /\ redits = 0 /\ rlast = FALSE
 
 SetRating(v) ==
   /\ nedits < MaxEdits /\ v # db
   /\ db' = v /\ last' = v /\ edited' = TRUE /\ jobs' = jobs + 1 /\ edits' = edits + 1
-  /\ nedits' = nedits + 1 /\ pend' = TRUE
-  /\ UNCHANGED <<file, fr, jpc, jval, jedits, jtries, claim, spc, sval, spend, sedits, expiries, lost, rpc, rval>>
+  /\ nedits' = nedits + 1 /\ pend' = TRUE /\ rlast' = FALSE
+  /\ UNCHANGED <<file, fr, rjobs, jpc, jval, jedits, jtries, claim, spc, sval, spend, sedits, expiries, lost, rpc, rval, redits>>
+
+SetRatingOff(v) ==
+  /\ LibraryWrites /\ nedits < MaxEdits /\ v # db
+  /\ db' = v /\ last' = v /\ edited' = TRUE /\ edits' = edits + 1
+  /\ nedits' = nedits + 1 /\ pend' = (claim # 0) /\ rlast' = FALSE
+  /\ UNCHANGED <<file, fr, jobs, rjobs, jpc, jval, jedits, jtries, claim, spc, sval, spend, sedits, expiries, lost, rpc, rval, redits>>
+
+LibraryWrite ==
+  /\ LibraryWrites /\ nedits < MaxEdits
+  /\ jobs' = jobs + 1 /\ nedits' = nedits + 1
+  /\ UNCHANGED <<db, file, fr, last, edited, rjobs, jpc, jval, jedits, jtries, claim, spc, sval, edits, pend, spend, sedits, expiries, lost, rpc, rval, redits, rlast>>
 
 JobLoad(w) ==
   /\ ~Claimed /\ jpc[w] = "idle" /\ jobs > 0
   /\ jval' = [jval EXCEPT ![w] = db] /\ jedits' = [jedits EXCEPT ![w] = edits]
   /\ jpc' = [jpc EXCEPT ![w] = "loaded"] /\ jobs' = jobs - 1
-  /\ UNCHANGED <<db, file, fr, last, edited, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval>>
+  /\ UNCHANGED <<db, file, fr, last, edited, rjobs, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval, redits, rlast>>
 
 JobWrite(w) ==
   /\ jpc[w] = "loaded"
   /\ file' = IF KeepsEdits THEN jval[w] ELSE file
   /\ jpc' = [jpc EXCEPT ![w] = IF Fix = "none" \/ Fix = "edited" THEN "idle" ELSE "written"]
-  /\ UNCHANGED <<db, fr, last, edited, jobs, jval, jedits, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval>>
+  /\ UNCHANGED <<db, fr, last, edited, jobs, rjobs, jval, jedits, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval, redits, rlast>>
 
 JobRemember(w) ==
   /\ jpc[w] = "written" /\ Fix = "remember"
   /\ fr' = jval[w] /\ jpc' = [jpc EXCEPT ![w] = "idle"]
-  /\ UNCHANGED <<db, file, last, edited, jobs, jval, jedits, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval>>
+  /\ UNCHANGED <<db, file, last, edited, jobs, rjobs, jval, jedits, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval, redits, rlast>>
 
 Landed(w) == IF Fix \in {"counters", "counters_read_only"} THEN edits = jedits[w] ELSE db = jval[w]
 
@@ -142,21 +181,37 @@ JobClearPending(w) ==
   /\ pend' = IF Landed(w) THEN FALSE ELSE pend
   /\ fr' = IF Landed(w) THEN jval[w] ELSE fr
   /\ jpc' = [jpc EXCEPT ![w] = "idle"]
-  /\ UNCHANGED <<db, file, last, edited, jobs, jval, jedits, jtries, claim, spc, sval, edits, spend, sedits, nedits, expiries, lost, rpc, rval>>
+  /\ UNCHANGED <<db, file, last, edited, jobs, rjobs, jval, jedits, jtries, claim, spc, sval, edits, spend, sedits, nedits, expiries, lost, rpc, rval, redits, rlast>>
 
 JobClaim(w) ==
   /\ Claimed /\ jpc[w] = "idle" /\ jobs > 0
-  /\ Fenced => claim = 0
   /\ jobs' = jobs - 1
   /\ IF Fenced
-       THEN /\ claim' = w /\ jpc' = [jpc EXCEPT ![w] = "renew"] /\ jtries' = [jtries EXCEPT ![w] = 1]
-            /\ UNCHANGED <<jval, jedits>>
-       ELSE IF claim = 0 \/ Fix = "unclaimed"
-       THEN /\ claim' = w /\ jpc' = [jpc EXCEPT ![w] = "loaded"]
-            /\ jval' = [jval EXCEPT ![w] = db] /\ jedits' = [jedits EXCEPT ![w] = edits]
-            /\ jtries' = [jtries EXCEPT ![w] = 1]
-       ELSE UNCHANGED <<claim, jpc, jval, jedits, jtries>>
-  /\ UNCHANGED <<db, file, fr, last, edited, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval>>
+       THEN /\ UNCHANGED <<jval, jedits>>
+            /\ IF claim = 0
+                 THEN /\ claim' = w /\ jpc' = [jpc EXCEPT ![w] = "renew"] /\ jtries' = [jtries EXCEPT ![w] = 1]
+                      /\ IF Fix = "fenced_unmarked" \/ pend
+                           THEN UNCHANGED <<edits, pend>>
+                           ELSE /\ edits' = edits + 1 /\ pend' = TRUE
+                      /\ UNCHANGED rjobs
+                 ELSE /\ rjobs' = rjobs + 1
+                      /\ UNCHANGED <<claim, jpc, jtries, edits, pend>>
+       ELSE /\ UNCHANGED <<edits, pend, rjobs>>
+            /\ IF claim = 0 \/ Fix = "unclaimed"
+                 THEN /\ claim' = w /\ jpc' = [jpc EXCEPT ![w] = "loaded"]
+                      /\ jval' = [jval EXCEPT ![w] = db] /\ jedits' = [jedits EXCEPT ![w] = edits]
+                      /\ jtries' = [jtries EXCEPT ![w] = 1]
+                 ELSE UNCHANGED <<claim, jpc, jval, jedits, jtries>>
+  /\ UNCHANGED <<db, file, fr, last, edited, spc, sval, spend, sedits, nedits, expiries, lost, rpc, rval, redits, rlast>>
+
+JobRetry(w) ==
+  /\ Fenced /\ jpc[w] = "idle" /\ rjobs > 0
+  /\ ~pend \/ claim = 0
+  /\ rjobs' = rjobs - 1
+  /\ IF ~pend
+       THEN UNCHANGED <<claim, jpc, jtries>>
+       ELSE /\ claim' = w /\ jpc' = [jpc EXCEPT ![w] = "renew"] /\ jtries' = [jtries EXCEPT ![w] = 1]
+  /\ UNCHANGED <<db, file, fr, last, edited, jobs, jval, jedits, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval, redits, rlast>>
 
 JobRenew(w) ==
   /\ Fenced /\ jpc[w] = "renew"
@@ -165,7 +220,7 @@ JobRenew(w) ==
             /\ jval' = [jval EXCEPT ![w] = db] /\ jedits' = [jedits EXCEPT ![w] = edits]
        ELSE /\ jpc' = [jpc EXCEPT ![w] = "release"]
             /\ UNCHANGED <<jval, jedits>>
-  /\ UNCHANGED <<db, file, fr, last, edited, jobs, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval>>
+  /\ UNCHANGED <<db, file, fr, last, edited, jobs, rjobs, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval, redits, rlast>>
 
 JobRecordClaimed(w) ==
   /\ Fix \in {"claimed", "unclaimed"} /\ jpc[w] = "written"
@@ -181,7 +236,7 @@ JobRecordClaimed(w) ==
                        /\ jtries' = [jtries EXCEPT ![w] = jtries[w] + 1]
                   ELSE /\ jpc' = [jpc EXCEPT ![w] = "release"]
                        /\ UNCHANGED <<jval, jedits, jtries>>
-  /\ UNCHANGED <<db, file, last, edited, jobs, claim, spc, sval, edits, spend, sedits, nedits, expiries, lost, rpc, rval>>
+  /\ UNCHANGED <<db, file, last, edited, jobs, rjobs, claim, spc, sval, edits, spend, sedits, nedits, expiries, lost, rpc, rval, redits, rlast>>
 
 JobRecordFenced(w) ==
   /\ Fenced /\ jpc[w] = "written"
@@ -201,7 +256,7 @@ JobRecordFenced(w) ==
                        /\ jtries' = [jtries EXCEPT ![w] = jtries[w] + 1]
                   ELSE /\ jpc' = [jpc EXCEPT ![w] = "release"]
                        /\ UNCHANGED jtries
-  /\ UNCHANGED <<db, file, last, edited, jobs, jval, jedits, claim, spc, sval, spend, sedits, nedits, expiries, lost, rpc, rval>>
+  /\ UNCHANGED <<db, file, last, edited, jobs, rjobs, jval, jedits, claim, spc, sval, spend, sedits, nedits, expiries, lost, rpc, rval, redits, rlast>>
 
 JobRecord(w) == JobRecordClaimed(w) \/ JobRecordFenced(w)
 
@@ -210,24 +265,24 @@ JobRelease(w) ==
   /\ claim' = IF claim = w THEN 0 ELSE claim
   /\ jpc' = [jpc EXCEPT ![w] = IF Fenced THEN "check" ELSE "idle"]
   /\ jobs' = IF ~Fenced /\ pend THEN jobs + 1 ELSE jobs
-  /\ UNCHANGED <<db, file, fr, last, edited, jval, jedits, jtries, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval>>
+  /\ UNCHANGED <<db, file, fr, last, edited, rjobs, jval, jedits, jtries, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval, redits, rlast>>
 
 JobCheck(w) ==
   /\ Fenced /\ jpc[w] = "check"
-  /\ jobs' = IF pend THEN jobs + 1 ELSE jobs
+  /\ rjobs' = IF pend THEN rjobs + 1 ELSE rjobs
   /\ jpc' = [jpc EXCEPT ![w] = "idle"]
-  /\ UNCHANGED <<db, file, fr, last, edited, jval, jedits, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval>>
+  /\ UNCHANGED <<db, file, fr, last, edited, jobs, jval, jedits, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval, redits, rlast>>
 
 Sweep ==
-  /\ Fenced /\ pend /\ claim = 0 /\ jobs = 0
-  /\ jobs' = 1
-  /\ UNCHANGED <<db, file, fr, last, edited, jpc, jval, jedits, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval>>
+  /\ Fenced /\ pend /\ claim = 0 /\ jobs = 0 /\ rjobs = 0
+  /\ rjobs' = 1
+  /\ UNCHANGED <<db, file, fr, last, edited, jobs, jpc, jval, jedits, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval, redits, rlast>>
 
 LeaseExpire(w) ==
   /\ jpc[w] = "dead"
   /\ jpc' = [jpc EXCEPT ![w] = "idle"]
   /\ claim' = IF claim = w THEN 0 ELSE claim
-  /\ UNCHANGED <<db, file, fr, last, edited, jobs, jval, jedits, jtries, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval>>
+  /\ UNCHANGED <<db, file, fr, last, edited, jobs, rjobs, jval, jedits, jtries, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval, redits, rlast>>
 
 ExpiresWhileAlive ==
   IF Fix = "claimed" \/ Stall THEN {"renew", "loaded", "written", "release"}
@@ -237,7 +292,7 @@ LiveExpire(w) ==
   /\ LiveExpiry /\ expiries < MaxExpiries
   /\ claim = w /\ jpc[w] \in ExpiresWhileAlive
   /\ claim' = 0 /\ expiries' = expiries + 1
-  /\ UNCHANGED <<db, file, fr, last, edited, jobs, jpc, jval, jedits, jtries, spc, sval, edits, pend, spend, sedits, nedits, lost, rpc, rval>>
+  /\ UNCHANGED <<db, file, fr, last, edited, jobs, rjobs, jpc, jval, jedits, jtries, spc, sval, edits, pend, spend, sedits, nedits, lost, rpc, rval, redits, rlast>>
 
 MayLose == CanLose /\ (MaxLost = 0 \/ lost < MaxLost)
 Lose == lost' = IF MaxLost = 0 THEN lost ELSE lost + 1
@@ -245,80 +300,112 @@ Lose == lost' = IF MaxLost = 0 THEN lost ELSE lost + 1
 JobLost(w) ==
   /\ MayLose /\ Lose
   /\ \/ /\ jpc[w] = "idle" /\ jobs > 0 /\ jobs' = jobs - 1
-        /\ UNCHANGED jpc
+        /\ UNCHANGED <<jpc, rjobs>>
+     \/ /\ jpc[w] = "idle" /\ rjobs > 0 /\ rjobs' = rjobs - 1
+        /\ UNCHANGED <<jpc, jobs>>
      \/ /\ jpc[w] \in {"renew", "loaded", "written", "release", "check"}
         /\ jpc' = [jpc EXCEPT ![w] = IF Claimed THEN "dead" ELSE "idle"]
-        /\ UNCHANGED jobs
-  /\ UNCHANGED <<db, file, fr, last, edited, jval, jedits, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, rpc, rval>>
+        /\ UNCHANGED <<jobs, rjobs>>
+  /\ UNCHANGED <<db, file, fr, last, edited, jval, jedits, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, rpc, rval, redits, rlast>>
 
 JobFail(w) ==
   /\ Fenced /\ MayLose /\ Lose
   /\ jpc[w] = "loaded"
   /\ claim' = IF claim = w THEN 0 ELSE claim
   /\ jpc' = [jpc EXCEPT ![w] = "idle"]
-  /\ UNCHANGED <<db, file, fr, last, edited, jobs, jval, jedits, jtries, spc, sval, edits, pend, spend, sedits, nedits, expiries, rpc, rval>>
+  /\ UNCHANGED <<db, file, fr, last, edited, jobs, rjobs, jval, jedits, jtries, spc, sval, edits, pend, spend, sedits, nedits, expiries, rpc, rval, redits, rlast>>
 
 RestoreStart ==
   /\ Restores /\ rpc = "idle" /\ nedits < MaxEdits
   /\ IF Fenced /\ claim = 0
        THEN /\ claim' = RestoreId /\ rpc' = "held"
        ELSE /\ rpc' = "unheld" /\ UNCHANGED claim
-  /\ nedits' = nedits + 1
-  /\ UNCHANGED <<db, file, fr, last, edited, jobs, jpc, jval, jedits, jtries, spc, sval, edits, pend, spend, sedits, expiries, lost, rval>>
+  /\ nedits' = nedits + 1 /\ redits' = edits /\ rlast' = TRUE
+  /\ UNCHANGED <<db, file, fr, last, edited, jobs, rjobs, jpc, jval, jedits, jtries, spc, sval, edits, pend, spend, sedits, expiries, lost, rval>>
 
 RestoreRead ==
   /\ rpc \in {"held", "unheld"}
   /\ rval' = file /\ rpc' = IF rpc = "held" THEN "read_held" ELSE "read_unheld"
-  /\ UNCHANGED <<db, file, fr, last, edited, jobs, jpc, jval, jedits, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost>>
+  /\ UNCHANGED <<db, file, fr, last, edited, jobs, rjobs, jpc, jval, jedits, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, redits, rlast>>
+
+Holding == rpc \in {"read_held", "saved_held"} /\ claim = RestoreId
 
 RestoreApply ==
-  /\ rpc \in {"read_held", "read_unheld"}
-  /\ db' = rval /\ last' = rval /\ fr' = rval /\ rpc' = "idle"
+  /\ rpc \in {"read_held", "read_unheld"} /\ ~SplitRestore
+  /\ rpc' = "idle"
+  /\ claim' = IF claim = RestoreId THEN 0 ELSE claim
   /\ IF Fenced
-       THEN LET ended == rpc = "read_held" /\ claim = RestoreId
-            IN /\ edits' = edits + 1 /\ pend' = ~ended
-               /\ jobs' = IF ended THEN jobs ELSE jobs + 1
-               /\ claim' = IF claim = RestoreId THEN 0 ELSE claim
-       ELSE /\ pend' = FALSE /\ UNCHANGED <<edits, jobs, claim>>
-  /\ UNCHANGED <<file, edited, jpc, jval, jedits, jtries, spc, sval, spend, sedits, nedits, expiries, lost, rval>>
+       THEN IF edits = redits
+              THEN /\ db' = rval /\ fr' = rval /\ edits' = edits + 1 /\ pend' = ~Holding
+                   /\ last' = IF rlast THEN rval ELSE last
+                   /\ jobs' = IF Holding THEN jobs ELSE jobs + 1
+              ELSE /\ jobs' = jobs + 1
+                   /\ UNCHANGED <<db, fr, edits, pend, last>>
+       ELSE /\ db' = rval /\ fr' = rval /\ pend' = FALSE
+            /\ last' = IF rlast THEN rval ELSE last
+            /\ UNCHANGED <<edits, jobs>>
+  /\ UNCHANGED <<file, edited, rjobs, jpc, jval, jedits, jtries, spc, sval, spend, sedits, nedits, expiries, lost, rval, redits, rlast>>
+
+RestoreSave ==
+  /\ SplitRestore /\ rpc \in {"read_held", "read_unheld"}
+  /\ db' = rval /\ last' = IF rlast THEN rval ELSE last
+  /\ rpc' = IF rpc = "read_held" THEN "saved_held" ELSE "saved_unheld"
+  /\ UNCHANGED <<file, fr, edited, jobs, rjobs, jpc, jval, jedits, jtries, claim, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rval, redits, rlast>>
+
+RestoreEnd ==
+  /\ rpc \in {"saved_held", "saved_unheld"}
+  /\ edits' = edits + 1 /\ pend' = ~Holding
+  /\ jobs' = IF Holding THEN jobs ELSE jobs + 1
+  /\ rpc' = "ended"
+  /\ UNCHANGED <<db, file, fr, last, edited, rjobs, jpc, jval, jedits, jtries, claim, spc, sval, spend, sedits, nedits, expiries, lost, rval, redits, rlast>>
+
+RestoreMeta ==
+  /\ rpc = "ended"
+  /\ fr' = rval /\ rpc' = "idle"
+  /\ claim' = IF claim = RestoreId THEN 0 ELSE claim
+  /\ UNCHANGED <<db, file, last, edited, jobs, rjobs, jpc, jval, jedits, jtries, spc, sval, edits, pend, spend, sedits, nedits, expiries, lost, rval, redits, rlast>>
 
 ScanRead ==
   /\ spc = "idle"
   /\ sval' = file /\ spc' = "read" /\ spend' = pend /\ sedits' = edits
-  /\ UNCHANGED <<db, file, fr, last, edited, jobs, jpc, jval, jedits, jtries, claim, edits, pend, nedits, expiries, lost, rpc, rval>>
+  /\ UNCHANGED <<db, file, fr, last, edited, jobs, rjobs, jpc, jval, jedits, jtries, claim, edits, pend, nedits, expiries, lost, rpc, rval, redits, rlast>>
 
 ScanApply ==
   /\ spc = "read"
   /\ LET skip == \/ (Fix = "edited" /\ edited)
-                  \/ (Fix \in {"pending", "counters", "claimed", "unclaimed", "fenced"} /\ (spend \/ pend \/ sedits # edits))
+                  \/ ((Fix \in {"pending", "counters", "claimed", "unclaimed"} \/ Fenced) /\ (spend \/ pend \/ sedits # edits))
                   \/ (Fix = "counters_read_only" /\ spend)
      IN /\ db' = IF sval # fr /\ ~skip THEN sval ELSE db
         /\ fr' = IF Marked /\ skip THEN fr ELSE sval
   /\ edited' = FALSE /\ spc' = "idle"
-  /\ UNCHANGED <<file, last, jobs, jpc, jval, jedits, jtries, claim, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval>>
+  /\ UNCHANGED <<file, last, jobs, rjobs, jpc, jval, jedits, jtries, claim, sval, edits, pend, spend, sedits, nedits, expiries, lost, rpc, rval, redits, rlast>>
 
 Next ==
-  \/ \E v \in Ratings : SetRating(v)
+  \/ \E v \in Ratings : SetRating(v) \/ SetRatingOff(v)
+  \/ LibraryWrite
   \/ \E w \in Workers : JobLoad(w) \/ JobWrite(w) \/ JobRemember(w) \/ JobClearPending(w)
-                        \/ JobClaim(w) \/ JobRenew(w) \/ JobRecord(w) \/ JobRelease(w)
-                        \/ JobCheck(w) \/ LeaseExpire(w) \/ LiveExpire(w)
+                        \/ JobClaim(w) \/ JobRetry(w) \/ JobRenew(w) \/ JobRecord(w)
+                        \/ JobRelease(w) \/ JobCheck(w) \/ LeaseExpire(w) \/ LiveExpire(w)
                         \/ JobLost(w) \/ JobFail(w)
   \/ Sweep \/ RestoreStart \/ RestoreRead \/ RestoreApply
+  \/ RestoreSave \/ RestoreEnd \/ RestoreMeta
   \/ ScanRead \/ ScanApply
 
 Spec == Init /\ [][Next]_vars
 
 Fairness ==
   /\ WF_vars(\E w \in Workers : JobClaim(w))
+  /\ WF_vars(\E w \in Workers : JobRetry(w))
   /\ \A w \in Workers :
        /\ WF_vars(JobRenew(w)) /\ WF_vars(JobWrite(w)) /\ WF_vars(JobRecord(w))
        /\ WF_vars(JobRelease(w)) /\ WF_vars(JobCheck(w)) /\ WF_vars(LeaseExpire(w))
   /\ WF_vars(Sweep) /\ WF_vars(RestoreRead) /\ WF_vars(RestoreApply)
+  /\ WF_vars(RestoreSave) /\ WF_vars(RestoreEnd) /\ WF_vars(RestoreMeta)
 
 FairSpec == Spec /\ Fairness
 
 TypeOK ==
-  /\ db \in Ratings /\ file \in Ratings /\ fr \in Ratings /\ jobs \in Nat
+  /\ db \in Ratings /\ file \in Ratings /\ fr \in Ratings /\ jobs \in Nat /\ rjobs \in Nat
   /\ claim \in Workers \cup {0, RestoreId}
 
 \* A rescan never takes away the rating the user gave last.
@@ -326,7 +413,7 @@ NoRevert == db = last
 
 \* Once nothing is pending, queued or running, the file holds the rating.
 FileMatchesWhenSettled ==
-  (KeepsEdits /\ ~pend /\ jobs = 0 /\ rpc = "idle" /\ \A w \in Workers : jpc[w] \in {"idle", "dead"})
+  (KeepsEdits /\ ~pend /\ jobs = 0 /\ rjobs = 0 /\ rpc = "idle" /\ \A w \in Workers : jpc[w] \in {"idle", "dead"})
     => file = db
 
 \* A rating whose write is pending is written in the end.

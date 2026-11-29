@@ -30,4 +30,9 @@ class Migration(migrations.Migration):
             name='rating_writer_until',
             field=models.DateTimeField(blank=True, null=True),
         ),
+        migrations.AddField(
+            model_name='photo',
+            name='rating_write_failures',
+            field=models.PositiveSmallIntegerField(db_default=0, default=0),
+        ),
     ]

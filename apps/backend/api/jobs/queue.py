@@ -264,8 +264,28 @@ def enqueue_task(func: TaskFunc, *args: object, **kwargs: object) -> None:
     store.add(func, args, kwargs)
 
 
-def enqueue_task_at(func: TaskFunc, *args: object, at: datetime) -> None:
-    store.add(func, args, placement=store.Placement(run_after=at))
+def enqueue_task_at(
+    func: TaskFunc, *args: object, at: datetime, dedupe_key: str = ""
+) -> None:
+    store.add(
+        func, args, placement=store.Placement(run_after=at, dedupe_key=dedupe_key)
+    )
+
+
+def has_open_tasks(func: TaskFunc) -> bool:
+    return (
+        QueuedTask.objects.open()
+        .filter(func=store.func_path(func), dedupe_key="")
+        .exists()
+    )
+
+
+def open_dedupe_keys(prefix: str) -> set[str]:
+    return set(
+        QueuedTask.objects.open()
+        .filter(dedupe_key__startswith=prefix)
+        .values_list("dedupe_key", flat=True)
+    )
 
 
 def schedule_once(func: str, *args: object, at: datetime) -> None:

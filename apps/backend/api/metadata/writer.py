@@ -140,7 +140,7 @@ def write_timeout(target: str) -> float:
 
 
 def _start_process() -> ExifToolProcess:
-    return ExifToolProcess()
+    return ExifToolProcess(die_with_parent=True)
 
 
 class _Session:

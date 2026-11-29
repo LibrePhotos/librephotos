@@ -13,7 +13,6 @@ import logging
 import os
 import uuid
 from collections.abc import Callable, Collection, Sequence
-from datetime import datetime
 from typing import TYPE_CHECKING
 
 from django.db import transaction
@@ -22,7 +21,9 @@ from django.utils import timezone
 from api.metadata.orientation import compose_orientation
 from api.metadata.rating_claim import (
     claim_rating_write,
+    count_rating_write_failure,
     holds_rating_write,
+    mark_rating_pending,
     mark_rating_unwritten,
     rating_write_claim_ends,
     rating_write_pending,
@@ -671,27 +672,47 @@ def _remember_file_keywords(photo: Photo) -> None:
 
 
 RATING_WRITE_TRIES = 3
+RATING_WRITE_KEY_PREFIX = "rating:"
+
+
+def rating_write_key(photo_id: uuid.UUID) -> str:
+    return f"{RATING_WRITE_KEY_PREFIX}{photo_id}"
+
+
+def write_pending_rating(photo: Photo, use_sidecar: bool) -> None:
+    if rating_write_pending(photo):
+        _write_rating(photo, use_sidecar)
 
 
 def _write_rating(photo: Photo, use_sidecar: bool) -> None:
     claim = uuid.uuid4()
     if not claim_rating_write(photo, claim, use_sidecar):
-        _queue_rating_write(photo, use_sidecar, rating_write_claim_ends(photo))
+        _write_rating_after_claim(photo)
         return
     try:
+        mark_rating_pending(photo)
         _write_rating_until_stable(photo, use_sidecar, claim)
+    except MetadataWriteError:
+        count_rating_write_failure(photo)
+        raise
     finally:
         release_rating_write(photo, claim)
     if rating_write_pending(photo):
-        _queue_rating_write(photo, use_sidecar, None)
+        from api.jobs.queue import enqueue_task
+        from api.metadata.jobs import retry_rating_writes
+
+        enqueue_task(retry_rating_writes, [photo.id])
 
 
-def _queue_rating_write(photo: Photo, use_sidecar: bool, at: datetime | None) -> None:
+def _write_rating_after_claim(photo: Photo) -> None:
     from api.jobs.queue import enqueue_task_at
-    from api.metadata.jobs import write_photo_ratings
+    from api.metadata.jobs import retry_rating_writes
 
     enqueue_task_at(
-        write_photo_ratings, [photo.id], use_sidecar, at=at or timezone.now()
+        retry_rating_writes,
+        [photo.id],
+        at=rating_write_claim_ends(photo) or timezone.now(),
+        dedupe_key=rating_write_key(photo.id),
     )
 
 
@@ -719,7 +740,7 @@ def _record_rating_write(photo: Photo, written: bool, claim: uuid.UUID) -> bool:
             .objects.filter(
                 pk=photo.pk, rating_edits=photo.rating_edits, rating_writer=claim
             )
-            .update(rating_edits_written=photo.rating_edits)
+            .update(rating_edits_written=photo.rating_edits, rating_write_failures=0)
         )
         if recorded and written:
             PhotoMetadata.objects.filter(photo=photo).update(

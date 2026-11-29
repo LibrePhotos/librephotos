@@ -17,7 +17,6 @@ from typing import TYPE_CHECKING
 
 from django.db import transaction
 from django.db.models import F
-from django.utils import timezone
 
 from api.jobs.queue import enqueue_task
 
@@ -115,35 +114,74 @@ def write_photo_ratings(photo_ids: list[uuid.UUID], use_sidecar: bool) -> int:
     return write_photo_fields(photo_ids, "rating", use_sidecar)
 
 
+def retry_rating_writes(photo_ids: list[uuid.UUID]) -> int:
+    from api.metadata.photo_writer import write_pending_rating, write_target
+    from api.models import Photo
+
+    targets: dict[bool | None, list[uuid.UUID]] = {}
+    for photo in Photo.objects.filter(id__in=photo_ids).select_related("owner"):
+        targets.setdefault(write_target(photo.owner), []).append(photo.id)
+    failures = 0
+    for use_sidecar, ids in targets.items():
+        if use_sidecar is None:
+            _end_pending_rating_writes(ids)
+        else:
+            failures += _write_each(ids, "rating", write_pending_rating, use_sidecar)
+    return failures
+
+
+def _end_pending_rating_writes(photo_ids: list[uuid.UUID]) -> None:
+    from api.metadata.rating_claim import rating_write_free
+    from api.models import Photo
+
+    pending = (
+        Photo.objects.filter(id__in=photo_ids)
+        .exclude(rating_edits=F("rating_edits_written"))
+        .values_list("id", "rating_edits")
+    )
+    for photo_id, rating_edits in list(pending):
+        Photo.objects.filter(
+            rating_write_free(), id=photo_id, rating_edits=rating_edits
+        ).update(rating_edits_written=rating_edits)
+
+
 PENDING_RATINGS_FUNC = "api.metadata.jobs.write_pending_ratings"
+PENDING_RATINGS_PER_RUN = 5000
+PENDING_RATINGS_PER_TASK = 500
 
 
 def write_pending_ratings() -> int:
-    from api.metadata.photo_writer import write_target
-    from api.metadata.rating_claim import rating_write_free
-    from api.models import Photo, User
+    from api.jobs.queue import has_open_tasks, open_dedupe_keys
+    from api.metadata.photo_writer import RATING_WRITE_KEY_PREFIX, rating_write_key
+    from api.metadata.rating_claim import (
+        RATING_WRITE_MAX_FAILURES,
+        rating_write_free,
+    )
+    from api.models import Photo
 
+    if has_open_tasks(write_photo_ratings) or has_open_tasks(retry_rating_writes):
+        return 0
+    waiting = open_dedupe_keys(RATING_WRITE_KEY_PREFIX)
     pending = (
         Photo.objects.exclude(rating_edits=F("rating_edits_written"))
-        .filter(rating_write_free(timezone.now()))
-        .values_list("id", "owner_id", "rating_edits")
+        .filter(
+            rating_write_free(), rating_write_failures__lt=RATING_WRITE_MAX_FAILURES
+        )
+        .order_by("id")
+        .values_list("id", flat=True)
     )
-    by_owner: dict[int, list[tuple[uuid.UUID, int]]] = {}
-    for photo_id, owner_id, rating_edits in pending.iterator():
-        by_owner.setdefault(owner_id, []).append((photo_id, rating_edits))
-    for user in User.objects.filter(id__in=list(by_owner)):
-        photos = by_owner[user.id]
-        use_sidecar = write_target(user)
-        if use_sidecar is not None:
-            enqueue_task(
-                write_photo_ratings, [photo_id for photo_id, _ in photos], use_sidecar
-            )
+    photo_ids: list[uuid.UUID] = []
+    for photo_id in pending.iterator():
+        if rating_write_key(photo_id) in waiting:
             continue
-        for photo_id, rating_edits in photos:
-            Photo.objects.filter(id=photo_id, rating_edits=rating_edits).update(
-                rating_edits_written=rating_edits
-            )
-    return sum(len(photos) for photos in by_owner.values())
+        photo_ids.append(photo_id)
+        if len(photo_ids) == PENDING_RATINGS_PER_RUN:
+            break
+    for start in range(0, len(photo_ids), PENDING_RATINGS_PER_TASK):
+        enqueue_task(
+            retry_rating_writes, photo_ids[start : start + PENDING_RATINGS_PER_TASK]
+        )
+    return len(photo_ids)
 
 
 def write_photo_keywords(
