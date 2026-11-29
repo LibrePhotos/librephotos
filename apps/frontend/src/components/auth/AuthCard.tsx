@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Logo } from "../common/Logo";
 import { FloatingCard } from "../common/surfaces/FloatingCard";
+import { DemoLegalLinks } from "../demo/DemoLegalLinks";
 import classes from "./AuthCard.module.css";
 
 type Props = Readonly<{
@@ -48,6 +49,7 @@ export function AuthCard({ title, description, children, links, top }: Props) {
       <Text c="dimmed" size="sm" ta="center">
         {t("login.tagline")}
       </Text>
+      <DemoLegalLinks />
     </Stack>
   );
 }

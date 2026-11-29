@@ -37,6 +37,7 @@ vi.mock("../api_client/auth", () => ({
   useConfirmPasswordResetMutation: () => ({ mutate: stubs.confirmReset, isPending: false }),
 }));
 vi.mock("../api_client/auth/passwordResetErrors", () => ({ passwordResetError: stubs.passwordResetError }));
+vi.mock("../components/demo/useDemoSite", () => ({ useDemoSite: () => null }));
 vi.mock("../service/notifications", () => ({ notification: { success: stubs.success, error: stubs.error } }));
 
 let root: ReturnType<typeof createRoot> | undefined;

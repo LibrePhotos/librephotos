@@ -16,6 +16,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { BottomSheet } from "../common/BottomSheet";
 import { UserAvatar, userDisplayName } from "../common/UserAvatar";
+import { DemoLegalLinks } from "../demo/DemoLegalLinks";
 import classes from "./AccountSheet.module.css";
 import { ImportJobMenuSection } from "./ImportJobMenuSection";
 import { TRASH_LINK } from "./navigation";
@@ -104,6 +105,7 @@ export function AccountSheet({ opened, onClose, user, imports, onLogout }: Props
           {t("topmenu.logout")}
         </UnstyledButton>
       </div>
+      <DemoLegalLinks />
     </BottomSheet>
   );
 }
