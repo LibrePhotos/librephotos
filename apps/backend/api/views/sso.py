@@ -15,6 +15,9 @@ from allauth.socialaccount.providers.oauth2.views import (
     OAuth2CallbackView,
     OAuth2LoginView,
 )
+from allauth.socialaccount.providers.openid_connect.provider import (
+    OpenIDConnectProvider,
+)
 from allauth.socialaccount.providers.openid_connect.views import (
     OpenIDConnectOAuth2Adapter,
 )
@@ -59,6 +62,9 @@ class LibrePhotosOIDCAdapter(OpenIDConnectOAuth2Adapter):
             "openid_connect_callback", kwargs={"provider_id": self.provider_id}
         )
         return f"{base}{path}"
+
+
+OpenIDConnectProvider.oauth2_adapter_class = LibrePhotosOIDCAdapter
 
 
 def _oidc_view(

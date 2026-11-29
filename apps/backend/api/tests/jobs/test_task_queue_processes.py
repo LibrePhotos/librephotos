@@ -139,7 +139,11 @@ def _loaded_before_start(queue: multiprocessing.Queue) -> None:
         {
             "preloaded": all(
                 name in sys.modules
-                for name in ("api.jobs.worker_preload", "api.directory_watcher")
+                for name in (
+                    "api.jobs.worker_preload",
+                    "api.directory_watcher",
+                    "api.thumbnails.decoding",
+                )
             ),
             "frozen": gc.get_freeze_count() > 0,
         }

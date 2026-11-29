@@ -34,18 +34,15 @@ import uuid
 from collections.abc import Callable
 from functools import partial
 
-import pyvips
 from django.conf import settings
 from django.db import transaction
 from django.db.models import F, Q
 from django.db.models.signals import post_delete
 from django.utils import timezone
-from PIL import UnidentifiedImageError
 
 from api.mime import JPEG_EXTENSION, MP4_EXTENSION, extension
 from api.models import CopyBudget, LibraryShare, Photo
 from api.runtime import binaries
-from api.thumbnails import decoding
 from api.video.no_metadata import NO_METADATA
 
 logger = logging.getLogger(__name__)
@@ -63,8 +60,6 @@ VIDEO_NO_METADATA = (*NO_METADATA, "-map_metadata:s:v", "-1", "-map_metadata:s:a
 COPIES_PER_HOUR = 300
 # A lock older than the longest a copy may take was left by a dead worker.
 STALE_LOCK_SECONDS = REMUX_TIMEOUT + 60
-
-_DECODE_ERRORS = (pyvips.Error, OSError, ValueError, UnidentifiedImageError)
 
 
 class CopyUnavailableError(Exception):
@@ -101,6 +96,8 @@ def _part_path(final: str) -> str:
 
 
 def _write_still(source: str, part: str) -> None:
+    from api.thumbnails import decoding
+
     image = decoding.full_size(source)
     image.write_to_file(part, Q=JPEG_QUALITY, keep="icc")
 
@@ -216,6 +213,9 @@ def allow_album_copy(requester_id: int) -> bool:
 
 
 def _make(photo: Photo, original: str, final: str) -> str | None:
+    import pyvips
+    from PIL import UnidentifiedImageError
+
     part = _part_path(final)
     try:
         if photo.video:
@@ -223,7 +223,13 @@ def _make(photo: Photo, original: str, final: str) -> str | None:
         else:
             _write_still(original, part)
         os.replace(part, final)
-    except (binaries.ToolError, *_DECODE_ERRORS):
+    except (
+        binaries.ToolError,
+        pyvips.Error,
+        OSError,
+        ValueError,
+        UnidentifiedImageError,
+    ):
         logger.warning("Could not make a copy without metadata of %s", photo.image_hash)
         _remove(part)
         return None

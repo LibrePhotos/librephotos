@@ -211,7 +211,7 @@ REMEMBER_ME_DAYS = env_int("REMEMBER_ME_DAYS", 30)
 AUTH_COOKIE_SECURE = env_flag("AUTH_COOKIE_SECURE", default=False)
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "django.contrib.admin.apps.SimpleAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
