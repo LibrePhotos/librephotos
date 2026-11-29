@@ -1,10 +1,10 @@
-import { ActionIcon, Button, Tooltip, useMantineTheme } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
+import { ActionIcon, Button, Tooltip } from "@mantine/core";
 import { IconCheckbox } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { ICON_SIZE, TOOLBAR_ACTION_SIZE, TOOLBAR_CONTROL_HEIGHT } from "../../uiConstants";
 import { toolbarLook } from "../common/toolbarLook";
+import { useCompactToolbar } from "../common/useCompactToolbar";
 
 type Props = Readonly<{
   selecting: boolean;
@@ -18,8 +18,7 @@ type Props = Readonly<{
  */
 export function SelectModeButton({ selecting, onToggle, ref }: Props) {
   const { t } = useTranslation();
-  const theme = useMantineTheme();
-  const compact = useMediaQuery(`(max-width: ${theme.breakpoints.sm})`);
+  const compact = useCompactToolbar();
   const label = t("selectionbar.selectmode");
   const look = toolbarLook(selecting);
 
