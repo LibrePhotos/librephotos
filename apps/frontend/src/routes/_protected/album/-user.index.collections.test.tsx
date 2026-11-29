@@ -67,6 +67,7 @@ vi.mock("../../../components/common/EmptyState", () => ({
     return null;
   },
 }));
+vi.mock("../../../components/common/surfaces/Panel", () => ({ Panel: () => null }));
 vi.mock("../../../components/virtual/TileGrid", () => ({
   TileGrid: (props: GridProps) => {
     stubs.grid = props;
@@ -198,6 +199,24 @@ describe("My Albums by collection", () => {
     act(() => filter.onChange(undefined));
 
     expect(stubs.navigate.mock.calls).toEqual([[{ search: { collection: 5 } }], [{ search: {} }]]);
+  });
+
+  it("marks a card selected when its checkbox toggles it", async () => {
+    await render();
+
+    type SelectionProps = { selected?: boolean; onToggleSelected?: (id: string) => void };
+    const first = defined(stubs.grid).renderItem(
+      defined(defined(stubs.grid).items[0]),
+      180
+    ) as React.ReactElement<SelectionProps>;
+    expect(first.props.selected).toBe(false);
+    await act(async () => defined(first.props.onToggleSelected)("4"));
+
+    const next = defined(stubs.grid).renderItem(
+      defined(defined(stubs.grid).items[0]),
+      180
+    ) as React.ReactElement<SelectionProps>;
+    expect(next.props.selected).toBe(true);
   });
 
   it("opens a card's collections checklist with that album's collections", async () => {

@@ -193,7 +193,7 @@ export function UserAlbumCard({
           pos="absolute"
           bottom={8}
           right={8}
-          zIndex={2}
+          className={classes.selectionCheckbox}
           radius="xl"
           size="md"
         />
