@@ -2,6 +2,7 @@ import datetime
 from collections.abc import Callable
 from unittest.mock import patch
 
+from django.db.models import QuerySet
 from django.test import TestCase
 from django.utils import timezone
 
@@ -89,7 +90,8 @@ class StaleWorkerTest(TestCase):
         self.assertEqual(WAITING, QueuedTask.objects.get(is_group_followup=True).status)
 
     def test_a_stale_failure_leaves_the_new_holders_run_alone(self) -> None:
-        store.fail(self.stale, "boom")
+        with self.assertLogs("api.jobs.store", "WARNING"):
+            store.fail(self.stale, "boom")
 
         self.assert_second_worker_still_holds_it()
 
@@ -119,12 +121,12 @@ class StaleWorkerTest(TestCase):
 
 def _after(
     competing: Callable[[], None],
-) -> Callable[[QueuedTask, str, object], None]:
+) -> Callable[[QueuedTask, str, QuerySet[QueuedTask]], bool]:
     real = store._lost
 
-    def lost(task: QueuedTask, reason: str, rows: object) -> None:
+    def lost(task: QueuedTask, reason: str, rows: QuerySet[QueuedTask]) -> bool:
         competing()
-        real(task, reason, rows)
+        return real(task, reason, rows)
 
     return lost
 
@@ -140,7 +142,7 @@ class ReaperTest(TestCase):
             self.assertTrue(store.renew(self.task.pk, W1))
 
         with patch.object(store, "_lost", _after(renew)):
-            store.requeue_expired()
+            self.assertEqual(0, store.requeue_expired())
 
         row = QueuedTask.objects.get()
         self.assertEqual((RUNNING, W1), (row.status, row.worker))
@@ -159,7 +161,7 @@ class ReaperTest(TestCase):
         with patch.object(
             store, "_lost", _after(other_pool_requeues_and_a_worker_takes_it)
         ):
-            store.requeue_expired()
+            self.assertEqual(0, store.requeue_expired())
 
         row = QueuedTask.objects.get()
         self.assertEqual((RUNNING, W2, 2), (row.status, row.worker, row.attempts))
