@@ -10,17 +10,18 @@ from __future__ import annotations
 import logging
 import math
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from typing import TYPE_CHECKING, Literal, TypedDict
 
 from django.db import transaction
 from django.db.models import Count, F, Max, Min, Q, QuerySet
+from django.utils import timezone
 
 import api.models
 from api.geocode import GEOCODE_VERSION
 from api.geocode.geocode import reverse_geocode
-from api.models.photo import LocationSource
+from api.models.photo import LocationSource, photo_town
 from api.models.place_names import short_place_name
 
 if TYPE_CHECKING:
@@ -29,8 +30,13 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# The columns geolocate_photo writes.
-GEOCODED_COLUMNS = ["geolocation_json", "geocoded_lat", "geocoded_lon", "last_modified"]
+POSITION_KEY = ("exif_gps_lat", "exif_gps_lon", "location_source")
+POSITION_COLUMNS = (
+    *POSITION_KEY,
+    "geolocation_json",
+    "geocoded_lat",
+    "geocoded_lon",
+)
 LOCATION_COLUMNS = [
     "exif_gps_lat",
     "exif_gps_lon",
@@ -113,18 +119,48 @@ def apply_file_position(photo: Photo, lat: object, lon: object) -> None:
     photo.location_source = LocationSource.FILE
 
 
+class _StoredPositionMovedError(Exception):
+    pass
+
+
 def save_file_position(photo: Photo, lat: object, lon: object) -> None:
+    while True:
+        stored = _stored_location(photo)
+        try:
+            _write_file_position(photo, stored, lat, lon)
+        except _StoredPositionMovedError:
+            continue
+        return
+
+
+def _stored_location(photo: Photo) -> dict[str, object]:
+    stored = api.models.Photo.objects.values(*LOCATION_COLUMNS).get(pk=photo.pk)
+    for name, value in stored.items():
+        setattr(photo, name, value)
+    return stored
+
+
+def _write_file_position(
+    photo: Photo, stored: dict[str, object], lat: object, lon: object
+) -> None:
     with transaction.atomic():
-        stored = (
-            api.models.Photo.objects.select_for_update()
-            .values(*LOCATION_COLUMNS)
-            .get(pk=photo.pk)
-        )
-        for name, value in stored.items():
-            setattr(photo, name, value)
         apply_file_position(photo, lat, lon)
-        if any(getattr(photo, name) != stored[name] for name in LOCATION_COLUMNS):
-            photo.save(update_fields=LOCATION_COLUMNS)
+        changed = {
+            name: getattr(photo, name)
+            for name in POSITION_COLUMNS
+            if getattr(photo, name) != stored[name]
+        }
+        if not changed:
+            return
+        written = api.models.Photo.objects.filter(
+            pk=photo.pk, **{name: stored[name] for name in POSITION_KEY}
+        ).update(
+            **changed,
+            town=photo_town(photo.geolocation_json),
+            last_modified=timezone.now(),
+        )
+        if not written:
+            raise _StoredPositionMovedError
 
 
 def clear_location(photo: Photo) -> None:
@@ -198,19 +234,48 @@ def geolocate_photo(photo: Photo, commit: bool = True, force: bool = False) -> N
         # position with no place is not a failure: it is stored below.
         geocoded = (photo.geocoded_lat, photo.geocoded_lon)
         if geocoded not in ((None, None), position):
-            forget_place(photo, old_album_places)
-            photo.geocoded_lat = photo.geocoded_lon = None
-            if commit:
-                photo.save(update_fields=GEOCODED_COLUMNS)
+            _geocode_at_loaded_position(
+                photo, commit, lambda: _forget_geocoded_place(photo, old_album_places)
+            )
         return
 
-    photo.geolocation_json = res
-    photo.geocoded_lat, photo.geocoded_lon = position
-    _update_search_location(photo, res)
-    _move_to_album_places(photo, old_album_places)
+    def file_under_place() -> None:
+        photo.geolocation_json = res
+        photo.geocoded_lat, photo.geocoded_lon = position
+        _update_search_location(photo, res)
+        _move_to_album_places(photo, old_album_places)
 
-    if commit:
-        photo.save(update_fields=GEOCODED_COLUMNS)
+    _geocode_at_loaded_position(photo, commit, file_under_place)
+
+
+def _forget_geocoded_place(photo: Photo, album_places: Iterable[AlbumPlace]) -> None:
+    forget_place(photo, album_places)
+    photo.geocoded_lat = photo.geocoded_lon = None
+
+
+def _geocode_at_loaded_position(
+    photo: Photo, commit: bool, apply: Callable[[], None]
+) -> None:
+    if not commit:
+        apply()
+        return
+    loaded = (photo.exif_gps_lat, photo.exif_gps_lon)
+    try:
+        with transaction.atomic():
+            apply()
+            written = api.models.Photo.objects.filter(
+                pk=photo.pk, exif_gps_lat=loaded[0], exif_gps_lon=loaded[1]
+            ).update(
+                geolocation_json=photo.geolocation_json,
+                town=photo_town(photo.geolocation_json),
+                geocoded_lat=photo.geocoded_lat,
+                geocoded_lon=photo.geocoded_lon,
+                last_modified=timezone.now(),
+            )
+            if not written:
+                raise _StoredPositionMovedError
+    except _StoredPositionMovedError:
+        photo.refresh_from_db(fields=LOCATION_COLUMNS)
 
 
 def forget_place(photo: Photo, album_places: Iterable[AlbumPlace]) -> None:

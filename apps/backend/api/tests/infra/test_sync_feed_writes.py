@@ -44,7 +44,7 @@ RELATED_PHOTO_COLUMNS = {
     "thumbnail__aspect_ratio": "render.calculate_aspect_ratio",
     "thumbnail__dominant_color": "render.calculate_dominant_color",
     "thumbnail__thumbhash": "render.refresh_thumbhash, placeholders.make_thumbhashes",
-    "search_instance__search_location": "the place writers save GEOCODED_COLUMNS",
+    "search_instance__search_location": "the place writers move last_modified with the place",
     "owner__favorite_min_rating": "the phone keeps the last one it saw",
 }
 

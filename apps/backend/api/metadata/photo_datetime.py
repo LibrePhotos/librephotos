@@ -74,19 +74,27 @@ def extract_date_time(photo: Photo, commit: bool = True) -> None:
     """
     found: CaptureTime | None
     user_date = photo.timestamp
+    user_offset = photo.exif_timestamp_offset
     if user_date is not None:
-        found = CaptureTime(user_date, photo.exif_timestamp_offset)
+        found = CaptureTime(user_date, user_offset)
     else:
         found = _capture_time_from_file(photo)
     _set_offset_and_source(photo, found)
 
     photo.exif_timestamp = found.local_time if found else None
     if commit:
-        _save_capture_time(photo, user_date)
+        _save_capture_time(photo, user_date, user_offset)
 
 
-def _save_capture_time(photo: Photo, user_date: datetime | None) -> None:
-    written = api.models.Photo.objects.filter(pk=photo.pk, timestamp=user_date).update(
+def _save_capture_time(
+    photo: Photo, user_date: datetime | None, user_offset: int | None
+) -> None:
+    unchanged_input = (
+        {"timestamp": None}
+        if user_date is None
+        else {"timestamp": user_date, "exif_timestamp_offset": user_offset}
+    )
+    written = api.models.Photo.objects.filter(pk=photo.pk, **unchanged_input).update(
         exif_timestamp=photo.exif_timestamp,
         exif_timestamp_offset=photo.exif_timestamp_offset,
         exif_timestamp_source=photo.exif_timestamp_source,

@@ -354,10 +354,13 @@ What a scan does to a value you edited in LibrePhotos:
 | Faces | The faces LibrePhotos has stay. A face region in the file that overlaps one of them is not added again. |
 
 <Since version="1.8.0" /> This also holds for an edit you make while a scan is busy with the photo,
-rendering its thumbnails or reading its file: a date, a location (set or removed) and a correction of
-the photo's category (photo, screenshot, document) made then stay. The scan writes only the values it
-read from the file, and decides the location, the date and the category on the photo as it is when
-it writes them. Up to 1.7.0, such an edit was undone by the scan.
+rendering its thumbnails or reading its file: a date (also the same date set again), a location (set
+or removed) and a category you picked (photo, screenshot, document) stay. The scan writes only the
+values it read from the file, and writes the location, the date and its screenshot flag only if the
+photo still has the location, date and category it started from. The place lookup after a scan does
+the same: a photo you moved while its old position was being looked up keeps the new place. Up to
+1.7.0, such an edit was undone by the scan. The OCR and **Classify Media** jobs can still change the
+category of a photo you corrected while they ran.
 
 `POST /api/photos/{id}/metadata/revert-all/` restores a photo from its file: it reads the file and
 its sidecars again and sets every field (date, location, rating, caption, tags, title, copyright,

@@ -6,6 +6,7 @@ from unittest.mock import patch
 from django.test import TestCase
 
 from api.directory_watcher.file_handlers import _read_metadata
+from api.geocode import photo_location
 from api.metadata import edits
 from api.metadata.datetime_rules import CaptureTime
 from api.metadata.photo_reader import EXIF_VALUE_NAMES
@@ -140,6 +141,34 @@ class ScanKeepsConcurrentUserEditsTest(TestCase):
 
         self.assertFalse(scanned.is_screenshot)
         self.assertEqual(CategorySource.USER, scanned.category_source)
+
+    def test_location_set_after_the_scan_reread_it_stays(self) -> None:
+        photo = self.scan_view()
+        reread = photo_location._stored_location
+
+        def reread_then_user_moves(target: Photo) -> dict[str, object]:
+            stored = reread(target)
+            if not hasattr(self, "moved"):
+                self.moved = True
+                self.user_sets_location()
+            return stored
+
+        with patch(
+            "api.geocode.photo_location._stored_location",
+            side_effect=reread_then_user_moves,
+        ):
+            scanned = self.scan(photo)
+
+        self.assert_user_position(scanned)
+
+    def test_the_same_date_set_again_keeps_no_offset(self) -> None:
+        Photo.objects.filter(pk=self.photo.pk).update(
+            timestamp=USER_DATE, exif_timestamp=USER_DATE, exif_timestamp_offset=120
+        )
+        photo = self.scan_view()
+        self.during_file_read = self.user_sets_date
+
+        self.assert_user_date(self.scan(photo))
 
     def test_without_edits_the_scan_takes_the_file(self) -> None:
         scanned = self.scan(self.scan_view())

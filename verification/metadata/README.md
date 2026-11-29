@@ -77,38 +77,45 @@ Every config uses `Ratings = {0, 2, 5}` and `MaxEdits = 3`, and checks `NoRevert
 
 ## RowLostUpdate
 
-Promise: the user's last rating, capture date, location and caption stand once nobody is mid-write, and a stored generated caption is not wiped by a user caption edit. A rescan, an ML caption job and the user's edits read and write one photo's rows from different processes.
+Promise: the user's last rating, capture date (with no UTC offset), location and caption stand once nobody is mid-write, a stored generated caption is not wiped by a user caption edit, and the stored place is the place of the stored position. A rescan, the geolocation job, an ML caption job and the user's edits read and write one photo's rows from different processes.
 
 | Action | Backend |
 |---|---|
 | `ScanLoad` | the Photo row the scan holds: `apps/backend/api/directory_watcher/file_handlers.py` `create_new_image` / `group_files_into_photo` |
-| `ScanSave` | `file_handlers._process_photo` -> `_read_metadata` -> `apps/backend/api/metadata/photo_reader.py` `extract_exif_data`. With `ScanFix` (the code): `apps/backend/api/geocode/photo_location.py` `save_file_position` reads the location columns again with `select_for_update()` inside `transaction.atomic()` and runs `apply_file_position` on them (skipped when `location_source == "user"`); `apps/backend/api/models/photo_metadata.py` `PhotoMetadata.apply_file_values` saves only the columns read from the file (`update_fields`); `apps/backend/api/metadata/photo_datetime.py` `extract_date_time` writes the date with `UPDATE ... WHERE timestamp = <the timestamp it used>`; `file_handlers._save_screenshot_flag` skips a user's category. Each write is atomic and none writes a column from the loaded row, so they are one step here. Without `ScanFix` (up to 1.7.0): `apply_file_position` on the loaded row, `_apply_file_rating`, `extract_date_time`, then `photo.save()` of the whole row |
+| `ScanSave` | `file_handlers._process_photo` -> `_read_metadata` -> `apps/backend/api/metadata/photo_reader.py` `extract_exif_data`. With `ScanFix` (the code): `apps/backend/api/geocode/photo_location.py` `save_file_position` reads the location columns again, runs `apply_file_position` on them (skipped when `location_source == "user"`) and writes with `UPDATE ... WHERE exif_gps_lat, exif_gps_lon, location_source = <read>` inside `transaction.atomic()`, rolling back and reading again when that matches no row; `apps/backend/api/models/photo_metadata.py` `PhotoMetadata.apply_file_values` saves only the columns read from the file (`update_fields`); `apps/backend/api/metadata/photo_datetime.py` `extract_date_time` writes the date with `UPDATE ... WHERE timestamp = <loaded>` and, for a typed date, `exif_timestamp_offset = <loaded>` (`DateCheck`); `file_handlers._save_screenshot_flag` skips a user's category. Each write is atomic and none writes a column from the loaded row, so they are one step here. Without `ScanFix` (up to 1.7.0): `apply_file_position` on the loaded row, `_apply_file_rating`, `extract_date_time`, then `photo.save()` of the whole row |
+| `GeoLoad`, `GeoSave` | `apps/backend/api/directory_watcher/processing_jobs.py` -> `photo_location.geolocate_photo`: the position of the loaded row, the geocoder call, then the place, town, search location and Places albums in `transaction.atomic()` with `UPDATE ... WHERE exif_gps_lat, exif_gps_lon = <loaded>`, rolled back when the photo moved meanwhile (`GeoCheck`) |
 | `CapLoad` | `apps/backend/api/directory_watcher/processing_jobs.py` `generate_caption_job`: `PhotoCaption.objects.get_or_create(photo=photo)` |
 | `CapSave` | `apps/backend/api/classification/captioning.py` `caption_photo` -> `apps/backend/api/models/photo_caption.py` `PhotoCaption.store_generated_caption`: loaded `captions_json` + `im2txt`, `self.save()` |
 | `SetRating` | `apps/backend/api/metadata/edits.py` `set_rating`: one UPDATE |
-| `SetDate` | `edits.py` `set_capture_time` |
-| `SetLocation` | `edits.py` `_move_photos`: `bulk_update` of `LOCATION_COLUMNS` with `location_source = "user"` |
+| `SetDate` | `edits.py` `set_capture_time`: the typed date with no offset, also the same date again |
+| `SetLocation` | `edits.py` `_move_photos`: `bulk_update` of `LOCATION_COLUMNS` with `location_source = "user"` and the new place |
 | `CaptionLoad`, `CaptionSave` | `edits.py` `set_caption` -> `_apply_caption`: `get_or_create`, then `PhotoCaption.apply_user_caption` -> `self.save()` |
 
-`rating` is in `Photo.LIFECYCLE_FIELDS`: `Photo.save()` without `update_fields` writes it only when the instance changed it (`apps/backend/api/models/photo.py` `_whole_row_fields`). The capture date and the location columns are not lifecycle fields.
+`rating` is in `Photo.LIFECYCLE_FIELDS`: `Photo.save()` without `update_fields` writes it only when the instance changed it (`apps/backend/api/models/photo.py` `_whole_row_fields`). The scan writes the rating only when the file's rating changed, which this model leaves out (`RatingWriteBack` covers it).
 
-Constants: `Ratings`, `Captions`, `MaxEdits`; `LifecycleGuard` (FALSE is the mutation: no `LIFECYCLE_FIELDS` guard), `ScanFix` (TRUE is the code since #1 was fixed: the scan writes only the columns it read and decides the position and the date on the row as it is at the write; FALSE is the whole-row save up to 1.7.0), `CaptionFix` (the proposed fix of #3: each `captions_json` writer merges its key in one statement; FALSE is the code).
+The date: `stamp` is `Photo.timestamp` (0: none, the date rules read the file), `off` the `exif_timestamp_offset` (`"dev"`: an upload's device time, `"rule"`: read by a date rule, `"none"`: typed in) and `exif` the `exif_timestamp`. A photo starts with a file date or a device time.
 
-Every config uses `Ratings = {0, 3, 5}`, `Captions = {"a", "b"}` and `MaxEdits = 3`.
+Constants: `Ratings`, `Captions`, `MaxEdits`; `LifecycleGuard` (FALSE is the mutation: no `LIFECYCLE_FIELDS` guard), `ScanFix` (TRUE is the code since #1 was fixed; FALSE is the whole-row save up to 1.7.0), `DateCheck` (`"timestamp_offset"` is the code; `"timestamp"` and `"unconditional"` are mutations), `GeoCheck` (TRUE is the code; FALSE is the unconditional place write up to 1.7.0), `CaptionFix` (the proposed fix of #3: each `captions_json` writer merges its key in one statement; FALSE is the code).
+
+Every config uses `Ratings = {0, 3, 5}`, `Captions = {"a", "b"}` and `MaxEdits = 3`. Unless the table says otherwise, `DateCheck = "timestamp_offset"` and `GeoCheck = TRUE`.
 
 | Config | ScanFix | CaptionFix | LifecycleGuard | Checks | Kind | Expected | Finding |
 |---|---|---|---|---|---|---|---|
-| RowLostUpdate | TRUE | TRUE | TRUE | all five | fixed model | ok | |
+| RowLostUpdate | TRUE | TRUE | TRUE | all six | fixed model | ok | |
 | RowLostUpdateCodeRating | TRUE | FALSE | TRUE | RatingSurvives | current code | ok | |
 | RowLostUpdateNoGuard | FALSE | FALSE | FALSE | RatingSurvives | mutation | RatingSurvives | |
 | RowLostUpdateScanWholeRowDate | FALSE | FALSE | TRUE | UserDateSurvives | mutation (up to 1.7.0) | UserDateSurvives | |
 | RowLostUpdateScanWholeRowLocation | FALSE | FALSE | TRUE | UserLocationSurvives | mutation (up to 1.7.0) | UserLocationSurvives | |
+| RowLostUpdateDateUnconditional | TRUE, `DateCheck = "unconditional"` | FALSE | TRUE | UserDateSurvives | mutation | UserDateSurvives | |
+| RowLostUpdateDateTimestampOnly | TRUE, `DateCheck = "timestamp"` | FALSE | TRUE | UserDateSurvives | mutation | UserDateSurvives | |
+| RowLostUpdateGeoUnconditional | TRUE, `GeoCheck = FALSE` | FALSE | TRUE | PlaceMatchesPosition | mutation (up to 1.7.0) | PlaceMatchesPosition | |
 | RowLostUpdateCode_UserDateSurvives | TRUE | FALSE | TRUE | UserDateSurvives | current code | ok | #1 fixed |
 | RowLostUpdateCode_UserLocationSurvives | TRUE | FALSE | TRUE | UserLocationSurvives | current code | ok | #1 fixed |
+| RowLostUpdateCode_PlaceMatchesPosition | TRUE | FALSE | TRUE | PlaceMatchesPosition | current code | ok | |
 | RowLostUpdateCode_UserCaptionSurvives | TRUE | FALSE | TRUE | UserCaptionSurvives | current code | UserCaptionSurvives | #3 |
 | RowLostUpdateCode_GeneratedSurvives | TRUE | FALSE | TRUE | GeneratedSurvives | current code | GeneratedSurvives | #3 |
 
-- #1 (fixed): up to 1.7.0 the scan's whole-row `photo.save()` wrote back the stale `timestamp` and location columns it loaded, reverting a capture date or location the user set meanwhile. The regression test is `apps/backend/api/tests/scanning/test_scan_keeps_concurrent_user_edits.py`; the two `RowLostUpdateScanWholeRow*` mutations keep the old behaviour failing.
+- #1 (fixed): up to 1.7.0 the scan's whole-row `photo.save()` wrote back the stale `timestamp` and location columns it loaded, reverting a capture date or location the user set meanwhile. The regression tests are `apps/backend/api/tests/scanning/test_scan_keeps_concurrent_user_edits.py` and `apps/backend/api/tests/places/test_geolocate_keeps_concurrent_moves.py`; the `RowLostUpdateScanWholeRow*`, `RowLostUpdateDate*` and `RowLostUpdateGeoUnconditional` mutations keep the old and the half-way behaviour failing.
 - #3: `store_generated_caption` and `apply_user_caption` both save the whole `captions_json` they loaded, so a caption job wipes a user caption typed meanwhile, and a user caption save wipes a generated caption stored meanwhile (GeneratedSurvives, the same lost update the other way round). Also reproduced in Python by `repro_caption_lost_update.py`.
 
 ## SyncFeed
