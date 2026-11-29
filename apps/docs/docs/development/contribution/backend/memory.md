@@ -4,7 +4,7 @@ description: "Where the RAM of the web server, the task supervisor and the worke
 sidebar_position: 11
 ---
 
-<Since version="1.7.0" /> This page describes what the Django processes of a Docker install hold in memory and
+<Since version="1.8.0" /> This page describes what the Django processes of a Docker install hold in memory and
 the rules that keep it down. The numbers come from the 19,118-photo benchmark library (159 files, cloned 120 times)
 in WSL Docker with `WEB_CONCURRENCY=2`.
 
