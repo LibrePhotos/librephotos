@@ -29,6 +29,7 @@ import { MediaDisplay } from "./MediaDisplay";
 import { photoActionHotkeys } from "./photoActionHotkeys";
 import { useEditorJustClosed } from "./photoEditorLauncher";
 import { Sidebar } from "./Sidebar";
+import { SlideshowQrOverlay } from "./SlideshowQrOverlay";
 import { ThumbnailNavigation } from "./ThumbnailNavigation";
 import { useAfterTrashToggle } from "./useAfterTrashToggle";
 import { useViewerMode } from "./useViewerMode";
@@ -307,6 +308,7 @@ export function ContentViewer({
                   onMoveNextRequest={onMoveNextRequest}
                   isPublic={isPublic}
                 />
+                <SlideshowQrOverlay wall={wallDisplay} id={mainSrc} hash={mainSrcHash} slug={publicAlbumSlug} />
               </div>
 
               {lightboxSidebarShow && (
