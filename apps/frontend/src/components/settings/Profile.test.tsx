@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api_client/apiError";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
 import { Profile } from "./Profile";
@@ -24,6 +25,13 @@ const stubs = vi.hoisted(() => ({
 vi.mock("../../api_client/urls", () => ({ serverAddress: "" }));
 vi.mock("../../api_client/auth/hooks", () => ({
   useAccessToken: () => ({ data: { access: { user_id: 1, is_admin: false } } }),
+  useSsoConfigQuery: () => ({
+    data: {
+      enabled: true,
+      label: "",
+      providers: [{ id: "keycloak", name: "Keycloak", login_url: "/api/accounts/oidc/keycloak/login/" }],
+    },
+  }),
 }));
 vi.mock("../../api_client/user/hooks", () => ({
   useFetchUserSelfDetailsQuery: () => ({ data: stubs.user }),
@@ -59,6 +67,18 @@ beforeAll(async () => {
 let container: HTMLDivElement;
 let root: Root;
 
+async function renderProfile() {
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MantineProvider env="test">
+          <Profile />
+        </MantineProvider>
+      </QueryClientProvider>
+    );
+  });
+}
+
 beforeEach(async () => {
   stubs.updateUser.mockReset();
   stubs.user = {
@@ -70,20 +90,12 @@ beforeEach(async () => {
     public_sharing: false,
     scan_directory: "/data/mara",
     avatar_url: null,
+    has_password: true,
   };
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  await act(async () => {
-    root.render(
-      <QueryClientProvider client={new QueryClient()}>
-        {/* env="test": no transitions or portals, so the save dialog renders in place */}
-        <MantineProvider env="test">
-          <Profile />
-        </MantineProvider>
-      </QueryClientProvider>
-    );
-  });
+  await renderProfile();
 });
 
 afterEach(async () => {
@@ -111,6 +123,7 @@ function inputLabelled(text: string): HTMLInputElement {
 }
 
 const passwordInputs = () => [...container.querySelectorAll<HTMLInputElement>('input[type="password"]')];
+const currentPasswordInput = () => container.querySelector<HTMLInputElement>('input[name="current_password"]');
 const saveDialog = () => container.querySelector('[data-testid="save-changes-dialog"]');
 const dialogButton = (label: string) =>
   defined(
@@ -153,6 +166,50 @@ describe("Profile", () => {
     await act(async () => dialogButton("Update").click());
 
     expect(sentUser()).toMatchObject({ id: 1, password: "s3cret!!" });
+  });
+
+  it("asks for the current password with a new password and sends it", async () => {
+    expect(currentPasswordInput()).toBeNull();
+    await typeNewPassword("s3cret!!");
+    await type(defined(currentPasswordInput()), "old-pass");
+    await act(async () => dialogButton("Update").click());
+
+    expect(sentUser()).toMatchObject({ id: 1, password: "s3cret!!", current_password: "old-pass" });
+  });
+
+  it("asks for the current password when the email changes", async () => {
+    await type(inputLabelled("Email"), "new@example.com");
+    await type(defined(currentPasswordInput()), "old-pass");
+    await act(async () => dialogButton("Update").click());
+
+    expect(sentUser()).toMatchObject({ email: "new@example.com", current_password: "old-pass" });
+  });
+
+  it("does not ask an account without a password for one", async () => {
+    stubs.user = { ...stubs.user, has_password: false };
+    await renderProfile();
+
+    await type(inputLabelled("Email"), "new@example.com");
+    await act(async () => dialogButton("Update").click());
+
+    expect(currentPasswordInput()).toBeNull();
+    expect(sentUser()).toMatchObject({ email: "new@example.com" });
+    expect(sentUser()).not.toHaveProperty("current_password");
+  });
+
+  it("offers to sign in again with single sign-on when the server asks for it", async () => {
+    const reauthenticate = new ApiError("API error: 403", 403, "Sign in again", "/user/1/", {
+      errors: [{ field: null, message: "Sign in again", code: "reauthentication_required" }],
+    });
+    stubs.updateUser.mockImplementation((_user, callbacks) => callbacks.onError?.(reauthenticate));
+    stubs.user = { ...stubs.user, has_password: false };
+    await renderProfile();
+    await type(inputLabelled("Email"), "new@example.com");
+    await act(async () => dialogButton("Update").click());
+
+    const signInAgain = container.querySelector<HTMLAnchorElement>('[data-testid="sign-in-again"] a');
+    expect(signInAgain?.textContent).toBe("Sign in again");
+    expect(signInAgain?.getAttribute("href")).toBe("/api/accounts/oidc/keycloak/login/");
   });
 
   it("offers to save a password as soon as one is typed, and asks for the retype on Save", async () => {

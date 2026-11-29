@@ -5,20 +5,41 @@ from typing import Any
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.hashers import identify_hasher
+from django.contrib.auth.hashers import (
+    UNUSABLE_PASSWORD_PREFIX,
+    check_password,
+    identify_hasher,
+)
 from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db import transaction
-from django.db.models import Count, Prefetch, Q, QuerySet
+from django.db.models import (
+    BooleanField,
+    Count,
+    ExpressionWrapper,
+    Prefetch,
+    Q,
+    QuerySet,
+)
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import PermissionDenied, Throttled, ValidationError
+from rest_framework.request import Request
+from rest_framework_simplejwt.tokens import Token
 
 from api.accounts.directories import (
     auto_create_user_directory,
     normalize_scan_directory,
 )
 from api.accounts.permissions import may_create_account
+from api.accounts.sessions import save_user_fields, set_new_password
 from api.accounts.signup_lock import hold_signups
+from api.accounts.throttling import (
+    current_password_throttles,
+    release_attempt,
+    reserve_attempt,
+)
+from api.accounts.tokens import SIGNED_IN_CLAIM, sign_in_of
 from api.albums.timeline_filter import validate_default_timeline_filter
 from api.drf.exceptions import JobAlreadyRunning
 from api.jobs.queue import enqueue_job
@@ -32,7 +53,7 @@ from api.models.user import (
 )
 from api.runtime.ml_models import missing_models_prerequisites
 from api.search.embedding_jobs import batch_calculate_clip_embedding
-from api.serializers.fields import declare_fields, loaded_count, loaded_list
+from api.serializers.fields import declare_fields, loaded, loaded_count, loaded_list
 from api.serializers.simple import PhotoSuperSimpleSerializer
 from api.sharing.grants import SAMPLE_FIELDS, public_grant, redact
 from nextcloud.server_address import UnsafeServerAddress, validate_server_address
@@ -43,7 +64,6 @@ logger = logging.getLogger(__name__)
 # (field name, log message template) in the order the fields are applied.
 USER_UPDATE_FIELDS = (
     ("avatar", None),
-    ("email", None),
     ("first_name", None),
     ("last_name", None),
     ("transcode_videos", None),
@@ -198,10 +218,85 @@ def mark_prompts_seen(user: User, values: dict[str, Any]) -> None:
     user.refresh_from_db(fields=list(ONE_WAY_FIELDS))
 
 
-def set_password_if_allowed(instance: User, validated_data: dict[str, Any]) -> None:
+def set_password_if_allowed(instance: User, validated_data: dict[str, Any]) -> bool:
     password = validated_data.pop("password")
-    if password != "" and not settings.DEMO_SITE:
-        instance.set_password(password)
+    if password == "" or settings.DEMO_SITE:
+        return False
+    return set_new_password(instance, password)
+
+
+def assign_email(instance: User, email: str, vouched: bool) -> tuple[str, ...]:
+    if email == instance.email:
+        return ()
+    instance.email_trusted = vouched and bool(email)
+    instance.email = email
+    return ("email", "email_trusted")
+
+
+def vouches_for_email(request: Request | None) -> bool:
+    return request is not None and bool(request.user.is_staff)
+
+
+def changes_sign_in(instance: User, validated_data: dict[str, Any]) -> bool:
+    new_email = validated_data.get("email", instance.email)
+    return validated_data.get("password", "") != "" or new_email != instance.email
+
+
+def is_own_account(instance: User, request: Request | None) -> bool:
+    return request is not None and request.user.pk == instance.pk
+
+
+RECENT_SIGN_IN_SECONDS = 10 * 60
+
+
+def require_recent_sign_in(request: Request) -> None:
+    auth = request.auth
+    signed_in_at = auth.get(SIGNED_IN_CLAIM) if isinstance(auth, Token) else None
+    now = int(timezone.now().timestamp())
+    if not isinstance(signed_in_at, int) or now - signed_in_at > RECENT_SIGN_IN_SECONDS:
+        raise PermissionDenied(
+            "Sign in again to change your password or email address: "
+            "your account has no password to confirm it with, and your "
+            "sign-in is more than 10 minutes old.",
+            code="reauthentication_required",
+        )
+
+
+def check_current_password(instance: User, current: str, request: Request) -> None:
+    if not current:
+        raise ValidationError(
+            {
+                "current_password": "Enter your current password to change your "
+                "password or email address."
+            },
+            code="current_password_required",
+        )
+    throttles = current_password_throttles(instance.pk, sign_in_of(request.auth))
+    refused = reserve_attempt(throttles)
+    if refused is not None:
+        raise Throttled(wait=refused.wait())
+    if not check_password(current, instance.password):
+        raise ValidationError(
+            {"current_password": "That is not your current password."},
+            code="current_password_incorrect",
+        )
+    release_attempt(throttles)
+
+
+def require_current_password(
+    instance: User, validated_data: dict[str, Any], request: Request | None
+) -> str | None:
+    current = validated_data.pop("current_password", "")
+    if request is None or not is_own_account(instance, request):
+        return None
+    if not changes_sign_in(instance, validated_data):
+        return None
+    if instance.has_usable_password():
+        check_current_password(instance, current, request)
+    else:
+        require_recent_sign_in(request)
+    signed_in = request.user
+    return signed_in.password if isinstance(signed_in, User) else instance.password
 
 
 def assign_fields(
@@ -240,6 +335,10 @@ def with_user_relations(queryset: QuerySet[User]) -> QuerySet[User]:
     return queryset.annotate(
         photo_count=Count("photo", filter=visible),
         public_photo_count=Count("photo", filter=visible & Q(photo__public=True)),
+        password_usable=ExpressionWrapper(
+            ~Q(password__startswith=UNUSABLE_PASSWORD_PREFIX),
+            output_field=BooleanField(),
+        ),
     ).prefetch_related(
         Prefetch(
             "photo_set",
@@ -277,6 +376,7 @@ class AvatarField(serializers.ImageField):
 
 
 class UserSerializer(serializers.ModelSerializer):
+    password_changed = False
     public_photo_count = serializers.SerializerMethodField()
     public_photo_samples = serializers.SerializerMethodField()
     photo_count = serializers.SerializerMethodField()
@@ -285,6 +385,13 @@ class UserSerializer(serializers.ModelSerializer):
     # The names the model validates (validate_time_zone), as a choice so the
     # API lists them.
     default_timezone = serializers.ChoiceField(choices=ALL_TIME_ZONES, required=False)
+    has_password = serializers.SerializerMethodField()
+    current_password = serializers.CharField(
+        write_only=True,
+        required=False,
+        allow_blank=True,
+        help_text="Your current password: needed to change your own password or email.",
+    )
 
     class Meta:
         model = User
@@ -357,6 +464,8 @@ class UserSerializer(serializers.ModelSerializer):
             "public_photo_count",
             "date_joined",
             "password",
+            "current_password",
+            "has_password",
             "avatar",
             "is_superuser",
             "photo_count",
@@ -478,6 +587,7 @@ class UserSerializer(serializers.ModelSerializer):
             raise ValidationError(f"default_timeline_filter {error}.") from error
 
     def create(self, validated_data: dict[str, Any]) -> User:
+        validated_data.pop("current_password", None)
         if "scan_directory" in validated_data.keys():
             if (
                 not self.context["request"].user.is_superuser
@@ -495,6 +605,7 @@ class UserSerializer(serializers.ModelSerializer):
                     validated_data.pop("scan_directory")
                 else:
                     validated_data["scan_directory"] = abs_scan_directory
+        validated_data["email_trusted"] = bool(validated_data.get("email"))
         # make sure username is always lowercase
         if "username" in validated_data.keys():
             validated_data["username"] = validated_data["username"].lower()
@@ -517,16 +628,22 @@ class UserSerializer(serializers.ModelSerializer):
         return user
 
     def update(self, instance: User, validated_data: dict[str, Any]) -> User:
-        # user can only update the following
-        password = []
-        if "password" in validated_data:
-            set_password_if_allowed(instance, validated_data)
-            password = ["password"]
+        request = self.context.get("request")
+        signed_in_hash = require_current_password(instance, validated_data, request)
+        changed: list[str] = []
+        if "password" in validated_data and set_password_if_allowed(
+            instance, validated_data
+        ):
+            changed.append("password")
         seen = {
             field: validated_data.pop(field)
             for field in ONE_WAY_FIELDS
             if field in validated_data
         }
+        if "email" in validated_data:
+            changed += assign_email(
+                instance, validated_data.pop("email"), vouches_for_email(request)
+            )
         for field, log_message in USER_UPDATE_FIELDS:
             if field not in validated_data:
                 continue
@@ -534,11 +651,11 @@ class UserSerializer(serializers.ModelSerializer):
             if field == "semantic_search_topk":
                 self.queue_semantic_search_jobs(instance, value)
             setattr(instance, field, value)
-            # The field alone: the instance was read when the request came
-            # in, and a whole-row save put back what others wrote since.
-            instance.save(update_fields=[field, *password])
+            changed.append(field)
             if log_message:
                 logger.info(log_message.format(value=value, username=instance.username))
+        save_user_fields(instance, changed, expected_password=signed_in_hash)
+        self.password_changed = "password" in changed
         mark_prompts_seen(instance, seen)
         return instance
 
@@ -566,6 +683,9 @@ class UserSerializer(serializers.ModelSerializer):
 
     def get_photo_count(self, obj: User) -> int:
         return loaded_count(obj, "photo_count")
+
+    def get_has_password(self, obj: User) -> bool:
+        return bool(loaded(obj, "password_usable"))
 
     def get_public_photo_count(self, obj: User) -> int:
         return loaded_count(obj, "public_photo_count")
@@ -698,6 +818,9 @@ class SignupUserSerializer(serializers.ModelSerializer):
             user.set_password(password)
             user.is_staff = should_be_superuser
             user.is_superuser = should_be_superuser
+            user.email_trusted = bool(user.email) and (
+                should_be_superuser or vouches_for_email(self.context.get("request"))
+            )
             user.save()
         auto_create_user_directory(user)
         return user
@@ -736,7 +859,20 @@ class DeleteUserSerializer(serializers.ModelSerializer):
         read_only_fields = ("id",)
 
 
+MANAGED_USER_FIELDS = (
+    "password",
+    "scan_directory",
+    "upload_directory",
+    "username",
+    "email",
+    "email_trusted",
+    "first_name",
+    "last_name",
+)
+
+
 class ManageUserSerializer(serializers.ModelSerializer):
+    password_changed = False
     photo_count = serializers.SerializerMethodField()
 
     class Meta:
@@ -774,6 +910,14 @@ class ManageUserSerializer(serializers.ModelSerializer):
         return loaded_count(obj, "photo_count")
 
     def update(self, instance: User, validated_data: dict[str, Any]) -> User:
+        if is_own_account(instance, self.context.get("request")) and changes_sign_in(
+            instance, validated_data
+        ):
+            raise ValidationError(
+                "Change your own password and email address in your profile.",
+                code="use_profile",
+            )
+        before = {field: getattr(instance, field) for field in MANAGED_USER_FIELDS}
         if "password" in validated_data:
             set_password_if_allowed(instance, validated_data)
 
@@ -788,9 +932,14 @@ class ManageUserSerializer(serializers.ModelSerializer):
         if "username" in validated_data:
             self.apply_username(instance, validated_data.pop("username"))
 
-        assign_fields(instance, validated_data, ("email", "first_name", "last_name"))
+        if "email" in validated_data:
+            assign_email(instance, validated_data.pop("email"), vouched=True)
 
-        instance.save()
+        assign_fields(instance, validated_data, ("first_name", "last_name"))
+
+        changed = [f for f in MANAGED_USER_FIELDS if getattr(instance, f) != before[f]]
+        save_user_fields(instance, changed)
+        self.password_changed = "password" in changed
         return instance
 
     def apply_scan_directory(self, instance: User, new_scan_directory: str) -> None:

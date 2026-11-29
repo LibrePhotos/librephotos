@@ -14,7 +14,8 @@ Here you can change your name, photo, e-mail address, password and language. You
 
 - `Avatar`, `First name`, `Last name` will be shown if you share pictures with other users or when your profile is publically accessible
 - `Email` is the address your password-reset link is sent to. The **Forgot your password?** link only appears on the login page once an administrator has configured outgoing e-mail (Admin area → Site settings → Email (SMTP)), and resetting your own password only works if your account has an e-mail address set. If it does not, an administrator can still reset your password for you under Admin area → Users.
-- `Change password` is for changing your password
+- `Change password` is for changing your password. <Since version="1.8.0" /> A new password, or a new `Email`, needs your **Current password**, which the page asks for below the password fields. Wrong guesses are limited per sign-in (10 an hour by default) and per account (30 an hour), so someone with a copied sign-in cannot keep you from changing your password in your own browser. An account that only signs in with single sign-on has no password to enter there, and the page does not ask for one: it can set a password, or change its e-mail address, within 10 minutes of signing in; after that, the page offers **Sign in again**, which signs in again with single sign-on. Changing the password signs you out everywhere else at once: your other browsers, devices and API scripts need the new password. The browser you changed it in gets a new sign-in and stays signed in. Saving the password you already have changes nothing.
+- <Since version="1.8.0" /> A new `Email` you type here is not used to link a single sign-on login to your account until an admin sets it in the user editor. See [Which addresses are trusted](./single-sign-on.md#which-addresses-are-trusted).
 - `Language` will change the settings
 - `Public sharing` will set if you can be found globally
 

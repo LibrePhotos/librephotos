@@ -47,6 +47,7 @@ class UserTest(TestCase):
         "date_joined",
         "avatar",
         "is_superuser",
+        "has_password",
         "photo_count",
         "nextcloud_server_address",
         "nextcloud_username",

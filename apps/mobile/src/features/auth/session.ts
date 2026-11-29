@@ -107,16 +107,23 @@ export function resumeStoredSession(db: AppDatabase, tellServer?: TellServer): P
   return enterStoredAccount(db, storedAccount, { ...forgetting, ...told });
 }
 
+const loggingOut: AccountSeams = {
+  ...forgetting,
+  clearTokens: async () => {
+    await tokenStorage.logOutTokens();
+  },
+};
+
 export async function endSession(tellServer: TellServer): Promise<LogoutResult> {
   const refresh = await storedRefresh();
   try {
-    return await leaveAccount(await localDb(), { ...forgetting, tellServer: () => tellServer(refresh) });
+    return await leaveAccount(await localDb(), { ...loggingOut, tellServer: () => tellServer(refresh) });
   } catch {
     const flagged = await logoutFlag.set().then(
       () => true,
       () => false
     );
-    await Promise.resolve(tokenStorage.clearTokens()).catch(() => undefined);
+    await tokenStorage.logOutTokens().catch(() => undefined);
     return { told: false, finished: flagged ? "retrying" : "stranded" };
   }
 }

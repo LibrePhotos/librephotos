@@ -1,6 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 import type { TokenSupplier } from "@librephotos/api-client";
 import type { PendingFlag } from "@/sync/account";
+import { abandonSessionHolds, holdSessionWhile, isSessionRenewing, waitForSession } from "@/lib/sessionGate";
 
 /**
  * JWT storage backed by expo-secure-store (Keychain / Keystore), NOT
@@ -42,9 +43,17 @@ function oneAtATime<T>(step: () => Promise<T>): Promise<T> {
   return run;
 }
 
+function forgetTokens(): Promise<void> {
+  return oneAtATime(async () => {
+    await SecureStore.deleteItemAsync(REFRESH_KEY);
+    await SecureStore.deleteItemAsync(ACCESS_KEY);
+  });
+}
+
 export const tokenStorage: TokenSupplier & {
   setTokens(access: string, refresh: string): Promise<void>;
   setAccessTokenFor(refresh: string, token: string): Promise<boolean>;
+  logOutTokens(): Promise<void>;
 } = {
   getAccessToken: () => oneAtATime(() => SecureStore.getItemAsync(ACCESS_KEY)),
   getRefreshToken: () => oneAtATime(() => SecureStore.getItemAsync(REFRESH_KEY)),
@@ -56,15 +65,51 @@ export const tokenStorage: TokenSupplier & {
       return true;
     }),
   setTokens: (access: string, refresh: string) =>
-    oneAtATime(async () => {
-      await SecureStore.setItemAsync(ACCESS_KEY, access);
-      await SecureStore.setItemAsync(REFRESH_KEY, refresh);
-    }),
-  clearTokens: () =>
-    oneAtATime(async () => {
-      await SecureStore.deleteItemAsync(REFRESH_KEY);
-      await SecureStore.deleteItemAsync(ACCESS_KEY);
-    }),
+    holdSessionWhile((hold) =>
+      oneAtATime(async () => {
+        await SecureStore.setItemAsync(ACCESS_KEY, access);
+        await SecureStore.setItemAsync(REFRESH_KEY, refresh);
+        if (!hold.abandoned) return;
+        await SecureStore.deleteItemAsync(REFRESH_KEY);
+        await SecureStore.deleteItemAsync(ACCESS_KEY);
+      })
+    ),
+  clearTokens: forgetTokens,
+  logOutTokens: () => {
+    abandonSessionHolds();
+    return forgetTokens();
+  },
+};
+
+let failureEndedSession = false;
+
+export const sessionTokens: TokenSupplier & Required<Pick<TokenSupplier, "setAccessTokenFor">> = {
+  async getAccessToken() {
+    await waitForSession();
+    return tokenStorage.getAccessToken();
+  },
+  async getRefreshToken() {
+    await waitForSession();
+    return tokenStorage.getRefreshToken();
+  },
+  setAccessToken: (token: string) => tokenStorage.setAccessToken(token),
+  setAccessTokenFor: (refresh: string, token: string) => tokenStorage.setAccessTokenFor(refresh, token),
+  async clearTokens() {
+    failureEndedSession = !isSessionRenewing();
+    if (failureEndedSession) await forgetTokens();
+  },
+};
+
+export function lastFailureEndedSession(): boolean {
+  return failureEndedSession;
+}
+
+export const storedTokens: TokenSupplier & Required<Pick<TokenSupplier, "setAccessTokenFor">> = {
+  getAccessToken: () => tokenStorage.getAccessToken(),
+  getRefreshToken: () => tokenStorage.getRefreshToken(),
+  setAccessToken: (token: string) => tokenStorage.setAccessToken(token),
+  setAccessTokenFor: (refresh: string, token: string) => tokenStorage.setAccessTokenFor(refresh, token),
+  clearTokens() {},
 };
 
 export const logoutFlag: PendingFlag = {

@@ -5,6 +5,7 @@ from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.core.validators import validate_email
 from django.utils.crypto import get_random_string
 
+from api.accounts.sessions import save_user_fields, set_new_password
 from api.models import User
 from librephotos.env import env_str
 
@@ -77,10 +78,10 @@ class Command(BaseCommand):
         self, username: str, email: str, password: str, admin: bool
     ) -> None:
         create = User.objects.create_superuser if admin else User.objects.create_user
-        create(username, email, password)
+        create(username, email, password, email_trusted=bool(email))
 
     def _update_password(self, username: str, email: str, password: str) -> None:
         self.stderr.write("Warning: ignoring provided email " + email)
         user = User.objects.get(username=username)
-        user.set_password(password)
-        user.save()
+        if set_new_password(user, password):
+            save_user_fields(user, ["password"])

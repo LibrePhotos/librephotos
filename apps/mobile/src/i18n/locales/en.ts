@@ -6,6 +6,7 @@ export const en = {
   common: {
     appName: "LibrePhotos",
     retry: "Retry",
+    next: "Next",
     loading: "Loading…",
     offline: "You're offline",
     offlineHint: "Connect to the internet to load this.",
@@ -532,7 +533,9 @@ export const en = {
     server: "Server",
     changePassword: "Change password",
     newPassword: "New password",
+    currentPassword: "Current password",
     passwordChanged: "Password changed",
+    passwordChangedSignInAgain: "Password changed, please sign in again",
     passwordError: "Could not change password",
     storage: "{{photos}} photos · {{videos}} videos",
     memberSince: "Member since {{date}}",

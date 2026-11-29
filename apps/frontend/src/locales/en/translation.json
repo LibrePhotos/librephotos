@@ -297,7 +297,13 @@
       "titlesetpassword": "Set password",
       "newpassword": "New password",
       "confirmnewpassword": "Confirm new password",
-      "tooltipeditbutton": "Click to change the password"
+      "tooltipeditbutton": "Click to change the password",
+      "currentpassword": "Current password",
+      "currentpassworddescription": "Needed to change your password or email address",
+      "signinagaintitle": "Sign in again",
+      "signinagaindescription": "Your account signs in with single sign-on and has no password to confirm this change with. Your sign-in is more than 10 minutes old: sign in again, then make the change.",
+      "signinagain": "Sign in again",
+      "signinagainwith": "Sign in again with {{provider}}"
     },
     "public_sharing": "Public sharing",
     "add_rule": "Add rule",
@@ -1725,6 +1731,7 @@
       "errornotauthenticated": "The sign-in did not complete. Please try again.",
       "errorpublicurlnotconfigured": "Single sign-on is not fully configured: the administrator needs to set this server's public URL (FRONTEND_BASE_URL).",
       "erroremailambiguous": "More than one LibrePhotos account uses this email address. Ask an administrator to fix it.",
+      "erroremailnottrusted": "The LibrePhotos account with this email address has not been confirmed for single sign-on. Ask an administrator to set the address in the user editor.",
       "erroraccountinactive": "This LibrePhotos account is turned off. Ask an administrator to turn it back on.",
       "errorprovidercancelled": "Sign-in was cancelled at your identity provider.",
       "errorprovider": "Your identity provider could not complete the sign-in. Check the server logs for details.",

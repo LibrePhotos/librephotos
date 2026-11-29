@@ -53,7 +53,7 @@ class ApiHelpView(APIView):
             "about": "LibrePhotos API Help",
             "authentication": {
                 "default_authentication_classes": [
-                    "rest_framework_simplejwt.authentication.JWTAuthentication",
+                    "api.accounts.authentication.PasswordCheckedJWTAuthentication",
                     "api.accounts.authentication.ThrottledBasicAuthentication",
                 ],
                 "jwt": {

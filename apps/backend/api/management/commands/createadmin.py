@@ -5,6 +5,7 @@ from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.core.validators import validate_email
 from django.utils.crypto import get_random_string
 
+from api.accounts.sessions import save_user_fields, set_new_password
 from api.models import User
 from librephotos.env import env_str
 
@@ -67,8 +68,8 @@ class Command(BaseCommand):
                 "ADMIN_PASSWORD is not set, so the admin password is left unchanged"
             )
             return
-        user.set_password(password)
-        user.save(update_fields=["password"])
+        if set_new_password(user, password):
+            save_user_fields(user, ["password"])
 
 
 def _existing_admin(username: str) -> User | None:
@@ -97,4 +98,5 @@ def _create_admin(username: str, email: str, password: str | None) -> None:
         password
         if password is not None
         else get_random_string(GENERATED_PASSWORD_LENGTH),
+        email_trusted=bool(email),
     )

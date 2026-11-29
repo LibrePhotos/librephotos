@@ -177,6 +177,10 @@ A newer LibrePhotos release migrated the database (api.0193_...), so this cluste
 
 This works when the release you upgrade from has it. A worker of 1.4.0 or older can still take the new release's first scheduled tasks and log errors like `Function api.updates.check.check_for_updates is not defined`. They do no harm: each schedule runs again on its next turn, the update check the next day.
 
+## Single sign-on after upgrading to 1.8.0 {#sso-email-trust}
+
+<Since version="1.8.0" /> Single sign-on links a login to an existing account only when the account's e-mail address is trusted. The update decides that for the addresses accounts already have: with **Allow user registration** off (the default), every existing address is trusted and nothing changes; with it on, only the addresses of admins and the ones an identity provider already confirmed are trusted, and the others need an admin to set them again in the user editor. See [Which addresses are trusted](../user-guide/settings/single-sign-on.md#which-addresses-are-trusted).
+
 ## After upgrading from 1.2.1 or older {#strip-thumbnail-metadata}
 
 Thumbnails made by 1.2.1 and older still carry the photo's EXIF and XMP: its GPS position, camera serial number and keywords. A public link serves those thumbnails, so anyone holding one can read the location, even with location sharing off. Since 1.3.0, new thumbnails are written without it, but the ones already on disk keep it until you run the cleanup once.

@@ -25,6 +25,7 @@ from api.accounts.permissions import (
     IsSuperUser,
     MayManageUser,
 )
+from api.accounts.sessions import renew_session
 from api.accounts.throttling import AuthRateThrottle
 from api.drf.pagination import DefaultPagination
 from api.drf.params import parse_body, parse_query
@@ -59,6 +60,30 @@ from api.stacks.burst_rules import (
 from api.views.mixins import PartialUpdateModelMixin
 
 logger = logging.getLogger(__name__)
+
+
+class RenewsOwnSessionMixin(PartialUpdateModelMixin[User]):
+    renew_for: User | None = None
+
+    def partial_update(
+        self, request: Request, *args: object, **kwargs: object
+    ) -> Response:
+        response = super().partial_update(request, *args, **kwargs)
+        if self.renew_for is not None:
+            renew_session(request, response, self.renew_for)
+        return response
+
+    def perform_update(self, serializer: serializers.BaseSerializer[User]) -> None:
+        super().perform_update(serializer)
+        user = serializer.instance
+        if not isinstance(user, User):
+            return
+        if getattr(serializer, "password_changed", False) and (
+            user.pk == self.request.user.pk
+        ):
+            self.renew_for = user
+        serializer.instance = with_user_relations(User.objects.filter(pk=user.pk)).get()
+
 
 # The rule views send the list encoded as a JSON string (a string, not an
 # array): clients decode it a second time.
@@ -206,7 +231,7 @@ class UserViewSet(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     mixins.CreateModelMixin,
-    PartialUpdateModelMixin[User],
+    RenewsOwnSessionMixin,
     viewsets.GenericViewSet,
 ):
     pagination_class = DefaultPagination
@@ -302,7 +327,7 @@ class DeleteUserViewSet(mixins.DestroyModelMixin, viewsets.GenericViewSet):
 
 # PATCH only: the admin user editor (scan directory, quotas, roles). Users are
 # listed and opened through /api/user/, which gives staff the full serializer.
-class ManageUserViewSet(PartialUpdateModelMixin[User], viewsets.GenericViewSet):
+class ManageUserViewSet(RenewsOwnSessionMixin, viewsets.GenericViewSet):
     queryset = with_user_relations(User.objects.all()).order_by("id")
     serializer_class = ManageUserSerializer
     # A superuser is edited by superusers only (GHSA-9r2w-8q26-2fcw).
