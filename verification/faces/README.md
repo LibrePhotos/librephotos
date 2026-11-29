@@ -1,0 +1,121 @@
+# faces
+
+TLA+ models of shared-album membership changes, duplicate resolving, person creation by name, and a person merge racing a face label.
+
+Run one model from this folder:
+
+```
+everystate -config <X>.cfg <Spec>.tla
+```
+
+`node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
+
+Last confirmed against the code at a1779aa48.
+
+## AlbumMembers
+
+Promise (`apps/backend/api/albums/members.py` module doc): once someone stops being a contributor, no photo they added stays linked; becoming a contributor again starts from none. A contributor adds photos to a shared album while the owner demotes or removes them.
+
+| Action | Backend |
+|---|---|
+| `ABegin` | `apps/backend/api/albums/members.py` `add_photos`, one transaction (SQLite: BEGIN IMMEDIATE) |
+| `ARole` | `add_photos` -> `role_of(album, user, lock=True)` -> `_membership` (`select_for_update` on Postgres) |
+| `AAdd` | `add_photos`: `album.photos.add(*new_ids, through_defaults={"added_by": user})` |
+| `ACommit`, `ACrash` | the add's commit, or a kill that rolls it back |
+| `OBegin` | `set_member_role` (also `leave`), one transaction |
+| `ORole` | `set_member_role` -> `_membership(album, user, lock=True)` |
+| `OTakeOut` | `take_out_contributions` when the contributor stops being one, then the role change or `album.shared_to.remove(user)` |
+| `OCommit`, `OCrash` | the owner's commit, or a kill that rolls it back |
+
+Constants: `DB` (`"pg"` or `"sqlite"`), `NewRole` (`"viewer"`: demoted, `"none"`: removed or left), `Lock` (FALSE is the mutation: `add_photos` reads the role without the lock).
+
+| Config | DB | Lock | NewRole | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|
+| AlbumMembersPg | "pg" | TRUE | "viewer" | current code | ok | |
+| AlbumMembersPgRemove | "pg" | TRUE | "none" | current code | ok | |
+| AlbumMembersSqlite | "sqlite" | TRUE | "viewer" | current code | ok | |
+| AlbumMembersSqliteRemove | "sqlite" | TRUE | "none" | current code | ok | |
+| AlbumMembersBrokenPg | "pg" | FALSE | "viewer" | mutation | NoLinksOfNonContributor | |
+
+## DuplicateResolve
+
+Promise: every resolve keeps a photo, so the photos two groups share keep at least one copy out of the trash. `p` and `q` are exact copies and `r` is a near copy; detection (`apps/backend/api/duplicates/detection.py` `detect_exact_copies`, `detect_visual_duplicates`) files them as an EXACT group `{p, q}` and a VISUAL group `{p, q, r}`. Two resolve requests each pick a group and a photo of it to keep; the trash is emptied for good after its retention (`apps/backend/api/photos/retention.py` `empty_expired_trash`).
+
+| Action | Backend |
+|---|---|
+| `View` | `POST /api/duplicates/<id>/resolve` -> `apps/backend/api/views/duplicates.py` `DuplicateResolveView` -> `_photo_to_keep` (any photo of the group, in the trash or not) |
+| `Begin` | `transaction.atomic()` (SQLite: BEGIN IMMEDIATE takes the write lock) |
+| `Lock` | `apps/backend/api/models/duplicate.py` `Duplicate.resolve` -> `_lock` (`select_for_update` of the group row only) |
+| `Trash` | `Duplicate.resolve` -> `_trash`: the group's other photos not in the trash yet -> `apps/backend/api/models/photo.py` `trash_photos` |
+| `Commit`, `Crash` | the commit, or a kill that rolls back |
+
+Constants: `DB` (`"pg"` or `"sqlite"`), `Requests`, `ViewChecksKeep` (the request refuses a kept photo already in the trash before the transaction; no such check exists, it stands for a UI that hides trashed photos), `Fix` (the proposed fix: `resolve` also locks the group's photo rows and refuses a kept photo that is in the trash).
+
+Every config uses `Requests = {"r1", "r2"}` and checks `SomeCopyKept`.
+
+| Config | DB | Fix | ViewChecksKeep | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|
+| DuplicateResolvePg | "pg" | FALSE | FALSE | current code | SomeCopyKept | #7 |
+| DuplicateResolveSqlite | "sqlite" | FALSE | FALSE | current code | SomeCopyKept | #7 |
+| DuplicateResolveViewCheckPg | "pg" | FALSE | TRUE | current code, trashed photos never offered | SomeCopyKept | #7 |
+| DuplicateResolveViewCheckSqlite | "sqlite" | FALSE | TRUE | current code, trashed photos never offered | SomeCopyKept | #7 |
+| DuplicateResolveFixedPg | "pg" | TRUE | FALSE | fixed model | ok | |
+| DuplicateResolveFixedSqlite | "sqlite" | TRUE | FALSE | fixed model | ok | |
+
+- #7: resolving the exact group and then the visual group while keeping a photo the first resolve trashed trashes every copy. The ViewCheck configs show that hiding trashed photos in the UI is not enough: two resolves that both see their kept photo out of the trash still trash every copy, because each locks only its own group row.
+
+## PersonGetOrCreate
+
+Promise: at most one Person per name and owner, so no later lookup raises `MultipleObjectsReturned`. Concurrent callers of `get_or_create_person`: scan-face chunks on several workers saving XMP face regions with the same name, upload imports, and face-label requests from browser tabs, none in an outer transaction. Django's `get_or_create` is a `get()`, then a `create()` in its own `atomic()`, then on `IntegrityError` a `get()` again; on SQLite, BEGIN IMMEDIATE serializes the creates, not the get-then-create.
+
+| Action | Backend |
+|---|---|
+| `Get` | `apps/backend/api/models/person.py` `get_or_create_person` -> `Person.objects.get_or_create`: the `get(name=..., cluster_owner=..., kind=...)` |
+| `Create` | the `create()` in its own `atomic()`; with `Unique`, an `IntegrityError` sends the caller back to `Get` |
+| `Crash` | a worker killed between the get and the create |
+
+Callers: `apps/backend/api/faces/photo_faces.py` `_save_new_faces` -> `_get_or_create_named_person` (chunks fanned out by `apps/backend/api/jobs/queue.py` `enqueue_group`), `apps/backend/api/views/faces.py` `SetFacePersonLabel` and `AddFaceView`. The spec also defines a `Later` action (a later request with the same name) that is not part of `Next`.
+
+Constants: `Callers`, `Unique` (the proposed fix: a unique constraint on `(name, cluster_owner, kind)`; the code has none).
+
+Both configs use `Callers = {"w1", "w2", "w3"}` and check `AtMostOnePerson` and `NoMultipleObjectsReturned`.
+
+| Config | Unique | Kind | Expected | Finding |
+|---|---|---|---|---|
+| PersonGetOrCreate | FALSE | current code | AtMostOnePerson | #11 |
+| PersonGetOrCreateFixed | TRUE | fixed model | ok | |
+
+- #11: two concurrent callers both miss in `get()` and both create, so two people share a name; every later `get()` raises `MultipleObjectsReturned` in the scan and the label views.
+
+## PersonMerge
+
+Promise: every person's `face_count` matches its faces once nobody is writing (also when only the label request's 200 is counted), a label the request reported as saved holds (a merge moves it along to the target), and a committed merge leaves every face of the source that nobody relabelled on the target. A merge of S into T (one transaction) races a face label from another tab (autocommit; the project has no `ATOMIC_REQUESTS`). Faces f1 and f2 start on S, f3 is unknown; the label request labels any face as any person.
+
+| Action | Backend |
+|---|---|
+| `MBegin` | `apps/backend/api/faces/merge.py` `merge_people`, `transaction.atomic()`; with `Fix`, `Person.objects.select_for_update().get(pk=source)` first |
+| `MLoad` | `apps/backend/api/faces/labels.py` `relabel_faces`: `list(faces.owned_by(user).filter(person=source))` |
+| `MUpdate` | `relabel_faces`: `Face.objects.bulk_update(loaded, ["person", ...])` by pk; with `Fix`, `filter(pk__in=loaded, person=source).update(...)` |
+| `MCountS`, `MSaveS`, `MCountT`, `MSaveT` | `labels.py` `_refresh_people` -> `apps/backend/api/models/person.py` `Person._calculate_face_count`: COUNT, then `save()` |
+| `MDelete` | `source.delete()`: the collector's SET_NULL UPDATE on the faces still on S, then the DELETE; with `Fix`, those faces are moved to T first |
+| `MCommit` | the merge's commit |
+| `MRecountT` | `Fix` only: one recount statement for T after the commit |
+| `MCrash` | the request is killed or errors inside the transaction: everything rolls back |
+| `LLoad` | `apps/backend/api/views/faces.py` `SetFacePersonLabel` -> `get_or_create_person` finds P, `relabel_faces` loads the face |
+| `LUpdate` | `relabel_faces`: `Face.objects.bulk_update([X], ...)`; blocks on the merge's row lock (Postgres) or write lock (SQLite); the FK check fails once P is deleted (an `IntegrityError`, a 500) |
+| `LCount`, `LSave` | `_refresh_people` -> `_calculate_face_count` per person, `save(update_fields=["face_count", ...])`; a person deleted meanwhile makes the save fail |
+| `LRecount` | `Fix` only: one recount statement per person |
+| `LCrash` | the label request is killed between two autocommit statements |
+
+Constants: `DB` (`"pg"`: READ COMMITTED with row locks, `"sqlite"`: BEGIN IMMEDIATE, the merge holds the write lock from begin to commit), `Fix` (the proposed fix described in the actions above).
+
+Every config checks `CountsRight`, `CountsRightWhenOk`, `LabelKept` and `NoFaceLost`.
+
+| Config | DB | Fix | Kind | Expected | Finding |
+|---|---|---|---|---|---|
+| PersonMergePg | "pg" | FALSE | current code | LabelKept | #17 |
+| PersonMergeSqlite | "sqlite" | FALSE | current code | CountsRight | #17 |
+| PersonMergeFixedPg | "pg" | TRUE | fixed model | ok | |
+| PersonMergeFixedSqlite | "sqlite" | TRUE | fixed model | ok | |
+
+- #17: a merge racing a label loses a `face_count` update, silently drops the label on Postgres, or answers 500. The checker reports the first property it finds broken: `LabelKept` on Postgres, `CountsRight` on SQLite.

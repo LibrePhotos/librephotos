@@ -29,6 +29,8 @@ test makes `--parallel` runs crash with "cannot pickle 'traceback'"; rerun that 
 
 ## Rules
 
+- A change to stateful code (models, jobs, views; listed in `verification/stateful-paths.json`) is formally
+  verified with TLA+ in the same PR: see the root `AGENTS.md` and `verification/README.md`.
 - Type everything. Every function is annotated; no `# type: ignore`, no bare `Any` in an annotation
   (ruff ANN401), `cast` only where the stubs are wrong, with the reason in the commit message. Never run
   `scripts/typecheck.py --update` to accept new errors.

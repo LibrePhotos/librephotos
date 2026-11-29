@@ -26,6 +26,12 @@ A self-hosted photo manager. This is a monorepo; each app has its own stack and 
   (`<Since version="1.4.0" /> Up to 1.3.0, ...`). It turns into "New in 1.4.0" when that release post
   is merged (`apps/docs/src/data/releases.json`), and the docs build fails on a version that is neither
   released nor newer than the latest.
+- Every change to stateful code (listed in `verification/stateful-paths.json`) is formally verified with TLA+:
+  model the steps it changes (state, interleavings, crashes, retries) under `verification/<area>/`, run everystate,
+  and record the result in `verification/expectations.json` in the same PR. A fix flips its bug entry to `ok`;
+  never weaken a model to change a result. `scripts/check-verification.mjs` (CI: `verification.yml`) fails on a
+  result that differs from its expectation, and `scripts/check-conventions.mjs` (CI: `conventions.yml`) on a
+  stateful change without a `verification/` change. Never commit a `verification/**/private/` folder.
 - New or changed code carries no comments, docstrings included: names, types and tests explain it, and the
   why goes in the commit message, the PR or the docs. A line you touch loses its comment.
   `scripts/check-conventions.mjs` (CI: `conventions.yml`) fails on a comment on an added line; only shebangs,
@@ -84,8 +90,11 @@ A self-hosted photo manager. This is a monorepo; each app has its own stack and 
   `db.batch([...])`, never `db.transaction()` (lint in both). Change the schema, then `npm run db:generate --workspace
   packages/local-db`; CI fails when `migrations/migrations.json` is stale.
 - Docs (`apps/docs`): `yarn install --frozen-lockfile`, `yarn build`.
+- Formal verification (repo root): `node scripts/check-verification.mjs` (`--only <area>/`; `EVERYSTATE=<binary>`
+  instead of `npx everystate@0.4.1`) and `node --test scripts/check-verification.test.mjs`. Method and layout:
+  `verification/README.md`.
 - Conventions (repo root): `node scripts/check-conventions.mjs` (diffs against `origin/dev`; `--base <rev>`,
-  `--only comments|docs`) and `node --test scripts/check-conventions.test.mjs`. It needs `typescript` in a
+  `--only comments|docs|verification`) and `node --test scripts/check-conventions.test.mjs`. It needs `typescript` in a
   `node_modules` (`npm ci --workspace packages/api-client --ignore-scripts`) and Python 3.12+ (`PYTHON=`).
 
 ## History

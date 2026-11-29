@@ -1,0 +1,134 @@
+# metadata
+
+TLA+ models of the photo editor's versions and renditions, the rating write-back, whole-row saves racing user edits, and the delta-sync feed.
+
+Run one model from this folder:
+
+```
+everystate -config <X>.cfg <Spec>.tla
+```
+
+`node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
+
+Last confirmed against the code at a1779aa48.
+
+## EditorVersions
+
+Promise: a ready rendition on disk is the current version's picture, never an older one (and it is there); the version goes up by one on every store; the recipe the user stored last is the one kept, no background save writes an older one; and every pending rendition is queued or rendering once the requests are over.
+
+| Action | Backend |
+|---|---|
+| `Save` | `PUT /api/photos/<id>/edit/` -> `apps/backend/api/editing/renditions.py` `save_edit`: `_render_preview` outside any lock, then `_store`, one transaction holding the `PhotoEdit` row (`select_for_update` on Postgres, BEGIN IMMEDIATE on SQLite): settings, version + 1, rendition "pending" |
+| `AfterStore` | `_store`'s `transaction.on_commit` callbacks: `_after_store` removes the rendition file, then `_queue_rendition` enqueues `render_rendition(photo_id, version)` |
+| `Crash` | the web process dies between the commit and its `on_commit` callbacks; nothing re-queues a pending rendition |
+| `RALoad`, `RAStore` | `renditions.py` `render_again` (from `follow_main_file`, a rescan found the main file changed): `PhotoEdit.objects.filter(...).first()` without a lock, render, then `save_edit` with that recipe |
+| `TaskStart` | `render_rendition`: `_pending(photo_id, version).first()`, render that row's recipe |
+| `TaskFinish` | `render_rendition`: one transaction, `_pending(version).update(rendition="ready")` and, only if it matched, `files.move_into_place` |
+
+A killed render task is delivered again (task lease), so it is not modelled.
+
+Constants: `Tabs`, `Recipes`; switches `RenderAgain` (a rescan's `render_again` runs), `CanCrash` (the web process may die after the commit), `VersionCheck` (FALSE is the mutation: `render_rendition` marks ready without the version condition).
+
+Every config uses `Tabs = {t1, t2}` and `Recipes = {"crop", "exposure"}`.
+
+| Config | RenderAgain | CanCrash | VersionCheck | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|
+| EditorVersions | FALSE | FALSE | TRUE | current code | ok | |
+| EditorVersionsNoVersionCheck | FALSE | FALSE | FALSE | mutation | NoStaleRendition | |
+| EditorVersionsCrash | FALSE | TRUE | TRUE | current code | NoStuckPending | #21 |
+| EditorVersionsRenderAgain | TRUE | FALSE | TRUE | current code | LatestUserRecipeKept | #16 |
+| EditorVersionsReadyHasFile | FALSE | FALSE | TRUE | current code | ReadyHasFile | unnumbered lead: late `_after_store` |
+
+EditorVersions checks `NoStaleRendition`, `VersionMonotonic`, `LatestUserRecipeKept` and `NoStuckPending`; the others check only the property they are named for.
+
+- #16: `render_again` (and `rotate_edit`, not modelled) loads the recipe without a lock and stores it back, overwriting a save the user made meanwhile.
+- #21: a web process that dies after the commit and before the `on_commit` queue leaves the rendition `pending` forever.
+- Late `_after_store`: an older save's `_after_store` that runs after a newer version's rendition was marked ready removes that rendition's file, so the row says "ready" with no file. `NoStaleRendition` allows a missing file, which is why EditorVersions passes.
+
+## RatingWriteBack
+
+Promise: a rescan never takes away the rating the user gave last. One rating edit, its write-back job, and a rescan of the same file; no other app changes the file, so any move of the rating away from the user's last value is a revert.
+
+| Action | Backend |
+|---|---|
+| `SetRating` | `apps/backend/api/metadata/edits.py` `set_rating`: UPDATE `photo.rating`, `apps/backend/api/metadata/jobs.py` `queue_rating_write` -> `enqueue_task(write_photo_ratings)` (one job per edit) |
+| `JobLoad` | `jobs.py` `_write_each`: `Photo.objects.filter(id__in=...)`, the rating now |
+| `JobWrite` | `apps/backend/api/metadata/photo_writer.py` `_write_rating` -> `write_photo_metadata`: ExifTool writes `XMP:Rating`; nothing records the written value in `PhotoMetadata.file_rating` |
+| `JobRemember` | only with `Fix = "remember"`: `file_rating` := the value written (as `_remember_file_keywords` / `_remember_file_description` do) |
+| `JobClearPending` | only with `Fix = "pending"`: one conditional UPDATE clears the write-pending mark where `rating` = the value written |
+| `JobLost` | the write never lands: worker hard-killed, ExifTool error (logged and swallowed), queue failure, or "Write edits to files" switched off |
+| `ScanRead` | a full rescan: `apps/backend/api/metadata/photo_reader.py` `read_file_values` |
+| `ScanApply` | `apps/backend/api/models/photo_metadata.py` `PhotoMetadata._apply_file_rating`: a file rating that differs from `file_rating` wins, then `file_rating` := the file's rating |
+
+Constants: `Ratings`, `MaxEdits`, `CanLose` (writes may be lost), `Fix`: `"none"` (the code), `"remember"` (record the written rating), `"edited"` (a rating edited since the last read wins), `"pending"` (the proposed fix: a write-pending mark the scan respects).
+
+Every config uses `Ratings = {0, 2, 5}` and `MaxEdits = 3`, and checks `NoRevert`.
+
+| Config | Fix | CanLose | Kind | Expected | Finding |
+|---|---|---|---|---|---|
+| RatingWriteBackCode | "none" | FALSE | current code | NoRevert | #13 |
+| RatingWriteBackCodeLost | "none" | TRUE | current code, lost writes | NoRevert | #13 |
+| RatingWriteBackRemember | "remember" | FALSE | rejected fix | NoRevert | |
+| RatingWriteBackEdited | "edited" | TRUE | rejected fix | NoRevert | |
+| RatingWriteBack | "pending" | TRUE | fixed model | ok | |
+
+- #13: `_write_rating` does not remember the rating it wrote, so a rescan after the write-back sees a "changed" file and restores an older rating.
+- The two rejected fixes show why the simpler ideas are not enough: remembering the written rating still loses to a stale job write followed by a rescan, and "the user's edit wins until the next read" loses to a stale job write landing after that read.
+
+## RowLostUpdate
+
+Promise: the user's last rating, capture date, location and caption stand once nobody is mid-write, and a stored generated caption is not wiped by a user caption edit. A rescan, an ML caption job and the user's edits read and write one photo's rows from different processes.
+
+| Action | Backend |
+|---|---|
+| `ScanLoad` | the Photo row the scan holds: `apps/backend/api/directory_watcher/file_handlers.py` `create_new_image` / `group_files_into_photo` |
+| `ScanSave` | `file_handlers._process_photo` -> `_read_metadata` -> `apps/backend/api/metadata/photo_reader.py` `extract_exif_data` -> `apps/backend/api/models/photo_metadata.py` `PhotoMetadata.apply_file_values`: `apps/backend/api/geocode/photo_location.py` `apply_file_position` on the loaded row (skipped when `location_source == "user"`), `_apply_file_rating`, `apps/backend/api/metadata/photo_datetime.py` `extract_date_time`, then `photo.save()` of the whole row |
+| `CapLoad` | `apps/backend/api/directory_watcher/processing_jobs.py` `generate_caption_job`: `PhotoCaption.objects.get_or_create(photo=photo)` |
+| `CapSave` | `apps/backend/api/classification/captioning.py` `caption_photo` -> `apps/backend/api/models/photo_caption.py` `PhotoCaption.store_generated_caption`: loaded `captions_json` + `im2txt`, `self.save()` |
+| `SetRating` | `apps/backend/api/metadata/edits.py` `set_rating`: one UPDATE |
+| `SetDate` | `edits.py` `set_capture_time` |
+| `SetLocation` | `edits.py` `_move_photos`: `bulk_update` of `LOCATION_COLUMNS` with `location_source = "user"` |
+| `CaptionLoad`, `CaptionSave` | `edits.py` `set_caption` -> `_apply_caption`: `get_or_create`, then `PhotoCaption.apply_user_caption` -> `self.save()` |
+
+`rating` is in `Photo.LIFECYCLE_FIELDS`: `Photo.save()` without `update_fields` writes it only when the instance changed it (`apps/backend/api/models/photo.py` `_whole_row_fields`). The capture date and the location columns are not lifecycle fields.
+
+Constants: `Ratings`, `Captions`, `MaxEdits`; `LifecycleGuard` (FALSE is the mutation: no `LIFECYCLE_FIELDS` guard), `Fix` (the proposed fix: the scan writes only the columns it read and decides the position on the row as it is at the write, in one conditional UPDATE; each `captions_json` writer merges its key in one statement).
+
+Every config uses `Ratings = {0, 3, 5}`, `Captions = {"a", "b"}` and `MaxEdits = 3`.
+
+| Config | Fix | LifecycleGuard | Checks | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|
+| RowLostUpdate | TRUE | TRUE | all five | fixed model | ok | |
+| RowLostUpdateCodeRating | FALSE | TRUE | RatingSurvives | current code | ok | |
+| RowLostUpdateNoGuard | FALSE | FALSE | RatingSurvives | mutation | RatingSurvives | |
+| RowLostUpdateCode_UserDateSurvives | FALSE | TRUE | UserDateSurvives | current code | UserDateSurvives | #1 |
+| RowLostUpdateCode_UserLocationSurvives | FALSE | TRUE | UserLocationSurvives | current code | UserLocationSurvives | #1 |
+| RowLostUpdateCode_UserCaptionSurvives | FALSE | TRUE | UserCaptionSurvives | current code | UserCaptionSurvives | #3 |
+| RowLostUpdateCode_GeneratedSurvives | FALSE | TRUE | GeneratedSurvives | current code | GeneratedSurvives | #3 |
+
+- #1: the scan's whole-row `photo.save()` writes back the stale `timestamp` and location columns it loaded, reverting a capture date or location the user set meanwhile. Also reproduced in Python by `repro_scan_lost_update.py`.
+- #3: `store_generated_caption` and `apply_user_caption` both save the whole `captions_json` they loaded, so a caption job wipes a user caption typed meanwhile, and a user caption save wipes a generated caption stored meanwhile (GeneratedSurvives, the same lost update the other way round). Also reproduced in Python by `repro_caption_lost_update.py`.
+
+## SyncFeed
+
+Promise: a committed change at or below the client's cursor was delivered. The mobile and desktop delta feed and the writers that move `Photo.last_modified`: a writer takes its timestamp in Python and its row becomes visible only when its transaction commits; the client pulls every committed row with `last_modified > cursor` and stores the last row's `last_modified` as its cursor.
+
+| Action | Backend |
+|---|---|
+| `Begin` | SQLite only, a "txn" writer: BEGIN IMMEDIATE takes the write lock (e.g. `apps/backend/api/metadata/edits.py` `set_capture_times`, `apps/backend/api/editing/renditions.py` `_store`, `render_rendition`) |
+| `Stamp` | `timezone.now()` for `last_modified`: `auto_now` pre-save or the `.update()` kwarg in `edits._record`, `edits.set_rating`, `renditions._touch`, `apps/backend/api/sync_signals.py` `_bump_photo_ids`; `DeletionLog.deleted_at` (`apps/backend/api/models/deletion_log.py`, `auto_now_add`) for tombstones |
+| `Commit` | COMMIT: the autocommit statement or the end of `transaction.atomic()` |
+| `Pull` | `apps/backend/api/views/sync.py` `BaseSyncView.get` (`_apply_keyset`, `get_tombstones`): one READ COMMITTED read, `last_modified > cursor`; the client stores `next_cursor` (`apps/mobile/src/sync/remote/applier.ts`) |
+
+Constants: `Writers`, `TxnWriters` (writers inside an IMMEDIATE transaction; the rest are autocommit `.update()`s whose stamp is taken before they wait for the lock), `Mode` (`"pg"` or `"sqlite"`), `MaxPulls`, `HorizonFix` (the proposed fix: serve only rows below the oldest in-flight stamp, a `pg_snapshot_xmin`-style horizon).
+
+Every config uses `Writers = {w1, w2, w3}` and `MaxPulls = 4`, and checks `NoMissedChange`.
+
+| Config | Mode | TxnWriters | HorizonFix | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|
+| SyncFeedCodePg | "pg" | {w2} | FALSE | current code | NoMissedChange | #2 |
+| SyncFeedCodeSqlite | "sqlite" | {w2} | FALSE | current code | NoMissedChange | #2 |
+| SyncFeed | "pg" | {w2} | TRUE | fixed model | ok | |
+| SyncFeedSqliteAllTxn | "sqlite" | {w1, w2, w3} | FALSE | fixed model (every writer in an IMMEDIATE transaction) | ok | |
+
+- #2: `last_modified` is stamped in Python before the commit and the keyset is a strict `>`, so a row that commits after a later-stamped row was pulled sits below the client's cursor and is never delivered; the same holds for tombstones.

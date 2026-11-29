@@ -213,3 +213,6 @@ npm run lint --workspace packages/local-db
 npm run test --workspace packages/local-db
 npm run db:check --workspace packages/local-db
 ```
+
+The package is stateful code (`verification/stateful-paths.json`): a change to it is formally verified with TLA+
+in the same PR, as the root `AGENTS.md` and `verification/README.md` describe.

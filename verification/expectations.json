@@ -1,0 +1,808 @@
+{
+  "checks": [
+    {
+      "spec": "jobs/ClusteringGate.tla",
+      "config": "jobs/ClusteringGate.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/ClusteringGate.tla",
+      "config": "jobs/ClusteringGateBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoInterleavedRebuild"
+      },
+      "mutation": "Deleting and writing clusters as separate unlocked steps interleaves two rebuilds"
+    },
+    {
+      "spec": "jobs/ClusteringGate.tla",
+      "config": "jobs/ClusteringGateWatermark.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "WatermarkMonotone"
+      },
+      "bug": {
+        "finding": 22,
+        "description": "Two rebuilds can move the face-cluster watermark backwards (unconditional record_clustering)"
+      }
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetry.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SucceededMeansWorked"
+      },
+      "bug": {
+        "finding": 6,
+        "description": "Retried head task gets None from LongRunningJob.claim and succeeds without doing the work"
+      }
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/QueueLease.tla",
+      "config": "jobs/QueueLease.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/QueueLease.tla",
+      "config": "jobs/QueueLeaseBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/QueueLease.tla",
+      "config": "jobs/QueueLeaseBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDoubleExecution"
+      },
+      "mutation": "Claim split into a read and an unconditional write lets two workers run one task"
+    },
+    {
+      "spec": "jobs/QueueLease.tla",
+      "config": "jobs/QueueLeaseFenced.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/QueueLease.tla",
+      "config": "jobs/QueueLeaseFencedBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/QueueLease.tla",
+      "config": "jobs/QueueLeaseFencedDouble.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDoubleExecution"
+      },
+      "mutation": "Lease limit: a fenced worker that keeps running after its lease was taken still executes the body a second time; the fix also stops a worker whose renew fails"
+    },
+    {
+      "spec": "jobs/QueueLease.tla",
+      "config": "jobs/QueueLeaseMultiPool.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDoubleExecution"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Multi-pool requeue: one host's reaper requeues a task another host already requeued and a worker re-claimed"
+      }
+    },
+    {
+      "spec": "jobs/QueueLease.tla",
+      "config": "jobs/QueueLeaseStall.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EndedCountExact"
+      },
+      "bug": {
+        "finding": 4,
+        "description": "A stalled worker that lost its lease still ends the row, so the group end count goes wrong"
+      }
+    },
+    {
+      "spec": "jobs/QueueLease.tla",
+      "config": "jobs/QueueLeaseStallCap.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CapRespected"
+      },
+      "bug": {
+        "finding": 4,
+        "description": "A stalled worker keeps running after its task is re-claimed, so a heavy cap of 1 runs 2 tasks"
+      }
+    },
+    {
+      "spec": "jobs/Scheduler.tla",
+      "config": "jobs/Scheduler.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/Scheduler.tla",
+      "config": "jobs/SchedulerBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OncePerOccurrence"
+      },
+      "mutation": "Updating next_run by pk only lets two pools fire one occurrence"
+    },
+    {
+      "spec": "jobs/Throttle.tla",
+      "config": "jobs/Throttle.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/Throttle.tla",
+      "config": "jobs/ThrottleBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AtMostOnePerWindow"
+      },
+      "mutation": "Reading then writing next_at grants two callers in one window"
+    },
+    {
+      "spec": "scanning/GroupRace.tla",
+      "config": "scanning/GroupRace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnePhotoPerFile"
+      },
+      "bug": {
+        "finding": 9,
+        "description": "Two tasks for exact copies make two Photos on one File"
+      }
+    },
+    {
+      "spec": "scanning/GroupRace.tla",
+      "config": "scanning/GroupRaceCrash.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStuckPhoto"
+      },
+      "bug": {
+        "finding": 18,
+        "description": "Kill between the Photo insert and the main_file save leaves a Photo without a main file forever"
+      }
+    },
+    {
+      "spec": "scanning/GroupRace.tla",
+      "config": "scanning/GroupRaceFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/GroupRace.tla",
+      "config": "scanning/GroupRaceFixedBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnePhotoPerFile"
+      },
+      "mutation": "The adopt fix without the File-row lock still makes two Photos on one File"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissing.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "bug": {
+        "finding": 8,
+        "description": "A share dropping mid-tally gets real files flagged missing (root checked once)"
+      }
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/SidecarLease.tla",
+      "config": "scanning/SidecarLease.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/SidecarLease.tla",
+      "config": "scanning/SidecarLeaseDbError.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneWatcher"
+      },
+      "mutation": "Assumption broken on purpose: with the database down _take_watch fails open, so two runs can watch one sidecar"
+    },
+    {
+      "spec": "scanning/SidecarLease.tla",
+      "config": "scanning/SidecarLeaseShortLease.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneWatcher"
+      },
+      "mutation": "A lease shorter than probe, stop and start lets two runs watch one sidecar"
+    },
+    {
+      "spec": "uploads/ChunkedUpload.tla",
+      "config": "uploads/CU_current.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OffsetCoversBytes"
+      },
+      "bug": {
+        "finding": 20,
+        "description": "Chunk claimed before it is written: a kill leaves a hole below the offset and the upload can never complete"
+      }
+    },
+    {
+      "spec": "uploads/ChunkedUpload.tla",
+      "config": "uploads/CU_fixed_writefirst.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/ChunkedUpload.tla",
+      "config": "uploads/CU_nofault.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadFollowups.tla",
+      "config": "uploads/FU_crash.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EveryRequestCovered"
+      },
+      "bug": {
+        "finding": 19,
+        "description": "A crashed follow-up pass loses photos_added, so the similarity index is not rebuilt"
+      }
+    },
+    {
+      "spec": "uploads/UploadFollowups.tla",
+      "config": "uploads/FU_fixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadFollowups.tla",
+      "config": "uploads/FU_nocrash_broken_freeignoresdirty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EveryRequestCovered"
+      },
+      "mutation": "_free without its dirty=False condition loses a follow-up request"
+    },
+    {
+      "spec": "uploads/UploadFollowups.tla",
+      "config": "uploads/FU_nocrash.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadFollowups.tla",
+      "config": "uploads/FU_slow.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneRunAtATime"
+      },
+      "bug": {
+        "finding": 24,
+        "description": "A step without a heartbeat that outlasts the 15 min lease lets a second follow-up run start"
+      }
+    },
+    {
+      "spec": "uploads/UploadImportJob.tla",
+      "config": "uploads/IJ_early.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoEarlyFinish"
+      },
+      "bug": {
+        "finding": 12,
+        "description": "A re-run after a kill counts the upload twice, so the import job finishes early"
+      }
+    },
+    {
+      "spec": "uploads/UploadImportJob.tla",
+      "config": "uploads/IJ_ends.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "JobEnds"
+      },
+      "bug": {
+        "finding": 15,
+        "description": "The import job stays processing forever: the sweep only finishes jobs with current < target"
+      }
+    },
+    {
+      "spec": "uploads/UploadImportJob.tla",
+      "config": "uploads/IJ_fixed_broken_nohooktxn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FollowupsRequested"
+      },
+      "mutation": "The fix without HookInTxn loses the follow-up request"
+    },
+    {
+      "spec": "uploads/UploadImportJob.tla",
+      "config": "uploads/IJ_fixed_broken_norecordonce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoEarlyFinish"
+      },
+      "mutation": "The fix without RecordOnce finishes the job early"
+    },
+    {
+      "spec": "uploads/UploadImportJob.tla",
+      "config": "uploads/IJ_fixed_broken_nosweepfinish.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "JobEnds"
+      },
+      "mutation": "The fix without SweepFinishes never ends the job"
+    },
+    {
+      "spec": "uploads/UploadImportJob.tla",
+      "config": "uploads/IJ_fixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadImportJob.tla",
+      "config": "uploads/IJ_hook.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FollowupsRequested"
+      },
+      "bug": {
+        "finding": 14,
+        "description": "Follow-ups are lost when the worker is killed after finished=True"
+      }
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_dup_pg.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnePhotoPerContent"
+      },
+      "bug": {
+        "finding": 5,
+        "description": "Same bytes completed twice at once make two Photos (PostgreSQL)"
+      }
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_dup_sqlite.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnePhotoPerContent"
+      },
+      "bug": {
+        "finding": 5,
+        "description": "Same bytes completed twice at once make two Photos (SQLite)"
+      }
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_file_fail_pg.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PhotoFileOnDisk"
+      },
+      "bug": {
+        "finding": 5,
+        "description": "A failing completion os.removes the file the other completion committed (PostgreSQL)"
+      }
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_file_fail_sqlite.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PhotoFileOnDisk"
+      },
+      "bug": {
+        "finding": 5,
+        "description": "A failing completion os.removes the file the other completion committed (SQLite)"
+      }
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_fixed_broken_nolock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnePhotoPerContent"
+      },
+      "mutation": "The fix without the per-user lock makes two Photos for one content"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_fixed_broken_nostray.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseSuccess"
+      },
+      "mutation": "The fix without importing a stray file answers a false duplicated success"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_fixed_sqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_fixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_hash_pg.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PhotoHashRight"
+      },
+      "bug": {
+        "finding": 5,
+        "description": "A Photo is hashed while a concurrent completion's copyfile truncates the same path"
+      }
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_success_crash_pg.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseSuccess"
+      },
+      "bug": {
+        "finding": 10,
+        "description": "Kill after copy, before import: the re-upload is answered duplicated and the photo is never imported (PostgreSQL)"
+      }
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_success_crash_sqlite.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseSuccess"
+      },
+      "bug": {
+        "finding": 10,
+        "description": "Kill after copy, before import: the re-upload is answered duplicated and the photo is never imported (SQLite)"
+      }
+    },
+    {
+      "spec": "metadata/EditorVersions.tla",
+      "config": "metadata/EditorVersions.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/EditorVersions.tla",
+      "config": "metadata/EditorVersionsCrash.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStuckPending"
+      },
+      "bug": {
+        "finding": 21,
+        "description": "A rendition stays pending if the web process dies after commit, before on_commit runs"
+      }
+    },
+    {
+      "spec": "metadata/EditorVersions.tla",
+      "config": "metadata/EditorVersionsNoVersionCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStaleRendition"
+      },
+      "mutation": "render_rendition marks ready without the version condition and serves a stale rendition"
+    },
+    {
+      "spec": "metadata/EditorVersions.tla",
+      "config": "metadata/EditorVersionsReadyHasFile.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReadyHasFile"
+      },
+      "bug": {
+        "finding": 25,
+        "description": "An older save's late _after_store deletes the file of a newer version's ready rendition"
+      }
+    },
+    {
+      "spec": "metadata/EditorVersions.tla",
+      "config": "metadata/EditorVersionsRenderAgain.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LatestUserRecipeKept"
+      },
+      "bug": {
+        "finding": 16,
+        "description": "render_again overwrites a concurrent editor save with the older recipe"
+      }
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBack.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCode.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "bug": {
+        "finding": 13,
+        "description": "A rescan after rating write-back restores an older rating"
+      }
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeLost.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "bug": {
+        "finding": 13,
+        "description": "A rescan after a lost rating write-back (kill, ExifTool error, write-back off) restores an older rating"
+      }
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackEdited.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "Rejected fix, user edit wins until the next read: a stale job write after the read reverts it"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackRemember.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "Rejected fix, remembering the written rating: a stale job write plus a rescan still reverts it"
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdate.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateCode_GeneratedSurvives.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "GeneratedSurvives"
+      },
+      "bug": {
+        "finding": 3,
+        "description": "A user caption's full save wipes a generated caption stored meanwhile"
+      }
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateCode_UserCaptionSurvives.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UserCaptionSurvives"
+      },
+      "bug": {
+        "finding": 3,
+        "description": "A caption job's full save wipes a user caption typed meanwhile"
+      }
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateCode_UserDateSurvives.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UserDateSurvives"
+      },
+      "bug": {
+        "finding": 1,
+        "description": "The rescan's whole-row save reverts a user-set capture date"
+      }
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateCode_UserLocationSurvives.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UserLocationSurvives"
+      },
+      "bug": {
+        "finding": 1,
+        "description": "The rescan's whole-row save reverts a user-set location"
+      }
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateCodeRating.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RatingSurvives"
+      },
+      "mutation": "Photo.save without the LIFECYCLE_FIELDS guard lets a rescan revert the rating"
+    },
+    {
+      "spec": "metadata/SyncFeed.tla",
+      "config": "metadata/SyncFeed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/SyncFeed.tla",
+      "config": "metadata/SyncFeedCodePg.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoMissedChange"
+      },
+      "bug": {
+        "finding": 2,
+        "description": "The delta-sync cursor skips changes stamped before commit (PostgreSQL)"
+      }
+    },
+    {
+      "spec": "metadata/SyncFeed.tla",
+      "config": "metadata/SyncFeedCodeSqlite.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoMissedChange"
+      },
+      "bug": {
+        "finding": 2,
+        "description": "The delta-sync cursor skips changes: an autocommit .update() stamps before the lock (SQLite)"
+      }
+    },
+    {
+      "spec": "metadata/SyncFeed.tla",
+      "config": "metadata/SyncFeedSqliteAllTxn.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/AlbumMembers.tla",
+      "config": "faces/AlbumMembersBrokenPg.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLinksOfNonContributor"
+      },
+      "mutation": "add_photos reads the role without the lock, so the links of a demoted contributor stay"
+    },
+    {
+      "spec": "faces/AlbumMembers.tla",
+      "config": "faces/AlbumMembersPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/AlbumMembers.tla",
+      "config": "faces/AlbumMembersPgRemove.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/AlbumMembers.tla",
+      "config": "faces/AlbumMembersSqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/AlbumMembers.tla",
+      "config": "faces/AlbumMembersSqliteRemove.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/DuplicateResolve.tla",
+      "config": "faces/DuplicateResolveFixedPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/DuplicateResolve.tla",
+      "config": "faces/DuplicateResolveFixedSqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/DuplicateResolve.tla",
+      "config": "faces/DuplicateResolvePg.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SomeCopyKept"
+      },
+      "bug": {
+        "finding": 7,
+        "description": "Resolving the exact then the visual group keeping a trashed photo trashes every copy (PostgreSQL)"
+      }
+    },
+    {
+      "spec": "faces/DuplicateResolve.tla",
+      "config": "faces/DuplicateResolveSqlite.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SomeCopyKept"
+      },
+      "bug": {
+        "finding": 7,
+        "description": "Resolving the exact then the visual group keeping a trashed photo trashes every copy (SQLite)"
+      }
+    },
+    {
+      "spec": "faces/DuplicateResolve.tla",
+      "config": "faces/DuplicateResolveViewCheckPg.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SomeCopyKept"
+      },
+      "bug": {
+        "finding": 7,
+        "description": "Even if trashed photos are never offered, two concurrent resolves trash every copy (PostgreSQL)"
+      }
+    },
+    {
+      "spec": "faces/DuplicateResolve.tla",
+      "config": "faces/DuplicateResolveViewCheckSqlite.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SomeCopyKept"
+      },
+      "bug": {
+        "finding": 7,
+        "description": "Even if trashed photos are never offered, two concurrent resolves trash every copy (SQLite)"
+      }
+    },
+    {
+      "spec": "faces/PersonGetOrCreate.tla",
+      "config": "faces/PersonGetOrCreate.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AtMostOnePerson"
+      },
+      "bug": {
+        "finding": 11,
+        "description": "Concurrent get_or_create_person makes two people with the same name"
+      }
+    },
+    {
+      "spec": "faces/PersonGetOrCreate.tla",
+      "config": "faces/PersonGetOrCreateFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonMerge.tla",
+      "config": "faces/PersonMergeFixedPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonMerge.tla",
+      "config": "faces/PersonMergeFixedSqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonMerge.tla",
+      "config": "faces/PersonMergePg.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LabelKept"
+      },
+      "bug": {
+        "finding": 17,
+        "description": "A merge racing a label silently drops the label (PostgreSQL)"
+      }
+    },
+    {
+      "spec": "faces/PersonMerge.tla",
+      "config": "faces/PersonMergeSqlite.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountsRight"
+      },
+      "bug": {
+        "finding": 17,
+        "description": "A merge racing a label loses a face_count update (SQLite)"
+      }
+    }
+  ]
+}
