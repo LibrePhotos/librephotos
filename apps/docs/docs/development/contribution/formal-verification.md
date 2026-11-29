@@ -66,9 +66,9 @@ Exit code 0 means every reachable state was checked and nothing was found; 12 an
 ```json
 {
   "spec": "jobs/QueueLease.tla",
-  "config": "jobs/QueueLeaseStall.cfg",
-  "expect": { "status": "invariant", "name": "EndedCountExact" },
-  "bug": { "finding": 4, "description": "A stalled worker that lost its lease still ends the row, so the group end count goes wrong" }
+  "config": "jobs/QueueLeaseStallCap.cfg",
+  "expect": { "status": "invariant", "name": "CapRespected" },
+  "bug": { "finding": 4, "description": "Lease limit: a stalled worker keeps running after its task is re-claimed (fenced, until its next checkpoint), so a heavy cap of 1 runs 2 tasks" }
 }
 ```
 

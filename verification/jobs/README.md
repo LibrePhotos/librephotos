@@ -20,32 +20,36 @@ Promise: each member of a task group (`enqueue_group`) runs on at most one worke
 |---|---|
 | `Claim` | `apps/backend/api/jobs/store.py` `claim` (with `_allowed` for the cap) |
 | `ClaimRead`, `ClaimWrite` | mutation only: `claim` split into a read and an unconditional write |
-| `Succeed` | `apps/backend/api/jobs/worker.py` `run_task` -> `store.succeed` (`_release_successors`, `_member_ended`, delete by pk) |
-| `Fail` | `run_task` -> `store.fail` -> `store._end(FAILED)` |
+| `Succeed` | `apps/backend/api/jobs/worker.py` `run_task` -> `store.succeed` (`_still_holds` locks the held row, then `_release_successors`, `_member_ended`, delete) |
+| `Fail` | `run_task` -> `store.fail` -> `store._end_rows(_held(task), FAILED)` |
 | `MemberEnded` | `store._member_ended` |
-| `Lost` | `store._lost` |
+| `Lost` | `store._lost(task, reason, rows)`, `rows` = `_held(task)` (with `lease_until < now` from the reaper) |
 | `Crash` | a hard kill of a worker process (OOM, deploy restart) |
 | `PoolReplace` | `apps/backend/api/jobs/pool.py` `Pool.replace` -> `Pool._requeue` -> `store.requeue_worker` |
 | `Expire` | ten minutes without a successful renew (`store.LEASE`) |
-| `Renew` | `Worker._renew` -> `store.renew` (its `False` result is ignored) |
+| `Renew` | `Worker._renew` -> `store.renew` (a `False` result marks the lease lost: `Worker._lose`, then `LeaseLostError` at the next `checkpoint()`, which the model leaves out) |
 | `ReaperRead`, `ReaperLost` | `store.requeue_expired` (run by `Pool.tick` every 30 s): the read of expired rows, then `_lost` per row |
 
-Constants: `Workers`, `Tasks`, `MaxAttempts`, `MaxCrashes`, `Cap`; switches `AtomicClaim` (FALSE is the mutation), `AllowStall` (a live worker misses renewing for a whole lease: host suspend, DB outage, SQLite write lock held over 10 min), `Fenced` (the proposed fix: every write after the claim also requires `worker = me`, and `_lost` from the reaper also an expired lease), `SinglePool` (FALSE: several hosts, each with its pool and reaper).
+Constants: `Workers`, `Tasks`, `MaxAttempts`, `MaxCrashes`, `Cap`; switches `AtomicClaim` (FALSE is the mutation), `AllowStall` (a live worker misses renewing for a whole lease: host suspend, DB outage, SQLite write lock held over 10 min), `Fenced` (the code since #3170: every write after the claim matches the attempt, `store._held` = pk, `status=RUNNING`, `worker` and the claim's `started_at`, the holder `<<w, inc>>` here, and `_lost` from the reaper also `lease_until < now`; FALSE is the code before it), `SinglePool` (FALSE: several hosts, each with its pool and reaper).
 
 | Config | Workers | Tasks | MaxAttempts | MaxCrashes | Cap | AtomicClaim | AllowStall | Fenced | SinglePool | Kind | Expected | Finding |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| QueueLease | 2 | 2 | 2 | 1 | 2 | TRUE | FALSE | FALSE | TRUE | current code, crashes only | ok | |
-| QueueLeaseBig | 3 | 2 | 2 | 2 | 2 | TRUE | FALSE | FALSE | TRUE | current code, crashes only | ok | |
-| QueueLeaseBroken | 2 | 2 | 2 | 1 | 2 | FALSE | FALSE | FALSE | TRUE | mutation | NoDoubleExecution | |
-| QueueLeaseStall | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | FALSE | TRUE | current code | EndedCountExact | #4 |
-| QueueLeaseStallCap | 2 | 2 | 2 | 1 | 1 | TRUE | TRUE | FALSE | TRUE | current code | CapRespected | #4 |
-| QueueLeaseMultiPool | 2 | 2 | 2 | 1 | 2 | TRUE | FALSE | FALSE | FALSE | current code | NoDoubleExecution | unnumbered lead: multi-pool requeue |
-| QueueLeaseFenced | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | TRUE | TRUE | fixed model | ok | |
-| QueueLeaseFencedBig | 2 | 2 | 2 | 2 | 2 | TRUE | TRUE | TRUE | TRUE | fixed model | ok | |
+| QueueLease | 2 | 2 | 2 | 1 | 2 | TRUE | FALSE | TRUE | TRUE | current code, crashes only | ok | |
+| QueueLeaseBig | 3 | 2 | 2 | 2 | 2 | TRUE | FALSE | TRUE | TRUE | current code, crashes only | ok | |
+| QueueLeaseBroken | 2 | 2 | 2 | 1 | 2 | FALSE | FALSE | TRUE | TRUE | mutation | NoDoubleExecution | |
+| QueueLeaseStall | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | TRUE | TRUE | current code | ok | #4, fixed in #3170 |
+| QueueLeaseUnfenced | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | FALSE | TRUE | mutation (code before #3170) | EndedCountExact | |
+| QueueLeaseStallCap | 2 | 2 | 2 | 1 | 1 | TRUE | TRUE | TRUE | TRUE | current code, limit of the fence | CapRespected | #4 |
+| QueueLeaseMultiPool | 2 | 2 | 2 | 1 | 2 | TRUE | FALSE | TRUE | FALSE | current code | ok | multi-pool requeue, fixed in #3170 |
+| QueueLeaseMultiPoolUnfenced | 2 | 2 | 2 | 1 | 2 | TRUE | FALSE | FALSE | FALSE | mutation (code before #3170) | NoDoubleExecution | |
+| QueueLeaseFenced | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | TRUE | TRUE | current code (also checks `EveryTaskEnds`) | ok | |
+| QueueLeaseFencedBig | 2 | 2 | 2 | 2 | 2 | TRUE | TRUE | TRUE | TRUE | current code | ok | |
 | QueueLeaseFencedDouble | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | TRUE | TRUE | limit of the fix | NoDoubleExecution | #4 |
 
-- #4: a worker that lost its lease still ends the row another worker holds, so the group follow-up fires before a member ran, a member runs twice and the heavy cap is exceeded.
-- Multi-pool requeue: with several hosts, one reaper's `_lost` can requeue a task that another host's `Pool.replace` already requeued and a worker claimed again; `_lost` matches on pk and `status=RUNNING` only.
+QueueLease last confirmed against `fix/race-queue-lease` (#3170) on 002f132c5.
+
+- #4: up to #3170 a worker that lost its lease still ended the row another worker held, so the group follow-up fired before a member ran. The fence fixes the counts; what stays (QueueLeaseStallCap, QueueLeaseFencedDouble) is that a stalled worker keeps running the body until it reaches a checkpoint or finishes, so a member can run twice and the heavy cap can be exceeded meanwhile.
+- Multi-pool requeue: up to #3170, with several hosts, one reaper's `_lost` could requeue a task that another host's `Pool.replace` already requeued and a worker claimed again; `_lost` matched on pk and `status=RUNNING` only.
 - QueueLeaseFencedDouble checks only `NoDoubleExecution` under the fix: fencing guards the writes, but a stalled worker still runs the task body while a second worker runs it again. Task bodies have to tolerate that.
 - QueueLeaseFenced and QueueLeaseFencedBig leave `NoDoubleExecution` out for that reason.
 
