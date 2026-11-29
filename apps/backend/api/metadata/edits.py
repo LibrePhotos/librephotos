@@ -70,6 +70,7 @@ from api.metadata.photo_reader import read_file_values
 from api.metadata.photo_writer import write_photo_metadata_on_commit, write_target
 from api.metadata.rating_claim import (
     claim_rating_write,
+    forget_unwritten_file_ratings,
     rating_edits_of,
     rating_written_unless_claimed,
     release_rating_write,
@@ -569,14 +570,22 @@ def set_rating(photos: QuerySet[Photo], value: int, user: User) -> int:
         return 0
     photo_ids = [photo_id for photo_id, _ in before]
     next_edit = F("rating_edits") + 1
+    writes_back = write_target(user) is not None
     written = (
         {}
-        if write_target(user) is not None
+        if writes_back
         else {"rating_edits_written": rating_written_unless_claimed(next_edit)}
     )
-    count = Photo.objects.filter(id__in=photo_ids).update(
-        rating=value, rating_edits=next_edit, last_modified=timezone.now(), **written
-    )
+    with transaction.atomic():
+        if not writes_back:
+            forget_unwritten_file_ratings(photo_ids)
+        count = Photo.objects.filter(id__in=photo_ids).update(
+            rating=value,
+            rating_edits=next_edit,
+            rating_write_failures=0,
+            last_modified=timezone.now(),
+            **written,
+        )
     _record(
         user,
         RATING,
@@ -995,17 +1004,20 @@ def revert_all(photo: Photo, user: User) -> PhotoMetadata:
     claim = uuid.uuid4()
     holds = claim_rating_write(photo, claim, use_sidecar=False)
     try:
-        return _revert_all(
+        metadata, ended = _revert_all(
             photo, user, claim if holds else None, rating_edits_of(photo)
         )
     finally:
         if holds:
             release_rating_write(photo, claim)
+    if not ended:
+        queue_rating_write(user, [photo.id])
+    return metadata
 
 
 def _revert_all(
     photo: Photo, user: User, claim: uuid.UUID | None, rating_edits: int
-) -> PhotoMetadata:
+) -> tuple[PhotoMetadata, bool]:
     """Restore every user-editable field from the file ("restore from file").
 
     Re-reads the file (and its sidecar, which is where LibrePhotos writes in
@@ -1041,8 +1053,7 @@ def _revert_all(
     photo.timestamp = None
     extract_date_time(photo, commit=False)
     photo.save()
-    if not save_restored_rating(photo, file_rating_of(values), rating_edits, claim):
-        queue_rating_write(user, [photo.id])
+    ended = save_restored_rating(photo, file_rating_of(values), rating_edits, claim)
     photo.refresh_from_db(fields=["rating"])
     metadata.refresh_from_db(fields=["file_rating"])
 
@@ -1066,7 +1077,7 @@ def _revert_all(
     caption_instance.apply_user_caption(description or "")
 
     Photo.objects.filter(id=photo.id).update(last_modified=timezone.now())
-    return metadata
+    return metadata, ended
 
 
 def _takeout_position(photo: Photo) -> tuple[float, float] | None:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Collection
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -117,6 +118,34 @@ def mark_rating_pending(photo: Photo) -> None:
     ).update(rating_edits=F("rating_edits") + 1)
 
 
+def forget_unwritten_file_ratings(photo_ids: Collection[uuid.UUID]) -> None:
+    from api.models.photo import Photo
+
+    unwritten = (
+        Photo.objects.filter(rating_write_free(), id__in=photo_ids)
+        .exclude(rating_edits=F("rating_edits_written"))
+        .values("id")
+    )
+    PhotoMetadata.objects.filter(photo_id__in=unwritten).update(file_rating=None)
+
+
+def end_rating_write_unwritten(photo_ids: Collection[uuid.UUID]) -> None:
+    from api.models.photo import Photo
+
+    pending = (
+        Photo.objects.filter(id__in=photo_ids)
+        .exclude(rating_edits=F("rating_edits_written"))
+        .values_list("id", "rating_edits")
+    )
+    for photo_id, rating_edits in list(pending):
+        with transaction.atomic():
+            ended = Photo.objects.filter(
+                rating_write_free(), id=photo_id, rating_edits=rating_edits
+            ).update(rating_edits_written=rating_edits, rating_write_failures=0)
+            if ended:
+                PhotoMetadata.objects.filter(photo_id=photo_id).update(file_rating=None)
+
+
 def mark_rating_unwritten(photo: Photo) -> None:
     type(photo).objects.filter(pk=photo.pk).update(rating_edits=F("rating_edits") + 1)
 
@@ -146,7 +175,10 @@ def save_restored_rating(
     with transaction.atomic():
         ended = claim is not None and bool(
             rows.filter(rating_writer=claim).update(
-                rating=rating, rating_edits=next_edit, rating_edits_written=next_edit
+                rating=rating,
+                rating_edits=next_edit,
+                rating_edits_written=next_edit,
+                rating_write_failures=0,
             )
         )
         restored = ended or bool(rows.update(rating=rating, rating_edits=next_edit))

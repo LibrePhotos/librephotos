@@ -698,6 +698,30 @@
     },
     {
       "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeLibraryLost.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeLostLiveExpiry.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackRetryCollidesLiveness.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackFencedStaleFileRating.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "An earlier version of the fix (Fix = \"fenced_stale_fr\"): a rating set with write-back off ends a pending write and keeps file_rating, so a write that landed before its worker was killed is taken by the next rescan"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
       "config": "metadata/RatingWriteBackFencedUnmarked.cfg",
       "expect": {
         "status": "invariant",

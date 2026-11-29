@@ -471,13 +471,145 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
 
     def test_jobs_that_find_the_photo_claimed_queue_one_write(self) -> None:
         self.rate(2)
-        self.claim_for_another_job(timezone.now() + timedelta(minutes=3))
+        ends = timezone.now() + timedelta(minutes=3)
+        self.claim_for_another_job(ends)
 
         self.run_job([self.photo.pk])
         self.run_job([self.photo.pk])
 
         [task] = self.queued_rating_writes()
-        self.assertEqual(f"rating:{self.photo.pk}", task.dedupe_key)
+        self.assertEqual(f"rating:{self.photo.pk}:{ends.isoformat()}", task.dedupe_key)
+
+    def test_a_running_retry_that_finds_the_photo_claimed_queues_itself_again(
+        self,
+    ) -> None:
+        self.rate(2)
+        self.queued.clear()
+        self.claim_for_another_job(timezone.now() + timedelta(minutes=3))
+        self.run_job([self.photo.pk])
+        QueuedTask.objects.update(status="running")
+        self.claim_for_another_job(timezone.now() + timedelta(minutes=6))
+
+        self.assertEqual(0, retry_rating_writes([self.photo.pk]))
+
+        self.assertEqual(
+            ["queued", "running"],
+            sorted(task.status for task in self.queued_rating_writes()),
+        )
+
+    def turn_write_back_off(self) -> None:
+        self.user.save_metadata_to_disk = User.SaveMetadata.OFF
+        self.user.save(update_fields=["save_metadata_to_disk"])
+
+    def land_then_die(self, media_file, tags, use_sidecar=True, options=()):
+        self.land(media_file, tags, use_sidecar, options)
+        raise RuntimeError("the worker was killed")
+
+    def test_a_rating_set_with_write_back_off_after_a_lost_write_survives(
+        self,
+    ) -> None:
+        self.rate(2)
+        with patch(
+            "api.metadata.photo_writer.write_metadata", side_effect=self.land_then_die
+        ):
+            self.assertEqual(1, write_photo_ratings(self.queued.pop(0), True))
+        self.turn_write_back_off()
+
+        self.rate(0)
+
+        self.assertIsNone(self.metadata().file_rating)
+        self.assertEqual(2, self.file.values["rating"])
+        self.assertEqual(0, self.scan().rating)
+
+    def test_a_retry_with_write_back_off_after_a_lost_write_keeps_the_rating(
+        self,
+    ) -> None:
+        self.rate(2)
+        with patch(
+            "api.metadata.photo_writer.write_metadata", side_effect=self.land_then_die
+        ):
+            write_photo_ratings(self.queued.pop(0), True)
+        self.turn_write_back_off()
+        self.file.values["rating"] = 5
+
+        self.assertEqual(0, retry_rating_writes([self.photo.pk]))
+
+        photo = Photo.objects.get(pk=self.photo.pk)
+        self.assertEqual(photo.rating_edits, photo.rating_edits_written)
+        self.assertEqual(0, photo.rating_write_failures)
+        self.assertIsNone(self.metadata().file_rating)
+        self.assertEqual(2, self.scan().rating)
+
+    def test_a_job_writes_where_the_owner_writes_when_it_runs(self) -> None:
+        self.rate(2)
+        self.user.save_metadata_to_disk = User.SaveMetadata.MEDIA_FILE
+        self.user.save(update_fields=["save_metadata_to_disk"])
+
+        with patch("api.metadata.photo_writer.write_metadata") as write:
+            self.assertEqual(0, write_photo_ratings(self.queued.pop(0), True))
+
+        self.assertFalse(write.call_args.kwargs["use_sidecar"])
+
+    def test_any_error_of_a_write_counts_as_a_failure(self) -> None:
+        self.rate(2)
+        with patch(
+            "api.metadata.photo_writer.write_metadata",
+            side_effect=OSError("disk full"),
+        ):
+            self.assertEqual(1, write_photo_ratings(self.queued.pop(0), True))
+
+        self.assertEqual(1, Photo.objects.get(pk=self.photo.pk).rating_write_failures)
+
+    def test_a_new_rating_resets_the_failures(self) -> None:
+        self.rate(2)
+        Photo.objects.filter(pk=self.photo.pk).update(rating_write_failures=5)
+
+        self.rate(3)
+
+        self.assertEqual(0, Photo.objects.get(pk=self.photo.pk).rating_write_failures)
+
+    def test_a_restore_resets_the_failures(self) -> None:
+        self.rate(2)
+        self.queued.clear()
+        Photo.objects.filter(pk=self.photo.pk).update(rating_write_failures=5)
+
+        self.restore_from_file()
+
+        self.assertEqual(0, Photo.objects.get(pk=self.photo.pk).rating_write_failures)
+
+    def test_the_sweep_ends_a_failing_write_once_write_back_is_off(self) -> None:
+        from api.metadata.jobs import write_pending_ratings
+        from api.metadata.rating_claim import RATING_WRITE_MAX_FAILURES
+
+        self.rate(2)
+        self.queued.clear()
+        Photo.objects.filter(pk=self.photo.pk).update(
+            rating_write_failures=RATING_WRITE_MAX_FAILURES
+        )
+        self.turn_write_back_off()
+
+        self.assertEqual(1, write_pending_ratings())
+        run_queued()
+
+        self.assertEqual((1, 1), self.counters())
+
+    def test_a_restore_queues_the_write_of_a_racing_edit_after_its_release(
+        self,
+    ) -> None:
+        claimed_when_queued: list[object] = []
+
+        def queue(user, photo_ids) -> None:
+            claimed_when_queued.append(
+                Photo.objects.get(pk=self.photo.pk).rating_writer
+            )
+
+        self.file.during_read = lambda: self.rate(3)
+        with patch("api.metadata.edits.queue_rating_write", side_effect=queue):
+            self.restore_from_file()
+
+        the_edits_own, the_restores = claimed_when_queued
+        self.assertIsNotNone(the_edits_own)
+        self.assertIsNone(the_restores)
 
     def test_a_retry_writes_nothing_once_the_rating_was_written(self) -> None:
         self.rate(2)

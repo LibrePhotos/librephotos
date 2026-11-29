@@ -16,7 +16,7 @@ from collections.abc import Callable, Collection
 from typing import TYPE_CHECKING
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 
 from api.jobs.queue import enqueue_task
 
@@ -111,11 +111,22 @@ def queue_keyword_write(
 
 def write_photo_ratings(photo_ids: list[uuid.UUID], use_sidecar: bool) -> int:
     """Write each photo's current rating to its file or sidecar; return the failures."""
-    return write_photo_fields(photo_ids, "rating", use_sidecar)
+    from api.metadata.photo_writer import FIELD_WRITERS
+
+    return _write_ratings_where_owners_write(photo_ids, FIELD_WRITERS["rating"])
 
 
 def retry_rating_writes(photo_ids: list[uuid.UUID]) -> int:
-    from api.metadata.photo_writer import write_pending_rating, write_target
+    from api.metadata.photo_writer import write_pending_rating
+
+    return _write_ratings_where_owners_write(photo_ids, write_pending_rating)
+
+
+def _write_ratings_where_owners_write(
+    photo_ids: list[uuid.UUID], write: Callable[[Photo, bool], None]
+) -> int:
+    from api.metadata.photo_writer import write_target
+    from api.metadata.rating_claim import end_rating_write_unwritten
     from api.models import Photo
 
     targets: dict[bool | None, list[uuid.UUID]] = {}
@@ -124,25 +135,10 @@ def retry_rating_writes(photo_ids: list[uuid.UUID]) -> int:
     failures = 0
     for use_sidecar, ids in targets.items():
         if use_sidecar is None:
-            _end_pending_rating_writes(ids)
+            end_rating_write_unwritten(ids)
         else:
-            failures += _write_each(ids, "rating", write_pending_rating, use_sidecar)
+            failures += _write_each(ids, "rating", write, use_sidecar)
     return failures
-
-
-def _end_pending_rating_writes(photo_ids: list[uuid.UUID]) -> None:
-    from api.metadata.rating_claim import rating_write_free
-    from api.models import Photo
-
-    pending = (
-        Photo.objects.filter(id__in=photo_ids)
-        .exclude(rating_edits=F("rating_edits_written"))
-        .values_list("id", "rating_edits")
-    )
-    for photo_id, rating_edits in list(pending):
-        Photo.objects.filter(
-            rating_write_free(), id=photo_id, rating_edits=rating_edits
-        ).update(rating_edits_written=rating_edits)
 
 
 PENDING_RATINGS_FUNC = "api.metadata.jobs.write_pending_ratings"
@@ -152,7 +148,11 @@ PENDING_RATINGS_PER_TASK = 500
 
 def write_pending_ratings() -> int:
     from api.jobs.queue import has_open_tasks, open_dedupe_keys
-    from api.metadata.photo_writer import RATING_WRITE_KEY_PREFIX, rating_write_key
+    from api.metadata.photo_writer import (
+        RATING_WRITE_KEY_PREFIX,
+        WRITE_BACK_MODES,
+        rating_write_key_photo,
+    )
     from api.metadata.rating_claim import (
         RATING_WRITE_MAX_FAILURES,
         rating_write_free,
@@ -161,18 +161,21 @@ def write_pending_ratings() -> int:
 
     if has_open_tasks(write_photo_ratings) or has_open_tasks(retry_rating_writes):
         return 0
-    waiting = open_dedupe_keys(RATING_WRITE_KEY_PREFIX)
+    waiting = {
+        rating_write_key_photo(key) for key in open_dedupe_keys(RATING_WRITE_KEY_PREFIX)
+    }
+    retried = Q(rating_write_failures__lt=RATING_WRITE_MAX_FAILURES) | ~Q(
+        owner__save_metadata_to_disk__in=WRITE_BACK_MODES
+    )
     pending = (
         Photo.objects.exclude(rating_edits=F("rating_edits_written"))
-        .filter(
-            rating_write_free(), rating_write_failures__lt=RATING_WRITE_MAX_FAILURES
-        )
+        .filter(retried, rating_write_free())
         .order_by("id")
         .values_list("id", flat=True)
     )
     photo_ids: list[uuid.UUID] = []
     for photo_id in pending.iterator():
-        if rating_write_key(photo_id) in waiting:
+        if str(photo_id) in waiting:
             continue
         photo_ids.append(photo_id)
         if len(photo_ids) == PENDING_RATINGS_PER_RUN:

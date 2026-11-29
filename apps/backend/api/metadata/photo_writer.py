@@ -13,6 +13,7 @@ import logging
 import os
 import uuid
 from collections.abc import Callable, Collection, Sequence
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from django.db import transaction
@@ -673,10 +674,15 @@ def _remember_file_keywords(photo: Photo) -> None:
 
 RATING_WRITE_TRIES = 3
 RATING_WRITE_KEY_PREFIX = "rating:"
+WRITE_BACK_MODES = (User.SaveMetadata.SIDECAR_FILE, User.SaveMetadata.MEDIA_FILE)
 
 
-def rating_write_key(photo_id: uuid.UUID) -> str:
-    return f"{RATING_WRITE_KEY_PREFIX}{photo_id}"
+def rating_write_key(photo_id: uuid.UUID, until: datetime) -> str:
+    return f"{RATING_WRITE_KEY_PREFIX}{photo_id}:{until.isoformat()}"
+
+
+def rating_write_key_photo(key: str) -> str:
+    return key.removeprefix(RATING_WRITE_KEY_PREFIX).split(":", 1)[0]
 
 
 def write_pending_rating(photo: Photo, use_sidecar: bool) -> None:
@@ -692,7 +698,7 @@ def _write_rating(photo: Photo, use_sidecar: bool) -> None:
     try:
         mark_rating_pending(photo)
         _write_rating_until_stable(photo, use_sidecar, claim)
-    except MetadataWriteError:
+    except Exception:
         count_rating_write_failure(photo)
         raise
     finally:
@@ -708,11 +714,12 @@ def _write_rating_after_claim(photo: Photo) -> None:
     from api.jobs.queue import enqueue_task_at
     from api.metadata.jobs import retry_rating_writes
 
+    until = rating_write_claim_ends(photo) or timezone.now()
     enqueue_task_at(
         retry_rating_writes,
         [photo.id],
-        at=rating_write_claim_ends(photo) or timezone.now(),
-        dedupe_key=rating_write_key(photo.id),
+        at=until,
+        dedupe_key=rating_write_key(photo.id, until),
     )
 
 
