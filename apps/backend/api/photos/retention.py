@@ -14,7 +14,7 @@ user's trash, deleted outside the request.
 """
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from constance import config as site_config
 from django.db.models import QuerySet
@@ -60,11 +60,11 @@ def expired_trash(days: int) -> QuerySet[Photo]:
     Every photo in the trash has a ``trashed_at``: ``trash_photos`` sets it,
     and migrations 0173 and 0234 gave one to the rows that had none.
     """
-    return Photo.objects.filter(
-        in_trashcan=True,
-        removed=False,
-        trashed_at__lte=timezone.now() - timedelta(days=days),
-    )
+    return _trashed_before(timezone.now() - timedelta(days=days))
+
+
+def _trashed_before(cutoff: datetime) -> QuerySet[Photo]:
+    return Photo.objects.filter(in_trashcan=True, removed=False, trashed_at__lte=cutoff)
 
 
 def expired_trash_counts(days: int) -> tuple[int, int]:
@@ -88,7 +88,8 @@ def empty_expired_trash() -> int:
     days = trash_retention_days()
     if days == 0:
         return 0
-    removal = remove_photos(expired_trash(days))
+    cutoff = timezone.now() - timedelta(days=days)
+    removal = remove_photos(_trashed_before(cutoff), trashed_before=cutoff)
     logger.info(
         "Trash retention (%s days): deleted %s photos, %s failed.",
         days,

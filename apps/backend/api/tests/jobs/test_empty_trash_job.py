@@ -77,10 +77,10 @@ class EmptyTrashJobTest(TestCase):
         broken = self.trashed[0]
         real_remove = files.remove_photo
 
-        def remove(photo):
+        def remove(photo, *args):
             if photo.pk == broken.pk:
                 raise PermissionError("read-only library")
-            return real_remove(photo)
+            return real_remove(photo, *args)
 
         with (
             mock.patch.object(files, "remove_photo", remove),

@@ -6,6 +6,7 @@ from django.core.management.base import BaseCommand
 from api.directory_watcher.scan_schedule import sync_scan_schedule
 from api.jobs.queue import ensure_schedule
 from api.models.task_queue import TaskSchedule
+from api.photos.files import sweep_staged_deletions
 from api.updates.check import SCHEDULED_CHECK
 
 logger = logging.getLogger(__name__)
@@ -13,11 +14,13 @@ logger = logging.getLogger(__name__)
 
 class Command(BaseCommand):
     help = (
-        "Start the cleanup service, the automatic library scan's schedule and"
-        " the daily update check."
+        "Settle the files a killed permanent delete left renamed aside, then start"
+        " the cleanup service, the automatic library scan's schedule and the daily"
+        " update check."
     )
 
     def handle(self, *args: Any, **kwargs: Any) -> None:
+        sweep_staged_deletions()
         # The trash retention (#2203). Deletes nothing until an admin sets
         # TRASH_RETENTION_DAYS; runs before the removed-photo cleanup.
         ensure_schedule(

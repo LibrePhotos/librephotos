@@ -10,9 +10,11 @@ from __future__ import annotations
 import enum
 import logging
 import os
+import re
 import shutil
 import uuid
 from collections.abc import Callable, Collection, Container, Iterable, Mapping
+from datetime import datetime
 from typing import TYPE_CHECKING, Literal, NamedTuple
 
 from django.db import transaction
@@ -22,7 +24,9 @@ from django.utils import timezone
 from api.metadata.reader import existing_sidecars
 from api.models.file import File, FileCopy
 from api.models.photo_search import PhotoSearch
+from api.models.user import User
 from api.photos import indexed_mtimes
+from api.photos.paths import is_valid_path, library_roots, nextcloud_media_root
 from api.video import transcode_cache
 
 if TYPE_CHECKING:
@@ -34,6 +38,9 @@ logger = logging.getLogger(__name__)
 
 # What a file being deleted with its photo is renamed to first; no scan reads it.
 _DELETING_SUFFIX = ".librephotos-deleting"
+_STAGED_NAME = re.compile(
+    r"^(?P<path>.+)\.[0-9a-f]{32}" + re.escape(_DELETING_SUFFIX) + "$"
+)
 
 
 def missing_files(photo: Photo, among: Container[str] | None = None) -> list[File]:
@@ -121,7 +128,7 @@ def stand_in_for_gone_main_files(photos: QuerySet[Photo]) -> int:
     return sum(stand_in_for_main_file(photo) for photo in flagged.iterator())
 
 
-def remove_photo(photo: Photo) -> bool:
+def remove_photo(photo: Photo, trashed_before: datetime | None = None) -> bool:
     """Delete the photo's unshared files from disk and mark it removed.
 
     Only a photo still in the trash and not removed yet: the row is re-read,
@@ -137,7 +144,7 @@ def remove_photo(photo: Photo) -> bool:
     staged: list[tuple[str, str]] = []
     try:
         with transaction.atomic():
-            if not _mark_removed(photo):
+            if not _mark_removed(photo, trashed_before):
                 return False
             _dissolve_groups(photo)
             staged = _stage_for_deletion(_unlink_files(photo))
@@ -149,12 +156,15 @@ def remove_photo(photo: Photo) -> bool:
     return True
 
 
-def _mark_removed(photo: Photo) -> bool:
+def _mark_removed(photo: Photo, trashed_before: datetime | None = None) -> bool:
     """Trashed to removed, in one conditional UPDATE; False if it was not trashed."""
     from api.models.photo import Photo
 
     now = timezone.now()
-    marked = Photo.objects.filter(pk=photo.pk, in_trashcan=True, removed=False).update(
+    still_trashed = Photo.objects.filter(pk=photo.pk, in_trashcan=True, removed=False)
+    if trashed_before is not None:
+        still_trashed = still_trashed.filter(trashed_at__lte=trashed_before)
+    marked = still_trashed.update(
         removed=True, removed_at=now, main_file=None, last_modified=now
     )
     if marked:
@@ -165,7 +175,7 @@ def _mark_removed(photo: Photo) -> bool:
 def _unlink_files(photo: Photo) -> list[str]:
     """Take the photo's files away; the paths of those only it used."""
     paths: list[str] = []
-    for file in photo.files.all():
+    for file in photo.files.select_for_update(of=("self",)).order_by("pk"):
         shared = (
             file.photo_set.exclude(pk=photo.pk).exists()
             or file.main_photo.exclude(pk=photo.pk).exists()
@@ -221,9 +231,11 @@ def _delete_staged(staged: list[tuple[str, str]], image_hash: str) -> None:
 def _dissolve_groups(photo: Photo) -> None:
     """Drop the photo from its stacks and duplicate groups, and dissolve a
     group left with one photo or none."""
+    from api.models.photo_stack import PhotoStack
+
     groups: list[PhotoStack | Duplicate] = [
-        *photo.stacks.all(),
-        *photo.duplicates.all(),
+        *photo.stacks.select_for_update(of=("self",)).order_by("pk"),
+        *photo.duplicates.select_for_update(of=("self",)).order_by("pk"),
     ]
     photo.stacks.clear()
     photo.duplicates.clear()
@@ -238,6 +250,74 @@ def _dissolve_groups(photo: Photo) -> None:
             )
             group.photos.clear()
             group.delete()
+        elif isinstance(group, PhotoStack) and group.primary_photo_id == photo.pk:
+            group.auto_select_primary()
+
+
+class StagedSweep(NamedTuple):
+    restored: int
+    deleted: int
+    left: int
+
+
+def sweep_staged_deletions() -> StagedSweep:
+    outcomes = [
+        _settle_staged(aside, path)
+        for aside, path in _staged_files(_sweep_roots(User.objects.all()))
+    ]
+    sweep = StagedSweep(
+        outcomes.count("restored"), outcomes.count("deleted"), outcomes.count("left")
+    )
+    if outcomes:
+        logger.info(
+            "Staged deletions: %s files put back, %s deleted, %s left",
+            *sweep,
+        )
+    return sweep
+
+
+def _settle_staged(aside: str, path: str) -> str:
+    try:
+        if not File.objects.filter(path=path).exists():
+            os.remove(aside)
+            return "deleted"
+        if os.path.lexists(path):
+            logger.warning("%s is taken, leaving %s where it is", path, aside)
+            return "left"
+        os.replace(aside, path)
+        return "restored"
+    except OSError:
+        logger.exception("Could not settle the staged deletion %s", aside)
+        return "left"
+
+
+def _sweep_roots(users: Iterable[User]) -> list[str]:
+    roots = [nextcloud_media_root()]
+    for user in users:
+        roots.extend(library_roots(user))
+    return sorted(
+        {
+            root
+            for root in roots
+            if not any(
+                is_valid_path(root, other) and not is_valid_path(other, root)
+                for other in roots
+            )
+        }
+    )
+
+
+def _staged_files(roots: Iterable[str]) -> Iterable[tuple[str, str]]:
+    seen: set[str] = set()
+    for root in roots:
+        for folder, _dirs, names in os.walk(root):
+            for name in names:
+                match = _STAGED_NAME.match(name)
+                aside = os.path.join(folder, name)
+                key = os.path.normcase(os.path.abspath(aside))
+                if match is not None and key not in seen:
+                    seen.add(key)
+                    yield aside, os.path.join(folder, match["path"])
 
 
 class Removal(NamedTuple):
@@ -250,7 +330,9 @@ class Removal(NamedTuple):
 
 
 def remove_photos(
-    photos: Iterable[Photo], progress: Callable[[int], None] | None = None
+    photos: Iterable[Photo],
+    progress: Callable[[int], None] | None = None,
+    trashed_before: datetime | None = None,
 ) -> Removal:
     """``remove_photo`` each photo, logging and skipping one that fails.
 
@@ -264,7 +346,7 @@ def remove_photos(
     skipped: list[Photo] = []
     for done, photo in enumerate(photos, start=1):
         try:
-            if remove_photo(photo):
+            if remove_photo(photo, trashed_before):
                 removed += 1
             else:
                 skipped.append(photo)
