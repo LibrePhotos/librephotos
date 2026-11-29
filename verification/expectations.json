@@ -33,6 +33,23 @@
     },
     {
       "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryCrossPool.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLiveHeadFailed"
+      },
+      "bug": {
+        "finding": 6,
+        "description": "Limit: another host's reaper cannot see that a head whose lease lapsed is alive, so it fails the job while the head still runs"
+      }
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryCrossPoolSafety.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
       "config": "jobs/JobRetryFanOut.cfg",
       "expect": "ok"
     },
@@ -43,7 +60,7 @@
         "status": "invariant",
         "name": "SucceededMeansWorked"
       },
-      "mutation": "No job fail on a lease expiry: the retry of a stalled head gets None and succeeds, so the chained step runs while the stalled attempt still works"
+      "mutation": "No job fail when another host's reaper requeues a head whose lease lapsed: the retry gets None and succeeds, so the chained step runs while the head still works"
     },
     {
       "spec": "jobs/JobRetry.tla",
@@ -61,7 +78,7 @@
         "status": "invariant",
         "name": "NoStuckJob"
       },
-      "mutation": "Reopen without the trace check: a head killed after its fan-out is retried, resets the progress and queues its pieces again, and the items counted already are never counted again"
+      "mutation": "Only task rows count as a trace: a head killed after a piece counted its item and was deleted is retried, resets the progress, and the counted item never counts again"
     },
     {
       "spec": "jobs/JobRetry.tla",
@@ -80,6 +97,15 @@
         "name": "NoTwoAttemptsWork"
       },
       "mutation": "Reopen at every later claim of the head (the first version of #3171): the retry of a stalled head works on the job beside the stalled attempt"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryTraced.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SucceededMeansWorked"
+      },
+      "mutation": "Any trace leaves the job to its pieces (the second version of #3171): a head killed half way through its fan-out is retried, gets None and succeeds, and the job stops at the items it queued"
     },
     {
       "spec": "jobs/QueueLease.tla",

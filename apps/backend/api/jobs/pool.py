@@ -9,6 +9,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from multiprocessing.context import BaseContext
 from multiprocessing.process import BaseProcess
 from pathlib import Path
@@ -18,6 +19,7 @@ from typing import Protocol
 import psutil
 from django import db
 from django.db.models import F
+from django.utils import timezone
 
 from api.jobs import legacy_import, scheduler, store
 from api.jobs.worker import EXIT_IDLE, EXIT_MEMORY, EXIT_PARKED, EXIT_RECYCLE
@@ -103,13 +105,14 @@ class Pool:
         self.limits = self.context.Array("i", [settings.workers, settings.workers])
         self.processes: dict[int, BaseProcess] = {}
         self.started: dict[int, float] = {}
+        self.started_at: dict[int, datetime] = {}
         self.quick_exits: dict[int, int] = {}
         self.restart_at: dict[int, float] = {}
         self.stopping = threading.Event()
         self.host = socket.gethostname()
         self.periodic = [
             Every(5, scheduler.run_due),
-            Every(30, store.requeue_expired),
+            Every(30, self.requeue_expired),
             Every(60, legacy_import.import_waiting_tasks),
             Every(3600, store.delete_old_ended),
         ]
@@ -193,7 +196,16 @@ class Pool:
     def worker_name(self, slot: int, pid: int | None) -> str:
         return f"{self.host}:{slot}:{pid}"
 
+    def requeue_expired(self) -> int:
+        live = {
+            self.worker_name(slot, process.pid): self.started_at[slot]
+            for slot, process in self.processes.items()
+            if slot in self.started_at and process.is_alive()
+        }
+        return store.requeue_expired(live)
+
     def start_worker(self, slot: int) -> None:
+        self.started_at[slot] = timezone.now()
         process = self.process_class(
             target=worker_main,
             args=(slot, self.stop_event, self.limits, self.settings.worker),

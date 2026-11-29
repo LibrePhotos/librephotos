@@ -403,17 +403,10 @@ class LongRunningJob(models.Model):
             )
         super().save(*args, **kwargs)
 
-    def _write_unless_cancelled(self, fields: list[str]) -> bool:
-        """Write ``fields`` unless the row has been cancelled meanwhile.
-
-        A conditional update, so a cancel made from the job list while the
-        job ran is not overwritten by the worker reporting a result (ending
-        the job is ``_end``'s). When it was cancelled, the instance re-reads the
-        row's outcome. Returns whether the row was written.
-        """
+    def _write_while_open(self, fields: list[str]) -> bool:
         written = (
             type(self)
-            .objects.filter(pk=self.pk, cancelled=False)
+            .objects.filter(pk=self.pk, cancelled=False, finished=False)
             .update(**{field: getattr(self, field) for field in fields})
         )
         if not written:
@@ -542,16 +535,12 @@ class LongRunningJob(models.Model):
         if step is not None:
             self.progress_step = step
             update_fields.append("progress_step")
-        self.save(update_fields=update_fields)
+        self._write_while_open(update_fields)
 
     def set_result(self, result: dict[str, Any]) -> bool:
-        """Update the job result/progress data, unless the job was cancelled.
-
-        Returns False when the job had been cancelled; the row is left as is.
-        """
         self.result = result
         self.last_progress_at = timezone.now()
-        return self._write_unless_cancelled(["result", "last_progress_at"])
+        return self._write_while_open(["result", "last_progress_at"])
 
     @classmethod
     def baseline_for(cls, user: User, job_type: int) -> LongRunningJob | None:

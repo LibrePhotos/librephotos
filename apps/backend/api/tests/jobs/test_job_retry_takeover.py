@@ -1,19 +1,27 @@
 import datetime
+import os
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.utils import timezone
 
 from api.directory_watcher.utils import item_key, update_scan_counter
 from api.jobs import store
+from api.jobs.pool import Pool, PoolSettings
 from api.jobs.queue import enqueue_task
-from api.jobs.worker import run_task
+from api.jobs.worker import EXIT_MEMORY, Worker, run_task
+from api.jobs.worker_settings import WorkerSettings
 from api.models import LongRunningJob, QueuedTask
-from api.models.task_queue import CANCELLED, FAILED, QUEUED, WAITING
+from api.models.task_queue import CANCELLED, FAILED, QUEUED, RUNNING, WAITING
 from api.tests.utils import create_test_job, create_test_user
 
 W1 = "hostA:0:100"
 W2 = "hostA:1:101"
 RUNS: list[str] = []
+
+
+class KilledError(Exception):
+    pass
 
 
 def noop() -> None:
@@ -63,6 +71,33 @@ def _run_next(worker: str) -> QueuedTask:
     return task
 
 
+def _run_all(worker: str) -> None:
+    while QueuedTask.objects.filter(status=QUEUED).exists():
+        QueuedTask.objects.update(run_after=timezone.now())
+        _run_next(worker)
+
+
+class Never:
+    def is_set(self) -> bool:
+        return False
+
+
+class ExitedForMemory:
+    pid = os.getpid()
+    exitcode = EXIT_MEMORY
+
+    def join(self, timeout: float | None = None) -> None:
+        return None
+
+
+class LiveProcess:
+    def __init__(self, pid: int) -> None:
+        self.pid = pid
+
+    def is_alive(self) -> bool:
+        return True
+
+
 class RetriedJobHeadTest(TestCase):
     def setUp(self) -> None:
         RUNS.clear()
@@ -100,7 +135,7 @@ class RetriedJobHeadTest(TestCase):
 
     def test_a_retry_after_its_worker_was_killed_takes_over_the_job(self) -> None:
         first = self.first_attempt_starts_the_job(inline_head)
-        store.requeue_worker(W1, "its worker exited with -9")
+        self.assertEqual([first], store.requeue_worker(W1, "its worker exited"))
         _make_claimable(first)
 
         _run_next(W2)
@@ -108,18 +143,51 @@ class RetriedJobHeadTest(TestCase):
         self.assertEqual(["worked", "worked"], RUNS)
         self.assertEqual((True, False, 0, QUEUED), self.state())
 
-    def test_a_retry_after_the_fan_out_leaves_the_job_to_its_pieces(self) -> None:
+    def test_a_head_killed_half_way_through_its_fan_out_fails_the_job(self) -> None:
+        first = self.first_attempt_starts_the_job(fan_out_head)
+        self.job.update_progress(current=0, target=2)
+        enqueue_task(piece, 1, self.job.job_id)
+
+        store.requeue_worker(W1, "its worker exited with -9")
+        _make_claimable(first)
+        _run_all(W2)
+
+        self.assertEqual(["worked", "skipped"], RUNS)
+        self.assertEqual((True, True, 0, CANCELLED), self.state())
+        self.assertIn("before it had queued all", self.job.result["error"])
+
+    def test_items_counted_by_pieces_that_are_gone_are_a_trace(self) -> None:
+        first = self.first_attempt_starts_the_job(fan_out_head)
+        self.job.update_progress(current=0, target=2)
+        enqueue_task(piece, 1, self.job.job_id)
+        _run_next(W2)
+        of_the_job = QueuedTask.objects.filter(job_id=self.job.job_id)
+        self.assertEqual([first.pk], list(of_the_job.values_list("pk", flat=True)))
+
+        store.requeue_worker(W1, "its worker exited with -9")
+
+        self.job.refresh_from_db()
+        self.assertEqual(
+            (True, True, 1),
+            (self.job.finished, self.job.failed, self.job.progress_current),
+        )
+        self.assertIsNone(self.claim_the_job())
+
+    def test_a_head_killed_after_it_returned_leaves_the_job_to_its_pieces(
+        self,
+    ) -> None:
         head = self.queue_head(fan_out_head)
         first = store.claim(W1, ["default"])
         self.assertEqual(head.pk, first.pk)
-        fan_out_head(self.job.job_id)
-        _run_next(W2)
+        with (
+            patch.object(store, "_job_went_through", side_effect=KilledError),
+            self.assertRaises(KilledError),
+        ):
+            run_task(first)
+
         store.requeue_worker(W1, "its worker exited with -9")
         _make_claimable(first)
-
-        self.assertEqual(first.pk, _run_next(W2).pk)
-        while QueuedTask.objects.exists():
-            _run_next(W2)
+        _run_all(W2)
 
         self.assertEqual(["worked", "skipped", "noop"], RUNS)
         self.job.refresh_from_db()
@@ -127,6 +195,31 @@ class RetriedJobHeadTest(TestCase):
             (True, False, 2),
             (self.job.finished, self.job.failed, self.job.progress_current),
         )
+
+    def test_a_lapsed_lease_of_a_live_worker_of_this_pool_is_renewed(self) -> None:
+        first = self.first_attempt_starts_the_job(inline_head)
+        _expire(first)
+        pool = Pool(PoolSettings(workers=1))
+        pool.processes[0] = LiveProcess(100)
+        pool.started_at[0] = first.started_at - datetime.timedelta(seconds=1)
+        pool.host = "hostA"
+
+        self.assertEqual(0, pool.requeue_expired())
+
+        row = QueuedTask.objects.get(pk=first.pk)
+        self.assertEqual((RUNNING, W1), (row.status, row.worker))
+        self.assertGreater(row.lease_until, timezone.now())
+        self.assertEqual((False, False, 0, WAITING), self.state())
+
+    def test_a_newer_process_with_the_holders_name_is_not_the_holder(self) -> None:
+        first = self.first_attempt_starts_the_job(inline_head)
+        _expire(first)
+        live = {W1: first.started_at + datetime.timedelta(seconds=1)}
+
+        self.assertEqual(1, store.requeue_expired(live))
+
+        self.assertEqual(QUEUED, QueuedTask.objects.get(pk=first.pk).status)
+        self.assertTrue(self.state()[1])
 
     def test_a_stalled_attempt_is_not_joined_by_its_retry(self) -> None:
         first = self.first_attempt_starts_the_job(inline_head)
@@ -139,6 +232,27 @@ class RetriedJobHeadTest(TestCase):
         self.assertEqual(["worked", "skipped"], RUNS)
         self.assertEqual((True, True, 0, CANCELLED), self.state())
         self.assertFalse(self.job.complete())
+
+    def test_a_stalled_attempts_later_writes_keep_the_failure(self) -> None:
+        first = self.first_attempt_starts_the_job(inline_head)
+        stalled = LongRunningJob.objects.get(job_id=self.job.job_id)
+        _expire(first)
+        self.assertEqual(1, store.requeue_expired())
+
+        self.assertFalse(stalled.set_result({"moved": 3}))
+        stalled.update_progress(current=3, target=4)
+
+        self.job.refresh_from_db()
+        self.assertEqual(
+            (True, True, 0, 0),
+            (
+                self.job.finished,
+                self.job.failed,
+                self.job.progress_current,
+                self.job.progress_target,
+            ),
+        )
+        self.assertIn("lease expired", self.job.result["error"])
 
     def test_a_stalled_attempt_cannot_start_the_job_after_its_retry_ran(
         self,
@@ -154,16 +268,6 @@ class RetriedJobHeadTest(TestCase):
 
         self.assertEqual(["skipped", "skipped"], RUNS)
         self.assertEqual((True, True, 0, CANCELLED), self.state())
-
-    def test_a_stalled_attempt_after_the_fan_out_keeps_the_job(self) -> None:
-        first = self.first_attempt_starts_the_job(fan_out_head)
-        enqueue_task(piece, 1, self.job.job_id)
-        _expire(first)
-
-        self.assertEqual(1, store.requeue_expired())
-
-        self.job.refresh_from_db()
-        self.assertFalse(self.job.finished)
 
     def test_the_last_attempt_fails_a_job_nothing_else_will_end(self) -> None:
         first = self.first_attempt_starts_the_job(inline_head)
@@ -193,3 +297,28 @@ class RetriedJobHeadTest(TestCase):
         self.assertIsNone(self.claim_the_job())
         self.job.refresh_from_db()
         self.assertTrue(self.job.failed)
+
+
+class MemoryWatchdogTest(TestCase):
+    def test_the_pool_requeues_the_task_once_the_worker_is_gone(self) -> None:
+        store.add(noop)
+        exits: list[int] = []
+        worker = Worker(
+            0,
+            Never(),
+            [4, 4],
+            WorkerSettings(memory_limit_mb=600),
+            exit_process=exits.append,
+        )
+        task = store.claim(worker.name, ["default"])
+        assert task is not None
+
+        with self.assertLogs("api.jobs.worker", "WARNING"):
+            worker._over_hard_limit(900)
+
+        self.assertEqual([EXIT_MEMORY], exits)
+        self.assertEqual(RUNNING, QueuedTask.objects.get(pk=task.pk).status)
+        pool = Pool(PoolSettings(workers=1))
+        pool.processes[0] = ExitedForMemory()
+        pool.replace(0, ExitedForMemory())
+        self.assertEqual(QUEUED, QueuedTask.objects.get(pk=task.pk).status)

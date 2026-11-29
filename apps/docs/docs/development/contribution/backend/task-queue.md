@@ -144,22 +144,43 @@ queued it", without retries (#2945).
 
 **A job task retried after a kill takes over its job.** <Since version="1.8.0" /> The first claim of a
 task with a `job_id` hands it the job's unstarted row (`claimed_by_task`), which makes it the job's head.
-When the head is lost, `_lost` settles the job in the same transaction, but only while the job left no
-trace: no other task with its `job_id` and no counted item (`CountedJobItem`).
+The head holds the job until it returns: `store.succeed` first lets go of it (`claimed_by_task = NULL`,
+its own commit), then ends the head row. When a head that still holds its job is lost, `_lost` settles
+the job in the same transaction:
 
-- Its worker is gone (`requeue_worker`: killed for memory, by the watchdog, by `Pool.shutdown` after 25 s
-  on a deploy): the unfinished row's `started_at` is cleared, so the retry's `LongRunningJob.claim`
-  succeeds and the work starts again from the beginning.
-- Its lease expired (`requeue_expired`): the attempt may still be running, so the job is failed ("its
-  worker went away (lease expired)"). The retry gets `None` and its chained step is cancelled, and the
-  stalled attempt's `complete()` is refused because the job has ended. A new start is accepted at once.
-- The last attempt is lost: the job is failed too, since nothing else would end it.
+- Its worker is gone (`requeue_worker`, from `Pool.replace` after the process exited, also after the
+  memory watchdog's `EXIT_MEMORY`, or from `Pool.shutdown` after its kill) and the job left no trace (no
+  other task with its `job_id`, no counted item, `CountedJobItem`): the row's `started_at` is cleared, so
+  the retry's `LongRunningJob.claim` succeeds and the work starts again from the beginning.
+- It left a trace: the head was killed part way through queuing its pieces (`scan_photos` queues one
+  task per file group, each its own commit) or through counting items itself. Running it again would
+  reset the progress and the items counted already would never count again, and leaving it would stop
+  the job short of its target, so the job is failed ("... before it had queued all of the job's work").
+- Its lease expired on a host that cannot see the holder (`requeue_expired` of another host): the head
+  may still be running, so the job is failed ("its worker went away (lease expired)"). The retry gets
+  `None`, its chained step is cancelled, and the stalled head's `complete()`, `set_result()` and
+  `update_progress()` are refused because the job has ended.
+- It was the last attempt: the job is failed, since nothing else would end it.
 
-A head that already fanned out (pieces queued, or items counted) is left alone, as before: its retry gets
-`None` and the pieces finish the job. Re-running its fan-out would reset the progress and queue the items
-again, and the items counted already would never count again, so the job would stop short of its target.
-Up to 1.7.0 every retry got `None` and returned, its chained step ran, and the job stayed running, refusing
-a new start with `job_already_running`, until the stuck-job cleanup failed it after `STUCK_JOB_HOURS`.
+A head that returned has let go of its job, so a kill between its return and the end of its row leaves
+the job to its pieces. Up to 1.7.0 every retry got `None` and returned, its chained step ran, and the job
+stayed running, refusing a new start with `job_already_running`, until the stuck-job cleanup failed it
+after `STUCK_JOB_HOURS`.
+
+**A lapsed lease of a live worker is renewed.** <Since version="1.8.0" /> After a laptop or VM suspend,
+or a database outage longer than the lease, the supervisor's reaper (every 30 s) often runs before the
+worker's renewal (every minute). `Pool.requeue_expired` passes its own live processes to
+`store.requeue_expired`, which renews the lease of a task held by one of them that started after the
+process did (a new process that got an old worker's name and pid is not its holder), instead of
+requeueing it. Only a holder that is gone, or that runs under another host's supervisor, loses its task.
+
+**Docker stops the workers without the grace period.** The backend image runs `entrypoint.sh` under bash
+as PID 1, which clears its traps before it starts uvicorn, so a `docker stop` never reaches
+`run_workers` as `SIGTERM`, and Docker's default `stop_grace_period` of 10 s is shorter than the
+supervisor's 25 s anyway. `Pool.shutdown` then neither kills nor requeues anything: the workers die with
+the container, and their tasks stay `running` until their leases run out, about 10 minutes after the
+restart. A job head among them is then failed by the expiry rule above, not taken over. A restart
+outside Docker (the standalone build, `run_workers` by hand) goes through `Pool.shutdown`.
 
 ## Processes
 
@@ -292,8 +313,10 @@ one host). Reverse geocoding calls it per provider (Nominatim 1.1 s), and geoloc
 ## Memory
 
 - **Hard limit per worker.** The watchdog thread reads the worker's RSS every 2 s; above
-  `hard_limit` it requeues the task (an attempt counts) and exits at once. The supervisor starts a new
-  worker and records `recycled_for` (shown in the admin).
+  `hard_limit` it exits at once (`EXIT_MEMORY`). <Since version="1.8.0" /> The supervisor requeues its
+  task (an attempt counts) once the process is gone, then starts a new worker and records `recycled_for`
+  (shown in the admin). Up to 1.7.0 the watchdog requeued the task itself while the worker's main thread
+  could still commit.
 - **Soft limit per worker.** Above `soft_limit` (`0.75 × hard_limit`) the next `checkpoint()` raises
   `WorkerStopping`: the task is requeued without an attempt and the worker exits to be replaced. A task
   without checkpoints finishes first. This covers the inside of long tasks, which `max_rss` never did.

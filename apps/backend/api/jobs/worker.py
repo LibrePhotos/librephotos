@@ -341,7 +341,4 @@ class Worker:
             used,
             self.settings.memory_limit_mb,
         )
-        try:
-            store.requeue_worker(self.name, f"its worker used {used} MB")
-        finally:
-            self.exit_process(EXIT_MEMORY)
+        self.exit_process(EXIT_MEMORY)
