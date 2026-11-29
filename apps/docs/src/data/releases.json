@@ -1,6 +1,91 @@
 {
-  "latest": "1.6.0",
+  "latest": "1.7.0",
   "releases": [
+    {
+      "release": "1.7.0",
+      "versions": [
+        "1.7.0"
+      ],
+      "date": "2026-11-29T12:00:00.000Z",
+      "title": "1.7.0: A photo editor with RAW, search that finds what you mean, and LibrePhotos on your desktop",
+      "permalink": "/blog/1-7-0",
+      "summary": "Edit your photos, RAW files too, search that puts the best match first, LibrePhotos Viewer in the Microsoft Store, and a server that needs far less memory. Everyone should update.",
+      "highlights": [
+        {
+          "id": "photo-editor",
+          "audience": "all",
+          "title": "Edit your photos, RAW files too",
+          "body": "Press E in the photo viewer to crop, straighten and adjust light and colour, in a Simple or an Advanced mode. Your original file is never changed, and Revert to original takes an edit back.",
+          "learn_more": "/docs/user-guide/editing-photos",
+          "open_in_app": "/",
+          "shot": "photo-editor"
+        },
+        {
+          "id": "better-search",
+          "audience": "all",
+          "title": "Search that finds what you mean",
+          "body": "Results come best match first, by your words and by what the photo shows. Dates, people and places in your words narrow the results, as in sea in France or Halloween 2022.",
+          "learn_more": "/docs/user-guide/search#how-results-are-ranked",
+          "open_in_app": "/search"
+        },
+        {
+          "id": "desktop-apps",
+          "audience": "all",
+          "title": "LibrePhotos on your PC and Mac",
+          "body": "LibrePhotos Viewer, a fast picture viewer that can back up to your server, is in the Microsoft Store. The server now comes as a Windows installer and as a Mac app.",
+          "learn_more": "/docs/user-guide/desktop"
+        },
+        {
+          "id": "share-and-explore",
+          "audience": "all",
+          "title": "Expiring links, QR codes and camera statistics",
+          "body": "A photo's Share link can expire, and every public link shows a QR code. Statistics has Cameras and a Photos per day heatmap, and the Places map can show a heatmap.",
+          "learn_more": "/docs/user-guide/sharing#qr-codes",
+          "open_in_app": "/statistics"
+        },
+        {
+          "id": "lighter-server",
+          "audience": "admin",
+          "title": "A server that needs far less memory",
+          "body": "The backend needs a quarter to more than half less memory than 1.6.0, and Scan Faces runs on several workers at once. Parallel workers in the Site settings sets how hard it works.",
+          "learn_more": "/docs/installation/environment-variables#limiting-cpu-and-memory-usage",
+          "open_in_app": "/admin"
+        }
+      ],
+      "after_update": [
+        {
+          "id": "search-by-meaning",
+          "audience": "all",
+          "title": "Search by meaning is on",
+          "body": "The update turned semantic search on for everyone. To search by words only, as before: Account menu > Settings, Semantic search max results > Off.",
+          "learn_more": "/docs/user-guide/search#enabling-semantic-search"
+        },
+        {
+          "id": "placeholders-for-older-photos",
+          "audience": "admin",
+          "title": "Placeholders for older photos",
+          "body": "LibrePhotos makes blurred placeholders for the photos you already had and deletes the old small thumbnails, by itself. Follow it on the Finish the upgrade card.",
+          "learn_more": "/docs/installation/upgrading#finish-the-upgrade",
+          "open_in_app": "/admin"
+        },
+        {
+          "id": "check-parallel-workers",
+          "audience": "admin",
+          "title": "Check Parallel workers",
+          "body": "LibrePhotos now picks the number of workers from the machine, often fewer than before. They start for work and stop 30 s after it. Admin area > Site settings > Parallel workers.",
+          "learn_more": "/docs/installation/environment-variables#limiting-cpu-and-memory-usage",
+          "open_in_app": "/admin"
+        },
+        {
+          "id": "move-to-installed-version",
+          "audience": "admin",
+          "title": "Windows app: move to the installed version",
+          "body": "Optional: Move to the installed version in the Admin area gives LibrePhotos a Start menu entry and an Uninstall entry. Your library stays where it is.",
+          "learn_more": "/docs/installation/windows-standalone#moving-to-the-installed-version",
+          "open_in_app": "/admin"
+        }
+      ]
+    },
     {
       "release": "1.6.0",
       "versions": [

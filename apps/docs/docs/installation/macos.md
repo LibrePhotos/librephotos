@@ -12,13 +12,6 @@ built-in updater downloads (`librephotos-macos-arm64.zip`) and `SHA256SUMS-macos
 your download](#checking-your-download).
 :::
 
-:::warning Not notarized yet
-The project has no Apple Developer ID yet, so the app is signed ad hoc, not by a known developer,
-and macOS refuses to open a downloaded copy at first. [Opening it the first time](#first-start)
-shows how to allow it once. As soon as the releases are signed and notarized by Apple, the app
-opens like any other and this note goes away.
-:::
-
 ## What it is
 
 `LibrePhotos Server.app` is the same program as the [Windows app](windows-standalone.md): the API
@@ -49,22 +42,16 @@ write next to the app, which a standard user cannot do in `/Applications`.
 
 ### Opening it the first time {#first-start}
 
-While the releases are not notarized, macOS says it cannot check the app for malicious software.
-
-1. Open the app once and click **Done** in the message.
-2. Open **System Settings > Privacy & Security**, scroll to **Security** and click **Open Anyway**
-   next to the line about **LibrePhotos Server**.
-3. Open the app again and click **Open Anyway**, then enter your password.
-
-macOS remembers this choice. Updates through the [built-in updater](#update-from-the-app) do not ask
-again.
+The app is signed with the project's Apple Developer ID and notarized by Apple, so macOS opens it like
+any other downloaded app: the first time, it asks whether you want to open an app from the internet.
+Click **Open**. Updates through the [built-in updater](#update-from-the-app) do not ask again.
 
 ### With Homebrew {#homebrew}
 
 The repository has a Homebrew cask, `deploy/homebrew/librephotos-server.rb`. It installs the disk
 image into `/Applications`, and `brew uninstall --cask librephotos-server` removes the app, its older
-copy and the login item, while `--zap` also deletes the library. It is published in a tap once the
-releases are notarized; Homebrew does not accept casks for apps that Gatekeeper blocks. The cask
+copy and the login item, while `--zap` also deletes the library. It is not published in a
+tap yet, so install it from the file. The cask
 says `auto_updates true`: the app [updates itself](#update-from-the-app), and `brew upgrade` leaves it
 alone.
 

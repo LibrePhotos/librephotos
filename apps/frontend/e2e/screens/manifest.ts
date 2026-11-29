@@ -43,6 +43,13 @@ async function openFirstPhotoDetails(page: Page) {
   }
 }
 
+async function openPhotoEditor(page: Page) {
+  await openFirstPhoto(page);
+  await page.getByRole("dialog").getByRole("button", { name: "Edit (E)" }).click();
+  await page.getByRole("img", { name: "Edited photo" }).waitFor();
+  await page.getByRole("button", { name: "Fit" }).waitFor();
+}
+
 /** Drags a file over the timeline as if from the desktop, which shows the upload drop overlay. */
 async function dragFileOverTimeline(page: Page) {
   await new TimelinePage(page).photos.first().waitFor();
@@ -127,6 +134,14 @@ export const SHOTS: readonly ShotSpec[] = [
     route: "/",
     prepare: dragFileOverTimeline,
     waitFor: page => page.getByText("Drop photos and videos to upload"),
+  },
+  {
+    id: "photo-editor",
+    alt: "A photo open in the photo editor: the edited preview on the left, the Simple and Advanced modes and Save at the top, and the adjustment sliders in the panel on the right",
+    route: "/",
+    prepare: openPhotoEditor,
+    waitFor: page => page.getByRole("complementary", { name: "Edit controls" }),
+    release: "1.7.0",
   },
   {
     id: "admin-site-settings",

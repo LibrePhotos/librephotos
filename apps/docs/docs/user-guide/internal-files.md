@@ -32,7 +32,7 @@ When you upload an avatar for a user, you can find it in this folder.
 
 ### /square_thumbnails_small
 
-Very small thumbnails and not actually square. Can be static or animated. These are used to show a blurred preview or the pictures while loading the bigger ones.
+<Since version="1.7.0" /> No longer made or shown: the photo grid shows a blurred placeholder computed from the thumbnail while it loads. The **Remove the small thumbnails** task on the [Finish the upgrade](../installation/upgrading.md#finish-the-upgrade) card deletes this folder's files. Up to 1.6.0 these were very small thumbnails, not actually square, static or animated, shown as a blurred preview while the bigger ones loaded.
 
 ### /square_thumbnails
 

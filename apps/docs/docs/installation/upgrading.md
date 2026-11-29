@@ -105,6 +105,8 @@ When a task is done, its row says so for a day, then goes; the card goes with it
 | Read shutter speeds again | Automatic | After updating from 1.3.0 or older with shutter speeds stored wrongly ([details](#refresh-exposure-time)). |
 | Make still pictures of older videos | Automatic | <Since version="1.5.0" /> After updating a server that already had videos: the photo grid shows a still picture of each video and plays it only while you point at it ([Make Video Posters](../user-guide/job-system.md#make-video-posters)). |
 | Move faces tagged on a turned picture | Optional | <Since version="1.5.1" /> After updating a server where a photo has a face without an encoding next to one with: faces imported from tags a quarter turn off the face are moved onto it ([Repair Turned Faces](../user-guide/job-system.md#repair-turned-faces)). |
+| Make placeholders for older photos | Automatic | <Since version="1.7.0" /> After updating a server that already had photos: while a thumbnail loads, the photo grid shows a blurred preview of the photo, which photos added before 1.7.0 get from their thumbnails. Until then their tiles show a plain colour. |
+| Remove the small thumbnails | Automatic | <Since version="1.7.0" /> While the `square_thumbnails_small` folder of 1.6.0 and older is there: nothing shows those thumbnails any more, so this deletes them to free disk space. |
 | Read colour information of older videos | Optional | Videos added before LibrePhotos checked their colours when scanning, while ffprobe is available ([Probe videos](../user-guide/job-system.md#probe-videos)). |
 
 ## Automatic backups with SQLite and on Windows {#sqlite-backups}
