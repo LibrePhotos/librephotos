@@ -10,12 +10,14 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { defined } from "../../util/defined.test-utils";
+import { STORAGE_KEYS } from "../../util/storage";
 import { ContentViewer } from "./ContentViewer";
 import { escapeTargetsDialog } from "./escapeTarget";
 import type { LightboxControlsProps } from "./lightbox.types";
 import { useLightboxCommands, type LightboxCommands } from "./lightboxCommands";
 import type { MediaDisplayProps } from "./MediaDisplay";
 import { createUnsavedDrafts, UnsavedDraftsContext, type UnsavedDrafts } from "./unsavedDrafts";
+import { DEFAULT_WALL_DISPLAY_SETTINGS } from "./wallDisplay";
 
 /** What the stubbed details query answers: a test sets only the fields it is about. */
 type DetailsStub = { data: Partial<Photo> | undefined; isLoading: boolean };
@@ -115,6 +117,7 @@ afterEach(async () => {
   stubs.commands.length = 0;
   stubs.rotate.length = 0;
   stubs.details = { data: undefined, isLoading: false };
+  localStorage.removeItem(STORAGE_KEYS.lightboxWallDisplay);
 });
 
 async function renderViewer(
@@ -216,6 +219,37 @@ describe("ContentViewer backdrop", () => {
 
     expect(overlay.style.getPropertyValue("--overlay-bg")).toBe(OPAQUE_BLACK);
     expect(overlay.style.getPropertyValue("--overlay-filter")).toBe("");
+  });
+});
+
+describe("ContentViewer slideshow QR overlay", () => {
+  const qrCode = () => document.querySelector('svg[role="img"]');
+  const withQrCode = () =>
+    localStorage.setItem(
+      STORAGE_KEYS.lightboxWallDisplay,
+      JSON.stringify({ ...DEFAULT_WALL_DISPLAY_SETTINGS, showQrCode: true })
+    );
+
+  it("stays hidden by default", async () => {
+    await renderViewer({ startSlideshow: true });
+
+    expect(qrCode()).toBeNull();
+  });
+
+  it("shows while the slideshow plays when the wall display setting enables it", async () => {
+    withQrCode();
+
+    await renderViewer({ startSlideshow: true });
+
+    expect(qrCode()).not.toBeNull();
+  });
+
+  it("stays hidden outside the slideshow", async () => {
+    withQrCode();
+
+    await renderViewer();
+
+    expect(qrCode()).toBeNull();
   });
 });
 
