@@ -353,6 +353,12 @@ What a scan does to a value you edited in LibrePhotos:
 | Rotation | Kept. A sidecar's orientation is never read. |
 | Faces | The faces LibrePhotos has stay. A face region in the file that overlaps one of them is not added again. |
 
+<Since version="1.8.0" /> This also holds for an edit you make while a scan is busy with the photo,
+rendering its thumbnails or reading its file: a date, a location (set or removed) and a correction of
+the photo's category (photo, screenshot, document) made then stay. The scan writes only the values it
+read from the file, and decides the location, the date and the category on the photo as it is when
+it writes them. Up to 1.7.0, such an edit was undone by the scan.
+
 `POST /api/photos/{id}/metadata/revert-all/` restores a photo from its file: it reads the file and
 its sidecars again and sets every field (date, location, rating, caption, tags, title, copyright,
 creator) to what they say, or empties it where they say nothing. Nothing is written. In sidecar

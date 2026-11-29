@@ -810,6 +810,7 @@ def apply_device_timestamp_fallback(
     photo.timestamp = device_time.local_time
     # The UTC offset the device stated with it (#2768), kept with the date.
     photo.exif_timestamp_offset = device_time.utc_offset
+    photo.save(update_fields=["timestamp", "exif_timestamp_offset", "last_modified"])
     extract_date_time(photo, commit=True)
     return photo
 
@@ -1088,6 +1089,19 @@ def _set_metadata_read_at(photo: Photo, value: datetime.datetime | None) -> None
     Photo.objects.filter(pk=photo.pk).update(metadata_read_at=value)
 
 
+def _save_screenshot_flag(photo: Photo, is_screenshot: bool) -> None:
+    photo.is_screenshot = is_screenshot
+    written = (
+        Photo.objects.filter(pk=photo.pk)
+        .exclude(category_source=CategorySource.USER)
+        .update(is_screenshot=is_screenshot)
+    )
+    if not written:
+        photo.refresh_from_db(
+            fields=["is_screenshot", "is_document", "category_source"]
+        )
+
+
 def _read_metadata(
     photo: Photo, path: str, job_id: UUID | str, start: datetime.datetime
 ) -> None:
@@ -1102,12 +1116,10 @@ def _read_metadata(
 
     # Categorise the photo (screenshot/document) from the freshly extracted
     # metadata. A manual correction (USER) is never overwritten by a rescan.
-    # The value is persisted by the full ``photo.save()`` inside the
-    # ``extract_date_time`` call immediately below.
     if photo.category_source != CategorySource.USER:
         from api.classification.screenshots import classify
 
-        photo.is_screenshot = classify(photo)
+        _save_screenshot_flag(photo, classify(photo))
 
     extract_date_time(photo, True)
     elapsed = (datetime.datetime.now() - start).total_seconds()

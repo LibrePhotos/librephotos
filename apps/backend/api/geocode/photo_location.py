@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from datetime import datetime
 from typing import TYPE_CHECKING, Literal, TypedDict
 
+from django.db import transaction
 from django.db.models import Count, F, Max, Min, Q, QuerySet
 
 import api.models
@@ -30,6 +31,16 @@ logger = logging.getLogger(__name__)
 
 # The columns geolocate_photo writes.
 GEOCODED_COLUMNS = ["geolocation_json", "geocoded_lat", "geocoded_lon", "last_modified"]
+LOCATION_COLUMNS = [
+    "exif_gps_lat",
+    "exif_gps_lon",
+    "location_source",
+    "geolocation_json",
+    "town",
+    "geocoded_lat",
+    "geocoded_lon",
+    "last_modified",
+]
 
 # How the place lookup for a photo's position went; see ``geocode_status``.
 GeocodeStatus = Literal["found", "no_place", "failed"]
@@ -100,6 +111,20 @@ def apply_file_position(photo: Photo, lat: object, lon: object) -> None:
         forget_place(photo, find_album_places(photo))
     photo.exif_gps_lat, photo.exif_gps_lon = position
     photo.location_source = LocationSource.FILE
+
+
+def save_file_position(photo: Photo, lat: object, lon: object) -> None:
+    with transaction.atomic():
+        stored = (
+            api.models.Photo.objects.select_for_update()
+            .values(*LOCATION_COLUMNS)
+            .get(pk=photo.pk)
+        )
+        for name, value in stored.items():
+            setattr(photo, name, value)
+        apply_file_position(photo, lat, lon)
+        if any(getattr(photo, name) != stored[name] for name in LOCATION_COLUMNS):
+            photo.save(update_fields=LOCATION_COLUMNS)
 
 
 def clear_location(photo: Photo) -> None:

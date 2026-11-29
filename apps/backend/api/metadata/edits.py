@@ -54,7 +54,11 @@ from django.utils.dateparse import parse_datetime
 
 from api.geocode import GEOCODE_VERSION
 from api.geocode.geocode import reverse_geocode
-from api.geocode.photo_location import clear_location, usable_coordinates
+from api.geocode.photo_location import (
+    LOCATION_COLUMNS,
+    clear_location,
+    usable_coordinates,
+)
 from api.metadata.datetime_rules import CaptureTime
 from api.metadata.jobs import (
     queue_field_write,
@@ -108,19 +112,6 @@ TEXT_FIELDS = ("title", "copyright", "creator", "license")
 #: The write of a photo's rights (copyright, creator and license, #425) to its
 #: file: one ``FIELD_WRITERS`` entry for the three.
 RIGHTS = "rights"
-# The Photo columns a location edit writes. Not a whole-row save: a job may
-# have written other columns since the row was loaded (geolocate_photo).
-LOCATION_COLUMNS = [
-    "exif_gps_lat",
-    "exif_gps_lon",
-    "location_source",
-    "geolocation_json",
-    # Photo.town goes with geolocation_json (the bulk_update below skips save).
-    "town",
-    "geocoded_lat",
-    "geocoded_lon",
-    "last_modified",
-]
 
 #: Fields whose MetadataEdit rows the revert endpoint can apply.
 REVERTIBLE_FIELDS = frozenset(
