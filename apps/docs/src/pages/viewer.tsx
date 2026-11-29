@@ -484,7 +484,7 @@ const FAQ: Question[] = [
   },
   {
     q: "What does it cost?",
-    a: "Nothing. It is free, open source software under the MIT license, with no subscription and no ads. LibrePhotos is built by volunteers; sponsoring the project keeps it going.",
+    a: "Nothing. It is free, open source software under the MIT license, with no subscription and no ads. LibrePhotos is independent and funded by the people who use it; sponsoring the project keeps it that way.",
   },
 ];
 
