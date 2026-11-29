@@ -1019,6 +1019,7 @@ def revert_all(photo: Photo, user: User) -> PhotoMetadata:
     photo.timestamp = None
     extract_date_time(photo, commit=False)
     photo.save()
+    Photo.objects.filter(id=photo.id).update(rating_edits_written=F("rating_edits"))
 
     file_text = text_fields_of(values)
     for field in TEXT_FIELDS:

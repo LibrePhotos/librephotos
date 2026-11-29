@@ -11,6 +11,7 @@ the one write path for all of them and records each change as a
 
 from __future__ import annotations
 
+import copy
 import logging
 import math
 import numbers
@@ -615,6 +616,7 @@ class PhotoMetadata(models.Model):
             photo=photo, defaults={"source": cls.Source.EMBEDDED}
         )
         known_keywords = metadata.keywords
+        loaded = metadata.column_values()
         cls._apply_to_photo(photo, values)
         last_file_rating = metadata.file_rating
         took_rating = cls._apply_file_rating(photo, metadata, file_rating_of(values))
@@ -636,7 +638,7 @@ class PhotoMetadata(models.Model):
         )
 
         if commit:
-            metadata.save()
+            metadata.save_changed_columns(loaded)
             # "Import tags from EXIF": the keywords read above also become Tag rows.
             link_tags_from_keywords(
                 photo, keywords_to_import(metadata.keywords, known_keywords)
@@ -691,6 +693,19 @@ class PhotoMetadata(models.Model):
             photo.rating = rating
         metadata.file_rating = rating
         return changed
+
+    def column_values(self) -> dict[str, object]:
+        return {
+            field.name: copy.deepcopy(getattr(self, field.attname))
+            for field in self._meta.concrete_fields
+            if not field.primary_key
+        }
+
+    def save_changed_columns(self, loaded: Mapping[str, object]) -> None:
+        current = self.column_values()
+        changed = [name for name, value in loaded.items() if current[name] != value]
+        if changed:
+            self.save(update_fields=[*changed, "updated_at"])
 
     @staticmethod
     def _save_file_rating(photo: Photo) -> bool:

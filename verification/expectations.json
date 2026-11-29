@@ -673,6 +673,38 @@
     },
     {
       "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeSkipped.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCountersTwoWorkers.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "The first fix, counters without the row lock: on two workers an older job's write lands after a newer one and a rescan takes it"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCountersSkipped.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "The first fix: a skipped write (Nextcloud copy) records the rating as the file's, so a rescan takes the file's older rating"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackPendingTwoWorkers.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "The proposed write-pending mark on two workers: an older job's write lands after the mark was cleared"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
       "config": "metadata/RatingWriteBackNoMark.cfg",
       "expect": {
         "status": "invariant",

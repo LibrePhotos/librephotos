@@ -1,9 +1,12 @@
 from collections.abc import Callable
 from unittest.mock import patch
 
+from api.metadata import edits
 from api.metadata.jobs import write_photo_ratings
+from api.metadata.photo_writer import FIELD_WRITERS
 from api.metadata.tags import Tags
 from api.models import Photo
+from api.models.photo_metadata import PhotoMetadata
 from api.models.user import User
 from api.tests.metadata.test_rescan_merge import FileStandIn, RescanTestCase
 
@@ -106,3 +109,51 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
 
         self.assertEqual(2, self.scan().rating)
         self.assertEqual(0, self.metadata().file_rating)
+
+    def test_a_skipped_write_does_not_pass_for_the_files_rating(self) -> None:
+        self.rate(3)
+        with patch("api.metadata.photo_writer.keeps_edits", return_value=False):
+            self.run_job(self.queued.pop(0))
+
+        self.assertEqual(0, self.metadata().file_rating)
+        self.assertEqual(3, self.scan().rating)
+
+    def test_an_older_job_writing_last_writes_the_current_rating(self) -> None:
+        self.rate(2)
+        self.queued.clear()
+        loaded_by_first_job = Photo.objects.select_related("main_file", "owner").get(
+            pk=self.photo.pk
+        )
+        self.rate(0)
+        self.run_job(self.queued.pop(0))
+
+        with patch("api.metadata.photo_writer.write_metadata", side_effect=self.land):
+            FIELD_WRITERS["rating"](loaded_by_first_job, True)
+
+        self.assertEqual(0, self.file.values["rating"])
+        self.assertEqual(0, self.scan().rating)
+
+    def test_restore_from_file_ends_a_pending_write(self) -> None:
+        self.rate(2)
+        self.queued.clear()
+        self.restore_from_file()
+
+        self.file.values = {"rating": 4}
+
+        self.assertEqual(4, self.scan().rating)
+
+    def test_a_title_set_while_the_scan_applies_the_file_stays(self) -> None:
+        apply_to_metadata = PhotoMetadata._apply_to_metadata
+
+        def title_set_meanwhile(*args, **kwargs):
+            edits.set_text_field(
+                Photo.objects.get(pk=self.photo.pk), "title", "Harbour", self.user
+            )
+            return apply_to_metadata(*args, **kwargs)
+
+        with patch.object(
+            PhotoMetadata, "_apply_to_metadata", side_effect=title_set_meanwhile
+        ):
+            self.scan()
+
+        self.assertEqual("Harbour", self.metadata().title)

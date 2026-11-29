@@ -118,7 +118,7 @@ def write_photo_metadata(
     modified_fields: list[str] | None = None,
     use_sidecar: bool = True,
     metadata_types: list[str] | None = None,
-) -> None:
+) -> bool:
     """Write metadata tags to the photo's file or sidecar.
 
     Raises ``MetadataWriteError`` when ExifTool did not write the tags.
@@ -154,11 +154,13 @@ def write_photo_metadata(
 
         tags_to_write.update(get_face_region_tags(photo, use_sidecar))
 
-    if tags_to_write and keeps_edits(photo):
-        assert photo.main_file is not None
-        indexed = _indexed_files(photo)
-        write_metadata(photo.main_file.path, tags_to_write, use_sidecar=use_sidecar)
-        indexed_mtimes.record_own_write(indexed)
+    if not tags_to_write or not keeps_edits(photo):
+        return False
+    assert photo.main_file is not None
+    indexed = _indexed_files(photo)
+    write_metadata(photo.main_file.path, tags_to_write, use_sidecar=use_sidecar)
+    indexed_mtimes.record_own_write(indexed)
+    return True
 
 
 def date_created_value(photo: Photo) -> str:
@@ -658,18 +660,18 @@ def _remember_file_keywords(photo: Photo) -> None:
 
 
 def _write_rating(photo: Photo, use_sidecar: bool) -> None:
-    write_photo_metadata(photo, modified_fields=["rating"], use_sidecar=use_sidecar)
-    _remember_file_rating(photo)
-
-
-def _remember_file_rating(photo: Photo) -> None:
     with transaction.atomic():
-        landed = (
-            type(photo)
-            .objects.filter(pk=photo.pk, rating_edits=photo.rating_edits)
-            .update(rating_edits_written=photo.rating_edits)
+        photo.refresh_from_db(
+            fields=["rating", "rating_edits"],
+            from_queryset=type(photo).objects.select_for_update(),
         )
-        if landed:
+        written = write_photo_metadata(
+            photo, modified_fields=["rating"], use_sidecar=use_sidecar
+        )
+        type(photo).objects.filter(pk=photo.pk).update(
+            rating_edits_written=photo.rating_edits
+        )
+        if written:
             PhotoMetadata.objects.filter(photo=photo).update(
                 file_rating=photo.rating, updated_at=timezone.now()
             )
