@@ -1,0 +1,8 @@
+.address {
+  font-style: normal;
+  margin-bottom: var(--ifm-paragraph-margin-bottom);
+}
+
+.email {
+  word-break: break-all;
+}
