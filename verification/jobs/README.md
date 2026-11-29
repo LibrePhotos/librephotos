@@ -59,21 +59,24 @@ Promise: a job's head task (e.g. `scan_photos`, `cluster_all_faces`) that the qu
 
 | Action | Backend |
 |---|---|
-| `ClaimTask` | `apps/backend/api/jobs/store.py` `claim` |
+| `ClaimTask` | `apps/backend/api/jobs/store.py` `claim` -> `_hand_job_to` (hands the unstarted job row to the task, `claimed_by_task`; a later claim of the same task clears the unfinished row's `started_at`) |
 | `ClaimJob` | `apps/backend/api/models/long_running_job.py` `LongRunningJob.claim` (UPDATE where `finished=False` and `started_at IS NULL`; None makes the task return) |
 | `Work` | the task's work, then `LongRunningJob.complete` -> `LongRunningJob._end` |
 | `Succeed` | `store.succeed` (`_job_went_through` decides whether `_release_successors` queues or cancels the chained step) |
 | `CrashAndRequeue` | a hard kill, then `apps/backend/api/jobs/pool.py` `Pool.replace` -> `store.requeue_worker` -> `store._lost` |
 | `FailStuck` | `apps/backend/api/jobs/cleanup.py` `fail_stuck_jobs` (unfinished, silent for `STUCK_JOB_HOURS`, named by no open task) |
 
-Constants: `MaxAttempts`, `MaxCrashes`; `ReclaimOnRetry` is the proposed fix (a retry of the same task may take over the job row its earlier attempt started).
+Constants: `MaxAttempts`, `MaxCrashes`; `ReclaimOnRetry` is the code since #3171 (a retry of the same task takes over the job row its earlier attempt started; FALSE is the code before it).
 
 | Config | MaxAttempts | MaxCrashes | ReclaimOnRetry | Kind | Expected | Finding |
 |---|---|---|---|---|---|---|
-| JobRetry | 3 | 2 | FALSE | current code | SucceededMeansWorked | #6 |
-| JobRetryFixed | 3 | 2 | TRUE | fixed model | ok | |
+| JobRetry | 3 | 2 | TRUE | current code | ok | #6, fixed in #3171 |
+| JobRetryNoReclaim | 3 | 2 | FALSE | mutation (code before #3171) | SucceededMeansWorked | |
+| JobRetryFixed | 3 | 2 | TRUE | fixed model (now the same as JobRetry) | ok | |
 
-- #6: after a kill, the retried head task gets None from `LongRunningJob.claim`, "succeeds" without working, the next chain step runs, and the job counts as running for 24 h.
+JobRetry last confirmed against `fix/race-job-retry-takeover` (#3171) on 002f132c5. The model has no pause at a checkpoint (`store.release` without an attempt); the code takes over the job row there too, since it keys on the task, not the attempt.
+
+- #6: up to #3171, after a kill, the retried head task got None from `LongRunningJob.claim`, "succeeded" without working, the next chain step ran, and the job counted as running for 24 h.
 
 ## Scheduler
 

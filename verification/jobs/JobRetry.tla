@@ -11,8 +11,11 @@
 (* fails an unfinished job that no open task names once it is silent for  *)
 (* STUCK_JOB_HOURS.                                                        *)
 (*                                                                         *)
-(* ReclaimOnRetry: the fix -- a retry of the same task may take over the   *)
-(* job row its earlier attempt started.                                    *)
+(* ReclaimOnRetry: the code since #3171 -- store.claim hands the job's    *)
+(* unstarted row to the task (LongRunningJob.claimed_by_task) and, when it *)
+(* claims that same task again, clears the unfinished row's started_at, so *)
+(* the retry's LongRunningJob.claim takes over the job row its earlier     *)
+(* attempt started. FALSE is the code before it.                           *)
 (***************************************************************************)
 EXTENDS Naturals
 
@@ -54,7 +57,9 @@ ClaimTask ==
   /\ task' = "running" /\ attempts' = attempts + 1 /\ wpc' = "claimjob"
   /\ UNCHANGED <<startedBy, jobFinished, jobFailed, workDone, successor, crashes>>
 
-(* LongRunningJob.claim(user, type, job_id): None -> the task returns. *)
+(* LongRunningJob.claim(user, type, job_id): None -> the task returns.   *)
+(* Under ReclaimOnRetry, startedBy < attempts is store._hand_job_to having *)
+(* reopened the row for a later claim of the same task.                    *)
 ClaimJob ==
   /\ wpc = "claimjob"
   /\ IF ~jobFinished /\ (startedBy = 0 \/ (ReclaimOnRetry /\ startedBy < attempts))

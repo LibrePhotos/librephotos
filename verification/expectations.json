@@ -29,14 +29,16 @@
     {
       "spec": "jobs/JobRetry.tla",
       "config": "jobs/JobRetry.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryNoReclaim.cfg",
       "expect": {
         "status": "invariant",
         "name": "SucceededMeansWorked"
       },
-      "bug": {
-        "finding": 6,
-        "description": "Retried head task gets None from LongRunningJob.claim and succeeds without doing the work"
-      }
+      "mutation": "No takeover on retry (the code before #3171): the retried head task gets None from LongRunningJob.claim and succeeds without doing the work"
     },
     {
       "spec": "jobs/JobRetry.tla",
