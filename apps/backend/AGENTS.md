@@ -132,7 +132,7 @@ test makes `--parallel` runs crash with "cannot pickle 'traceback'"; rerun that 
   A job row is written only through its methods (`update_progress`, `complete`, `fail`, `cancel`, `set_result`):
   `LongRunningJob.save()` refuses a full-row save of an existing row, which would undo a cancel made
   while the job ran. A job ends once: `complete`/`fail`/`cancel` only move an unfinished row (return False
-  otherwise, `api/tests/jobs/test_job_terminal_states.py`), `set_result` leaves a cancelled row alone, and
+  otherwise, `api/tests/jobs/test_job_terminal_states.py`), `set_result` leaves an ended row alone, `update_progress` a completed or failed one, and
   the counters in `api/directory_watcher/utils.py` count nothing into an ended job.
   Catch `Exception`, not `BaseException`, unless the handler re-raises (`api/tests/infra/test_base_exception_handlers.py`).
 - Signals: a module with receivers exposes `register()`, listed in `SIGNAL_MODULES` (`api/apps.py`), that

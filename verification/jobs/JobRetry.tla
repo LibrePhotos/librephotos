@@ -1,116 +1,403 @@
 ----------------------------- MODULE JobRetry -----------------------------
 (***************************************************************************)
-(* A job's head task and the step chained after it (queue.enqueue_chain).  *)
+(* A job's head task and the step chained after it (queue.enqueue_chain),  *)
+(* with the attempts the queue runs of the head.                           *)
 (*                                                                         *)
-(* The head task runs e.g. scan_photos / cluster_all_faces: it first calls *)
-(* LongRunningJob.claim (UPDATE WHERE job_id AND finished=False AND        *)
-(* started_at IS NULL), works, then lrj.complete(). The queue retries a    *)
-(* task whose worker was killed (Pool.replace -> store.requeue_worker ->   *)
-(* _lost), up to max_attempts. store.succeed releases the chained step     *)
-(* when _job_went_through. The hourly cleanup (cleanup.fail_stuck_jobs)    *)
-(* fails an unfinished job that no open task names once it is silent for  *)
-(* STUCK_JOB_HOURS.                                                        *)
+(* store.claim hands the job's unstarted row to the head (_hand_job_to,    *)
+(* LongRunningJob.claimed_by_task: held). The head calls                   *)
+(* LongRunningJob.claim (UPDATE where finished=False and started_at IS     *)
+(* NULL; None makes it return), then works inline and completes the job    *)
+(* (FanOut = FALSE: cluster_all_faces, train_faces), or resets the         *)
+(* progress to 0 of 2 and queues one piece per item, one commit each       *)
+(* (FanOut = TRUE: scan_photos, _begin_photo_scan, reapply_date_rules,     *)
+(* write_photos). A piece counts its item once (CountedJobItem,            *)
+(* update_scan_counter) and the count that reaches the target finishes the *)
+(* job. When the head returns, store.succeed first lets go of the job      *)
+(* (_let_go_of_job: claimed_by_task = NULL, its own commit), then ends the *)
+(* head row and releases or cancels the chained step.                      *)
 (*                                                                         *)
-(* ReclaimOnRetry: the fix -- a retry of the same task may take over the   *)
-(* job row its earlier attempt started.                                    *)
+(* An attempt can be killed: the pool requeues the head at once            *)
+(* (Pool.replace / Pool.shutdown -> store.requeue_worker -> _lost with     *)
+(* worker_gone), or the whole host vanishes (a Docker kill) and the lease  *)
+(* runs out. A worker can abandon a head when recording its end raises a   *)
+(* DatabaseError (Worker.run_one): the row stays running, nobody renews    *)
+(* it. Under AllowStall a live attempt misses renewing its lease. The      *)
+(* reaper of its own pool renews a lapsed lease only while the holder's    *)
+(* WorkerProcess row still names the task (Pool.still_runs; VouchByTask =  *)
+(* FALSE is the mutation that only asked whether the process is alive);    *)
+(* with CrossPool the reaper is another host's, which cannot tell, and     *)
+(* requeues the head (_lost, fenced by #3170).                             *)
+(*                                                                         *)
+(* Design: "old" is the code before #3171 (no takeover); "reclaim" its    *)
+(* first version (any later claim of the head reopened the job row);       *)
+(* "traced" its second (a trace of tasks or counted items left the job to  *)
+(* its pieces, no let-go, no liveness check); "fixed" the code:            *)
+(* _settle_job, in _lost's transaction, for a job its head still holds:    *)
+(* worker gone and no trace -> reopen for the retry; otherwise fail it.    *)
+(* TraceCheck = FALSE (only task rows count as a trace) and                *)
+(* FailOnExpiry = FALSE are mutations of "fixed".                          *)
 (***************************************************************************)
-EXTENDS Naturals
+EXTENDS Naturals, FiniteSets
 
-CONSTANTS MaxAttempts, MaxCrashes, ReclaimOnRetry
+CONSTANTS MaxAttempts, MaxCrashes, FanOut, AllowStall, CrossPool, Design,
+          TraceCheck, FailOnExpiry, VouchByTask
 
-VARIABLES task, attempts, wpc, startedBy, jobFinished, jobFailed,
-          workDone, successor, crashes
+Attempts == 1..MaxAttempts
+Items == {1, 2}
+Alive == {"claimjob", "working", "ending", "ended"}
+Fixed == Design = "fixed"
 
-vars == <<task, attempts, wpc, startedBy, jobFinished, jobFailed,
-          workDone, successor, crashes>>
+VARIABLES task, attempts, holder, lease, pc, fan, held, jobStarted, owner,
+          jobFinished, jobFailed, workDone, progress, target, queued, counted,
+          successor, crashes, stalls, staleWrite, liveFailed, abandoned,
+          idleVouched
+
+vars == <<task, attempts, holder, lease, pc, fan, held, jobStarted, owner,
+          jobFinished, jobFailed, workDone, progress, target, queued, counted,
+          successor, crashes, stalls, staleWrite, liveFailed, abandoned,
+          idleVouched>>
 
 TypeOK ==
   /\ task \in {"queued", "running", "gone", "failed"}
-  /\ attempts \in 0..(MaxAttempts + 1)
-  /\ wpc \in {"idle", "claimjob", "working", "ending", "dead"}
-  /\ startedBy \in 0..(MaxAttempts + 1)
+  /\ attempts \in 0..MaxAttempts
+  /\ holder \in 0..MaxAttempts
+  /\ lease \in {"none", "fresh", "expired"}
+  /\ pc \in [Attempts -> {"none", "done", "dead"} \cup Alive]
+  /\ fan \in [Attempts -> 0..2]
+  /\ held \in BOOLEAN
+  /\ jobStarted \in BOOLEAN
+  /\ owner \in 0..MaxAttempts
   /\ jobFinished \in BOOLEAN
   /\ jobFailed \in BOOLEAN
   /\ workDone \in BOOLEAN
+  /\ progress \in 0..2
+  /\ target \in {0, 2}
+  /\ queued \in [Items -> 0..MaxAttempts]
+  /\ counted \in [Items -> BOOLEAN]
   /\ successor \in {"waiting", "queued", "cancelled"}
   /\ crashes \in 0..MaxCrashes
+  /\ stalls \in 0..1
+  /\ staleWrite \in BOOLEAN
+  /\ liveFailed \in BOOLEAN
+  /\ abandoned \in [Attempts -> BOOLEAN]
+  /\ idleVouched \in BOOLEAN
 
 Init ==
   /\ task = "queued"
   /\ attempts = 0
-  /\ wpc = "idle"
-  /\ startedBy = 0
+  /\ holder = 0
+  /\ lease = "none"
+  /\ pc = [a \in Attempts |-> "none"]
+  /\ fan = [a \in Attempts |-> 0]
+  /\ held = FALSE
+  /\ jobStarted = FALSE
+  /\ owner = 0
   /\ jobFinished = FALSE
   /\ jobFailed = FALSE
   /\ workDone = FALSE
+  /\ progress = 0
+  /\ target = 0
+  /\ queued = [i \in Items |-> 0]
+  /\ counted = [i \in Items |-> FALSE]
   /\ successor = "waiting"
   /\ crashes = 0
+  /\ stalls = 0
+  /\ staleWrite = FALSE
+  /\ liveFailed = FALSE
+  /\ abandoned = [a \in Attempts |-> FALSE]
+  /\ idleVouched = FALSE
 
-Unchanged(vs) == UNCHANGED vs
+JobVars == <<jobStarted, owner, jobFinished, jobFailed, workDone, progress,
+             target, queued, counted, staleWrite>>
 
-(* store.claim *)
+(* store.claim -> _hand_job_to; under "reclaim" a later claim reopened a  *)
+(* started, unfinished row.                                               *)
 ClaimTask ==
-  /\ wpc = "idle" /\ task = "queued"
-  /\ task' = "running" /\ attempts' = attempts + 1 /\ wpc' = "claimjob"
-  /\ UNCHANGED <<startedBy, jobFinished, jobFailed, workDone, successor, crashes>>
+  /\ task = "queued"
+  /\ attempts < MaxAttempts
+  /\ LET a == attempts + 1 IN
+     /\ task' = "running"
+     /\ attempts' = a
+     /\ holder' = a
+     /\ lease' = "fresh"
+     /\ pc' = [pc EXCEPT ![a] = "claimjob"]
+  /\ held' = (held \/ (attempts = 0 /\ ~jobStarted /\ ~jobFinished))
+  /\ IF Design = "reclaim" /\ jobStarted /\ ~jobFinished
+     THEN jobStarted' = FALSE
+     ELSE UNCHANGED jobStarted
+  /\ UNCHANGED <<fan, owner, jobFinished, jobFailed, workDone, progress, target,
+                 queued, counted, successor, crashes, stalls, staleWrite,
+                 liveFailed, abandoned, idleVouched>>
 
-(* LongRunningJob.claim(user, type, job_id): None -> the task returns. *)
-ClaimJob ==
-  /\ wpc = "claimjob"
-  /\ IF ~jobFinished /\ (startedBy = 0 \/ (ReclaimOnRetry /\ startedBy < attempts))
-     THEN /\ startedBy' = attempts /\ wpc' = "working"
-     ELSE /\ wpc' = "ending" /\ UNCHANGED startedBy
-  /\ UNCHANGED <<task, attempts, jobFinished, jobFailed, workDone, successor, crashes>>
+(* LongRunningJob.claim *)
+ClaimJob(a) ==
+  /\ pc[a] = "claimjob"
+  /\ IF ~jobFinished /\ ~jobStarted
+     THEN /\ jobStarted' = TRUE
+          /\ owner' = a
+          /\ pc' = [pc EXCEPT ![a] = "working"]
+     ELSE /\ pc' = [pc EXCEPT ![a] = "ending"]
+          /\ UNCHANGED <<jobStarted, owner>>
+  /\ UNCHANGED <<task, attempts, holder, lease, fan, held, jobFinished, jobFailed,
+                 workDone, progress, target, queued, counted, successor, crashes,
+                 stalls, staleWrite, liveFailed, abandoned, idleVouched>>
 
-(* The work, then lrj.complete() (LongRunningJob._end WHERE finished=False). *)
-Work ==
-  /\ wpc = "working"
+(* The inline work, then lrj.complete() (refused once the job ended). *)
+Work(a) ==
+  /\ ~FanOut
+  /\ pc[a] = "working"
+  /\ workDone' = TRUE
   /\ IF ~jobFinished
-     THEN /\ workDone' = TRUE /\ jobFinished' = TRUE
-     ELSE UNCHANGED <<workDone, jobFinished>>
-  /\ wpc' = "ending"
-  /\ UNCHANGED <<task, attempts, startedBy, jobFailed, successor, crashes>>
+     THEN /\ jobFinished' = TRUE
+          /\ staleWrite' = (staleWrite \/ owner /= a)
+     ELSE UNCHANGED <<jobFinished, staleWrite>>
+  /\ pc' = [pc EXCEPT ![a] = "ending"]
+  /\ UNCHANGED <<task, attempts, holder, lease, fan, held, jobStarted, owner,
+                 jobFailed, progress, target, queued, counted, successor,
+                 crashes, stalls, liveFailed, abandoned, idleVouched>>
 
-(* store.succeed: _job_went_through (no row, or not cancelled and not      *)
-(* failed) releases the successor; the row is deleted.                     *)
-Succeed ==
-  /\ wpc = "ending"
-  /\ task' = "gone"
-  /\ successor' = IF successor = "waiting"
-                  THEN IF ~jobFailed THEN "queued" ELSE "cancelled"
-                  ELSE successor
-  /\ wpc' = "idle"
-  /\ UNCHANGED <<attempts, startedBy, jobFinished, jobFailed, workDone, crashes>>
+(* One step of a fan-out: before the first item update_progress(0, 2)     *)
+(* (refused once the job ended), then enqueue_task of the next item, each *)
+(* its own commit.                                                         *)
+Enqueue(a) ==
+  /\ FanOut
+  /\ pc[a] = "working"
+  /\ fan[a] < 2
+  /\ IF fan[a] = 0 /\ ~jobFinished
+     THEN /\ progress' = 0
+          /\ target' = 2
+          /\ staleWrite' = (staleWrite \/ owner /= a)
+     ELSE UNCHANGED <<progress, target, staleWrite>>
+  /\ queued' = [queued EXCEPT ![fan[a] + 1] = @ + 1]
+  /\ fan' = [fan EXCEPT ![a] = @ + 1]
+  /\ workDone' = (workDone \/ fan[a] + 1 = 2)
+  /\ UNCHANGED <<task, attempts, holder, lease, pc, held, jobStarted, owner,
+                 jobFinished, jobFailed, counted, successor, crashes, stalls,
+                 liveFailed, abandoned, idleVouched>>
 
-(* A hard kill while the task runs; the pool requeues it (_lost). *)
-CrashAndRequeue ==
-  /\ wpc \in {"claimjob", "working", "ending"}
+(* The fan-out head returns after queuing its last item. *)
+Return(a) ==
+  /\ FanOut
+  /\ pc[a] = "working"
+  /\ fan[a] = 2
+  /\ pc' = [pc EXCEPT ![a] = "ending"]
+  /\ UNCHANGED <<task, attempts, holder, lease, fan, held, JobVars, successor,
+                 crashes, stalls, liveFailed, abandoned, idleVouched>>
+
+(* A piece: update_scan_counter(job_id, item=...), its row deleted. *)
+Piece(i) ==
+  /\ queued[i] > 0
+  /\ queued' = [queued EXCEPT ![i] = @ - 1]
+  /\ IF ~jobFinished /\ ~counted[i]
+     THEN /\ counted' = [counted EXCEPT ![i] = TRUE]
+          /\ progress' = progress + 1
+          /\ jobFinished' = (progress + 1 >= target)
+     ELSE UNCHANGED <<counted, progress, jobFinished>>
+  /\ UNCHANGED <<task, attempts, holder, lease, pc, fan, held, jobStarted, owner,
+                 jobFailed, workDone, target, successor, crashes, stalls,
+                 staleWrite, liveFailed, abandoned, idleVouched>>
+
+Holds(a) == holder = a /\ task = "running"
+
+(* store.succeed, first commit (fixed only): _let_go_of_job. *)
+LetGo(a) ==
+  /\ Fixed
+  /\ pc[a] = "ending"
+  /\ IF Holds(a) THEN held' = FALSE ELSE UNCHANGED held
+  /\ pc' = [pc EXCEPT ![a] = "ended"]
+  /\ UNCHANGED <<task, attempts, holder, lease, fan, jobStarted, owner,
+                 jobFinished, jobFailed, workDone, progress, target, queued,
+                 counted, successor, crashes, stalls, staleWrite, liveFailed,
+                 abandoned, idleVouched>>
+
+(* store.succeed, fenced: only the attempt that holds the head row ends it; *)
+(* _job_went_through releases or cancels the chained step.                 *)
+Succeed(a) ==
+  /\ pc[a] = IF Fixed THEN "ended" ELSE "ending"
+  /\ IF Holds(a)
+     THEN /\ task' = "gone"
+          /\ holder' = 0
+          /\ lease' = "none"
+          /\ successor' = IF successor = "waiting"
+                          THEN IF jobFailed THEN "cancelled" ELSE "queued"
+                          ELSE successor
+     ELSE UNCHANGED <<task, holder, lease, successor>>
+  /\ pc' = [pc EXCEPT ![a] = "done"]
+  /\ UNCHANGED <<attempts, fan, held, jobStarted, owner, jobFinished, jobFailed,
+                 workDone, progress, target, queued, counted, crashes, stalls,
+                 staleWrite, liveFailed, abandoned, idleVouched>>
+
+Trace ==
+  \/ \E i \in Items : queued[i] > 0
+  \/ (TraceCheck /\ \E i \in Items : counted[i])
+
+(* What _settle_job does: "none", "reopen" or "fail". *)
+Settle(gone, retried) ==
+  IF Fixed
+  THEN IF ~held \/ jobFinished THEN "none"
+       ELSE IF ~Trace /\ gone /\ retried THEN "reopen"
+       ELSE IF ~gone /\ retried /\ ~FailOnExpiry THEN "none"
+       ELSE "fail"
+  ELSE IF Design = "traced"
+  THEN IF jobFinished \/ Trace THEN "none"
+       ELSE IF gone /\ retried THEN "reopen"
+       ELSE "fail"
+  ELSE "none"
+
+(* store._lost and _settle_job, one transaction; who is the lost attempt. *)
+Lost(gone, who) ==
+  /\ holder' = 0
+  /\ lease' = "none"
+  /\ LET retried == attempts < MaxAttempts
+         act == Settle(gone, retried)
+         others == IF gone THEN Attempts \ {who} ELSE Attempts
+     IN /\ task' = IF retried THEN "queued" ELSE "failed"
+        /\ successor' = IF ~retried /\ successor = "waiting"
+                        THEN "cancelled" ELSE successor
+        /\ jobStarted' = IF act = "reopen" THEN FALSE ELSE jobStarted
+        /\ jobFinished' = (jobFinished \/ act = "fail")
+        /\ jobFailed' = (jobFailed \/ act = "fail")
+        /\ liveFailed' = (liveFailed \/
+                          (act = "fail" /\ \E b \in others : pc[b] \in Alive))
+
+(* A hard kill; Pool.replace requeues what the process held. *)
+Crash(a) ==
+  /\ pc[a] \in Alive
   /\ crashes < MaxCrashes
   /\ crashes' = crashes + 1
-  /\ wpc' = "idle"
-  /\ IF attempts >= MaxAttempts
-     THEN /\ task' = "failed"
-          /\ successor' = IF successor = "waiting" THEN "cancelled" ELSE successor
-     ELSE /\ task' = "queued" /\ UNCHANGED successor
-  /\ UNCHANGED <<attempts, startedBy, jobFinished, jobFailed, workDone>>
+  /\ pc' = [pc EXCEPT ![a] = "dead"]
+  /\ IF Holds(a)
+     THEN Lost(TRUE, a)
+     ELSE UNCHANGED <<task, holder, lease, successor, jobStarted, jobFinished,
+                      jobFailed, liveFailed>>
+  /\ UNCHANGED <<attempts, fan, held, owner, workDone, progress, target, queued,
+                 counted, stalls, staleWrite, abandoned, idleVouched>>
 
-(* cleanup.fail_stuck_jobs: unfinished, silent, named by no open task. *)
-FailStuck ==
-  /\ ~jobFinished
+(* The worker could not record the end (Worker.run_one catches a          *)
+(* DatabaseError) and moves on; the head row stays running.                *)
+Abandon(a) ==
+  /\ pc[a] \in {"ending", "ended"}
+  /\ ~\E b \in Attempts : abandoned[b]
+  /\ pc' = [pc EXCEPT ![a] = "done"]
+  /\ abandoned' = [abandoned EXCEPT ![a] = TRUE]
+  /\ UNCHANGED <<task, attempts, holder, lease, fan, held, JobVars, successor,
+                 crashes, stalls, liveFailed, idleVouched>>
+
+(* The host goes away with the attempt (a Docker kill): nobody requeues. *)
+Vanish(a) ==
+  /\ pc[a] \in Alive
+  /\ crashes < MaxCrashes
+  /\ crashes' = crashes + 1
+  /\ pc' = [pc EXCEPT ![a] = "dead"]
+  /\ UNCHANGED <<task, attempts, holder, lease, fan, held, JobVars, successor,
+                 stalls, liveFailed, abandoned, idleVouched>>
+
+(* Nobody renews the lease of a head whose attempt no longer runs. *)
+Expire ==
+  /\ task = "running"
+  /\ lease = "fresh"
+  /\ pc[holder] \notin Alive
+  /\ lease' = "expired"
+  /\ UNCHANGED <<task, attempts, holder, pc, fan, held, JobVars, successor,
+                 crashes, stalls, liveFailed, abandoned, idleVouched>>
+
+(* A live attempt misses renewing for a whole lease (suspend, DB outage). *)
+Stall(a) ==
+  /\ AllowStall
+  /\ stalls < 1
+  /\ pc[a] \in Alive
+  /\ Holds(a)
+  /\ lease = "fresh"
+  /\ stalls' = stalls + 1
+  /\ lease' = "expired"
+  /\ UNCHANGED <<task, attempts, holder, pc, fan, held, JobVars, successor,
+                 crashes, liveFailed, abandoned, idleVouched>>
+
+(* Worker._renew after the stall. *)
+Renew(a) ==
+  /\ pc[a] \in Alive
+  /\ Holds(a)
+  /\ lease = "expired"
+  /\ lease' = "fresh"
+  /\ UNCHANGED <<task, attempts, holder, pc, fan, held, JobVars, successor,
+                 crashes, stalls, liveFailed, abandoned, idleVouched>>
+
+SeesHolderAlive ==
+  /\ Fixed
+  /\ ~CrossPool
+  /\ \/ pc[holder] \in Alive
+     \/ ~VouchByTask /\ abandoned[holder]
+
+(* Pool.requeue_expired of the holder's own pool: renews a live holder. *)
+OwnReaper ==
+  /\ task = "running"
+  /\ lease = "expired"
+  /\ SeesHolderAlive
+  /\ lease' = "fresh"
+  /\ idleVouched' = (idleVouched \/ pc[holder] \notin Alive)
+  /\ UNCHANGED <<task, attempts, holder, pc, fan, held, JobVars, successor,
+                 crashes, stalls, liveFailed, abandoned>>
+
+(* store.requeue_expired for a holder the reaper cannot see alive. *)
+Reaper ==
+  /\ task = "running"
+  /\ lease = "expired"
+  /\ ~SeesHolderAlive
+  /\ Lost(FALSE, holder)
+  /\ UNCHANGED <<attempts, pc, fan, held, owner, workDone, progress, target,
+                 queued, counted, crashes, stalls, staleWrite, abandoned, idleVouched>>
+
+Quiet ==
   /\ task \in {"gone", "failed"}
-  /\ jobFinished' = TRUE /\ jobFailed' = TRUE
-  /\ UNCHANGED <<task, attempts, wpc, startedBy, workDone, successor, crashes>>
+  /\ \A i \in Items : queued[i] = 0
+  /\ \A a \in Attempts : pc[a] \in {"none", "done", "dead"}
 
-Next == ClaimTask \/ ClaimJob \/ Work \/ Succeed \/ CrashAndRequeue \/ FailStuck
+(* cleanup.fail_stuck_jobs, after STUCK_JOB_HOURS. *)
+FailStuck ==
+  /\ Quiet
+  /\ ~jobFinished
+  /\ jobFinished' = TRUE
+  /\ jobFailed' = TRUE
+  /\ UNCHANGED <<task, attempts, holder, lease, pc, fan, held, jobStarted, owner,
+                 workDone, progress, target, queued, counted, successor, crashes,
+                 stalls, staleWrite, liveFailed, abandoned, idleVouched>>
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(ClaimTask) /\ WF_vars(ClaimJob)
-        /\ WF_vars(Work) /\ WF_vars(Succeed) /\ WF_vars(FailStuck)
+Next ==
+  \/ ClaimTask \/ OwnReaper \/ Reaper \/ Expire \/ FailStuck
+  \/ \E a \in Attempts : ClaimJob(a) \/ Work(a) \/ Enqueue(a) \/ Return(a)
+                         \/ LetGo(a) \/ Succeed(a) \/ Crash(a) \/ Vanish(a)
+                         \/ Abandon(a) \/ Stall(a) \/ Renew(a)
+  \/ \E i \in Items : Piece(i)
 
-(* The queue retried the task, so its row is gone only once the work ran   *)
-(* (or the job was failed for a reason the user sees).                     *)
+Spec == Init /\ [][Next]_vars
+        /\ WF_vars(ClaimTask) /\ WF_vars(OwnReaper) /\ WF_vars(Reaper)
+        /\ WF_vars(Expire) /\ WF_vars(FailStuck)
+        /\ \A a \in Attempts : WF_vars(ClaimJob(a)) /\ WF_vars(Work(a))
+                               /\ WF_vars(Enqueue(a)) /\ WF_vars(Return(a))
+                               /\ WF_vars(LetGo(a)) /\ WF_vars(Succeed(a))
+        /\ \A i \in Items : WF_vars(Piece(i))
+
+(* ---- Promises ---- *)
+(* Two attempts never work on the job at once. *)
+NoTwoAttemptsWork == Cardinality({a \in Attempts : pc[a] = "working"}) <= 1
+(* Only the attempt that owns the job writes its outcome or progress. *)
+NoStaleJobWrite == ~staleWrite
+(* The reaper renews a lapsed lease only while its holder runs the task. *)
+NoIdleVouch == ~idleVouched
+(* The queue never fails a job while an attempt of its head still runs. *)
+NoLiveHeadFailed == ~liveFailed
+(* The head row is gone only once the work ran or the job failed. *)
 SucceededMeansWorked == task = "gone" => (workDone \/ jobFailed)
 (* The chained step starts only after the work it waits for. *)
 SuccessorAfterWork == successor = "queued" => workDone
-(* The row ends: jobs do not stay "running" forever. *)
+(* A job completed without failing did its work and reached its target. *)
+CompletedMeansDone ==
+  (jobFinished /\ ~jobFailed) => (workDone /\ (FanOut => progress = target))
+(* Once nothing is left to run, the job has ended without the stuck-job  *)
+(* cleanup.                                                              *)
+NoStuckJob == Quiet => jobFinished
+(* The job row ends. *)
 JobEnds == <>jobFinished
+(* The chained step is eventually queued or cancelled. *)
+ChainEnds == <>(successor /= "waiting")
 =============================================================================

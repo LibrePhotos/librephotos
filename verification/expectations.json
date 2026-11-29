@@ -29,19 +29,92 @@
     {
       "spec": "jobs/JobRetry.tla",
       "config": "jobs/JobRetry.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryCrossPool.cfg",
       "expect": {
         "status": "invariant",
-        "name": "SucceededMeansWorked"
+        "name": "NoLiveHeadFailed"
       },
       "bug": {
         "finding": 6,
-        "description": "Retried head task gets None from LongRunningJob.claim and succeeds without doing the work"
+        "description": "Limit: another host's reaper cannot see that a head whose lease lapsed is alive, so it fails the job while the head still runs"
       }
     },
     {
       "spec": "jobs/JobRetry.tla",
-      "config": "jobs/JobRetryFixed.cfg",
+      "config": "jobs/JobRetryCrossPoolSafety.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryFanOut.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryNoExpiryFail.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SucceededMeansWorked"
+      },
+      "mutation": "No job fail when a head's lease expired (its host vanished): the retry gets None and succeeds, so the chained step runs although the work never ran"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryNoReclaim.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SucceededMeansWorked"
+      },
+      "mutation": "No takeover on retry (the code before #3171): the retried head task gets None from LongRunningJob.claim and succeeds without doing the work"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryNoTraceCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStuckJob"
+      },
+      "mutation": "Only task rows count as a trace: a head killed after a piece counted its item and was deleted is retried, resets the progress, and the counted item never counts again"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryReclaimFanOut.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStuckJob"
+      },
+      "mutation": "Reopen at every later claim of the head (the first version of #3171): a fan-out head retried after its pieces started ends its job at 1 of 2, never finished"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryReclaimStall.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoTwoAttemptsWork"
+      },
+      "mutation": "Reopen at every later claim of the head (the first version of #3171): the retry of a stalled head works on the job beside the stalled attempt"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryTraced.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SucceededMeansWorked"
+      },
+      "mutation": "Any trace leaves the job to its pieces (the second version of #3171): a head killed half way through its fan-out is retried, gets None and succeeds, and the job stops at the items it queued"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryVouchByProcess.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "ChainEnds"
+      },
+      "mutation": "The reaper renews a lapsed lease whenever the holder's process is alive (round 3 of #3171): a worker that abandoned the head after a DatabaseError keeps its row running forever, so the chained step never runs"
     },
     {
       "spec": "jobs/QueueLease.tla",

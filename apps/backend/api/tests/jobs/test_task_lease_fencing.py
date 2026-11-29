@@ -1,4 +1,6 @@
 import datetime
+import os
+import socket
 from collections.abc import Callable
 from unittest.mock import patch
 
@@ -12,7 +14,8 @@ from api.jobs.queue import Task, enqueue_group
 from api.jobs.worker import Worker, checkpoint
 from api.jobs.worker_settings import WorkerSettings
 from api.models import QueuedTask, TaskGroup
-from api.models.task_queue import FAILED, QUEUED, RUNNING, WAITING
+from api.models.task_queue import FAILED, QUEUED, RUNNING, WAITING, WorkerProcess
+from api.tests.utils import create_test_worker_process
 
 W1 = "hostA:0:100"
 W2 = "hostA:1:101"
@@ -121,12 +124,14 @@ class StaleWorkerTest(TestCase):
 
 def _after(
     competing: Callable[[], None],
-) -> Callable[[QueuedTask, str, QuerySet[QueuedTask]], bool]:
+) -> Callable[..., bool]:
     real = store._lost
 
-    def lost(task: QueuedTask, reason: str, rows: QuerySet[QueuedTask]) -> bool:
+    def lost(
+        task: QueuedTask, reason: str, rows: QuerySet[QueuedTask], *, worker_gone: bool
+    ) -> bool:
         competing()
-        return real(task, reason, rows)
+        return real(task, reason, rows, worker_gone=worker_gone)
 
     return lost
 
@@ -199,12 +204,24 @@ class LeaseLostWorkerTest(TestCase):
 
         self.assertTrue(worker.running.lease_lost)
 
-    def test_a_refusal_for_a_task_already_done_marks_nothing(self) -> None:
-        store.add(noop)
+    def test_a_worker_without_a_task_marks_nothing_and_names_no_task(
+        self,
+    ) -> None:
         worker = _worker(0)
-        task = store.claim("someone else", ["default"])
-        worker.running.task = None
+        create_test_worker_process(f"{socket.gethostname()}:0", 1, task_id=42)
 
-        worker._lose(task)
+        worker._renew()
 
         self.assertFalse(worker.running.lease_lost)
+        self.assertIsNone(WorkerProcess.objects.get().task_id)
+
+    def test_a_restarted_worker_does_not_inherit_its_slots_task(self) -> None:
+        create_test_worker_process(
+            f"{socket.gethostname()}:0", 1, task_id=42, active=False
+        )
+
+        with patch.object(worker_module.db.connections, "close_all"):
+            _worker(0)._register()
+
+        row = WorkerProcess.objects.get()
+        self.assertEqual((None, True, os.getpid()), (row.task_id, row.active, row.pid))

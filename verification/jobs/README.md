@@ -55,25 +55,48 @@ QueueLease last confirmed against `fix/race-queue-lease` (#3170) on 002f132c5.
 
 ## JobRetry
 
-Promise: a job's head task (e.g. `scan_photos`, `cluster_all_faces`) that the queue retries after a kill still does the work before its row is gone, the step chained after it (`queue.enqueue_chain`) starts only after that work, and the job row eventually ends.
+Promise: when the queue runs a job's head task (`scan_photos`, `cluster_all_faces`, ...) again after a kill or a lapsed lease, two attempts never work on the job at once, only the attempt that owns the job writes its outcome or progress, the queue never fails a job while its head still runs, the head row is gone only once the work ran or the job failed, the step chained after it (`queue.enqueue_chain`) starts only after that work, a job that completed reached its target, and the job ends without the stuck-job cleanup.
 
 | Action | Backend |
 |---|---|
-| `ClaimTask` | `apps/backend/api/jobs/store.py` `claim` |
+| `ClaimTask` | `apps/backend/api/jobs/store.py` `claim` -> `_hand_job_to` (hands the unstarted job row to the head: `LongRunningJob.claimed_by_task`, `held`) |
 | `ClaimJob` | `apps/backend/api/models/long_running_job.py` `LongRunningJob.claim` (UPDATE where `finished=False` and `started_at IS NULL`; None makes the task return) |
-| `Work` | the task's work, then `LongRunningJob.complete` -> `LongRunningJob._end` |
-| `Succeed` | `store.succeed` (`_job_went_through` decides whether `_release_successors` queues or cancels the chained step) |
-| `CrashAndRequeue` | a hard kill, then `apps/backend/api/jobs/pool.py` `Pool.replace` -> `store.requeue_worker` -> `store._lost` |
-| `FailStuck` | `apps/backend/api/jobs/cleanup.py` `fail_stuck_jobs` (unfinished, silent for `STUCK_JOB_HOURS`, named by no open task) |
+| `Work` | an inline head's work, then `LongRunningJob.complete` (refused once the job ended) |
+| `Enqueue` | one step of a fan-out, each its own commit: `update_progress(current=0, target=N)` before the first item (refused once the job ended, as `set_result` is), then `enqueue_task` of the next item (`scan_jobs.scan_photos` / `_queue_scan_work`, `processing_jobs._queue_per_photo_tasks`, `date_rules_job.reapply_date_rules`, `library_write.write_photos`) |
+| `Return` | the fan-out head returns |
+| `Piece` | `apps/backend/api/directory_watcher/utils.py` `update_scan_counter(job_id, item=...)`: counts once per `CountedJobItem`, finishes the job at its target; the piece's row is then deleted |
+| `LetGo`, `Succeed` | `store.succeed`: first commit `_let_go_of_job` (`claimed_by_task = NULL`), then the fenced end of the head row (#3170) and `_job_went_through` |
+| `Crash`, `Lost(TRUE, a)` | a hard kill, then `apps/backend/api/jobs/pool.py` `Pool.replace` (also after the memory watchdog's `EXIT_MEMORY`) or `Pool.shutdown` (also for a worker that exited during its grace) -> `store.requeue_worker` -> `store._lost(..., worker_gone=True)` -> `_settle_job` |
+| `Vanish`, `Expire` | the host goes away with the attempt (a Docker kill: `Pool.shutdown` never runs) and nobody renews the lease |
+| `Abandon` | `apps/backend/api/jobs/worker.py` `Worker.run_one` catches a `DatabaseError` while recording the end and claims the next task; the head row stays running |
+| `Stall`, `Renew` | a live attempt misses renewing its lease (laptop or VM suspend, a long database outage), and renews later (`Worker._renew`) |
+| `OwnReaper` | `Pool.requeue_expired` -> `store.requeue_expired(Pool.still_runs)`: the holder is one of this pool's live processes and its `WorkerProcess` row (written by `Worker._renew`) still names the task, so the lease is renewed |
+| `Reaper`, `Lost(FALSE, holder)` | `store.requeue_expired` for any other holder (gone, moved on, or another host's) -> `store._lost(..., worker_gone=False)` -> `_settle_job` |
+| `FailStuck` | `apps/backend/api/jobs/cleanup.py` `fail_stuck_jobs` |
 
-Constants: `MaxAttempts`, `MaxCrashes`; `ReclaimOnRetry` is the proposed fix (a retry of the same task may take over the job row its earlier attempt started).
+Constants: `MaxAttempts`, `MaxCrashes`, `FanOut` (the head fans out to two pieces), `AllowStall` (one lapsed lease of a live head), `CrossPool` (the reaper that finds it is another host's), `Design` (`"fixed"` the code; `"old"` the code before #3171; `"reclaim"` the first version of #3171, which reopened the job row at every later claim of the head; `"traced"` the second, which left any job with a trace to its pieces and checked no liveness), and the mutations of `"fixed"`: `TraceCheck = FALSE` (only task rows count as a trace), `FailOnExpiry = FALSE` and `VouchByTask = FALSE` (the reaper renews whenever the holder's process is alive, as round 3 of #3171 did). The invariant `NoIdleVouch` says the reaper renews a lapsed lease only while its holder still runs the task.
 
-| Config | MaxAttempts | MaxCrashes | ReclaimOnRetry | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|
-| JobRetry | 3 | 2 | FALSE | current code | SucceededMeansWorked | #6 |
-| JobRetryFixed | 3 | 2 | TRUE | fixed model | ok | |
+The code (`_settle_job`, in `_lost`'s transaction) acts only on a job its head still holds, that is one whose head has not returned: when the worker is gone and the job left no trace (no other task with its `job_id`, no `CountedJobItem`), the row gets `started_at = NULL` and the retry takes it over; in every other case (a trace: the head was killed part way through its fan-out or its inline counting; a lease expired; the last attempt) the job is failed. A head that returned has let go of its job, so its pieces finish it.
 
-- #6: after a kill, the retried head task gets None from `LongRunningJob.claim`, "succeeds" without working, the next chain step runs, and the job counts as running for 24 h.
+| Config | Design | TraceCheck | FailOnExpiry | FanOut | AllowStall | CrossPool | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|---|
+| JobRetry | fixed | TRUE | TRUE | FALSE | TRUE | FALSE | current code | ok | #6, fixed in #3171 |
+| JobRetryFanOut | fixed | TRUE | TRUE | TRUE | TRUE | FALSE | current code | ok | |
+| JobRetryCrossPool | fixed | TRUE | TRUE | TRUE | TRUE | TRUE | current code, limit | NoLiveHeadFailed | #6 |
+| JobRetryCrossPoolSafety | fixed | TRUE | TRUE | TRUE | TRUE | TRUE | current code, without `NoLiveHeadFailed` | ok | |
+| JobRetryNoReclaim | old | | | FALSE | FALSE | FALSE | mutation (code before #3171) | SucceededMeansWorked | |
+| JobRetryReclaimFanOut | reclaim | | | TRUE | FALSE | FALSE | mutation (first version of #3171) | NoStuckJob | |
+| JobRetryReclaimStall | reclaim | | | FALSE | TRUE | FALSE | mutation (first version of #3171) | NoTwoAttemptsWork | |
+| JobRetryTraced | traced | | | TRUE | FALSE | FALSE | mutation (second version of #3171) | SucceededMeansWorked | |
+| JobRetryNoTraceCheck | fixed | FALSE | TRUE | TRUE | FALSE | FALSE | mutation | NoStuckJob | |
+| JobRetryNoExpiryFail | fixed | TRUE | FALSE | FALSE | TRUE | FALSE | mutation | SucceededMeansWorked | |
+| JobRetryVouchByProcess | fixed (`VouchByTask = FALSE`) | TRUE | TRUE | TRUE | FALSE | FALSE | mutation (round 3 of #3171), checks only `TypeOK` and `ChainEnds` | liveness ChainEnds | |
+
+All run with `MaxAttempts = 3`, `MaxCrashes = 2` (kills and vanished hosts together), at most one lapsed lease and one abandoned head, and check `JobEnds` and `ChainEnds` (the chained step is eventually queued or cancelled) besides the invariants.
+
+JobRetry last confirmed against the head of `fix/race-job-retry-takeover` (#3171), including `Worker._register` clearing `task_id` and `Worker._renew` writing it under the running lock, which `NoIdleVouch` relies on. Not modelled: a stalled head on another host whose job was failed still does its domain work and may queue pieces, which count nothing into the ended job; the cap on the reaper's renewals (`Pool.VOUCH_LIMIT`, three leases without the worker's own heartbeat moving) for a process that is alive but hung. A head killed or abandoned after its fan-out's last commit and before its let-go is treated as cut short: Scan Faces queues its chunks in one `enqueue_group` transaction, so a kill in that window fails a job whose work was all queued.
+
+- #6: up to #3171, after a kill, the retried head task got None from `LongRunningJob.claim`, "succeeded" without working, the next chain step ran, and the job counted as running for 24 h. What stays (JobRetryCrossPool): with several hosts, another host's reaper cannot see that a head whose lease lapsed is alive, so it fails the job; a new start is then accepted while that head still works.
 
 ## Scheduler
 

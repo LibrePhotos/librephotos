@@ -271,6 +271,8 @@ class Worker:
                 "started_at": timezone.now(),
                 "heartbeat_at": timezone.now(),
                 "rss_mb": rss_mb(),
+                "task_id": None,
+                "active": True,
             },
         )
         db.connections.close_all()
@@ -301,20 +303,17 @@ class Worker:
     def _renew(self) -> None:
         with self.running.lock:
             task = self.running.task
-        if task is not None and not store.renew(task.pk, self.name):
-            self._lose(task)
-        WorkerProcess.objects.filter(name=f"{socket.gethostname()}:{self.slot}").update(
-            heartbeat_at=timezone.now(),
-            rss_mb=rss_mb(),
-            pid=os.getpid(),
-            task_id=None if task is None else task.pk,
-            active=self.slot < self.limits[0],
-        )
-
-    def _lose(self, task: QueuedTask) -> None:
-        with self.running.lock:
-            if self.running.task is task:
+            if task is not None and not store.renew(task.pk, self.name):
                 self.running.lease_lost = True
+            WorkerProcess.objects.filter(
+                name=f"{socket.gethostname()}:{self.slot}"
+            ).update(
+                heartbeat_at=timezone.now(),
+                rss_mb=rss_mb(),
+                pid=os.getpid(),
+                task_id=None if task is None else task.pk,
+                active=self.slot < self.limits[0],
+            )
 
     def _watch_memory(self) -> None:
         hard = self.settings.memory_limit_mb
@@ -341,7 +340,4 @@ class Worker:
             used,
             self.settings.memory_limit_mb,
         )
-        try:
-            store.requeue_worker(self.name, f"its worker used {used} MB")
-        finally:
-            self.exit_process(EXIT_MEMORY)
+        self.exit_process(EXIT_MEMORY)

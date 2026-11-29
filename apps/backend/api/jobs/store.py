@@ -13,6 +13,7 @@ from django.db.models import Count, Exists, F, OuterRef, QuerySet
 from django.utils import timezone
 
 from api.jobs import payload
+from api.models.counted_job_item import CountedJobItem
 from api.models.long_running_job import LongRunningJob
 from api.models.task_queue import (
     CANCELLED,
@@ -182,7 +183,57 @@ def claim(
         if not claimed:
             return None
         task.refresh_from_db()
+        if task.job_id:
+            _hand_job_to(task)
         return task
+
+
+def _hand_job_to(task: QueuedTask) -> None:
+    LongRunningJob.objects.filter(
+        job_id=task.job_id,
+        finished=False,
+        claimed_by_task__isnull=True,
+        started_at__isnull=True,
+    ).update(claimed_by_task=task.pk)
+
+
+def _left_no_trace(task: QueuedTask) -> bool:
+    other_tasks = QueuedTask.objects.filter(job_id=task.job_id).exclude(pk=task.pk)
+    counted = CountedJobItem.objects.filter(job_id=task.job_id)
+    return not other_tasks.exists() and not counted.exists()
+
+
+def _job_held_by(task: QueuedTask) -> QuerySet[LongRunningJob]:
+    return LongRunningJob.objects.filter(
+        job_id=task.job_id, finished=False, claimed_by_task=task.pk
+    )
+
+
+def _let_go_of_job(task: QueuedTask) -> None:
+    _job_held_by(task).update(claimed_by_task=None)
+
+
+def _settle_job(
+    task: QueuedTask, reason: str, *, worker_gone: bool, retried: bool
+) -> None:
+    if not task.job_id:
+        return
+    held = _job_held_by(task)
+    if not held.exists():
+        return
+    if not _left_no_trace(task):
+        reason = f"{reason} before it had queued all of the job's work"
+    elif worker_gone and retried:
+        held.update(
+            started_at=None,
+            result=None,
+            progress_current=0,
+            progress_target=0,
+            progress_step=None,
+        )
+        return
+    for job in held.only("pk", "job_id"):
+        job.fail(error=reason)
 
 
 def renew(task_id: int, worker: str) -> bool:
@@ -235,6 +286,11 @@ def _still_holds(task: QueuedTask) -> bool:
 
 
 def succeed(task: QueuedTask) -> None:
+    if task.job_id:
+        with transaction.atomic():
+            if not _still_holds(task):
+                return
+            _let_go_of_job(task)
     with transaction.atomic():
         if not _still_holds(task):
             return
@@ -313,12 +369,15 @@ def release(task: QueuedTask, *, count_attempt: bool) -> None:
     )
 
 
-def _lost(task: QueuedTask, reason: str, rows: QuerySet[QueuedTask]) -> bool:
+def _lost(
+    task: QueuedTask, reason: str, rows: QuerySet[QueuedTask], *, worker_gone: bool
+) -> bool:
     with transaction.atomic():
         if task.attempts >= task.max_attempts:
             error = f"{reason} after {task.attempts} attempts"
             if not _end_rows(rows, task, FAILED, error):
                 return False
+            _settle_job(task, error, worker_gone=worker_gone, retried=False)
             logger.warning(
                 "task %s (%s) failed: %s, %s attempts",
                 task.pk,
@@ -334,20 +393,26 @@ def _lost(task: QueuedTask, reason: str, rows: QuerySet[QueuedTask]) -> bool:
             run_after=timezone.now() + RETRY_DELAY,
             error=reason,
         )
-        if requeued:
-            logger.info("task %s (%s): %s, queued again", task.pk, task.func, reason)
-        return bool(requeued)
+        if not requeued:
+            return False
+        logger.info("task %s (%s): %s, queued again", task.pk, task.func, reason)
+        _settle_job(task, reason, worker_gone=worker_gone, retried=True)
+        return True
 
 
-def requeue_expired() -> int:
+def requeue_expired(still_running: Callable[[QueuedTask], bool] | None = None) -> int:
     expired = list(
         QueuedTask.objects.filter(status=RUNNING, lease_until__lt=timezone.now())
     )
     reason = "its worker went away (lease expired)"
-    return sum(
-        _lost(task, reason, _held(task).filter(lease_until__lt=timezone.now()))
-        for task in expired
-    )
+    requeued = 0
+    for task in expired:
+        lapsed = _held(task).filter(lease_until__lt=timezone.now())
+        if still_running is not None and still_running(task):
+            lapsed.update(lease_until=timezone.now() + LEASE)
+            continue
+        requeued += _lost(task, reason, lapsed, worker_gone=False)
+    return requeued
 
 
 def demand(host: str, caps: Mapping[str, int]) -> int:
@@ -365,9 +430,9 @@ def demand(host: str, caps: Mapping[str, int]) -> int:
 
 def requeue_worker(worker: str, reason: str) -> list[QueuedTask]:
     tasks = list(QueuedTask.objects.filter(status=RUNNING, worker=worker))
-    for task in tasks:
-        _lost(task, reason, _held(task))
-    return tasks
+    return [
+        task for task in tasks if _lost(task, reason, _held(task), worker_gone=True)
+    ]
 
 
 def cancel_job_tasks(job_id: str) -> int:
