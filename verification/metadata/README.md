@@ -56,23 +56,27 @@ Promise: a rescan never takes away the rating the user gave last. Rating edits, 
 | `JobWrite` | `apps/backend/api/metadata/photo_writer.py` `_write_rating` -> `write_photo_metadata`: ExifTool writes `XMP:Rating`, or nothing when `keeps_edits` is false (`KeepsEdits = FALSE`: a Nextcloud local copy); up to 1.7.0 nothing recorded the written value in `PhotoMetadata.file_rating` |
 | `JobRemember` | only with `Fix = "remember"`: `file_rating` := the value written |
 | `JobClearPending` | `Fix = "pending"`: one conditional UPDATE clears the write-pending mark where `rating` = the value written. `Fix = "counters"` (the first fix): `rating_edits_written` := the loaded `rating_edits` where it is still that value, then `file_rating` := the value written, also after a skipped write |
-| `JobRun` | `Fix = "locked"` (the code): `_write_rating` takes the row with `select_for_update()` in `transaction.atomic()`, reads the rating and `rating_edits` again, writes, sets `rating_edits_written` and, only when it wrote, `file_rating`, then commits; a rating edit waits for the commit (the PostgreSQL row lock, the SQLite write lock), so this is one step |
-| `JobLost` | the write never lands: worker hard-killed before or after writing, ExifTool error (logged and swallowed), queue failure, or "Write edits to files" switched off |
+| `JobClaim` | `Fix = "claimed"` (the code): `_write_rating` claims the photo with `UPDATE ... SET rating_writer = <token> WHERE rating_writer IS NULL OR rating_writer_since < now - RATING_WRITE_LEASE` (10 minutes); a job that finds it claimed leaves it to the holder. Then a short read of the rating and `rating_edits`. No transaction is open across the ExifTool write |
+| `JobRecord` | `UPDATE ... SET rating_edits_written = <read> WHERE rating_edits = <read>`, and `file_rating` when it wrote, in one short transaction; when an edit came meanwhile, read again and write again, at most `RATING_WRITE_TRIES` (3, `Tries`) times |
+| `JobRelease` | clear the claim; when a write is still pending (an edit came after the last record, or the tries ran out), queue a new `write_photo_ratings` job for the photo |
+| `LeaseExpire` | the claim of a killed worker is taken over once it is older than the lease |
+| `JobLost` | the write never lands: worker hard-killed before or after writing (with `"claimed"` its claim stays until the lease expires), ExifTool error (logged and swallowed), queue failure, or "Write edits to files" switched off |
 | `ScanRead` | a full rescan: `apps/backend/api/metadata/photo_reader.py` `extract_exif_data` reads `rating_edits` and `rating_edits_written`, then `read_file_values` |
-| `ScanApply` | `apps/backend/api/models/photo_metadata.py` `PhotoMetadata._apply_file_rating`: a file rating that differs from `file_rating` wins, then `file_rating` := the file's rating; with `"counters"` and `"locked"` it is skipped while the counters read differ, and `_save_file_rating` writes it with `UPDATE ... WHERE rating_edits = rating_edits_written = <the value read>` |
+| `ScanApply` | `apps/backend/api/models/photo_metadata.py` `PhotoMetadata._apply_file_rating`: a file rating that differs from `file_rating` wins, then `file_rating` := the file's rating; with `"counters"` and `"claimed"` it is skipped while the counters read differ, and `_save_file_rating` writes it with `UPDATE ... WHERE rating_edits = rating_edits_written = <the value read>` |
 
-Constants: `Ratings`, `MaxEdits`, `CanLose` (writes may be lost), `Workers`, `KeepsEdits`, `Fix`: `"none"` (the code up to 1.7.0), `"remember"` (record the written rating), `"edited"` (a rating edited since the last read wins), `"pending"` (the fix proposed with the finding), `"counters"` (the first fix: the mark is `rating_edits_written` differing from `rating_edits`, cleared without a lock), `"locked"` (the code: the counters, and each write locks the row), `"counters_read_only"` (mutation: the scan checks the mark at its read only).
+Constants: `Ratings`, `MaxEdits`, `CanLose` (writes may be lost), `Workers`, `KeepsEdits`, `Tries`, `Fix`: `"none"` (the code up to 1.7.0), `"remember"` (record the written rating), `"edited"` (a rating edited since the last read wins), `"pending"` (the fix proposed with the finding), `"counters"` (the first fix: the mark is `rating_edits_written` differing from `rating_edits`, cleared without a lock), `"claimed"` (the code: the counters, a per-photo claim, and a rewrite after an edit that came during the write), `"unclaimed"` (mutation: the same without the claim), `"counters_read_only"` (mutation: the scan checks the mark at its read only).
 
-Every config uses `Ratings = {0, 2, 5}` and `MaxEdits = 3`, and checks `NoRevert`. One worker is not enough: an older job can write after a newer one, and both the proposed mark and the first fix fail with two.
+Every config uses `Ratings = {0, 2, 5}`, `MaxEdits = 3` and `Tries = 3`, and checks `NoRevert`. One worker is not enough: an older job can write after a newer one, and the proposed mark, the first fix and the rewrite loop without the claim all fail with two.
 
 | Config | Fix | CanLose | Workers | KeepsEdits | Kind | Expected | Finding |
 |---|---|---|---|---|---|---|---|
-| RatingWriteBackCode | "locked" | FALSE | {1, 2} | TRUE | current code | ok | #13 fixed |
-| RatingWriteBackCodeLost | "locked" | TRUE | {1, 2} | TRUE | current code, lost writes | ok | #13 fixed |
-| RatingWriteBackCodeSkipped | "locked" | TRUE | {1, 2} | FALSE | current code, skipped writes | ok | |
+| RatingWriteBackCode | "claimed" | FALSE | {1, 2} | TRUE | current code | ok | #13 fixed |
+| RatingWriteBackCodeLost | "claimed" | TRUE | {1, 2} | TRUE | current code, lost writes | ok | #13 fixed |
+| RatingWriteBackCodeSkipped | "claimed" | TRUE | {1, 2} | FALSE | current code, skipped writes | ok | |
 | RatingWriteBackCountersTwoWorkers | "counters" | FALSE | {1, 2} | TRUE | mutation (first fix) | NoRevert | |
 | RatingWriteBackCountersSkipped | "counters" | FALSE | {1} | FALSE | mutation (first fix) | NoRevert | |
 | RatingWriteBackPendingTwoWorkers | "pending" | FALSE | {1, 2} | TRUE | mutation | NoRevert | |
+| RatingWriteBackUnclaimedTwoWorkers | "unclaimed" | FALSE | {1, 2} | TRUE | mutation | NoRevert | |
 | RatingWriteBackNoMark | "none" | TRUE | {1} | TRUE | mutation (up to 1.7.0) | NoRevert | |
 | RatingWriteBackReadOnlyCheck | "counters_read_only" | TRUE | {1} | TRUE | mutation | NoRevert | |
 | RatingWriteBackRemember | "remember" | FALSE | {1} | TRUE | rejected fix | NoRevert | |

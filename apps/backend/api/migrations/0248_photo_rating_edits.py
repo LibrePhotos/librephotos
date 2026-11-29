@@ -20,4 +20,14 @@ class Migration(migrations.Migration):
             name='rating_edits_written',
             field=models.PositiveIntegerField(db_default=0, default=0),
         ),
+        migrations.AddField(
+            model_name='photo',
+            name='rating_writer',
+            field=models.UUIDField(blank=True, null=True),
+        ),
+        migrations.AddField(
+            model_name='photo',
+            name='rating_writer_since',
+            field=models.DateTimeField(blank=True, null=True),
+        ),
     ]

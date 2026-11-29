@@ -705,6 +705,15 @@
     },
     {
       "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackUnclaimedTwoWorkers.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "The rewrite loop without the per-photo claim: on two workers an older job's file write lands between a newer job's record and its own rewrite"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
       "config": "metadata/RatingWriteBackNoMark.cfg",
       "expect": {
         "status": "invariant",

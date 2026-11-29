@@ -11,10 +11,13 @@ from __future__ import annotations
 
 import logging
 import os
+import uuid
 from collections.abc import Callable, Collection, Sequence
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from django.db import transaction
+from django.db.models import F, Q
 from django.utils import timezone
 
 from api.metadata.orientation import compose_orientation
@@ -659,22 +662,75 @@ def _remember_file_keywords(photo: Photo) -> None:
     )
 
 
+RATING_WRITE_LEASE = timedelta(minutes=10)
+RATING_WRITE_TRIES = 3
+
+
 def _write_rating(photo: Photo, use_sidecar: bool) -> None:
-    with transaction.atomic():
-        photo.refresh_from_db(
-            fields=["rating", "rating_edits"],
-            from_queryset=type(photo).objects.select_for_update(),
-        )
+    claim = uuid.uuid4()
+    if not _claim_rating_write(photo, claim):
+        return
+    try:
+        stable = _write_rating_until_stable(photo, use_sidecar)
+    finally:
+        _release_rating_write(photo, claim)
+    if not stable or _rating_write_pending(photo):
+        from api.jobs.queue import enqueue_task
+        from api.metadata.jobs import write_photo_ratings
+
+        enqueue_task(write_photo_ratings, [photo.id], use_sidecar)
+
+
+def _claim_rating_write(photo: Photo, claim: uuid.UUID) -> bool:
+    now = timezone.now()
+    free = Q(rating_writer__isnull=True) | Q(
+        rating_writer_since__lt=now - RATING_WRITE_LEASE
+    )
+    return bool(
+        type(photo)
+        .objects.filter(free, pk=photo.pk)
+        .update(rating_writer=claim, rating_writer_since=now)
+    )
+
+
+def _release_rating_write(photo: Photo, claim: uuid.UUID) -> None:
+    type(photo).objects.filter(pk=photo.pk, rating_writer=claim).update(
+        rating_writer=None, rating_writer_since=None
+    )
+
+
+def _rating_write_pending(photo: Photo) -> bool:
+    return (
+        type(photo)
+        .objects.filter(pk=photo.pk)
+        .exclude(rating_edits=F("rating_edits_written"))
+        .exists()
+    )
+
+
+def _write_rating_until_stable(photo: Photo, use_sidecar: bool) -> bool:
+    for _ in range(RATING_WRITE_TRIES):
+        photo.refresh_from_db(fields=["rating", "rating_edits"])
         written = write_photo_metadata(
             photo, modified_fields=["rating"], use_sidecar=use_sidecar
         )
-        type(photo).objects.filter(pk=photo.pk).update(
-            rating_edits_written=photo.rating_edits
+        if _record_rating_write(photo, written):
+            return True
+    return False
+
+
+def _record_rating_write(photo: Photo, written: bool) -> bool:
+    with transaction.atomic():
+        recorded = (
+            type(photo)
+            .objects.filter(pk=photo.pk, rating_edits=photo.rating_edits)
+            .update(rating_edits_written=photo.rating_edits)
         )
-        if written:
+        if recorded and written:
             PhotoMetadata.objects.filter(photo=photo).update(
                 file_rating=photo.rating, updated_at=timezone.now()
             )
+    return bool(recorded)
 
 
 def _write_capture_time(photo: Photo, use_sidecar: bool) -> None:
