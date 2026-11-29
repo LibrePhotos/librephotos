@@ -162,17 +162,26 @@ the job in the same transaction:
   `update_progress()` are refused because the job has ended.
 - It was the last attempt: the job is failed, since nothing else would end it.
 
+A takeover starts the job over: the reopen also clears its `result` and its progress counters, so the
+first attempt's counts do not carry into the second.
+
 A head that returned has let go of its job, so a kill between its return and the end of its row leaves
-the job to its pieces. Up to 1.7.0 every retry got `None` and returned, its chained step ran, and the job
+the job to its pieces. A kill after its last commit and before it returns counts as cut short: Scan
+Faces queues all its chunks in one `enqueue_group` transaction, so a kill in that short window fails a
+job whose work was all queued. Up to 1.7.0 every retry got `None` and returned, its chained step ran, and the job
 stayed running, refusing a new start with `job_already_running`, until the stuck-job cleanup failed it
 after `STUCK_JOB_HOURS`.
 
-**A lapsed lease of a live worker is renewed.** <Since version="1.8.0" /> After a laptop or VM suspend,
-or a database outage longer than the lease, the supervisor's reaper (every 30 s) often runs before the
-worker's renewal (every minute). `Pool.requeue_expired` passes its own live processes to
-`store.requeue_expired`, which renews the lease of a task held by one of them that started after the
-process did (a new process that got an old worker's name and pid is not its holder), instead of
-requeueing it. Only a holder that is gone, or that runs under another host's supervisor, loses its task.
+**A lapsed lease of a worker that still runs its task is renewed.** <Since version="1.8.0" /> After a
+laptop or VM suspend, or a database outage longer than the lease, the supervisor's reaper (every 30 s)
+often runs before the worker's renewal (every minute). `Pool.requeue_expired` hands `store.requeue_expired`
+a check (`Pool.still_runs`) that renews the lease instead of requeueing the task when the holder is one of
+the pool's live processes and that process's `WorkerProcess` row, which the worker's own renewal writes
+every minute, still names the task. A worker that moved on (it could not record the end of a task, logged
+the `DatabaseError` and claimed the next one) or a new process that got an old one's name no longer names
+it. The reaper vouches for a task for at most `VOUCH_LIMIT` (three leases) without the worker's own
+heartbeat moving, so a process that hangs with the interpreter lock held still loses its task. Only a
+holder that is gone, moved on, hung, or runs under another host's supervisor loses its task.
 
 **Docker stops the workers without the grace period.** The backend image runs `entrypoint.sh` under bash
 as PID 1, which clears its traps before it starts uvicorn, so a `docker stop` never reaches
@@ -244,7 +253,8 @@ manage.py run_workers  (supervisor: one per host or container)
 - **Stop.** POSIX: `SIGTERM`/`SIGINT`. Windows has no `SIGTERM`, so the standalone launcher starts the
   supervisor with `--stop-file <BASE_DATA>/workers-<pid>.stop` and creates that file to stop it; the
   supervisor looks for it every half second. The supervisor sets a shared stop event, workers finish their task, and after 25 s the rest are
-  killed and their tasks requeued. Processes are always stopped by PID tree, never by a command-line
+  killed and their tasks requeued. <Since version="1.8.0" /> A worker that exited during those 25 s
+  (over its memory limit, a crash) has its task requeued as well. Processes are always stopped by PID tree, never by a command-line
   filter.
 - **Graceful in the task.** `api.jobs.worker_runtime.checkpoint()` raises `WorkerStopping` (a
   `BaseException`, so a task's `except Exception` does not swallow it) when the worker must stop or

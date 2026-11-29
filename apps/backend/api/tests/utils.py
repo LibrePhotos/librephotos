@@ -44,6 +44,7 @@ from api.models.photo_metadata import MetadataEdit
 from api.models.photo_ocr import PhotoOcr
 from api.models.photo_stack import PhotoStack
 from api.models.tag import Tag
+from api.models.task_queue import WorkerProcess
 from api.models.thumbnail import Thumbnail
 from api.models.upgrade_task_state import UpgradeTaskState
 from api.models.upload_followup_state import UploadFollowupState
@@ -362,6 +363,13 @@ def create_test_job(
     kwargs.setdefault("queued_at", timezone.now())
     return LongRunningJob.objects.create(
         started_by=started_by, job_type=job_type, **kwargs
+    )
+
+
+def create_test_worker_process(name: str, pid: int, **kwargs: Any) -> WorkerProcess:
+    host, slot = name.rsplit(":", 1)
+    return WorkerProcess.objects.create(
+        name=name, host=host, slot=int(slot), pid=pid, **kwargs
     )
 
 

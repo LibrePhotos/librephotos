@@ -60,7 +60,7 @@
         "status": "invariant",
         "name": "SucceededMeansWorked"
       },
-      "mutation": "No job fail when another host's reaper requeues a head whose lease lapsed: the retry gets None and succeeds, so the chained step runs while the head still works"
+      "mutation": "No job fail when a head's lease expired (its host vanished): the retry gets None and succeeds, so the chained step runs although the work never ran"
     },
     {
       "spec": "jobs/JobRetry.tla",
@@ -106,6 +106,15 @@
         "name": "SucceededMeansWorked"
       },
       "mutation": "Any trace leaves the job to its pieces (the second version of #3171): a head killed half way through its fan-out is retried, gets None and succeeds, and the job stops at the items it queued"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryVouchByProcess.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoIdleVouch"
+      },
+      "mutation": "The reaper renews a lapsed lease whenever the holder's process is alive (round 3 of #3171): a worker that abandoned the head after a DatabaseError keeps it running forever"
     },
     {
       "spec": "jobs/QueueLease.tla",

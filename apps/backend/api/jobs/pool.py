@@ -25,12 +25,13 @@ from api.jobs import legacy_import, scheduler, store
 from api.jobs.worker import EXIT_IDLE, EXIT_MEMORY, EXIT_PARKED, EXIT_RECYCLE
 from api.jobs.worker_entry import worker_main
 from api.jobs.worker_settings import WorkerSettings
-from api.models.task_queue import HEAVY_QUEUE, WorkerProcess
+from api.models.task_queue import HEAVY_QUEUE, RUNNING, QueuedTask, WorkerProcess
 from librephotos.standalone import standalone_executable
 
 logger = logging.getLogger(__name__)
 
 STOP_GRACE_SECONDS = 25.0
+VOUCH_LIMIT = 3 * store.LEASE
 QUICK_EXIT_SECONDS = 30.0
 MAX_RESTART_DELAY_SECONDS = 60.0
 PRELOAD_MODULE = "api.jobs.worker_preload"
@@ -105,7 +106,7 @@ class Pool:
         self.limits = self.context.Array("i", [settings.workers, settings.workers])
         self.processes: dict[int, BaseProcess] = {}
         self.started: dict[int, float] = {}
-        self.started_at: dict[int, datetime] = {}
+        self.vouched: dict[int, tuple[datetime, datetime]] = {}
         self.quick_exits: dict[int, int] = {}
         self.restart_at: dict[int, float] = {}
         self.stopping = threading.Event()
@@ -197,15 +198,40 @@ class Pool:
         return f"{self.host}:{slot}:{pid}"
 
     def requeue_expired(self) -> int:
-        live = {
-            self.worker_name(slot, process.pid): self.started_at[slot]
-            for slot, process in self.processes.items()
-            if slot in self.started_at and process.is_alive()
-        }
-        return store.requeue_expired(live)
+        running = QueuedTask.objects.filter(pk__in=self.vouched, status=RUNNING)
+        kept = set(running.values_list("pk", flat=True))
+        self.vouched = {pk: v for pk, v in self.vouched.items() if pk in kept}
+        return store.requeue_expired(self.still_runs)
+
+    def still_runs(self, task: QueuedTask) -> bool:
+        holder = next(
+            (
+                (slot, process.pid)
+                for slot, process in self.processes.items()
+                if process.pid is not None
+                and process.is_alive()
+                and self.worker_name(slot, process.pid) == task.worker
+            ),
+            None,
+        )
+        if holder is None:
+            return False
+        slot, pid = holder
+        row = (
+            WorkerProcess.objects.filter(name=f"{self.host}:{slot}", pid=pid)
+            .values_list("task_id", "heartbeat_at")
+            .first()
+        )
+        if row is None or row[0] != task.pk:
+            return False
+        now = timezone.now()
+        since, beat = self.vouched.get(task.pk, (now, row[1]))
+        if beat != row[1]:
+            since = now
+        self.vouched[task.pk] = (since, row[1])
+        return now - since <= VOUCH_LIMIT
 
     def start_worker(self, slot: int) -> None:
-        self.started_at[slot] = timezone.now()
         process = self.process_class(
             target=worker_main,
             args=(slot, self.stop_event, self.limits, self.settings.worker),
@@ -321,16 +347,18 @@ class Pool:
         for process in self.processes.values():
             process.join(max(0.0, deadline - time.monotonic()))
         for slot, process in self.processes.items():
-            if process.is_alive() and process.pid is not None:
+            if process.pid is None:
+                continue
+            if process.is_alive():
                 logger.warning("worker %s did not stop in time; killing it", slot)
                 kill_tree(process.pid)
                 process.join(5)
-                try:
-                    store.requeue_worker(
-                        self.worker_name(slot, process.pid), "the workers were stopped"
-                    )
-                except Exception:
-                    logger.exception("could not requeue the task of worker %s", slot)
+            try:
+                store.requeue_worker(
+                    self.worker_name(slot, process.pid), "the workers were stopped"
+                )
+            except Exception:
+                logger.exception("could not requeue the task of worker %s", slot)
         WorkerProcess.objects.filter(host=self.host).delete()
         self.stop_sidecars()
         db.connections.close_all()

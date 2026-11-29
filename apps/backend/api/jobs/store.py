@@ -210,8 +210,7 @@ def _job_held_by(task: QueuedTask) -> QuerySet[LongRunningJob]:
 
 
 def _let_go_of_job(task: QueuedTask) -> None:
-    if task.job_id:
-        _job_held_by(task).update(claimed_by_task=None)
+    _job_held_by(task).update(claimed_by_task=None)
 
 
 def _settle_job(
@@ -225,7 +224,7 @@ def _settle_job(
     if not _left_no_trace(task):
         reason = f"{reason} before it had queued all of the job's work"
     elif worker_gone and retried:
-        held.update(started_at=None)
+        held.update(started_at=None, result=None, progress_current=0, progress_target=0)
         return
     for job in held.only("pk", "job_id"):
         job.fail(error=reason)
@@ -281,10 +280,11 @@ def _still_holds(task: QueuedTask) -> bool:
 
 
 def succeed(task: QueuedTask) -> None:
-    with transaction.atomic():
-        if not _still_holds(task):
-            return
-        _let_go_of_job(task)
+    if task.job_id:
+        with transaction.atomic():
+            if not _still_holds(task):
+                return
+            _let_go_of_job(task)
     with transaction.atomic():
         if not _still_holds(task):
             return
@@ -394,14 +394,7 @@ def _lost(
         return True
 
 
-def _runs_on(task: QueuedTask, live: Mapping[str, datetime]) -> bool:
-    since = live.get(task.worker)
-    return (
-        since is not None and task.started_at is not None and task.started_at >= since
-    )
-
-
-def requeue_expired(live: Mapping[str, datetime] | None = None) -> int:
+def requeue_expired(still_running: Callable[[QueuedTask], bool] | None = None) -> int:
     expired = list(
         QueuedTask.objects.filter(status=RUNNING, lease_until__lt=timezone.now())
     )
@@ -409,7 +402,7 @@ def requeue_expired(live: Mapping[str, datetime] | None = None) -> int:
     requeued = 0
     for task in expired:
         lapsed = _held(task).filter(lease_until__lt=timezone.now())
-        if _runs_on(task, live or {}):
+        if still_running is not None and still_running(task):
             lapsed.update(lease_until=timezone.now() + LEASE)
             continue
         requeued += _lost(task, reason, lapsed, worker_gone=False)

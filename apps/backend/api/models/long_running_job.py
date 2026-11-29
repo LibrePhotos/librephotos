@@ -535,7 +535,10 @@ class LongRunningJob(models.Model):
         if step is not None:
             self.progress_step = step
             update_fields.append("progress_step")
-        self._write_while_open(update_fields)
+        not_ended_otherwise = models.Q(finished=False) | models.Q(cancelled=True)
+        type(self).objects.filter(not_ended_otherwise, pk=self.pk).update(
+            **{field: getattr(self, field) for field in update_fields}
+        )
 
     def set_result(self, result: dict[str, Any]) -> bool:
         self.result = result

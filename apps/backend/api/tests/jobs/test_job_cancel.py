@@ -242,7 +242,7 @@ class JobRowWritesTest(TestCase):
         stale = self.stale_and_cancelled()
         stale.update_progress(current=3, target=4, step="tick")
         self.assert_row_cancelled()
-        self.assertEqual(LongRunningJob.objects.get(pk=self.job.pk).progress_current, 0)
+        self.assertEqual(LongRunningJob.objects.get(pk=self.job.pk).progress_current, 3)
 
     def test_complete_and_fail_still_write_a_job_that_was_not_cancelled(self):
         self.assertTrue(self.job.complete({"status": "done"}))
