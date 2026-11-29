@@ -50,15 +50,11 @@ class UserSerializerUpdateTest(TestCase):
 
     # ---- password branch ------------------------------------------------
 
-    def test_password_is_hashed_but_not_persisted(self):
-        """set_password is called, but this branch never saves the instance."""
+    def test_password_alone_is_persisted(self):
         result = self._update(password="new-password-123")
 
         self.assertIs(result, self.user)
-        self.assertTrue(self.user.check_password("new-password-123"))
-        # BUG-ish, pinned as-is: no instance.save() in the password branch, so
-        # the change is lost unless another branch saves.
-        self.assertFalse(
+        self.assertTrue(
             User.objects.get(id=self.user.id).check_password("new-password-123")
         )
 

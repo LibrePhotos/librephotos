@@ -87,6 +87,7 @@ export const User = z.object({
   skip_raw_files: z.boolean().optional(),
   stack_raw_jpeg: z.boolean().optional(),
   password: z.string().optional(),
+  has_password: z.boolean().optional(),
   is_superuser: z.boolean().optional(),
   public_sharing: z.boolean(),
   // Unused since #2196 (see confidence_person).

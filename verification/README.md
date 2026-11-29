@@ -43,7 +43,8 @@ violated property) and `trace` (the shortest path to it).
 
 Areas: [`jobs`](jobs/README.md), [`uploads`](uploads/README.md), [`scanning`](scanning/README.md),
 [`metadata`](metadata/README.md), [`faces`](faces/README.md), [`web-core`](web-core/README.md),
-[`mobile-sync`](mobile-sync/README.md), [`mobile-device`](mobile-device/README.md), [`desktop-io`](desktop-io/README.md).
+[`mobile-sync`](mobile-sync/README.md), [`mobile-device`](mobile-device/README.md), [`desktop-io`](desktop-io/README.md),
+[`auth`](auth/README.md).
 
 A `private/` folder under an area holds models of unpublished security findings. It is ignored by git and
 by `check-verification.mjs`; its models move out of it when the advisory is published.

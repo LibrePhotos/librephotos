@@ -1491,6 +1491,241 @@
         "finding": null,
         "description": "mobile-sync #2: an edit made during a drain is never replayed by that drain"
       }
+    },
+    {
+      "spec": "auth/SsoLink.tla",
+      "config": "auth/SsoLinkCapture.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/SsoLink.tla",
+      "config": "auth/SsoLinkDuplicate.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/SsoLink.tla",
+      "config": "auth/SsoLinkDuplicateSameName.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/SsoLink.tla",
+      "config": "auth/SsoLinkFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/SsoLink.tla",
+      "config": "auth/SsoLinkFixedBrokenNoLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDuplicate"
+      },
+      "mutation": "Provisioning without the re-lookup under hold_signups makes two accounts for one email"
+    },
+    {
+      "spec": "auth/SsoLink.tla",
+      "config": "auth/SsoLinkFixedBrokenUntrusted.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoCapture"
+      },
+      "mutation": "Linking to any account with the email, trusted or not, hands the identity to a self-set email"
+    },
+    {
+      "spec": "auth/SsoLink.tla",
+      "config": "auth/SsoLinkDeactivate.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/SsoLink.tla",
+      "config": "auth/SsoLinkFixedBrokenNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLinkToInactive"
+      },
+      "mutation": "Linking without locking and re-checking the account links one an admin deactivated after the lookup"
+    },
+    {
+      "spec": "auth/TokenRevocation.tla",
+      "config": "auth/TokenRevocation.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/TokenRevocation.tla",
+      "config": "auth/TokenRevocationFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/TokenRevocation.tla",
+      "config": "auth/TokenRevocationAccessCheckOnly.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/TokenRevocation.tla",
+      "config": "auth/TokenRevocationCurrentPasswordOnly.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/TokenRevocation.tla",
+      "config": "auth/TokenRevocationBrokenNoAccessCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoOldSessionAfterChange"
+      },
+      "mutation": "Checking the fingerprint on refresh only, without the current password, lets an old access token change the password and get a fresh session"
+    },
+    {
+      "spec": "auth/TokenRevocation.tla",
+      "config": "auth/TokenRevocationBrokenNoCompareAndSet.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoOldSessionAfterChange"
+      },
+      "mutation": "Checking the current password at the start of the request but writing without comparing the stored hash lets a change that passed its check overwrite a reset made meanwhile"
+    },
+    {
+      "spec": "auth/TokenRevocation.tla",
+      "config": "auth/TokenRevocationBrokenKeepCookie.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoOldSessionAfterChange"
+      },
+      "mutation": "Keeping the request's own refresh cookie off the blacklist keeps a stolen copy of it working"
+    },
+    {
+      "spec": "auth/TokenRevocation.tla",
+      "config": "auth/TokenRevocationBrokenNoFingerprint.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoOldSessionAfterChange"
+      },
+      "mutation": "Without the password fingerprint, a sign-in with the old password that issues its token after the change survives it"
+    },
+    {
+      "spec": "auth/TokenRevocation.tla",
+      "config": "auth/TokenRevocationBrokenNoRevoke.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoOldSessionAfterChange"
+      },
+      "mutation": "A password change that blacklists nothing leaves every old session working"
+    },
+    {
+      "spec": "auth/TokenRevocation.tla",
+      "config": "auth/TokenRevocationBrokenKeepWithFingerprint.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ChangerStaysSignedIn"
+      },
+      "mutation": "Keeping the old cookie instead of issuing a new token signs out the browser that made the change, once the fingerprint is checked"
+    },
+    {
+      "spec": "auth/TokenRevocation.tla",
+      "config": "auth/TokenRevocationLogoutRace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoMintAfterLogout"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Accepted: a refresh that passed its blacklist check before a logout committed still mints one access token, which lives ACCESS_TOKEN_LIFETIME (LogoutView documents it)"
+      }
+    },
+    {
+      "spec": "auth/MobileSessionHold.tla",
+      "config": "auth/MobileSessionHold.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/MobileSessionHold.tla",
+      "config": "auth/MobileSessionHoldFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/MobileSessionHold.tla",
+      "config": "auth/MobileSessionHoldBrokenOverwrite.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "GateHeldDuringChange"
+      },
+      "mutation": "One pending flag instead of a count: the first overlapping hold to end opens the gate while the password change is still running"
+    },
+    {
+      "spec": "auth/MobileSessionHold.tla",
+      "config": "auth/MobileSessionHoldBrokenNoCompare.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewSessionKept"
+      },
+      "mutation": "A refresh that read the old refresh token before the hold and is answered after it clears the new tokens, because the answer is not checked against the refresh token still stored"
+    },
+    {
+      "spec": "auth/MobileSessionHold.tla",
+      "config": "auth/MobileSessionHoldBrokenHeldOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ChangeNotUndone"
+      },
+      "mutation": "A 401 clears the session once the password change has outlasted its hold, while the change is still running (the fifth version of this fix)"
+    },
+    {
+      "spec": "auth/MobileSessionHold.tla",
+      "config": "auth/MobileSessionHoldBrokenNoAbandon.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LogoutWins"
+      },
+      "mutation": "A logout during a hold leaves the tokens in place because clearing is a no-op while a hold is active"
+    },
+    {
+      "spec": "auth/MobileSessionHold.tla",
+      "config": "auth/MobileSessionHoldBrokenNoAbandonCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LogoutWins"
+      },
+      "mutation": "A logout during the password change is followed by the change storing its new sign-in"
+    },
+    {
+      "spec": "auth/MobileSessionHold.tla",
+      "config": "auth/MobileSessionHoldRound4.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LogoutWins"
+      },
+      "mutation": "The session hold of the fourth version of this fix: one flag, no session tags, clearing refused during a hold"
+    },
+    {
+      "spec": "auth/UserRowSave.tla",
+      "config": "auth/UserRowSaveBrokenFullSave.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoResurrection"
+      },
+      "mutation": "A full save() of a loaded User row re-inserts a deleted account"
+    },
+    {
+      "spec": "auth/UserRowSave.tla",
+      "config": "auth/UserRowSaveFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/UserRowSave.tla",
+      "config": "auth/UserRowSaveFixedBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoResurrection"
+      },
+      "mutation": "Saving only the changed columns but inserting when the row is gone still brings the account back"
+    },
+    {
+      "spec": "auth/UserRowSave.tla",
+      "config": "auth/UserRowSaveResurrect.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/UserRowSave.tla",
+      "config": "auth/UserRowSaveRevert.cfg",
+      "expect": "ok"
     }
   ]
 }

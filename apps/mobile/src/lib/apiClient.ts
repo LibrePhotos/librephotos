@@ -1,7 +1,7 @@
 import { createApiClient, type ApiClient } from "@librephotos/api-client";
 import { useSettingsStore } from "@/stores/settings";
 import { useAuthStore } from "@/stores/auth";
-import { tokenStorage } from "@/lib/tokenStorage";
+import { lastFailureEndedSession, sessionTokens, storedTokens } from "@/lib/tokenStorage";
 
 /**
  * The single app-wide ApiClient. The base URL is read live from the settings
@@ -25,12 +25,23 @@ function requireBaseUrl(): string {
 
 export const apiClient: ApiClient = createApiClient({
   baseUrl: requireBaseUrl,
-  tokens: tokenStorage,
+  tokens: sessionTokens,
   useCredentials: false,
   onAuthError: () => {
-    useAuthStore.getState().onLoggedOut();
+    if (lastFailureEndedSession()) useAuthStore.getState().onLoggedOut();
   },
 });
+
+const renewalClient: ApiClient = createApiClient({
+  baseUrl: requireBaseUrl,
+  tokens: storedTokens,
+  useCredentials: false,
+  onAuthError: () => {},
+});
+
+export function renewalApiClient(): ApiClient {
+  return renewalClient;
+}
 
 /** Current bare server origin (no `/api`), for building media URLs. */
 export function serverAddress(): string {

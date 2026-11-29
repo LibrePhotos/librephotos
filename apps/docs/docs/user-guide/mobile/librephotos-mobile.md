@@ -65,6 +65,8 @@ LibrePhotos lives.
 2. Wait for the connection check to succeed.
 3. Sign in with your LibrePhotos **username and password**.
 
+<Since version="1.8.0" /> **Change password** in the app's settings asks for your current password first, then the new one, and signs the app in again with the new password; the app waits with everything else until it has, for at most a minute. Your other devices and browsers are signed out. If signing in again fails, the app says that the password changed and asks you to sign in. Signing out while the change is still running signs you out for good: the app does not sign itself in again afterwards.
+
 Your login is stored securely on the device. After the first sign-in the app
 begins downloading a copy of your library in the background (see
 [Offline mode](#offline-mode)).

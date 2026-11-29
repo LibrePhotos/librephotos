@@ -25747,6 +25747,11 @@
             "minLength": 1,
             "maxLength": 128
           },
+          "current_password": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "Your current password: needed to change your own password or email."
+          },
           "avatar": {
             "type": "string",
             "format": "binary",
@@ -33645,6 +33650,10 @@
             "type": "string",
             "format": "date-time"
           },
+          "has_password": {
+            "type": "boolean",
+            "readOnly": true
+          },
           "avatar": {
             "type": "string",
             "format": "uri",
@@ -33824,6 +33833,7 @@
           "email",
           "favorite_min_rating",
           "first_name",
+          "has_password",
           "header_size",
           "id",
           "image_scale",

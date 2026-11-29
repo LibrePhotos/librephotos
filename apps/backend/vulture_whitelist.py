@@ -41,6 +41,7 @@ _.sweep_upload_imports  # function in api/jobs/upload_import.py (start_job_clean
 # drf-spectacular extensions: defining one registers it, nothing names it.
 _.ThrottledBasicScheme  # class in api/drf/openapi.py (OpenApiAuthenticationExtension)
 _.JWTCookieScheme  # class in api/drf/openapi.py (OpenApiAuthenticationExtension)
+_.PasswordCheckedJWTScheme  # class in api/drf/openapi.py (OpenApiAuthenticationExtension)
 _.get_security_requirement  # method in api/drf/openapi.py (JWTCookieScheme, drf-spectacular calls it)
 _.get_security_definition  # method in api/drf/openapi.py (JWTCookieScheme, drf-spectacular calls it)
 
@@ -53,6 +54,10 @@ _.deduplicate_faces  # method in api/admin.py (PhotoAdmin.actions)
 # ModelAdmin hooks django.contrib.admin calls by name.
 _.has_add_permission  # method in api/admin.py (LongRunningJobAdmin)
 _.has_change_permission  # method in api/admin.py (LongRunningJobAdmin)
+_.save_model  # method in api/admin.py (UserAdmin)
+_.get_readonly_fields  # method in api/admin.py (UserAdmin)
+_.has_view_permission  # method in api/admin.py (UserAdmin)
+_.has_delete_permission  # method in api/admin.py (UserAdmin, SuperuserGroupAdmin)
 _.megapixels  # property in api/models/photo_metadata.py (serializer ReadOnlyField)
 
 # http.server's BaseHTTPRequestHandler calls "do_" + the request's method by

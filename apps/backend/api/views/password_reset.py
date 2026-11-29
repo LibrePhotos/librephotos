@@ -17,6 +17,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from api.accounts.public_url import trusted_public_base_url
+from api.accounts.sessions import save_user_fields, set_new_password
 from api.accounts.throttling import AuthRateThrottle
 from api.drf.params import parse_body
 from api.models.user import User as AppUser
@@ -131,8 +132,8 @@ class PasswordResetConfirmView(APIView):
                 {"new_password": " ".join(exc.messages)}, code="weak_password"
             ) from exc
 
-        user.set_password(new_password)
-        user.save()
+        if set_new_password(user, new_password):
+            save_user_fields(user, ["password"])
         return Response({"status": True, "message": "Password has been reset"})
 
     def _user_from_uid(self, uid: str) -> AppUser | None:

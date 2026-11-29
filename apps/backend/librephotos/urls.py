@@ -20,7 +20,6 @@ through /?$; api/tests/infra/test_url_patterns.py enforces the rule.
 import os
 from typing import Any
 
-from constance import config as site_config
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
@@ -32,11 +31,8 @@ from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework_simplejwt.serializers import (
-    AuthUser,
     TokenObtainPairSerializer,
-    TokenRefreshSerializer,
 )
-from rest_framework_simplejwt.tokens import RefreshToken, Token
 from rest_framework_simplejwt.views import (
     TokenBlacklistView,
     TokenObtainPairView,
@@ -46,9 +42,10 @@ from rest_framework_simplejwt.views import (
 from api.accounts.cookies import clear_auth_cookies, set_auth_cookies
 from api.accounts.throttling import SignInRateThrottle, TokenRefreshRateThrottle
 from api.accounts.tokens import (
-    RememberMeRefreshToken,
+    PasswordCheckedRefreshSerializer,
     remember_me_days,
     remembered_max_age,
+    session_token_for,
 )
 from api.models import User
 from api.sharing.gallery import gallery_indexable
@@ -131,27 +128,6 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         " Ignored when REMEMBER_ME_DAYS is 0.",
     )
 
-    @classmethod
-    def get_token(cls, user: AuthUser) -> Token:
-        return cls.with_user_claims(RefreshToken.for_user(user), user)
-
-    @staticmethod
-    def with_user_claims(token: RefreshToken, user: AuthUser) -> RefreshToken:
-        # The custom claims below are api.User fields; every caller passes one.
-        assert isinstance(user, User)
-        token["name"] = user.get_username()
-        token["is_admin"] = user.is_superuser
-        token["first_name"] = user.first_name
-        token["last_name"] = user.last_name
-        token["scan_directory"] = user.scan_directory
-        token["confidence"] = user.confidence
-        token["semantic_search_topk"] = user.semantic_search_topk
-        if site_config.NEXTCLOUD_ENABLED:
-            token["nextcloud_server_address"] = user.nextcloud_server_address
-            token["nextcloud_username"] = user.nextcloud_username
-
-        return token
-
     def validate(self, attrs: dict[str, Any]) -> dict[str, str]:
         # TokenObtainSerializer.validate checks the credentials and sets self.user
         # (or raises); the pair is built here, not in TokenObtainPairSerializer,
@@ -160,9 +136,9 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         super(TokenObtainPairSerializer, self).validate(attrs)
         user = self.user
         assert user is not None
-        remember = attrs.get("remember_me") and remember_me_days() > 0
-        token_class = RememberMeRefreshToken if remember else RefreshToken
-        refresh = self.with_user_claims(token_class.for_user(user), user)
+        assert isinstance(user, User)
+        remember = bool(attrs.get("remember_me")) and remember_me_days() > 0
+        refresh = session_token_for(user, remember)
         return {"refresh": str(refresh), "access": str(refresh.access_token)}
 
 
@@ -184,7 +160,7 @@ class CustomTokenObtainPairView(TokenObtainPairView):
 
 
 class CustomTokenRefreshView(TokenRefreshView):
-    serializer_class = TokenRefreshSerializer
+    serializer_class = PasswordCheckedRefreshSerializer
     throttle_classes = (TokenRefreshRateThrottle,)
 
     def get_permissions(self) -> list[BasePermission]:

@@ -676,6 +676,10 @@ DEFAULT_THROTTLE_RATES: dict[str, str] = {
     # Sign-in (per address and username), sign-up, password reset confirm.
     "auth": env_str("AUTH_THROTTLE_RATE", "10/minute"),
     "token_refresh": env_str("TOKEN_REFRESH_THROTTLE_RATE", "60/minute"),
+    "current_password": env_str("CURRENT_PASSWORD_THROTTLE_RATE", "10/hour"),
+    "current_password_account": env_str(
+        "CURRENT_PASSWORD_ACCOUNT_THROTTLE_RATE", "30/hour"
+    ),
     # The public gallery's answers, per user or, without an account, per
     # address (#434).
     "public_gallery": env_str("PUBLIC_GALLERY_THROTTLE_RATE", "300/minute"),
@@ -684,7 +688,7 @@ DEFAULT_THROTTLE_RATES: dict[str, str] = {
 REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "api.accounts.authentication.PasswordCheckedJWTAuthentication",
         "api.accounts.authentication.ThrottledBasicAuthentication",
     ),
     # api.drf.openapi.AutoSchema: responses of model serializers list every field
