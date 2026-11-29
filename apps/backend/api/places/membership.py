@@ -111,7 +111,11 @@ def _sync_links(
 
 
 def _lock_owner(owner: User) -> None:
-    list(User.objects.select_for_update().filter(pk=owner.pk).values_list("pk"))
+    list(
+        User.objects.select_for_update(no_key=True)
+        .filter(pk=owner.pk)
+        .values_list("pk")
+    )
 
 
 def refresh_user_places(owner: User, photo_ids: Collection[UUID] | None = None) -> None:

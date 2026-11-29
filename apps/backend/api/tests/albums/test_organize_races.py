@@ -118,7 +118,7 @@ class EventDeletedDuringGenerationTest(TestCase):
         self.assertTrue(titles.finished)
         self.assertFalse(AlbumAuto.objects.filter(pk=album.pk).exists())
 
-    def test_the_event_run_skips_a_deleted_event(self) -> None:
+    def test_the_event_run_goes_on_when_an_event_is_deleted(self) -> None:
         real_find = auto_albums._event_album
         deleted: list[int] = []
 
@@ -126,8 +126,9 @@ class EventDeletedDuringGenerationTest(TestCase):
             *args: object, **kwargs: object
         ) -> tuple[AlbumAuto, bool]:
             album, changed = real_find(*args, **kwargs)
-            deleted.append(album.pk)
-            AlbumAuto.objects.filter(pk=album.pk).delete()
+            if not deleted:
+                deleted.append(album.pk)
+                AlbumAuto.objects.filter(pk=album.pk).delete()
             return album, changed
 
         job = self._job(LongRunningJob.JOB_GENERATE_AUTO_ALBUMS)
@@ -137,7 +138,8 @@ class EventDeletedDuringGenerationTest(TestCase):
         job.refresh_from_db()
         self.assertEqual(1, len(deleted))
         self.assertFalse(job.failed, job.result)
-        self.assertFalse(AlbumAuto.objects.filter(pk=deleted[0]).exists())
+        self.assertEqual(1, AlbumAuto.objects.filter(owner=self.user).count())
+        self.assertEqual(2, AlbumAuto.objects.get(owner=self.user).photos.count())
 
 
 class CommentAndPhotoLeavingTest(TestCase):
@@ -196,29 +198,6 @@ class CommentAndPhotoLeavingTest(TestCase):
         self.assertEqual([200], removals)
         self.assertEqual(404, liked.status_code)
         self.assertFalse(AlbumLike.objects.filter(album=self.album).exists())
-
-    def test_a_double_tapped_like_is_one_like(self) -> None:
-        real_hold = comments._hold_thread
-        taps: list[int] = []
-
-        def tap_again(album: AlbumUser, photo: object) -> None:
-            real_hold(album, photo)
-            if not taps:
-                taps.append(0)
-                taps[0] = (
-                    _client(self.member)
-                    .put(self.url + "likes/", format="json")
-                    .status_code
-                )
-
-        with patch.object(comments, "_hold_thread", tap_again):
-            liked = _client(self.member).put(self.url + "likes/", format="json")
-
-        self.assertEqual(1, len(taps))
-        self.assertIn(liked.status_code, (200, 201, 204))
-        self.assertEqual(
-            1, AlbumLike.objects.filter(album=self.album, user=self.member).count()
-        )
 
     def test_every_removal_locks_the_album(self) -> None:
         real_lock = members.lock_album

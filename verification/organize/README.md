@@ -33,7 +33,7 @@ Constants: `Picks`; switches `Fixed`, `HalfFixed` (mutation: only the second sav
 | AutoAlbumCoverFullSaves | FALSE | FALSE | 1 | PickKept, TitleKept | mutation: the code up to a1779aa48 | PickKept |
 | AutoAlbumCoverFixedBrokenHalf | TRUE | TRUE | 1 | PickKept, TitleKept | mutation | PickKept |
 
-Not modelled: an Event deleted while a job holds it. Its narrowed save then fails instead of inserting the row again; `_unless_deleted` skips that Event and the job goes on (`EventDeletedDuringGenerationTest`).
+Not modelled: an Event deleted while a job holds it. Its narrowed save then fails instead of inserting the row again; the title job skips that Event (`_unless_deleted`) and the Event job runs that group once more (`_with_one_retry`), so the job goes on (`EventDeletedDuringGenerationTest`).
 
 ## PlaceMembership
 
@@ -43,7 +43,7 @@ Promise: once nothing runs, the photo is linked to the place exactly when its po
 |---|---|
 | position change | `apps/backend/api/metadata/edits.py` `_move_photos` / `_clear_location`, the scan's `_read_metadata`: commit the position, then `refresh_photo_places` |
 | place change | `apps/backend/api/views/user_places.py`: commit the circle, then `refresh_user_places(owner)` |
-| `Lock` | `apps/backend/api/places/membership.py` `refresh_user_places`: one `transaction.atomic()` block, `_lock_owner` (`select_for_update` on the owner's `User` row; SQLite's IMMEDIATE transaction serializes the same) |
+| `Lock` | `apps/backend/api/places/membership.py` `refresh_user_places`: one `transaction.atomic()` block, `_lock_owner` (`select_for_update(no_key=True)` on the owner's `User` row; SQLite's IMMEDIATE transaction serializes the same) |
 | `Places`, `Pos`, `Links`, `Write` | inside it: `_smallest_first`, the positions, `_sync_links` (the through rows, then delete the stale and `bulk_create` the missing links) |
 
 Constants: `MaxMoves`, `MaxResizes`; switches `Locked`, `PlacesOutside` (mutation: places read before the lock).
@@ -77,4 +77,4 @@ Switches `Locked`, `CheckOutside` (mutation: the link checked only before the lo
 | CommentThreadUnlocked | FALSE | FALSE | mutation: the code up to a1779aa48 | NoOrphanThread |
 | CommentThreadFixedBrokenCheckOutside | TRUE | TRUE | mutation | NoOrphanThread |
 
-The album lock also makes a double-tapped like one like: the second `set_liked` waits for the first and finds its like.
+The album lock also makes a double-tapped like one like: the second `set_liked` waits for the first and finds its like (`api/tests/albums/test_album_like_postgres.py`, two connections on PostgreSQL).

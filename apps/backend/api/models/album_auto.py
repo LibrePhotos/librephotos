@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from datetime import datetime
 from typing import TypedDict
 
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Count
 
 from api.models.person import Person
@@ -260,11 +260,12 @@ class AlbumAuto(SyncedModel):
     def _generate_title(self) -> None:
         """Recompute ``title_parts`` and the English ``title`` from the photos, and save."""
         try:
-            photos = list(self.photos.all())
-            parts = _title_parts(photos, self.timestamp)
-            parts["user_place"] = _user_place(
-                self.owner, [photo.pk for photo in photos]
-            )
+            with transaction.atomic():
+                photos = list(self.photos.all())
+                parts = _title_parts(photos, self.timestamp)
+                parts["user_place"] = _user_place(
+                    self.owner, [photo.pk for photo in photos]
+                )
         except Exception as e:
             logger.exception(e)
             # Set a fallback title if something goes wrong

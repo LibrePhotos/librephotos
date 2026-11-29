@@ -103,6 +103,24 @@ def _unless_deleted(
         logger.info("job %s: event %s was deleted meanwhile", job_id, album.pk)
 
 
+def _generate_event(
+    user: User, group: list[Photo], key: datetime, job_id: uuid.UUID | str
+) -> None:
+    album, changed = _event_album(user, group, key, job_id)
+    _update_event_album(album, group, key, changed=changed)
+
+
+def _with_one_retry(work: Callable[[], None], job_id: uuid.UUID | str) -> None:
+    try:
+        with transaction.atomic():
+            work()
+        return
+    except DatabaseError, ObjectNotUpdated, AlbumAuto.DoesNotExist:
+        logger.info("job %s: an event changed meanwhile; its group runs again", job_id)
+    with transaction.atomic():
+        work()
+
+
 def _merge_album(
     album: AlbumAuto, duplicate: AlbumAuto, job_id: uuid.UUID | str
 ) -> None:
@@ -241,11 +259,8 @@ def generate_event_albums(user: User, job_id: uuid.UUID | str) -> int:
                 last_key.strftime(date_format),
             )
             if len(group) >= 2:
-                album, changed = _event_album(user, group, key, job_id)
-                _unless_deleted(
-                    album,
-                    lambda: _update_event_album(album, group, key, changed=changed),
-                    job_id,
+                _with_one_retry(
+                    lambda: _generate_event(user, group, key, job_id), job_id
                 )
 
             lrj.update_progress(current=idx + 1, target=target_count)
