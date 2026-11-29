@@ -36,6 +36,14 @@ logger = logging.getLogger(__name__)
 # from the file, so a rescan can tell "already imported" (and possibly edited
 # or cleared by the user since) from "the file has a new description".
 IMPORTED_DESCRIPTION_KEY = "imported_description"
+_FILE_PHOTO_COLUMNS = (
+    "size",
+    "video_length",
+    "exif_timestamp_subsec",
+    "image_sequence_number",
+    "projection_type",
+    "last_modified",
+)
 
 
 def _assign_nonzero_number(target: object, field: str, value: object) -> None:
@@ -608,9 +616,14 @@ class PhotoMetadata(models.Model):
         )
         known_keywords = metadata.keywords
         cls._apply_to_photo(photo, values)
-        cls._apply_file_rating(photo, metadata, file_rating_of(values))
+        took_rating = cls._apply_file_rating(photo, metadata, file_rating_of(values))
         if commit:
-            photo.save()
+            photo.save(
+                update_fields=[
+                    *_FILE_PHOTO_COLUMNS,
+                    *(["rating"] if took_rating else []),
+                ]
+            )
 
         # The scan renders the thumbnails first: their aspect ratio is the
         # photo as shown. Read from the row, which the renderer saved.
@@ -660,7 +673,7 @@ class PhotoMetadata(models.Model):
     @staticmethod
     def _apply_file_rating(
         photo: Photo, metadata: PhotoMetadata, rating: int | None
-    ) -> None:
+    ) -> bool:
         """Take the file's ``rating`` when it changed since the last read.
 
         ``file_rating`` is the rating the file had at the last read: while the
@@ -671,7 +684,7 @@ class PhotoMetadata(models.Model):
         without a rating changes nothing.
         """
         if rating is None:
-            return
+            return False
         if metadata.file_rating is None:
             changed = not _fields_edited_by_user(metadata, [_RATING_EDIT])
         else:
@@ -679,6 +692,7 @@ class PhotoMetadata(models.Model):
         if changed:
             photo.rating = rating
         metadata.file_rating = rating
+        return changed
 
     @staticmethod
     def _apply_to_metadata(

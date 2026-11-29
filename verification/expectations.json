@@ -601,26 +601,17 @@
     {
       "spec": "metadata/RowLostUpdate.tla",
       "config": "metadata/RowLostUpdateCode_UserDateSurvives.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "UserDateSurvives"
-      },
-      "bug": {
-        "finding": 1,
-        "description": "The rescan's whole-row save reverts a user-set capture date"
-      }
+      "expect": "ok"
     },
     {
       "spec": "metadata/RowLostUpdate.tla",
       "config": "metadata/RowLostUpdateCode_UserLocationSurvives.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "UserLocationSurvives"
-      },
-      "bug": {
-        "finding": 1,
-        "description": "The rescan's whole-row save reverts a user-set location"
-      }
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateCode_PlaceMatchesPosition.cfg",
+      "expect": "ok"
     },
     {
       "spec": "metadata/RowLostUpdate.tla",
@@ -634,7 +625,52 @@
         "status": "invariant",
         "name": "RatingSurvives"
       },
-      "mutation": "Photo.save without the LIFECYCLE_FIELDS guard lets a rescan revert the rating"
+      "mutation": "The scan's whole-row save from its loaded row (up to 1.7.0) without the LIFECYCLE_FIELDS guard reverts the rating"
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateScanWholeRowDate.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UserDateSurvives"
+      },
+      "mutation": "The scan saves its loaded row whole (up to 1.7.0): a capture date the user set meanwhile is reverted"
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateScanWholeRowLocation.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UserLocationSurvives"
+      },
+      "mutation": "The scan applies the file's position to its loaded row and saves it whole (up to 1.7.0): a location the user set meanwhile is reverted"
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateDateUnconditional.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UserDateSurvives"
+      },
+      "mutation": "The scan writes the date columns without a condition: a date the user set meanwhile gets the scan's date"
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateDateTimestampOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UserDateSurvives"
+      },
+      "mutation": "The scan's date write checks only the timestamp: the same date set again gets the loaded UTC offset back"
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateGeoUnconditional.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PlaceMatchesPosition"
+      },
+      "mutation": "The geolocation job stores the place of the position it loaded unconditionally (up to 1.7.0): a photo moved during the lookup gets the old place"
     },
     {
       "spec": "metadata/SyncFeed.tla",

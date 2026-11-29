@@ -13,7 +13,11 @@ from typing import TYPE_CHECKING
 
 from django.db.models import Q, QuerySet
 
-from api.geocode.photo_location import apply_file_position, usable_coordinates
+from api.geocode.photo_location import (
+    apply_file_position,
+    save_file_position,
+    usable_coordinates,
+)
 from api.metadata.projection import projection_type_of
 from api.metadata.reader import (
     MEDIA_FILE_ORIGIN,
@@ -131,7 +135,11 @@ def extract_exif_data(photo: Photo, commit: bool = True) -> PhotoMetadata | None
     if not photo.main_file:
         return None
     values = read_file_values(photo)
-    apply_file_position(photo, values["gps_latitude"], values["gps_longitude"])
+    position = (values["gps_latitude"], values["gps_longitude"])
+    if commit:
+        save_file_position(photo, *position)
+    else:
+        apply_file_position(photo, *position)
     photo.projection_type = projection_type_of(values, photo.video)
     return PhotoMetadata.apply_file_values(photo, values, commit)
 
