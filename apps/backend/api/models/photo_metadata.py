@@ -616,14 +616,12 @@ class PhotoMetadata(models.Model):
         )
         known_keywords = metadata.keywords
         cls._apply_to_photo(photo, values)
+        last_file_rating = metadata.file_rating
         took_rating = cls._apply_file_rating(photo, metadata, file_rating_of(values))
         if commit:
-            photo.save(
-                update_fields=[
-                    *_FILE_PHOTO_COLUMNS,
-                    *(["rating"] if took_rating else []),
-                ]
-            )
+            photo.save(update_fields=_FILE_PHOTO_COLUMNS)
+            if took_rating and not cls._save_file_rating(photo):
+                metadata.file_rating = last_file_rating
 
         # The scan renders the thumbnails first: their aspect ratio is the
         # photo as shown. Read from the row, which the renderer saved.
@@ -683,7 +681,7 @@ class PhotoMetadata(models.Model):
         user edited the rating after the latest restore from file. A file
         without a rating changes nothing.
         """
-        if rating is None:
+        if rating is None or photo.rating_edits_written != photo.rating_edits:
             return False
         if metadata.file_rating is None:
             changed = not _fields_edited_by_user(metadata, [_RATING_EDIT])
@@ -693,6 +691,23 @@ class PhotoMetadata(models.Model):
             photo.rating = rating
         metadata.file_rating = rating
         return changed
+
+    @staticmethod
+    def _save_file_rating(photo: Photo) -> bool:
+        written = (
+            type(photo)
+            .objects.filter(
+                pk=photo.pk,
+                rating_edits=photo.rating_edits,
+                rating_edits_written=photo.rating_edits,
+            )
+            .update(rating=photo.rating)
+        )
+        if not written:
+            photo.refresh_from_db(
+                fields=["rating", "rating_edits", "rating_edits_written"]
+            )
+        return bool(written)
 
     @staticmethod
     def _apply_to_metadata(

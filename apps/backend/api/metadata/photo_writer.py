@@ -659,6 +659,20 @@ def _remember_file_keywords(photo: Photo) -> None:
 
 def _write_rating(photo: Photo, use_sidecar: bool) -> None:
     write_photo_metadata(photo, modified_fields=["rating"], use_sidecar=use_sidecar)
+    _remember_file_rating(photo)
+
+
+def _remember_file_rating(photo: Photo) -> None:
+    with transaction.atomic():
+        landed = (
+            type(photo)
+            .objects.filter(pk=photo.pk, rating_edits=photo.rating_edits)
+            .update(rating_edits_written=photo.rating_edits)
+        )
+        if landed:
+            PhotoMetadata.objects.filter(photo=photo).update(
+                file_rating=photo.rating, updated_at=timezone.now()
+            )
 
 
 def _write_capture_time(photo: Photo, use_sidecar: bool) -> None:

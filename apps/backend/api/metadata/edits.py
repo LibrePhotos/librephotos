@@ -67,7 +67,7 @@ from api.metadata.jobs import (
 )
 from api.metadata.photo_datetime import extract_date_time
 from api.metadata.photo_reader import read_file_values
-from api.metadata.photo_writer import write_photo_metadata_on_commit
+from api.metadata.photo_writer import write_photo_metadata_on_commit, write_target
 from api.metadata.reader import get_metadata, sidecar_files_for_photo
 from api.metadata.rights import (
     RIGHTS_FIELDS,
@@ -561,8 +561,12 @@ def set_rating(photos: QuerySet[Photo], value: int, user: User) -> int:
     if not before:
         return 0
     photo_ids = [photo_id for photo_id, _ in before]
+    next_edit = F("rating_edits") + 1
+    written = (
+        {} if write_target(user) is not None else {"rating_edits_written": next_edit}
+    )
     count = Photo.objects.filter(id__in=photo_ids).update(
-        rating=value, last_modified=timezone.now()
+        rating=value, rating_edits=next_edit, last_modified=timezone.now(), **written
     )
     _record(
         user,

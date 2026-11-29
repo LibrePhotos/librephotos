@@ -134,6 +134,8 @@ def extract_exif_data(photo: Photo, commit: bool = True) -> PhotoMetadata | None
     """
     if not photo.main_file:
         return None
+    if commit:
+        photo.refresh_from_db(fields=["rating_edits", "rating_edits_written"])
     values = read_file_values(photo)
     position = (values["gps_latitude"], values["gps_longitude"])
     if commit:
