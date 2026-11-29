@@ -83,6 +83,8 @@ Event titles follow the language you picked for the web app: "Wednesday Afternoo
 
 An event's cover on the **Events** page is its first photo until you pick another one with **Event actions** (⋮) → **Set as cover…** on the event's page (see [Setting an Album Cover](#setting-an-album-cover)). Running **Generate event albums** again keeps your pick: events are updated in place and only gain photos, and when new photos join two events into one, the merged event keeps the older event's cover, or the other one's if the older had none. **Delete all event albums** (Admin area, **Admin tools**) removes the picks along with the events. A cover you hide or move to the trash later is replaced by the first photo again.
 
+<Since version="1.8.0" /> A cover you pick while **Generate event albums** or **Regenerate event titles** runs is kept, picking a cover never puts back an older title, and an event you delete while either job runs stays deleted and the job finishes. Up to 1.7.0, the job could undo the pick, the pick could undo a new title, and deleting an event during the job could fail the job or bring the event back.
+
 ### Folders
 
 The **Folders** page lists the folders of your scan directory. Each tile shows the newest photo in the folder or below it (by the date it was taken), with a small folder badge in its corner so that folders do not look like albums. Hidden photos, photos in the trash and other users' photos are never a folder's cover. The **All subfolders** list on a folder's page shows the same photo next to each folder.

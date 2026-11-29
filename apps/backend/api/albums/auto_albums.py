@@ -1,10 +1,11 @@
 import logging
 import uuid
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
-from django.db import transaction
+from django.core.exceptions import ObjectNotUpdated
+from django.db import DatabaseError, transaction
 from django.db.models import Q
 from django.db.models.functions import Length
 from django.utils import timezone
@@ -75,8 +76,7 @@ def regenerate_event_titles(user: User, job_id: uuid.UUID | str) -> int:
         for idx, au in enumerate(aus):
             lrj.stop_if_cancelled()
             logger.debug("job %s: %s", job_id, idx)
-            au._generate_title()
-            au.save()
+            _unless_deleted(au, au._generate_title, job_id)
             lrj.update_progress(current=idx + 1, target=target_count)
 
         lrj.complete()
@@ -91,6 +91,18 @@ def regenerate_event_titles(user: User, job_id: uuid.UUID | str) -> int:
     return 1
 
 
+def _unless_deleted(
+    album: AlbumAuto, work: Callable[[], None], job_id: uuid.UUID | str
+) -> None:
+    try:
+        with transaction.atomic():
+            work()
+    except DatabaseError, ObjectNotUpdated:
+        if AlbumAuto.objects.filter(pk=album.pk).exists():
+            raise
+        logger.info("job %s: event %s was deleted meanwhile", job_id, album.pk)
+
+
 def _merge_album(
     album: AlbumAuto, duplicate: AlbumAuto, job_id: uuid.UUID | str
 ) -> None:
@@ -98,16 +110,16 @@ def _merge_album(
     logger.info("job %s: merging auto album %s into %s", job_id, duplicate.id, album.id)
     with transaction.atomic():
         album.photos.add(*duplicate.photos.all())
-        # The merged album carries user state that only exists on it, so move
-        # it over before it is gone.
-        album.favorited = album.favorited or duplicate.favorited
-        # A picked cover is one of the duplicate's photos, which are the
-        # album's now. The album's own pick wins (#429).
-        if album.cover_photo_id is None:
-            album.cover_photo_id = duplicate.cover_photo_id
+        rows = AlbumAuto.objects.filter(pk=album.pk)
+        if duplicate.favorited:
+            rows.update(favorited=True)
+        if duplicate.cover_photo_id is not None:
+            rows.filter(cover_photo__isnull=True).update(
+                cover_photo=duplicate.cover_photo_id
+            )
         album.shared_to.add(*duplicate.shared_to.all())
-        album.save()
         duplicate.delete()
+    album.refresh_from_db(fields=["favorited", "cover_photo"])
 
 
 def _event_album(
@@ -175,8 +187,10 @@ def _update_event_album(
     # Keep the anchor on the earliest photo the album actually holds, so that
     # the album is still recognized as the album of this event after its first
     # photo has been removed.
+    columns: list[str] = []
     if album.timestamp != key:
         album.timestamp = key
+        columns.append("timestamp")
         changed = True
 
     if changed:
@@ -189,12 +203,11 @@ def _update_event_album(
             album_location = np.mean(np.array(locs), 0)
             album.gps_lat = album_location[0]
             album.gps_lon = album_location[1]
+            columns += ["gps_lat", "gps_lon"]
 
-    # Regenerate the title on every run, not just when the album changed: the
-    # people and places a title is built from are recognized long after the
-    # album itself was created.
+    if columns:
+        album.save(update_fields=columns)
     album._generate_title()
-    album.save()
 
 
 def generate_event_albums(user: User, job_id: uuid.UUID | str) -> int:
@@ -229,7 +242,11 @@ def generate_event_albums(user: User, job_id: uuid.UUID | str) -> int:
             )
             if len(group) >= 2:
                 album, changed = _event_album(user, group, key, job_id)
-                _update_event_album(album, group, key, changed=changed)
+                _unless_deleted(
+                    album,
+                    lambda: _update_event_album(album, group, key, changed=changed),
+                    job_id,
+                )
 
             lrj.update_progress(current=idx + 1, target=target_count)
 

@@ -18,6 +18,7 @@ import operator
 from collections.abc import Collection, Iterable, Sequence
 from uuid import UUID
 
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -109,6 +110,10 @@ def _sync_links(
         UserPlace.objects.filter(pk__in=changed).update(last_modified=timezone.now())
 
 
+def _lock_owner(owner: User) -> None:
+    list(User.objects.select_for_update().filter(pk=owner.pk).values_list("pk"))
+
+
 def refresh_user_places(owner: User, photo_ids: Collection[UUID] | None = None) -> None:
     """Put ``owner``'s photos into the places they were taken in.
 
@@ -116,16 +121,18 @@ def refresh_user_places(owner: User, photo_ids: Collection[UUID] | None = None) 
     changed); with them only those (after their positions changed). A photo
     that lost its position leaves its place.
     """
-    places = _smallest_first(owner)
-    if not places:
-        return
-    photos = Photo.objects.owned_by(owner).filter(HAS_POSITION)
-    if photo_ids is None:
-        photos = photos.filter(_near_any(places))
-    else:
-        photos = photos.filter(pk__in=list(photo_ids))
-    positions = photos.values_list("pk", "exif_gps_lat", "exif_gps_lon")
-    _sync_links(places, _wanted(places, positions), photo_ids)
+    with transaction.atomic():
+        _lock_owner(owner)
+        places = _smallest_first(owner)
+        if not places:
+            return
+        photos = Photo.objects.owned_by(owner).filter(HAS_POSITION)
+        if photo_ids is None:
+            photos = photos.filter(_near_any(places))
+        else:
+            photos = photos.filter(pk__in=list(photo_ids))
+        positions = photos.values_list("pk", "exif_gps_lat", "exif_gps_lon")
+        _sync_links(places, _wanted(places, positions), photo_ids)
 
 
 def refresh_photo_places(photos: Iterable[Photo]) -> None:

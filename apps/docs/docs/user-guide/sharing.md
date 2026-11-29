@@ -79,7 +79,7 @@ Everyone in a shared album, its owner included, can comment on its photos and li
 - Comments belong to the album, not the photo: the same photo in another album has its own comments, and only the people in that album see them.
 - A comment is plain text, at most 1000 characters. Links and formatting are shown as typed.
 - You edit and delete your own comments from their **⋮**. The album's owner can delete anyone's comment, and turn comments and likes off with **Members can comment and like** in the album's **Sharing** dialog. While they are off, the existing comments stay visible and nobody can add one.
-- When a photo leaves the album, or a contributor leaves and takes their photos with them, the comments and likes on those photos are deleted.
+- When a photo leaves the album, or a contributor leaves and takes their photos with them, the comments and likes on those photos are deleted. <Since version="1.8.0" /> A comment or like sent while the photo leaves is refused ("No such photo in this album"), and liking a photo twice at the same time, such as a double tap, gives one like. Up to 1.7.0, such a comment was kept and showed up again when the photo came back, and a double tap could answer with a server error.
 - To keep one person from flooding an album, each user can post at most 30 comments or likes a minute.
 
 ### Where a contributor's photos show

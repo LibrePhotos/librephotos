@@ -271,7 +271,7 @@ class AlbumAuto(SyncedModel):
             parts = _fallback_parts(self.timestamp)
         self.title_parts = parts
         self.title = _english_title(parts)
-        self.save()
+        self.save(update_fields=["title_parts", "title"])
 
     def __str__(self) -> str:
         return f"{self.id}: {self.title}"
