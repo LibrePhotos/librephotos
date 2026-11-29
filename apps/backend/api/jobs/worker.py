@@ -41,6 +41,10 @@ class WorkerStoppingError(BaseException):
     pass
 
 
+class LeaseLostError(BaseException):
+    pass
+
+
 class GoneFunctionError(LookupError):
     pass
 
@@ -48,6 +52,7 @@ class GoneFunctionError(LookupError):
 @dataclass
 class _Running:
     task: QueuedTask | None = None
+    lease_lost: bool = False
     drain: str = ""
     lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -59,6 +64,8 @@ _stop: Flag | None = None
 def checkpoint() -> None:
     if _state is None:
         return
+    if _state.lease_lost:
+        raise LeaseLostError("another worker holds the task now")
     if _stop is not None and _stop.is_set():
         raise WorkerStoppingError("the workers are stopping")
     if _state.drain:
@@ -230,8 +237,15 @@ class Worker:
             return False
         with self.running.lock:
             self.running.task = task
+            self.running.lease_lost = False
         try:
             run_task(task)
+        except LeaseLostError:
+            logger.warning(
+                "worker %s: task %s stopped, another worker holds it now",
+                self.name,
+                task.pk,
+            )
         except WorkerStoppingError as stopping:
             logger.info("worker %s: task %s paused (%s)", self.name, task.pk, stopping)
             store.release(task, count_attempt=False)
@@ -243,6 +257,7 @@ class Worker:
         finally:
             with self.running.lock:
                 self.running.task = None
+                self.running.lease_lost = False
             _close_old_connections()
         return True
 
@@ -286,8 +301,8 @@ class Worker:
     def _renew(self) -> None:
         with self.running.lock:
             task = self.running.task
-        if task is not None:
-            store.renew(task.pk, self.name)
+        if task is not None and not store.renew(task.pk, self.name):
+            self._lose(task)
         WorkerProcess.objects.filter(name=f"{socket.gethostname()}:{self.slot}").update(
             heartbeat_at=timezone.now(),
             rss_mb=rss_mb(),
@@ -295,6 +310,11 @@ class Worker:
             task_id=None if task is None else task.pk,
             active=self.slot < self.limits[0],
         )
+
+    def _lose(self, task: QueuedTask) -> None:
+        with self.running.lock:
+            if self.running.task is task:
+                self.running.lease_lost = True
 
     def _watch_memory(self) -> None:
         hard = self.settings.memory_limit_mb
