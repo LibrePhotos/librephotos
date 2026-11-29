@@ -224,7 +224,13 @@ def _settle_job(
     if not _left_no_trace(task):
         reason = f"{reason} before it had queued all of the job's work"
     elif worker_gone and retried:
-        held.update(started_at=None, result=None, progress_current=0, progress_target=0)
+        held.update(
+            started_at=None,
+            result=None,
+            progress_current=0,
+            progress_target=0,
+            progress_step=None,
+        )
         return
     for job in held.only("pk", "job_id"):
         job.fail(error=reason)

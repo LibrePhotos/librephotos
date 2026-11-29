@@ -40,11 +40,15 @@ export function listConfigs(root) {
   return found.sort();
 }
 
-const UNNAMED_STATUSES = new Set(["deadlock"]);
+const UNNAMED_STATUSES = new Set(["deadlock", "liveness"]);
+
+function isUnnamed(expect) {
+  return UNNAMED_STATUSES.has(expect?.status) && expect?.name === undefined;
+}
 
 function describeExpect(expect) {
   if (expect === "ok") return "ok";
-  return UNNAMED_STATUSES.has(expect?.status) ? expect.status : `${expect?.status} ${expect?.name}`;
+  return isUnnamed(expect) ? expect.status : `${expect?.status} ${expect?.name}`;
 }
 
 export function entryProblems(checks, root) {
@@ -65,9 +69,8 @@ export function entryProblems(checks, root) {
       if (check.bug || check.mutation) problems.push(`${label}: an ok entry has no bug or mutation`);
       continue;
     }
-    const unnamed = UNNAMED_STATUSES.has(check.expect?.status) && check.expect?.name === undefined;
-    if (typeof check.expect?.status !== "string" || (!unnamed && typeof check.expect?.name !== "string")) {
-      problems.push(`${label}: expect is "ok", { status, name } as everystate -json reports them, or { status: "deadlock" }`);
+    if (typeof check.expect?.status !== "string" || (!isUnnamed(check.expect) && typeof check.expect?.name !== "string")) {
+      problems.push(`${label}: expect is "ok", { status, name } as everystate -json reports them, or { status: "deadlock" } or { status: "liveness" }`);
     }
     const bug = Boolean(check.bug) && typeof check.bug.description === "string" && (check.bug.finding === null || Number.isInteger(check.bug.finding));
     const mutation = typeof check.mutation === "string";
@@ -94,7 +97,7 @@ export function parseResult(stdout) {
 export function matches(expect, result) {
   if (expect === "ok") return result.status === "ok";
   if (result.status !== expect.status) return false;
-  return UNNAMED_STATUSES.has(expect.status) || result.name === expect.name;
+  return isUnnamed(expect) || result.name === expect.name;
 }
 
 export function everystateCommand(env = process.env, platform = process.platform, node = process.execPath) {

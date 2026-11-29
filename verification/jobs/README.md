@@ -90,11 +90,11 @@ The code (`_settle_job`, in `_lost`'s transaction) acts only on a job its head s
 | JobRetryTraced | traced | | | TRUE | FALSE | FALSE | mutation (second version of #3171) | SucceededMeansWorked | |
 | JobRetryNoTraceCheck | fixed | FALSE | TRUE | TRUE | FALSE | FALSE | mutation | NoStuckJob | |
 | JobRetryNoExpiryFail | fixed | TRUE | FALSE | FALSE | TRUE | FALSE | mutation | SucceededMeansWorked | |
-| JobRetryVouchByProcess | fixed (`VouchByTask = FALSE`) | TRUE | TRUE | TRUE | FALSE | FALSE | mutation (round 3 of #3171) | NoIdleVouch | |
+| JobRetryVouchByProcess | fixed (`VouchByTask = FALSE`) | TRUE | TRUE | TRUE | FALSE | FALSE | mutation (round 3 of #3171), checks only `TypeOK` and `ChainEnds` | liveness ChainEnds | |
 
 All run with `MaxAttempts = 3`, `MaxCrashes = 2` (kills and vanished hosts together), at most one lapsed lease and one abandoned head, and check `JobEnds` and `ChainEnds` (the chained step is eventually queued or cancelled) besides the invariants.
 
-JobRetry last confirmed against `fix/race-job-retry-takeover` (#3171) on 002f132c5. Not modelled: a stalled head on another host whose job was failed still does its domain work and may queue pieces, which count nothing into the ended job; the cap on the reaper's renewals (`Pool.VOUCH_LIMIT`, three leases without the worker's own heartbeat moving) for a process that is alive but hung. A head killed or abandoned after its fan-out's last commit and before its let-go is treated as cut short: Scan Faces queues its chunks in one `enqueue_group` transaction, so a kill in that window fails a job whose work was all queued.
+JobRetry last confirmed against the head of `fix/race-job-retry-takeover` (#3171), including `Worker._register` clearing `task_id` and `Worker._renew` writing it under the running lock, which `NoIdleVouch` relies on. Not modelled: a stalled head on another host whose job was failed still does its domain work and may queue pieces, which count nothing into the ended job; the cap on the reaper's renewals (`Pool.VOUCH_LIMIT`, three leases without the worker's own heartbeat moving) for a process that is alive but hung. A head killed or abandoned after its fan-out's last commit and before its let-go is treated as cut short: Scan Faces queues its chunks in one `enqueue_group` transaction, so a kill in that window fails a job whose work was all queued.
 
 - #6: up to #3171, after a kill, the retried head task got None from `LongRunningJob.claim`, "succeeded" without working, the next chain step ran, and the job counted as running for 24 h. What stays (JobRetryCrossPool): with several hosts, another host's reaper cannot see that a head whose lease lapsed is alive, so it fails the job; a new start is then accepted while that head still works.
 

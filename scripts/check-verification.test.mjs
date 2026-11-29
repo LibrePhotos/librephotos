@@ -42,6 +42,17 @@ describe("results", () => {
     assert.equal(matches({ status: "deadlock" }, { status: "ok" }), false);
     assert.equal(matches({ status: "deadlock" }, violated), false);
   });
+
+  it("matches a liveness violation by status alone when the entry names no property", () => {
+    const liveness = { status: "liveness" };
+    assert.equal(matches(liveness, { status: "liveness" }), true);
+    assert.equal(matches(liveness, { status: "liveness", name: "ChainEnds" }), true);
+    assert.equal(matches(liveness, { status: "invariant", name: "ChainEnds" }), false);
+    assert.equal(matches({ status: "liveness", name: "ChainEnds" }, { status: "liveness", name: "JobEnds" }), false);
+    assert.equal(matches({ status: "invariant" }, { status: "invariant", name: "TypeOK" }), false);
+    assert.deepEqual(entryProblems([{ spec: "a/A.tla", config: "a/ALive.cfg", expect: liveness, mutation: "no renewal check" }]), []);
+    assert.equal(entryProblems([{ spec: "a/A.tla", config: "a/AInv.cfg", expect: { status: "invariant" }, mutation: "x" }]).length, 1);
+  });
 });
 
 describe("expectations", () => {

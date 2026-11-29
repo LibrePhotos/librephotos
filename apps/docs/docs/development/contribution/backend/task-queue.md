@@ -177,7 +177,8 @@ laptop or VM suspend, or a database outage longer than the lease, the supervisor
 often runs before the worker's renewal (every minute). `Pool.requeue_expired` hands `store.requeue_expired`
 a check (`Pool.still_runs`) that renews the lease instead of requeueing the task when the holder is one of
 the pool's live processes and that process's `WorkerProcess` row, which the worker's own renewal writes
-every minute, still names the task. A worker that moved on (it could not record the end of a task, logged
+every minute under the same lock as its task, still names the task (a restarted process clears the
+name when it registers). A worker that moved on (it could not record the end of a task, logged
 the `DatabaseError` and claimed the next one) or a new process that got an old one's name no longer names
 it. The reaper vouches for a task for at most `VOUCH_LIMIT` (three leases) without the worker's own
 heartbeat moving, so a process that hangs with the interpreter lock held still loses its task. Only a
@@ -254,7 +255,8 @@ manage.py run_workers  (supervisor: one per host or container)
   supervisor with `--stop-file <BASE_DATA>/workers-<pid>.stop` and creates that file to stop it; the
   supervisor looks for it every half second. The supervisor sets a shared stop event, workers finish their task, and after 25 s the rest are
   killed and their tasks requeued. <Since version="1.8.0" /> A worker that exited during those 25 s
-  (over its memory limit, a crash) has its task requeued as well. Processes are always stopped by PID tree, never by a command-line
+  (over its memory limit, a crash) has its task requeued as well; one that outlives its kill keeps its
+  task under its lease rather than having its job taken over. Processes are always stopped by PID tree, never by a command-line
   filter.
 - **Graceful in the task.** `api.jobs.worker_runtime.checkpoint()` raises `WorkerStopping` (a
   `BaseException`, so a task's `except Exception` does not swallow it) when the worker must stop or

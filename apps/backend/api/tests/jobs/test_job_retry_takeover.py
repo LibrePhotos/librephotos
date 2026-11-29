@@ -13,7 +13,14 @@ from api.jobs.queue import enqueue_task
 from api.jobs.worker import EXIT_MEMORY, Worker, run_task
 from api.jobs.worker_settings import WorkerSettings
 from api.models import LongRunningJob, QueuedTask
-from api.models.task_queue import CANCELLED, FAILED, QUEUED, RUNNING, WAITING
+from api.models.task_queue import (
+    CANCELLED,
+    FAILED,
+    QUEUED,
+    RUNNING,
+    WAITING,
+    WorkerProcess,
+)
 from api.tests.utils import (
     create_test_job,
     create_test_user,
@@ -93,6 +100,16 @@ class ExitedForMemory:
 
     def is_alive(self) -> bool:
         return False
+
+    def join(self, timeout: float | None = None) -> None:
+        return None
+
+
+class Unkillable:
+    pid = os.getpid()
+
+    def is_alive(self) -> bool:
+        return True
 
     def join(self, timeout: float | None = None) -> None:
         return None
@@ -264,6 +281,43 @@ class RetriedJobHeadTest(TestCase):
         self.assertEqual(1, pool.requeue_expired())
 
         self.assertEqual(QUEUED, QueuedTask.objects.get(pk=first.pk).status)
+
+    def test_a_worker_whose_heartbeat_moved_is_vouched_for_again(self) -> None:
+        first = self.first_attempt_starts_the_job(inline_head)
+        _expire(first)
+        pool = self.pool_with_live_worker(first.pk)
+        self.assertEqual(0, pool.requeue_expired())
+        since, beat = pool.vouched[first.pk]
+        pool.vouched[first.pk] = (
+            since - VOUCH_LIMIT - datetime.timedelta(seconds=1),
+            beat,
+        )
+        WorkerProcess.objects.update(heartbeat_at=beat + datetime.timedelta(minutes=1))
+        _expire(first)
+
+        self.assertEqual(0, pool.requeue_expired())
+
+        self.assertEqual(RUNNING, QueuedTask.objects.get(pk=first.pk).status)
+
+    def test_a_worker_that_outlives_its_kill_keeps_its_task(self) -> None:
+        first = self.first_attempt_starts_the_job(inline_head)
+        pool = Pool(PoolSettings(workers=1))
+        QueuedTask.objects.filter(pk=first.pk).update(
+            worker=pool.worker_name(0, ExitedForMemory.pid)
+        )
+        pool.processes[0] = Unkillable()
+
+        with (
+            patch.object(pool_module, "kill_tree"),
+            patch.object(pool_module, "STOP_GRACE_SECONDS", 0.0),
+            patch.object(pool_module.db.connections, "close_all"),
+            self.assertLogs("api.jobs.pool", "WARNING"),
+        ):
+            pool.shutdown()
+
+        self.assertEqual(RUNNING, QueuedTask.objects.get(pk=first.pk).status)
+        self.job.refresh_from_db()
+        self.assertIsNotNone(self.job.started_at)
 
     def test_a_worker_that_exited_during_the_shutdown_has_its_task_requeued(
         self,

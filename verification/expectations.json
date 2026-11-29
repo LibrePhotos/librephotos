@@ -111,10 +111,10 @@
       "spec": "jobs/JobRetry.tla",
       "config": "jobs/JobRetryVouchByProcess.cfg",
       "expect": {
-        "status": "invariant",
-        "name": "NoIdleVouch"
+        "status": "liveness",
+        "name": "ChainEnds"
       },
-      "mutation": "The reaper renews a lapsed lease whenever the holder's process is alive (round 3 of #3171): a worker that abandoned the head after a DatabaseError keeps it running forever"
+      "mutation": "The reaper renews a lapsed lease whenever the holder's process is alive (round 3 of #3171): a worker that abandoned the head after a DatabaseError keeps its row running forever, so the chained step never runs"
     },
     {
       "spec": "jobs/QueueLease.tla",

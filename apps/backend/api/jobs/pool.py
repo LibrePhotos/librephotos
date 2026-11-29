@@ -353,6 +353,11 @@ class Pool:
                 logger.warning("worker %s did not stop in time; killing it", slot)
                 kill_tree(process.pid)
                 process.join(5)
+            if process.is_alive():
+                logger.warning(
+                    "worker %s outlived its kill; its task keeps its lease", slot
+                )
+                continue
             try:
                 store.requeue_worker(
                     self.worker_name(slot, process.pid), "the workers were stopped"
