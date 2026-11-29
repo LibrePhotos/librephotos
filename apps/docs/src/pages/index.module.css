@@ -101,12 +101,20 @@
   background: var(--app-surface-tonal-hover);
 }
 
-/* The Windows download: a secondary row, like a list item with an icon tile. */
-.windowsLink {
-  display: inline-flex;
+.downloads {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: fit-content;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.downloadLink {
+  display: flex;
   align-items: center;
   gap: 0.75rem;
-  margin-bottom: 1.5rem;
   padding: 0.45rem 1rem 0.45rem 0.45rem;
   border: 1px solid var(--app-border);
   border-radius: var(--app-radius-card);
@@ -117,13 +125,13 @@
   transition: background-color 0.15s ease;
 }
 
-.windowsLink:hover {
+.downloadLink:hover {
   background: var(--app-chrome);
   color: var(--app-text);
   text-decoration: none;
 }
 
-.windowsIcon {
+.downloadIcon {
   display: grid;
   place-items: center;
   flex: none;
@@ -134,17 +142,17 @@
   color: var(--app-nav-icon);
 }
 
-.windowsIcon svg {
+.downloadIcon svg {
   width: 1.125rem;
   height: 1.125rem;
 }
 
-.windowsLink > span:last-child {
+.downloadLink > span:last-child {
   display: flex;
   flex-direction: column;
 }
 
-.windowsSub {
+.downloadSub {
   font-size: 0.8125rem;
   color: var(--app-dimmed);
 }
@@ -428,8 +436,8 @@
     flex: 1 1 100%;
   }
 
-  .windowsLink {
-    display: flex;
+  .downloads {
+    width: 100%;
   }
 
   .shotFrame {
@@ -439,7 +447,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .button,
-  .windowsLink,
+  .downloadLink,
   .pathCard,
   .tool,
   .communityLink {
