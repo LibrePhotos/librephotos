@@ -31,7 +31,8 @@ from api.accounts.sessions import save_user_fields, set_new_password
 from api.accounts.throttling import (
     BasicAuthFailureThrottle,
     current_password_throttles,
-    first_locked,
+    release_attempt,
+    reserve_attempt,
 )
 from api.faces.deduplicate import (
     DEDUPLICATE_FACES_CHUNK_SIZE,
@@ -327,16 +328,14 @@ class ThrottledAdminAuthenticationForm(AdminAuthenticationForm):
             return super().clean()
         username = str(self.cleaned_data.get("username") or "")
         throttle = BasicAuthFailureThrottle(Request(self.request), username)
-        if throttle.locked():
+        if not throttle.reserve():
             raise ValidationError(
                 "Too many failed sign-ins. Try again in a few minutes.",
                 code="throttled",
             )
-        try:
-            return super().clean()
-        except ValidationError:
-            throttle.record_failure()
-            raise
+        cleaned = super().clean()
+        throttle.release()
+        return cleaned
 
 
 admin.site.login_form = ThrottledAdminAuthenticationForm
@@ -347,17 +346,14 @@ DJANGO_ADMIN_SIGN_IN = "django-admin"
 class ThrottledAdminPasswordChangeForm(AdminPasswordChangeForm):
     def clean_old_password(self) -> str:
         throttles = current_password_throttles(self.user.pk, DJANGO_ADMIN_SIGN_IN)
-        if first_locked(throttles) is not None:
+        if reserve_attempt(throttles) is not None:
             raise ValidationError(
                 "Too many wrong current passwords. Try again later.",
                 code="throttled",
             )
-        try:
-            return super().clean_old_password()
-        except ValidationError:
-            for throttle in throttles:
-                throttle.record_failure()
-            raise
+        old_password = super().clean_old_password()
+        release_attempt(throttles)
+        return old_password
 
     def save(self, commit: bool = True) -> User:
         user = self.user

@@ -184,10 +184,8 @@ class ThrottledBasicAuthentication(BasicAuthentication):
         if request is None:
             return super().authenticate_credentials(userid, password, request)
         throttle = BasicAuthFailureThrottle(request, userid)
-        if throttle.locked():
+        if not throttle.reserve():
             raise Throttled(wait=throttle.wait())
-        try:
-            return super().authenticate_credentials(userid, password, request)
-        except DRFAuthenticationFailed:
-            throttle.record_failure()
-            raise
+        authenticated = super().authenticate_credentials(userid, password, request)
+        throttle.release()
+        return authenticated

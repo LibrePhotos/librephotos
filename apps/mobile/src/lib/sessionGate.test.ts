@@ -1,7 +1,13 @@
 import * as SecureStore from "expo-secure-store";
-import { ApiError } from "@librephotos/api-client";
-import { apiClient } from "@/lib/apiClient";
-import { holdSessionWhile, isSessionHeld, SESSION_HOLD_TIMEOUT_MS, waitForSession } from "@/lib/sessionGate";
+import { ApiError, endpoints } from "@librephotos/api-client";
+import { apiClient, RENEWAL_TIMEOUT_MS, renewalApiClient } from "@/lib/apiClient";
+import {
+  holdSessionWhile,
+  isSessionHeld,
+  isSessionRenewing,
+  SESSION_HOLD_TIMEOUT_MS,
+  waitForSession,
+} from "@/lib/sessionGate";
 import { sessionTokens, tokenStorage } from "@/lib/tokenStorage";
 import { useAuthStore } from "@/stores/auth";
 import { useSettingsStore } from "@/stores/settings";
@@ -155,6 +161,32 @@ describe("a logout during a hold", () => {
     after.resolve();
     await later;
     expect(isSessionHeld()).toBe(false);
+  });
+});
+
+describe("a password change whose request never answers", () => {
+  it("gives up after the renewal timeout, so the change stops counting as running", async () => {
+    jest.useFakeTimers();
+    globalThis.fetch = jest.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        })
+    );
+
+    const changing = holdSessionWhile(() =>
+      endpoints.updateUserPartial(renewalApiClient(), 1, { password: "new-secret-1" })
+    );
+    const settled = changing.then(
+      () => "answered",
+      () => "gave up"
+    );
+    await jest.advanceTimersByTimeAsync(RENEWAL_TIMEOUT_MS - 1);
+    expect(isSessionRenewing()).toBe(true);
+    await jest.advanceTimersByTimeAsync(1);
+
+    expect(await settled).toBe("gave up");
+    expect(isSessionRenewing()).toBe(false);
   });
 });
 

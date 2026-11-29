@@ -86,6 +86,7 @@ FRAMEWORK_METHODS = frozenset(
         "authenticate",
         "authenticate_header",
         "get_cache_key",  # throttles
+        "allow_request",
         "get_page_number",  # pagination
         "list",
         "retrieve",

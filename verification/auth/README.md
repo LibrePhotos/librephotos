@@ -97,6 +97,8 @@ fifth version),
 | MobileSessionHoldBrokenNoAbandonCheck | count | TRUE | TRUE | TRUE | FALSE | mutation (checks `LogoutWins`) | LogoutWins |
 | MobileSessionHoldRound4 | overwrite | FALSE | FALSE | FALSE | FALSE | mutation (the fourth version of this fix) | LogoutWins |
 
+`ChangeStore` is one step in the model. In the code, the change checks `hold.abandoned`, then `onLoggedIn` awaits `localDb()` before `enterAccount` captures #3177's `leaves` counter, so a logout that lands in that microtask gap is caught by neither check. A tap cannot land there, since nothing renders in between, and the model does not split the step.
+
 The model treats storing the two tokens as one step and leaves out the auth store's status flag: a logout that
 lands between the two keychain writes is covered by `setTokens` forgetting the tokens of an abandoned hold, and a
 logout during `onLoggedIn` by the mobile tests (`sessionGate.test.ts`, `SettingsScreen.test.tsx`).

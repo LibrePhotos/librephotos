@@ -32,9 +32,22 @@ export const apiClient: ApiClient = createApiClient({
   },
 });
 
+export const RENEWAL_TIMEOUT_MS = 60_000;
+
+async function fetchWithin(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error("The password change took too long.")), RENEWAL_TIMEOUT_MS);
+  try {
+    return await globalThis.fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const renewalClient: ApiClient = createApiClient({
   baseUrl: requireBaseUrl,
   tokens: storedTokens,
+  fetch: fetchWithin,
   useCredentials: false,
   onAuthError: () => {},
 });

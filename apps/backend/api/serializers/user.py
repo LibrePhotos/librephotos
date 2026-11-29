@@ -34,7 +34,11 @@ from api.accounts.directories import (
 from api.accounts.permissions import may_create_account
 from api.accounts.sessions import save_user_fields, set_new_password
 from api.accounts.signup_lock import hold_signups
-from api.accounts.throttling import current_password_throttles, first_locked
+from api.accounts.throttling import (
+    current_password_throttles,
+    release_attempt,
+    reserve_attempt,
+)
 from api.accounts.tokens import SIGNED_IN_CLAIM, sign_in_of
 from api.albums.timeline_filter import validate_default_timeline_filter
 from api.drf.exceptions import JobAlreadyRunning
@@ -268,16 +272,15 @@ def check_current_password(instance: User, current: str, request: Request) -> No
             code="current_password_required",
         )
     throttles = current_password_throttles(instance.pk, sign_in_of(request.auth))
-    locked = first_locked(throttles)
-    if locked is not None:
-        raise Throttled(wait=locked.wait())
+    refused = reserve_attempt(throttles)
+    if refused is not None:
+        raise Throttled(wait=refused.wait())
     if not check_password(current, instance.password):
-        for throttle in throttles:
-            throttle.record_failure()
         raise ValidationError(
             {"current_password": "That is not your current password."},
             code="current_password_incorrect",
         )
+    release_attempt(throttles)
 
 
 def require_current_password(

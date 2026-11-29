@@ -65,48 +65,59 @@ class SignInRateThrottle(AuthRateThrottle):
     flood of guesses at one account does not lock everyone else out.
     """
 
-    def get_cache_key(self, request: Request, view: APIView) -> str | None:
+    counter: BasicAuthFailureThrottle | None = None
+
+    def allow_request(self, request: Request, view: APIView) -> bool:
         data = request.data
         username = ""
         if isinstance(data, Mapping):
             username = str(data.get(get_user_model().USERNAME_FIELD) or "")
-        return self.cache_format % {
-            "scope": self.scope,
-            "ident": account_ident(self, request, username),
-        }
+        self.counter = BasicAuthFailureThrottle(request, username)
+        return self.counter.reserve()
+
+    def wait(self) -> float | None:
+        return self.counter.wait() if self.counter else None
 
 
 class FailedCheckThrottle(SimpleRateThrottle):
     key = ""
+    reserved = False
 
     def get_cache_key(self, request: Request, view: APIView) -> str | None:
         return self.key
 
-    def locked(self) -> bool:
-        num_requests, duration = self.parse_rate(self.rate)
-        if num_requests is None or duration is None:
-            return False
-        self.history = self.cache.get(self.key, [])
-        self.now = self.timer()
-        while self.history and self.history[-1] <= self.now - duration:
-            self.history.pop()
-        return len(self.history) >= num_requests
+    def reserve(self) -> bool:
+        limit, duration = self.parse_rate(self.rate)
+        if limit is None or duration is None:
+            return True
+        self.cache.add(f"{self.key}:since", self.timer(), duration)
+        self.cache.add(self.key, 0, duration)
+        try:
+            attempts = self.cache.incr(self.key)
+        except ValueError:
+            self.cache.add(self.key, 1, duration)
+            attempts = 1
+        self.reserved = True
+        return attempts <= limit
 
-    def record_failure(self) -> None:
-        if self.rate is not None:
-            self.throttle_success()
+    def release(self) -> None:
+        if not self.reserved:
+            return
+        self.reserved = False
+        try:
+            self.cache.decr(self.key)
+        except ValueError:
+            pass
+
+    def wait(self) -> float | None:
+        _, duration = self.parse_rate(self.rate)
+        since = self.cache.get(f"{self.key}:since")
+        if duration is None or not isinstance(since, float):
+            return None
+        return max(0.0, since + duration - self.timer())
 
 
 class BasicAuthFailureThrottle(FailedCheckThrottle):
-    """Failed ``Authorization: Basic`` password checks, in sign-in's counter.
-
-    Same scope and cache key as ``SignInRateThrottle`` (client address and
-    username), so guesses through the token endpoint and through Basic
-    credentials on any view come out of one budget per account. Only failures
-    are recorded; once the budget is spent, ``locked`` refuses the right
-    password too, or the guess that hits would still give itself away.
-    """
-
     scope = "auth"
 
     def __init__(self, request: Request, username: str) -> None:
@@ -146,10 +157,21 @@ def current_password_throttles(
     )
 
 
-def first_locked(
+def reserve_attempt(
     throttles: tuple[FailedCheckThrottle, ...],
 ) -> FailedCheckThrottle | None:
-    return next((throttle for throttle in throttles if throttle.locked()), None)
+    reserved: list[FailedCheckThrottle] = []
+    for throttle in throttles:
+        if not throttle.reserve():
+            release_attempt(tuple(reserved))
+            return throttle
+        reserved.append(throttle)
+    return None
+
+
+def release_attempt(throttles: tuple[FailedCheckThrottle, ...]) -> None:
+    for throttle in throttles:
+        throttle.release()
 
 
 class TokenRefreshRateThrottle(SimpleRateThrottle):

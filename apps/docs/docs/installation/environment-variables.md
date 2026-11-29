@@ -523,6 +523,8 @@ With a value that is too low, every client shows up with your proxy's address an
 
 The counters are kept in the memory of each backend process. With `WEB_CONCURRENCY` above 1, each process counts on its own, so a client gets up to that many times the rate before every process refuses it, and a restart of the backend starts every counter again.
 
+<Since version="1.8.0" /> Password checks are counted when they start, not when they fail: sign-ins to the Django admin, Basic auth requests and current-password checks each take one attempt from the budget first, and a check whose password was right gives it back. Sign-in at `/api/auth/token/obtain/` counts every attempt, right or wrong, as before. So guesses sent all at once cannot run more checks than the budget allows. These budgets run from the first counted attempt for the length of the rate's window (a minute for `10/minute`), then start again. A script that sends more Basic auth requests at the same moment than the budget allows gets `429` for the extra ones, even with the right password. With `WEB_CONCURRENCY` set to N, each of the N backend processes has its own counters, so the real limit is N times the rate.
+
 ### Trusted origins for the Django admin
 
 `CSRF_TRUSTED_ORIGINS` (`csrfTrustedOrigins` in `.env`) lists the addresses the Django admin at `/api/django-admin/` accepts logins from. Set it to the URL your users browse to, including the scheme, for example `https://photos.example.com`. Several origins are separated by commas:
