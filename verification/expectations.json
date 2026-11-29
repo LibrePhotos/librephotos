@@ -678,6 +678,60 @@
     },
     {
       "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeRestore.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeLiveness.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeLivenessRestore.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeStall.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Known residual: a holder that stalls past its lease inside the ExifTool write (host asleep, clock jump, an ExifTool process that outlives its killed worker) lands an older rating after a newer job recorded its write, and a rescan before the holder marks the photo unwritten takes it"
+      }
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackClaimedLiveExpiry.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "An earlier version of the fix (Fix = \"claimed\"): the fixed 10-minute lease ends while its holder's ExifTool write still runs, a newer job writes and records, the older write lands and a rescan takes it"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackClaimedLiveness.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "WriteLands"
+      },
+      "mutation": "An earlier version of the fix (Fix = \"claimed\"): a job that finds the photo claimed drops itself, so the write of a holder killed with the claim never lands"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackClaimedRestore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesWhenSettled"
+      },
+      "mutation": "An earlier version of the fix (Fix = \"claimed\"): Restore from file during a write does not bump rating_edits, so the holder's record still matches and the file keeps the older rating"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
       "config": "metadata/RatingWriteBackCountersTwoWorkers.cfg",
       "expect": {
         "status": "invariant",

@@ -264,6 +264,10 @@ def enqueue_task(func: TaskFunc, *args: object, **kwargs: object) -> None:
     store.add(func, args, kwargs)
 
 
+def enqueue_task_at(func: TaskFunc, *args: object, at: datetime) -> None:
+    store.add(func, args, placement=store.Placement(run_after=at))
+
+
 def schedule_once(func: str, *args: object, at: datetime) -> None:
     TaskSchedule.objects.create(
         func=func, args=list(args), schedule_type=TaskSchedule.ONCE, next_run=at

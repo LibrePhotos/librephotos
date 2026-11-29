@@ -131,6 +131,14 @@ def _argument(tag: str, value: str | int) -> bytes:
     return os.fsencode(argument)
 
 
+def write_timeout(target: str) -> float:
+    try:
+        size = os.path.getsize(target)
+    except OSError:
+        size = 0
+    return WRITE_TIMEOUT_SECONDS + size / WRITE_BYTES_PER_SECOND
+
+
 def _start_process() -> ExifToolProcess:
     return ExifToolProcess()
 
@@ -155,11 +163,7 @@ class _Session:
                 self._process = _start_process()
             except binaries.ToolError as error:
                 raise MetadataWriteError(target, str(error)) from error
-        try:
-            size = os.path.getsize(target)
-        except OSError:
-            size = 0  # a sidecar ExifTool is about to create
-        timeout = WRITE_TIMEOUT_SECONDS + size / WRITE_BYTES_PER_SECOND
+        timeout = write_timeout(target)
         overwrite = (
             b"-overwrite_original_in_place" if in_place else b"-overwrite_original"
         )

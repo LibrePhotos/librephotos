@@ -16,6 +16,8 @@ from collections.abc import Callable, Collection
 from typing import TYPE_CHECKING
 
 from django.db import transaction
+from django.db.models import F
+from django.utils import timezone
 
 from api.jobs.queue import enqueue_task
 
@@ -111,6 +113,37 @@ def queue_keyword_write(
 def write_photo_ratings(photo_ids: list[uuid.UUID], use_sidecar: bool) -> int:
     """Write each photo's current rating to its file or sidecar; return the failures."""
     return write_photo_fields(photo_ids, "rating", use_sidecar)
+
+
+PENDING_RATINGS_FUNC = "api.metadata.jobs.write_pending_ratings"
+
+
+def write_pending_ratings() -> int:
+    from api.metadata.photo_writer import write_target
+    from api.metadata.rating_claim import rating_write_free
+    from api.models import Photo, User
+
+    pending = (
+        Photo.objects.exclude(rating_edits=F("rating_edits_written"))
+        .filter(rating_write_free(timezone.now()))
+        .values_list("id", "owner_id", "rating_edits")
+    )
+    by_owner: dict[int, list[tuple[uuid.UUID, int]]] = {}
+    for photo_id, owner_id, rating_edits in pending.iterator():
+        by_owner.setdefault(owner_id, []).append((photo_id, rating_edits))
+    for user in User.objects.filter(id__in=list(by_owner)):
+        photos = by_owner[user.id]
+        use_sidecar = write_target(user)
+        if use_sidecar is not None:
+            enqueue_task(
+                write_photo_ratings, [photo_id for photo_id, _ in photos], use_sidecar
+            )
+            continue
+        for photo_id, rating_edits in photos:
+            Photo.objects.filter(id=photo_id, rating_edits=rating_edits).update(
+                rating_edits_written=rating_edits
+            )
+    return sum(len(photos) for photos in by_owner.values())
 
 
 def write_photo_keywords(

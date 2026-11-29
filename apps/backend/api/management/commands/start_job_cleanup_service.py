@@ -6,6 +6,7 @@ from django.core.management.base import BaseCommand
 from api.jobs.cleanup import OLD_STUCK_JOBS_FUNC, STUCK_JOBS_FUNC
 from api.jobs.queue import ensure_schedule, remove_schedule
 from api.jobs.upload_import import SWEEP_FUNC
+from api.metadata.jobs import PENDING_RATINGS_FUNC
 from api.models.task_queue import TaskSchedule
 
 logger = logging.getLogger(__name__)
@@ -44,5 +45,8 @@ class Command(BaseCommand):
         # Seal idle upload import jobs and finish lost ones (#2737).
         if ensure_schedule(SWEEP_FUNC, schedule_type=TaskSchedule.MINUTES, minutes=1):
             logger.info("Scheduled the upload import sweeper")
+
+        if ensure_schedule(PENDING_RATINGS_FUNC, schedule_type=TaskSchedule.HOURLY):
+            logger.info("Scheduled the hourly write of pending ratings")
 
         logger.info("Job cleanup service started")

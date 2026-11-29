@@ -47,7 +47,7 @@ EditorVersions checks `NoStaleRendition`, `VersionMonotonic`, `LatestUserRecipeK
 
 ## RatingWriteBack
 
-Promise: a rescan never takes away the rating the user gave last. Rating edits, their write-back jobs on one or two workers, and a rescan of the same file; no other app changes the file, so any move of the rating away from the user's last value is a revert.
+Promises: a rescan never takes away the rating the user gave last (`NoRevert`); once nothing is pending, queued or running, the file holds the rating (`FileMatchesWhenSettled`); and a pending write lands in the end (`WriteLands`, with fair workers). Rating edits, "Restore from file", their write-back jobs on one or two workers, and a rescan of the same file; no other app changes the file, so any move of the rating away from the user's last value is a revert.
 
 | Action | Backend |
 |---|---|
@@ -56,37 +56,52 @@ Promise: a rescan never takes away the rating the user gave last. Rating edits, 
 | `JobWrite` | `apps/backend/api/metadata/photo_writer.py` `_write_rating` -> `write_photo_metadata`: ExifTool writes `XMP:Rating`, or nothing when `keeps_edits` is false (`KeepsEdits = FALSE`: a Nextcloud local copy); up to 1.7.0 nothing recorded the written value in `PhotoMetadata.file_rating` |
 | `JobRemember` | only with `Fix = "remember"`: `file_rating` := the value written |
 | `JobClearPending` | `Fix = "pending"`: one conditional UPDATE clears the write-pending mark where `rating` = the value written. `Fix = "counters"` (the first fix): `rating_edits_written` := the loaded `rating_edits` where it is still that value, then `file_rating` := the value written, also after a skipped write |
-| `JobClaim` | `Fix = "claimed"` (the code): `_write_rating` claims the photo with `UPDATE ... SET rating_writer = <token> WHERE rating_writer IS NULL OR rating_writer_since < now - RATING_WRITE_LEASE` (10 minutes); a job that finds it claimed leaves it to the holder. Then a short read of the rating and `rating_edits`. No transaction is open across the ExifTool write |
-| `JobRecord` | `UPDATE ... SET rating_edits_written = <read> WHERE rating_edits = <read>`, and `file_rating` when it wrote, in one short transaction; when an edit came meanwhile, read again and write again, at most `RATING_WRITE_TRIES` (3, `Tries`) times |
-| `JobRelease` | clear the claim; when a write is still pending (an edit came after the last record, or the tries ran out), queue a new `write_photo_ratings` job for the photo |
-| `LeaseExpire` | the claim of a killed worker is taken over once it is older than the lease |
-| `JobLost` | the write never lands: worker hard-killed before or after writing (with `"claimed"` its claim stays until the lease expires), ExifTool error (logged and swallowed), queue failure, or "Write edits to files" switched off |
+| `JobClaim` | `Fix = "fenced"` (the code): `apps/backend/api/metadata/rating_claim.py` `claim_rating_write`, `UPDATE ... SET rating_writer = <token>, rating_writer_until = now + lease WHERE rating_writer IS NULL OR rating_writer_until < now`; a job that finds the photo claimed queues itself again for `rating_writer_until` (`api/jobs/queue.py` `enqueue_task_at`), so it stays queued here. `Fix = "claimed"` (an earlier version of the fix): a fixed 10-minute lease, and a job that finds the photo claimed drops itself |
+| `JobRenew` | `"fenced"`: `renew_rating_write`, `UPDATE ... SET rating_writer_until = now + rating_write_lease WHERE rating_writer = <token>` before every write, then a short read of the rating and `rating_edits`; a job whose renewal matches no row stops. The lease is `apps/backend/api/metadata/writer.py` `write_timeout` of the target (after which the ExifTool process is killed) plus `RATING_WRITE_MARGIN`. No transaction is open across the ExifTool write |
+| `JobRecord` | `UPDATE ... SET rating_edits_written = <read> WHERE rating_edits = <read>` (`"fenced"`: `AND rating_writer = <token>`), and `file_rating` when it wrote, in one short transaction; when an edit came meanwhile, read again and write again, at most `RATING_WRITE_TRIES` (3, `Tries`) times. `"fenced"`, when the claim is gone: `mark_rating_unwritten`, `rating_edits + 1` |
+| `JobRelease` | `release_rating_write`: clear the claim `WHERE rating_writer = <token>`, so only its own; with `"claimed"` also queue a new job when a write is pending |
+| `JobCheck` | `"fenced"`: queue a new job when a write is still pending (`rating_write_pending`) |
+| `JobFail` | `"fenced"`: an ExifTool error (`MetadataWriteError`): the claim is released in the `finally`, the job ends, the pending write is left to the sweep |
+| `Sweep` | `"fenced"`: `jobs.py` `write_pending_ratings`, hourly (`start_job_cleanup_service`): a job for the photos whose write is pending and that nobody holds |
+| `LeaseExpire` | the claim of a killed worker ends |
+| `LiveExpire` | with `LiveExpiry`, the claim of a live holder ends (its host slept, its database calls stalled). With `"fenced"` the lease covers the ExifTool write, so this happens only outside it, unless `Stall` (a host asleep during the write, a clock jump, an ExifTool process that outlives its killed worker) |
+| `RestoreStart`, `RestoreRead`, `RestoreApply` | with `Restores`, `edits.py` `revert_all` ("Restore from file"): `"fenced"` claims the photo like a job, reads the file, sets the rating and `file_rating` to it, and `rating_claim.end_restored_rating` bumps `rating_edits` and, only while it holds the claim, `rating_edits_written` with it; without the claim it leaves the write pending and queues one. `"claimed"`: `rating_edits_written = rating_edits` only |
+| `JobLost` | the write never lands: a worker hard-killed in any step (it keeps its claim until the lease ends), an ExifTool error, or a queue failure. `MaxLost` bounds how many (0: no bound) |
 | `ScanRead` | a full rescan: `apps/backend/api/metadata/photo_reader.py` `extract_exif_data` reads `rating_edits` and `rating_edits_written`, then `read_file_values` |
-| `ScanApply` | `apps/backend/api/models/photo_metadata.py` `PhotoMetadata._apply_file_rating`: a file rating that differs from `file_rating` wins, then `file_rating` := the file's rating; with `"counters"` and `"claimed"` it is skipped while the counters read differ, and `_save_file_rating` writes it with `UPDATE ... WHERE rating_edits = rating_edits_written = <the value read>` |
+| `ScanApply` | `apps/backend/api/models/photo_metadata.py` `PhotoMetadata._apply_file_rating`: a file rating that differs from `file_rating` wins, then `file_rating` := the file's rating; with `"counters"`, `"claimed"` and `"fenced"` it is skipped while the counters read differ, and `_save_file_rating` writes it with `UPDATE ... WHERE rating_edits = rating_edits_written = <the value read>` |
 
-Constants: `Ratings`, `MaxEdits`, `CanLose` (writes may be lost), `Workers`, `KeepsEdits`, `Tries`, `Fix`: `"none"` (the code up to 1.7.0), `"remember"` (record the written rating), `"edited"` (a rating edited since the last read wins), `"pending"` (the fix proposed with the finding), `"counters"` (the first fix: the mark is `rating_edits_written` differing from `rating_edits`, cleared without a lock), `"claimed"` (the code: the counters, a per-photo claim, and a rewrite after an edit that came during the write), `"unclaimed"` (mutation: the same without the claim), `"counters_read_only"` (mutation: the scan checks the mark at its read only).
+Constants: `Ratings`, `MaxEdits` (rating edits plus restores), `CanLose` (writes may be lost), `MaxLost`, `Workers`, `KeepsEdits`, `Tries`, `LiveExpiry`, `Stall`, `MaxExpiries` (how many live claims may end), `Restores`, `Fix`: `"none"` (the code up to 1.7.0), `"remember"` (record the written rating), `"edited"` (a rating edited since the last read wins), `"pending"` (the fix proposed with the finding), `"counters"` (the first fix: the mark is `rating_edits_written` differing from `rating_edits`, cleared without a lock), `"claimed"` (an earlier version of the fix: the counters, a fixed-lease claim and a rewrite after an edit that came during the write), `"fenced"` (the code: the claim renewed before each write for as long as ExifTool may take, the record fenced on the claim, a job that finds the photo claimed queued again for the claim's end, an hourly sweep, a restore that claims the photo), `"unclaimed"` (mutation: `"claimed"` without the claim), `"counters_read_only"` (mutation: the scan checks the mark at its read only).
 
-Every config uses `Ratings = {0, 2, 5}`, `MaxEdits = 3` and `Tries = 3`, and checks `NoRevert`. One worker is not enough: an older job can write after a newer one, and the proposed mark, the first fix and the rewrite loop without the claim all fail with two.
+Every config uses `Ratings = {0, 2, 5}`, `MaxEdits = 3` (2 in `RatingWriteBackCodeLiveness`, which stays within the checker's ten minutes) and `Tries = 3`. Unless the table says otherwise, `LiveExpiry = Stall = Restores = FALSE`, `MaxExpiries = 0` and `MaxLost = 0`. The liveness configs run `FairSpec` (weak fairness on every job step, the sweep and the restore) and check `WriteLands`; the others run `Spec` and check `NoRevert`, plus `FileMatchesWhenSettled` where the table says so. One worker is not enough: an older job can write after a newer one, and the proposed mark, the first fix and the rewrite loop without the claim all fail with two.
 
-| Config | Fix | CanLose | Workers | KeepsEdits | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|---|
-| RatingWriteBackCode | "claimed" | FALSE | {1, 2} | TRUE | current code | ok | #13 fixed |
-| RatingWriteBackCodeLost | "claimed" | TRUE | {1, 2} | TRUE | current code, lost writes | ok | #13 fixed |
-| RatingWriteBackCodeSkipped | "claimed" | TRUE | {1, 2} | FALSE | current code, skipped writes | ok | |
-| RatingWriteBackCountersTwoWorkers | "counters" | FALSE | {1, 2} | TRUE | mutation (first fix) | NoRevert | |
-| RatingWriteBackCountersSkipped | "counters" | FALSE | {1} | FALSE | mutation (first fix) | NoRevert | |
-| RatingWriteBackPendingTwoWorkers | "pending" | FALSE | {1, 2} | TRUE | mutation | NoRevert | |
-| RatingWriteBackUnclaimedTwoWorkers | "unclaimed" | FALSE | {1, 2} | TRUE | mutation | NoRevert | |
-| RatingWriteBackNoMark | "none" | TRUE | {1} | TRUE | mutation (up to 1.7.0) | NoRevert | |
-| RatingWriteBackReadOnlyCheck | "counters_read_only" | TRUE | {1} | TRUE | mutation | NoRevert | |
-| RatingWriteBackRemember | "remember" | FALSE | {1} | TRUE | rejected fix | NoRevert | |
-| RatingWriteBackEdited | "edited" | TRUE | {1} | TRUE | rejected fix | NoRevert | |
-| RatingWriteBack | "pending" | TRUE | {1} | TRUE | proposed fix, one worker | ok | |
+| Config | Fix | CanLose | Workers | KeepsEdits | Other | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|
+| RatingWriteBackCode | "fenced" | FALSE | {1, 2} | TRUE | `LiveExpiry`, `MaxExpiries = 1`, `FileMatchesWhenSettled` | current code | ok | #13 fixed |
+| RatingWriteBackCodeLost | "fenced" | TRUE | {1, 2} | TRUE | `LiveExpiry`, `MaxExpiries = 1`, `FileMatchesWhenSettled` | current code, lost writes | ok | #13 fixed |
+| RatingWriteBackCodeSkipped | "fenced" | TRUE | {1, 2} | FALSE | `LiveExpiry`, `MaxExpiries = 1` | current code, skipped writes | ok | |
+| RatingWriteBackCodeRestore | "fenced" | FALSE | {1, 2} | TRUE | `Restores`, `FileMatchesWhenSettled` | current code, restores | ok | |
+| RatingWriteBackCodeLiveness | "fenced" | TRUE | {1, 2} | TRUE | `MaxEdits = 2`, `LiveExpiry`, `MaxExpiries = 1`, `MaxLost = 1`, `WriteLands` | current code, liveness | ok | |
+| RatingWriteBackCodeLivenessRestore | "fenced" | TRUE | {1, 2} | TRUE | `Restores`, `MaxLost = 1`, `WriteLands` | current code, liveness with restores | ok | |
+| RatingWriteBackCodeStall | "fenced" | FALSE | {1, 2} | TRUE | `LiveExpiry`, `Stall`, `MaxExpiries = 1` | current code, a holder stalled in the write | NoRevert | known residual |
+| RatingWriteBackClaimedLiveExpiry | "claimed" | FALSE | {1, 2} | TRUE | `LiveExpiry`, `MaxExpiries = 1` | mutation (earlier fix) | NoRevert | |
+| RatingWriteBackClaimedLiveness | "claimed" | TRUE | {1, 2} | TRUE | `MaxLost = 1`, `WriteLands` | mutation (earlier fix) | WriteLands | |
+| RatingWriteBackClaimedRestore | "claimed" | FALSE | {1, 2} | TRUE | `Restores`, `FileMatchesWhenSettled` only | mutation (earlier fix) | FileMatchesWhenSettled | |
+| RatingWriteBackCountersTwoWorkers | "counters" | FALSE | {1, 2} | TRUE | | mutation (first fix) | NoRevert | |
+| RatingWriteBackCountersSkipped | "counters" | FALSE | {1} | FALSE | | mutation (first fix) | NoRevert | |
+| RatingWriteBackPendingTwoWorkers | "pending" | FALSE | {1, 2} | TRUE | | mutation | NoRevert | |
+| RatingWriteBackUnclaimedTwoWorkers | "unclaimed" | FALSE | {1, 2} | TRUE | | mutation | NoRevert | |
+| RatingWriteBackNoMark | "none" | TRUE | {1} | TRUE | | mutation (up to 1.7.0) | NoRevert | |
+| RatingWriteBackReadOnlyCheck | "counters_read_only" | TRUE | {1} | TRUE | | mutation | NoRevert | |
+| RatingWriteBackRemember | "remember" | FALSE | {1} | TRUE | | rejected fix | NoRevert | |
+| RatingWriteBackEdited | "edited" | TRUE | {1} | TRUE | | rejected fix | NoRevert | |
+| RatingWriteBack | "pending" | TRUE | {1} | TRUE | | proposed fix, one worker | ok | |
 
-- #13 (fixed): up to 1.7.0 `_write_rating` did not remember the rating it wrote, so a rescan after the write-back saw a "changed" file and restored an older rating. The regression tests are in `apps/backend/api/tests/metadata/test_rescan_after_rating_write_back.py`, including an older job writing last and a skipped write.
+- #13 (fixed): up to 1.7.0 `_write_rating` did not remember the rating it wrote, so a rescan after the write-back saw a "changed" file and restored an older rating. The regression tests are in `apps/backend/api/tests/metadata/test_rescan_after_rating_write_back.py`, including an older job writing last, a skipped write, a claim that ends, a restore during a write and the sweep.
+- The `RatingWriteBackClaimed*` mutations are the earlier version of the fix: its fixed lease ended while a long ExifTool write still ran, so a newer job wrote and recorded first and the older write landed after it; a job that found the photo claimed dropped itself, so the write of a holder killed with the claim never landed; and a restore during a write did not bump `rating_edits`, so the holder's record still matched and left the older rating in the file.
+- `RatingWriteBackCodeStall` is the known residual: a holder that stalls past its lease inside the ExifTool write. The holder marks the photo unwritten when it records, but a rescan between the late write and that mark takes the older rating. Only a host that sleeps during the write, a clock jump or an ExifTool process that outlives its killed worker can do that.
 - `RatingWriteBackReadOnlyCheck` shows why the scan's write must be conditional: a rating set and written while the scan reads the file must win over the file value it read.
 - The two rejected fixes show why the simpler ideas are not enough: remembering the written rating still loses to a stale job write followed by a rescan, and "the user's edit wins until the next read" loses to a stale job write landing after that read.
-- Not modelled: "Restore from file" (`edits.revert_all`), which sets the rating from the file and `rating_edits_written = rating_edits`.
+- Not modelled: a restore whose own claim ends or that is killed, and write-back switched off (the sweep then ends the pending write, as `set_rating` does with write-back off). The `Sweep` here queues a job only when none is queued, an abstraction of the hourly schedule.
 
 ## RowLostUpdate
 

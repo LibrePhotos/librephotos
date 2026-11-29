@@ -13,14 +13,22 @@ import logging
 import os
 import uuid
 from collections.abc import Callable, Collection, Sequence
-from datetime import timedelta
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from django.db import transaction
-from django.db.models import F, Q
 from django.utils import timezone
 
 from api.metadata.orientation import compose_orientation
+from api.metadata.rating_claim import (
+    claim_rating_write,
+    holds_rating_write,
+    mark_rating_unwritten,
+    rating_write_claim_ends,
+    rating_write_pending,
+    release_rating_write,
+    renew_rating_write,
+)
 from api.metadata.reader import (
     MetadataReadError,
     existing_sidecars,
@@ -662,68 +670,55 @@ def _remember_file_keywords(photo: Photo) -> None:
     )
 
 
-RATING_WRITE_LEASE = timedelta(minutes=10)
 RATING_WRITE_TRIES = 3
 
 
 def _write_rating(photo: Photo, use_sidecar: bool) -> None:
     claim = uuid.uuid4()
-    if not _claim_rating_write(photo, claim):
+    if not claim_rating_write(photo, claim, use_sidecar):
+        _queue_rating_write(photo, use_sidecar, rating_write_claim_ends(photo))
         return
     try:
-        stable = _write_rating_until_stable(photo, use_sidecar)
+        _write_rating_until_stable(photo, use_sidecar, claim)
     finally:
-        _release_rating_write(photo, claim)
-    if not stable or _rating_write_pending(photo):
-        from api.jobs.queue import enqueue_task
-        from api.metadata.jobs import write_photo_ratings
-
-        enqueue_task(write_photo_ratings, [photo.id], use_sidecar)
+        release_rating_write(photo, claim)
+    if rating_write_pending(photo):
+        _queue_rating_write(photo, use_sidecar, None)
 
 
-def _claim_rating_write(photo: Photo, claim: uuid.UUID) -> bool:
-    now = timezone.now()
-    free = Q(rating_writer__isnull=True) | Q(
-        rating_writer_since__lt=now - RATING_WRITE_LEASE
-    )
-    return bool(
-        type(photo)
-        .objects.filter(free, pk=photo.pk)
-        .update(rating_writer=claim, rating_writer_since=now)
+def _queue_rating_write(photo: Photo, use_sidecar: bool, at: datetime | None) -> None:
+    from api.jobs.queue import enqueue_task_at
+    from api.metadata.jobs import write_photo_ratings
+
+    enqueue_task_at(
+        write_photo_ratings, [photo.id], use_sidecar, at=at or timezone.now()
     )
 
 
-def _release_rating_write(photo: Photo, claim: uuid.UUID) -> None:
-    type(photo).objects.filter(pk=photo.pk, rating_writer=claim).update(
-        rating_writer=None, rating_writer_since=None
-    )
-
-
-def _rating_write_pending(photo: Photo) -> bool:
-    return (
-        type(photo)
-        .objects.filter(pk=photo.pk)
-        .exclude(rating_edits=F("rating_edits_written"))
-        .exists()
-    )
-
-
-def _write_rating_until_stable(photo: Photo, use_sidecar: bool) -> bool:
+def _write_rating_until_stable(
+    photo: Photo, use_sidecar: bool, claim: uuid.UUID
+) -> None:
     for _ in range(RATING_WRITE_TRIES):
+        if not renew_rating_write(photo, claim, use_sidecar):
+            return
         photo.refresh_from_db(fields=["rating", "rating_edits"])
         written = write_photo_metadata(
             photo, modified_fields=["rating"], use_sidecar=use_sidecar
         )
-        if _record_rating_write(photo, written):
-            return True
-    return False
+        if _record_rating_write(photo, written, claim):
+            return
+        if not holds_rating_write(photo, claim):
+            mark_rating_unwritten(photo)
+            return
 
 
-def _record_rating_write(photo: Photo, written: bool) -> bool:
+def _record_rating_write(photo: Photo, written: bool, claim: uuid.UUID) -> bool:
     with transaction.atomic():
         recorded = (
             type(photo)
-            .objects.filter(pk=photo.pk, rating_edits=photo.rating_edits)
+            .objects.filter(
+                pk=photo.pk, rating_edits=photo.rating_edits, rating_writer=claim
+            )
             .update(rating_edits_written=photo.rating_edits)
         )
         if recorded and written:

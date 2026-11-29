@@ -68,6 +68,11 @@ from api.metadata.jobs import (
 from api.metadata.photo_datetime import extract_date_time
 from api.metadata.photo_reader import read_file_values
 from api.metadata.photo_writer import write_photo_metadata_on_commit, write_target
+from api.metadata.rating_claim import (
+    claim_rating_write,
+    end_restored_rating,
+    release_rating_write,
+)
 from api.metadata.reader import get_metadata, sidecar_files_for_photo
 from api.metadata.rights import (
     RIGHTS_FIELDS,
@@ -983,6 +988,16 @@ def _as_keywords(value: object) -> list[str] | None:
 
 
 def revert_all(photo: Photo, user: User) -> PhotoMetadata:
+    claim = uuid.uuid4()
+    holds = claim_rating_write(photo, claim, use_sidecar=False)
+    try:
+        return _revert_all(photo, user, claim if holds else None)
+    finally:
+        if holds:
+            release_rating_write(photo, claim)
+
+
+def _revert_all(photo: Photo, user: User, claim: uuid.UUID | None) -> PhotoMetadata:
     """Restore every user-editable field from the file ("restore from file").
 
     Re-reads the file (and its sidecar, which is where LibrePhotos writes in
@@ -1019,7 +1034,8 @@ def revert_all(photo: Photo, user: User) -> PhotoMetadata:
     photo.timestamp = None
     extract_date_time(photo, commit=False)
     photo.save()
-    Photo.objects.filter(id=photo.id).update(rating_edits_written=F("rating_edits"))
+    if not end_restored_rating(photo, claim):
+        queue_rating_write(user, [photo.id])
 
     file_text = text_fields_of(values)
     for field in TEXT_FIELDS:

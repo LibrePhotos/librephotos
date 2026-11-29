@@ -27,7 +27,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddField(
             model_name='photo',
-            name='rating_writer_since',
+            name='rating_writer_until',
             field=models.DateTimeField(blank=True, null=True),
         ),
     ]
