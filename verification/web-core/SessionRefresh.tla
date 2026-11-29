@@ -24,20 +24,29 @@
 (* one it sent.                                                            *)
 (* RetryWithCurrent: proposed fix -- a 401 for a token that is no longer   *)
 (* access cookie retries with the cookie instead of refreshing again.      *)
+(*                                                                         *)
+(* jwt: the HttpOnly cookie the server sets on every refresh answer (Set-  *)
+(* Cookie, CustomTokenRefreshView) and clears on the logout answer         *)
+(* (LogoutView). The browser applies it whatever the script decides.       *)
+(* LogoutFirst: the code -- useLogoutMutation clears the cookies, waits    *)
+(* for this tab's refresh to settle (refreshSettled), then posts the       *)
+(* logout, so no refresh answer of this tab lands after the jwt was        *)
+(* cleared. Another tab whose refresh answer is not stored ends its own    *)
+(* session (expireSession), and its logout clears the jwt again.           *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS ReqsA, ReqsB, CheckCookieBeforeStore, RetryWithCurrent
+CONSTANTS ReqsA, ReqsB, CheckCookieBeforeStore, RetryWithCurrent, LogoutFirst
 
 Tabs == {"A", "B"}
 Reqs == ReqsA \cup ReqsB
 TabOf(r) == IF r \in ReqsA THEN "A" ELSE "B"
 
 VARIABLES access, refreshCk, blacklisted, req, sentWith, refresh, refreshes,
-          logout, loggedOut, wroteAfterLogout
+          logout, loggedOut, wroteAfterLogout, jwt, clearing
 
 vars == <<access, refreshCk, blacklisted, req, sentWith, refresh, refreshes,
-          logout, loggedOut, wroteAfterLogout>>
+          logout, loggedOut, wroteAfterLogout, jwt, clearing>>
 
 Tokens == {"none", "old", "new"}
 
@@ -49,9 +58,11 @@ TypeOK ==
   /\ sentWith \in [Reqs -> Tokens]
   /\ refresh \in [Tabs -> {"none", "inflight", "ok", "refused"}]
   /\ refreshes \in [Tabs -> 0..3]
-  /\ logout \in {"idle", "sent", "answered", "settled"}
+  /\ logout \in {"idle", "waiting", "sent", "answered", "settled"}
   /\ loggedOut \in BOOLEAN
   /\ wroteAfterLogout \in BOOLEAN
+  /\ jwt \in Tokens
+  /\ clearing \in [Tabs -> BOOLEAN]
 
 Init ==
   /\ access = "old"
@@ -64,19 +75,21 @@ Init ==
   /\ logout = "idle"
   /\ loggedOut = FALSE
   /\ wroteAfterLogout = FALSE
+  /\ jwt = "old"
+  /\ clearing = [t \in Tabs |-> FALSE]
 
 (* client.ts:201-229 request: authHeader reads the access cookie, doFetch sends. *)
 Request_send(r) ==
   /\ req[r] = "idle" /\ ~loggedOut
   /\ req' = [req EXCEPT ![r] = "sent"]
   /\ sentWith' = [sentWith EXCEPT ![r] = access]
-  /\ UNCHANGED <<access, refreshCk, blacklisted, refresh, refreshes, logout, loggedOut, wroteAfterLogout>>
+  /\ UNCHANGED <<access, refreshCk, blacklisted, refresh, refreshes, logout, loggedOut, wroteAfterLogout, jwt, clearing>>
 
 (* The server: the expired (old) or no token is a 401, the new one is taken. *)
 Server_answer(r) ==
   /\ req[r] = "sent"
   /\ req' = [req EXCEPT ![r] = IF sentWith[r] = "new" THEN "ok" ELSE "got401"]
-  /\ UNCHANGED <<access, refreshCk, blacklisted, sentWith, refresh, refreshes, logout, loggedOut, wroteAfterLogout>>
+  /\ UNCHANGED <<access, refreshCk, blacklisted, sentWith, refresh, refreshes, logout, loggedOut, wroteAfterLogout, jwt, clearing>>
 
 (* client.ts:232-233: a 401 calls refreshToken(), which joins the tab's    *)
 (* flight or starts one that reads the refresh cookie (client.ts:154-158). *)
@@ -99,22 +112,27 @@ Request_on401(r) ==
           /\ refresh' = [refresh EXCEPT ![t] = "inflight"]
           /\ refreshes' = [refreshes EXCEPT ![t] = IF access = "new" THEN @ + 1 ELSE @]
           /\ UNCHANGED <<sentWith, wroteAfterLogout>>
-  /\ UNCHANGED <<access, refreshCk, blacklisted, logout, loggedOut>>
+  /\ UNCHANGED <<access, refreshCk, blacklisted, logout, loggedOut, jwt, clearing>>
 
 (* CustomTokenRefreshView: a refresh token not blacklisted gets a new access token. *)
 Server_refresh(t) ==
   /\ refresh[t] = "inflight"
   /\ refresh' = [refresh EXCEPT ![t] = IF blacklisted THEN "refused" ELSE "ok"]
-  /\ UNCHANGED <<access, refreshCk, blacklisted, req, sentWith, refreshes, logout, loggedOut, wroteAfterLogout>>
+  /\ UNCHANGED <<access, refreshCk, blacklisted, req, sentWith, refreshes, logout, loggedOut, wroteAfterLogout, jwt, clearing>>
 
 (* client.ts:166-185: the answer arrives; setAccessToken, then             *)
 (* refreshInFlight = null, and each waiting request of the tab retries     *)
 (* with the new token (client.ts:234-237) or fails with its 401.           *)
+Ending(t) == t = "A" /\ (loggedOut \/ (LogoutFirst /\ logout # "idle"))
+
 RefreshToken_resolve(t) ==
   /\ refresh[t] \in {"ok", "refused"}
   /\ LET stored == refresh[t] = "ok" /\ (~CheckCookieBeforeStore \/ refreshCk = "r")
          waiting == {r \in Reqs : TabOf(r) = t /\ req[r] = "waiting"}
+         stale == CheckCookieBeforeStore /\ refresh[t] = "ok" /\ ~stored
      IN /\ access' = IF stored THEN "new" ELSE access
+        /\ jwt' = IF refresh[t] = "ok" THEN "new" ELSE jwt
+        /\ clearing' = [clearing EXCEPT ![t] = @ \/ (stale /\ ~Ending(t))]
         /\ req' = [r \in Reqs |-> IF r \in waiting THEN (IF stored THEN "retried" ELSE "failed") ELSE req[r]]
         /\ sentWith' = [r \in Reqs |-> IF r \in waiting /\ stored THEN "new" ELSE sentWith[r]]
         /\ wroteAfterLogout' = (wroteAfterLogout \/ (stored /\ waiting # {} /\ loggedOut))
@@ -125,31 +143,46 @@ RefreshToken_resolve(t) ==
 Server_retry(r) ==
   /\ req[r] = "retried"
   /\ req' = [req EXCEPT ![r] = "ok"]
-  /\ UNCHANGED <<access, refreshCk, blacklisted, sentWith, refresh, refreshes, logout, loggedOut, wroteAfterLogout>>
+  /\ UNCHANGED <<access, refreshCk, blacklisted, sentWith, refresh, refreshes, logout, loggedOut, wroteAfterLogout, jwt, clearing>>
 
-(* useLogoutMutation.ts:7 endpoints.logout posts the refresh cookie (tab A). *)
+(* useLogoutMutation: reads the refresh cookie; with LogoutFirst it clears *)
+(* the cookies at once and waits for this tab's refresh (refreshSettled).   *)
 UseLogoutMutation_send ==
   /\ logout = "idle" /\ refreshCk = "r"
+  /\ IF LogoutFirst
+     THEN /\ logout' = "waiting" /\ access' = "none" /\ refreshCk' = "none"
+     ELSE /\ logout' = "sent" /\ UNCHANGED <<access, refreshCk>>
+  /\ UNCHANGED <<blacklisted, req, sentWith, refresh, refreshes, loggedOut, wroteAfterLogout, jwt, clearing>>
+
+UseLogoutMutation_settled ==
+  /\ logout = "waiting" /\ refresh["A"] = "none"
   /\ logout' = "sent"
-  /\ UNCHANGED <<access, refreshCk, blacklisted, req, sentWith, refresh, refreshes, loggedOut, wroteAfterLogout>>
+  /\ UNCHANGED <<access, refreshCk, blacklisted, req, sentWith, refresh, refreshes, loggedOut, wroteAfterLogout, jwt, clearing>>
+
+(* expireSession in a tab whose refresh answer was not stored: its logout  *)
+(* call (logOutOnServer) clears the jwt cookie.                             *)
+ExpireSession_clear(t) ==
+  /\ clearing[t]
+  /\ jwt' = "none" /\ clearing' = [clearing EXCEPT ![t] = FALSE]
+  /\ UNCHANGED <<access, refreshCk, blacklisted, req, sentWith, refresh, refreshes, logout, loggedOut, wroteAfterLogout>>
 
 (* LogoutView: blacklist the refresh token, clear the jwt cookie. *)
 Server_blacklist ==
   /\ logout = "sent"
-  /\ blacklisted' = TRUE /\ logout' = "answered"
-  /\ UNCHANGED <<access, refreshCk, req, sentWith, refresh, refreshes, loggedOut, wroteAfterLogout>>
+  /\ blacklisted' = TRUE /\ logout' = "answered" /\ jwt' = "none"
+  /\ UNCHANGED <<access, refreshCk, req, sentWith, refresh, refreshes, loggedOut, wroteAfterLogout, clearing>>
 
 (* useLogoutMutation.ts:15-19 onSettled: clearAuthCookies(), redirectToLogin(). *)
 UseLogoutMutation_onSettled ==
   /\ logout = "answered"
   /\ logout' = "settled" /\ loggedOut' = TRUE
   /\ access' = "none" /\ refreshCk' = "none"
-  /\ UNCHANGED <<blacklisted, req, sentWith, refresh, refreshes, wroteAfterLogout>>
+  /\ UNCHANGED <<blacklisted, req, sentWith, refresh, refreshes, wroteAfterLogout, jwt, clearing>>
 
 Next ==
   \/ \E r \in Reqs : Request_send(r) \/ Server_answer(r) \/ Request_on401(r) \/ Server_retry(r)
-  \/ \E t \in Tabs : Server_refresh(t) \/ RefreshToken_resolve(t)
-  \/ UseLogoutMutation_send \/ Server_blacklist \/ UseLogoutMutation_onSettled
+  \/ \E t \in Tabs : Server_refresh(t) \/ RefreshToken_resolve(t) \/ ExpireSession_clear(t)
+  \/ UseLogoutMutation_send \/ UseLogoutMutation_settled \/ Server_blacklist \/ UseLogoutMutation_onSettled
 
 Spec == Init /\ [][Next]_vars
 
@@ -157,6 +190,11 @@ Spec == Init /\ [][Next]_vars
 (* access cookie (LoginForm.tsx:23,52 via useIsAuthenticatedQuery) and     *)
 (* sends a visitor who has one straight back into the app.                  *)
 SignedOutStaysSignedOut == loggedOut => access = "none"
+
+(* Once the logout settled and no tab has a refresh or a session end      *)
+(* under way, the browser holds no jwt cookie (media views read it).        *)
+JwtGoneAfterLogout ==
+  (loggedOut /\ \A t \in Tabs : refresh[t] = "none" /\ ~clearing[t]) => jwt = "none"
 
 (* No request is sent with a token minted after the logout settled. *)
 NoRetryAfterLogout == ~wroteAfterLogout

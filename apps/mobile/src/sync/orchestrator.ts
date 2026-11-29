@@ -148,22 +148,42 @@ function startRun(
   db: AppDatabase,
   source: RemoteSyncSource,
   opts: SyncAllOptions,
-  jobs: () => ReturnType<typeof fullSyncJobs>
+  jobs: () => ReturnType<typeof fullSyncJobs>,
+  prepare?: () => Promise<void>
 ): Promise<SyncResult> {
-  if (inFlight) return inFlight;
-  controller = new AbortController();
-  const signal = controller.signal;
+  if (inFlight && !prepare) return inFlight;
+  const previous = inFlight;
+  controller?.abort();
+  const own = new AbortController();
+  controller = own;
+  const signal = own.signal;
   if (opts.signal) {
-    if (opts.signal.aborted) controller.abort();
-    else opts.signal.addEventListener("abort", () => controller?.abort(), { once: true });
+    if (opts.signal.aborted) own.abort();
+    else opts.signal.addEventListener("abort", () => own.abort(), { once: true });
   }
 
-  inFlight = drain(db, source, { ...opts, signal }, jobs).finally(() => {
-    inFlight = null;
-    controller = null;
+  const run = (async () => {
+    if (previous) {
+      await previous.then(
+        () => undefined,
+        () => undefined
+      );
+    }
+    if (prepare) {
+      if (signal.aborted) throw new SyncAbortedError();
+      await prepare();
+    }
+    return await drain(db, source, { ...opts, signal }, jobs);
+  })();
+  const tracked: Promise<SyncResult> = run.finally(() => {
+    if (inFlight === tracked) {
+      inFlight = null;
+      controller = null;
+    }
     lastRunAt = Date.now();
   });
-  return inFlight;
+  inFlight = tracked;
+  return tracked;
 }
 
 async function drain(
@@ -260,15 +280,22 @@ async function drain(
  * the job queue, because a repair invalidates every cursor those jobs were
  * resuming from — leaving them would have the new seed race a stale continuation.
  */
-export async function repairSync(
+export function repairSync(
   db: AppDatabase,
   source: RemoteSyncSource,
   opts: SyncAllOptions = {}
 ): Promise<SyncResult> {
-  await clearMirror(db);
-  await clearJobs(db);
-  await appendSyncLog(db, { op: "reseed", level: "warn", message: "manual repair" }, Date.now());
-  return syncAll(db, source, { ...opts, reason: "manual" });
+  return startRun(
+    db,
+    source,
+    { ...opts, reason: "manual" },
+    () => fullSyncJobs({ skipIntegrity: opts.skipIntegrity }),
+    async () => {
+      await clearMirror(db);
+      await clearJobs(db);
+      await appendSyncLog(db, { op: "reseed", level: "warn", message: "manual repair" }, Date.now());
+    }
+  );
 }
 
 export { SyncAbortedError, SYNC_ENTITIES };

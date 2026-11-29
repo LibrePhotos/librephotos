@@ -1,9 +1,20 @@
-import { userIdFromAccessToken } from "@librephotos/api-client";
+import { Image } from "expo-image";
+import { ApiError, endpoints, userIdFromAccessToken, type ApiClient } from "@librephotos/api-client";
 import type { AppDatabase } from "@librephotos/local-db";
 import { openDb } from "@/db/client";
 import { serverStorage, tokenStorage } from "@/lib/tokenStorage";
-import { enterAccount, enterStoredAccount, leaveAccount, pauseAccount, type Account } from "@/sync/account";
+import {
+  endedByServer,
+  enterAccount,
+  enterStoredAccount,
+  leaveAccount,
+  type Account,
+  type AccountSeams,
+  type Resumed,
+} from "@/sync/account";
 import { deleteThumbFiles } from "@/sync/thumb-prefetch";
+
+export const TELL_SERVER_TIMEOUT_MS = 10_000;
 
 export function userIdOf(access: string | null, refresh: string | null): number | null {
   return userIdFromAccessToken(access) ?? userIdFromAccessToken(refresh);
@@ -24,32 +35,57 @@ async function storedAccount(): Promise<Account | null> {
   return accountOf(await serverStorage.get(), await tokenStorage.getAccessToken(), refresh);
 }
 
+async function forgetFiles(): Promise<void> {
+  await deleteThumbFiles();
+  await Image.clearDiskCache();
+  await Image.clearMemoryCache();
+}
+
+const forgetting: AccountSeams = {
+  forgetFiles,
+  clearTokens: async () => {
+    await tokenStorage.clearTokens();
+  },
+};
+
+export async function tellServerLoggedOut(client: ApiClient, timeoutMs = TELL_SERVER_TIMEOUT_MS): Promise<boolean> {
+  const refresh = await tokenStorage.getRefreshToken();
+  if (!refresh) return true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), timeoutMs);
+  });
+  const told = endpoints.logout(client, refresh).then(
+    () => true,
+    (error: unknown) => error instanceof ApiError && (error.status === 400 || error.status === 401)
+  );
+  try {
+    return await Promise.race([told, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function startSession(serverUrl: string | null, access: string, refresh: string): Promise<void> {
   const db = await localDb();
   const account = accountOf(serverUrl, access, refresh);
   const storeTokens = () => tokenStorage.setTokens(access, refresh);
   if (account) {
-    await enterAccount(db, account, { forgetFiles: deleteThumbFiles, beforeActive: storeTokens });
+    await enterAccount(db, account, { forgetFiles, beforeActive: storeTokens });
   } else {
-    await leaveAccount(db, { forgetFiles: deleteThumbFiles });
+    await leaveAccount(db, { forgetFiles });
     await storeTokens();
   }
 }
 
-export function resumeStoredSession(db: AppDatabase): Promise<void> {
-  return enterStoredAccount(db, storedAccount, { forgetFiles: deleteThumbFiles });
+export function resumeStoredSession(db: AppDatabase): Promise<Resumed> {
+  return enterStoredAccount(db, storedAccount, forgetting);
 }
 
-export async function endSession(): Promise<void> {
-  const db = await localDb();
-  await leaveAccount(db, {
-    beforeWipe: async () => {
-      await tokenStorage.clearTokens();
-    },
-    forgetFiles: deleteThumbFiles,
-  });
+export async function endSession(tellServer: () => Promise<boolean>): Promise<boolean> {
+  return await leaveAccount(await localDb(), { ...forgetting, tellServer });
 }
 
-export function suspendSession(): Promise<void> {
-  return pauseAccount();
+export async function sessionEndedByServer(): Promise<Resumed> {
+  return await endedByServer(await localDb(), forgetting);
 }

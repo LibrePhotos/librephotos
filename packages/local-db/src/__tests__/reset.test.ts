@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { createTestDb, rawCount, type TestDb } from "../testing";
 import { insertLocalAlbum, insertLocalAsset, remotePhoto, seedRemotePhotos } from "../fixtures";
-import { localDataAccount, wipeLocalData } from "../reset";
+import { localDataAccount, logoutPending, markLogoutPending, wipeLocalData } from "../reset";
 import { setMeta } from "../queries/app-meta";
 
 describe("wipeLocalData for an account change", () => {
@@ -28,6 +28,15 @@ describe("wipeLocalData for an account change", () => {
       expect(rawCount(t, `SELECT COUNT(*) AS c FROM ${table}`)).toBe(0);
     }
     expect(await localDataAccount(t.db)).toBeNull();
+  });
+
+  it("ends a pending logout with the wipe", async () => {
+    await markLogoutPending(t.db);
+    expect(await logoutPending(t.db)).toBe(true);
+
+    await wipeLocalData(t.db);
+
+    expect(await logoutPending(t.db)).toBe(false);
   });
 
   it("records the new account in the same batch", async () => {

@@ -1,19 +1,28 @@
 import { sql } from "drizzle-orm";
 import type { SyncPhotosResponse } from "@librephotos/api-client";
 import { createTestDb, insertLocalAlbum, insertLocalAsset, type TestDb } from "@librephotos/local-db/testing";
-import { enqueueBackups, localDataAccount, markDone, setBackupConfig, setMetaNumber, META_FAVORITE_MIN_RATING } from "@librephotos/local-db";
+import {
+  enqueueBackups,
+  localDataAccount,
+  logoutPending,
+  markDone,
+  markLogoutPending,
+  setBackupConfig,
+  setMetaNumber,
+  META_FAVORITE_MIN_RATING,
+} from "@librephotos/local-db";
 import { favoritePhotos } from "@/mutations/actions";
 import { runHashPass } from "../device/hasher";
 import { FakeHasher } from "../device/__tests__/fake-media";
 import type { SyncPullParams } from "../remote/source";
-import { cancelSync, isSyncing, needsInitialSeed, syncAll } from "../orchestrator";
+import { cancelSync, isSyncing, needsInitialSeed, repairSync, syncAll } from "../orchestrator";
 import {
   accountKey,
   activeAccount,
   enterAccount,
   enterStoredAccount,
   leaveAccount,
-  pauseAccount,
+  endedByServer,
   type Account,
 } from "../account";
 import { FakeSource, emptyStore, photoItem } from "./fake-source";
@@ -61,7 +70,7 @@ describe("account change on one phone", () => {
     await setMetaNumber(t.db, META_FAVORITE_MIN_RATING, 4);
   });
   afterEach(async () => {
-    await pauseAccount();
+    await endedByServer(t.db);
     t.close();
   });
 
@@ -119,7 +128,7 @@ describe("account change on one phone", () => {
     await enterAccount(t.db, A);
     await syncAll(t.db, new FakeSource(storeOf("a1", "a2")), { skipIntegrity: true });
     await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
-    await pauseAccount();
+    await endedByServer(t.db);
 
     await enterAccount(t.db, sameUserOtherServer);
 
@@ -127,7 +136,7 @@ describe("account change on one phone", () => {
     expect(await count(t, "outbox")).toBe(0);
     expect(await needsInitialSeed(t.db)).toBe(true);
 
-    await pauseAccount();
+    await endedByServer(t.db);
     await enterAccount(t.db, B);
     await syncAll(t.db, new FakeSource(storeOf("b-old")), { skipIntegrity: true });
     const ids = await t.db.all<{ id: string }>(sql`SELECT id FROM remote_photo ORDER BY id`);
@@ -137,7 +146,7 @@ describe("account change on one phone", () => {
   it("keeps the data of the same account when its session comes back", async () => {
     await enterAccount(t.db, A);
     await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
-    await pauseAccount();
+    await endedByServer(t.db);
 
     await enterStoredAccount(t.db, async () => ({ ...A }));
 
@@ -181,5 +190,94 @@ describe("account change on one phone", () => {
     await leaveAccount(t.db, { forgetFiles: async () => void forgotten.push("leave") });
 
     expect(forgotten).toEqual(["enter A", "leave"]);
+  });
+
+  it("logs out on the phone when the server cannot be told", async () => {
+    await enterAccount(t.db, A);
+    await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
+    const steps: string[] = [];
+
+    const told = await leaveAccount(t.db, {
+      tellServer: async () => {
+        steps.push(`tell, pending=${String(await logoutPending(t.db))}`);
+        return false;
+      },
+      clearTokens: async () => void steps.push("clear tokens"),
+      forgetFiles: async () => void steps.push("forget files"),
+    });
+
+    expect(told).toBe(false);
+    expect(steps).toEqual(["tell, pending=true", "clear tokens", "forget files"]);
+    expect(await count(t, "outbox")).toBe(0);
+    expect(await logoutPending(t.db)).toBe(false);
+  });
+
+  it("finishes a logout that was killed before the wipe on the next start", async () => {
+    await enterAccount(t.db, A);
+    await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
+    await markLogoutPending(t.db);
+    const steps: string[] = [];
+
+    const resumed = await enterStoredAccount(t.db, async () => ({ ...A }), {
+      clearTokens: async () => void steps.push("clear tokens"),
+      forgetFiles: async () => void steps.push("forget files"),
+    });
+
+    expect(resumed).toBe("loggedOut");
+    expect(steps).toEqual(["clear tokens", "forget files"]);
+    expect(await count(t, "outbox")).toBe(0);
+    expect(activeAccount()).toBeNull();
+  });
+
+  it("finishes a pending logout when the server refuses the blacklisted token, and keeps the data otherwise", async () => {
+    await enterAccount(t.db, A);
+    await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
+
+    expect(await endedByServer(t.db)).toBe("signedOut");
+    expect(await count(t, "outbox")).toBe(1);
+
+    await markLogoutPending(t.db);
+    expect(await endedByServer(t.db)).toBe("loggedOut");
+    expect(await count(t, "outbox")).toBe(0);
+  });
+
+  it("wipes on a sign-in while a logout is still pending, even for the same account", async () => {
+    await enterAccount(t.db, A);
+    await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
+    await endedByServer(t.db);
+    await markLogoutPending(t.db);
+
+    await enterAccount(t.db, A);
+
+    expect(await count(t, "outbox")).toBe(0);
+    expect(await logoutPending(t.db)).toBe(false);
+    expect(await localDataAccount(t.db)).toBe(accountKey(A));
+  });
+
+  it("does not activate an account whose sign-in was overtaken by a logout", async () => {
+    const stored: string[] = [];
+    const login = enterAccount(t.db, A, { beforeActive: async () => void stored.push("tokens") });
+    const logout = leaveAccount(t.db);
+    await Promise.all([login, logout]);
+
+    expect(stored).toEqual([]);
+    expect(activeAccount()).toBeNull();
+  });
+
+  it("registers a repair at once, so a logout waits for it and nothing runs after the wipe", async () => {
+    await enterAccount(t.db, A);
+    const source = new HeldPhotos(storeOf("a1"));
+    const repair = repairSync(t.db, source, { skipIntegrity: true }).catch(() => undefined);
+    expect(isSyncing()).toBe(true);
+
+    const logout = leaveAccount(t.db);
+    await Promise.race([source.fetched, repair]);
+    source.answer();
+    await logout;
+    await repair;
+
+    expect(isSyncing()).toBe(false);
+    expect(await count(t, "remote_photo")).toBe(0);
+    expect(await count(t, "job_queue")).toBe(0);
   });
 });

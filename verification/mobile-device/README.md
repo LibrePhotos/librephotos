@@ -27,7 +27,6 @@ Promise: nothing goes to the server as an account that is not the signed-in one,
 | Config | RefreshGuard | LogoutWipes | Kind | Expected |
 |---|---|---|---|---|
 | MobileSession | TRUE | TRUE | current code | ok |
-| MobileSessionFixed | TRUE | TRUE | fixed model | ok |
 | MobileSessionFixedBrokenNoGuard | FALSE | TRUE | mutation | NoRequestAsOtherAccount |
 | MobileSessionRefresh | FALSE | FALSE | mutation | NoRequestAsOtherAccount |
 | MobileSessionMirror | TRUE | FALSE | mutation | MirrorIsTheSessions |
@@ -44,8 +43,30 @@ Promise: only a refresh the server refused deletes the refresh token. Requests a
 | `AnswerRefresh` | the refresh endpoint's answer |
 | `Resume` | the 401 stands: `clearTokens` and `onAuthError` only after a refusal (`KeepOnTransient`); a transient failure rejects with a retryable error |
 
-| Config | KeepOnTransient | Kind | Expected |
-|---|---|---|---|
-| AuthFlip | TRUE | current code | ok |
-| AuthFlipFixed | TRUE | fixed model | ok |
-| AuthFlipClears | FALSE | mutation | SignedOutOnlyWhenRefused |
+| Config | Reqs | KeepOnTransient | Kind | Expected |
+|---|---|---|---|---|
+| AuthFlip | r1, r2 | TRUE | current code | ok |
+| AuthFlipFixed | r1, r2, r3 | TRUE | current code, one more request | ok |
+| AuthFlipClears | r1, r2 | FALSE | mutation | SignedOutOnlyWhenRefused |
+
+A refusal is a 400, 401 or 403 from the refresh endpoint. A refresh that keeps failing for another reason ends the session once it has failed for longer than the refresh token had left; the model does not count time.
+
+## MobileLogout
+
+Promise: once the user asked to log out, the app comes to rest only signed out, with no tokens, no local data and no cached files, whether the server could be told or not and wherever the app was killed. `MobileSession` treats the logout as one step; this model splits it.
+
+| Action | Code |
+|---|---|
+| `AskLogout` | `ProfileScreen` -> `stores/auth.ts` `logOut` -> `sync/account.ts` `leaveAccount`: `markLogoutPending` (`app_meta.logout_pending`) |
+| `Stop` | `stopSync()` |
+| `Tell` | `features/auth/session.ts` `tellServerLoggedOut`: the blacklist, best effort with a timeout; a failure only shows a message |
+| `Clear`, `Files`, `Wipe` | `clearTokens`, `deleteThumbFiles` plus the expo-image caches, `wipeLocalData` (which drops the marker) |
+| `Kill` | the app is killed between two steps |
+| `Boot` | the next start: `DatabaseGate` and the background task -> `enterStoredAccount`; a pending marker finishes the logout |
+| `RefusedRefresh` | `onAuthError` -> `endedByServer`: a pending marker finishes the logout, otherwise the data stays |
+
+| Config | Durable | MaxCrashes | Kind | Expected |
+|---|---|---|---|---|
+| MobileLogout | TRUE | 2 | current code | ok |
+| MobileLogoutCrashes | TRUE | 4 | current code, more kills | ok |
+| MobileLogoutNotDurable | FALSE | 2 | mutation (the first version of this fix) | LoggedOutMeansWiped |

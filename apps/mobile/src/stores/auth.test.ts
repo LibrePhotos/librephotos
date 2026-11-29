@@ -1,13 +1,13 @@
 import { useAuthStore } from "@/stores/auth";
-import { endSession, startSession, suspendSession } from "@/features/auth/session";
+import { endSession, sessionEndedByServer, startSession } from "@/features/auth/session";
 
 jest.mock("@/features/auth/session", () => {
   const actual: typeof import("@/features/auth/session") = jest.requireActual("@/features/auth/session");
   return {
     userIdOf: actual.userIdOf,
     startSession: jest.fn(async () => undefined),
-    endSession: jest.fn(async () => undefined),
-    suspendSession: jest.fn(async () => undefined),
+    endSession: jest.fn(async () => true),
+    sessionEndedByServer: jest.fn(async () => "signedOut"),
   };
 });
 
@@ -86,9 +86,10 @@ describe("auth store: the local data follows the session", () => {
     let statusDuringWipe: string | null = null;
     jest.mocked(endSession).mockImplementationOnce(async () => {
       statusDuringWipe = useAuthStore.getState().status;
+      return false;
     });
 
-    await useAuthStore.getState().logOut();
+    expect(await useAuthStore.getState().logOut(async () => false)).toBe(false);
 
     expect(statusDuringWipe).toBe("authenticated");
     expect(useAuthStore.getState()).toMatchObject({ status: "unauthenticated", userId: null });
@@ -99,7 +100,7 @@ describe("auth store: the local data follows the session", () => {
 
     useAuthStore.getState().onLoggedOut();
 
-    expect(suspendSession).toHaveBeenCalledTimes(1);
+    expect(sessionEndedByServer).toHaveBeenCalledTimes(1);
     expect(endSession).not.toHaveBeenCalled();
     expect(useAuthStore.getState().status).toBe("unauthenticated");
   });

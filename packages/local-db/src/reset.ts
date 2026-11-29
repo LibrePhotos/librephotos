@@ -7,7 +7,7 @@
 import { sql } from "drizzle-orm";
 import { runBatch } from "./batch";
 import { MIGRATIONS_TABLE } from "./migrate";
-import { getMeta, META_ACCOUNT } from "./queries/app-meta";
+import { getMeta, META_ACCOUNT, META_LOGOUT_PENDING, setMeta } from "./queries/app-meta";
 import type { AppDatabase } from "./types";
 import type { SyncEntity } from "./queries/sync-state";
 
@@ -56,6 +56,14 @@ export async function clearEntity(db: AppDatabase, entity: SyncEntity): Promise<
 
 export async function localDataAccount(db: AppDatabase): Promise<string | null> {
   return await getMeta(db, META_ACCOUNT);
+}
+
+export async function markLogoutPending(db: AppDatabase, now = Date.now()): Promise<void> {
+  await setMeta(db, META_LOGOUT_PENDING, "1", now);
+}
+
+export async function logoutPending(db: AppDatabase): Promise<boolean> {
+  return (await getMeta(db, META_LOGOUT_PENDING)) !== null;
 }
 
 export async function wipeLocalData(db: AppDatabase, account: string | null = null, now = Date.now()): Promise<void> {

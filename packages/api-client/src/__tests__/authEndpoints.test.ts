@@ -20,6 +20,19 @@ describe("logout", () => {
     });
   });
 
+  it("waits for the client's refreshes to settle before it tells the server", async () => {
+    const { client, requests } = fakeServer({});
+    let settle: () => void = () => undefined;
+    const settled = new Promise<void>(resolve => (settle = resolve));
+    const logout = endpoints.logout({ ...client, refreshSettled: () => settled }, "r1");
+    await Promise.resolve();
+
+    expect(requests).toHaveLength(0);
+    settle();
+    await logout;
+    expect(requests).toHaveLength(1);
+  });
+
   it("leaves a missing refresh token out of the body, as the web always sent it", async () => {
     const { client, requests } = fakeServer({});
     await endpoints.logout(client, undefined);

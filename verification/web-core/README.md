@@ -14,7 +14,7 @@ Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-
 
 ## SessionRefresh
 
-Promise: once a logout has cleared the cookies, no tab holds an access token again and no request is sent with a token minted after it. Two tabs share the cookie jar; tab A logs out; the server may take a refresh before or after the blacklist, and the answers arrive in any order.
+Promise: once a logout has cleared the cookies, no tab holds an access token again, no request is sent with a token minted after it, and once no refresh or session end is under way the browser holds no HttpOnly `jwt` cookie (the server sets it on every refresh answer and clears it on the logout answer). Two tabs share the cookie jar; tab A logs out; the server may take a refresh before or after the blacklist, and the answers arrive in any order.
 
 | Action | Code |
 |---|---|
@@ -24,18 +24,22 @@ Promise: once a logout has cleared the cookies, no tab holds an access token aga
 | `Server_refresh` | `CustomTokenRefreshView`: a refresh token not blacklisted gets a new access token |
 | `RefreshToken_resolve` | `refreshToken`: with `CheckCookieBeforeStore` the answer is stored, and the waiting requests retried, only if the refresh cookie is still the one it sent |
 | `Server_retry` | the retried request reaches the server |
-| `UseLogoutMutation_send`, `Server_blacklist`, `UseLogoutMutation_onSettled` | `useLogoutMutation`: blacklist, then `clearAuthCookies()` and `redirectToLogin()` |
+| `UseLogoutMutation_send`, `UseLogoutMutation_settled` | `useLogoutMutation`: with `LogoutFirst` `beginLogout()` and `clearAuthCookies()` first, then `apiClient.refreshSettled()` |
+| `Server_blacklist` | `LogoutView`: blacklist the refresh token, clear the `jwt` cookie |
+| `UseLogoutMutation_onSettled` | `clearAuthCookies()`, `redirectToLogin()` |
+| `ExpireSession_clear` | a tab whose refresh answer was not stored ends its session (`expireSession`), and its logout call clears the `jwt` cookie again |
 
-Constants: `ReqsA`, `ReqsB` (requests per tab), `CheckCookieBeforeStore` (the code), `RetryWithCurrent` (the proposed fix for finding 3: a 401 for a token that is no longer the access cookie retries with the cookie).
+Constants: `ReqsA`, `ReqsB` (requests per tab), `CheckCookieBeforeStore` (the code), `RetryWithCurrent` (the proposed fix for finding 3: a 401 for a token that is no longer the access cookie retries with the cookie), `LogoutFirst` (the code).
 
-| Config | CheckCookieBeforeStore | RetryWithCurrent | Kind | Expected | Finding |
-|---|---|---|---|---|---|
-| SessionRefresh | TRUE | FALSE | current code | ok | |
-| SessionRefreshUnguarded | FALSE | FALSE | mutation | SignedOutStaysSignedOut | |
-| SessionRefreshRetry | FALSE | FALSE | mutation | NoRetryAfterLogout | |
-| SessionRefreshStampede | TRUE | FALSE | current code | OneRefreshPerTab | #3 |
-| SessionRefreshFixed | TRUE | TRUE | fixed model | ok | |
+| Config | CheckCookieBeforeStore | RetryWithCurrent | LogoutFirst | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|
+| SessionRefresh | TRUE | FALSE | TRUE | current code | ok | |
+| SessionRefreshUnguarded | FALSE | FALSE | FALSE | mutation | SignedOutStaysSignedOut | |
+| SessionRefreshRetry | FALSE | FALSE | FALSE | mutation | NoRetryAfterLogout | |
+| SessionRefreshJwtLate | TRUE | FALSE | FALSE | mutation | JwtGoneAfterLogout | |
+| SessionRefreshStampede | TRUE | FALSE | TRUE | current code | OneRefreshPerTab | #3 |
+| SessionRefreshFixed | TRUE | TRUE | TRUE | fixed model | ok | |
 
 - #3: a 401 that arrives after a refresh finished starts a second refresh for the same expired token.
 
-The login page sends a visitor into the app only for a refresh cookie that has not expired (`hasLiveSession`); the model's `SignedOutStaysSignedOut` (no access token after the logout) is the stronger promise.
+The login page sends a visitor into the app only when a refresh cookie is there (`hasLiveSession`); the model's `SignedOutStaysSignedOut` (no access token after the logout) is the stronger promise. Not modelled: a tab whose refresh answer lands after another tab logged out and signed in as someone else; it fails without touching the new session, and its `jwt` answer lasts until the new session's next refresh.

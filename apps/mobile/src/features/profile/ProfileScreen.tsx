@@ -1,16 +1,18 @@
+import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { useRouter, type Href } from "expo-router";
-import { useLogoutMutation, useUserSelfDetailsQuery } from "@librephotos/api-client";
+import { useApiClient, useUserSelfDetailsQuery } from "@librephotos/api-client";
 import { StatsCard } from "./StatsCard";
 import { AccountButton } from "@/features/account/AccountButton";
 import { backupRing } from "@/features/account/backupRing";
 import { stageText, useBackupState } from "@/features/backup/backupStatus";
 import { Icon, type IconName } from "@/components/Icon";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { tokenStorage } from "@/lib/tokenStorage";
+import { tellServerLoggedOut } from "@/features/auth/session";
 import { useAuthStore } from "@/stores/auth";
+import { useToastStore } from "@/stores/toasts";
 import { useSettingsStore } from "@/stores/settings";
 import { useReactiveQuery } from "@/db/provider";
 import { pendingOutboxCount } from "@/mutations/outbox";
@@ -34,10 +36,14 @@ export function ProfileScreen() {
   const ring = backupRing(backup);
   const isAdmin = user.data?.is_superuser === true;
 
-  const logout = useLogoutMutation({
-    getRefreshToken: () => tokenStorage.getRefreshToken(),
-    onSuccess: logOut,
-  });
+  const client = useApiClient();
+  const pushToast = useToastStore((s) => s.push);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const logOutHere = async () => {
+    setLoggingOut(true);
+    const told = await logOut(() => tellServerLoggedOut(client));
+    if (!told) pushToast({ level: "info", message: t("account.loggedOutOffline") });
+  };
 
   const name = user.data
     ? `${user.data.first_name} ${user.data.last_name}`.trim() || user.data.username
@@ -99,8 +105,8 @@ export function ProfileScreen() {
 
         <Pressable
           testID="logout-button"
-          disabled={logout.isPending}
-          onPress={() => logout.mutate()}
+          disabled={loggingOut}
+          onPress={() => void logOutHere()}
           style={{ backgroundColor: theme.card, borderRadius: 14, paddingVertical: 14, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8 }}
         >
           <Icon name="logout" size={18} color="#dc2626" />

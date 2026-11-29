@@ -345,7 +345,7 @@ describe("apiClient refresh across a logout", () => {
   it("never writes the access cookie back or resends a request once the logout cleared the cookies", async () => {
     const { apiClient: client } = await freshClient();
     const { clearAuthCookies, getAuthCookie, hasLiveSession } = await import("./authCookies");
-    const { redirectToLogin } = await import("./session");
+    const { beginLogout, redirectToLogin } = await import("./session");
     setCookie("access", fakeJwt(300));
     setCookie("refresh", "refresh-before-logout");
     let answerRefresh: (response: Response) => void = () => undefined;
@@ -364,12 +364,21 @@ describe("apiClient refresh across a logout", () => {
 
     const favorite = client.post("/photosedit/favorite/", { image_hashes: ["x"], favorite: true });
     await later(undefined);
-    await endpoints.logout(client, getAuthCookie("refresh"));
+    const refresh = getAuthCookie("refresh");
+    beginLogout();
     clearAuthCookies();
-    redirectToLogin();
+    const logout = endpoints.logout(client, refresh);
+    await later(undefined);
+    expect(calls.filter(call => call.url.endsWith("/auth/token/blacklist/"))).toHaveLength(0);
     answerRefresh(json({ access: fakeJwt(600) }));
+    await logout;
+    redirectToLogin();
 
     await expect(favorite).rejects.toMatchObject({ status: 401 });
+    expect(calls.map(call => call.url).filter(url => url.includes("/auth/token/"))).toEqual([
+      "/api/auth/token/refresh/",
+      "/api/auth/token/blacklist/",
+    ]);
     expect(getAuthCookie("access")).toBeUndefined();
     expect(hasLiveSession()).toBe(false);
     expect(calls.filter(call => call.url.endsWith("/photosedit/favorite/"))).toHaveLength(1);

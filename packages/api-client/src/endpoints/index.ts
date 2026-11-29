@@ -26,6 +26,7 @@ export async function login(client: ApiClient, credentials: S.LoginPost): Promis
  * 401; it clears the auth cookies either way.
  */
 export async function logout(client: ApiClient, refresh: string | undefined): Promise<S.LogoutResponse> {
+  await client.refreshSettled?.();
   const res = await client.post<unknown>("/auth/token/blacklist/", { refresh });
   return parseResponse(S.LogoutResponse, res, "logout response");
 }

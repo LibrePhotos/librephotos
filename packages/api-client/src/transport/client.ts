@@ -127,7 +127,7 @@ function isBinary(value: unknown): value is Blob | ArrayBuffer | ArrayBufferView
 
 const REFRESH_ENDPOINT = "/auth/token/refresh/";
 
-const REFUSED_REFRESH = new Set([400, 401]);
+const REFUSED_REFRESH = new Set([400, 401, 403]);
 
 type Refreshed =
   | { kind: "token"; access: string }
@@ -173,7 +173,8 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     return `${base.replace(/\/+$/, "")}/api`;
   };
 
-  let refreshInFlight: Promise<Refreshed> | null = null;
+  const flights = new Map<string, Promise<Refreshed>>();
+  let failing: { refresh: string; since: number } | null = null;
 
   const askForAccess = async (refresh: string): Promise<Refreshed> => {
     let res: Response;
@@ -195,40 +196,56 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     return typeof access === "string" ? { kind: "token", access } : { kind: "unavailable", error: new Error(NO_TOKEN) };
   };
 
-  const refreshToken = async (): Promise<Refreshed> => {
-    if (refreshInFlight) return refreshInFlight;
+  const outlivedRefreshToken = (refresh: string, now: number): boolean => {
+    if (failing?.refresh !== refresh) failing = { refresh, since: now };
+    const exp = decodeJwtExp(refresh);
+    return exp !== null && now - failing.since > exp * 1000 - failing.since;
+  };
 
-    refreshInFlight = (async (): Promise<Refreshed> => {
-      const sent = await tokens.getRefreshToken();
-      if (!sent) return { kind: "signedOut" };
-      const answer = await askForAccess(sent);
-      if (answer.kind !== "token") return answer;
-      const stored = await tokens.getRefreshToken();
-      if (stored !== sent) return stored ? { kind: "superseded" } : { kind: "signedOut" };
-      await tokens.setAccessToken(answer.access);
-      return answer;
-    })();
+  const storeIfCurrent = async (sent: string, access: string): Promise<boolean> => {
+    if (tokens.setAccessTokenFor) return await tokens.setAccessTokenFor(sent, access);
+    if ((await tokens.getRefreshToken()) !== sent) return false;
+    await tokens.setAccessToken(access);
+    return true;
+  };
 
+  const settle = async (sent: string): Promise<Refreshed> => {
     try {
-      return await refreshInFlight;
+      const answer = await askForAccess(sent);
+      if (answer.kind === "unavailable") {
+        return outlivedRefreshToken(sent, Date.now()) ? { kind: "signedOut" } : answer;
+      }
+      if (failing?.refresh === sent) failing = null;
+      if (answer.kind !== "token" || (await storeIfCurrent(sent, answer.access))) return answer;
+      return (await tokens.getRefreshToken()) ? { kind: "superseded" } : { kind: "signedOut" };
     } finally {
-      refreshInFlight = null;
+      flights.delete(sent);
     }
   };
 
-  const authHeader = async (endpoint: string): Promise<string | null> => {
+  const refreshToken = (sent: string | null): Promise<Refreshed> => {
+    if (!sent) return Promise.resolve({ kind: "signedOut" });
+    const joined = flights.get(sent);
+    if (joined) return joined;
+    const flight = settle(sent);
+    flights.set(sent, flight);
+    return flight;
+  };
+
+  const authHeader = async (
+    endpoint: string,
+    session: string | null
+  ): Promise<{ token: string | null; refreshed?: Refreshed }> => {
     // Never attach (or refresh) a token on the refresh endpoint itself.
-    if (endpoint.includes(REFRESH_ENDPOINT)) return null;
+    if (endpoint.includes(REFRESH_ENDPOINT)) return { token: null };
     const access = await tokens.getAccessToken();
-    if (!access) return null;
+    if (!access) return { token: null };
     const exp = decodeJwtExp(access);
-    if (exp !== null && isExpiryClose(exp)) {
-      const refreshed = await refreshToken();
-      if (refreshed.kind === "token") return refreshed.access;
-      if (refreshed.kind === "superseded") throw sessionChanged(endpoint);
-      return await tokens.getAccessToken();
-    }
-    return access;
+    if (exp === null || !isExpiryClose(exp)) return { token: access };
+    const refreshed = await refreshToken(session);
+    if (refreshed.kind === "token") return { token: refreshed.access, refreshed };
+    if (refreshed.kind === "superseded") throw sessionChanged(endpoint);
+    return { token: await tokens.getAccessToken(), refreshed };
   };
 
   const ownedByAnotherSession = async (session: string | null): Promise<boolean> => {
@@ -236,12 +253,16 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     return stored !== null && stored !== session;
   };
 
+  const refreshSettled = async (): Promise<void> => {
+    await Promise.all([...flights.values()]);
+  };
+
   const request = async <T>(endpoint: string, requestOptions: RequestOptions = {}): Promise<T> => {
     const { responseType = "auto", ...options } = requestOptions;
     const headers = new Headers(options.headers ?? {});
 
     const session = await tokens.getRefreshToken();
-    const token = await authHeader(endpoint);
+    const { token, refreshed: early } = await authHeader(endpoint, session);
     if (token) headers.set("Authorization", `Bearer ${token}`);
 
     const rawBody = options.body;
@@ -269,9 +290,9 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
 
     // Reactive refresh + single retry on 401.
     if (response.status === 401 && !endpoint.includes("/auth/token/") && !(await ownedByAnotherSession(session))) {
-      const refreshed = await refreshToken();
+      const refreshed = early ?? (await refreshToken(session));
       if (refreshed.kind === "unavailable") throw refreshUnavailable(endpoint, refreshed);
-      if (refreshed.kind === "token") {
+      if (refreshed.kind === "token" && !early) {
         headers.set("Authorization", `Bearer ${refreshed.access}`);
         response = await doFetch(`${resolveRoot()}${endpoint}`, { ...init, headers });
       }
@@ -318,5 +339,6 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     delete: <T>(endpoint: string, data?: unknown) => request<T>(endpoint, { method: "DELETE", body: data }),
     getBlob: (endpoint: string) => request<Blob>(endpoint, { method: "GET", responseType: "blob" }),
     resolveBaseUrl: resolveRoot,
+    refreshSettled,
   };
 }

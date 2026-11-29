@@ -36,8 +36,10 @@ SettledWipe == /\ cancel /\ ~inFlight /\ Wipe /\ cancel' = FALSE
 (* LoginScreen -> onLoggedIn *)
 Login == /\ user = "none" /\ ~cancel /\ logins < 1 /\ user' = "B" /\ logins' = logins + 1
          /\ UNCHANGED <<mirror, ob, inFlight, wpc, snap, cancel, sentWrong>>
-(* SeedOnLogin / triggers -> runSync -> startRun *)
-Trigger == /\ user # "none" /\ ~inFlight /\ ~cancel /\ inFlight' = TRUE /\ wpc' = "outbox"
+(* SeedOnLogin / triggers / repair -> runSync -> startRun. A run whose     *)
+(* check passed before the cancel may still start during it (repair): it  *)
+(* registers inFlight at once, so SettledWipe waits for it.               *)
+Trigger == /\ (user # "none" \/ cancel) /\ ~inFlight /\ inFlight' = TRUE /\ wpc' = "outbox"
            /\ UNCHANGED <<user, mirror, ob, snap, cancel, sentWrong, logins>>
 (* the worker stops between jobs once cancelled (releaseJob) *)
 Stop == /\ inFlight /\ cancel /\ wpc \in {"outbox", "fetch"} /\ inFlight' = FALSE /\ wpc' = "idle"

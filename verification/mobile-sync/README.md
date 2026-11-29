@@ -21,7 +21,7 @@ Promise: once user B is signed in, the local mirror holds no row of user A, and 
 | `Logout` | `apps/mobile/src/stores/auth.ts` `logOut` -> `features/auth/session.ts` `endSession` -> `sync/account.ts` `leaveAccount`, which refuses new drains at once |
 | `SettledWipe` | `leaveAccount`: `stopSync()` (cancel and await the drain), clear the tokens, `wipeLocalData` |
 | `Login` | `onLoggedIn` -> `startSession` -> `enterAccount`, queued behind the wipe; the status flips only after it |
-| `Trigger` | `sync/run.ts` `runSync` -> `orchestrator.ts` `startRun`, only for `activeAccount()` |
+| `Trigger` | `sync/run.ts` `runSync` or `repair` -> `orchestrator.ts` `startRun`, only for `activeAccount()`; a run whose check passed before the cancel may still start during it, and since `startRun` registers it at once (repair included) the wipe waits for it |
 | `Stop` | the worker stops between jobs once cancelled (`releaseJob`) |
 | `Replay` | `outbox/replay.ts` `drainOutbox`: one row, sent with the token the client holds now |
 | `Fetch` | `remote/delta.ts` `pullEntityStep`: `fetchPage` |

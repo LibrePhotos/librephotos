@@ -50,6 +50,7 @@ export const en = {
     server: "Server",
     syncStatus: "Sync status",
     logout: "Log out",
+    loggedOutOffline: "Logged out on this phone. The server could not be reached, so it was not told.",
   },
   // Photo views reachable from Collections.
   library: {

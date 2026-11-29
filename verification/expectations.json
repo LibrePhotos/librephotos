@@ -825,6 +825,15 @@
     },
     {
       "spec": "desktop-io/DesktopSession.tla",
+      "config": "desktop-io/DesktopSessionSharedFlight.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverSignsOutAnotherSession"
+      },
+      "mutation": "one refresh flight shared by every session, so a request of the new account waits on the old account's refused refresh and signs itself out"
+    },
+    {
+      "spec": "desktop-io/DesktopSession.tla",
       "config": "desktop-io/DesktopSessionStaleRefused.cfg",
       "expect": {
         "status": "invariant",
@@ -880,6 +889,25 @@
       "expect": "ok"
     },
     {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogout.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutCrashes.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutNotDurable.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LoggedOutMeansWiped"
+      },
+      "mutation": "logout only after the server answered and no logout_pending marker, so being offline or a kill between the steps leaves the tokens or the data behind"
+    },
+    {
       "spec": "mobile-device/MobileSession.tla",
       "config": "mobile-device/MobileSession.cfg",
       "expect": "ok"
@@ -892,11 +920,6 @@
         "name": "BackedUpMeansThisAccount"
       },
       "mutation": "logout keeps the upload queue and the user-suffixed hashes, so the device counts as backed up for the next account"
-    },
-    {
-      "spec": "mobile-device/MobileSession.tla",
-      "config": "mobile-device/MobileSessionFixed.cfg",
-      "expect": "ok"
     },
     {
       "spec": "mobile-device/MobileSession.tla",
@@ -962,6 +985,15 @@
       "spec": "web-core/SessionRefresh.tla",
       "config": "web-core/SessionRefreshFixed.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "web-core/SessionRefresh.tla",
+      "config": "web-core/SessionRefreshJwtLate.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "JwtGoneAfterLogout"
+      },
+      "mutation": "the logout posts first and clears the cookies afterwards, so this tab's refresh answer re-sets the jwt cookie after the logout cleared it"
     },
     {
       "spec": "web-core/SessionRefresh.tla",

@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { decodeJwtExp } from "@librephotos/api-client";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { useSettingsStore } from "@/stores/settings";
-import { endSession, startSession, suspendSession, userIdOf } from "@/features/auth/session";
+import { endSession, sessionEndedByServer, startSession, userIdOf } from "@/features/auth/session";
 
 export type AuthStatus = "unknown" | "authenticated" | "unauthenticated";
 
@@ -18,7 +18,8 @@ type AuthState = {
   bootstrap: () => Promise<void>;
   onLoggedIn: (access: string, refresh: string) => Promise<void>;
   onLoggedOut: () => void;
-  logOut: () => Promise<void>;
+  onLoggedOutLocally: () => void;
+  logOut: (tellServer: () => Promise<boolean>) => Promise<boolean>;
 };
 
 export const useAuthStore = create<AuthState>(set => ({
@@ -49,11 +50,15 @@ export const useAuthStore = create<AuthState>(set => ({
     set({ status: "authenticated", userId: userIdOf(access, refresh) });
   },
   onLoggedOut() {
-    void suspendSession();
+    void sessionEndedByServer();
     set({ status: "unauthenticated", userId: null });
   },
-  async logOut() {
-    await endSession();
+  onLoggedOutLocally() {
     set({ status: "unauthenticated", userId: null });
+  },
+  async logOut(tellServer) {
+    const told = await endSession(tellServer);
+    set({ status: "unauthenticated", userId: null });
+    return told;
   },
 }));

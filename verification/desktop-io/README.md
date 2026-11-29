@@ -18,18 +18,20 @@ Promise: the JS session and Rust never hold an access token of anyone but the si
 
 | Action | Code |
 |---|---|
-| `StartRefresh` | `refreshToken` (from `authHeader` or after a 401), or `session.ts` `refreshNow` |
-| `RefreshOk` | `tokens.setAccessToken` -> `setAccess` -> `server_set_access`; with `Fix` only if the stored refresh token is still the one sent |
-| `RefreshRefused` | a 401 on the refresh: `clearTokens` -> `forget` -> `server_signed_out`; with `Fix` skipped when another session's refresh token is stored now (`ownedByAnotherSession`) |
+| `StartRefresh` | a refresh with no request waiting: `authHeader` (expiry close) or `session.ts` `refreshNow` |
+| `Await401` | a request of the signed-in session gets a 401 and waits for `refreshToken(session)`; with `Keyed` the flight of its own refresh token |
+| `RefreshOk` | `setAccessTokenFor` -> `setAccess` -> `server_set_access`; with `Guard` only if the stored refresh token is still the one sent |
+| `RefreshRefused` | a 401 on the refresh: every request of that flight keeps its 401, `clearTokens` -> `forget` -> `server_signed_out`; with `Guard` skipped for a request when another session's refresh token is stored now (`ownedByAnotherSession`) |
 | `SignOut`, `SignIn` | `session.ts` `signOut`, `signIn` |
 
-| Config | Users | Fix | MaxSignIns | Kind | Expected |
-|---|---|---|---|---|---|
-| DesktopSession | alice, bob | TRUE | 2 | current code | ok |
-| DesktopSessionFixed | alice, bob | TRUE | 3 | fixed model, one more sign-in | ok |
-| DesktopSessionLogoutOnly | alice | FALSE | 1 | mutation | OwnTokenOnly |
-| DesktopSessionSwitch | alice, bob | FALSE | 2 | mutation | NoForeignWhileSignedIn |
-| DesktopSessionStaleRefused | alice, bob | FALSE | 2 | mutation | NeverSignsOutAnotherSession |
+| Config | Users | Guard | Keyed | MaxSignIns | Kind | Expected |
+|---|---|---|---|---|---|---|
+| DesktopSession | alice, bob | TRUE | TRUE | 2 | current code | ok |
+| DesktopSessionFixed | alice, bob | TRUE | TRUE | 3 | current code, one more sign-in | ok |
+| DesktopSessionLogoutOnly | alice | FALSE | TRUE | 1 | mutation | OwnTokenOnly |
+| DesktopSessionSwitch | alice, bob | FALSE | TRUE | 2 | mutation | NoForeignWhileSignedIn |
+| DesktopSessionStaleRefused | alice, bob | FALSE | TRUE | 2 | mutation | NeverSignsOutAnotherSession |
+| DesktopSessionSharedFlight | alice, bob | TRUE | FALSE | 2 | mutation | NeverSignsOutAnotherSession |
 
 ## SessionTransient
 

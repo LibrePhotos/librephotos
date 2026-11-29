@@ -28,20 +28,38 @@ export const serverStorage = {
   },
 };
 
+let tokenWrites: Promise<unknown> = Promise.resolve();
+
+function oneAtATime<T>(step: () => Promise<T>): Promise<T> {
+  const run = tokenWrites.then(step);
+  tokenWrites = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
+
 export const tokenStorage: TokenSupplier & {
   setTokens(access: string, refresh: string): Promise<void>;
+  setAccessTokenFor(refresh: string, token: string): Promise<boolean>;
 } = {
-  getAccessToken: () => SecureStore.getItemAsync(ACCESS_KEY),
-  getRefreshToken: () => SecureStore.getItemAsync(REFRESH_KEY),
-  async setAccessToken(token: string) {
-    await SecureStore.setItemAsync(ACCESS_KEY, token);
-  },
-  async setTokens(access: string, refresh: string) {
-    await SecureStore.setItemAsync(ACCESS_KEY, access);
-    await SecureStore.setItemAsync(REFRESH_KEY, refresh);
-  },
-  async clearTokens() {
-    await SecureStore.deleteItemAsync(ACCESS_KEY);
-    await SecureStore.deleteItemAsync(REFRESH_KEY);
-  },
+  getAccessToken: () => oneAtATime(() => SecureStore.getItemAsync(ACCESS_KEY)),
+  getRefreshToken: () => oneAtATime(() => SecureStore.getItemAsync(REFRESH_KEY)),
+  setAccessToken: (token: string) => oneAtATime(() => SecureStore.setItemAsync(ACCESS_KEY, token)),
+  setAccessTokenFor: (refresh: string, token: string) =>
+    oneAtATime(async () => {
+      if ((await SecureStore.getItemAsync(REFRESH_KEY)) !== refresh) return false;
+      await SecureStore.setItemAsync(ACCESS_KEY, token);
+      return true;
+    }),
+  setTokens: (access: string, refresh: string) =>
+    oneAtATime(async () => {
+      await SecureStore.setItemAsync(ACCESS_KEY, access);
+      await SecureStore.setItemAsync(REFRESH_KEY, refresh);
+    }),
+  clearTokens: () =>
+    oneAtATime(async () => {
+      await SecureStore.deleteItemAsync(REFRESH_KEY);
+      await SecureStore.deleteItemAsync(ACCESS_KEY);
+    }),
 };

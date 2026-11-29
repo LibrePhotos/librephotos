@@ -126,6 +126,10 @@ describe("createApiClient transport", () => {
   });
 });
 
+function jwtExpiringAt(exp: number): string {
+  return "eyJhbGciOiJIUzI1NiJ9." + Buffer.from(JSON.stringify({ exp, user_id: 1 })).toString("base64url") + ".sig";
+}
+
 function deferredResponse() {
   let resolve: (response: Response) => void = () => undefined;
   let reject: (error: unknown) => void = () => undefined;
@@ -256,6 +260,68 @@ describe("createApiClient refresh across a session change", () => {
     expect(onAuthError).not.toHaveBeenCalled();
   });
 
+  it("never lets a request of the next session share the old session's refresh", async () => {
+    const { tokens, store } = makeTokens();
+    const onAuthError = vi.fn<() => void>();
+    const oldRefresh = deferredResponse();
+    const sentRefreshTokens: unknown[] = [];
+    const fetchMock = mockFetch(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/auth/token/refresh/")) {
+        const body: unknown = JSON.parse(String(init?.body));
+        const refresh = typeof body === "object" && body !== null && "refresh" in body ? body.refresh : null;
+        sentRefreshTokens.push(refresh);
+        return refresh === "refresh-1" ? oldRefresh.promise : jsonResponse({ access: "access-of-the-next-account" });
+      }
+      return authOf(init) === "Bearer access-of-the-next-account"
+        ? jsonResponse({ ok: true })
+        : jsonResponse({ detail: "expired" }, 401);
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock, onAuthError });
+    const oldRequest = client.get("/sync/photos/");
+    await settle();
+
+    store.access = "expired-access-of-the-next-account";
+    store.refresh = "refresh-of-the-next-account";
+    const nextRequest = client.get("/photos/recentlyadded/");
+    await settle();
+    oldRefresh.resolve(jsonResponse({ detail: "Token is blacklisted" }, 401));
+
+    await expect(nextRequest).resolves.toEqual({ ok: true });
+    await expect(oldRequest).rejects.toMatchObject({ status: 401 });
+    expect(sentRefreshTokens).toEqual(["refresh-1", "refresh-of-the-next-account"]);
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+    expect(onAuthError).not.toHaveBeenCalled();
+    expect(store.refresh).toBe("refresh-of-the-next-account");
+  });
+
+  it("prefers the supplier's own check-and-set, so nothing can run between the check and the write", async () => {
+    const { tokens, store } = makeTokens();
+    const setAccessTokenFor = vi.fn((refresh: string, token: string) => {
+      if (store.refresh !== refresh) return false;
+      store.access = token;
+      return true;
+    });
+    const refreshReply = deferredResponse();
+    let calls = 0;
+    const fetchMock = mockFetch(async (url: string) => {
+      if (url.endsWith("/auth/token/refresh/")) return refreshReply.promise;
+      calls += 1;
+      return calls === 1 ? jsonResponse({ detail: "expired" }, 401) : jsonResponse({ ok: true });
+    });
+    const client = createApiClient({
+      baseUrl: "https://demo.example.com",
+      tokens: { ...tokens, setAccessTokenFor },
+      fetch: fetchMock,
+    });
+    const request = client.get("/user/1/");
+    await settle();
+    refreshReply.resolve(jsonResponse({ access: "fresh" }));
+
+    await expect(request).resolves.toEqual({ ok: true });
+    expect(setAccessTokenFor).toHaveBeenCalledWith("refresh-1", "fresh");
+    expect(tokens.setAccessToken).not.toHaveBeenCalled();
+  });
+
   it("still stores the answer and retries when the refresh token did not change", async () => {
     const { client, tokens, refreshReply, sent } = clientWithPendingRefresh();
     const request = client.get("/user/1/");
@@ -315,14 +381,53 @@ describe("createApiClient refresh that cannot reach the server", () => {
     expect(onAuthError).not.toHaveBeenCalled();
   });
 
-  it("signs out when the refresh endpoint answers 400", async () => {
-    const { client, tokens, onAuthError } = clientWhoseRefresh(async () =>
-      jsonResponse({ refresh: ["required"] }, 400)
-    );
+  it.each([400, 403])("signs out when the refresh endpoint answers %i", async status => {
+    const { client, tokens, onAuthError } = clientWhoseRefresh(async () => jsonResponse({ detail: "no" }, status));
 
     await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 401 });
     expect(tokens.clearTokens).toHaveBeenCalled();
     expect(onAuthError).toHaveBeenCalled();
+  });
+
+  it("ends the session once the refresh has failed for longer than the refresh token had left", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const start = Date.now();
+      const { client, tokens, store, onAuthError } = clientWhoseRefresh(async () => jsonResponse({}, 500));
+      store.refresh = jwtExpiringAt(Math.floor(start / 1000) + 60);
+
+      await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 500 });
+      expect(tokens.clearTokens).not.toHaveBeenCalled();
+
+      vi.setSystemTime(start + 30_000);
+      await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 500 });
+      expect(tokens.clearTokens).not.toHaveBeenCalled();
+
+      vi.setSystemTime(start + 61_000);
+      await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 401 });
+      expect(tokens.clearTokens).toHaveBeenCalled();
+      expect(onAuthError).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("refreshes once per request: a 401 after a failed proactive refresh reuses its answer", async () => {
+    const { tokens, store } = makeTokens();
+    store.access = EXPIRED_JWT;
+    let refreshes = 0;
+    const fetchMock = mockFetch(async (url: string) => {
+      if (url.endsWith("/auth/token/refresh/")) {
+        refreshes += 1;
+        return jsonResponse({}, 503);
+      }
+      return jsonResponse({ detail: "expired" }, 401);
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+
+    await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 503 });
+    expect(refreshes).toBe(1);
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
   });
 });
 

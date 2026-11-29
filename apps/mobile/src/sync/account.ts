@@ -1,4 +1,4 @@
-import { localDataAccount, wipeLocalData, type AppDatabase } from "@librephotos/local-db";
+import { localDataAccount, logoutPending, markLogoutPending, wipeLocalData, type AppDatabase } from "@librephotos/local-db";
 import { stopSync } from "./orchestrator";
 
 export type Account = { serverUrl: string; userId: number };
@@ -6,8 +6,11 @@ export type Account = { serverUrl: string; userId: number };
 export type AccountSeams = {
   forgetFiles?: () => Promise<void>;
   beforeActive?: () => Promise<void>;
-  beforeWipe?: () => Promise<void>;
+  clearTokens?: () => Promise<void>;
+  tellServer?: () => Promise<boolean>;
 };
+
+export type Resumed = "loggedOut" | "entered" | "signedOut";
 
 export function accountKey(account: Account): string {
   return `${account.userId}@${account.serverUrl}`;
@@ -18,7 +21,8 @@ export function sameAccount(a: Account | null, b: Account | null): boolean {
 }
 
 let active: Account | null = null;
-let settled: Promise<void> = Promise.resolve();
+let leaves = 0;
+let settled: Promise<unknown> = Promise.resolve();
 
 export function activeAccount(): Account | null {
   return active;
@@ -28,7 +32,7 @@ export function isActiveAccount(account: Account): boolean {
   return sameAccount(active, account);
 }
 
-function serially(step: () => Promise<void>): Promise<void> {
+function serially<T>(step: () => Promise<T>): Promise<T> {
   const run = settled.then(step);
   settled = run.then(
     () => undefined,
@@ -37,50 +41,76 @@ function serially(step: () => Promise<void>): Promise<void> {
   return run;
 }
 
-async function adopt(db: AppDatabase, account: Account, seams: AccountSeams): Promise<void> {
+function stopAccepting(): void {
+  active = null;
+  leaves += 1;
+}
+
+async function finishLogout(db: AppDatabase, seams: AccountSeams): Promise<void> {
+  await seams.clearTokens?.();
+  await seams.forgetFiles?.();
+  await wipeLocalData(db);
+}
+
+async function adopt(db: AppDatabase, account: Account, seams: AccountSeams, startedAt: number): Promise<void> {
   if (!isActiveAccount(account)) {
     active = null;
     await stopSync();
     const key = accountKey(account);
-    if ((await localDataAccount(db)) !== key) {
-      await wipeLocalData(db, key);
+    if ((await logoutPending(db)) || (await localDataAccount(db)) !== key) {
       await seams.forgetFiles?.();
+      await wipeLocalData(db, key);
     }
   }
+  if (leaves !== startedAt) return;
   await seams.beforeActive?.();
-  active = account;
+  if (leaves === startedAt) active = account;
 }
 
 export function enterAccount(db: AppDatabase, account: Account, seams: AccountSeams = {}): Promise<void> {
-  return serially(() => adopt(db, account, seams));
+  const startedAt = leaves;
+  return serially(() => adopt(db, account, seams, startedAt));
 }
 
 export function enterStoredAccount(
   db: AppDatabase,
   readStored: () => Promise<Account | null>,
   seams: AccountSeams = {}
-): Promise<void> {
-  return serially(async () => {
+): Promise<Resumed> {
+  const startedAt = leaves;
+  return serially(async (): Promise<Resumed> => {
+    if (await logoutPending(db)) {
+      active = null;
+      await stopSync();
+      await finishLogout(db, seams);
+      return "loggedOut";
+    }
     const account = await readStored();
-    if (account) await adopt(db, account, seams);
+    if (!account) return "signedOut";
+    await adopt(db, account, seams, startedAt);
+    return "entered";
   });
 }
 
-export function leaveAccount(db: AppDatabase, seams: AccountSeams = {}): Promise<void> {
-  active = null;
+export function leaveAccount(db: AppDatabase, seams: AccountSeams = {}): Promise<boolean> {
+  stopAccepting();
   return serially(async () => {
     active = null;
+    await markLogoutPending(db);
     await stopSync();
-    await seams.beforeWipe?.();
-    await wipeLocalData(db);
-    await seams.forgetFiles?.();
+    const told = seams.tellServer ? await seams.tellServer() : true;
+    await finishLogout(db, seams);
+    return told;
   });
 }
 
-export function pauseAccount(): Promise<void> {
-  active = null;
-  return serially(async () => {
+export function endedByServer(db: AppDatabase, seams: AccountSeams = {}): Promise<Resumed> {
+  stopAccepting();
+  return serially(async (): Promise<Resumed> => {
     active = null;
     await stopSync();
+    if (!(await logoutPending(db))) return "signedOut";
+    await finishLogout(db, seams);
+    return "loggedOut";
   });
 }

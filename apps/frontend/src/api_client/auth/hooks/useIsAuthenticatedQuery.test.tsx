@@ -67,11 +67,11 @@ describe("useIsAuthenticatedQuery", () => {
     expect(renders[0]).toEqual({ data: false, isLoading: false });
   });
 
-  it("does not count a refresh token that has expired as a session", async () => {
+  it("leaves a refresh token the client clock calls expired to the server", async () => {
     setAuthCookie("access", "token");
     setAuthCookie("refresh", jwtExpiringAt(Math.floor(Date.now() / 1000) - 60));
     await mount();
-    expect(renders[0]).toEqual({ data: false, isLoading: false });
+    expect(renders[0]).toEqual({ data: true, isLoading: false });
   });
 
   it("knows on the first render that a user without one is not", async () => {
