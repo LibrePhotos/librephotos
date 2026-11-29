@@ -61,14 +61,16 @@ async function count(t: TestDb, table: string): Promise<number> {
 class KeychainFlag implements PendingFlag {
   value = false;
   refuse = false;
+  refuseClear = false;
   set = async (): Promise<void> => {
     if (this.refuse) throw new Error("keychain locked");
     this.value = true;
   };
   clear = async (): Promise<void> => {
+    if (this.refuseClear) throw new Error("keychain locked");
     this.value = false;
   };
-  isSet = async (): Promise<boolean> => this.value;
+  isPending = async (): Promise<boolean> => this.value;
 }
 
 async function refuseLogoutMarker(t: TestDb): Promise<void> {
@@ -229,7 +231,7 @@ describe("account change on one phone", () => {
     });
 
     expect(result).toEqual({ told: false, finished: "done" });
-    expect(steps).toEqual(["tell, pending=true", "clear tokens", "forget files"]);
+    expect(steps).toEqual(["clear tokens", "tell, pending=true", "forget files"]);
     expect(await count(t, "outbox")).toBe(0);
     expect(await logoutPending(t.db)).toBe(false);
   });
@@ -355,7 +357,7 @@ describe("account change on one phone", () => {
     const result = await leaveAccount(t.db, {
       pendingFlag: flag,
       tellServer: async () => {
-        pendingWhileTelling = (await logoutPending(t.db)) || (await flag.isSet());
+        pendingWhileTelling = (await logoutPending(t.db)) || (await flag.isPending());
         return true;
       },
     });
@@ -433,5 +435,81 @@ describe("account change on one phone", () => {
 
     expect(await count(t, "outbox")).toBe(0);
     expect(flag.value).toBe(false);
+  });
+
+  it("ends the session before it writes the database marker, which may wait behind the drain", async () => {
+    await enterAccount(t.db, A);
+    const steps: string[] = [];
+    const flag = new KeychainFlag();
+    flag.set = async () => {
+      steps.push("keychain marker");
+      flag.value = true;
+    };
+
+    await leaveAccount(t.db, {
+      pendingFlag: flag,
+      clearTokens: async () => {
+        steps.push(`clear tokens, database marker=${String(await logoutPending(t.db))}`);
+      },
+    });
+
+    expect(steps).toEqual(["keychain marker", "clear tokens, database marker=false"]);
+  });
+
+  it("keeps the logout pending when the tokens are still there after clearTokens", async () => {
+    await enterAccount(t.db, A);
+    const flag = new KeychainFlag();
+
+    const result = await leaveAccount(t.db, {
+      pendingFlag: flag,
+      clearTokens: async () => undefined,
+      tokensGone: async () => false,
+    });
+
+    expect(result.finished).toBe("retrying");
+    expect(flag.value).toBe(true);
+    expect(await logoutPending(t.db)).toBe(true);
+  });
+
+  it("reports a logout whose keychain marker could not be deleted as unfinished, and retries it", async () => {
+    await enterAccount(t.db, A);
+    const flag = new KeychainFlag();
+    flag.refuseClear = true;
+
+    expect((await leaveAccount(t.db, { pendingFlag: flag })).finished).toBe("retrying");
+    expect(flag.value).toBe(true);
+
+    flag.refuseClear = false;
+    expect(await enterStoredAccount(t.db, async () => null, { pendingFlag: flag })).toBe("loggedOut");
+    expect(flag.value).toBe(false);
+  });
+
+  it("tells the server when a start finishes a logout, and says so when it could not", async () => {
+    await enterAccount(t.db, A);
+    await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
+    await markLogoutPending(t.db);
+    const told: string[] = [];
+
+    const resumed = await enterStoredAccount(t.db, async () => ({ ...A }), {
+      tellServer: async () => {
+        told.push(`tell, outbox=${await count(t, "outbox")}`);
+        return false;
+      },
+    });
+
+    expect(resumed).toBe("loggedOutNotTold");
+    expect(told).toEqual(["tell, outbox=1"]);
+    expect(await count(t, "outbox")).toBe(0);
+  });
+
+  it("still signs in when the keychain marker cannot be deleted after the wipe", async () => {
+    await enterAccount(t.db, A);
+    await endedByServer(t.db);
+    const flag = new KeychainFlag();
+    flag.value = true;
+    flag.refuseClear = true;
+
+    expect(await enterAccount(t.db, A, { pendingFlag: flag })).toBe(true);
+    expect(activeAccount()).toEqual(A);
   });
 });

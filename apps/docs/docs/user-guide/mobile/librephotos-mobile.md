@@ -73,7 +73,8 @@ begins downloading a copy of your library in the background (see
 with edits made offline that were not sent yet, the backup queue and the cached
 thumbnails. It works offline too: the app then says that the server could not be
 told, and the sign-in stays valid on the server until it expires. If the app is
-closed in the middle of a logout, it finishes the logout the next time it starts.
+closed in the middle of a logout, it finishes the logout the next time it starts,
+and tells the server then; if the server cannot be reached, the login screen says so.
 If something on the phone could not be removed, the login screen says so: either
 the app tries again when it starts, or, when the phone could not even record the
 logout, it asks you to sign in and log out again. If the app cannot open its data

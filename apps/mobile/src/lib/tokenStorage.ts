@@ -11,6 +11,7 @@ const ACCESS_KEY = "librephotos.access";
 const REFRESH_KEY = "librephotos.refresh";
 const SERVER_KEY = "librephotos.serverUrl";
 const LOGOUT_PENDING_KEY = "librephotos.logoutPending";
+const NO_REFRESH = "none";
 
 /**
  * The server URL is persisted next to the tokens because the two only mean
@@ -67,7 +68,26 @@ export const tokenStorage: TokenSupplier & {
 };
 
 export const logoutFlag: PendingFlag = {
-  set: () => SecureStore.setItemAsync(LOGOUT_PENDING_KEY, "1"),
-  clear: () => SecureStore.deleteItemAsync(LOGOUT_PENDING_KEY),
-  isSet: async () => (await SecureStore.getItemAsync(LOGOUT_PENDING_KEY)) !== null,
+  set: () =>
+    oneAtATime(async () => {
+      const refresh = await SecureStore.getItemAsync(REFRESH_KEY);
+      await SecureStore.setItemAsync(LOGOUT_PENDING_KEY, refresh ?? NO_REFRESH);
+    }),
+  clear: () => oneAtATime(() => SecureStore.deleteItemAsync(LOGOUT_PENDING_KEY)),
+  isPending: () =>
+    oneAtATime(async () => {
+      const marked = await SecureStore.getItemAsync(LOGOUT_PENDING_KEY);
+      if (marked === null) return false;
+      const stored = await SecureStore.getItemAsync(REFRESH_KEY);
+      if (stored === null || stored === marked) return true;
+      await SecureStore.deleteItemAsync(LOGOUT_PENDING_KEY).catch(() => undefined);
+      return false;
+    }),
 };
+
+export function pendingLogoutRefresh(): Promise<string | null> {
+  return oneAtATime(async () => {
+    const marked = await SecureStore.getItemAsync(LOGOUT_PENDING_KEY);
+    return marked === null || marked === NO_REFRESH ? null : marked;
+  });
+}

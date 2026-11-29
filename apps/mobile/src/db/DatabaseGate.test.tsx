@@ -92,4 +92,14 @@ describe("DatabaseGate", () => {
     await waitFor(() => expect(view.getByTestId("app")).toBeTruthy());
     expect(useAuthStore.getState()).toMatchObject({ status: "unauthenticated", notice: "dataLeftBehind" });
   });
+
+  it("says the server was not told when a start finished a logout without reaching it", async () => {
+    mockOpen.next = [async () => ({ db: t.db, executor: t.executor })];
+    jest.mocked(resumeStoredSession).mockResolvedValueOnce("loggedOutNotTold");
+
+    const view = gate();
+
+    await waitFor(() => expect(view.getByTestId("app")).toBeTruthy());
+    expect(useAuthStore.getState()).toMatchObject({ status: "unauthenticated", notice: "serverNotTold" });
+  });
 });

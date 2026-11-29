@@ -16,8 +16,16 @@ export class ApiError extends Error {
   readonly body: unknown;
   readonly serverMessage: string | null;
   readonly serverCode: string | null;
+  readonly sessionEnded: boolean;
 
-  constructor(status: number, endpoint: string, message: string, body?: unknown, serverMessage: string | null = null) {
+  constructor(
+    status: number,
+    endpoint: string,
+    message: string,
+    body?: unknown,
+    serverMessage: string | null = null,
+    sessionEnded = false
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
@@ -25,6 +33,7 @@ export class ApiError extends Error {
     this.body = body;
     this.serverMessage = serverMessage;
     this.serverCode = extractServerCode(body);
+    this.sessionEnded = sessionEnded;
   }
 }
 
@@ -162,7 +171,14 @@ function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 }
 
 function sessionChanged(endpoint: string): ApiError {
-  return new ApiError(401, endpoint, "API error: the session changed while the token was refreshed");
+  return new ApiError(
+    401,
+    endpoint,
+    "API error: the session changed while the token was refreshed",
+    undefined,
+    null,
+    true
+  );
 }
 
 /**
@@ -323,6 +339,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     };
 
     let response = await doFetch(`${resolveRoot()}${endpoint}`, init);
+    let freshTokenRefused = false;
 
     // Reactive refresh + single retry on 401.
     if (
@@ -333,6 +350,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     ) {
       const refreshed = early ?? (await refreshToken(session));
       if (refreshed.kind === "unavailable") throw refreshUnavailable(endpoint, refreshed);
+      freshTokenRefused = refreshed.kind === "token";
       if (refreshed.kind === "token" && !early) {
         headers.set("Authorization", `Bearer ${refreshed.access}`);
         response = await doFetch(`${resolveRoot()}${endpoint}`, { ...init, headers });
@@ -361,7 +379,8 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         `API error: ${response.status} ${response.statusText}`,
         parsedBody,
         // A 500 is an unhandled exception; whatever its body says is not for users.
-        response.status === 500 ? null : extractServerMessage(parsedBody)
+        response.status === 500 ? null : extractServerMessage(parsedBody),
+        response.status === 401 && !freshTokenRefused && !endpoint.includes("/auth/token/")
       );
     }
 

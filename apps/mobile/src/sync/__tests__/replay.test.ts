@@ -131,7 +131,7 @@ describe("drainOutbox", () => {
     const ex = makeExecutor({
       favorite: async () => {
         ex.calls.push("favorite");
-        throw new ApiError(401, "/photosedit/favorite/", "the session ended");
+        throw new ApiError(401, "/photosedit/favorite/", "the session ended", undefined, null, true);
       },
     });
 
@@ -149,6 +149,27 @@ describe("drainOutbox", () => {
     const after = makeExecutor();
     expect(await drainOutbox(t.db, after)).toEqual({ replayed: 2, dropped: 0, remaining: 0 });
     expect(after.calls).toEqual(["favorite", "favorite"]);
+  });
+
+  it("counts an attempt for a 401 that a fresh token got too, so the row parks instead of looping", async () => {
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
+    await enqueueOutbox(t.db, "hide", { imageHashes: ["hA"], hidden: true });
+    const exec = makeExecutor({
+      favorite: async () => {
+        throw new ApiError(401, "/photosedit/favorite/", "refused with a fresh token");
+      },
+    });
+
+    let clock = 1000;
+    for (let pass = 0; pass < MAX_ATTEMPTS; pass += 1) {
+      await drainOutbox(t.db, exec, { now: () => clock });
+      clock += 10_000_000;
+    }
+    const parked = await t.db.get<{ state: string; attempts: number }>(sql`SELECT state, attempts FROM outbox ORDER BY id LIMIT 1`);
+    expect(parked).toEqual({ state: "failed", attempts: MAX_ATTEMPTS });
+
+    expect((await drainOutbox(t.db, exec, { now: () => clock })).replayed).toBe(1);
+    expect(exec.calls).toEqual(["hide"]);
   });
 
   it("5xx is treated as transient (kept, not dropped)", async () => {

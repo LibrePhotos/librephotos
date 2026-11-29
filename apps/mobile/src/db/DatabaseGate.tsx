@@ -8,7 +8,8 @@ import { isScrolling } from "@/sync/activity";
 import { useTheme } from "@/theme";
 import { prefetchTimeline } from "@/features/timeline/useMirrorTimeline";
 import { useTimelineFilterStore } from "@/features/timeline/timelineFilter";
-import { resumeStoredSession } from "@/features/auth/session";
+import { resumeStoredSession, tellServerLoggedOut } from "@/features/auth/session";
+import { apiClient } from "@/lib/apiClient";
 import { useAuthStore } from "@/stores/auth";
 import { openDb } from "./client";
 import { createLiveQueryClient, DbProvider, type DbChangeSubscribe } from "./provider";
@@ -26,8 +27,9 @@ type Gate = { kind: "opening" } | { kind: "failed" } | ({ kind: "ready" } & Read
 
 async function checkSession(db: AppDatabase): Promise<void> {
   try {
-    const resumed = await resumeStoredSession(db);
+    const resumed = await resumeStoredSession(db, (refresh) => tellServerLoggedOut(apiClient, refresh));
     if (resumed === "loggedOut") useAuthStore.getState().onLoggedOutLocally();
+    if (resumed === "loggedOutNotTold") useAuthStore.getState().onLoggedOutLocally("serverNotTold");
     if (resumed === "logoutUnfinished") useAuthStore.getState().onLoggedOutLocally("dataNotRemoved");
     if (resumed === "logoutStranded") useAuthStore.getState().onLoggedOutLocally("dataLeftBehind");
   } catch (err) {

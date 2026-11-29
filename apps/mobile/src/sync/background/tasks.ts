@@ -25,7 +25,8 @@ import { openDb } from "@/db/client";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { runSync } from "../run";
 import { activeAccount } from "../account";
-import { resumeStoredSession } from "@/features/auth/session";
+import { resumeStoredSession, tellServerLoggedOut } from "@/features/auth/session";
+import { apiClient } from "@/lib/apiClient";
 
 /** BGTaskScheduler identifier (iOS) / WorkManager unique name (Android). */
 export const BACKGROUND_SYNC_TASK = "librephotos-background-sync";
@@ -87,7 +88,7 @@ export async function runBackgroundPass(): Promise<void> {
 
   const { db, executor } = await openDb();
   await runMigrations(executor);
-  await resumeStoredSession(db);
+  await resumeStoredSession(db, (refresh) => tellServerLoggedOut(apiClient, refresh));
   const account = activeAccount();
   if (!account) return;
 

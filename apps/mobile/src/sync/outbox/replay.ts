@@ -81,7 +81,7 @@ export type DrainOptions = {
 export type OutboxReplayResult = { replayed: number; dropped: number; remaining: number };
 
 function isSignedOut(err: unknown): boolean {
-  return err instanceof ApiError && err.status === 401;
+  return err instanceof ApiError && err.status === 401 && err.sessionEnded;
 }
 
 /** True for a hard client error we should NOT retry (drop the row). */

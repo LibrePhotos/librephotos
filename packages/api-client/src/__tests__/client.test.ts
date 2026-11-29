@@ -433,6 +433,54 @@ describe("createApiClient refresh cancelled by a logout", () => {
   });
 });
 
+describe("createApiClient 401 and the end of the session", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("marks a 401 whose refresh was refused as the end of the session", async () => {
+    const { tokens } = makeTokens();
+    const fetchMock = mockFetch(async (url: string) =>
+      url.endsWith("/auth/token/refresh/") ? jsonResponse({ detail: "blacklisted" }, 401) : jsonResponse({}, 401)
+    );
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+
+    await expect(client.get("/photos/1/")).rejects.toMatchObject({ status: 401, sessionEnded: true });
+  });
+
+  it("marks a 401 that arrives after the tokens were cleared as the end of the session", async () => {
+    const { tokens, store } = makeTokens();
+    store.refresh = null;
+    const client = createApiClient({
+      baseUrl: "https://demo.example.com",
+      tokens,
+      fetch: mockFetch(async () => jsonResponse({}, 401)),
+    });
+
+    await expect(client.get("/photos/1/")).rejects.toMatchObject({ status: 401, sessionEnded: true });
+  });
+
+  it("does not mark a 401 that a freshly refreshed token got too", async () => {
+    const { tokens } = makeTokens();
+    const fetchMock = mockFetch(async (url: string) =>
+      url.endsWith("/auth/token/refresh/") ? jsonResponse({ access: FUTURE_JWT }) : jsonResponse({}, 401)
+    );
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+
+    await expect(client.get("/photos/1/")).rejects.toMatchObject({ status: 401, sessionEnded: false });
+  });
+
+  it("marks a request whose proactive refresh another session superseded", async () => {
+    const { tokens, store } = makeTokens();
+    store.access = EXPIRED_JWT;
+    const fetchMock = mockFetch(async () => {
+      store.refresh = "refresh-of-the-next-account";
+      return jsonResponse({ access: FUTURE_JWT });
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock });
+
+    await expect(client.get("/photos/1/")).rejects.toMatchObject({ status: 401, sessionEnded: true });
+  });
+});
+
 describe("createApiClient refresh that cannot reach the server", () => {
   beforeEach(() => vi.clearAllMocks());
 

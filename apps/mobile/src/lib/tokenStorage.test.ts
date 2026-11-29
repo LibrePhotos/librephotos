@@ -1,4 +1,4 @@
-import { tokenStorage } from "@/lib/tokenStorage";
+import { logoutFlag, pendingLogoutRefresh, tokenStorage } from "@/lib/tokenStorage";
 
 const mockStore = new Map<string, string>();
 const mockHeld = new Map<string, Promise<void>>();
@@ -76,5 +76,36 @@ describe("tokenStorage keeps a token write in one piece", () => {
   it("stores the token while the refresh token is unchanged", async () => {
     expect(await tokenStorage.setAccessTokenFor("refresh-A", "access-A-refreshed")).toBe(true);
     expect(await tokenStorage.getAccessToken()).toBe("access-A-refreshed");
+  });
+});
+
+describe("the logout marker in the keychain", () => {
+  beforeEach(async () => {
+    mockStore.clear();
+    mockHeld.clear();
+    await tokenStorage.setTokens("access-A", "refresh-A");
+  });
+
+  it("keeps the refresh token it marks, so a later start can still blacklist it", async () => {
+    await logoutFlag.set();
+    await tokenStorage.clearTokens();
+
+    expect(await logoutFlag.isPending()).toBe(true);
+    expect(await pendingLogoutRefresh()).toBe("refresh-A");
+    expect(await tokenStorage.getRefreshToken()).toBeNull();
+  });
+
+  it("drops a marker that a later sign-in outlived", async () => {
+    await logoutFlag.set();
+    await tokenStorage.setTokens("access-B", "refresh-B");
+
+    expect(await logoutFlag.isPending()).toBe(false);
+    expect(mockStore.has("librephotos.logoutPending")).toBe(false);
+  });
+
+  it("counts a marker as pending while its own tokens are still stored", async () => {
+    await logoutFlag.set();
+
+    expect(await logoutFlag.isPending()).toBe(true);
   });
 });

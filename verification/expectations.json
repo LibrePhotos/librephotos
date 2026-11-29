@@ -930,7 +930,7 @@
       },
       "bug": {
         "finding": null,
-        "description": "Known limit: when the keychain and the database both refuse the logout marker and the app is killed before the tokens are cleared or the data is wiped, nothing on the phone records the logout, so the next start signs in again or keeps the data"
+        "description": "Known limit: when the keychain refuses the logout marker and the app is killed before the next keychain call clears the tokens, or before the database marker or the wipe, nothing on the phone records the logout, so the next start signs in again or keeps the data"
       }
     },
     {

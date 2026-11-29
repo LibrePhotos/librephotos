@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { ApiError, endpoints, userIdFromAccessToken, type ApiClient } from "@librephotos/api-client";
 import type { AppDatabase } from "@librephotos/local-db";
 import { openDb } from "@/db/client";
-import { logoutFlag, serverStorage, tokenStorage } from "@/lib/tokenStorage";
+import { logoutFlag, pendingLogoutRefresh, serverStorage, tokenStorage } from "@/lib/tokenStorage";
 import {
   endedByServer,
   enterAccount,
@@ -43,9 +43,14 @@ async function forgetFiles(): Promise<void> {
   if (failed) throw new Error("some cached files could not be deleted", { cause: failed.reason });
 }
 
+async function tokensGone(): Promise<boolean> {
+  return (await tokenStorage.getAccessToken()) === null && (await tokenStorage.getRefreshToken()) === null;
+}
+
 const forgetting: AccountSeams = {
   forgetFiles,
   pendingFlag: logoutFlag,
+  tokensGone,
   clearTokens: async () => {
     await tokenStorage.clearTokens();
   },
@@ -83,10 +88,6 @@ export async function startSession(serverUrl: string | null, access: string, ref
   return true;
 }
 
-export function resumeStoredSession(db: AppDatabase): Promise<Resumed> {
-  return enterStoredAccount(db, storedAccount, forgetting);
-}
-
 export type TellServer = (refresh: string | null) => Promise<boolean>;
 
 async function storedRefresh(): Promise<string | null> {
@@ -95,6 +96,15 @@ async function storedRefresh(): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+async function refreshOfPendingLogout(): Promise<string | null> {
+  return (await pendingLogoutRefresh().catch(() => null)) ?? (await storedRefresh());
+}
+
+export function resumeStoredSession(db: AppDatabase, tellServer?: TellServer): Promise<Resumed> {
+  const told = tellServer ? { tellServer: async () => tellServer(await refreshOfPendingLogout()) } : {};
+  return enterStoredAccount(db, storedAccount, { ...forgetting, ...told });
 }
 
 export async function endSession(tellServer: TellServer): Promise<LogoutResult> {

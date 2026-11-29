@@ -135,7 +135,7 @@ describe("the mobile session against the local data", () => {
   });
 
   it("finishes a logout recorded only in the keychain on the next start", async () => {
-    mockSecure.set("librephotos.logoutPending", "1");
+    mockSecure.set("librephotos.logoutPending", "refresh-7");
 
     expect(await resumeStoredSession(t.db)).toBe("loggedOut");
     expect(await outboxRows(t)).toBe(0);
@@ -167,5 +167,45 @@ describe("the mobile session against the local data", () => {
 
     expect(result.finished).toBe("stranded");
     expect(useAuthStore.getState()).toMatchObject({ status: "unauthenticated", notice: "dataLeftBehind" });
+  });
+
+  it("blacklists the refresh token of a logout it finishes at the next start, and says when it could not", async () => {
+    mockSecure.set("librephotos.logoutPending", "refresh-7");
+    mockSecure.delete("librephotos.refresh");
+    mockSecure.delete("librephotos.access");
+    const told: (string | null)[] = [];
+
+    const resumed = await resumeStoredSession(t.db, async (refresh) => {
+      told.push(refresh);
+      return false;
+    });
+
+    expect(resumed).toBe("loggedOutNotTold");
+    expect(told).toEqual(["refresh-7"]);
+    expect(await outboxRows(t)).toBe(0);
+    expect(mockSecure.has("librephotos.logoutPending")).toBe(false);
+  });
+
+  it("drops a keychain marker that an earlier sign-in left behind, and keeps the session", async () => {
+    mockSecure.set("librephotos.logoutPending", "refresh-of-an-older-session");
+
+    expect(await resumeStoredSession(t.db)).toBe("entered");
+    expect(await outboxRows(t)).toBe(1);
+    expect(mockSecure.has("librephotos.logoutPending")).toBe(false);
+  });
+
+  it("clears the tokens before the database marker is written", async () => {
+    const tokensAtMarker: boolean[] = [];
+    t.sqlite.function("observe_marker", () => {
+      tokensAtMarker.push(mockSecure.has("librephotos.refresh"));
+      return 0;
+    });
+    t.sqlite.exec(
+      "CREATE TRIGGER observe_logout_marker BEFORE INSERT ON app_meta WHEN NEW.key = 'logout_pending' BEGIN SELECT observe_marker(); END"
+    );
+
+    await useAuthStore.getState().logOut(async () => true);
+
+    expect(tokensAtMarker[0]).toBe(false);
   });
 });
