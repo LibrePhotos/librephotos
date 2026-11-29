@@ -127,7 +127,11 @@ function isBinary(value: unknown): value is Blob | ArrayBuffer | ArrayBufferView
 
 const REFRESH_ENDPOINT = "/auth/token/refresh/";
 
-const REFUSED_REFRESH = new Set([400, 401, 403]);
+const REFUSED_REFRESH = new Set([400, 401]);
+
+function monotonicNow(): number {
+  return typeof performance !== "undefined" ? performance.now() : Date.now();
+}
 
 type Refreshed =
   | { kind: "token"; access: string }
@@ -174,7 +178,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
   };
 
   const flights = new Map<string, Promise<Refreshed>>();
-  let failing: { refresh: string; since: number } | null = null;
+  let failing: { refresh: string; since: number; left: number } | null = null;
 
   const askForAccess = async (refresh: string): Promise<Refreshed> => {
     let res: Response;
@@ -196,10 +200,13 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     return typeof access === "string" ? { kind: "token", access } : { kind: "unavailable", error: new Error(NO_TOKEN) };
   };
 
-  const outlivedRefreshToken = (refresh: string, now: number): boolean => {
-    if (failing?.refresh !== refresh) failing = { refresh, since: now };
-    const exp = decodeJwtExp(refresh);
-    return exp !== null && now - failing.since > exp * 1000 - failing.since;
+  const outlivedRefreshToken = (refresh: string): boolean => {
+    const now = monotonicNow();
+    if (failing?.refresh !== refresh) {
+      const exp = decodeJwtExp(refresh);
+      failing = { refresh, since: now, left: exp === null ? Infinity : Math.max(0, exp * 1000 - Date.now()) };
+    }
+    return now - failing.since > failing.left;
   };
 
   const storeIfCurrent = async (sent: string, access: string): Promise<boolean> => {
@@ -209,15 +216,21 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     return true;
   };
 
+  const sessionNow = async (sent: string): Promise<Refreshed | null> => {
+    const stored = await tokens.getRefreshToken();
+    if (stored === sent) return null;
+    return stored ? { kind: "superseded" } : { kind: "signedOut" };
+  };
+
   const settle = async (sent: string): Promise<Refreshed> => {
     try {
+      const ended = await sessionNow(sent);
+      if (ended) return ended;
       const answer = await askForAccess(sent);
-      if (answer.kind === "unavailable") {
-        return outlivedRefreshToken(sent, Date.now()) ? { kind: "signedOut" } : answer;
-      }
+      if (answer.kind === "unavailable") return outlivedRefreshToken(sent) ? { kind: "signedOut" } : answer;
       if (failing?.refresh === sent) failing = null;
       if (answer.kind !== "token" || (await storeIfCurrent(sent, answer.access))) return answer;
-      return (await tokens.getRefreshToken()) ? { kind: "superseded" } : { kind: "signedOut" };
+      return (await sessionNow(sent)) ?? { kind: "signedOut" };
     } finally {
       flights.delete(sent);
     }
@@ -289,7 +302,12 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     let response = await doFetch(`${resolveRoot()}${endpoint}`, init);
 
     // Reactive refresh + single retry on 401.
-    if (response.status === 401 && !endpoint.includes("/auth/token/") && !(await ownedByAnotherSession(session))) {
+    if (
+      response.status === 401 &&
+      !endpoint.includes("/auth/token/") &&
+      session !== null &&
+      !(await sessionNow(session))
+    ) {
       const refreshed = early ?? (await refreshToken(session));
       if (refreshed.kind === "unavailable") throw refreshUnavailable(endpoint, refreshed);
       if (refreshed.kind === "token" && !early) {

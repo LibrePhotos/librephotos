@@ -138,3 +138,16 @@ export function invalidateAfter(
     }
   }, delayMs);
 }
+
+export async function waitAtMost(promise: Promise<unknown> | undefined, waitMs: number): Promise<void> {
+  if (!promise) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<void>(resolve => {
+    timer = setTimeout(resolve, waitMs);
+  });
+  try {
+    await Promise.race([promise.then(() => undefined), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

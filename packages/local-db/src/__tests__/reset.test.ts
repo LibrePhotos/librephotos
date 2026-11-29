@@ -2,7 +2,8 @@ import { sql } from "drizzle-orm";
 import { createTestDb, rawCount, type TestDb } from "../testing";
 import { insertLocalAlbum, insertLocalAsset, remotePhoto, seedRemotePhotos } from "../fixtures";
 import { localDataAccount, logoutPending, markLogoutPending, wipeLocalData } from "../reset";
-import { setMeta } from "../queries/app-meta";
+import { getMeta, setMeta } from "../queries/app-meta";
+import { wipeAndRebuild } from "../migrate";
 
 describe("wipeLocalData for an account change", () => {
   let t: TestDb;
@@ -45,5 +46,17 @@ describe("wipeLocalData for an account change", () => {
     expect(await localDataAccount(t.db)).toBe("2@https://b.example");
     expect(rawCount(t, "SELECT COUNT(*) AS c FROM app_meta")).toBe(1);
     expect(rawCount(t, "SELECT COUNT(*) AS c FROM upload_queue")).toBe(0);
+  });
+
+  it("keeps the account record and a pending logout through a rebuild after a failed migration", async () => {
+    await markLogoutPending(t.db, 7);
+    await setMeta(t.db, "last_integrity", "x");
+
+    await wipeAndRebuild(t.executor);
+
+    expect(await localDataAccount(t.db)).toBe("1@https://a.example");
+    expect(await logoutPending(t.db)).toBe(true);
+    expect(await getMeta(t.db, "last_integrity")).toBeNull();
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM outbox")).toBe(1);
   });
 });

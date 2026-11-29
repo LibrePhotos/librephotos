@@ -1,11 +1,11 @@
-import { useAuthStore } from "@/stores/auth";
+import { SignInOvertakenError, useAuthStore } from "@/stores/auth";
 import { endSession, sessionEndedByServer, startSession } from "@/features/auth/session";
 
 jest.mock("@/features/auth/session", () => {
   const actual: typeof import("@/features/auth/session") = jest.requireActual("@/features/auth/session");
   return {
     userIdOf: actual.userIdOf,
-    startSession: jest.fn(async () => undefined),
+    startSession: jest.fn(async () => true),
     endSession: jest.fn(async () => true),
     sessionEndedByServer: jest.fn(async () => "signedOut"),
   };
@@ -72,6 +72,7 @@ describe("auth store: the local data follows the session", () => {
     let statusDuringReset: string | null = null;
     jest.mocked(startSession).mockImplementationOnce(async () => {
       statusDuringReset = useAuthStore.getState().status;
+      return true;
     });
 
     await useAuthStore.getState().onLoggedIn(token({ user_id: 7 }), "refresh");
@@ -86,10 +87,10 @@ describe("auth store: the local data follows the session", () => {
     let statusDuringWipe: string | null = null;
     jest.mocked(endSession).mockImplementationOnce(async () => {
       statusDuringWipe = useAuthStore.getState().status;
-      return false;
+      return { told: false, complete: true };
     });
 
-    expect(await useAuthStore.getState().logOut(async () => false)).toBe(false);
+    expect(await useAuthStore.getState().logOut(async () => false)).toEqual({ told: false, complete: true });
 
     expect(statusDuringWipe).toBe("authenticated");
     expect(useAuthStore.getState()).toMatchObject({ status: "unauthenticated", userId: null });
@@ -103,5 +104,30 @@ describe("auth store: the local data follows the session", () => {
     expect(sessionEndedByServer).toHaveBeenCalledTimes(1);
     expect(endSession).not.toHaveBeenCalled();
     expect(useAuthStore.getState().status).toBe("unauthenticated");
+  });
+
+  it("does not sign in when a logout overtook the sign-in", async () => {
+    jest.mocked(startSession).mockResolvedValueOnce(false);
+
+    await expect(useAuthStore.getState().onLoggedIn(token({ user_id: 7 }), "refresh")).rejects.toBeInstanceOf(
+      SignInOvertakenError
+    );
+    expect(useAuthStore.getState().status).toBe("unauthenticated");
+  });
+
+  it("ends up signed out even when the logout throws", async () => {
+    useAuthStore.setState({ status: "authenticated", userId: 7 });
+    jest.mocked(endSession).mockRejectedValueOnce(new Error("database closed"));
+
+    await expect(useAuthStore.getState().logOut(async () => true)).rejects.toThrow("database closed");
+    expect(useAuthStore.getState()).toMatchObject({ status: "unauthenticated", notice: "dataNotRemoved" });
+  });
+
+  it("ignores a stale 401 that arrives while nobody is signed in", () => {
+    useAuthStore.setState({ status: "unauthenticated", userId: null });
+
+    useAuthStore.getState().onLoggedOut();
+
+    expect(sessionEndedByServer).not.toHaveBeenCalled();
   });
 });

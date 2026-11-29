@@ -33,20 +33,26 @@
 (* logout, so no refresh answer of this tab lands after the jwt was        *)
 (* cleared. Another tab whose refresh answer is not stored ends its own    *)
 (* session (expireSession), and its logout clears the jwt again.           *)
+(* sessionOf: the refresh token a request captured when it was sent.       *)
+(* RefreshOnlyForSession: the code -- a 401 refreshes only while the       *)
+(* stored refresh cookie is still the one the request was sent with; with  *)
+(* nothing stored the session ended and the 401 stands. Before, a request  *)
+(* sent before the logout refreshed with its captured token after the       *)
+(* cookies were cleared, and the answer re-set the jwt cookie.             *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS ReqsA, ReqsB, CheckCookieBeforeStore, RetryWithCurrent, LogoutFirst
+CONSTANTS ReqsA, ReqsB, CheckCookieBeforeStore, RetryWithCurrent, LogoutFirst, RefreshOnlyForSession
 
 Tabs == {"A", "B"}
 Reqs == ReqsA \cup ReqsB
 TabOf(r) == IF r \in ReqsA THEN "A" ELSE "B"
 
 VARIABLES access, refreshCk, blacklisted, req, sentWith, refresh, refreshes,
-          logout, loggedOut, wroteAfterLogout, jwt, clearing
+          logout, loggedOut, wroteAfterLogout, jwt, clearing, sessionOf
 
 vars == <<access, refreshCk, blacklisted, req, sentWith, refresh, refreshes,
-          logout, loggedOut, wroteAfterLogout, jwt, clearing>>
+          logout, loggedOut, wroteAfterLogout, jwt, clearing, sessionOf>>
 
 Tokens == {"none", "old", "new"}
 
@@ -63,6 +69,7 @@ TypeOK ==
   /\ wroteAfterLogout \in BOOLEAN
   /\ jwt \in Tokens
   /\ clearing \in [Tabs -> BOOLEAN]
+  /\ sessionOf \in [Reqs -> {"none", "r"}]
 
 Init ==
   /\ access = "old"
@@ -77,19 +84,21 @@ Init ==
   /\ wroteAfterLogout = FALSE
   /\ jwt = "old"
   /\ clearing = [t \in Tabs |-> FALSE]
+  /\ sessionOf = [r \in Reqs |-> "none"]
 
 (* client.ts:201-229 request: authHeader reads the access cookie, doFetch sends. *)
 Request_send(r) ==
   /\ req[r] = "idle" /\ ~loggedOut
   /\ req' = [req EXCEPT ![r] = "sent"]
   /\ sentWith' = [sentWith EXCEPT ![r] = access]
+  /\ sessionOf' = [sessionOf EXCEPT ![r] = refreshCk]
   /\ UNCHANGED <<access, refreshCk, blacklisted, refresh, refreshes, logout, loggedOut, wroteAfterLogout, jwt, clearing>>
 
 (* The server: the expired (old) or no token is a 401, the new one is taken. *)
 Server_answer(r) ==
   /\ req[r] = "sent"
   /\ req' = [req EXCEPT ![r] = IF sentWith[r] = "new" THEN "ok" ELSE "got401"]
-  /\ UNCHANGED <<access, refreshCk, blacklisted, sentWith, refresh, refreshes, logout, loggedOut, wroteAfterLogout, jwt, clearing>>
+  /\ UNCHANGED <<access, refreshCk, blacklisted, sentWith, refresh, refreshes, logout, loggedOut, wroteAfterLogout, jwt, clearing, sessionOf>>
 
 (* client.ts:232-233: a 401 calls refreshToken(), which joins the tab's    *)
 (* flight or starts one that reads the refresh cookie (client.ts:154-158). *)
@@ -102,23 +111,26 @@ Request_on401(r) ==
           /\ sentWith' = [sentWith EXCEPT ![r] = access]
           /\ wroteAfterLogout' = (wroteAfterLogout \/ loggedOut)
           /\ UNCHANGED <<refresh, refreshes>>
+     ELSE IF RefreshOnlyForSession /\ (refreshCk = "none" \/ sessionOf[r] # refreshCk)
+     THEN /\ req' = [req EXCEPT ![r] = "failed"]
+          /\ UNCHANGED <<refresh, refreshes, sentWith, wroteAfterLogout>>
      ELSE IF refresh[t] # "none"
      THEN /\ req' = [req EXCEPT ![r] = "waiting"]
           /\ UNCHANGED <<refresh, refreshes, sentWith, wroteAfterLogout>>
-     ELSE IF refreshCk = "none"
+     ELSE IF sessionOf[r] = "none"
      THEN /\ req' = [req EXCEPT ![r] = "failed"]
           /\ UNCHANGED <<refresh, refreshes, sentWith, wroteAfterLogout>>
      ELSE /\ req' = [req EXCEPT ![r] = "waiting"]
           /\ refresh' = [refresh EXCEPT ![t] = "inflight"]
           /\ refreshes' = [refreshes EXCEPT ![t] = IF access = "new" THEN @ + 1 ELSE @]
           /\ UNCHANGED <<sentWith, wroteAfterLogout>>
-  /\ UNCHANGED <<access, refreshCk, blacklisted, logout, loggedOut, jwt, clearing>>
+  /\ UNCHANGED <<access, refreshCk, blacklisted, logout, loggedOut, jwt, clearing, sessionOf>>
 
 (* CustomTokenRefreshView: a refresh token not blacklisted gets a new access token. *)
 Server_refresh(t) ==
   /\ refresh[t] = "inflight"
   /\ refresh' = [refresh EXCEPT ![t] = IF blacklisted THEN "refused" ELSE "ok"]
-  /\ UNCHANGED <<access, refreshCk, blacklisted, req, sentWith, refreshes, logout, loggedOut, wroteAfterLogout, jwt, clearing>>
+  /\ UNCHANGED <<access, refreshCk, blacklisted, req, sentWith, refreshes, logout, loggedOut, wroteAfterLogout, jwt, clearing, sessionOf>>
 
 (* client.ts:166-185: the answer arrives; setAccessToken, then             *)
 (* refreshInFlight = null, and each waiting request of the tab retries     *)
@@ -137,13 +149,13 @@ RefreshToken_resolve(t) ==
         /\ sentWith' = [r \in Reqs |-> IF r \in waiting /\ stored THEN "new" ELSE sentWith[r]]
         /\ wroteAfterLogout' = (wroteAfterLogout \/ (stored /\ waiting # {} /\ loggedOut))
   /\ refresh' = [refresh EXCEPT ![t] = "none"]
-  /\ UNCHANGED <<refreshCk, blacklisted, refreshes, logout, loggedOut>>
+  /\ UNCHANGED <<refreshCk, blacklisted, refreshes, logout, loggedOut, sessionOf>>
 
 (* The retried request reaches the server: the new token is taken. *)
 Server_retry(r) ==
   /\ req[r] = "retried"
   /\ req' = [req EXCEPT ![r] = "ok"]
-  /\ UNCHANGED <<access, refreshCk, blacklisted, sentWith, refresh, refreshes, logout, loggedOut, wroteAfterLogout, jwt, clearing>>
+  /\ UNCHANGED <<access, refreshCk, blacklisted, sentWith, refresh, refreshes, logout, loggedOut, wroteAfterLogout, jwt, clearing, sessionOf>>
 
 (* useLogoutMutation: reads the refresh cookie; with LogoutFirst it clears *)
 (* the cookies at once and waits for this tab's refresh (refreshSettled).   *)
@@ -152,32 +164,32 @@ UseLogoutMutation_send ==
   /\ IF LogoutFirst
      THEN /\ logout' = "waiting" /\ access' = "none" /\ refreshCk' = "none"
      ELSE /\ logout' = "sent" /\ UNCHANGED <<access, refreshCk>>
-  /\ UNCHANGED <<blacklisted, req, sentWith, refresh, refreshes, loggedOut, wroteAfterLogout, jwt, clearing>>
+  /\ UNCHANGED <<blacklisted, req, sentWith, refresh, refreshes, loggedOut, wroteAfterLogout, jwt, clearing, sessionOf>>
 
 UseLogoutMutation_settled ==
   /\ logout = "waiting" /\ refresh["A"] = "none"
   /\ logout' = "sent"
-  /\ UNCHANGED <<access, refreshCk, blacklisted, req, sentWith, refresh, refreshes, loggedOut, wroteAfterLogout, jwt, clearing>>
+  /\ UNCHANGED <<access, refreshCk, blacklisted, req, sentWith, refresh, refreshes, loggedOut, wroteAfterLogout, jwt, clearing, sessionOf>>
 
 (* expireSession in a tab whose refresh answer was not stored: its logout  *)
 (* call (logOutOnServer) clears the jwt cookie.                             *)
 ExpireSession_clear(t) ==
   /\ clearing[t]
   /\ jwt' = "none" /\ clearing' = [clearing EXCEPT ![t] = FALSE]
-  /\ UNCHANGED <<access, refreshCk, blacklisted, req, sentWith, refresh, refreshes, logout, loggedOut, wroteAfterLogout>>
+  /\ UNCHANGED <<access, refreshCk, blacklisted, req, sentWith, refresh, refreshes, logout, loggedOut, wroteAfterLogout, sessionOf>>
 
 (* LogoutView: blacklist the refresh token, clear the jwt cookie. *)
 Server_blacklist ==
   /\ logout = "sent"
   /\ blacklisted' = TRUE /\ logout' = "answered" /\ jwt' = "none"
-  /\ UNCHANGED <<access, refreshCk, req, sentWith, refresh, refreshes, loggedOut, wroteAfterLogout, clearing>>
+  /\ UNCHANGED <<access, refreshCk, req, sentWith, refresh, refreshes, loggedOut, wroteAfterLogout, clearing, sessionOf>>
 
 (* useLogoutMutation.ts:15-19 onSettled: clearAuthCookies(), redirectToLogin(). *)
 UseLogoutMutation_onSettled ==
   /\ logout = "answered"
   /\ logout' = "settled" /\ loggedOut' = TRUE
   /\ access' = "none" /\ refreshCk' = "none"
-  /\ UNCHANGED <<blacklisted, req, sentWith, refresh, refreshes, wroteAfterLogout, jwt, clearing>>
+  /\ UNCHANGED <<blacklisted, req, sentWith, refresh, refreshes, wroteAfterLogout, jwt, clearing, sessionOf>>
 
 Next ==
   \/ \E r \in Reqs : Request_send(r) \/ Server_answer(r) \/ Request_on401(r) \/ Server_retry(r)

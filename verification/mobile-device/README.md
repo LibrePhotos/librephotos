@@ -49,11 +49,11 @@ Promise: only a refresh the server refused deletes the refresh token. Requests a
 | AuthFlipFixed | r1, r2, r3 | TRUE | current code, one more request | ok |
 | AuthFlipClears | r1, r2 | FALSE | mutation | SignedOutOnlyWhenRefused |
 
-A refusal is a 400, 401 or 403 from the refresh endpoint. A refresh that keeps failing for another reason ends the session once it has failed for longer than the refresh token had left; the model does not count time.
+A refusal is a 400 or 401 from the refresh endpoint. A refresh that keeps failing for another reason ends the session once it has failed without a break, measured on a monotonic clock, for longer than the refresh token had left at its first failure; the model does not count time.
 
 ## MobileLogout
 
-Promise: once the user asked to log out, the app comes to rest only signed out, with no tokens, no local data and no cached files, whether the server could be told or not and wherever the app was killed. `MobileSession` treats the logout as one step; this model splits it.
+Promise: the app never hangs on a start or a logout, and once the user asked to log out it comes to rest only signed out, with no tokens, no local data and no cached files left unless a failed step left them, in which case the logout stays marked for the next start. This holds whether the server could be told or not and wherever the app was killed. `MobileSession` treats the logout as one step; this model splits it.
 
 | Action | Code |
 |---|---|
@@ -61,12 +61,14 @@ Promise: once the user asked to log out, the app comes to rest only signed out, 
 | `Stop` | `stopSync()` |
 | `Tell` | `features/auth/session.ts` `tellServerLoggedOut`: the blacklist, best effort with a timeout; a failure only shows a message |
 | `Clear`, `Files`, `Wipe` | `clearTokens`, `deleteThumbFiles` plus the expo-image caches, `wipeLocalData` (which drops the marker) |
-| `Kill` | the app is killed between two steps |
+| `Fail` | a step throws (keychain locked, file system busy, database closed); with `CatchFailures` it is skipped, `finishLogout` marks the logout pending again, `logOut` sets the signed-out status in a `finally`, and `DatabaseGate` always reaches ready |
+| `Kill`, `Relaunch` | the app is killed between two steps, or opened again later |
 | `Boot` | the next start: `DatabaseGate` and the background task -> `enterStoredAccount`; a pending marker finishes the logout |
 | `RefusedRefresh` | `onAuthError` -> `endedByServer`: a pending marker finishes the logout, otherwise the data stays |
 
-| Config | Durable | MaxCrashes | Kind | Expected |
-|---|---|---|---|---|
-| MobileLogout | TRUE | 2 | current code | ok |
-| MobileLogoutCrashes | TRUE | 4 | current code, more kills | ok |
-| MobileLogoutNotDurable | FALSE | 2 | mutation (the first version of this fix) | LoggedOutMeansWiped |
+| Config | Durable | CatchFailures | MaxCrashes | MaxFailures | Kind | Expected |
+|---|---|---|---|---|---|---|
+| MobileLogout | TRUE | TRUE | 2 | 1 | current code | ok |
+| MobileLogoutCrashes | TRUE | TRUE | 3 | 2 | current code, more kills and failures | ok |
+| MobileLogoutNotDurable | FALSE | FALSE | 2 | 0 | mutation (the first version of this fix) | LoggedOutMeansWiped |
+| MobileLogoutThrows | TRUE | FALSE | 2 | 1 | mutation (the second version of this fix) | NeverStuck |

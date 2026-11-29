@@ -1,19 +1,25 @@
 ----------------------------- MODULE MobileLogout -----------------------------
 (***************************************************************************)
 (* The steps of a mobile logout, with the app killed between any two of    *)
-(* them, and what the next start makes of it.                              *)
+(* them, steps that fail, and what the next start makes of it.             *)
 (*                                                                         *)
 (* Durable (the code): ProfileScreen -> stores/auth.ts logOut ->            *)
 (* features/auth/session.ts endSession -> sync/account.ts leaveAccount:    *)
 (* mark logout_pending in app_meta, stop the drain and wait for it, tell   *)
 (* the server (best effort: offline, a 5xx or a timeout only shows a        *)
-(* message), clear the tokens, delete the thumbnail files and the image    *)
-(* cache, then wipeLocalData, which drops the marker with the data. At the *)
-(* next start (DatabaseGate, the background task: enterStoredAccount) a     *)
-(* pending marker finishes the logout; otherwise stored tokens sign the    *)
+(* notice), clear the tokens, delete the thumbnail files and the image     *)
+(* caches, then wipeLocalData, which drops the marker with the data. At    *)
+(* the next start (DatabaseGate, the background task: enterStoredAccount)  *)
+(* a pending marker finishes the logout; otherwise stored tokens sign the  *)
 (* app in. A refused refresh (onAuthError -> endedByServer) finishes a      *)
-(* pending logout too, and otherwise only stops syncing and keeps the data *)
-(* for the same account.                                                    *)
+(* pending logout too. wipeAndRebuild after a failed migration keeps the   *)
+(* marker, so it is not a step here.                                        *)
+(*                                                                         *)
+(* CatchFailures (the code): finishLogout tries every step; a failed one    *)
+(* leaves its leftovers and the marker, logOut sets the signed-out status  *)
+(* in a finally, and DatabaseGate reaches ready whatever the start-up      *)
+(* check does. Without it a failing step throws, and at a start the app    *)
+(* stays on its spinner.                                                    *)
 (*                                                                         *)
 (* ~Durable (the first version of the fix): useLogoutMutation's onSuccess, *)
 (* so nothing happens when the server cannot be told; then stop, clear the *)
@@ -22,23 +28,24 @@
 (***************************************************************************)
 EXTENDS Naturals
 
-CONSTANTS Durable, MaxCrashes
+CONSTANTS Durable, CatchFailures, MaxCrashes, MaxFailures
 
-VARIABLES pc, asked, marker, tokens, data, files, blacklisted, crashes
+VARIABLES pc, asked, marker, tokens, data, files, blacklisted, crashes, failures
 
-vars == <<pc, asked, marker, tokens, data, files, blacklisted, crashes>>
+vars == <<pc, asked, marker, tokens, data, files, blacklisted, crashes, failures>>
 
-Steps == {"in", "stop", "tell", "clear", "files", "wipe", "out", "boot"}
+Steps == {"in", "stop", "tell", "clear", "files", "wipe", "out", "boot", "stuck"}
 
 TypeOK ==
   /\ pc \in Steps
   /\ {asked, marker, tokens, data, files, blacklisted} \subseteq BOOLEAN
   /\ crashes \in 0..MaxCrashes
+  /\ failures \in 0..MaxFailures
 
 Init ==
   /\ pc = "in" /\ asked = FALSE /\ marker = FALSE
   /\ tokens = TRUE /\ data = TRUE /\ files = TRUE /\ blacklisted = FALSE
-  /\ crashes = 0
+  /\ crashes = 0 /\ failures = 0
 
 After(step) ==
   IF Durable
@@ -52,43 +59,61 @@ AskLogout ==
   /\ pc = "in"
   /\ asked' = TRUE
   /\ IF Durable THEN marker' = TRUE /\ pc' = "stop" ELSE pc' = "tell" /\ UNCHANGED marker
-  /\ UNCHANGED <<tokens, data, files, blacklisted, crashes>>
+  /\ UNCHANGED <<tokens, data, files, blacklisted, crashes, failures>>
 
 \* stopSync(): cancel the drain and wait for it.
 Stop ==
   /\ pc = "stop" /\ pc' = After("stop")
-  /\ UNCHANGED <<asked, marker, tokens, data, files, blacklisted, crashes>>
+  /\ UNCHANGED <<asked, marker, tokens, data, files, blacklisted, crashes, failures>>
 
 \* POST /auth/token/blacklist/; ok = the server answered.
 Tell(ok) ==
   /\ pc = "tell"
   /\ blacklisted' = (blacklisted \/ ok)
   /\ pc' = IF Durable \/ ok THEN After("tell") ELSE "in"
-  /\ UNCHANGED <<asked, marker, tokens, data, files, crashes>>
+  /\ UNCHANGED <<asked, marker, tokens, data, files, crashes, failures>>
 
 Clear ==
   /\ pc = "clear" /\ tokens' = FALSE /\ pc' = After("clear")
-  /\ UNCHANGED <<asked, marker, data, files, blacklisted, crashes>>
+  /\ UNCHANGED <<asked, marker, data, files, blacklisted, crashes, failures>>
 
 Files ==
   /\ pc = "files" /\ files' = FALSE /\ pc' = After("files")
-  /\ UNCHANGED <<asked, marker, tokens, data, blacklisted, crashes>>
+  /\ UNCHANGED <<asked, marker, tokens, data, blacklisted, crashes, failures>>
 
-\* wipeLocalData: one batch, app_meta (and the marker) with it.
+\* wipeLocalData: one batch, app_meta with it; finishLogout marks the logout
+\* pending again when an earlier step left something behind.
 Wipe ==
-  /\ pc = "wipe" /\ data' = FALSE /\ marker' = FALSE /\ pc' = After("wipe")
+  /\ pc = "wipe" /\ data' = FALSE
+  /\ marker' = (Durable /\ (tokens \/ files))
+  /\ pc' = After("wipe")
   /\ UNCHANGED <<asked, tokens, files, blacklisted, crashes>>
+  /\ UNCHANGED failures
+
+\* A step throws (the keychain is locked, the file system is busy, the
+\* database is closed). With CatchFailures it is skipped and its leftovers stay.
+Fail ==
+  /\ pc \in {"clear", "files", "wipe"} /\ failures < MaxFailures
+  /\ failures' = failures + 1
+  /\ pc' = IF CatchFailures THEN After(pc) ELSE "stuck"
+  /\ UNCHANGED <<asked, marker, tokens, data, files, blacklisted, crashes>>
 
 Kill ==
-  /\ pc \notin {"in", "out", "boot"} /\ crashes < MaxCrashes
+  /\ pc \notin {"in", "out", "boot", "stuck"} /\ crashes < MaxCrashes
   /\ pc' = "boot" /\ crashes' = crashes + 1
-  /\ UNCHANGED <<asked, marker, tokens, data, files, blacklisted>>
+  /\ UNCHANGED <<asked, marker, tokens, data, files, blacklisted, failures>>
+
+\* The app is opened again later.
+Relaunch ==
+  /\ pc \in {"out", "stuck"} /\ crashes < MaxCrashes
+  /\ pc' = "boot" /\ crashes' = crashes + 1
+  /\ UNCHANGED <<asked, marker, tokens, data, files, blacklisted, failures>>
 
 \* The next start: bootstrap, DatabaseGate -> resumeStoredSession.
 Boot ==
   /\ pc = "boot"
   /\ pc' = IF Durable /\ marker THEN "clear" ELSE IF tokens THEN "in" ELSE "out"
-  /\ UNCHANGED <<asked, marker, tokens, data, files, blacklisted, crashes>>
+  /\ UNCHANGED <<asked, marker, tokens, data, files, blacklisted, crashes, failures>>
 
 \* The stored refresh token is refused: onAuthError -> onLoggedOut.
 RefusedRefresh ==
@@ -96,13 +121,16 @@ RefusedRefresh ==
   /\ IF Durable /\ marker
        THEN pc' = "clear" /\ UNCHANGED tokens
        ELSE pc' = "out" /\ tokens' = FALSE
-  /\ UNCHANGED <<asked, marker, data, files, blacklisted, crashes>>
+  /\ UNCHANGED <<asked, marker, data, files, blacklisted, crashes, failures>>
 
 Spec == Init /\ [][AskLogout \/ Stop \/ (\E ok \in BOOLEAN : Tell(ok)) \/ Clear \/ Files \/ Wipe
-                   \/ Kill \/ Boot \/ RefusedRefresh]_vars
+                   \/ Fail \/ Kill \/ Relaunch \/ Boot \/ RefusedRefresh]_vars
 
-\* Once the user asked to log out, the app comes to rest only signed out,
-\* with no tokens, no local data and no cached files left.
+\* The app never hangs: a start or a logout always reaches a screen.
+NeverStuck == pc # "stuck"
+
+\* Once the user asked to log out, the app comes to rest only signed out, and
+\* whatever is still left behind (a failed step) is marked for the next start.
 LoggedOutMeansWiped ==
-  (asked /\ pc \in {"in", "out"}) => (pc = "out" /\ ~tokens /\ ~data /\ ~files)
+  (asked /\ pc \in {"in", "out"}) => (pc = "out" /\ (marker \/ (~tokens /\ ~data /\ ~files)))
 ===============================================================================

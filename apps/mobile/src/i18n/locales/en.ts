@@ -28,6 +28,9 @@ export const en = {
     signingIn: "Signing in…",
     missingServer: "Enter your server URL first",
     failed: "Sign-in failed. Check your server URL and credentials.",
+    serverNotTold: "Logged out on this phone. The server could not be reached, so it was not told.",
+    dataNotRemoved: "Logged out. Some data on this phone could not be removed yet; the app tries again when it starts.",
+    dataNotChecked: "The data on this phone could not be checked, so you were signed out. Sign in again.",
   },
   tabs: {
     photos: "Photos",
@@ -50,7 +53,6 @@ export const en = {
     server: "Server",
     syncStatus: "Sync status",
     logout: "Log out",
-    loggedOutOffline: "Logged out on this phone. The server could not be reached, so it was not told.",
   },
   // Photo views reachable from Collections.
   library: {

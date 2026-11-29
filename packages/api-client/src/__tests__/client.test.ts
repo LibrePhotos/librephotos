@@ -219,6 +219,27 @@ describe("createApiClient refresh across a session change", () => {
     expect(tokens.setAccessToken).not.toHaveBeenCalled();
   });
 
+  it("does not start a refresh for a 401 that arrives after the tokens were cleared", async () => {
+    const { tokens, store } = makeTokens();
+    const onAuthError = vi.fn<() => void>();
+    const reply = deferredResponse();
+    const fetchMock = mockFetch(async (url: string) => {
+      if (url.endsWith("/auth/token/refresh/")) return jsonResponse({ access: "minted-after-logout" });
+      return reply.promise;
+    });
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock, onAuthError });
+    const request = client.get("/photos/1/");
+    await settle();
+
+    store.access = null;
+    store.refresh = null;
+    reply.resolve(jsonResponse({ detail: "expired" }, 401));
+
+    await expect(request).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(["https://demo.example.com/api/photos/1/"]);
+    expect(onAuthError).toHaveBeenCalled();
+  });
+
   it("does not sign the next account out when an old refresh call answers 401", async () => {
     const { tokens, store } = makeTokens();
     const onAuthError = vi.fn<() => void>();
@@ -353,6 +374,7 @@ describe("createApiClient refresh that cannot reach the server", () => {
     [502, 502],
     [503, 503],
     [429, 429],
+    [403, 503],
     [404, 503],
   ])("keeps the session and rejects with a retryable %i as %i", async (status, surfaced) => {
     const { client, tokens, store, onAuthError } = clientWhoseRefresh(async () => jsonResponse({}, status));
@@ -381,7 +403,7 @@ describe("createApiClient refresh that cannot reach the server", () => {
     expect(onAuthError).not.toHaveBeenCalled();
   });
 
-  it.each([400, 403])("signs out when the refresh endpoint answers %i", async status => {
+  it.each([400])("signs out when the refresh endpoint answers %i", async status => {
     const { client, tokens, onAuthError } = clientWhoseRefresh(async () => jsonResponse({ detail: "no" }, status));
 
     await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 401 });
@@ -389,27 +411,37 @@ describe("createApiClient refresh that cannot reach the server", () => {
     expect(onAuthError).toHaveBeenCalled();
   });
 
-  it("ends the session once the refresh has failed for longer than the refresh token had left", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+  it("ends the session once the refresh has failed, without a break, for longer than the token had left", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
     try {
       const start = Date.now();
       const { client, tokens, store, onAuthError } = clientWhoseRefresh(async () => jsonResponse({}, 500));
       store.refresh = jwtExpiringAt(Math.floor(start / 1000) + 60);
 
       await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 500 });
-      expect(tokens.clearTokens).not.toHaveBeenCalled();
-
-      vi.setSystemTime(start + 30_000);
+      vi.setSystemTime(start + 2 * 3600_000);
       await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 500 });
       expect(tokens.clearTokens).not.toHaveBeenCalled();
 
-      vi.setSystemTime(start + 61_000);
+      vi.advanceTimersByTime(30_000);
+      await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 500 });
+      expect(tokens.clearTokens).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(31_000);
       await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 401 });
       expect(tokens.clearTokens).toHaveBeenCalled();
       expect(onAuthError).toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("never ends the session on one failure, even when the client clock says the token expired", async () => {
+    const { client, tokens, store } = clientWhoseRefresh(async () => jsonResponse({}, 500));
+    store.refresh = jwtExpiringAt(Math.floor(Date.now() / 1000) - 3600);
+
+    await expect(client.get("/user/1/")).rejects.toMatchObject({ status: 500 });
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
   });
 
   it("refreshes once per request: a 401 after a failed proactive refresh reuses its answer", async () => {

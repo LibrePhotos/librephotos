@@ -197,7 +197,7 @@ describe("account change on one phone", () => {
     await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
     const steps: string[] = [];
 
-    const told = await leaveAccount(t.db, {
+    const result = await leaveAccount(t.db, {
       tellServer: async () => {
         steps.push(`tell, pending=${String(await logoutPending(t.db))}`);
         return false;
@@ -206,7 +206,7 @@ describe("account change on one phone", () => {
       forgetFiles: async () => void steps.push("forget files"),
     });
 
-    expect(told).toBe(false);
+    expect(result).toEqual({ told: false, complete: true });
     expect(steps).toEqual(["tell, pending=true", "clear tokens", "forget files"]);
     expect(await count(t, "outbox")).toBe(0);
     expect(await logoutPending(t.db)).toBe(false);
@@ -258,8 +258,9 @@ describe("account change on one phone", () => {
     const stored: string[] = [];
     const login = enterAccount(t.db, A, { beforeActive: async () => void stored.push("tokens") });
     const logout = leaveAccount(t.db);
-    await Promise.all([login, logout]);
 
+    expect(await login).toBe(false);
+    await logout;
     expect(stored).toEqual([]);
     expect(activeAccount()).toBeNull();
   });
@@ -279,5 +280,46 @@ describe("account change on one phone", () => {
     expect(isSyncing()).toBe(false);
     expect(await count(t, "remote_photo")).toBe(0);
     expect(await count(t, "job_queue")).toBe(0);
+  });
+
+  it("still signs out and wipes when clearing the tokens or the files fails, and retries them on the next start", async () => {
+    await enterAccount(t.db, A);
+    await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
+    const failing = new Error("keychain locked");
+
+    const result = await leaveAccount(t.db, {
+      clearTokens: async () => Promise.reject(failing),
+      forgetFiles: async () => Promise.reject(failing),
+    });
+
+    expect(result).toEqual({ told: true, complete: false });
+    expect(await count(t, "outbox")).toBe(0);
+    expect(await logoutPending(t.db)).toBe(true);
+
+    const retried: string[] = [];
+    const resumed = await enterStoredAccount(t.db, async () => ({ ...A }), {
+      clearTokens: async () => void retried.push("clear tokens"),
+      forgetFiles: async () => void retried.push("forget files"),
+    });
+    expect(resumed).toBe("loggedOut");
+    expect(retried).toEqual(["clear tokens", "forget files"]);
+    expect(await logoutPending(t.db)).toBe(false);
+  });
+
+  it("keeps the logout pending when the wipe itself fails, and finishes it on the next start", async () => {
+    await enterAccount(t.db, A);
+    await favoritePhotos(t.db, { imageHashes: ["hash-a1"], favorite: true });
+    const batch = jest.spyOn(t.db, "batch").mockRejectedValueOnce(new Error("disk full"));
+
+    const result = await leaveAccount(t.db);
+    batch.mockRestore();
+
+    expect(result.complete).toBe(false);
+    expect(activeAccount()).toBeNull();
+    expect(await logoutPending(t.db)).toBe(true);
+    expect(await count(t, "outbox")).toBe(1);
+
+    expect(await enterStoredAccount(t.db, async () => ({ ...A }))).toBe("loggedOut");
+    expect(await count(t, "outbox")).toBe(0);
   });
 });

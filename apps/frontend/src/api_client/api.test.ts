@@ -385,6 +385,30 @@ describe("apiClient refresh across a logout", () => {
     expect(pageLoads).toEqual(["/login"]);
   });
 
+  it("starts no refresh for a 401 that arrives after the logout cleared the cookies", async () => {
+    const { apiClient: client } = await freshClient();
+    const { clearAuthCookies, getAuthCookie } = await import("./authCookies");
+    const { beginLogout } = await import("./session");
+    setCookie("access", fakeJwt(300));
+    setCookie("refresh", "refresh-before-logout");
+    let answerPhotos: (response: Response) => void = () => undefined;
+    const calls = stubFetch([
+      [endsWith("/auth/token/blacklist/"), () => json({})],
+      [url => url.includes("/photos/"), () => new Promise<Response>(resolve => (answerPhotos = resolve))],
+    ]);
+
+    const photos = client.get("/photos/1/");
+    await later(undefined);
+    const refresh = getAuthCookie("refresh");
+    beginLogout();
+    clearAuthCookies();
+    await endpoints.logout(client, refresh);
+    answerPhotos(json({ detail: "expired" }, 401));
+
+    await expect(photos).rejects.toMatchObject({ status: 401 });
+    expect(calls.map(call => call.url)).toEqual(["/api/photos/1/", "/api/auth/token/blacklist/"]);
+  });
+
   it("keeps the session when the refresh cannot reach the server", async () => {
     const { apiClient: client } = await freshClient();
     setCookie("access", fakeJwt(300));

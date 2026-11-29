@@ -32,9 +32,16 @@ export function DatabaseGate({ children }: { children: ReactNode }) {
       await runMigrations(executor, {
         onWipe: (err) => console.warn("[db] migration failed, wiping and rebuilding the mirror", err),
       });
-      if ((await resumeStoredSession(db)) === "loggedOut") useAuthStore.getState().onLoggedOutLocally();
+      try {
+        const resumed = await resumeStoredSession(db);
+        if (resumed === "loggedOut") useAuthStore.getState().onLoggedOutLocally();
+        if (resumed === "logoutUnfinished") useAuthStore.getState().onLoggedOutLocally("dataNotRemoved");
+      } catch (err) {
+        console.warn("[db] the local data could not be checked against the session", err);
+        useAuthStore.getState().onLoggedOutLocally("dataNotChecked");
+      }
       const queries = createLiveQueryClient();
-      const warm = prefetchTimeline(queries, db, useTimelineFilterStore.getState().filter);
+      const warm = prefetchTimeline(queries, db, useTimelineFilterStore.getState().filter).catch(() => undefined);
       await Promise.race([warm, new Promise((resolve) => setTimeout(resolve, WARM_UP_BUDGET_MS))]);
       if (active) setReady({ db, queries });
     })();

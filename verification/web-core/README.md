@@ -20,7 +20,7 @@ Promise: once a logout has cleared the cookies, no tab holds an access token aga
 |---|---|
 | `Request_send` | `client.ts` `request`: `authHeader` reads the access cookie, `doFetch` sends |
 | `Server_answer` | the server answers 401 for the expired token |
-| `Request_on401` | `request`: a 401 calls `refreshToken()`, which joins the tab's flight or starts one that reads the refresh cookie |
+| `Request_on401` | `request`: a 401 calls `refreshToken(session)`; with `RefreshOnlyForSession` only while the stored refresh cookie is still the one the request was sent with (`sessionOf`), otherwise the 401 stands |
 | `Server_refresh` | `CustomTokenRefreshView`: a refresh token not blacklisted gets a new access token |
 | `RefreshToken_resolve` | `refreshToken`: with `CheckCookieBeforeStore` the answer is stored, and the waiting requests retried, only if the refresh cookie is still the one it sent |
 | `Server_retry` | the retried request reaches the server |
@@ -29,16 +29,17 @@ Promise: once a logout has cleared the cookies, no tab holds an access token aga
 | `UseLogoutMutation_onSettled` | `clearAuthCookies()`, `redirectToLogin()` |
 | `ExpireSession_clear` | a tab whose refresh answer was not stored ends its session (`expireSession`), and its logout call clears the `jwt` cookie again |
 
-Constants: `ReqsA`, `ReqsB` (requests per tab), `CheckCookieBeforeStore` (the code), `RetryWithCurrent` (the proposed fix for finding 3: a 401 for a token that is no longer the access cookie retries with the cookie), `LogoutFirst` (the code).
+Constants: `ReqsA`, `ReqsB` (requests per tab), `CheckCookieBeforeStore` (the code), `RetryWithCurrent` (the proposed fix for finding 3: a 401 for a token that is no longer the access cookie retries with the cookie), `LogoutFirst` (the code), `RefreshOnlyForSession` (the code).
 
-| Config | CheckCookieBeforeStore | RetryWithCurrent | LogoutFirst | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|
-| SessionRefresh | TRUE | FALSE | TRUE | current code | ok | |
-| SessionRefreshUnguarded | FALSE | FALSE | FALSE | mutation | SignedOutStaysSignedOut | |
-| SessionRefreshRetry | FALSE | FALSE | FALSE | mutation | NoRetryAfterLogout | |
-| SessionRefreshJwtLate | TRUE | FALSE | FALSE | mutation | JwtGoneAfterLogout | |
-| SessionRefreshStampede | TRUE | FALSE | TRUE | current code | OneRefreshPerTab | #3 |
-| SessionRefreshFixed | TRUE | TRUE | TRUE | fixed model | ok | |
+| Config | CheckCookieBeforeStore | RetryWithCurrent | LogoutFirst | RefreshOnlyForSession | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|
+| SessionRefresh | TRUE | FALSE | TRUE | TRUE | current code | ok | |
+| SessionRefreshUnguarded | FALSE | FALSE | FALSE | FALSE | mutation | SignedOutStaysSignedOut | |
+| SessionRefreshRetry | FALSE | FALSE | FALSE | FALSE | mutation | NoRetryAfterLogout | |
+| SessionRefreshJwtLate | TRUE | FALSE | FALSE | TRUE | mutation | JwtGoneAfterLogout | |
+| SessionRefreshCapturedToken | TRUE | FALSE | TRUE | FALSE | mutation (the second version of this fix) | JwtGoneAfterLogout | |
+| SessionRefreshStampede | TRUE | FALSE | TRUE | TRUE | current code | OneRefreshPerTab | #3 |
+| SessionRefreshFixed | TRUE | TRUE | TRUE | TRUE | fixed model | ok | |
 
 - #3: a 401 that arrives after a refresh finished starts a second refresh for the same expired token.
 

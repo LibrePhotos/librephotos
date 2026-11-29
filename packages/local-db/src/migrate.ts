@@ -1,5 +1,6 @@
 import migrationsJson from "../migrations/migrations.json";
 import { rowsOf, rowsToObjects, type SqlExecutor, type SqlStatement, type SqlValue } from "./executor";
+import { META_ACCOUNT, META_LOGOUT_PENDING } from "./queries/app-meta";
 
 export type Migration = { tag: string; statements: string[] };
 
@@ -8,6 +9,8 @@ export const MIGRATIONS: readonly Migration[] = migrationsJson;
 export const MIGRATIONS_TABLE = "__local_db_migrations";
 
 export const PRESERVED_TABLES = ["outbox", "upload_queue"] as const;
+
+export const PRESERVED_META_KEYS = [META_ACCOUNT, META_LOGOUT_PENDING] as const;
 
 export type MigrationResult = { applied: string[]; wiped: boolean };
 
@@ -79,6 +82,18 @@ async function readRows(executor: SqlExecutor, table: string): Promise<Record<st
   }
 }
 
+async function preservedMeta(executor: SqlExecutor): Promise<SqlStatement[]> {
+  const keys = new Set<string>(PRESERVED_META_KEYS);
+  const rows = (await readRows(executor, "app_meta")).filter((row) => typeof row.key === "string" && keys.has(row.key));
+  return rows.map((row) =>
+    run("INSERT OR REPLACE INTO `app_meta` (key, value, updated_at) VALUES (?, ?, ?)", [
+      row.key ?? null,
+      row.value ?? null,
+      row.updated_at ?? null,
+    ])
+  );
+}
+
 async function columnsOf(executor: SqlExecutor, table: string): Promise<Set<string>> {
   const result = await executor.exec(`SELECT name FROM pragma_table_info(?)`, [table], "all");
   return new Set(rowsOf(result).map((row) => String(row[0])));
@@ -91,6 +106,7 @@ export async function wipeAndRebuild(
   const migrations = opts.migrations ?? MIGRATIONS;
   const now = opts.now ?? Date.now();
   const preserved = await Promise.all(PRESERVED_TABLES.map(async (t) => ({ table: t, rows: await readRows(executor, t) })));
+  const meta = await preservedMeta(executor);
   const objects = await schemaObjects(executor);
 
   const drops: SqlStatement[] = [
@@ -98,7 +114,7 @@ export async function wipeAndRebuild(
     ...objects.filter((o) => o.type === "table").map((o) => run(`DROP TABLE IF EXISTS \`${o.name}\``)),
   ];
   const rebuild = migrations.flatMap((m) => applyStatements(m, now));
-  await executor.batch([...drops, run(CREATE_BOOKKEEPING), ...rebuild]);
+  await executor.batch([...drops, run(CREATE_BOOKKEEPING), ...rebuild, ...meta]);
 
   const restores: SqlStatement[] = [];
   for (const { table, rows } of preserved) {

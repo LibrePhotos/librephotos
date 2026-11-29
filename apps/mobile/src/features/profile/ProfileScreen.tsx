@@ -12,7 +12,6 @@ import { Icon, type IconName } from "@/components/Icon";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { tellServerLoggedOut } from "@/features/auth/session";
 import { useAuthStore } from "@/stores/auth";
-import { useToastStore } from "@/stores/toasts";
 import { useSettingsStore } from "@/stores/settings";
 import { useReactiveQuery } from "@/db/provider";
 import { pendingOutboxCount } from "@/mutations/outbox";
@@ -37,12 +36,10 @@ export function ProfileScreen() {
   const isAdmin = user.data?.is_superuser === true;
 
   const client = useApiClient();
-  const pushToast = useToastStore((s) => s.push);
   const [loggingOut, setLoggingOut] = useState(false);
-  const logOutHere = async () => {
+  const logOutHere = () => {
     setLoggingOut(true);
-    const told = await logOut(() => tellServerLoggedOut(client));
-    if (!told) pushToast({ level: "info", message: t("account.loggedOutOffline") });
+    void logOut(() => tellServerLoggedOut(client));
   };
 
   const name = user.data
@@ -106,7 +103,7 @@ export function ProfileScreen() {
         <Pressable
           testID="logout-button"
           disabled={loggingOut}
-          onPress={() => void logOutHere()}
+          onPress={logOutHere}
           style={{ backgroundColor: theme.card, borderRadius: 14, paddingVertical: 14, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8 }}
         >
           <Icon name="logout" size={18} color="#dc2626" />

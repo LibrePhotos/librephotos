@@ -908,6 +908,15 @@
       "mutation": "logout only after the server answered and no logout_pending marker, so being offline or a kill between the steps leaves the tokens or the data behind"
     },
     {
+      "spec": "mobile-device/MobileLogout.tla",
+      "config": "mobile-device/MobileLogoutThrows.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverStuck"
+      },
+      "mutation": "a logout step that throws is not caught, so the logout never sets the signed-out status and every start re-runs it and stays on the spinner"
+    },
+    {
       "spec": "mobile-device/MobileSession.tla",
       "config": "mobile-device/MobileSession.cfg",
       "expect": "ok"
@@ -994,6 +1003,15 @@
         "name": "JwtGoneAfterLogout"
       },
       "mutation": "the logout posts first and clears the cookies afterwards, so this tab's refresh answer re-sets the jwt cookie after the logout cleared it"
+    },
+    {
+      "spec": "web-core/SessionRefresh.tla",
+      "config": "web-core/SessionRefreshCapturedToken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "JwtGoneAfterLogout"
+      },
+      "mutation": "a 401 refreshes with the token the request captured even after the logout cleared the cookies, and the answer re-sets the jwt cookie"
     },
     {
       "spec": "web-core/SessionRefresh.tla",

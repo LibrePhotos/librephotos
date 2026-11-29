@@ -3,8 +3,23 @@ import { decodeJwtExp } from "@librephotos/api-client";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { useSettingsStore } from "@/stores/settings";
 import { endSession, sessionEndedByServer, startSession, userIdOf } from "@/features/auth/session";
+import type { LogoutResult } from "@/sync/account";
 
 export type AuthStatus = "unknown" | "authenticated" | "unauthenticated";
+
+export type SignOutNotice = "serverNotTold" | "dataNotRemoved" | "dataNotChecked";
+
+export class SignInOvertakenError extends Error {
+  constructor() {
+    super("a logout started while this sign-in was being set up");
+    this.name = "SignInOvertakenError";
+  }
+}
+
+function noticeOf({ told, complete }: LogoutResult): SignOutNotice | null {
+  if (!complete) return "dataNotRemoved";
+  return told ? null : "serverNotTold";
+}
 
 /**
  * Auth session state. The tokens themselves live in secure-store (see
@@ -15,16 +30,18 @@ export type AuthStatus = "unknown" | "authenticated" | "unauthenticated";
 type AuthState = {
   status: AuthStatus;
   userId: number | null;
+  notice: SignOutNotice | null;
   bootstrap: () => Promise<void>;
   onLoggedIn: (access: string, refresh: string) => Promise<void>;
   onLoggedOut: () => void;
-  onLoggedOutLocally: () => void;
-  logOut: (tellServer: () => Promise<boolean>) => Promise<boolean>;
+  onLoggedOutLocally: (notice?: SignOutNotice | null) => void;
+  logOut: (tellServer: () => Promise<boolean>) => Promise<LogoutResult>;
 };
 
-export const useAuthStore = create<AuthState>(set => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   status: "unknown",
   userId: null,
+  notice: null,
   async bootstrap() {
     // Restore the server URL BEFORE reporting "authenticated". Sync starts as
     // soon as the router sees that status, and a run with no base URL issues
@@ -44,21 +61,28 @@ export const useAuthStore = create<AuthState>(set => ({
   },
   async onLoggedIn(access, refresh) {
     const { serverUrl } = useSettingsStore.getState();
-    await startSession(serverUrl, access, refresh);
-    // Touch decodeJwtExp so an unparseable token surfaces immediately in dev.
+    if (!(await startSession(serverUrl, access, refresh))) {
+      set({ status: "unauthenticated", userId: null });
+      throw new SignInOvertakenError();
+    }
     decodeJwtExp(access);
-    set({ status: "authenticated", userId: userIdOf(access, refresh) });
+    set({ status: "authenticated", userId: userIdOf(access, refresh), notice: null });
   },
   onLoggedOut() {
+    if (get().status !== "authenticated") return;
     void sessionEndedByServer();
     set({ status: "unauthenticated", userId: null });
   },
-  onLoggedOutLocally() {
-    set({ status: "unauthenticated", userId: null });
+  onLoggedOutLocally(notice = null) {
+    set({ status: "unauthenticated", userId: null, notice });
   },
   async logOut(tellServer) {
-    const told = await endSession(tellServer);
-    set({ status: "unauthenticated", userId: null });
-    return told;
+    let result: LogoutResult = { told: false, complete: false };
+    try {
+      result = await endSession(tellServer);
+      return result;
+    } finally {
+      set({ status: "unauthenticated", userId: null, notice: noticeOf(result) });
+    }
   },
 }));

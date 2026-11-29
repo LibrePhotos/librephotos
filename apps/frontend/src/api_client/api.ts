@@ -188,7 +188,9 @@ export const apiClient: ApiClient = {
   patch: <T>(endpoint: string, data?: unknown) => call(endpoint, () => sharedClient.patch<T>(endpoint, data)),
   delete: <T>(endpoint: string, data?: unknown) => call(endpoint, () => sharedClient.delete<T>(endpoint, data)),
   resolveBaseUrl: () => sharedClient.resolveBaseUrl(),
-  refreshSettled: () => sharedClient.refreshSettled?.() ?? Promise.resolve(),
+  refreshSettled: async () => {
+    await Promise.all([sharedClient.refreshSettled?.(), quietApiClient.refreshSettled?.()]);
+  },
 };
 
 // Create QueryClient

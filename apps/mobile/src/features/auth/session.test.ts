@@ -1,12 +1,13 @@
 import { sql } from "drizzle-orm";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
-import { localDataAccount, markLogoutPending } from "@librephotos/local-db";
+import { localDataAccount, logoutPending, markLogoutPending } from "@librephotos/local-db";
 import { useAuthStore } from "@/stores/auth";
 import { useSettingsStore } from "@/stores/settings";
 import { resumeStoredSession } from "@/features/auth/session";
 
 const mockSecure = new Map<string, string>();
 const mockForgotten: string[] = [];
+const mockFiles = { fail: false };
 const mockDb: { current: TestDb | null } = { current: null };
 
 jest.mock("expo-secure-store", () => ({
@@ -21,7 +22,10 @@ jest.mock("expo-image", () => ({
   },
 }));
 jest.mock("@/sync/thumb-prefetch", () => ({
-  deleteThumbFiles: async () => void mockForgotten.push("thumb files"),
+  deleteThumbFiles: async () => {
+    mockForgotten.push("thumb files");
+    if (mockFiles.fail) throw new Error("file system busy");
+  },
 }));
 jest.mock("@/db/client", () => ({
   openDb: async () => {
@@ -45,6 +49,7 @@ describe("the mobile session against the local data", () => {
     mockDb.current = t;
     mockSecure.clear();
     mockForgotten.length = 0;
+    mockFiles.fail = false;
     useSettingsStore.getState().setServerUrl("https://a.example");
     await useAuthStore.getState().onLoggedIn(token({ user_id: 7 }), "refresh-7");
     await t.db.run(sql`INSERT INTO outbox (created_at, kind, payload) VALUES (1, 'favorite', '{}')`);
@@ -63,9 +68,10 @@ describe("the mobile session against the local data", () => {
   it("logs out on the phone, tokens and data, when the server cannot be told", async () => {
     mockForgotten.length = 0;
 
-    const told = await useAuthStore.getState().logOut(async () => false);
+    const result = await useAuthStore.getState().logOut(async () => false);
 
-    expect(told).toBe(false);
+    expect(result).toEqual({ told: false, complete: true });
+    expect(useAuthStore.getState().notice).toBe("serverNotTold");
     expect(await outboxRows(t)).toBe(0);
     expect(mockSecure.has("librephotos.refresh")).toBe(false);
     expect(mockSecure.has("librephotos.access")).toBe(false);
@@ -86,5 +92,18 @@ describe("the mobile session against the local data", () => {
     await useAuthStore.getState().onLoggedIn(token({ user_id: 7 }), "refresh-7b");
 
     expect(await outboxRows(t)).toBe(1);
+  });
+
+  it("signs out, tries every cache, and keeps the logout pending when a file cannot be deleted", async () => {
+    mockForgotten.length = 0;
+    mockFiles.fail = true;
+
+    const result = await useAuthStore.getState().logOut(async () => true);
+
+    expect(result).toEqual({ told: true, complete: false });
+    expect(mockForgotten).toEqual(["thumb files", "image disk cache", "image memory cache"]);
+    expect(await outboxRows(t)).toBe(0);
+    expect(await logoutPending(t.db)).toBe(true);
+    expect(useAuthStore.getState()).toMatchObject({ status: "unauthenticated", notice: "dataNotRemoved" });
   });
 });

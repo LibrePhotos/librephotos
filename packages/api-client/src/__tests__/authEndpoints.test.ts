@@ -33,6 +33,12 @@ describe("logout", () => {
     expect(requests).toHaveLength(1);
   });
 
+  it("tells the server anyway when a refresh does not settle in time", async () => {
+    const { client, requests } = fakeServer({});
+    await endpoints.logout({ ...client, refreshSettled: () => new Promise<void>(() => undefined) }, "r1", 5);
+    expect(requests).toHaveLength(1);
+  });
+
   it("leaves a missing refresh token out of the body, as the web always sent it", async () => {
     const { client, requests } = fakeServer({});
     await endpoints.logout(client, undefined);

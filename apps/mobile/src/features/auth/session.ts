@@ -10,6 +10,7 @@ import {
   leaveAccount,
   type Account,
   type AccountSeams,
+  type LogoutResult,
   type Resumed,
 } from "@/sync/account";
 import { deleteThumbFiles } from "@/sync/thumb-prefetch";
@@ -36,9 +37,10 @@ async function storedAccount(): Promise<Account | null> {
 }
 
 async function forgetFiles(): Promise<void> {
-  await deleteThumbFiles();
-  await Image.clearDiskCache();
-  await Image.clearMemoryCache();
+  const steps: (() => Promise<unknown>)[] = [deleteThumbFiles, () => Image.clearDiskCache(), () => Image.clearMemoryCache()];
+  const results = await Promise.allSettled(steps.map((step) => step()));
+  const failed = results.find((result) => result.status === "rejected");
+  if (failed) throw new Error("some cached files could not be deleted", { cause: failed.reason });
 }
 
 const forgetting: AccountSeams = {
@@ -66,26 +68,34 @@ export async function tellServerLoggedOut(client: ApiClient, timeoutMs = TELL_SE
   }
 }
 
-export async function startSession(serverUrl: string | null, access: string, refresh: string): Promise<void> {
+export async function startSession(serverUrl: string | null, access: string, refresh: string): Promise<boolean> {
   const db = await localDb();
   const account = accountOf(serverUrl, access, refresh);
   const storeTokens = () => tokenStorage.setTokens(access, refresh);
-  if (account) {
-    await enterAccount(db, account, { forgetFiles, beforeActive: storeTokens });
-  } else {
-    await leaveAccount(db, { forgetFiles });
-    await storeTokens();
-  }
+  if (account) return await enterAccount(db, account, { forgetFiles, beforeActive: storeTokens });
+  const { complete } = await leaveAccount(db, { forgetFiles });
+  if (!complete) return false;
+  await storeTokens();
+  return true;
 }
 
 export function resumeStoredSession(db: AppDatabase): Promise<Resumed> {
   return enterStoredAccount(db, storedAccount, forgetting);
 }
 
-export async function endSession(tellServer: () => Promise<boolean>): Promise<boolean> {
-  return await leaveAccount(await localDb(), { ...forgetting, tellServer });
+export async function endSession(tellServer: () => Promise<boolean>): Promise<LogoutResult> {
+  try {
+    return await leaveAccount(await localDb(), { ...forgetting, tellServer });
+  } catch {
+    await forgetting.clearTokens?.().catch(() => undefined);
+    return { told: false, complete: false };
+  }
 }
 
 export async function sessionEndedByServer(): Promise<Resumed> {
-  return await endedByServer(await localDb(), forgetting);
+  try {
+    return await endedByServer(await localDb(), forgetting);
+  } catch {
+    return "signedOut";
+  }
 }
