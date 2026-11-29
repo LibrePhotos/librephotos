@@ -22,7 +22,10 @@ type ChecklistProps = React.ComponentProps<typeof AlbumCollectionsModal>;
 type CardProps = React.ComponentProps<typeof UserAlbumCard>;
 type HeaderProps = React.ComponentProps<typeof PageHeader>;
 type EmptyProps = React.ComponentProps<typeof EmptyState>;
-type GridProps = { items: UserAlbumInfo[]; renderItem: (album: UserAlbumInfo, size: number) => React.ReactNode };
+type GridProps = {
+  items: UserAlbumInfo[];
+  renderItem: (album: UserAlbumInfo, size: number) => React.ReactElement<CardProps>;
+};
 type Search = { collection?: number | "none" };
 
 const stubs = vi.hoisted(() => ({
@@ -204,18 +207,11 @@ describe("My Albums by collection", () => {
   it("marks a card selected when its checkbox toggles it", async () => {
     await render();
 
-    type SelectionProps = { selected?: boolean; onToggleSelected?: (id: string) => void };
-    const first = defined(stubs.grid).renderItem(
-      defined(defined(stubs.grid).items[0]),
-      180
-    ) as React.ReactElement<SelectionProps>;
+    const first = defined(stubs.grid).renderItem(defined(defined(stubs.grid).items[0]), 180);
     expect(first.props.selected).toBe(false);
     await act(async () => defined(first.props.onToggleSelected)("4"));
 
-    const next = defined(stubs.grid).renderItem(
-      defined(defined(stubs.grid).items[0]),
-      180
-    ) as React.ReactElement<SelectionProps>;
+    const next = defined(stubs.grid).renderItem(defined(defined(stubs.grid).items[0]), 180);
     expect(next.props.selected).toBe(true);
   });
 
