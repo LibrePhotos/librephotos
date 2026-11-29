@@ -2,9 +2,8 @@ import datetime
 import logging
 import os
 import re
-import shutil
 from collections.abc import Mapping
-from typing import cast
+from typing import NamedTuple, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from constance import config as site_config
@@ -47,6 +46,15 @@ from api.models import LongRunningJob, Photo
 from api.models.album_user import AlbumUser
 from api.models.user import User
 from api.photos.media_files import calculate_hash
+from api.photos.upload_copies import (
+    NoFreeNameError,
+    candidate_names,
+    discard,
+    discard_unheld,
+    hold_uploads,
+    publish,
+    stage_beside,
+)
 from api.serializers.job import with_job_relations
 from api.serializers.upload import (
     UploadCompleteRequest,
@@ -177,6 +185,10 @@ def _bad_request(detail: str) -> ChunkedUploadError:
         status=http_status.HTTP_400_BAD_REQUEST,
         detail=detail,
     )
+
+
+def _conflict(detail: str) -> ChunkedUploadError:
+    return ChunkedUploadError(status=http_status.HTTP_409_CONFLICT, detail=detail)
 
 
 def _album_error(message: str, code: str) -> ChunkedUploadError:
@@ -380,6 +392,15 @@ class UploadPhotosChunked(UploaderScopedMixin, ChunkedUploadView):
         return chunked_upload
 
 
+class IncomingUpload(NamedTuple):
+    user: User
+    folder: str
+    filename: str
+    image_hash: str
+    device_time: CaptureTime | None
+    album: AlbumUser | None
+
+
 @method_decorator(csrf_exempt, name="dispatch")
 class UploadPhotosChunkedComplete(UploaderScopedMixin, ChunkedUploadCompleteView):
     model = ChunkedUpload
@@ -398,29 +419,6 @@ class UploadPhotosChunkedComplete(UploaderScopedMixin, ChunkedUploadCompleteView
         # leaks a descriptor everywhere else.
         uploaded_file.close()
         chunked_upload.delete(delete_file=True)
-
-    def target_path(
-        self, user: User, device: str, filename: str, image_hash: str
-    ) -> str:
-        """Destination for the upload, or "" when it is a known duplicate."""
-        if Photo.objects.owned_by(user).holding_content(image_hash).exists():
-            logger.info("Photo %s duplicated with hash %s ", filename, image_hash)
-            return ""
-
-        upload_dir = os.path.join(user.upload_root(), device)
-        photo_path = os.path.join(upload_dir, filename)
-        if not os.path.exists(photo_path):
-            return photo_path
-
-        if calculate_hash(user, photo_path) == image_hash:
-            # File already exist, do not copy it in the upload folder
-            logger.info("Photo %s duplicated with hash %s ", filename, image_hash)
-            return ""
-
-        file_name, file_name_extension = os.path.splitext(os.path.basename(filename))
-        return os.path.join(
-            upload_dir, file_name + "_" + image_hash + file_name_extension
-        )
 
     def import_photo(
         self,
@@ -454,28 +452,31 @@ class UploadPhotosChunkedComplete(UploaderScopedMixin, ChunkedUploadCompleteView
         self.import_job_id = job.job_id
         self.photo_id = str(photo.pk)
 
-    def copy_and_import(
-        self,
-        user: User,
-        staged_path: str,
-        photo_path: str,
-        device_time: CaptureTime | None,
-        album: AlbumUser | None,
-    ) -> None:
-        """Copy the staged file into the library and import it.
-
-        A failure removes the copy it made: left on disk, a retry of the
-        completion would find it there and answer "Photo duplicated" without
-        importing it.
-        """
-        copied_here = not os.path.exists(photo_path)
+    def copy_and_import(self, upload: IncomingUpload, staged_path: str) -> bool:
+        temporary = stage_beside(staged_path, upload.folder)
         try:
-            shutil.copyfile(staged_path, photo_path)
-            self.import_photo(user, photo_path, device_time=device_time, album=album)
-        except Exception:
-            if copied_here and os.path.exists(photo_path):
-                os.remove(photo_path)
-            raise
+            return self.publish_and_import(upload, temporary)
+        finally:
+            discard(temporary)
+
+    def publish_and_import(self, upload: IncomingUpload, temporary: str) -> bool:
+        with transaction.atomic():
+            hold_uploads(upload.folder)
+            if self.existing_photo(upload.user, upload.image_hash):
+                return False
+            names = candidate_names(upload.folder, upload.filename, upload.image_hash)
+            copy = publish(upload.user, temporary, names, upload.image_hash)
+            try:
+                self.import_photo(
+                    upload.user,
+                    copy.path,
+                    device_time=upload.device_time,
+                    album=upload.album,
+                )
+            except Exception:
+                discard_unheld(copy)
+                raise
+        return True
 
     def on_completion(
         self, uploaded_file: UploadedFile, request: HttpRequest
@@ -509,9 +510,7 @@ class UploadPhotosChunkedComplete(UploaderScopedMixin, ChunkedUploadCompleteView
         # a large video cost the web worker its whole size in RAM.
         staged_path = _staged_path(uploaded_file)
         image_hash = calculate_hash(user, staged_path)
-        photo_path = self.target_path(user, device, filename, image_hash)
-
-        if not photo_path:
+        if self.existing_photo(user, image_hash) is not None:
             return self.answer_duplicate(
                 user, image_hash, album, request, uploaded_file
             )
@@ -519,7 +518,23 @@ class UploadPhotosChunkedComplete(UploaderScopedMixin, ChunkedUploadCompleteView
         # Optional client-supplied capture time, used as a timestamp fallback
         # for photos that carry no EXIF date (doc 04 §5, issue #614).
         device_time = device_capture_time(request.POST, user.default_timezone)
-        self.copy_and_import(user, staged_path, photo_path, device_time, album)
+        upload = IncomingUpload(
+            user=user,
+            folder=os.path.join(user.upload_root(), device),
+            filename=filename,
+            image_hash=image_hash,
+            device_time=device_time,
+            album=album,
+        )
+        try:
+            imported = self.copy_and_import(upload, staged_path)
+        except NoFreeNameError:
+            self.delete_chunked_upload(request, uploaded_file)
+            raise _conflict("Every name for this upload holds another file") from None
+        if not imported:
+            return self.answer_duplicate(
+                user, image_hash, album, request, uploaded_file
+            )
         self.delete_chunked_upload(request, uploaded_file)
         return None
 

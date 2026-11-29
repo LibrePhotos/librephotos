@@ -364,51 +364,122 @@
     },
     {
       "spec": "uploads/UploadComplete.tla",
-      "config": "uploads/UC_dup_pg.cfg",
+      "config": "uploads/UC_code.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_broken_neverrelease.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A lock kept past the commit leaves the other completion waiting forever"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_broken_nolock.cfg",
       "expect": {
         "status": "invariant",
         "name": "OnePhotoPerContent"
       },
-      "bug": {
-        "finding": 5,
-        "description": "Same bytes completed twice at once make two Photos (PostgreSQL)"
-      }
+      "mutation": "Linked publish without the per-user lock imports one file twice on PostgreSQL"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_broken_nostray.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseSuccess"
+      },
+      "mutation": "Linked publish that answers a file no Photo holds as duplicated never imports it"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_broken_stream.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoTruncatedFile"
+      },
+      "mutation": "Copying into the reserved name under the lock leaves a truncated file a scan can read"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_broken_userlock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PhotoFileOnDisk"
+      },
+      "mutation": "A per-user lock lets a failing completion of one user remove the file another user sharing the upload folder is importing"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_foreign.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_no_free_name.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_no_free_name_sqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_rename.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_rename_sqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_shared.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_shared_foreign.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_shared_foreign_sqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_shared_sqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_sqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_dup_pg.cfg",
+      "expect": "ok"
     },
     {
       "spec": "uploads/UploadComplete.tla",
       "config": "uploads/UC_dup_sqlite.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "OnePhotoPerContent"
-      },
-      "bug": {
-        "finding": 5,
-        "description": "Same bytes completed twice at once make two Photos (SQLite)"
-      }
+      "expect": "ok"
     },
     {
       "spec": "uploads/UploadComplete.tla",
       "config": "uploads/UC_file_fail_pg.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "PhotoFileOnDisk"
-      },
-      "bug": {
-        "finding": 5,
-        "description": "A failing completion os.removes the file the other completion committed (PostgreSQL)"
-      }
+      "expect": "ok"
     },
     {
       "spec": "uploads/UploadComplete.tla",
       "config": "uploads/UC_file_fail_sqlite.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "PhotoFileOnDisk"
-      },
-      "bug": {
-        "finding": 5,
-        "description": "A failing completion os.removes the file the other completion committed (SQLite)"
-      }
+      "expect": "ok"
     },
     {
       "spec": "uploads/UploadComplete.tla",
@@ -441,38 +512,26 @@
     {
       "spec": "uploads/UploadComplete.tla",
       "config": "uploads/UC_hash_pg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_old.cfg",
       "expect": {
         "status": "invariant",
-        "name": "PhotoHashRight"
+        "name": "NoFalseSuccess"
       },
-      "bug": {
-        "finding": 5,
-        "description": "A Photo is hashed while a concurrent completion's copyfile truncates the same path"
-      }
+      "mutation": "The code before the fix, every switch off, with a failure and a kill"
     },
     {
       "spec": "uploads/UploadComplete.tla",
       "config": "uploads/UC_success_crash_pg.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "NoFalseSuccess"
-      },
-      "bug": {
-        "finding": 10,
-        "description": "Kill after copy, before import: the re-upload is answered duplicated and the photo is never imported (PostgreSQL)"
-      }
+      "expect": "ok"
     },
     {
       "spec": "uploads/UploadComplete.tla",
       "config": "uploads/UC_success_crash_sqlite.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "NoFalseSuccess"
-      },
-      "bug": {
-        "finding": 10,
-        "description": "Kill after copy, before import: the re-upload is answered duplicated and the photo is never imported (SQLite)"
-      }
+      "expect": "ok"
     },
     {
       "spec": "metadata/EditorVersions.tla",

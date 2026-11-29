@@ -72,7 +72,7 @@ by `check-verification.mjs`; its models move out of it when the advisory is publ
 | mutation: a deliberately broken variant | the violation | `"expect": { "status", "name" }` and `"mutation": "<what is broken>"` |
 
 `status` and `name` are the values `everystate -json` reports (`invariant`, `liveness`, `action-property`,
-`deadlock`, ...). `finding` is the number of the finding in the maintainers' verification report, or `null`
+`deadlock`, ...); a deadlock has no property, so its `expect` is `{ "status": "deadlock" }` alone. `finding` is the number of the finding in the maintainers' verification report, or `null`
 for a lead that has no number yet.
 
 A PR that fixes a bug changes the code and its model in the same PR: the configuration that models the current

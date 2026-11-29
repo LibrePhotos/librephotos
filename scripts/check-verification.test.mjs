@@ -36,6 +36,12 @@ describe("results", () => {
     assert.equal(matches(violated, { status: "liveness", name: "OnePhoto" }), false);
     assert.equal(matches(violated, { status: "ok" }), false);
   });
+
+  it("matches a deadlock by its status alone, since everystate names no property for it", () => {
+    assert.equal(matches({ status: "deadlock" }, { status: "deadlock", trace: [] }), true);
+    assert.equal(matches({ status: "deadlock" }, { status: "ok" }), false);
+    assert.equal(matches({ status: "deadlock" }, violated), false);
+  });
 });
 
 describe("expectations", () => {
@@ -45,6 +51,7 @@ describe("expectations", () => {
       { spec: "a/A.tla", config: "a/ABug.cfg", expect: violated, bug: { finding: 5, description: "two Photos" } },
       { spec: "a/A.tla", config: "a/ALead.cfg", expect: violated, bug: { finding: null, description: "a lead" } },
       { spec: "a/A.tla", config: "a/ABroken.cfg", expect: violated, mutation: "no lock" },
+      { spec: "a/A.tla", config: "a/AStuck.cfg", expect: { status: "deadlock" }, mutation: "never released" },
     ];
     assert.deepEqual(entryProblems(checks), []);
   });
