@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('api', '0249_job_claimed_by_task'),
+        ('api', '0258_user_email_trusted'),
     ]
 
     operations = [
