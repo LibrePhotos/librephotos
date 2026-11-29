@@ -152,6 +152,16 @@ export type AlbumLikes = z.infer<typeof AlbumLikes>;
 export const AlbumPhotosChanged = z.object({ count: z.number() });
 export type AlbumPhotosChanged = z.infer<typeof AlbumPhotosChanged>;
 
+export const AlbumUserMergeResponse = z.object({
+  merged: z.number(),
+  photos_moved: z.number(),
+  members_moved: z.number(),
+});
+export type AlbumUserMergeResponse = z.infer<typeof AlbumUserMergeResponse>;
+
+export const AlbumUserBulkDeleteResponse = z.object({ deleted: z.number() });
+export type AlbumUserBulkDeleteResponse = z.infer<typeof AlbumUserBulkDeleteResponse>;
+
 export const UserAlbumInfo = z.object({
   id: z.number(),
   title: z.string(),

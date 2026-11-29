@@ -3103,6 +3103,28 @@ export async function deleteUserAlbum(client: ApiClient, albumId: number | strin
   await client.delete(`/albums/user/${albumId}/`);
 }
 
+export async function mergeUserAlbums(
+  client: ApiClient,
+  targetAlbumId: number | string,
+  sourceAlbumIds: Array<number | string>
+): Promise<S.AlbumUserMergeResponse> {
+  const res = await client.post<unknown>("/albums/user/merge/", {
+    target_album_id: Number(targetAlbumId),
+    source_album_ids: sourceAlbumIds.map(Number),
+  });
+  return parseResponse(S.AlbumUserMergeResponse, res, "merge user albums");
+}
+
+export async function bulkDeleteUserAlbums(
+  client: ApiClient,
+  albumIds: Array<number | string>
+): Promise<S.AlbumUserBulkDeleteResponse> {
+  const res = await client.post<unknown>("/albums/user/bulk-delete/", {
+    album_ids: albumIds.map(Number),
+  });
+  return parseResponse(S.AlbumUserBulkDeleteResponse, res, "bulk delete user albums");
+}
+
 /* ---- album collections (#1009) ----------------------------------------- */
 
 /** The user's album collections by name, all pages. */
