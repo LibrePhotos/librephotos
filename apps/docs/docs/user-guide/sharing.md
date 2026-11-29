@@ -220,6 +220,7 @@ Under the album link, the dialog also shows a **Slideshow link**: the same addre
 - The slideshow link is the album link with a different start: it shows the same photos and the same Photo details, expires with the album link, and stops working when you turn public sharing off. There is no separate link to revoke.
 - Visitors have no LibrePhotos settings, so a photo stays on screen for 5 seconds. They can change the interval in the lightbox, pause with the play button or `s`, and step through with the arrow keys.
 - The slideshow stops at the last photo. Closing the lightbox shows the album's photo grid, and the address goes back to the plain album link.
+- <Since version="1.8.0" /> **Wall display** in the ⋮ menu has **Show a QR code**, off by default. It puts a changing QR code in the corner; scanning it opens the current photo of the album on a phone.
 - When the visitor's device asks for reduced motion, photos cross-fade instead of zooming in.
 
 Only whole albums can be shared as a slideshow: there is no slideshow link for a hand-picked selection of photos. Put the photos in an album and share that.
