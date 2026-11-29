@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a1779aa48.
+Last confirmed against the code at a1779aa48; DuplicateResolve at 94bd69a5e plus the fix of 1.8.0 (`fix/race-dup-resolve`).
 
 ## AlbumMembers
 
@@ -45,24 +45,29 @@ Promise: every resolve keeps a photo, so the photos two groups share keep at lea
 |---|---|
 | `View` | `POST /api/duplicates/<id>/resolve` -> `apps/backend/api/views/duplicates.py` `DuplicateResolveView` -> `_photo_to_keep` (any photo of the group, in the trash or not) |
 | `Begin` | `transaction.atomic()` (SQLite: BEGIN IMMEDIATE takes the write lock) |
-| `Lock` | `apps/backend/api/models/duplicate.py` `Duplicate.resolve` -> `_lock` (`select_for_update` of the group row only) |
-| `Trash` | `Duplicate.resolve` -> `_trash`: the group's other photos not in the trash yet -> `apps/backend/api/models/photo.py` `trash_photos` |
+| `Lock` | `apps/backend/api/models/duplicate.py` `Duplicate.resolve` -> `_lock`: with `Fix`, `select_for_update` of the group's photo rows in pk order, then of the group row; without it, the group row only |
+| `Trash` | `Duplicate.resolve`: with `Fix`, `_is_live` refuses a kept photo in the trash (`KeptPhotoInTrashError`, 409 `kept_photo_in_trash`); then `_trash`: the group's other photos not in the trash yet -> `apps/backend/api/models/photo.py` `trash_photos` |
 | `Commit`, `Crash` | the commit, or a kill that rolls back |
 
-Constants: `DB` (`"pg"` or `"sqlite"`), `Requests`, `ViewChecksKeep` (the request refuses a kept photo already in the trash before the transaction; no such check exists, it stands for a UI that hides trashed photos), `Fix` (the proposed fix: `resolve` also locks the group's photo rows and refuses a kept photo that is in the trash).
+Constants: `DB` (`"pg"` or `"sqlite"`), `Requests`, `ViewChecksKeep` (the request refuses a kept photo already in the trash before the transaction; it stands for `DuplicateDetailView`, which since 1.8.0 hides the photos another group's resolve trashed, and for `auto_select_best_photo`, which never suggests a trashed photo), `Fix` (the code since 1.8.0: `resolve` also locks the group's photo rows and refuses a kept photo that is in the trash; FALSE is the code before it). The model takes the photo and group locks in one step; the code takes the photos in pk order and then the group, and `dismiss` and `revert` lock in the same order, so two reviews never wait on each other in a circle.
 
 Every config uses `Requests = {"r1", "r2"}` and checks `SomeCopyKept`.
 
 | Config | DB | Fix | ViewChecksKeep | Kind | Expected | Finding |
 |---|---|---|---|---|---|---|
-| DuplicateResolvePg | "pg" | FALSE | FALSE | current code | SomeCopyKept | #7 |
-| DuplicateResolveSqlite | "sqlite" | FALSE | FALSE | current code | SomeCopyKept | #7 |
-| DuplicateResolveViewCheckPg | "pg" | FALSE | TRUE | current code, trashed photos never offered | SomeCopyKept | #7 |
-| DuplicateResolveViewCheckSqlite | "sqlite" | FALSE | TRUE | current code, trashed photos never offered | SomeCopyKept | #7 |
-| DuplicateResolveFixedPg | "pg" | TRUE | FALSE | fixed model | ok | |
-| DuplicateResolveFixedSqlite | "sqlite" | TRUE | FALSE | fixed model | ok | |
+| DuplicateResolvePg | "pg" | TRUE | FALSE | current code | ok | |
+| DuplicateResolveSqlite | "sqlite" | TRUE | FALSE | current code | ok | |
+| DuplicateResolveViewCheckPg | "pg" | TRUE | TRUE | current code, trashed photos not offered | ok | |
+| DuplicateResolveViewCheckSqlite | "sqlite" | TRUE | TRUE | current code, trashed photos not offered | ok | |
+| DuplicateResolveFixedPg | "pg" | TRUE | FALSE | fixed model as first written | ok | |
+| DuplicateResolveFixedSqlite | "sqlite" | TRUE | FALSE | fixed model as first written | ok | |
+| DuplicateResolvePgUnlocked | "pg" | FALSE | FALSE | mutation: the code before 1.8.0 | SomeCopyKept | #7 |
+| DuplicateResolveSqliteUnlocked | "sqlite" | FALSE | FALSE | mutation: the code before 1.8.0 | SomeCopyKept | #7 |
+| DuplicateResolveViewCheckPgUnlocked | "pg" | FALSE | TRUE | mutation: hiding trashed photos without the lock | SomeCopyKept | #7 |
+| DuplicateResolveViewCheckSqliteUnlocked | "sqlite" | FALSE | TRUE | mutation: hiding trashed photos without the lock | SomeCopyKept | #7 |
 
-- #7: resolving the exact group and then the visual group while keeping a photo the first resolve trashed trashes every copy. The ViewCheck configs show that hiding trashed photos in the UI is not enough: two resolves that both see their kept photo out of the trash still trash every copy, because each locks only its own group row.
+- #7 (fixed in 1.8.0): resolving the exact group and then the visual group while keeping a photo the first resolve trashed trashed every copy. The ViewCheck mutations show that hiding trashed photos in the UI is not enough: two resolves that both see their kept photo out of the trash still trash every copy when each locks only its own group row.
+- Not modelled: `batch_detect_duplicates` with **Clear pending duplicates** (`apps/backend/api/duplicates/detection.py` `_clear_pending`) locks the pending groups and deletes only the locked ones, in one transaction, so a resolve committed meanwhile keeps its group and its revert record; it is tested in `api/tests/duplicates/test_resolve_keeps_a_copy.py`.
 
 ## PersonGetOrCreate
 

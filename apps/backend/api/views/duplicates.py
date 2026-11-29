@@ -14,7 +14,7 @@ import logging
 from uuid import UUID
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
@@ -23,13 +23,14 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.drf.exceptions import Conflict
 from api.drf.pagination import PAGE_PARAMETERS, PaginatedViewMixin
 from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user
 from api.jobs.queue import JobStep
 from api.jobs.start import enqueue_for_request
 from api.models import LongRunningJob, Photo, PhotoMetadata
-from api.models.duplicate import Duplicate
+from api.models.duplicate import Duplicate, KeptPhotoInTrashError
 from api.serializers.duplicate import (
     DetectDuplicatesQueuedSerializer,
     DetectDuplicatesRequest,
@@ -140,17 +141,18 @@ class DuplicateDetailView(APIView):
     def get(self, request: Request, duplicate_id: str) -> Response:
         user = request_user(request)
         try:
-            duplicate = (
-                Duplicate.objects.owned_by(user)
-                .annotate(photos_count=Count("photos"))
-                .get(id=duplicate_id)
-            )
+            duplicate = Duplicate.objects.owned_by(user).get(id=duplicate_id)
         except Duplicate.DoesNotExist:
             raise NotFound("Duplicate group not found")
 
-        photos = duplicate.photos.select_related(
-            "thumbnail", "main_file", "metadata"
-        ).all()
+        trashed_elsewhere = Q(in_trashcan=True) & ~Q(
+            pk__in=duplicate.trashed_photos.values("pk")
+        )
+        photos = (
+            duplicate.photos.exclude(trashed_elsewhere)
+            .exclude(removed=True)
+            .select_related("thumbnail", "main_file", "metadata")
+        )
 
         photo_data = []
         for p in photos:
@@ -194,7 +196,7 @@ class DuplicateDetailView(APIView):
                 "duplicate_type_display": duplicate.get_duplicate_type_display(),
                 "review_status": duplicate.review_status,
                 "review_status_display": duplicate.get_review_status_display(),
-                "photo_count": getattr(duplicate, "photos_count"),
+                "photo_count": len(photo_data),
                 "potential_savings": duplicate.potential_savings,
                 "similarity_score": duplicate.similarity_score,
                 "created_at": duplicate.created_at,
@@ -244,7 +246,15 @@ class DuplicateResolveView(APIView):
         keep_photo = _photo_to_keep(
             duplicate, body.get("keep_photo_id"), body.get("keep_photo_hash")
         )
-        duplicate.resolve(keep_photo, body["trash_others"])
+        try:
+            duplicate.resolve(keep_photo, body["trash_others"])
+        except KeptPhotoInTrashError:
+            raise Conflict(
+                "The photo to keep is in the trash. Restore it first, or keep another photo.",
+                code="kept_photo_in_trash",
+            )
+        except Duplicate.DoesNotExist:
+            raise NotFound("Duplicate group not found")
 
         logger.info(
             "Resolved duplicate %s: kept %s, trashed %s",

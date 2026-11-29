@@ -16,10 +16,12 @@
 \* DB = "pg": READ COMMITTED, row locks.  DB = "sqlite": BEGIN IMMEDIATE, the
 \* whole transaction holds the one write lock.
 \* ViewChecksKeep = TRUE: the request refuses a kept photo already in the
-\* trash before the transaction (no such check exists; it stands for a UI
-\* that hides trashed photos), so only an interleaving can break the promise.
-\* Fix = TRUE: resolve also locks the group's photo rows and refuses a kept
-\* photo that is in the trash.
+\* trash before the transaction (it stands for DuplicateDetailView, which since
+\* 1.8.0 hides the photos another resolve trashed), so only an interleaving can
+\* break the promise.
+\* Fix = TRUE, the code since 1.8.0: resolve locks the group's photo rows (in pk
+\* order, then the group row, in _lock) and refuses a kept photo that is in the
+\* trash (KeptPhotoInTrashError, a 409 from the view).
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS DB, Fix, Requests, ViewChecksKeep
