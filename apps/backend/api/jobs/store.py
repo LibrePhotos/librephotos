@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from django.db import IntegrityError, connection, transaction
-from django.db.models import Count, Exists, F, OuterRef
+from django.db.models import Count, Exists, F, OuterRef, QuerySet
 from django.utils import timezone
 
 from api.jobs import payload
@@ -211,8 +211,33 @@ def _job_went_through(job_id: str) -> bool:
     return not row["failed"] or reached
 
 
+def _held(task: QueuedTask) -> QuerySet[QueuedTask]:
+    return QueuedTask.objects.filter(
+        pk=task.pk, status=RUNNING, worker=task.worker, started_at=task.started_at
+    )
+
+
+def _dropped(task: QueuedTask) -> None:
+    logger.warning(
+        "task %s (%s): worker %s no longer holds it, so its result is dropped",
+        task.pk,
+        task.func,
+        task.worker,
+    )
+
+
+def _still_holds(task: QueuedTask) -> bool:
+    locked = _held(task).select_for_update().values_list("pk", flat=True)
+    if locked.first() is not None:
+        return True
+    _dropped(task)
+    return False
+
+
 def succeed(task: QueuedTask) -> None:
     with transaction.atomic():
+        if not _still_holds(task):
+            return
         ok = _job_went_through(task.job_id)
         _release_successors(task, ok)
         _member_ended(task)
@@ -221,20 +246,29 @@ def succeed(task: QueuedTask) -> None:
 
 def fail(task: QueuedTask, error: str) -> None:
     with transaction.atomic():
-        _end(task, FAILED, error)
+        if not _end_rows(_held(task), task, FAILED, error):
+            _dropped(task)
 
 
 def _end(task: QueuedTask, status: str, error: str = "") -> None:
-    updated = QueuedTask.objects.filter(pk=task.pk, status__in=OPEN_STATUSES).update(
+    rows = QueuedTask.objects.filter(pk=task.pk, status__in=OPEN_STATUSES)
+    _end_rows(rows, task, status, error)
+
+
+def _end_rows(
+    rows: QuerySet[QueuedTask], task: QueuedTask, status: str, error: str = ""
+) -> bool:
+    updated = rows.update(
         status=status,
         error=error[-10000:],
         finished_at=timezone.now(),
         lease_until=None,
     )
     if not updated:
-        return
+        return False
     _release_successors(task, ok=False)
     _member_ended(task)
+    return True
 
 
 def _release_successors(task: QueuedTask, ok: bool) -> None:
@@ -270,7 +304,7 @@ def _member_ended(task: QueuedTask) -> None:
 
 
 def release(task: QueuedTask, *, count_attempt: bool) -> None:
-    QueuedTask.objects.filter(pk=task.pk, status=RUNNING).update(
+    _held(task).update(
         status=QUEUED,
         worker="",
         lease_until=None,
@@ -279,9 +313,12 @@ def release(task: QueuedTask, *, count_attempt: bool) -> None:
     )
 
 
-def _lost(task: QueuedTask, reason: str) -> None:
+def _lost(task: QueuedTask, reason: str, rows: QuerySet[QueuedTask]) -> bool:
     with transaction.atomic():
         if task.attempts >= task.max_attempts:
+            error = f"{reason} after {task.attempts} attempts"
+            if not _end_rows(rows, task, FAILED, error):
+                return False
             logger.warning(
                 "task %s (%s) failed: %s, %s attempts",
                 task.pk,
@@ -289,25 +326,28 @@ def _lost(task: QueuedTask, reason: str) -> None:
                 reason,
                 task.attempts,
             )
-            _end(task, FAILED, f"{reason} after {task.attempts} attempts")
-            return
-        logger.info("task %s (%s): %s, queued again", task.pk, task.func, reason)
-        QueuedTask.objects.filter(pk=task.pk, status=RUNNING).update(
+            return True
+        requeued = rows.update(
             status=QUEUED,
             worker="",
             lease_until=None,
             run_after=timezone.now() + RETRY_DELAY,
             error=reason,
         )
+        if requeued:
+            logger.info("task %s (%s): %s, queued again", task.pk, task.func, reason)
+        return bool(requeued)
 
 
 def requeue_expired() -> int:
     expired = list(
         QueuedTask.objects.filter(status=RUNNING, lease_until__lt=timezone.now())
     )
-    for task in expired:
-        _lost(task, "its worker went away (lease expired)")
-    return len(expired)
+    reason = "its worker went away (lease expired)"
+    return sum(
+        _lost(task, reason, _held(task).filter(lease_until__lt=timezone.now()))
+        for task in expired
+    )
 
 
 def demand(host: str, caps: Mapping[str, int]) -> int:
@@ -324,10 +364,10 @@ def demand(host: str, caps: Mapping[str, int]) -> int:
 
 
 def requeue_worker(worker: str, reason: str) -> list[QueuedTask]:
-    held = list(QueuedTask.objects.filter(status=RUNNING, worker=worker))
-    for task in held:
-        _lost(task, reason)
-    return held
+    tasks = list(QueuedTask.objects.filter(status=RUNNING, worker=worker))
+    for task in tasks:
+        _lost(task, reason, _held(task))
+    return tasks
 
 
 def cancel_job_tasks(job_id: str) -> int:

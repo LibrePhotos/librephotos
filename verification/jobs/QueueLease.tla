@@ -4,7 +4,7 @@
 (* api/jobs/pool.py) for the members of one TaskGroup (enqueue_group).     *)
 (*                                                                         *)
 (* Workers claim a task (store.claim), renew its lease every minute        *)
-(* (Worker._renew -> store.renew, result ignored), and end it              *)
+(* (Worker._renew -> store.renew), and end it                              *)
 (* (run_task -> store.succeed / store.fail). A worker can be hard-killed;  *)
 (* the pool then requeues what it held (Pool.replace -> _requeue ->        *)
 (* store.requeue_worker -> _lost). The pool's reaper (store.requeue_expired*)
@@ -13,8 +13,13 @@
 (* SinglePool = FALSE: several hosts, each with a pool and its reaper.      *)
 (* AllowStall: a live worker may miss renewing for a whole LEASE (host     *)
 (* suspend, DB outage, SQLite write lock held > 10 min).                   *)
-(* Fenced: the fix -- every write after the claim also requires            *)
-(* worker = me (and, in _lost, an expired lease).                          *)
+(* Fenced: the code since #3170 -- every write after the claim matches     *)
+(* the attempt (store._held: pk, status=RUNNING, worker, started_at; the   *)
+(* holder <<w, inc>> here), and the reaper's _lost also lease_until < now. *)
+(* Fenced = FALSE is the code before it (writes keyed on pk and status).   *)
+(* Not modelled: a worker whose renew is refused stops at its next         *)
+(* checkpoint (LeaseLostError); that only shortens a stall, so Succeed and *)
+(* Fail stay enabled for a stalled worker here.                            *)
 (* AtomicClaim = FALSE is a mutation: claim as read-then-unconditional-    *)
 (* write.                                                                  *)
 (***************************************************************************)
@@ -105,8 +110,9 @@ Done(w) ==
   /\ pc' = [pc EXCEPT ![w] = "idle"]
   /\ cur' = [cur EXCEPT ![w] = NoTask]
 
-(* run_task -> store.succeed: _release_successors, _member_ended, then     *)
-(* QueuedTask.objects.filter(pk=task.pk).delete(), all keyed on pk only.   *)
+(* run_task -> store.succeed: under Fenced, _still_holds locks the held   *)
+(* row (SELECT FOR UPDATE / SQLite IMMEDIATE) and returns when the attempt *)
+(* lost it; else _release_successors, _member_ended and the delete.        *)
 Succeed(w) ==
   /\ pc[w] = "busy"
   /\ LET t == cur[w] IN
@@ -119,8 +125,8 @@ Succeed(w) ==
   /\ Done(w)
   /\ UNCHANGED <<attempts, inc, crashes, reapList>>
 
-(* run_task -> store.fail -> _end(FAILED): UPDATE WHERE pk AND status IN    *)
-(* OPEN_STATUSES; when a row changed, _member_ended.                        *)
+(* run_task -> store.fail -> _end_rows(_held(task), FAILED): one          *)
+(* conditional UPDATE; when a row changed, _member_ended.                   *)
 EndFailed(t) ==
   /\ status' = [status EXCEPT ![t] = "failed"]
   /\ holder' = [holder EXCEPT ![t] = NoHolder]
@@ -136,8 +142,9 @@ Fail(w) ==
   /\ Done(w)
   /\ UNCHANGED <<attempts, inc, crashes, reapList>>
 
-(* store._lost(task, reason), task read earlier (att = its attempts then). *)
-(* Requeue: UPDATE WHERE pk AND status=RUNNING.                            *)
+(* store._lost(task, reason, rows), task read earlier (att = its attempts *)
+(* then). rows is _held(task) (requeue_worker) or _held(task) with         *)
+(* lease_until < now (requeue_expired); the attempt fence makes att exact. *)
 LostOk(t, h) == ~Fenced \/ (holder[t] = h /\ lease[t] = "expired")
 LostOkCrash(t, h) == ~Fenced \/ holder[t] = h
 
@@ -187,7 +194,7 @@ Expire(t) ==
   /\ UNCHANGED <<status, holder, attempts, pc, cur, inc, crashes, reapList, ended, fired>>
 
 (* Worker._renew -> store.renew: UPDATE WHERE pk AND worker AND status=RUNNING. *)
-(* The False it returns when the lease was taken is ignored.                   *)
+(* A False result marks the lease lost (Worker._lose); see Fenced above.       *)
 Renew(w) ==
   /\ pc[w] = "busy"
   /\ Holds(w, cur[w])

@@ -114,6 +114,20 @@ ran out (a host that went away) within a minute. A requeued task with `attempts 
 The supervisor's warning about a worker that died (killed for memory by the system, say) names the task
 it was running, and is a warning, not an error report.
 
+**A task's writes belong to the attempt that holds it.** <Since version="1.8.0" /> Every write after the
+claim (`succeed`, `fail`, `release`, and the requeue of a dead worker's or an expired task) is one
+conditional `UPDATE`/`DELETE ... WHERE id AND status = 'running' AND worker AND started_at` of the claim.
+`succeed` locks that row first (`SELECT ... FOR UPDATE` on PostgreSQL; on SQLite the `IMMEDIATE`
+transaction holds the write lock), so it releases the successors and counts the group member only while
+the attempt still holds the task. The reaper's requeue also repeats `lease_until < now`, so a lease renewed
+after the reaper listed it, or a task another supervisor already requeued and a worker claimed again,
+is left alone. A worker whose renewal is refused (the task was requeued while the host slept, the
+database was down or SQLite's write lock was held for longer than the lease) stops the task at its next
+`checkpoint()` (`LeaseLostError`, a `BaseException`) and reports nothing; one that never reaches a
+checkpoint finishes, and its result is dropped with a warning. Up to 1.7.0 such a stale worker deleted
+the row another worker was running and counted the group member again, so a group follow-up (Scan
+Faces' `finish_face_scan`) could finish the job while a chunk had not run.
+
 **Database errors.** A worker that cannot claim a task, or record the end of one, because the database
 fails (locked past the timeout, a dropped connection, a damaged SQLite file) logs a warning and tries
 again, waiting twice as long each time up to a minute, instead of exiting. A task whose end it could not

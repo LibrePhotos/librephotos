@@ -84,26 +84,30 @@
     {
       "spec": "jobs/QueueLease.tla",
       "config": "jobs/QueueLeaseMultiPool.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/QueueLease.tla",
+      "config": "jobs/QueueLeaseMultiPoolUnfenced.cfg",
       "expect": {
         "status": "invariant",
         "name": "NoDoubleExecution"
       },
-      "bug": {
-        "finding": null,
-        "description": "Multi-pool requeue: one host's reaper requeues a task another host already requeued and a worker re-claimed"
-      }
+      "mutation": "Writes keyed on pk and status only (the code before #3170): one host's reaper requeues a task another host already requeued and a worker re-claimed"
     },
     {
       "spec": "jobs/QueueLease.tla",
       "config": "jobs/QueueLeaseStall.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/QueueLease.tla",
+      "config": "jobs/QueueLeaseUnfenced.cfg",
       "expect": {
         "status": "invariant",
         "name": "EndedCountExact"
       },
-      "bug": {
-        "finding": 4,
-        "description": "A stalled worker that lost its lease still ends the row, so the group end count goes wrong"
-      }
+      "mutation": "Writes keyed on pk and status only (the code before #3170): a stalled worker that lost its lease still ends the row, so the group end count goes wrong"
     },
     {
       "spec": "jobs/QueueLease.tla",
@@ -114,7 +118,7 @@
       },
       "bug": {
         "finding": 4,
-        "description": "A stalled worker keeps running after its task is re-claimed, so a heavy cap of 1 runs 2 tasks"
+        "description": "Lease limit: a stalled worker keeps running after its task is re-claimed (fenced, until its next checkpoint), so a heavy cap of 1 runs 2 tasks"
       }
     },
     {
