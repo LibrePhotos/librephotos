@@ -1,8 +1,9 @@
 import datetime
+import itertools
 import logging
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from typing import NamedTuple, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -183,10 +184,6 @@ def _bad_request(detail: str) -> ChunkedUploadError:
         status=http_status.HTTP_400_BAD_REQUEST,
         detail=detail,
     )
-
-
-def _conflict(detail: str) -> ChunkedUploadError:
-    return ChunkedUploadError(status=http_status.HTTP_409_CONFLICT, detail=detail)
 
 
 def _album_error(message: str, code: str) -> ChunkedUploadError:
@@ -398,12 +395,13 @@ class IncomingUpload(NamedTuple):
     device_time: CaptureTime | None
     album: AlbumUser | None
 
-    def candidate_paths(self) -> list[str]:
+    def candidate_paths(self) -> Iterator[str]:
         stem, extension = os.path.splitext(os.path.basename(self.filename))
-        return [
-            os.path.join(self.folder, self.filename),
-            os.path.join(self.folder, stem + "_" + self.image_hash + extension),
-        ]
+        hashed = stem + "_" + self.image_hash
+        yield os.path.join(self.folder, self.filename)
+        yield os.path.join(self.folder, hashed + extension)
+        for number in itertools.count(1):
+            yield os.path.join(self.folder, f"{hashed}_{number}{extension}")
 
 
 @method_decorator(csrf_exempt, name="dispatch")
@@ -465,15 +463,12 @@ class UploadPhotosChunkedComplete(UploaderScopedMixin, ChunkedUploadCompleteView
             discard(temporary)
 
     def publish_and_import(self, upload: IncomingUpload, temporary: str) -> bool:
-        with transaction.atomic():
-            hold_uploads(upload.user)
+        with hold_uploads(upload.folder), transaction.atomic():
             if self.existing_photo(upload.user, upload.image_hash):
                 return False
             copy = publish(
                 upload.user, temporary, upload.candidate_paths(), upload.image_hash
             )
-            if copy is None:
-                raise _conflict("Every name for this upload holds another file")
             try:
                 self.import_photo(
                     upload.user,

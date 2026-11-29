@@ -381,6 +381,49 @@
     },
     {
       "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_broken_stream.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoTruncatedFile"
+      },
+      "mutation": "Copying into the reserved name under the lock leaves a truncated file a scan can read"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_broken_userlock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PhotoFileOnDisk"
+      },
+      "mutation": "A per-user lock lets a failing completion of one user remove the file another user sharing the upload folder is importing"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_foreign.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_rename.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_rename_sqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_shared.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_code_shared_sqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
       "config": "uploads/UC_code_sqlite.cfg",
       "expect": "ok"
     },
@@ -436,6 +479,15 @@
       "spec": "uploads/UploadComplete.tla",
       "config": "uploads/UC_hash_pg.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadComplete.tla",
+      "config": "uploads/UC_old.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseSuccess"
+      },
+      "mutation": "The code before the fix, every switch off, with a failure and a kill"
     },
     {
       "spec": "uploads/UploadComplete.tla",

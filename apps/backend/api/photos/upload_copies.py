@@ -1,14 +1,19 @@
 import os
 import shutil
 import uuid
-from collections.abc import Sequence
+import zlib
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from typing import NamedTuple
 
+from django.db import connection
 from django.db.models import Q
 
 from api.models.photo import Photo
 from api.models.user import User
 from api.photos.media_files import calculate_hash
+
+UPLOAD_FOLDER_LOCK = 0x4C55
 
 
 class LibraryCopy(NamedTuple):
@@ -16,8 +21,24 @@ class LibraryCopy(NamedTuple):
     created: bool
 
 
-def hold_uploads(user: User) -> None:
-    list(User.objects.select_for_update().filter(pk=user.pk).values_list("pk"))
+def folder_lock_key(folder: str) -> int:
+    name = os.path.normcase(os.path.realpath(folder))
+    return zlib.crc32(name.encode()) & 0x7FFFFFFF
+
+
+@contextmanager
+def hold_uploads(folder: str) -> Iterator[None]:
+    if connection.vendor != "postgresql":
+        yield
+        return
+    key = [UPLOAD_FOLDER_LOCK, folder_lock_key(folder)]
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_lock(%s, %s)", key)
+    try:
+        yield
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_unlock(%s, %s)", key)
 
 
 def stage_beside(staged_path: str, folder: str) -> str:
@@ -38,14 +59,14 @@ def discard(path: str) -> None:
 
 
 def publish(
-    user: User, temporary: str, candidates: Sequence[str], image_hash: str
-) -> LibraryCopy | None:
+    user: User, temporary: str, candidates: Iterable[str], image_hash: str
+) -> LibraryCopy:
     for path in candidates:
         if _place(temporary, path):
             return LibraryCopy(path, created=True)
         if calculate_hash(user, path) == image_hash:
             return LibraryCopy(path, created=False)
-    return None
+    raise FileExistsError(temporary)
 
 
 def discard_unheld(copy: LibraryCopy) -> None:
@@ -62,18 +83,17 @@ def _place(temporary: str, path: str) -> bool:
     except FileExistsError:
         return False
     except OSError:
-        return _copy_exclusively(temporary, path)
+        return _reserve_and_rename(temporary, path)
     return True
 
 
-def _copy_exclusively(temporary: str, path: str) -> bool:
+def _reserve_and_rename(temporary: str, path: str) -> bool:
     try:
-        target = open(path, "xb")
+        open(path, "xb").close()
     except FileExistsError:
         return False
     try:
-        with target, open(temporary, "rb") as source:
-            shutil.copyfileobj(source, target)
+        os.replace(temporary, path)
     except BaseException:
         discard(path)
         raise

@@ -5,7 +5,6 @@ class http_status:
     HTTP_200_OK = 200
     HTTP_400_BAD_REQUEST = 400
     HTTP_403_FORBIDDEN = 403
-    HTTP_409_CONFLICT = 409
     HTTP_410_GONE = 410
 
 

@@ -37,48 +37,76 @@ Constants: `N` (chunks), `MaxFaults` (write failures plus kills), `WriteFirst` (
 
 ## UploadComplete
 
-Promise: two completions of the same bytes by one user under two upload ids (a client re-uploading after a timeout, or two devices) make one Photo; every Photo's file is on disk and complete once the requests are over; every Photo was hashed from the whole file; and a client told 200 (imported, duplicated or skipped) has the photo.
+Promise: two completions of the same bytes under two upload ids make one Photo per user. That holds for one user (a client re-uploading after a timeout, or two devices) and for two users whose uploads land in one folder (the same scan directory and no upload folder of their own). Every Photo's file is on disk and complete once the requests are over, and every Photo was hashed from the whole file. A client told 200 (imported, duplicated or skipped) has its photo. No name in the library ever holds a truncated copy, and a file with other bytes is never replaced.
 
 | Action | Backend |
 |---|---|
-| `CheckPhoto` | `apps/backend/api/views/upload.py` `UploadPhotosChunkedComplete.publish_and_import`: `apps/backend/api/photos/upload_copies.py` `hold_uploads` (the `User` row `select_for_update` on PostgreSQL, the IMMEDIATE write lock on SQLite, held to the commit; `LockFix`), then `existing_photo` (`holding_content(image_hash)`) |
-| `CheckPath` | with `LinkPublish`: `upload_copies.publish`, `os.link` from the temporary copy (`stage_beside`, made before the lock) to the name, which fails on an existing name; an existing file that hashes the same is imported in place (`StrayFix`), a different one moves on to `<name>_<hash><ext>`. Before the fix, `target_path`: `os.path.exists(photo_path)`, then `calculate_hash`; same hash answered "duplicated", a different one picked `<name>_<hash><ext>` (path Q) |
+| `CheckPhoto` | `apps/backend/api/views/upload.py` `UploadPhotosChunkedComplete.publish_and_import`: `apps/backend/api/photos/upload_copies.py` `hold_uploads(folder)` (`LockFix`: a PostgreSQL session advisory lock keyed by the folder's real path, taken before the transaction and released after its commit; on SQLite the IMMEDIATE write lock of the transaction), then `existing_photo` (`holding_content(image_hash)`, the owner's photos) |
+| `CheckPath` | with `LinkPublish`: `upload_copies.publish` walks `<name>`, `<name>_<hash><ext>`, `<name>_<hash>_1<ext>`, ... (P, Q, R). A free name takes the temporary copy (`stage_beside`, made before the lock): `os.link` (`Publish = "link"`), or, where there are no hard links, `open(path, "xb")` to reserve it and `os.replace` (`"rename"`). A name holding the same bytes is imported in place (`StrayFix`); any other file is passed by. Before the fix, `target_path`: `os.path.exists(photo_path)`, then `calculate_hash`; same hash answered "duplicated", a different one picked `<name>_<hash><ext>` |
+| `Fill` | the second step of `"rename"` (`os.replace`), or of the `"stream"` mutation (the first fallback, which copied into the reserved name) |
 | `CopyCheck` | before the fix, `copy_and_import`: `copied_here = not os.path.exists(photo_path)` |
 | `CopyStart`, `CopyEnd` | before the fix, `copy_and_import`: `shutil.copyfile` (opens the target with `"wb"`, truncating what is there) |
-| `ImpRead` | `import_photo` -> `apps/backend/api/directory_watcher/file_handlers.py` `create_new_image`: `is_valid_media`, `calculate_hash`, `_photo_of_path` (Postgres, READ COMMITTED) |
-| `ImpCommit` | `import_photo`: `transaction.atomic()` commits the Photo, `apps/backend/api/jobs/upload_import.py` `attach_upload` and `enqueue_task` |
+| `ImpRead` | `import_photo` -> `apps/backend/api/directory_watcher/file_handlers.py` `create_new_image`: `is_valid_media`, `calculate_hash`, `_photo_of_path` (the owner's photos; Postgres, READ COMMITTED) |
+| `ImpCommit` | `import_photo`: `transaction.atomic()` commits the Photo, `apps/backend/api/jobs/upload_import.py` `attach_upload` and `enqueue_task`; the lock goes after the commit |
 | `Imp` | SQLite: `ImpRead` and `ImpCommit` as one step (`transaction_mode` IMMEDIATE) |
-| `ImpFail` | `import_photo` raises: its savepoint rolls back, `upload_copies.discard_unheld` removes a file this request linked that no Photo holds (before the fix: "the copy it made"), `apps/backend/chunked_upload/views.py` `ChunkedUploadCompleteView` reopens the upload, the client sees an error |
+| `ImpFail` | `import_photo` raises: its savepoint rolls back. `upload_copies.discard_unheld` removes a file this request put there that no committed Photo of any owner holds (before the fix: "the copy it made"). `apps/backend/chunked_upload/views.py` `ChunkedUploadCompleteView` reopens the upload, and the client sees an error |
 | `Delete` | `UploadPhotosChunkedComplete.delete_chunked_upload`, then the 200 answer |
-| `Crash` | the web process is killed mid-request: the upload stays COMPLETE and the copy stays on disk |
+| `Crash` | the web process is killed mid-request: the upload stays COMPLETE and the copy stays on disk; the database ends the session, which frees its locks |
 | `Retry` | the client starts over (`apps/mobile/src/sync/upload/worker.ts` `processItem`: `GET /api/exists`, then a new chunked upload and completion) |
 
-Constants: `C` (completions), `SQLite`, `MayFail` (one `import_photo` failure), `MayCrash` (one kill), `MaxReuploads`; switches `LockFix` (the per-user lock from the photo check to the commit), `StrayFix` (a file at the path that no Photo holds is imported, not answered "duplicated") and `LinkPublish` (the code since the fix: the copy is published by a hard link under the lock, and only a file this request linked is removed).
+Constants:
 
-Every config uses `C = {c1, c2}` and `MaxReuploads = 1`.
+- `C` (completions), `SQLite`, `MayFail` (one `import_photo` failure), `MayCrash` (one kill), `MaxReuploads`.
+- Switches for the fix: `LockFix` (the lock from the photo check to the commit), `StrayFix` (a file at the name that holds the same bytes is imported, not answered "duplicated") and `LinkPublish` (the code since the fix: the copy is published under the lock without replacing anything, and only a file this request put there is removed).
+- Scenarios: `SharedRoot` (the second completion is another user's, into the same folder), `LockByFolder` (the lock is the folder's, as in the code, rather than the user's; SQLite's lock is one for the whole database either way), `ForeignP` (`<name>` holds other bytes before the uploads start) and `Publish` (`"link"`, `"rename"`, or the `"stream"` mutation).
 
-| Config | SQLite | MayFail | MayCrash | LockFix | StrayFix | LinkPublish | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|---|---|---|
-| UC_dup_pg | FALSE | FALSE | FALSE | TRUE | TRUE | TRUE | current code | ok | #5 (fixed) |
-| UC_dup_sqlite | TRUE | FALSE | FALSE | TRUE | TRUE | TRUE | current code | ok | #5 (fixed) |
-| UC_hash_pg | FALSE | FALSE | FALSE | TRUE | TRUE | TRUE | current code | ok | #5 (fixed) |
-| UC_file_fail_pg | FALSE | TRUE | FALSE | TRUE | TRUE | TRUE | current code | ok | #5 (fixed) |
-| UC_file_fail_sqlite | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | current code | ok | #5 (fixed) |
-| UC_success_crash_pg | FALSE | FALSE | TRUE | TRUE | TRUE | TRUE | current code | ok | #10 (fixed) |
-| UC_success_crash_sqlite | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | current code | ok | #10 (fixed) |
-| UC_code | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |  |
-| UC_code_sqlite | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |  |
-| UC_code_broken_nolock | FALSE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation (the code without the lock) | OnePhotoPerContent |  |
-| UC_code_broken_nostray | FALSE | TRUE | TRUE | TRUE | FALSE | TRUE | mutation (the code without the stray-file import) | NoFalseSuccess |  |
-| UC_fixed | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | model of the first proposed fix (copy in place) | ok |  |
-| UC_fixed_sqlite | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | model of the first proposed fix (copy in place) | ok |  |
-| UC_fixed_broken_nolock | FALSE | TRUE | TRUE | FALSE | TRUE | FALSE | mutation (that fix without the lock) | OnePhotoPerContent |  |
-| UC_fixed_broken_nostray | FALSE | TRUE | TRUE | TRUE | FALSE | FALSE | mutation (that fix without the stray-file import) | NoFalseSuccess |  |
+Every config uses `C = {c1, c2}` and `MaxReuploads = 1`. Unless the table says otherwise, `SharedRoot = FALSE`, `LockByFolder = TRUE`, `ForeignP = FALSE` and `Publish = "link"`.
 
-The `UC_dup_*`, `UC_hash_pg`, `UC_file_fail_*` and `UC_success_crash_*` configs each check the one property their finding broke; the others check all four.
+| Config | SQLite | MayFail | MayCrash | LockFix | StrayFix | LinkPublish | Other | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|---|---|
+| UC_dup_pg | FALSE | FALSE | FALSE | TRUE | TRUE | TRUE | | current code | ok | #5 (fixed) |
+| UC_dup_sqlite | TRUE | FALSE | FALSE | TRUE | TRUE | TRUE | | current code | ok | #5 (fixed) |
+| UC_hash_pg | FALSE | FALSE | FALSE | TRUE | TRUE | TRUE | | current code | ok | #5 (fixed) |
+| UC_file_fail_pg | FALSE | TRUE | FALSE | TRUE | TRUE | TRUE | | current code | ok | #5 (fixed) |
+| UC_file_fail_sqlite | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | | current code | ok | #5 (fixed) |
+| UC_success_crash_pg | FALSE | FALSE | TRUE | TRUE | TRUE | TRUE | | current code | ok | #10 (fixed) |
+| UC_success_crash_sqlite | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | | current code | ok | #10 (fixed) |
+| UC_code | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | | current code | ok | |
+| UC_code_sqlite | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | | current code | ok | |
+| UC_code_foreign | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | ForeignP | current code, other bytes at the name | ok | V5 #1 upload part (fixed) |
+| UC_code_rename | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | ForeignP, `"rename"` | current code without hard links | ok | |
+| UC_code_rename_sqlite | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | ForeignP, `"rename"` | current code without hard links | ok | |
+| UC_code_shared | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | SharedRoot | current code, two users in one folder | ok | |
+| UC_code_shared_sqlite | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | SharedRoot | current code, two users in one folder | ok | |
+| UC_code_broken_nolock | FALSE | TRUE | TRUE | FALSE | TRUE | TRUE | | mutation (the code without the lock) | OnePhotoPerContent | |
+| UC_code_broken_nostray | FALSE | TRUE | TRUE | TRUE | FALSE | TRUE | | mutation (the code without the in-place import) | NoFalseSuccess | |
+| UC_code_broken_userlock | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | SharedRoot, LockByFolder FALSE | mutation (a per-user lock) | PhotoFileOnDisk | |
+| UC_code_broken_stream | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | `"stream"` | mutation (copy into the reserved name under the lock) | NoTruncatedFile | |
+| UC_old | FALSE | TRUE | TRUE | FALSE | FALSE | FALSE | | mutation (the code before the fix) | NoFalseSuccess | |
+| UC_fixed | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | | model of the first proposed fix (copy in place) | ok | |
+| UC_fixed_sqlite | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | | model of the first proposed fix (copy in place) | ok | |
+| UC_fixed_broken_nolock | FALSE | TRUE | TRUE | FALSE | TRUE | FALSE | | mutation (that fix without the lock) | OnePhotoPerContent | |
+| UC_fixed_broken_nostray | FALSE | TRUE | TRUE | TRUE | FALSE | FALSE | | mutation (that fix without the stray-file import) | NoFalseSuccess | |
+
+Which properties each config checks:
+
+- `UC_dup_*`, `UC_hash_pg`, `UC_file_fail_*` and `UC_success_crash_*` check the one property their finding broke.
+- `UC_code_broken_userlock` checks `PhotoFileOnDisk`, the property finding 4 of the review is about.
+- The other `UC_code*` configs check all four properties, plus `NoTruncatedFile` and `ForeignKept`.
+- `UC_old` and the `UC_fixed*` configs check the four.
+
+Findings:
 
 - #5 (fixed): the same bytes completed twice at once made two Photos, or a failing completion `os.remove`d the file the other one committed. UC_hash_pg is the same race seen from the hash: one completion hashes and imports the file while the other's `copyfile` has truncated it, so the Photo's hash is of a partial file.
 - #10 (fixed): a web process killed after the copy and before the import left the file on disk with no Photo; the re-upload was answered "duplicated" with `photo_id` None and the photo was never imported. The file is now imported in place.
+- Two users in one upload folder, with a per-user lock (`UC_code_broken_userlock`):
+  1. A links `<name>`.
+  2. B imports the same bytes in place.
+  3. A's import fails, and A's `discard_unheld` cannot see B's uncommitted Photo, so it removes the file.
+  4. B commits a Photo with no file.
+
+  The lock is therefore the folder's.
+- A fallback that copies into the reserved name under the lock (`UC_code_broken_stream`) shows a truncated file to scans, and a kill leaves it there. The code renames the finished copy in instead.
 
 ## UploadImportJob
 

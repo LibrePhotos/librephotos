@@ -1,15 +1,27 @@
 ---- MODULE UploadComplete ----
-\* Two completions of the same bytes by one user under two upload ids
-\* (a client that re-uploads after a timeout, or two devices), through
-\* api/views/upload.py UploadPhotosChunkedComplete.on_completion.
+\* Two completions of the same bytes under two upload ids, through
+\* api/views/upload.py UploadPhotosChunkedComplete.on_completion: one user
+\* re-uploading after a timeout or from two devices, or (SharedRoot) two
+\* users whose uploads land in one folder (the same scan directory and no
+\* upload folder of their own).
 EXTENDS Naturals, Sequences, FiniteSets
 
 CONSTANTS C, SQLite, MayFail, MayCrash, MaxReuploads, LockFix, StrayFix,
-          LinkPublish
+          LinkPublish, SharedRoot, LockByFolder, ForeignP, Publish
 
-Paths == {"P", "Q"}
+Paths == {"P", "Q", "R"}
+Names == <<"P", "Q", "R">>
 Terminal == {"done", "gaveup"}
 NoLock == "nolock"
+Keys == {"folder", "u1", "u2"}
+
+Second == CHOOSE x \in C : TRUE
+Owner(c) == IF SharedRoot /\ c = Second THEN "u2" ELSE "u1"
+
+\* the lock a completion takes: the upload folder's (upload_copies.hold_uploads,
+\* the code), or the user's (LockByFolder FALSE). SQLite's IMMEDIATE write lock
+\* is one for the whole database, whatever the code asks for.
+Key(c) == IF SQLite \/ LockByFolder THEN "folder" ELSE Owner(c)
 
 VARIABLES pc, path, copiedHere, found, hashOk, noPhoto, disk, copying,
           photos, answer, reuploads, usedFail, usedCrash, lock
@@ -17,6 +29,7 @@ VARIABLES pc, path, copiedHere, found, hashOk, noPhoto, disk, copying,
 vars == <<pc, path, copiedHere, found, hashOk, noPhoto, disk, copying,
           photos, answer, reuploads, usedFail, usedCrash, lock>>
 
+\* ForeignP: P holds a file with other bytes before the uploads start
 Init ==
   /\ pc = [c \in C |-> "checkPhoto"]
   /\ path = [c \in C |-> "P"]
@@ -24,42 +37,50 @@ Init ==
   /\ found = [c \in C |-> FALSE]
   /\ hashOk = [c \in C |-> FALSE]
   /\ noPhoto = [c \in C |-> FALSE]
-  /\ disk = [p \in Paths |-> "none"]
+  /\ disk = [p \in Paths |-> IF ForeignP /\ p = "P" THEN "foreign" ELSE "none"]
   /\ copying = {}
   /\ photos = <<>>
   /\ answer = [c \in C |-> "none"]
   /\ reuploads = [c \in C |-> 0]
   /\ usedFail = FALSE
   /\ usedCrash = FALSE
-  /\ lock = NoLock
+  /\ lock = [k \in Keys |-> NoLock]
 
-HasGoodPhoto == \E i \in 1..Len(photos) : photos[i].hashOk
+HasGoodPhoto(c) ==
+  \E i \in 1..Len(photos) : photos[i].hashOk /\ photos[i].owner = Owner(c)
+\* any owner's committed Photo at p (upload_copies.discard_unheld)
 PhotoAt(p) == \E i \in 1..Len(photos) : photos[i].path = p
+\* the owner's committed Photo at p (file_handlers._photo_of_path)
+PhotoOfAt(c, p) ==
+  \E i \in 1..Len(photos) : photos[i].path = p /\ photos[i].owner = Owner(c)
 
-Release == lock' = NoLock
+Release(c) == lock' = [k \in Keys |-> IF lock[k] = c THEN NoLock ELSE lock[k]]
+
+ImportStep == IF SQLite THEN "imp" ELSE "impRead"
 
 \* target_path: Photo.objects.owned_by(user).holding_content(image_hash)
-\* (LockFix: a per-user lock held from here to the commit; in the code,
-\* UploadPhotosChunkedComplete.publish_and_import takes it with
-\* upload_copies.hold_uploads, select_for_update of the User row on PostgreSQL
-\* and the IMMEDIATE write lock on SQLite, then asks existing_photo)
+\* (LockFix: a lock held from here to the commit; in the code,
+\* UploadPhotosChunkedComplete.publish_and_import takes hold_uploads(folder),
+\* a PostgreSQL session advisory lock keyed by the folder, before its
+\* transaction, then asks existing_photo)
 CheckPhoto(c) ==
   /\ pc[c] = "checkPhoto"
-  /\ LockFix => lock = NoLock
-  /\ IF HasGoodPhoto
+  /\ LockFix => lock[Key(c)] = NoLock
+  /\ IF HasGoodPhoto(c)
        THEN /\ answer' = [answer EXCEPT ![c] = "dup"]
             /\ pc' = [pc EXCEPT ![c] = "done"]
             /\ UNCHANGED lock
        ELSE /\ pc' = [pc EXCEPT ![c] = "checkPath"]
             /\ UNCHANGED answer
-            /\ lock' = IF LockFix THEN c ELSE lock
+            /\ lock' = IF LockFix THEN [lock EXCEPT ![Key(c)] = c] ELSE lock
   /\ UNCHANGED <<path, copiedHere, found, hashOk, noPhoto, disk, copying,
                  photos, reuploads, usedFail, usedCrash>>
 
 \* Before the fix (LinkPublish FALSE), target_path:
 \* os.path.exists(photo_path), then calculate_hash(user, photo_path):
 \* answer_duplicate when the file there hashes the same; the
-\* "<name>_<hash><ext>" path (Q) when it does not (a copy still being written).
+\* "<name>_<hash><ext>" path (Q) when it does not (other bytes, or a copy
+\* still being written).
 CheckPathCopy(c) ==
   /\ CASE disk["P"] = "none" ->
             /\ path' = [path EXCEPT ![c] = "P"]
@@ -69,12 +90,12 @@ CheckPathCopy(c) ==
             \* fix: a file there that no Photo holds is imported, not "duplicated"
             /\ path' = [path EXCEPT ![c] = "P"]
             /\ copiedHere' = [copiedHere EXCEPT ![c] = FALSE]
-            /\ pc' = [pc EXCEPT ![c] = IF SQLite THEN "imp" ELSE "impRead"]
+            /\ pc' = [pc EXCEPT ![c] = ImportStep]
             /\ UNCHANGED <<answer, lock>>
        [] disk["P"] = "full" ->
             /\ answer' = [answer EXCEPT ![c] = "dup"]
             /\ pc' = [pc EXCEPT ![c] = "done"]
-            /\ Release
+            /\ Release(c)
             /\ UNCHANGED <<path, copiedHere>>
        [] OTHER ->
             /\ path' = [path EXCEPT ![c] = "Q"]
@@ -84,29 +105,52 @@ CheckPathCopy(c) ==
                  usedFail, usedCrash>>
 
 \* LinkPublish (the code since the fix): the staged file was copied to a hidden
-\* temporary file before the lock (api/photos/upload_copies.py stage_beside);
-\* publish links it to P, which fails on an existing name instead of replacing
-\* it, so P is never partial. A complete file at P that hashes the same is
-\* imported in place, whether or not a Photo holds it (create_new_image then
-\* hands back that Photo).
+\* temporary file before the lock (upload_copies.stage_beside). publish walks
+\* the names <name>, <name>_<hash>, <name>_<hash>_1, ... (P, Q, R): a free name
+\* takes the copy; a name holding the same bytes is imported in place
+\* (StrayFix; create_new_image hands back a Photo already there); a name
+\* holding anything else (other bytes, an empty reserved file) is passed by.
+Free(p) == disk[p] = "none"
+Usable(p) == disk[p] \in {"none", "full"}
+FirstUsable == Names[CHOOSE k \in 1..3 : Usable(Names[k]) /\
+                       \A j \in 1..(k - 1) : ~Usable(Names[j])]
+
+\* Publish: "link" os.link (the code); "rename" (the code where there are no
+\* hard links) reserves the name with open(path, "xb"), then os.replace from
+\* the temporary file; "stream" (the first fallback, a mutation) copies into
+\* the "xb" file, a truncated file at the name until the copy ends.
 CheckPathLink(c) ==
-  /\ path' = [path EXCEPT ![c] = "P"]
-  /\ CASE disk["P"] = "none" ->
-            /\ disk' = [disk EXCEPT !["P"] = "full"]
-            /\ copiedHere' = [copiedHere EXCEPT ![c] = TRUE]
-            /\ pc' = [pc EXCEPT ![c] = IF SQLite THEN "imp" ELSE "impRead"]
-            /\ UNCHANGED <<answer, lock>>
-       [] StrayFix ->
-            /\ copiedHere' = [copiedHere EXCEPT ![c] = FALSE]
-            /\ pc' = [pc EXCEPT ![c] = IF SQLite THEN "imp" ELSE "impRead"]
-            /\ UNCHANGED <<disk, answer, lock>>
-       [] OTHER ->
-            /\ answer' = [answer EXCEPT ![c] = "dup"]
-            /\ pc' = [pc EXCEPT ![c] = "done"]
-            /\ Release
-            /\ UNCHANGED <<disk, copiedHere>>
+  /\ \E k \in 1..3 : Usable(Names[k])
+  /\ LET t == FirstUsable IN
+     /\ path' = [path EXCEPT ![c] = t]
+     /\ CASE Free(t) ->
+               /\ disk' = [disk EXCEPT ![t] =
+                     CASE Publish = "link" -> "full"
+                       [] Publish = "rename" -> "empty"
+                       [] OTHER -> "partial"]
+               /\ copiedHere' = [copiedHere EXCEPT ![c] = TRUE]
+               /\ pc' = [pc EXCEPT ![c] =
+                     IF Publish = "link" THEN ImportStep ELSE "fill"]
+               /\ UNCHANGED <<answer, lock>>
+          [] StrayFix ->
+               /\ copiedHere' = [copiedHere EXCEPT ![c] = FALSE]
+               /\ pc' = [pc EXCEPT ![c] = ImportStep]
+               /\ UNCHANGED <<disk, answer, lock>>
+          [] OTHER ->
+               /\ answer' = [answer EXCEPT ![c] = "dup"]
+               /\ pc' = [pc EXCEPT ![c] = "done"]
+               /\ Release(c)
+               /\ UNCHANGED <<disk, copiedHere>>
   /\ UNCHANGED <<found, hashOk, noPhoto, copying, photos, reuploads,
                  usedFail, usedCrash>>
+
+\* the second step of "rename" (os.replace) or "stream" (the copy ends)
+Fill(c) ==
+  /\ pc[c] = "fill"
+  /\ disk' = [disk EXCEPT ![path[c]] = "full"]
+  /\ pc' = [pc EXCEPT ![c] = ImportStep]
+  /\ UNCHANGED <<path, copiedHere, found, hashOk, noPhoto, copying, photos,
+                 answer, reuploads, usedFail, usedCrash, lock>>
 
 CheckPath(c) ==
   /\ pc[c] = "checkPath"
@@ -136,7 +180,7 @@ CopyEnd(c) ==
                 IF disk[path[c]] = "none" THEN "none"
                 ELSE IF \E d \in copying' : path[d] = path[c] THEN "partial"
                 ELSE "full"]
-  /\ pc' = [pc EXCEPT ![c] = IF SQLite THEN "imp" ELSE "impRead"]
+  /\ pc' = [pc EXCEPT ![c] = ImportStep]
   /\ UNCHANGED <<path, copiedHere, found, hashOk, noPhoto, photos, answer,
                  reuploads, usedFail, usedCrash, lock>>
 
@@ -145,7 +189,7 @@ CopyEnd(c) ==
 ImpRead(c) ==
   /\ pc[c] = "impRead"
   /\ hashOk' = [hashOk EXCEPT ![c] = (disk[path[c]] = "full")]
-  /\ found' = [found EXCEPT ![c] = PhotoAt(path[c])]
+  /\ found' = [found EXCEPT ![c] = PhotoOfAt(c, path[c])]
   /\ noPhoto' = [noPhoto EXCEPT ![c] = (disk[path[c]] = "none")]
   /\ pc' = [pc EXCEPT ![c] = "impCommit"]
   /\ UNCHANGED <<path, copiedHere, disk, copying, photos, answer, reuploads,
@@ -153,41 +197,45 @@ ImpRead(c) ==
 
 AddPhoto(c, f, h, n) ==
   photos' = IF f \/ n THEN photos
-            ELSE Append(photos, [path |-> path[c], hashOk |-> h])
+            ELSE Append(photos, [path |-> path[c], hashOk |-> h,
+                                 owner |-> Owner(c)])
 
-\* transaction.atomic() commits Photo + attach_upload + enqueue_task
+\* transaction.atomic() commits Photo + attach_upload + enqueue_task; the
+\* lock goes with the commit
 ImpCommit(c) ==
   /\ pc[c] = "impCommit"
   /\ AddPhoto(c, found[c], hashOk[c], noPhoto[c])
   /\ pc' = [pc EXCEPT ![c] = "delete"]
-  /\ Release
+  /\ Release(c)
   /\ UNCHANGED <<path, copiedHere, found, hashOk, noPhoto, disk, copying,
                  answer, reuploads, usedFail, usedCrash>>
 
 \* SQLite: transaction_mode IMMEDIATE, the read and the commit are one step
 Imp(c) ==
   /\ pc[c] = "imp"
-  /\ AddPhoto(c, PhotoAt(path[c]), disk[path[c]] = "full", disk[path[c]] = "none")
+  /\ AddPhoto(c, PhotoOfAt(c, path[c]), disk[path[c]] = "full",
+              disk[path[c]] = "none")
   /\ pc' = [pc EXCEPT ![c] = "delete"]
-  /\ Release
+  /\ Release(c)
   /\ UNCHANGED <<path, copiedHere, found, hashOk, noPhoto, disk, copying,
                  answer, reuploads, usedFail, usedCrash>>
 
 \* import_photo raises (database error, attach_upload IntegrityError, ...):
 \* the transaction rolls back, copy_and_import removes "the copy it made"
-\* (LinkPublish: only a file it linked there and no Photo holds,
-\* upload_copies.discard_unheld, still under the lock),
+\* (LinkPublish: only a file it put there that no committed Photo of any
+\* owner holds, upload_copies.discard_unheld, still under the lock),
 \* ChunkedUploadCompleteView reopens the upload, the client sees an error.
 ImpFail(c) ==
   /\ MayFail /\ ~usedFail
   /\ pc[c] \in {"impCommit", "imp"}
   /\ usedFail' = TRUE
-  /\ disk' = IF /\ copiedHere[c] /\ disk[path[c]] # "none"
-                  /\ LinkPublish => ~PhotoAt(path[c])
+  /\ disk' = IF /\ copiedHere[c]
+                /\ disk[path[c]] # "none"
+                /\ LinkPublish => ~PhotoAt(path[c])
                THEN [disk EXCEPT ![path[c]] = "none"] ELSE disk
   /\ answer' = [answer EXCEPT ![c] = "error"]
   /\ pc' = [pc EXCEPT ![c] = "retry"]
-  /\ Release
+  /\ Release(c)
   /\ UNCHANGED <<path, copiedHere, found, hashOk, noPhoto, copying, photos,
                  reuploads, usedCrash>>
 
@@ -200,7 +248,8 @@ Delete(c) ==
                  photos, reuploads, usedFail, usedCrash, lock>>
 
 \* the web process is killed mid-request: no except block runs; the upload
-\* stays COMPLETE (every retry of it answers 400) and the copy stays on disk
+\* stays COMPLETE (every retry of it answers 400) and the copy stays on disk;
+\* the database ends the session, which frees its locks
 Crash(c) ==
   /\ MayCrash /\ ~usedCrash
   /\ pc[c] \notin Terminal \cup {"retry", "checkPhoto"}
@@ -208,7 +257,7 @@ Crash(c) ==
   /\ copying' = copying \ {c}
   /\ answer' = [answer EXCEPT ![c] = "error"]
   /\ pc' = [pc EXCEPT ![c] = "retry"]
-  /\ lock' = IF lock = c THEN NoLock ELSE lock
+  /\ Release(c)
   /\ UNCHANGED <<path, copiedHere, found, hashOk, noPhoto, disk, photos,
                  reuploads, usedFail>>
 
@@ -219,7 +268,7 @@ Retry(c) ==
   /\ IF reuploads[c] >= MaxReuploads
        THEN /\ pc' = [pc EXCEPT ![c] = "gaveup"]
             /\ UNCHANGED <<answer, reuploads>>
-       ELSE IF HasGoodPhoto
+       ELSE IF HasGoodPhoto(c)
          THEN /\ pc' = [pc EXCEPT ![c] = "done"]
               /\ answer' = [answer EXCEPT ![c] = "skip"]
               /\ UNCHANGED reuploads
@@ -230,7 +279,7 @@ Retry(c) ==
                  photos, usedFail, usedCrash, lock>>
 
 Next == \E c \in C :
-  \/ CheckPhoto(c) \/ CheckPath(c) \/ CopyCheck(c) \/ CopyStart(c)
+  \/ CheckPhoto(c) \/ CheckPath(c) \/ Fill(c) \/ CopyCheck(c) \/ CopyStart(c)
   \/ CopyEnd(c) \/ ImpRead(c) \/ ImpCommit(c) \/ Imp(c) \/ ImpFail(c)
   \/ Delete(c) \/ Crash(c) \/ Retry(c)
 
@@ -239,15 +288,18 @@ Spec == Init /\ [][Next]_vars
 Quiescent == \A c \in C : pc[c] \in Terminal
 
 TypeOK ==
-  /\ pc \in [C -> {"checkPhoto", "checkPath", "copyCheck", "copyStart",
-                   "copyEnd", "impRead", "impCommit", "imp", "delete",
-                   "retry", "done", "gaveup"}]
-  /\ disk \in [Paths -> {"none", "partial", "full"}]
+  /\ pc \in [C -> {"checkPhoto", "checkPath", "fill", "copyCheck",
+                   "copyStart", "copyEnd", "impRead", "impCommit", "imp",
+                   "delete", "retry", "done", "gaveup"}]
+  /\ disk \in [Paths -> {"none", "partial", "full", "foreign", "empty"}]
   /\ copying \subseteq C
   /\ answer \in [C -> {"none", "ok", "dup", "skip", "error"}]
+  /\ lock \in [Keys -> C \cup {NoLock}]
 
-\* "Photo duplicated. No new import performed.": one photo per content
-OnePhotoPerContent == Len(photos) <= 1
+\* "Photo duplicated. No new import performed.": one photo per owner
+OnePhotoPerContent ==
+  \A u \in {"u1", "u2"} :
+    Cardinality({i \in 1..Len(photos) : photos[i].owner = u}) <= 1
 
 \* every photo's file is on disk, complete, once the requests are over
 PhotoFileOnDisk == Quiescent =>
@@ -256,8 +308,16 @@ PhotoFileOnDisk == Quiescent =>
 \* every photo was hashed from the whole file
 PhotoHashRight == \A i \in 1..Len(photos) : photos[i].hashOk
 
-\* a client told 200 (imported, duplicated or skipped) has the photo
+\* a client told 200 (imported, duplicated or skipped) has its photo
 NoFalseSuccess == Quiescent =>
-  ((\E c \in C : answer[c] \in {"ok", "dup", "skip"}) =>
-     \E i \in 1..Len(photos) : photos[i].hashOk /\ disk[photos[i].path] = "full")
+  \A c \in C : answer[c] \in {"ok", "dup", "skip"} =>
+    \E i \in 1..Len(photos) :
+      photos[i].owner = Owner(c) /\ photos[i].hashOk /\
+      disk[photos[i].path] = "full"
+
+\* no name in the library ever holds a truncated copy a scan could read
+NoTruncatedFile == \A p \in Paths : disk[p] # "partial"
+
+\* a file with other bytes is never replaced
+ForeignKept == ForeignP => disk["P"] = "foreign"
 ====

@@ -4,12 +4,17 @@ import json
 import os
 import shutil
 import tempfile
+import threading
 from contextlib import contextmanager
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.db import DEFAULT_DB_ALIAS, connections
+from django.test import Client, TestCase
 
+from api.directory_watcher import file_handlers
 from api.models import Photo
+from api.photos import upload_copies
+from api.photos.upload_copies import folder_lock_key
 from api.tests.uploads.test_upload_into_album import COMPLETE_URL, UPLOAD_URL, bearer
 from api.tests.utils import ONE_PIXEL_PNG, create_test_user
 
@@ -18,7 +23,7 @@ OTHER = ONE_PIXEL_PNG + b"\x00other bytes"
 real_copyfile = shutil.copyfile
 
 
-class ConcurrentCompletionTest(TestCase):
+class CompletionTestBase(TestCase):
     def setUp(self):
         self.scan_dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.scan_dir.cleanup)
@@ -85,6 +90,8 @@ class ConcurrentCompletionTest(TestCase):
         with patch("shutil.copyfile", side_effect=copy):
             yield
 
+
+class ConcurrentCompletionTest(CompletionTestBase):
     def test_a_completion_that_sees_a_half_written_copy_makes_no_second_photo(self):
         first, second = self.stage(FIRST), self.stage(FIRST)
         answers = []
@@ -172,9 +179,12 @@ class ConcurrentCompletionTest(TestCase):
         self.assertEqual([], self.photos())
         self.assert_no_temporary_files()
 
-    def test_a_filesystem_without_hard_links_gets_a_copy(self):
-        with patch(
-            "api.photos.upload_copies.os.link", side_effect=PermissionError("EPERM")
+    def test_a_filesystem_without_hard_links_gets_the_copy_renamed_in(self):
+        replace = patch("api.photos.upload_copies.os.replace", wraps=os.replace)
+        with (
+            patch("api.photos.upload_copies.os.link", side_effect=PermissionError),
+            patch("shutil.copyfile", wraps=real_copyfile) as copies,
+            replace as renames,
         ):
             answer = self.complete(self.stage(FIRST))
 
@@ -182,9 +192,27 @@ class ConcurrentCompletionTest(TestCase):
         self.assertEqual(FIRST, self.bytes_at(self.library_path()))
         [photo] = self.photos()
         self.assertEqual(self.library_path(), photo.main_file.path)
+        self.assertEqual(1, copies.call_count)
+        [(source, target)] = [call.args for call in renames.call_args_list]
+        self.assertEqual(copies.call_args.args[1], source)
+        self.assertEqual(self.library_path(), target)
         self.assert_no_temporary_files()
 
-    def test_an_upload_whose_names_both_hold_other_files_is_refused(self):
+    def test_a_filesystem_without_hard_links_never_replaces_a_taken_name(self):
+        os.makedirs(self.upload_dir)
+        with open(self.library_path(), "wb") as handle:
+            handle.write(OTHER)
+
+        with patch("api.photos.upload_copies.os.link", side_effect=PermissionError):
+            answer = self.complete(self.stage(FIRST))
+
+        self.assertEqual(200, answer.status_code, answer.content)
+        self.assertEqual(OTHER, self.bytes_at(self.library_path()))
+        renamed = self.library_path(self.hashed_name(FIRST))
+        self.assertEqual(FIRST, self.bytes_at(renamed))
+        self.assert_no_temporary_files()
+
+    def test_an_upload_whose_names_hold_other_files_takes_a_numbered_name(self):
         os.makedirs(self.upload_dir)
         for name in ("one.png", self.hashed_name(FIRST)):
             with open(self.library_path(name), "wb") as handle:
@@ -192,6 +220,130 @@ class ConcurrentCompletionTest(TestCase):
 
         answer = self.complete(self.stage(FIRST))
 
-        self.assertEqual(409, answer.status_code, answer.content)
-        self.assertEqual([], self.photos())
+        self.assertEqual(200, answer.status_code, answer.content)
+        numbered = self.library_path(self.hashed_name(FIRST).replace(".png", "_1.png"))
+        self.assertEqual(FIRST, self.bytes_at(numbered))
+        [photo] = self.photos()
+        self.assertEqual(numbered, photo.main_file.path)
         self.assert_no_temporary_files()
+
+    def test_one_folder_is_one_lock_however_it_is_spelled(self):
+        os.makedirs(self.upload_dir)
+        spelled = os.path.join(self.upload_dir, "..", "web") + os.sep
+
+        self.assertEqual(folder_lock_key(self.upload_dir), folder_lock_key(spelled))
+        self.assertNotEqual(
+            folder_lock_key(self.upload_dir), folder_lock_key(self.scan_dir.name)
+        )
+
+
+class FakeFolderLock:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.settled = threading.Event()
+        self.resume = threading.Event()
+
+    @contextmanager
+    def hold(self, folder):
+        if not self.lock.acquire(blocking=False):
+            self.settled.set()
+            self.lock.acquire()
+            self.resume.wait()
+        try:
+            yield
+        finally:
+            self.lock.release()
+
+
+class CompletionInsideTheLockTest(CompletionTestBase):
+    def setUp(self):
+        super().setUp()
+        self.folder_lock = FakeFolderLock()
+        patch("api.views.upload.hold_uploads", self.folder_lock.hold).start()
+        self.copies = []
+        self.beside = None
+        real_publish = upload_copies.publish
+
+        def publish_then_let_the_other_in(*args):
+            copy = real_publish(*args)
+            self.copies.append((threading.current_thread().name, copy))
+            if self.beside is not None and in_main_thread():
+                staged, filename = self.beside
+                self.beside = None
+                self.start_beside(staged, filename)
+            return copy
+
+        patch("api.views.upload.publish", publish_then_let_the_other_in).start()
+
+    def start_beside(self, staged, filename):
+        shared = connections[DEFAULT_DB_ALIAS]
+        shared.inc_thread_sharing()
+        self.addCleanup(shared.dec_thread_sharing)
+        upload_id, payload = staged
+        form = {
+            "upload_id": upload_id,
+            "md5": hashlib.md5(payload).hexdigest(),
+            "filename": filename,
+        }
+
+        def run():
+            connections[DEFAULT_DB_ALIAS] = shared
+            try:
+                client = Client(raise_request_exception=False)
+                self.beside_answers.append(
+                    client.post(COMPLETE_URL, form, **bearer(self.user))
+                )
+            finally:
+                self.folder_lock.settled.set()
+
+        self.beside_answers = []
+        self.beside_thread = threading.Thread(target=run, name="beside")
+        self.beside_thread.start()
+        self.folder_lock.settled.wait()
+
+    def complete_with_one_beside(self, first, beside, filename):
+        self.beside = (beside, filename)
+        answer = self.complete(first)
+        self.folder_lock.resume.set()
+        self.beside_thread.join()
+        [beside_answer] = self.beside_answers
+        return answer, beside_answer
+
+    def test_a_completion_under_the_lock_keeps_the_other_out_until_it_commits(self):
+        first, second = self.stage(FIRST), self.stage(FIRST)
+
+        answer, beside = self.complete_with_one_beside(first, second, "two.png")
+
+        self.assertEqual(200, answer.status_code, answer.content)
+        self.assertEqual(200, beside.status_code, beside.content)
+        [photo] = self.photos()
+        self.assertEqual(self.library_path(), photo.main_file.path)
+        self.assertEqual(str(photo.pk), json.loads(beside.content)["photo_id"])
+        self.assertFalse(os.path.exists(self.library_path("two.png")))
+        self.assert_no_temporary_files()
+
+    def test_a_failed_import_under_the_lock_removes_only_its_own_copy(self):
+        first, second = self.stage(FIRST), self.stage(FIRST)
+        real_create = file_handlers.create_new_image
+
+        def fail_in_the_first(user, path):
+            if in_main_thread():
+                raise RuntimeError("database is locked")
+            return real_create(user, path)
+
+        patch("api.views.upload.create_new_image", fail_in_the_first).start()
+
+        answer, beside = self.complete_with_one_beside(first, second, "one.png")
+
+        self.assertEqual(500, answer.status_code)
+        self.assertEqual(200, beside.status_code, beside.content)
+        [photo] = self.photos()
+        self.assertEqual(self.library_path(), photo.main_file.path)
+        self.assertEqual(FIRST, self.bytes_at(self.library_path()))
+        made = [(thread, copy.created) for thread, copy in self.copies]
+        self.assertEqual([("MainThread", True), ("beside", True)], made)
+        self.assert_no_temporary_files()
+
+
+def in_main_thread():
+    return threading.current_thread() is threading.main_thread()
