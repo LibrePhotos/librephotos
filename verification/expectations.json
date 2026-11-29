@@ -597,26 +597,12 @@
     {
       "spec": "metadata/RowLostUpdate.tla",
       "config": "metadata/RowLostUpdateCode_UserDateSurvives.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "UserDateSurvives"
-      },
-      "bug": {
-        "finding": 1,
-        "description": "The rescan's whole-row save reverts a user-set capture date"
-      }
+      "expect": "ok"
     },
     {
       "spec": "metadata/RowLostUpdate.tla",
       "config": "metadata/RowLostUpdateCode_UserLocationSurvives.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "UserLocationSurvives"
-      },
-      "bug": {
-        "finding": 1,
-        "description": "The rescan's whole-row save reverts a user-set location"
-      }
+      "expect": "ok"
     },
     {
       "spec": "metadata/RowLostUpdate.tla",
@@ -630,7 +616,25 @@
         "status": "invariant",
         "name": "RatingSurvives"
       },
-      "mutation": "Photo.save without the LIFECYCLE_FIELDS guard lets a rescan revert the rating"
+      "mutation": "The scan's whole-row save from its loaded row (up to 1.7.0) without the LIFECYCLE_FIELDS guard reverts the rating"
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateScanWholeRowDate.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UserDateSurvives"
+      },
+      "mutation": "The scan saves its loaded row whole (up to 1.7.0): a capture date the user set meanwhile is reverted"
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateScanWholeRowLocation.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UserLocationSurvives"
+      },
+      "mutation": "The scan applies the file's position to its loaded row and saves it whole (up to 1.7.0): a location the user set meanwhile is reverted"
     },
     {
       "spec": "metadata/SyncFeed.tla",

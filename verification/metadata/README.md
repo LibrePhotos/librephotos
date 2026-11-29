@@ -82,7 +82,7 @@ Promise: the user's last rating, capture date, location and caption stand once n
 | Action | Backend |
 |---|---|
 | `ScanLoad` | the Photo row the scan holds: `apps/backend/api/directory_watcher/file_handlers.py` `create_new_image` / `group_files_into_photo` |
-| `ScanSave` | `file_handlers._process_photo` -> `_read_metadata` -> `apps/backend/api/metadata/photo_reader.py` `extract_exif_data` -> `apps/backend/api/models/photo_metadata.py` `PhotoMetadata.apply_file_values`: `apps/backend/api/geocode/photo_location.py` `apply_file_position` on the loaded row (skipped when `location_source == "user"`), `_apply_file_rating`, `apps/backend/api/metadata/photo_datetime.py` `extract_date_time`, then `photo.save()` of the whole row |
+| `ScanSave` | `file_handlers._process_photo` -> `_read_metadata` -> `apps/backend/api/metadata/photo_reader.py` `extract_exif_data`. With `ScanFix` (the code): `apps/backend/api/geocode/photo_location.py` `save_file_position` reads the location columns again with `select_for_update()` inside `transaction.atomic()` and runs `apply_file_position` on them (skipped when `location_source == "user"`); `apps/backend/api/models/photo_metadata.py` `PhotoMetadata.apply_file_values` saves only the columns read from the file (`update_fields`); `apps/backend/api/metadata/photo_datetime.py` `extract_date_time` writes the date with `UPDATE ... WHERE timestamp = <the timestamp it used>`; `file_handlers._save_screenshot_flag` skips a user's category. Each write is atomic and none writes a column from the loaded row, so they are one step here. Without `ScanFix` (up to 1.7.0): `apply_file_position` on the loaded row, `_apply_file_rating`, `extract_date_time`, then `photo.save()` of the whole row |
 | `CapLoad` | `apps/backend/api/directory_watcher/processing_jobs.py` `generate_caption_job`: `PhotoCaption.objects.get_or_create(photo=photo)` |
 | `CapSave` | `apps/backend/api/classification/captioning.py` `caption_photo` -> `apps/backend/api/models/photo_caption.py` `PhotoCaption.store_generated_caption`: loaded `captions_json` + `im2txt`, `self.save()` |
 | `SetRating` | `apps/backend/api/metadata/edits.py` `set_rating`: one UPDATE |
@@ -92,21 +92,23 @@ Promise: the user's last rating, capture date, location and caption stand once n
 
 `rating` is in `Photo.LIFECYCLE_FIELDS`: `Photo.save()` without `update_fields` writes it only when the instance changed it (`apps/backend/api/models/photo.py` `_whole_row_fields`). The capture date and the location columns are not lifecycle fields.
 
-Constants: `Ratings`, `Captions`, `MaxEdits`; `LifecycleGuard` (FALSE is the mutation: no `LIFECYCLE_FIELDS` guard), `Fix` (the proposed fix: the scan writes only the columns it read and decides the position on the row as it is at the write, in one conditional UPDATE; each `captions_json` writer merges its key in one statement).
+Constants: `Ratings`, `Captions`, `MaxEdits`; `LifecycleGuard` (FALSE is the mutation: no `LIFECYCLE_FIELDS` guard), `ScanFix` (TRUE is the code since #1 was fixed: the scan writes only the columns it read and decides the position and the date on the row as it is at the write; FALSE is the whole-row save up to 1.7.0), `CaptionFix` (the proposed fix of #3: each `captions_json` writer merges its key in one statement; FALSE is the code).
 
 Every config uses `Ratings = {0, 3, 5}`, `Captions = {"a", "b"}` and `MaxEdits = 3`.
 
-| Config | Fix | LifecycleGuard | Checks | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|
-| RowLostUpdate | TRUE | TRUE | all five | fixed model | ok | |
-| RowLostUpdateCodeRating | FALSE | TRUE | RatingSurvives | current code | ok | |
-| RowLostUpdateNoGuard | FALSE | FALSE | RatingSurvives | mutation | RatingSurvives | |
-| RowLostUpdateCode_UserDateSurvives | FALSE | TRUE | UserDateSurvives | current code | UserDateSurvives | #1 |
-| RowLostUpdateCode_UserLocationSurvives | FALSE | TRUE | UserLocationSurvives | current code | UserLocationSurvives | #1 |
-| RowLostUpdateCode_UserCaptionSurvives | FALSE | TRUE | UserCaptionSurvives | current code | UserCaptionSurvives | #3 |
-| RowLostUpdateCode_GeneratedSurvives | FALSE | TRUE | GeneratedSurvives | current code | GeneratedSurvives | #3 |
+| Config | ScanFix | CaptionFix | LifecycleGuard | Checks | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|
+| RowLostUpdate | TRUE | TRUE | TRUE | all five | fixed model | ok | |
+| RowLostUpdateCodeRating | TRUE | FALSE | TRUE | RatingSurvives | current code | ok | |
+| RowLostUpdateNoGuard | FALSE | FALSE | FALSE | RatingSurvives | mutation | RatingSurvives | |
+| RowLostUpdateScanWholeRowDate | FALSE | FALSE | TRUE | UserDateSurvives | mutation (up to 1.7.0) | UserDateSurvives | |
+| RowLostUpdateScanWholeRowLocation | FALSE | FALSE | TRUE | UserLocationSurvives | mutation (up to 1.7.0) | UserLocationSurvives | |
+| RowLostUpdateCode_UserDateSurvives | TRUE | FALSE | TRUE | UserDateSurvives | current code | ok | #1 fixed |
+| RowLostUpdateCode_UserLocationSurvives | TRUE | FALSE | TRUE | UserLocationSurvives | current code | ok | #1 fixed |
+| RowLostUpdateCode_UserCaptionSurvives | TRUE | FALSE | TRUE | UserCaptionSurvives | current code | UserCaptionSurvives | #3 |
+| RowLostUpdateCode_GeneratedSurvives | TRUE | FALSE | TRUE | GeneratedSurvives | current code | GeneratedSurvives | #3 |
 
-- #1: the scan's whole-row `photo.save()` writes back the stale `timestamp` and location columns it loaded, reverting a capture date or location the user set meanwhile. Also reproduced in Python by `repro_scan_lost_update.py`.
+- #1 (fixed): up to 1.7.0 the scan's whole-row `photo.save()` wrote back the stale `timestamp` and location columns it loaded, reverting a capture date or location the user set meanwhile. The regression test is `apps/backend/api/tests/scanning/test_scan_keeps_concurrent_user_edits.py`; the two `RowLostUpdateScanWholeRow*` mutations keep the old behaviour failing.
 - #3: `store_generated_caption` and `apply_user_caption` both save the whole `captions_json` they loaded, so a caption job wipes a user caption typed meanwhile, and a user caption save wipes a generated caption stored meanwhile (GeneratedSurvives, the same lost update the other way round). Also reproduced in Python by `repro_caption_lost_update.py`.
 
 ## SyncFeed

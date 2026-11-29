@@ -5,10 +5,17 @@
    Scan (file_handlers._process_photo -> _read_metadata ->
          photo_reader.extract_exif_data -> PhotoMetadata.apply_file_values):
      ScanLoad   the Photo row the scan holds (create_new_image / group_files_into_photo)
-     ScanSave   after thumbnails + ExifTool: apply_file_position(photo, ...) on the
-                in-memory row (skips when location_source == "user"),
-                _apply_file_rating (file rating unchanged since last read -> keep
-                in-memory rating), then photo.save() of the whole row.
+     ScanSave   after thumbnails + ExifTool, with ScanFix = TRUE (the code):
+                photo_location.save_file_position reads the location columns
+                again under select_for_update in transaction.atomic() and applies
+                the file's position to them (skipped when location_source ==
+                "user"); apply_file_values saves only the columns read from the
+                file (update_fields); extract_date_time writes the date with
+                UPDATE ... WHERE timestamp = <the timestamp it used>. Each write
+                is atomic and none writes a column from the loaded row, so the
+                model takes them as one step. ScanFix = FALSE (the mutation, the
+                code up to 1.7.0): apply_file_position on the loaded row,
+                _apply_file_rating, then photo.save() of the whole row.
    Caption job (processing_jobs.generate_caption_job -> captioning.caption_photo):
      CapLoad    PhotoCaption.objects.get_or_create(photo=photo)
      CapSave    after the sidecar call: store_generated_caption ->
@@ -23,12 +30,11 @@
    Photo.timestamp (the user's capture date, edits.set_capture_time) and the
    location columns are not lifecycle fields.
 
-   Fix = TRUE: the scan writes only the columns it read from the file and
-   decides the position on the row as it is at the write (one conditional
-   UPDATE), and each captions_json writer merges its key in one statement. *)
+   CaptionFix = TRUE: each captions_json writer merges its key in one
+   statement (the proposed fix of #3; FALSE is the code). *)
 EXTENDS Naturals
 
-CONSTANTS Fix, LifecycleGuard, Ratings, Captions, MaxEdits
+CONSTANTS ScanFix, CaptionFix, LifecycleGuard, Ratings, Captions, MaxEdits
 
 FileLat == 9
 
@@ -59,7 +65,7 @@ ScanLoad ==
 
 ScanSave ==
   /\ scanPc = "loaded"
-  /\ IF Fix
+  /\ IF ScanFix
        THEN \* UPDATE ... SET lat = file WHERE location_source <> 'user'; rating untouched
             /\ lat' = IF locsrc = "user" THEN lat ELSE FileLat
             /\ UNCHANGED <<rating, locsrc, stamp>>
@@ -85,7 +91,7 @@ CapLoad ==
 CapSave ==
   /\ capPc = "loaded"
   /\ im2txt' = "gen"
-  /\ ucap' = IF Fix THEN ucap ELSE capSnap.ucap
+  /\ ucap' = IF CaptionFix THEN ucap ELSE capSnap.ucap
   /\ capPc' = "done"
   /\ UNCHANGED <<stamp, lastStamp, rating, lat, locsrc, scanPc, scanSnap, capSnap, upc, uSnap, uArg,
                  lastRating, lastLat, lastCap, edits>>
@@ -119,7 +125,7 @@ CaptionLoad(c) ==
 CaptionSave ==
   /\ upc = "loaded"
   /\ ucap' = uArg
-  /\ im2txt' = IF Fix THEN im2txt ELSE uSnap.im2txt
+  /\ im2txt' = IF CaptionFix THEN im2txt ELSE uSnap.im2txt
   /\ lastCap' = uArg /\ upc' = "idle"
   /\ UNCHANGED <<stamp, lastStamp, rating, lat, locsrc, scanPc, scanSnap, capPc, capSnap, uSnap, uArg,
                  lastRating, lastLat, edits>>
