@@ -161,7 +161,7 @@ async function main() {
   const absolute = checks.map((check) => ({ ...check, spec: `${VERIFICATION_DIR}/${check.spec}`, config: `${VERIFICATION_DIR}/${check.config}` }));
   const problems = entryProblems(checks, verificationRoot);
   for (const config of unlistedConfigs(listConfigs(verificationRoot), checks)) problems.push(`${config}: no entry in ${EXPECTATIONS_FILE}`);
-  for (const glob of deadGlobs(readStatefulPaths(repoRoot), gitFiles(repoRoot))) problems.push(`verification/stateful-paths.json: "${glob}" matches no file`);
+  for (const glob of deadGlobs(readStatefulPaths(repoRoot), gitFiles(repoRoot), (path) => readFileSync(join(repoRoot, path), "utf8"))) problems.push(`verification/stateful-paths.json: "${glob}" matches no file`);
   for (const problem of problems) console.log(problem);
   const selected = absolute.filter((check) => !values.only || check.config.startsWith(`${VERIFICATION_DIR}/${values.only}`));
   const jobs = Number(values.jobs ?? Math.max(1, Math.min(4, availableParallelism())));

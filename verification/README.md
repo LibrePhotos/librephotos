@@ -38,7 +38,7 @@ violated property) and `trace` (the shortest path to it).
 | `<area>/` | one folder per area, holding only `.tla` specs and `.cfg` configurations, plus a `README.md` |
 | `<area>/README.md` | what each spec models, which file and function each action stands for, the bounds, and the commit it was last confirmed against |
 | `expectations.json` | the expected result of every configuration |
-| `stateful-paths.json` | the globs of stateful code: a change there needs a change here in the same PR |
+| `stateful-paths.json` | the globs of stateful code (`include`, `exclude`, and `gated` globs that count a file only when it writes or caches): a change there needs a change here in the same PR |
 | `COVERAGE.md` | the stateful areas of the repo and which of them have models yet |
 
 Areas: [`jobs`](jobs/README.md), [`uploads`](uploads/README.md), [`scanning`](scanning/README.md),

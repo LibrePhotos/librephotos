@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
@@ -484,8 +484,32 @@ describe("verification rule", () => {
 
   it("has no glob in verification/stateful-paths.json that matches no file", () => {
     const files = execFileSync("git", ["ls-files"], { cwd: repoRoot, encoding: "utf8" }).split("\n").filter(Boolean);
-    assert.deepEqual(deadGlobs(scope, files), []);
+    assert.deepEqual(deadGlobs(scope, files, (path) => readFileSync(join(repoRoot, path), "utf8")), []);
     assert.deepEqual(deadGlobs({ include: ["apps/backend/api/jobs/*.py", "apps/nothing/**"], exclude: ["**/nope.py"] }, files), ["apps/nothing/**", "**/nope.py"]);
+    const gated = { include: [], exclude: [], gated: [{ glob: "apps/backend/api/views/*.py", contains: "no-such-marker-anywhere" }] };
+    assert.deepEqual(deadGlobs(gated, files, (path) => readFileSync(join(repoRoot, path), "utf8")), ["apps/backend/api/views/*.py"]);
+  });
+
+  it("counts a gated file as stateful only when its text or its changed lines carry a marker", () => {
+    const view = "apps/backend/api/views/example.py";
+    const hook = "apps/frontend/src/api_client/example/useExample.ts";
+    const readOnly = change(view, { text: ["class V(APIView):", "    def get(self, request):", "        return Response()"].join("\n") });
+    assert.equal(verificationViolation([readOnly], scope), null);
+    const writing = change(view, { text: ["class V(APIView):", "    def post(self, request):", "        return Response()"].join("\n") });
+    assert.deepEqual(verificationViolation([writing], scope), { sources: [view] });
+    const droppedWrite = change(view, {
+      removed: ["        photo.save()"],
+      added: ["        pass"],
+      text: ["def get(request):", "    pass"].join("\n"),
+      oldText: ["def get(request):", "    photo.save()"].join("\n"),
+    });
+    assert.deepEqual(verificationViolation([droppedWrite], scope), { sources: [view] });
+    const query = change(hook, { text: 'export const useExample = () => useQuery({ queryKey: ["x"], queryFn });' });
+    assert.equal(verificationViolation([query], scope), null);
+    const mutation = change(hook, { text: "export const useSave = () => useMutation({ mutationFn, onSuccess: () => client.invalidateQueries() });" });
+    assert.deepEqual(verificationViolation([mutation], scope), { sources: [hook] });
+    const deleted = change(view, { status: "deleted", added: [], removed: ["    instance.delete()"], oldText: ["def destroy(self):", "    instance.delete()"].join("\n") });
+    assert.deepEqual(verificationViolation([deleted], scope), { sources: [view] });
   });
 });
 

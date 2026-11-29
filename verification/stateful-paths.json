@@ -1,6 +1,6 @@
 {
   "include": [
-    "apps/backend/api/{models,jobs,directory_watcher,metadata,faces,albums,photos,editing,stacks,accounts,thumbnails,error_reports,updates,runtime,classification,views}/**/*.py",
+    "apps/backend/api/{models,jobs,directory_watcher,metadata,faces,albums,photos,editing,stacks,accounts,thumbnails,error_reports,updates,runtime,classification}/**/*.py",
     "apps/backend/api/management/commands/**/*.py",
     "apps/backend/api/sharing/{copies,indirect}.py",
     "apps/backend/api/places/membership.py",
@@ -18,7 +18,6 @@
     "apps/backend/librephotos/{instance_lock,root_watch,standalone,tray,startup_page,secret_key,updater,move_to_installed,macos_app,login_item,web_server}.py",
     "apps/backend/librephotos/sqlite_backend/**/*.py",
     "apps/backend/librephotos/settings/{_sqlite,production,standalone,dev_windows}.py",
-    "apps/frontend/src/api_client/**/*.{ts,tsx}",
     "apps/frontend/src/components/upload/**/*.{ts,tsx}",
     "apps/frontend/src/components/editor/state/**/*.ts",
     "apps/frontend/src/components/editor/shell/{useEditorPersistence,useEditorLeaveGuard,useCopyPaste}.ts",
@@ -29,7 +28,7 @@
     "apps/frontend/src/hooks/{useServerDraft,useJobQueue,useWorkerStatus,useKeyedState,useBeforeUnloadWarning,useScreenWakeLock,useAuth}.ts",
     "apps/frontend/src/service/{newBuildReload.ts,errorReporting/**,notifications/ToastWithUndo.tsx}",
     "apps/frontend/src/util/storage.ts",
-    "packages/api-client/src/{transport/**,hooks/**,polling.ts}",
+    "packages/api-client/src/{transport/**,polling.ts}",
     "packages/local-db/src/**/*.ts",
     "apps/mobile/src/{sync,mutations,stores,db}/**/*.{ts,tsx}",
     "apps/mobile/src/lib/{tokenStorage,apiClient,preferencesStorage}.ts",
@@ -45,6 +44,20 @@
     "apps/desktop/src-tauri/src/{localdb,server,xmp,tiles,platform}/**/*.rs",
     "apps/desktop/src-tauri/src/{ops,diskcache,cache,pipeline,request,protocol,opened,folder_access,commands,lib}.rs",
     "apps/desktop/src-tauri/src/packaged/import.rs"
+  ],
+  "gated": [
+    {
+      "glob": "apps/backend/api/views/**/*.py",
+      "contains": "def (post|put|patch|delete|create|update|partial_update|destroy|perform_create|perform_update|perform_destroy)\\b|\\.save\\(|\\.delete\\(|\\.update\\(|\\.create\\(|\\.get_or_create\\(|\\.update_or_create\\(|bulk_(create|update)|transaction\\.|select_for_update|start_job|enqueue|cache\\.(set|delete|add|incr)"
+    },
+    {
+      "glob": "apps/frontend/src/api_client/**/*.{ts,tsx}",
+      "contains": "useMutation|setQueryData|setQueriesData|invalidateQueries|removeQueries|resetQueries|cancelQueries|refetchQueries|onMutate|localStorage|sessionStorage|document\\.cookie|setInterval|setTimeout|BroadcastChannel|^(export )?let |^const \\w+ = new (Map|Set|WeakMap)\\b"
+    },
+    {
+      "glob": "packages/api-client/src/hooks/**/*.{ts,tsx}",
+      "contains": "useMutation|setQueryData|setQueriesData|invalidateQueries|removeQueries|resetQueries|cancelQueries|refetchQueries|onMutate|localStorage|sessionStorage|document\\.cookie|setInterval|setTimeout|BroadcastChannel|^(export )?let |^const \\w+ = new (Map|Set|WeakMap)\\b"
+    }
   ],
   "exclude": [
     "**/tests/**",
@@ -65,7 +78,6 @@
     "apps/backend/api/updates/{signature,versions}.py",
     "apps/backend/api/runtime/{binaries,capacity,features,ports,planner_stats,http_timeouts}.py",
     "apps/backend/api/accounts/{public_url,permissions,mail}.py",
-    "apps/backend/api/views/{dataviz,days,gallery,health,memories,rewind,server_info,serving_diagnostics,timezone,places_map,legacy_date_albums,custom_api_view,exception_handler,geocode}.py",
     "apps/frontend/src/api_client/{parseErrors,urls,apiError}.ts",
     "apps/frontend/src/components/upload/{uploadAccept,md5}.ts",
     "apps/frontend/src/components/upload/**/*.module.css",
