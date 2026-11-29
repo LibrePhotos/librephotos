@@ -5,7 +5,7 @@
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">LibrePhotos Mobile | LibrePhotos</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://docs.librephotos.com/img/social/default.jpg"><meta data-rh="true" name="twitter:image" content="https://docs.librephotos.com/img/social/default.jpg"><meta data-rh="true" property="og:url" content="https://docs.librephotos.com/docs/user-guide/mobile/librephotos-mobile"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="LibrePhotos Mobile | LibrePhotos"><meta data-rh="true" name="description" content="Try the offline-first LibrePhotos mobile app (not released yet, run it from source): first login, offline browsing, camera-roll backup, sync status, memories, and the share target."><meta data-rh="true" property="og:description" content="Try the offline-first LibrePhotos mobile app (not released yet, run it from source): first login, offline browsing, camera-roll backup, sync status, memories, and the share target."><link data-rh="true" rel="icon" href="/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://docs.librephotos.com/docs/user-guide/mobile/librephotos-mobile"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/user-guide/mobile/librephotos-mobile" hreflang="en"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/user-guide/mobile/librephotos-mobile" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"User guide","item":"https://docs.librephotos.com/docs/user-guide/"},{"@type":"ListItem","position":2,"name":"Mobile apps","item":"https://docs.librephotos.com/docs/user-guide/mobile/"},{"@type":"ListItem","position":3,"name":"LibrePhotos Mobile","item":"https://docs.librephotos.com/docs/user-guide/mobile/librephotos-mobile"}]}</script><link rel="alternate" type="application/rss+xml" href="/blog/rss.xml" title="LibrePhotos RSS Feed">
 <link rel="alternate" type="application/atom+xml" href="/blog/atom.xml" title="LibrePhotos Atom Feed"><link rel="stylesheet" href="/assets/css/styles.748d7b35.css">
-<script src="/assets/js/runtime~main.39dfe330.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.cba9a455.js" defer="defer"></script>
 <script src="/assets/js/main.dfcaa571.js" defer="defer"></script>
 </head>
 <body>
@@ -61,6 +61,23 @@ protocol is optional.</li>
 <p>Your login is stored securely on the device. After the first sign-in the app
 begins downloading a copy of your library in the background (see
 <a href="#offline-mode" class="">Offline mode</a>).</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <strong>Log out</strong> removes that copy from the phone, together
+with edits made offline that were not sent yet, the backup queue and the cached
+thumbnails. It works offline too: the app then says that the server could not be
+told, and the sign-in stays valid on the server until it expires. If the app is
+closed in the middle of a logout, it finishes the logout the next time it starts,
+and tells the server then; if the server cannot be reached, the login screen says so.
+If something on the phone could not be removed, the login screen says so: either
+the app tries again when it starts, or, when the phone could not even record the
+logout, it asks you to sign in and log out again. If the app cannot open its data
+on the phone (for example when the storage is full), it shows a message with
+<strong>Retry</strong> instead of loading forever.
+Signing in to another account or another server starts from an empty copy, with
+backup off until you turn it on for that account. When the server ends your
+session (after 7 days, or when the refresh token was revoked), the copy stays for
+your next sign-in, and so do the edits you made offline that were not sent yet:
+they are sent once you sign in to the same account again. A server that is restarting or out of reach no longer signs
+you out.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="offline-mode">Offline mode<a href="#offline-mode" class="hash-link" aria-label="Direct link to Offline mode" title="Direct link to Offline mode" translate="no">​</a></h2>
 <p>After the first sync, the app keeps a <strong>local mirror</strong> of your library —
 photos, albums, people, and shared items — together with grid thumbnails. That
