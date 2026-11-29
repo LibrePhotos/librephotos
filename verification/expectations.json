@@ -741,31 +741,71 @@
     {
       "spec": "metadata/SyncFeed.tla",
       "config": "metadata/SyncFeedCodePg.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "NoMissedChange"
-      },
-      "bug": {
-        "finding": 2,
-        "description": "The delta-sync cursor skips changes stamped before commit (PostgreSQL)"
-      }
+      "expect": "ok"
     },
     {
       "spec": "metadata/SyncFeed.tla",
       "config": "metadata/SyncFeedCodeSqlite.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "NoMissedChange"
-      },
-      "bug": {
-        "finding": 2,
-        "description": "The delta-sync cursor skips changes: an autocommit .update() stamps before the lock (SQLite)"
-      }
+      "expect": "ok"
     },
     {
       "spec": "metadata/SyncFeed.tla",
       "config": "metadata/SyncFeedSqliteAllTxn.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "metadata/SyncFeed.tla",
+      "config": "metadata/SyncFeedStrictPg.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoMissedChange"
+      },
+      "mutation": "The strict keyset before 1.8.0 skips a change that commits after a later-stamped one was pulled (PostgreSQL)"
+    },
+    {
+      "spec": "metadata/SyncFeed.tla",
+      "config": "metadata/SyncFeedStrictSqlite.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoMissedChange"
+      },
+      "mutation": "The strict keyset before 1.8.0 skips a change whose autocommit .update() stamped before the lock (SQLite)"
+    },
+    {
+      "spec": "metadata/SyncFeed.tla",
+      "config": "metadata/SyncFeedStrictTombstonePg.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoMissedTombstone"
+      },
+      "mutation": "Tombstones after the cursor's last_modified skip a deletion that commits late (the feed before 1.8.0)"
+    },
+    {
+      "spec": "metadata/SyncFeed.tla",
+      "config": "metadata/SyncFeedShortOverlap.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoMissedChange"
+      },
+      "mutation": "An overlap shorter than the stamp-to-commit lag misses a late commit"
+    },
+    {
+      "spec": "metadata/SyncFeed.tla",
+      "config": "metadata/SyncFeedAnchorPerPage.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoMissedChange"
+      },
+      "mutation": "Taking the anchor on every page instead of once per pass misses a row that committed during the pass"
+    },
+    {
+      "spec": "metadata/SyncFeed.tla",
+      "config": "metadata/SyncFeedEarlyStamp.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoMissedChange"
+      },
+      "mutation": "A batch writer that stamps last_modified on its in-memory rows before the work and writes them later (Classify Media before 1.8.0) falls behind the overlap"
     },
     {
       "spec": "faces/AlbumMembers.tla",
@@ -1205,6 +1245,179 @@
         "name": "JwtGoneAfterLogout"
       },
       "mutation": "the logout posts after its 10 s wait without cancelling the refresh still in flight, whose late answer re-sets the jwt cookie after the logout cleared it"
+    },
+    {
+      "spec": "mobile-sync/DeltaHorizon.tla",
+      "config": "mobile-sync/DeltaHorizonCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/DeltaHorizon.tla",
+      "config": "mobile-sync/DeltaHorizonEvenPages.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/DeltaHorizon.tla",
+      "config": "mobile-sync/DeltaHorizonFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/DeltaHorizon.tla",
+      "config": "mobile-sync/DeltaHorizonItemRule.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "CaughtUp"
+      },
+      "mutation": "The 410 rule on the cursor item's last_modified (before 1.8.0) never lets the seed of an old library finish"
+    },
+    {
+      "spec": "mobile-sync/DeltaHorizon.tla",
+      "config": "mobile-sync/DeltaHorizonUnbounded.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AtMostOneReseedPerPass"
+      },
+      "mutation": "The item 410 rule with an unbounded client reseed loops (the code before 1.8.0)"
+    },
+    {
+      "spec": "mobile-sync/DeltaHorizon.tla",
+      "config": "mobile-sync/DeltaHorizonTorn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CursorWithPage"
+      },
+      "mutation": "Writing the cursor before the page's rows lets a kill skip the page"
+    },
+    {
+      "spec": "mobile-sync/MigrationBoot.tla",
+      "config": "mobile-sync/MigrationBootFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/MigrationBoot.tla",
+      "config": "mobile-sync/MigrationBootFixedBroken.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/MigrationBoot.tla",
+      "config": "mobile-sync/MigrationBootMetaDropped.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MetaKept"
+      },
+      "mutation": "wipeAndRebuild drops the account and logout marker with app_meta (before #3177)"
+    },
+    {
+      "spec": "mobile-sync/MigrationBoot.tla",
+      "config": "mobile-sync/MigrationBootRace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSpuriousWipe"
+      },
+      "bug": {
+        "finding": null,
+        "description": "mobile-sync #7: two runMigrations calls at boot wipe a healthy database"
+      }
+    },
+    {
+      "spec": "mobile-sync/MigrationBoot.tla",
+      "config": "mobile-sync/MigrationBootTornWipe.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OutboxKept"
+      },
+      "bug": {
+        "finding": null,
+        "description": "mobile-sync #7: a kill during wipeAndRebuild loses the outbox and upload queue"
+      }
+    },
+    {
+      "spec": "mobile-sync/OutboxReplay.tla",
+      "config": "mobile-sync/OutboxReplayDrop.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MirrorTruth"
+      },
+      "bug": {
+        "finding": null,
+        "description": "mobile-sync #5: a 4xx drop keeps the optimistic mirror value"
+      }
+    },
+    {
+      "spec": "mobile-sync/OutboxReplay.tla",
+      "config": "mobile-sync/OutboxReplayFifo.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "IntentKept"
+      },
+      "bug": {
+        "finding": null,
+        "description": "mobile-sync #3: an edit in its backoff window is sent after a later edit"
+      }
+    },
+    {
+      "spec": "mobile-sync/OutboxReplay.tla",
+      "config": "mobile-sync/OutboxReplayFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/OutboxReplay.tla",
+      "config": "mobile-sync/OutboxReplaySignOutDrops.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "IntentKept"
+      },
+      "mutation": "a 401 that ends the session drops the outbox row like any 4xx (before #3177)"
+    },
+    {
+      "spec": "mobile-sync/OutboxReplay.tla",
+      "config": "mobile-sync/OutboxReplayPark.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "IntentKept"
+      },
+      "bug": {
+        "finding": null,
+        "description": "mobile-sync #4: offline edits are parked for good after 8 network failures"
+      }
+    },
+    {
+      "spec": "mobile-sync/SyncDrain.tla",
+      "config": "mobile-sync/SyncDrainClobber.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoClobber"
+      },
+      "bug": {
+        "finding": null,
+        "description": "mobile-sync #2: the pull overwrites an edit made while the drain runs"
+      }
+    },
+    {
+      "spec": "mobile-sync/SyncDrain.tla",
+      "config": "mobile-sync/SyncDrainEnqueue.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStranded"
+      },
+      "mutation": "Enqueueing outbox_replay into the running drain still strands an edit"
+    },
+    {
+      "spec": "mobile-sync/SyncDrain.tla",
+      "config": "mobile-sync/SyncDrainFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/SyncDrain.tla",
+      "config": "mobile-sync/SyncDrainStranded.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStranded"
+      },
+      "bug": {
+        "finding": null,
+        "description": "mobile-sync #2: an edit made during a drain is never replayed by that drain"
+      }
     }
   ]
 }

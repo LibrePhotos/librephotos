@@ -6,7 +6,6 @@ from typing import Any
 from django.db import models
 from django.db.models import Count, QuerySet
 from django.db.models.signals import m2m_changed
-from django.utils import timezone
 
 from api.models.photo import Photo
 from api.models.scopes import SharedOwnedQuerySet
@@ -137,13 +136,9 @@ def refresh_album_thing_photo_counts(album_ids: Collection[int]) -> int:
     )
     counts = {row["albumthing_id"]: row["total"] for row in grouped}
     albums = list(AlbumThing.objects.filter(pk__in=album_ids).only("pk"))
-    # bulk_update skips auto_now; the mobile sync mirrors photo_count by
-    # last_modified, so it is bumped by hand.
-    now = timezone.now()
     for album in albums:
         album.photo_count = counts.get(album.pk, 0)
-        album.last_modified = now
-    AlbumThing.objects.bulk_update(albums, ["photo_count", "last_modified"])
+    AlbumThing.objects.bulk_update(albums, ["photo_count"])
     return len(albums)
 
 

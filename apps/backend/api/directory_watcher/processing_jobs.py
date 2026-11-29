@@ -13,7 +13,6 @@ from uuid import UUID
 import requests
 from django import db
 from django.db.models import F, Model, Q, QuerySet
-from django.utils import timezone
 
 from api.classification import captioning
 from api.classification.documents import classify_document
@@ -841,24 +840,15 @@ def classify_media(user: User, job_id: UUID) -> None:
 
         photo_ids = _begin_photo_scan(lrj, existing_photos)
 
-        # Two accumulators: is_document is only ever written for photos whose
-        # value actually changed (which implies they have OCR), so OCR-less
-        # photos' is_document column is never touched. A changed photo gets a
-        # fresh ``last_modified`` by hand: bulk_update skips ``auto_now``, and
-        # the mobile delta sync only re-sends a photo whose last_modified moved.
         pending_screenshot: list[Photo] = []
         pending_document: list[Photo] = []
 
         def flush() -> None:
             if pending_screenshot:
-                Photo.objects.bulk_update(
-                    pending_screenshot, ["is_screenshot", "last_modified"]
-                )
+                Photo.objects.bulk_update(pending_screenshot, ["is_screenshot"])
                 pending_screenshot.clear()
             if pending_document:
-                Photo.objects.bulk_update(
-                    pending_document, ["is_document", "last_modified"]
-                )
+                Photo.objects.bulk_update(pending_document, ["is_document"])
                 pending_document.clear()
 
         for idx, photo in enumerate(_listed(photo_ids, existing_photos, job_id)):
@@ -876,13 +866,11 @@ def classify_media(user: User, job_id: UUID) -> None:
                 new_screenshot = classify(photo)
                 if new_screenshot != photo.is_screenshot:
                     photo.is_screenshot = new_screenshot
-                    photo.last_modified = timezone.now()
                     pending_screenshot.append(photo)
 
                 new_document = detect_document(photo)
                 if new_document is not None and new_document != photo.is_document:
                     photo.is_document = new_document
-                    photo.last_modified = timezone.now()
                     pending_document.append(photo)
 
                 if len(pending_screenshot) + len(pending_document) >= BATCH_SIZE:

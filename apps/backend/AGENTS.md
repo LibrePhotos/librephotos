@@ -145,6 +145,8 @@ test makes `--parallel` runs crash with "cannot pickle 'traceback'"; rerun that 
   `update()`/`bulk_update()` or `save(update_fields=...)` naming one bumps `last_modified` by itself, other columns
   never do. A new feed column goes into that list, a related one into `RELATED_PHOTO_COLUMNS` with the writer that
   bumps the photo (`api/tests/infra/test_sync_feed_writes.py` fails otherwise).
+  Never set `last_modified` on a row you write later: the write stamps it, and a stamp older than the feed's
+  10-minute cursor overlap when it commits can be missed (`StampAtWriteTimeTest` there fails on `.last_modified =`).
 - Logging: `logger = logging.getLogger(__name__)`, lazy `%` arguments, never f-strings; carry the job id,
   user id or `image_hash`, never usernames, paths or captions above DEBUG. No `print()` (ruff G004 and
   T20): settings modules use `librephotos.logging_bootstrap.defer(level, message)`, management commands

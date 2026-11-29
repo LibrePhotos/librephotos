@@ -44,8 +44,7 @@ describe("orchestrator", () => {
     const p2 = syncAll(t.db, source);
     expect(p1).toBe(p2); // same promise — no second run started
     await Promise.all([p1, p2]);
-    // Photo feed fetched exactly the seed page + the empty tail once (one run).
-    expect(source.calls.photo).toBe(2);
+    expect(source.calls.photo).toBe(1);
   });
 
   it("reseeds when favorite_min_rating changes", async () => {
@@ -81,8 +80,7 @@ describe("orchestrator", () => {
     // Under the old sequential driver the reseed was merely *scheduled* and the
     // mirror stayed wrong until some later sync happened to fire — the same
     // "progress deferred indefinitely" failure the job queue exists to end.
-    // 2 fetches for the initial seed + 2 for the drift-driven re-seed.
-    expect(source.calls.photo).toBe(4);
+    expect(source.calls.photo).toBe(2);
     expect((await getSyncState(t.db, "photo"))?.status).toBe("done");
   });
 

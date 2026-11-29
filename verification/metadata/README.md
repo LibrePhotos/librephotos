@@ -120,24 +120,36 @@ Every config uses `Ratings = {0, 3, 5}`, `Captions = {"a", "b"}` and `MaxEdits =
 
 ## SyncFeed
 
-Promise: a committed change at or below the client's cursor was delivered. The mobile and desktop delta feed and the writers that move `Photo.last_modified`: a writer takes its timestamp in Python and its row becomes visible only when its transaction commits; the client pulls every committed row with `last_modified > cursor` and stores the last row's `last_modified` as its cursor.
+Promise: a committed change or tombstone the client has not received is still ahead of its cursor, so the next request or pass serves it (`NoMissedChange`, `NoMissedTombstone`), and a pass ends with every row and tombstone that was committed when it began (`PassDelivers`). The mobile delta feed and the writers that move `last_modified`: a writer takes its timestamp in Python and its row becomes visible only when its transaction commits.
+
+Last confirmed against the code at 002f132c5 plus the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`).
 
 | Action | Backend |
 |---|---|
 | `Begin` | SQLite only, a "txn" writer: BEGIN IMMEDIATE takes the write lock (e.g. `apps/backend/api/metadata/edits.py` `set_capture_times`, `apps/backend/api/editing/renditions.py` `_store`, `render_rendition`) |
-| `Stamp` | `timezone.now()` for `last_modified`: `auto_now` pre-save or the `.update()` kwarg in `edits._record`, `edits.set_rating`, `renditions._touch`, `apps/backend/api/sync_signals.py` `_bump_photo_ids`; `DeletionLog.deleted_at` (`apps/backend/api/models/deletion_log.py`, `auto_now_add`) for tombstones |
+| `Stage` | a writer in `BatchWriters` works over many rows before it writes: `classify_media` in `apps/backend/api/directory_watcher/processing_jobs.py`, `SetPhotosCategory.apply` with `auto` in `apps/backend/api/views/photos.py`; before 1.8.0 it stamped `last_modified` on the in-memory row here |
+| `Stamp` | `timezone.now()` for `last_modified`: `OwnedQuerySet.bulk_update` (`apps/backend/api/models/scopes.py`) right before the write for a batch writer, `auto_now` pre-save or the `.update()` kwarg in `edits._record`, `edits.set_rating`, `renditions._touch`, `apps/backend/api/sync_signals.py` `_bump_photo_ids`; `DeletionLog.deleted_at` (`apps/backend/api/models/deletion_log.py`, `auto_now_add`) for the writers in `Deleters` |
 | `Commit` | COMMIT: the autocommit statement or the end of `transaction.atomic()` |
-| `Pull` | `apps/backend/api/views/sync.py` `BaseSyncView.get` (`_apply_keyset`, `get_tombstones`): one READ COMMITTED read, `last_modified > cursor`; the client stores `next_cursor` (`apps/mobile/src/sync/remote/applier.ts`) |
+| `Tick` | time passes; never more than `Lag` past a stamp that has not committed |
+| `Pull` | `BaseSyncView.get`: `read_cursor`, `_apply_keyset`, `get_tombstones`, `_resume`; the client stores `resume_cursor` (`apps/mobile/src/sync/remote/applier.ts`) |
 
-Constants: `Writers`, `TxnWriters` (writers inside an IMMEDIATE transaction; the rest are autocommit `.update()`s whose stamp is taken before they wait for the lock), `Mode` (`"pg"` or `"sqlite"`), `MaxPulls`, `HorizonFix` (the proposed fix: serve only rows below the oldest in-flight stamp, a `pg_snapshot_xmin`-style horizon).
+Constants: `Writers` (numbers, the keyset tie-break), `TxnWriters` (writers inside an IMMEDIATE transaction; the rest are autocommit `.update()`s whose stamp is taken before they wait for the lock), `Deleters` (writers that log a tombstone), `BatchWriters` (writers whose work between `Stage` and `Stamp` has no time bound), `StampAtWrite` (the stamp of a batch writer is taken at the write, not in `Stage`), `Mode` (`"pg"` or `"sqlite"`), `Design` (`"strict"`: the feed before 1.8.0; `"overlap"`: the 1.8.0 cursor), `PageSize`, `Lag` (stamp to commit plus clock skew between pods, the bound `CURSOR_OVERLAP` assumes), `Skew` (how far behind the server clock a stamp may start), `Overlap` (`CURSOR_OVERLAP`), `AnchorPerPage`, `DistinctStamps`, `MaxPulls`, `MaxTime`.
 
-Every config uses `Writers = {w1, w2, w3}` and `MaxPulls = 4`, and checks `NoMissedChange`.
+Every config uses `Writers = {1, 2, 3}`, `Lag = 2`, `MaxPulls = 5`, `MaxTime = 5`, and checks `TypeOK`, `NoMissedChange`, `NoMissedTombstone` and `PassDelivers`.
 
-| Config | Mode | TxnWriters | HorizonFix | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|
-| SyncFeedCodePg | "pg" | {w2} | FALSE | current code | NoMissedChange | #2 |
-| SyncFeedCodeSqlite | "sqlite" | {w2} | FALSE | current code | NoMissedChange | #2 |
-| SyncFeed | "pg" | {w2} | TRUE | fixed model | ok | |
-| SyncFeedSqliteAllTxn | "sqlite" | {w1, w2, w3} | FALSE | fixed model (every writer in an IMMEDIATE transaction) | ok | |
+Every config has `StampAtWrite = TRUE` except SyncFeedEarlyStamp; `BatchWriters` is `{1}` in the overlap configs and `{}` in the strict ones.
 
-- #2: `last_modified` is stamped in Python before the commit and the keyset is a strict `>`, so a row that commits after a later-stamped row was pulled sits below the client's cursor and is never delivered; the same holds for tombstones.
+| Config | Mode | TxnWriters | Deleters | Design | PageSize | Skew | Overlap | Other | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|---|---|
+| SyncFeedCodePg | "pg" | {2} | {3} | overlap | 1 | 1 | 2 | | current code | ok |
+| SyncFeedCodeSqlite | "sqlite" | {2} | {3} | overlap | 1 | 1 | 2 | | current code | ok |
+| SyncFeed | "pg" | {2} | {3} | overlap | 2 | 0 | 2 | | current code, two-row pages | ok |
+| SyncFeedEarlyStamp | "pg" | {2} | {} | overlap | 1 | 1 | 2 | StampAtWrite FALSE | mutation: a batch writer stamps before its work (Classify Media before 1.8.0) | NoMissedChange |
+| SyncFeedSqliteAllTxn | "sqlite" | {1, 2, 3} | {3} | strict | 1 | 0 | 2 | DistinctStamps | the strict keyset when every writer is inside an IMMEDIATE transaction | ok |
+| SyncFeedStrictPg | "pg" | {2} | {} | strict | 1 | 1 | 2 | | mutation: the feed before 1.8.0 | NoMissedChange |
+| SyncFeedStrictSqlite | "sqlite" | {2} | {} | strict | 1 | 1 | 2 | | mutation: the feed before 1.8.0 | NoMissedChange |
+| SyncFeedStrictTombstonePg | "pg" | {2} | {3} | strict | 1 | 1 | 2 | | mutation: the tombstones before 1.8.0 | NoMissedTombstone |
+| SyncFeedShortOverlap | "pg" | {2} | {} | overlap | 1 | 1 | 1 | | mutation: an overlap shorter than the lag | NoMissedChange |
+| SyncFeedAnchorPerPage | "pg" | {2} | {} | overlap | 1 | 1 | 2 | AnchorPerPage | mutation: the anchor taken on every page | NoMissedChange |
+
+- Finding #2 (fixed in 1.8.0): `last_modified` is stamped in Python before the commit and the keyset was a strict `>`, so a row that committed after a later-stamped row was pulled sat below the client's cursor and was never delivered; the same held for tombstones. The 1.8.0 cursor starts every pass `CURSOR_OVERLAP` before the previous pass's anchor and serves the tombstones logged since then, so a late commit is served again as long as it commits within `CURSOR_OVERLAP` of its stamp. The client applies a row it already has as an upsert by id and a tombstone as a delete, so the overlap is idempotent. A writer must take its stamp when it writes: Classify Media and the reset of a category to auto stamped their in-memory rows and wrote them up to a whole library later, which no overlap covers (SyncFeedEarlyStamp); they now leave the stamp to `bulk_update`. What the model leaves out: a writer whose transaction stays open longer than `CURSOR_OVERLAP` (10 minutes; the SQLite busy timeout is 300 s), and the payload of a row.

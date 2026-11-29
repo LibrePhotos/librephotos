@@ -475,7 +475,6 @@ def _move_photos(
     updated for all photos at once.
     """
     _leave_album_places(photos)
-    now = timezone.now()
     for photo in photos:
         photo.exif_gps_lat, photo.exif_gps_lon = position
         photo.location_source = source
@@ -483,7 +482,6 @@ def _move_photos(
         photo.geolocation_json = dict(place) if place else {}
         photo.town = photo_town(photo.geolocation_json)
         photo.geocoded_lat, photo.geocoded_lon = position if place else (None, None)
-        photo.last_modified = now
     Photo.objects.bulk_update(photos, LOCATION_COLUMNS, batch_size=500)
     # Into the user's place at the new position (#1365), whatever the geocoder said
     refresh_photo_places(photos)
