@@ -87,8 +87,10 @@ vi.mock("../../../components/album/AlbumCollectionsModal", () => ({
 }));
 vi.mock("../../../components/album/ManageAlbumCollectionsModal", () => ({ ManageAlbumCollectionsModal: () => null }));
 vi.mock("../../../components/album/UserAlbumModals", () => ({
-  RenameUserAlbumModal: () => null,
+  BulkDeleteUserAlbumsModal: () => null,
   DeleteUserAlbumModal: () => null,
+  MergeUserAlbumsModal: () => null,
+  RenameUserAlbumModal: () => null,
 }));
 vi.mock("../../../components/sharing/ModalAlbumShare", () => ({ ModalAlbumShare: () => null }));
 vi.mock("../../../hooks/useAlbumListGridConfig", () => ({ useAlbumListGridConfig: () => ({}) }));

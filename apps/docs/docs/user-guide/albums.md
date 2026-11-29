@@ -228,6 +228,16 @@ Deleting an album is permanent and cannot be undone, but it only removes the alb
 
 ---
 
+## Merging and deleting albums in bulk
+
+<Since version="1.8.0" /> On **My albums**, every album card has a checkbox in its top-left corner. Tick two or more albums to show the selection bar, then choose **Merge into...**. Pick the album to keep: the photos and shared members of the selected albums move into it, and the selected albums are deleted in one operation. Photos already in the target album are not duplicated. You cannot merge into a locked album.
+
+To delete several albums, tick them and choose **Delete** in the selection bar. A confirmation dialog lists how many albums will be deleted. The photos and videos in them stay in your library.
+
+Only your own albums can be selected, merged or deleted in bulk.
+
+---
+
 ## Grouping albums into collections
 
 A collection is a label for albums, such as "Travel", "Family" or "2000s". An album can be in any number of collections, so a family trip from 2004 can be in "Travel", "Family" and "2000s" at once. Collections only group albums: an album stays an album, and deleting a collection never deletes its albums or photos.

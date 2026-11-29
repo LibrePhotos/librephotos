@@ -1,5 +1,5 @@
 import type { UserAlbumInfo } from "@librephotos/api-client";
-import { Group, Menu, Popover, Stack, Text, Title, Tooltip } from "@mantine/core";
+import { Box, Checkbox, Group, Menu, Popover, Stack, Text, Title, Tooltip } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
   IconEdit as Edit,
@@ -32,6 +32,8 @@ type UserAlbumCardProps = {
   onCollections?: (id: string, title: string) => void;
   onDelete?: (id: string, title: string) => void;
   onToggleLocked?: (id: string, locked: boolean) => void;
+  selected?: boolean;
+  onToggleSelected?: (id: string) => void;
 };
 
 function SharedWith({ album }: Readonly<{ album: UserAlbumInfo }>) {
@@ -89,12 +91,14 @@ export function UserAlbumCard({
   onCollections,
   onDelete,
   onToggleLocked,
+  selected = false,
+  onToggleSelected,
 }: UserAlbumCardProps) {
   const { t } = useTranslation();
   const hasActions = showActions && (onRename || onShare || onCollections || onDelete || onToggleLocked);
   const hasBadges = album.locked || album.public || album.shared_to.length > 0;
 
-  return (
+  const card = (
     <CollectionCard
       className={className}
       size={size}
@@ -177,5 +181,24 @@ export function UserAlbumCard({
         ) : null
       }
     />
+  );
+
+  return (
+    <Box pos="relative">
+      {onToggleSelected && (
+        <Checkbox
+          aria-label={t("useralbum.selectalbum", { title: album.title })}
+          checked={selected}
+          onChange={() => onToggleSelected(`${album.id}`)}
+          pos="absolute"
+          bottom={8}
+          right={8}
+          zIndex={2}
+          radius="xl"
+          size="md"
+        />
+      )}
+      {card}
+    </Box>
   );
 }

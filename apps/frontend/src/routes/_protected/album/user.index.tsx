@@ -1,8 +1,9 @@
 import type { UserAlbumInfo } from "@librephotos/api-client";
+import { Button, Group, Text } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconBookmark as Bookmark } from "@tabler/icons-react";
 import { createFileRoute } from "@tanstack/react-router";
-import React from "react";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchUserAlbumsQuery, useToggleUserAlbumLockedMutation } from "../../../api_client/albums/hooks";
 import { AlbumCollectionFilter } from "../../../components/album/AlbumCollectionFilter";
@@ -16,10 +17,16 @@ import { NewAlbumButton } from "../../../components/album/NewAlbumButton";
 import { useAlbumCollectionFilter } from "../../../components/album/useAlbumCollectionFilter";
 import { useAlbumSort } from "../../../components/album/useAlbumSort";
 import { UserAlbumCard } from "../../../components/album/UserAlbumCard";
-import { DeleteUserAlbumModal, RenameUserAlbumModal } from "../../../components/album/UserAlbumModals";
+import {
+  BulkDeleteUserAlbumsModal,
+  DeleteUserAlbumModal,
+  MergeUserAlbumsModal,
+  RenameUserAlbumModal,
+} from "../../../components/album/UserAlbumModals";
 import { useUserAlbumDialogs } from "../../../components/album/useUserAlbumDialogs";
 import { EmptyState } from "../../../components/common/EmptyState";
 import { ErrorState } from "../../../components/common/ErrorState";
+import { Panel } from "../../../components/common/surfaces/Panel";
 import { useListFailure } from "../../../components/common/useListFailure";
 import { PageHeader } from "../../../components/PageHeader";
 import { ModalAlbumShare } from "../../../components/sharing/ModalAlbumShare";
@@ -39,6 +46,9 @@ function AlbumUser() {
   const albumDialogs = useUserAlbumDialogs();
   const { album: dialogAlbum } = albumDialogs;
   const [isManageDialogOpen, manageDialog] = useDisclosure(false);
+  const [mergeOpen, mergeDialog] = useDisclosure(false);
+  const [bulkDeleteOpen, bulkDeleteDialog] = useDisclosure(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const { t } = useTranslation();
   const navigate = Route.useNavigate();
   const albumsQuery = useFetchUserAlbumsQuery();
@@ -55,6 +65,17 @@ function AlbumUser() {
     albumSort.sorted,
     Route.useSearch().collection
   );
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds(current => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const clearSelected = () => setSelectedIds(new Set());
+  const selectedList = [...selectedIds].filter(id => albums.some(album => `${album.id}` === id));
 
   const subtitle = () => {
     if (filter === undefined) return t("useralbum.numberof", { count: albums.length, number: albums.length });
@@ -87,6 +108,28 @@ function AlbumUser() {
           onChange={next => void navigate({ search: next === undefined ? {} : { collection: next } })}
         />
       )}
+      {selectedList.length > 0 && (
+        <Panel p="md" bg="var(--mantine-primary-color-light)">
+          <Group justify="space-between">
+            <Text size="sm" fw={500}>
+              {t("useralbum.selectedcount", { count: selectedList.length })}
+            </Text>
+            <Group>
+              {selectedList.length > 1 && (
+                <Button variant="light" size="sm" onClick={mergeDialog.open}>
+                  {t("useralbum.mergeinto")}
+                </Button>
+              )}
+              <Button variant="light" color="red" size="sm" onClick={bulkDeleteDialog.open}>
+                {t("delete")}
+              </Button>
+              <Button variant="light" size="sm" onClick={clearSelected}>
+                {t("useralbum.clearselection")}
+              </Button>
+            </Group>
+          </Group>
+        </Panel>
+      )}
       <AlbumCollectionsModal
         opened={albumDialogs.collections.opened}
         onClose={albumDialogs.collections.close}
@@ -116,6 +159,19 @@ function AlbumUser() {
         onClose={albumDialogs.remove.close}
         albumId={dialogAlbum.id}
         albumTitle={dialogAlbum.title}
+      />
+      <MergeUserAlbumsModal
+        opened={mergeOpen}
+        onClose={mergeDialog.close}
+        sourceIds={selectedList}
+        albums={albums}
+        onMerged={clearSelected}
+      />
+      <BulkDeleteUserAlbumsModal
+        opened={bulkDeleteOpen}
+        onClose={bulkDeleteDialog.close}
+        ids={selectedList}
+        onDeleted={clearSelected}
       />
       {listFailure ? (
         <ErrorState failure={listFailure} />
@@ -153,6 +209,8 @@ function AlbumUser() {
               onCollections={albumDialogs.collections.open}
               onDelete={albumDialogs.remove.open}
               onToggleLocked={(id, locked) => toggleUserAlbumLocked.mutate({ id, locked })}
+              selected={selectedIds.has(`${album.id}`)}
+              onToggleSelected={toggleSelected}
             />
           )}
         />
