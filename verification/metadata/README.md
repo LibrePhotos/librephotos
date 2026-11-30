@@ -14,36 +14,45 @@ Last confirmed against the code at d681256e1.
 
 ## EditorVersions
 
-Promise: a ready rendition on disk is the current version's picture, never an older one (and it is there); the version goes up by one on every store; the recipe the user stored last is the one kept, no background save writes an older one; and every pending rendition is queued or rendering once the requests are over.
+Promise: a ready rendition on disk is the current version's picture, never an older one (and it is there); the version goes up by one on every store; the recipe the user stored last is the one kept, no background save writes an older one; every pending rendition is queued or rendering once the requests are over; and with lost render tasks, a pending rendition ends in the end.
 
 | Action | Backend |
 |---|---|
-| `Save` | `PUT /api/photos/<id>/edit/` -> `apps/backend/api/editing/renditions.py` `save_edit`: `_render_preview` outside any lock, then `_store`, one transaction holding the `PhotoEdit` row (`select_for_update` on Postgres, BEGIN IMMEDIATE on SQLite): settings, version + 1, rendition "pending" |
-| `AfterStore` | `_store`'s `transaction.on_commit` callbacks: `_after_store` removes the rendition file, then `_queue_rendition` enqueues `render_rendition(photo_id, version)` |
-| `Crash` | the web process dies between the commit and its `on_commit` callbacks; nothing re-queues a pending rendition |
-| `RALoad`, `RAStore` | `renditions.py` `render_again` (from `follow_main_file`, a rescan found the main file changed): `PhotoEdit.objects.filter(...).first()` without a lock, render, then `save_edit` with that recipe |
+| `Save` | `PUT /api/photos/<id>/edit/` -> `apps/backend/api/editing/renditions.py` `save_edit`: `_render_preview` outside any lock, then `_store`, one transaction holding the `PhotoEdit` row (`select_for_update` on Postgres, BEGIN IMMEDIATE on SQLite): settings, version + 1, rendition "pending", and with `QueueInTxn` the render task `render_rendition(photo_id, version)` under the dedupe key `rendition:<photo id>:<version>` (`_queue_rendition`, `enqueue_task_at`), in the same transaction |
+| `AfterStore` | `_store`'s `transaction.on_commit(_after_store)`: removes the rendition file; with `CleanupGuard` under the `PhotoEdit` row lock and only while the row is not "ready" (the preview only while the row's version is still the save's, not modelled). Without `QueueInTxn` (up to 1.7.0) a second callback, `_queue_rendition`, then queued the render task |
+| `Crash` | the web process dies between the commit and its `on_commit` callbacks |
+| `RALoad`, `RAStore`, `RAAfter` | `renditions.py` `render_again` (from `follow_main_file`, a rescan found the main file changed) and `rotate_edit`: `PhotoEdit.objects.filter(...).first()` without a lock, render, then `_store`; with `RAFence` it passes the loaded version as `base_version` and `_store` stores nothing when the locked row has moved on, so the loop loads the newer recipe again (`STORE_TRIES`); `RAAfter` is its `_after_store` |
 | `TaskStart` | `render_rendition`: `_pending(photo_id, version).first()`, render that row's recipe |
 | `TaskFinish` | `render_rendition`: one transaction, `_pending(version).update(rendition="ready")` and, only if it matched, `files.move_into_place` |
+| `LoseTask` | with `CanLose`: the render task ends without ending the rendition (a task lost after its attempts, an unexpected error) |
+| `Sweep` | with `Sweeps`: `renditions.py` `fail_lost_renditions`, hourly (`start_job_cleanup_service`): a rendition pending for longer than `LOST_RENDITION_AFTER` (modelled as no request in flight) whose key has no open task is marked "failed" with an update conditional on its version; no run while a render task without a key (queued before 1.8.0) is open |
 
-A killed render task is delivered again (task lease), so it is not modelled.
+A killed render task is delivered again (task lease) until its attempts run out, which `LoseTask` stands for.
 
-Constants: `Tabs`, `Recipes`; switches `RenderAgain` (a rescan's `render_again` runs), `CanCrash` (the web process may die after the commit), `VersionCheck` (FALSE is the mutation: `render_rendition` marks ready without the version condition).
+Constants: `Tabs`, `Recipes`; switches `RenderAgain` (a rescan's `render_again` or a rotation runs), `CanCrash` (the web process may die after the commit), `VersionCheck` (FALSE: `render_rendition` marks ready without the version condition), `QueueInTxn` (the render task queued in the save's transaction; FALSE: in `on_commit`, up to 1.7.0), `RAFence` (`render_again` stores only on the version it loaded), `CleanupGuard` (the locked, ready-aware `_after_store`), `CanLose` (render tasks may be lost), `Sweeps` (`fail_lost_renditions` runs).
 
-Every config uses `Tabs = {t1, t2}` and `Recipes = {"crop", "exposure"}`.
+Every config uses `Tabs = {t1, t2}` and `Recipes = {"crop", "exposure"}`. The `EditorVersionsLostTask*` configs run `FairSpec` (weak fairness on the cleanup, `render_again`'s store, the render task and the sweep) and check `PendingEnds`; the others run `Spec`.
 
-| Config | RenderAgain | CanCrash | VersionCheck | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|
-| EditorVersions | FALSE | FALSE | TRUE | current code | ok | |
-| EditorVersionsNoVersionCheck | FALSE | FALSE | FALSE | mutation | NoStaleRendition | |
-| EditorVersionsCrash | FALSE | TRUE | TRUE | current code | NoStuckPending | #21 |
-| EditorVersionsRenderAgain | TRUE | FALSE | TRUE | current code | LatestUserRecipeKept | #16 |
-| EditorVersionsReadyHasFile | FALSE | FALSE | TRUE | current code | ReadyHasFile | unnumbered lead: late `_after_store` |
+| Config | RenderAgain | CanCrash | VersionCheck | QueueInTxn | RAFence | CleanupGuard | CanLose | Sweeps | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| EditorVersions | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | current code | ok | |
+| EditorVersionsCrash | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | current code | ok | #21 fixed |
+| EditorVersionsReadyHasFile | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | current code | ok | #25 fixed |
+| EditorVersionsRenderAgain | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | current code | ok | #16 fixed |
+| EditorVersionsLostTask | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code, lost tasks | ok | |
+| EditorVersionsNoVersionCheck | FALSE | FALSE | FALSE | TRUE | TRUE | TRUE | FALSE | TRUE | mutation | NoStaleRendition | |
+| EditorVersionsCrashQueueOnCommit | FALSE | TRUE | TRUE | FALSE | TRUE | TRUE | FALSE | TRUE | mutation (up to 1.7.0) | NoStuckPending | #21 |
+| EditorVersionsReadyHasFileOnCommitQueue | FALSE | FALSE | TRUE | FALSE | FALSE | FALSE | FALSE | FALSE | mutation (up to 1.7.0) | ReadyHasFile | #25 |
+| EditorVersionsReadyHasFileUnguarded | FALSE | FALSE | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | mutation | ReadyHasFile | |
+| EditorVersionsRenderAgainUnfenced | TRUE | FALSE | TRUE | TRUE | FALSE | TRUE | FALSE | TRUE | mutation (up to 1.7.0) | LatestUserRecipeKept | #16 |
+| EditorVersionsLostTaskNoSweep | FALSE | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | mutation | liveness (`PendingEnds`) | |
 
-EditorVersions checks `NoStaleRendition`, `VersionMonotonic`, `LatestUserRecipeKept` and `NoStuckPending`; the others check only the property they are named for.
+EditorVersions checks `NoStaleRendition`, `ReadyHasFile`, `VersionMonotonic`, `LatestUserRecipeKept` and `NoStuckPending`; EditorVersionsCrash `NoStuckPending` and `ReadyHasFile`; EditorVersionsRenderAgain `LatestUserRecipeKept` and `VersionMonotonic`; the others the property they are named for.
 
-- #16: `render_again` (and `rotate_edit`, not modelled) loads the recipe without a lock and stores it back, overwriting a save the user made meanwhile.
-- #21: a web process that dies after the commit and before the `on_commit` queue leaves the rendition `pending` forever.
-- Late `_after_store`: an older save's `_after_store` that runs after a newer version's rendition was marked ready removes that rendition's file, so the row says "ready" with no file. `NoStaleRendition` allows a missing file, which is why EditorVersions passes.
+- #16 (fixed): up to 1.7.0 `render_again` and `rotate_edit` loaded the recipe without a lock and stored it back, overwriting a save the user made meanwhile. They now store only on the version they loaded and load again otherwise; `_mark_unrenderable` (a file the edit cannot be rendered from) marks only that version failed. The regression tests are in `apps/backend/api/tests/editing/test_edit_races.py` and, with two PostgreSQL connections, `test_edit_races_postgres.py`.
+- #21 (fixed): up to 1.7.0 the render task was queued in `on_commit`, so a web process that died after the commit left the rendition pending forever. The task is now a row written in the save's transaction, and `fail_lost_renditions` ends a rendition whose task is gone.
+- #25 (fixed): up to 1.7.0 an older save's `_after_store` that ran after a newer version's rendition was marked ready removed that rendition's file, so the row said "ready" with no file. With the task queued in the transaction this happens even with one save (`EditorVersionsReadyHasFileUnguarded`), so `_after_store` now holds the row lock and keeps a ready rendition; on Postgres the lock waits for the render's ready update to commit, on SQLite both are IMMEDIATE transactions. The same check keeps a newer save's preview from a late reset's cleanup (tests only).
+- Not modelled: the preview file, a revert (`reset_edit`), the user's two tabs saving on top of each other (each save is the user's choice; a base version for the editor client is a separate change).
 
 ## RatingWriteBack
 

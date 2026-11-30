@@ -11,6 +11,7 @@ import io
 import os
 import shutil
 import tempfile
+from collections.abc import Mapping, Sequence
 from typing import Any
 from unittest import mock
 
@@ -20,7 +21,8 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from api.editing import renditions
-from api.models import Photo, User
+from api.jobs import store
+from api.models import Photo, QueuedTask, User
 from api.tests.utils import create_test_file, create_test_photo, create_test_user
 from api.thumbnails import render
 
@@ -103,11 +105,20 @@ class EditedPhotoTestCase(TestCase):
         overridden.enable()
         self.addCleanup(overridden.disable)
         self.queued: list[tuple[Any, ...]] = []
-        patcher = mock.patch.object(
-            renditions,
-            "enqueue_task",
-            side_effect=lambda func, *args: self.queued.append(args),
-        )
+        real_add = store.add
+
+        def record_renders(
+            func: store.TaskFunc | str,
+            args: Sequence[object] = (),
+            kwargs: Mapping[str, object] | None = None,
+            placement: store.Placement | None = None,
+        ) -> QueuedTask | None:
+            if func is renditions.render_rendition:
+                self.queued.append(tuple(args))
+                return None
+            return real_add(func, args, kwargs, placement)
+
+        patcher = mock.patch.object(store, "add", side_effect=record_renders)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.owner = create_test_user()
