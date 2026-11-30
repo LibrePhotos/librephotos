@@ -133,6 +133,10 @@ def request_upload_followups(user: User, delay: timedelta = DEBOUNCE) -> None:
     schedule_upload_followups(user, timezone.now() + delay)
 
 
+class FollowupLeaseLostError(Exception):
+    pass
+
+
 class FollowupLease:
     """The user's lease, held under a token by one run at a time.
 
@@ -181,6 +185,12 @@ class FollowupLease:
     def renew(self) -> bool:
         """Extend the lease; ``False`` once it expired or someone else took it."""
         return bool(self._held().update(lease_expires_at=timezone.now() + LEASE))
+
+    def beat(self) -> None:
+        if not self.renew():
+            raise FollowupLeaseLostError(
+                f"upload follow-ups of user {self.user.id} lost their lease"
+            )
 
     def release(self) -> bool:
         """Give the lease up unless a request came in; whether the run is done.
@@ -322,6 +332,11 @@ FOLLOWUP_STEPS: tuple[FollowupStep, ...] = (
 )
 
 
+_INDEX_STEPS = frozenset(
+    {embed_missing_photos.__name__, rebuild_similarity_index.__name__}
+)
+
+
 def _photos_added(user: User) -> tuple[bool, int]:
     added, requests = (
         UploadFollowupState.objects.owned_by(user)
@@ -335,10 +350,13 @@ def _run_pass(lease: FollowupLease) -> bool:
     """One pass over the steps; ``False`` when the lease was lost in between."""
     user = lease.user
     photos_added, requests_seen = _photos_added(user)
-    run = FollowupRun(user=user, photos_added=photos_added, heartbeat=lease.renew)
+    run = FollowupRun(user=user, photos_added=photos_added, heartbeat=lease.beat)
     for step in FOLLOWUP_STEPS:
         try:
             step(run)
+        except FollowupLeaseLostError:
+            logger.warning("upload follow-ups of user %s lost their lease", user.id)
+            return False
         except Exception:
             # One step failing (a sidecar down) must not cost the others.
             name = getattr(step, "__name__", repr(step))
@@ -347,7 +365,8 @@ def _run_pass(lease: FollowupLease) -> bool:
         if not lease.renew():
             logger.warning("upload follow-ups of user %s lost their lease", user.id)
             return False
-    lease.clear_photos_added(requests_seen)
+    if _INDEX_STEPS.isdisjoint(run.failed):
+        lease.clear_photos_added(requests_seen)
     return True
 
 

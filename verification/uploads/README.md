@@ -123,7 +123,7 @@ Promise: one sealed Import Uploads job finishes only once each upload was proces
 | Action | Backend |
 |---|---|
 | `Claim` | `apps/backend/api/jobs/store.py` `claim` (QUEUED -> RUNNING, attempts + 1) |
-| `Record` | `apps/backend/api/jobs/upload_import.py` `import_uploaded_photo` -> `run_upload_steps`, then `record_upload`: in one transaction `apps/backend/api/directory_watcher/utils.py` `first_count` (the photo's `CountedJobItem`, unique per job; with `RecordOnce`) and `update_job_result` (`progress_current + 1`) |
+| `Record` | `apps/backend/api/jobs/upload_import.py` `import_uploaded_photo` -> `run_upload_steps`, then `record_upload`: in one transaction `apps/backend/api/directory_watcher/utils.py` `first_count` (the upload's `CountedJobItem`, `item_key("upload", photo_id, path)`, unique per job; with `RecordOnce`) and `update_job_result` (`progress_current + 1`) |
 | `FinishCheck` | `utils.py` `finish_job_if_complete`: the conditional UPDATE `finished=True`; with `HookInTxn` its transaction also runs `_FINISH_HOOKS_IN_TRANSACTION` (`upload_import.on_import_finished` -> `apps/backend/api/jobs/upload_followups.py` `request_upload_followups`) |
 | `Hook` | before the fix: `utils.py` `_on_job_finished` -> `on_import_finished` after the commit |
 | `Ack` | `apps/backend/api/jobs/worker.py` `run_task` -> `store.succeed` deletes the task |
@@ -133,9 +133,9 @@ Promise: one sealed Import Uploads job finishes only once each upload was proces
 | `SweepHook` | before the fix: `_finish_lost`: `update_job_result(record_lost)`, `on_import_finished` after the commit |
 | `SweepCrash` | the worker running the sweep dies; its rerun finds the job finished and returns |
 
-Constants: `Ph` (uploads), `MaxAttempts`, `MaxCrashes`; the switches of the fix, all on in the code: `RecordOnce` (count each photo once), `HookInTxn` (request the follow-ups in the transaction that sets `finished`) and `SweepFinishes` (the sweep also finishes a sealed job that reached its target).
+Constants: `Ph` (uploads), `MaxAttempts`, `MaxCrashes`; the switches of the fix, all on in the code: `RecordOnce` (count each photo once), `HookInTxn` (request the follow-ups in the transaction that sets `finished`) and `SweepFinishes` (the sweep also finishes a sealed job that reached its target); `SharedPhoto` (the two uploads make one Photo: a RAW or a Live Photo video that `create_new_image` adopts into the image uploaded first, so both tasks carry one `photo_id` and two paths) and `KeyByUpload` (the count is keyed by the upload, photo id and path; FALSE is the mutation that keys it by the photo alone).
 
-Every config uses `Ph = {p1, p2}` and `MaxAttempts = 2`.
+Every config uses `Ph = {p1, p2}` and `MaxAttempts = 2`; unless the table says otherwise, `SharedPhoto = FALSE` and `KeyByUpload = TRUE`.
 
 | Config | MaxCrashes | RecordOnce | HookInTxn | SweepFinishes | Kind | Expected | Finding |
 |---|---|---|---|---|---|---|---|
@@ -146,10 +146,12 @@ Every config uses `Ph = {p1, p2}` and `MaxAttempts = 2`.
 | IJ_fixed_broken_norecordonce | 3 | FALSE | TRUE | TRUE | mutation (without RecordOnce, as before the fix) | NoEarlyFinish | |
 | IJ_fixed_broken_nohooktxn | 3 | TRUE | FALSE | TRUE | mutation (without HookInTxn, as before the fix) | FollowupsRequested | |
 | IJ_fixed_broken_nosweepfinish | 3 | TRUE | TRUE | FALSE | mutation (without SweepFinishes, as before the fix) | JobEnds | |
+| IJ_shared | 3 | TRUE | TRUE | TRUE | current code, two uploads of one Photo (SharedPhoto) | ok | |
+| IJ_shared_broken_perphoto | 3 | TRUE | TRUE | TRUE | mutation (SharedPhoto, KeyByUpload FALSE: the count keyed by the photo) | AllProcessedCounted | |
 
-IJ_early, IJ_hook and IJ_ends each check the one property their finding broke; the others check all three.
+IJ_early, IJ_hook and IJ_ends each check the one property their finding broke; the others check all three and `AllProcessedCounted` (once every upload was processed, the count has reached the target).
 
-- #12 (fixed): a task re-run after a kill counted its upload twice, so the job finished before the other upload was processed. Each photo is now counted once per job.
+- #12 (fixed): a task re-run after a kill counted its upload twice, so the job finished before the other upload was processed. Each upload is now counted once per job, keyed by its photo and its path: a RAW or a Live Photo video shares the photo of its image but is an upload of its own.
 - #14 (fixed): a kill after `finished=True` committed and before `on_import_finished` lost the follow-ups. The request now commits with `finished`, in the task and in the sweep.
 - #15 (fixed): a job whose count reached its target with a task lost stayed "processing" forever, because the sweep only finished jobs with `progress_current < progress_target`. The sweep now finishes a sealed job that reached its target.
 

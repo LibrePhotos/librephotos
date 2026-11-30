@@ -608,6 +608,20 @@
       "expect": "ok"
     },
     {
+      "spec": "uploads/UploadImportJob.tla",
+      "config": "uploads/IJ_shared.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadImportJob.tla",
+      "config": "uploads/IJ_shared_broken_perphoto.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AllProcessedCounted"
+      },
+      "mutation": "Counting each photo once instead of each upload leaves a RAW+JPEG or Live Photo pair one short of its target"
+    },
+    {
       "spec": "uploads/UploadComplete.tla",
       "config": "uploads/UC_code.cfg",
       "expect": "ok"

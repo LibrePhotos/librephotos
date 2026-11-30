@@ -301,7 +301,9 @@ class RunUploadFollowupsTest(TestCase):
         seen = []
 
         def embed(user, heartbeat):
-            seen.append(heartbeat())
+            before = _state(user).lease_expires_at
+            heartbeat()
+            seen.append(_state(user).lease_expires_at >= before)
 
         self.embed.side_effect = embed
 

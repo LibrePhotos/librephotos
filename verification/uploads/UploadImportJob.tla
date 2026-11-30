@@ -5,7 +5,17 @@
 \* workers hard-killed (memory limit, OOM, deploy) at any point.
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS Ph, MaxAttempts, MaxCrashes, RecordOnce, HookInTxn, SweepFinishes
+CONSTANTS Ph, MaxAttempts, MaxCrashes, RecordOnce, HookInTxn, SweepFinishes,
+          SharedPhoto, KeyByUpload
+
+\* SharedPhoto: the two uploads make one Photo (a RAW or a Live Photo video
+\* adopted by the image uploaded first, file_handlers._adopt_as_variant), so
+\* their tasks carry the same photo_id and different paths
+PhotoOf(p) == IF SharedPhoto THEN "shared" ELSE p
+
+\* KeyByUpload: item_key("upload", photo_id, path); FALSE is the mutation that
+\* keys the count by the photo alone
+CountKey(p) == IF KeyByUpload THEN p ELSE PhotoOf(p)
 
 VARIABLES ts, attempts, processed, recorded, current, finished, requested,
           sweepPc, crashes
@@ -35,16 +45,16 @@ Claim(p) ==
   /\ UNCHANGED <<processed, recorded, current, finished, requested, sweepPc, crashes>>
 
 \* run_upload_steps then record_upload -> update_job_result:
-\* progress_current + 1, committed (RecordOnce: first_count records the photo's
-\* CountedJobItem in the same transaction, so a second delivery counts nothing
-\* and goes on to the finish check)
+\* progress_current + 1, committed (RecordOnce: first_count records the upload's
+\* CountedJobItem, keyed by CountKey, in the same transaction, so a second
+\* delivery counts nothing and goes on to the finish check)
 Record(p) ==
   /\ ts[p] = "run"
   /\ processed' = [processed EXCEPT ![p] = TRUE]
-  /\ IF RecordOnce /\ p \in recorded
+  /\ IF RecordOnce /\ CountKey(p) \in recorded
        THEN UNCHANGED <<current, recorded>>
        ELSE /\ current' = current + 1
-            /\ recorded' = recorded \cup {p}
+            /\ recorded' = recorded \cup {CountKey(p)}
   /\ ts' = [ts EXCEPT ![p] = "rec"]
   /\ UNCHANGED <<attempts, finished, requested, sweepPc, crashes>>
 
@@ -151,4 +161,7 @@ FollowupsRequested == Quiescent => (finished => requested)
 
 \* never stuck "processing"
 JobEnds == Quiescent => finished
+
+\* once every upload was processed the count has reached the target
+AllProcessedCounted == (\A p \in Ph : processed[p]) => current >= Target
 ====

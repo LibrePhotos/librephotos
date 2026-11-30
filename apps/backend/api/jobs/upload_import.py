@@ -50,6 +50,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Any
 from uuid import UUID
 
@@ -89,6 +90,8 @@ IDLE_SEAL = timedelta(minutes=3)
 LOST_AFTER = timedelta(minutes=30)
 # How many failed photos ``result["failed_files"]`` keeps, the newest.
 FAILED_FILES_KEPT = 100
+FINISH_ATTEMPTS = 5
+FOLLOWUPS_NOT_REQUESTED = "The upload follow-ups could not be requested"
 
 SWEEP_FUNC = "api.jobs.upload_import.sweep_upload_imports"
 
@@ -156,8 +159,23 @@ def seal_upload_imports(jobs: LongRunningJobQuerySet) -> list[str]:
     for pk, job_id in candidates.values_list("pk", "job_id"):
         if candidates.filter(pk=pk).update(sealed=True):
             sealed.append(job_id)
-            finish_job_if_complete(job_id)
+            _attempt_finish(job_id, partial(finish_job_if_complete, job_id))
     return sealed
+
+
+def _record_lost(result: dict[str, Any], job: LongRunningJob) -> dict[str, Any]:
+    missing = max(job.progress_target - job.progress_current, 0)
+    if not missing:
+        return {}
+    result["lost"] = missing
+    failed = False
+    for _ in range(missing):
+        failed = record_item_error(
+            result,
+            f"{missing} uploads were not processed: their task was lost",
+            job.progress_target,
+        )
+    return {"failed": failed}
 
 
 def _finish_lost(job_id: str, user_id: int | None) -> None:
@@ -166,25 +184,37 @@ def _finish_lost(job_id: str, user_id: int | None) -> None:
     lost_now = _import_jobs().filter(
         job_id=job_id, finished=False, progress_current__lt=F("progress_target")
     )
-
-    def record_lost(result: dict[str, Any], job: LongRunningJob) -> dict[str, Any]:
-        missing = max(job.progress_target - job.progress_current, 0)
-        result["lost"] = missing
-        failed = False
-        for _ in range(missing):
-            failed = record_item_error(
-                result,
-                f"{missing} uploads were not processed: their task was lost",
-                job.progress_target,
-            )
-        return {"failed": failed} if missing else {}
-
     with transaction.atomic():
         if not lost_now.update(finished=True, finished_at=now):
             return
-        update_job_result(job_id, record_lost)
+        update_job_result(job_id, _record_lost)
         on_import_finished(job_id, user_id)
     logger.warning("job %s: finished as lost, some uploads were not processed", job_id)
+
+
+def _give_up_after_failures(
+    result: dict[str, Any], job: LongRunningJob
+) -> dict[str, Any]:
+    failures = result.get("finish_failures", 0) + 1
+    result["finish_failures"] = failures
+    if failures < FINISH_ATTEMPTS:
+        return {}
+    fields = _record_lost(result, job)
+    errors = result.setdefault("errors", [])
+    errors.append(FOLLOWUPS_NOT_REQUESTED)
+    result["errors"] = errors[-100:]
+    result.setdefault("error", FOLLOWUPS_NOT_REQUESTED)
+    if result.get("status") != "failed":
+        result["status"] = "partial_failure"
+    return {**fields, "finished": True, "finished_at": timezone.now()}
+
+
+def _attempt_finish(job_id: str, finish: Callable[[], object]) -> None:
+    try:
+        finish()
+    except Exception:
+        logger.exception("job %s: could not finish the upload import", job_id)
+        update_job_result(job_id, _give_up_after_failures, unfinished_only=True)
 
 
 def _lost_jobs(now: datetime) -> LongRunningJobQuerySet:
@@ -214,7 +244,7 @@ def sweep_upload_imports() -> None:
     now = timezone.now()
     seal_upload_imports(_import_jobs().filter(last_file_at__lt=now - IDLE_SEAL))
     for job_id in _counted_jobs().values_list("job_id", flat=True):
-        finish_job_if_complete(job_id)
+        _attempt_finish(job_id, partial(finish_job_if_complete, job_id))
     lost = list(_lost_jobs(now).values_list("job_id", "started_by_id"))
     # Tasks still waiting may be these jobs', queued behind a scan.
     if not lost or tasks_are_waiting():
@@ -224,7 +254,7 @@ def sweep_upload_imports() -> None:
     held = held_job_ids()
     for job_id, user_id in lost:
         if job_id not in held:
-            _finish_lost(job_id, user_id)
+            _attempt_finish(job_id, partial(_finish_lost, job_id, user_id))
 
 
 def on_import_finished(job_id: UUID | str, user_id: int | None) -> None:
@@ -367,7 +397,9 @@ def record_upload(job_id: str, outcome: UploadOutcome) -> None:
         return fields
 
     with transaction.atomic():
-        counted_now = first_count(job_id, item_key("upload", outcome.photo_id))
+        counted_now = first_count(
+            job_id, item_key("upload", outcome.photo_id, outcome.path)
+        )
         if counted_now and update_job_result(job_id, add) is None:
             return
     finish_job_if_complete(job_id)
