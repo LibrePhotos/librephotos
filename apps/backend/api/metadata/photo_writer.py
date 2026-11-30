@@ -19,17 +19,31 @@ from typing import TYPE_CHECKING
 from django.db import transaction
 from django.utils import timezone
 
+from api.metadata.file_claim import (
+    claim_file,
+    fence_file,
+    file_claim_ends,
+    file_write_key,
+    file_write_lease,
+    holds_file,
+    release_file,
+    renew_file,
+    retry_time,
+    write_holding_file,
+)
+from api.metadata.keyword_pending import (
+    count_keyword_write_failure,
+    keyword_write_pending,
+    mark_keywords_unwritten,
+    record_keyword_write,
+    unwritten_keywords_of,
+)
 from api.metadata.orientation import compose_orientation
 from api.metadata.rating_claim import (
-    claim_rating_write,
     count_rating_write_failure,
-    holds_rating_write,
     mark_rating_pending,
     mark_rating_unwritten,
-    rating_write_claim_ends,
     rating_write_pending,
-    release_rating_write,
-    renew_rating_write,
 )
 from api.metadata.reader import (
     MetadataReadError,
@@ -113,9 +127,20 @@ def write_photo_metadata_on_commit(
     if use_sidecar is None:
         return
 
+    def retry(at: datetime) -> None:
+        for column in modified_fields:
+            if column in FIELD_OF_PHOTO_COLUMN:
+                field = FIELD_OF_PHOTO_COLUMN[column]
+                _queue_field_retry(field, photo, use_sidecar)(at)
+
     def write() -> None:
         try:
-            write_photo_metadata(photo, modified_fields, use_sidecar)
+            write_holding_file(
+                photo,
+                use_sidecar,
+                lambda: write_photo_metadata(photo, modified_fields, use_sidecar),
+                retry,
+            )
         except MetadataWriteError as error:
             logger.warning(
                 "The edit of photo %s was not written to disk: %s",
@@ -513,14 +538,75 @@ def write_keywords(photo: Photo, use_sidecar: bool, names: Collection[str]) -> N
     """
     if not names or not keeps_edits(photo):
         return
-    wanted, unwanted = _split_by_tags(photo, names)
+    mark_keywords_unwritten(photo, names)
+    write_unwritten_keywords(photo, use_sidecar)
+
+
+KEYWORD_WRITE_TRIES = 3
+KEYWORD_WRITE_KEY_PREFIX = "keywords"
+
+
+def write_unwritten_keywords(photo: Photo, use_sidecar: bool) -> None:
+    if not keyword_write_pending(photo) or not keeps_edits(photo):
+        return
+    claim = uuid.uuid4()
+    if not claim_file(photo, claim, file_write_lease(photo, use_sidecar)):
+        _queue_keyword_retry(photo, file_claim_ends(photo))
+        return
+    try:
+        _write_keywords_until_stable(photo, use_sidecar, claim)
+    except Exception:
+        count_keyword_write_failure(photo)
+        raise
+    finally:
+        release_file(photo, claim)
+    if keyword_write_pending(photo):
+        _queue_keyword_retry(photo, retry_time())
+
+
+def _queue_keyword_retry(photo: Photo, at: datetime) -> None:
+    from api.jobs.queue import enqueue_task_at
+    from api.metadata.jobs import retry_keyword_writes
+
+    enqueue_task_at(
+        retry_keyword_writes,
+        [photo.id],
+        at=at,
+        dedupe_key=file_write_key(KEYWORD_WRITE_KEY_PREFIX, photo.id, at),
+    )
+
+
+def _write_keywords_until_stable(
+    photo: Photo, use_sidecar: bool, claim: uuid.UUID
+) -> None:
+    for _ in range(KEYWORD_WRITE_TRIES):
+        if not renew_file(photo, claim, file_write_lease(photo, use_sidecar)):
+            return
+        names, edits = unwritten_keywords_of(photo)
+        if not names:
+            return
+        _write_split(photo, use_sidecar, _split_by_tags(photo, names), claim)
+        if record_keyword_write(photo, edits, claim):
+            return
+        if not holds_file(photo, claim):
+            mark_keywords_unwritten(photo, names)
+            return
+
+
+def _write_split(
+    photo: Photo,
+    use_sidecar: bool,
+    split: tuple[list[str], list[str]],
+    claim: uuid.UUID,
+) -> None:
+    wanted, unwanted = split
     if unwanted:
         faces = set(_face_names_in_file(photo))
         unwanted = [name for name in unwanted if name not in faces]
     tags = _keyword_tags(photo, use_sidecar, wanted, unwanted)
     options = () if use_sidecar else (WriteOption.MWG,)
     if tags and _write_edit(photo, tags, use_sidecar, options=options):
-        _remember_file_keywords(photo)
+        _remember_file_keywords(photo, claim, [*split[0], *split[1]])
 
 
 def _split_by_tags(photo: Photo, names: Collection[str]) -> tuple[list[str], list[str]]:
@@ -631,15 +717,9 @@ def _keyword_tags(
     return {Tags.SUBJECT: merged} if merged else {}
 
 
-def _remember_file_keywords(photo: Photo) -> None:
-    """Store the keywords the file gives now as the photo's file keywords.
-
-    ``PhotoMetadata.keywords`` is what the file says, read as the scan reads
-    it (``with_sidecar_keywords_only``). A rescan only turns keywords into
-    tags that the file did not give before (``apply_file_values``), so a
-    removed keyword the file still gives (a ``HierarchicalSubject`` leaf)
-    does not come back as a tag.
-    """
+def _remember_file_keywords(
+    photo: Photo, claim: uuid.UUID, names: Collection[str]
+) -> None:
     from api.metadata.photo_reader import (
         EXIF_FIELDS,
         KEYWORD_SOURCES,
@@ -667,22 +747,28 @@ def _remember_file_keywords(photo: Photo) -> None:
             dict(zip(KEYWORD_SOURCES, origins_of(values))),
         )
     )
-    PhotoMetadata.objects.filter(photo=photo).update(
-        keywords=keywords or None, updated_at=timezone.now()
-    )
+    _record_written_keywords(photo, claim, names, keywords)
+
+
+def _record_written_keywords(
+    photo: Photo, claim: uuid.UUID, names: Collection[str], in_file: list[str]
+) -> None:
+    written = set(names)
+    with transaction.atomic():
+        if not fence_file(photo, claim):
+            return
+        metadata = PhotoMetadata.objects.select_for_update().filter(photo=photo).first()
+        if metadata is None:
+            return
+        kept = [name for name in metadata.keywords or [] if name not in written]
+        found = [name for name in in_file if name in written and name not in kept]
+        metadata.keywords = [*kept, *found] or None
+        metadata.save(update_fields=["keywords", "updated_at"])
 
 
 RATING_WRITE_TRIES = 3
-RATING_WRITE_KEY_PREFIX = "rating:"
+RATING_WRITE_KEY_PREFIX = "rating"
 WRITE_BACK_MODES = (User.SaveMetadata.SIDECAR_FILE, User.SaveMetadata.MEDIA_FILE)
-
-
-def rating_write_key(photo_id: uuid.UUID, until: datetime) -> str:
-    return f"{RATING_WRITE_KEY_PREFIX}{photo_id}:{until.isoformat()}"
-
-
-def rating_write_key_photo(key: str) -> str:
-    return key.removeprefix(RATING_WRITE_KEY_PREFIX).split(":", 1)[0]
 
 
 def write_pending_rating(photo: Photo, use_sidecar: bool) -> None:
@@ -692,7 +778,8 @@ def write_pending_rating(photo: Photo, use_sidecar: bool) -> None:
 
 def _write_rating(photo: Photo, use_sidecar: bool) -> None:
     claim = uuid.uuid4()
-    if not claim_rating_write(photo, claim, use_sidecar):
+    if not claim_file(photo, claim, file_write_lease(photo, use_sidecar)):
+        mark_rating_pending(photo)
         _write_rating_after_claim(photo)
         return
     try:
@@ -702,7 +789,7 @@ def _write_rating(photo: Photo, use_sidecar: bool) -> None:
         count_rating_write_failure(photo)
         raise
     finally:
-        release_rating_write(photo, claim)
+        release_file(photo, claim)
     if rating_write_pending(photo):
         from api.jobs.queue import enqueue_task
         from api.metadata.jobs import retry_rating_writes
@@ -714,12 +801,12 @@ def _write_rating_after_claim(photo: Photo) -> None:
     from api.jobs.queue import enqueue_task_at
     from api.metadata.jobs import retry_rating_writes
 
-    until = rating_write_claim_ends(photo) or timezone.now()
+    until = file_claim_ends(photo)
     enqueue_task_at(
         retry_rating_writes,
         [photo.id],
         at=until,
-        dedupe_key=rating_write_key(photo.id, until),
+        dedupe_key=file_write_key(RATING_WRITE_KEY_PREFIX, photo.id, until),
     )
 
 
@@ -727,7 +814,7 @@ def _write_rating_until_stable(
     photo: Photo, use_sidecar: bool, claim: uuid.UUID
 ) -> None:
     for _ in range(RATING_WRITE_TRIES):
-        if not renew_rating_write(photo, claim, use_sidecar):
+        if not renew_file(photo, claim, file_write_lease(photo, use_sidecar)):
             return
         photo.refresh_from_db(fields=["rating", "rating_edits"])
         written = write_photo_metadata(
@@ -735,7 +822,7 @@ def _write_rating_until_stable(
         )
         if _record_rating_write(photo, written, claim):
             return
-        if not holds_rating_write(photo, claim):
+        if not holds_file(photo, claim):
             mark_rating_unwritten(photo)
             return
 
@@ -745,7 +832,7 @@ def _record_rating_write(photo: Photo, written: bool, claim: uuid.UUID) -> bool:
         recorded = (
             type(photo)
             .objects.filter(
-                pk=photo.pk, rating_edits=photo.rating_edits, rating_writer=claim
+                pk=photo.pk, rating_edits=photo.rating_edits, file_writer=claim
             )
             .update(rating_edits_written=photo.rating_edits, rating_write_failures=0)
         )
@@ -758,16 +845,6 @@ def _record_rating_write(photo: Photo, written: bool, claim: uuid.UUID) -> bool:
 
 def _write_capture_time(photo: Photo, use_sidecar: bool) -> None:
     write_photo_metadata(photo, modified_fields=["timestamp"], use_sidecar=use_sidecar)
-
-
-#: The writer of each field ``api.metadata.jobs`` writes in the background.
-FIELD_WRITERS: dict[str, Callable[[Photo, bool], None]] = {
-    "rating": _write_rating,
-    "date_taken": _write_capture_time,
-    "caption": write_caption,
-    "location": write_location,
-    "rights": write_rights,
-}
 
 
 def rotate_photo(
@@ -858,7 +935,7 @@ def write_orientation_to_disk(photo: Photo) -> str | None:
     if use_sidecar is None:
         return None
     try:
-        write_rotation(photo, use_sidecar)
+        FIELD_WRITERS["rotation"](photo, use_sidecar)
     except MetadataWriteError as error:
         logger.warning(
             "The rotation of photo %s was not written to disk: %s",
@@ -1003,3 +1080,53 @@ def _adopt_written_orientation(photo: Photo, combined: int) -> None:
     if metadata is not None and metadata.orientation != combined:
         metadata.orientation = combined
         metadata.save(update_fields=["orientation"])
+
+
+def _write_face_regions(photo: Photo, use_sidecar: bool) -> None:
+    write_photo_metadata(photo, use_sidecar=use_sidecar, metadata_types=["face_tags"])
+
+
+def _queue_field_retry(
+    field: str, photo: Photo, use_sidecar: bool
+) -> Callable[[datetime], None]:
+    def retry(at: datetime) -> None:
+        from api.jobs.queue import enqueue_task_at
+        from api.metadata.jobs import write_photo_fields
+
+        enqueue_task_at(
+            write_photo_fields,
+            [photo.id],
+            field,
+            use_sidecar,
+            at=at,
+            dedupe_key=file_write_key(field, photo.id, at),
+        )
+
+    return retry
+
+
+def _holding_file(
+    field: str, write: Callable[[Photo, bool], object]
+) -> Callable[[Photo, bool], None]:
+    def write_held(photo: Photo, use_sidecar: bool) -> None:
+        write_holding_file(
+            photo,
+            use_sidecar,
+            lambda: write(photo, use_sidecar),
+            _queue_field_retry(field, photo, use_sidecar),
+        )
+
+    return write_held
+
+
+FIELD_WRITERS: dict[str, Callable[[Photo, bool], None]] = {
+    "rating": _write_rating,
+    "date_taken": _holding_file("date_taken", _write_capture_time),
+    "caption": _holding_file("caption", write_caption),
+    "location": _holding_file("location", write_location),
+    "rights": _holding_file("rights", write_rights),
+    "rotation": _holding_file("rotation", write_rotation),
+    "face_tags": _holding_file("face_tags", _write_face_regions),
+}
+
+FIELD_OF_PHOTO_COLUMN = {"timestamp": "date_taken", "rating": "rating"}

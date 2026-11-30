@@ -25,39 +25,46 @@
    ExifTool, every time taken from the database clock:
    JobClaim    a write_photo_ratings job (an edit, a restore that could not
                end the write, "Write metadata to files"), _write_rating:
-               claim_rating_write, UPDATE ... SET rating_writer = <token>,
-               rating_writer_until = Now() + the lease WHERE the photo is free
+               claim_file, UPDATE ... SET file_writer = <token>,
+               file_writer_until = Now() + the lease WHERE the photo is free
                or its claim ended, then mark_rating_pending: UPDATE ... SET
                rating_edits = rating_edits + 1 WHERE rating_edits =
                rating_edits_written, so a write that starts while none is
                pending counts as pending. A job that finds the photo claimed
-               queues retry_rating_writes for rating_writer_until
-               (enqueue_task_at, key rating:<photo id>). Fix =
-               "fenced_unmarked" (mutation): without the mark.
+               queues retry_rating_writes for file_writer_until
+               (enqueue_task_at, key rating:<photo id>:<claim end>) and marks
+               the rating pending the same way first: the holder may be a
+               keyword, caption or other writer of the same file, which the
+               photo's one file claim (Photo.file_writer, FileClaim) serializes.
+               Fix = "fenced_unmarked" (mutation): without the mark.
    JobRetry    retry_rating_writes (the delayed task, the re-queue after a
                release, the sweep): write_pending_rating writes nothing when
                the write is no longer pending, else claims like JobClaim; a
                claimed photo keeps the task waiting (it queues itself again
-               under the key rating:<photo id>:<claim end>, which never
-               collides with its own). Fix = "fenced_retry_collides": an
+               under the key rating:<photo id>:<time>, the claim's end but at
+               least a second from now, which never collides with its own;
+               FileClaim models the keys). Fix = "fenced_retry_collides": an
                earlier key without the claim end, so a running retry's
                re-queue collided with itself and was dropped.
-   JobRenew    renew_rating_write: UPDATE ... SET rating_writer_until = Now() +
-               rating_write_lease WHERE rating_writer = <token>, then a short
+   JobRenew    renew_file: UPDATE ... SET file_writer_until = Now() +
+               file_write_lease WHERE file_writer = <token>, then a short
                read of the rating and rating_edits. The lease is ExifTool's
                write timeout for the target (writer.write_timeout, after which
-               the ExifTool process is killed) plus RATING_WRITE_MARGIN, so a
+               the ExifTool process is killed) plus FILE_WRITE_MARGIN, so a
                live holder's claim cannot end while its write may still land.
                A holder that no longer has the claim stops.
    JobWrite    as above, no lock held.
    JobRecord   UPDATE ... SET rating_edits_written = <read> WHERE rating_edits
-               = <read> AND rating_writer = <token>, and file_rating when it
+               = <read> AND file_writer = <token>, and file_rating when it
                wrote. When an edit came meanwhile, renew, read and write again,
                at most Tries times (RATING_WRITE_TRIES). When the claim is
                gone (it ended and another job took it), its write may have
                landed after that job's: mark_rating_unwritten bumps
-               rating_edits, so the rating counts as not written.
-   JobRelease  release_rating_write: clear the claim WHERE rating_writer =
+               rating_edits, so the rating counts as not written. Fix =
+               "fenced_unfenced_record" (mutation): the record without the
+               token (WHERE rating_edits = <read> only) and no
+               mark_rating_unwritten.
+   JobRelease  release_file: clear the claim WHERE file_writer =
                <token>.
    JobCheck    when a write is still pending, queue retry_rating_writes.
    JobFail     an ExifTool error: the job releases its claim and ends; the
@@ -138,7 +145,8 @@ vars == <<db, file, fr, last, edited, jobs, rjobs, jpc, jval, jedits, jtries,
 
 RestoreId == 100
 NoFr == 99
-Fenced == Fix \in {"fenced", "fenced_split_restore", "fenced_unmarked", "fenced_stale_fr", "fenced_retry_collides"}
+Fenced == Fix \in {"fenced", "fenced_split_restore", "fenced_unmarked", "fenced_stale_fr", "fenced_retry_collides", "fenced_unfenced_record"}
+TokenFenced == Fix # "fenced_unfenced_record"
 Claimed == Fix = "claimed" \/ Fix = "unclaimed" \/ Fenced
 Marked == Fix \in {"pending", "counters", "counters_read_only", "claimed", "unclaimed"} \/ Fenced
 SplitRestore == Fix = "fenced_split_restore"
@@ -207,7 +215,10 @@ JobClaim(w) ==
                            ELSE /\ edits' = edits + 1 /\ pend' = TRUE
                       /\ UNCHANGED rjobs
                  ELSE /\ rjobs' = rjobs + 1
-                      /\ UNCHANGED <<claim, jpc, jtries, edits, pend>>
+                      /\ UNCHANGED <<claim, jpc, jtries>>
+                      /\ IF Fix = "fenced_unmarked" \/ pend
+                           THEN UNCHANGED <<edits, pend>>
+                           ELSE /\ edits' = edits + 1 /\ pend' = TRUE
        ELSE /\ UNCHANGED <<edits, pend, rjobs>>
             /\ IF claim = 0 \/ Fix = "unclaimed"
                  THEN /\ claim' = w /\ jpc' = [jpc EXCEPT ![w] = "loaded"]
@@ -252,12 +263,12 @@ JobRecordClaimed(w) ==
 
 JobRecordFenced(w) ==
   /\ Fenced /\ jpc[w] = "written"
-  /\ CASE claim = w /\ edits = jedits[w] ->
+  /\ CASE (claim = w \/ ~TokenFenced) /\ edits = jedits[w] ->
             /\ pend' = FALSE
             /\ fr' = IF KeepsEdits THEN jval[w] ELSE fr
             /\ jpc' = [jpc EXCEPT ![w] = "release"]
             /\ UNCHANGED <<edits, jtries>>
-       [] claim # w ->
+       [] claim # w /\ TokenFenced ->
             /\ edits' = edits + 1 /\ pend' = TRUE
             /\ jpc' = [jpc EXCEPT ![w] = "release"]
             /\ UNCHANGED <<fr, jtries>>

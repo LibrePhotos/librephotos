@@ -7,6 +7,7 @@ I/O (#2336): the values are read here, through the exif sidecar, and
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -17,6 +18,12 @@ from api.geocode.photo_location import (
     apply_file_position,
     save_file_position,
     usable_coordinates,
+)
+from api.metadata.file_claim import (
+    FILE_READ_LEASE,
+    claim_file,
+    release_file,
+    renew_file,
 )
 from api.metadata.projection import projection_type_of
 from api.metadata.reader import (
@@ -134,8 +141,31 @@ def extract_exif_data(photo: Photo, commit: bool = True) -> PhotoMetadata | None
     """
     if not photo.main_file:
         return None
-    if commit:
-        photo.refresh_from_db(fields=["rating_edits", "rating_edits_written"])
+    if not commit:
+        return _read_and_apply(photo, False, lambda: True)
+    photo.refresh_from_db(fields=["rating_edits", "rating_edits_written"])
+    if not _owner_writes_files(photo):
+        return _read_and_apply(photo, True, lambda: True)
+    claim = uuid.uuid4()
+    holds = claim_file(photo, claim, FILE_READ_LEASE)
+    try:
+        return _read_and_apply(
+            photo, True, lambda: holds and renew_file(photo, claim, FILE_READ_LEASE)
+        )
+    finally:
+        if holds:
+            release_file(photo, claim)
+
+
+def _owner_writes_files(photo: Photo) -> bool:
+    from api.metadata.photo_writer import write_target
+
+    return write_target(photo.owner) is not None
+
+
+def _read_and_apply(
+    photo: Photo, commit: bool, may_import_keywords: Callable[[], bool]
+) -> PhotoMetadata:
     values = read_file_values(photo)
     position = (values["gps_latitude"], values["gps_longitude"])
     if commit:
@@ -143,7 +173,9 @@ def extract_exif_data(photo: Photo, commit: bool = True) -> PhotoMetadata | None
     else:
         apply_file_position(photo, *position)
     photo.projection_type = projection_type_of(values, photo.video)
-    return PhotoMetadata.apply_file_values(photo, values, commit)
+    return PhotoMetadata.apply_file_values(
+        photo, values, commit, import_keywords=may_import_keywords()
+    )
 
 
 def read_file_values(photo: Photo) -> dict[str, object]:

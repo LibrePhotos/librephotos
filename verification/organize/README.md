@@ -1,6 +1,6 @@
 # organize
 
-TLA+ models of organizing a library: Event covers and titles, place membership, and comment threads on album photos.
+TLA+ models of organizing a library: Event covers and titles, place membership, comment threads on album photos, and the keyword write-back of tag edits.
 
 Run one model from this folder:
 
@@ -78,3 +78,38 @@ Switches `Locked`, `CheckOutside` (mutation: the link checked only before the lo
 | CommentThreadFixedBrokenCheckOutside | TRUE | TRUE | mutation | NoOrphanThread |
 
 The album lock also makes a double-tapped like one like: the second `set_liked` waits for the first and finds its like (`api/tests/albums/test_album_like_postgres.py`, two connections on PostgreSQL).
+
+## KeywordWriteBack
+
+Confirmed against the code at d681256e1. Promise: once the user stops editing and every keyword job and rescan is done, the file's keywords are the photo's tags (`FileFollowsTags`), and the tags are what the user left (`TagsAsUserLeft`): a rescan never brings back a removed tag. A keyword another app wrote is a tag already or still new to the next rescan (`ExternalNotHidden`).
+
+| Action | Backend |
+|---|---|
+| `UserEdit` | a tag edit commits, then `apps/backend/api/metadata/jobs.py` `queue_keyword_write` queues `write_photo_keywords` |
+| `Mark` | `apps/backend/api/metadata/photo_writer.py` `write_keywords` -> `apps/backend/api/metadata/keyword_pending.py` `mark_keywords_unwritten`: in one locked transaction the names join `Photo.unwritten_keywords` and `keyword_edits` goes up by one |
+| `Lock` | `write_unwritten_keywords` -> `apps/backend/api/metadata/file_claim.py` `claim_file`: the photo's one file claim (`Photo.file_writer`/`file_writer_until`, one conditional UPDATE), which every write to the photo's file takes (`metadata/FileClaim`); a write that finds it taken queues `retry_keyword_writes` for the claim's end under the key `keywords:<photo id>:<claim end>`, which is waiting here |
+| `Pend`, `ReadDb` | `unwritten_keywords_of` (the pending names and `keyword_edits`), then `_split_by_tags` |
+| `ReadFile`, `WriteFile` | `_keyword_tags` and `_write_edit`: ExifTool reads and writes the target anew |
+| `Remember` | `_remember_file_keywords` -> `_record_written_keywords`: the file is read back and, in one transaction fenced by the claim token, `PhotoMetadata.keywords` changes only for the names written (`WrittenOnly`) |
+| `Record` | `record_keyword_write`: `UPDATE ... SET unwritten_keywords = NULL WHERE keyword_edits = <read> AND file_writer = <token>`; when an edit came meanwhile the holder writes again (at most `KEYWORD_WRITE_TRIES`, then a retry is queued) |
+| `ScanClaim`, `ScanRead`, `LeaseEnd`, `ScanApply` | `apps/backend/api/metadata/photo_reader.py` `extract_exif_data`: for an owner who writes to files, the same claim with the short `FILE_READ_LEASE`, renewed before the apply (`RenewBeforeApply`); without it the rescan imports no keyword and leaves `PhotoMetadata.keywords` alone. An owner who does not write to files takes no claim: no writer writes their files |
+
+Constants: `Scenario` (`add_remove`, `add_add`, `mixed`), `MaxRescans`; switches `PhotoLock` (the claim), `LockAfterDb` (mutation: the claim after `Pend` and `ReadDb`), `ShortLease` (the rescan's lease may end between its read and its apply), `RenewBeforeApply`, `WrittenOnly`, `External` (the file starts with a keyword another app wrote).
+
+| Config | Scenario | PhotoLock | LockAfterDb | MaxRescans | Other | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| KeywordWriteBack | add_remove | TRUE | FALSE | 1 | | current code | ok |
+| KeywordWriteBackLostWrite | add_add | TRUE | FALSE | 0 | | current code | ok |
+| KeywordWriteBackRescan | add_remove | TRUE | FALSE | 1 | `TagsAsUserLeft` only | current code | ok |
+| KeywordWriteBackFixed | mixed | TRUE | FALSE | 2 | | current code, three edits | ok |
+| KeywordWriteBackRescanLease | add_remove | TRUE | FALSE | 2 | | current code, two rescans with short leases | ok |
+| KeywordWriteBackExternal | add_remove | TRUE | FALSE | 2 | `External`, `ExternalNotHidden` | current code | ok |
+| KeywordWriteBackUnclaimed | add_remove | FALSE | FALSE | 1 | | mutation: the code up to a1779aa48 | FileFollowsTags |
+| KeywordWriteBackUnclaimedLostWrite | add_add | FALSE | FALSE | 0 | | mutation: the code up to a1779aa48 | FileFollowsTags |
+| KeywordWriteBackFixedBrokenLockAfterDb | add_remove | TRUE | TRUE | 1 | | mutation | FileFollowsTags |
+| KeywordWriteBackRescanUnrenewed | add_remove | TRUE | FALSE | 2 | `RenewBeforeApply = FALSE`, `TagsAsUserLeft` only | mutation | TagsAsUserLeft |
+| KeywordWriteBackExternalFullReadBack | add_remove | TRUE | FALSE | 2 | `External`, `WrittenOnly = FALSE`, `ExternalNotHidden` only | mutation: the read-back up to this PR | ExternalNotHidden |
+
+Every config sets `ShortLease = TRUE`; `RenewBeforeApply` and `WrittenOnly` are TRUE and `External` FALSE unless the table says otherwise.
+
+Not modelled: a writer's own lease end (its lease is ExifTool's write timeout for the target plus two minutes and is renewed before each write; `metadata/RatingWriteBack` models a stalled holder), the failure counter and the hourly sweep (`metadata/FileClaim`).

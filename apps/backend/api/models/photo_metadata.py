@@ -599,6 +599,7 @@ class PhotoMetadata(models.Model):
         photo: Photo,
         values: Mapping[str, object],
         commit: bool = True,
+        import_keywords: bool = True,
     ) -> PhotoMetadata:
         """Update ``photo`` and its PhotoMetadata from the values read from its
         file (``api.metadata.photo_reader.read_file_values``).
@@ -637,12 +638,14 @@ class PhotoMetadata(models.Model):
             metadata, values, photo.local_orientation, shown_aspect_ratio
         )
 
+        if not import_keywords:
+            metadata.keywords = known_keywords
         if commit:
             metadata.save_changed_columns(loaded)
-            # "Import tags from EXIF": the keywords read above also become Tag rows.
-            link_tags_from_keywords(
-                photo, keywords_to_import(metadata.keywords, known_keywords)
-            )
+            if import_keywords:
+                link_tags_from_keywords(
+                    photo, keywords_to_import(metadata.keywords, known_keywords)
+                )
             cls._import_description_to_caption(photo, description_of(values))
 
         return metadata
