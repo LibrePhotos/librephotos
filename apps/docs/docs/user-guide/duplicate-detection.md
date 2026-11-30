@@ -54,7 +54,7 @@ This approach keeps memory usage manageable even with hundreds of thousands of p
    - **Exact file copies (identical content)** — find byte-identical files
    - **Visual duplicates (similar images)** — find visually similar photos
    - **Visual sensitivity** — Strict (fewer matches, higher confidence), Normal, or Loose (more matches, may include false positives). This only appears while *Visual duplicates* is enabled.
-   - **Clear pending duplicates** — remove existing pending groups before detection runs
+   - **Clear pending duplicates** — remove existing pending groups before detection runs. <Since version="1.8.0" /> A group you resolve while the clearing runs stays resolved, with its **Revert & restore photos**; up to 1.7.0 it could be deleted with the pending ones.
 3. Click **"Detect duplicates"**. Detection starts straight away using the options you selected.
 
 The Detection options aren't remembered between runs, so set them each time you detect. The default **Visual sensitivity** and **Clear pending duplicates** values come from **Settings → Duplicate detection** and can be changed there; the *Exact file copies* and *Visual duplicates* checkboxes always start enabled.
@@ -90,7 +90,9 @@ Click on a duplicate group to open the review modal:
 4. Click **"Keep selected & trash others"** — the other photos are moved to trash
 5. The group status changes to **Resolved**
 
-<Since version="1.7.0" /> Exact copies have the same picture, so two photos of a group can share an image hash; the one you select is the one kept. Up to 1.6.0, keeping one of them failed with "Something went wrong on the server", and selecting one marked both. For scripts, `POST /api/duplicates/{id}/resolve/` takes the photo's id as `keep_photo_id`; `keep_photo_hash` still works and keeps the first of the photos with that hash.
+<Since version="1.7.0" /> Exact copies have the same picture, so two photos of a group can share an image hash; the one you select is the one kept. Up to 1.6.0, keeping one of them failed with "Something went wrong on the server", and selecting one marked both. For scripts, `POST /api/duplicates/{id}/resolve/` takes the photo's id as `keep_photo_id`; `keep_photo_hash` still works and keeps the first of the photos with that hash. <Since version="1.8.0" /> It keeps the first of them that is out of the trash, so resolving the visual group by hash after the exact group keeps the copy the exact group kept; only when every photo with that hash is in the trash does it answer `409` `kept_photo_in_trash`. Up to 1.7.0 it took the first photo with that hash even when it was in the trash.
+
+<Since version="1.8.0" /> A photo is often in two groups: an exact copy is also in the visual duplicate group of the same picture. A group therefore shows only its photos that are out of the trash, plus the ones its own resolution moved there, and never pre-selects a photo in the trash. When the photo you keep went to the trash in the meantime (resolving the other group trashed it, perhaps in another tab), resolving answers **The photo to keep is in the trash. Restore it first, or keep another photo.** and changes nothing. Up to 1.7.0, resolving the exact group and then the visual group could move every copy of a photo to the trash. Scripts get a `409` with the code `kept_photo_in_trash`. <Since version="1.8.0" /> The photo count of a group, in the list and in the group itself, counts the same photos the group shows, so a group with fewer than two of them left is no longer listed. After a refused resolve the group reloads, so the photo that went to the trash disappears from it. Up to 1.7.0 the list counted every photo of the group, the trashed ones too.
 
 #### Other Actions
 
