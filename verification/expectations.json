@@ -1321,19 +1321,16 @@
     {
       "spec": "faces/PersonGetOrCreate.tla",
       "config": "faces/PersonGetOrCreate.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonGetOrCreate.tla",
+      "config": "faces/PersonGetOrCreateUnconstrained.cfg",
       "expect": {
         "status": "invariant",
         "name": "AtMostOnePerson"
       },
-      "bug": {
-        "finding": 11,
-        "description": "Concurrent get_or_create_person makes two people with the same name"
-      }
-    },
-    {
-      "spec": "faces/PersonGetOrCreate.tla",
-      "config": "faces/PersonGetOrCreateFixed.cfg",
-      "expect": "ok"
+      "mutation": "Without the unique constraint (the code before 1.8.0), two concurrent get_or_create_person calls or a rename make two people with the same name"
     },
     {
       "spec": "faces/PersonMerge.tla",

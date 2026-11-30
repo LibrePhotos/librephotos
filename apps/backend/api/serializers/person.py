@@ -3,6 +3,7 @@ from collections.abc import Callable
 from typing import Any, TypeVar
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
 from django.db.models import OuterRef, Prefetch, QuerySet
 from django.utils import timezone
 from rest_framework import serializers
@@ -44,6 +45,12 @@ def person_groups_prefetch(through: str = "") -> Prefetch:
         f"{through}groups",
         queryset=PersonGroup.objects.only("id").order_by("pk"),
         to_attr="loaded_groups",
+    )
+
+
+def _name_taken_error(name: str) -> serializers.ValidationError:
+    return serializers.ValidationError(
+        {"newPersonName": f"Person '{name}' already exists."}, code="unique"
     )
 
 
@@ -168,21 +175,44 @@ class PersonSerializer(serializers.ModelSerializer):
             )
         return value
 
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        name = attrs.get("newPersonName")
+        if name and isinstance(self.instance, Person) and self._name_taken(name):
+            raise _name_taken_error(name)
+        return attrs
+
+    def _name_taken(self, name: str) -> bool:
+        assert isinstance(self.instance, Person)
+        return (
+            Person.objects.owned_by(self._requester())
+            .filter(kind=self.instance.kind, name=name)
+            .exclude(pk=self.instance.pk)
+            .exists()
+        )
+
     def update(self, instance: Person, validated_data: dict[str, Any]) -> Person:
         """Rename, or set the cover; and set or clear the birth date (#2750).
 
         A rename and a cover in one request rename only, as before the birth
         date came. A request with none of them changes nothing.
         """
+        fields: list[str] = []
         if "birth_date" in validated_data:
             instance.birth_date = validated_data["birth_date"]
+            fields.append("birth_date")
         if "newPersonName" in validated_data:
             instance.name = validated_data["newPersonName"]
+            fields.append("name")
         elif "cover_photo" in validated_data:
             self._set_cover(instance, validated_data["cover_photo"])
-        elif "birth_date" not in validated_data:
+            fields += ["cover_photo", "cover_face"]
+        if not fields:
             return instance
-        instance.save()
+        try:
+            with transaction.atomic():
+                instance.save(update_fields=fields)
+        except IntegrityError:
+            raise _name_taken_error(instance.name) from None
         return instance
 
     def _set_cover(self, instance: Person, photo_ref: str) -> None:

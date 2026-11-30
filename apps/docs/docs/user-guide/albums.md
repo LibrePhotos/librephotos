@@ -65,6 +65,8 @@ Before anything changes you confirm the merge. Then:
 
 A merge cannot be undone. If you write face tags to your files, the files of the moved photos are updated in the background. The face classifier picks up the merged labels the next time you run [Train faces](./face-recognition.md#train-faces).
 
+<Since version="1.8.0" /> The server holds to one person per name too: a rename to a name another of your people already has is refused, and two face labels or scans that name a new person at the same moment make one person, not two. Updating to 1.8.0 merges the people that already share a name, as **Merge into** would: the one shared with someone stays, else the one with the most faces, else the oldest. It keeps its name, cover and birth date and takes the faces, groups, shares and share decisions of the others; a photo you declined for any of them stays declined.
+
 <Since version="1.4.0" /> Up to 1.3.0, two people could not be merged, a person's page had no menu, a photo could only be taken off a person in the face dashboard, and a deleted or unknown person's page said "Loading" for good instead of "Person not found".
 
 ### Events

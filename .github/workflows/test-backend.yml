@@ -179,7 +179,7 @@ jobs:
           python -m venv .venv
           . .venv/bin/activate
           bash scripts/setup_test_env.sh
-      - name: Claims, leases, chains, the django-q import, the upload folder lock, duplicate resolves, tag counts, album likes, permanent deletes, caption writes and photo move claims on PostgreSQL
+      - name: Claims, leases, chains, the django-q import, the upload folder lock, duplicate resolves, tag counts, album likes, permanent deletes, caption writes, photo move claims and person names on PostgreSQL
         working-directory: apps/backend
         env:
           BASE_LOGS: /tmp/librephotos/logs
@@ -194,7 +194,7 @@ jobs:
           NO_COVERAGE: "1"
         run: |
           . .venv/bin/activate
-          python manage.py test api.tests.jobs.test_task_queue_store api.tests.jobs.test_task_queue_processes api.tests.jobs.test_legacy_task_import api.tests.uploads.test_upload_folder_lock_postgres api.tests.metadata.test_rescan_after_rating_write_back api.tests.duplicates.test_resolve_concurrent_postgres api.tests.duplicates.test_resolve_keeps_a_copy api.tests.albums.test_album_like_postgres api.tests.metadata.test_tag_count_postgres api.tests.photos.test_trash_races_postgres api.tests.metadata.test_caption_lock_postgres api.tests.photos.test_move_claims api.tests.photos.test_move_races api.tests.scanning.test_group_files_lock_postgres
+          python manage.py test api.tests.jobs.test_task_queue_store api.tests.jobs.test_task_queue_processes api.tests.jobs.test_legacy_task_import api.tests.uploads.test_upload_folder_lock_postgres api.tests.metadata.test_rescan_after_rating_write_back api.tests.duplicates.test_resolve_concurrent_postgres api.tests.duplicates.test_resolve_keeps_a_copy api.tests.albums.test_album_like_postgres api.tests.metadata.test_tag_count_postgres api.tests.photos.test_trash_races_postgres api.tests.metadata.test_caption_lock_postgres api.tests.photos.test_move_claims api.tests.photos.test_move_races api.tests.scanning.test_group_files_lock_postgres api.tests.faces.test_person_unique_name
       - name: The migrations since the last release, on PostgreSQL
         working-directory: apps/backend
         env:
@@ -210,4 +210,4 @@ jobs:
           NO_COVERAGE: "1"
         run: |
           . .venv/bin/activate
-          python manage.py test --parallel 1 api.tests.migrations.test_migration_0230_job_outcome_repair api.tests.migrations.test_migration_0236_review_records api.tests.migrations.test_migration_0241_cluster_unique_cluster_id api.tests.migrations.test_migration_0243_copy_django_q_schedules api.tests.migrations.test_migration_0263_one_photo_per_main_file
+          python manage.py test --parallel 1 api.tests.migrations.test_migration_0230_job_outcome_repair api.tests.migrations.test_migration_0236_review_records api.tests.migrations.test_migration_0241_cluster_unique_cluster_id api.tests.migrations.test_migration_0243_copy_django_q_schedules api.tests.migrations.test_migration_0263_one_photo_per_main_file api.tests.migrations.test_migration_0265_unique_person_name

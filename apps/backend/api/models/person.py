@@ -91,6 +91,15 @@ class Person(SyncedModel):
 
     objects = PersonQuerySet.as_manager()
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                condition=models.Q(cluster_owner__isnull=False),
+                fields=("cluster_owner", "kind", "name"),
+                name="unique_person_name_per_owner_and_kind",
+            )
+        ]
+
     def __str__(self) -> str:
         return (
             self.name
