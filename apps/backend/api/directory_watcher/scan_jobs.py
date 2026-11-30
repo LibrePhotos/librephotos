@@ -941,7 +941,7 @@ class _MissingTally:
             if file in unreadable:
                 self.watch.saw_unreadable(file.path)
             elif file not in gone:
-                self.watch.saw_on_disk(file.path)
+                self.watch.saw_on_disk(file.path, photo.added_on)
         checked = {file.pk: file.path for file in gone if self._checked(file)}
         if checked:
             self.missing[photo.pk] = checked

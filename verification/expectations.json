@@ -352,6 +352,24 @@
     },
     {
       "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingLearnFromAnyFile.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "Learning a changed identity from any file found below the mount point (the third version of this fix): a photo imported from the placeholder, or a stray file at a known photo's path, makes the placeholder the share, and the share's files are flagged"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingLearnFromSource.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "Taking the same source on a new device for the same share: a NAS that exports its empty mount-point folder when its volume fails is learned, and the share's files are flagged"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
       "config": "scanning/ScanMissingNoLockRecheck.cfg",
       "expect": {
         "status": "invariant",
@@ -389,6 +407,16 @@
     {
       "spec": "scanning/ScanMissing.tla",
       "config": "scanning/ScanMissingPlaceholder.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingPlaceholderSameSource.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingRemount.cfg",
       "expect": "ok"
     },
     {

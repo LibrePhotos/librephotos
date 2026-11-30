@@ -1,6 +1,8 @@
 import os
 import re
+from collections import Counter
 from collections.abc import Iterable
+from datetime import datetime
 from typing import NamedTuple
 
 from django.db import transaction
@@ -10,8 +12,8 @@ from api.directory_watcher.missing_guard import (
     library_root_problem,
     missing_photos_limit_off,
 )
-from api.models import LibraryMount, User
-from api.photos.paths import is_valid_path
+from api.models import File, LibraryMount, Photo, User
+from api.photos.paths import folder_path_q, is_valid_path
 
 MOUNTINFO = "/proc/self/mountinfo"
 _OCTAL_ESCAPE = re.compile(r"\\([0-7]{3})")
@@ -59,9 +61,13 @@ def _key(path: str) -> str:
 
 
 def same_share(now: Mount, known: Mount) -> bool:
-    if now.fstype != known.fstype:
+    if (now.fstype, now.device) != (known.fstype, known.device):
         return False
-    return now.device == known.device or bool(now.source and now.source == known.source)
+    return not (now.source and known.source and now.source != known.source)
+
+
+def _described(mount: Mount) -> str:
+    return " ".join(part for part in (mount.device, mount.fstype, mount.source) if part)
 
 
 def _subfolders(root: str) -> list[str]:
@@ -92,12 +98,21 @@ class MountWatch:
     def __init__(self, user: User, roots: Iterable[str]) -> None:
         self.user = user
         self.roots = [(root, os.path.realpath(root)) for root in roots if root]
-        rows = LibraryMount.objects.owned_by(user)
+        rows = [
+            row
+            for row in LibraryMount.objects.owned_by(user)
+            if self._in_library(row.path)
+        ]
         self.remembered = {
             _key(row.path): Mount(row.path, row.device, row.fstype, row.source)
             for row in rows
-            if self._in_library(row.path)
         }
+        self.confirmed_at = {_key(row.path): row.seen_at for row in rows}
+        self.known_seen: dict[str, Counter[int]] = {
+            key: Counter() for key in self.remembered
+        }
+        self.known_counts: dict[str, int] = {}
+        self.changed: dict[str, tuple[Mount, Mount]] = {}
         self.candidates: list[str] | None = None
         self.current = self._read()
         self.known = {**self.current, **self.remembered}
@@ -138,14 +153,21 @@ class MountWatch:
         }
         return [mount for path in paths.values() if (mount := _probed(path))]
 
-    def saw_on_disk(self, path: str) -> None:
+    def saw_on_disk(self, path: str, added_on: datetime | None = None) -> None:
         folder = os.path.dirname(path)
         key = _key(folder)
-        if key in self.devices:
-            return
-        device = device_of(folder)
-        if device is not None:
+        if key not in self.devices:
+            device = device_of(folder)
+            if device is None:
+                return
             self.devices[key] = device
+        if added_on is None:
+            return
+        for mount_key, mount in self.remembered.items():
+            if added_on <= self.confirmed_at[mount_key] and is_valid_path(
+                path, mount.path
+            ):
+                self.known_seen[mount_key][self.devices[key]] += 1
 
     def saw_unreadable(self, path: str) -> None:
         folders = [mount.path for mount in self.known.values()]
@@ -161,10 +183,12 @@ class MountWatch:
         for key, now in self.current.items():
             known = self.known.setdefault(key, now)
             if not same_share(now, known) and not limit_off:
-                if not self._relearned(now):
+                if not self._relearned(key, now):
                     self.down[key] = known.path
+                    self.changed[key] = (known, now)
                     continue
                 self.known[key] = now
+                self.changed.pop(key, None)
             if library_root_problem(self.user, now.path, "The folder") is not None:
                 self.down[key] = now.path
         if not limit_off:
@@ -178,13 +202,27 @@ class MountWatch:
             if folder is not None:
                 self.moved[_key(folder)] = folder
 
-    def _relearned(self, now: Mount) -> bool:
+    def _relearned(self, key: str, now: Mount) -> bool:
+        if key not in self.remembered:
+            return False
         device = device_of(now.path)
-        return device is not None and any(
-            seen == device
-            for folder, seen in self.devices.items()
-            if is_valid_path(folder, now.path)
-        )
+        if device is None:
+            return False
+        total = self._known_count(key)
+        return total > 0 and 2 * self.known_seen[key][device] >= total
+
+    def _known_count(self, key: str) -> int:
+        if key not in self.known_counts:
+            known = Photo.objects.owned_by(self.user).filter(
+                added_on__lte=self.confirmed_at[key]
+            )
+            self.known_counts[key] = (
+                File.objects.filter(photo__in=known)
+                .filter(folder_path_q("path", self.remembered[key].path))
+                .distinct()
+                .count()
+            )
+        return self.known_counts[key]
 
     def _moved_mount(self, path: str, devices: dict[str, int | None]) -> str | None:
         folder = os.path.dirname(path)
@@ -216,8 +254,8 @@ class MountWatch:
     def notices(self, outcome: str) -> list[str]:
         return [
             *(
-                f"{folder} looks unmounted; nothing was {outcome} there"
-                for folder in self.held.values()
+                self._held_notice(key, folder, outcome)
+                for key, folder in self.held.items()
             ),
             *(
                 f"{folder}: files that could not be read were not {outcome}"
@@ -225,33 +263,47 @@ class MountWatch:
             ),
         ]
 
+    def _held_notice(self, key: str, folder: str, outcome: str) -> str:
+        if key not in self.changed:
+            return f"{folder} looks unmounted; nothing was {outcome} there"
+        known, now = self.changed[key]
+        return (
+            f"{folder} is mounted from {_described(now)} now, not from"
+            f" {_described(known)}; nothing was {outcome} there. If this is your"
+            " share, ask an administrator to scan once with the missing photos"
+            " limit at 100%, then set it back"
+        )
+
     def remember(self) -> None:
         limit_off = missing_photos_limit_off()
-        keep: dict[str, Mount] = {}
+        seen_at = timezone.now()
+        keep: dict[str, tuple[Mount, datetime]] = {}
         for key, known in self.known.items():
             now = self.current.get(key)
             if now is not None and key not in self.down:
-                keep[key] = now
+                keep[key] = (now, seen_at)
             elif now is not None or not limit_off:
-                keep[key] = self.remembered.get(key, known)
+                keep[key] = (
+                    self.remembered.get(key, known),
+                    self.confirmed_at.get(key, seen_at),
+                )
         rows = LibraryMount.objects.owned_by(self.user)
-        seen_at = timezone.now()
         with transaction.atomic():
-            rows.exclude(path__in=[mount.path for mount in keep.values()]).delete()
-            for mount in keep.values():
+            rows.exclude(path__in=[mount.path for mount, _ in keep.values()]).delete()
+            for mount, confirmed in keep.values():
                 rows.update_or_create(
                     path=mount.path,
                     defaults={
                         "device": mount.device,
                         "fstype": mount.fstype,
                         "source": mount.source,
-                        "seen_at": seen_at,
+                        "seen_at": confirmed,
                     },
                     create_defaults={
                         "owner": self.user,
                         "device": mount.device,
                         "fstype": mount.fstype,
                         "source": mount.source,
-                        "seen_at": seen_at,
+                        "seen_at": confirmed,
                     },
                 )

@@ -1,8 +1,10 @@
 import errno
 import os
 import shutil
+import sys
 import tempfile
 import uuid
+from unittest import skipUnless
 from unittest.mock import patch
 
 from constance.test import override_config
@@ -16,6 +18,7 @@ from api.directory_watcher import missing_guard, mount_watch, removed_paths, sca
 from api.directory_watcher.mount_watch import Mount
 from api.directory_watcher.scan_jobs import scan_missing_photos
 from api.models import AlbumThing, File, LibraryMount, LongRunningJob, Photo, User
+from api.photos.files import on_disk
 from api.photos.paths import is_valid_path
 from api.tests.scanning.test_rescan_selected_photos import recorded_tasks
 from api.tests.utils import (
@@ -82,9 +85,10 @@ class LibraryWithAShare(TestCase):
         self.job_id = uuid.uuid4()
 
     def add(self, folder, n):
-        file = create_test_file(
-            os.path.join(folder, f"{n:02}.jpg"), self.user, on_disk=True
-        )
+        return self.add_file(os.path.join(folder, f"{n:02}.jpg"))
+
+    def add_file(self, path):
+        file = create_test_file(path, self.user, on_disk=True)
         photo = create_test_photo(owner=self.user, main_file=file)
         photo.files.add(file)
         return file
@@ -247,14 +251,13 @@ class ShareIdentityTest(LibraryWithAShare):
 
         self.assertEqual(0, self.flagged())
         self.assertIn(
-            f"{os.path.normpath(self.nas)} looks unmounted; nothing was marked"
-            " missing there",
-            self.job().result["errors"],
+            f"{os.path.normpath(self.nas)} is mounted from 8:1 ext4 /dev/sda1 now",
+            self.job().result["errors"][0],
         )
         row = LibraryMount.objects.owned_by(self.user).get()
         self.assertEqual(("0:52", "nfs4"), (row.device, row.fstype))
 
-    def test_a_share_remounted_with_a_new_device_number_is_the_same_share(self):
+    def test_an_nfs_remount_with_its_files_there_is_learned_again(self):
         self.check_once()
         os.remove(self.nas_files[0].path)
         self.table[self.nas] = Mount(self.nas, "0:61", "nfs4", "nas:/photos")
@@ -262,6 +265,70 @@ class ShareIdentityTest(LibraryWithAShare):
         scan_missing_photos(self.user, self.job_id)
 
         self.assertEqual(1, self.flagged(self.nas_files))
+        row = LibraryMount.objects.owned_by(self.user).get()
+        self.assertEqual("0:61", row.device)
+
+    def held_on_a_placeholder(self, stray=None, table_mount=None):
+        self.check_once()
+        self.share.drop(bind_over_placeholder=True)
+        if table_mount is not None:
+            self.table[self.nas] = table_mount
+        if stray is not None:
+            os.makedirs(os.path.dirname(stray), exist_ok=True)
+            self.add_file(stray)
+
+        scan_missing_photos(self.user, self.job_id)
+
+        self.assertEqual(0, self.flagged(self.nas_files))
+        row = LibraryMount.objects.owned_by(self.user).get()
+        self.assertEqual(("0:52", "nfs4"), (row.device, row.fstype))
+        notice = next(
+            line
+            for line in self.job().result["errors"]
+            if line.startswith(os.path.normpath(self.nas))
+        )
+        self.assertIn("nothing was marked missing there", notice)
+        return notice
+
+    def test_a_placeholder_holding_a_new_photo_is_not_learned(self):
+        notice = self.held_on_a_placeholder(
+            stray=os.path.join(self.nas, "IMG_0001.jpg")
+        )
+
+        self.assertIn("is mounted from 8:1 ext4 /dev/sda1 now", notice)
+        self.assertIn("not from 0:52 nfs4 nas:/photos", notice)
+        self.assertIn("missing photos limit at 100%", notice)
+
+    def test_a_placeholder_holding_a_synology_thumbnail_is_not_learned(self):
+        self.held_on_a_placeholder(
+            stray=os.path.join(self.nas, "@eaDir", "00.jpg", "SYNOPHOTO_THUMB_XL.jpg")
+        )
+
+    def test_a_placeholder_holding_one_known_file_name_is_not_learned(self):
+        self.check_once()
+        self.share.drop(bind_over_placeholder=True)
+        shutil.copy(os.path.join(self.share.away, "00.jpg"), self.nas)
+
+        scan_missing_photos(self.user, self.job_id)
+
+        self.assertEqual(0, self.flagged(self.nas_files))
+        row = LibraryMount.objects.owned_by(self.user).get()
+        self.assertEqual("0:52", row.device)
+
+    def test_the_same_source_on_a_new_device_over_a_placeholder_is_held(self):
+        self.held_on_a_placeholder(
+            stray=os.path.join(self.nas, "IMG_0001.jpg"),
+            table_mount=Mount(self.nas, "0:77", "nfs4", "nas:/photos"),
+        )
+
+    def test_another_source_on_the_same_device_is_not_the_same_share(self):
+        self.check_once()
+        self.share.drop()
+        self.table[self.nas] = Mount(self.nas, "0:52", "nfs4", "other:/export")
+
+        scan_missing_photos(self.user, self.job_id)
+
+        self.assertEqual(0, self.flagged(self.nas_files))
 
     def test_a_disk_back_under_a_new_device_is_learned_from_its_files(self):
         self.table[self.nas] = Mount(self.nas, "8:17", "ext4", "/dev/sdb1")
@@ -345,6 +412,18 @@ class UnreadableFilesTest(LibraryWithAShare):
 
         self.assertEqual(409, response.status_code, response.content)
         self.assertEqual(0, self.flagged())
+
+
+class UnreachableShareOnWindowsTest(TestCase):
+    @skipUnless(sys.platform == "win32", "winerror is set on Windows only")
+    def test_an_unreachable_network_path_is_unknown_not_gone(self):
+        for winerror in (53, 67):
+            error = OSError(
+                0, "The network path was not found", r"\\nas\x.jpg", winerror
+            )
+
+            with patch("os.stat", side_effect=error):
+                self.assertIsNone(on_disk(r"\\nas\photos\x.jpg"))
 
 
 class WithoutAMountTableTest(LibraryWithAShare):

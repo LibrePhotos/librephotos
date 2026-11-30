@@ -7,14 +7,20 @@
 \* and removed.
 \*
 \* One library root holds the photos in Nas (a share mounted below the root)
-\* and the rest (on the root's own disk). The share is in one of four states:
+\* and the rest (on the root's own disk). The share is in one of five states:
 \*   real         mounted and answering;
+\*   remount      the same share mounted again on a new device number (an NFS
+\*                remount, a USB disk on another port);
 \*   stale        in the mount table, but every stat fails (EIO, ESTALE: a soft
 \*                NFS mount that timed out);
 \*   placeholder  in the mount table, but the mount is the host's empty-looking
 \*                mount-point folder with a placeholder file in it (a Docker bind
 \*                mount made while the host share was down): another identity;
 \*   none         not in the mount table (unmounted, a placeholder left behind).
+\* The mount-point folder under the share may hold stray files the tally sees
+\* while the share is down: Strays, files at the path of a known photo, and
+\* Fresh, photos a scan imported from that folder after the share was last
+\* confirmed (unknown to the rule that learns an identity).
 \* Four passes run one after the other, each the same three steps:
 \*   Stat   ask the disk for each photo's file, one photo per step (I/O);
 \*   Check  read the mount table and compare it with the mounts remembered;
@@ -30,9 +36,13 @@
 \*
 \* Switches:
 \* Guard "identity": MountWatch, a remembered mount point that is not mounted,
-\*   or mounted with another identity (device and fs type, or source), or not
-\*   readable, holds its photos back; a changed identity is learned again only
-\*   when the tally found a file below it on disk on the new device.
+\*   or mounted with another identity (device, fs type, source), or not
+\*   readable, holds its photos back. Learn says when a changed identity is
+\*   accepted: "known" (the code) when the tally found at least half of the
+\*   files known under the mount point before on the new device; "any" (the
+\*   third version) when it found any file there; "source" when the source is
+\*   the same, or by the known-files rule. SameSourcePlaceholder: the
+\*   placeholder shows the share's source (a NAS exporting an empty folder).
 \*   "path": the second version of this fix, which remembered mount point paths
 \*   only. "sentinel": the first version, one known file per root. "none".
 \* ErrnoAware: a stat that fails with another error than ENOENT/ENOTDIR leaves
@@ -46,9 +56,10 @@
 \* file gone below it (Return). A failing stat needs no such assumption.
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS N, Nas, Deliberate, Floor, FracNum, FracDen, MaxFlaps, MaxRestores,
-          DropsTo, InitMount, Remembered, Guard, ErrnoAware, CheckAfterStat,
-          LockRecheck, DeleteStats
+CONSTANTS N, Nas, Fresh, Strays, Deliberate, Floor, FracNum, FracDen, MaxFlaps,
+          MaxRestores, DropsTo, InitMount, Remembered, Guard, Learn,
+          SameSourcePlaceholder, ErrnoAware, CheckAfterStat, LockRecheck,
+          DeleteStats
 
 VARIABLES mount, known, seenUnder, onDisk, pass, step, todo, gone, evidence,
           down, sentinel, flagged, deleted, flaps, restores, pending,
@@ -59,8 +70,8 @@ vars == <<mount, known, seenUnder, onDisk, pass, step, todo, gone, evidence,
           backAtStart, bad, badLinked, badRestored>>
 
 Photos == 1..N
-States == {"real", "stale", "placeholder", "none"}
-Identities == {"real", "placeholder", "none"}
+States == {"real", "remount", "stale", "placeholder", "none"}
+Identities == {"real", "real2", "placeholder", "none"}
 Passes == {"tally", "detach", "watch", "delete", "done", "failed"}
 Steps == {"stat", "check", "write"}
 Evidence == {"none", "gone", "false"}
@@ -68,7 +79,7 @@ Evidence == {"none", "gone", "false"}
 TypeOK ==
   /\ mount \in States
   /\ known \in Identities
-  /\ seenUnder \subseteq Identities
+  /\ seenUnder \subseteq (Identities \X Photos)
   /\ onDisk \in [Photos -> BOOLEAN]
   /\ pass \in Passes
   /\ step \in Steps
@@ -91,14 +102,23 @@ Min(S) == CHOOSE x \in S : \A y \in S : x <= y
 
 \* The identity read_mount_table shows for the share's mount point.
 Identity(s) == CASE s \in {"real", "stale"} -> "real"
+                 [] s = "remount" -> "real2"
                  [] s = "placeholder" -> "placeholder"
                  [] OTHER -> "none"
 
+Source(i) == CASE i \in {"real", "real2"} -> "share"
+               [] i = "placeholder" -> IF SameSourcePlaceholder THEN "share" ELSE "host"
+               [] OTHER -> "none"
+
+\* Whether the photo's file is really on the share.
+OnShare(p) == onDisk[p] /\ p \notin Fresh
+
 \* What os.stat answers for the photo's file.
 StatOf(p) ==
-  IF p \in Nas /\ mount = "stale" THEN "error"
-  ELSE IF onDisk[p] /\ (p \notin Nas \/ mount = "real") THEN "present"
-  ELSE "gone"
+  IF p \notin Nas THEN (IF onDisk[p] THEN "present" ELSE "gone")
+  ELSE CASE mount = "stale" -> "error"
+         [] mount \in {"real", "remount"} -> IF OnShare(p) THEN "present" ELSE "gone"
+         [] OTHER -> IF p \in Strays \cup Fresh THEN "present" ELSE "gone"
 
 Exists(p) == StatOf(p) = "present"
 
@@ -146,12 +166,14 @@ Stat ==
           THEN /\ sentinel' = IF Guard = "sentinel" /\ pass = "tally" /\ sentinel = 0
                               THEN p ELSE sentinel
                /\ seenUnder' = IF pass = "tally" /\ p \in Nas
-                               THEN seenUnder \cup {Identity(mount)} ELSE seenUnder
+                               THEN seenUnder \cup {<<Identity(mount), p>>}
+                               ELSE seenUnder
                /\ UNCHANGED <<gone, evidence, pending>>
           ELSE IF TakenAsGone(p)
           THEN /\ gone' = gone \cup {p}
-               /\ evidence' = [evidence EXCEPT ![p] = IF onDisk[p] THEN "false" ELSE "gone"]
-               /\ pending' = (pending \/ (p \in Nas /\ StatOf(p) = "gone"))
+               /\ evidence' = [evidence EXCEPT ![p] = IF OnShare(p) THEN "false" ELSE "gone"]
+               /\ pending' = (pending \/ (p \in Nas /\ StatOf(p) = "gone"
+                                          /\ mount \in {"placeholder", "none"}))
                /\ UNCHANGED <<sentinel, seenUnder>>
           ELSE UNCHANGED <<gone, evidence, sentinel, pending, seenUnder>>
   /\ UNCHANGED <<mount, known, onDisk, pass, step, down, flagged, deleted, flaps,
@@ -168,7 +190,15 @@ StatsDone ==
                  backAtStart, bad, badLinked, badRestored>>
 
 Current == Identity(mount)
-Relearned == Current \in seenUnder
+KnownNas == Nas \ Fresh
+SeenUnder(i) == {p \in Nas : <<i, p>> \in seenUnder}
+KnownRule ==
+  /\ SeenUnder(Current) \cap KnownNas # {}
+  /\ Cardinality(SeenUnder(Current) \cap KnownNas) * 2 >= Cardinality(KnownNas)
+Relearned ==
+  CASE Learn = "known" -> KnownRule
+    [] Learn = "any" -> SeenUnder(Current) # {}
+    [] OTHER -> Source(Current) = Source(known) \/ KnownRule
 Changed == Current # "none" /\ known # "none" /\ Current # known
 
 \* MountWatch.check (Guard "identity"), the paths-only check of the second
@@ -209,7 +239,7 @@ Begin(next, T) ==
                         IF present = {} THEN 0 ELSE Min(present)
                  ELSE sentinel
   /\ seenUnder' = IF next = "detach" THEN seenUnder ELSE {}
-  /\ backAtStart' = IF next = "delete" THEN {p \in flagged : onDisk[p]} ELSE backAtStart
+  /\ backAtStart' = IF next = "delete" THEN {p \in flagged : OnShare(p)} ELSE backAtStart
 
 \* leave_out_unmounted, then too_many_missing.
 Decide ==
@@ -249,7 +279,7 @@ WriteOne(p) ==
           /\ flagged' = flagged \ {p}
           /\ bad' = (bad \/ evidence[p] = "false")
           /\ badLinked' = (badLinked \/ p \notin flagged)
-          /\ badRestored' = (badRestored \/ (p \in backAtStart /\ onDisk[p]))
+          /\ badRestored' = (badRestored \/ (p \in backAtStart /\ OnShare(p)))
           /\ UNCHANGED pass
 
 Write ==
@@ -264,7 +294,7 @@ Write ==
 
 Drop(s) ==
   /\ Active
-  /\ mount = "real"
+  /\ mount \in {"real", "remount"}
   /\ flaps < MaxFlaps
   /\ mount' = s
   /\ flaps' = flaps + 1
@@ -326,8 +356,14 @@ NoDeleteOfRestored == ~badRestored
 \* With the share up and no drop or restore, the job ends, and the photos
 \* deleted on purpose are removed, unless too_many_missing refuses them.
 DeliberateDeleteFlagged ==
-  (InitMount = "real" /\ ~Active /\ flaps = 0 /\ restores = 0) =>
+  (InitMount \in {"real", "remount"} /\ Fresh = {} /\ ~Active /\ flaps = 0
+   /\ restores = 0) =>
     IF TooMany(Deliberate)
     THEN pass = "failed"
     ELSE pass = "done" /\ deleted = Deliberate
+
+\* The same share on a new device, with its files there, is learned again.
+RemountLearned ==
+  (InitMount = "remount" /\ pass = "done" /\ flaps = 0 /\ restores = 0) =>
+    known = "real2"
 ====
