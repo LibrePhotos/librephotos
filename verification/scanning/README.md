@@ -1,6 +1,6 @@
 # scanning
 
-TLA+ models of the scan: grouping exact copies into Photos, the missing-files check, and the sidecar watchdog lease.
+TLA+ models of the scan: grouping exact copies into Photos, the lock order of grouping against a permanent delete, the missing-files check, and the sidecar watchdog lease.
 
 Run one model from this folder:
 
@@ -10,34 +10,65 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a1779aa48.
+Last confirmed against the code at a1a9acf35 (GroupRace: this fix).
 
 ## GroupRace
 
-Promise: a file on disk maps to at most one Photo, and once every task for it has finished, the Photo holding it has it as its main file (so it gets thumbnails and metadata and shows up). Two scan tasks process two file groups whose files are exact copies (`IMG_1.jpg` and `IMG_1 (1).jpg`): both get the same File row and both group it into a Photo. `group_files_into_photo` runs in autocommit, and a worker can be killed between any two statements; the task then runs again from the start.
+Promise: a file on disk maps to at most one Photo of a user, and once every task for it has finished, the Photo holding it has it as its main file (so it gets thumbnails and metadata and shows up). Two scan tasks process two file groups whose files are exact copies (`IMG_1.jpg` and `IMG_1 (1).jpg`): both get the same File row and both group it into a Photo. A worker can be killed between any two statements; the task then runs again from the start.
+
+Since the fix, `group_files_into_photo` looks for the Photo and inserts it (with its main file set and its files added) in one transaction that first locks the File row (`_photo_for_group`; `create_new_image` does the same in `_photo_for_file`), and the unique constraint `one_photo_per_main_file` on `(owner, main_file)` backs it. Before it, the lookups, the insert, `files.add` and the main-file save were separate autocommit statements.
 
 | Action | Backend |
 |---|---|
 | `CreateFile` | `apps/backend/api/directory_watcher/file_handlers.py` `create_file_record` -> `apps/backend/api/photos/media_files.py` `get_or_create_file` (one File row, pk = content hash) |
-| `Lookup` | `file_handlers.group_files_into_photo`: the three lookups (by `main_file`, by `main_file__in`/`files__in`, by `image_hash`) |
-| `Adopt` | `file_handlers._adopt_files_into_photo`: `files.add`, then returns when the Photo has no main file |
-| `Insert` | `group_files_into_photo`: `photo.save()`, the INSERT, visible to other workers at once |
-| `AddFiles` | `group_files_into_photo`: `photo.files.add(f)` |
-| `SetMain` | `group_files_into_photo`: `photo.main_file = main_file; photo.save(update_fields=[...])` |
-| `LockedGroup` | the proposed fix: lookup, create and main file in one transaction that locks the File row first |
-| `Crash` | a hard kill between two statements; the task lease hands the task out again (`handle_file_group` restarts) |
+| `LockedGroup` | `file_handlers._photo_for_group`: `_lock_photo_row` of the photo an unlocked lookup found, `_lock_file_row` (both `select_for_update(no_key=True)`), `_group_photo` again (by `main_file`, by `main_file__in`/`files__in`, by `image_hash`; start over when it moved), then `_adopt_files_into_photo` or `_insert_photo`, in one `transaction.atomic()`; the lock order is GroupLockOrder's |
+| `Lookup` | before the fix: the three lookups, unlocked |
+| `Adopt` | `file_handlers._adopt_files_into_photo`: `files.add`; with `FixAdopt` it also sets the main file of a Photo that has none |
+| `Insert` | before the fix: `photo.save()` without a main file, visible to other workers at once |
+| `AddFiles` | before the fix: `photo.files.add(f)` |
+| `SetMain` | before the fix: `photo.main_file = main_file; photo.save(update_fields=[...])` |
+| `Crash` | a hard kill between two statements; the task lease hands the task out again (`handle_file_group` restarts); inside the transaction it rolls back |
 
-Constants: `Workers`, `MaxPhotos`, `MaxCrashes`; switches `Locked` (the fix: one locked transaction) and `FixAdopt` (the second fix: `_adopt_files_into_photo` also sets a missing main file).
+Constants: `Workers`, `MaxPhotos`, `MaxCrashes`; switches `Locked` (the lookup and insert in one locked transaction), `FixAdopt` (`_adopt_files_into_photo` sets a missing main file) and `Orphan` (start with a Photo without a main file, the row a kill left before the fix).
 
-| Config | Workers | MaxPhotos | MaxCrashes | Locked | FixAdopt | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|---|---|
-| GroupRace | {w1, w2} | 3 | 0 | FALSE | FALSE | current code | OnePhotoPerFile | #9 |
-| GroupRaceCrash | {w1} | 3 | 1 | FALSE | FALSE | current code | NoStuckPhoto | #18 |
-| GroupRaceFixed | {w1, w2} | 3 | 2 | TRUE | TRUE | fixed model | ok | |
-| GroupRaceFixedBroken | {w1, w2} | 3 | 2 | FALSE | TRUE | mutation (fix without the lock) | OnePhotoPerFile | |
+| Config | Workers | MaxCrashes | Locked | FixAdopt | Orphan | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| GroupRace | {w1, w2} | 2 | TRUE | TRUE | FALSE | current code | ok |
+| GroupRaceCrash | {w1} | 1 | TRUE | TRUE | FALSE | current code | ok |
+| GroupRaceOrphan | {w1, w2} | 2 | TRUE | TRUE | TRUE | current code, a Photo left before the fix | ok |
+| GroupRaceUnlocked | {w1, w2} | 0 | FALSE | FALSE | FALSE | mutation (the code before the fix, #9) | OnePhotoPerFile |
+| GroupRaceUnlockedCrash | {w1} | 1 | FALSE | FALSE | FALSE | mutation (the code before the fix, #18) | NoStuckPhoto |
+| GroupRaceNoLock | {w1, w2} | 2 | FALSE | TRUE | FALSE | mutation (the adopt fix without the lock) | OnePhotoPerFile |
+| GroupRaceNoAdopt | {w1, w2} | 2 | TRUE | FALSE | TRUE | mutation (the lock without the adopt fix) | NoStuckPhoto |
 
-- #9: two tasks for exact copies make two Photos on one File; nothing in the schema forbids it.
-- #18: a kill between the Photo insert and the main-file save leaves a Photo without a main file, invisible forever; the retry adopts it and does not set the main file.
+`MaxPhotos` is 3 in each.
+
+- #9 (fixed): two tasks for exact copies made two Photos on one File; nothing in the schema forbade it. Migration `0263_one_photo_per_main_file` merges the Photos a race already made, then adds the constraint.
+- #18 (fixed): a kill between the Photo insert and the main-file save left a Photo without a main file, invisible forever; the retry adopted it and did not set the main file.
+- Not modelled: the constraint itself. Every insert takes the File-row lock, so it only matters for the writers that change `main_file` without it (stand-in, repair, the set-main-file view), which skip or refuse a file that is another Photo's main file. Two Files for the same bytes (a path another user scanned first) are two rows, so their lookups by image hash are not serialized by one lock.
+
+## GroupLockOrder
+
+Promise: a rescan grouping files into a photo and a permanent delete of that photo never deadlock, and the rescan never adopts files into the photo the delete removed. On PostgreSQL every locker takes the photo row before the `File` row: `remove_photo` (`apps/backend/api/photos/files.py`) updates the photo (`_mark_removed`) and then locks its File rows (`_unlink_files`); the scan's `_photo_for_group` looks the photo up without a lock, locks it, locks the main file's `File` row, looks again and starts over when the answer moved.
+
+| Action | Backend |
+|---|---|
+| `ScanRead` | `file_handlers._photo_for_group`: the unlocked `_group_photo` |
+| `ScanLockP` | `file_handlers._lock_photo_row` |
+| `ScanLockF` | `file_handlers._lock_file_row` |
+| `ScanCheck` | `_group_photo` under the locks; a different answer starts over (at most `GROUP_LOOKUP_ATTEMPTS`) |
+| `ScanWriteP` | `_adopt_files_into_photo` writing the photo row (the main file moves to the JPEG of a RAW+JPEG pair), then the commit |
+| `ScanInsert` | `_insert_photo`, then the commit |
+| `RemoveLockP` | `files.remove_photo` -> `_mark_removed` (UPDATE of the photo row) |
+| `RemoveLockF` | `files._unlink_files` (`select_for_update` of the File rows), then the commit |
+
+Constants: `PhotoFirst` (the scan takes the photo row first), `Recheck` (it looks again under the locks), `MaxRetries`. Row locks are PostgreSQL's; on SQLite each side's `IMMEDIATE` transaction is one step, so no order matters there.
+
+| Config | PhotoFirst | Recheck | MaxRetries | Kind | Expected |
+|---|---|---|---|---|---|
+| GroupLockOrder | TRUE | TRUE | 2 | current code | ok |
+| GroupLockOrderFileFirst | FALSE | TRUE | 2 | mutation (the File row first, the first version of this fix) | deadlock |
+| GroupLockOrderNoRecheck | TRUE | FALSE | 2 | mutation (no second lookup) | NeverIntoRemoved |
 
 ## ScanMissing
 

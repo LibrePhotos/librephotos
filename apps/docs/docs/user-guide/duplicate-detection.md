@@ -12,6 +12,8 @@ LibrePhotos can detect duplicate photos in your library using both exact file ma
 
 Photos that are byte-for-byte identical. These are detected by comparing file hashes (MD5). This catches files that have been copied to multiple locations or imported more than once.
 
+<Since version="1.8.0" /> Two exact copies in one folder that a scan processed at the same moment could become two photos of one file, showing the same picture twice. A scan now always makes one photo of them, and updating to 1.8.0 merges the photos such a scan made into one, which keeps the albums, tags, faces and highest rating of each. The kept photo keeps its own caption, date, location and edit; the edit of a copy that was dropped is kept only when the kept photo had none.
+
 ### Visual Duplicates
 
 Photos that look the same but may differ in resolution, quality, compression, or minor edits. These are detected using **perceptual hashing** — a technique that creates a fingerprint of what an image looks like, rather than its raw bytes. Two images with similar perceptual hashes are visually similar even if the files are technically different.

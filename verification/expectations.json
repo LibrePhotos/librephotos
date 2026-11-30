@@ -223,42 +223,77 @@
       "mutation": "Reading then writing next_at grants two callers in one window"
     },
     {
+      "spec": "scanning/GroupLockOrder.tla",
+      "config": "scanning/GroupLockOrder.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/GroupLockOrder.tla",
+      "config": "scanning/GroupLockOrderFileFirst.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The File row before the photo row (the first version of the fix): a rescan adopting into a photo deadlocks with its permanent delete"
+    },
+    {
+      "spec": "scanning/GroupLockOrder.tla",
+      "config": "scanning/GroupLockOrderNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverIntoRemoved"
+      },
+      "mutation": "The photo locked first but not looked up again under the locks: the rescan adopts into the photo the delete just removed"
+    },
+    {
       "spec": "scanning/GroupRace.tla",
       "config": "scanning/GroupRace.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "OnePhotoPerFile"
-      },
-      "bug": {
-        "finding": 9,
-        "description": "Two tasks for exact copies make two Photos on one File"
-      }
-    },
-    {
-      "spec": "scanning/GroupRace.tla",
-      "config": "scanning/GroupRaceCrash.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "NoStuckPhoto"
-      },
-      "bug": {
-        "finding": 18,
-        "description": "Kill between the Photo insert and the main_file save leaves a Photo without a main file forever"
-      }
-    },
-    {
-      "spec": "scanning/GroupRace.tla",
-      "config": "scanning/GroupRaceFixed.cfg",
       "expect": "ok"
     },
     {
       "spec": "scanning/GroupRace.tla",
-      "config": "scanning/GroupRaceFixedBroken.cfg",
+      "config": "scanning/GroupRaceCrash.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/GroupRace.tla",
+      "config": "scanning/GroupRaceNoAdopt.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStuckPhoto"
+      },
+      "mutation": "The File-row lock without the adopt fix: a Photo a killed task left without a main file before the fix never gets one"
+    },
+    {
+      "spec": "scanning/GroupRace.tla",
+      "config": "scanning/GroupRaceNoLock.cfg",
       "expect": {
         "status": "invariant",
         "name": "OnePhotoPerFile"
       },
       "mutation": "The adopt fix without the File-row lock still makes two Photos on one File"
+    },
+    {
+      "spec": "scanning/GroupRace.tla",
+      "config": "scanning/GroupRaceOrphan.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/GroupRace.tla",
+      "config": "scanning/GroupRaceUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnePhotoPerFile"
+      },
+      "mutation": "The code before the fix: two tasks for exact copies look up, find no Photo and each insert one on the same File"
+    },
+    {
+      "spec": "scanning/GroupRace.tla",
+      "config": "scanning/GroupRaceUnlockedCrash.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStuckPhoto"
+      },
+      "mutation": "The code before the fix: a kill between the Photo insert and the main_file save leaves a Photo the retry adopts without a main file"
     },
     {
       "spec": "scanning/ScanMissing.tla",

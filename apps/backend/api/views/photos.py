@@ -3,6 +3,7 @@ import os
 import uuid
 from typing import Any
 
+from django.db import IntegrityError, transaction
 from django.db.models import F, Prefetch, Q, QuerySet
 from django.http import FileResponse
 from django.utils import timezone
@@ -29,7 +30,7 @@ from api.accounts.permissions import IsOwnerOrReadOnly, IsPhotoOrAlbumSharedTo
 from api.albums.member_grants import photos_seen_through_albums, seen_links
 from api.albums.timeline_filter import timeline_filter_q
 from api.classification import captioning
-from api.drf.exceptions import ServiceUnavailable
+from api.drf.exceptions import Conflict, ServiceUnavailable
 from api.drf.pagination import DefaultPagination
 from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user, scope_user
@@ -60,7 +61,7 @@ from api.models.photo import (
 )
 from api.models.photo_caption import PhotoCaption
 from api.models.tag import refresh_tag_photo_counts, tag_ids_for_photos
-from api.photos.files import remove_photos
+from api.photos.files import free_for_main, remove_photos
 from api.photos.photo_keys import PhotoKeys
 from api.photos.selection import not_in_own_album_q
 from api.runtime.features import feature_enabled
@@ -1196,6 +1197,13 @@ class FileVariantDownloadView(APIView):
         return response
 
 
+def _main_file_of_another_photo() -> Conflict:
+    return Conflict(
+        "This file is the main file of another photo",
+        code="main_file_of_another_photo",
+    )
+
+
 class SetMainFileView(APIView):
     """
     Set the main (primary) file for a photo.
@@ -1206,7 +1214,16 @@ class SetMainFileView(APIView):
 
     permission_classes = (IsAuthenticated,)
 
-    @extend_schema(request=SetMainFileRequest, responses=SetMainFileResponse)
+    @extend_schema(
+        request=SetMainFileRequest,
+        responses={
+            200: SetMainFileResponse,
+            409: OpenApiResponse(
+                description="main_file_of_another_photo: the file is the main file"
+                " of another of your photos"
+            ),
+        },
+    )
     def post(self, request: Request, image_hash: str) -> Response:
         """Set the main file for a photo."""
         file_hash = parse_body(request, SetMainFileRequest)["file_hash"]
@@ -1219,10 +1236,15 @@ class SetMainFileView(APIView):
         file_variant = photo.files.filter(hash=file_hash).first()
         if not file_variant:
             raise NotFound("File variant not found in this photo")
+        if not free_for_main(photo, photo.files.filter(pk=file_variant.pk)).exists():
+            raise _main_file_of_another_photo()
 
-        # Update main file
         photo.main_file = file_variant
-        photo.save(update_fields=["main_file", "last_modified"])
+        try:
+            with transaction.atomic():
+                photo.save(update_fields=["main_file", "last_modified"])
+        except IntegrityError as error:
+            raise _main_file_of_another_photo() from error
 
         logger.info("Set main file for photo %s to %s", image_hash, file_hash)
 

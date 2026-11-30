@@ -22,6 +22,7 @@ from collections.abc import Iterable
 from typing import Any
 
 import numpy as np
+from django.db import connection
 from django.http import HttpResponseBase
 from django.utils import timezone
 from faker import Faker
@@ -499,6 +500,11 @@ def create_test_thumbnail(photo: Photo, **kwargs: Any) -> Thumbnail:
     }
     fields.update(kwargs)
     return Thumbnail.objects.create(photo=photo, **fields)
+
+
+def drop_one_photo_per_main_file() -> None:
+    with connection.cursor() as cursor:
+        cursor.execute("DROP INDEX one_photo_per_main_file")
 
 
 def create_test_photo(**kwargs):

@@ -397,8 +397,7 @@ class PhotoFileAssociationTestCase(TestCase):
     def setUp(self):
         self.user = create_test_user()
 
-    def test_multiple_photos_can_share_same_file(self):
-        """Test that multiple Photos can reference the same File."""
+    def test_photos_of_two_users_can_share_same_file(self):
         file = create_test_file(
             hash_value="shared_hash" + "a" * 23,
             path="/photos/shared_image.jpg",
@@ -406,7 +405,7 @@ class PhotoFileAssociationTestCase(TestCase):
         )
 
         photo1 = create_test_photo(owner=self.user)
-        photo2 = create_test_photo(owner=self.user)
+        photo2 = create_test_photo(owner=create_test_user())
 
         photo1.files.add(file)
         photo1.main_file = file

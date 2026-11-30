@@ -15,7 +15,7 @@ from typing import NamedTuple
 from uuid import UUID
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -507,7 +507,7 @@ def _attach_embedded_motion_video(user: User, photo: Photo, file: File) -> File 
 
 def _adopt_files_into_photo(
     photo: Photo, files: list[File], main_file: File, job_id: UUID | str
-) -> None:
+) -> bool:
     """Attach missing files to an existing Photo and upgrade its main_file."""
     for f in files:
         if not photo.files.filter(hash=f.hash).exists():
@@ -520,14 +520,59 @@ def _adopt_files_into_photo(
             )
 
     if not photo.main_file:
-        return
+        if not photo.removed:
+            _set_main_file(photo, main_file)
+        return False
 
     current_priority = FILE_TYPE_PRIORITY.get(photo.main_file.type, 999)
     if FILE_TYPE_PRIORITY.get(main_file.type, 999) < current_priority:
-        photo.main_file = main_file
-        photo.video = main_file.type == File.VIDEO
-        photo.save(update_fields=["main_file", "video"])
-        renditions.follow_main_file(photo)
+        _set_main_file(photo, main_file)
+        return True
+    return False
+
+
+def _set_main_file(photo: Photo, main_file: File) -> None:
+    photo.main_file = main_file
+    photo.video = main_file.type == File.VIDEO
+    photo.save(update_fields=["main_file", "video"])
+
+
+def _lock_photo_row(photo: Photo) -> None:
+    list(
+        Photo.objects.select_for_update(no_key=True)
+        .filter(pk=photo.pk)
+        .values_list("pk", flat=True)
+    )
+
+
+def _lock_file_row(file: File) -> None:
+    list(
+        File.objects.select_for_update(no_key=True)
+        .filter(pk=file.pk)
+        .values_list("pk", flat=True)
+    )
+
+
+def _insert_photo(
+    user: User, image_hash: str, main_file: File, files: list[File], video: bool
+) -> Photo:
+    photo = Photo(
+        owner=user,
+        image_hash=image_hash,
+        added_on=timezone.now(),
+        geolocation_json={},
+        video=video,
+        main_file=main_file,
+    )
+    photo.save()
+    photo.files.add(*files)
+    return photo
+
+
+class _Grouped(NamedTuple):
+    photo: Photo
+    created: bool
+    main_file_changed: bool
 
 
 def _first_photo(
@@ -579,51 +624,15 @@ def group_files_into_photo(
     if not main_file:
         return None
 
-    # Sidecars are left out of the match: File rows are keyed by content hash,
-    # so byte-identical XMPs of two different photos share a single row.
-    # When an earlier run left the group as several photos (a RAW uploaded
-    # before its JPEG), the one whose main file is the group's wins: adopting
-    # into the RAW's photo would make it a second photo of the JPEG, which
-    # the repair job no longer touches. The repair job merges the rest.
-    owned = Photo.objects.owned_by(user)
-    # The File may carry the salt of another user who scanned the path first.
-    image_hash = hash_for_owner(main_file.hash, user.id)
-    existing_photo = (
-        owned.filter(main_file=main_file).first()
-        or _first_photo(
-            [
-                owned.filter(main_file__in=non_metadata_files),
-                owned.filter(files__in=non_metadata_files),
-            ],
-            ["pk"],
-        )
-        # The same bytes under another path: a shared File holds the other
-        # user's salt, so the user's own copy of it has a File of its own,
-        # but it is the same photo to them, as any exact copy is (#1957).
-        or Photo.objects.owned_by(user)
-        .filter(image_hash=image_hash, removed=False)
-        .first()
-    )
-
-    if existing_photo:
-        _adopt_files_into_photo(existing_photo, files, main_file, job_id)
-        return existing_photo
-
-    # Create new Photo
-    photo = Photo()
-    photo.image_hash = image_hash
-    photo.owner = user
-    photo.added_on = timezone.now()
-    photo.geolocation_json = {}
-    photo.video = main_file.type == File.VIDEO
-    photo.save()
-
-    # Add all files to the photo
-    for f in files:
-        photo.files.add(f)
-
-    photo.main_file = main_file
-    photo.save(update_fields=["main_file", "last_modified"])
+    try:
+        grouped = _photo_for_group(user, files, non_metadata_files, main_file, job_id)
+    except IntegrityError:
+        grouped = _photo_for_group(user, files, non_metadata_files, main_file, job_id)
+    photo = grouped.photo
+    if grouped.main_file_changed:
+        renditions.follow_main_file(photo)
+    if not grouped.created:
+        return photo
 
     if _attach_embedded_motion_video(user, photo, main_file):
         photo.save(update_fields=["last_modified"])
@@ -632,6 +641,62 @@ def group_files_into_photo(
         "job %s: Created Photo %s with %s file(s)", job_id, photo.image_hash, len(files)
     )
     return photo
+
+
+def _group_photo(
+    user: User, non_metadata_files: list[File], main_file: File, image_hash: str
+) -> Photo | None:
+    owned = Photo.objects.owned_by(user)
+    return (
+        owned.filter(main_file=main_file).first()
+        or _first_photo(
+            [
+                owned.filter(main_file__in=non_metadata_files),
+                owned.filter(files__in=non_metadata_files),
+            ],
+            ["pk"],
+        )
+        or owned.filter(image_hash=image_hash, removed=False).first()
+    )
+
+
+class GroupLookupMovedError(Exception):
+    pass
+
+
+GROUP_LOOKUP_ATTEMPTS = 3
+
+
+def _photo_for_group(
+    user: User,
+    files: list[File],
+    non_metadata_files: list[File],
+    main_file: File,
+    job_id: UUID | str,
+) -> _Grouped:
+    image_hash = hash_for_owner(main_file.hash, user.id)
+    for _ in range(GROUP_LOOKUP_ATTEMPTS):
+        seen = _group_photo(user, non_metadata_files, main_file, image_hash)
+        with transaction.atomic():
+            if seen is not None:
+                _lock_photo_row(seen)
+            _lock_file_row(main_file)
+            existing = _group_photo(user, non_metadata_files, main_file, image_hash)
+            if _pk_of(existing) != _pk_of(seen):
+                continue
+            if existing is not None:
+                changed = _adopt_files_into_photo(existing, files, main_file, job_id)
+                return _Grouped(existing, created=False, main_file_changed=changed)
+            video = main_file.type == File.VIDEO
+            photo = _insert_photo(user, image_hash, main_file, files, video)
+            return _Grouped(photo, created=True, main_file_changed=False)
+    raise GroupLookupMovedError(
+        f"the photo of file {main_file.hash} changed {GROUP_LOOKUP_ATTEMPTS} times"
+    )
+
+
+def _pk_of(photo: Photo | None) -> UUID | None:
+    return None if photo is None else photo.pk
 
 
 def _find_photo_for_sidecar(user: User, path: str) -> Photo | None:
@@ -764,22 +829,25 @@ def create_new_image(user: User, path: str) -> Photo | None:
     if existing_photo:
         return existing_photo
 
-    # === Standard Photo Creation ===
-    photo = Photo()
-    photo.image_hash = hash_value
-    photo.owner = user
-    photo.added_on = timezone.now()
-    photo.geolocation_json = {}
-    photo.video = is_video(path)
-    photo.save()
     file = get_or_create_file(path, user)
-
-    _attach_embedded_motion_video(user, photo, file)
-
-    photo.files.add(file)
-    photo.main_file = file
-    photo.save(update_fields=["main_file", "last_modified"])
+    try:
+        photo, created = _photo_for_file(user, hash_value, file, is_video(path))
+    except IntegrityError:
+        photo, created = _photo_for_file(user, hash_value, file, is_video(path))
+    if created and _attach_embedded_motion_video(user, photo, file):
+        photo.save(update_fields=["last_modified"])
     return photo
+
+
+def _photo_for_file(
+    user: User, image_hash: str, file: File, video: bool
+) -> tuple[Photo, bool]:
+    with transaction.atomic():
+        _lock_file_row(file)
+        existing = Photo.objects.owned_by(user).filter(main_file=file).first()
+        if existing is not None:
+            return existing, False
+        return _insert_photo(user, image_hash, file, [file], video), True
 
 
 def apply_device_timestamp_fallback(

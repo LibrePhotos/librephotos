@@ -98,6 +98,13 @@ def detach_missing_files(photo: Photo, missing: list[File] | None = None) -> Non
         photo.save(update_fields=["last_modified"])
 
 
+def free_for_main(photo: Photo, files: QuerySet[File]) -> QuerySet[File]:
+    from api.models.photo import Photo
+
+    others = Photo.objects.owned_by(photo.owner).exclude(pk=photo.pk)
+    return files.exclude(main_photo__in=others)
+
+
 def stand_in_for_main_file(photo: Photo) -> bool:
     from api.directory_watcher.file_grouping import select_main_file
     from api.editing import renditions
@@ -105,7 +112,9 @@ def stand_in_for_main_file(photo: Photo) -> bool:
     gone = File.objects.filter(pk=photo.main_file_id, missing=True).first()
     if gone is None:
         return False
-    survivors = photo.files.exclude(type=File.METADATA_FILE).exclude(missing=True)
+    survivors = free_for_main(
+        photo, photo.files.exclude(type=File.METADATA_FILE).exclude(missing=True)
+    )
     stand_in = select_main_file(list(survivors))
     if stand_in is None:
         return False

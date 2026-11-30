@@ -8344,6 +8344,9 @@
               }
             },
             "description": ""
+          },
+          "409": {
+            "description": "main_file_of_another_photo: the file is the main file of another of your photos"
           }
         }
       }
