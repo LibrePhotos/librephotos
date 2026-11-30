@@ -4,7 +4,7 @@ from django.test import TestCase, override_settings
 
 from api.directory_watcher.processing_jobs import generate_caption_job, generate_tag_job
 from api.metadata import edits
-from api.models import LongRunningJob
+from api.models import LongRunningJob, MetadataEdit, PhotoMetadata
 from api.models.photo_caption import PhotoCaption
 from api.search.semantic import OPENCLIP
 from api.tests.utils import create_test_photo, create_test_user
@@ -99,19 +99,48 @@ class UserCaptionKeepsTheGeneratedCaptionTest(TestCase):
         user = create_test_user()
         photo = create_test_photo(owner=user)
         job = _running_job(user, LongRunningJob.JOB_GENERATE_CAPTIONS)
-        real_apply = PhotoCaption.apply_user_caption
+        manager = PhotoCaption.objects
+        real_get_or_create = manager.get_or_create
+        user_loads = []
 
-        def job_stores_first(caption, *args, **kwargs):
-            generate_caption_job(photo.pk, job.job_id)
-            return real_apply(caption, *args, **kwargs)
+        def job_stores_after_the_users_load(*args, **kwargs):
+            loaded = real_get_or_create(*args, **kwargs)
+            if not user_loads:
+                user_loads.append(loaded)
+                generate_caption_job(photo.pk, job.job_id)
+            return loaded
 
         with (
             patch(CAPTIONING_AVAILABLE, return_value=True),
             patch(GENERATE_CAPTION, return_value="a dog"),
-            patch.object(PhotoCaption, "apply_user_caption", job_stores_first),
+            patch.object(manager, "get_or_create", job_stores_after_the_users_load),
         ):
             edits.set_caption(photo, "my own caption", user)
 
         captions = _captions(photo)
         self.assertEqual("my own caption", captions["user_caption"])
         self.assertEqual("a dog", captions["im2txt"])
+
+
+class CaptionEditRecordsTheCaptionItReplacedTest(TestCase):
+    def test_a_description_imported_before_the_lock_is_the_old_value(self):
+        user = create_test_user()
+        photo = create_test_photo(owner=user)
+        manager = PhotoCaption.objects
+        real_get_or_create = manager.get_or_create
+        user_loads = []
+
+        def scan_imports_after_the_load(*args, **kwargs):
+            loaded = real_get_or_create(*args, **kwargs)
+            if not user_loads:
+                user_loads.append(loaded)
+                PhotoMetadata._import_description_to_caption(photo, "from the camera")
+            return loaded
+
+        with patch.object(manager, "get_or_create", scan_imports_after_the_load):
+            edits.set_caption(photo, "typed", user)
+
+        edit = MetadataEdit.objects.get(photo=photo, field_name="caption")
+        self.assertEqual("from the camera", edit.old_value)
+        self.assertEqual("typed", edit.new_value)
+        self.assertEqual("typed", _captions(photo)["user_caption"])

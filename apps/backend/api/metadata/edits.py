@@ -613,8 +613,7 @@ def set_caption(photo: Photo, text: str, user: User) -> str:
 def _apply_caption(photo: Photo, text: str, user: User) -> tuple[str, bool]:
     """``set_caption`` without the write-back; the caption and whether it changed."""
     caption_instance, _ = PhotoCaption.objects.get_or_create(photo=photo)
-    old = (caption_instance.captions_json or {}).get("user_caption") or ""
-    stored = caption_instance.apply_user_caption(text)
+    stored, old = caption_instance.replace_user_caption(text)
     if stored == old:
         return stored, False
     _record(user, CAPTION, [Change(photo.id, old, stored)])

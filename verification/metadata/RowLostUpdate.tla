@@ -54,13 +54,16 @@
 
    CaptionFix = TRUE (the code): PhotoCaption.set_captions, under every
    captions_json writer (store_generated_caption, store_tags,
-   apply_user_caption), reads the row again with select_for_update inside
-   transaction.atomic() (BEGIN IMMEDIATE on SQLite) and merges only its own
-   keys, so the read and the write are one step. FALSE (mutation, up to
-   1.7.0): each writer saves the whole dict it loaded. *)
+   apply_user_caption), reads the row again (CapMerge, CaptionMerge), sets
+   only its own keys in what it read and writes that dict (CapWrite,
+   CaptionWrite). CaptionLock = TRUE (the code): the read is a
+   select_for_update inside transaction.atomic() (BEGIN IMMEDIATE on SQLite),
+   so no other writer reads the row between a writer's read and its write;
+   FALSE (mutation): the re-read without the lock. CaptionFix = FALSE
+   (mutation, up to 1.7.0): each writer saves the whole dict it loaded. *)
 EXTENDS Naturals
 
-CONSTANTS ScanFix, DateCheck, GeoCheck, CaptionFix, LifecycleGuard, Ratings, Captions, MaxEdits
+CONSTANTS CaptionLock, ScanFix, DateCheck, GeoCheck, CaptionFix, LifecycleGuard, Ratings, Captions, MaxEdits
 
 FileLat == 9
 FileDate == 3
@@ -136,9 +139,25 @@ CapLoad ==
                  lastRating, lastLat, lastCap, edits>>
 
 CapSave ==
-  /\ capPc = "loaded"
+  /\ capPc = "loaded" /\ ~CaptionFix
   /\ im2txt' = "gen"
-  /\ ucap' = IF CaptionFix THEN ucap ELSE capSnap.ucap
+  /\ ucap' = capSnap.ucap
+  /\ capPc' = "done"
+  /\ UNCHANGED <<place, geoPc, geoSnap, stamp, off, exif, lastStamp, rating, lat, locsrc, scanPc, scanSnap, capSnap, upc, uSnap, uArg,
+                 lastRating, lastLat, lastCap, edits>>
+
+CapMerge ==
+  /\ capPc = "loaded" /\ CaptionFix
+  /\ CaptionLock => upc # "merging"
+  /\ capSnap' = [ucap |-> ucap, im2txt |-> im2txt]
+  /\ capPc' = "merging"
+  /\ UNCHANGED <<place, geoPc, geoSnap, stamp, off, exif, lastStamp, rating, lat, locsrc, ucap, im2txt, scanPc, scanSnap, upc, uSnap, uArg,
+                 lastRating, lastLat, lastCap, edits>>
+
+CapWrite ==
+  /\ capPc = "merging"
+  /\ im2txt' = "gen"
+  /\ ucap' = capSnap.ucap
   /\ capPc' = "done"
   /\ UNCHANGED <<place, geoPc, geoSnap, stamp, off, exif, lastStamp, rating, lat, locsrc, scanPc, scanSnap, capSnap, upc, uSnap, uArg,
                  lastRating, lastLat, lastCap, edits>>
@@ -184,15 +203,31 @@ CaptionLoad(c) ==
                  lastRating, lastLat, lastCap>>
 
 CaptionSave ==
-  /\ upc = "loaded"
+  /\ upc = "loaded" /\ ~CaptionFix
   /\ ucap' = uArg
-  /\ im2txt' = IF CaptionFix THEN im2txt ELSE uSnap.im2txt
+  /\ im2txt' = uSnap.im2txt
+  /\ lastCap' = uArg /\ upc' = "idle"
+  /\ UNCHANGED <<place, geoPc, geoSnap, stamp, off, exif, lastStamp, rating, lat, locsrc, scanPc, scanSnap, capPc, capSnap, uSnap, uArg,
+                 lastRating, lastLat, edits>>
+
+CaptionMerge ==
+  /\ upc = "loaded" /\ CaptionFix
+  /\ CaptionLock => capPc # "merging"
+  /\ uSnap' = [ucap |-> ucap, im2txt |-> im2txt]
+  /\ upc' = "merging"
+  /\ UNCHANGED <<place, geoPc, geoSnap, stamp, off, exif, lastStamp, rating, lat, locsrc, ucap, im2txt, scanPc, scanSnap, capPc, capSnap, uArg,
+                 lastRating, lastLat, lastCap, edits>>
+
+CaptionWrite ==
+  /\ upc = "merging"
+  /\ ucap' = uArg
+  /\ im2txt' = uSnap.im2txt
   /\ lastCap' = uArg /\ upc' = "idle"
   /\ UNCHANGED <<place, geoPc, geoSnap, stamp, off, exif, lastStamp, rating, lat, locsrc, scanPc, scanSnap, capPc, capSnap, uSnap, uArg,
                  lastRating, lastLat, edits>>
 
 Next ==
-  \/ ScanLoad \/ ScanSave \/ GeoLoad \/ GeoSave \/ CapLoad \/ CapSave \/ CaptionSave
+  \/ ScanLoad \/ ScanSave \/ GeoLoad \/ GeoSave \/ CapLoad \/ CapSave \/ CapMerge \/ CapWrite \/ CaptionSave \/ CaptionMerge \/ CaptionWrite
   \/ \E v \in Ratings : SetRating(v)
   \/ \E l \in {1, 2} : SetLocation(l)
   \/ \E d \in {1, 2} : SetDate(d)
@@ -206,7 +241,7 @@ TypeOK ==
   /\ rating \in Ratings /\ lat \in {0, 1, 2, FileLat} /\ locsrc \in {"file", "user"}
   /\ ucap \in Captions \cup {"none"} /\ im2txt \in {"none", "gen"}
 
-Quiet == scanPc # "loaded" /\ capPc # "loaded" /\ upc # "loaded"
+Quiet == scanPc # "loaded" /\ capPc \notin {"loaded", "merging"} /\ upc \notin {"loaded", "merging"}
 
 \* The user's last rating stands once nobody is mid-write.
 RatingSurvives == Quiet => rating = lastRating

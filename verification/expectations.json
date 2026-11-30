@@ -957,6 +957,24 @@
       "mutation": "A user caption save writes the captions_json it loaded (up to 1.7.0): a caption a job stored meanwhile is wiped"
     },
     {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateCaptionNoLock_UserCaptionSurvives.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UserCaptionSurvives"
+      },
+      "mutation": "set_captions reads the row again without select_for_update or atomic(): a job that read before the user's write writes the old caption back"
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateCaptionNoLock_GeneratedSurvives.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "GeneratedSurvives"
+      },
+      "mutation": "set_captions reads the row again without select_for_update or atomic(): a user save that read before the job's write drops the generated caption"
+    },
+    {
       "spec": "metadata/SyncFeed.tla",
       "config": "metadata/SyncFeed.cfg",
       "expect": "ok"

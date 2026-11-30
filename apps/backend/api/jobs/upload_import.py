@@ -258,7 +258,7 @@ def _date(upload: UploadedPhoto) -> None:
 
 def _tags(upload: UploadedPhoto) -> None:
     caption, _created = PhotoCaption.objects.get_or_create(photo=upload.photo)
-    semantic.generate_photo_tags(caption, commit=True)
+    semantic.generate_photo_tags(caption)
 
 
 def _places(upload: UploadedPhoto) -> None:

@@ -34,7 +34,7 @@ class ApplyUserCaptionTest(TestCase):
     # ---------- happy path ----------
 
     def test_saves_caption_and_returns_it(self):
-        result = self.caption.apply_user_caption("My beautiful photo", commit=True)
+        result = self.caption.apply_user_caption("My beautiful photo")
 
         self.assertEqual(result, "My beautiful photo")
         self.caption.refresh_from_db()
@@ -43,33 +43,23 @@ class ApplyUserCaptionTest(TestCase):
         )
 
     def test_strips_start_end_markers_and_whitespace(self):
-        result = self.caption.apply_user_caption(
-            "  <start> a dog on grass <end>  ", commit=False
-        )
+        result = self.caption.apply_user_caption("  <start> a dog on grass <end>  ")
 
         self.assertEqual(result, "a dog on grass")
         self.assertEqual(self.caption.captions_json["user_caption"], "a dog on grass")
-
-    def test_commit_false_does_not_persist_but_mutates_instance(self):
-        result = self.caption.apply_user_caption("not committed", commit=False)
-
-        self.assertEqual(result, "not committed")
-        self.assertEqual(self.caption.captions_json["user_caption"], "not committed")
-        fresh = PhotoCaption.objects.get(photo=self.photo)
-        self.assertIsNone(fresh.captions_json)
 
     def test_preserves_other_caption_keys(self):
         self.caption.captions_json = {"im2txt": "a machine caption"}
         self.caption.save()
 
-        self.caption.apply_user_caption("human caption", commit=True)
+        self.caption.apply_user_caption("human caption")
 
         self.caption.refresh_from_db()
         self.assertEqual(self.caption.captions_json["im2txt"], "a machine caption")
         self.assertEqual(self.caption.captions_json["user_caption"], "human caption")
 
     def test_empty_caption_is_saved_as_empty_string(self):
-        result = self.caption.apply_user_caption("   ", commit=True)
+        result = self.caption.apply_user_caption("   ")
 
         self.assertEqual(result, "")
         self.caption.refresh_from_db()
@@ -77,13 +67,13 @@ class ApplyUserCaptionTest(TestCase):
 
     def test_recreate_search_captions_is_called(self):
         with patch.object(PhotoCaption, "recreate_search_captions") as mock_recreate:
-            self.caption.apply_user_caption("something", commit=False)
+            self.caption.apply_user_caption("something")
         mock_recreate.assert_called_once_with()
 
     # ---------- hashtags ----------
 
     def test_hashtags_create_album_things(self):
-        self.caption.apply_user_caption("beach day #sun #sea", commit=True)
+        self.caption.apply_user_caption("beach day #sun #sea")
 
         self.assertEqual(self._hashtag_albums(), {"#sun", "#sea"})
         for title in ("#sun", "#sea"):
@@ -94,18 +84,18 @@ class ApplyUserCaptionTest(TestCase):
 
     def test_bare_hash_is_not_treated_as_hashtag(self):
         """A lone '#' (len == 1) is filtered out."""
-        self.caption.apply_user_caption("just a # here", commit=True)
+        self.caption.apply_user_caption("just a # here")
 
         self.assertEqual(self._hashtag_albums(), set())
 
     def test_hashtag_must_start_the_word(self):
         """Mid-word hashes are not hashtags (split on whitespace, startswith)."""
-        self.caption.apply_user_caption("foo#bar baz", commit=True)
+        self.caption.apply_user_caption("foo#bar baz")
 
         self.assertEqual(self._hashtag_albums(), set())
 
     def test_repeated_hashtag_added_only_once(self):
-        self.caption.apply_user_caption("#sun and more #sun", commit=True)
+        self.caption.apply_user_caption("#sun and more #sun")
 
         album = AlbumThing.objects.get(
             title="#sun", thing_type="hashtag_attribute", owner=self.user
@@ -113,8 +103,8 @@ class ApplyUserCaptionTest(TestCase):
         self.assertEqual(album.photos.count(), 1)
 
     def test_hashtag_removed_when_no_longer_in_caption(self):
-        self.caption.apply_user_caption("#sun #sea", commit=True)
-        self.caption.apply_user_caption("#sun only", commit=True)
+        self.caption.apply_user_caption("#sun #sea")
+        self.caption.apply_user_caption("#sun only")
 
         sun = AlbumThing.objects.get(
             title="#sun", thing_type="hashtag_attribute", owner=self.user
@@ -128,8 +118,8 @@ class ApplyUserCaptionTest(TestCase):
 
     def test_removal_uses_substring_match_not_token_match(self):
         """QUIRK: '#sun' survives because it is a substring of '#sunset'."""
-        self.caption.apply_user_caption("#sun", commit=True)
-        self.caption.apply_user_caption("#sunset", commit=True)
+        self.caption.apply_user_caption("#sun")
+        self.caption.apply_user_caption("#sunset")
 
         sun = AlbumThing.objects.get(
             title="#sun", thing_type="hashtag_attribute", owner=self.user
@@ -143,7 +133,7 @@ class ApplyUserCaptionTest(TestCase):
         )
         other_album.photos.add(self.photo)
 
-        self.caption.apply_user_caption("nothing tagged", commit=True)
+        self.caption.apply_user_caption("nothing tagged")
 
         other_album.refresh_from_db()
         self.assertEqual(other_album.photos.count(), 1)
@@ -154,7 +144,7 @@ class ApplyUserCaptionTest(TestCase):
         )
         tag_album.photos.add(self.photo)
 
-        self.caption.apply_user_caption("no tags here", commit=True)
+        self.caption.apply_user_caption("no tags here")
 
         tag_album.refresh_from_db()
         self.assertEqual(tag_album.photos.count(), 1)

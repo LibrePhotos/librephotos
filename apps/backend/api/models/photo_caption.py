@@ -113,38 +113,33 @@ class PhotoCaption(models.Model):
         place = f" This photo was taken at {location}." if location is not None else ""
         return "Write a short, natural image caption." + person + place
 
-    def store_generated_caption(self, caption: str, commit: bool = True) -> None:
+    def store_generated_caption(self, caption: str) -> None:
         # Historical key: every generated caption, whichever model wrote it,
         # lives under "im2txt" so the search index and the clients keep
         # finding it.
-        self.set_captions({"im2txt": caption}, commit)
+        self.set_captions({"im2txt": caption})
 
     def set_captions(
         self,
         values: Mapping[str, object | None],
-        commit: bool = True,
         reindex: bool = True,
-    ) -> None:
-        if not commit:
-            self.captions_json = _merged_captions(self.captions_json, values)
-            if reindex:
-                self.recreate_search_captions()
-            return
+    ) -> dict[str, object]:
         with transaction.atomic():
             row, _ = PhotoCaption.objects.select_for_update().get_or_create(
                 photo_id=self.photo_id
             )
-            self.captions_json = _merged_captions(row.captions_json, values)
+            previous = dict(row.captions_json or {})
+            self.captions_json = _merged_captions(previous, values)
             if reindex:
                 self.recreate_search_captions()
             PhotoCaption.objects.filter(pk=row.pk).update(
                 captions_json=self.captions_json, updated_at=timezone.now()
             )
+        return previous
 
     def apply_user_caption(
         self,
         caption: str,
-        commit: bool = True,
         also: Mapping[str, str | None] | None = None,
     ) -> str:
         """Set ``user_caption`` and everything that hangs off it.
@@ -155,10 +150,16 @@ class PhotoCaption(models.Model):
         reindexed for search and its #hashtags are synced to hashtag albums.
         Returns the caption as stored.
         """
+        return self.replace_user_caption(caption, also)[0]
+
+    def replace_user_caption(
+        self, caption: str, also: Mapping[str, str | None] | None = None
+    ) -> tuple[str, str]:
         caption = caption.replace("<start>", "").replace("<end>", "").strip()
-        self.set_captions({**(also or {}), "user_caption": caption}, commit)
+        previous = self.set_captions({**(also or {}), "user_caption": caption})
         self._sync_hashtag_album_things(caption)
-        return caption
+        old = previous.get("user_caption")
+        return caption, old if isinstance(old, str) else ""
 
     def _photo_album_things(self, thing_types: Iterable[str]) -> QuerySet[AlbumThing]:
         """AlbumThings of the given types that own this photo, for this owner"""
@@ -206,11 +207,11 @@ class PhotoCaption(models.Model):
         search_instance.recreate_search_captions()
         search_instance.save()
 
-    def store_tags(self, tags: Iterable[str], commit: bool = True) -> None:
+    def store_tags(self, tags: Iterable[str]) -> None:
         """File OpenCLIP's tags for this photo: ``captions_json``, the search
         captions and the photo's tag albums."""
         tags_result = {"tags": list(tags)}
-        self.set_captions({OPENCLIP: tags_result}, commit)
+        self.set_captions({OPENCLIP: tags_result})
         self._update_tag_album_things(tags_result)
 
     def store_search_embedding(self, embedding: Sequence[float]) -> None:

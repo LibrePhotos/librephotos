@@ -377,7 +377,7 @@ def generate_tag_job(photo_id: UUID | Photo, job_id: str, force: bool = False) -
     error = None
     try:
         caption_instance, created = PhotoCaption.objects.get_or_create(photo=photo)
-        semantic.generate_photo_tags(caption_instance, commit=True, force=force)
+        semantic.generate_photo_tags(caption_instance, force=force)
     except Exception as err:
         logger.exception("An error occurred: %s", photo.image_hash)
         failed = True
