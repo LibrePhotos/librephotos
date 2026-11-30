@@ -90,8 +90,7 @@ def take_out_contributions(album: AlbumUser, user: User) -> int:
         .values_list("photo_id", flat=True)
     )
     if photo_ids:
-        album.photos.remove(*photo_ids)
-        drop_threads(album, photo_ids)
+        take_out(album, photo_ids)
         logger.info(
             "Took %s photos of user %s out of album %s",
             len(photo_ids),
@@ -209,9 +208,19 @@ def remove_photos(album: AlbumUser, user: User, photo_ids: Iterable[object]) -> 
         links = links.filter(Photo.objects.owner_q(user, through="photo__"))
     ids: list[Any] = list(links.values_list("photo_id", flat=True))
     if ids:
-        album.photos.remove(*ids)
-        drop_threads(album, ids)
+        take_out(album, ids)
     return len(ids)
+
+
+def lock_album(album: AlbumUser) -> None:
+    list(AlbumUser.objects.select_for_update().filter(pk=album.pk).values_list("pk"))
+
+
+def take_out(album: AlbumUser, photo_ids: list[Any]) -> None:
+    with transaction.atomic():
+        lock_album(album)
+        album.photos.remove(*photo_ids)
+        drop_threads(album, photo_ids)
 
 
 def drop_threads(album: AlbumUser, photo_ids: Iterable[UUID]) -> None:

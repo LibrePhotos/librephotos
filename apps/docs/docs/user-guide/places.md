@@ -138,7 +138,7 @@ Your places are drawn on the map as blue circles with their names, and listed un
 ### Which photos are in a place
 
 - A photo is in a place when its position lies inside the circle. A photo inside two of your places is in the smaller one: a photo of the garden is in *Home*, not in the neighbourhood around it.
-- Photos join and leave on their own: when a scan finds a new or changed position in a file, and when you set or remove a location by hand (for one photo or many). Moving or resizing a place files your photos again.
+- Photos join and leave on their own: when a scan finds a new or changed position in a file, and when you set or remove a location by hand (for one photo or many). Moving or resizing a place files your photos again. <Since version="1.8.0" /> These updates run one at a time for each user, so a photo whose location changes while a place is moved still ends up in the right place. Up to 1.7.0, such a photo could be left out of its place until the next change, and saving a place could fail with a server error.
 - A photo without a position is in no place. Give it a location first (see [Setting a Location Manually](#setting-a-location-manually)).
 - A photo in one of your places shows the place's name first in the photo's details, with the map provider's name under it, and searching for the place's name finds it.
 - An event mostly taken in one of your places (at least half of its photos) is called after it, such as "Sunday at Home" or "Saturday with Anna at Home", once its title is generated: new events right away, existing ones after **Regenerate event titles**. Turn **Use the name in event titles** off to keep the town in the title. The web app shows these titles; the mobile app still shows the town.

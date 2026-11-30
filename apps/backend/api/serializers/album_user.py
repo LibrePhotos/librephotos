@@ -18,7 +18,7 @@ from rest_framework import serializers
 from rest_framework.request import Request
 
 from api.albums.member_grants import NOTHING, album_grants
-from api.albums.members import MEMBER_SWITCHES, drop_threads
+from api.albums.members import MEMBER_SWITCHES, take_out
 from api.drf.params import JsonBooleanField
 from api.drf.request_user import request_user
 from api.models import (
@@ -420,14 +420,13 @@ class AlbumUserEditSerializer(serializers.ModelSerializer):
 
         if "removedPhotos" in validated_data.keys():
             image_hashes = validated_data["removedPhotos"]
-            photos_already_in_album = instance.photos.all()
-            removed = []
-            for obj in photos_already_in_album:
-                if obj.image_hash in image_hashes:
-                    removed.append(obj.pk)
-                    instance.photos.remove(obj)
-            # Their comments and likes (#262) leave with them.
-            drop_threads(instance, removed)
+            removed: list[Any] = list(
+                instance.photos.filter(image_hash__in=image_hashes).values_list(
+                    "pk", flat=True
+                )
+            )
+            if removed:
+                take_out(instance, removed)
 
             logger.info(
                 "Removed %s photos from user album %s", len(removed), instance.id

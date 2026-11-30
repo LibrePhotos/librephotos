@@ -1870,6 +1870,109 @@
       "spec": "auth/UserRowSave.tla",
       "config": "auth/UserRowSaveRevert.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "organize/AutoAlbumCover.tla",
+      "config": "organize/AutoAlbumCover.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/AutoAlbumCover.tla",
+      "config": "organize/AutoAlbumCoverTitle.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/AutoAlbumCover.tla",
+      "config": "organize/AutoAlbumCoverFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/AutoAlbumCover.tla",
+      "config": "organize/AutoAlbumCoverFullSaves.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PickKept"
+      },
+      "mutation": "Full-row saves in the title job and the PATCH (the code up to a1779aa48): regenerating titles undoes a cover picked meanwhile, and a PATCH reverts a title"
+    },
+    {
+      "spec": "organize/AutoAlbumCover.tla",
+      "config": "organize/AutoAlbumCoverFixedBrokenHalf.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PickKept"
+      },
+      "mutation": "Only the job's second save narrowed; _generate_title's own save stays a full save"
+    },
+    {
+      "spec": "organize/CommentThread.tla",
+      "config": "organize/CommentThread.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/CommentThread.tla",
+      "config": "organize/CommentThreadFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/CommentThread.tla",
+      "config": "organize/CommentThreadUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoOrphanThread"
+      },
+      "mutation": "No album lock (the code up to a1779aa48): a comment saved while its photo leaves the album survives and reappears when the photo is added again"
+    },
+    {
+      "spec": "organize/CommentThread.tla",
+      "config": "organize/CommentThreadFixedBrokenCheckOutside.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoOrphanThread"
+      },
+      "mutation": "The link checked only before the album lock"
+    },
+    {
+      "spec": "organize/PlaceMembership.tla",
+      "config": "organize/PlaceMembership.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/PlaceMembership.tla",
+      "config": "organize/PlaceMembershipDuplicateLink.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/PlaceMembership.tla",
+      "config": "organize/PlaceMembershipFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/PlaceMembership.tla",
+      "config": "organize/PlaceMembershipUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MembershipMatches"
+      },
+      "mutation": "Refreshes without the owner lock (the code up to a1779aa48): a full refresh that read an old position drops a photo moved in meanwhile"
+    },
+    {
+      "spec": "organize/PlaceMembership.tla",
+      "config": "organize/PlaceMembershipUnlockedDuplicateLink.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFailedRefresh"
+      },
+      "mutation": "Refreshes without the owner lock (the code up to a1779aa48): two refreshes create the same link and one fails with an IntegrityError"
+    },
+    {
+      "spec": "organize/PlaceMembership.tla",
+      "config": "organize/PlaceMembershipFixedBrokenPlacesOutside.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MembershipMatches"
+      },
+      "mutation": "The places read before the owner lock"
     }
   ]
 }

@@ -110,6 +110,13 @@ class AlbumAutoEditSerializer(serializers.ModelSerializer):
             )
         return photo
 
+    def update(self, instance: AlbumAuto, validated_data: dict[str, Any]) -> AlbumAuto:
+        for name, value in validated_data.items():
+            setattr(instance, name, value)
+        if validated_data:
+            instance.save(update_fields=list(validated_data))
+        return instance
+
 
 class AlbumAutoSerializer(serializers.ModelSerializer):
     photos = PhotoSimpleSerializer(many=True, read_only=False)
