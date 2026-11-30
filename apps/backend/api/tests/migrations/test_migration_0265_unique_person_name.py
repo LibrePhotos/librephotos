@@ -123,39 +123,31 @@ class MergeDuplicatePeopleMigrationTest(TestCase):
         keep.refresh_from_db()
         self.assertEqual(3, keep.face_count)
 
-    def test_shares_and_share_decisions_move_and_a_decline_wins(self) -> None:
-        keep, drop = self.anna(), self.anna()
-        recipient, other = create_test_user(), create_test_user()
-        create_test_person_share(keep, recipient)
-        create_test_person_share(drop, recipient)
-        create_test_person_share(drop, other)
-        both = create_test_photo(owner=self.user)
-        only_dropped = create_test_photo(owner=self.user)
-        create_test_person_share_photo(keep, both)
-        create_test_person_share_photo(drop, both, PersonSharePhoto.DECLINED)
-        create_test_person_share_photo(drop, only_dropped)
+    def test_only_the_kept_persons_shares_and_switches_stay(self) -> None:
+        keep = self.anna(share_location=True, share_other_people=True)
+        drop = self.anna()
+        self.label_twice(create_test_photo(owner=self.user), keep)
+        bob, carol = create_test_user(), create_test_user()
+        create_test_person_share(keep, bob)
+        create_test_person_share(drop, carol)
+        kept_photo = create_test_photo(owner=self.user)
+        dropped_photo = create_test_photo(owner=self.user)
+        create_test_person_share_photo(keep, kept_photo)
+        create_test_person_share_photo(drop, dropped_photo)
 
         self.run_merge()
 
         self.assertEqual(
-            {recipient.pk, other.pk},
-            set(
-                PersonShare.objects.filter(person=keep).values_list(
-                    "recipient_id", flat=True
-                )
-            ),
+            [bob.pk],
+            list(PersonShare.objects.values_list("recipient_id", flat=True)),
         )
         self.assertEqual(
-            {
-                both.pk: PersonSharePhoto.DECLINED,
-                only_dropped.pk: PersonSharePhoto.APPROVED,
-            },
-            dict(
-                PersonSharePhoto.objects.filter(person=keep).values_list(
-                    "photo_id", "status"
-                )
-            ),
+            [(keep.pk, kept_photo.pk)],
+            list(PersonSharePhoto.objects.values_list("person_id", "photo_id")),
         )
+        keep.refresh_from_db()
+        self.assertTrue(keep.share_location)
+        self.assertTrue(keep.share_other_people)
 
     def test_rejections_move_and_a_face_labelled_as_the_kept_one_drops_its_own(
         self,
@@ -180,9 +172,8 @@ class MergeDuplicatePeopleMigrationTest(TestCase):
         keep = self.anna()
         photo = create_test_photo(owner=self.user)
         born = datetime.date(1990, 1, 2)
-        shared_at = timezone.now()
         drop = self.anna(
-            cover_photo=photo, birth_date=born, first_shared_at=shared_at
+            cover_photo=photo, birth_date=born, first_shared_at=timezone.now()
         )
 
         self.run_merge()
@@ -190,7 +181,7 @@ class MergeDuplicatePeopleMigrationTest(TestCase):
         keep.refresh_from_db()
         self.assertEqual(photo.pk, keep.cover_photo_id)
         self.assertEqual(born, keep.birth_date)
-        self.assertEqual(shared_at, keep.first_shared_at)
+        self.assertIsNone(keep.first_shared_at)
         self.assertFalse(Person.objects.filter(pk=drop.pk).exists())
 
     def test_the_kept_person_keeps_its_own_cover_and_birth_date(self) -> None:

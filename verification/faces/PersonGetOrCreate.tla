@@ -17,9 +17,12 @@
 \* Rename stands for PATCH /api/persons/<id>/ renaming another person of the
 \* owner to the name (api/serializers/person.py PersonSerializer.update): the
 \* save fails on the constraint, a 400, when the name is taken.
+\* Retry = TRUE is get_or_create's fallback: a create that fails on the
+\* constraint looks the person up again. Retry = FALSE is the mutation where
+\* the IntegrityError reaches the caller.
 EXTENDS Naturals
 
-CONSTANTS Callers, Unique
+CONSTANTS Callers, Unique, Retry
 
 VARIABLES rows, pc, outcome, renamed
 vars == <<rows, pc, outcome, renamed>>
@@ -46,8 +49,10 @@ Get(c) ==
 Create(c) ==
   /\ pc[c] = "create"
   /\ IF Unique /\ rows > 0
-       THEN /\ pc' = [pc EXCEPT ![c] = "get"]
-            /\ UNCHANGED <<rows, outcome>>
+       THEN /\ pc' = [pc EXCEPT ![c] = IF Retry THEN "get" ELSE "done"]
+            /\ outcome' = IF Retry THEN outcome
+                          ELSE [outcome EXCEPT ![c] = "IntegrityError"]
+            /\ UNCHANGED rows
        ELSE /\ rows' = rows + 1
             /\ pc' = [pc EXCEPT ![c] = "done"]
             /\ outcome' = [outcome EXCEPT ![c] = "created"]
@@ -74,7 +79,7 @@ Rename ==
   /\ rows' = IF Unique /\ rows > 0 THEN rows ELSE rows + 1
   /\ UNCHANGED <<pc, outcome>>
 
-Next == Rename \/ \E c \in Callers : Get(c) \/ Create(c) \/ Crash(c)
+Next == Rename \/ \E c \in Callers : Get(c) \/ Create(c) \/ Crash(c) \/ Later(c)
 
 Spec == Init /\ [][Next]_vars
 
@@ -84,4 +89,8 @@ AtMostOnePerson == rows <= 1
 
 \* Once two rows exist, every later get() raises.
 NoMultipleObjectsReturned == \A c \in Callers : outcome[c] # "MultipleObjectsReturned"
+
+\* Every caller that finished got a person, found or created.
+EveryCallerGotAPerson ==
+  \A c \in Callers : pc[c] = "done" => outcome[c] \in {"found", "created"}
 ====

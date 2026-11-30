@@ -16,12 +16,12 @@ Two callers that miss the lookup at once both insert; the second insert fails on
 
 ## Migration 0265
 
-`0265_unique_person_name` merges the people a race already made, per owner, kind and name, before the constraint goes on. The kept person is the one shared with someone, then the one with the most faces labelled as it, then the lowest id. It keeps its own name, cover, birth date and sharing switches, and takes a cover or a birth date from the others only when it has none. It takes:
+`0265_unique_person_name` merges the people a race already made, per owner, kind and name, before the constraint goes on, as **Merge into** does. The kept person is the one shared with someone, then the one with the most faces labelled as it, then the lowest id. It keeps its own name, cover, birth date, shares, share decisions, first-share date and sharing switches, and takes a cover or a birth date from the others only when it has none. It takes:
 
 - their faces, labelled and suggested (`person`, `cluster_person`, `classification_person`), and their clusters;
-- their groups and the users they are shared with;
-- their decisions on shared photos; a photo declined for any of them stays declined;
-- the "not this person" of their faces; a face labelled as the kept person drops its "not this person" of it;
-- the earliest first-share date.
+- their groups;
+- the "not this person" of their faces; a face labelled as the kept person drops its "not this person" of it.
+
+The others' shares and share decisions go with them, as in **Merge into**: moving them would show the users they were shared with the kept person's photos, places and people, which its owner never shared with them. A share set only on one of the others has to be made again on the kept person.
 
 Its face count is recomputed, and each merged person gets a tombstone (`DeletionLog`) for the sync clients. The tests are in `apps/backend/api/tests/migrations/test_migration_0265_unique_person_name.py` and `apps/backend/api/tests/faces/test_person_unique_name.py`.

@@ -7,24 +7,22 @@ once could both miss and both create, and every later lookup of the name then
 failed with MultipleObjectsReturned. A rename could also give a person the name of
 another. The constraint backs both, per user: two users may each have an "Anna".
 
-The people a race already made merge first. The kept person is the one shared
-with someone, then the one with the most faces labelled as it, then the lowest
-id. It keeps its own name, cover, birth date and sharing switches, and takes a
-cover or a birth date from the others only when it has none. From the others it
-takes their faces (labelled, and the cluster and classifier suggestions), their
-clusters, groups and the users they are shared with, their decisions on shared
-photos (a photo declined for any of them stays declined) and the "not this
-person" of their faces; a face labelled as the kept person drops its "not this
-person" of it. The earliest first-share date is kept. The kept person's face
-count is recomputed, and each merged person gets a tombstone for the sync clients.
-A person without an owner is left as it is.
+The people a race already made merge first, as Merge into does. The kept
+person is the one shared with someone, then the one with the most faces labelled
+as it, then the lowest id. It keeps its own name, cover, birth date, shares,
+share decisions and sharing switches, and takes a cover or a birth date from the
+others only when it has none. From the others it takes their faces (labelled,
+and the cluster and classifier suggestions), their clusters and groups, and the
+"not this person" of their faces; a face labelled as the kept person drops its
+"not this person" of it. Their shares and share decisions go with them, as in
+Merge into: sharing the kept person with more users would show those users
+photos, places and people its owner never shared with them. The kept person's
+face count is recomputed, and each merged person gets a tombstone for the sync
+clients. A person without an owner is left as it is.
 """
 
 from django.db import migrations, models
 from django.db.models import Count, Exists, OuterRef
-
-DECLINED = "declined"
-
 
 def _move_rejections(Face, keep_id, drop_ids):
     rejection = Face._meta.get_field("rejected_persons").remote_field.through
@@ -57,38 +55,6 @@ def _move_groups(Person, keep_id, drop_ids):
             taken.add(group_id)
 
 
-def _move_shares(PersonShare, keep_id, drop_ids):
-    taken = set(
-        PersonShare.objects.filter(person_id=keep_id).values_list(
-            "recipient_id", flat=True
-        )
-    )
-    for share in PersonShare.objects.filter(person_id__in=drop_ids).order_by("pk"):
-        if share.recipient_id in taken:
-            PersonShare.objects.filter(pk=share.pk).delete()
-        else:
-            PersonShare.objects.filter(pk=share.pk).update(person_id=keep_id)
-            taken.add(share.recipient_id)
-
-
-def _move_share_decisions(PersonSharePhoto, keep_id, drop_ids):
-    kept = {
-        row.photo_id: row
-        for row in PersonSharePhoto.objects.filter(person_id=keep_id)
-    }
-    rows = PersonSharePhoto.objects.filter(person_id__in=drop_ids).order_by("pk")
-    for row in rows:
-        decision = kept.get(row.photo_id)
-        if decision is None:
-            PersonSharePhoto.objects.filter(pk=row.pk).update(person_id=keep_id)
-            kept[row.photo_id] = row
-            continue
-        if row.status == DECLINED and decision.status != DECLINED:
-            PersonSharePhoto.objects.filter(pk=decision.pk).update(status=DECLINED)
-            decision.status = DECLINED
-        PersonSharePhoto.objects.filter(pk=row.pk).delete()
-
-
 def _take_missing_values(keep, others):
     fields = []
     if keep.cover_face_id is None and keep.cover_photo_id is None:
@@ -104,10 +70,6 @@ def _take_missing_values(keep, others):
         if born is not None:
             keep.birth_date = born.birth_date
             fields.append("birth_date")
-    shared = [p.first_shared_at for p in [keep, *others] if p.first_shared_at]
-    if shared and min(shared) != keep.first_shared_at:
-        keep.first_shared_at = min(shared)
-        fields.append("first_shared_at")
     return fields
 
 
@@ -130,7 +92,6 @@ def merge_duplicate_people(apps, schema_editor):
     Face = apps.get_model("api", "Face")
     Cluster = apps.get_model("api", "Cluster")
     PersonShare = apps.get_model("api", "PersonShare")
-    PersonSharePhoto = apps.get_model("api", "PersonSharePhoto")
     DeletionLog = apps.get_model("api", "DeletionLog")
 
     groups = list(
@@ -166,8 +127,6 @@ def merge_duplicate_people(apps, schema_editor):
         Cluster.objects.filter(person_id__in=drop_ids).update(person_id=keep.pk)
         _move_rejections(Face, keep.pk, drop_ids)
         _move_groups(Person, keep.pk, drop_ids)
-        _move_shares(PersonShare, keep.pk, drop_ids)
-        _move_share_decisions(PersonSharePhoto, keep.pk, drop_ids)
 
         fields = _take_missing_values(keep, others)
         Person.objects.filter(pk__in=drop_ids).delete()

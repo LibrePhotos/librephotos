@@ -76,18 +76,20 @@ Promise: at most one Person per owner, kind and name, so no later lookup raises 
 | `Get` | `apps/backend/api/models/person.py` `get_or_create_person` -> `Person.objects.get_or_create`: the `get(name=..., cluster_owner=..., kind=...)` |
 | `Create` | the `create()` in its own `atomic()`; with `Unique`, an `IntegrityError` sends the caller back to `Get` |
 | `Crash` | a worker killed between the get and the create |
+| `Later` | a later request with the same name (the next photo, the next label) by a caller that got a person |
 | `Rename` | `PATCH /api/persons/<id>/` -> `apps/backend/api/serializers/person.py` `PersonSerializer.update` renaming another person to the name: `save(update_fields=["name"])` in one `atomic()`; with `Unique`, the `IntegrityError` is a 400 (`unique`) and nothing changes (the serializer's `validate` refuses a taken name first; the constraint covers a rename racing a create) |
 
-Callers: `apps/backend/api/faces/photo_faces.py` `_save_new_faces` -> `_get_or_create_named_person` (chunks fanned out by `apps/backend/api/jobs/queue.py` `enqueue_group`), `apps/backend/api/views/faces.py` `SetFacePersonLabel` and `AddFaceView`, `apps/backend/api/faces/cluster_manager.py` `_create_cluster_person`. The spec also defines a `Later` action (a later request with the same name) that is not part of `Next`.
+Callers: `apps/backend/api/faces/photo_faces.py` `_save_new_faces` -> `_get_or_create_named_person` (chunks fanned out by `apps/backend/api/jobs/queue.py` `enqueue_group`), `apps/backend/api/views/faces.py` `SetFacePersonLabel` and `AddFaceView`, `apps/backend/api/faces/cluster_manager.py` `_create_cluster_person`.
 
-Constants: `Callers`, `Unique` (the unique constraint since 1.8.0; FALSE is the code before it).
+Constants: `Callers`, `Unique` (the unique constraint since 1.8.0; FALSE is the code before it), `Retry` (`get_or_create`'s lookup after a create that failed on the constraint; FALSE is the mutation where the `IntegrityError` reaches the caller).
 
-Both configs use `Callers = {"w1", "w2", "w3"}` and check `AtMostOnePerson` and `NoMultipleObjectsReturned`.
+Every config uses `Callers = {"w1", "w2", "w3"}` and checks `AtMostOnePerson`, `NoMultipleObjectsReturned` and `EveryCallerGotAPerson` (a caller that finished found or created a person).
 
-| Config | Unique | Kind | Expected | Finding |
-|---|---|---|---|---|
-| PersonGetOrCreate | TRUE | current code | ok | |
-| PersonGetOrCreateUnconstrained | FALSE | mutation: the code before 1.8.0 | AtMostOnePerson | #11 |
+| Config | Unique | Retry | Kind | Expected | Finding |
+|---|---|---|---|---|---|
+| PersonGetOrCreate | TRUE | TRUE | current code | ok | |
+| PersonGetOrCreateUnconstrained | FALSE | TRUE | mutation: the code before 1.8.0 | AtMostOnePerson | #11 |
+| PersonGetOrCreateNoRetry | TRUE | FALSE | mutation: the constraint without the lookup after it | EveryCallerGotAPerson | |
 
 - #11 (fixed in 1.8.0): two concurrent callers both missed in `get()` and both created, so two people shared a name; every later `get()` raised `MultipleObjectsReturned` in the scan and the label views. Migration 0265 merges the people a race already made before the constraint goes on (`apps/docs/docs/development/contribution/backend/people.md`).
 
