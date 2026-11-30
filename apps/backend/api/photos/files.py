@@ -10,7 +10,6 @@ from __future__ import annotations
 import enum
 import logging
 import os
-import shutil
 import uuid
 from collections.abc import Callable, Collection, Container, Iterable, Mapping
 from datetime import datetime
@@ -24,7 +23,8 @@ from api.metadata.reader import existing_sidecars
 from api.models.file import File, FileCopy
 from api.models.photo_search import PhotoSearch
 from api.models.staged_deletion import StagedDeletion
-from api.photos import indexed_mtimes
+from api.photos import indexed_mtimes, pending_moves
+from api.photos.no_replace import NotHeldError, move_without_replacing
 from api.photos.paths import STAGED_FOR_DELETION_SUFFIX
 from api.video import transcode_cache
 
@@ -544,6 +544,10 @@ def move_destinations(
 
 def is_taken(path: str) -> bool:
     """Whether a file is at ``path``, or the library has one recorded there."""
+    return _on_disk_or_recorded(path) or pending_moves.is_destination(path)
+
+
+def _on_disk_or_recorded(path: str) -> bool:
     return (
         os.path.lexists(path)
         or File.objects.filter(path=path).exists()
@@ -586,40 +590,61 @@ def _plan_move(
     return renamed
 
 
-def _move_back(moved: Mapping[str, str]) -> None:
+class _JournalTakenOverError(Exception):
+    pass
+
+
+def _move_back(moved: Mapping[str, str], journal: pending_moves.Journal) -> bool:
     """Undo the moves in ``moved`` (source -> destination), newest first."""
     for source, dest in reversed(list(moved.items())):
-        try:
-            shutil.move(dest, source)
-        except OSError as error:
-            # The file stays at its new path; the next scan finds it there.
+        if not journal.renew():
             logger.error(
-                "could not move a file back after a failed move: %s", error.strerror
+                "a pending move sweep took a failed move over; not moving back"
             )
+            return False
+        try:
+            move_without_replacing(
+                dest,
+                source,
+                pending_moves.staging_back(source, journal.staging[source]),
+                journal.renew,
+            )
+        except NotHeldError:
+            logger.error(
+                "a pending move sweep took a failed move over; not moving back"
+            )
+            return False
+        except OSError as error:
+            logger.error(
+                "could not move a file back after a failed move: %s",
+                error.strerror or type(error).__name__,
+            )
+            return False
+    return True
 
 
-def _move_on_disk(plan: Mapping[str, str]) -> dict[str, str]:
-    """Move each file of ``plan``; on a failure move the others back and raise."""
-    moved: dict[str, str] = {}
+def _move_one_file(
+    source: str, dest: str, staging: str, held: Callable[[], bool]
+) -> None:
+    if _on_disk_or_recorded(dest):
+        raise MoveError("a file appeared in the target folder")
     try:
-        for source, dest in plan.items():
-            # Checked again right before the move: a file that appeared
-            # since the plan was made is not overwritten.
-            if is_taken(dest):
-                raise MoveError("a file appeared in the target folder")
-            shutil.move(source, dest)
-            moved[source] = dest
+        move_without_replacing(source, dest, staging, held)
+    except FileExistsError as error:
+        raise MoveError("a file appeared in the target folder") from error
     except OSError as error:
-        _move_back(moved)
-        # strerror, not str(): the paths stay out of the logs and the API.
         raise MoveError(error.strerror or type(error).__name__) from error
-    except MoveError:
-        _move_back(moved)
-        raise
-    return moved
 
 
-def _record_new_paths(
+def _move_on_disk(journal: pending_moves.Journal, moved: dict[str, str]) -> None:
+    for source, dest in journal.plan.items():
+        if not journal.renew():
+            raise _JournalTakenOverError
+        _move_one_file(source, dest, journal.staging[source], journal.renew)
+        moved[source] = dest
+
+
+def record_new_paths(
     photo: Photo, moved: Mapping[str, str], indexed: Collection[str]
 ) -> None:
     """Point the rows of the moved files at their new paths.
@@ -676,15 +701,31 @@ def move_photo_files(
 
 
 def _carry_out(photo: Photo, sources: list[str], plan: Mapping[str, str]) -> None:
-    """Move the files of ``plan`` and record their new paths, all or nothing."""
     indexed = set(indexed_mtimes.as_indexed(sources))
-    moved = _move_on_disk(plan)
     try:
+        journal = pending_moves.begin(photo, plan, indexed)
+    except pending_moves.MoveStillPendingError as error:
+        raise MoveError(
+            "a pending move holds this photo or one of its names"
+        ) from error
+    moved: dict[str, str] = {}
+    try:
+        _move_on_disk(journal, moved)
         with transaction.atomic():
-            _record_new_paths(photo, moved, indexed)
+            if not journal.end():
+                raise _JournalTakenOverError
+            record_new_paths(photo, moved, indexed)
+    except (_JournalTakenOverError, NotHeldError) as error:
+        logger.error(
+            "photo %s: a pending move sweep took its move over", photo.image_hash
+        )
+        raise MoveError("the pending move sweep took this move over") from error
     except Exception as error:
+        if _move_back(moved, journal):
+            journal.end()
+        if isinstance(error, MoveError):
+            raise
         logger.exception("photo %s: could not record its new paths", photo.image_hash)
-        _move_back(moved)
         raise MoveError("the new paths could not be recorded") from error
 
 

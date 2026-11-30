@@ -190,9 +190,9 @@ class ConcurrentCompletionTest(CompletionTestBase):
         self.assert_no_temporary_files()
 
     def test_a_filesystem_without_hard_links_gets_the_copy_renamed_in(self):
-        replace = patch("api.photos.upload_copies.os.replace", wraps=os.replace)
+        replace = patch("api.photos.no_replace.os.replace", wraps=os.replace)
         with (
-            patch("api.photos.upload_copies.os.link", side_effect=PermissionError),
+            patch("api.photos.no_replace.os.link", side_effect=PermissionError),
             patch("shutil.copyfile", wraps=real_copyfile) as copies,
             replace as renames,
         ):
@@ -213,7 +213,7 @@ class ConcurrentCompletionTest(CompletionTestBase):
         with open(self.library_path(), "wb") as handle:
             handle.write(OTHER)
 
-        with patch("api.photos.upload_copies.os.link", side_effect=PermissionError):
+        with patch("api.photos.no_replace.os.link", side_effect=PermissionError):
             answer = self.complete(self.stage(FIRST))
 
         self.assertEqual(200, answer.status_code, answer.content)
@@ -303,9 +303,9 @@ class ConcurrentCompletionTest(CompletionTestBase):
         os.makedirs(self.upload_dir)
         refused = PermissionError("the reserved name is open elsewhere")
         with (
-            patch("api.photos.upload_copies.os.link", side_effect=PermissionError),
-            patch("api.photos.upload_copies.os.replace", side_effect=refused),
-            patch("api.photos.upload_copies.os.remove", side_effect=PermissionError),
+            patch("api.photos.no_replace.os.link", side_effect=PermissionError),
+            patch("api.photos.no_replace.os.replace", side_effect=refused),
+            patch("api.photos.no_replace.os.remove", side_effect=PermissionError),
         ):
             with self.assertRaises(PermissionError) as raised:
                 upload_copies.publish(

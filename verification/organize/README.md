@@ -1,6 +1,6 @@
 # organize
 
-TLA+ models of organizing a library: Event covers and titles, place membership, comment threads on album photos, tag edits and tag photo counts, and the keyword write-back of tag edits.
+TLA+ models of organizing a library: Event covers and titles, place membership, comment threads on album photos, tag edits and tag photo counts, the keyword write-back of tag edits, and moving and renaming a photo's files.
 
 Run one model from this folder:
 
@@ -167,3 +167,74 @@ PostgreSQL runs READ COMMITTED: a count sees the committed links plus its own. O
 | TagCountFixedPgBrokenLockAfterCount | 2 | pg | after_count | mutation | CountMatches |
 
 `refresh_tag_photo_counts` (a trash, hide or delete of photos) takes the same row locks: `select_for_update` on its tags in pk order, then its one set-based UPDATE counts under them, so it cannot lock two tags in the opposite order to a merge or an add and deadlock with it. Its count is the same `Count` step as the receiver's, so it is not a separate action here.
+
+## MovePathRace
+
+Promise: a move, a rename or an upload never destroys another photo's bytes, and once all are done every row points at its own bytes ("a file in the target folder is never overwritten").
+
+Three writers for one user: `mv` moves photo A's `a/X.jpg` to `b/X.jpg`, `rn` renames photo B's `b/Y.jpg` to `b/X.jpg`, `up` is an upload completing into `b` with the name `X.jpg`.
+
+| Action | Backend |
+|---|---|
+| `Check` | `apps/backend/api/photos/files.py` `_move_one_file`: `_on_disk_or_recorded(dest)` (`lexists`, a `File` row, a `FileCopy` row); planning (`is_taken`) also counts the destinations of pending moves as taken |
+| `Move` | `files.py` `_move_one_file` -> `apps/backend/api/photos/no_replace.py` `move_without_replacing`: `no_replace.place` (`os.link`, or `open(dest, "xb")` + `os.replace` without hard links; a cross-device target gets a fsynced copy at a staging name placed the same way), then the source is unlinked; fails when `dest` exists. `upload_copies.publish` places through the same `place`. Up to a1779aa48 `shutil.move`, which replaces it |
+| `Record` | `files.py` `_carry_out`: one `atomic()` block, `File.path = dest` (unique: an `IntegrityError` when another row holds `dest`) |
+| `MoveBack` | `files.py` `_move_back`, through the same no-replace move |
+| `UpCheck`, `UpCopy`, `UpImport` | the upload's free-name check, its copy into the library and `get_or_create_file`: since #3175 `apps/backend/api/photos/upload_copies.py` publishes a staged copy without replacing (`_place`) |
+| `Kill` | a writer dies between two steps |
+
+`Exclusive` models `_refused_types` (`apps/backend/api/jobs/queue.py`): a move and a rename refuse each other (the "Move Photos" and "Rename Photos" jobs and the in-request runs, all through `reserve_job` or `enqueue_job`).
+
+Constants: `Writers`; switches `MoveNoReplace` (the move and rename disk step), `UploadNoReplace` (the upload's copy, #3175), `Exclusive`, `Crash`.
+
+| Config | Writers | MoveNoReplace | UploadNoReplace | Exclusive | Crash | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|
+| MovePathRace | mv, rn | TRUE | FALSE | TRUE | TRUE | current code | ok | |
+| MovePathRaceUpload | mv, up | TRUE | TRUE | TRUE | FALSE | current code (#3175 merged) | ok | |
+| MovePathRaceFixed | mv, rn, up | TRUE | TRUE | FALSE | TRUE | current code, all three writers | ok | |
+| MovePathRaceReplacingMove | mv, rn | FALSE | FALSE | FALSE | FALSE | mutation: the code up to a1779aa48 | NoBytesLost | |
+| MovePathRaceFixedBrokenExclusiveOnly | mv, rn, up | FALSE | FALSE | TRUE | FALSE | mutation | NoBytesLost | |
+
+Every config checks `TypeOK`, `NoBytesLost` and `RowsAtTheirBytes`.
+
+## MoveKill
+
+Promise: all or nothing. A photo's files (main file, RAW or JPEG variant, Live Photo video, XMP sidecars) end in one folder under one name each, and every row points at its file, once no mover or sweep works and no pending-move row is left: after a kill between two file moves or between a link and its unlink, a mover that outlives its lease, a target taken by another file, a failed record, and a rescan before the sweep.
+
+Two files, cr2 then jpg, move from S to T.
+
+| Action | Backend |
+|---|---|
+| `Plan` | `apps/backend/api/photos/files.py` `_carry_out` -> `apps/backend/api/photos/pending_moves.py` `begin`: one committed `PendingMove` row (holder token, host, `held_until` 10 minutes ahead) and one `PendingMoveFile` per file (source, destination, staging name; the destination is unique) before the first file moves |
+| `Link` | `_move_on_disk`: `journal.renew()` (a conditional UPDATE on the token; lost -> stop without moving back), then `apps/backend/api/photos/no_replace.py` `move_without_replacing` places the file: `os.link`, `open(dest, "xb")` + `os.replace`, or for a cross-device target a fsynced copy at the staging name placed without replacing; fails when a foreign file holds the name or the source is gone |
+| `Unlink` | `move_without_replacing`: the `held` check again, then the source is unlinked; when the lease is lost the second name is removed and the mover stops. With `Split` a separate step, so a kill leaves the file under both names |
+| `Record` | one `atomic()` block: `journal.end()` by token, then `record_new_paths` |
+| `Back` | on a failure, `_move_back` moves the files back one by one, each after a renew; a lost lease stops it |
+| `Kill` | the mover dies between two steps |
+| `Expire` | the lease passes (a dead mover's always; a live mover's with `Expiry`) |
+| `ForeignAppears` | another app or an upload writes a file at a target name that is still free |
+| `Scan` | a rescan follows each file to where it is; a file under both names keeps its row |
+| `TakeOver` | `apps/backend/api/photos/move_sweep.py` `finish_pending_moves`: at every start for the rows of this host (`start_upgrade_tasks`, `at_start=True`) and hourly for rows whose lease passed; a conditional UPDATE to a new token. It registers as a "Move Photos" job of the owner (`reserve_job`), so no scan runs meanwhile, and waits while a scan runs |
+| `Settle` | `file_state`: removes stray staging files; a file under both names that is the same file (`samefile`, or the same bytes for a copy) loses its source name and counts as landed |
+| `Decide`, `Forward`, `SweepBack` | roll forward only when no target is blocked; otherwise move the landed files back without replacing; each file after a renew |
+| `SweepRecord` | one `atomic()` block: `journal.end()` by token and the rows follow (back to the sources after a rollback). When it fails, or a file can move neither way, the row stays, the job fails and the next run tries again |
+
+A renew and the file step after it are one action: the 10-minute lease is assumed to outlast any pause between the two. A sweep killed between steps is not modelled; the next sweep starts from `Settle`.
+
+Constants: `Version` (`"fixed"` the current code, `"v1"` the first version of this PR, `"none"` the code up to a1779aa48), switches `Split`, `Expiry`, `Foreign`, `MoverRenews` (FALSE is a mutation of the fix), and `RecordFails` (how many records fail). Every config checks `TypeOK`, `FilesTogether` and `RowsAtFiles`, with deadlock checking on: a state where nothing can happen is a settled one.
+
+| Config | Version | Split | Expiry | Foreign | RecordFails | MoverRenews | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|
+| MoveKill | fixed | TRUE | TRUE | TRUE | 1 | TRUE | current code, everything at once | ok |
+| MoveKillLeaseExpiry | fixed | FALSE | TRUE | FALSE | 0 | TRUE | current code | ok |
+| MoveKillBlocked | fixed | FALSE | FALSE | TRUE | 0 | TRUE | current code | ok |
+| MoveKillRecordFails | fixed | FALSE | FALSE | FALSE | 1 | TRUE | current code | ok |
+| MoveKillSplit | fixed | TRUE | FALSE | FALSE | 0 | TRUE | current code | ok |
+| MoveKillNoJournal | none | FALSE | FALSE | FALSE | 0 | TRUE | mutation: the code up to a1779aa48 | FilesTogether |
+| MoveKillV1LeaseExpiry | v1 | FALSE | TRUE | FALSE | 0 | TRUE | mutation: the first version of this PR | FilesTogether |
+| MoveKillV1Blocked | v1 | FALSE | FALSE | TRUE | 0 | TRUE | mutation: the first version of this PR | FilesTogether |
+| MoveKillV1RecordFails | v1 | FALSE | FALSE | FALSE | 1 | TRUE | mutation: the first version of this PR | RowsAtFiles |
+| MoveKillV1Split | v1 | TRUE | FALSE | FALSE | 0 | TRUE | mutation: the first version of this PR | FilesTogether |
+| MoveKillFixedBrokenNoRenew | fixed | FALSE | TRUE | FALSE | 0 | FALSE | mutation | FilesTogether |
+
+`Scan` is in every config, so a rescan before the sweep is covered by each.

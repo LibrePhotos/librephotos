@@ -144,12 +144,16 @@ Before you move, the dialog says how many photos and files move and which photos
 
 A photo moves with all its files: the main file, its RAW or JPEG variant, a Live Photo's video and its XMP sidecars (both `IMG_1.xmp` and `IMG_1.jpg.xmp`). It moves completely or not at all: if one file cannot be moved, the others are put back. A Motion Photo video that LibrePhotos extracted into its own data folder stays there.
 
+<Since version="1.8.0" /> When LibrePhotos is stopped in the middle of a move, it finishes the move when it starts again, or undoes it when a file in the destination folder is in the way, so a RAW file and its JPEG never end up in two folders. A move that can be neither finished nor undone, for example because a folder became read-only, is kept and tried again every hour, and shows up as a failed **Move photos** job until it settles. Moving to a folder on another drive copies each file, makes sure the copy is on disk, and only then removes the original. Up to 1.7.0, a stop halfway could leave the files of a photo split across both folders.
+
 If a file with the same name is already in the folder, a second dialog lists the names and lets you choose:
 
 - **Rename, keep both**: the moved photo gets a free name, such as `IMG_1 (1).jpg`, for all its files, so they still belong together.
 - **Skip**: those photos stay where they are.
 
 A file in the folder is never overwritten.
+
+<Since version="1.8.0" /> A move and a rename cannot run at the same time: starting one while the other runs says that a job is already running. Up to 1.7.0, a rename into the destination folder while a move ran could replace one photo's file with another's.
 
 Albums, faces, tags, ratings and sharing stay with the photo, and the folder views show it in its new folder right away. The next scan does not read a moved photo again. A selection of more than 100 photos moves in the background as a **Move photos** job (see [Job System](./job-system.md)); a move cannot start while a scan of your library runs.
 

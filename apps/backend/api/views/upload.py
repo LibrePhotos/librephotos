@@ -46,14 +46,13 @@ from api.models import LongRunningJob, Photo
 from api.models.album_user import AlbumUser
 from api.models.user import User
 from api.photos.media_files import calculate_hash
+from api.photos.no_replace import discard, stage_beside
 from api.photos.upload_copies import (
     NoFreeNameError,
     candidate_names,
-    discard,
     discard_unheld,
     hold_uploads,
     publish,
-    stage_beside,
 )
 from api.serializers.job import with_job_relations
 from api.serializers.upload import (

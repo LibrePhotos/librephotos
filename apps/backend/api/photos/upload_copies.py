@@ -1,8 +1,5 @@
-import contextlib
 import os
 import secrets
-import shutil
-import uuid
 import zlib
 from collections.abc import Iterable, Iterator
 from typing import NamedTuple
@@ -13,6 +10,7 @@ from django.db.models import Q
 from api.models.photo import Photo
 from api.models.user import User
 from api.photos.media_files import calculate_hash
+from api.photos.no_replace import discard, place
 
 UPLOAD_FOLDER_LOCK = 0x4C55
 NUMBERED_NAMES = 1000
@@ -52,29 +50,12 @@ def candidate_names(folder: str, filename: str, image_hash: str) -> Iterator[str
     yield os.path.join(folder, f"{hashed}_{secrets.token_hex(8)}{extension}")
 
 
-def stage_beside(staged_path: str, folder: str) -> str:
-    temporary = os.path.join(folder, f".upload-{uuid.uuid4().hex}.part")
-    try:
-        shutil.copyfile(staged_path, temporary)
-    except BaseException:
-        discard(temporary)
-        raise
-    return temporary
-
-
-def discard(path: str) -> None:
-    try:
-        os.remove(path)
-    except FileNotFoundError:
-        pass
-
-
 def publish(
     user: User, temporary: str, candidates: Iterable[str], image_hash: str
 ) -> LibraryCopy:
     size = os.path.getsize(temporary)
     for path in candidates:
-        if _place(temporary, path):
+        if place(temporary, path):
             return LibraryCopy(path, created=True)
         if _holds(user, path, size, image_hash):
             return LibraryCopy(path, created=False)
@@ -95,27 +76,3 @@ def _holds(user: User, path: str, size: int, image_hash: str) -> bool:
     except OSError:
         return False
     return same_size and calculate_hash(user, path) == image_hash
-
-
-def _place(temporary: str, path: str) -> bool:
-    try:
-        os.link(temporary, path)
-    except FileExistsError:
-        return False
-    except OSError:
-        return _reserve_and_rename(temporary, path)
-    return True
-
-
-def _reserve_and_rename(temporary: str, path: str) -> bool:
-    try:
-        open(path, "xb").close()
-    except FileExistsError:
-        return False
-    try:
-        os.replace(temporary, path)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            discard(path)
-        raise
-    return True

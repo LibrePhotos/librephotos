@@ -8,6 +8,7 @@ from api.jobs.queue import ensure_schedule, remove_schedule
 from api.jobs.upload_import import SWEEP_FUNC
 from api.metadata.jobs import PENDING_KEYWORDS_FUNC, PENDING_RATINGS_FUNC
 from api.models.task_queue import TaskSchedule
+from api.photos.move_sweep import PENDING_MOVES_FUNC
 
 logger = logging.getLogger(__name__)
 
@@ -51,5 +52,8 @@ class Command(BaseCommand):
 
         if ensure_schedule(PENDING_KEYWORDS_FUNC, schedule_type=TaskSchedule.HOURLY):
             logger.info("Scheduled the hourly write of pending keywords")
+
+        if ensure_schedule(PENDING_MOVES_FUNC, schedule_type=TaskSchedule.HOURLY):
+            logger.info("Scheduled the hourly pending move sweep")
 
         logger.info("Job cleanup service started")
