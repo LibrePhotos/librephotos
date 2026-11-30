@@ -3,7 +3,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("api", "0264_library_mount"),
+        ("api", "0265_unique_person_name"),
     ]
 
     operations = [
