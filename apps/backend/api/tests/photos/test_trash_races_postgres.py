@@ -112,7 +112,8 @@ class TrashRacesPostgresTest(TransactionTestCase):
         path = os.path.join(self.root, "IMG_1.png")
         shared = create_test_file(path, self.user, on_disk=True)
         first, second = (
-            create_test_photo(owner=self.user, main_file=shared) for _ in range(2)
+            create_test_photo(owner=owner, main_file=shared)
+            for owner in (self.user, create_test_user())
         )
         for photo in (first, second):
             photo.files.add(shared)
