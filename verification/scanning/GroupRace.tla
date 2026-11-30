@@ -15,14 +15,17 @@
 \* main_file save are separate statements. A worker can be hard-killed between
 \* any two of them; the task is then delivered again from the start.
 \*
-\* Locked = TRUE models the fix: lookup + create + main_file in one
-\* transaction that first locks the File row (select_for_update; on SQLite the
-\* IMMEDIATE transaction serializes it), so a crash rolls back.
-\* FixAdopt = TRUE models the second fix: _adopt_files_into_photo also sets the
-\* main file of a Photo that has none.
+\* Locked = TRUE is the code since the fix (_photo_for_group): lookup, insert
+\* with the main file set and files.add in one transaction that first locks the
+\* File row (select_for_update(no_key=True); on SQLite the IMMEDIATE transaction
+\* serializes it), so a crash rolls back. FALSE is the code before it.
+\* FixAdopt = TRUE: _adopt_files_into_photo also sets the main file of a Photo
+\* that has none (one a killed task left before the fix).
+\* Orphan = TRUE starts with such a Photo: the one a kill between the insert and
+\* the main-file save left behind before the fix, found by its image hash.
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS Workers, MaxPhotos, MaxCrashes, Locked, FixAdopt
+CONSTANTS Workers, MaxPhotos, MaxCrashes, Locked, FixAdopt, Orphan
 
 VARIABLES pc, found, mine, photos, hasMain, hasFile, crashes
 
@@ -44,17 +47,17 @@ Init ==
   /\ pc = [w \in Workers |-> "start"]
   /\ found = [w \in Workers |-> 0]
   /\ mine = [w \in Workers |-> 0]
-  /\ photos = {}
+  /\ photos = IF Orphan THEN {1} ELSE {}
   /\ hasMain = [p \in PhotoIds |-> FALSE]
   /\ hasFile = [p \in PhotoIds |-> FALSE]
   /\ crashes = 0
 
 Min(S) == CHOOSE x \in S : \A y \in S : x <= y
 
-\* group_files_into_photo lines 588-606: owned.filter(main_file=main_file),
+\* _group_photo (before the fix inline in group_files_into_photo): owned.filter(main_file=main_file),
 \* then main_file__in / files__in, then image_hash=image_hash, removed=False.
 \* Every Photo made from this content carries that image hash from its first
-\* save (line 614/619), so a Photo with no file yet is found by the third one.
+\* save (the code before the fix), so a Photo with no file yet is found by the third one.
 LookupResult ==
   LET byMain == {p \in photos : hasMain[p]}
       byFile == {p \in photos : hasFile[p]}
@@ -79,7 +82,7 @@ Lookup(w) ==
   /\ UNCHANGED <<mine, photos, hasMain, hasFile, crashes>>
 
 \* _adopt_files_into_photo (file_handlers.py:508): files.add, then
-\* `if not photo.main_file: return` (line 522).
+\* `if not photo.main_file: return` (before the fix; FixAdopt sets it).
 Adopt(w) ==
   /\ pc[w] = "adopt"
   /\ hasFile' = [hasFile EXCEPT ![found[w]] = TRUE]
@@ -87,7 +90,7 @@ Adopt(w) ==
   /\ pc' = [pc EXCEPT ![w] = "done"]
   /\ UNCHANGED <<found, mine, photos, crashes>>
 
-\* photo.save() (line 619): the INSERT, visible to other workers at once.
+\* Before the fix: photo.save() without a main file: the INSERT, visible to other workers at once.
 Insert(w) ==
   /\ pc[w] = "insert"
   /\ Cardinality(photos) < MaxPhotos
@@ -97,21 +100,21 @@ Insert(w) ==
   /\ pc' = [pc EXCEPT ![w] = "addfiles"]
   /\ UNCHANGED <<found, hasMain, hasFile, crashes>>
 
-\* photo.files.add(f) (lines 622-623).
+\* photo.files.add(f) (before the fix, a statement of its own).
 AddFiles(w) ==
   /\ pc[w] = "addfiles"
   /\ hasFile' = [hasFile EXCEPT ![mine[w]] = TRUE]
   /\ pc' = [pc EXCEPT ![w] = "setmain"]
   /\ UNCHANGED <<found, mine, photos, hasMain, crashes>>
 
-\* photo.main_file = main_file; photo.save(update_fields=[...]) (625-626).
+\* photo.main_file = main_file; photo.save(update_fields=[...]) (before the fix).
 SetMain(w) ==
   /\ pc[w] = "setmain"
   /\ hasMain' = [hasMain EXCEPT ![mine[w]] = TRUE]
   /\ pc' = [pc EXCEPT ![w] = "done"]
   /\ UNCHANGED <<found, mine, photos, hasFile, crashes>>
 
-\* The fix: one transaction holding a lock on the File row.
+\* Since the fix (_photo_for_group, and _photo_for_file for create_new_image): one transaction holding a lock on the File row.
 LockedGroup(w) ==
   /\ Locked
   /\ pc[w] = "filed"

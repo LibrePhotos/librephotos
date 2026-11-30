@@ -523,6 +523,13 @@ class Photo(SyncedModel):
                 name="photo_owner_visible_idx",
             ),
         ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "main_file"],
+                condition=Q(main_file__isnull=False),
+                name="one_photo_per_main_file",
+            ),
+        ]
 
     def get_clip_embeddings(self) -> list[float] | None:
         """Get clip embeddings as a list, regardless of storage format"""

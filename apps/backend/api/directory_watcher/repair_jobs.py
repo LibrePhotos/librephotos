@@ -12,12 +12,15 @@ from uuid import UUID
 from api.directory_watcher.file_grouping import find_matching_jpeg_photo
 from api.models import File, LongRunningJob, Photo, User
 from api.models.long_running_job import JobCancelledError
+from api.photos.files import free_for_main
 
 logger = logging.getLogger(__name__)
 
 
 def _promote_image_main_file(raw_photo: Photo) -> bool:
-    image_file = raw_photo.files.filter(type=File.IMAGE).first()
+    image_file = free_for_main(
+        raw_photo, raw_photo.files.filter(type=File.IMAGE)
+    ).first()
     if not image_file:
         return False
 

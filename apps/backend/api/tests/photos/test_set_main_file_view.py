@@ -275,3 +275,14 @@ class SetMainFileViewTest(APITestCase):
         )
         self.photo.refresh_from_db()
         self.assertNotEqual(self.photo.main_file_id, variant.pk)
+
+    def test_the_main_file_of_another_photo_is_refused(self):
+        other = create_test_photo(owner=self.user)
+        self.photo.files.add(other.main_file)
+
+        response = self.call(self.photo.image_hash, {"file_hash": other.main_file.hash})
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(api_error(response)["code"], "main_file_of_another_photo")
+        self.photo.refresh_from_db()
+        self.assertNotEqual(self.photo.main_file_id, other.main_file_id)

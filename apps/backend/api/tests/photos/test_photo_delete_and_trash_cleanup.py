@@ -495,7 +495,7 @@ class SharedFileTestCase(TestCase):
 
         # Create two photos that share the same file
         photo1 = create_test_photo(owner=self.user)
-        photo2 = create_test_photo(owner=self.user)
+        photo2 = create_test_photo(owner=create_test_user())
 
         photo1.files.add(shared_file)
         photo1.main_file = shared_file
@@ -581,7 +581,7 @@ class SharedFileTestCase(TestCase):
         )
 
         photo1 = create_test_photo(owner=self.user)
-        photo2 = create_test_photo(owner=self.user)
+        photo2 = create_test_photo(owner=create_test_user())
 
         # Both photos share main_file
         photo1.main_file = shared_main
@@ -612,7 +612,7 @@ class SharedFileTestCase(TestCase):
         shared_file = create_test_file("/photos/shared.jpg", self.user)
 
         photo1 = create_test_photo(owner=self.user)
-        photo2 = create_test_photo(owner=self.user)
+        photo2 = create_test_photo(owner=create_test_user())
 
         photo1.files.add(shared_file)
         photo1.main_file = shared_file

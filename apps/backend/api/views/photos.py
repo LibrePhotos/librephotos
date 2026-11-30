@@ -29,7 +29,7 @@ from api.accounts.permissions import IsOwnerOrReadOnly, IsPhotoOrAlbumSharedTo
 from api.albums.member_grants import photos_seen_through_albums, seen_links
 from api.albums.timeline_filter import timeline_filter_q
 from api.classification import captioning
-from api.drf.exceptions import ServiceUnavailable
+from api.drf.exceptions import Conflict, ServiceUnavailable
 from api.drf.pagination import DefaultPagination
 from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user, scope_user
@@ -60,7 +60,7 @@ from api.models.photo import (
 )
 from api.models.photo_caption import PhotoCaption
 from api.models.tag import refresh_tag_photo_counts, tag_ids_for_photos
-from api.photos.files import remove_photos
+from api.photos.files import free_for_main, remove_photos
 from api.photos.photo_keys import PhotoKeys
 from api.photos.selection import not_in_own_album_q
 from api.runtime.features import feature_enabled
@@ -1219,6 +1219,11 @@ class SetMainFileView(APIView):
         file_variant = photo.files.filter(hash=file_hash).first()
         if not file_variant:
             raise NotFound("File variant not found in this photo")
+        if not free_for_main(photo, photo.files.filter(pk=file_variant.pk)).exists():
+            raise Conflict(
+                "This file is the main file of another photo",
+                code="main_file_of_another_photo",
+            )
 
         # Update main file
         photo.main_file = file_variant
