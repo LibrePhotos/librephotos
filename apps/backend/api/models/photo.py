@@ -5,7 +5,7 @@ from collections.abc import Collection, Iterable
 from typing import TYPE_CHECKING, Any
 
 from django.contrib.auth.models import AnonymousUser
-from django.db import models
+from django.db import models, transaction
 from django.db.models import F, Q, QuerySet, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
@@ -209,16 +209,20 @@ def restore_photos(photos: QuerySet[Photo]) -> int:
         .distinct()
         .values_list("pk", flat=True)
     )
-    restored = restoring.update(
-        in_trashcan=False, trashed_at=None, last_modified=timezone.now()
-    )
     hidden_primary = (
         Q(primary_photo=None)
         | Q(primary_photo__in_trashcan=True)
         | Q(primary_photo__removed=True)
     )
-    for stack in PhotoStack.objects.filter(pk__in=stacks).filter(hidden_primary):
-        stack.auto_select_primary()
+    with transaction.atomic():
+        restored = restoring.update(
+            in_trashcan=False, trashed_at=None, last_modified=timezone.now()
+        )
+        locked = PhotoStack.objects.select_for_update().filter(pk__in=stacks)
+        locked_pks = list(locked.order_by("pk").values_list("pk", flat=True))
+        hidden = PhotoStack.objects.filter(pk__in=locked_pks).filter(hidden_primary)
+        for stack in hidden.order_by("pk"):
+            stack.auto_select_primary()
     return restored
 
 

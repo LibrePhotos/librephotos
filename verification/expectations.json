@@ -1187,6 +1187,25 @@
     },
     {
       "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsCopyKillPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsCopyKillPgBrokenAnyRef.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CopyKeepsDeleteDone"
+      },
+      "mutation": "The sweep restores on any reference (the third fix): a committed delete whose staged file survived comes back once an exact copy elsewhere is indexed"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsCopyKillSqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
       "config": "trash/RemoveGroupsFixedPg.cfg",
       "expect": "ok"
     },

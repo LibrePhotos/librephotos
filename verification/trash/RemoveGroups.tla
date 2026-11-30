@@ -44,7 +44,7 @@ EXTENDS Naturals, FiniteSets
 CONSTANTS A, B, C, Removers, Backend, Kill, Retries, Fix, Recover,
           NoSharedCheck, NoFileLock, LivePrimary, ClaimJournal,
           SweepRowLock, SweepFileLock, ScanSkipsStaged, SweepByHash,
-          SharedFile, StackInit, Trashed
+          CopyElsewhere, RestoreOnAnyRef, SharedFile, StackInit, Trashed
 
 None == "none"
 Sweeper == "sweep"
@@ -57,12 +57,12 @@ PCs == {"journal", "mark", "dissolve", "unlink", "stage", "commit", "ondelete",
 VARIABLES removed, linkF, fileRow, stackOn, members, primary,
           disk, stagedBy, pc, tries, wRemoved, wUnlink, wDelF, wStackUnlink,
           wDissolve, wPrimary, staged, dbLock, stackLock, fileLock,
-          jrows, jHeld, sweepPc, sweepRow, sweepDo, scanRow
+          jrows, jHeld, sweepPc, sweepRow, sweepDo, scanRow, copyRow
 
 vars == <<removed, linkF, fileRow, stackOn, members, primary, disk, stagedBy,
           pc, tries, wRemoved, wUnlink, wDelF, wStackUnlink, wDissolve,
           wPrimary, staged, dbLock, stackLock, fileLock, jrows, jHeld,
-          sweepPc, sweepRow, sweepDo, scanRow>>
+          sweepPc, sweepRow, sweepDo, scanRow, copyRow>>
 
 sweepVars == <<sweepPc, sweepRow, sweepDo>>
 
@@ -93,6 +93,7 @@ TypeOK ==
   /\ sweepRow \in Rows \cup {NoRow}
   /\ sweepDo \in {"restore", "delete", "keep"}
   /\ scanRow \in {"none", "moved", "new"}
+  /\ copyRow \in BOOLEAN
 
 Init ==
   /\ removed = {}
@@ -121,6 +122,7 @@ Init ==
   /\ sweepRow = NoRow
   /\ sweepDo = "keep"
   /\ scanRow = "none"
+  /\ copyRow = FALSE
 
 InTrash == Removers \cup Trashed
 Visible == Photos \ (removed \cup InTrash)
@@ -161,7 +163,7 @@ Journal(p) ==
   /\ UNCHANGED <<removed, linkF, fileRow, stackOn, members, primary, disk,
                  stagedBy, tries, wRemoved, wUnlink, wDelF, wStackUnlink,
                  wDissolve, wPrimary, staged, dbLock, stackLock, fileLock,
-                 jHeld, sweepVars, scanRow>>
+                 jHeld, sweepVars, scanRow, copyRow>>
 
 \* transaction.atomic(), _claim_journal (select_for_update of the journal rows;
 \* a missing row raises StagingNotJournaledError and rolls back) and _mark_removed:
@@ -184,7 +186,7 @@ Mark(p) ==
             /\ UNCHANGED <<wRemoved, dbLock, jHeld>>
   /\ UNCHANGED <<removed, linkF, fileRow, stackOn, members, primary, disk,
                  stagedBy, tries, wUnlink, wDelF, wStackUnlink, wDissolve,
-                 wPrimary, staged, stackLock, fileLock, sweepVars, scanRow>>
+                 wPrimary, staged, stackLock, fileLock, sweepVars, scanRow, copyRow>>
 
 \* _dissolve_groups: select_for_update of the stacks the photo is in (none,
 \* no lock), photo.stacks.clear(), group.photos.filter(removed=False).count()
@@ -211,7 +213,7 @@ Dissolve(p) ==
   /\ pc' = [pc EXCEPT ![p] = "unlink"]
   /\ UNCHANGED <<removed, linkF, fileRow, stackOn, members, primary, disk,
                  stagedBy, tries, wRemoved, wUnlink, wDelF, staged, dbLock,
-                 fileLock, jrows, jHeld, sweepVars, scanRow>>
+                 fileLock, jrows, jHeld, sweepVars, scanRow, copyRow>>
 
 \* _unlink_files: select_for_update of the photo's File rows, then
 \* shared = file.photo_set.exclude(pk=photo.pk).exists();
@@ -231,7 +233,7 @@ Unlink(p) ==
   /\ pc' = [pc EXCEPT ![p] = "stage"]
   /\ UNCHANGED <<removed, linkF, fileRow, stackOn, members, primary, disk,
                  stagedBy, tries, wRemoved, wStackUnlink, wDissolve, wPrimary,
-                 staged, dbLock, stackLock, jrows, jHeld, sweepVars, scanRow>>
+                 staged, dbLock, stackLock, jrows, jHeld, sweepVars, scanRow, copyRow>>
 
 \* _stage_for_deletion: os.path.isfile(path) -> os.replace(path, staged_path)
 \* with the staged_path of the attempt's journal row.
@@ -245,7 +247,7 @@ Stage(p) ==
   /\ pc' = [pc EXCEPT ![p] = "commit"]
   /\ UNCHANGED <<removed, linkF, fileRow, stackOn, members, primary, tries,
                  wRemoved, wUnlink, wDelF, wStackUnlink, wDissolve, wPrimary,
-                 dbLock, stackLock, fileLock, jrows, jHeld, sweepVars, scanRow>>
+                 dbLock, stackLock, fileLock, jrows, jHeld, sweepVars, scanRow, copyRow>>
 
 \* The commit of the atomic block. file.delete() takes every link with it.
 Commit(p) ==
@@ -262,7 +264,7 @@ Commit(p) ==
   /\ scanRow' = IF wDelF[p] /\ scanRow = "moved" THEN "none" ELSE scanRow
   /\ ClearW(p)
   /\ Release(p)
-  /\ UNCHANGED <<disk, stagedBy, tries, staged, jrows, sweepVars>>
+  /\ UNCHANGED <<disk, stagedBy, tries, staged, jrows, sweepVars, copyRow>>
 
 \* transaction.on_commit(_delete_staged): os.remove of the renamed file, then
 \* the delete of the attempt's journal rows (it waits for a sweep holding one).
@@ -279,7 +281,7 @@ OnDelete(p) ==
   /\ pc' = [pc EXCEPT ![p] = "done"]
   /\ UNCHANGED <<removed, linkF, fileRow, stackOn, members, primary, tries,
                  wRemoved, wUnlink, wDelF, wStackUnlink, wDissolve, wPrimary,
-                 dbLock, stackLock, fileLock, jHeld, sweepVars, scanRow>>
+                 dbLock, stackLock, fileLock, jHeld, sweepVars, scanRow, copyRow>>
 
 \* A hard kill: uncommitted writes roll back, a renamed file stays renamed,
 \* committed journal rows stay.
@@ -290,7 +292,7 @@ Die(p) ==
   /\ ClearW(p)
   /\ Release(p)
   /\ UNCHANGED <<removed, linkF, fileRow, stackOn, members, primary, disk,
-                 stagedBy, tries, staged, jrows, sweepVars, scanRow>>
+                 stagedBy, tries, staged, jrows, sweepVars, scanRow, copyRow>>
 
 \* The photo's removal is started again after a kill.
 Retry(p) ==
@@ -302,7 +304,7 @@ Retry(p) ==
   /\ staged' = [staged EXCEPT ![p] = FALSE]
   /\ UNCHANGED <<removed, linkF, fileRow, stackOn, members, primary, disk,
                  stagedBy, wRemoved, wUnlink, wDelF, wStackUnlink, wDissolve,
-                 wPrimary, dbLock, stackLock, fileLock, jrows, jHeld, sweepVars, scanRow>>
+                 wPrimary, dbLock, stackLock, fileLock, jrows, jHeld, sweepVars, scanRow, copyRow>>
 
 \* _settle_staged: transaction.atomic() (SQLite: the write lock) and
 \* select_for_update(skip_locked=True) of one journal row.
@@ -318,13 +320,15 @@ SweepLock ==
   /\ UNCHANGED <<removed, linkF, fileRow, stackOn, members, primary, disk,
                  stagedBy, pc, tries, wRemoved, wUnlink, wDelF, wStackUnlink,
                  wDissolve, wPrimary, staged, stackLock, fileLock, jrows,
-                 jHeld, sweepDo, scanRow>>
+                 jHeld, sweepDo, scanRow, copyRow>>
 
 \* _paths_in_use: select_for_update of every File row with the journaled hash
 \* or either path, and the FileCopy rows of the hash or either path; it waits
 \* for a removal that deleted the row and has not ended yet. A row at the
-\* staged path keeps the file there, any other reference restores it, none
-\* deletes it. SweepByHash = FALSE is the check of the first fix: only a File
+\* staged path keeps the file there, one at the original path restores it,
+\* same-hash rows only at other paths that are on disk delete it (the content
+\* lives on there), none deletes it. RestoreOnAnyRef = TRUE is the rule of the
+\* third fix: any reference restores it. SweepByHash = FALSE is the check of the first fix: only a File
 \* row with the journaled hash and original path restores, everything else
 \* deletes.
 SweepFile ==
@@ -334,13 +338,15 @@ SweepFile ==
                    THEN Sweeper ELSE fileLock
   /\ sweepDo' = IF SweepByHash
                   THEN IF scanRow # "none" THEN "keep"
-                       ELSE IF fileRow THEN "restore" ELSE "delete"
+                       ELSE IF fileRow THEN "restore"
+                       ELSE IF copyRow /\ RestoreOnAnyRef THEN "restore"
+                       ELSE "delete"
                   ELSE IF fileRow /\ scanRow # "moved" THEN "restore" ELSE "delete"
   /\ sweepPc' = "act"
   /\ UNCHANGED <<removed, linkF, fileRow, stackOn, members, primary, disk,
                  stagedBy, pc, tries, wRemoved, wUnlink, wDelF, wStackUnlink,
                  wDissolve, wPrimary, staged, dbLock, stackLock, jrows, jHeld,
-                 sweepRow, scanRow>>
+                 sweepRow, scanRow, copyRow>>
 
 \* _restore_staged / _discard_staged, the row's delete and the commit.
 SweepAct ==
@@ -357,7 +363,7 @@ SweepAct ==
   /\ fileLock' = IF fileLock = Sweeper THEN None ELSE fileLock
   /\ UNCHANGED <<removed, linkF, fileRow, stackOn, members, primary, pc, tries,
                  wRemoved, wUnlink, wDelF, wStackUnlink, wDissolve, wPrimary,
-                 staged, stackLock, jHeld, scanRow>>
+                 staged, stackLock, jHeld, scanRow, copyRow>>
 
 \* A library scan finds a staged file (its bytes hash to the removed File row)
 \* and indexes it: get_or_create_file moves the File row onto it when that
@@ -381,13 +387,28 @@ ScanFinds ==
   /\ UNCHANGED <<removed, linkF, fileRow, stackOn, members, primary, disk,
                  stagedBy, pc, tries, wRemoved, wUnlink, wDelF, wStackUnlink,
                  wDissolve, wPrimary, staged, dbLock, stackLock, fileLock,
-                 jrows, jHeld, sweepVars>>
+                 jrows, jHeld, sweepVars, copyRow>>
+
+\* A scan indexes an exact copy of the file in another folder after the File
+\* row was deleted: a new File row with the same hash at a path that is on disk.
+IndexCopy ==
+  /\ CopyElsewhere
+  /\ ~copyRow
+  /\ ~fileRow
+  /\ scanRow = "none"
+  /\ fileLock = None
+  /\ Backend = "sqlite" => dbLock = None
+  /\ copyRow' = TRUE
+  /\ UNCHANGED <<removed, linkF, fileRow, stackOn, members, primary, disk,
+                 stagedBy, pc, tries, wRemoved, wUnlink, wDelF, wStackUnlink,
+                 wDissolve, wPrimary, staged, dbLock, stackLock, fileLock,
+                 jrows, jHeld, sweepVars, scanRow>>
 
 Next ==
   \/ \E p \in Removers :
        Journal(p) \/ Mark(p) \/ Dissolve(p) \/ Unlink(p) \/ Stage(p)
        \/ Commit(p) \/ OnDelete(p) \/ Die(p) \/ Retry(p)
-  \/ SweepLock \/ SweepFile \/ SweepAct \/ ScanFinds
+  \/ SweepLock \/ SweepFile \/ SweepAct \/ ScanFinds \/ IndexCopy
 
 Spec == Init /\ [][Next]_vars
 
@@ -423,4 +444,7 @@ StackShown ==
 NoSingletonStack == Quiescent => (stackOn => Cardinality(members) >= 2)
 \* A file a scan indexed at its staged path keeps its file there.
 ScannedFileKept == scanRow # "none" => disk = "aside"
+\* A committed permanent delete stays deleted when an exact copy is indexed
+\* elsewhere: the file never comes back at its path.
+CopyKeepsDeleteDone == (Users = {} /\ copyRow) => disk # "path"
 ====

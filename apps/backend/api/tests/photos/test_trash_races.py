@@ -122,6 +122,28 @@ class RemovingTheStackPrimaryTest(TestCase):
         stack.refresh_from_db()
         self.assertEqual(stack.primary_photo_id, member.pk)
 
+    def test_restoring_locks_the_stacks_it_may_change(self):
+        user = create_test_user()
+        primary, member = (create_test_photo(owner=user) for _ in range(2))
+        stack = create_test_stack(
+            owner=user,
+            stack_type=PhotoStack.StackType.MANUAL,
+            primary_photo=primary,
+        )
+        stack.photos.add(primary, member)
+        trash_photos(Photo.objects.filter(pk__in=[primary.pk, member.pk]))
+        real_lock = QuerySet.select_for_update
+        locked: list[type] = []
+
+        def record(queryset, *args, **kwargs):
+            locked.append(queryset.model)
+            return real_lock(queryset, *args, **kwargs)
+
+        with mock.patch.object(QuerySet, "select_for_update", record):
+            restore_photos(Photo.objects.filter(pk=member.pk))
+
+        self.assertEqual(locked, [PhotoStack])
+
     def test_restoring_the_primary_keeps_it(self):
         user = create_test_user()
         primary, member = (create_test_photo(owner=user) for _ in range(2))
@@ -414,6 +436,66 @@ class StagedDeletionSweepTest(TestCase):
         self.assertEqual(sweep, files.StagedSweep(0, 1, 0, 0))
         self.assertEqual(os.listdir(self.root), [])
         self.assertFalse(StagedDeletion.objects.exists())
+
+    def test_a_deleted_file_with_an_exact_copy_elsewhere_stays_deleted(self):
+        photo = self._trashed_photo_on_disk()
+        path = photo.main_file.path
+        file_hash = photo.main_file.pk
+        self.assertTrue(files.remove_photo(photo))
+        [aside] = staged_files(path)
+        with open(aside, "rb") as staged:
+            content = staged.read()
+        os.makedirs(os.path.join(self.root, "copy"))
+        copy = create_test_file(
+            os.path.join(self.root, "copy", "IMG_1.png"), self.user, content=content
+        )
+        self.assertEqual(copy.pk, file_hash)
+        expire_the_leases()
+
+        sweep = files.sweep_staged_deletions()
+
+        self.assertEqual(sweep, files.StagedSweep(0, 1, 0, 0))
+        self.assertFalse(os.path.exists(path))
+        self.assertFalse(os.path.exists(aside))
+        self.assertTrue(os.path.exists(copy.path))
+
+    def test_a_deleted_file_whose_copies_are_all_gone_is_restored(self):
+        photo = self._trashed_photo_on_disk()
+        path = photo.main_file.path
+        file_hash = photo.main_file.pk
+        self.assertTrue(files.remove_photo(photo))
+        create_test_file(
+            os.path.join(self.root, "gone", "IMG_1.png"),
+            hash_value=file_hash,
+            missing=True,
+        )
+        expire_the_leases()
+
+        sweep = files.sweep_staged_deletions()
+
+        self.assertEqual(sweep, files.StagedSweep(1, 0, 0, 0))
+        self.assertTrue(os.path.exists(path))
+
+    def test_a_restore_name_a_missing_file_holds_is_skipped(self):
+        photo = self._trashed_photo_on_disk()
+        path = photo.main_file.path
+        self._killed_after_staging(photo)
+        [aside] = staged_files(path)
+        shutil.copyfile(aside, path)
+        create_test_file(
+            os.path.join(self.root, "IMG_1 (restored).png"), self.user, missing=True
+        )
+        expire_the_leases()
+
+        sweep = files.sweep_staged_deletions()
+
+        self.assertEqual(sweep, files.StagedSweep(1, 0, 0, 0))
+        self.assertFalse(
+            os.path.exists(os.path.join(self.root, "IMG_1 (restored).png"))
+        )
+        self.assertTrue(
+            os.path.exists(os.path.join(self.root, "IMG_1 (restored 2).png"))
+        )
 
     def test_putting_back_never_overwrites_a_file_at_the_path(self):
         path = os.path.join(self.root, "IMG_2.png")

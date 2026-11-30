@@ -336,32 +336,34 @@ def _settle_staged(pk: int) -> SweepOutcome:
         )
         if entry is None:
             return "busy"
-        in_use = _paths_in_use(entry)
-        if _path_key(entry.staged_path) in in_use:
-            logger.warning("Staged file %s is in use, keeping it", entry.file_hash)
-            outcome: SweepOutcome = "kept"
-        elif in_use:
-            outcome = _restore_staged(entry)
-        else:
-            outcome = _discard_staged(entry)
+        outcome = _settle_by_references(entry, _referenced_paths(entry))
         if outcome != "failed":
             entry.delete()
         return outcome
 
 
-def _paths_in_use(entry: StagedDeletion) -> set[str]:
+def _settle_by_references(entry: StagedDeletion, paths: list[str]) -> SweepOutcome:
+    keys = {_path_key(path) for path in paths}
+    if _path_key(entry.staged_path) in keys:
+        logger.warning("Staged file %s is in use, keeping it", entry.file_hash)
+        return "kept"
+    if _path_key(entry.path) in keys:
+        return _restore_staged(entry)
+    if paths and not any(os.path.lexists(path) for path in paths):
+        return _restore_staged(entry)
+    return _discard_staged(entry)
+
+
+def _referenced_paths(entry: StagedDeletion) -> list[str]:
     paths = [entry.path, entry.staged_path]
     files = File.objects.select_for_update().filter(
         Q(pk=entry.file_hash) | Q(path__in=paths)
     )
     copies = FileCopy.objects.filter(Q(file_id=entry.file_hash) | Q(path__in=paths))
-    return {
-        _path_key(path)
-        for path in [
-            *files.order_by("pk").values_list("path", flat=True),
-            *copies.values_list("path", flat=True),
-        ]
-    }
+    return [
+        *files.order_by("pk").values_list("path", flat=True),
+        *copies.values_list("path", flat=True),
+    ]
 
 
 def _path_key(path: str) -> str:
@@ -388,12 +390,14 @@ def _restore_staged(entry: StagedDeletion) -> SweepOutcome:
 
 
 def _free_restore_path(path: str) -> str | None:
+    if not os.path.lexists(path):
+        return path
     stem, ext = os.path.splitext(path)
-    candidates = [path, f"{stem} (restored){ext}"] + [
+    siblings = [f"{stem} (restored){ext}"] + [
         f"{stem} (restored {number}){ext}"
         for number in range(2, MAX_RENAME_ATTEMPTS + 1)
     ]
-    return next((name for name in candidates if not os.path.lexists(name)), None)
+    return next((name for name in siblings if not is_taken(name)), None)
 
 
 def _discard_staged(entry: StagedDeletion) -> SweepOutcome:
