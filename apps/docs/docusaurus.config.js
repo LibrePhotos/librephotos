@@ -100,6 +100,13 @@ const config = {
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
       image: "img/social/default.jpg",
+      metadata: [
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:image:type", content: "image/jpeg" },
+        { property: "og:image:alt", content: "LibrePhotos: self-hosted photo management" },
+        { name: "twitter:image:alt", content: "LibrePhotos: self-hosted photo management" },
+      ],
       colorMode: { respectPrefersColorScheme: true },
       navbar: {
         title: "LibrePhotos",
