@@ -1431,6 +1431,16 @@
     },
     {
       "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksCluster.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksClusterLabelledFirst.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
       "config": "faces/PersonLocksTrainUnlocked.cfg",
       "expect": {
         "status": "invariant",
@@ -1461,6 +1471,14 @@
         "status": "deadlock"
       },
       "mutation": "A merge that locks only the labelled faces and updates the suggested ones later deadlocks with a training page locking both in pk order"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksClusterTwoBatches.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A cluster rebuild that locks the suggested faces in delete_clustered_people and the clustered faces only in delete_clusters deadlocks with a merge locking both in pk order (the code before 1.8.0)"
     },
     {
       "spec": "trash/DeleteMissing.tla",

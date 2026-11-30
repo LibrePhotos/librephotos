@@ -9,15 +9,17 @@ from django.db import DatabaseError, connection
 from django.db.models.query import QuerySet
 from django.test import TransactionTestCase
 
-from api.faces import labels
-from api.faces.classify import _Classifiers, classify_face_page
+from api.faces import classify, labels
+from api.faces.classify import ClusterPlan, _Classifiers, classify_face_page
 from api.faces.labels import relabel_faces
 from api.faces.merge import merge_people
 from api.faces.people import delete_people
 from api.models import Face, LongRunningJob, Person
 from api.models.cluster import get_unknown_cluster
+from api.models.user import User
 from api.tests.faces.test_face_prediction_writes import stub_classifier
 from api.tests.utils import (
+    create_test_cluster,
     create_test_face,
     create_test_job,
     create_test_person,
@@ -220,4 +222,36 @@ class PersonLocksPostgresTest(TransactionTestCase):
         self.assertEqual(self.tom.pk, Face.objects.get(pk=self.second.pk).person_id)
         self.assertEqual(
             self.zoe.pk, Face.objects.get(pk=suggested.pk).cluster_person_id
+        )
+
+    def test_a_merge_waits_for_a_rebuild_between_its_two_deletes(self) -> None:
+        cluster = create_test_cluster(owner=self.user)
+        Face.objects.filter(pk=self.first.pk).update(cluster=cluster)
+        unknown_one = create_test_person(
+            name="Unknown 1", kind=Person.KIND_CLUSTER, cluster_owner=self.user
+        )
+        suggested = create_test_face(
+            photo=self.photo, cluster_person=unknown_one, classification_person=self.sam
+        )
+        real = classify.delete_clusters
+
+        def hold_then_delete(user: User) -> None:
+            self.hold()
+            real(user)
+
+        with (
+            patch.object(classify, "delete_clusters", hold_then_delete),
+            patch.object(classify, "plan_clusters", return_value=ClusterPlan([], 1, 0)),
+        ):
+            blocked = self.race(
+                lambda: classify.create_all_clusters(self.user),
+                lambda: merge_people(self.user, self.sam, self.tom),
+            )
+
+        self.assertTrue(blocked)
+        self.assertEqual([], self.errors)
+        self.assertFalse(Person.objects.filter(pk=self.sam.pk).exists())
+        self.assertEqual(self.tom.pk, Face.objects.get(pk=self.first.pk).person_id)
+        self.assertEqual(
+            self.tom.pk, Face.objects.get(pk=suggested.pk).classification_person_id
         )

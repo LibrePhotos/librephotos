@@ -3,8 +3,10 @@
 \* apps/docs/docs/development/contribution/backend/people.md: Person rows
 \* first, in pk order, then Face rows in pk order.
 \*
-\* One person A and two faces: face 1 is suggested as A (cluster_person, an
-\* earlier training), face 2 is labelled A (person). Up to three transactions:
+\* One person A and two faces: the suggested face (SuggestedFace) is
+\* suggested as A (classification or cluster person, an earlier training) and
+\* is in a cluster person U's suggestions; the other is labelled A (person) and
+\* is in one of the user's clusters. Up to three transactions:
 \*   "T": a training page (apps/backend/api/faces/classify.py
 \*        classify_face_page -> store_predictions) of TrainPage faces (face 1,
 \*        or faces 1 and 2), predicting TrainTarget for each ("A", or "Z",
@@ -17,8 +19,13 @@
 \*   "L": a label sending face 1 to unknown (apps/backend/api/faces/labels.py
 \*        relabel_faces with person None), which records "not A" for it;
 \*   "M": a merge of A into another person (apps/backend/api/faces/merge.py
-\*        merge_people): relabel_faces moves face 2, then the suggestion
-\*        UPDATE moves face 1, then A is deleted.
+\*        merge_people): relabel_faces moves the labelled face, then the
+\*        suggestion UPDATE moves the suggested face, then A is deleted;
+\*   "C": a cluster rebuild (apps/backend/api/faces/classify.py
+\*        create_all_clusters): delete_clustered_people deletes U (its
+\*        collector sets the suggested face's cluster_person to NULL), then
+\*        delete_clusters (the collector sets the labelled face's cluster to
+\*        NULL), then write_clusters.
 \*
 \* Row lock modes: "KS" (FOR KEY SHARE, an FK check or an insert referencing
 \* A), "NK" (FOR NO KEY UPDATE, lock_for_update), "FU" (FOR UPDATE,
@@ -40,14 +47,23 @@
 \*   MergeLocksFaces: merge_people locks every face referencing the source in
 \*               pk order (lock_faces_of) before any UPDATE; FALSE is the first
 \*               version of the 1.8.0 fix, where relabel_faces locked only the
-\*               labelled faces and the suggestion UPDATE took face 1 later.
+\*               labelled faces and the suggestion UPDATE took the suggested
+\*               face later.
+\*   ClusterLocksFaces: lock_rebuilt_rows locks U (FOR UPDATE), then every face
+\*               in the user's clusters, recognised, or referencing U, in pk
+\*               order, before delete_clustered_people; FALSE is the code
+\*               before it, which took the suggested face in
+\*               delete_clustered_people and the labelled face in
+\*               delete_clusters.
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS Txs, TrainLocks, DeleteLocksFirst, LabelLocksPeople, MergeLocksFaces,
-          TrainTarget, TrainPage
+          TrainTarget, TrainPage, ClusterLocksFaces, SuggestedFace
 
 Faces == {1, 2}
-Refs0 == {<<1, "cluster">>, <<2, "person">>}
+Suggested == SuggestedFace
+Labelled == 3 - SuggestedFace
+Refs0 == {<<Suggested, "cluster">>, <<Labelled, "person">>}
 
 VARIABLES alive, refs, rej, pc, pLock, fHolder, seen, wRej
 vars == <<alive, refs, rej, pc, pLock, fHolder, seen, wRej>>
@@ -138,8 +154,8 @@ TCommit ==
   /\ UNCHANGED <<alive, rej, seen, wRej>>
 
 \* ---------------- person delete ----------------
-DFirst == IF DeleteLocksFirst THEN 1 ELSE 2
-DSecond == IF DeleteLocksFirst THEN 2 ELSE 1
+DFirst == IF DeleteLocksFirst THEN 1 ELSE Labelled
+DSecond == IF DeleteLocksFirst THEN 2 ELSE Suggested
 
 DLockP ==
   /\ Go("D", "start", "nullA")
@@ -178,7 +194,7 @@ LLockP ==
      ELSE UNCHANGED pLock
   /\ UNCHANGED <<alive, refs, rej, fHolder, seen, wRej>>
 
-LLockF == LockFace("L", 1, "lockF", "reject")
+LLockF == LockFace("L", Suggested, "lockF", "reject")
 
 \* record_rejections(among=locked): with the lock, only a person still there.
 LReject ==
@@ -200,7 +216,7 @@ LReject ==
 LCommit ==
   /\ Go("L", "commit", "done")
   /\ rej' = (rej \/ wRej)
-  /\ refs' = {r \in refs : r[1] # 1}
+  /\ refs' = {r \in refs : r[1] # Suggested}
   /\ Release("L")
   /\ UNCHANGED <<alive, seen, wRej>>
 
@@ -224,8 +240,8 @@ MoveFace(f, from, to) ==
   /\ refs' = {r \in refs : r[1] # f}
   /\ UNCHANGED <<alive, rej, pLock, seen, wRej>>
 
-MRelabel == MoveFace(2, "relabel", "suggest")
-MSuggest == MoveFace(1, "suggest", "upgrade")
+MRelabel == MoveFace(Labelled, "relabel", "suggest")
+MSuggest == MoveFace(Suggested, "suggest", "upgrade")
 
 \* lock_for_delete of A, then source.delete().
 MUpgrade ==
@@ -241,6 +257,24 @@ MCommit ==
   /\ Release("M")
   /\ UNCHANGED <<alive, refs, rej, seen, wRej>>
 
+\* ---------------- cluster rebuild ----------------
+\* lock_rebuilt_rows: U FOR UPDATE (nobody else locks U here), then the faces.
+CLockF1 == LockFace("C", 1, "start", "lockF2")
+CLockF2 == LockFace("C", 2, "lockF2", "deletePeople")
+CStart == IF ClusterLocksFaces THEN CLockF1 ELSE
+            /\ Go("C", "start", "deletePeople")
+            /\ UNCHANGED <<alive, refs, rej, pLock, fHolder, seen, wRej>>
+
+\* delete_clustered_people: the collector sets the suggested face's
+\* cluster_person (U) to NULL; delete_clusters: the labelled face's cluster.
+CDeletePeople == LockFace("C", Suggested, "deletePeople", "deleteClusters")
+CDeleteClusters == LockFace("C", Labelled, "deleteClusters", "commit")
+
+CCommit ==
+  /\ Go("C", "commit", "done")
+  /\ Release("C")
+  /\ UNCHANGED <<alive, refs, rej, seen, wRej>>
+
 Finished == \A t \in Txs : pc[t] \in {"done", "err"}
 
 Next ==
@@ -249,6 +283,8 @@ Next ==
   \/ ("L" \in Txs /\ (LLockP \/ LLockF \/ LReject \/ LCommit))
   \/ ("M" \in Txs /\ (MLockP \/ MLockF1 \/ MLockF2 \/ MRelabel \/ MSuggest
                       \/ MUpgrade \/ MCommit))
+  \/ ("C" \in Txs /\ (CStart \/ CLockF2 \/ CDeletePeople \/ CDeleteClusters
+                      \/ CCommit))
   \/ (Finished /\ UNCHANGED vars)
 
 Spec == Init /\ [][Next]_vars

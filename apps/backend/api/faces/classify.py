@@ -26,7 +26,7 @@ from api.faces.clustering_gate import (
     newer_clustering_recorded,
     record_clustering,
 )
-from api.faces.people import delete_people
+from api.faces.people import delete_people, lock_faces, referencing
 from api.jobs.queue import enqueue_followup
 from api.lazy_import import LazyModule
 from api.models import Face, LongRunningJob, Person
@@ -37,6 +37,7 @@ from api.models.cluster import (
     unit_length,
 )
 from api.models.long_running_job import JobCancelledError
+from api.models.person import PersonQuerySet
 from api.models.user import User
 from api.runtime.features import feature_enabled
 
@@ -392,6 +393,7 @@ def create_all_clusters(user: User, lrj: LongRunningJob | None = None) -> int:
         if newer_clustering_recorded(user, watermark):
             logger.info("A newer clustering of user %s ran meanwhile", user.id)
             return plan.target_count
+        lock_rebuilt_rows(user)
         delete_clustered_people(user)
         delete_clusters(user)
         write_clusters(user, plan, lrj)
@@ -408,6 +410,22 @@ def create_all_clusters(user: User, lrj: LongRunningJob | None = None) -> int:
 # person: the rebuilt clusters are new people it says nothing about.
 
 
+def clustered_people(user: User) -> PersonQuerySet:
+    return Person.objects.owned_by(user).filter(
+        kind__in=(Person.KIND_CLUSTER, Person.KIND_UNKNOWN)
+    )
+
+
+def lock_rebuilt_rows(user: User) -> None:
+    doomed = clustered_people(user).lock_for_delete()
+    recognised = Face.objects.owned_by(user).for_recognition().order_by().values("pk")
+    lock_faces(
+        Q(cluster__in=Cluster.objects.owned_by(user).values("pk"))
+        | Q(pk__in=recognised)
+        | referencing(doomed)
+    )
+
+
 def delete_clusters(user: User) -> None:
     """Delete the user's clusters"""
     logger.info("Deleting the clusters of user %s", user.id)
@@ -417,11 +435,7 @@ def delete_clusters(user: User) -> None:
 def delete_clustered_people(user: User) -> None:
     """Delete the user's cluster people ("Unknown NNN" and "Unknown - Other")"""
     logger.info("Deleting the clustered people of user %s", user.id)
-    delete_people(
-        Person.objects.owned_by(user).filter(
-            kind__in=(Person.KIND_CLUSTER, Person.KIND_UNKNOWN)
-        )
-    )
+    delete_people(clustered_people(user))
 
 
 # Function to filter data based on a desired shape

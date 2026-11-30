@@ -7,17 +7,25 @@ from api.models.face import Face
 from api.models.person import Person, PersonQuerySet
 
 
-def lock_faces_of(person_ids: Collection[int]) -> None:
+def referencing(person_ids: Collection[int]) -> Q:
+    return (
+        Q(person__in=person_ids)
+        | Q(cluster_person__in=person_ids)
+        | Q(classification_person__in=person_ids)
+    )
+
+
+def lock_faces(faces: Q) -> None:
     list(
-        Face.objects.filter(
-            Q(person__in=person_ids)
-            | Q(cluster_person__in=person_ids)
-            | Q(classification_person__in=person_ids)
-        )
+        Face.objects.filter(faces)
         .order_by("pk")
         .select_for_update(no_key=True)
         .values_list("pk", flat=True)
     )
+
+
+def lock_faces_of(person_ids: Collection[int]) -> None:
+    lock_faces(referencing(person_ids))
 
 
 def delete_people(people: PersonQuerySet) -> None:
