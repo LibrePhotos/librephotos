@@ -13,21 +13,30 @@ job for a large selection.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import os
 import uuid
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 
 from django.db.models import Q
+from django.utils import timezone
 
 from api.directory_watcher.utils import is_hidden, should_skip, skip_patterns
+from api.drf.exceptions import JobAlreadyRunning, QueueBusy
+from api.jobs.queue import enqueue_job, enqueue_task_at
+from api.metadata.file_claim import file_free, file_write_key, retry_time
 from api.models import LongRunningJob, Photo
 from api.models.long_running_job import JobCancelledError
 from api.models.user import User
 from api.photos.files import (
+    FileBusyError,
     MoveError,
     MoveOutcome,
+    MoveRefusedError,
     OnConflict,
     files_to_move,
     free_destinations,
@@ -63,7 +72,13 @@ SYNC_MOVE_LIMIT = 100
 REFUSED_NEXTCLOUD = "nextcloud"
 REFUSED_SHARED_FILE = "shared_file"
 REFUSED_NOT_ON_DISK = "not_on_disk"
-REFUSAL_REASONS = (REFUSED_NEXTCLOUD, REFUSED_SHARED_FILE, REFUSED_NOT_ON_DISK)
+REFUSED_IN_TRASH = "in_trash"
+REFUSAL_REASONS = (
+    REFUSED_NEXTCLOUD,
+    REFUSED_SHARED_FILE,
+    REFUSED_NOT_ON_DISK,
+    REFUSED_IN_TRASH,
+)
 
 
 class InvalidTargetError(Exception):
@@ -146,6 +161,8 @@ def refusal(photo: Photo) -> str | None:
     file another photo also uses would move from under it, and a photo
     without its files on disk has nothing to move.
     """
+    if photo.in_trashcan or photo.removed:
+        return REFUSED_IN_TRASH
     if photo.main_file is None or not files_to_move(photo):
         return REFUSED_NOT_ON_DISK
     file_ids = [photo.main_file.pk, *photo.files.values_list("pk", flat=True)]
@@ -160,6 +177,53 @@ def refusal(photo: Photo) -> str | None:
         .exists()
     )
     return REFUSED_SHARED_FILE if shared else None
+
+
+BUSY_JOB_RETRY = timedelta(minutes=1)
+
+
+def files_busy(photos: Iterable[Photo]) -> bool:
+    return (
+        Photo.objects.filter(pk__in=[photo.pk for photo in photos])
+        .exclude(file_free())
+        .exists()
+    )
+
+
+def _request_kind(kind: str, args: Sequence[object]) -> str:
+    request = json.dumps(list(args), sort_keys=True, default=str)
+    return f"{kind}-{hashlib.sha256(request.encode()).hexdigest()[:16]}"
+
+
+@dataclass(frozen=True)
+class BusyRetry:
+    task: Callable[..., None]
+    kind: str
+    job_type: int
+    job: Callable[..., None]
+
+    def later(
+        self, busy: Mapping[uuid.UUID, datetime], user: User, *args: object
+    ) -> None:
+        if not busy:
+            return
+        photo_ids = sorted(busy)
+        at = retry_time(max(busy.values()))
+        enqueue_task_at(
+            self.task,
+            user,
+            photo_ids,
+            *args,
+            at=at,
+            dedupe_key=file_write_key(_request_kind(self.kind, args), photo_ids[0], at),
+        )
+
+    def start(self, user: User, photo_ids: list[uuid.UUID], *args: object) -> None:
+        try:
+            enqueue_job(user, self.job_type, self.job, user, photo_ids, *args)
+        except JobAlreadyRunning, QueueBusy:
+            at = retry_time(timezone.now() + BUSY_JOB_RETRY)
+            self.later(dict.fromkeys(photo_ids, at), user, *args)
 
 
 def scan_running(user: User) -> bool:
@@ -352,6 +416,7 @@ class MoveResult:
     failed: int = 0
     #: Left out by a folder pattern: no capture date (#2774).
     undated: int = 0
+    busy: dict[uuid.UUID, datetime] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, int]:
         return {
@@ -361,6 +426,7 @@ class MoveResult:
             "refused": self.refused,
             "failed": self.failed,
             "undated": self.undated,
+            "busy": len(self.busy),
         }
 
 
@@ -372,6 +438,12 @@ def _move_one(
         return
     try:
         outcome = move_photo_files(photo, target, on_conflict)
+    except FileBusyError as error:
+        result.busy[photo.pk] = error.until
+        return
+    except MoveRefusedError:
+        result.refused += 1
+        return
     except MoveError as error:
         logger.warning("photo %s was not moved: %s", photo.image_hash, error)
         result.failed += 1
@@ -472,7 +544,31 @@ def move_photos_job(
     except JobCancelledError:
         logger.info("job %s was cancelled", job.job_id)
         return
+    requeue_busy_moves(user, result.busy, destination, on_conflict)
     job.complete(result=result.as_dict())
+
+
+def requeue_busy_moves(
+    user: User,
+    busy: Mapping[uuid.UUID, datetime],
+    destination: str | dict[str, str | None],
+    on_conflict: OnConflict,
+) -> None:
+    MOVE_RETRY.later(busy, user, destination, on_conflict)
+
+
+def start_busy_moves(
+    user: User,
+    photo_ids: list[uuid.UUID],
+    destination: str | dict[str, str | None],
+    on_conflict: OnConflict,
+) -> None:
+    MOVE_RETRY.start(user, photo_ids, destination, on_conflict)
+
+
+MOVE_RETRY = BusyRetry(
+    start_busy_moves, "move", LongRunningJob.JOB_MOVE_PHOTOS, move_photos_job
+)
 
 
 #: The most subfolders a folder listing returns; ``truncated`` says when more exist.

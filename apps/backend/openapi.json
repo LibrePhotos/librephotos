@@ -23777,9 +23777,14 @@
           "undated": {
             "type": "integer",
             "description": "Photos without a capture date, left out by folder_pattern"
+          },
+          "busy": {
+            "type": "integer",
+            "description": "Photos whose file was being written; they move in a job once it is done"
           }
         },
         "required": [
+          "busy",
           "failed",
           "moved",
           "refused",
@@ -23916,10 +23921,11 @@
         "enum": [
           "nextcloud",
           "shared_file",
-          "not_on_disk"
+          "not_on_disk",
+          "in_trash"
         ],
         "type": "string",
-        "description": "* `nextcloud` - nextcloud\n* `shared_file` - shared_file\n* `not_on_disk` - not_on_disk"
+        "description": "* `nextcloud` - nextcloud\n* `shared_file` - shared_file\n* `not_on_disk` - not_on_disk\n* `in_trash` - in_trash"
       },
       "MyRoleEnum": {
         "enum": [
@@ -29046,7 +29052,7 @@
                 "$ref": "#/components/schemas/MoveRefusalReasonEnum"
               }
             ],
-            "description": "nextcloud: a local copy of a Nextcloud file; shared_file: a file another photo also uses; not_on_disk: its files are missing\n\n* `nextcloud` - nextcloud\n* `shared_file` - shared_file\n* `not_on_disk` - not_on_disk"
+            "description": "nextcloud: a local copy of a Nextcloud file; shared_file: a file another photo also uses; not_on_disk: its files are missing; in_trash: it is in the trash\n\n* `nextcloud` - nextcloud\n* `shared_file` - shared_file\n* `not_on_disk` - not_on_disk\n* `in_trash` - in_trash"
           },
           "photos": {
             "type": "integer"
@@ -29160,9 +29166,14 @@
           "failed": {
             "type": "integer",
             "description": "Photos whose files could not be renamed; they keep their names"
+          },
+          "busy": {
+            "type": "integer",
+            "description": "Photos whose file was being written; they are renamed in a job once it is done"
           }
         },
         "required": [
+          "busy",
           "failed",
           "refused",
           "renamed",
@@ -29283,7 +29294,7 @@
           },
           "reason": {
             "nullable": true,
-            "description": "Why a refused photo keeps its name\n\n* `nextcloud` - nextcloud\n* `shared_file` - shared_file\n* `not_on_disk` - not_on_disk",
+            "description": "Why a refused photo keeps its name\n\n* `nextcloud` - nextcloud\n* `shared_file` - shared_file\n* `not_on_disk` - not_on_disk\n* `in_trash` - in_trash",
             "oneOf": [
               {
                 "$ref": "#/components/schemas/MoveRefusalReasonEnum"

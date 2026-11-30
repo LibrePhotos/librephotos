@@ -188,6 +188,7 @@ describe("useMovePhotosMutation", () => {
         refused: 2,
         failed: 0,
         undated: 0,
+        busy: 0,
       },
       "b"
     );

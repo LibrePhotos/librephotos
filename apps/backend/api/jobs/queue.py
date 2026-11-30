@@ -59,6 +59,10 @@ def _refused_types(job_types: Sequence[int]) -> set[int]:
     for side, other in (
         (LongRunningJob.SCAN_JOB_TYPES, LongRunningJob.PATH_CHANGE_JOB_TYPES),
         (LongRunningJob.PATH_CHANGE_JOB_TYPES, LongRunningJob.SCAN_JOB_TYPES),
+        (
+            LongRunningJob.PATH_CHANGE_JOB_TYPES,
+            LongRunningJob.PATH_CHANGE_JOB_TYPES,
+        ),
     ):
         if types.intersection(side):
             types.update(other)

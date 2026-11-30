@@ -20,7 +20,7 @@ export type MovePhotosRequest = Readonly<{
 /** What a move did: its counts, read from the request's answer or from its job's result. */
 export type MoveCounts = Pick<
   MovePhotosResponse,
-  "moved" | "skipped" | "refused" | "failed" | "undated" | "target_folder"
+  "moved" | "skipped" | "refused" | "failed" | "undated" | "busy" | "target_folder"
 >;
 
 /** The server's answer when a name is taken in the folder and no `onConflict` was sent: the dialog asks. */
@@ -37,6 +37,7 @@ async function waitForMoveJob(jobId: string, targetFolder: string): Promise<Move
     refused: countIn(result, "refused"),
     failed: countIn(result, "failed"),
     undated: countIn(result, "undated"),
+    busy: countIn(result, "busy"),
   };
 }
 

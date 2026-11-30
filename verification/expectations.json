@@ -2560,6 +2560,218 @@
         "name": "DeleteWritesEveryPhoto"
       },
       "mutation": "Delete without a lock (the code up to this PR): a photo added between reading the tag's photos and the delete loses the tag without a keyword write-back"
+    },
+    {
+      "spec": "organize/MovePathRace.tla",
+      "config": "organize/MovePathRace.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/MovePathRace.tla",
+      "config": "organize/MovePathRaceFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/MovePathRace.tla",
+      "config": "organize/MovePathRaceReplacingMove.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoBytesLost"
+      },
+      "mutation": "shutil.move after an is_taken check, with move and rename not refusing each other (the code up to a1779aa48): a rename into the target between the check and the move loses that photo's bytes"
+    },
+    {
+      "spec": "organize/MovePathRace.tla",
+      "config": "organize/MovePathRaceFixedBrokenExclusiveOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoBytesLost"
+      },
+      "mutation": "Move and rename refusing each other without a no-replace disk step still lets an upload and a move overwrite each other"
+    },
+    {
+      "spec": "organize/MovePathRace.tla",
+      "config": "organize/MovePathRaceUpload.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKill.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillLeaseExpiry.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillBlocked.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillRecordFails.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillSplit.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillNoJournal.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FilesTogether"
+      },
+      "mutation": "No pending-move journal (the code up to a1779aa48): a kill between two file moves leaves a RAW+JPEG pair in two folders for good"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillV1LeaseExpiry.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FilesTogether"
+      },
+      "mutation": "The first version of this PR: a mover that outlives its lease moves its files back after the sweep recorded them"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillV1Blocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FilesTogether"
+      },
+      "mutation": "The first version of this PR: the sweep records the files that landed and drops the row when a target is blocked"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillV1RecordFails.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RowsAtFiles"
+      },
+      "mutation": "The first version of this PR: the sweep drops the row when recording the paths fails"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillV1Split.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FilesTogether"
+      },
+      "mutation": "The first version of this PR: a file left under both names by a kill between link and unlink is not counted as landed"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillFixedBrokenNoRenew.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FilesTogether"
+      },
+      "mutation": "The fixed sweep with a mover that never checks its lease: the mover moves files back the sweep moved forward"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillTwoSweeps.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillSweepReplaces.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ForeignKept"
+      },
+      "mutation": "A sweep that moves a file forward over a foreign file at its target"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillForwardNoRenew.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FilesTogether"
+      },
+      "mutation": "A sweep that moves files forward without renewing goes on after another sweep took the row over and rolled it back"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillRecordNoToken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FilesTogether"
+      },
+      "mutation": "A sweep whose record deletes the row without its token ends the move another sweep holds while it still moves files"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillPlaceholder.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillRemoveAnyEmpty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ForeignKept"
+      },
+      "mutation": "The sweep removes any empty file at the target as its own placeholder (this PR in round 4): another app's empty file is deleted"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillSweepGivesUp.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A sweep that gives up without settling leaves the row for good"
+    },
+    {
+      "spec": "organize/MoveClaim.tla",
+      "config": "organize/MoveClaim.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/MoveClaim.tla",
+      "config": "organize/MoveClaimVanish.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/MoveClaim.tla",
+      "config": "organize/MoveClaimUnclaimed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EditKept"
+      },
+      "mutation": "A move without the file claim (this PR before round 3): an ExifTool write between the link and the unlink, or after the unlink at the old path, is lost"
+    },
+    {
+      "spec": "organize/MoveClaim.tla",
+      "config": "organize/MoveClaimStalePath.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EditKept"
+      },
+      "mutation": "A writer that keeps the path it loaded before taking the claim writes at the old name after a move"
+    },
+    {
+      "spec": "organize/MoveClaim.tla",
+      "config": "organize/MoveClaimVanishAnyError.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoPlaceholder"
+      },
+      "mutation": "Falling back to the placeholder on any link error (this PR before round 3): a vanished source leaves an empty file at the target"
+    },
+    {
+      "spec": "organize/MoveClaim.tla",
+      "config": "organize/MoveClaimScanNotExclusive.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReadFindsFile"
+      },
+      "mutation": "Without the scan and move exclusion the claim alone does not keep a rescan read off a move: a read that finds the claim busy goes on without it"
     }
   ]
 }

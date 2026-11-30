@@ -14,22 +14,25 @@ from __future__ import annotations
 import logging
 import os
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Literal
 
 from api.models import LongRunningJob, Photo
 from api.models.long_running_job import JobCancelledError
 from api.models.user import User
 from api.photos.files import (
+    FileBusyError,
     MoveError,
     MoveOutcome,
+    MoveRefusedError,
     files_to_move,
     path_key,
     plan_rename,
     rename_photo_files,
 )
-from api.photos.moves import photos_to_move, refusal
+from api.photos.moves import BusyRetry, photos_to_move, refusal
 from api.photos.naming import InvalidPatternError, check_name_pattern, render_name
 
 logger = logging.getLogger(__name__)
@@ -158,6 +161,7 @@ class RenameResult:
     undated: int = 0
     refused: int = 0
     failed: int = 0
+    busy: dict[uuid.UUID, datetime] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, int]:
         return {
@@ -166,6 +170,7 @@ class RenameResult:
             "undated": self.undated,
             "refused": self.refused,
             "failed": self.failed,
+            "busy": len(self.busy),
         }
 
 
@@ -179,6 +184,12 @@ def _rename_one(result: RenameResult, photo: Photo, pattern: str) -> None:
         return
     try:
         outcome = rename_photo_files(photo, new_stem)
+    except FileBusyError as error:
+        result.busy[photo.pk] = error.until
+        return
+    except MoveRefusedError:
+        result.refused += 1
+        return
     except MoveError as error:
         logger.warning("photo %s was not renamed: %s", photo.image_hash, error)
         result.failed += 1
@@ -241,4 +252,20 @@ def rename_photos_job(
     except JobCancelledError:
         logger.info("job %s was cancelled", job.job_id)
         return
+    requeue_busy_renames(user, result.busy, pattern)
     job.complete(result=result.as_dict())
+
+
+def requeue_busy_renames(
+    user: User, busy: Mapping[uuid.UUID, datetime], pattern: str
+) -> None:
+    RENAME_RETRY.later(busy, user, pattern)
+
+
+def start_busy_renames(user: User, photo_ids: list[uuid.UUID], pattern: str) -> None:
+    RENAME_RETRY.start(user, photo_ids, pattern)
+
+
+RENAME_RETRY = BusyRetry(
+    start_busy_renames, "rename", LongRunningJob.JOB_RENAME_PHOTOS, rename_photos_job
+)
