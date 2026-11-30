@@ -622,6 +622,20 @@
       "mutation": "Counting each photo once instead of each upload leaves a RAW+JPEG or Live Photo pair one short of its target"
     },
     {
+      "spec": "uploads/UploadImportJob.tla",
+      "config": "uploads/IJ_hookfails.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadImportJob.tla",
+      "config": "uploads/IJ_hookfails_broken_nogiveup.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "JobEnds"
+      },
+      "mutation": "Without the give-up, a job whose follow-up request keeps failing never ends"
+    },
+    {
       "spec": "uploads/UploadComplete.tla",
       "config": "uploads/UC_code.cfg",
       "expect": "ok"

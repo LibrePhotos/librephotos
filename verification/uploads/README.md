@@ -132,10 +132,14 @@ Promise: one sealed Import Uploads job finishes only once each upload was proces
 | `SweepFinish` | with `SweepFinishes`: `sweep_upload_imports` -> `_counted_jobs` (sealed, unfinished, `progress_current >= progress_target`) -> `finish_job_if_complete` |
 | `SweepHook` | before the fix: `_finish_lost`: `update_job_result(record_lost)`, `on_import_finished` after the commit |
 | `SweepCrash` | the worker running the sweep dies; its rerun finds the job finished and returns |
+| `FinishFail` | with `HookFails`: the follow-up request raises inside the finishing transaction, which rolls back; the task raises and the queue retries it |
+| `StartFailing`, `Recover` | the request starts failing (a database error that is not a lock conflict) and may recover; a lock conflict (`_is_lock_conflict`) is retried by every sweep and never counted, so it is a failure that recovers |
+| `GiveUpFinish` | with `GiveUp`: `_attempt_finish` -> `_FinishFailure.record` once the job has failed to finish for `FINISH_GIVE_UP_AFTER` (6 h, abstracted away): `finished=True` with the error and the lost count, without the request |
+| `BestEffort` | `_request_followups_anyway`: one `on_import_finished` after that commit, which succeeds only once the request works again |
 
-Constants: `Ph` (uploads), `MaxAttempts`, `MaxCrashes`; the switches of the fix, all on in the code: `RecordOnce` (count each photo once), `HookInTxn` (request the follow-ups in the transaction that sets `finished`) and `SweepFinishes` (the sweep also finishes a sealed job that reached its target); `SharedPhoto` (the two uploads make one Photo: a RAW or a Live Photo video that `create_new_image` adopts into the image uploaded first, so both tasks carry one `photo_id` and two paths) and `KeyByUpload` (the count is keyed by the upload, photo id and path; FALSE is the mutation that keys it by the photo alone).
+Constants: `Ph` (uploads), `MaxAttempts`, `MaxCrashes`; the switches of the fix, all on in the code: `RecordOnce` (count each photo once), `HookInTxn` (request the follow-ups in the transaction that sets `finished`) and `SweepFinishes` (the sweep also finishes a sealed job that reached its target); `SharedPhoto` (the two uploads make one Photo: a RAW or a Live Photo video that `create_new_image` adopts into the image uploaded first, so both tasks carry one `photo_id` and two paths) and `KeyByUpload` (the count is keyed by the upload, photo id and path; FALSE is the mutation that keys it by the photo alone); `HookFails` (the follow-up request may fail and recover) and `GiveUp` (the code: a job that keeps failing is finished after `FINISH_GIVE_UP_AFTER`).
 
-Every config uses `Ph = {p1, p2}` and `MaxAttempts = 2`; unless the table says otherwise, `SharedPhoto = FALSE` and `KeyByUpload = TRUE`.
+Every config uses `Ph = {p1, p2}` and `MaxAttempts = 2`; unless the table says otherwise, `SharedPhoto = FALSE`, `KeyByUpload = TRUE`, `HookFails = FALSE` and `GiveUp = TRUE`.
 
 | Config | MaxCrashes | RecordOnce | HookInTxn | SweepFinishes | Kind | Expected | Finding |
 |---|---|---|---|---|---|---|---|
@@ -148,8 +152,10 @@ Every config uses `Ph = {p1, p2}` and `MaxAttempts = 2`; unless the table says o
 | IJ_fixed_broken_nosweepfinish | 3 | TRUE | TRUE | FALSE | mutation (without SweepFinishes, as before the fix) | JobEnds | |
 | IJ_shared | 3 | TRUE | TRUE | TRUE | current code, two uploads of one Photo (SharedPhoto) | ok | |
 | IJ_shared_broken_perphoto | 3 | TRUE | TRUE | TRUE | mutation (SharedPhoto, KeyByUpload FALSE: the count keyed by the photo) | AllProcessedCounted | |
+| IJ_hookfails | 1 | TRUE | TRUE | TRUE | current code, the follow-up request may fail (HookFails) | ok | |
+| IJ_hookfails_broken_nogiveup | 1 | TRUE | TRUE | TRUE | mutation (HookFails, GiveUp FALSE) | JobEnds | |
 
-IJ_early, IJ_hook and IJ_ends each check the one property their finding broke; the others check all three and `AllProcessedCounted` (once every upload was processed, the count has reached the target).
+IJ_early, IJ_hook and IJ_ends each check the one property their finding broke; the others check all three and `AllProcessedCounted` (once every upload was processed, the count has reached the target). The `IJ_hookfails*` configs check `FollowupsRequestedUnlessGivenUp` instead of `FollowupsRequested`: the request after a give-up is best effort, so a job given up while the request still fails has none, and the user's next import job requests them again.
 
 - #12 (fixed): a task re-run after a kill counted its upload twice, so the job finished before the other upload was processed. Each upload is now counted once per job, keyed by its photo and its path: a RAW or a Live Photo video shares the photo of its image but is an upload of its own.
 - #14 (fixed): a kill after `finished=True` committed and before `on_import_finished` lost the follow-ups. The request now commits with `finished`, in the task and in the sweep.

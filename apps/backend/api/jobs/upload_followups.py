@@ -50,6 +50,7 @@ from api.faces.classify import cluster_all_faces
 from api.faces.clustering_gate import clustering_allowed_at, enough_new_faces
 from api.jobs.queue import enqueue_followup, next_scheduled_run, schedule_once_by
 from api.models import LongRunningJob, Photo, UploadFollowupState, User
+from api.models.long_running_job import JobSupersededError
 from api.models.upload_followup_state import UploadFollowupStateQuerySet
 from api.runtime.features import feature_enabled
 from api.search.embedding_jobs import (
@@ -133,7 +134,7 @@ def request_upload_followups(user: User, delay: timedelta = DEBOUNCE) -> None:
     schedule_upload_followups(user, timezone.now() + delay)
 
 
-class FollowupLeaseLostError(Exception):
+class FollowupLeaseLostError(JobSupersededError):
     pass
 
 

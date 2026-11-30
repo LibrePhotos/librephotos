@@ -46,6 +46,7 @@ from api.jobs.worker import checkpoint
 from api.mime import CV2_DECODABLE_EXTENSIONS, extension
 from api.models import CountedJobItem, Face, LongRunningJob, Photo, User
 from api.models.album_thing import AlbumThing
+from api.models.long_running_job import JobSupersededError
 from api.models.photo import CategorySource
 from api.models.photo_caption import PhotoCaption
 from api.models.photo_ocr import PhotoOcr
@@ -151,6 +152,9 @@ def generate_face_embeddings(
 
         lrj.complete()
 
+    except JobSupersededError:
+        lrj.cancel()
+        raise
     except Exception as err:
         logger.exception("An error occurred: ")
         lrj.fail(error=err)

@@ -4,6 +4,7 @@ import tempfile
 from datetime import timedelta
 from unittest import mock
 
+from django.db import OperationalError
 from django.test import TestCase
 from django.utils import timezone
 
@@ -12,11 +13,12 @@ from api.jobs import upload_import
 from api.jobs.upload_followups import (
     LEASE,
     FollowupLease,
+    FollowupLeaseLostError,
     request_upload_followups,
     run_upload_followups,
 )
 from api.jobs.upload_import import (
-    FINISH_ATTEMPTS,
+    FINISH_GIVE_UP_AFTER,
     FOLLOWUPS_NOT_REQUESTED,
     LOST_AFTER,
     UPLOAD_STEPS,
@@ -25,11 +27,11 @@ from api.jobs.upload_import import (
     seal_upload_imports,
     sweep_upload_imports,
 )
-from api.models import LongRunningJob, UploadFollowupState
+from api.models import Face, LongRunningJob, UploadFollowupState
 from api.search import similarity
 from api.search.embedding_jobs import batch_calculate_clip_embedding
 from api.search.semantic import OPENCLIP
-from api.tests.utils import create_test_photo, create_test_user
+from api.tests.utils import create_test_face, create_test_photo, create_test_user
 
 FOLLOWUPS = "api.jobs.upload_import.request_upload_followups"
 QUICKTIME_HEADER = b"\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00qt  " + b"\x00" * 64
@@ -205,7 +207,16 @@ class SweepIsolationTest(TestCase):
 
     def refuse_alice(self, user):
         if user.pk == self.alice.pk:
-            raise RuntimeError("the schedule table is locked")
+            raise self.refusal
+
+    refusal: Exception = RuntimeError("the follow-up state row is gone")
+
+    def sweep_at(self, moment):
+        with mock.patch("django.utils.timezone.now", return_value=moment):
+            sweep_upload_imports()
+
+    def alice_job(self):
+        return _job(self.jobs[self.alice.pk])
 
     def test_one_job_whose_finish_fails_does_not_stop_the_others(self):
         sweep_upload_imports()
@@ -216,15 +227,70 @@ class SweepIsolationTest(TestCase):
         self.assertTrue(bob.finished)
         self.assertTrue(bob.result["followups_requested"])
 
-    def test_a_job_whose_finish_keeps_failing_ends_with_the_error(self):
-        for _ in range(FINISH_ATTEMPTS):
-            sweep_upload_imports()
+    def test_a_job_the_sweep_seals_is_tried_once_per_sweep(self):
+        idle = timezone.now() - timedelta(hours=1)
+        LongRunningJob.objects.filter(pk=self.jobs[self.alice.pk].pk).update(
+            sealed=False, last_file_at=idle
+        )
 
-        alice = _job(self.jobs[self.alice.pk])
+        sweep_upload_imports()
+
+        alice = self.alice_job()
+        self.assertTrue(alice.sealed)
+        self.assertEqual(1, alice.result["finish_failures"])
+
+    def test_failures_shorter_than_the_give_up_time_keep_the_job_open(self):
+        start = timezone.now()
+        for hours in range(6):
+            self.sweep_at(start + timedelta(hours=hours))
+
+        alice = self.alice_job()
+        self.assertFalse(alice.finished)
+        self.assertEqual(6, alice.result["finish_failures"])
+
+    def test_a_job_whose_finish_keeps_failing_ends_with_the_error(self):
+        start = timezone.now()
+        self.sweep_at(start)
+        self.sweep_at(start + FINISH_GIVE_UP_AFTER + timedelta(minutes=1))
+
+        alice = self.alice_job()
         self.assertTrue(alice.finished)
         self.assertIn(FOLLOWUPS_NOT_REQUESTED, alice.result["errors"])
         self.assertEqual("partial_failure", alice.result["status"])
         self.assertNotIn("followups_requested", alice.result)
+
+    def test_a_job_given_up_still_asks_for_its_follow_ups_once_more(self):
+        calls = []
+
+        def refuse_twice(user):
+            if user.pk == self.alice.pk:
+                calls.append(user)
+                if len(calls) <= 2:
+                    raise self.refusal
+
+        self.request.side_effect = refuse_twice
+        start = timezone.now()
+        self.sweep_at(start)
+        self.sweep_at(start + FINISH_GIVE_UP_AFTER + timedelta(minutes=1))
+
+        alice = self.alice_job()
+        self.assertTrue(alice.finished)
+        self.assertEqual(3, len(calls))
+        self.assertTrue(alice.result["followups_requested"])
+        self.assertEqual("partial_failure", alice.result["status"])
+
+    def test_a_lock_conflict_is_retried_and_never_given_up(self):
+        self.refusal = OperationalError("database is locked")
+        start = timezone.now()
+        self.sweep_at(start)
+        self.sweep_at(start + FINISH_GIVE_UP_AFTER + timedelta(hours=1))
+
+        alice = self.alice_job()
+        self.assertFalse(alice.finished)
+        self.assertNotIn("finish_failures", alice.result)
+        self.request.side_effect = None
+        self.sweep_at(start + FINISH_GIVE_UP_AFTER + timedelta(hours=2))
+        self.assertTrue(self.alice_job().finished)
 
     def test_a_lost_job_whose_finish_fails_does_not_stop_the_others(self):
         long_ago = timezone.now() - LOST_AFTER - timedelta(minutes=1)
@@ -248,6 +314,59 @@ class SweepIsolationTest(TestCase):
 
 def _state(user):
     return UploadFollowupState.objects.get_owned(user, pk=user.pk)
+
+
+def _lose_the_lease():
+    raise FollowupLeaseLostError("another run holds the lease")
+
+
+class SupersededJobTest(TestCase):
+    def setUp(self):
+        self.user = create_test_user()
+
+    def latest_job(self, job_type):
+        return (
+            LongRunningJob.objects.owned_by(self.user)
+            .filter(job_type=job_type)
+            .latest("queued_at")
+        )
+
+    def test_an_embedding_job_that_lost_the_lease_ends_cancelled(self):
+        from api.search import embedding_jobs
+
+        create_test_photo(owner=self.user)
+        with (
+            mock.patch.object(embedding_jobs, "store_clip_embeddings"),
+            mock.patch.object(
+                embedding_jobs, "photos_with_existing_thumbnail", return_value=[]
+            ),
+            self.assertRaises(FollowupLeaseLostError),
+        ):
+            batch_calculate_clip_embedding(self.user, heartbeat=_lose_the_lease)
+
+        job = self.latest_job(LongRunningJob.JOB_CALCULATE_CLIP_EMBEDDINGS)
+        self.assertTrue(job.cancelled)
+        self.assertFalse(job.failed)
+
+    def test_a_face_encoding_job_that_lost_the_lease_ends_cancelled(self):
+        from api.directory_watcher import processing_jobs
+
+        photo = create_test_photo(owner=self.user)
+        for _ in range(2):
+            create_test_face(photo=photo)
+        Face.objects.filter(photo=photo).update(encoding="")
+        with (
+            mock.patch.object(processing_jobs.photo_faces, "generate_face_encoding"),
+            mock.patch.object(processing_jobs, "feature_enabled", return_value=True),
+            self.assertRaises(FollowupLeaseLostError),
+        ):
+            processing_jobs.generate_face_embeddings(
+                self.user, heartbeat=_lose_the_lease
+            )
+
+        job = self.latest_job(LongRunningJob.JOB_GENERATE_FACE_EMBEDDINGS)
+        self.assertTrue(job.cancelled)
+        self.assertFalse(job.failed)
 
 
 class FollowupRacesTest(TestCase):

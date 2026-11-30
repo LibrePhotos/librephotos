@@ -7,7 +7,11 @@ from typing import NamedTuple
 from django.db.models import Q, QuerySet
 
 from api.jobs.queue import enqueue_followup
-from api.models.long_running_job import JobCancelledError, LongRunningJob
+from api.models.long_running_job import (
+    JobCancelledError,
+    JobSupersededError,
+    LongRunningJob,
+)
 from api.models.photo import Photo
 from api.models.user import User
 from api.search.semantic import (
@@ -209,6 +213,9 @@ def batch_calculate_clip_embedding(
         if converting:
             _rebuild_index_while_converting(user, heartbeat)
         return
+    except JobSupersededError:
+        lrj.cancel()
+        raise
     except Exception as error:
         lrj.fail(error)
         raise
