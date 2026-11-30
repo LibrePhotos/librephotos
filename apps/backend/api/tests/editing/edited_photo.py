@@ -11,16 +11,18 @@ import io
 import os
 import shutil
 import tempfile
+from collections.abc import Mapping, Sequence
 from typing import Any
 from unittest import mock
 
 import numpy as np
 import PIL.Image
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings
 from rest_framework.test import APIClient
 
 from api.editing import renditions
-from api.models import Photo, User
+from api.jobs import store
+from api.models import Photo, QueuedTask, User
 from api.tests.utils import create_test_file, create_test_photo, create_test_user
 from api.thumbnails import render
 
@@ -86,13 +88,7 @@ EXPOSURE = recipe(light={"exposure": 1.0})
 CROP = recipe(geometry={"crop": {"cx": 0.5, "cy": 0.5, "w": 0.5, "h": 0.5}})
 
 
-class EditedPhotoTestCase(TestCase):
-    """An owner, their photo of ``quadrants()`` with its thumbnails made, a client.
-
-    The background render is not queued: ``self.queued`` collects its
-    arguments, and ``run_queued()`` runs it as the worker would.
-    """
-
+class EditedPhotoSetup(TransactionTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.media = tempfile.mkdtemp(prefix="librephotos-edits")
@@ -103,11 +99,20 @@ class EditedPhotoTestCase(TestCase):
         overridden.enable()
         self.addCleanup(overridden.disable)
         self.queued: list[tuple[Any, ...]] = []
-        patcher = mock.patch.object(
-            renditions,
-            "enqueue_task",
-            side_effect=lambda func, *args: self.queued.append(args),
-        )
+        real_add = store.add
+
+        def record_renders(
+            func: store.TaskFunc | str,
+            args: Sequence[object] = (),
+            kwargs: Mapping[str, object] | None = None,
+            placement: store.Placement | None = None,
+        ) -> QueuedTask | None:
+            if func is renditions.render_rendition:
+                self.queued.append(tuple(args))
+                return None
+            return real_add(func, args, kwargs, placement)
+
+        patcher = mock.patch.object(store, "add", side_effect=record_renders)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.owner = create_test_user()
@@ -140,6 +145,8 @@ class EditedPhotoTestCase(TestCase):
     def url(self, photo: Photo | None = None) -> str:
         return f"/api/photos/{(photo or self.photo).pk}/edit/"
 
+
+class EditedPhotoTestCase(EditedPhotoSetup, TestCase):
     def put(self, data: dict[str, Any], photo: Photo | None = None) -> Any:
         """PUT ``data``, its commit callbacks run (files removed, render queued)."""
         with self.captureOnCommitCallbacks(execute=True):

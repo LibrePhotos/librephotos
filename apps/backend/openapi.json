@@ -11998,6 +11998,9 @@
               }
             },
             "description": ""
+          },
+          "409": {
+            "description": "edit_moved_on: the photo's edit was saved again every time the rotation tried to store it"
           }
         }
       }

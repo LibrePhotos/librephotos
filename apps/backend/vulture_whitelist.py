@@ -40,6 +40,7 @@ _.run_upload_followups  # function in api/jobs/upload_followups.py (schedule_upl
 _.sweep_upload_imports  # function in api/jobs/upload_import.py (start_job_cleanup_service)
 _.write_pending_ratings
 _.write_pending_keywords
+_.fail_lost_renditions  # function in api/editing/renditions.py (start_job_cleanup_service)
 
 # drf-spectacular extensions: defining one registers it, nothing names it.
 _.ThrottledBasicScheme  # class in api/drf/openapi.py (OpenApiAuthenticationExtension)

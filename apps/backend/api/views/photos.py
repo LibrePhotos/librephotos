@@ -34,6 +34,7 @@ from api.drf.exceptions import Conflict, ServiceUnavailable
 from api.drf.pagination import DefaultPagination
 from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user, scope_user
+from api.editing.renditions import EditMovedOnError
 from api.jobs.queue import JobStep
 from api.jobs.start import enqueue_for_request
 from api.metadata import edits
@@ -1392,7 +1393,16 @@ class RotatePhotoView(APIView):
 
     permission_classes = (IsAuthenticated,)
 
-    @extend_schema(request=RotatePhotoRequest, responses=RotatePhotoResponse)
+    @extend_schema(
+        request=RotatePhotoRequest,
+        responses={
+            200: RotatePhotoResponse,
+            409: OpenApiResponse(
+                description="edit_moved_on: the photo's edit was saved again"
+                " every time the rotation tried to store it"
+            ),
+        },
+    )
     def post(self, request: Request, format: str | None = None) -> Response:
         data = parse_body(request, RotatePhotoRequest)
         image_hash = data["image_hash"]
@@ -1404,6 +1414,11 @@ class RotatePhotoView(APIView):
             write_error = rotate_photo(
                 photo, angle=angle, flip_horizontal=flip_horizontal
             )
+        except EditMovedOnError as error:
+            raise Conflict(
+                "The photo's edit kept changing while it was rotated; try again",
+                code="edit_moved_on",
+            ) from error
         except Exception as error:
             logger.exception("Failed to rotate photo %s", image_hash)
             raise APIException("failed to rotate photo") from error

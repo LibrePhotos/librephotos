@@ -28,6 +28,7 @@ import os
 import time
 import uuid
 from collections.abc import Callable
+from datetime import timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Final, NamedTuple
 
@@ -60,7 +61,7 @@ from api.editing.source import (
     load_source,
     source_file_edge,
 )
-from api.jobs.queue import enqueue_task
+from api.jobs.queue import enqueue_task_at, has_open_tasks, open_dedupe_keys
 from api.models import Photo, PhotoEdit
 from api.models.photo_edit import default_recipe_json
 from api.models.thumbnail import thumbnail_file_paths
@@ -87,6 +88,10 @@ PREVIEW_LOAD_CAP: Final = 4096
 # rounding of two resizes) before the rendition replaces it.
 THUMBNAIL_SHORT_BY: Final = 2
 MAX_HISTORY_STEPS: Final = 200
+STORE_TRIES: Final = 5
+RENDITION_KEY_PREFIX: Final = "rendition:"
+LOST_RENDITION_AFTER: Final = timedelta(hours=1)
+LOST_RENDITIONS_FUNC: Final = "api.editing.renditions.fail_lost_renditions"
 
 type HistoryStep = dict[str, Json]
 type Size = tuple[int, int]
@@ -106,6 +111,10 @@ class RenderError(Exception):
 
 class NoEditedFileError(Exception):
     """The photo shows an edit, and no file of it can be served."""
+
+
+class EditMovedOnError(Exception):
+    pass
 
 
 # What rendering an edit outside a request can fail with: the file gone or
@@ -276,30 +285,43 @@ def _touch(photo: Photo) -> None:
     Photo.objects.filter(pk=photo.pk).update(last_modified=timezone.now())
 
 
+def rendition_key(photo_id: uuid.UUID, version: int) -> str:
+    return f"{RENDITION_KEY_PREFIX}{photo_id}:{version}"
+
+
 def _queue_rendition(photo_id: uuid.UUID, version: int) -> None:
-    try:
-        enqueue_task(render_rendition, photo_id, version)
-    except Exception:
-        logger.exception("could not queue the rendition of photo %s", photo_id)
-        PhotoEdit.objects.filter(
-            pk=photo_id, version=version, rendition=PhotoEdit.Rendition.PENDING
-        ).update(rendition=PhotoEdit.Rendition.FAILED)
+    enqueue_task_at(
+        render_rendition,
+        photo_id,
+        version,
+        at=timezone.now(),
+        dedupe_key=rendition_key(photo_id, version),
+    )
 
 
 def _photo_exists(photo_id: uuid.UUID) -> bool:
     return Photo.objects.filter(pk=photo_id).exists()
 
 
-def _after_store(image_hash: str, rendition_too: bool, preview_too: bool) -> None:
-    """What a stored edit leaves behind once it commits: the files of before, the copies."""
-    if rendition_too:
-        # A rendition of an earlier version is never served again; the new
-        # version's preview is in place by now.
-        files.remove(files.rendition_path(image_hash))
-    if preview_too:
-        files.remove(files.preview_path(image_hash))
-    # Copies of the picture before, including one finished during the save.
-    delete_copies(image_hash)
+class _Replaced(NamedTuple):
+    photo_id: uuid.UUID
+    image_hash: str
+    version: int
+    rendition: bool
+    preview: bool
+
+
+def _after_store(replaced: _Replaced) -> None:
+    with transaction.atomic():
+        edit = (
+            PhotoEdit.objects.select_for_update().filter(pk=replaced.photo_id).first()
+        )
+        if edit is not None:
+            if replaced.rendition and edit.rendition != PhotoEdit.Rendition.READY:
+                files.remove(files.rendition_path(replaced.image_hash))
+            if replaced.preview and edit.version == replaced.version:
+                files.remove(files.preview_path(replaced.image_hash))
+    delete_copies(replaced.image_hash)
 
 
 def _store(
@@ -307,6 +329,7 @@ def _store(
     preview: _Preview | None,
     change: Callable[[PhotoEdit], None],
     create: bool = True,
+    base_version: int | None = None,
 ) -> PhotoEdit | None:
     """Apply ``change`` to ``photo``'s edit, a new version, and show it.
 
@@ -317,9 +340,15 @@ def _store(
     """
     image_hash = photo.image_hash
     disk = files.DiskChange()
+    committed: list[bool] = []
     try:
         with transaction.atomic():
+            transaction.on_commit(partial(committed.append, True))
             edit = PhotoEdit.objects.select_for_update().filter(pk=photo.pk).first()
+            if base_version is not None and (
+                edit is None or edit.version != base_version
+            ):
+                return None
             if edit is None:
                 if not create:
                     return None
@@ -345,14 +374,16 @@ def _store(
                 edit.face_boxes = {}
                 edit.save(update_fields=["face_boxes"])
             _touch(photo)
-            transaction.on_commit(
-                partial(_after_store, image_hash, was_shown, preview is None)
-            )
             if edit.shown:
-                transaction.on_commit(partial(_queue_rendition, photo.pk, edit.version))
+                _queue_rendition(photo.pk, edit.version)
+            replaced = _Replaced(
+                photo.pk, image_hash, edit.version, was_shown, preview is None
+            )
     except Exception:
-        disk.roll_back(photo_gone=not _photo_exists(photo.pk))
+        if not committed:
+            disk.roll_back(photo_gone=not _photo_exists(photo.pk))
         raise
+    transaction.on_commit(partial(_after_store, replaced), robust=True)
     transaction.on_commit(disk.discard)
     return edit
 
@@ -365,6 +396,18 @@ def save_edit(
     Raises ``NotEditableError`` for a video and ``FileMissingError`` without a
     file on disk, before anything is stored.
     """
+    edit = _save_on(photo, None, recipe, history, history_cursor)
+    assert edit is not None
+    return edit
+
+
+def _save_on(
+    photo: Photo,
+    base_version: int | None,
+    recipe: Recipe,
+    history: list[HistoryStep],
+    history_cursor: int,
+) -> PhotoEdit | None:
     path = editable_file(photo)
     preview = None if is_identity(recipe) else _render_preview(photo, path, recipe)
 
@@ -374,12 +417,10 @@ def save_edit(
         edit.history_cursor = history_cursor
 
     try:
-        edit = _store(photo, preview, change)
+        return _store(photo, preview, change, base_version=base_version)
     finally:
         if preview is not None:
             files.remove(preview.part)
-    assert edit is not None  # created when missing
-    return edit
 
 
 def _reset(edit: PhotoEdit) -> None:
@@ -408,34 +449,39 @@ def render_again(photo: Photo) -> bool:
     and for a file the edit cannot be rendered from, which marks the edit
     ``failed`` with its files gone: the caller makes the thumbnails.
     """
-    edit = PhotoEdit.objects.filter(pk=photo.pk).first()
-    if edit is None or not edit.shown:
-        return False
-    recipe = recipe_from_json(edit.settings)
-    history: list[HistoryStep] = list(edit.history)
-    try:
-        save_edit(photo, recipe, history, edit.history_cursor)
-    except _RENDER_ERRORS as error:
-        logger.error(
-            "photo %s: cannot render its edit on the new file: %s",
-            photo.image_hash,
-            type(error).__name__,
-        )
-        _mark_unrenderable(photo)
-        return False
+    for _ in range(STORE_TRIES):
+        edit = PhotoEdit.objects.filter(pk=photo.pk).first()
+        if edit is None or not edit.shown:
+            return False
+        recipe = recipe_from_json(edit.settings)
+        history: list[HistoryStep] = list(edit.history)
+        try:
+            stored = _save_on(photo, edit.version, recipe, history, edit.history_cursor)
+        except _RENDER_ERRORS as error:
+            logger.error(
+                "photo %s: cannot render its edit on the new file: %s",
+                photo.image_hash,
+                type(error).__name__,
+            )
+            if _mark_unrenderable(photo, edit.version):
+                return False
+            continue
+        if stored is not None:
+            return True
     return True
 
 
-def _mark_unrenderable(photo: Photo) -> None:
+def _mark_unrenderable(photo: Photo, base_version: int) -> bool:
     with transaction.atomic():
         edit = PhotoEdit.objects.select_for_update().filter(pk=photo.pk).first()
-        if edit is None:
-            return
+        if edit is None or edit.version != base_version:
+            return False
         edit.version += 1
         edit.rendition = PhotoEdit.Rendition.FAILED
         edit.save(update_fields=["version", "rendition", "updated_at"])
-        transaction.on_commit(partial(files.remove_edit_files, photo.image_hash))
-        transaction.on_commit(partial(delete_copies, photo.image_hash))
+        replaced = _Replaced(photo.pk, photo.image_hash, edit.version, True, True)
+        transaction.on_commit(partial(_after_store, replaced), robust=True)
+    return True
 
 
 def forget_edit(photo: Photo, old_hash: str) -> None:
@@ -510,9 +556,19 @@ def rotate_edit(photo: Photo, angle: int, flip_horizontal: bool) -> bool:
     frame ``local_orientation`` gives, so a photo with an edit is turned in
     its geometry instead (a history step, a new version, a new render).
     """
-    edit = PhotoEdit.objects.filter(pk=photo.pk).first()
-    if edit is None or not edit.shown:
-        return False
+    for _ in range(STORE_TRIES):
+        edit = PhotoEdit.objects.filter(pk=photo.pk).first()
+        if edit is None or not edit.shown:
+            return False
+        turned, history = _turned_edit(edit, angle, flip_horizontal)
+        if _save_on(photo, edit.version, turned, history, len(history) - 1):
+            return True
+    raise EditMovedOnError(photo.image_hash)
+
+
+def _turned_edit(
+    edit: PhotoEdit, angle: int, flip_horizontal: bool
+) -> tuple[Recipe, list[HistoryStep]]:
     recipe = recipe_from_json(edit.settings)
     geometry = recipe.geometry
     quarter_turns = (-angle // 90) % 4
@@ -523,9 +579,7 @@ def rotate_edit(photo: Photo, angle: int, flip_horizontal: bool) -> bool:
     turned = dataclasses.replace(recipe, geometry=geometry)
     kept = list(edit.history[: edit.history_cursor + 1])
     history = [*kept, _rotation_step(turned, quarter_turns)]
-    history = history[-MAX_HISTORY_STEPS:]
-    save_edit(photo, turned, history, len(history) - 1)
-    return True
+    return turned, history[-MAX_HISTORY_STEPS:]
 
 
 # --- The full-size rendition -----------------------------------------------------
@@ -631,6 +685,30 @@ def render_rendition(photo_id: uuid.UUID, version: int) -> None:
         version,
         time.monotonic() - started,
     )
+
+
+def fail_lost_renditions() -> int:
+    if has_open_tasks(render_rendition):
+        return 0
+    lost_before = timezone.now() - LOST_RENDITION_AFTER
+    pending = list(
+        PhotoEdit.objects.filter(
+            rendition=PhotoEdit.Rendition.PENDING, updated_at__lt=lost_before
+        ).values_list("pk", "version")
+    )
+    if not pending:
+        return 0
+    queued = open_dedupe_keys(RENDITION_KEY_PREFIX)
+    failed = 0
+    for photo_id, version in pending:
+        if rendition_key(photo_id, version) in queued:
+            continue
+        failed += _pending(photo_id, version).update(
+            rendition=PhotoEdit.Rendition.FAILED, updated_at=timezone.now()
+        )
+    if failed:
+        logger.warning("%s edit renditions had no render task left: failed", failed)
+    return failed
 
 
 # --- What the full-size view serves ---------------------------------------------

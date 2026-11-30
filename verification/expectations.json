@@ -814,14 +814,29 @@
     {
       "spec": "metadata/EditorVersions.tla",
       "config": "metadata/EditorVersionsCrash.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/EditorVersions.tla",
+      "config": "metadata/EditorVersionsCrashQueueOnCommit.cfg",
       "expect": {
         "status": "invariant",
         "name": "NoStuckPending"
       },
-      "bug": {
-        "finding": 21,
-        "description": "A rendition stays pending if the web process dies after commit, before on_commit runs"
-      }
+      "mutation": "Up to 1.7.0: the render task is queued in on_commit, so a web process killed after the commit leaves the rendition pending forever (#21)"
+    },
+    {
+      "spec": "metadata/EditorVersions.tla",
+      "config": "metadata/EditorVersionsLostTask.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/EditorVersions.tla",
+      "config": "metadata/EditorVersionsLostTaskNoSweep.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "Without fail_lost_renditions a rendition whose render task was lost stays pending forever"
     },
     {
       "spec": "metadata/EditorVersions.tla",
@@ -835,26 +850,39 @@
     {
       "spec": "metadata/EditorVersions.tla",
       "config": "metadata/EditorVersionsReadyHasFile.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/EditorVersions.tla",
+      "config": "metadata/EditorVersionsReadyHasFileOnCommitQueue.cfg",
       "expect": {
         "status": "invariant",
         "name": "ReadyHasFile"
       },
-      "bug": {
-        "finding": 25,
-        "description": "An older save's late _after_store deletes the file of a newer version's ready rendition"
-      }
+      "mutation": "Up to 1.7.0: an older save's late _after_store deletes the file of a newer version's ready rendition (#25)"
+    },
+    {
+      "spec": "metadata/EditorVersions.tla",
+      "config": "metadata/EditorVersionsReadyHasFileUnguarded.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReadyHasFile"
+      },
+      "mutation": "The render queued in the save's transaction with an _after_store that removes the rendition without the row lock and the ready check: even one save loses its ready file"
     },
     {
       "spec": "metadata/EditorVersions.tla",
       "config": "metadata/EditorVersionsRenderAgain.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/EditorVersions.tla",
+      "config": "metadata/EditorVersionsRenderAgainUnfenced.cfg",
       "expect": {
         "status": "invariant",
         "name": "LatestUserRecipeKept"
       },
-      "bug": {
-        "finding": 16,
-        "description": "render_again overwrites a concurrent editor save with the older recipe"
-      }
+      "mutation": "Up to 1.7.0: render_again stores the recipe it loaded without checking the version, overwriting a save made meanwhile (#16)"
     },
     {
       "spec": "metadata/RatingWriteBack.tla",

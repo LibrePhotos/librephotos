@@ -3,6 +3,7 @@ from typing import Any
 
 from django.core.management.base import BaseCommand
 
+from api.editing.renditions import LOST_RENDITIONS_FUNC
 from api.jobs.cleanup import OLD_STUCK_JOBS_FUNC, STUCK_JOBS_FUNC
 from api.jobs.queue import ensure_schedule, remove_schedule
 from api.jobs.upload_import import SWEEP_FUNC
@@ -55,5 +56,8 @@ class Command(BaseCommand):
 
         if ensure_schedule(PENDING_MOVES_FUNC, schedule_type=TaskSchedule.HOURLY):
             logger.info("Scheduled the hourly pending move sweep")
+
+        if ensure_schedule(LOST_RENDITIONS_FUNC, schedule_type=TaskSchedule.HOURLY):
+            logger.info("Scheduled the hourly lost rendition sweep")
 
         logger.info("Job cleanup service started")
