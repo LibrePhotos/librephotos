@@ -1973,6 +1973,132 @@
         "name": "MembershipMatches"
       },
       "mutation": "The places read before the owner lock"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeStallSettled.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackStallUnfencedRecord.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesWhenSettled"
+      },
+      "mutation": "The record without the claim token (WHERE rating_edits = <read> only) and without mark_rating_unwritten: a holder that stalls past its lease inside the write lands its older rating after a newer write recorded, and nothing is left pending"
+    },
+    {
+      "spec": "metadata/FileClaim.tla",
+      "config": "metadata/FileClaimSplit.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileFollowsDb"
+      },
+      "mutation": "The split claims up to this PR (rating_writer for ratings, keyword_writer for keywords): a keyword write that starts while a rating write's ExifTool runs on the same file fails with 'Error creating file', and nothing retries it"
+    },
+    {
+      "spec": "metadata/FileClaim.tla",
+      "config": "metadata/FileClaimUnified.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/FileClaim.tla",
+      "config": "metadata/FileClaimUnifiedLiveness.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/FileClaim.tla",
+      "config": "metadata/FileClaimUnifiedNoMarker.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileFollowsDb"
+      },
+      "mutation": "One file claim but no pending marker for keywords: a keyword write that ExifTool refuses is logged and lost"
+    },
+    {
+      "spec": "metadata/FileClaim.tla",
+      "config": "metadata/FileClaimUnifiedUnmarkedBusy.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileFollowsDb"
+      },
+      "mutation": "A rating write that finds the file claimed by another writer queues its retry without marking the rating pending, so the retry writes nothing (Write metadata to files after ratings set with write-back off)"
+    },
+    {
+      "spec": "organize/KeywordWriteBack.tla",
+      "config": "organize/KeywordWriteBack.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/KeywordWriteBack.tla",
+      "config": "organize/KeywordWriteBackLostWrite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/KeywordWriteBack.tla",
+      "config": "organize/KeywordWriteBackRescan.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/KeywordWriteBack.tla",
+      "config": "organize/KeywordWriteBackFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/KeywordWriteBack.tla",
+      "config": "organize/KeywordWriteBackUnclaimed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileFollowsTags"
+      },
+      "mutation": "No per-photo claim (the code up to a1779aa48): a removal written while an add's job runs is undone by the add's stale write"
+    },
+    {
+      "spec": "organize/KeywordWriteBack.tla",
+      "config": "organize/KeywordWriteBackUnclaimedLostWrite.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileFollowsTags"
+      },
+      "mutation": "No per-photo claim (the code up to a1779aa48): two adds on two workers both write from the same old file, one keyword is lost"
+    },
+    {
+      "spec": "organize/KeywordWriteBack.tla",
+      "config": "organize/KeywordWriteBackFixedBrokenLockAfterDb.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileFollowsTags"
+      },
+      "mutation": "The claim taken after reading the tags keeps the stale read"
+    },
+    {
+      "spec": "organize/KeywordWriteBack.tla",
+      "config": "organize/KeywordWriteBackRescanLease.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/KeywordWriteBack.tla",
+      "config": "organize/KeywordWriteBackExternal.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/KeywordWriteBack.tla",
+      "config": "organize/KeywordWriteBackRescanUnrenewed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TagsAsUserLeft"
+      },
+      "mutation": "The rescan applies its read after its short lease ended: a write that took the claim meanwhile removed a keyword, and the rescan brings the removed tag back"
+    },
+    {
+      "spec": "organize/KeywordWriteBack.tla",
+      "config": "organize/KeywordWriteBackExternalFullReadBack.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ExternalNotHidden"
+      },
+      "mutation": "The read-back up to this PR stores the file's whole keyword list: a keyword another app added, which a skipped rescan did not import yet, counts as known and never becomes a tag"
     }
   ]
 }

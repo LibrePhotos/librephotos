@@ -31,11 +31,7 @@ from api.jobs.queue import enqueue_task
 from api.metadata.photo_writer import (
     FIELD_WRITERS,
     keeps_edits,
-    write_caption,
     write_keywords,
-    write_location,
-    write_photo_metadata,
-    write_rotation,
     write_target,
 )
 from api.metadata.reader import MetadataReadError
@@ -70,11 +66,6 @@ def _write_keywords(photo: Photo, use_sidecar: bool) -> None:
     write_keywords(photo, use_sidecar, list(names))
 
 
-def _write_face_regions(photo: Photo, use_sidecar: bool) -> None:
-    """Write the photo's faces as MWG regions, as labelling a face does."""
-    write_photo_metadata(photo, use_sidecar=use_sidecar, metadata_types=["face_tags"])
-
-
 @dataclass(frozen=True)
 class WriteType:
     """One kind of metadata the job writes: the photos that carry it, and its writer."""
@@ -88,11 +79,11 @@ class WriteType:
 WRITE_TYPES: dict[str, WriteType] = {
     "ratings": WriteType(Q(rating__gt=0), FIELD_WRITERS["rating"]),
     "dates": WriteType(Q(timestamp__isnull=False), FIELD_WRITERS["date_taken"]),
-    "rotations": WriteType(~Q(local_orientation=1), write_rotation),
+    "rotations": WriteType(~Q(local_orientation=1), FIELD_WRITERS["rotation"]),
     "captions": WriteType(
         Q(caption_instance__captions_json__user_caption__isnull=False)
         & ~Q(caption_instance__captions_json__user_caption=""),
-        write_caption,
+        FIELD_WRITERS["caption"],
     ),
     "locations": WriteType(
         Q(
@@ -100,14 +91,14 @@ WRITE_TYPES: dict[str, WriteType] = {
             exif_gps_lat__isnull=False,
             exif_gps_lon__isnull=False,
         ),
-        write_location,
+        FIELD_WRITERS["location"],
     ),
     "keywords": WriteType(Q(tags__isnull=False), _write_keywords),
     # Rights set in LibrePhotos (#425), by hand or from the owner's default.
     "rights": WriteType(
         Q(metadata_edits__field_name__in=RIGHTS_FIELDS), FIELD_WRITERS["rights"]
     ),
-    "face_tags": WriteType(Q(faces__deleted=False), _write_face_regions),
+    "face_tags": WriteType(Q(faces__deleted=False), FIELD_WRITERS["face_tags"]),
 }
 
 #: Written only when the owner also has "Write face tags to image files" on.

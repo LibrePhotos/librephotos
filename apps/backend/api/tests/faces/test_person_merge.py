@@ -259,7 +259,7 @@ class MergeWriteBackTest(TestCase):
         enqueue.assert_not_called()
 
 
-@patch("api.faces.labels.write_photo_metadata")
+@patch("api.metadata.photo_writer.write_photo_metadata")
 class WriteFaceTagsLaterTest(TestCase):
     """The queued write: the user's own photos, under their current settings."""
 

@@ -77,7 +77,7 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
 
     def claim_for_another_job(self, until: object) -> None:
         Photo.objects.filter(pk=self.photo.pk).update(
-            rating_writer=uuid.uuid4(), rating_writer_until=until
+            file_writer=uuid.uuid4(), file_writer_until=until
         )
 
     def queued_rating_writes(self) -> list[QueuedTask]:
@@ -168,7 +168,7 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
         self.assertEqual([2, 0], written)
         self.assertEqual(0, self.file.values["rating"])
         self.assertEqual(photo.rating_edits, photo.rating_edits_written)
-        self.assertIsNone(photo.rating_writer)
+        self.assertIsNone(photo.file_writer)
         self.assertEqual(0, self.metadata().file_rating)
 
     def test_a_job_that_finds_the_photo_claimed_runs_again_when_the_claim_ends(
@@ -191,7 +191,7 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
         self.claim_for_another_job(ends)
         self.run_job(self.queued.pop(0))
         Photo.objects.filter(pk=self.photo.pk).update(
-            rating_writer_until=timezone.now() - timedelta(seconds=1)
+            file_writer_until=timezone.now() - timedelta(seconds=1)
         )
 
         with (
@@ -202,7 +202,7 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
 
         self.assertEqual(2, self.file.values["rating"])
         self.assertEqual((1, 1), self.counters())
-        self.assertIsNone(Photo.objects.get(pk=self.photo.pk).rating_writer)
+        self.assertIsNone(Photo.objects.get(pk=self.photo.pk).file_writer)
 
     def test_a_claim_past_its_end_is_taken_over(self) -> None:
         self.rate(2)
@@ -211,7 +211,7 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
         self.run_job(self.queued.pop(0))
 
         self.assertEqual(2, self.file.values["rating"])
-        self.assertIsNone(Photo.objects.get(pk=self.photo.pk).rating_writer)
+        self.assertIsNone(Photo.objects.get(pk=self.photo.pk).file_writer)
 
     def test_a_rating_that_keeps_changing_is_left_to_a_new_job(self) -> None:
         self.rate(2)
@@ -241,7 +241,7 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
         claim_left: list[timedelta] = []
 
         def measure_the_claim() -> None:
-            until = Photo.objects.get(pk=self.photo.pk).rating_writer_until
+            until = Photo.objects.get(pk=self.photo.pk).file_writer_until
             claim_left.append(until - timezone.now())
 
         self.during_write = measure_the_claim
@@ -260,7 +260,7 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
         def edit_while_the_lease_runs_out() -> None:
             self.rate(0)
             Photo.objects.filter(pk=self.photo.pk).update(
-                rating_writer_until=timezone.now() - timedelta(minutes=1)
+                file_writer_until=timezone.now() - timedelta(minutes=1)
             )
             self.during_write = another_job_during_the_retry
 
@@ -278,12 +278,12 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
         self.assertEqual(0, self.file.values["rating"])
 
     def test_a_renewal_without_the_claim_fails(self) -> None:
-        from api.metadata import rating_claim
+        from api.metadata import file_claim
 
         self.rate(2)
         first = self.queued.pop(0)
         written: list[object] = []
-        holds = rating_claim.holds_rating_write
+        holds = file_claim.holds_file
 
         def taken_over_before_the_renewal(photo, claim) -> bool:
             held = holds(photo, claim)
@@ -297,7 +297,7 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
                 side_effect=self.recording_writes(written),
             ),
             patch(
-                "api.metadata.photo_writer.holds_rating_write",
+                "api.metadata.photo_writer.holds_file",
                 side_effect=taken_over_before_the_renewal,
             ),
         ):
@@ -322,7 +322,7 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
             write_photo_ratings(first, True)
 
         self.assertEqual([2], written)
-        self.assertIsNotNone(Photo.objects.get(pk=self.photo.pk).rating_writer)
+        self.assertIsNotNone(Photo.objects.get(pk=self.photo.pk).file_writer)
 
     def test_a_writer_that_lost_its_claim_during_the_write_marks_it_unwritten(
         self,
@@ -351,17 +351,17 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
     def test_an_edit_after_the_record_is_written_by_a_new_job_right_away(
         self,
     ) -> None:
-        from api.metadata import rating_claim
+        from api.metadata import file_claim
 
         self.rate(2)
-        release = rating_claim.release_rating_write
+        release = file_claim.release_file
 
         def edit_then_release(photo, claim) -> None:
             self.rate(0)
             release(photo, claim)
 
         with patch(
-            "api.metadata.photo_writer.release_rating_write",
+            "api.metadata.photo_writer.release_file",
             side_effect=edit_then_release,
         ):
             self.run_job(self.queued.pop(0))
@@ -440,7 +440,7 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
         self.claim_for_another_job(timezone.now() + timedelta(minutes=3))
         self.run_job(self.queued.pop(0))
         Photo.objects.filter(pk=self.photo.pk).update(
-            rating_writer=None, rating_writer_until=None
+            file_writer=None, file_writer_until=None
         )
 
         self.assertEqual(0, write_pending_ratings())
@@ -462,7 +462,7 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
         other = create_test_photo(owner=self.user)
         Photo.objects.filter(pk__in=[self.photo.pk, other.pk]).update(rating_edits=1)
 
-        with patch("api.metadata.jobs.PENDING_RATINGS_PER_RUN", 1):
+        with patch("api.metadata.jobs.PENDING_WRITES_PER_RUN", 1):
             self.assertEqual(1, write_pending_ratings())
 
         [task] = self.queued_rating_writes()
@@ -599,9 +599,7 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
         claimed_when_queued: list[object] = []
 
         def queue(user, photo_ids) -> None:
-            claimed_when_queued.append(
-                Photo.objects.get(pk=self.photo.pk).rating_writer
-            )
+            claimed_when_queued.append(Photo.objects.get(pk=self.photo.pk).file_writer)
 
         self.file.during_read = lambda: self.rate(3)
         with patch("api.metadata.edits.queue_rating_write", side_effect=queue):
@@ -666,7 +664,9 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
             ),
         )
 
-    def test_writing_ratings_to_files_during_a_rescan_keeps_the_rating(self) -> None:
+    def test_writing_ratings_to_files_during_a_rescan_waits_for_the_read(
+        self,
+    ) -> None:
         Photo.objects.filter(pk=self.photo.pk).update(rating=3)
 
         def write_ratings_to_files() -> None:
@@ -681,6 +681,11 @@ class RescanAfterRatingWriteBackTest(RescanTestCase):
         self.file.during_read = write_ratings_to_files
 
         self.assertEqual(3, self.scan().rating)
+        self.assertEqual(0, self.file.values["rating"])
+        [retry] = self.queued_rating_writes()
+        self.assertEqual("api.metadata.jobs.retry_rating_writes", retry.func)
+        with patch("api.metadata.photo_writer.write_metadata", side_effect=self.land):
+            retry_rating_writes([self.photo.id])
         self.assertEqual(3, self.file.values["rating"])
         self.assertEqual(3, self.scan().rating)
 
@@ -788,8 +793,8 @@ class RatingWithWriteBackOffTest(RescanTestCase):
         self,
     ) -> None:
         Photo.objects.filter(pk=self.photo.pk).update(
-            rating_writer=uuid.uuid4(),
-            rating_writer_until=timezone.now() + timedelta(minutes=3),
+            file_writer=uuid.uuid4(),
+            file_writer_until=timezone.now() + timedelta(minutes=3),
         )
 
         self.rate(2)

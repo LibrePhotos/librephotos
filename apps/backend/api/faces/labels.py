@@ -32,7 +32,7 @@ from django.utils import timezone
 
 from api.faces.clustering_gate import record_face_label
 from api.jobs.queue import enqueue_task
-from api.metadata.photo_writer import write_photo_metadata, write_target
+from api.metadata.photo_writer import FIELD_WRITERS, write_target
 from api.metadata.writer import MetadataWriteError, one_exiftool_process
 from api.models.face import Face, FaceQuerySet
 from api.models.person import Person
@@ -475,9 +475,7 @@ def write_face_tags(photo: Photo, use_sidecar: bool) -> str | None:
     read-only library) does not undo the user's labelling.
     """
     try:
-        write_photo_metadata(
-            photo, use_sidecar=use_sidecar, metadata_types=["face_tags"]
-        )
+        FIELD_WRITERS["face_tags"](photo, use_sidecar)
     except MetadataWriteError as error:
         logger.warning(
             "The face tags of photo %s were not written: %s", photo.image_hash, error

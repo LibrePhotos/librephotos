@@ -179,7 +179,7 @@ class PersonRemovePhotosTest(TestCase):
         self.assertEqual(401, response.status_code)
 
 
-@patch("api.faces.labels.write_photo_metadata")
+@patch("api.metadata.photo_writer.write_photo_metadata")
 class RemovePhotosWriteBackTest(TestCase):
     """The face regions follow the relabel to disk, only when the user opted in."""
 

@@ -60,6 +60,7 @@ from api.geocode.photo_location import (
     usable_coordinates,
 )
 from api.metadata.datetime_rules import CaptureTime
+from api.metadata.file_claim import claim_file, file_write_lease, release_file
 from api.metadata.jobs import (
     queue_field_write,
     queue_keyword_write,
@@ -69,11 +70,9 @@ from api.metadata.photo_datetime import extract_date_time
 from api.metadata.photo_reader import read_file_values
 from api.metadata.photo_writer import write_photo_metadata_on_commit, write_target
 from api.metadata.rating_claim import (
-    claim_rating_write,
     forget_unwritten_file_ratings,
     rating_edits_of,
     rating_written_unless_claimed,
-    release_rating_write,
     save_restored_rating,
 )
 from api.metadata.reader import get_metadata, sidecar_files_for_photo
@@ -1002,14 +1001,14 @@ def _as_keywords(value: object) -> list[str] | None:
 
 def revert_all(photo: Photo, user: User) -> PhotoMetadata:
     claim = uuid.uuid4()
-    holds = claim_rating_write(photo, claim, use_sidecar=False)
+    holds = claim_file(photo, claim, file_write_lease(photo, use_sidecar=False))
     try:
         metadata, ended = _revert_all(
             photo, user, claim if holds else None, rating_edits_of(photo)
         )
     finally:
         if holds:
-            release_rating_write(photo, claim)
+            release_file(photo, claim)
     if not ended:
         queue_rating_write(user, [photo.id])
     return metadata

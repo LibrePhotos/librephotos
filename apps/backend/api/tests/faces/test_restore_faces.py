@@ -273,7 +273,7 @@ class RestoreFaceLabelsTest(FaceRestoreTestCase):
         self.assertTrue(any(field.startswith("faces") for field in fields), fields)
 
 
-@patch("api.faces.labels.write_photo_metadata")
+@patch("api.metadata.photo_writer.write_photo_metadata")
 class RestoreWriteBackTest(TestCase):
     """A restore writes the regions back, only when the user opted in."""
 

@@ -252,9 +252,12 @@ LIFECYCLE_FIELDS = frozenset(
         "rating",
         "rating_edits",
         "rating_edits_written",
-        "rating_writer",
-        "rating_writer_until",
         "rating_write_failures",
+        "file_writer",
+        "file_writer_until",
+        "unwritten_keywords",
+        "keyword_edits",
+        "keyword_write_failures",
     }
 )
 
@@ -379,9 +382,12 @@ class Photo(SyncedModel):
     rating = models.IntegerField(default=0, db_index=True)
     rating_edits = models.PositiveIntegerField(db_default=0, default=0)
     rating_edits_written = models.PositiveIntegerField(db_default=0, default=0)
-    rating_writer = models.UUIDField(blank=True, null=True)
-    rating_writer_until = models.DateTimeField(blank=True, null=True)
     rating_write_failures = models.PositiveSmallIntegerField(db_default=0, default=0)
+    file_writer = models.UUIDField(blank=True, null=True)
+    file_writer_until = models.DateTimeField(blank=True, null=True)
+    unwritten_keywords = models.JSONField(blank=True, null=True)
+    keyword_edits = models.PositiveIntegerField(db_default=0, default=0)
+    keyword_write_failures = models.PositiveSmallIntegerField(db_default=0, default=0)
     in_trashcan = models.BooleanField(default=False, db_index=True)
     # When the photo went to the trash; None outside it. Set and cleared only
     # by trash_photos/restore_photos. The trash retention purges by it.
