@@ -261,7 +261,7 @@ class AlbumAuto(SyncedModel):
         """Recompute ``title_parts`` and the English ``title`` from the photos, and save."""
         try:
             with transaction.atomic():
-                photos = list(self.photos.all())
+                photos = list(self.photos.prefetch_related("faces__person"))
                 parts = _title_parts(photos, self.timestamp)
                 parts["user_place"] = _user_place(
                     self.owner, [photo.pk for photo in photos]
