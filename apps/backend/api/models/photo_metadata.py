@@ -21,7 +21,7 @@ from collections.abc import Collection, Iterable, Mapping
 from typing import TYPE_CHECKING
 
 from django.core.serializers.json import DjangoJSONEncoder
-from django.db import models
+from django.db import models, transaction
 from django.db.models import QuerySet
 
 from api.models.photo_license import LICENSE_MAX_LENGTH, PhotoLicense, license_of
@@ -872,28 +872,29 @@ class PhotoMetadata(models.Model):
 
         from api.models.photo_caption import PhotoCaption
 
-        caption_instance, _ = PhotoCaption.objects.get_or_create(photo=photo)
-        captions = caption_instance.captions_json or {}
-        previously_imported = captions.get(IMPORTED_DESCRIPTION_KEY)
-        if description == previously_imported:
-            return
-
-        current = captions.get("user_caption") or ""
-        caption_instance.captions_json = {
-            **captions,
-            IMPORTED_DESCRIPTION_KEY: description,
-        }
-        if current.strip() and current != previously_imported:
-            caption_instance.save(update_fields=["captions_json"])
-            return
-
-        try:
-            caption_instance.apply_user_caption(description, commit=True)
-        except Exception:
-            logger.exception(
-                "could not import the description of photo %s as its caption",
-                photo.image_hash,
+        with transaction.atomic():
+            caption_instance, _ = (
+                PhotoCaption.objects.select_for_update().get_or_create(photo=photo)
             )
+            captions = caption_instance.captions_json or {}
+            previously_imported = captions.get(IMPORTED_DESCRIPTION_KEY)
+            if description == previously_imported:
+                return
+
+            current = captions.get("user_caption") or ""
+            imported = {IMPORTED_DESCRIPTION_KEY: description}
+            if current.strip() and current != previously_imported:
+                caption_instance.set_captions(imported, reindex=False)
+                return
+
+            try:
+                with transaction.atomic():
+                    caption_instance.apply_user_caption(description, also=imported)
+            except Exception:
+                logger.exception(
+                    "could not import the description of photo %s as its caption",
+                    photo.image_hash,
+                )
 
 
 def _fields_edited_by_user(metadata: PhotoMetadata, fields: Iterable[str]) -> set[str]:

@@ -613,8 +613,7 @@ def set_caption(photo: Photo, text: str, user: User) -> str:
 def _apply_caption(photo: Photo, text: str, user: User) -> tuple[str, bool]:
     """``set_caption`` without the write-back; the caption and whether it changed."""
     caption_instance, _ = PhotoCaption.objects.get_or_create(photo=photo)
-    old = (caption_instance.captions_json or {}).get("user_caption") or ""
-    stored = caption_instance.apply_user_caption(text)
+    stored, old = caption_instance.replace_user_caption(text)
     if stored == old:
         return stored, False
     _record(user, CAPTION, [Change(photo.id, old, stored)])
@@ -1067,13 +1066,10 @@ def _revert_all(
 
     description = description_of(values)
     caption_instance, _ = PhotoCaption.objects.get_or_create(photo=photo)
-    captions = dict(caption_instance.captions_json or {})
-    captions.pop(IMPORTED_DESCRIPTION_KEY, None)
-    if description:
-        captions[IMPORTED_DESCRIPTION_KEY] = description
-    caption_instance.captions_json = captions
     # Reindexes search with the restored keywords and caption.
-    caption_instance.apply_user_caption(description or "")
+    caption_instance.apply_user_caption(
+        description or "", also={IMPORTED_DESCRIPTION_KEY: description or None}
+    )
 
     Photo.objects.filter(id=photo.id).update(last_modified=timezone.now())
     return metadata, ended

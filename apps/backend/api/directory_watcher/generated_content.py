@@ -32,13 +32,9 @@ def _discard_generated_captions(photo: Photo) -> None:
     caption = PhotoCaption.objects.filter(photo=photo).first()
     if caption is None or not caption.captions_json:
         return
-    captions = caption.captions_json
-    if not any(key in captions for key in GENERATED_CAPTION_KEYS):
+    if not any(key in caption.captions_json for key in GENERATED_CAPTION_KEYS):
         return
-    for key in GENERATED_CAPTION_KEYS:
-        captions.pop(key, None)
-    caption.captions_json = captions
-    caption.save(update_fields=["captions_json", "updated_at"])
+    caption.set_captions(dict.fromkeys(GENERATED_CAPTION_KEYS), reindex=False)
 
 
 def _discard_search_embedding(photo: Photo) -> None:

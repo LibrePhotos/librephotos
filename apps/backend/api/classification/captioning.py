@@ -84,7 +84,7 @@ def captioning_available() -> bool:
     return feature_enabled("IMAGE_CAPTIONING") and captioning_model_selected()
 
 
-def caption_photo(caption: PhotoCaption, commit: bool = True) -> str:
+def caption_photo(caption: PhotoCaption) -> str:
     """Caption the photo with the captioning sidecar and store it; the caption.
 
     The prompt carries the recognised person and the place when the user's
@@ -106,16 +106,14 @@ def caption_photo(caption: PhotoCaption, commit: bool = True) -> str:
     text = generate_caption(image_path=image_path, prompt=prompt)
     text = text.replace("<start>", "").replace("<end>", "").strip()
 
-    if caption.captions_json is None:
-        caption.captions_json = {}
-    caption.store_generated_caption(caption.captions_json, text, commit)
+    caption.store_generated_caption(text)
 
     logger.info("generated a caption for photo %s", image_hash)
     logger.debug("caption for photo %s: %s", image_hash, text)
     return text
 
 
-def generate_photo_caption(caption: PhotoCaption, commit: bool = True) -> bool:
+def generate_photo_caption(caption: PhotoCaption) -> bool:
     """``caption_photo`` when captioning is on; whether a caption was stored.
 
     Moved out of ``PhotoCaption`` so the model makes no sidecar calls
@@ -126,7 +124,7 @@ def generate_photo_caption(caption: PhotoCaption, commit: bool = True) -> bool:
         return False
 
     try:
-        caption_photo(caption, commit)
+        caption_photo(caption)
     except Exception:
         logger.exception(
             "could not generate a caption for photo %s", caption.photo.image_hash

@@ -704,6 +704,7 @@ EDIT_CALLS = {
         "api.metadata.edits",
         "api.models.photo_metadata",
     },
+    "replace_user_caption": {"api.metadata.edits", "api.models.photo_caption"},
     "sync_tags_from_keywords": {"api.metadata.edits"},
     "queue_rating_write": {"api.metadata.edits"},
     "queue_field_write": {"api.metadata.edits"},

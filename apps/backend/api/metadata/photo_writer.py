@@ -283,16 +283,10 @@ def _remember_file_description(photo: Photo) -> None:
             "takeout_description": takeout.description if takeout else None,
         }
     )
-    with transaction.atomic():
-        caption = PhotoCaption.objects.select_for_update().filter(photo=photo).first()
-        if caption is None:
-            return
-        captions = dict(caption.captions_json or {})
-        captions.pop(IMPORTED_DESCRIPTION_KEY, None)
-        if description:
-            captions[IMPORTED_DESCRIPTION_KEY] = description
-        caption.captions_json = captions
-        caption.save(update_fields=["captions_json"])
+    caption = PhotoCaption.objects.filter(photo=photo).first()
+    if caption is None:
+        return
+    caption.set_captions({IMPORTED_DESCRIPTION_KEY: description or None}, reindex=False)
 
 
 def _degrees(value: float) -> str:
