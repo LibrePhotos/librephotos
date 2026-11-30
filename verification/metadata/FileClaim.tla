@@ -52,16 +52,23 @@
 EXTENDS Naturals
 
 CONSTANTS Claim, KeywordMarker, MarkWhenBusy, CanFail, MaxFails, MaxEdits,
-          Workers
+          Workers, FreshKey, Early
 
 Kinds == {"r", "k"}
-Slot(kind) == IF Claim = "unified" THEN "file" ELSE kind
+Slot(kind) ==
+  CASE Claim = "unified" -> "file"
+    [] Claim = "keyword_unclaimed" -> IF kind = "r" THEN "file" ELSE "k"
+    [] OTHER -> kind
 
 VARIABLES r, redits, rwritten, k, kedits, kpend, fr, fk, tmp, claims,
-          rjobs, rretry, kjobs, pc, kind, val, es, snap, nedits, fails, lib
+          rjobs, rretry, kjobs, pc, kind, val, es, snap, nedits, fails, lib,
+          ends, cend, kretry, early
 
 vars == <<r, redits, rwritten, k, kedits, kpend, fr, fk, tmp, claims,
-          rjobs, rretry, kjobs, pc, kind, val, es, snap, nedits, fails, lib>>
+          rjobs, rretry, kjobs, pc, kind, val, es, snap, nedits, fails, lib,
+          ends, cend, kretry, early>>
+
+keys == <<ends, cend, kretry, early>>
 
 db == <<r, redits, rwritten, k, kedits, kpend>>
 queue == <<rjobs, rretry, kjobs>>
@@ -77,6 +84,8 @@ Init ==
   /\ val = [w \in Workers |-> 0] /\ es = [w \in Workers |-> 0]
   /\ snap = [w \in Workers |-> <<0, FALSE>>]
   /\ nedits = 0 /\ fails = 0 /\ lib = TRUE
+  /\ ends = [s \in {"r", "k", "file"} |-> 0] /\ cend = 0
+  /\ kretry = {} /\ early = 0
 
 RPending == redits # rwritten
 KPending == KeywordMarker /\ kpend
@@ -86,6 +95,7 @@ SetRating ==
   /\ r' = 1 - r /\ redits' = redits + 1 /\ rjobs' = rjobs + 1 /\ nedits' = nedits + 1
   /\ UNCHANGED <<rwritten, k, kedits, kpend, fr, fk, tmp, claims, rretry, kjobs, fails, lib>>
   /\ UNCHANGED worker
+  /\ UNCHANGED keys
 
 SetRatingOff ==
   /\ nedits < MaxEdits /\ \A s \in DOMAIN claims : claims[s] = 0
@@ -93,12 +103,14 @@ SetRatingOff ==
   /\ nedits' = nedits + 1 /\ lib' = FALSE
   /\ UNCHANGED <<k, kedits, kpend, fr, fk, tmp, claims, rjobs, rretry, kjobs, fails>>
   /\ UNCHANGED worker
+  /\ UNCHANGED keys
 
 LibraryWrite ==
   /\ ~lib
   /\ rjobs' = rjobs + 1 /\ lib' = TRUE
   /\ UNCHANGED <<r, redits, rwritten, k, kedits, kpend, fr, fk, tmp, claims, rretry, kjobs, nedits, fails>>
   /\ UNCHANGED worker
+  /\ UNCHANGED keys
 
 SetTag ==
   /\ nedits < MaxEdits
@@ -106,6 +118,7 @@ SetTag ==
   /\ kjobs' = kjobs + 1 /\ nedits' = nedits + 1
   /\ UNCHANGED <<r, redits, rwritten, fr, fk, tmp, claims, rjobs, rretry, fails, lib>>
   /\ UNCHANGED worker
+  /\ UNCHANGED keys
 
 TakeRating(w, retry) ==
   /\ pc[w] = "idle"
@@ -115,22 +128,46 @@ TakeRating(w, retry) ==
          free == claims[Slot("r")] = 0
      IN /\ IF ~skip /\ free
              THEN /\ claims' = [claims EXCEPT ![Slot("r")] = w]
+                  /\ ends' = [ends EXCEPT ![Slot("r")] = cend + 1] /\ cend' = cend + 1
                   /\ pc' = [pc EXCEPT ![w] = "load"] /\ kind' = [kind EXCEPT ![w] = "r"]
-             ELSE UNCHANGED <<claims, pc, kind>>
+             ELSE UNCHANGED <<claims, pc, kind, ends, cend>>
         /\ redits' = IF ~skip /\ (free \/ MarkWhenBusy) /\ ~RPending THEN redits + 1 ELSE redits
         /\ rretry' = (IF retry THEN rretry - 1 ELSE rretry) + (IF ~skip /\ ~free THEN 1 ELSE 0)
   /\ UNCHANGED <<r, rwritten, k, kedits, kpend, fr, fk, tmp, kjobs, val, es, snap, nedits, fails, lib>>
+  /\ UNCHANGED <<kretry, early>>
+
+ClaimKeywords(w) ==
+  /\ claims' = [claims EXCEPT ![Slot("k")] = w]
+  /\ ends' = [ends EXCEPT ![Slot("k")] = cend + 1] /\ cend' = cend + 1
+  /\ pc' = [pc EXCEPT ![w] = "load"] /\ kind' = [kind EXCEPT ![w] = "k"]
+
+Skipped == KeywordMarker /\ ~kpend
 
 TakeKeywords(w) ==
   /\ pc[w] = "idle" /\ kjobs > 0
-  /\ IF KeywordMarker /\ ~kpend
-       THEN /\ kjobs' = kjobs - 1 /\ UNCHANGED <<claims, pc, kind>>
+  /\ kjobs' = kjobs - 1
+  /\ IF Skipped
+       THEN UNCHANGED <<claims, pc, kind, ends, cend, kretry>>
        ELSE IF claims[Slot("k")] = 0
-              THEN /\ kjobs' = kjobs - 1
-                   /\ claims' = [claims EXCEPT ![Slot("k")] = w]
-                   /\ pc' = [pc EXCEPT ![w] = "load"] /\ kind' = [kind EXCEPT ![w] = "k"]
-              ELSE UNCHANGED <<kjobs, claims, pc, kind>>
+              THEN ClaimKeywords(w) /\ UNCHANGED kretry
+              ELSE /\ kretry' = kretry \cup {<<ends[Slot("k")], 0>>}
+                   /\ UNCHANGED <<claims, pc, kind, ends, cend>>
+  /\ UNCHANGED early
   /\ UNCHANGED <<r, redits, rwritten, k, kedits, kpend, fr, fk, tmp, rjobs, rretry, val, es, snap, nedits, fails, lib>>
+
+RetryKeywords(w, key) ==
+  /\ pc[w] = "idle" /\ key \in kretry
+  /\ LET busy == claims[Slot("k")] # 0
+         same == busy /\ ends[Slot("k")] = key[1]
+         again == IF FreshKey /\ same THEN <<key[1], key[2] + 1>> ELSE <<ends[Slot("k")], 0>>
+     IN /\ ~same \/ early < Early
+        /\ early' = IF same THEN early + 1 ELSE early
+        /\ IF Skipped \/ ~busy
+             THEN /\ kretry' = kretry \ {key}
+                  /\ IF Skipped THEN UNCHANGED <<claims, pc, kind, ends, cend>> ELSE ClaimKeywords(w)
+             ELSE /\ kretry' = (kretry \ {key}) \cup (IF again = key THEN {} ELSE {again})
+                  /\ UNCHANGED <<claims, pc, kind, ends, cend>>
+  /\ UNCHANGED <<r, redits, rwritten, k, kedits, kpend, fr, fk, tmp, rjobs, rretry, kjobs, val, es, snap, nedits, fails, lib>>
 
 Load(w) ==
   /\ pc[w] = "load"
@@ -138,12 +175,14 @@ Load(w) ==
   /\ es' = [es EXCEPT ![w] = IF kind[w] = "r" THEN redits ELSE kedits]
   /\ pc' = [pc EXCEPT ![w] = "start"]
   /\ UNCHANGED <<r, redits, rwritten, k, kedits, kpend, fr, fk, tmp, claims, rjobs, rretry, kjobs, kind, snap, nedits, fails, lib>>
+  /\ UNCHANGED keys
 
 Start(w) ==
   /\ pc[w] = "start" /\ tmp = 0
   /\ tmp' = w /\ snap' = [snap EXCEPT ![w] = <<fr, fk>>]
   /\ pc' = [pc EXCEPT ![w] = "finish"]
   /\ UNCHANGED <<r, redits, rwritten, k, kedits, kpend, fr, fk, claims, rjobs, rretry, kjobs, kind, val, es, nedits, fails, lib>>
+  /\ UNCHANGED keys
 
 Release(w) == claims' = [s \in DOMAIN claims |-> IF claims[s] = w THEN 0 ELSE claims[s]]
 
@@ -153,6 +192,7 @@ Fail(w) ==
      \/ CanFail /\ fails < MaxFails /\ fails' = fails + 1
   /\ Release(w) /\ pc' = [pc EXCEPT ![w] = "idle"]
   /\ UNCHANGED <<r, redits, rwritten, k, kedits, kpend, fr, fk, tmp, rjobs, rretry, kjobs, kind, val, es, snap, nedits, lib>>
+  /\ UNCHANGED keys
 
 Finish(w) ==
   /\ pc[w] = "finish"
@@ -162,6 +202,7 @@ Finish(w) ==
        ELSE fr' = snap[w][1] /\ fk' = (val[w] = 1)
   /\ pc' = [pc EXCEPT ![w] = "record"]
   /\ UNCHANGED <<r, redits, rwritten, k, kedits, kpend, claims, rjobs, rretry, kjobs, kind, val, es, snap, nedits, fails, lib>>
+  /\ UNCHANGED keys
 
 Record(w) ==
   /\ pc[w] = "record"
@@ -177,6 +218,7 @@ Record(w) ==
                  ELSE /\ pc' = [pc EXCEPT ![w] = "check"]
                       /\ UNCHANGED <<rwritten, kpend, claims>>
   /\ UNCHANGED <<r, redits, k, kedits, fr, fk, tmp, rjobs, rretry, kjobs, kind, val, es, snap, nedits, fails, lib>>
+  /\ UNCHANGED keys
 
 Check(w) ==
   /\ pc[w] = "check"
@@ -184,22 +226,25 @@ Check(w) ==
   /\ kjobs' = IF kind[w] = "k" /\ KPending THEN kjobs + 1 ELSE kjobs
   /\ pc' = [pc EXCEPT ![w] = "idle"]
   /\ UNCHANGED <<r, redits, rwritten, k, kedits, kpend, fr, fk, tmp, claims, rjobs, kind, val, es, snap, nedits, fails, lib>>
+  /\ UNCHANGED keys
 
 Idle == \A w \in Workers : pc[w] = "idle"
 Free == \A s \in DOMAIN claims : claims[s] = 0
 
 Sweep ==
-  /\ Idle /\ Free /\ rjobs = 0 /\ rretry = 0 /\ kjobs = 0
+  /\ Idle /\ Free /\ rjobs = 0 /\ rretry = 0 /\ kjobs = 0 /\ kretry = {}
   /\ RPending \/ KPending
   /\ rretry' = IF RPending THEN 1 ELSE 0
   /\ kjobs' = IF KPending THEN 1 ELSE 0
   /\ UNCHANGED <<r, redits, rwritten, k, kedits, kpend, fr, fk, tmp, claims, rjobs, nedits, fails, lib>>
   /\ UNCHANGED worker
+  /\ UNCHANGED keys
 
 Next ==
   \/ SetRating \/ SetRatingOff \/ LibraryWrite \/ SetTag \/ Sweep
   \/ \E w \in Workers : \/ TakeRating(w, FALSE) \/ TakeRating(w, TRUE)
-                        \/ TakeKeywords(w) \/ Load(w) \/ Start(w) \/ Fail(w)
+                        \/ TakeKeywords(w) \/ (\E key \in kretry : RetryKeywords(w, key))
+                        \/ Load(w) \/ Start(w) \/ Fail(w)
                         \/ Finish(w) \/ Record(w) \/ Check(w)
 
 Spec == Init /\ [][Next]_vars
@@ -207,7 +252,8 @@ Spec == Init /\ [][Next]_vars
 Fairness ==
   /\ \A w \in Workers :
        /\ WF_vars(TakeRating(w, FALSE)) /\ WF_vars(TakeRating(w, TRUE))
-       /\ WF_vars(TakeKeywords(w)) /\ WF_vars(Load(w)) /\ WF_vars(Start(w))
+       /\ WF_vars(TakeKeywords(w)) /\ WF_vars(\E key \in kretry : RetryKeywords(w, key))
+       /\ WF_vars(Load(w)) /\ WF_vars(Start(w))
        /\ WF_vars(Finish(w)) /\ WF_vars(Record(w)) /\ WF_vars(Check(w))
   /\ WF_vars(Sweep) /\ WF_vars(LibraryWrite)
 
@@ -219,7 +265,7 @@ TypeOK ==
   /\ claims \in [{"r", "k", "file"} -> Workers \cup {0}]
 
 Quiet ==
-  /\ nedits = MaxEdits /\ lib /\ Idle /\ rjobs = 0 /\ rretry = 0 /\ kjobs = 0
+  /\ nedits = MaxEdits /\ lib /\ Idle /\ rjobs = 0 /\ rretry = 0 /\ kjobs = 0 /\ kretry = {}
   /\ ~RPending /\ ~KPending
 
 \* Once nothing is pending, queued or running, the file holds the rating and

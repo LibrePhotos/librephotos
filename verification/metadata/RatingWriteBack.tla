@@ -41,8 +41,9 @@
                release, the sweep): write_pending_rating writes nothing when
                the write is no longer pending, else claims like JobClaim; a
                claimed photo keeps the task waiting (it queues itself again
-               under the key rating:<photo id>:<claim end>, which never
-               collides with its own). Fix = "fenced_retry_collides": an
+               under the key rating:<photo id>:<time>, the claim's end but at
+               least a second from now, which never collides with its own;
+               FileClaim models the keys). Fix = "fenced_retry_collides": an
                earlier key without the claim end, so a running retry's
                re-queue collided with itself and was dropped.
    JobRenew    renew_file: UPDATE ... SET file_writer_until = Now() +

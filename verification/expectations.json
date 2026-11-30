@@ -2026,6 +2026,29 @@
       "mutation": "A rating write that finds the file claimed by another writer queues its retry without marking the rating pending, so the retry writes nothing (Write metadata to files after ratings set with write-back off)"
     },
     {
+      "spec": "metadata/FileClaim.tla",
+      "config": "metadata/FileClaimUnifiedUnmarked.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/FileClaim.tla",
+      "config": "metadata/FileClaimKeywordSkipsClaim.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileFollowsDb"
+      },
+      "mutation": "The keyword writer skips the file claim while the rating writer takes it, with no pending marker and no ExifTool errors but the collision: the keyword write that starts during a rating write fails and is lost"
+    },
+    {
+      "spec": "metadata/FileClaim.tla",
+      "config": "metadata/FileClaimRetryKeyCollides.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileFollowsDb"
+      },
+      "mutation": "A retry re-queued for the claim's end under the key <kind>:<photo id>:<claim end> (7ea89ad67): a retry that runs at that end by its worker's clock while the database still holds the claim queues itself again under its own key, which the queue drops, and a write without a pending marker (caption, location, rights, date, rotation, faces) is lost"
+    },
+    {
       "spec": "organize/KeywordWriteBack.tla",
       "config": "organize/KeywordWriteBack.cfg",
       "expect": "ok"

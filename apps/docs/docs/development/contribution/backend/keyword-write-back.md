@@ -26,8 +26,12 @@ write that overlapped a rating, caption, location or rights write of the same fi
   ExifTool's write timeout for the target file plus two minutes (`file_write_lease`), renewed before each
   write, so a write cannot land after the claim could have been taken over.
 - A write that finds the claim taken queues itself again for when the claim ends (`enqueue_task_at`)
-  with a per-photo key `<kind>:<photo id>:<claim end>`, so however many jobs find the same claim, one
-  task waits. A field write (date, caption, location, rights, rotation, faces) queues
+  with a per-photo key `<kind>:<photo id>:<time>`, so however many jobs find the same claim, one
+  task waits. The time is the claim's end, but at least a second from now (`retry_time`): the queue
+  runs a task once the worker's clock reaches its time, while the claim ends by the database's clock
+  (SQLite keeps milliseconds, a PostgreSQL server's clock can lag), so a retry can run and still find
+  its claim held. Queued again under the same key, it would collide with its own open task and be
+  dropped, and a write without a pending marker would be lost. A field write (date, caption, location, rights, rotation, faces) queues
   `write_photo_fields` for its field, which writes the value the photo has when it runs.
 - A field write whose claim was taken over by the time it releases it queues itself again too: its
   write may have landed after the new holder's.
