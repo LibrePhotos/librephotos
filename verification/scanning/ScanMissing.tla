@@ -20,7 +20,9 @@
 \* The mount-point folder under the share may hold stray files the tally sees
 \* while the share is down: Strays, files at the path of a known photo, and
 \* Fresh, photos a scan imported from that folder after the share was last
-\* confirmed (unknown to the rule that learns an identity).
+\* confirmed (unknown to the rule that learns an identity). Nested photos sit
+\* on a second share mounted inside the first one, which stays mounted on its
+\* own device whatever the outer share does.
 \* Four passes run one after the other, each the same three steps:
 \*   Stat   ask the disk for each photo's file, one photo per step (I/O);
 \*   Check  read the mount table and compare it with the mounts remembered;
@@ -38,10 +40,13 @@
 \* Guard "identity": MountWatch, a remembered mount point that is not mounted,
 \*   or mounted with another identity (device, fs type, source), or not
 \*   readable, holds its photos back. Learn says when a changed identity is
-\*   accepted: "known" (the code) when the tally found at least half of the
-\*   files known under the mount point before on the new device; "any" (the
-\*   third version) when it found any file there; "source" when the source is
-\*   the same, or by the known-files rule. SameSourcePlaceholder: the
+\*   accepted: "known" (the code) when no file was known under the mount point
+\*   (nothing there can be flagged wrongly), or when the tally found more than
+\*   half of the files known under it, nested mounts left out, on the new
+\*   device; "any" (the third version) when it found any file there; "source"
+\*   when the source is the same, or by the known-files rule. CountNested: the
+\*   known files include those of the nested mount (the fourth version).
+\*   HalfIsEnough: exactly half is enough (the fourth version). SameSourcePlaceholder: the
 \*   placeholder shows the share's source (a NAS exporting an empty folder).
 \*   "path": the second version of this fix, which remembered mount point paths
 \*   only. "sentinel": the first version, one known file per root. "none".
@@ -56,7 +61,7 @@
 \* file gone below it (Return). A failing stat needs no such assumption.
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS N, Nas, Fresh, Strays, Deliberate, Floor, FracNum, FracDen, MaxFlaps,
+CONSTANTS N, Nas, Nested, Fresh, Strays, CountNested, HalfIsEnough, Deliberate, Floor, FracNum, FracDen, MaxFlaps,
           MaxRestores, DropsTo, InitMount, Remembered, Guard, Learn,
           SameSourcePlaceholder, ErrnoAware, CheckAfterStat, LockRecheck,
           DeleteStats
@@ -115,7 +120,7 @@ OnShare(p) == onDisk[p] /\ p \notin Fresh
 
 \* What os.stat answers for the photo's file.
 StatOf(p) ==
-  IF p \notin Nas THEN (IF onDisk[p] THEN "present" ELSE "gone")
+  IF p \notin Nas \/ p \in Nested THEN (IF onDisk[p] THEN "present" ELSE "gone")
   ELSE CASE mount = "stale" -> "error"
          [] mount \in {"real", "remount"} -> IF OnShare(p) THEN "present" ELSE "gone"
          [] OTHER -> IF p \in Strays \cup Fresh THEN "present" ELSE "gone"
@@ -192,9 +197,12 @@ StatsDone ==
 Current == Identity(mount)
 KnownNas == Nas \ Fresh
 SeenUnder(i) == {p \in Nas : <<i, p>> \in seenUnder}
+KnownTotal == Cardinality(IF CountNested THEN KnownNas ELSE KnownNas \ Nested)
+KnownSeen == Cardinality((SeenUnder(Current) \cap KnownNas) \ Nested)
 KnownRule ==
-  /\ SeenUnder(Current) \cap KnownNas # {}
-  /\ Cardinality(SeenUnder(Current) \cap KnownNas) * 2 >= Cardinality(KnownNas)
+  IF HalfIsEnough
+  THEN KnownSeen > 0 /\ KnownSeen * 2 >= KnownTotal
+  ELSE KnownTotal = 0 \/ KnownSeen * 2 > KnownTotal
 Relearned ==
   CASE Learn = "known" -> KnownRule
     [] Learn = "any" -> SeenUnder(Current) # {}

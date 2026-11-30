@@ -297,7 +297,61 @@ class ShareIdentityTest(LibraryWithAShare):
 
         self.assertIn("is mounted from 8:1 ext4 /dev/sda1 now", notice)
         self.assertIn("not from 0:52 nfs4 nas:/photos", notice)
+        self.assertIn("a scan with it mounted recognises it", notice)
         self.assertIn("missing photos limit at 100%", notice)
+
+    def test_a_remounted_share_with_a_bigger_share_inside_is_learned_again(self):
+        archive = os.path.join(self.nas, "archive")
+        os.makedirs(archive)
+        archive_files = [self.add(archive, n) for n in range(40)]
+        archive_mount = Mount(archive, "0:53", "nfs4", "nas:/archive")
+        self.table[archive] = archive_mount
+        self.check_once()
+        os.remove(self.nas_files[0].path)
+        self.table[self.nas] = Mount(self.nas, "0:61", "nfs4", "nas:/photos")
+        real_device = mount_watch.device_of
+
+        def device_of(path):
+            device = real_device(path)
+            return SHARE_DEVICE if is_valid_path(path, archive) else device
+
+        with patch.object(mount_watch, "device_of", side_effect=device_of):
+            scan_missing_photos(self.user, self.job_id)
+
+        self.assertEqual(1, self.flagged(self.nas_files))
+        self.assertEqual(0, self.flagged(archive_files))
+        devices = dict(
+            LibraryMount.objects.owned_by(self.user).values_list("path", "device")
+        )
+        self.assertEqual("0:61", devices[os.path.normpath(self.nas)])
+
+    def test_stray_copies_of_exactly_half_the_known_files_are_not_learned(self):
+        self.check_once()
+        self.share.drop(bind_over_placeholder=True)
+        for n in range(NAS_PHOTOS // 2):
+            shutil.copy(os.path.join(self.share.away, f"{n:02}.jpg"), self.nas)
+
+        scan_missing_photos(self.user, self.job_id)
+
+        self.assertEqual(0, self.flagged(self.nas_files))
+        self.assertEqual("0:52", LibraryMount.objects.owned_by(self.user).get().device)
+
+    def test_a_mount_without_known_photos_takes_its_new_identity(self):
+        empty = os.path.join(self.root, "empty")
+        os.makedirs(empty)
+        with open(os.path.join(empty, "readme.txt"), "w") as handle:
+            handle.write("")
+        self.table[empty] = Mount(empty, "0:70", "nfs4", "nas:/empty")
+        self.check_once()
+        self.table[empty] = Mount(empty, "8:1", "ext4", "/dev/sda1")
+
+        scan_missing_photos(self.user, self.job_id)
+
+        devices = dict(
+            LibraryMount.objects.owned_by(self.user).values_list("path", "device")
+        )
+        self.assertEqual("8:1", devices[os.path.normpath(empty)])
+        self.assertFalse((self.job().result or {}).get("errors"))
 
     def test_a_placeholder_holding_a_synology_thumbnail_is_not_learned(self):
         self.held_on_a_placeholder(

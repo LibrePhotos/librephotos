@@ -352,6 +352,15 @@
     },
     {
       "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingHalfIsEnough.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "Exactly half of the known files is enough to learn a changed identity (the fourth version): stray copies of half of them make the placeholder the share"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
       "config": "scanning/ScanMissingLearnFromAnyFile.cfg",
       "expect": {
         "status": "invariant",
@@ -367,6 +376,25 @@
         "name": "NoFalseMissing"
       },
       "mutation": "Taking the same source on a new device for the same share: a NAS that exports its empty mount-point folder when its volume fails is learned, and the share's files are flagged"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingNestedCounted.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RemountLearned"
+      },
+      "mutation": "The known files of a mount point include those of a share mounted inside it (the fourth version): they are on the inner share's device, so a remount of the outer share is never learned again"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingNestedRemount.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingNoKnownFiles.cfg",
+      "expect": "ok"
     },
     {
       "spec": "scanning/ScanMissing.tla",
@@ -407,6 +435,11 @@
     {
       "spec": "scanning/ScanMissing.tla",
       "config": "scanning/ScanMissingPlaceholder.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingPlaceholderHalfStrays.cfg",
       "expect": "ok"
     },
     {

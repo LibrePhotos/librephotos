@@ -116,6 +116,14 @@ class MountWatch:
         self.candidates: list[str] | None = None
         self.current = self._read()
         self.known = {**self.current, **self.remembered}
+        self.nested = {
+            key: [
+                other.path
+                for other_key, other in self.known.items()
+                if other_key != key and is_valid_path(other.path, mount.path)
+            ]
+            for key, mount in self.remembered.items()
+        }
         self.devices: dict[str, int] = {}
         self.down: dict[str, str] = {}
         self.moved: dict[str, str] = {}
@@ -164,10 +172,15 @@ class MountWatch:
         if added_on is None:
             return
         for mount_key, mount in self.remembered.items():
-            if added_on <= self.confirmed_at[mount_key] and is_valid_path(
-                path, mount.path
+            if added_on <= self.confirmed_at[mount_key] and self._directly_under(
+                path, mount_key, mount
             ):
                 self.known_seen[mount_key][self.devices[key]] += 1
+
+    def _directly_under(self, path: str, key: str, mount: Mount) -> bool:
+        return is_valid_path(path, mount.path) and not any(
+            is_valid_path(path, nested) for nested in self.nested[key]
+        )
 
     def saw_unreadable(self, path: str) -> None:
         folders = [mount.path for mount in self.known.values()]
@@ -209,19 +222,19 @@ class MountWatch:
         if device is None:
             return False
         total = self._known_count(key)
-        return total > 0 and 2 * self.known_seen[key][device] >= total
+        return total == 0 or 2 * self.known_seen[key][device] > total
 
     def _known_count(self, key: str) -> int:
         if key not in self.known_counts:
             known = Photo.objects.owned_by(self.user).filter(
                 added_on__lte=self.confirmed_at[key]
             )
-            self.known_counts[key] = (
-                File.objects.filter(photo__in=known)
-                .filter(folder_path_q("path", self.remembered[key].path))
-                .distinct()
-                .count()
+            files = File.objects.filter(photo__in=known).filter(
+                folder_path_q("path", self.remembered[key].path)
             )
+            for nested in self.nested[key]:
+                files = files.exclude(folder_path_q("path", nested))
+            self.known_counts[key] = files.distinct().count()
         return self.known_counts[key]
 
     def _moved_mount(self, path: str, devices: dict[str, int | None]) -> str | None:
@@ -269,9 +282,10 @@ class MountWatch:
         known, now = self.changed[key]
         return (
             f"{folder} is mounted from {_described(now)} now, not from"
-            f" {_described(known)}; nothing was {outcome} there. If this is your"
-            " share, ask an administrator to scan once with the missing photos"
-            " limit at 100%, then set it back"
+            f" {_described(known)}; nothing was {outcome} there. If it is the"
+            " same share mounted again, a scan with it mounted recognises it."
+            " If it is another disk on purpose, ask an administrator to scan"
+            " once with the missing photos limit at 100%, then set it back"
         )
 
     def remember(self) -> None:
