@@ -17,7 +17,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from api.models import CountedJobItem, LongRunningJob
-from api.photos.paths import is_valid_path
+from api.photos.paths import is_staged_for_deletion, is_valid_path
 from api.runtime.planner_stats import refresh_planner_stats
 
 logger = logging.getLogger(__name__)
@@ -184,6 +184,8 @@ class _DirectoryWalk:
     def left_out(self, path: str) -> bool:
         """Whether the walk passes ``path`` by: hidden, a skip pattern, left out."""
         if is_hidden(path) or should_skip(path, self.skip_list):
+            return True
+        if is_staged_for_deletion(path):
             return True
         return any(is_valid_path(path, folder) for folder in self.excluded)
 

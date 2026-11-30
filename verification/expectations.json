@@ -1239,6 +1239,49 @@
     },
     {
       "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsScanKillPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsScanKillPgBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLiveFileDeleted"
+      },
+      "mutation": "The first fix: a scan indexes a staged file, the File row of a rolled-back removal takes it over, and the sweep (hash and original path only) deletes the photo's only copy"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsScanKillPgOldScanner.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsScanKillSqliteOldScanner.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsScanRetryPgOldScanner.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsScanStrandedPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsScanStrandedPgBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ScannedFileKept"
+      },
+      "mutation": "The first fix: a staged file left after the commit is indexed as a new photo, and the sweep deletes its file"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
       "config": "trash/RemoveGroupsSharedFilePg.cfg",
       "expect": "ok"
     },

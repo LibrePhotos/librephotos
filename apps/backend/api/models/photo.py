@@ -203,9 +203,23 @@ def restore_photos(photos: QuerySet[Photo]) -> int:
     A removed photo stays where it is: its files are gone, and out of the
     trash it would be shown nowhere and never purged.
     """
-    return photos.filter(removed=False).update(
+    restoring = photos.filter(removed=False)
+    stacks = list(
+        PhotoStack.objects.filter(photos__in=restoring)
+        .distinct()
+        .values_list("pk", flat=True)
+    )
+    restored = restoring.update(
         in_trashcan=False, trashed_at=None, last_modified=timezone.now()
     )
+    hidden_primary = (
+        Q(primary_photo=None)
+        | Q(primary_photo__in_trashcan=True)
+        | Q(primary_photo__removed=True)
+    )
+    for stack in PhotoStack.objects.filter(pk__in=stacks).filter(hidden_primary):
+        stack.auto_select_primary()
+    return restored
 
 
 # ``Photo.town``: longer town names are cut (none comes close).

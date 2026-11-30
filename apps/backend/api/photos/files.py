@@ -17,7 +17,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Literal, NamedTuple
 
 from django.db import transaction
-from django.db.models import Exists, OuterRef, QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 
 from api.metadata.reader import existing_sidecars
@@ -25,6 +25,7 @@ from api.models.file import File, FileCopy
 from api.models.photo_search import PhotoSearch
 from api.models.staged_deletion import StagedDeletion
 from api.photos import indexed_mtimes
+from api.photos.paths import STAGED_FOR_DELETION_SUFFIX
 from api.video import transcode_cache
 
 if TYPE_CHECKING:
@@ -33,9 +34,6 @@ if TYPE_CHECKING:
     from api.models.photo_stack import PhotoStack
 
 logger = logging.getLogger(__name__)
-
-# What a file being deleted with its photo is renamed to first; no scan reads it.
-_DELETING_SUFFIX = ".librephotos-deleting"
 
 
 def missing_files(photo: Photo, among: Container[str] | None = None) -> list[File]:
@@ -167,7 +165,7 @@ def _journal_staging(photo: Photo, token: uuid.UUID) -> dict[str, str]:
             photo_id=photo.pk,
             file_hash=file.hash,
             path=file.path,
-            staged_path=f"{file.path}.{uuid.uuid4().hex}{_DELETING_SUFFIX}",
+            staged_path=f"{file.path}.{uuid.uuid4().hex}{STAGED_FOR_DELETION_SUFFIX}",
         )
         for file in photo.files.all()
     ]
@@ -248,6 +246,9 @@ def _stage_for_deletion(
 
 def _put_back(staged: list[tuple[str, str]]) -> None:
     for path, aside in reversed(staged):
+        if os.path.lexists(path):
+            logger.warning("A file took the path of a staged file, leaving it staged")
+            continue
         try:
             os.replace(aside, path)
         except OSError:
@@ -300,13 +301,13 @@ def _dissolve_groups(photo: Photo) -> None:
 class StagedSweep(NamedTuple):
     restored: int
     deleted: int
-    left: int
+    kept: int
     failed: int
 
 
 STAGED_SWEEP_FUNC = "api.photos.files.sweep_staged_deletions"
 
-SweepOutcome = Literal["restored", "deleted", "left", "failed", "settled", "busy"]
+SweepOutcome = Literal["restored", "deleted", "kept", "failed", "settled", "busy"]
 
 
 def sweep_staged_deletions() -> StagedSweep:
@@ -315,12 +316,12 @@ def sweep_staged_deletions() -> StagedSweep:
     sweep = StagedSweep(
         outcomes.count("restored"),
         outcomes.count("deleted"),
-        outcomes.count("left"),
+        outcomes.count("kept"),
         outcomes.count("failed"),
     )
     if any(sweep):
         logger.info(
-            "Staged deletions: %s files put back, %s deleted, %s left, %s failed",
+            "Staged deletions: %s files put back, %s deleted, %s kept, %s failed",
             *sweep,
         )
     return sweep
@@ -335,10 +336,11 @@ def _settle_staged(pk: int) -> SweepOutcome:
         )
         if entry is None:
             return "busy"
-        alive = File.objects.select_for_update().filter(
-            pk=entry.file_hash, path=entry.path
-        )
-        if alive.values_list("pk", flat=True):
+        in_use = _paths_in_use(entry)
+        if _path_key(entry.staged_path) in in_use:
+            logger.warning("Staged file %s is in use, keeping it", entry.file_hash)
+            outcome: SweepOutcome = "kept"
+        elif in_use:
             outcome = _restore_staged(entry)
         else:
             outcome = _discard_staged(entry)
@@ -347,20 +349,51 @@ def _settle_staged(pk: int) -> SweepOutcome:
         return outcome
 
 
+def _paths_in_use(entry: StagedDeletion) -> set[str]:
+    paths = [entry.path, entry.staged_path]
+    files = File.objects.select_for_update().filter(
+        Q(pk=entry.file_hash) | Q(path__in=paths)
+    )
+    copies = FileCopy.objects.filter(Q(file_id=entry.file_hash) | Q(path__in=paths))
+    return {
+        _path_key(path)
+        for path in [
+            *files.order_by("pk").values_list("path", flat=True),
+            *copies.values_list("path", flat=True),
+        ]
+    }
+
+
+def _path_key(path: str) -> str:
+    return os.path.normcase(os.path.abspath(path))
+
+
 def _restore_staged(entry: StagedDeletion) -> SweepOutcome:
     if not os.path.lexists(entry.staged_path):
         return "settled"
-    if os.path.lexists(entry.path):
+    target = _free_restore_path(entry.path)
+    if target is None:
+        logger.warning("No free name to restore staged file %s", entry.file_hash)
+        return "failed"
+    if target != entry.path:
         logger.warning(
-            "The path of file %s is taken, leaving its staged copy", entry.file_hash
+            "The path of file %s is taken, restoring it next to it", entry.file_hash
         )
-        return "left"
     try:
-        os.replace(entry.staged_path, entry.path)
+        os.replace(entry.staged_path, target)
     except OSError:
         logger.exception("Could not put back the staged file %s", entry.file_hash)
         return "failed"
     return "restored"
+
+
+def _free_restore_path(path: str) -> str | None:
+    stem, ext = os.path.splitext(path)
+    candidates = [path, f"{stem} (restored){ext}"] + [
+        f"{stem} (restored {number}){ext}"
+        for number in range(2, MAX_RENAME_ATTEMPTS + 1)
+    ]
+    return next((name for name in candidates if not os.path.lexists(name)), None)
 
 
 def _discard_staged(entry: StagedDeletion) -> SweepOutcome:
