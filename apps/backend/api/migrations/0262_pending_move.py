@@ -4,7 +4,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("api", "0260_photo_file_writer"),
+        ("api", "0261_staged_deletion"),
     ]
 
     operations = [

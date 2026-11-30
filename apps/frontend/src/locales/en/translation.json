@@ -3061,6 +3061,8 @@
     "photosmovedstayed_other": "{{count}} photos stayed where they were.",
     "photosmovednone_one": "Nothing moved: {{count}} photo stayed where it was.",
     "photosmovednone_other": "Nothing moved: {{count}} photos stayed where they were.",
+    "photosmovedlater_one": "{{count}} photo was being written to and moves in a moment.",
+    "photosmovedlater_other": "{{count}} photos were being written to and move in a moment.",
     "photosmovefailed": "The photos could not be moved.",
     "trashphotosoutsidelibrary_one": "Moving {{count}} of {{username}}'s photos to their trash. Follow it in Worker Logs.",
     "trashphotosoutsidelibrary_other": "Moving {{count}} of {{username}}'s photos to their trash. Follow it in Worker Logs.",
@@ -3069,6 +3071,8 @@
     "renamephotosstarted": "The photos are being renamed in the background.",
     "photosrenamed_one": "Renamed {{count}} photo.",
     "photosrenamed_other": "Renamed {{count}} photos.",
+    "photosrenamedlater_one": "{{count}} photo was being written to and is renamed in a moment.",
+    "photosrenamedlater_other": "{{count}} photos were being written to and are renamed in a moment.",
     "photosrenamedkept_one": "{{count}} photo kept its name.",
     "photosrenamedkept_other": "{{count}} photos kept their names.",
     "photosrenamedfailed_one": "{{count}} photo could not be renamed: its files kept their old name.",
@@ -4110,7 +4114,9 @@
       "shared_file_one": "{{count}} photo shares a file with another photo and stays where it is.",
       "shared_file_other": "{{count}} photos share a file with another photo and stay where they are.",
       "not_on_disk_one": "{{count}} photo has no files on disk and stays where it is.",
-      "not_on_disk_other": "{{count}} photos have no files on disk and stay where they are."
+      "not_on_disk_other": "{{count}} photos have no files on disk and stay where they are.",
+      "in_trash_one": "{{count}} photo is in the trash and stays where it is.",
+      "in_trash_other": "{{count}} photos are in the trash and stay where they are."
     },
     "listfailed": "The folders could not be read.",
     "truncated": "More folders are not shown. Type the path above.",
@@ -4186,7 +4192,8 @@
     "refusedrow": {
       "nextcloud": "Nextcloud copy",
       "shared_file": "shares a file",
-      "not_on_disk": "not on disk"
+      "not_on_disk": "not on disk",
+      "in_trash": "in the trash"
     },
     "firstshown": "The first {{count}} photos are shown; all are counted below.",
     "summary_one": "{{count}} photo with {{files}} files gets a new name.",
@@ -4205,7 +4212,9 @@
       "shared_file_one": "{{count}} photo shares a file with another photo and keeps its name.",
       "shared_file_other": "{{count}} photos share a file with another photo and keep their names.",
       "not_on_disk_one": "{{count}} photo has no files on disk and keeps its name.",
-      "not_on_disk_other": "{{count}} photos have no files on disk and keep their names."
+      "not_on_disk_other": "{{count}} photos have no files on disk and keep their names.",
+      "in_trash_one": "{{count}} photo is in the trash and keeps its name.",
+      "in_trash_other": "{{count}} photos are in the trash and keep their names."
     },
     "background": "This runs in the background. You can close this dialog and keep working.",
     "filesnote": "RAW files, Live Photo videos and XMP sidecars are renamed with their photo. Nothing is overwritten: a taken name gets (1), (2)."

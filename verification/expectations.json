@@ -2674,6 +2674,38 @@
       "mutation": "The fixed sweep with a mover that never checks its lease: the mover moves files back the sweep moved forward"
     },
     {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillTwoSweeps.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillSweepReplaces.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ForeignKept"
+      },
+      "mutation": "A sweep that moves a file forward over a foreign file at its target"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillForwardNoRenew.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FilesTogether"
+      },
+      "mutation": "A sweep that moves files forward without renewing goes on after another sweep took the row over and rolled it back"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillRecordNoToken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FilesTogether"
+      },
+      "mutation": "A sweep whose record deletes the row without its token ends the move another sweep holds while it still moves files"
+    },
+    {
       "spec": "organize/MoveClaim.tla",
       "config": "organize/MoveClaim.cfg",
       "expect": "ok"

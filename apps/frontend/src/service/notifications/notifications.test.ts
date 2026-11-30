@@ -388,6 +388,16 @@ describe("moving photos (#352)", () => {
     expect(lastShown().message).toBe("Nothing moved: 1 photo stayed where it was.");
   });
 
+  it("says which photos move once their file is written", () => {
+    notification.photosMoved({ ...counts, busy: 1 }, "Porto");
+    expect(lastShown()).toMatchObject({
+      color: "green",
+      message: "Moved 3 photos to Porto. 1 photo was being written to and moves in a moment.",
+    });
+    notification.photosRenamed({ renamed: 2, unchanged: 0, undated: 0, refused: 0, failed: 0, busy: 2 });
+    expect(lastShown().message).toBe("Renamed 2 photos. 2 photos were being written to and are renamed in a moment.");
+  });
+
   it("shows the server's reason for a refused move, else a plain one", () => {
     notification.photosMoveFailed("The folder is not in your library.");
     expect(lastShown()).toMatchObject({ color: "red", message: "The folder is not in your library." });

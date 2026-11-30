@@ -201,7 +201,7 @@ Every config checks `TypeOK`, `NoBytesLost` and `RowsAtTheirBytes`.
 
 ## MoveKill
 
-Promise: all or nothing. A photo's files (main file, RAW or JPEG variant, Live Photo video, XMP sidecars) end in one folder under one name each, and every row points at its file, once no mover or sweep works and no pending-move row is left: after a kill between two file moves or between a link and its unlink, a mover that outlives its lease, a target taken by another file, a failed record, and a rescan before the sweep.
+Promise: all or nothing. A photo's files (main file, RAW or JPEG variant, Live Photo video, XMP sidecars) end in one folder under one name each, and every row points at its file, once no mover or sweep works and no pending-move row is left: after a kill between two file moves or between a link and its unlink, a mover that outlives its lease, a target taken by another file, a failed record, a rescan before the sweep, and two sweeps that take the row from each other. No step moves a file over another app's file (`ForeignKept`).
 
 Two files, cr2 then jpg, move from S to T.
 
@@ -214,20 +214,20 @@ Two files, cr2 then jpg, move from S to T.
 | `Back` | on a failure, `_move_back` moves the files back one by one, each after a renew; a lost lease stops it |
 | `Kill` | the mover dies between two steps |
 | `Expire` | the lease passes (a dead mover's always; a live mover's with `Expiry`) |
-| `ForeignAppears` | another app or an upload writes a file at a target name that is still free |
+| `ForeignAppears`, `ForeignLeaves` | another app or an upload writes a file at a target name that is still free; with `ForeignGoes` it is deleted again |
 | `Scan` | a rescan follows each file to where it is; a file under both names keeps its row |
-| `TakeOver` | `apps/backend/api/photos/move_sweep.py` `finish_pending_moves`: at every start for the rows of this host (`start_upgrade_tasks`, `at_start=True`) and hourly for rows whose lease passed; a conditional UPDATE to a new token. It registers as a "Move Photos" job of the owner (`reserve_job`), so no scan runs meanwhile, and waits while a scan runs |
-| `Settle` | `file_state`: removes stray staging files while the file is at one of its names (a staging file is kept when it is the only copy); a file under both names that is the same file (`samefile`, or the same bytes for a copy) loses its source name and counts as landed |
-| `Decide`, `Forward`, `SweepBack` | roll forward only when no target is blocked; otherwise move the landed files back without replacing; each file after a renew |
-| `SweepRecord` | one `atomic()` block: `journal.end()` by token and the rows follow (back to the sources after a rollback). When it fails, or a file can move neither way, the row stays, the job fails and the next run tries again |
+| `TakeOver` | one of `Sweeps`, `apps/backend/api/photos/move_sweep.py` `finish_pending_moves`: at every start for the rows of this host (`start_upgrade_tasks`, `at_start=True`) and hourly for rows whose lease passed; a conditional UPDATE to a new token. It registers as a "Move Photos" job of the owner (`reserve_job`), so no scan runs meanwhile, and waits while a scan runs |
+| `Settle` | `file_state`: removes stray staging files while the file is at one of its names (a staging file is kept when it is the only copy); an empty destination while the source has bytes is the mover's own placeholder and is removed (not modelled: it counts as the file still at its source); a file under both names that is the same file (`samefile`, or the same bytes for a copy) loses its source name and counts as landed |
+| `Decide`, `Forward`, `SweepBack` | roll forward only when no target is blocked; otherwise move the landed files back without replacing; each file after a renew, and a lost token stops the sweep |
+| `SweepRecord` | one `atomic()` block: `journal.end()` by token and the rows follow (back to the sources after a rollback), as the sweep found them before the record (`snap`). When it fails, or a file can move neither way, the row stays, the job fails and the next run tries again |
 
-A renew and the file step after it are one action: the 10-minute lease is assumed to outlast any pause between the two. A sweep killed between steps is not modelled; the next sweep starts from `Settle`.
+A renew and the file step after it are one action: the 10-minute lease is assumed to outlast any pause between the two. With `SweepExpiry` a sweep's lease may pass between two of its steps, so a second sweep takes the row over while the first one still works. A sweep killed between steps is not modelled; the next sweep starts from `Settle`. After three take-overs the model stops while a row is left (`Horizon`); the hourly sweep would go on.
 
-Constants: `Version` (`"fixed"` the current code, `"v1"` the first version of this PR, `"none"` the code up to a1779aa48), switches `Split`, `Expiry`, `Foreign`, `MoverRenews` (FALSE is a mutation of the fix), and `RecordFails` (how many records fail). Every config checks `TypeOK`, `FilesTogether` and `RowsAtFiles`, with deadlock checking on: a state where nothing can happen is a settled one.
+Constants: `Version` (`"fixed"` the current code, `"v1"` the first version of this PR, `"none"` the code up to a1779aa48), switches `Split`, `Expiry`, `Foreign`, `ForeignGoes`, `SweepExpiry`, the mutation switches `MoverRenews`, `ForwardRenews`, `RecordChecksToken` (FALSE is a mutation) and `SweepReplaces` (TRUE is a mutation), `RecordFails` (how many records fail) and `Sweeps` (one sweep, or two). Every config checks `TypeOK`, `FilesTogether`, `RowsAtFiles` and `ForeignKept`, with deadlock checking on: a state where nothing can happen is a settled one. Unless the table says otherwise a config has one sweep, `SweepExpiry` and `ForeignGoes` FALSE and every mutation switch off.
 
 | Config | Version | Split | Expiry | Foreign | RecordFails | MoverRenews | Kind | Expected |
 |---|---|---|---|---|---|---|---|---|
-| MoveKill | fixed | TRUE | TRUE | TRUE | 1 | TRUE | current code, everything at once | ok |
+| MoveKill | fixed | TRUE | TRUE | TRUE | 1 | TRUE | current code, one sweep, `ForeignGoes` | ok |
 | MoveKillLeaseExpiry | fixed | FALSE | TRUE | FALSE | 0 | TRUE | current code | ok |
 | MoveKillBlocked | fixed | FALSE | FALSE | TRUE | 0 | TRUE | current code | ok |
 | MoveKillRecordFails | fixed | FALSE | FALSE | FALSE | 1 | TRUE | current code | ok |
@@ -238,6 +238,10 @@ Constants: `Version` (`"fixed"` the current code, `"v1"` the first version of th
 | MoveKillV1RecordFails | v1 | FALSE | FALSE | FALSE | 1 | TRUE | mutation: the first version of this PR | RowsAtFiles |
 | MoveKillV1Split | v1 | TRUE | FALSE | FALSE | 0 | TRUE | mutation: the first version of this PR | FilesTogether |
 | MoveKillFixedBrokenNoRenew | fixed | FALSE | TRUE | FALSE | 0 | FALSE | mutation | FilesTogether |
+| MoveKillTwoSweeps | fixed | TRUE | TRUE | TRUE | 1 | TRUE | current code, two sweeps, `SweepExpiry`, `ForeignGoes` | ok |
+| MoveKillSweepReplaces | fixed | FALSE | TRUE | TRUE | 0 | TRUE | mutation: `SweepReplaces` | ForeignKept |
+| MoveKillForwardNoRenew | fixed | FALSE | TRUE | TRUE | 0 | TRUE | mutation: two sweeps, `SweepExpiry`, `ForeignGoes`, `ForwardRenews = FALSE` | FilesTogether |
+| MoveKillRecordNoToken | fixed | FALSE | TRUE | TRUE | 0 | TRUE | mutation: two sweeps, `SweepExpiry`, `ForeignGoes`, `RecordChecksToken = FALSE` | FilesTogether |
 
 `Scan` is in every config, so a rescan before the sweep is covered by each.
 

@@ -89,8 +89,7 @@ def drop_source(source: str, dest: str) -> None:
         _unlink_read_only(source, dest)
     except OSError:
         if os.path.lexists(source):
-            with contextlib.suppress(OSError):
-                os.remove(dest)
+            _remove_second_name(source, dest)
         raise
 
 
@@ -104,8 +103,20 @@ def _unlink_read_only(source: str, dest: str) -> None:
         os.chmod(source, mode | stat.S_IWRITE)
         try:
             os.unlink(source)
-        finally:
-            os.chmod(dest, mode)
+        except OSError:
+            with contextlib.suppress(OSError):
+                os.chmod(source, mode)
+            raise
+        os.chmod(dest, mode)
+
+
+def _remove_second_name(source: str, dest: str) -> None:
+    with contextlib.suppress(OSError):
+        mode = os.stat(source).st_mode
+        if _IS_WINDOWS and not os.access(dest, os.W_OK):
+            os.chmod(dest, mode | stat.S_IWRITE)
+        os.remove(dest)
+        os.chmod(source, mode)
 
 
 def _undo_place(source: str, dest: str) -> None:
@@ -220,6 +231,13 @@ def _reserve_and_replace(source: str, dest: str) -> bool:
                 os.remove(dest)
         raise
     return True
+
+
+def is_placeholder(source: str, dest: str) -> bool:
+    try:
+        return _is_empty(dest) and os.path.getsize(source) > 0
+    except OSError:
+        return False
 
 
 def _is_empty(path: str) -> bool:

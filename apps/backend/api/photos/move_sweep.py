@@ -19,6 +19,7 @@ from api.photos.moves import scan_running
 from api.photos.no_replace import (
     NotHeldError,
     discard,
+    is_placeholder,
     move_without_replacing,
     same_file,
 )
@@ -148,18 +149,25 @@ def file_state(
             with contextlib.suppress(OSError):
                 discard(part)
     if on_source and on_dest:
-        if not same_file(source, dest, held):
-            return FileState.BLOCKED
-        try:
-            os.unlink(source)
-        except OSError:
-            return FileState.BLOCKED
-        return FileState.LANDED
+        return _under_both_names(source, dest, held)
     if on_dest:
         return FileState.LANDED
     if on_source:
         return FileState.PENDING
     return FileState.GONE
+
+
+def _under_both_names(
+    source: str, dest: str, held: Callable[[], bool] | None
+) -> FileState:
+    placeholder = is_placeholder(source, dest)
+    if not placeholder and not same_file(source, dest, held):
+        return FileState.BLOCKED
+    try:
+        os.remove(dest if placeholder else source)
+    except OSError:
+        return FileState.BLOCKED
+    return FileState.PENDING if placeholder else FileState.LANDED
 
 
 def _roll_forward(journal: pending_moves.Journal, states: dict[str, FileState]) -> bool:

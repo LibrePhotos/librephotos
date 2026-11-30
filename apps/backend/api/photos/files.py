@@ -491,6 +491,10 @@ class FileBusyError(MoveError):
         self.until = until
 
 
+class MoveRefusedError(MoveError):
+    pass
+
+
 PLAN_ATTEMPTS = 3
 
 
@@ -500,10 +504,17 @@ def _holding_file(photo: Photo) -> Iterator[uuid.UUID]:
     if not claim_file(photo, claim, pending_moves.MOVE_LEASE):
         raise FileBusyError(photo, file_claim_ends(photo))
     try:
+        _refuse_gone(photo)
         yield claim
     finally:
         if not pending_moves.holds(claim):
             release_file(photo, claim)
+
+
+def _refuse_gone(photo: Photo) -> None:
+    photo.refresh_from_db(fields=["in_trashcan", "removed"])
+    if photo.main_file is None or photo.in_trashcan or photo.removed:
+        raise MoveRefusedError(f"photo {photo.image_hash} is in the trash or gone")
 
 
 def path_key(path: str) -> str:

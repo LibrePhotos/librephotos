@@ -155,7 +155,7 @@ A file in the folder is never overwritten.
 
 <Since version="1.8.0" /> A move and a rename cannot run at the same time: starting one while the other runs says that a job is already running. Up to 1.7.0, a rename into the destination folder while a move ran could replace one photo's file with another's.
 
-<Since version="1.8.0" /> A photo whose file LibrePhotos is writing at that moment, for example a rating or tags written back to the file, waits for that write: a move or rename of up to 100 photos asks you to try again in a moment, and in a larger one that photo moves in a new **Move photos** or **Rename photos** job once the write is done. Moving to another drive keeps the files' modification times and permissions.
+<Since version="1.8.0" /> A photo whose file LibrePhotos is writing at that moment, for example a rating or tags written back to the file, waits for that write: a move or rename of up to 100 photos asks you to try again in a moment, and in a larger one that photo moves in a new **Move photos** or **Rename photos** job once the write is done. Moving to another drive keeps the files' modification times and permissions. Photos in the trash are not moved or renamed.
 
 Albums, faces, tags, ratings and sharing stay with the photo, and the folder views show it in its new folder right away. The next scan does not read a moved photo again. A selection of more than 100 photos moves in the background as a **Move photos** job (see [Job System](./job-system.md)); a move cannot start while a scan of your library runs.
 

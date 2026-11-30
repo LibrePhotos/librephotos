@@ -13,6 +13,8 @@ job for a large selection.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import os
 import uuid
@@ -34,6 +36,7 @@ from api.photos.files import (
     FileBusyError,
     MoveError,
     MoveOutcome,
+    MoveRefusedError,
     OnConflict,
     files_to_move,
     free_destinations,
@@ -69,7 +72,13 @@ SYNC_MOVE_LIMIT = 100
 REFUSED_NEXTCLOUD = "nextcloud"
 REFUSED_SHARED_FILE = "shared_file"
 REFUSED_NOT_ON_DISK = "not_on_disk"
-REFUSAL_REASONS = (REFUSED_NEXTCLOUD, REFUSED_SHARED_FILE, REFUSED_NOT_ON_DISK)
+REFUSED_IN_TRASH = "in_trash"
+REFUSAL_REASONS = (
+    REFUSED_NEXTCLOUD,
+    REFUSED_SHARED_FILE,
+    REFUSED_NOT_ON_DISK,
+    REFUSED_IN_TRASH,
+)
 
 
 class InvalidTargetError(Exception):
@@ -152,6 +161,8 @@ def refusal(photo: Photo) -> str | None:
     file another photo also uses would move from under it, and a photo
     without its files on disk has nothing to move.
     """
+    if photo.in_trashcan or photo.removed:
+        return REFUSED_IN_TRASH
     if photo.main_file is None or not files_to_move(photo):
         return REFUSED_NOT_ON_DISK
     file_ids = [photo.main_file.pk, *photo.files.values_list("pk", flat=True)]
@@ -179,6 +190,11 @@ def files_busy(photos: Iterable[Photo]) -> bool:
     )
 
 
+def _request_kind(kind: str, args: Sequence[object]) -> str:
+    request = json.dumps(list(args), sort_keys=True, default=str)
+    return f"{kind}-{hashlib.sha256(request.encode()).hexdigest()[:16]}"
+
+
 @dataclass(frozen=True)
 class BusyRetry:
     task: Callable[..., None]
@@ -199,7 +215,7 @@ class BusyRetry:
             photo_ids,
             *args,
             at=at,
-            dedupe_key=file_write_key(self.kind, photo_ids[0], at),
+            dedupe_key=file_write_key(_request_kind(self.kind, args), photo_ids[0], at),
         )
 
     def start(self, user: User, photo_ids: list[uuid.UUID], *args: object) -> None:
@@ -410,6 +426,7 @@ class MoveResult:
             "refused": self.refused,
             "failed": self.failed,
             "undated": self.undated,
+            "busy": len(self.busy),
         }
 
 
@@ -423,6 +440,9 @@ def _move_one(
         outcome = move_photo_files(photo, target, on_conflict)
     except FileBusyError as error:
         result.busy[photo.pk] = error.until
+        return
+    except MoveRefusedError:
+        result.refused += 1
         return
     except MoveError as error:
         logger.warning("photo %s was not moved: %s", photo.image_hash, error)

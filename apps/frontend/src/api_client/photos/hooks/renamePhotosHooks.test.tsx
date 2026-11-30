@@ -164,6 +164,7 @@ describe("useRenamePhotosMutation", () => {
       undated: 3,
       refused: 0,
       failed: 0,
+      busy: 0,
     });
   });
 

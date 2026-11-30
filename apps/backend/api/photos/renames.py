@@ -26,6 +26,7 @@ from api.photos.files import (
     FileBusyError,
     MoveError,
     MoveOutcome,
+    MoveRefusedError,
     files_to_move,
     path_key,
     plan_rename,
@@ -169,6 +170,7 @@ class RenameResult:
             "undated": self.undated,
             "refused": self.refused,
             "failed": self.failed,
+            "busy": len(self.busy),
         }
 
 
@@ -184,6 +186,9 @@ def _rename_one(result: RenameResult, photo: Photo, pattern: str) -> None:
         outcome = rename_photo_files(photo, new_stem)
     except FileBusyError as error:
         result.busy[photo.pk] = error.until
+        return
+    except MoveRefusedError:
+        result.refused += 1
         return
     except MoveError as error:
         logger.warning("photo %s was not renamed: %s", photo.image_hash, error)

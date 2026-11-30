@@ -212,12 +212,24 @@ class BusyPhotosAreRequeued(LibraryTestCase):
         job.refresh_from_db()
         self.assertTrue(job.finished)
         self.assertEqual(0, job.result["moved"])
+        self.assertEqual(1, job.result["busy"])
         [retry] = self.queued(moves.start_busy_moves)
         self.assertEqual(until, retry.run_after)
 
         Photo.objects.update(file_writer=None, file_writer_until=None)
         moves.start_busy_moves(self.user, [photo.pk], self.target, "skip")
         self.assertEqual(1, len(self.queued(moves.move_photos_job)))
+
+    def test_busy_moves_of_one_photo_to_two_folders_both_wait(self) -> None:
+        photo = self.photo()
+        until = timezone.now() + FILE_READ_LEASE
+        other = self.folder("c")
+
+        moves.requeue_busy_moves(self.user, {photo.pk: until}, self.target, "skip")
+        moves.requeue_busy_moves(self.user, {photo.pk: until}, other, "skip")
+        moves.requeue_busy_moves(self.user, {photo.pk: until}, other, "skip")
+
+        self.assertEqual(2, len(self.queued(moves.start_busy_moves)))
 
     def test_a_retry_that_finds_a_move_running_waits_a_minute(self) -> None:
         photo = self.photo()
@@ -262,6 +274,45 @@ class BusyPhotosAreRequeued(LibraryTestCase):
         self.assertEqual(["IMG_1.jpg"], os.listdir(self.source))
 
 
+class GonePhotosStay(LibraryTestCase):
+    def test_a_photo_in_the_trash_is_refused(self) -> None:
+        photo = self.photo()
+        Photo.objects.filter(pk=photo.pk).update(in_trashcan=True)
+        trashed = Photo.objects.get(pk=photo.pk)
+
+        self.assertEqual(moves.REFUSED_IN_TRASH, moves.refusal(trashed))
+        plan = moves.MovePlan({self.target: [trashed]})
+        self.assertEqual({moves.REFUSED_IN_TRASH: 1}, moves.preview_move(plan).refused)
+        self.assertEqual(1, moves.move_photos(plan, "skip").refused)
+        self.assertEqual(["IMG_1.jpg"], os.listdir(self.source))
+
+    def test_a_photo_trashed_after_the_check_is_refused_under_the_claim(self) -> None:
+        photo = self.photo()
+        loaded = Photo.objects.select_related("main_file").get(pk=photo.pk)
+        self.assertIsNone(moves.refusal(loaded))
+        Photo.objects.filter(pk=photo.pk).update(in_trashcan=True)
+
+        with self.assertRaises(files.MoveRefusedError):
+            move_photo_files(loaded, self.target, "skip")
+
+        self.assertEqual(["IMG_1.jpg"], os.listdir(self.source))
+        self.assertIsNone(_writer(photo))
+
+    def test_a_photo_removed_after_the_check_is_counted_not_raised(self) -> None:
+        photo = self.photo()
+        loaded = Photo.objects.select_related("main_file").get(pk=photo.pk)
+        Photo.objects.filter(pk=photo.pk).update(
+            in_trashcan=True, removed=True, main_file=None
+        )
+
+        moved = moves.move_photos(moves.MovePlan({self.target: [loaded]}), "skip")
+        renamed = renames.rename_photos([loaded], "IMG_2")
+
+        self.assertEqual((1, 0), (moved.refused, moved.failed))
+        self.assertEqual((1, 0), (renamed.refused, renamed.failed))
+        self.assertEqual(["IMG_1.jpg"], os.listdir(self.source))
+
+
 class CopyAcrossDevices(LibraryTestCase):
     def test_a_cross_device_move_keeps_the_modification_time(self) -> None:
         source = self.write(os.path.join(self.source, "a.jpg"), b"a")
@@ -295,6 +346,20 @@ class CopyAcrossDevices(LibraryTestCase):
         self.assertFalse(os.path.lexists(source))
         self.assertEqual(b"a", open(dest, "rb").read())
         self.assertFalse(os.stat(dest).st_mode & stat.S_IWRITE)
+
+    @unittest.skipIf(os.name != "nt", "only Windows refuses to unlink an open file")
+    def test_a_read_only_file_held_open_keeps_one_name(self) -> None:
+        source = self.write(os.path.join(self.source, "a.jpg"), b"a")
+        os.chmod(source, stat.S_IREAD)
+        self.addCleanup(lambda: os.chmod(source, stat.S_IWRITE))
+        dest = os.path.join(self.target, "a.jpg")
+
+        with open(source, "rb"):
+            with self.assertRaises(PermissionError):
+                move_without_replacing(source, dest)
+
+        self.assertFalse(os.path.lexists(dest))
+        self.assertFalse(os.stat(source).st_mode & stat.S_IWRITE)
 
     def test_a_long_copy_renews_the_lease_and_stops_when_it_is_lost(self) -> None:
         source = self.write(os.path.join(self.source, "a.jpg"), b"abcdefghijkl")
@@ -348,6 +413,35 @@ class CopyAcrossDevices(LibraryTestCase):
             move_without_replacing(source, dest)
 
         self.assertEqual([self.target, "unlink"], steps)
+
+
+class PlaceholderLeftByAKill(LibraryTestCase):
+    def test_the_sweep_moves_over_its_own_empty_placeholder(self) -> None:
+        photo = self.photo()
+        source = photo.main_file.path
+        content = open(source, "rb").read()
+        dest = os.path.join(self.target, "IMG_1.jpg")
+        pending_moves.begin(photo, {source: dest}, (), uuid.uuid4())
+        open(dest, "xb").close()
+        _expire_pending_moves()
+
+        self.assertEqual(1, finish_pending_moves())
+
+        self.assertEqual([], os.listdir(self.source))
+        self.assertEqual(content, open(dest, "rb").read())
+        self.assertEqual(dest, File.objects.get(pk=photo.main_file.pk).path)
+
+    def test_a_foreign_file_with_bytes_still_blocks(self) -> None:
+        photo = self.photo()
+        source = photo.main_file.path
+        dest = self.write(os.path.join(self.target, "IMG_1.jpg"), b"foreign")
+        pending_moves.begin(photo, {source: dest}, (), uuid.uuid4())
+        _expire_pending_moves()
+
+        finish_pending_moves()
+
+        self.assertEqual(b"foreign", open(dest, "rb").read())
+        self.assertEqual(["IMG_1.jpg"], os.listdir(self.source))
 
 
 class VanishedSource(LibraryTestCase):
