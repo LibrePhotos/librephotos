@@ -329,6 +329,29 @@
     },
     {
       "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingExistsHidesErrors.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "os.path.exists instead of the errno: a stat that fails on a soft NFS mount counts as gone, and the share is back before the mount check"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingFirstScanBigShare.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingFirstScanSmallShare.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "Accepted gap: the first scan after the update, with a share down behind a placeholder and nothing remembered yet; only too_many_missing guards it, and a share below the floor and the limit gets flagged"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
       "config": "scanning/ScanMissingNoLockRecheck.cfg",
       "expect": {
         "status": "invariant",
@@ -353,6 +376,20 @@
         "name": "DeliberateDeleteFlagged"
       },
       "mutation": "One known file per library root: a library whose photos were all deleted on purpose (a leftover file keeps the folder from looking empty) fails as unmounted"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingPathOnlyMemory.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "Remembering mount point paths only (the second version of this fix): a Docker bind mount of the host's mount-point folder with a placeholder in it looks mounted, and the share's files are flagged"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingPlaceholder.cfg",
+      "expect": "ok"
     },
     {
       "spec": "scanning/ScanMissing.tla",

@@ -45,8 +45,8 @@ from api.directory_watcher.utils import (
     SkippedDirectory,
     finish_job_if_complete,
     is_job_cancelled,
+    record_held_back,
     record_skipped_directories,
-    record_unmounted_folders,
     update_job_result,
     update_scan_counter,
     walk_directory,
@@ -935,9 +935,12 @@ class _MissingTally:
         if not files:
             return
         self.file_counts[photo.pk] = len(files)
-        gone = missing_files(photo)
+        unreadable: list[File] = []
+        gone = missing_files(photo, unreadable=unreadable)
         for file in files:
-            if file not in gone:
+            if file in unreadable:
+                self.watch.saw_unreadable(file.path)
+            elif file not in gone:
                 self.watch.saw_on_disk(file.path)
         checked = {file.pk: file.path for file in gone if self._checked(file)}
         if checked:
@@ -1027,8 +1030,15 @@ def scan_missing_photos(user: User, job_id: UUID) -> None:
             return
 
         _detach_missing(tally.missing, watch, job_id)
-        record_unmounted_folders(
-            job_id, [*unavailable, *watch.held.values()], "marked missing"
+        record_held_back(
+            job_id,
+            [
+                *(
+                    f"{folder} looks unmounted; nothing was marked missing there"
+                    for folder in unavailable
+                ),
+                *watch.notices("marked missing"),
+            ],
         )
         stand_in_for_gone_main_files(Photo.objects.owned_by(user))
         update_scan_counter(job_id)
@@ -1048,10 +1058,15 @@ def _detach_missing(
             return
         batch = photo_ids[start : start + 1000]
         photos = Photo.objects.filter(pk__in=batch).prefetch_related("files")
+        unreadable: list[File] = []
         gone = {
-            photo: missing_files(photo, among=set(missing[photo.pk].values()))
+            photo: missing_files(
+                photo, among=set(missing[photo.pk].values()), unreadable=unreadable
+            )
             for photo in photos
         }
+        for file in unreadable:
+            watch.saw_unreadable(file.path)
         watch.check(file.path for files in gone.values() for file in files)
         for photo, files in gone.items():
             kept = [file for file in files if watch.holder(file.path) is None]

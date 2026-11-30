@@ -92,7 +92,6 @@ class User(AbstractUser):
     # them, and their photos count as outside the library. Absolute paths
     # spelled from their library folder; api.photos.library_folders checks them.
     excluded_folders = models.JSONField(default=list, blank=True)
-    library_mounts = models.JSONField(default=list, blank=True)
     confidence = models.FloatField(default=0.1, db_index=True)
     confidence_person = models.FloatField(default=0.9)
     image_scale = models.FloatField(default=1)

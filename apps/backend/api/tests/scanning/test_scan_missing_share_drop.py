@@ -1,3 +1,4 @@
+import errno
 import os
 import shutil
 import tempfile
@@ -11,15 +12,17 @@ from rest_framework.test import APIClient
 
 from api.albums import auto_albums
 from api.albums.auto_albums import delete_missing_photos
-from api.directory_watcher import mount_watch, removed_paths, scan_jobs
+from api.directory_watcher import missing_guard, mount_watch, removed_paths, scan_jobs
+from api.directory_watcher.mount_watch import Mount
 from api.directory_watcher.scan_jobs import scan_missing_photos
-from api.models import AlbumThing, File, LongRunningJob, Photo, User
+from api.models import AlbumThing, File, LibraryMount, LongRunningJob, Photo, User
 from api.photos.paths import is_valid_path
 from api.tests.scanning.test_rescan_selected_photos import recorded_tasks
 from api.tests.utils import (
     create_test_album_thing,
     create_test_file,
     create_test_library_folder,
+    create_test_library_mount,
     create_test_photo,
     create_test_user,
 )
@@ -32,22 +35,27 @@ DISK_DEVICE = 1
 
 
 class Share:
-    def __init__(self, path, mounts):
+    def __init__(self, path, table):
         self.path = path
         self.away = path + ".away"
-        self.mounts = mounts
+        self.table = table
+        self.mount = Mount(path, "0:52", "nfs4", "nas:/photos")
+        self.table[path] = self.mount
 
-    def drop(self):
+    def drop(self, bind_over_placeholder=False):
         os.rename(self.path, self.away)
         os.mkdir(self.path)
         with open(os.path.join(self.path, "Thumbs.db"), "w") as handle:
             handle.write("")
-        self.mounts.remove(self.path)
+        if bind_over_placeholder:
+            self.table[self.path] = Mount(self.path, "8:1", "ext4", "/dev/sda1")
+        else:
+            del self.table[self.path]
 
     def come_back(self):
         shutil.rmtree(self.path)
         os.rename(self.away, self.path)
-        self.mounts.append(self.path)
+        self.table[self.path] = self.mount
 
 
 class LibraryWithAShare(TestCase):
@@ -59,10 +67,12 @@ class LibraryWithAShare(TestCase):
         self.nas = os.path.join(self.root, "nas")
         os.makedirs(self.local)
         os.makedirs(self.nas)
-        self.mounts = [self.nas]
-        self.share = Share(self.nas, self.mounts)
+        self.table = {}
+        self.share = Share(self.nas, self.table)
         table = patch.object(
-            mount_watch, "read_mount_table", side_effect=lambda: list(self.mounts)
+            mount_watch,
+            "read_mount_table",
+            side_effect=lambda: list(self.table.values()),
         )
         table.start()
         self.addCleanup(table.stop)
@@ -167,8 +177,8 @@ class ScanMissingWithADroppedShareTest(LibraryWithAShare):
         real_missing_files = scan_jobs.missing_files
         in_detach = []
 
-        def missing_files(photo, among=None):
-            gone = real_missing_files(photo, among=among)
+        def missing_files(photo, among=None, unreadable=None):
+            gone = real_missing_files(photo, among=among, unreadable=unreadable)
             if among is not None and not in_detach:
                 in_detach.append(photo.pk)
                 self.share.drop()
@@ -213,9 +223,8 @@ class ScanMissingWithADroppedShareTest(LibraryWithAShare):
 
         scan_missing_photos(self.user, self.job_id)
 
-        self.user.refresh_from_db()
         self.assertEqual(NAS_PHOTOS, self.flagged())
-        self.assertEqual([], self.user.library_mounts)
+        self.assertFalse(LibraryMount.objects.owned_by(self.user).exists())
 
     def test_remove_missing_works_after_the_limit_was_off_once(self):
         self.check_once()
@@ -227,6 +236,129 @@ class ScanMissingWithADroppedShareTest(LibraryWithAShare):
 
         self.assertEqual(LOCAL_PHOTOS, Photo.objects.owned_by(self.user).count())
         self.assertFalse(self.job().failed)
+
+
+class ShareIdentityTest(LibraryWithAShare):
+    def test_a_share_bind_mounted_over_a_placeholder_flags_nothing(self):
+        self.check_once()
+        self.share.drop(bind_over_placeholder=True)
+
+        scan_missing_photos(self.user, self.job_id)
+
+        self.assertEqual(0, self.flagged())
+        self.assertIn(
+            f"{os.path.normpath(self.nas)} looks unmounted; nothing was marked"
+            " missing there",
+            self.job().result["errors"],
+        )
+        row = LibraryMount.objects.owned_by(self.user).get()
+        self.assertEqual(("0:52", "nfs4"), (row.device, row.fstype))
+
+    def test_a_share_remounted_with_a_new_device_number_is_the_same_share(self):
+        self.check_once()
+        os.remove(self.nas_files[0].path)
+        self.table[self.nas] = Mount(self.nas, "0:61", "nfs4", "nas:/photos")
+
+        scan_missing_photos(self.user, self.job_id)
+
+        self.assertEqual(1, self.flagged(self.nas_files))
+
+    def test_a_disk_back_under_a_new_device_is_learned_from_its_files(self):
+        self.table[self.nas] = Mount(self.nas, "8:17", "ext4", "/dev/sdb1")
+        self.check_once()
+        os.remove(self.nas_files[0].path)
+        self.table[self.nas] = Mount(self.nas, "8:33", "ext4", "/dev/sdc1")
+
+        scan_missing_photos(self.user, self.job_id)
+
+        self.assertEqual(1, self.flagged(self.nas_files))
+        row = LibraryMount.objects.owned_by(self.user).get()
+        self.assertEqual("8:33", row.device)
+
+    def test_the_first_scan_with_a_big_share_down_is_refused_by_the_limit(self):
+        self.share.drop(bind_over_placeholder=True)
+
+        with patch.object(missing_guard, "MISSING_PHOTOS_FLOOR", 10):
+            scan_missing_photos(self.user, self.job_id)
+
+        self.assertEqual(0, self.flagged())
+        self.assertTrue(self.job().failed)
+
+    def test_a_full_save_of_the_user_keeps_the_remembered_mounts(self):
+        stale = User.objects.get(pk=self.user.pk)
+        self.check_once()
+
+        stale.save()
+
+        self.assertTrue(LibraryMount.objects.owned_by(self.user).exists())
+
+
+class UnreadableFilesTest(LibraryWithAShare):
+    def stat_failing_on_the_share(self):
+        real_stat = os.stat
+        share = os.path.normcase(self.nas)
+
+        def stat(path, *args, **kwargs):
+            if isinstance(path, str) and os.path.normcase(path).startswith(share):
+                raise OSError(errno.EIO, "Input/output error", path)
+            return real_stat(path, *args, **kwargs)
+
+        return patch("os.stat", stat)
+
+    def test_a_file_that_cannot_be_read_is_never_flagged(self):
+        os.remove(self.nas_files[0].path)
+
+        with self.stat_failing_on_the_share():
+            scan_missing_photos(self.user, self.job_id)
+
+        self.assertEqual(0, self.flagged())
+        self.assertIn(
+            f"{os.path.normpath(self.nas)}: files that could not be read were not"
+            " marked missing",
+            self.job().result["errors"],
+        )
+
+    def test_a_flagged_photo_that_cannot_be_read_is_not_removed(self):
+        photo = Photo.objects.owned_by(self.user).get(main_file=self.nas_files[0])
+        photo.files.clear()
+        File.objects.filter(pk=self.nas_files[0].pk).update(missing=True)
+
+        with self.stat_failing_on_the_share():
+            delete_missing_photos(self.user, self.job_id)
+
+        self.assertTrue(Photo.objects.filter(pk=photo.pk).exists())
+
+    def test_a_removed_path_that_cannot_be_read_is_refused(self):
+        client = APIClient()
+        client.force_authenticate(user=User.objects.get(pk=self.user.pk))
+
+        with (
+            self.stat_failing_on_the_share(),
+            recorded_tasks(),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            response = client.post(
+                "/api/scan-files/",
+                {"removed_paths": [self.nas_files[0].path]},
+                format="json",
+            )
+
+        self.assertEqual(409, response.status_code, response.content)
+        self.assertEqual(0, self.flagged())
+
+
+class WithoutAMountTableTest(LibraryWithAShare):
+    def test_a_remembered_mount_two_levels_down_that_is_gone_is_held(self):
+        deep = os.path.join(self.nas, "2024")
+        os.makedirs(deep)
+        file = self.add(deep, 99)
+        create_test_library_mount(self.user, deep, device="77")
+        os.remove(file.path)
+
+        with patch.object(mount_watch, "read_mount_table", return_value=None):
+            scan_missing_photos(self.user, self.job_id)
+
+        self.assertEqual(0, self.flagged())
 
 
 class ScanMissingWithoutAMountTableTest(LibraryWithAShare):
@@ -477,8 +609,8 @@ class RemovedPathsWithADroppedShareTest(LibraryWithAShare):
     def test_a_share_dropping_while_the_files_are_checked_is_refused(self):
         real_gone = removed_paths._gone_files
 
-        def gone_then_drop(user, named):
-            gone = real_gone(user, named)
+        def gone_then_drop(user, named, unreadable):
+            gone = real_gone(user, named, unreadable)
             self.share.drop()
             return gone
 

@@ -11,7 +11,6 @@ when too much of the library would lose all its files; and a file whose
 exact copy is still on disk is taken over by the copy instead (#2417).
 """
 
-import os
 from collections.abc import Iterable
 from typing import NamedTuple
 from uuid import UUID
@@ -20,7 +19,7 @@ from api.directory_watcher.missing_guard import library_root_problem, too_many_m
 from api.directory_watcher.mount_watch import MountWatch
 from api.models import File, Photo, User
 from api.photos import paths as photo_paths
-from api.photos.files import detach_missing_files, missing_files
+from api.photos.files import detach_missing_files, missing_files, on_disk
 
 #: Photos are loaded this many named files at a time.
 _BATCH = 500
@@ -46,13 +45,15 @@ def plan_removal(user: User, paths: Iterable[str]) -> Removal:
     The one change made here is the copy takeover of ``missing_files``.
     """
     watch = MountWatch(user, photo_paths.library_roots(user))
-    candidates, ignored = _removed_candidates(user, paths)
-    problem = _roots_problem(user, candidates)
+    candidates, ignored, unreadable = _removed_candidates(user, paths)
+    problem = _unreadable(unreadable) or _roots_problem(user, candidates)
     if problem is not None:
         return Removal({}, ignored, problem, False)
     named, unmatched = _named_file_paths(user, candidates)
-    gone = _gone_files(user, named)
-    problem = _unmounted(watch, gone) or _too_many(user, gone)
+    gone = _gone_files(user, named, unreadable)
+    problem = (
+        _unreadable(unreadable) or _unmounted(watch, gone) or _too_many(user, gone)
+    )
     return Removal(gone, ignored + unmatched, problem, bool(named))
 
 
@@ -68,17 +69,33 @@ def detach_removed(removal: Removal) -> int:
 
 def _removed_candidates(
     user: User, paths: Iterable[str]
-) -> tuple[list[str], list[str]]:
+) -> tuple[list[str], list[str], list[str]]:
     """Split ``paths`` into those gone from the library, each once, and the rest."""
     library = photo_paths.library_of(user)
     candidates: dict[str, None] = {}
     ignored: list[str] = []
+    unreadable: list[str] = []
     for path in paths:
-        if path in candidates or not library.contains(path) or os.path.exists(path):
+        if path in candidates or not library.contains(path):
+            ignored.append(path)
+            continue
+        state = on_disk(path)
+        if state is None:
+            unreadable.append(path)
+        elif state:
             ignored.append(path)
         else:
             candidates[path] = None
-    return list(candidates), ignored
+    return list(candidates), ignored, unreadable
+
+
+def _unreadable(paths: list[str]) -> str | None:
+    if not paths:
+        return None
+    return (
+        f"{paths[0]} cannot be read; nothing was marked missing."
+        " Is the library mounted?"
+    )
 
 
 def _roots_problem(user: User, candidates: list[str]) -> str | None:
@@ -115,7 +132,9 @@ def _named_file_paths(user: User, candidates: list[str]) -> tuple[set[str], list
     return {path for path in named if library.contains(path)}, unmatched
 
 
-def _gone_files(user: User, named: set[str]) -> dict[UUID, tuple[Photo, list[File]]]:
+def _gone_files(
+    user: User, named: set[str], unreadable: list[str]
+) -> dict[UUID, tuple[Photo, list[File]]]:
     """The user's photos holding a file of ``named``, and those of them that are gone."""
     ordered = sorted(named)
     seen: set[UUID] = set()
@@ -131,7 +150,9 @@ def _gone_files(user: User, named: set[str]) -> dict[UUID, tuple[Photo, list[Fil
             if photo.pk in seen:
                 continue
             seen.add(photo.pk)
-            files = missing_files(photo, among=named)
+            unknown: list[File] = []
+            files = missing_files(photo, among=named, unreadable=unknown)
+            unreadable.extend(file.path for file in unknown)
             if files:
                 gone[photo.pk] = (photo, files)
     return gone

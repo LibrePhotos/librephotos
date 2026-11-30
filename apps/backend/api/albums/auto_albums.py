@@ -1,5 +1,4 @@
 import logging
-import os
 import uuid
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
@@ -12,7 +11,7 @@ from django.db.models.functions import Length
 from django.utils import timezone
 
 from api.directory_watcher.mount_watch import MountWatch
-from api.directory_watcher.utils import record_unmounted_folders
+from api.directory_watcher.utils import record_held_back
 from api.lazy_import import LazyModule
 from api.models import (
     AlbumAuto,
@@ -25,7 +24,7 @@ from api.models import (
 from api.models.file import MD5_HEX_LENGTH
 from api.models.long_running_job import JobCancelledError
 from api.models.tag import refresh_tag_photo_counts, tag_ids_for_photos
-from api.photos.files import stand_in_for_gone_main_files
+from api.photos.files import on_disk, stand_in_for_gone_main_files
 from api.photos.paths import library_roots
 
 if TYPE_CHECKING:
@@ -296,12 +295,15 @@ def _lock_still_missing(user: User, pks: list[uuid.UUID]) -> QuerySet[Photo]:
     return Photo.objects.filter(pk__in=still_missing)
 
 
-def _back_on_disk(photo: Photo) -> bool:
+def _back_on_disk(photo: Photo) -> bool | None:
     main = photo.main_file
     if main is None or not main.missing:
         return False
     paths = [main.path, *main.copies.values_list("path", flat=True)]
-    return any(path and os.path.exists(path) for path in paths)
+    states = [on_disk(path) for path in paths if path]
+    if any(states):
+        return True
+    return None if None in states else False
 
 
 def _gone_from_disk(
@@ -313,7 +315,13 @@ def _gone_from_disk(
         .missing()
         .select_related("main_file")
     )
-    gone = [photo for photo in candidates if not _back_on_disk(photo)]
+    gone: list[Photo] = []
+    for photo in candidates:
+        state = _back_on_disk(photo)
+        if state is None and photo.main_file is not None:
+            watch.saw_unreadable(photo.main_file.path)
+        elif state is False:
+            gone.append(photo)
     paths = {
         photo.pk: photo.main_file.path if photo.main_file else "" for photo in gone
     }
@@ -362,7 +370,7 @@ def delete_missing_photos(user: User, job_id: uuid.UUID | str) -> int:
                 lrj.update_progress(current=start + len(batch_pks), target=target)
         finally:
             _refresh_counts(affected_album_thing_ids, affected_tag_ids)
-        record_unmounted_folders(job_id, watch.held.values(), "removed")
+        record_held_back(job_id, watch.notices("removed"))
 
         # File.hash is composed as `md5 + str(user.id)` (see api/models/file.py),
         # so the user-owned subset of missing files is identified by that suffix.

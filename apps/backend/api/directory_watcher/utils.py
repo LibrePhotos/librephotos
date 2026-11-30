@@ -7,7 +7,7 @@ import hashlib
 import logging
 import os
 import stat
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Sequence
 from typing import Any, NamedTuple
 from uuid import UUID
 
@@ -316,16 +316,8 @@ def record_skipped_directories(
     )
 
 
-def record_unmounted_folders(
-    job_id: UUID | str, folders: Iterable[str], outcome: str
-) -> None:
-    _record_left_out(
-        job_id,
-        [
-            f"{folder} looks unmounted; nothing was {outcome} there"
-            for folder in folders
-        ],
-    )
+def record_held_back(job_id: UUID | str, lines: list[str]) -> None:
+    _record_left_out(job_id, lines)
 
 
 def _record_left_out(job_id: UUID | str, lines: list[str]) -> None:
