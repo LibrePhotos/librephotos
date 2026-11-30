@@ -26,6 +26,7 @@ from api.faces.clustering_gate import (
     newer_clustering_recorded,
     record_clustering,
 )
+from api.faces.people import delete_people
 from api.jobs.queue import enqueue_followup
 from api.lazy_import import LazyModule
 from api.models import Face, LongRunningJob, Person
@@ -36,7 +37,6 @@ from api.models.cluster import (
     unit_length,
 )
 from api.models.long_running_job import JobCancelledError
-from api.models.person import delete_people
 from api.models.user import User
 from api.runtime.features import feature_enabled
 

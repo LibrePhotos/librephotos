@@ -504,8 +504,12 @@ def save_detected_face(
         cluster=cluster,
         video_time=detected.video_time,
     )
-    face.image.save(image_path, _jpeg(face_image))
-    face.save()
+    face.image.save(image_path, _jpeg(face_image), save=False)
+    try:
+        face.save()
+    except IntegrityError:
+        face.image.delete(save=False)
+        raise
     return face
 
 

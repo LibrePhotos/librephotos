@@ -1,10 +1,13 @@
+import uuid
 from collections.abc import Callable
 from functools import partial
 from typing import Any
 from unittest.mock import patch
 
 import numpy as np
-from django.db import connection, transaction
+import PIL.Image
+from django.core.files.storage import default_storage
+from django.db import IntegrityError, connection, transaction
 from django.test import TestCase, TransactionTestCase
 from rest_framework.test import APIClient
 
@@ -12,6 +15,7 @@ from api.faces import classify, labels
 from api.faces.classify import ClusterPlan, _Classifiers, classify_face_page
 from api.faces.labels import relabel_faces
 from api.faces.merge import merge_people
+from api.faces.photo_faces import DetectedFace, save_detected_face
 from api.models import Face, LongRunningJob, Person, UploadFollowupState
 from api.models.cluster import get_unknown_cluster
 from api.models.user import User
@@ -178,3 +182,22 @@ class OlderRebuildCommittingLastTest(TestCase):
         self.assertFalse(
             Person.objects.owned_by(user).filter(name="Unknown 2").exists()
         )
+
+
+class FaceOfAPersonDeletedMeanwhileTest(PeopleTestCase):
+    def test_the_crop_of_a_face_that_failed_to_save_is_deleted(self) -> None:
+        gone = Person.objects.get(pk=self.sam.pk)
+        Person.objects.filter(pk=self.sam.pk).delete()
+        name = f"gone_{uuid.uuid4().hex}.jpg"
+
+        with self.assertRaises(IntegrityError):
+            save_detected_face(
+                self.photo,
+                DetectedFace(PIL.Image.new("RGB", (4, 4)), (0, 4, 4, 0)),
+                name,
+                gone,
+                None,
+            )
+
+        self.assertFalse(default_storage.exists(f"faces/{name}"))
+        self.assertFalse(Face.objects.filter(photo=self.photo, person=gone.pk).exists())

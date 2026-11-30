@@ -126,7 +126,7 @@ def relabel_faces(
     owned = faces.owned_by(user)
     with transaction.atomic():
         locked = _lock_people(
-            {person.pk} if person is not None else _people_of_faces(owned)
+            user, {person.pk} if person is not None else _people_of_faces(owned)
         )
         if person is not None and person.pk not in locked:
             raise PersonGoneError
@@ -151,8 +151,8 @@ def relabel_faces(
     return replace(result, rejected=rejected)
 
 
-def _lock_people(person_ids: Collection[int]) -> set[int]:
-    return Person.objects.filter(pk__in=person_ids).lock_for_update()
+def _lock_people(user: User, person_ids: Collection[int]) -> set[int]:
+    return Person.objects.owned_by(user).filter(pk__in=person_ids).lock_for_update()
 
 
 def _locked_faces(faces: FaceQuerySet) -> list[Face]:
@@ -298,9 +298,9 @@ def restore_labels(user: User, labels: list[FaceLabels]) -> RelabelResult:
     wanted = {item["id"]: item for item in labels}
     with transaction.atomic():
         locked = _lock_people(
-            {pk for item in wanted.values() for pk in _people_of(item)}
+            user, {pk for item in wanted.values() for pk in _people_of(item)}
         )
-        people = Person.objects.owned_by(user).in_bulk(locked)
+        people = Person.objects.in_bulk(locked)
         loaded = _locked_faces(Face.objects.owned_by(user).filter(pk__in=wanted))
         forget_rejections(
             {
@@ -372,7 +372,7 @@ def _refresh_people(
     without an owner cannot be counted and is left as it is.
     """
     with transaction.atomic():
-        locked = _lock_people(set(person_ids))
+        locked = Person.objects.filter(pk__in=set(person_ids)).lock_for_update()
         for affected in Person.objects.filter(
             id__in=locked, cluster_owner__isnull=False
         ).order_by("pk"):

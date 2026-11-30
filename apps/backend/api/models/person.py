@@ -187,11 +187,6 @@ def refresh_person_face_counts(person_ids: Collection[int]) -> int:
     return len(changed)
 
 
-def delete_people(people: PersonQuerySet) -> None:
-    with transaction.atomic():
-        Person.objects.filter(pk__in=people.lock_for_delete()).delete()
-
-
 def get_or_create_person(
     name: str,
     owner: User | None,

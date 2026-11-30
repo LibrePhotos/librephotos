@@ -126,25 +126,29 @@ Every config checks `CountsRight`, `CountsRightWhenOk`, `LabelKept` and `NoFaceL
 
 ## PersonLocks
 
-Promise: no transaction fails on a person deleted under it, nothing committed references a deleted person, and the writers of people and faces never wait on each other in a circle (`CHECK_DEADLOCK TRUE`). It checks the lock order of `apps/docs/docs/development/contribution/backend/people.md` on Postgres: Person rows first, in pk order, then Face rows in pk order. One person A and one face F whose suggestion is A; up to three transactions:
+Promise: no transaction fails on a person deleted under it, nothing committed references a deleted person, and the writers of people and faces never wait on each other in a circle (`CHECK_DEADLOCK TRUE`). It checks the lock order of `apps/docs/docs/development/contribution/backend/people.md` on Postgres: Person rows first, in pk order, then Face rows in pk order. One person A and two faces: face 1 is suggested as A (`cluster_person`), face 2 is labelled A (`person`). Up to three of these transactions:
 
 | Transaction | Backend |
 |---|---|
-| `T` (`TRead`, `TLockP`, `TLockF`, `TWrite`, `TCommit`) | `apps/backend/api/faces/classify.py` `classify_face_page`: `predicted_persons()` before the page, then `store_predictions`: with `TrainLocks`, `lock_for_update()` of the predicted people (a person gone is left out), the faces in pk order, `bulk_update` |
-| `D` (`DLockP`, `DNull`, `DDelete`, `DCommit`) | `apps/backend/api/models/person.py` `delete_people` (`PersonViewSet.perform_destroy`, `classify.delete_clustered_people`, the end of `merge_people`): with `DeleteLocksFirst`, `lock_for_delete()` first; then Django's collector: the SET_NULL UPDATE on the faces, the fast delete of the rejection rows, the DELETE |
-| `L` (`LLockP`, `LLockF`, `LReject`, `LCommit`) | `apps/backend/api/faces/labels.py` `relabel_faces` with no person: with `LabelLocksPeople`, `lock_for_update()` of the faces' people, then the faces, then `record_rejections(among=locked)`; without it the face first and the rejection insert with only its FK check |
+| `T` (`TRead`, `TLockP`, `TLockF1`, `TLockF2`, `TWrite`, `TCommit`) | `apps/backend/api/faces/classify.py` `classify_face_page`: `predicted_persons()` before the page, then `store_predictions`: with `TrainLocks`, `lock_for_update()` of the predicted people (a person gone is left out), the faces in pk order, `bulk_update`. The page has `TrainPage` faces and predicts `TrainTarget` (A or another person) |
+| `D` (`DLockP`, `DNullA`, `DNullB`, `DDelete`, `DCommit`) | `apps/backend/api/faces/people.py` `delete_people` (`PersonViewSet.perform_destroy`, `classify.delete_clustered_people`): with `DeleteLocksFirst`, `lock_for_delete()`, then `lock_faces_of` (every face referencing A, in pk order); then Django's collector: the SET_NULL UPDATEs (the `person` column first, so face 2 before face 1), the fast delete of the rejection rows, the DELETE |
+| `L` (`LLockP`, `LLockF`, `LReject`, `LCommit`) | `apps/backend/api/faces/labels.py` `relabel_faces` sending face 1 to unknown: with `LabelLocksPeople`, `lock_for_update()` of the faces' people, then the faces, then `record_rejections(among=locked)`; without it the face first and the rejection insert with only its FK check |
+| `M` (`MLockP`, `MLockF1`, `MLockF2`, `MRelabel`, `MSuggest`, `MUpgrade`, `MCommit`) | `apps/backend/api/faces/merge.py` `merge_people` of A: `lock_for_update()` of source and target; with `MergeLocksFaces`, `lock_faces_of([source])`; `relabel_faces` moves face 2, the suggestion UPDATE moves face 1, then `lock_for_delete()` and `source.delete()` |
 
-Lock modes: `KS` (FOR KEY SHARE: an FK check or an insert referencing A), `NK` (FOR NO KEY UPDATE), `FU` (FOR UPDATE). `FU` conflicts with every mode, `NK` with `NK` and `FU`, `KS` only with `FU`.
+Lock modes: `KS` (FOR KEY SHARE: an FK check or an insert referencing A), `NK` (FOR NO KEY UPDATE), `FU` (FOR UPDATE). `FU` conflicts with every mode, `NK` with `NK` and `FU`, `KS` only with `FU`. A face row lock is exclusive.
 
 Every config checks `TypeOK`, `NoForeignKeyError` and `NoDanglingReference`, and deadlocks.
 
-| Config | Txs | TrainLocks | DeleteLocksFirst | LabelLocksPeople | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|---|
-| PersonLocks | {T, D, L} | TRUE | TRUE | TRUE | current code | ok | |
-| PersonLocksTrainUnlocked | {T, D} | FALSE | FALSE | TRUE | mutation: the code before 1.8.0 | NoForeignKeyError | #23 |
-| PersonLocksDeleteUnlocked | {T, D} | TRUE | FALSE | TRUE | mutation: a plain `delete()` | deadlock | |
-| PersonLocksLabelUnlocked | {L, D} | TRUE | TRUE | FALSE | mutation: the face before its people | deadlock | |
+| Config | Txs | TrainLocks | DeleteLocksFirst | LabelLocksPeople | MergeLocksFaces | TrainTarget | TrainPage | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|---|---|
+| PersonLocks | {T, D, L} | TRUE | TRUE | TRUE | TRUE | A | 2 | current code | ok | |
+| PersonLocksMerge | {T, M, L} | TRUE | TRUE | TRUE | TRUE | Z | 2 | current code | ok | |
+| PersonLocksMergePredicted | {T, M, L} | TRUE | TRUE | TRUE | TRUE | A | 2 | current code | ok | |
+| PersonLocksTrainUnlocked | {T, D} | FALSE | FALSE | TRUE | TRUE | A | 1 | mutation: the code before 1.8.0 | NoForeignKeyError | #23 |
+| PersonLocksDeleteUnlocked | {T, D} | TRUE | FALSE | TRUE | TRUE | A | 2 | mutation: a plain `delete()` | deadlock | |
+| PersonLocksLabelUnlocked | {L, D} | TRUE | TRUE | FALSE | TRUE | A | 2 | mutation: the face before its people | deadlock | |
+| PersonLocksMergeUnordered | {T, M} | TRUE | TRUE | TRUE | FALSE | Z | 2 | mutation: the merge locking only the labelled faces | deadlock | |
 
-- #23 (fixed in 1.8.0): a training page wrote a prediction of a person deleted after it read the people, and the job failed on the foreign key.
-- The two deadlock mutations show why every transaction that writes a person reference locks the people first: a training page that takes the person lock first deadlocks with a delete whose collector takes the face first, and so does a label that takes the face first with a delete that takes the person first.
+- #23 (fixed in 1.8.0): a training page wrote a prediction of a person deleted after it read the people, and the job failed on the foreign key. With a page of two faces the code before 1.8.0 can also deadlock with the collector, which takes face 2 first; the one-face page shows the foreign-key failure.
+- The deadlock mutations show why every transaction that writes a person reference locks the people first and then every face it will write, in pk order: a training page against a plain delete, a label that takes the face first against a delete, and a merge that took the labelled faces in `relabel_faces` and the suggested face only in its later UPDATE against a training page of both (found on Postgres 17 in review).
 - Not modelled: `turned_faces._merge` and the scan's face inserts. The first takes the Person rows (cover, count) before it deletes a Face, which is the same order; the second inserts new Face rows, which nobody else can wait on, and takes only `KS` on the person.

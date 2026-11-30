@@ -13,9 +13,9 @@ from api.faces import labels
 from api.faces.classify import _Classifiers, classify_face_page
 from api.faces.labels import relabel_faces
 from api.faces.merge import merge_people
+from api.faces.people import delete_people
 from api.models import Face, LongRunningJob, Person
 from api.models.cluster import get_unknown_cluster
-from api.models.person import delete_people
 from api.tests.faces.test_face_prediction_writes import stub_classifier
 from api.tests.utils import (
     create_test_face,
@@ -187,3 +187,37 @@ class PersonLocksPostgresTest(TransactionTestCase):
         face = Face.objects.get(pk=unknown.pk)
         self.assertIsNone(face.cluster_person_id)
         self.assertIsNone(face.classification_person_id)
+
+    def test_a_training_page_waits_for_a_merge_holding_a_suggested_face(self) -> None:
+        suggested = self.first
+        Face.objects.filter(pk=suggested.pk).update(
+            person=None, cluster_person=self.sam
+        )
+        classifiers = _Classifiers(
+            person=stub_classifier([self.zoe.pk, self.tom.pk], [0.8, 0.2]),
+            cluster=stub_classifier([self.zoe.pk, self.tom.pk], [0.7, 0.3]),
+            unknown_cluster=get_unknown_cluster(user=self.user),
+        )
+        job = create_test_job(self.user, LongRunningJob.JOB_TRAIN_FACES)
+        page = sorted([suggested.pk, self.second.pk])
+        real = labels._update_rejections
+
+        def hold_then_reject(*args: Any) -> list[Person]:
+            self.hold()
+            return real(*args)
+
+        with patch.object(labels, "_update_rejections", hold_then_reject):
+            blocked = self.race(
+                lambda: merge_people(self.user, self.sam, self.tom),
+                lambda: classify_face_page(
+                    classifiers, [np.zeros(1) for _ in page], page, job, len(page)
+                ),
+            )
+
+        self.assertTrue(blocked)
+        self.assertEqual([], self.errors)
+        self.assertFalse(Person.objects.filter(pk=self.sam.pk).exists())
+        self.assertEqual(self.tom.pk, Face.objects.get(pk=self.second.pk).person_id)
+        self.assertEqual(
+            self.zoe.pk, Face.objects.get(pk=suggested.pk).cluster_person_id
+        )

@@ -1421,6 +1421,16 @@
     },
     {
       "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksMerge.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksMergePredicted.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
       "config": "faces/PersonLocksTrainUnlocked.cfg",
       "expect": {
         "status": "invariant",
@@ -1443,6 +1453,14 @@
         "status": "deadlock"
       },
       "mutation": "A label that locks the face before the people it rejects deadlocks with a person delete"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksMergeUnordered.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A merge that locks only the labelled faces and updates the suggested ones later deadlocks with a training page locking both in pk order"
     },
     {
       "spec": "trash/DeleteMissing.tla",

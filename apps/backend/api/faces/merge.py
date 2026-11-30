@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from django.db import transaction
 
 from api.faces.labels import PersonGoneError, relabel_faces
+from api.faces.people import lock_faces_of
 from api.models.cluster import Cluster
 from api.models.face import Face
 from api.models.person import Person
@@ -42,6 +43,7 @@ def merge_people(user: User, source: Person, target: Person) -> MergeResult:
             < 2
         ):
             raise PersonGoneError
+        lock_faces_of([source.pk])
         result = relabel_faces(
             user,
             Face.objects.owned_by(user).filter(person=source),
@@ -49,6 +51,7 @@ def merge_people(user: User, source: Person, target: Person) -> MergeResult:
             queue_write=True,
         )
         Person.objects.filter(pk=source.pk).lock_for_delete()
+        lock_faces_of([source.pk])
         late = relabel_faces(
             user,
             Face.objects.owned_by(user).filter(person=source),

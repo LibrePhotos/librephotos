@@ -29,6 +29,7 @@ from api.drf.request_user import request_user
 from api.faces.groups import set_person_groups
 from api.faces.labels import PersonGoneError, relabel_faces
 from api.faces.merge import merge_people
+from api.faces.people import delete_people
 from api.models import (
     AlbumCollection,
     AlbumPlace,
@@ -40,7 +41,6 @@ from api.models import (
     User,
 )
 from api.models.album_user_share import AlbumUserShare
-from api.models.person import delete_people
 from api.models.photo import visible_photo_q
 from api.serializers.album_collection import (
     UserAlbumCollectionsRequest,
