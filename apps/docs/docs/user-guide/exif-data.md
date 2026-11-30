@@ -373,6 +373,10 @@ the same: a photo you moved while its old position was being looked up keeps the
 1.7.0, such an edit was undone by the scan. The OCR and **Classify Media** jobs can still change the
 category of a photo you corrected while they ran.
 
+<Since version="1.8.0" /> A caption you type, change or clear while a job that generates captions
+or finds things works on the photo stays too, and a generated caption the job stores while you save
+yours stays next to it. Up to 1.7.0 the job put back the caption the photo had when it started.
+
 `POST /api/photos/{id}/metadata/revert-all/` restores a photo from its file: it reads the file and
 its sidecars again and sets every field (date, location, rating, caption, tags, title, copyright,
 creator) to what they say, or empties it where they say nothing. Nothing is written. In sidecar

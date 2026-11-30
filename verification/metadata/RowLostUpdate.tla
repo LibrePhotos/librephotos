@@ -17,9 +17,12 @@
                 model takes them as one step. ScanFix = FALSE (the mutation, the
                 code up to 1.7.0): apply_file_position on the loaded row,
                 _apply_file_rating, then photo.save() of the whole row.
-   Caption job (processing_jobs.generate_caption_job -> captioning.caption_photo):
+   Caption job (processing_jobs.generate_caption_job -> captioning.caption_photo;
+   the tag job, generate_tag_job -> semantic.generate_photo_tags -> store_tags,
+   takes the same two steps for its own key):
      CapLoad    PhotoCaption.objects.get_or_create(photo=photo)
      CapSave    after the sidecar call: store_generated_caption ->
+                set_captions({"im2txt": ...}) (CaptionFix), or up to 1.7.0
                 captions_json = <loaded dict> + im2txt; self.save()
    User (edits.set_rating: one UPDATE; edits._move_photos: bulk_update of
    LOCATION_COLUMNS with location_source "user"; edits.set_caption ->
@@ -49,8 +52,12 @@
    ones, with FALSE (mutation, up to 1.7.0) unconditionally. A move by the
    user or the scan forgets the old place; the user's move stores the new one.
 
-   CaptionFix = TRUE: each captions_json writer merges its key in one
-   statement (the proposed fix of #3; FALSE is the code). *)
+   CaptionFix = TRUE (the code): PhotoCaption.set_captions, under every
+   captions_json writer (store_generated_caption, store_tags,
+   apply_user_caption), reads the row again with select_for_update inside
+   transaction.atomic() (BEGIN IMMEDIATE on SQLite) and merges only its own
+   keys, so the read and the write are one step. FALSE (mutation, up to
+   1.7.0): each writer saves the whole dict it loaded. *)
 EXTENDS Naturals
 
 CONSTANTS ScanFix, DateCheck, GeoCheck, CaptionFix, LifecycleGuard, Ratings, Captions, MaxEdits

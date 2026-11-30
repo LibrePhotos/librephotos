@@ -45,10 +45,8 @@ class GeneratedContentFixture(ReplacedFileTestCase):
         """Give ``photo`` what the tag, caption, embedding and OCR jobs store."""
         caption, _ = PhotoCaption.objects.get_or_create(photo=photo)
         caption.apply_user_caption("our holiday")
-        caption.captions_json["imported_description"] = "from the camera"
-        caption.store_generated_caption(
-            caption.captions_json, "a lighthouse by the sea", commit=True
-        )
+        caption.set_captions({"imported_description": "from the camera"})
+        caption.store_generated_caption("a lighthouse by the sea")
         caption.store_tags(["lighthouse"])
         caption.store_search_embedding([0.6, 0.8])
         create_test_photo_ocr(photo, text="harbour", engine=OCR_ENGINE)

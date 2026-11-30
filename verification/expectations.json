@@ -857,26 +857,12 @@
     {
       "spec": "metadata/RowLostUpdate.tla",
       "config": "metadata/RowLostUpdateCode_GeneratedSurvives.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "GeneratedSurvives"
-      },
-      "bug": {
-        "finding": 3,
-        "description": "A user caption's full save wipes a generated caption stored meanwhile"
-      }
+      "expect": "ok"
     },
     {
       "spec": "metadata/RowLostUpdate.tla",
       "config": "metadata/RowLostUpdateCode_UserCaptionSurvives.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "UserCaptionSurvives"
-      },
-      "bug": {
-        "finding": 3,
-        "description": "A caption job's full save wipes a user caption typed meanwhile"
-      }
+      "expect": "ok"
     },
     {
       "spec": "metadata/RowLostUpdate.tla",
@@ -951,6 +937,24 @@
         "name": "PlaceMatchesPosition"
       },
       "mutation": "The geolocation job stores the place of the position it loaded unconditionally (up to 1.7.0): a photo moved during the lookup gets the old place"
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateCaptionWholeDict_UserCaptionSurvives.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UserCaptionSurvives"
+      },
+      "mutation": "A caption or tag job saves the captions_json it loaded before the sidecar call (up to 1.7.0): a caption the user typed meanwhile is wiped"
+    },
+    {
+      "spec": "metadata/RowLostUpdate.tla",
+      "config": "metadata/RowLostUpdateCaptionWholeDict_GeneratedSurvives.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "GeneratedSurvives"
+      },
+      "mutation": "A user caption save writes the captions_json it loaded (up to 1.7.0): a caption a job stored meanwhile is wiped"
     },
     {
       "spec": "metadata/SyncFeed.tla",

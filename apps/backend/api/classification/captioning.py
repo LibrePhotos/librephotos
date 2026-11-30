@@ -106,9 +106,7 @@ def caption_photo(caption: PhotoCaption, commit: bool = True) -> str:
     text = generate_caption(image_path=image_path, prompt=prompt)
     text = text.replace("<start>", "").replace("<end>", "").strip()
 
-    if caption.captions_json is None:
-        caption.captions_json = {}
-    caption.store_generated_caption(caption.captions_json, text, commit)
+    caption.store_generated_caption(text, commit)
 
     logger.info("generated a caption for photo %s", image_hash)
     logger.debug("caption for photo %s: %s", image_hash, text)

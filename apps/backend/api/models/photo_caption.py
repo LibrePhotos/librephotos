@@ -6,7 +6,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -113,19 +113,40 @@ class PhotoCaption(models.Model):
         place = f" This photo was taken at {location}." if location is not None else ""
         return "Write a short, natural image caption." + person + place
 
-    def store_generated_caption(
-        self, captions: dict[str, object], caption: str, commit: bool
-    ) -> None:
+    def store_generated_caption(self, caption: str, commit: bool = True) -> None:
         # Historical key: every generated caption, whichever model wrote it,
         # lives under "im2txt" so the search index and the clients keep
         # finding it.
-        captions["im2txt"] = caption
-        self.captions_json = captions
-        self.recreate_search_captions()
-        if commit:
-            self.save()
+        self.set_captions({"im2txt": caption}, commit)
 
-    def apply_user_caption(self, caption: str, commit: bool = True) -> str:
+    def set_captions(
+        self,
+        values: Mapping[str, object | None],
+        commit: bool = True,
+        reindex: bool = True,
+    ) -> None:
+        if not commit:
+            self.captions_json = _merged_captions(self.captions_json, values)
+            if reindex:
+                self.recreate_search_captions()
+            return
+        with transaction.atomic():
+            row, _ = PhotoCaption.objects.select_for_update().get_or_create(
+                photo_id=self.photo_id
+            )
+            self.captions_json = _merged_captions(row.captions_json, values)
+            if reindex:
+                self.recreate_search_captions()
+            PhotoCaption.objects.filter(pk=row.pk).update(
+                captions_json=self.captions_json, updated_at=timezone.now()
+            )
+
+    def apply_user_caption(
+        self,
+        caption: str,
+        commit: bool = True,
+        also: Mapping[str, str | None] | None = None,
+    ) -> str:
         """Set ``user_caption`` and everything that hangs off it.
 
         The single code path for the lightbox caption, whether the user typed it
@@ -135,15 +156,7 @@ class PhotoCaption(models.Model):
         Returns the caption as stored.
         """
         caption = caption.replace("<start>", "").replace("<end>", "").strip()
-
-        if self.captions_json is None:
-            self.captions_json = {}
-        self.captions_json["user_caption"] = caption
-        self.recreate_search_captions()
-
-        if commit:
-            self.save()
-
+        self.set_captions({**(also or {}), "user_caption": caption}, commit)
         self._sync_hashtag_album_things(caption)
         return caption
 
@@ -196,14 +209,9 @@ class PhotoCaption(models.Model):
     def store_tags(self, tags: Iterable[str], commit: bool = True) -> None:
         """File OpenCLIP's tags for this photo: ``captions_json``, the search
         captions and the photo's tag albums."""
-        if self.captions_json is None:
-            self.captions_json = {}
         tags_result = {"tags": list(tags)}
-        self.captions_json[OPENCLIP] = tags_result
-        self.recreate_search_captions()
+        self.set_captions({OPENCLIP: tags_result}, commit)
         self._update_tag_album_things(tags_result)
-        if commit:
-            self.save()
 
     def store_search_embedding(self, embedding: Sequence[float]) -> None:
         """Store the tagger's image embedding as the photo's search embedding.
@@ -227,3 +235,15 @@ class PhotoCaption(models.Model):
         """Replace this photo's OpenCLIP tag-album memberships."""
         tags = (tag_result or {}).get("tags", [])
         api.models.album_thing.set_photo_album_things(self.photo, tags, TAG_THING_TYPE)
+
+
+def _merged_captions(
+    captions: Mapping[str, object] | None, values: Mapping[str, object | None]
+) -> dict[str, object]:
+    merged = dict(captions or {})
+    for key, value in values.items():
+        if value is None:
+            merged.pop(key, None)
+        else:
+            merged[key] = value
+    return merged
