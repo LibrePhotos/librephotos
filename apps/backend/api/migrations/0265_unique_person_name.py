@@ -142,7 +142,7 @@ def merge_duplicate_people(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("api", "0263_one_photo_per_main_file"),
+        ("api", "0264_library_mount"),
     ]
 
     operations = [
