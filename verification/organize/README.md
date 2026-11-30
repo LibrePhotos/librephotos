@@ -81,7 +81,7 @@ The album lock also makes a double-tapped like one like: the second `set_liked` 
 
 ## KeywordWriteBack
 
-Confirmed against the code of the keyword write-back PR (#3188). Promise: once the user stops editing and every keyword job and rescan is done, the file's keywords are the photo's tags (`FileFollowsTags`), and the tags are what the user left (`TagsAsUserLeft`): a rescan never brings back a removed tag. A keyword another app wrote is a tag already or still new to the next rescan (`ExternalNotHidden`).
+Confirmed against the code at d681256e1. Promise: once the user stops editing and every keyword job and rescan is done, the file's keywords are the photo's tags (`FileFollowsTags`), and the tags are what the user left (`TagsAsUserLeft`): a rescan never brings back a removed tag. A keyword another app wrote is a tag already or still new to the next rescan (`ExternalNotHidden`).
 
 | Action | Backend |
 |---|---|

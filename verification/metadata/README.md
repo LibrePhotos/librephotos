@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code of #3188 (head after 7ea89ad67, see the PR).
+Last confirmed against the code at d681256e1.
 
 ## EditorVersions
 
