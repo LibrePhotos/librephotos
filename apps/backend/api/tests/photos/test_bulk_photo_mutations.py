@@ -174,7 +174,12 @@ class WritePhotoRatingsJobTest(TestCase):
         self.photos = create_test_photos(number_of_photos=2, owner=self.user)
         Photo.objects.filter(pk__in=[p.pk for p in self.photos]).update(rating=4)
 
+    def writes_to(self, mode):
+        self.user.save_metadata_to_disk = mode
+        self.user.save(update_fields=["save_metadata_to_disk"])
+
     def test_writes_the_current_rating_like_save_does(self):
+        self.writes_to(User.SaveMetadata.SIDECAR_FILE)
         with patch("api.metadata.photo_writer.write_metadata") as write:
             write_photo_ratings([p.pk for p in self.photos], True)
 
@@ -185,6 +190,7 @@ class WritePhotoRatingsJobTest(TestCase):
             self.assertTrue(call.kwargs["use_sidecar"])
 
     def test_one_failing_photo_does_not_stop_the_rest(self):
+        self.writes_to(User.SaveMetadata.MEDIA_FILE)
         with patch(
             "api.metadata.photo_writer.write_metadata",
             side_effect=[OSError("locked"), None],

@@ -664,26 +664,172 @@
     {
       "spec": "metadata/RatingWriteBack.tla",
       "config": "metadata/RatingWriteBackCode.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "NoRevert"
-      },
-      "bug": {
-        "finding": 13,
-        "description": "A rescan after rating write-back restores an older rating"
-      }
+      "expect": "ok"
     },
     {
       "spec": "metadata/RatingWriteBack.tla",
       "config": "metadata/RatingWriteBackCodeLost.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeSkipped.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeRestore.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeLiveness.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeLivenessRestore.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeLibrary.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeLibraryLost.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeLostLiveExpiry.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackRetryCollidesLiveness.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackFencedStaleFileRating.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "An earlier version of the fix (Fix = \"fenced_stale_fr\"): a rating set with write-back off ends a pending write and keeps file_rating, so a write that landed before its worker was killed is taken by the next rescan"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackFencedUnmarked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "An earlier version of the fix (Fix = \"fenced_unmarked\"): Write metadata to files writes a rating that is not pending without marking it, so a rescan that read the file before the write takes the older rating"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackFencedSplitRestore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "An earlier version of the fix (Fix = \"fenced_split_restore\"): Restore from file saves the rating, the counters and file_rating in three steps, so a rating set while it reads the file is overwritten and its pending write ended"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeStall.cfg",
       "expect": {
         "status": "invariant",
         "name": "NoRevert"
       },
       "bug": {
-        "finding": 13,
-        "description": "A rescan after a lost rating write-back (kill, ExifTool error, write-back off) restores an older rating"
+        "finding": null,
+        "description": "Known residual: a holder that stalls past its lease inside the ExifTool write (host asleep, the database clock jumping, or, off Linux, an ExifTool process that outlives its killed worker) lands an older rating after a newer job recorded its write, and a rescan before the holder marks the photo unwritten takes it"
       }
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackClaimedLiveExpiry.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "An earlier version of the fix (Fix = \"claimed\"): the fixed 10-minute lease ends while its holder's ExifTool write still runs, a newer job writes and records, the older write lands and a rescan takes it"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackClaimedLiveness.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "WriteLands"
+      },
+      "mutation": "An earlier version of the fix (Fix = \"claimed\"): a job that finds the photo claimed drops itself, so the write of a holder killed with the claim never lands"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackClaimedRestore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesWhenSettled"
+      },
+      "mutation": "An earlier version of the fix (Fix = \"claimed\"): Restore from file during a write does not bump rating_edits, so the holder's record still matches and the file keeps the older rating"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCountersTwoWorkers.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "The first fix, counters without the row lock: on two workers an older job's write lands after a newer one and a rescan takes it"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCountersSkipped.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "The first fix: a skipped write (Nextcloud copy) records the rating as the file's, so a rescan takes the file's older rating"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackPendingTwoWorkers.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "The proposed write-pending mark on two workers: an older job's write lands after the mark was cleared"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackUnclaimedTwoWorkers.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "The rewrite loop without the per-photo claim: on two workers an older job's file write lands between a newer job's record and its own rewrite"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackNoMark.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "Nothing marks a pending write (up to 1.7.0): a rescan after a rating write-back restores an older rating"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackReadOnlyCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRevert"
+      },
+      "mutation": "The scan checks the pending mark only at its read: a rating set and written while it reads the file is reverted"
     },
     {
       "spec": "metadata/RatingWriteBack.tla",

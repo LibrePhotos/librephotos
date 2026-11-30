@@ -11,13 +11,26 @@ from __future__ import annotations
 
 import logging
 import os
+import uuid
 from collections.abc import Callable, Collection, Sequence
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from django.db import transaction
 from django.utils import timezone
 
 from api.metadata.orientation import compose_orientation
+from api.metadata.rating_claim import (
+    claim_rating_write,
+    count_rating_write_failure,
+    holds_rating_write,
+    mark_rating_pending,
+    mark_rating_unwritten,
+    rating_write_claim_ends,
+    rating_write_pending,
+    release_rating_write,
+    renew_rating_write,
+)
 from api.metadata.reader import (
     MetadataReadError,
     existing_sidecars,
@@ -118,7 +131,7 @@ def write_photo_metadata(
     modified_fields: list[str] | None = None,
     use_sidecar: bool = True,
     metadata_types: list[str] | None = None,
-) -> None:
+) -> bool:
     """Write metadata tags to the photo's file or sidecar.
 
     Raises ``MetadataWriteError`` when ExifTool did not write the tags.
@@ -154,11 +167,13 @@ def write_photo_metadata(
 
         tags_to_write.update(get_face_region_tags(photo, use_sidecar))
 
-    if tags_to_write and keeps_edits(photo):
-        assert photo.main_file is not None
-        indexed = _indexed_files(photo)
-        write_metadata(photo.main_file.path, tags_to_write, use_sidecar=use_sidecar)
-        indexed_mtimes.record_own_write(indexed)
+    if not tags_to_write or not keeps_edits(photo):
+        return False
+    assert photo.main_file is not None
+    indexed = _indexed_files(photo)
+    write_metadata(photo.main_file.path, tags_to_write, use_sidecar=use_sidecar)
+    indexed_mtimes.record_own_write(indexed)
+    return True
 
 
 def date_created_value(photo: Photo) -> str:
@@ -657,8 +672,88 @@ def _remember_file_keywords(photo: Photo) -> None:
     )
 
 
+RATING_WRITE_TRIES = 3
+RATING_WRITE_KEY_PREFIX = "rating:"
+WRITE_BACK_MODES = (User.SaveMetadata.SIDECAR_FILE, User.SaveMetadata.MEDIA_FILE)
+
+
+def rating_write_key(photo_id: uuid.UUID, until: datetime) -> str:
+    return f"{RATING_WRITE_KEY_PREFIX}{photo_id}:{until.isoformat()}"
+
+
+def rating_write_key_photo(key: str) -> str:
+    return key.removeprefix(RATING_WRITE_KEY_PREFIX).split(":", 1)[0]
+
+
+def write_pending_rating(photo: Photo, use_sidecar: bool) -> None:
+    if rating_write_pending(photo):
+        _write_rating(photo, use_sidecar)
+
+
 def _write_rating(photo: Photo, use_sidecar: bool) -> None:
-    write_photo_metadata(photo, modified_fields=["rating"], use_sidecar=use_sidecar)
+    claim = uuid.uuid4()
+    if not claim_rating_write(photo, claim, use_sidecar):
+        _write_rating_after_claim(photo)
+        return
+    try:
+        mark_rating_pending(photo)
+        _write_rating_until_stable(photo, use_sidecar, claim)
+    except Exception:
+        count_rating_write_failure(photo)
+        raise
+    finally:
+        release_rating_write(photo, claim)
+    if rating_write_pending(photo):
+        from api.jobs.queue import enqueue_task
+        from api.metadata.jobs import retry_rating_writes
+
+        enqueue_task(retry_rating_writes, [photo.id])
+
+
+def _write_rating_after_claim(photo: Photo) -> None:
+    from api.jobs.queue import enqueue_task_at
+    from api.metadata.jobs import retry_rating_writes
+
+    until = rating_write_claim_ends(photo) or timezone.now()
+    enqueue_task_at(
+        retry_rating_writes,
+        [photo.id],
+        at=until,
+        dedupe_key=rating_write_key(photo.id, until),
+    )
+
+
+def _write_rating_until_stable(
+    photo: Photo, use_sidecar: bool, claim: uuid.UUID
+) -> None:
+    for _ in range(RATING_WRITE_TRIES):
+        if not renew_rating_write(photo, claim, use_sidecar):
+            return
+        photo.refresh_from_db(fields=["rating", "rating_edits"])
+        written = write_photo_metadata(
+            photo, modified_fields=["rating"], use_sidecar=use_sidecar
+        )
+        if _record_rating_write(photo, written, claim):
+            return
+        if not holds_rating_write(photo, claim):
+            mark_rating_unwritten(photo)
+            return
+
+
+def _record_rating_write(photo: Photo, written: bool, claim: uuid.UUID) -> bool:
+    with transaction.atomic():
+        recorded = (
+            type(photo)
+            .objects.filter(
+                pk=photo.pk, rating_edits=photo.rating_edits, rating_writer=claim
+            )
+            .update(rating_edits_written=photo.rating_edits, rating_write_failures=0)
+        )
+        if recorded and written:
+            PhotoMetadata.objects.filter(photo=photo).update(
+                file_rating=photo.rating, updated_at=timezone.now()
+            )
+    return bool(recorded)
 
 
 def _write_capture_time(photo: Photo, use_sidecar: bool) -> None:

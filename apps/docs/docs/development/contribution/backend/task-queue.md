@@ -282,6 +282,11 @@ manage.py run_workers  (supervisor: one per host or container)
   `enqueue_followup(..., dedupe_key=...)` inserts the job row and the task in a savepoint; on the
   `IntegrityError` it rolls both back and returns the existing job. Generate Face Embeddings and Find
   Similar Faces queued by Scan Faces use `faces:embeddings:<user>` and `faces:cluster:<user>`.
+- **Later.** <Since version="1.8.0" /> `enqueue_task_at(func, *args, at=..., dedupe_key="")` writes the
+  task with `run_after = at`, so no worker claims it before then. With a `dedupe_key` it is dropped while
+  an open task has the same key, a running one included. The rating write-back queues a job that found
+  its photo claimed for the end of that claim this way, with `rating:<photo id>`
+  ([Rating write-back](rating-write-back.md)).
 - **Cancel** is `UPDATE api_queuedtask SET status='cancelled' WHERE job_id = %s AND status IN
   ('waiting','queued')`, plus the chain rule above for their successors and the group rule for their
   barrier. No payload is opened. A running task still checks its job row (`stop_if_cancelled`).

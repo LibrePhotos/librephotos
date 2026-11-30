@@ -121,7 +121,9 @@ test makes `--parallel` runs crash with "cannot pickle 'traceback'"; rerun that 
   one per instance, scans and moves refuse each other), `enqueue_followup` (queued by
   a job), `enqueue_chain`, `reserve_job` for a job a task runs inline, and `enqueue_task` for pieces
   of a running job, which count their item with `item=item_key(...)` so a redelivered task counts
-  once (`api/tests/jobs/test_redelivered_tasks.py`). A fan-out job lists its items once
+  once (`api/tests/jobs/test_redelivered_tasks.py`). `enqueue_task_at(func, *args, at=..., dedupe_key=...)`
+  queues a task that waits until `at`; with a key it is dropped while an open task has the same key
+  (`api/tests/jobs/test_job_queue.py`). A fan-out job lists its items once
   (`_begin_photo_scan`) and queues or walks exactly that list. A new job: a `JOB_*` type
   (with its `JOB_TYPES` entry and migration), a task taking `job_id` that starts with
   `LongRunningJob.claim` and returns when it gets `None` (cancelled while queued), started from a view

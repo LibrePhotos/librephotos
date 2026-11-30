@@ -67,7 +67,15 @@ from api.metadata.jobs import (
 )
 from api.metadata.photo_datetime import extract_date_time
 from api.metadata.photo_reader import read_file_values
-from api.metadata.photo_writer import write_photo_metadata_on_commit
+from api.metadata.photo_writer import write_photo_metadata_on_commit, write_target
+from api.metadata.rating_claim import (
+    claim_rating_write,
+    forget_unwritten_file_ratings,
+    rating_edits_of,
+    rating_written_unless_claimed,
+    release_rating_write,
+    save_restored_rating,
+)
 from api.metadata.reader import get_metadata, sidecar_files_for_photo
 from api.metadata.rights import (
     RIGHTS_FIELDS,
@@ -561,9 +569,23 @@ def set_rating(photos: QuerySet[Photo], value: int, user: User) -> int:
     if not before:
         return 0
     photo_ids = [photo_id for photo_id, _ in before]
-    count = Photo.objects.filter(id__in=photo_ids).update(
-        rating=value, last_modified=timezone.now()
+    next_edit = F("rating_edits") + 1
+    writes_back = write_target(user) is not None
+    written = (
+        {}
+        if writes_back
+        else {"rating_edits_written": rating_written_unless_claimed(next_edit)}
     )
+    with transaction.atomic():
+        if not writes_back:
+            forget_unwritten_file_ratings(photo_ids)
+        count = Photo.objects.filter(id__in=photo_ids).update(
+            rating=value,
+            rating_edits=next_edit,
+            rating_write_failures=0,
+            last_modified=timezone.now(),
+            **written,
+        )
     _record(
         user,
         RATING,
@@ -979,6 +1001,23 @@ def _as_keywords(value: object) -> list[str] | None:
 
 
 def revert_all(photo: Photo, user: User) -> PhotoMetadata:
+    claim = uuid.uuid4()
+    holds = claim_rating_write(photo, claim, use_sidecar=False)
+    try:
+        metadata, ended = _revert_all(
+            photo, user, claim if holds else None, rating_edits_of(photo)
+        )
+    finally:
+        if holds:
+            release_rating_write(photo, claim)
+    if not ended:
+        queue_rating_write(user, [photo.id])
+    return metadata
+
+
+def _revert_all(
+    photo: Photo, user: User, claim: uuid.UUID | None, rating_edits: int
+) -> tuple[PhotoMetadata, bool]:
     """Restore every user-editable field from the file ("restore from file").
 
     Re-reads the file (and its sidecar, which is where LibrePhotos writes in
@@ -1005,16 +1044,18 @@ def revert_all(photo: Photo, user: User) -> PhotoMetadata:
         if (previous := PhotoMetadata.objects.filter(photo=photo).first())
         else ()
     )
+    rating = photo.rating
     # Also stores the file's keywords (``merged_keywords_of``).
     metadata = PhotoMetadata.apply_file_values(photo, values, commit=False)
     assert metadata is not None
 
-    # The file's rating, also as the one last read (#2771), or 0 without one.
-    metadata.file_rating = file_rating_of(values)
-    photo.rating = metadata.file_rating or 0
+    photo.rating = rating
     photo.timestamp = None
     extract_date_time(photo, commit=False)
     photo.save()
+    ended = save_restored_rating(photo, file_rating_of(values), rating_edits, claim)
+    photo.refresh_from_db(fields=["rating"])
+    metadata.refresh_from_db(fields=["file_rating"])
 
     file_text = text_fields_of(values)
     for field in TEXT_FIELDS:
@@ -1036,7 +1077,7 @@ def revert_all(photo: Photo, user: User) -> PhotoMetadata:
     caption_instance.apply_user_caption(description or "")
 
     Photo.objects.filter(id=photo.id).update(last_modified=timezone.now())
-    return metadata
+    return metadata, ended
 
 
 def _takeout_position(photo: Photo) -> tuple[float, float] | None:
