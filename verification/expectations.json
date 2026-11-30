@@ -2122,6 +2122,109 @@
         "name": "ExternalNotHidden"
       },
       "mutation": "The read-back up to this PR stores the file's whole keyword list: a keyword another app added, which a skipped rescan did not import yet, counts as known and never becomes a tag"
+    },
+    {
+      "spec": "organize/TagCount.tla",
+      "config": "organize/TagCountPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/TagCount.tla",
+      "config": "organize/TagCountSqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/TagCount.tla",
+      "config": "organize/TagCountFixedPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/TagCount.tla",
+      "config": "organize/TagCountPgUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountMatches"
+      },
+      "mutation": "Counting without locking the tag (the code up to a1779aa48): on PostgreSQL two adds each count without the other and the count ends one too low"
+    },
+    {
+      "spec": "organize/TagCount.tla",
+      "config": "organize/TagCountFixedPgBrokenLockAfterCount.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountMatches"
+      },
+      "mutation": "The lock taken after the count read"
+    },
+    {
+      "spec": "organize/TagMerge.tla",
+      "config": "organize/TagMerge.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/TagMerge.tla",
+      "config": "organize/TagMergeCrossing.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/TagMerge.tla",
+      "config": "organize/TagMergeFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/TagMerge.tla",
+      "config": "organize/TagMergeUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoTagLost"
+      },
+      "mutation": "Merge as three autocommitted steps (the code up to a1779aa48): an add to the source during the merge and two crossing merges lose tags"
+    },
+    {
+      "spec": "organize/TagMerge.tla",
+      "config": "organize/TagMergeFixedBrokenReadOutside.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoTagLost"
+      },
+      "mutation": "The source's photos read before the lock"
+    },
+    {
+      "spec": "organize/TagMerge.tla",
+      "config": "organize/TagMergeRename.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/TagMerge.tla",
+      "config": "organize/TagMergeDestroy.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/TagMerge.tla",
+      "config": "organize/TagMergeRenameStaleCount.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountMatches"
+      },
+      "mutation": "Rename as the serializer's full save without a lock (the code up to this PR): an add during the rename has its count overwritten by the photo_count loaded before"
+    },
+    {
+      "spec": "organize/TagMerge.tla",
+      "config": "organize/TagMergeRenameRecreates.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DeletedStaysGone"
+      },
+      "mutation": "Rename as the serializer's full save without a lock (the code up to this PR): a rename of a tag a merge deleted meanwhile falls back to an INSERT and brings the tag back"
+    },
+    {
+      "spec": "organize/TagMerge.tla",
+      "config": "organize/TagMergeDestroyUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DeleteWritesEveryPhoto"
+      },
+      "mutation": "Delete without a lock (the code up to this PR): a photo added between reading the tag's photos and the delete loses the tag without a keyword write-back"
     }
   ]
 }
