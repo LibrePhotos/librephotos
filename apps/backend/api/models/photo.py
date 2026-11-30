@@ -196,6 +196,14 @@ def trash_photos(photos: QuerySet[Photo]) -> int:
     )
 
 
+def _reselect_hidden_primaries(stacks: list[uuid.UUID], hidden_primary: Q) -> None:
+    locked = PhotoStack.objects.select_for_update().filter(pk__in=stacks)
+    locked_pks = list(locked.order_by("pk").values_list("pk", flat=True))
+    hidden = PhotoStack.objects.filter(pk__in=locked_pks).filter(hidden_primary)
+    for stack in hidden.order_by("pk"):
+        stack.auto_select_primary()
+
+
 def restore_photos(photos: QuerySet[Photo]) -> int:
     """Take ``photos`` out of the trash and clear ``trashed_at``.
 
@@ -218,11 +226,8 @@ def restore_photos(photos: QuerySet[Photo]) -> int:
         restored = restoring.update(
             in_trashcan=False, trashed_at=None, last_modified=timezone.now()
         )
-        locked = PhotoStack.objects.select_for_update().filter(pk__in=stacks)
-        locked_pks = list(locked.order_by("pk").values_list("pk", flat=True))
-        hidden = PhotoStack.objects.filter(pk__in=locked_pks).filter(hidden_primary)
-        for stack in hidden.order_by("pk"):
-            stack.auto_select_primary()
+        if stacks:
+            _reselect_hidden_primaries(stacks, hidden_primary)
     return restored
 
 
