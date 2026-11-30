@@ -44,7 +44,9 @@ Link previews: a link to a release post in Discord, Reddit, Mastodon or a chat a
 each card from the post's front matter: the version, the first three `highlights` titles (or the parts of
 the title after the version) and the dark copy of the post's first screenshot (else `timeline`). It renders
 only missing cards; pass a version (`node scripts/social-cards.mjs 1.7.0`) after changing a post, or
-`--all` after changing the design in `scripts/lib/social-cards.mjs`. Set `CHROME_PATH` if the browser is
+`--all` after changing the design in `scripts/lib/social-cards.mjs`. Every page also says the card is a 1200x630 JPEG
+(`og:image:width`, `og:image:height`, `og:image:type` in `docusaurus.config.js`), so a post that sets its own
+`image:` in front matter should use that size too. Set `CHROME_PATH` if the browser is
 not found. `check-release-posts.mjs` fails when a post has no card.
 
 ### Marking features that are not released yet
