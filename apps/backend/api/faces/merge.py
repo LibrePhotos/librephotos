@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from django.db import transaction
 
-from api.faces.labels import relabel_faces
+from api.faces.labels import PersonGoneError, relabel_faces
 from api.models.cluster import Cluster
 from api.models.face import Face
 from api.models.person import Person
@@ -37,14 +37,24 @@ def merge_people(user: User, source: Person, target: Person) -> MergeResult:
     if source.pk == target.pk:
         raise ValueError("A person cannot be merged into themselves")
     with transaction.atomic():
+        if (
+            len(Person.objects.filter(pk__in=[source.pk, target.pk]).lock_for_update())
+            < 2
+        ):
+            raise PersonGoneError
         result = relabel_faces(
             user,
             Face.objects.owned_by(user).filter(person=source),
             target,
             queue_write=True,
         )
-        # The suggestions too, or the merged faces would still be proposed as
-        # someone who no longer exists (the delete would only clear them).
+        Person.objects.filter(pk=source.pk).lock_for_delete()
+        late = relabel_faces(
+            user,
+            Face.objects.owned_by(user).filter(person=source),
+            target,
+            queue_write=True,
+        )
         owned_faces = Face.objects.owned_by(user)
         owned_faces.filter(cluster_person=source).update(cluster_person=target)
         owned_faces.filter(classification_person=source).update(
@@ -58,9 +68,9 @@ def merge_people(user: User, source: Person, target: Person) -> MergeResult:
         # The sync tombstone is written by the pre_delete receiver.
         source.delete()
     return MergeResult(
-        moved=len(result.faces),
-        photo_count=len(result.photos),
-        write_queued=result.write_queued,
+        moved=len(result.faces) + len(late.faces),
+        photo_count=len({photo.pk for photo in [*result.photos, *late.photos]}),
+        write_queued=result.write_queued or late.write_queued,
     )
 
 

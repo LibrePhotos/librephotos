@@ -1,6 +1,6 @@
 ---
-title: "People: one per name"
-description: "Why a person's name is unique per owner and kind, and how 0265 merged the duplicates"
+title: "People: names and locks"
+description: "Why a person's name is unique per owner and kind, how 0265 merged the duplicates, and the lock order of people and faces"
 sidebar_position: 14
 ---
 
@@ -25,3 +25,27 @@ Two callers that miss the lookup at once both insert; the second insert fails on
 The others' shares and share decisions go with them, as in **Merge into**: moving them would show the users they were shared with the kept person's photos, places and people, which its owner never shared with them. A share set only on one of the others has to be made again on the kept person.
 
 Its face count is recomputed, and each merged person gets a tombstone (`DeletionLog`) for the sync clients. The tests are in `apps/backend/api/tests/migrations/test_migration_0265_unique_person_name.py` and `apps/backend/api/tests/faces/test_person_unique_name.py`.
+
+## Lock order
+
+<Since version="1.8.0" /> A merge, a face label, a training page, a clustering and a person delete all write people and faces at once. On PostgreSQL (READ COMMITTED) they take their row locks in one order, so none of them waits on another in a circle. The model is `verification/faces/PersonLocks.tla`.
+
+1. **Photo rows.** None of these transactions lock a photo. A photo removal (journal, then Photo, then stacks, groups and File), a scan (Photo, then File) and a duplicate resolve (Photo rows in pk order) touch people only through Django's collector, which clears a person's cover (a Person row) before it deletes the faces: Photo, then Person, then Face.
+2. **The user's clustering lock** (`lock_clustering`, the user's `UploadFollowupState` row), before any Person row. `record_face_label` runs once the labelling commits (`transaction.on_commit`), so no transaction holding people or faces waits for that row.
+3. **Person rows, in pk order.** A transaction that writes a reference to a person (a label, a prediction, a restored label, a "not this person"), or recounts one, takes `Person.objects.filter(...).lock_for_update()` (`FOR NO KEY UPDATE`) first. A delete takes `lock_for_delete()` (`FOR UPDATE`) through `delete_people` before Django's collector sets the faces to `NULL`.
+4. **Face rows, in pk order** (`select_for_update(no_key=True)`).
+5. **After the commit:** the face counts (each recount takes its own person lock: `_calculate_face_count`, `refresh_person_face_counts`), the search captions, and the face tags written to the files through the per-photo file claim (queued on commit for a merge). Tag locks and `PhotoCaption.set_captions` are not part of these transactions.
+
+`FOR NO KEY UPDATE` does not conflict with the `FOR KEY SHARE` that an insert or an FK check takes on the person it references, so a scan saving a new face of a person never waits on a label. `FOR UPDATE` does, which is why a delete takes it first and holds nothing else while it waits.
+
+On SQLite `select_for_update` does nothing, and each of these transactions runs under `BEGIN IMMEDIATE`, one after the other.
+
+### What each writer does
+
+- **Label** (`relabel_faces`, `apps/backend/api/faces/labels.py`). One transaction locks the new person, then the faces, so the person a face had is the one it loses. Sending faces to unknown locks the faces' people instead and records "not this person" only for the people it locked. When the new person was merged away or deleted meanwhile, `relabel_faces` raises `PersonGoneError`, and the label view names a new person of that name. The counts and covers are refreshed after the commit.
+- **Merge** (`merge_people`, `apps/backend/api/faces/merge.py`). It locks the source and the target first and moves the faces it locked; a face labelled meanwhile keeps its new label. Before the delete, it takes the source `FOR UPDATE`, which waits for every statement still referencing it. Then it moves the faces that got the source in the meantime, such as a scan's new face, to the target. A merge of a person deleted meanwhile is a `404`.
+- **Training** (`store_predictions`, `apps/backend/api/faces/classify.py`). Each page locks the people it predicts and leaves out the ones that are gone, then locks the page's faces and writes. A person deleted while training runs leaves those predictions empty instead of failing the job.
+- **Clustering** (`create_all_clusters`). Under the clustering lock, a rebuild that planned before a newer one committed (the recorded watermark is above its own, and a face between the two exists) changes nothing. `record_clustering` keeps the greater watermark, so neither the watermark nor the clusters go back to an older plan. Cluster people are deleted through `delete_people`.
+- **Person delete** (`DELETE /api/persons/<id>/`): `delete_people`.
+
+The tests are `apps/backend/api/tests/faces/test_person_races.py` (forced interleavings, on SQLite) and `apps/backend/api/tests/faces/test_person_locks_postgres.py` (two connections; each checks with `pg_blocking_pids` that the second writer waits for the first).

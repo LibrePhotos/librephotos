@@ -24,7 +24,8 @@ from __future__ import annotations
 import math
 from datetime import datetime, timedelta
 
-from django.db.models import Max
+from django.db.models import F, Max, Value
+from django.db.models.functions import Greatest
 from django.utils import timezone
 
 from api.models import Face, LongRunningJob, UploadFollowupState, User
@@ -86,11 +87,27 @@ def lock_clustering(user: User) -> None:
     )
 
 
+def newer_clustering_recorded(user: User, watermark: int) -> bool:
+    recorded: int = (
+        UploadFollowupState.objects.owned_by(user)
+        .values_list("face_watermark", flat=True)
+        .first()
+        or 0
+    )
+    return (
+        recorded > watermark
+        and Face.objects.owned_by(user)
+        .filter(pk__gt=watermark, pk__lte=recorded)
+        .exists()
+    )
+
+
 def record_clustering(user: User, watermark: int) -> None:
     """A clustering of ``user``'s faces up to id ``watermark`` just ran."""
     _state_of(user)
     UploadFollowupState.objects.owned_by(user).update(
-        face_watermark=watermark, last_clustered_at=timezone.now()
+        face_watermark=Greatest(F("face_watermark"), Value(watermark)),
+        last_clustered_at=timezone.now(),
     )
 
 

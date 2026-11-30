@@ -16,7 +16,9 @@
 \* DB = "sqlite": BEGIN IMMEDIATE (settings/_sqlite.py transaction_mode):
 \*                the merge holds the one write lock from begin to commit;
 \*                readers see the last committed snapshot and never block.
-\* Fix = TRUE models the proposed fix (see the .cfg files).
+\* Fix = TRUE is the code since 1.8.0 (the lock order of
+\* apps/docs/docs/development/contribution/backend/people.md: Person rows in
+\* pk order, then Face rows in pk order); Fix = FALSE is the code before it.
 EXTENDS Naturals, FiniteSets, Sequences
 
 CONSTANTS DB, Fix
@@ -84,11 +86,13 @@ MUnchangedL == UNCHANGED <<X, P, lOld, lTodo, lRead, pcL>>
 
 \* transaction.atomic() entered; SQLite BEGIN IMMEDIATE waits for no writer
 \* (autocommit writes are single steps, so the lock is free here).
-\* Fix: Person.objects.select_for_update().get(pk=source) first.
+\* Fix: Person.objects.filter(pk__in=[source, target]).lock_for_update()
+\* first (FOR NO KEY UPDATE in pk order), held to the commit.
 MBegin ==
   /\ pcM = "idle"
   /\ pcM' = "load"
-  /\ UNCHANGED <<person, count, alive, mPerson, mCount, mDel, mUpdLock,
+  /\ mUpdLock' = IF Fix THEN {"S", "T"} ELSE {}
+  /\ UNCHANGED <<person, count, alive, mPerson, mCount, mDel,
                  mFaceLock, mLoaded, mRead, mCommitted>>
   /\ MUnchangedL
 
@@ -102,14 +106,15 @@ MLoad ==
   /\ MUnchangedL
 
 \* Face.objects.bulk_update(loaded, ["person", ...]): by pk, unconditional.
-\* Fix: Face.objects.filter(pk__in=loaded, person=source).update(...)
-\* (pg re-checks the WHERE on the latest committed row).
+\* Fix: relabel_faces locks the faces of the source (select_for_update in pk
+\* order, so pg re-checks person = source on the latest committed row) and
+\* updates the ones it locked.
 MUpdate ==
   /\ pcM = "update"
   /\ LET moved == IF Fix THEN {f \in mLoaded : MView[f] = "S"} ELSE mLoaded
      IN /\ mPerson' = [f \in Faces |-> IF f \in moved THEN "T" ELSE mPerson[f]]
         /\ mFaceLock' = mFaceLock \cup moved
-  /\ pcM' = IF Fix THEN "delete" ELSE "countS"
+  /\ pcM' = "countS"
   /\ UNCHANGED <<person, count, alive, mCount, mDel, mUpdLock, mLoaded,
                  mRead, mCommitted>>
   /\ MUnchangedL
@@ -137,8 +142,9 @@ MSaveT  == pcM = "saveT"  /\ MSave("T", "delete")
 
 \* source.delete(): Django's collector runs the SET_NULL UPDATE on the faces
 \* it sees with person = S, then deletes the row (FOR UPDATE lock).
-\* Fix: those faces are moved to T instead (a second filter(person=source)
-\* update just before the delete, under the source lock).
+\* Fix: the source lock becomes FOR UPDATE (lock_for_delete), which waits
+\* for every statement still referencing it, and a second relabel_faces moves
+\* the faces that got the source meanwhile to T before the delete.
 MDelete ==
   /\ pcM = "delete"
   /\ LET v == MView
@@ -146,7 +152,7 @@ MDelete ==
      IN /\ mPerson' = [f \in Faces |-> IF v[f] = "S" THEN tgt ELSE mPerson[f]]
         /\ mFaceLock' = mFaceLock \cup {f \in Faces : v[f] = "S"}
   /\ mDel' = TRUE
-  /\ pcM' = "commit"
+  /\ pcM' = IF Fix THEN "recountT" ELSE "commit"
   /\ UNCHANGED <<person, count, alive, mCount, mUpdLock, mLoaded, mRead,
                  mCommitted>>
   /\ MUnchangedL
@@ -165,24 +171,24 @@ MCommit ==
   /\ alive' = alive \ {"S"}
   /\ MReleaseAll
   /\ mCommitted' = TRUE
-  /\ pcM' = IF Fix THEN "recountT" ELSE "done"
+  /\ pcM' = "done"
   /\ UNCHANGED <<mLoaded, mRead>>
   /\ MUnchangedL
 
-\* Fix: the count is one statement after the commit:
-\* UPDATE person SET face_count = (SELECT COUNT(*) ...) WHERE id = T.
+\* Fix: the second relabel_faces recounts T inside the transaction, under the
+\* T lock held since MBegin: _calculate_face_count counts and saves.
 MRecountT ==
   /\ pcM = "recountT"
-  /\ count' = [count EXCEPT !["T"] = Cnt(person, "T")]
-  /\ pcM' = "done"
-  /\ UNCHANGED <<person, alive, mPerson, mCount, mDel, mUpdLock, mFaceLock,
+  /\ mCount' = [mCount EXCEPT !["T"] = Cnt(MView, "T")]
+  /\ pcM' = "commit"
+  /\ UNCHANGED <<person, count, alive, mPerson, mDel, mUpdLock, mFaceLock,
                  mLoaded, mRead, mCommitted>>
   /\ MUnchangedL
 
 \* The web process is killed (or the request errors) inside the transaction:
 \* the connection drops and everything rolls back.
 MCrash ==
-  /\ MActive /\ pcM # "recountT"
+  /\ MActive
   /\ MReleaseAll
   /\ pcM' = "crashed"
   /\ UNCHANGED <<person, count, alive, mLoaded, mRead, mCommitted>>
@@ -203,8 +209,10 @@ LLoad ==
   /\ UNCHANGED <<person, count, alive, X, P, lTodo, lRead>>
   /\ LUnchangedM
 
-\* Fix: the load and the update are one step (select_for_update of the faces
-\* in a transaction), so the previous person is the one overwritten.
+\* Fix: one transaction locks P (lock_for_update; a person gone meanwhile is
+\* a PersonGoneError, after which the view names a new person), then X
+\* (select_for_update), then updates it, so the previous person is the one
+\* overwritten and P waits for a merge holding it.
 \* Face.objects.bulk_update([X], ["person", ...]): blocks on the merge's row
 \* lock of X (pg) or on the merge's write lock (sqlite); the FK check on P
 \* blocks on the merge's delete lock and fails once P is deleted.
@@ -213,6 +221,7 @@ LUpdate ==
   /\ WriteFree
   /\ DB = "pg" => X \notin mFaceLock
   /\ DB = "pg" => ~(mDel /\ P = "S")
+  /\ (Fix /\ DB = "pg") => P \notin mUpdLock
   /\ LET prev == IF Fix THEN person[X] ELSE lOld
      IN IF P \in alive
           THEN /\ person' = [person EXCEPT ![X] = P]
@@ -253,7 +262,9 @@ LSave ==
   /\ UNCHANGED <<person, alive, X, P, lOld, lRead>>
   /\ LUnchangedM
 
-\* Fix: one recount statement per person.
+\* Fix: _refresh_people after the commit: per person, lock_for_update, then
+\* count and save in one transaction, so it waits for a merge holding the
+\* person and counts what it committed.
 LRecount ==
   /\ pcL = "recount"
   /\ WriteFree

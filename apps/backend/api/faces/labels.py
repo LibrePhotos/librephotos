@@ -22,8 +22,9 @@ Labelling the face as one of them, or undoing the rejection, takes them off.
 
 import logging
 import uuid
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import TypedDict
 
 from django.db import transaction
@@ -41,6 +42,10 @@ from api.models.photo_search import PhotoSearch
 from api.models.user import User
 
 logger = logging.getLogger(__name__)
+
+
+class PersonGoneError(Exception):
+    pass
 
 
 class FaceLabels(TypedDict):
@@ -118,18 +123,25 @@ def relabel_faces(
     moves every face of a person): one ExifTool write per photo is the slow
     part, and a few thousand of them would run into the gateway timeout.
     """
-    loaded = list(_with_photo_rows(faces.owned_by(user)))
-    previous = [labels_of(face) for face in loaded]
-    rejected = _update_rejections(user, previous, person)
+    owned = faces.owned_by(user)
+    with transaction.atomic():
+        locked = _lock_people(
+            {person.pk} if person is not None else _people_of_faces(owned)
+        )
+        if person is not None and person.pk not in locked:
+            raise PersonGoneError
+        loaded = _locked_faces(owned)
+        previous = [labels_of(face) for face in loaded]
+        rejected = _update_rejections(user, previous, person, locked)
 
-    affected_person_ids = {face.person_id for face in loaded if face.person_id}
-    for face in loaded:
-        face.person = person
-        face.cluster_person = None
-        face.classification_person = None
-    Face.objects.bulk_update(
-        loaded, ["person", "cluster_person", "classification_person"]
-    )
+        affected_person_ids = {face.person_id for face in loaded if face.person_id}
+        for face in loaded:
+            face.person = person
+            face.cluster_person = None
+            face.classification_person = None
+        Face.objects.bulk_update(
+            loaded, ["person", "cluster_person", "classification_person"]
+        )
     if person is not None:
         affected_person_ids.add(person.id)
     person_id = person.pk if person is not None else None
@@ -139,15 +151,37 @@ def relabel_faces(
     return replace(result, rejected=rejected)
 
 
+def _lock_people(person_ids: Collection[int]) -> set[int]:
+    return Person.objects.filter(pk__in=person_ids).lock_for_update()
+
+
+def _locked_faces(faces: FaceQuerySet) -> list[Face]:
+    return list(
+        _with_photo_rows(faces)
+        .order_by("pk")
+        .select_for_update(no_key=True, of=("self",))
+    )
+
+
+def _people_of_faces(faces: FaceQuerySet) -> set[int]:
+    return {
+        person_id
+        for column in ("person", "cluster_person", "classification_person")
+        for person_id in faces.filter(**{f"{column}__isnull": False}).values_list(
+            f"{column}_id", flat=True
+        )
+    }
+
+
 def _update_rejections(
-    user: User, previous: list[FaceLabels], person: Person | None
+    user: User, previous: list[FaceLabels], person: Person | None, locked: set[int]
 ) -> list[Person]:
     """Remember a "not this person", or forget one the user took back (#2747).
 
     Returns the named people now rejected for the faces.
     """
     if person is None:
-        return record_rejections(user, previous)
+        return record_rejections(user, previous, among=locked)
     forget_rejections({item["id"]: {person.pk} for item in previous})
     return []
 
@@ -165,14 +199,16 @@ def _people_of(labels: FaceLabels) -> set[int]:
     }
 
 
-def record_rejections(user: User, labels: list[FaceLabels]) -> list[Person]:
+def record_rejections(
+    user: User, labels: list[FaceLabels], *, among: Collection[int]
+) -> list[Person]:
     """Remember that each face is none of the people in its ``labels`` (#2747).
 
     Only the user's own people are recorded, and never "Unknown - Other",
     where a rejected face goes. Returns the named people among them, by name,
     for the "won't be suggested again" message.
     """
-    wanted = {item["id"]: _people_of(item) for item in labels}
+    wanted = {item["id"]: _people_of(item) & set(among) for item in labels}
     people = (
         Person.objects.owned_by(user)
         .exclude(kind=Person.KIND_UNKNOWN)
@@ -260,25 +296,28 @@ def restore_labels(user: User, labels: list[FaceLabels]) -> RelabelResult:
     face on someone else's person.
     """
     wanted = {item["id"]: item for item in labels}
-    people = _owned_people(user, wanted.values())
-    loaded = list(_with_photo_rows(Face.objects.owned_by(user).filter(pk__in=wanted)))
-    # The people given back are no longer rejected (#2747).
-    forget_rejections(
-        {
-            face.pk: {pk for pk in _people_of(wanted[face.pk]) if pk in people}
-            for face in loaded
-        }
-    )
+    with transaction.atomic():
+        locked = _lock_people(
+            {pk for item in wanted.values() for pk in _people_of(item)}
+        )
+        people = Person.objects.owned_by(user).in_bulk(locked)
+        loaded = _locked_faces(Face.objects.owned_by(user).filter(pk__in=wanted))
+        forget_rejections(
+            {
+                face.pk: {pk for pk in _people_of(wanted[face.pk]) if pk in people}
+                for face in loaded
+            }
+        )
 
-    affected_person_ids = {face.person_id for face in loaded if face.person_id}
-    for face in loaded:
-        item = wanted[face.pk]
-        face.person = _person(people, item["person"])
-        face.cluster_person = _person(people, item["cluster_person"])
-        face.classification_person = _person(people, item["classification_person"])
-    Face.objects.bulk_update(
-        loaded, ["person", "cluster_person", "classification_person"]
-    )
+        affected_person_ids = {face.person_id for face in loaded if face.person_id}
+        for face in loaded:
+            item = wanted[face.pk]
+            face.person = _person(people, item["person"])
+            face.cluster_person = _person(people, item["cluster_person"])
+            face.classification_person = _person(people, item["classification_person"])
+        Face.objects.bulk_update(
+            loaded, ["person", "cluster_person", "classification_person"]
+        )
     affected_person_ids |= {face.person_id for face in loaded if face.person_id}
     _refresh_people(affected_person_ids, {face.pk: face.person_id for face in loaded})
     return _finish(user, loaded)
@@ -300,7 +339,7 @@ def _finish(
     user is working through.
     """
     if faces:
-        record_face_label(user)
+        transaction.on_commit(partial(record_face_label, user))
     photos = _photos_of(faces)
     recreate_search_captions(photos)
     if queue_write:
@@ -314,12 +353,6 @@ def _finish(
     return RelabelResult(
         faces, photos, write_face_tags_of(user, photos), previous=previous or []
     )
-
-
-def _owned_people(user: User, labels: Iterable[FaceLabels]) -> dict[int, Person]:
-    """The user's people that ``labels`` name, by id."""
-    ids = {person_id for item in labels for person_id in _people_of(item)}
-    return Person.objects.owned_by(user).in_bulk(ids)
 
 
 def _person(people: dict[int, Person], person_id: int | None) -> Person | None:
@@ -338,16 +371,20 @@ def _refresh_people(
     that cover is cleared first and a new default picked. A legacy person
     without an owner cannot be counted and is left as it is.
     """
-    for affected in Person.objects.filter(
-        id__in=person_ids, cluster_owner__isnull=False
-    ):
-        cover_id = affected.cover_face_id
-        if cover_id in new_person_of and new_person_of[cover_id] != affected.pk:
-            affected.cover_face = None
-            affected.cover_photo = None
-            affected.save(update_fields=["cover_face", "cover_photo", "last_modified"])
-        affected._calculate_face_count()
-        affected._set_default_cover_photo()
+    with transaction.atomic():
+        locked = _lock_people(set(person_ids))
+        for affected in Person.objects.filter(
+            id__in=locked, cluster_owner__isnull=False
+        ).order_by("pk"):
+            cover_id = affected.cover_face_id
+            if cover_id in new_person_of and new_person_of[cover_id] != affected.pk:
+                affected.cover_face = None
+                affected.cover_photo = None
+                affected.save(
+                    update_fields=["cover_face", "cover_photo", "last_modified"]
+                )
+            affected._calculate_face_count()
+            affected._set_default_cover_photo()
 
 
 def _photos_of(faces: list[Face]) -> list[Photo]:

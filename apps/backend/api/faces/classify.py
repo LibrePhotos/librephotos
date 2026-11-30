@@ -23,6 +23,7 @@ from api.faces.cluster_manager import ClusterManager
 from api.faces.clustering_gate import (
     latest_face_id,
     lock_clustering,
+    newer_clustering_recorded,
     record_clustering,
 )
 from api.jobs.queue import enqueue_followup
@@ -35,6 +36,7 @@ from api.models.cluster import (
     unit_length,
 )
 from api.models.long_running_job import JobCancelledError
+from api.models.person import delete_people
 from api.models.user import User
 from api.runtime.features import feature_enabled
 
@@ -387,6 +389,9 @@ def create_all_clusters(user: User, lrj: LongRunningJob | None = None) -> int:
         lrj.stop_if_cancelled()
     with transaction.atomic():
         lock_clustering(user)
+        if newer_clustering_recorded(user, watermark):
+            logger.info("A newer clustering of user %s ran meanwhile", user.id)
+            return plan.target_count
         delete_clustered_people(user)
         delete_clusters(user)
         write_clusters(user, plan, lrj)
@@ -412,9 +417,11 @@ def delete_clusters(user: User) -> None:
 def delete_clustered_people(user: User) -> None:
     """Delete the user's cluster people ("Unknown NNN" and "Unknown - Other")"""
     logger.info("Deleting the clustered people of user %s", user.id)
-    Person.objects.owned_by(user).filter(
-        kind__in=(Person.KIND_CLUSTER, Person.KIND_UNKNOWN)
-    ).delete()
+    delete_people(
+        Person.objects.owned_by(user).filter(
+            kind__in=(Person.KIND_CLUSTER, Person.KIND_UNKNOWN)
+        )
+    )
 
 
 # Function to filter data based on a desired shape
@@ -671,10 +678,35 @@ def classify_face_page(
             lrj.update_progress(current=idx + 1, target=target_count)
             commit_time = datetime.datetime.now() + datetime.timedelta(seconds=5)
         if len(face_stack) > FACE_WRITE_BATCH:
-            Face.objects.bulk_update(face_stack, FACE_PREDICTION_COLUMNS)
+            store_predictions(face_stack)
             face_stack = []
 
-    Face.objects.bulk_update(face_stack, FACE_PREDICTION_COLUMNS)
+    store_predictions(face_stack)
+
+
+def store_predictions(faces: list[Face]) -> None:
+    referenced = {
+        person_id
+        for face in faces
+        for person_id in (face.cluster_person_id, face.classification_person_id)
+        if person_id is not None
+    }
+    with transaction.atomic():
+        alive = Person.objects.filter(pk__in=referenced).lock_for_update()
+        for face in faces:
+            if face.cluster_person_id not in alive | {None}:
+                face.cluster_person = None
+                face.cluster_probability = 0.0
+            if face.classification_person_id not in alive | {None}:
+                face.classification_person = None
+                face.classification_probability = 0.0
+        list(
+            Face.objects.filter(pk__in=[face.pk for face in faces])
+            .order_by("pk")
+            .select_for_update(no_key=True)
+            .values_list("pk", flat=True)
+        )
+        Face.objects.bulk_update(faces, FACE_PREDICTION_COLUMNS)
 
 
 def fit_person_classifier(data_known: _FaceData) -> MLPClassifier | None:
