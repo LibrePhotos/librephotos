@@ -49,7 +49,34 @@ Common scenarios that cause missing photos:
 - the scan directory is empty while you have photos in it, or
 - the missing-file check finds that more than the **Missing photos limit** (an admin setting in [Site settings](./settings/index.md#site-settings), 50% by default) of your photos, and more than 100 photos, would lose all their files. The job's error says how many, for example "4,812 of 5,003 photos would be marked missing. Nothing was changed. Is the library mounted?".
 
-Mount the library again and run the scan once more. If you really deleted most of your photos on purpose, ask an administrator to set the **Missing photos limit** to 100% (which turns the check off), scan, and set it back afterwards.
+Mount the library again and run the scan once more. If you really deleted most of your photos on purpose, ask an administrator to raise the **Missing photos limit** to the share the error names, or to 100% (which turns the check off), scan, and set it back afterwards. <Since version="1.8.0" /> The error says which value is enough, for example "... set the missing photos limit in Site settings to 97% or more and scan again"; for an empty scan directory only 100% does it.
+
+### When a share in your library drops
+
+<Since version="1.8.0" />
+
+Your library may hold several disks or network shares, for example a folder of your own and a NAS share mounted below it (`/data/local` and `/data/nas`). When one of them drops, the files on it look deleted, though they are still on the share. LibrePhotos tells the two apart by the mounts: each missing-file check remembers which disks and shares are mounted in your library, and what each one is (its device and file system type, such as `nfs4` or `cifs`). A share it remembers is left alone when it:
+
+- is not mounted now,
+- is mounted, but is something else: with Docker, a share that was not mounted on the host when the container started shows up as the host's own folder (often with a placeholder such as `.mountpoint` or `@eaDir`, or a few stray files, in it), on another device and file system; or the share's server exports another folder,
+- cannot be read, or reads empty while your photos are in it.
+
+A file that cannot be read because of an error other than "no such file" (for example a network share that timed out) is never marked missing either.
+
+Nothing on such a share is marked missing, the rest of the library is checked as usual, and the job ends with a warning for each such folder, for example "/data/nas looks unmounted; nothing was marked missing there", "/data/nas is mounted from 8:1 ext4 /dev/sda1 now, not from 0:52 nfs4 nas:/photos; nothing was marked missing there" or "/data/nas: files that could not be read were not marked missing". You see it on the job's page (**Account menu > My jobs**), and an admin in the **Worker logs** table of the **Admin area**. The check also notices a share that drops while it runs: it asks about the mounts again after it has looked at the files.
+
+**Remove missing photos** makes the same check before each batch and keeps the photos on such a share, with a warning "... looks unmounted; nothing was removed there". It also keeps a photo whose main file, or an exact copy of it, is back on disk. [Telling LibrePhotos about deleted files](./auto-scan.md#tell-librephotos-about-deleted-files) answers with a 409 instead.
+
+LibrePhotos learns your disks and shares on the first missing-file check after updating to 1.8.0. **Make sure every share is mounted for the first scan after the update.** A share that is down then, behind a folder that does not look empty, is taken as it is, and only the **Missing photos limit** guards it. When a share comes back as another device (an NFS share mounted again, a USB disk plugged into another port), LibrePhotos learns it again when a scan finds more than half of the photos it already knew there on it (a share mounted inside it counts for itself). Files that appeared there since, or a few files that happen to be in an empty mount-point folder, do not count. A share that had no photos of yours yet takes its new identity at once.
+
+What you can do:
+
+- Mount the share again and run the scan once more. The photos are found where they were, and nothing was lost. With Docker, restart the container after mounting the share on the host, so it sees the share and not the empty folder.
+- If the warning says the share is mounted from somewhere else and it is your share mounted again, run a normal scan with it mounted: it is recognised once more than half of your photos there are found. If most of those photos were deleted while the share was down, it cannot be recognised that way and stays held until an administrator runs one scan with the **Missing photos limit** at 100%.
+- If the warning says the share is mounted from somewhere else and that is really another disk now (you moved your photos to another disk at the same place), ask an administrator to set the **Missing photos limit** to 100%, run a scan, and set the limit back. That scan accepts the new disk.
+- If you took the share away for good and want its photos gone, ask an administrator to set the **Missing photos limit** to 100%, run a scan, and set the limit back. That scan forgets the share, so its photos are marked missing, and **Remove missing photos** removes them afterwards.
+
+Deleting photos on purpose works as before: files deleted from a folder that is still there, even every file of a folder or of the whole library while other files (such as a `notes.txt`) are left, are marked missing, up to the **Missing photos limit**. Up to 1.7.0 the scan directory was only checked when the job started, so a share that dropped during the check, or a share mounted below the scan directory, got its photos marked missing, and **Remove missing photos** then deleted them.
 
 ## How to Identify Missing Photos
 

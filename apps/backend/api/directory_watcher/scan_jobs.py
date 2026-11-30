@@ -28,6 +28,7 @@ from api.directory_watcher.missing_guard import (
     too_many_missing,
     unavailable_folders,
 )
+from api.directory_watcher.mount_watch import MountWatch
 from api.directory_watcher.processing_jobs import (
     THUMBNAIL_NOT_READY,
     add_geolocation,
@@ -44,6 +45,7 @@ from api.directory_watcher.utils import (
     SkippedDirectory,
     finish_job_if_complete,
     is_job_cancelled,
+    record_held_back,
     record_skipped_directories,
     update_job_result,
     update_scan_counter,
@@ -62,7 +64,12 @@ from api.photos.files import (
     stand_in_for_gone_main_files,
 )
 from api.photos.media_files import is_metadata
-from api.photos.paths import excluded_folders, is_valid_path, library_folder_paths
+from api.photos.paths import (
+    excluded_folders,
+    is_valid_path,
+    library_folder_paths,
+    library_roots,
+)
 from api.runtime.features import feature_enabled
 from api.search.embedding_jobs import batch_calculate_clip_embedding
 from api.search.semantic import semantic_shares_tagger
@@ -904,28 +911,55 @@ def scan_photos(
 
 
 class _MissingTally:
-    """What the missing-file check found so far."""
-
-    def __init__(self, unavailable: list[str]) -> None:
-        #: Library folders that look unmounted: their files are not checked.
+    def __init__(self, unavailable: list[str], watch: MountWatch) -> None:
         self.unavailable = unavailable
-        #: Photo id -> the ids of its files that are gone.
-        self.missing: dict[UUID, list[str]] = {}
-        self.photos_with_files = 0
-        self.would_lose_all = 0
+        self.watch = watch
+        self.missing: dict[UUID, dict[str, str]] = {}
+        self.file_counts: dict[UUID, int] = {}
+
+    @property
+    def photos_with_files(self) -> int:
+        return len(self.file_counts)
+
+    @property
+    def would_lose_all(self) -> int:
+        return sum(
+            len(gone) == self.file_counts[pk] for pk, gone in self.missing.items()
+        )
 
     def _checked(self, file: File) -> bool:
         return not any(is_valid_path(file.path, root) for root in self.unavailable)
 
     def check(self, photo: Photo) -> None:
-        file_count = len(photo.files.all())
-        if not file_count:
+        files = list(photo.files.all())
+        if not files:
             return
-        self.photos_with_files += 1
-        gone = [file for file in missing_files(photo) if self._checked(file)]
-        if gone:
-            self.missing[photo.pk] = [file.pk for file in gone]
-            self.would_lose_all += len(gone) == file_count
+        self.file_counts[photo.pk] = len(files)
+        unreadable: list[File] = []
+        gone = missing_files(photo, unreadable=unreadable)
+        for file in files:
+            if file in unreadable:
+                self.watch.saw_unreadable(file.path)
+            elif file not in gone:
+                self.watch.saw_on_disk(file.path, photo.added_on)
+        checked = {file.pk: file.path for file in gone if self._checked(file)}
+        if checked:
+            self.missing[photo.pk] = checked
+
+    def leave_out_unmounted(self) -> None:
+        self.watch.check(
+            path for gone in self.missing.values() for path in gone.values()
+        )
+        for pk in list(self.missing):
+            kept = {
+                file_pk: path
+                for file_pk, path in self.missing[pk].items()
+                if self.watch.holder(path) is None
+            }
+            if kept:
+                self.missing[pk] = kept
+            else:
+                del self.missing[pk]
 
 
 def scan_missing_photos(user: User, job_id: UUID) -> None:
@@ -971,7 +1005,9 @@ def scan_missing_photos(user: User, job_id: UUID) -> None:
         paginator = Paginator(existing_photos, 5000)
         # A step per page checked, and one for detaching what is missing.
         lrj.update_progress(current=0, target=paginator.num_pages + 1)
-        tally = _MissingTally(unavailable_folders(user))
+        unavailable = unavailable_folders(user)
+        watch = MountWatch(user, library_roots(user))
+        tally = _MissingTally(unavailable, watch)
         for page in range(1, paginator.num_pages + 1):
             if is_job_cancelled(job_id):
                 logger.info("Scan missing photos job cancelled")
@@ -980,6 +1016,8 @@ def scan_missing_photos(user: User, job_id: UUID) -> None:
                 tally.check(existing_photo)
             update_scan_counter(job_id)
 
+        tally.leave_out_unmounted()
+        watch.remember()
         problem = too_many_missing(tally.would_lose_all, tally.photos_with_files)
         if problem is not None:
             logger.warning(
@@ -991,7 +1029,17 @@ def scan_missing_photos(user: User, job_id: UUID) -> None:
             lrj.fail(error=problem)
             return
 
-        _detach_missing(tally.missing, job_id)
+        _detach_missing(tally.missing, watch, job_id)
+        record_held_back(
+            job_id,
+            [
+                *(
+                    f"{folder} looks unmounted; nothing was marked missing there"
+                    for folder in unavailable
+                ),
+                *watch.notices("marked missing"),
+            ],
+        )
         stand_in_for_gone_main_files(Photo.objects.owned_by(user))
         update_scan_counter(job_id)
         logger.info("Finished checking paths for missing photos")
@@ -1000,14 +1048,27 @@ def scan_missing_photos(user: User, job_id: UUID) -> None:
         lrj.fail(error=e)
 
 
-def _detach_missing(missing: dict[UUID, list[str]], job_id: UUID) -> None:
-    """Detach the files found missing, a batch of photos at a time."""
+def _detach_missing(
+    missing: dict[UUID, dict[str, str]], watch: MountWatch, job_id: UUID
+) -> None:
     photo_ids = list(missing)
     for start in range(0, len(photo_ids), 1000):
         if is_job_cancelled(job_id):
             logger.info("Scan missing photos job cancelled")
             return
         batch = photo_ids[start : start + 1000]
-        for photo in Photo.objects.filter(pk__in=batch):
-            files = list(File.objects.filter(pk__in=missing[photo.pk]))
-            detach_missing_files(photo, files)
+        photos = Photo.objects.filter(pk__in=batch).prefetch_related("files")
+        unreadable: list[File] = []
+        gone = {
+            photo: missing_files(
+                photo, among=set(missing[photo.pk].values()), unreadable=unreadable
+            )
+            for photo in photos
+        }
+        for file in unreadable:
+            watch.saw_unreadable(file.path)
+        watch.check(file.path for files in gone.values() for file in files)
+        for photo, files in gone.items():
+            kept = [file for file in files if watch.holder(file.path) is None]
+            if kept:
+                detach_missing_files(photo, kept)

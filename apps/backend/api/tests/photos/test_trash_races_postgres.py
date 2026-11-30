@@ -162,6 +162,7 @@ class TrashRacesPostgresTest(TransactionTestCase):
         file = photo.main_file
         photo.files.remove(file)
         File.objects.filter(pk=file.pk).update(missing=True)
+        os.remove(file.path)
         job = create_test_job(self.user, LongRunningJob.JOB_DELETE_MISSING_PHOTOS)
         pause = Pause()
 

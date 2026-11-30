@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import enum
+import errno
 import logging
 import os
 import uuid
@@ -45,7 +46,27 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def missing_files(photo: Photo, among: Container[str] | None = None) -> list[File]:
+GONE_ERRNOS = frozenset({errno.ENOENT, errno.ENOTDIR})
+UNREACHABLE_SHARE_WINERRORS = frozenset({53, 67})
+
+
+def on_disk(path: str) -> bool | None:
+    try:
+        os.stat(path)
+    except OSError as error:
+        if getattr(error, "winerror", None) in UNREACHABLE_SHARE_WINERRORS:
+            return None
+        return False if error.errno in GONE_ERRNOS else None
+    except ValueError:
+        return False
+    return True
+
+
+def missing_files(
+    photo: Photo,
+    among: Container[str] | None = None,
+    unreadable: list[File] | None = None,
+) -> list[File]:
     """The photo's files that are gone from disk.
 
     A file whose own path is gone but which has an exact copy on disk (a
@@ -53,23 +74,31 @@ def missing_files(photo: Photo, among: Container[str] | None = None) -> list[Fil
     as the next scan would, so the photo is not flagged missing meanwhile.
     ``among``: only look at the files at these paths (#2728).
     """
-    return [
-        file
-        for file in photo.files.all()
-        if (among is None or file.path in among) and not _on_disk(file)
-    ]
+    gone: list[File] = []
+    for file in photo.files.all():
+        if among is not None and file.path not in among:
+            continue
+        state = _on_disk(file)
+        if state is False:
+            gone.append(file)
+        elif state is None and unreadable is not None:
+            unreadable.append(file)
+    return gone
 
 
-def _on_disk(file: File) -> bool:
-    """Whether ``file`` is on disk, at its own path or at a copy that takes it over."""
-    if file.path and os.path.exists(file.path):
-        return True
+def _on_disk(file: File) -> bool | None:
+    state = on_disk(file.path) if file.path else False
+    if state is not False:
+        return state
+    unknown = False
     for copy in file.copies.values_list("path", flat=True):
-        if os.path.exists(copy):
+        copy_state = on_disk(copy)
+        if copy_state:
             logger.info("a copy takes over the missing file %s", file.hash)
             file.take_over_copy(copy)
             return True
-    return False
+        unknown = unknown or copy_state is None
+    return None if unknown else False
 
 
 def detach_missing_files(photo: Photo, missing: list[File] | None = None) -> None:

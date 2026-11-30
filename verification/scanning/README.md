@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a1a9acf35 (GroupRace: this fix).
+Last confirmed against the code at a03479725 (GroupRace: #3198; ScanMissing: this fix).
 
 ## GroupRace
 
@@ -72,24 +72,55 @@ Constants: `PhotoFirst` (the scan takes the photo row first), `Recheck` (it look
 
 ## ScanMissing
 
-Promise (`apps/backend/api/directory_watcher/missing_guard.py`, #2195): a library whose storage is unavailable (NAS unmounted, the mount point left as an empty folder) never gets its photos flagged missing. Stated per photo: a file that is really on the share is never detached by `scan_missing_photos`. The share can drop and come back at any moment.
+Promise (`apps/backend/api/directory_watcher/mount_watch.py`, `missing_guard.py`, `apps/backend/api/photos/files.py`, #2195): a share that drops is never taken for deleted files. Stated per photo: a file is detached, or a photo deleted, only on the word of a disk check made by that same pass that found the file gone while it really was gone, not because its share was down; the delete removes only photos still flagged missing when it locks them, and keeps a photo whose file was back before it started. And files deleted on purpose are still flagged and removed (`DeliberateDeleteFlagged`: with the share up and no drop or restore, the job ends, and the photos deleted on purpose are removed unless `too_many_missing` refuses).
+
+One library root holds the photos in `Nas`, a share mounted below the root, and the rest, on the root's own disk. The share is `real` (mounted and answering), `remount` (the same share on a new device number: an NFS remount, a USB disk on another port), `stale` (in the mount table, every stat fails: a soft NFS mount that timed out), `placeholder` (in the mount table, but with another identity: a Docker bind mount of the host's mount-point folder, made while the host share was down, with a placeholder file in it) or `none` (not in the mount table). The mount-point folder under the share may hold stray files the tally sees while the share is down: `Strays` (a file at the path of a known photo) and `Fresh` (photos a scan imported from that folder after the share was last confirmed). `Nested` photos sit on a second share mounted inside the first, which stays mounted on its own device. Four passes run one after the other, each the same three steps: `Stat` (ask the disk, one photo per step), `Check` (read the mount table and compare it with the mounts remembered) and `Write` (change the database, one photo per step, under the row lock).
 
 | Action | Backend |
 |---|---|
-| `Guard` | `apps/backend/api/directory_watcher/scan_jobs.py` `scan_missing_photos` -> `missing_guard.library_root_problem`, asked once |
-| `Tally` | `scan_jobs._MissingTally.check` per photo -> `apps/backend/api/photos/files.py` `missing_files` -> `_on_disk` (`os.path.exists`) |
-| `Decide` | `missing_guard.too_many_missing` |
-| `Detach` | `scan_jobs._detach_missing` -> `files.detach_missing_files`, one photo per step, without looking at the disk again |
-| `Flap` | the share drops or comes back |
+| `Stat` | `apps/backend/api/photos/files.py` `on_disk` (`os.stat`; ENOENT/ENOTDIR is gone, any other error unknown): tally `scan_jobs._MissingTally.check` -> `missing_files(photo, unreadable=...)`, and `MountWatch.saw_on_disk`; detach `scan_jobs._detach_missing`; watch `removed_paths._removed_candidates`, `_gone_files`; delete `apps/backend/api/albums/auto_albums.py` `_gone_from_disk` -> `_back_on_disk` |
+| `Check` | `mount_watch.MountWatch.check`: `read_mount_table` (`/proc/self/mountinfo`: mount point, `major:minor`, fs type, source; elsewhere `os.path.ismount` and `st_dev` of the roots, their direct folders and the remembered mount points). A mount point remembered (`LibraryMount`) or mounted when the job started is held back when it is not mounted now, when its identity changed (`same_share`: same fs type and device, and no other source) and the tally did not find more than half of the files known below it (photos added before the mount was last confirmed, `LibraryMount.seen_at`; files below a nested mount left out) on the mount's current device, with none known accepted at once, or when it fails `library_root_problem`; a folder whose `st_dev` changed since its files were seen is held back too |
+| `Decide` | `_MissingTally.leave_out_unmounted` (`MountWatch.holder`), `MountWatch.remember`, then `missing_guard.too_many_missing` |
+| `Write` | detach: `files.detach_missing_files`; watch: `removed_paths.detach_removed` (a 409 when a file is held back or cannot be read), in the view's transaction; delete: `auto_albums._lock_still_missing` (rows locked in pk order, `missing()` again), then the delete |
+| `Drop`, `Return` | the share turns `none`, `placeholder` or `stale`, or comes back |
+| `Restore` | the user puts a file back |
+| `Relink` | another scan finds the file of a flagged photo and relinks it |
 
-Constants: `N` (photos), `Floor`, `FracNum`/`FracDen` (the `too_many_missing` threshold), `MaxFlaps`; `Recheck` is the proposed fix (before each detach, ask `library_root_problem` and `os.path.exists` again; fail the job when unmounted).
+Constants: `N` (photos), `Nas`, `Deliberate` (photos whose files were deleted on purpose), `Floor`, `FracNum`/`FracDen` (the `too_many_missing` threshold), `MaxFlaps`, `MaxRestores`, `DropsTo` (what a drop turns the share into), `InitMount` (the share when the job starts), `Remembered` (the `LibraryMount` identity when the job starts; `"none"` is the first scan after the update), `Fresh`, `Strays`; switches `Guard` (`"identity"`: `MountWatch`; `"path"`: the second version of this fix, mount point paths only; `"sentinel"`: the first version, one known file per root, a root without one fails the job; `"none"`), `Learn` (when a changed identity is accepted: `"known"`, the code, none known, or more than half of the known files found on the new device; `"any"`, the third version, any file found below the mount point; `"source"`, the same source, or the known-files rule), `SameSourcePlaceholder` (the placeholder shows the share's source: a NAS exporting its empty folder), `CountNested` (the known files include the nested share's, the fourth version), `HalfIsEnough` (exactly half is enough, the fourth version), `ErrnoAware` (a failing stat is unknown, never gone), `CheckAfterStat` (the mount check after the file checks of a batch), `LockRecheck` (the delete asks the database again under the lock) and `DeleteStats` (the delete asks the disk itself).
 
-| Config | N | Floor | FracNum/FracDen | MaxFlaps | Recheck | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|---|---|
-| ScanMissing | 4 | 0 | 1/2 | 3 | FALSE | current code | NoFalseMissing | #8 |
-| ScanMissingFixed | 4 | 0 | 1/2 | 3 | TRUE | fixed model | ok | |
+Model assumption: a share that leaves the mount table, or turns into the placeholder, stays so until the next mount check after a file check that found a file gone below it (`Return` waits for it). The file checks of one batch and the mount check after them are a few system calls apart; a share that drops and comes back in between is not seen, and nothing in user space can see it. A failing stat (`stale`) needs no such assumption: its file is unknown, never gone. The disk checks run before the delete's transaction; `LockRecheck` is what keeps that safe.
 
-- #8: the root is checked once, so a share that drops mid-tally gets real files flagged missing; "Remove missing" then hard-deletes the rows.
+Accepted gap: the first scan after the update with a share already down behind a placeholder has nothing remembered, so the placeholder is learned as the share; only `too_many_missing` (floor and limit) guards it. ScanMissingFirstScanBigShare shows the limit refusing a share that is more than the limit of the library; ScanMissingFirstScanSmallShare shows a small share flagged. The user guide asks to have every share mounted for the first scan after updating.
+
+| Config | Kind | Expected |
+|---|---|---|
+| ScanMissing | current code: `Deliberate` {1, 4}, the share drops to any state | ok |
+| ScanMissingWholeFolder | current code, the root's own folder deleted on purpose (`Deliberate` {1, 2}) | ok |
+| ScanMissingTooMany | current code, above the limit (`Deliberate` {1, 2, 3}, `Floor` 0) | ok |
+| ScanMissingRemount | current code, the share remounted on a new device when the job starts; it must be learned again (`RemountLearned`) | ok |
+| ScanMissingPlaceholder | current code, a bind mount over the placeholder when the job starts, holding a stray at a known photo's path and a fresh import | ok |
+| ScanMissingPlaceholderSameSource | current code, the same with the share's source on the placeholder | ok |
+| ScanMissingPlaceholderHalfStrays | current code, a placeholder holding strays of exactly half of the known files | ok |
+| ScanMissingNestedRemount | current code, the outer share remounted on a new device with a bigger share mounted inside it; it must be learned again | ok |
+| ScanMissingNoKnownFiles | current code, a mount point with no known photo below it takes its new identity | ok |
+| ScanMissingFirstScanBigShare | current code, first scan (`Remembered` none), the share down and more than the limit | ok |
+| ScanMissingFirstScanSmallShare | accepted gap (first scan, a small share down) | NoFalseMissing |
+| ScanMissingBefore | mutation (the code before the fix, #8: no guard, `os.path.exists`, the delete trusts the flag) | NoFalseMissing |
+| ScanMissingOneSentinel | mutation (one known file per root) | NoFalseMissing |
+| ScanMissingOneSentinelWholeFolder | mutation (one known file per root, no share, everything deleted on purpose) | DeliberateDeleteFlagged |
+| ScanMissingPathOnlyMemory | mutation (mount point paths only; drops to the placeholder) | NoFalseMissing |
+| ScanMissingLearnFromAnyFile | mutation (`Learn` any, on the placeholder config) | NoFalseMissing |
+| ScanMissingLearnFromSource | mutation (`Learn` source, on the placeholder config with the share's source) | NoFalseMissing |
+| ScanMissingHalfIsEnough | mutation (`HalfIsEnough`, on ScanMissingPlaceholderHalfStrays) | NoFalseMissing |
+| ScanMissingNestedCounted | mutation (`CountNested`, on ScanMissingNestedRemount) | RemountLearned |
+| ScanMissingExistsHidesErrors | mutation (`os.path.exists` hides the errno; drops to stale) | NoFalseMissing |
+| ScanMissingCheckBeforeStat | mutation (mount check before the file checks) | NoFalseMissing |
+| ScanMissingNoLockRecheck | mutation (disk checks before the lock, no database check under it) | NoDeleteOfLinked |
+| ScanMissingDeleteUnchecked | mutation (the delete trusts the flag) | NoDeleteOfRestored |
+
+`N` is 5, `Nas` {3, 4, 5}, `Floor` 5, `FracNum`/`FracDen` 1/2, `MaxFlaps` 4, `MaxRestores` 2, `DropsTo` {none, placeholder, stale}, `InitMount` and `Remembered` real, `Guard` identity, `Learn` known and every switch TRUE unless the row says otherwise. The placeholder configs (ScanMissingPlaceholder, ScanMissingPlaceholderSameSource and both Learn mutations) have `N` 6, `Nas` {3, 4, 5, 6}, `Strays` {3}, `Fresh` {6}, `MaxFlaps` 3 and `MaxRestores` 1; ScanMissingPlaceholderHalfStrays and ScanMissingHalfIsEnough `Nas` {3, 4, 5}, `Strays` {3}, `Fresh` {5}; ScanMissingNestedRemount and ScanMissingNestedCounted `N` 6, `Nas` {2, 3, 4, 5, 6}, `Nested` {4, 5, 6}, `MaxFlaps` 2; ScanMissingNoKnownFiles `Nas` and `Fresh` {5}; the FirstScan configs and ScanMissingOneSentinelWholeFolder have `MaxFlaps` 0. Every config checks `TypeOK`, `NoFalseMissing`, `NoDeleteOfLinked`, `NoDeleteOfRestored`, `DeliberateDeleteFlagged` and `RemountLearned`.
+
+- #8 (fixed): the root was checked once, so a share that dropped mid-tally got real files flagged missing, and **Remove missing photos** then deleted the rows.
 
 ## SidecarLease
 

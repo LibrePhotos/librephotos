@@ -187,6 +187,7 @@ class DeleteMissingRecheckTest(TestCase):
         gone = create_test_photo(owner=user)
         gone.files.remove(gone.main_file)
         File.objects.filter(pk=gone.main_file.pk).update(missing=True)
+        os.remove(gone.main_file.path)
         job = create_test_job(user, LongRunningJob.JOB_DELETE_MISSING_PHOTOS)
         real_progress = LongRunningJob.update_progress
         relinked: list[bool] = []
