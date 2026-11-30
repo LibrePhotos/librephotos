@@ -57,6 +57,10 @@ class JobCancelledError(Exception):
         self.job_id = job_id
 
 
+class JobSupersededError(Exception):
+    pass
+
+
 class LongRunningJobQuerySet(OwnedQuerySet["LongRunningJob"]):
     """The user who started the job owns it."""
 

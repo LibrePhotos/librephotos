@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from datetime import datetime
 from math import ceil
 from typing import TYPE_CHECKING, Any, TypedDict
@@ -128,7 +128,9 @@ class _BuildPage(TypedDict):
     image_embeddings: list[list[float]]
 
 
-def build_image_similarity_index(user: User) -> int:
+def build_image_similarity_index(
+    user: User, heartbeat: Callable[[], object] | None = None
+) -> int:
     """Rebuild the user's similarity index from their CLIP embeddings.
 
     Only OpenCLIP's embeddings go in (api.search.semantic): while a library
@@ -147,7 +149,7 @@ def build_image_similarity_index(user: User) -> int:
     logger.info("building similarity index for user %s", user.id)
     start = datetime.now()
     try:
-        index_size = _send_rebuild_again_if_lost(user)
+        index_size = _send_rebuild_again_if_lost(user, heartbeat)
     except SimilarityRebuildSupersededError as superseded:
         logger.info("%s; the newer rebuild carries on", superseded)
         return 0
@@ -158,15 +160,17 @@ def build_image_similarity_index(user: User) -> int:
     return index_size
 
 
-def _send_rebuild_again_if_lost(user: User) -> int:
+def _send_rebuild_again_if_lost(
+    user: User, heartbeat: Callable[[], object] | None
+) -> int:
     try:
-        return _send_rebuild(user)
+        return _send_rebuild(user, heartbeat)
     except SimilarityRebuildLostError as lost:
         logger.warning("%s; starting the rebuild again", lost)
-    return _send_rebuild(user)
+    return _send_rebuild(user, heartbeat)
 
 
-def _send_rebuild(user: User) -> int:
+def _send_rebuild(user: User, heartbeat: Callable[[], object] | None) -> int:
     photos = _indexed_photos(user)
     # An empty queryset still has one (empty) page, so a user without
     # embeddings gets an empty index rather than keeping a stale one.
@@ -187,6 +191,8 @@ def _send_rebuild(user: User) -> int:
             f"page {number} of {last_page} of the similarity index of user {user.id}"
         )
         body = _post_build_page(where, post_data)
+        if heartbeat is not None:
+            heartbeat()
         index_size = body.get("index_size", 0)
         token = body.get("rebuild_token")
         if token is None and not final:

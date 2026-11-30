@@ -378,21 +378,27 @@ def finish_job_if_complete(job_id: UUID | str) -> bool:
     ``sealed``) is left running: its target is still growing. Returns whether
     this call finished the job.
     """
-    finished = LongRunningJob.objects.filter(
-        job_id=job_id,
-        finished=False,
-        cancelled=False,
-        sealed=True,
-        progress_current__gte=F("progress_target"),
-    ).update(finished=True, finished_at=timezone.now())
+    with transaction.atomic():
+        finished = LongRunningJob.objects.filter(
+            job_id=job_id,
+            finished=False,
+            cancelled=False,
+            sealed=True,
+            progress_current__gte=F("progress_target"),
+        ).update(finished=True, finished_at=timezone.now())
+        if finished:
+            _on_job_finished(job_id, _FINISH_HOOKS_IN_TRANSACTION)
     if not finished:
         return False
     refresh_planner_stats()
-    _on_job_finished(job_id)
+    _on_job_finished(job_id, _FINISH_HOOKS)
     return True
 
 
-def _on_job_finished(job_id: UUID | str) -> None:
+def _on_job_finished(
+    job_id: UUID | str,
+    hooks: dict[int, Callable[[UUID | str, int | None], None]],
+) -> None:
     """Start whatever had to wait for this job's work to be done."""
     job = (
         LongRunningJob.objects.filter(job_id=job_id)
@@ -401,7 +407,7 @@ def _on_job_finished(job_id: UUID | str) -> None:
     )
     if job is None:
         return
-    hook = _FINISH_HOOKS.get(job["job_type"])
+    hook = hooks.get(job["job_type"])
     if hook is not None:
         hook(job_id, job["started_by_id"])
 
@@ -422,10 +428,7 @@ def _request_upload_followups(job_id: UUID | str, user_id: int | None) -> None:
     # Imported here because api.jobs.upload_import imports this module.
     from api.jobs.upload_import import on_import_finished
 
-    try:
-        on_import_finished(job_id, user_id)
-    except Exception:
-        logger.exception("job %s: could not request the upload follow-ups", job_id)
+    on_import_finished(job_id, user_id)
 
 
 def _queue_embeddings_after_tags(job_id: UUID | str, user_id: int | None) -> None:
@@ -462,6 +465,9 @@ def _queue_embeddings_after_tags(job_id: UUID | str, user_id: int | None) -> Non
 _FINISH_HOOKS: dict[int, Callable[[UUID | str, int | None], None]] = {
     LongRunningJob.JOB_GENERATE_TAGS: _queue_embeddings_after_tags,
     LongRunningJob.JOB_SCAN_PHOTOS: _queue_scan_followups,
+}
+
+_FINISH_HOOKS_IN_TRANSACTION: dict[int, Callable[[UUID | str, int | None], None]] = {
     LongRunningJob.JOB_IMPORT_UPLOADS: _request_upload_followups,
 }
 
@@ -476,7 +482,7 @@ def item_key(*parts: object) -> str:
     return hashlib.blake2b(named.encode(), digest_size=16).hexdigest()
 
 
-def _first_count(job_id: UUID | str, item: str | None) -> bool:
+def first_count(job_id: UUID | str, item: str | None) -> bool:
     """Record ``item`` as counted for the job; ``False`` when it was already.
 
     In the caller's transaction, so the record and the count it guards land
@@ -516,7 +522,7 @@ def update_scan_counter(
             again: an item is counted once
     """
     with transaction.atomic():
-        if not _first_count(job_id, item):
+        if not first_count(job_id, item):
             return
         if failed or error:
 
@@ -570,7 +576,7 @@ def update_batch_counter(
         return fields
 
     with transaction.atomic():
-        if not _first_count(job_id, item):
+        if not first_count(job_id, item):
             return
         if update_job_result(job_id, add_batch, unfinished_only=True) is None:
             return

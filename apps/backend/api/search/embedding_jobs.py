@@ -7,7 +7,11 @@ from typing import NamedTuple
 from django.db.models import Q, QuerySet
 
 from api.jobs.queue import enqueue_followup
-from api.models.long_running_job import JobCancelledError, LongRunningJob
+from api.models.long_running_job import (
+    JobCancelledError,
+    JobSupersededError,
+    LongRunningJob,
+)
 from api.models.photo import Photo
 from api.models.user import User
 from api.search.semantic import (
@@ -149,9 +153,11 @@ class _EmbedOptions(NamedTuple):
     heartbeat: Callable[[], object] | None = None
 
 
-def _rebuild_index_while_converting(user: User) -> None:
+def _rebuild_index_while_converting(
+    user: User, heartbeat: Callable[[], object] | None
+) -> None:
     try:
-        build_image_similarity_index(user)
+        build_image_similarity_index(user, heartbeat=heartbeat)
     except SimilarityIndexError as e:
         # The run goes on; the index is rebuilt again at its end.
         logger.error("Error rebuilding the similarity index mid-run: %s", e)
@@ -192,11 +198,10 @@ def batch_calculate_clip_embedding(
     # now (the converted photos, none at first) and as the run goes, so search
     # answers from OpenCLIP throughout.
     converting = missing.filter(clip_embeddings__isnull=False).exists()
-    if converting:
-        logger.info("re-embedding photos of user %s with %s", user.id, OPENCLIP)
-        _rebuild_index_while_converting(user)
-
     try:
+        if converting:
+            logger.info("re-embedding photos of user %s with %s", user.id, OPENCLIP)
+            _rebuild_index_while_converting(user, heartbeat)
         _embed_batches(
             user, lrj, missing, _EmbedOptions(converting, with_tags, heartbeat)
         )
@@ -206,11 +211,17 @@ def batch_calculate_clip_embedding(
         # from the photos converted so far, so it takes those in now.
         logger.info("Search embeddings job %s was cancelled", lrj.job_id)
         if converting:
-            _rebuild_index_while_converting(user)
+            _rebuild_index_while_converting(user, heartbeat)
         return
+    except JobSupersededError:
+        lrj.cancel()
+        raise
+    except Exception as error:
+        lrj.fail(error)
+        raise
 
     try:
-        build_image_similarity_index(user)
+        build_image_similarity_index(user, heartbeat=heartbeat)
     except Exception as e:
         # The embeddings are stored; only the index is stale. Say so rather
         # than report a job that left similar-photo search behind as done.
@@ -267,7 +278,7 @@ def _embed_batches(
             options.heartbeat()
         since_rebuild += len(objs)
         if options.converting and since_rebuild >= rebuild_after and done_count < count:
-            _rebuild_index_while_converting(user)
+            _rebuild_index_while_converting(user, options.heartbeat)
             since_rebuild = 0
             rebuild_after = max(INDEX_REBUILD_EVERY, done_count)
 
