@@ -2,6 +2,7 @@ import uuid
 from collections.abc import Callable, Iterable
 from typing import Any
 
+from django.db import transaction
 from django.db.models import Prefetch, Q, QuerySet
 from drf_spectacular.utils import extend_schema
 from rest_framework import filters, mixins, viewsets
@@ -207,28 +208,49 @@ class TagViewSet(
         return linked
 
     @staticmethod
+    def _lock_tags(user: User, pks: list[int]) -> None:
+        locked = set(
+            Tag.objects.owned_by(user)
+            .select_for_update()
+            .filter(pk__in=pks)
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+        if locked != set(pks):
+            raise NotFound()
+
+    @staticmethod
     def _photo_ids(tag: Tag) -> list[uuid.UUID]:
         return list(tag.photos.values_list("pk", flat=True))
 
     def perform_update(self, serializer: BaseSerializer[Tag]) -> None:
-        """Rename the tag; its photos' files follow when they are written to."""
         tag = serializer.instance
         assert tag is not None
-        old_name = tag.name
-        renamed = serializer.save()
-        if renamed.name != old_name:
-            edits.tags_changed(
-                request_user(self.request),
-                self._photo_ids(renamed),
-                [old_name, renamed.name],
+        user = request_user(self.request)
+        changes = dict(serializer.validated_data)
+        with transaction.atomic():
+            self._lock_tags(user, [tag.pk])
+            old_name = (
+                Tag.objects.filter(pk=tag.pk).values_list("name", flat=True).get()
             )
+            for field, value in changes.items():
+                setattr(tag, field, value)
+            if changes:
+                tag.save(update_fields=list(changes))
+            tag.refresh_from_db(fields=["photo_count"])
+            photo_ids = self._photo_ids(tag) if tag.name != old_name else []
+        if photo_ids:
+            edits.tags_changed(user, photo_ids, [old_name, tag.name])
 
     def perform_destroy(self, instance: Tag) -> None:
-        """Delete the tag; it leaves its photos' files when they are written to."""
-        photo_ids = self._photo_ids(instance)
-        name = instance.name
-        instance.delete()
-        edits.tags_changed(request_user(self.request), photo_ids, [name])
+        user = request_user(self.request)
+        with transaction.atomic():
+            self._lock_tags(user, [instance.pk])
+            instance.refresh_from_db(fields=["name"])
+            photo_ids = self._photo_ids(instance)
+            name = instance.name
+            instance.delete()
+        edits.tags_changed(user, photo_ids, [name])
 
     @extend_schema(
         parameters=[TagListQuery],
@@ -262,7 +284,10 @@ class TagViewSet(
         if photos is None:
             raise ValidationError("No photos provided")
 
-        linked = self._link_photos(tag.photos.add, photos)
+        with transaction.atomic():
+            self._lock_tags(request_user(request), [tag.pk])
+            tag.refresh_from_db(fields=["name"])
+            linked = self._link_photos(tag.photos.add, photos)
         edits.tags_changed(request_user(request), linked, [tag.name])
         return Response(TagSerializer(tag).data)
 
@@ -281,7 +306,10 @@ class TagViewSet(
         if photos is None:
             raise ValidationError("No photos provided")
 
-        unlinked = self._link_photos(tag.photos.remove, photos)
+        with transaction.atomic():
+            self._lock_tags(request_user(request), [tag.pk])
+            tag.refresh_from_db(fields=["name"])
+            unlinked = self._link_photos(tag.photos.remove, photos)
         edits.tags_changed(request_user(request), unlinked, [tag.name])
         return Response(TagSerializer(tag).data)
 
@@ -305,8 +333,11 @@ class TagViewSet(
         if source.pk == tag.pk:
             raise ValidationError("A tag cannot be merged into itself")
 
-        photo_ids = self._photo_ids(source)
-        tag.photos.add(*source.photos.all())
-        source.delete()
+        with transaction.atomic():
+            self._lock_tags(request_user(request), [tag.pk, source.pk])
+            tag.refresh_from_db(fields=["name"])
+            source.refresh_from_db(fields=["name"])
+            photo_ids = self._link_photos(tag.photos.add, source.photos.all())
+            source.delete()
         edits.tags_changed(request_user(request), photo_ids, [source.name, tag.name])
         return Response(TagSerializer(tag).data)

@@ -1,6 +1,6 @@
 ---
-title: "Events, places and album comments under concurrent edits"
-description: "How Event jobs, place membership and album comment threads keep concurrent edits"
+title: "Events, places, album comments and tags under concurrent edits"
+description: "How Event jobs, place membership, album comment threads, tag edits and tag counts keep concurrent edits"
 sidebar_position: 6
 ---
 
@@ -27,4 +27,14 @@ A narrowed save of an Event deleted meanwhile fails instead of inserting the row
 
 A thread belongs to a photo in an album, and goes when the photo leaves it. `members.take_out` (behind `remove_photos`, `take_out_contributions` and the edit serializer's `removedPhotos`) locks the album row (`lock_album`) and removes the photos and their comments and likes in one transaction. `add_comment` and `set_liked` lock the same row in their transaction and check again that the album shows the photo (`_hold_thread`), answering 404 otherwise. So a comment either lands before the photo leaves, and is deleted with it, or is refused. The same lock serializes two likes of one user, so a double tap gives one like instead of a unique-constraint error (`api/tests/albums/test_album_like_postgres.py`, two connections, in the PostgreSQL CI step).
 
-The models are `verification/organize/AutoAlbumCover.tla`, `PlaceMembership.tla` and `CommentThread.tla`.
+## Tag merge, add, remove, rename and delete
+
+`TagViewSet._lock_tags` (`api/views/tags.py`) locks the tags of the request (`select_for_update`, in primary key order) inside `transaction.atomic()` and answers 404 when one of them is gone. Every action then reads the tags' names again, so the keyword write-back (`edits.tags_changed`) gets the names the tags have under the lock, not the ones `get_object()` loaded before a rename. A merge locks both tags before it reads the merged tag's photos, so a photo added to that tag meanwhile either is read and moves over, or its add waits for the merge and then fails with a 404; two merges of the same two tags into each other run one after the other, and the second finds its tag gone. On SQLite the transaction is `BEGIN IMMEDIATE`, which serializes the same way. Up to 1.7.0 the merge was three autocommitted steps: an add during the merge lost its tag, and crossing merges deleted both tags.
+
+A rename locks its tag and saves only the fields the request changed (`save(update_fields=...)`), so an add during the rename keeps its `photo_count`, and a rename of a tag a merge has just deleted is a 404 instead of the serializer's full save, which Django turned into an INSERT that brought the tag back empty. A delete locks its tag and reads its photos for the keyword write-back under the lock, so a photo added just before the delete gets the write-back too.
+
+## Tag photo counts
+
+The `m2m_changed` receiver `update_tag_photo_count` (`api/models/tag.py`) locks the tags it counts first, in primary key order. On PostgreSQL, under READ COMMITTED, two adds to one tag at the same time each counted without the other's uncommitted link, and the last to save stored a count one too low. The second receiver now waits for the first add to commit, and its count, a new statement, sees the first add's link (`api/tests/metadata/test_tag_count_postgres.py`, two connections, in the PostgreSQL CI step). SQLite serializes the two transactions already. `refresh_tag_photo_counts` (trashing, hiding or deleting photos) locks its tags in primary key order too before its one UPDATE, so it cannot take two tags' locks in the opposite order to a merge.
+
+The models are `verification/organize/AutoAlbumCover.tla`, `PlaceMembership.tla`, `CommentThread.tla`, `TagMerge.tla` and `TagCount.tla`.

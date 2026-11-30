@@ -1,6 +1,6 @@
 # organize
 
-TLA+ models of organizing a library: Event covers and titles, place membership, comment threads on album photos, and the keyword write-back of tag edits.
+TLA+ models of organizing a library: Event covers and titles, place membership, comment threads on album photos, tag edits and tag photo counts, and the keyword write-back of tag edits.
 
 Run one model from this folder:
 
@@ -113,3 +113,57 @@ Constants: `Scenario` (`add_remove`, `add_add`, `mixed`), `MaxRescans`; switches
 Every config sets `ShortLease = TRUE`; `RenewBeforeApply` and `WrittenOnly` are TRUE and `External` FALSE unless the table says otherwise.
 
 Not modelled: a writer's own lease end (its lease is ExifTool's write timeout for the target plus two minutes and is renewed before each write; `metadata/RatingWriteBack` models a stalled holder), the failure counter and the hourly sweep (`metadata/FileClaim`).
+
+## TagMerge
+
+Confirmed against the code of the tag locks PR. Promise: a merge loses no photo's tag. Once nothing runs, every photo a request linked to a tag (answered 200) is still linked to a tag that exists (`NoTagLost`); a tag's stored `photo_count` is its number of photos (`CountMatches`); a tag a merge or a delete removed stays removed (`DeletedStaysGone`); and every photo a delete takes the tag from gets the keyword write-back (`DeleteWritesEveryPhoto`).
+
+| Action | Backend |
+|---|---|
+| `MGet` | `apps/backend/api/views/tags.py` `TagViewSet.merge`: `get_object()` for the target, the source by pk |
+| `MRead`, `MAdd`, `MDelete` | up to a1779aa48: `source.photos.all()`, `tag.photos.add(...)`, `source.delete()`, three autocommitted steps |
+| `FMerge` | now: one `transaction.atomic()` block, `_lock_tags` locks both tags in pk order (404 if one is gone), then both names and the source's photos are read, the photos added to the target and the source is deleted; the keyword write-back gets the names read under the lock |
+| `FRead` | the mutation: the source's photos read before the lock |
+| `AGet`, `AAdd` | `TagViewSet.add_photos`: `get_object()`, then in `atomic()` `_lock_tags` (404 if the tag is gone) and the links; the `m2m_changed` receiver recounts `photo_count` under the tag's lock |
+| `RGet`, `RSave` | up to this PR, `TagViewSet.perform_update`: `get_object()`, then the serializer's full save of every column, an INSERT when a merge deleted the row meanwhile |
+| `RLocked` | now: one `atomic()` block, `_lock_tags` (404 if the tag is gone), `save(update_fields=[...])` of the fields the request changed |
+| `DRead`, `DDelete` | up to this PR, `TagViewSet.perform_destroy`: the photo ids for the keyword write-back, then the delete |
+| `DLocked` | now: one `atomic()` block, `_lock_tags`, the photo ids, the delete |
+
+Constants: switches `Crossing` (two merges of the same tags into each other), `Adding` (an add to the source), `Fixed`, `ReadOutside`, `Renaming` (a rename of the source), `Destroying` (a delete of the source), `EditLocked` (the rename and delete of the code).
+
+| Config | Crossing | Adding | Fixed | ReadOutside | Renaming | Destroying | EditLocked | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|---|
+| TagMerge | FALSE | TRUE | TRUE | FALSE | FALSE | FALSE | TRUE | current code | ok |
+| TagMergeCrossing | TRUE | FALSE | TRUE | FALSE | FALSE | FALSE | TRUE | current code | ok |
+| TagMergeFixed | TRUE | TRUE | TRUE | FALSE | FALSE | FALSE | TRUE | current code, both races | ok |
+| TagMergeRename | TRUE | TRUE | TRUE | FALSE | TRUE | FALSE | TRUE | current code, a rename during merges and an add | ok |
+| TagMergeDestroy | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | TRUE | current code, a delete during merges and an add (`NoTagLost` is not checked: a delete takes tags on purpose) | ok |
+| TagMergeUnlocked | TRUE | TRUE | FALSE | FALSE | FALSE | FALSE | TRUE | mutation: the code up to a1779aa48 | NoTagLost |
+| TagMergeFixedBrokenReadOutside | TRUE | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | mutation | NoTagLost |
+| TagMergeRenameStaleCount | FALSE | TRUE | TRUE | FALSE | TRUE | FALSE | FALSE | mutation: the rename up to this PR | CountMatches |
+| TagMergeRenameRecreates | FALSE | FALSE | TRUE | FALSE | TRUE | FALSE | FALSE | mutation: the rename up to this PR | DeletedStaysGone |
+| TagMergeDestroyUnlocked | FALSE | TRUE | TRUE | FALSE | FALSE | TRUE | FALSE | mutation: the delete up to this PR | DeleteWritesEveryPhoto |
+
+## TagCount
+
+Promise: a tag's stored `photo_count` is the number of its photos once nothing runs.
+
+| Action | Backend |
+|---|---|
+| `Insert` | `tag.photos.add(p)`: the through row, in Django's `atomic(savepoint=False)` |
+| `TakeLock` | `apps/backend/api/models/tag.py` `update_tag_photo_count`: `Tag.objects.select_for_update()` on the tags, in pk order |
+| `Count`, `Save` | the receiver counts the visible photos and saves `photo_count` |
+| `Commit` | the add's transaction commits |
+
+PostgreSQL runs READ COMMITTED: a count sees the committed links plus its own. On SQLite the IMMEDIATE transaction serializes two adds.
+
+| Config | Adders | Db | Lock | Kind | Expected |
+|---|---|---|---|---|---|
+| TagCountPg | 2 | pg | before_count | current code | ok |
+| TagCountSqlite | 2 | sqlite | before_count | current code | ok |
+| TagCountFixedPg | 3 | pg | before_count | current code, three adds | ok |
+| TagCountPgUnlocked | 2 | pg | none | mutation: the code up to a1779aa48 | CountMatches |
+| TagCountFixedPgBrokenLockAfterCount | 2 | pg | after_count | mutation | CountMatches |
+
+`refresh_tag_photo_counts` (a trash, hide or delete of photos) takes the same row locks: `select_for_update` on its tags in pk order, then its one set-based UPDATE counts under them, so it cannot lock two tags in the opposite order to a merge or an add and deadlock with it. Its count is the same `Count` step as the receiver's, so it is not a separate action here.

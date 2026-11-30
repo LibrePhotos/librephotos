@@ -331,6 +331,8 @@ On the Albums page, click the **Tags** card under **Collections**. The three-dot
 - **Merge** — pick another tag to fold into this one; its photos move over and it is deleted.
 - **Delete** — removes the tag. Your photos are untouched.
 
+<Since version="1.8.0" /> A tag edit that runs while someone else edits the same tags waits for it: a photo added to a tag while it is merged ends up in the tag you merge into, or the add fails because that tag is gone; a rename while photos are added keeps the tag's photo count; and renaming a tag that was just merged away fails instead of bringing it back empty. Up to 1.7.0 two tags merged into each other at the same time could both disappear, and a photo added during a merge could lose its tag.
+
 <Since version="1.4.0" /> With [Write edits to files](./settings/index.md#metadata-options) on, tags are written to the files as keywords, so a rename, merge or delete also changes the keyword in the files of every photo carrying the tag, in the background. Tagging a selection or one photo writes the same way.
 
 :::note
