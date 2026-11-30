@@ -6,16 +6,14 @@ import uuid
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
-from typing import TYPE_CHECKING
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from api.metadata.file_claim import release_file, renew_file, take_over_file
 from api.models.pending_move import PendingMove, PendingMoveFile
-
-if TYPE_CHECKING:
-    from api.models.photo import Photo
+from api.models.photo import Photo
 
 MOVE_LEASE = timedelta(minutes=10)
 
@@ -24,24 +22,28 @@ class MoveStillPendingError(Exception):
     pass
 
 
+class DestinationPendingError(Exception):
+    pass
+
+
 @dataclass(frozen=True)
 class Journal:
     pk: int
+    photo: Photo
     holder: uuid.UUID
     plan: dict[str, str]
     staging: dict[str, str] = field(default_factory=dict)
     indexed: frozenset[str] = frozenset()
 
     def renew(self) -> bool:
-        return bool(
-            PendingMove.objects.filter(pk=self.pk, holder=self.holder).update(
-                held_until=timezone.now() + MOVE_LEASE
-            )
+        renewed = PendingMove.objects.filter(pk=self.pk, holder=self.holder).update(
+            held_until=timezone.now() + MOVE_LEASE
         )
+        return bool(renewed) and renew_file(self.photo, self.holder, MOVE_LEASE)
 
     def end(self) -> bool:
         deleted, _ = PendingMove.objects.filter(pk=self.pk, holder=self.holder).delete()
-        return bool(deleted)
+        return bool(deleted) and release_file(self.photo, self.holder)
 
 
 def this_host() -> str:
@@ -56,8 +58,12 @@ def staging_back(source: str, staging: str) -> str:
     return os.path.join(os.path.dirname(source), os.path.basename(staging))
 
 
-def begin(photo: Photo, plan: Mapping[str, str], indexed: Collection[str]) -> Journal:
-    holder = uuid.uuid4()
+def begin(
+    photo: Photo,
+    plan: Mapping[str, str],
+    indexed: Collection[str],
+    holder: uuid.UUID,
+) -> Journal:
     staging = {source: staging_name(dest) for source, dest in plan.items()}
     try:
         with transaction.atomic():
@@ -75,8 +81,14 @@ def begin(photo: Photo, plan: Mapping[str, str], indexed: Collection[str]) -> Jo
                 for source, dest in plan.items()
             )
     except IntegrityError as error:
-        raise MoveStillPendingError(photo.image_hash) from error
-    return Journal(pending.pk, holder, dict(plan), staging, frozenset(indexed))
+        if PendingMove.objects.filter(photo=photo).exists():
+            raise MoveStillPendingError(photo.image_hash) from error
+        raise DestinationPendingError(photo.image_hash) from error
+    return Journal(pending.pk, photo, holder, dict(plan), staging, frozenset(indexed))
+
+
+def holds(holder: uuid.UUID) -> bool:
+    return PendingMove.objects.filter(holder=holder).exists()
 
 
 def abandoned(at_start: bool) -> list[int]:
@@ -89,17 +101,30 @@ def abandoned(at_start: bool) -> list[int]:
 
 def take_over(pending_id: int, at_start: bool) -> Journal | None:
     holder = uuid.uuid4()
-    taken = PendingMove.objects.filter(_free(at_start), pk=pending_id).update(
-        holder=holder,
-        holder_host=this_host(),
-        held_until=timezone.now() + MOVE_LEASE,
-    )
-    if not taken:
-        return None
-    pending = PendingMove.objects.get(pk=pending_id)
+    with transaction.atomic():
+        pending = (
+            PendingMove.objects.filter(_free(at_start), pk=pending_id)
+            .select_related("photo")
+            .first()
+        )
+        if pending is None:
+            return None
+        taken = PendingMove.objects.filter(
+            _free(at_start), pk=pending_id, holder=pending.holder
+        ).update(
+            holder=holder,
+            holder_host=this_host(),
+            held_until=timezone.now() + MOVE_LEASE,
+        )
+        if not taken or not take_over_file(
+            pending.photo, pending.holder, holder, MOVE_LEASE
+        ):
+            transaction.set_rollback(True)
+            return None
     files = list(pending.files.order_by("pk"))
     return Journal(
         pending_id,
+        pending.photo,
         holder,
         {file.source: file.dest for file in files},
         {file.source: file.staging for file in files},

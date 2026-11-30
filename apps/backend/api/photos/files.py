@@ -7,11 +7,19 @@ Moved out of ``Photo``; every function takes the photo as its first argument.
 
 from __future__ import annotations
 
+import contextlib
 import enum
 import logging
 import os
 import uuid
-from collections.abc import Callable, Collection, Container, Iterable, Mapping
+from collections.abc import (
+    Callable,
+    Collection,
+    Container,
+    Iterable,
+    Iterator,
+    Mapping,
+)
 from datetime import datetime
 from typing import TYPE_CHECKING, Literal, NamedTuple
 
@@ -19,6 +27,7 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 
+from api.metadata.file_claim import claim_file, file_claim_ends, release_file
 from api.metadata.reader import existing_sidecars
 from api.models.file import File, FileCopy
 from api.models.photo_search import PhotoSearch
@@ -476,6 +485,27 @@ class MoveError(Exception):
     """A photo's files could not be moved; what had moved was moved back."""
 
 
+class FileBusyError(MoveError):
+    def __init__(self, photo: Photo, until: datetime) -> None:
+        super().__init__(f"the file of photo {photo.image_hash} is being written")
+        self.until = until
+
+
+PLAN_ATTEMPTS = 3
+
+
+@contextlib.contextmanager
+def _holding_file(photo: Photo) -> Iterator[uuid.UUID]:
+    claim = uuid.uuid4()
+    if not claim_file(photo, claim, pending_moves.MOVE_LEASE):
+        raise FileBusyError(photo, file_claim_ends(photo))
+    try:
+        yield claim
+    finally:
+        if not pending_moves.holds(claim):
+            release_file(photo, claim)
+
+
 def path_key(path: str) -> str:
     """``path`` as the file system compares it: absolute, normalised, case-folded on Windows."""
     return os.path.normcase(os.path.normpath(os.path.abspath(path)))
@@ -687,34 +717,53 @@ def move_photo_files(
     stay linked. ``target_dir`` must exist; the caller checked that it is
     inside the owner's library.
     """
-    sources = files_to_move(photo)
-    if not sources:
-        raise MoveError(f"the files of photo {photo.image_hash} are not on disk")
-    if path_key(photo_folder(photo)) == path_key(target_dir):
-        return MoveOutcome.UNCHANGED
-    plan = _plan_move(photo, sources, target_dir, on_conflict)
-    if plan is None:
-        return MoveOutcome.SKIPPED
-    _carry_out(photo, sources, plan)
-    logger.info("moved photo %s (%s files)", photo.image_hash, len(plan))
+    with _holding_file(photo) as claim:
+        sources = files_to_move(photo)
+        if not sources:
+            raise MoveError(f"the files of photo {photo.image_hash} are not on disk")
+        if path_key(photo_folder(photo)) == path_key(target_dir):
+            return MoveOutcome.UNCHANGED
+        journal = _begin(
+            photo,
+            sources,
+            lambda: _plan_move(photo, sources, target_dir, on_conflict),
+            claim,
+        )
+        if journal is None:
+            return MoveOutcome.SKIPPED
+        _carry_out(photo, journal)
+    logger.info("moved photo %s (%s files)", photo.image_hash, len(journal.plan))
     return MoveOutcome.MOVED
 
 
-def _carry_out(photo: Photo, sources: list[str], plan: Mapping[str, str]) -> None:
+def _begin(
+    photo: Photo,
+    sources: list[str],
+    plan_of: Callable[[], Mapping[str, str] | None],
+    claim: uuid.UUID,
+) -> pending_moves.Journal | None:
     indexed = set(indexed_mtimes.as_indexed(sources))
-    try:
-        journal = pending_moves.begin(photo, plan, indexed)
-    except pending_moves.MoveStillPendingError as error:
-        raise MoveError(
-            "a pending move holds this photo or one of its names"
-        ) from error
+    for _ in range(PLAN_ATTEMPTS):
+        plan = plan_of()
+        if plan is None:
+            return None
+        try:
+            return pending_moves.begin(photo, plan, indexed, claim)
+        except pending_moves.DestinationPendingError:
+            continue
+        except pending_moves.MoveStillPendingError as error:
+            raise MoveError("a pending move holds this photo") from error
+    raise MoveError("the names other pending moves take kept changing")
+
+
+def _carry_out(photo: Photo, journal: pending_moves.Journal) -> None:
     moved: dict[str, str] = {}
     try:
         _move_on_disk(journal, moved)
         with transaction.atomic():
             if not journal.end():
                 raise _JournalTakenOverError
-            record_new_paths(photo, moved, indexed)
+            record_new_paths(photo, moved, journal.indexed)
     except (_JournalTakenOverError, NotHeldError) as error:
         logger.error(
             "photo %s: a pending move sweep took its move over", photo.image_hash
@@ -814,13 +863,22 @@ def rename_photo_files(photo: Photo, new_stem: str) -> MoveOutcome:
     following, as ``move_photo_files``. ``UNCHANGED`` when the photo has the
     name already.
     """
-    sources = files_to_move(photo)
-    if not sources:
-        raise MoveError(f"the files of photo {photo.image_hash} are not on disk")
-    planned = plan_rename(photo, sources, new_stem)
-    if planned is None:
-        return MoveOutcome.UNCHANGED
-    plan, _ = planned
-    _carry_out(photo, sources, plan)
-    logger.info("renamed photo %s (%s files)", photo.image_hash, len(plan))
+    with _holding_file(photo) as claim:
+        sources = files_to_move(photo)
+        if not sources:
+            raise MoveError(f"the files of photo {photo.image_hash} are not on disk")
+        journal = _begin(
+            photo, sources, lambda: _rename_plan(photo, sources, new_stem), claim
+        )
+        if journal is None:
+            return MoveOutcome.UNCHANGED
+        _carry_out(photo, journal)
+    logger.info("renamed photo %s (%s files)", photo.image_hash, len(journal.plan))
     return MoveOutcome.MOVED
+
+
+def _rename_plan(
+    photo: Photo, sources: Collection[str], new_stem: str
+) -> dict[str, str] | None:
+    planned = plan_rename(photo, sources, new_stem)
+    return None if planned is None else planned[0]

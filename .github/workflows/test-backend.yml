@@ -179,7 +179,7 @@ jobs:
           python -m venv .venv
           . .venv/bin/activate
           bash scripts/setup_test_env.sh
-      - name: Claims, leases, chains, the django-q import, the upload folder lock, duplicate resolves, tag counts, album likes, permanent deletes and caption writes on PostgreSQL
+      - name: Claims, leases, chains, the django-q import, the upload folder lock, duplicate resolves, tag counts, album likes, permanent deletes, caption writes and photo move claims on PostgreSQL
         working-directory: apps/backend
         env:
           BASE_LOGS: /tmp/librephotos/logs
@@ -194,7 +194,7 @@ jobs:
           NO_COVERAGE: "1"
         run: |
           . .venv/bin/activate
-          python manage.py test api.tests.jobs.test_task_queue_store api.tests.jobs.test_task_queue_processes api.tests.jobs.test_legacy_task_import api.tests.uploads.test_upload_folder_lock_postgres api.tests.metadata.test_rescan_after_rating_write_back api.tests.duplicates.test_resolve_concurrent_postgres api.tests.duplicates.test_resolve_keeps_a_copy api.tests.albums.test_album_like_postgres api.tests.metadata.test_tag_count_postgres api.tests.photos.test_trash_races_postgres api.tests.metadata.test_caption_lock_postgres
+          python manage.py test api.tests.jobs.test_task_queue_store api.tests.jobs.test_task_queue_processes api.tests.jobs.test_legacy_task_import api.tests.uploads.test_upload_folder_lock_postgres api.tests.metadata.test_rescan_after_rating_write_back api.tests.duplicates.test_resolve_concurrent_postgres api.tests.duplicates.test_resolve_keeps_a_copy api.tests.albums.test_album_like_postgres api.tests.metadata.test_tag_count_postgres api.tests.photos.test_trash_races_postgres api.tests.metadata.test_caption_lock_postgres api.tests.photos.test_move_claims api.tests.photos.test_move_races
       - name: The migrations since the last release, on PostgreSQL
         working-directory: apps/backend
         env:

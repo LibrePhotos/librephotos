@@ -2672,6 +2672,52 @@
         "name": "FilesTogether"
       },
       "mutation": "The fixed sweep with a mover that never checks its lease: the mover moves files back the sweep moved forward"
+    },
+    {
+      "spec": "organize/MoveClaim.tla",
+      "config": "organize/MoveClaim.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/MoveClaim.tla",
+      "config": "organize/MoveClaimVanish.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/MoveClaim.tla",
+      "config": "organize/MoveClaimUnclaimed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EditKept"
+      },
+      "mutation": "A move without the file claim (this PR before round 3): an ExifTool write between the link and the unlink, or after the unlink at the old path, is lost"
+    },
+    {
+      "spec": "organize/MoveClaim.tla",
+      "config": "organize/MoveClaimStalePath.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EditKept"
+      },
+      "mutation": "A writer that keeps the path it loaded before taking the claim writes at the old name after a move"
+    },
+    {
+      "spec": "organize/MoveClaim.tla",
+      "config": "organize/MoveClaimVanishAnyError.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoPlaceholder"
+      },
+      "mutation": "Falling back to the placeholder on any link error (this PR before round 3): a vanished source leaves an empty file at the target"
+    },
+    {
+      "spec": "organize/MoveClaim.tla",
+      "config": "organize/MoveClaimScanNotExclusive.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReadFindsFile"
+      },
+      "mutation": "Without the scan and move exclusion the claim alone does not keep a rescan read off a move: a read that finds the claim busy goes on without it"
     }
   ]
 }

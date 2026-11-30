@@ -38,9 +38,22 @@ def file_free() -> Q:
 
 
 def claim_file(photo: Photo, claim: uuid.UUID, lease: timedelta) -> bool:
-    return bool(
+    claimed = bool(
         type(photo)
         .objects.filter(file_free(), pk=photo.pk)
+        .update(file_writer=claim, file_writer_until=_lease_end(lease))
+    )
+    if claimed:
+        photo.refresh_from_db(fields=["main_file"])
+    return claimed
+
+
+def take_over_file(
+    photo: Photo, holder: uuid.UUID, claim: uuid.UUID, lease: timedelta
+) -> bool:
+    return bool(
+        type(photo)
+        .objects.filter(file_free() | Q(file_writer=holder), pk=photo.pk)
         .update(file_writer=claim, file_writer_until=_lease_end(lease))
     )
 

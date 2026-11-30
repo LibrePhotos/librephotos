@@ -5,6 +5,7 @@ import enum
 import logging
 import os
 from collections import Counter
+from collections.abc import Callable
 
 from django.db import transaction
 
@@ -66,6 +67,9 @@ def _sweep_owner(owner: User, pending_ids: list[int], at_start: bool) -> int:
         logger.info("user %s: a scan runs; pending moves wait", owner.pk)
         return 0
     job = _register(owner)
+    if job is None and scan_running(owner):
+        logger.info("user %s: a scan started; pending moves wait", owner.pk)
+        return 0
     outcomes: Counter[Outcome] = Counter()
     for pending_id in pending_ids:
         try:
@@ -102,12 +106,9 @@ def _sweep_one(pending_id: int, at_start: bool) -> Outcome:
     journal = pending_moves.take_over(pending_id, at_start)
     if journal is None:
         return Outcome.WAITING
-    photo = Photo.objects.filter(pending_move__pk=pending_id).first()
-    if photo is None:
-        return Outcome.WAITING
     try:
-        return _settle_move(journal, photo)
-    except _TakenOverError:
+        return _settle_move(journal, journal.photo)
+    except _TakenOverError, NotHeldError:
         return Outcome.WAITING
 
 
@@ -124,7 +125,7 @@ def _settle_move(journal: pending_moves.Journal, photo: Photo) -> Outcome:
 
 def _states(journal: pending_moves.Journal) -> dict[str, FileState]:
     return {
-        source: file_state(source, dest, journal.staging[source])
+        source: file_state(source, dest, journal.staging[source], journal.renew)
         for source, dest in journal.plan.items()
     }
 
@@ -138,13 +139,16 @@ def _landed(journal: pending_moves.Journal) -> dict[str, str]:
     }
 
 
-def file_state(source: str, dest: str, staging: str) -> FileState:
-    for part in (staging, pending_moves.staging_back(source, staging)):
-        with contextlib.suppress(OSError):
-            discard(part)
+def file_state(
+    source: str, dest: str, staging: str, held: Callable[[], bool] | None = None
+) -> FileState:
     on_source, on_dest = os.path.lexists(source), os.path.lexists(dest)
+    if on_source or on_dest:
+        for part in (staging, pending_moves.staging_back(source, staging)):
+            with contextlib.suppress(OSError):
+                discard(part)
     if on_source and on_dest:
-        if not same_file(source, dest):
+        if not same_file(source, dest, held):
             return FileState.BLOCKED
         try:
             os.unlink(source)

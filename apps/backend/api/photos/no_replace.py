@@ -1,10 +1,31 @@
 import contextlib
 import errno
 import filecmp
+import logging
 import os
 import shutil
+import stat
 import uuid
 from collections.abc import Callable
+
+logger = logging.getLogger(__name__)
+
+COPY_CHUNK = 16 * 1024 * 1024
+
+_CANNOT_LINK = frozenset(
+    {errno.EPERM, errno.EOPNOTSUPP, errno.ENOTSUP, errno.EMLINK, errno.ENOSYS}
+)
+_CANNOT_LINK_WINDOWS = frozenset({1, 5, 50, 87, 1142})
+_IS_WINDOWS = os.name == "nt"
+
+
+def cannot_link(error: OSError) -> bool:
+    if isinstance(error, FileNotFoundError | FileExistsError | NotADirectoryError):
+        return False
+    winerror: int | None = getattr(error, "winerror", None)
+    if winerror is not None:
+        return winerror in _CANNOT_LINK_WINDOWS
+    return isinstance(error, PermissionError) or error.errno in _CANNOT_LINK
 
 
 def place(source: str, dest: str) -> bool:
@@ -14,7 +35,7 @@ def place(source: str, dest: str) -> bool:
         except FileExistsError:
             return False
         except OSError as error:
-            if error.errno == errno.EXDEV:
+            if not cannot_link(error):
                 raise
         else:
             return True
@@ -36,25 +57,55 @@ def move_without_replacing(
     except OSError as error:
         if error.errno != errno.EXDEV or staging is None:
             raise
-        placed = _place_copy(source, dest, staging)
+        placed = _place_copy(source, dest, staging, held)
     if not placed:
         raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), dest)
     if held is not None and not held():
         _undo_place(source, dest)
         raise NotHeldError(dest)
+    sync_folder(os.path.dirname(dest))
     drop_source(source, dest)
+
+
+def sync_folder(folder: str) -> None:
+    if _IS_WINDOWS:
+        return
+    try:
+        handle = os.open(folder, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(handle)
+    except OSError:
+        logger.debug("the folder %s cannot be fsynced", folder)
+    finally:
+        os.close(handle)
 
 
 def drop_source(source: str, dest: str) -> None:
     if not os.path.lexists(source) or not os.path.lexists(dest):
         return
     try:
-        os.unlink(source)
+        _unlink_read_only(source, dest)
     except OSError:
         if os.path.lexists(source):
             with contextlib.suppress(OSError):
                 os.remove(dest)
         raise
+
+
+def _unlink_read_only(source: str, dest: str) -> None:
+    try:
+        os.unlink(source)
+    except PermissionError:
+        if not _IS_WINDOWS or os.access(source, os.W_OK):
+            raise
+        mode = os.stat(source).st_mode
+        os.chmod(source, mode | stat.S_IWRITE)
+        try:
+            os.unlink(source)
+        finally:
+            os.chmod(dest, mode)
 
 
 def _undo_place(source: str, dest: str) -> None:
@@ -63,15 +114,27 @@ def _undo_place(source: str, dest: str) -> None:
             os.remove(dest)
 
 
-def same_file(first: str, second: str) -> bool:
+def same_file(first: str, second: str, held: Callable[[], bool] | None = None) -> bool:
     try:
         if os.path.samefile(first, second):
             return True
-        return os.path.getsize(first) == os.path.getsize(second) and filecmp.cmp(
-            first, second, shallow=False
-        )
+        if os.path.getsize(first) != os.path.getsize(second):
+            return False
+        if held is None:
+            return filecmp.cmp(first, second, shallow=False)
+        return _same_bytes(first, second, held)
     except OSError:
         return False
+
+
+def _same_bytes(first: str, second: str, held: Callable[[], bool]) -> bool:
+    with open(first, "rb") as one, open(second, "rb") as other:
+        while chunk := one.read(COPY_CHUNK):
+            if not held():
+                raise NotHeldError(second)
+            if chunk != other.read(len(chunk)):
+                return False
+    return True
 
 
 def stage_beside(source: str, folder: str, prefix: str = ".upload-") -> str:
@@ -80,14 +143,38 @@ def stage_beside(source: str, folder: str, prefix: str = ".upload-") -> str:
     return temporary
 
 
-def stage_at(source: str, temporary: str) -> None:
+def stage_at(
+    source: str, temporary: str, held: Callable[[], bool] | None = None
+) -> None:
     try:
-        shutil.copyfile(source, temporary)
-        with open(temporary, "r+b") as handle:
-            os.fsync(handle.fileno())
+        _copy_bytes(source, temporary, held)
+        _copy_times_and_mode(source, temporary)
     except BaseException:
         discard(temporary)
         raise
+
+
+def _copy_bytes(source: str, temporary: str, held: Callable[[], bool] | None) -> None:
+    if held is None:
+        shutil.copyfile(source, temporary)
+    else:
+        _copy_holding(source, temporary, held)
+    with open(temporary, "r+b") as handle:
+        os.fsync(handle.fileno())
+
+
+def _copy_holding(source: str, temporary: str, held: Callable[[], bool]) -> None:
+    with open(source, "rb") as reader, open(temporary, "xb") as writer:
+        while chunk := reader.read(COPY_CHUNK):
+            if not held():
+                raise NotHeldError(temporary)
+            writer.write(chunk)
+
+
+def _copy_times_and_mode(source: str, temporary: str) -> None:
+    status = os.stat(source)
+    os.chmod(temporary, stat.S_IMODE(status.st_mode) | stat.S_IWRITE)
+    os.utime(temporary, ns=(status.st_atime_ns, status.st_mtime_ns))
 
 
 def discard(path: str) -> None:
@@ -97,13 +184,27 @@ def discard(path: str) -> None:
         pass
 
 
-def _place_copy(source: str, dest: str, staging: str) -> bool:
-    stage_at(source, staging)
+def _place_copy(
+    source: str, dest: str, staging: str, held: Callable[[], bool] | None
+) -> bool:
+    stage_at(source, staging, held)
+    placed = False
     try:
-        return place(staging, dest)
+        placed = place(staging, dest)
     finally:
+        _drop_staging(source, staging, placed)
+    if placed:
         with contextlib.suppress(OSError):
-            discard(staging)
+            shutil.copymode(source, dest)
+    return placed
+
+
+def _drop_staging(source: str, staging: str, placed: bool) -> None:
+    if not placed and not os.path.lexists(source):
+        logger.warning("kept %s: it is the only copy of the file", staging)
+        return
+    with contextlib.suppress(OSError):
+        discard(staging)
 
 
 def _reserve_and_replace(source: str, dest: str) -> bool:
@@ -114,8 +215,15 @@ def _reserve_and_replace(source: str, dest: str) -> bool:
     try:
         os.replace(source, dest)
     except OSError:
-        if os.path.lexists(source):
+        if os.path.lexists(source) or _is_empty(dest):
             with contextlib.suppress(OSError):
                 os.remove(dest)
         raise
     return True
+
+
+def _is_empty(path: str) -> bool:
+    try:
+        return os.path.isfile(path) and os.path.getsize(path) == 0
+    except OSError:
+        return False

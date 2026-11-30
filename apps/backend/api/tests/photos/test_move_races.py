@@ -23,6 +23,7 @@ from api.models import (
 )
 from api.photos import files, move_sweep, pending_moves
 from api.photos.files import (
+    FileBusyError,
     MoveError,
     MoveOutcome,
     is_taken,
@@ -162,7 +163,7 @@ class MoveNeverReplacesAFile(LibraryTestCase):
     def test_a_name_a_pending_move_holds_is_taken(self) -> None:
         photo = self.photo()
         dest = os.path.join(self.target, "IMG_1.jpg")
-        pending_moves.begin(photo, {photo.main_file.path: dest}, ())
+        pending_moves.begin(photo, {photo.main_file.path: dest}, (), uuid.uuid4())
         self.assertTrue(is_taken(dest))
         self.assertFalse(os.path.lexists(dest))
 
@@ -307,6 +308,11 @@ class KilledMoveIsSettled(LibraryTestCase):
 
     def test_a_photo_with_a_pending_move_does_not_move_again(self) -> None:
         self._killed_move()
+        with self.assertRaises(FileBusyError):
+            move_photo_files(
+                Photo.objects.get(pk=self.moving.pk), self.folder("c"), "skip"
+            )
+        Photo.objects.update(file_writer=None, file_writer_until=None)
         with self.assertRaisesMessage(MoveError, "a pending move holds"):
             move_photo_files(
                 Photo.objects.get(pk=self.moving.pk), self.folder("c"), "skip"

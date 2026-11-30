@@ -170,6 +170,8 @@ PostgreSQL runs READ COMMITTED: a count sees the committed links plus its own. O
 
 ## MovePathRace
 
+Confirmed against the code of the moves PR (#3180) after its third review round, as are `MoveKill` and `MoveClaim`.
+
 Promise: a move, a rename or an upload never destroys another photo's bytes, and once all are done every row points at its own bytes ("a file in the target folder is never overwritten").
 
 Three writers for one user: `mv` moves photo A's `a/X.jpg` to `b/X.jpg`, `rn` renames photo B's `b/Y.jpg` to `b/X.jpg`, `up` is an upload completing into `b` with the name `X.jpg`.
@@ -215,7 +217,7 @@ Two files, cr2 then jpg, move from S to T.
 | `ForeignAppears` | another app or an upload writes a file at a target name that is still free |
 | `Scan` | a rescan follows each file to where it is; a file under both names keeps its row |
 | `TakeOver` | `apps/backend/api/photos/move_sweep.py` `finish_pending_moves`: at every start for the rows of this host (`start_upgrade_tasks`, `at_start=True`) and hourly for rows whose lease passed; a conditional UPDATE to a new token. It registers as a "Move Photos" job of the owner (`reserve_job`), so no scan runs meanwhile, and waits while a scan runs |
-| `Settle` | `file_state`: removes stray staging files; a file under both names that is the same file (`samefile`, or the same bytes for a copy) loses its source name and counts as landed |
+| `Settle` | `file_state`: removes stray staging files while the file is at one of its names (a staging file is kept when it is the only copy); a file under both names that is the same file (`samefile`, or the same bytes for a copy) loses its source name and counts as landed |
 | `Decide`, `Forward`, `SweepBack` | roll forward only when no target is blocked; otherwise move the landed files back without replacing; each file after a renew |
 | `SweepRecord` | one `atomic()` block: `journal.end()` by token and the rows follow (back to the sources after a rollback). When it fails, or a file can move neither way, the row stays, the job fails and the next run tries again |
 
@@ -238,3 +240,37 @@ Constants: `Version` (`"fixed"` the current code, `"v1"` the first version of th
 | MoveKillFixedBrokenNoRenew | fixed | FALSE | TRUE | FALSE | 0 | FALSE | mutation | FilesTogether |
 
 `Scan` is in every config, so a rescan before the sweep is covered by each.
+
+The sweep's take-over also moves the photo's file claim from the old holder to the new one in the same transaction (`take_over_file`); a claim another writer holds makes the row wait for the next run. `MoveKill` does not model the claim; `MoveClaim` does.
+
+## MoveClaim
+
+Promise: a move or rename never loses a write to the photo's file, never pulls the file away from under a rescan read, and leaves no empty placeholder in the target folder (`EditKept`, `ReadFindsFile`, `NoPlaceholder`).
+
+One photo, its file at S, moved to T, with an ExifTool writer and a scan's rescan read of the same photo.
+
+| Action | Backend |
+|---|---|
+| `WLoad`, `RLoad` | the photo row is loaded with its main file's path (the request, the job's argument, the scan) |
+| `WClaim` | `apps/backend/api/metadata/file_claim.py` `claim_file`: one conditional UPDATE on `Photo.file_writer`; a busy claim queues a retry for its end. With `FreshPath` it reloads `main_file` once it holds the claim |
+| `WWrite` | ExifTool writes a new file and renames it over the path, then the claim is released; on a missing file the write fails and the edit is not written |
+| `RClaim`, `RRead` | `apps/backend/api/metadata/photo_reader.py` `extract_exif_data`: the claim with `FILE_READ_LEASE` when it is free; when it is busy the read goes on without it and imports no keyword |
+| `MClaim` | `apps/backend/api/photos/files.py` `_holding_file`: `claim_file` with the move's 10-minute lease and the `PendingMove` holder as token, before `files_to_move` lists the files; busy is `FileBusyError`, and the photo is queued again for the claim's end (`moves.requeue_busy_moves`, `renames.requeue_busy_renames`) or the request is a 409 `file_busy` |
+| `MLink`, `MUnlink` | `apps/backend/api/photos/no_replace.py` `place` and `move_without_replacing`: `os.link` falls back to the placeholder only for errors that say the file system cannot link (`cannot_link`), never for a missing source |
+| `MRecord` | the transaction that records the paths, deletes the pending move and releases the claim (`Journal.end`) |
+| `VanishSource` | another app deletes the source before the mover links it |
+
+Constants: switches `MoverClaims`, `FreshPath`, `Writer`, `Reader`, `Vanish`, `LinkOnlyOnRefusal`, `ScanExclusive` (a scan and a move or rename of the same owner refuse each other, `_refused_types`).
+
+| Config | MoverClaims | FreshPath | Writer | Reader | Vanish | LinkOnlyOnRefusal | ScanExclusive | Invariants | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|---|---|
+| MoveClaim | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | all three | current code | ok |
+| MoveClaimVanish | TRUE | TRUE | FALSE | FALSE | TRUE | TRUE | TRUE | all three | current code | ok |
+| MoveClaimUnclaimed | FALSE | TRUE | TRUE | FALSE | FALSE | TRUE | TRUE | EditKept | mutation: this PR before round 3 | EditKept |
+| MoveClaimStalePath | TRUE | FALSE | TRUE | FALSE | FALSE | TRUE | TRUE | EditKept | mutation: the path loaded before the claim | EditKept |
+| MoveClaimVanishAnyError | TRUE | TRUE | FALSE | FALSE | TRUE | FALSE | TRUE | NoPlaceholder | mutation: this PR before round 3 | NoPlaceholder |
+| MoveClaimScanNotExclusive | TRUE | TRUE | FALSE | TRUE | FALSE | TRUE | FALSE | ReadFindsFile | mutation: the claim without the scan exclusion | ReadFindsFile |
+
+`MoveClaimScanNotExclusive` shows that the claim alone does not keep a rescan read off a move, because the read goes on without a busy claim: the scan and move exclusion does. A read outside a scan job (the import of a fresh upload) is not covered by that exclusion.
+
+Not modelled: the pending-move journal and its sweep (`MoveKill`), the lease end of the claim, which the mover renews together with the journal, also every 16 MiB of a cross-device copy and of the sweep's byte comparison.
