@@ -160,7 +160,9 @@ class PhotoStack(models.Model):
         - RAW_JPEG_PAIR: Prefer JPEG (non-RAW)
         - LIVE_PHOTO: Prefer still image (non-video)
         """
-        photos = self.photos.all()
+        candidates = self.photos.filter(removed=False)
+        live = candidates.filter(in_trashcan=False)
+        photos = live if live.exists() else candidates
         if not photos.exists():
             return None
 

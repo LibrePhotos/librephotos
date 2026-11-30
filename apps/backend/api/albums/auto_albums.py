@@ -276,14 +276,18 @@ def generate_event_albums(user: User, job_id: uuid.UUID | str) -> int:
     return 1
 
 
-def _lock_still_missing(pks: list[uuid.UUID]) -> QuerySet[Photo]:
+def _lock_still_missing(user: User, pks: list[uuid.UUID]) -> QuerySet[Photo]:
     locked = list(
         Photo.objects.select_for_update()
         .filter(pk__in=pks)
+        .order_by("pk")
         .values_list("pk", flat=True)
     )
     still_missing = list(
-        Photo.objects.filter(pk__in=locked).missing().values_list("pk", flat=True)
+        Photo.objects.owned_by(user)
+        .filter(pk__in=locked)
+        .missing()
+        .values_list("pk", flat=True)
     )
     return Photo.objects.filter(pk__in=still_missing)
 
@@ -315,7 +319,7 @@ def delete_missing_photos(user: User, job_id: uuid.UUID | str) -> int:
         for start in range(0, target, _DELETE_MISSING_BATCH_SIZE):
             batch_pks = missing_pks[start : start + _DELETE_MISSING_BATCH_SIZE]
             with transaction.atomic():
-                batch_qs = _lock_still_missing(batch_pks)
+                batch_qs = _lock_still_missing(user, batch_pks)
                 affected_album_thing_ids.update(
                     AlbumThing.objects.filter(photos__in=batch_qs).values_list(
                         "id", flat=True

@@ -32,6 +32,7 @@ _.NextcloudConfig  # class in nextcloud/apps.py
 _.empty_expired_trash  # function in api/photos/retention.py (start_cleaning_service)
 _.cleanup_deleted_photos  # function in api/photos/retention.py (start_cleaning_service)
 _.prune_deletion_log  # function in api/photos/retention.py (start_cleaning_service)
+_.sweep_staged_deletions  # function in api/photos/files.py (start_cleaning_service)
 _.scheduled_library_scans  # function in api/directory_watcher/scan_schedule.py (sync_scan_schedule)
 _.fail_stuck_jobs  # function in api/jobs/cleanup.py (start_job_cleanup_service)
 _.cleanup_old_jobs  # method in api/models/long_running_job.py (start_job_cleanup_service)

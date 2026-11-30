@@ -10,56 +10,63 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 94bd69a5e plus the fix of 1.8.0 (`fix/race-trash`).
+Last confirmed against the code at 4bb1776cf plus the fix of 1.8.0 (`fix/race-trash`).
 
 ## RemoveGroups
 
-Promises (`apps/backend/api/photos/files.py` `remove_photo`; user guide `trash.md`):
+Promises (`apps/backend/api/photos/files.py` `remove_photo`, `sweep_staged_deletions`; user guide `trash.md`):
 
 - a file another photo still uses is only unlinked, and a file nobody uses any more is deleted, row and disk file (`NoLiveFileDeleted`, `FileMatchesRows`);
-- all or nothing: the photo stays in the trash with every file it had, or it is removed and its files are gone, nothing left renamed aside (`FileMatchesRows`);
-- a stack with live photos shows one of them in the timeline through its primary photo (`StackShown`, `apps/backend/api/timeline/photos.py` `shown_in_stack_q`), and a stack left with one photo is dissolved (`NoSingletonStack`).
+- all or nothing: the photo stays in the trash with every file it had, or it is removed and its files are gone, nothing left renamed aside, also after a kill (`FileMatchesRows`);
+- a stack never keeps a removed primary, and the primary a removal picks is out of the trash when a member of the stack is (`StackShown`, `apps/backend/api/timeline/photos.py` `shown_in_stack_q`); a stack left with one photo is dissolved (`NoSingletonStack`).
 
-One process per photo in `Removers` runs `remove_photo` for it, each in its own transaction. A process can be hard-killed at any point.
+One process per photo in `Removers` runs `remove_photo` for it, each in its own transaction. A process can be hard-killed at any point, and with `Retries` the removal of its photo starts again once. The sweep runs at any time, also while another process still removes (a rolling deploy): its 10-minute lease is not modelled, so nothing in the model depends on it.
 
 | Action | Backend |
 |---|---|
-| `Mark` | `transaction.atomic()` + `_mark_removed`: the conditional `UPDATE` (in the trash, not removed). SQLite takes the write lock here |
-| `Dissolve` | `_dissolve_groups`: with `Fix`, `select_for_update` of the photo's stacks and duplicate groups by pk; `photo.stacks.clear()`; `group.photos.filter(removed=False).count() <= 1` dissolves; with `Fix`, `auto_select_primary()` when the removed photo was the primary |
+| `Journal` | `_journal_staging`: one `StagedDeletion` row per file (original path, staged path, photo and file ids, token), committed before the transaction |
+| `Mark` | `transaction.atomic()`, `_claim_journal` (`select_for_update` of the attempt's rows; one missing raises `StagingNotJournaledError`) and `_mark_removed`: the conditional `UPDATE` (in the trash, not removed). SQLite takes the write lock here |
+| `Dissolve` | `_dissolve_groups`: with `Fix`, `select_for_update` of the stacks the photo is in (no lock when it is in none); `photo.stacks.clear()`; `group.photos.filter(removed=False).count() <= 1` dissolves; with `Fix`, `auto_select_primary()` when the removed photo was the primary, among the members out of the trash first (`LivePrimary`) |
 | `Unlink` | `_unlink_files`: with `Fix`, `select_for_update` of the photo's `File` rows by pk; the `shared` check; `file.delete()` for an unshared file |
-| `Stage` | `_stage_for_deletion`: `os.replace(path, "<path>.<hex>.librephotos-deleting")` |
+| `Stage` | `_stage_for_deletion`: `os.replace(path, staged_path)` with the journaled staged path |
 | `Commit` | the commit of the atomic block |
-| `OnDelete` | the `on_commit` `_delete_staged`: `os.remove` of the renamed file |
-| `Die` | a hard kill: uncommitted writes roll back, a renamed file stays renamed |
-| `RecoverAside` | `Fix` and `Recover`: `sweep_staged_deletions`, run by `manage.py start_cleaning_service` before the workers and the web server start, so only for a dead process: back to its path while its `File` row exists, deleted otherwise |
+| `OnDelete` | the `on_commit` `_delete_staged`: `os.remove` of the renamed file, then the attempt's journal rows |
+| `Die` | a hard kill: uncommitted writes roll back, a renamed file stays renamed, the journal rows stay |
+| `Retry` | the photo's removal starts again (a second **Delete permanently**, the retention's next run) |
+| `SweepLock` | `_settle_staged`: `transaction.atomic()` (SQLite: the write lock), `select_for_update(skip_locked=True)` of one journal row (`SweepRowLock`) |
+| `SweepFile` | `select_for_update` of the `File` row with the journaled id and path (`SweepFileLock`): waits for a removal that deleted it and has not ended |
+| `SweepAct` | `_restore_staged` (row there: back to the path) or `_discard_staged` (row gone: deleted), then the journal row's delete and the commit |
 
-Constants: `Backend` (`"pg"`: READ COMMITTED, each statement sees committed rows plus its own writes; `"sqlite"`: BEGIN IMMEDIATE serializes the removals), `Removers`, `Kill`, `Fix` (TRUE: the code since 1.8.0; FALSE: the code before it), `Recover` (the start-up sweep), `NoSharedCheck` (mutation: drops the `shared` test), `SharedFile` (the photos sharing one file), `StackInit` (the photos of one stack; `A` is its primary).
+Constants: `Backend` (`"pg"`: READ COMMITTED, each statement sees committed rows plus its own writes; `"sqlite"`: BEGIN IMMEDIATE serializes the transactions), `Removers`, `Kill`, `Retries`, `Fix` (TRUE: the code since 1.8.0; FALSE: the code before it, without locks, journal or sweep), `Recover` (the sweep), `SharedFile` (the photos sharing one file), `StackInit` (the photos of one stack; `A` is its primary), `Trashed` (other photos in the trash). Mutations: `NoSharedCheck` (drops the `shared` test), `NoFileLock` (drops the `File` row lock of `_unlink_files`), `LivePrimary = FALSE` (the new primary among every member), `ClaimJournal = FALSE` (no `_claim_journal`), `SweepRowLock = FALSE`, `SweepFileLock = FALSE` (the sweep's locks).
 
-| Config | Backend | Removers | Kill | Fix | Recover | NoSharedCheck | SharedFile | StackInit | Invariants | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| RemoveGroupsStackPg | pg | {A} | FALSE | TRUE | TRUE | FALSE | {} | {A, B, C} | StackShown | code | ok | |
-| RemoveGroupsStackSqlite | sqlite | {A} | FALSE | TRUE | TRUE | FALSE | {} | {A, B, C} | StackShown | code | ok | |
-| RemoveGroupsStackPgBroken | pg | {A} | FALSE | FALSE | FALSE | FALSE | {} | {A, B, C} | StackShown | mutation: no new primary | StackShown | 1 |
-| RemoveGroupsStackSqliteBroken | sqlite | {A} | FALSE | FALSE | FALSE | FALSE | {} | {A, B, C} | StackShown | mutation: no new primary | StackShown | 1 |
-| RemoveGroupsSingletonPg | pg | {B, C} | FALSE | TRUE | TRUE | FALSE | {} | {A, B, C} | NoSingletonStack | code | ok | |
-| RemoveGroupsSingletonSqlite | sqlite | {B, C} | FALSE | TRUE | TRUE | FALSE | {} | {A, B, C} | NoSingletonStack | code | ok | |
-| RemoveGroupsSingletonPgBroken | pg | {B, C} | FALSE | FALSE | FALSE | FALSE | {} | {A, B, C} | NoSingletonStack | mutation: no stack lock | NoSingletonStack | 5 |
-| RemoveGroupsSharedFilePg | pg | {A, B} | FALSE | TRUE | TRUE | FALSE | {A, B} | {} | NoLiveFileDeleted FileMatchesRows | code | ok | |
-| RemoveGroupsSharedFileSqlite | sqlite | {A, B} | FALSE | TRUE | TRUE | FALSE | {A, B} | {} | NoLiveFileDeleted FileMatchesRows | code | ok | |
-| RemoveGroupsSharedFilePgBroken | pg | {A, B} | FALSE | FALSE | FALSE | FALSE | {A, B} | {} | NoLiveFileDeleted FileMatchesRows | mutation: no file lock | FileMatchesRows | 5 |
-| RemoveGroupsSharedFileSqliteNoSharedCheck | sqlite | {A, B} | FALSE | FALSE | FALSE | TRUE | {A, B} | {} | NoLiveFileDeleted FileMatchesRows | mutation: no shared check | NoLiveFileDeleted | |
-| RemoveGroupsKillSqlite | sqlite | {A} | TRUE | TRUE | TRUE | FALSE | {A} | {} | NoLiveFileDeleted FileMatchesRows | code | ok | |
-| RemoveGroupsKillPg | pg | {A, B} | TRUE | TRUE | TRUE | FALSE | {A, B} | {} | NoLiveFileDeleted | code | ok | |
-| RemoveGroupsKillSqliteBroken | sqlite | {A} | TRUE | TRUE | FALSE | FALSE | {A} | {} | NoLiveFileDeleted FileMatchesRows | mutation: no start-up sweep | FileMatchesRows | 4 |
-| RemoveGroupsFixedPg | pg | {A, B} | TRUE | TRUE | TRUE | FALSE | {A, B} | {A, B, C} | all four | code, everything at once | ok | |
-| RemoveGroupsFixedSqlite | sqlite | {A, B} | TRUE | TRUE | TRUE | FALSE | {A, B} | {A, B, C} | all four | code, everything at once | ok | |
-| RemoveGroupsFixedPgBC | pg | {B, C} | TRUE | TRUE | TRUE | FALSE | {B, C} | {A, B, C} | all four | code, everything at once | ok | |
-| RemoveGroupsFixedPgBrokenNoSharedCheck | pg | {A, B} | TRUE | TRUE | TRUE | TRUE | {A, B} | {A, B, C} | all four | mutation: no shared check | NoLiveFileDeleted | |
-| RemoveGroupsFixedPgBrokenNoRecover | pg | {A, B} | TRUE | TRUE | FALSE | FALSE | {A, B} | {A, B, C} | all four | mutation: no start-up sweep | FileMatchesRows | 4 |
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| RemoveGroupsStackPg, RemoveGroupsStackSqlite | code: removing the primary of {A, B, C} | ok | |
+| RemoveGroupsStackPgBroken, RemoveGroupsStackSqliteBroken | the code before 1.8.0: no new primary | StackShown | 1 |
+| RemoveGroupsTrashedMemberPg | code: removing primary A of {A, B, C} with B in the trash | ok | |
+| RemoveGroupsTrashedMemberPgBroken | mutation `LivePrimary = FALSE`: B becomes the primary, C leaves the timeline | StackShown | 6 |
+| RemoveGroupsSingletonPg, RemoveGroupsSingletonSqlite | code: B and C removed at once | ok | |
+| RemoveGroupsSingletonPgBroken | the code before 1.8.0: no stack lock | NoSingletonStack | 5 |
+| RemoveGroupsSharedFilePg, RemoveGroupsSharedFileSqlite | code: A and B share a file, in no stack | ok | |
+| RemoveGroupsSharedFilePgBroken | the code before 1.8.0: no `File` row lock | FileMatchesRows | 5 |
+| RemoveGroupsSharedFilePgBrokenNoFileLock | mutation `NoFileLock` of the code since 1.8.0 | FileMatchesRows | 5 |
+| RemoveGroupsSharedFileSqliteNoSharedCheck | mutation `NoSharedCheck` | NoLiveFileDeleted | |
+| RemoveGroupsKillSqlite, RemoveGroupsKillPg | code: kills (and a retry on SQLite) | ok | |
+| RemoveGroupsKillSqliteBroken | no sweep | FileMatchesRows | 4 |
+| RemoveGroupsSweepPg | code: kill, retry and the sweep at any time | ok | |
+| RemoveGroupsSweepPgBrokenNoLocks | the sweep without its locks: it puts back the file of a removal that is still running | FileMatchesRows | 7 |
+| RemoveGroupsSweepPgBrokenNoRowLock | mutation `SweepRowLock = FALSE` | FileMatchesRows | 7 |
+| RemoveGroupsSweepPgBrokenNoFileLock | mutation `SweepFileLock = FALSE`: the file of a killed attempt goes back while a retry deletes the row | FileMatchesRows | 7 |
+| RemoveGroupsSweepPgBrokenNoClaim, RemoveGroupsSweepSqliteBrokenNoClaim | mutation `ClaimJournal = FALSE` | FileMatchesRows | 7 |
+| RemoveGroupsFixedPg, RemoveGroupsFixedSqlite, RemoveGroupsFixedPgBC | code, everything at once (two removers, a shared file, a stack, kills, the sweep) | ok | |
+| RemoveGroupsFixedPgBrokenNoSharedCheck | mutation `NoSharedCheck` | NoLiveFileDeleted | |
+| RemoveGroupsFixedPgBrokenNoRecover | no sweep | FileMatchesRows | 4 |
 
 - 1: deleting a stack's primary photo left the stack pointing at it, so the rest of the stack vanished from the timeline.
 - 4: a kill during a permanent delete stranded the renamed files: before the commit the photo kept its row with its file moved away, after it the renamed file stayed on disk.
-- 5: on PostgreSQL two concurrent removals read the stack count and the shared-file check before the other committed, leaving a stack with one photo or an orphan file that the next scan imports as new.
+- 5: on PostgreSQL two concurrent removals read the stack count and the shared-file check before the other committed, leaving a stack with one photo or an orphan file that the next scan imports as new. With the stack lock taken for every removal (the first fix), the `File` row lock was never needed in a model run; the stack lock is now only taken for a photo in a stack, as the code does.
+- 6: the first fix picked the new primary among all members, so a member in the trash could become the primary and the live rest of the stack vanished from the timeline.
+- 7: the first fix walked the library roots at start-up and assumed no other process was still removing; it could put back the file of a removal that then committed (the orphan came back as a new photo), and on Windows it rebuilt nested paths differently from `File.path`. The journal records the exact paths, and the sweep's row locks wait for a running removal.
 
 ## TrashRetention
 
@@ -76,7 +83,6 @@ Constants: `RecheckTrash` (FALSE is a mutation), `RecheckExpiry` (TRUE: the code
 | Config | RecheckTrash | RecheckExpiry | Invariants | Kind | Expected | Finding |
 |---|---|---|---|---|---|---|
 | TrashRetention | TRUE | TRUE | NoRestoredPurged RetentionHonoured | code | ok | |
-| TrashRetentionFixed | TRUE | TRUE | NoRestoredPurged RetentionHonoured | code (the fix as first modelled) | ok | |
 | TrashRetentionOnlyRestore | TRUE | FALSE | NoRestoredPurged | the restore check alone | ok | |
 | TrashRetentionBrokenNoExpiryCheck | TRUE | FALSE | NoRestoredPurged RetentionHonoured | mutation: the code before 1.8.0 | RetentionHonoured | 3 |
 | TrashRetentionBrokenNoTrashCheck | FALSE | FALSE | NoRestoredPurged | mutation: no trash check | NoRestoredPurged | |
@@ -90,7 +96,7 @@ Promise (user guide `trash.md` "Deleting missing images"): **Remove missing phot
 | Action | Backend |
 |---|---|
 | `Snapshot` | `missing_pks = owned_by(user).missing()` once |
-| `DeleteBatch` | `"code"`: `filter(pk__in=batch).delete()`; `"fixed"`: `_lock_still_missing` in one transaction (`select_for_update` of the batch, `.missing()` again, delete those) |
+| `DeleteBatch` | `"code"`: `filter(pk__in=batch).delete()`; `"fixed"`: `_lock_still_missing` in one transaction (`select_for_update` of the batch in pk order, `owned_by(user).missing()` again, delete those) |
 | `Recheck`, `DeleteChecked` | mutation `"recheck_unlocked"`: the re-filter and the delete as two unlocked steps |
 | `Relink`, `Detach` | the scan |
 
@@ -99,7 +105,6 @@ Constants: `Photos`, `BatchSize`, `Mode`, `MaxScanSteps`. On PostgreSQL the scan
 | Config | Mode | Kind | Expected | Finding |
 |---|---|---|---|---|
 | DeleteMissing | "fixed" | code | ok | |
-| DeleteMissingFixed | "fixed" | code (the fix as first modelled) | ok | |
 | DeleteMissingBrokenNoRecheck | "code" | mutation: the code before 1.8.0 | OnlyMissingDeleted | 2 |
 | DeleteMissingFixedBrokenUnlocked | "recheck_unlocked" | mutation: re-filter without the lock | OnlyMissingDeleted | |
 

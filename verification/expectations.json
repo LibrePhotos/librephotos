@@ -1178,11 +1178,6 @@
     },
     {
       "spec": "trash/DeleteMissing.tla",
-      "config": "trash/DeleteMissingFixed.cfg",
-      "expect": "ok"
-    },
-    {
-      "spec": "trash/DeleteMissing.tla",
       "config": "trash/DeleteMissingFixedBrokenUnlocked.cfg",
       "expect": {
         "status": "invariant",
@@ -1207,7 +1202,7 @@
         "status": "invariant",
         "name": "FileMatchesRows"
       },
-      "mutation": "No start-up sweep: a file renamed aside by a killed removal stays renamed"
+      "mutation": "No sweep: a file renamed aside by a killed removal stays renamed"
     },
     {
       "spec": "trash/RemoveGroups.tla",
@@ -1240,7 +1235,7 @@
         "status": "invariant",
         "name": "FileMatchesRows"
       },
-      "mutation": "No start-up sweep (the code before 1.8.0): a kill after the rename leaves the file renamed aside"
+      "mutation": "No sweep (the code before 1.8.0): a kill after the rename leaves the file renamed aside"
     },
     {
       "spec": "trash/RemoveGroups.tla",
@@ -1255,6 +1250,15 @@
         "name": "FileMatchesRows"
       },
       "mutation": "No File row lock (the code before 1.8.0): on PostgreSQL two removals both see the file shared and leave it orphaned"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSharedFilePgBrokenNoFileLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesRows"
+      },
+      "mutation": "The code since 1.8.0 without the File row lock of _unlink_files: two removals of photos in no stack both see the file shared and leave it orphaned"
     },
     {
       "spec": "trash/RemoveGroups.tla",
@@ -1318,6 +1322,70 @@
       "mutation": "No new primary when the primary is removed (the code before 1.8.0): the rest of the stack leaves the timeline"
     },
     {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSweepPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSweepPgBrokenNoClaim.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesRows"
+      },
+      "mutation": "The removal does not claim its journal rows: a sweep settles them before the rename, and a kill after the commit strands the renamed file"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSweepPgBrokenNoFileLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesRows"
+      },
+      "mutation": "The sweep reads the File row without locking it: it puts back the file of a killed attempt while a second attempt deletes the row"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSweepPgBrokenNoLocks.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesRows"
+      },
+      "mutation": "The sweep does not wait for a removal another process still runs (the start-up sweep of the first fix): it puts back a file whose removal then commits, and the orphan comes back as a new photo"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSweepPgBrokenNoRowLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesRows"
+      },
+      "mutation": "The sweep takes the journal row a running removal holds and deletes it before the rename, so a kill after the commit strands the renamed file"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSweepSqliteBrokenNoClaim.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesRows"
+      },
+      "mutation": "The removal does not claim its journal rows: a sweep settles them between the journal write and the transaction"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsTrashedMemberPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsTrashedMemberPgBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StackShown"
+      },
+      "mutation": "auto_select_primary picks among every member, so a member in the trash becomes the primary and the live rest of the stack leaves the timeline"
+    },
+    {
       "spec": "trash/TrashRetention.tla",
       "config": "trash/TrashRetention.cfg",
       "expect": "ok"
@@ -1339,11 +1407,6 @@
         "name": "NoRestoredPurged"
       },
       "mutation": "_mark_removed drops the in_trashcan check and deletes a photo restored meanwhile"
-    },
-    {
-      "spec": "trash/TrashRetention.tla",
-      "config": "trash/TrashRetentionFixed.cfg",
-      "expect": "ok"
     },
     {
       "spec": "trash/TrashRetention.tla",

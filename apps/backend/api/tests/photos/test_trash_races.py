@@ -2,19 +2,28 @@ import glob
 import os
 import shutil
 import tempfile
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from unittest import mock
 
 from constance.test import override_config
 from django.core.management import call_command
 from django.db.models import QuerySet
+from django.db.models.functions import Now
 from django.test import TestCase
 from django.utils import timezone
 
 from api.albums import auto_albums
-from api.models import File, LongRunningJob, Photo, PhotoStack
+from api.models import (
+    File,
+    LongRunningJob,
+    Photo,
+    PhotoStack,
+    StagedDeletion,
+    TaskSchedule,
+)
 from api.models.duplicate import Duplicate
 from api.models.photo import restore_photos, trash_photos
+from api.models.staged_deletion import STAGING_LEASE
 from api.photos import files
 from api.photos.retention import empty_expired_trash
 from api.tests.utils import (
@@ -48,6 +57,47 @@ class RemovingTheStackPrimaryTest(TestCase):
             shown_in_stack_q()
         )
         self.assertEqual(shown.count(), 1)
+
+    def test_the_new_primary_is_not_a_member_in_the_trash(self):
+        user = create_test_user()
+        base = datetime(2024, 1, 1, tzinfo=UTC)
+        primary, trashed, live = (
+            create_test_photo(owner=user, exif_timestamp=base + timedelta(seconds=i))
+            for i in range(3)
+        )
+        stack = create_test_stack(
+            owner=user,
+            stack_type=PhotoStack.StackType.BURST_SEQUENCE,
+            primary_photo=primary,
+        )
+        stack.photos.add(primary, trashed, live)
+        Photo.objects.filter(pk=live.pk).update(
+            exif_timestamp=base - timedelta(seconds=5)
+        )
+        trash_photos(Photo.objects.filter(pk__in=[primary.pk, trashed.pk]))
+
+        self.assertTrue(files.remove_photo(Photo.objects.get(pk=primary.pk)))
+
+        stack.refresh_from_db()
+        self.assertEqual(stack.primary_photo_id, live.pk)
+        shown = Photo.objects.filter(in_trashcan=False).filter(shown_in_stack_q())
+        self.assertTrue(shown.filter(pk=live.pk).exists())
+
+    def test_a_member_in_the_trash_is_the_primary_when_no_other_is_left(self):
+        user = create_test_user()
+        primary, first, second = (create_test_photo(owner=user) for _ in range(3))
+        stack = create_test_stack(
+            owner=user,
+            stack_type=PhotoStack.StackType.MANUAL,
+            primary_photo=primary,
+        )
+        stack.photos.add(primary, first, second)
+        trash_photos(Photo.objects.filter(pk__in=[primary.pk, first.pk, second.pk]))
+
+        self.assertTrue(files.remove_photo(Photo.objects.get(pk=primary.pk)))
+
+        stack.refresh_from_db()
+        self.assertIn(stack.primary_photo_id, {first.pk, second.pk})
 
     def test_another_members_removal_keeps_the_primary(self):
         user = create_test_user()
@@ -129,63 +179,205 @@ class RetentionRetrashedMeanwhileTest(TestCase):
         self.assertTrue(retrashed.in_trashcan)
 
 
+def expire_the_leases() -> None:
+    StagedDeletion.objects.update(
+        staged_at=Now() - STAGING_LEASE - timedelta(minutes=1)
+    )
+
+
+def staged_files(path: str) -> list[str]:
+    return glob.glob(path + ".*.librephotos-deleting")
+
+
 class StagedDeletionSweepTest(TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix="librephotos-sweep-")
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         self.user = create_test_user(scan_directory=self.root)
 
-    def _trashed_photo_on_disk(self) -> Photo:
+    def _trashed_photo_on_disk(self, root=None, user=None) -> Photo:
+        owner = user or self.user
         file = create_test_file(
-            os.path.join(self.root, "IMG_1.png"), self.user, on_disk=True
+            os.path.join(root or self.root, "IMG_1.png"), owner, on_disk=True
         )
-        photo = create_test_photo(owner=self.user, main_file=file, in_trashcan=True)
+        photo = create_test_photo(owner=owner, main_file=file, in_trashcan=True)
         photo.files.add(file)
         return photo
 
-    def test_a_file_renamed_aside_by_a_killed_delete_is_put_back(self):
-        photo = self._trashed_photo_on_disk()
-        path = photo.main_file.path
+    def _killed_after_staging(self, photo: Photo) -> None:
         real_stage = files._stage_for_deletion
 
-        def stage_then_die(paths):
-            real_stage(paths)
+        def stage_then_die(paths, journal):
+            real_stage(paths, journal)
             raise KeyboardInterrupt
 
         with mock.patch.object(files, "_stage_for_deletion", stage_then_die):
             with self.assertRaises(KeyboardInterrupt):
                 files.remove_photo(photo)
-        self.assertFalse(os.path.exists(path))
 
+    def test_the_cleaning_service_schedules_the_sweep(self):
         call_command("start_cleaning_service")
 
+        schedule = TaskSchedule.objects.get(func=files.STAGED_SWEEP_FUNC)
+        self.assertEqual(schedule.schedule_type, TaskSchedule.MINUTES)
+        self.assertEqual(schedule.minutes, 10)
+
+    def test_a_file_renamed_aside_by_a_killed_delete_is_put_back(self):
+        photo = self._trashed_photo_on_disk()
+        path = photo.main_file.path
+        self._killed_after_staging(photo)
+        self.assertFalse(os.path.exists(path))
+        expire_the_leases()
+
+        sweep = files.sweep_staged_deletions()
+
+        self.assertEqual(sweep, files.StagedSweep(1, 0, 0, 0))
         self.assertTrue(os.path.exists(path))
-        self.assertEqual(glob.glob(path + ".*.librephotos-deleting"), [])
+        self.assertEqual(staged_files(path), [])
         self.assertTrue(File.objects.filter(path=path).exists())
+        self.assertFalse(StagedDeletion.objects.exists())
+
+    def test_a_staged_file_under_a_nested_library_goes_back_to_its_stored_path(
+        self,
+    ):
+        inner = os.path.join(self.root, "bob")
+        os.makedirs(inner)
+        bob = create_test_user(scan_directory=inner)
+        photo = self._trashed_photo_on_disk(root=inner, user=bob)
+        path = photo.main_file.path
+        self._killed_after_staging(photo)
+        expire_the_leases()
+
+        sweep = files.sweep_staged_deletions()
+
+        self.assertEqual(sweep, files.StagedSweep(1, 0, 0, 0))
+        self.assertTrue(os.path.exists(path))
+        self.assertEqual(staged_files(path), [])
+
+    def test_a_removal_still_in_its_lease_is_left_to_its_process(self):
+        photo = self._trashed_photo_on_disk()
+        path = photo.main_file.path
+        self._killed_after_staging(photo)
+
+        sweep = files.sweep_staged_deletions()
+
+        self.assertEqual(sweep, files.StagedSweep(0, 0, 0, 0))
+        self.assertFalse(os.path.exists(path))
+        self.assertEqual(len(staged_files(path)), 1)
+        self.assertEqual(StagedDeletion.objects.count(), 1)
 
     def test_a_file_left_aside_after_the_commit_is_deleted(self):
         photo = self._trashed_photo_on_disk()
         path = photo.main_file.path
 
         self.assertTrue(files.remove_photo(photo))
-        self.assertEqual(len(glob.glob(path + ".*.librephotos-deleting")), 1)
+        self.assertEqual(len(staged_files(path)), 1)
+        expire_the_leases()
 
         sweep = files.sweep_staged_deletions()
 
-        self.assertEqual(sweep, files.StagedSweep(restored=0, deleted=1, left=0))
+        self.assertEqual(sweep, files.StagedSweep(0, 1, 0, 0))
         self.assertEqual(os.listdir(self.root), [])
+        self.assertFalse(StagedDeletion.objects.exists())
 
     def test_a_file_whose_path_is_taken_again_is_left_alone(self):
         photo = self._trashed_photo_on_disk()
         path = photo.main_file.path
-        aside = f"{path}.{'a' * 32}.librephotos-deleting"
-        shutil.copyfile(path, aside)
+        self._killed_after_staging(photo)
+        [aside] = staged_files(path)
+        shutil.copyfile(aside, path)
+        expire_the_leases()
 
         sweep = files.sweep_staged_deletions()
 
-        self.assertEqual(sweep, files.StagedSweep(restored=0, deleted=0, left=1))
+        self.assertEqual(sweep, files.StagedSweep(0, 0, 1, 0))
         self.assertTrue(os.path.exists(aside))
         self.assertTrue(os.path.exists(path))
+        self.assertFalse(StagedDeletion.objects.exists())
+
+    def test_a_staged_file_that_cannot_be_put_back_keeps_its_row(self):
+        photo = self._trashed_photo_on_disk()
+        self._killed_after_staging(photo)
+        expire_the_leases()
+
+        with mock.patch.object(files.os, "replace", side_effect=PermissionError):
+            sweep = files.sweep_staged_deletions()
+
+        self.assertEqual(sweep, files.StagedSweep(0, 0, 0, 1))
+        self.assertEqual(StagedDeletion.objects.count(), 1)
+
+    def test_a_committed_removal_leaves_no_journal(self):
+        photo = self._trashed_photo_on_disk()
+        path = photo.main_file.path
+
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertTrue(files.remove_photo(photo))
+
+        self.assertEqual(os.listdir(self.root), [])
+        self.assertFalse(StagedDeletion.objects.exists())
+        self.assertFalse(File.objects.filter(path=path).exists())
+
+    def test_a_rolled_back_removal_leaves_no_journal(self):
+        photo = self._trashed_photo_on_disk()
+        path = photo.main_file.path
+
+        with mock.patch.object(files.os, "replace", side_effect=PermissionError):
+            with self.assertRaises(PermissionError):
+                files.remove_photo(photo)
+
+        self.assertTrue(os.path.exists(path))
+        self.assertFalse(StagedDeletion.objects.exists())
+        photo.refresh_from_db()
+        self.assertFalse(photo.removed)
+
+    def test_a_photo_no_longer_in_the_trash_leaves_no_journal(self):
+        photo = self._trashed_photo_on_disk()
+        restore_photos(Photo.objects.filter(pk=photo.pk))
+
+        self.assertFalse(files.remove_photo(Photo.objects.get(pk=photo.pk)))
+
+        self.assertFalse(StagedDeletion.objects.exists())
+
+    def test_a_removal_whose_journal_a_sweep_settled_stops_before_renaming(self):
+        photo = self._trashed_photo_on_disk()
+        path = photo.main_file.path
+        real_journal = files._journal_staging
+
+        def journal_then_sweep(photo, token):
+            journal = real_journal(photo, token)
+            expire_the_leases()
+            files.sweep_staged_deletions()
+            return journal
+
+        with mock.patch.object(files, "_journal_staging", journal_then_sweep):
+            with self.assertRaises(files.StagingNotJournaledError):
+                files.remove_photo(photo)
+
+        self.assertTrue(os.path.exists(path))
+        self.assertEqual(staged_files(path), [])
+        photo.refresh_from_db()
+        self.assertFalse(photo.removed)
+
+    def test_a_file_that_joined_the_photo_after_the_journal_stops_the_removal(self):
+        photo = self._trashed_photo_on_disk()
+        path = photo.main_file.path
+        late = create_test_file(
+            os.path.join(self.root, "IMG_1.xmp"), self.user, on_disk=True
+        )
+        real_journal = files._journal_staging
+
+        def journal_then_link(photo, token):
+            journal = real_journal(photo, token)
+            photo.files.add(late)
+            return journal
+
+        with mock.patch.object(files, "_journal_staging", journal_then_link):
+            with self.assertRaises(files.StagingNotJournaledError):
+                files.remove_photo(photo)
+
+        self.assertTrue(os.path.exists(path))
+        self.assertTrue(os.path.exists(late.path))
+        self.assertFalse(StagedDeletion.objects.exists())
 
 
 class RemovalLockOrderTest(TestCase):
@@ -212,4 +404,4 @@ class RemovalLockOrderTest(TestCase):
         with mock.patch.object(QuerySet, "select_for_update", record):
             self.assertTrue(files.remove_photo(Photo.objects.get(pk=photo.pk)))
 
-        self.assertEqual(locked, [PhotoStack, Duplicate, File])
+        self.assertEqual(locked, [StagedDeletion, PhotoStack, Duplicate, File])
