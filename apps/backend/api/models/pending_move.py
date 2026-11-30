@@ -29,6 +29,7 @@ class PendingMoveFile(models.Model):
     source = models.TextField()
     dest = models.TextField(unique=True)
     staging = models.TextField()
+    placeholder = models.JSONField(blank=True, null=True)
 
     class Meta:
         verbose_name = "Pending Move File"

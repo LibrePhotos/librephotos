@@ -649,6 +649,7 @@ def _move_back(moved: Mapping[str, str], journal: pending_moves.Journal) -> bool
                 source,
                 pending_moves.staging_back(source, journal.staging[source]),
                 journal.renew,
+                journal.noting(source),
             )
         except NotHeldError:
             logger.error(
@@ -664,13 +665,17 @@ def _move_back(moved: Mapping[str, str], journal: pending_moves.Journal) -> bool
     return True
 
 
-def _move_one_file(
-    source: str, dest: str, staging: str, held: Callable[[], bool]
-) -> None:
+def _move_one_file(source: str, dest: str, journal: pending_moves.Journal) -> None:
     if _on_disk_or_recorded(dest):
         raise MoveError("a file appeared in the target folder")
     try:
-        move_without_replacing(source, dest, staging, held)
+        move_without_replacing(
+            source,
+            dest,
+            journal.staging[source],
+            journal.renew,
+            journal.noting(source),
+        )
     except FileExistsError as error:
         raise MoveError("a file appeared in the target folder") from error
     except OSError as error:
@@ -681,7 +686,7 @@ def _move_on_disk(journal: pending_moves.Journal, moved: dict[str, str]) -> None
     for source, dest in journal.plan.items():
         if not journal.renew():
             raise _JournalTakenOverError
-        _move_one_file(source, dest, journal.staging[source], journal.renew)
+        _move_one_file(source, dest, journal)
         moved[source] = dest
 
 

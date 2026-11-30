@@ -6,7 +6,7 @@ import os
 import shutil
 import stat
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +28,10 @@ def cannot_link(error: OSError) -> bool:
     return isinstance(error, PermissionError) or error.errno in _CANNOT_LINK
 
 
-def place(source: str, dest: str) -> bool:
+Noted = Callable[[str, os.stat_result], None]
+
+
+def place(source: str, dest: str, noted: Noted | None = None) -> bool:
     if not os.path.islink(source):
         try:
             os.link(source, dest)
@@ -39,7 +42,7 @@ def place(source: str, dest: str) -> bool:
                 raise
         else:
             return True
-    return _reserve_and_replace(source, dest)
+    return _reserve_and_replace(source, dest, noted)
 
 
 class NotHeldError(Exception):
@@ -51,13 +54,14 @@ def move_without_replacing(
     dest: str,
     staging: str | None = None,
     held: Callable[[], bool] | None = None,
+    noted: Noted | None = None,
 ) -> None:
     try:
-        placed = place(source, dest)
+        placed = place(source, dest, noted)
     except OSError as error:
         if error.errno != errno.EXDEV or staging is None:
             raise
-        placed = _place_copy(source, dest, staging, held)
+        placed = _place_copy(source, dest, staging, held, noted)
     if not placed:
         raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), dest)
     if held is not None and not held():
@@ -111,12 +115,19 @@ def _unlink_read_only(source: str, dest: str) -> None:
 
 
 def _remove_second_name(source: str, dest: str) -> None:
-    with contextlib.suppress(OSError):
+    try:
         mode = os.stat(source).st_mode
+    except OSError:
+        return
+    try:
         if _IS_WINDOWS and not os.access(dest, os.W_OK):
             os.chmod(dest, mode | stat.S_IWRITE)
         os.remove(dest)
-        os.chmod(source, mode)
+    except OSError:
+        logger.warning("could not remove the second name of a file left at its source")
+    finally:
+        with contextlib.suppress(OSError):
+            os.chmod(source, mode)
 
 
 def _undo_place(source: str, dest: str) -> None:
@@ -196,12 +207,16 @@ def discard(path: str) -> None:
 
 
 def _place_copy(
-    source: str, dest: str, staging: str, held: Callable[[], bool] | None
+    source: str,
+    dest: str,
+    staging: str,
+    held: Callable[[], bool] | None,
+    noted: Noted | None,
 ) -> bool:
     stage_at(source, staging, held)
     placed = False
     try:
-        placed = place(staging, dest)
+        placed = place(staging, dest, noted)
     finally:
         _drop_staging(source, staging, placed)
     if placed:
@@ -218,14 +233,16 @@ def _drop_staging(source: str, staging: str, placed: bool) -> None:
         discard(staging)
 
 
-def _reserve_and_replace(source: str, dest: str) -> bool:
+def _reserve_and_replace(source: str, dest: str, noted: Noted | None) -> bool:
     try:
         open(dest, "xb").close()
     except FileExistsError:
         return False
     try:
+        if noted is not None:
+            noted(dest, os.stat(dest))
         os.replace(source, dest)
-    except OSError:
+    except Exception:
         if os.path.lexists(source) or _is_empty(dest):
             with contextlib.suppress(OSError):
                 os.remove(dest)
@@ -233,11 +250,23 @@ def _reserve_and_replace(source: str, dest: str) -> bool:
     return True
 
 
-def is_placeholder(source: str, dest: str) -> bool:
+def placeholder_identity(path: str, status: os.stat_result) -> dict[str, object]:
+    return {
+        "path": path,
+        "dev": status.st_dev,
+        "ino": status.st_ino,
+        "mtime_ns": status.st_mtime_ns,
+    }
+
+
+def is_our_placeholder(path: str, identity: Mapping[str, object] | None) -> bool:
+    if identity is None or identity.get("path") != path:
+        return False
     try:
-        return _is_empty(dest) and os.path.getsize(source) > 0
+        status = os.stat(path)
     except OSError:
         return False
+    return status.st_size == 0 and placeholder_identity(path, status) == dict(identity)
 
 
 def _is_empty(path: str) -> bool:

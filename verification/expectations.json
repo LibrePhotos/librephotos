@@ -2706,6 +2706,28 @@
       "mutation": "A sweep whose record deletes the row without its token ends the move another sweep holds while it still moves files"
     },
     {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillPlaceholder.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillRemoveAnyEmpty.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ForeignKept"
+      },
+      "mutation": "The sweep removes any empty file at the target as its own placeholder (this PR in round 4): another app's empty file is deleted"
+    },
+    {
+      "spec": "organize/MoveKill.tla",
+      "config": "organize/MoveKillSweepGivesUp.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A sweep that gives up without settling leaves the row for good"
+    },
+    {
       "spec": "organize/MoveClaim.tla",
       "config": "organize/MoveClaim.cfg",
       "expect": "ok"

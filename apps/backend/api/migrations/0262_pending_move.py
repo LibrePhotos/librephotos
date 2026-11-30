@@ -56,6 +56,7 @@ class Migration(migrations.Migration):
                 ("source", models.TextField()),
                 ("dest", models.TextField(unique=True)),
                 ("staging", models.TextField()),
+                ("placeholder", models.JSONField(blank=True, null=True)),
                 (
                     "move",
                     models.ForeignKey(

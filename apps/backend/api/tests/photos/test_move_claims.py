@@ -12,7 +12,14 @@ from rest_framework.test import APIClient
 
 from api.jobs.store import func_path
 from api.metadata.file_claim import FILE_READ_LEASE, claim_file, release_file
-from api.models import File, LongRunningJob, PendingMove, Photo, QueuedTask
+from api.models import (
+    File,
+    LongRunningJob,
+    PendingMove,
+    PendingMoveFile,
+    Photo,
+    QueuedTask,
+)
 from api.photos import files, moves, no_replace, pending_moves, renames
 from api.photos.files import (
     FileBusyError,
@@ -84,13 +91,14 @@ class MoveTakesTheFileClaim(LibraryTestCase):
             dest: str,
             staging: str | None = None,
             held: Callable[[], bool] | None = None,
+            noted: no_replace.Noted | None = None,
         ) -> None:
             claims.append(
                 claim_file(
                     Photo.objects.get(pk=photo.pk), uuid.uuid4(), FILE_READ_LEASE
                 )
             )
-            real_move(source, dest, staging, held)
+            real_move(source, dest, staging, held, noted)
 
         with patch.object(files, "move_without_replacing", write_meanwhile):
             self.assertIs(
@@ -132,11 +140,12 @@ class MoveTakesTheFileClaim(LibraryTestCase):
             dest: str,
             staging: str | None = None,
             held: Callable[[], bool] | None = None,
+            noted: no_replace.Noted | None = None,
         ) -> None:
             calls.append(source)
             if len(calls) == 2:
                 raise KilledError
-            real_move(source, dest, staging, held)
+            real_move(source, dest, staging, held, noted)
 
         with patch.object(files, "move_without_replacing", killed_second):
             with self.assertRaises(KilledError):
@@ -383,7 +392,9 @@ class CopyAcrossDevices(LibraryTestCase):
         staging = os.path.join(self.target, ".m.part")
         calls: list[str] = []
 
-        def source_gone_then_refused(first: str, second: str) -> bool:
+        def source_gone_then_refused(
+            first: str, second: str, noted: no_replace.Noted | None = None
+        ) -> bool:
             calls.append(first)
             if len(calls) == 1:
                 raise OSError(errno.EXDEV, "Invalid cross-device link")
@@ -416,13 +427,28 @@ class CopyAcrossDevices(LibraryTestCase):
 
 
 class PlaceholderLeftByAKill(LibraryTestCase):
-    def test_the_sweep_moves_over_its_own_empty_placeholder(self) -> None:
+    def kill_without_hard_links(self, photo: Photo) -> None:
+        no_links = PermissionError(errno.EPERM, "Operation not permitted")
+        with (
+            patch.object(no_replace.os, "link", side_effect=no_links),
+            patch.object(no_replace.os, "replace", side_effect=KilledError),
+        ):
+            with self.assertRaises(KilledError):
+                move_photo_files(photo, self.target, "skip")
+
+    def kill_before_the_first_file(self, photo: Photo) -> None:
+        with patch.object(files, "move_without_replacing", side_effect=KilledError):
+            with self.assertRaises(KilledError):
+                move_photo_files(photo, self.target, "skip")
+
+    def test_the_sweep_moves_over_its_own_recorded_placeholder(self) -> None:
         photo = self.photo()
         source = photo.main_file.path
         content = open(source, "rb").read()
         dest = os.path.join(self.target, "IMG_1.jpg")
-        pending_moves.begin(photo, {source: dest}, (), uuid.uuid4())
-        open(dest, "xb").close()
+        self.kill_without_hard_links(photo)
+        self.assertEqual(0, os.path.getsize(dest))
+        self.assertIsNotNone(PendingMoveFile.objects.get().placeholder)
         _expire_pending_moves()
 
         self.assertEqual(1, finish_pending_moves())
@@ -430,6 +456,34 @@ class PlaceholderLeftByAKill(LibraryTestCase):
         self.assertEqual([], os.listdir(self.source))
         self.assertEqual(content, open(dest, "rb").read())
         self.assertEqual(dest, File.objects.get(pk=photo.main_file.pk).path)
+
+    def test_a_foreign_empty_file_at_the_target_survives(self) -> None:
+        photo = self.photo()
+        dest = os.path.join(self.target, "IMG_1.jpg")
+        self.kill_before_the_first_file(photo)
+        open(dest, "wb").close()
+        _expire_pending_moves()
+
+        finish_pending_moves()
+
+        self.assertTrue(os.path.exists(dest))
+        self.assertEqual(0, os.path.getsize(dest))
+        self.assertEqual(["IMG_1.jpg"], os.listdir(self.source))
+        self.assertFalse(PendingMove.objects.exists())
+
+    def test_an_empty_file_that_replaced_our_placeholder_survives(self) -> None:
+        photo = self.photo()
+        dest = os.path.join(self.target, "IMG_1.jpg")
+        self.kill_without_hard_links(photo)
+        os.remove(dest)
+        open(dest, "wb").close()
+        os.utime(dest, ns=(OLD_MTIME_NS, OLD_MTIME_NS))
+        _expire_pending_moves()
+
+        finish_pending_moves()
+
+        self.assertTrue(os.path.exists(dest))
+        self.assertEqual(["IMG_1.jpg"], os.listdir(self.source))
 
     def test_a_foreign_file_with_bytes_still_blocks(self) -> None:
         photo = self.photo()

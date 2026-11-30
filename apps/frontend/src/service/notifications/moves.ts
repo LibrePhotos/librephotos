@@ -22,7 +22,9 @@ function photosMoved({ moved, skipped, refused, failed, undated = 0, busy = 0 }:
   const stayed = skipped + refused + failed + undated;
   const later = busy > 0 ? ` ${i18n.t("toasts.photosmovedlater", { count: busy })}` : "";
   const done = i18n.t("toasts.photosmoved", { count: moved, folder }) + later;
-  if (stayed === 0) {
+  if (moved === 0 && stayed === 0 && busy > 0) {
+    toast.info(i18n.t("toasts.photosmovedlater", { count: busy }), { title });
+  } else if (stayed === 0) {
     toast.success(done, { title });
   } else if (moved > 0) {
     toast.warning(`${done} ${i18n.t("toasts.photosmovedstayed", { count: stayed })}`, { title, autoClose: false });

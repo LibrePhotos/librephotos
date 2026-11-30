@@ -15,6 +15,7 @@ from api.photos.files import (
     plan_rename,
     rename_photo_files,
 )
+from api.photos.no_replace import Noted
 from api.tests.photos.move_fixtures import LibraryTestCase
 
 
@@ -111,11 +112,12 @@ class RenamePhotoFilesTest(LibraryTestCase):
             dest: str,
             staging: str | None = None,
             held: Callable[[], bool] | None = None,
+            noted: Noted | None = None,
         ) -> None:
             calls.append(source)
             if len(calls) == 2:
                 raise PermissionError(13, "Permission denied")
-            real_move(source, dest, staging, held)
+            real_move(source, dest, staging, held, noted)
 
         with (
             patch.object(files, "move_without_replacing", side_effect=fail_second),

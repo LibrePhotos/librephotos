@@ -1,5 +1,5 @@
 import { hideNotification, showNotification, updateNotification } from "@mantine/notifications";
-import { IconAlertCircle, IconAlertTriangle, IconCheck } from "@tabler/icons-react";
+import { IconAlertCircle, IconAlertTriangle, IconCheck, IconInfoCircle } from "@tabler/icons-react";
 import type { Icon } from "@tabler/icons-react";
 import { createElement } from "react";
 import type { ReactNode } from "react";
@@ -14,7 +14,7 @@ export type ToastOptions = {
   autoClose?: number | false;
 };
 
-type ToastKind = "success" | "warning" | "error";
+type ToastKind = "success" | "info" | "warning" | "error";
 
 /**
  * The only place a toast gets its colour and icon: teal and a check for done, orange and a
@@ -24,6 +24,7 @@ type ToastKind = "success" | "warning" | "error";
  */
 const LOOKS: Record<ToastKind, { color: string; icon: Icon; className: string | undefined }> = {
   success: { color: "green", icon: IconCheck, className: classes.success },
+  info: { color: "gray", icon: IconInfoCircle, className: classes.info },
   warning: { color: "orange", icon: IconAlertTriangle, className: classes.warning },
   error: { color: "red", icon: IconAlertCircle, className: classes.error },
 };
@@ -106,6 +107,7 @@ async function undoInTurn(undos: ReadonlyArray<() => Promise<unknown>>): Promise
 
 export const toast = {
   success: (message: ReactNode, options?: ToastOptions) => show("success", message, options),
+  info: (message: ReactNode, options?: ToastOptions) => show("info", message, options),
   warning: (message: ReactNode, options?: ToastOptions) => show("warning", message, options),
   error: (message: ReactNode, options?: ToastOptions) => show("error", message, options),
   successCounted,

@@ -394,6 +394,11 @@ describe("moving photos (#352)", () => {
       color: "green",
       message: "Moved 3 photos to Porto. 1 photo was being written to and moves in a moment.",
     });
+    notification.photosMoved({ ...counts, moved: 0, busy: 1 }, "Porto");
+    expect(lastShown()).toMatchObject({
+      color: "gray",
+      message: "1 photo was being written to and moves in a moment.",
+    });
     notification.photosRenamed({ renamed: 2, unchanged: 0, undated: 0, refused: 0, failed: 0, busy: 2 });
     expect(lastShown().message).toBe("Renamed 2 photos. 2 photos were being written to and are renamed in a moment.");
   });

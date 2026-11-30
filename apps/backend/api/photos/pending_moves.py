@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import socket
 import uuid
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -14,6 +14,7 @@ from django.utils import timezone
 from api.metadata.file_claim import release_file, renew_file, take_over_file
 from api.models.pending_move import PendingMove, PendingMoveFile
 from api.models.photo import Photo
+from api.photos.no_replace import NotHeldError, placeholder_identity
 
 MOVE_LEASE = timedelta(minutes=10)
 
@@ -34,12 +35,25 @@ class Journal:
     plan: dict[str, str]
     staging: dict[str, str] = field(default_factory=dict)
     indexed: frozenset[str] = frozenset()
+    placeholders: dict[str, dict[str, object]] = field(default_factory=dict)
 
     def renew(self) -> bool:
         renewed = PendingMove.objects.filter(pk=self.pk, holder=self.holder).update(
             held_until=timezone.now() + MOVE_LEASE
         )
         return bool(renewed) and renew_file(self.photo, self.holder, MOVE_LEASE)
+
+    def noting(self, source: str) -> Callable[[str, os.stat_result], None]:
+        def note(path: str, status: os.stat_result) -> None:
+            identity = placeholder_identity(path, status)
+            noted = PendingMoveFile.objects.filter(
+                move__pk=self.pk, move__holder=self.holder, source=source
+            ).update(placeholder=identity)
+            if not noted:
+                raise NotHeldError(path)
+            self.placeholders[source] = identity
+
+        return note
 
     def end(self) -> bool:
         deleted, _ = PendingMove.objects.filter(pk=self.pk, holder=self.holder).delete()
@@ -129,6 +143,7 @@ def take_over(pending_id: int, at_start: bool) -> Journal | None:
         {file.source: file.dest for file in files},
         {file.source: file.staging for file in files},
         frozenset(pending.indexed),
+        {file.source: file.placeholder for file in files if file.placeholder},
     )
 
 

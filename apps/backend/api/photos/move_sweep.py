@@ -5,7 +5,7 @@ import enum
 import logging
 import os
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from django.db import transaction
 
@@ -19,7 +19,7 @@ from api.photos.moves import scan_running
 from api.photos.no_replace import (
     NotHeldError,
     discard,
-    is_placeholder,
+    is_our_placeholder,
     move_without_replacing,
     same_file,
 )
@@ -126,7 +126,13 @@ def _settle_move(journal: pending_moves.Journal, photo: Photo) -> Outcome:
 
 def _states(journal: pending_moves.Journal) -> dict[str, FileState]:
     return {
-        source: file_state(source, dest, journal.staging[source], journal.renew)
+        source: file_state(
+            source,
+            dest,
+            journal.staging[source],
+            journal.renew,
+            journal.placeholders.get(source),
+        )
         for source, dest in journal.plan.items()
     }
 
@@ -141,7 +147,11 @@ def _landed(journal: pending_moves.Journal) -> dict[str, str]:
 
 
 def file_state(
-    source: str, dest: str, staging: str, held: Callable[[], bool] | None = None
+    source: str,
+    dest: str,
+    staging: str,
+    held: Callable[[], bool] | None = None,
+    placeholder: Mapping[str, object] | None = None,
 ) -> FileState:
     on_source, on_dest = os.path.lexists(source), os.path.lexists(dest)
     if on_source or on_dest:
@@ -149,7 +159,7 @@ def file_state(
             with contextlib.suppress(OSError):
                 discard(part)
     if on_source and on_dest:
-        return _under_both_names(source, dest, held)
+        return _under_both_names(source, dest, held, placeholder)
     if on_dest:
         return FileState.LANDED
     if on_source:
@@ -158,16 +168,29 @@ def file_state(
 
 
 def _under_both_names(
-    source: str, dest: str, held: Callable[[], bool] | None
+    source: str,
+    dest: str,
+    held: Callable[[], bool] | None,
+    placeholder: Mapping[str, object] | None,
 ) -> FileState:
-    placeholder = is_placeholder(source, dest)
-    if not placeholder and not same_file(source, dest, held):
+    for empty, state in ((dest, FileState.PENDING), (source, FileState.LANDED)):
+        if is_our_placeholder(empty, placeholder):
+            return _drop_placeholder(empty, state)
+    if not same_file(source, dest, held):
         return FileState.BLOCKED
     try:
-        os.remove(dest if placeholder else source)
+        os.unlink(source)
     except OSError:
         return FileState.BLOCKED
-    return FileState.PENDING if placeholder else FileState.LANDED
+    return FileState.LANDED
+
+
+def _drop_placeholder(path: str, state: FileState) -> FileState:
+    try:
+        os.remove(path)
+    except OSError:
+        return FileState.BLOCKED
+    return state
 
 
 def _roll_forward(journal: pending_moves.Journal, states: dict[str, FileState]) -> bool:
@@ -177,7 +200,13 @@ def _roll_forward(journal: pending_moves.Journal, states: dict[str, FileState]) 
         if not journal.renew():
             raise _TakenOverError
         try:
-            move_without_replacing(source, dest, journal.staging[source], journal.renew)
+            move_without_replacing(
+                source,
+                dest,
+                journal.staging[source],
+                journal.renew,
+                journal.noting(source),
+            )
         except NotHeldError as error:
             raise _TakenOverError from error
         except OSError as error:
@@ -197,7 +226,9 @@ def _roll_back(journal: pending_moves.Journal, photo: Photo) -> Outcome:
             raise _TakenOverError
         staging = pending_moves.staging_back(source, journal.staging[source])
         try:
-            move_without_replacing(dest, source, staging, journal.renew)
+            move_without_replacing(
+                dest, source, staging, journal.renew, journal.noting(source)
+            )
         except NotHeldError as error:
             raise _TakenOverError from error
         except OSError as error:

@@ -13,6 +13,7 @@ from api.photos.files import (
     files_to_move,
     move_photo_files,
 )
+from api.photos.no_replace import Noted
 from api.tests.photos.move_fixtures import LibraryTestCase
 from api.tests.utils import create_test_file
 
@@ -122,11 +123,12 @@ class MovePhotoFilesTest(LibraryTestCase):
             dest: str,
             staging: str | None = None,
             held: Callable[[], bool] | None = None,
+            noted: Noted | None = None,
         ) -> None:
             calls.append(source)
             if len(calls) == 2:
                 raise PermissionError(13, "Permission denied")
-            real_move(source, dest, staging, held)
+            real_move(source, dest, staging, held, noted)
 
         with patch.object(files, "move_without_replacing", side_effect=flaky):
             with self.assertRaisesMessage(MoveError, "Permission denied"):

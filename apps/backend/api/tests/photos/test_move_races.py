@@ -21,7 +21,7 @@ from api.models import (
     Photo,
     TaskSchedule,
 )
-from api.photos import files, move_sweep, pending_moves
+from api.photos import files, move_sweep, no_replace, pending_moves
 from api.photos.files import (
     FileBusyError,
     MoveError,
@@ -74,11 +74,12 @@ def _killed_at(call: int) -> Callable[..., None]:
         dest: str,
         staging: str | None = None,
         held: Callable[[], bool] | None = None,
+        noted: no_replace.Noted | None = None,
     ) -> None:
         calls.append(source)
         if len(calls) == call:
             raise KilledError
-        real_move(source, dest, staging, held)
+        real_move(source, dest, staging, held, noted)
 
     return move
 
@@ -113,11 +114,12 @@ class MoveNeverReplacesAFile(LibraryTestCase):
             dest: str,
             staging: str | None = None,
             held: Callable[[], bool] | None = None,
+            noted: no_replace.Noted | None = None,
         ) -> None:
             if not renames:
                 renames.append(MoveOutcome.UNCHANGED)
                 renames[0] = rename_photo_files(Photo.objects.get(pk=renamed.pk), "X")
-            real_move(source, dest, staging, held)
+            real_move(source, dest, staging, held, noted)
 
         with patch.object(files, "move_without_replacing", rename_first):
             self.assertIs(
@@ -428,8 +430,9 @@ class LiveMoverPastItsLease(LibraryTestCase):
             dest: str,
             staging: str | None = None,
             held: Callable[[], bool] | None = None,
+            noted: no_replace.Noted | None = None,
         ) -> None:
-            real_move(source, dest, staging, held)
+            real_move(source, dest, staging, held, noted)
             if not swept:
                 _expire_pending_moves()
                 swept.append(finish_pending_moves())
@@ -458,12 +461,13 @@ class LiveMoverPastItsLease(LibraryTestCase):
             dest: str,
             staging: str | None = None,
             held: Callable[[], bool] | None = None,
+            noted: no_replace.Noted | None = None,
         ) -> None:
             calls.append(source)
             if len(calls) == 2:
                 PendingMove.objects.update(holder=uuid.uuid4())
                 raise PermissionError(13, "Permission denied")
-            real_move(source, dest, staging, held)
+            real_move(source, dest, staging, held, noted)
 
         with patch.object(files, "move_without_replacing", lose_then_fail):
             with self.assertRaises(MoveError):

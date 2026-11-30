@@ -47,15 +47,28 @@
 \* Version "none": the code up to a1779aa48, no journal and no sweep.
 \* ForeignGoes: the foreign file is deleted again, so a later sweep may roll
 \* forward a move an earlier one decided to roll back.
-\* Horizon: after three take-overs the model stops while a row is left; the
-\* hourly sweep would go on.
+\* NoLinks: a file system without hard links. Link creates the empty
+\* placeholder with open(dest, "xb") (ph = "ours"), Note records its
+\* identity (dev, inode, mtime) on the PendingMoveFile row (ph = "noted"),
+\* Replace renames the file over it. A kill between leaves the placeholder.
+\* Note checks the token and Replace follows at once: the lease does not
+\* pass between the two (the assumption the mover's other steps make).
+\* EmptyForeign: another app creates an empty file at a free target name
+\* (ph = "foreign"). Settle removes only a placeholder whose identity was
+\* recorded; any other empty file blocks the target like a foreign file.
+\* RemoveAnyEmpty (mutation): Settle removes any empty file at the target.
+\* SweepGivesUp (mutation): Decide stops without settling anything.
+\* UseHorizon: after three take-overs the model stops while a row is left
+\* (Horizon); the hourly sweep would go on. Only the two-sweep configs set
+\* it; with one sweep the deadlock check says that every row settles.
 \* Scan: the rescan follows each file to where it is (take_over_copy); a file
 \* under both names keeps its row.
 EXTENDS Naturals, Sequences, FiniteSets
 
 CONSTANTS Version, Split, Expiry, Foreign, RecordFails, MoverRenews,
           Sweeps, SweepExpiry, ForwardRenews, RecordChecksToken, SweepReplaces,
-          ForeignGoes
+          ForeignGoes, NoLinks, EmptyForeign, RemoveAnyEmpty, UseHorizon,
+          SweepGivesUp
 
 Files == {"cr2", "jpg"}
 Order == <<"cr2", "jpg">>
@@ -65,12 +78,13 @@ Renews == Fixed /\ MoverRenews
 V1Sweep == CHOOSE s \in Sweeps : TRUE
 
 VARIABLES loc, foreign, clobbered, row, journal, holder, expired, mpc, i,
-          moved, spc, snap, fails, scans, sweeps
+          moved, spc, snap, ph, fails, scans, sweeps
 
 vars == <<loc, foreign, clobbered, row, journal, holder, expired, mpc, i,
-          moved, spc, snap, fails, scans, sweeps>>
+          moved, spc, snap, ph, fails, scans, sweeps>>
 
-MoverAlive == mpc \in {"plan", "link", "unlink", "record", "back"}
+MoverAlive == mpc \in {"plan", "link", "note", "replace", "unlink", "record", "back"}
+Blocked(f) == foreign[f] \/ ph[f] # "none"
 MoverOver == mpc \in {"done", "failed", "lost", "dead"}
 SweepIdle == \A s \in Sweeps : spc[s] \in {"idle", "done"}
 
@@ -82,7 +96,8 @@ TypeOK ==
   /\ journal \in BOOLEAN
   /\ holder \in {"none", "m"} \cup Sweeps
   /\ expired \in BOOLEAN
-  /\ mpc \in {"plan", "link", "unlink", "record", "back",
+  /\ ph \in [Files -> {"none", "ours", "noted", "foreign"}]
+  /\ mpc \in {"plan", "link", "note", "replace", "unlink", "record", "back",
               "done", "failed", "lost", "dead"}
   /\ i \in 1..(Len(Order) + 1)
   /\ moved \subseteq Files
@@ -101,6 +116,7 @@ Init ==
   /\ journal = FALSE /\ holder = "none" /\ expired = FALSE
   /\ mpc = "plan" /\ i = 1 /\ moved = {}
   /\ spc = [s \in Sweeps |-> "idle"] /\ snap = [s \in Sweeps |-> loc]
+  /\ ph = [f \in Files |-> "none"]
   /\ fails = 0 /\ scans = 0 /\ sweeps = 0
 
 Cur == Order[i]
@@ -110,92 +126,118 @@ Plan ==
   /\ journal' = Journaled
   /\ holder' = IF Journaled THEN "m" ELSE "none"
   /\ mpc' = "link"
-  /\ UNCHANGED <<snap, loc, foreign, clobbered, row, expired, i, moved, spc, fails, scans, sweeps>>
+  /\ UNCHANGED <<snap, ph, loc, foreign, clobbered, row, expired, i, moved, spc, fails, scans, sweeps>>
 
 Next1 == IF i = Len(Order) THEN "record" ELSE "link"
 
 Link ==
   /\ mpc = "link"
   /\ IF Renews /\ holder # "m"
-       THEN /\ mpc' = "lost" /\ UNCHANGED <<snap, loc, i, moved>>
-       ELSE IF loc[Cur] # "S" \/ foreign[Cur]
-       THEN /\ mpc' = "back" /\ UNCHANGED <<snap, loc, i, moved>>
+       THEN /\ mpc' = "lost" /\ UNCHANGED <<snap, ph, loc, i, moved>>
+       ELSE IF loc[Cur] # "S" \/ Blocked(Cur)
+       THEN /\ mpc' = "back" /\ UNCHANGED <<snap, ph, loc, i, moved>>
+       ELSE IF NoLinks
+         THEN /\ ph' = [ph EXCEPT ![Cur] = "ours"] /\ mpc' = "note"
+              /\ UNCHANGED <<snap, loc, i, moved>>
        ELSE IF Split
          THEN /\ loc' = [loc EXCEPT ![Cur] = "ST"] /\ mpc' = "unlink"
-              /\ UNCHANGED <<snap, i, moved>>
+              /\ UNCHANGED <<snap, ph, i, moved>>
          ELSE /\ loc' = [loc EXCEPT ![Cur] = "T"] /\ moved' = moved \cup {Cur}
               /\ mpc' = Next1 /\ i' = IF i = Len(Order) THEN i ELSE i + 1
+              /\ UNCHANGED <<snap, ph>>
+  /\ UNCHANGED <<foreign, clobbered, row, journal, holder, expired, spc, fails, scans, sweeps>>
+
+Note ==
+  /\ mpc = "note"
+  /\ IF Renews /\ holder # "m"
+       THEN /\ ph' = [ph EXCEPT ![Cur] = "none"] /\ mpc' = "lost"
+       ELSE /\ ph' = [ph EXCEPT ![Cur] = "noted"] /\ mpc' = "replace"
+  /\ UNCHANGED <<snap, loc, foreign, clobbered, row, journal, holder, expired, i, moved, spc, fails, scans, sweeps>>
+
+Replace ==
+  /\ mpc = "replace"
+  /\ loc' = [loc EXCEPT ![Cur] = "T"] /\ ph' = [ph EXCEPT ![Cur] = "none"]
+  /\ moved' = moved \cup {Cur}
+  /\ mpc' = Next1 /\ i' = IF i = Len(Order) THEN i ELSE i + 1
   /\ UNCHANGED <<snap, foreign, clobbered, row, journal, holder, expired, spc, fails, scans, sweeps>>
 
 Unlink ==
   /\ mpc = "unlink"
   /\ IF Renews /\ holder # "m"
        THEN /\ loc' = [loc EXCEPT ![Cur] = IF loc[Cur] = "ST" THEN "S" ELSE loc[Cur]]
-            /\ mpc' = "lost" /\ UNCHANGED <<snap, i, moved>>
+            /\ mpc' = "lost" /\ UNCHANGED <<snap, ph, i, moved>>
        ELSE /\ loc' = [loc EXCEPT ![Cur] = IF loc[Cur] = "ST" THEN "T" ELSE loc[Cur]]
             /\ moved' = moved \cup {Cur}
             /\ mpc' = Next1 /\ i' = IF i = Len(Order) THEN i ELSE i + 1
-  /\ UNCHANGED <<snap, foreign, clobbered, row, journal, holder, expired, spc, fails, scans, sweeps>>
+  /\ UNCHANGED <<snap, ph, foreign, clobbered, row, journal, holder, expired, spc, fails, scans, sweeps>>
 
 Record ==
   /\ mpc = "record"
   /\ IF Journaled /\ holder # "m"
-       THEN /\ mpc' = "lost" /\ UNCHANGED <<snap, row, journal, holder, fails>>
+       THEN /\ mpc' = "lost" /\ UNCHANGED <<snap, ph, row, journal, holder, fails>>
        ELSE IF fails < RecordFails
          THEN /\ fails' = fails + 1 /\ mpc' = "back"
-              /\ UNCHANGED <<snap, row, journal, holder>>
+              /\ UNCHANGED <<snap, ph, row, journal, holder>>
          ELSE /\ row' = [f \in Files |-> IF f \in moved THEN "T" ELSE row[f]]
               /\ journal' = FALSE /\ holder' = "none" /\ mpc' = "done"
               /\ UNCHANGED fails
-  /\ UNCHANGED <<snap, loc, foreign, clobbered, expired, i, moved, spc, scans, sweeps>>
+  /\ UNCHANGED <<snap, ph, loc, foreign, clobbered, expired, i, moved, spc, scans, sweeps>>
 
 Back ==
   /\ mpc = "back"
   /\ IF Renews /\ holder # "m"
-       THEN /\ mpc' = "lost" /\ UNCHANGED <<snap, loc, moved, journal, holder>>
+       THEN /\ mpc' = "lost" /\ UNCHANGED <<snap, ph, loc, moved, journal, holder>>
        ELSE IF moved = {}
          THEN /\ mpc' = "failed"
               /\ IF Journaled /\ holder = "m"
                    THEN journal' = FALSE /\ holder' = "none"
-                   ELSE UNCHANGED <<snap, journal, holder>>
-              /\ UNCHANGED <<snap, loc, moved>>
+                   ELSE UNCHANGED <<snap, ph, journal, holder>>
+              /\ UNCHANGED <<snap, ph, loc, moved>>
          ELSE \E f \in moved :
                 /\ loc' = [loc EXCEPT ![f] = IF loc[f] = "T" THEN "S" ELSE loc[f]]
                 /\ moved' = moved \ {f}
-                /\ UNCHANGED <<snap, mpc, journal, holder>>
-  /\ UNCHANGED <<snap, foreign, clobbered, row, expired, i, spc, fails, scans, sweeps>>
+                /\ UNCHANGED <<snap, ph, mpc, journal, holder>>
+  /\ UNCHANGED <<snap, ph, foreign, clobbered, row, expired, i, spc, fails, scans, sweeps>>
 
 Kill ==
   /\ MoverAlive /\ mpc # "plan"
   /\ mpc' = "dead"
-  /\ UNCHANGED <<snap, loc, foreign, clobbered, row, journal, holder, expired, i, moved, spc, fails, scans, sweeps>>
+  /\ UNCHANGED <<snap, ph, loc, foreign, clobbered, row, journal, holder, expired, i, moved, spc, fails, scans, sweeps>>
 
 Expire ==
   /\ journal /\ ~expired /\ holder # "none"
   /\ (holder = "m" /\ MoverAlive) => Expiry
+  /\ mpc # "replace"
   /\ (holder \in Sweeps /\ spc[holder] \notin {"idle", "done"}) => SweepExpiry
   /\ expired' = TRUE
-  /\ UNCHANGED <<snap, loc, foreign, clobbered, row, journal, holder, mpc, i, moved, spc, fails, scans, sweeps>>
+  /\ UNCHANGED <<snap, ph, loc, foreign, clobbered, row, journal, holder, mpc, i, moved, spc, fails, scans, sweeps>>
 
 ForeignLeaves ==
   /\ ForeignGoes
   /\ \E f \in Files :
        /\ foreign[f]
        /\ foreign' = [foreign EXCEPT ![f] = FALSE]
-  /\ UNCHANGED <<snap, loc, clobbered, row, journal, holder, expired, mpc, i, moved, spc, fails, scans, sweeps>>
+  /\ UNCHANGED <<snap, ph, loc, clobbered, row, journal, holder, expired, mpc, i, moved, spc, fails, scans, sweeps>>
+
+EmptyForeignAppears ==
+  /\ EmptyForeign
+  /\ \E f \in Files :
+       /\ loc[f] = "S" /\ ~Blocked(f) /\ \A g \in Files : ph[g] # "foreign"
+       /\ ph' = [ph EXCEPT ![f] = "foreign"]
+  /\ UNCHANGED <<snap, loc, foreign, clobbered, row, journal, holder, expired, mpc, i, moved, spc, fails, scans, sweeps>>
 
 ForeignAppears ==
   /\ Foreign
   /\ \E f \in Files :
-       /\ loc[f] = "S" /\ ~foreign[f] /\ \A g \in Files : ~foreign[g]
+       /\ loc[f] = "S" /\ ~Blocked(f) /\ \A g \in Files : ~foreign[g]
        /\ foreign' = [foreign EXCEPT ![f] = TRUE]
-  /\ UNCHANGED <<snap, loc, clobbered, row, journal, holder, expired, mpc, i, moved, spc, fails, scans, sweeps>>
+  /\ UNCHANGED <<snap, ph, loc, clobbered, row, journal, holder, expired, mpc, i, moved, spc, fails, scans, sweeps>>
 
 Scan ==
   /\ scans = 0 /\ ~MoverAlive /\ SweepIdle
   /\ row' = [f \in Files |-> IF loc[f] = "ST" THEN row[f] ELSE loc[f]]
   /\ scans' = 1
-  /\ UNCHANGED <<snap, loc, foreign, clobbered, journal, holder, expired, mpc, i, moved, spc, fails, sweeps>>
+  /\ UNCHANGED <<snap, ph, loc, foreign, clobbered, journal, holder, expired, mpc, i, moved, spc, fails, sweeps>>
 
 \* ------------------------------------------------------------ v1 sweep
 SweepV1 ==
@@ -208,42 +250,48 @@ SweepV1 ==
                   /\ UNCHANGED fails
   /\ journal' = FALSE /\ holder' = "none" /\ expired' = FALSE
   /\ spc' = [spc EXCEPT ![V1Sweep] = "done"] /\ sweeps' = sweeps + 1
-  /\ UNCHANGED <<snap, foreign, clobbered, mpc, i, moved, scans>>
+  /\ UNCHANGED <<snap, ph, foreign, clobbered, mpc, i, moved, scans>>
 
 \* --------------------------------------------------------- fixed sweep
 TakeOver(s) ==
   /\ Fixed /\ journal /\ expired /\ spc[s] \in {"idle", "done"} /\ sweeps < 3
   /\ holder' = s /\ expired' = FALSE
   /\ spc' = [spc EXCEPT ![s] = "settle"] /\ sweeps' = sweeps + 1
-  /\ UNCHANGED <<snap, loc, foreign, clobbered, row, journal, mpc, i, moved, fails, scans>>
+  /\ UNCHANGED <<snap, ph, loc, foreign, clobbered, row, journal, mpc, i, moved, fails, scans>>
+
+Removable(f) == ph[f] = "noted" \/ (RemoveAnyEmpty /\ ph[f] # "none")
 
 Settle(s) ==
   /\ spc[s] = "settle"
   /\ loc' = [f \in Files |-> IF loc[f] = "ST" THEN "T" ELSE loc[f]]
+  /\ ph' = [f \in Files |-> IF Removable(f) THEN "none" ELSE ph[f]]
+  /\ clobbered' = (clobbered \/ \E f \in Files : Removable(f) /\ ph[f] = "foreign")
   /\ spc' = [spc EXCEPT ![s] = "decide"]
-  /\ UNCHANGED <<snap, foreign, clobbered, row, journal, holder, expired, mpc, i, moved, fails, scans, sweeps>>
+  /\ UNCHANGED <<snap, foreign, row, journal, holder, expired, mpc, i, moved, fails, scans, sweeps>>
 
 Decide(s) ==
   /\ spc[s] = "decide"
   /\ spc' = [spc EXCEPT ![s] =
-               IF \E f \in Files : loc[f] = "S" /\ foreign[f] THEN "back" ELSE "forward"]
-  /\ UNCHANGED <<snap, loc, foreign, clobbered, row, journal, holder, expired, mpc, i, moved, fails, scans, sweeps>>
+               IF SweepGivesUp THEN "idle"
+               ELSE IF \E f \in Files : loc[f] = "S" /\ Blocked(f) THEN "back" ELSE "forward"]
+  /\ UNCHANGED <<snap, ph, loc, foreign, clobbered, row, journal, holder, expired, mpc, i, moved, fails, scans, sweeps>>
 
 SweepLost(s) == holder # s
 
 Forward(s) ==
   /\ spc[s] = "forward"
   /\ IF ForwardRenews /\ SweepLost(s)
-       THEN /\ spc' = [spc EXCEPT ![s] = "idle"] /\ UNCHANGED <<loc, clobbered, snap>>
+       THEN /\ spc' = [spc EXCEPT ![s] = "idle"] /\ UNCHANGED <<loc, clobbered, snap, ph>>
        ELSE IF \A f \in Files : loc[f] # "S"
          THEN /\ spc' = [spc EXCEPT ![s] = "rec_fwd"] /\ snap' = [snap EXCEPT ![s] = loc]
-              /\ UNCHANGED <<loc, clobbered>>
+              /\ UNCHANGED <<loc, clobbered, ph>>
          ELSE \E f \in Files :
                 /\ loc[f] = "S"
-                /\ IF foreign[f] /\ ~SweepReplaces
-                     THEN /\ spc' = [spc EXCEPT ![s] = "back"] /\ UNCHANGED <<loc, clobbered, snap>>
+                /\ IF Blocked(f) /\ ~SweepReplaces
+                     THEN /\ spc' = [spc EXCEPT ![s] = "back"] /\ UNCHANGED <<loc, clobbered, snap, ph>>
                      ELSE /\ loc' = [loc EXCEPT ![f] = "T"]
-                          /\ clobbered' = (clobbered \/ foreign[f])
+                          /\ clobbered' = (clobbered \/ foreign[f] \/ ph[f] = "foreign")
+                          /\ ph' = [ph EXCEPT ![f] = "none"]
                           /\ UNCHANGED <<spc, snap>>
   /\ UNCHANGED <<foreign, row, journal, holder, expired, mpc, i, moved, fails, scans, sweeps>>
 
@@ -257,30 +305,30 @@ SweepBack(s) ==
          ELSE \E f \in Files :
                 /\ loc[f] # "S"
                 /\ loc' = [loc EXCEPT ![f] = "S"] /\ UNCHANGED <<spc, snap>>
-  /\ UNCHANGED <<foreign, clobbered, row, journal, holder, expired, mpc, i, moved, fails, scans, sweeps>>
+  /\ UNCHANGED <<ph, foreign, clobbered, row, journal, holder, expired, mpc, i, moved, fails, scans, sweeps>>
 
 SweepRecord(s) ==
   /\ spc[s] \in {"rec_fwd", "rec_back"}
   /\ IF RecordChecksToken /\ SweepLost(s)
-       THEN /\ spc' = [spc EXCEPT ![s] = "idle"] /\ UNCHANGED <<snap, row, journal, holder, fails>>
+       THEN /\ spc' = [spc EXCEPT ![s] = "idle"] /\ UNCHANGED <<snap, ph, row, journal, holder, fails>>
        ELSE IF fails < RecordFails
          THEN /\ fails' = fails + 1 /\ spc' = [spc EXCEPT ![s] = "idle"]
-              /\ UNCHANGED <<snap, row, journal, holder>>
+              /\ UNCHANGED <<snap, ph, row, journal, holder>>
          ELSE /\ row' = [f \in Files |-> IF snap[s][f] = "ST" THEN row[f] ELSE snap[s][f]]
               /\ journal' = FALSE /\ holder' = "none"
               /\ spc' = [spc EXCEPT ![s] = "done"]
               /\ UNCHANGED fails
-  /\ UNCHANGED <<snap, loc, foreign, clobbered, expired, mpc, i, moved, scans, sweeps>>
+  /\ UNCHANGED <<snap, ph, loc, foreign, clobbered, expired, mpc, i, moved, scans, sweeps>>
 
 Settled == ~journal /\ MoverOver /\ SweepIdle
 
 Horizon == sweeps = 3 /\ journal /\ ~MoverAlive /\ SweepIdle
 
-Rest == (Settled \/ Horizon) /\ UNCHANGED vars
+Rest == (Settled \/ (UseHorizon /\ Horizon)) /\ UNCHANGED vars
 
 Next ==
-  \/ Plan \/ Link \/ Unlink \/ Record \/ Back \/ Kill
-  \/ Expire \/ ForeignAppears \/ ForeignLeaves \/ Scan
+  \/ Plan \/ Link \/ Note \/ Replace \/ Unlink \/ Record \/ Back \/ Kill
+  \/ Expire \/ ForeignAppears \/ ForeignLeaves \/ EmptyForeignAppears \/ Scan
   \/ SweepV1
   \/ \E s \in Sweeps :
        TakeOver(s) \/ Settle(s) \/ Decide(s) \/ Forward(s) \/ SweepBack(s)
