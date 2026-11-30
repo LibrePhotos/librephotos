@@ -17,7 +17,7 @@ from unittest import mock
 
 import numpy as np
 import PIL.Image
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings
 from rest_framework.test import APIClient
 
 from api.editing import renditions
@@ -88,13 +88,7 @@ EXPOSURE = recipe(light={"exposure": 1.0})
 CROP = recipe(geometry={"crop": {"cx": 0.5, "cy": 0.5, "w": 0.5, "h": 0.5}})
 
 
-class EditedPhotoTestCase(TestCase):
-    """An owner, their photo of ``quadrants()`` with its thumbnails made, a client.
-
-    The background render is not queued: ``self.queued`` collects its
-    arguments, and ``run_queued()`` runs it as the worker would.
-    """
-
+class EditedPhotoSetup(TransactionTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.media = tempfile.mkdtemp(prefix="librephotos-edits")
@@ -151,6 +145,8 @@ class EditedPhotoTestCase(TestCase):
     def url(self, photo: Photo | None = None) -> str:
         return f"/api/photos/{(photo or self.photo).pk}/edit/"
 
+
+class EditedPhotoTestCase(EditedPhotoSetup, TestCase):
     def put(self, data: dict[str, Any], photo: Photo | None = None) -> Any:
         """PUT ``data``, its commit callbacks run (files removed, render queued)."""
         with self.captureOnCommitCallbacks(execute=True):

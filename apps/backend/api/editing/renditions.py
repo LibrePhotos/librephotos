@@ -340,8 +340,10 @@ def _store(
     """
     image_hash = photo.image_hash
     disk = files.DiskChange()
+    committed: list[bool] = []
     try:
         with transaction.atomic():
+            transaction.on_commit(partial(committed.append, True))
             edit = PhotoEdit.objects.select_for_update().filter(pk=photo.pk).first()
             if base_version is not None and (
                 edit is None or edit.version != base_version
@@ -377,10 +379,11 @@ def _store(
             replaced = _Replaced(
                 photo.pk, image_hash, edit.version, was_shown, preview is None
             )
-            transaction.on_commit(partial(_after_store, replaced))
     except Exception:
-        disk.roll_back(photo_gone=not _photo_exists(photo.pk))
+        if not committed:
+            disk.roll_back(photo_gone=not _photo_exists(photo.pk))
         raise
+    transaction.on_commit(partial(_after_store, replaced), robust=True)
     transaction.on_commit(disk.discard)
     return edit
 
@@ -477,7 +480,7 @@ def _mark_unrenderable(photo: Photo, base_version: int) -> bool:
         edit.rendition = PhotoEdit.Rendition.FAILED
         edit.save(update_fields=["version", "rendition", "updated_at"])
         replaced = _Replaced(photo.pk, photo.image_hash, edit.version, True, True)
-        transaction.on_commit(partial(_after_store, replaced))
+        transaction.on_commit(partial(_after_store, replaced), robust=True)
     return True
 
 

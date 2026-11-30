@@ -7,6 +7,7 @@ from datetime import timedelta
 from unittest import mock
 
 from django.core.management import call_command
+from django.db import OperationalError
 from django.utils import timezone
 
 from api.editing import files, renditions
@@ -18,8 +19,12 @@ from api.models.task_queue import TaskSchedule
 from api.tests.editing.edited_photo import (
     CROP,
     EXPOSURE,
+    HEIGHT,
+    WIDTH,
+    EditedPhotoSetup,
     EditedPhotoTestCase,
     body,
+    read_pixels,
 )
 
 REAL_ADD = store.add
@@ -109,6 +114,46 @@ class RenderAgainKeepsANewerSaveTest(EditRaceTestCase):
             renditions.rotate_edit(self.reloaded(), 90, False)
 
         self.assertEqual(self.edit().version, 1)
+
+
+class RotationConflictTest(EditRaceTestCase):
+    def test_a_rotation_that_never_gets_the_row_answers_409(self) -> None:
+        self.save(CROP)
+
+        with mock.patch.object(renditions, "_store", return_value=None):
+            response = self.client.post(
+                "/api/photosedit/rotate/",
+                {"image_hash": self.photo.image_hash, "angle": 90},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["errors"][0]["code"], "edit_moved_on")
+        self.assertEqual(self.edit().version, 1)
+
+
+class FailedCleanupAfterCommitTest(EditedPhotoSetup):
+    def test_a_cleanup_failing_after_the_commit_keeps_the_saved_pictures(
+        self,
+    ) -> None:
+        url = self.url()
+        self.assertEqual(
+            self.client.put(url, body(CROP), format="json").status_code, 200
+        )
+        self.assertEqual(self.big_thumbnail().shape, (HEIGHT // 2, WIDTH // 2, 3))
+
+        self.client.raise_request_exception = False
+        with mock.patch.object(
+            renditions, "_after_store", side_effect=OperationalError("locked")
+        ):
+            response = self.client.put(url, body(EXPOSURE), format="json")
+
+        self.assertEqual(response.status_code, 200, response.content[:500])
+        edit = PhotoEdit.objects.get(pk=self.photo.pk)
+        self.assertEqual((edit.version, edit.settings), (2, EXPOSURE))
+        preview = read_pixels(files.preview_path(self.photo.image_hash))
+        self.assertEqual(preview.shape, (HEIGHT, WIDTH, 3))
+        self.assertEqual(self.big_thumbnail().shape, (HEIGHT, WIDTH, 3))
 
 
 class LateCleanupKeepsNewerFilesTest(EditRaceTestCase):
