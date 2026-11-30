@@ -223,6 +223,28 @@
       "mutation": "Reading then writing next_at grants two callers in one window"
     },
     {
+      "spec": "scanning/GroupLockOrder.tla",
+      "config": "scanning/GroupLockOrder.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/GroupLockOrder.tla",
+      "config": "scanning/GroupLockOrderFileFirst.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The File row before the photo row (the first version of the fix): a rescan adopting into a photo deadlocks with its permanent delete"
+    },
+    {
+      "spec": "scanning/GroupLockOrder.tla",
+      "config": "scanning/GroupLockOrderNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverIntoRemoved"
+      },
+      "mutation": "The photo locked first but not looked up again under the locks: the rescan adopts into the photo the delete just removed"
+    },
+    {
       "spec": "scanning/GroupRace.tla",
       "config": "scanning/GroupRace.cfg",
       "expect": "ok"

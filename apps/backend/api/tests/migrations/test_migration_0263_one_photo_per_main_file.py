@@ -1,5 +1,6 @@
 import datetime
 import importlib
+import uuid
 from types import SimpleNamespace
 
 from django.db import connection
@@ -7,10 +8,12 @@ from django.db.migrations.loader import MigrationLoader
 from django.test import TestCase
 from django.utils import timezone
 
-from api.models import DeletionLog, Face, Photo
+from api.models import DeletionLog, Face, Photo, User
 from api.models.album_comment import AlbumLike
 from api.models.album_user import AlbumUserPhoto
+from api.models.pending_move import PendingMove, PendingMoveFile
 from api.models.photo_edit import PhotoEdit
+from api.photos import pending_moves
 
 from ..utils import (
     create_test_album_like,
@@ -145,3 +148,51 @@ class OnePhotoPerMainFileMigrationTest(TestCase):
         self.run_merge()
 
         self.assertTrue(Photo.objects.filter(pk=theirs.pk).exists())
+
+    def begin_move(self, photo, name):
+        return pending_moves.begin(
+            photo, {f"/old/{name}": f"/new/{name}"}, [f"/old/{name}"], uuid.uuid4()
+        )
+
+    def test_a_photo_with_a_pending_move_stays(self):
+        self.begin_move(self.second, "b.jpg")
+
+        self.run_merge()
+
+        self.assertEqual([self.second.pk], self.kept())
+        move = PendingMove.objects.get()
+        self.assertEqual(self.second.pk, move.photo_id)
+        self.assertEqual(1, PendingMoveFile.objects.filter(move=move).count())
+
+    def test_two_pending_moves_become_one_with_every_file(self):
+        self.begin_move(self.first, "a.jpg")
+        self.begin_move(self.second, "b.jpg")
+
+        self.run_merge()
+
+        move = PendingMove.objects.get()
+        self.assertEqual(self.first.pk, move.photo_id)
+        self.assertEqual(
+            {"/new/a.jpg", "/new/b.jpg"},
+            set(PendingMoveFile.objects.filter(move=move).values_list("dest", flat=True)),
+        )
+        self.assertEqual(["/old/a.jpg", "/old/b.jpg"], move.indexed)
+
+    def test_a_new_rating_is_queued_for_write_back(self):
+        User.objects.filter(pk=self.user.pk).update(
+            save_metadata_to_disk=User.SaveMetadata.SIDECAR_FILE
+        )
+
+        self.run_merge()
+
+        self.first.refresh_from_db()
+        self.assertEqual(3, self.first.rating)
+        self.assertEqual(self.first.rating_edits_written + 1, self.first.rating_edits)
+
+    def test_a_new_rating_is_not_queued_without_write_back(self):
+        self.run_merge()
+
+        self.first.refresh_from_db()
+        self.assertEqual(3, self.first.rating)
+        self.assertEqual(1, self.first.rating_edits)
+        self.assertEqual(self.first.rating_edits_written, self.first.rating_edits)

@@ -1,6 +1,6 @@
 # scanning
 
-TLA+ models of the scan: grouping exact copies into Photos, the missing-files check, and the sidecar watchdog lease.
+TLA+ models of the scan: grouping exact copies into Photos, the lock order of grouping against a permanent delete, the missing-files check, and the sidecar watchdog lease.
 
 Run one model from this folder:
 
@@ -21,7 +21,7 @@ Since the fix, `group_files_into_photo` looks for the Photo and inserts it (with
 | Action | Backend |
 |---|---|
 | `CreateFile` | `apps/backend/api/directory_watcher/file_handlers.py` `create_file_record` -> `apps/backend/api/photos/media_files.py` `get_or_create_file` (one File row, pk = content hash) |
-| `LockedGroup` | `file_handlers._photo_for_group`: `_lock_file_row` (`select_for_update(no_key=True)`), `_group_photo` (by `main_file`, by `main_file__in`/`files__in`, by `image_hash`), then `_adopt_files_into_photo` or `_insert_photo`, in one `transaction.atomic()` |
+| `LockedGroup` | `file_handlers._photo_for_group`: `_lock_photo_row` of the photo an unlocked lookup found, `_lock_file_row` (both `select_for_update(no_key=True)`), `_group_photo` again (by `main_file`, by `main_file__in`/`files__in`, by `image_hash`; start over when it moved), then `_adopt_files_into_photo` or `_insert_photo`, in one `transaction.atomic()`; the lock order is GroupLockOrder's |
 | `Lookup` | before the fix: the three lookups, unlocked |
 | `Adopt` | `file_handlers._adopt_files_into_photo`: `files.add`; with `FixAdopt` it also sets the main file of a Photo that has none |
 | `Insert` | before the fix: `photo.save()` without a main file, visible to other workers at once |
@@ -46,6 +46,29 @@ Constants: `Workers`, `MaxPhotos`, `MaxCrashes`; switches `Locked` (the lookup a
 - #9 (fixed): two tasks for exact copies made two Photos on one File; nothing in the schema forbade it. Migration `0263_one_photo_per_main_file` merges the Photos a race already made, then adds the constraint.
 - #18 (fixed): a kill between the Photo insert and the main-file save left a Photo without a main file, invisible forever; the retry adopted it and did not set the main file.
 - Not modelled: the constraint itself. Every insert takes the File-row lock, so it only matters for the writers that change `main_file` without it (stand-in, repair, the set-main-file view), which skip or refuse a file that is another Photo's main file. Two Files for the same bytes (a path another user scanned first) are two rows, so their lookups by image hash are not serialized by one lock.
+
+## GroupLockOrder
+
+Promise: a rescan grouping files into a photo and a permanent delete of that photo never deadlock, and the rescan never adopts files into the photo the delete removed. On PostgreSQL every locker takes the photo row before the `File` row: `remove_photo` (`apps/backend/api/photos/files.py`) updates the photo (`_mark_removed`) and then locks its File rows (`_unlink_files`); the scan's `_photo_for_group` looks the photo up without a lock, locks it, locks the main file's `File` row, looks again and starts over when the answer moved.
+
+| Action | Backend |
+|---|---|
+| `ScanRead` | `file_handlers._photo_for_group`: the unlocked `_group_photo` |
+| `ScanLockP` | `file_handlers._lock_photo_row` |
+| `ScanLockF` | `file_handlers._lock_file_row` |
+| `ScanCheck` | `_group_photo` under the locks; a different answer starts over (at most `GROUP_LOOKUP_ATTEMPTS`) |
+| `ScanWriteP` | `_adopt_files_into_photo` writing the photo row (the main file moves to the JPEG of a RAW+JPEG pair), then the commit |
+| `ScanInsert` | `_insert_photo`, then the commit |
+| `RemoveLockP` | `files.remove_photo` -> `_mark_removed` (UPDATE of the photo row) |
+| `RemoveLockF` | `files._unlink_files` (`select_for_update` of the File rows), then the commit |
+
+Constants: `PhotoFirst` (the scan takes the photo row first), `Recheck` (it looks again under the locks), `MaxRetries`. Row locks are PostgreSQL's; on SQLite each side's `IMMEDIATE` transaction is one step, so no order matters there.
+
+| Config | PhotoFirst | Recheck | MaxRetries | Kind | Expected |
+|---|---|---|---|---|---|
+| GroupLockOrder | TRUE | TRUE | 2 | current code | ok |
+| GroupLockOrderFileFirst | FALSE | TRUE | 2 | mutation (the File row first, the first version of this fix) | deadlock |
+| GroupLockOrderNoRecheck | TRUE | FALSE | 2 | mutation (no second lookup) | NeverIntoRemoved |
 
 ## ScanMissing
 

@@ -6,13 +6,16 @@ each insert one. The scan now looks and inserts under a lock on the File row, an
 this constraint backs it. The photos a race already made merge first, like 0159 did
 for repeated Nextcloud scans.
 
-The kept photo is the one not in the trash, then the one with an edit, then the one
-with the most metadata edits, then the oldest, then the lowest id. It keeps its own
-caption, date, location and other values; from the others it takes the highest
-rating, public if any was public, every relation (albums, events, tags, things,
-covers, shares, likes, stacks, duplicate groups, metadata edit history), a
-one-to-one row it does not have (edit, caption, OCR text, public link), and their
-faces, a face at the box of one of its own being dropped, the labelled one winning.
+The kept photo is the one not in the trash, then the one with a pending move, then
+the one with an edit, then the one with the most metadata edits, then the oldest,
+then the lowest id. It keeps its own caption, date, location and other values; from
+the others it takes the highest rating (queued for write-back when it changes and
+the owner writes metadata to files), public if any was public, every relation
+(albums, events, tags, things, covers, shares, likes, stacks, duplicate groups,
+metadata edit history), a one-to-one row it does not have (edit, caption, OCR text,
+public link), the files of their pending moves, and their faces, a face at the box
+of one of its own being dropped, the labelled one winning. An edit of a dropped
+photo is dropped when the kept one has its own.
 Stored counts are recomputed, a stack or duplicate group left with fewer than two
 photos is removed, and each dropped photo gets a tombstone for the sync clients.
 """
@@ -21,6 +24,7 @@ from django.db import migrations, models, transaction
 from django.db.models import Count, Exists, OuterRef
 
 VISIBLE = {"hidden": False, "in_trashcan": False, "removed": False}
+WRITE_BACK_MODES = ("MEDIA_FILE", "SIDECAR_FILE")
 
 
 def _box(face):
@@ -104,6 +108,26 @@ def _photo_links(Photo):
     return [(model, name) for (_, name), model in sorted(links.items())]
 
 
+def _merge_pending_moves(apps, keep_id, merge_ids):
+    PendingMove = apps.get_model("api", "PendingMove")
+    PendingMoveFile = apps.get_model("api", "PendingMoveFile")
+    moves = list(PendingMove.objects.filter(photo_id__in=merge_ids).order_by("pk"))
+    if not moves:
+        return
+    kept = PendingMove.objects.filter(photo_id=keep_id).first()
+    if kept is None:
+        kept = moves.pop(0)
+        PendingMove.objects.filter(pk=kept.pk).update(photo_id=keep_id)
+    for move in moves:
+        PendingMoveFile.objects.filter(move_id=move.pk).update(move_id=kept.pk)
+        kept.indexed = sorted(set(kept.indexed) | set(move.indexed))
+        kept.held_until = max(kept.held_until, move.held_until)
+        PendingMove.objects.filter(pk=move.pk).delete()
+    PendingMove.objects.filter(pk=kept.pk).update(
+        indexed=kept.indexed, held_until=kept.held_until
+    )
+
+
 def _move_one_to_one_rows(Photo, keep_id, merge_ids):
     for rel in Photo._meta.related_objects:
         if not rel.one_to_one:
@@ -164,6 +188,7 @@ def merge_photos_sharing_a_main_file(apps, schema_editor):
         schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
     Photo = apps.get_model("api", "Photo")
     PhotoEdit = apps.get_model("api", "PhotoEdit")
+    PendingMove = apps.get_model("api", "PendingMove")
     Face = apps.get_model("api", "Face")
     Person = apps.get_model("api", "Person")
     DeletionLog = apps.get_model("api", "DeletionLog")
@@ -185,6 +210,12 @@ def merge_photos_sharing_a_main_file(apps, schema_editor):
         if rel.many_to_many
     }
     links = _photo_links(Photo)
+    User = apps.get_model("api", "User")
+    owners_mode = dict(
+        User.objects.filter(pk__in={group["owner_id"] for group in groups}).values_list(
+            "pk", "save_metadata_to_disk"
+        )
+    )
 
     def ids_of(rel, photo_ids):
         return _related_ids(
@@ -204,13 +235,20 @@ def merge_photos_sharing_a_main_file(apps, schema_editor):
         )
 
     edited = PhotoEdit.objects.filter(photo_id=OuterRef("pk"))
+    moving = PendingMove.objects.filter(photo_id=OuterRef("pk"))
     for group in groups:
         photos = list(
             Photo.objects.filter(
                 owner_id=group["owner_id"], main_file_id=group["main_file_id"]
             )
-            .annotate(edits=Count("metadata_edits"), has_edit=Exists(edited))
-            .order_by("in_trashcan", "-has_edit", "-edits", "added_on", "pk")
+            .annotate(
+                edits=Count("metadata_edits"),
+                has_edit=Exists(edited),
+                has_move=Exists(moving),
+            )
+            .order_by(
+                "in_trashcan", "-has_move", "-has_edit", "-edits", "added_on", "pk"
+            )
         )
         if len(photos) < 2:
             continue
@@ -234,13 +272,23 @@ def merge_photos_sharing_a_main_file(apps, schema_editor):
             )
 
             _merge_faces(Face, Person, keep.pk, merge_ids, person_ids)
+            _merge_pending_moves(apps, keep.pk, merge_ids)
             for model, field_name in links:
                 _move_rows(model, field_name, keep.pk, merge_ids)
             _move_one_to_one_rows(Photo, keep.pk, merge_ids)
 
-            keep.rating = max(p.rating for p in photos)
+            rating = max(p.rating for p in photos)
+            fields = ["rating", "public", "last_modified"]
+            if rating != keep.rating:
+                keep.rating_edits += 1
+                keep.rating_write_failures = 0
+                fields += ["rating_edits", "rating_write_failures"]
+                if owners_mode.get(group["owner_id"]) not in WRITE_BACK_MODES:
+                    keep.rating_edits_written = keep.rating_edits
+                    fields.append("rating_edits_written")
+            keep.rating = rating
             keep.public = any(p.public for p in photos)
-            keep.save(update_fields=["rating", "public", "last_modified"])
+            keep.save(update_fields=fields)
 
             Photo.objects.filter(pk__in=merge_ids).delete()
             DeletionLog.objects.bulk_create(
@@ -255,7 +303,7 @@ def merge_photos_sharing_a_main_file(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("api", "0261_staged_deletion"),
+        ("api", "0262_pending_move"),
     ]
 
     operations = [

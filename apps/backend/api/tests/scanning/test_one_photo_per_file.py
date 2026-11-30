@@ -74,16 +74,46 @@ class OnePhotoPerFileTest(FileOfOneUser, TestCase):
         real_group_photo = file_handlers._group_photo
         calls = []
 
-        def misses_once(*args, **kwargs):
+        def misses_the_first_look_and_the_locked_one(*args, **kwargs):
             calls.append(True)
-            return None if len(calls) == 1 else real_group_photo(*args, **kwargs)
+            return None if len(calls) <= 2 else real_group_photo(*args, **kwargs)
 
-        with patch(f"{MODULE}._group_photo", side_effect=misses_once):
+        with patch(
+            f"{MODULE}._group_photo",
+            side_effect=misses_the_first_look_and_the_locked_one,
+        ):
             photo = group_files_into_photo(self.user, [self.file], "job-w1")
 
-        self.assertEqual(2, len(calls))
+        self.assertEqual(4, len(calls))
         self.assertEqual(theirs.pk, photo.pk if photo else None)
         self.assertEqual([theirs.pk], [p.pk for p in self.holders()])
+
+    def test_a_photo_removed_before_its_lock_is_looked_up_again(self):
+        doomed = create_test_photo(owner=self.user, main_file=self.file)
+        real_lock = file_handlers._lock_photo_row
+
+        def removed_meanwhile(photo):
+            Photo.objects.filter(pk=photo.pk).update(
+                removed=True, main_file=None, in_trashcan=True
+            )
+            photo.files.clear()
+            real_lock(photo)
+
+        with patch(f"{MODULE}._lock_photo_row", side_effect=removed_meanwhile):
+            photo = group_files_into_photo(self.user, [self.file], "job-w1")
+
+        self.assertNotEqual(doomed.pk, photo.pk if photo else None)
+        self.assertEqual([photo.pk if photo else None], [p.pk for p in self.holders()])
+
+    def test_a_lookup_that_keeps_moving_gives_up(self):
+        mine = create_test_photo(owner=self.user, main_file=self.file)
+        answers = iter([None, mine] * file_handlers.GROUP_LOOKUP_ATTEMPTS)
+
+        with (
+            patch(f"{MODULE}._group_photo", side_effect=lambda *args: next(answers)),
+            self.assertRaises(file_handlers.GroupLookupMovedError),
+        ):
+            group_files_into_photo(self.user, [self.file], "job-w1")
 
     def test_a_photo_left_without_a_main_file_gets_it(self):
         orphan = Photo(  # raw-create: the row a killed task left before the fix

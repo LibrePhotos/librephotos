@@ -537,6 +537,14 @@ def _set_main_file(photo: Photo, main_file: File) -> None:
     photo.save(update_fields=["main_file", "video"])
 
 
+def _lock_photo_row(photo: Photo) -> None:
+    list(
+        Photo.objects.select_for_update(no_key=True)
+        .filter(pk=photo.pk)
+        .values_list("pk", flat=True)
+    )
+
+
 def _lock_file_row(file: File) -> None:
     list(
         File.objects.select_for_update(no_key=True)
@@ -652,6 +660,13 @@ def _group_photo(
     )
 
 
+class GroupLookupMovedError(Exception):
+    pass
+
+
+GROUP_LOOKUP_ATTEMPTS = 3
+
+
 def _photo_for_group(
     user: User,
     files: list[File],
@@ -660,15 +675,28 @@ def _photo_for_group(
     job_id: UUID | str,
 ) -> _Grouped:
     image_hash = hash_for_owner(main_file.hash, user.id)
-    with transaction.atomic():
-        _lock_file_row(main_file)
-        existing = _group_photo(user, non_metadata_files, main_file, image_hash)
-        if existing is not None:
-            changed = _adopt_files_into_photo(existing, files, main_file, job_id)
-            return _Grouped(existing, created=False, main_file_changed=changed)
-        video = main_file.type == File.VIDEO
-        photo = _insert_photo(user, image_hash, main_file, files, video)
-        return _Grouped(photo, created=True, main_file_changed=False)
+    for _ in range(GROUP_LOOKUP_ATTEMPTS):
+        seen = _group_photo(user, non_metadata_files, main_file, image_hash)
+        with transaction.atomic():
+            if seen is not None:
+                _lock_photo_row(seen)
+            _lock_file_row(main_file)
+            existing = _group_photo(user, non_metadata_files, main_file, image_hash)
+            if _pk_of(existing) != _pk_of(seen):
+                continue
+            if existing is not None:
+                changed = _adopt_files_into_photo(existing, files, main_file, job_id)
+                return _Grouped(existing, created=False, main_file_changed=changed)
+            video = main_file.type == File.VIDEO
+            photo = _insert_photo(user, image_hash, main_file, files, video)
+            return _Grouped(photo, created=True, main_file_changed=False)
+    raise GroupLookupMovedError(
+        f"the photo of file {main_file.hash} changed {GROUP_LOOKUP_ATTEMPTS} times"
+    )
+
+
+def _pk_of(photo: Photo | None) -> UUID | None:
+    return None if photo is None else photo.pk
 
 
 def _find_photo_for_sidecar(user: User, path: str) -> Photo | None:

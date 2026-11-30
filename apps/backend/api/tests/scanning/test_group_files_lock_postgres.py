@@ -7,8 +7,10 @@ from django.test import TransactionTestCase
 
 from api.directory_watcher import file_handlers
 from api.directory_watcher.file_handlers import group_files_into_photo
-from api.models import Photo
-from api.tests.utils import create_test_file, create_test_user
+from api.models import File, Photo
+from api.models.photo import trash_photos
+from api.photos import files
+from api.tests.utils import create_test_file, create_test_photo, create_test_user
 
 MODULE = "api.directory_watcher.file_handlers"
 WAIT_SECONDS = 60
@@ -97,3 +99,48 @@ class GroupFilesLockPostgresTest(TransactionTestCase):
         self.assertEqual(self.file.pk, photo.main_file_id)
         self.assertEqual(photo.pk, made["value"].pk)
         self.assertEqual(photo.pk, took["value"].pk)
+
+    def test_a_rescan_and_a_permanent_delete_of_its_photo_do_not_deadlock(self):
+        raw = create_test_file(None, self.user, file_type=File.RAW_FILE)
+        jpeg = create_test_file(None, self.user)
+        trashed = create_test_photo(owner=self.user, main_file=raw)
+        trashed.files.add(raw, jpeg)
+        trash_photos(Photo.objects.filter(pk=trashed.pk))
+        others = create_test_photo(owner=create_test_user(), main_file=jpeg)
+        others.files.add(raw, jpeg)
+        real_dissolve = files._dissolve_groups
+        reached = threading.Event()
+        release = threading.Event()
+
+        def hold_after_marking_removed(photo):
+            reached.set()
+            if not release.wait(WAIT_SECONDS):
+                raise TimeoutError("the test never let the removal go")
+            real_dissolve(photo)
+
+        with patch.object(files, "_dissolve_groups", hold_after_marking_removed):
+            remover, removed = in_thread(
+                lambda: files.remove_photo(Photo.objects.get(pk=trashed.pk))
+            )
+            try:
+                self.assertTrue(reached.wait(WAIT_SECONDS))
+                scanner, grouped = in_thread(
+                    lambda: group_files_into_photo(self.user, [raw, jpeg], "job-1")
+                )
+                try:
+                    waiting = wait_for_a_blocked_session()
+                finally:
+                    release.set()
+                    scanner.join(WAIT_SECONDS)
+            finally:
+                release.set()
+                remover.join(WAIT_SECONDS)
+
+        self.assertTrue(waiting, "the rescan never waited on the removal")
+        self.assertIn("value", removed, "the removal raised")
+        self.assertIn("value", grouped, "the rescan raised")
+        self.assertTrue(removed["value"])
+        photo = grouped["value"]
+        self.assertNotEqual(trashed.pk, photo.pk)
+        self.assertEqual(jpeg.pk, photo.main_file_id)
+        self.assertTrue(Photo.objects.get(pk=trashed.pk).removed)

@@ -210,4 +210,4 @@ jobs:
           NO_COVERAGE: "1"
         run: |
           . .venv/bin/activate
-          python manage.py test --parallel 1 api.tests.migrations.test_migration_0230_job_outcome_repair api.tests.migrations.test_migration_0236_review_records api.tests.migrations.test_migration_0241_cluster_unique_cluster_id api.tests.migrations.test_migration_0243_copy_django_q_schedules
+          python manage.py test --parallel 1 api.tests.migrations.test_migration_0230_job_outcome_repair api.tests.migrations.test_migration_0236_review_records api.tests.migrations.test_migration_0241_cluster_unique_cluster_id api.tests.migrations.test_migration_0243_copy_django_q_schedules api.tests.migrations.test_migration_0263_one_photo_per_main_file

@@ -3,6 +3,7 @@ import os
 import uuid
 from typing import Any
 
+from django.db import IntegrityError, transaction
 from django.db.models import F, Prefetch, Q, QuerySet
 from django.http import FileResponse
 from django.utils import timezone
@@ -1196,6 +1197,13 @@ class FileVariantDownloadView(APIView):
         return response
 
 
+def _main_file_of_another_photo() -> Conflict:
+    return Conflict(
+        "This file is the main file of another photo",
+        code="main_file_of_another_photo",
+    )
+
+
 class SetMainFileView(APIView):
     """
     Set the main (primary) file for a photo.
@@ -1206,7 +1214,16 @@ class SetMainFileView(APIView):
 
     permission_classes = (IsAuthenticated,)
 
-    @extend_schema(request=SetMainFileRequest, responses=SetMainFileResponse)
+    @extend_schema(
+        request=SetMainFileRequest,
+        responses={
+            200: SetMainFileResponse,
+            409: OpenApiResponse(
+                description="main_file_of_another_photo: the file is the main file"
+                " of another of your photos"
+            ),
+        },
+    )
     def post(self, request: Request, image_hash: str) -> Response:
         """Set the main file for a photo."""
         file_hash = parse_body(request, SetMainFileRequest)["file_hash"]
@@ -1220,14 +1237,14 @@ class SetMainFileView(APIView):
         if not file_variant:
             raise NotFound("File variant not found in this photo")
         if not free_for_main(photo, photo.files.filter(pk=file_variant.pk)).exists():
-            raise Conflict(
-                "This file is the main file of another photo",
-                code="main_file_of_another_photo",
-            )
+            raise _main_file_of_another_photo()
 
-        # Update main file
         photo.main_file = file_variant
-        photo.save(update_fields=["main_file", "last_modified"])
+        try:
+            with transaction.atomic():
+                photo.save(update_fields=["main_file", "last_modified"])
+        except IntegrityError as error:
+            raise _main_file_of_another_photo() from error
 
         logger.info("Set main file for photo %s to %s", image_hash, file_hash)
 
