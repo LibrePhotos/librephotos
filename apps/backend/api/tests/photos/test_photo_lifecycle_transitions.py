@@ -204,13 +204,13 @@ class EmptyTrashRestoreRaceTest(TestCase):
         real_remove = files.remove_photo
         restored = []
 
-        def remove(photo):
+        def remove(photo, *args):
             # The job listed both; the user restores the other one now.
             if not restored:
                 other = next(p for p in photos if p.pk != photo.pk)
                 restore_photos(Photo.objects.filter(pk=other.pk))
                 restored.append(other)
-            return real_remove(photo)
+            return real_remove(photo, *args)
 
         job = create_test_job(user, LongRunningJob.JOB_EMPTY_TRASH)
         with (

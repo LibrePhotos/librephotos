@@ -34,6 +34,7 @@ from api.models.photo_search import PhotoSearch
 from api.models.photo_share import PhotoShare
 from api.models.photo_stack import PhotoStack
 from api.models.sidecar_watch_lease import SidecarWatchLease
+from api.models.staged_deletion import StagedDeletion
 from api.models.tag import Tag
 from api.models.task_queue import (
     QueuedTask,
@@ -86,6 +87,7 @@ __all__ = [
     "PhotoStack",
     "QueuedTask",
     "SidecarWatchLease",
+    "StagedDeletion",
     "TaskGroup",
     "TaskSchedule",
     "Throttle",

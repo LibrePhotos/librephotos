@@ -19,6 +19,10 @@ Deleting the images from the file system only works, if LibrePhotos has the acce
 
 <Since version="1.7.0" /> A photo is deleted with all its files or not at all: when one of its files cannot be deleted, the photo stays in the trash with every file it had. A photo you restore while **Empty trash** runs stays restored, files and all.
 
+<Since version="1.8.0" /> Deleting the cover photo of a stack makes another photo of the stack its cover, one that is not in the trash, so the rest of the stack stays in the timeline. When every other photo of the stack is in the trash too, one of them becomes the cover, and the stack comes back to the timeline when you restore that photo. When LibrePhotos is stopped in the middle of deleting a photo (a restart or a crash), it puts the photo's files back within about 20 minutes of running again if the photo is still in the trash, or finishes deleting them if it is gone. If another file took the name meanwhile, the photo's file comes back next to it as `<name> (restored).<ext>`. Restoring any photo of a stack whose cover is still in the trash makes a photo that is out of the trash its cover.
+
+Deleting a photo permanently keeps its exact copies in other folders: LibrePhotos deletes the photo's own files, not the byte-identical copies it found of them elsewhere, and such a copy comes back as a photo of its own on the next scan. Delete the copies yourself if you do not want them.
+
 :::info
 <Since version="1.4.0" /> This applies to the trashed-on date, the **Empty trash** button and the automatic deletion described below.
 
@@ -55,6 +59,8 @@ The setting is `0` days by default, which keeps photos in the trash until their 
 
 A photo the cleanup cannot delete is skipped and tried again the next day. Apps and scripts can read the setting as `trash_retention_days` from `GET /api/sitesettings` and change it (administrators only) with `POST /api/sitesettings`.
 
+<Since version="1.8.0" /> A photo you restore and move to the trash again while the cleanup runs is not deleted: its time in the trash starts over.
+
 ### Deleting missing images
 
 Missing images can happen, when you moved files outside of the LibrePhotos photo folder or if you deleted them with a third party tool like the filesystem. In this case the metadata, thumbnail and faces still exist, but the actual file is not known to LibrePhotos.
@@ -63,5 +69,7 @@ There are two ways to deal with that:
 
 1. Move the files back to the LibrePhotos folder and do a rescan
 2. Delete the metadata of the missing images. On the **Library** page, whenever missing files have been detected, a red **Missing Photos** badge (showing how many) appears next to the *Photos* heading. Click it and confirm in the **Remove missing photos** dialog. This permanently deletes those photos from the database, along with their metadata, faces, ratings, captions and album assignments, and cannot be undone.
+
+<Since version="1.8.0" /> A photo whose file a running scan finds again before the photo is deleted is kept.
 
 See [Missing Photos](./missing-photos.md) for more on how missing files are detected and resolved.

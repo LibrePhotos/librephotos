@@ -1163,6 +1163,319 @@
       }
     },
     {
+      "spec": "trash/DeleteMissing.tla",
+      "config": "trash/DeleteMissing.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/DeleteMissing.tla",
+      "config": "trash/DeleteMissingBrokenNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyMissingDeleted"
+      },
+      "mutation": "Each batch is deleted by pk without locking and re-checking missing() (the code before 1.8.0), so a photo a scan relinked meanwhile is deleted"
+    },
+    {
+      "spec": "trash/DeleteMissing.tla",
+      "config": "trash/DeleteMissingFixedBrokenUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyMissingDeleted"
+      },
+      "mutation": "The missing() re-filter and the delete are two unlocked statements, so a scan relinks in between"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsCopyKillPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsCopyKillPgBrokenAnyRef.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CopyKeepsDeleteDone"
+      },
+      "mutation": "The sweep restores on any reference (the third fix): a committed delete whose staged file survived comes back once an exact copy elsewhere is indexed"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsCopyKillSqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsFixedPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsFixedPgBC.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsFixedPgBrokenNoRecover.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesRows"
+      },
+      "mutation": "No sweep: a file renamed aside by a killed removal stays renamed"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsFixedPgBrokenNoSharedCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLiveFileDeleted"
+      },
+      "mutation": "_unlink_files drops the shared check and deletes a file another photo still uses"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsFixedSqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsKillPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsKillSqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsKillSqliteBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesRows"
+      },
+      "mutation": "No sweep (the code before 1.8.0): a kill after the rename leaves the file renamed aside"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsScanKillPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsScanKillPgBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLiveFileDeleted"
+      },
+      "mutation": "The first fix: a scan indexes a staged file, the File row of a rolled-back removal takes it over, and the sweep (hash and original path only) deletes the photo's only copy"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsScanKillPgOldScanner.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsScanKillSqliteOldScanner.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsScanRetryPgOldScanner.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsScanStrandedPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsScanStrandedPgBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ScannedFileKept"
+      },
+      "mutation": "The first fix: a staged file left after the commit is indexed as a new photo, and the sweep deletes its file"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSharedFilePg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSharedFilePgBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesRows"
+      },
+      "mutation": "No File row lock (the code before 1.8.0): on PostgreSQL two removals both see the file shared and leave it orphaned"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSharedFilePgBrokenNoFileLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesRows"
+      },
+      "mutation": "The code since 1.8.0 without the File row lock of _unlink_files: two removals of photos in no stack both see the file shared and leave it orphaned"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSharedFileSqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSharedFileSqliteNoSharedCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLiveFileDeleted"
+      },
+      "mutation": "_unlink_files drops the shared check and deletes a file another photo still uses"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSingletonPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSingletonPgBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSingletonStack"
+      },
+      "mutation": "No stack row lock (the code before 1.8.0): on PostgreSQL two removals both count three photos and leave a stack of one"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSingletonSqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsStackPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsStackPgBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StackShown"
+      },
+      "mutation": "No new primary when the primary is removed (the code before 1.8.0): the rest of the stack leaves the timeline"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsStackSqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsStackSqliteBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StackShown"
+      },
+      "mutation": "No new primary when the primary is removed (the code before 1.8.0): the rest of the stack leaves the timeline"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSweepPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSweepPgBrokenNoClaim.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesRows"
+      },
+      "mutation": "The removal does not claim its journal rows: a sweep settles them before the rename, and a kill after the commit strands the renamed file"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSweepPgBrokenNoFileLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesRows"
+      },
+      "mutation": "The sweep reads the File row without locking it: it puts back the file of a killed attempt while a second attempt deletes the row"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSweepPgBrokenNoLocks.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesRows"
+      },
+      "mutation": "The sweep does not wait for a removal another process still runs (the start-up sweep of the first fix): it puts back a file whose removal then commits, and the orphan comes back as a new photo"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSweepPgBrokenNoRowLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesRows"
+      },
+      "mutation": "The sweep takes the journal row a running removal holds and deletes it before the rename, so a kill after the commit strands the renamed file"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsSweepSqliteBrokenNoClaim.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FileMatchesRows"
+      },
+      "mutation": "The removal does not claim its journal rows: a sweep settles them between the journal write and the transaction"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsTrashedMemberPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/RemoveGroups.tla",
+      "config": "trash/RemoveGroupsTrashedMemberPgBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StackShown"
+      },
+      "mutation": "auto_select_primary picks among every member, so a member in the trash becomes the primary and the live rest of the stack leaves the timeline"
+    },
+    {
+      "spec": "trash/TrashRetention.tla",
+      "config": "trash/TrashRetention.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/TrashRetention.tla",
+      "config": "trash/TrashRetentionBrokenNoExpiryCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RetentionHonoured"
+      },
+      "mutation": "_mark_removed checks only in_trashcan, not trashed_at (the code before 1.8.0), so a photo trashed again during the purge is deleted"
+    },
+    {
+      "spec": "trash/TrashRetention.tla",
+      "config": "trash/TrashRetentionBrokenNoTrashCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoRestoredPurged"
+      },
+      "mutation": "_mark_removed drops the in_trashcan check and deletes a photo restored meanwhile"
+    },
+    {
+      "spec": "trash/TrashRetention.tla",
+      "config": "trash/TrashRetentionOnlyRestore.cfg",
+      "expect": "ok"
+    },
+    {
       "spec": "desktop-io/DesktopSession.tla",
       "config": "desktop-io/DesktopSession.cfg",
       "expect": "ok"

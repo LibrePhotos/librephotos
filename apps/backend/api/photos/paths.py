@@ -26,6 +26,13 @@ if TYPE_CHECKING:
     from api.models.user import User
 
 
+STAGED_FOR_DELETION_SUFFIX = ".librephotos-deleting"
+
+
+def is_staged_for_deletion(path: str) -> bool:
+    return path.endswith(STAGED_FOR_DELETION_SUFFIX)
+
+
 def nextcloud_media_root() -> str:
     """``DATA_ROOT/nextcloud_media``, below which the Nextcloud scan downloads.
 

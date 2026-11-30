@@ -5,7 +5,7 @@ from collections.abc import Collection, Iterable
 from typing import TYPE_CHECKING, Any
 
 from django.contrib.auth.models import AnonymousUser
-from django.db import models
+from django.db import models, transaction
 from django.db.models import F, Q, QuerySet, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
@@ -196,6 +196,14 @@ def trash_photos(photos: QuerySet[Photo]) -> int:
     )
 
 
+def _reselect_hidden_primaries(stacks: list[uuid.UUID], hidden_primary: Q) -> None:
+    locked = PhotoStack.objects.select_for_update().filter(pk__in=stacks)
+    locked_pks = list(locked.order_by("pk").values_list("pk", flat=True))
+    hidden = PhotoStack.objects.filter(pk__in=locked_pks).filter(hidden_primary)
+    for stack in hidden.order_by("pk"):
+        stack.auto_select_primary()
+
+
 def restore_photos(photos: QuerySet[Photo]) -> int:
     """Take ``photos`` out of the trash and clear ``trashed_at``.
 
@@ -203,9 +211,24 @@ def restore_photos(photos: QuerySet[Photo]) -> int:
     A removed photo stays where it is: its files are gone, and out of the
     trash it would be shown nowhere and never purged.
     """
-    return photos.filter(removed=False).update(
-        in_trashcan=False, trashed_at=None, last_modified=timezone.now()
+    restoring = photos.filter(removed=False)
+    stacks = list(
+        PhotoStack.objects.filter(photos__in=restoring)
+        .distinct()
+        .values_list("pk", flat=True)
     )
+    hidden_primary = (
+        Q(primary_photo=None)
+        | Q(primary_photo__in_trashcan=True)
+        | Q(primary_photo__removed=True)
+    )
+    with transaction.atomic():
+        restored = restoring.update(
+            in_trashcan=False, trashed_at=None, last_modified=timezone.now()
+        )
+        if stacks:
+            _reselect_hidden_primaries(stacks, hidden_primary)
+    return restored
 
 
 # ``Photo.town``: longer town names are cut (none comes close).

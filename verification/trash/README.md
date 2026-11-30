@@ -1,0 +1,128 @@
+# trash
+
+TLA+ models of the permanent delete of a photo (with its stacks, duplicate groups and files), the trash retention, and **Remove missing photos** racing a scan.
+
+Run one model from this folder:
+
+```
+everystate -config <X>.cfg <Spec>.tla
+```
+
+`node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
+
+Last confirmed against the code at 0c8dafef0 plus the fix of 1.8.0 (`fix/race-trash`).
+
+## RemoveGroups
+
+Promises (`apps/backend/api/photos/files.py` `remove_photo`, `sweep_staged_deletions`; user guide `trash.md`):
+
+- a file another photo still uses is only unlinked, and a file nobody uses any more is deleted, row and disk file (`NoLiveFileDeleted`, `FileMatchesRows`);
+- all or nothing: the photo stays in the trash with every file it had, or it is removed and its files are gone, nothing left renamed aside, also after a kill (`FileMatchesRows`);
+- a stack never keeps a removed primary, and the primary a removal picks is out of the trash when a member of the stack is (`StackShown`, `apps/backend/api/timeline/photos.py` `shown_in_stack_q`); a stack left with one photo is dissolved (`NoSingletonStack`).
+
+One process per photo in `Removers` runs `remove_photo` for it, each in its own transaction. A process can be hard-killed at any point, and with `Retries` the removal of its photo starts again once. The sweep runs at any time, also while another process still removes (a rolling deploy): its 10-minute lease is not modelled, so nothing in the model depends on it.
+
+| Action | Backend |
+|---|---|
+| `Journal` | `_journal_staging`: one `StagedDeletion` row per file (original path, staged path, photo and file ids, token), committed before the transaction |
+| `Mark` | `transaction.atomic()`, `_claim_journal` (`select_for_update` of the attempt's rows; one missing raises `StagingNotJournaledError`) and `_mark_removed`: the conditional `UPDATE` (in the trash, not removed). SQLite takes the write lock here |
+| `Dissolve` | `_dissolve_groups`: with `Fix`, `select_for_update` of the stacks the photo is in (no lock when it is in none); `photo.stacks.clear()`; `group.photos.filter(removed=False).count() <= 1` dissolves; with `Fix`, `auto_select_primary()` when the removed photo was the primary, among the members out of the trash first (`LivePrimary`) |
+| `Unlink` | `_unlink_files`: with `Fix`, `select_for_update` of the photo's `File` rows by pk; the `shared` check; `file.delete()` for an unshared file |
+| `Stage` | `_stage_for_deletion`: `os.replace(path, staged_path)` with the journaled staged path |
+| `Commit` | the commit of the atomic block |
+| `OnDelete` | the `on_commit` `_delete_staged`: `os.remove` of the renamed file, then the attempt's journal rows |
+| `Die` | a hard kill: uncommitted writes roll back, a renamed file stays renamed, the journal rows stay |
+| `Retry` | the photo's removal starts again (a second **Delete permanently**, the retention's next run) |
+| `SweepLock` | `_settle_staged`: `transaction.atomic()` (SQLite: the write lock), `select_for_update(skip_locked=True)` of one journal row (`SweepRowLock`) |
+| `SweepFile` (with `SweepByHash`) | `_paths_in_use`: `select_for_update` of every `File` row with the journaled hash or either path, and the `FileCopy` rows; without `SweepByHash` (the first fix) only a `File` row with the hash and the original path counts |
+| `SweepAct` | a row at the staged path: keep the file there; a row at the original path: `_restore_staged` (back to the path, or next to it as `(restored)`, a name no file or row holds); same-hash rows only at other paths that are on disk: `_discard_staged`; same-hash rows whose files are all gone: restore; none: `_discard_staged`; then the journal row's delete and the commit |
+| `ScanFinds` | without `ScanSkipsStaged`: a scan indexes the staged file, `get_or_create_file` moves the removed photo's `File` row onto it (`take_over_copy`, row still there) or creates a new row at the staged path (row gone) |
+| `IndexCopy` | `CopyElsewhere`: after the `File` row is gone, a scan indexes an exact copy in another folder (a new row with the same hash at a path on disk) |
+
+Constants: `Backend` (`"pg"`: READ COMMITTED, each statement sees committed rows plus its own writes; `"sqlite"`: BEGIN IMMEDIATE serializes the transactions), `Removers`, `Kill`, `Retries`, `Fix` (TRUE: the code since 1.8.0; FALSE: the code before it, without locks, journal or sweep), `Recover` (the sweep), `SharedFile` (the photos sharing one file), `StackInit` (the photos of one stack; `A` is its primary), `Trashed` (other photos in the trash). Mutations: `NoSharedCheck` (drops the `shared` test), `NoFileLock` (drops the `File` row lock of `_unlink_files`), `LivePrimary = FALSE` (the new primary among every member), `ClaimJournal = FALSE` (no `_claim_journal`), `SweepRowLock = FALSE`, `SweepFileLock = FALSE` (the sweep's locks), `ScanSkipsStaged = FALSE` (a scan indexes a staged file; with `SweepByHash` it stands for a scanner of 1.7.0 during a rolling deploy), `SweepByHash = FALSE` (the first fix's narrow check), `RestoreOnAnyRef = TRUE` (the third fix: any reference restores), with `CopyElsewhere` (an exact copy in another folder).
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| RemoveGroupsStackPg, RemoveGroupsStackSqlite | code: removing the primary of {A, B, C} | ok | |
+| RemoveGroupsStackPgBroken, RemoveGroupsStackSqliteBroken | the code before 1.8.0: no new primary | StackShown | 1 |
+| RemoveGroupsTrashedMemberPg | code: removing primary A of {A, B, C} with B in the trash | ok | |
+| RemoveGroupsTrashedMemberPgBroken | mutation `LivePrimary = FALSE`: B becomes the primary, C leaves the timeline | StackShown | 6 |
+| RemoveGroupsSingletonPg, RemoveGroupsSingletonSqlite | code: B and C removed at once | ok | |
+| RemoveGroupsSingletonPgBroken | the code before 1.8.0: no stack lock | NoSingletonStack | 5 |
+| RemoveGroupsSharedFilePg, RemoveGroupsSharedFileSqlite | code: A and B share a file, in no stack | ok | |
+| RemoveGroupsSharedFilePgBroken | the code before 1.8.0: no `File` row lock | FileMatchesRows | 5 |
+| RemoveGroupsSharedFilePgBrokenNoFileLock | mutation `NoFileLock` of the code since 1.8.0 | FileMatchesRows | 5 |
+| RemoveGroupsSharedFileSqliteNoSharedCheck | mutation `NoSharedCheck` | NoLiveFileDeleted | |
+| RemoveGroupsKillSqlite, RemoveGroupsKillPg | code: kills (and a retry on SQLite) | ok | |
+| RemoveGroupsKillSqliteBroken | no sweep | FileMatchesRows | 4 |
+| RemoveGroupsSweepPg | code: kill, retry and the sweep at any time | ok | |
+| RemoveGroupsSweepPgBrokenNoLocks | the sweep without its locks: it puts back the file of a removal that is still running | FileMatchesRows | 7 |
+| RemoveGroupsSweepPgBrokenNoRowLock | mutation `SweepRowLock = FALSE` | FileMatchesRows | 7 |
+| RemoveGroupsSweepPgBrokenNoFileLock | mutation `SweepFileLock = FALSE`: the file of a killed attempt goes back while a retry deletes the row | FileMatchesRows | 7 |
+| RemoveGroupsSweepPgBrokenNoClaim, RemoveGroupsSweepSqliteBrokenNoClaim | mutation `ClaimJournal = FALSE` | FileMatchesRows | 7 |
+| RemoveGroupsScanKillPg | code: kills, scans skip staged files | ok | |
+| RemoveGroupsScanKillPgOldScanner, RemoveGroupsScanKillSqliteOldScanner, RemoveGroupsScanRetryPgOldScanner | code against a scan that indexes staged files | ok | |
+| RemoveGroupsScanStrandedPg | code: a staged file left after the commit and indexed as new is kept | ok | |
+| RemoveGroupsScanKillPgBroken | the first fix: the scan's take-over and the narrow sweep delete the photo's only copy | NoLiveFileDeleted | 8 |
+| RemoveGroupsScanStrandedPgBroken | the first fix: a staged file indexed as new after the commit is deleted | ScannedFileKept | 8 |
+| RemoveGroupsCopyKillPg, RemoveGroupsCopyKillSqlite | code: kills, a retry and an exact copy indexed elsewhere | ok | |
+| RemoveGroupsCopyKillPgBrokenAnyRef | mutation `RestoreOnAnyRef`: the deleted file comes back once its copy is indexed | CopyKeepsDeleteDone | 9 |
+| RemoveGroupsFixedPg, RemoveGroupsFixedSqlite, RemoveGroupsFixedPgBC | code, everything at once (two removers, a shared file, a stack, kills, the sweep) | ok | |
+| RemoveGroupsFixedPgBrokenNoSharedCheck | mutation `NoSharedCheck` | NoLiveFileDeleted | |
+| RemoveGroupsFixedPgBrokenNoRecover | no sweep | FileMatchesRows | 4 |
+
+- 1: deleting a stack's primary photo left the stack pointing at it, so the rest of the stack vanished from the timeline.
+- 4: a kill during a permanent delete stranded the renamed files: before the commit the photo kept its row with its file moved away, after it the renamed file stayed on disk.
+- 5: on PostgreSQL two concurrent removals read the stack count and the shared-file check before the other committed, leaving a stack with one photo or an orphan file that the next scan imports as new. With the stack lock taken for every removal (the first fix), the `File` row lock was never needed in a model run; the stack lock is now only taken for a photo in a stack, as the code does.
+- 6: the first fix picked the new primary among all members, so a member in the trash could become the primary and the live rest of the stack vanished from the timeline.
+- 7: the first fix walked the library roots at start-up and assumed no other process was still removing; it could put back the file of a removal that then committed (the orphan came back as a new photo), and on Windows it rebuilt nested paths differently from `File.path`. The journal records the exact paths, and the sweep's row locks wait for a running removal.
+- 8: the second fix let a scan index a staged file: after a kill the photo's `File` row took the staged file over, and the sweep, which looked for the row at its original path only, deleted the photo's only copy; a staged file left after a commit came back as a new photo and the sweep deleted its file. Scans now skip staged files, and the sweep deletes only a file nothing references (`ScannedFileKept`: a file a scan indexed at its staged path stays).
+- 9: the third fix restored a staged file on any reference to its hash, so a committed permanent delete whose staged file survived (a kill, a failed `os.remove`) came back once an exact copy in another folder was indexed. Only a row at the original path restores now; same-hash rows elsewhere whose file is on disk let it be deleted.
+
+## TrashRetention
+
+Promise (`apps/backend/api/photos/retention.py` `empty_expired_trash`; user guide `trash.md`): the daily cleanup deletes a photo only when it has been in the trash longer than `TRASH_RETENTION_DAYS`, never one out of the trash. The owner restores (`restore_photos`, `trashed_at := NULL`) and trashes again (`trash_photos`, `trashed_at := now`) while the cleanup runs.
+
+| Action | Backend |
+|---|---|
+| `List` | `empty_expired_trash` lists `_trashed_before(cutoff)` once |
+| `Remove` | `remove_photo(photo, trashed_before=cutoff)` -> `_mark_removed`: one conditional `UPDATE` (`in_trashcan`, not `removed`; with `RecheckExpiry`, `trashed_at <= cutoff`) |
+| `Restore`, `Trash` | `SetPhotosDeleted` -> `restore_photos` / `trash_photos` |
+
+Constants: `RecheckTrash` (FALSE is a mutation), `RecheckExpiry` (TRUE: the code since 1.8.0), `MaxUserSteps`.
+
+| Config | RecheckTrash | RecheckExpiry | Invariants | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|
+| TrashRetention | TRUE | TRUE | NoRestoredPurged RetentionHonoured | code | ok | |
+| TrashRetentionOnlyRestore | TRUE | FALSE | NoRestoredPurged | the restore check alone | ok | |
+| TrashRetentionBrokenNoExpiryCheck | TRUE | FALSE | NoRestoredPurged RetentionHonoured | mutation: the code before 1.8.0 | RetentionHonoured | 3 |
+| TrashRetentionBrokenNoTrashCheck | FALSE | FALSE | NoRestoredPurged | mutation: no trash check | NoRestoredPurged | |
+
+- 3: a photo restored and trashed again while the cleanup ran was deleted at once, though its time in the trash had started over.
+
+## DeleteMissing
+
+Promise (user guide `trash.md` "Deleting missing images"): **Remove missing photos** (`apps/backend/api/albums/auto_albums.py` `delete_missing_photos`) never deletes a photo that has a file again when it is deleted. A scan meanwhile relinks a photo whose file is back (`apps/backend/api/directory_watcher/file_handlers.py` `group_files_into_photo`) or detaches a file that is gone (`api/photos/files.py` `detach_missing_files`).
+
+| Action | Backend |
+|---|---|
+| `Snapshot` | `missing_pks = owned_by(user).missing()` once |
+| `DeleteBatch` | `"code"`: `filter(pk__in=batch).delete()`; `"fixed"`: `_lock_still_missing` in one transaction (`select_for_update` of the batch in pk order, `owned_by(user).missing()` again, delete those) |
+| `Recheck`, `DeleteChecked` | mutation `"recheck_unlocked"`: the re-filter and the delete as two unlocked steps |
+| `Relink`, `Detach` | the scan |
+
+Constants: `Photos`, `BatchSize`, `Mode`, `MaxScanSteps`. On PostgreSQL the scan's through-row `INSERT` takes a key-share lock on the photo row, so it waits for the batch's `FOR UPDATE`; SQLite serializes writers.
+
+| Config | Mode | Kind | Expected | Finding |
+|---|---|---|---|---|
+| DeleteMissing | "fixed" | code | ok | |
+| DeleteMissingBrokenNoRecheck | "code" | mutation: the code before 1.8.0 | OnlyMissingDeleted | 2 |
+| DeleteMissingFixedBrokenUnlocked | "recheck_unlocked" | mutation: re-filter without the lock | OnlyMissingDeleted | |
+
+- 2: a photo a scan relinked after the job listed it was deleted by pk; its file was left without a photo and came back as a new one on the next scan.
+
+## Not modelled
+
+`ScanFinds` reaches a staged file only when the process that staged it has died, and never between the sweep's reference check and its delete. These are assumptions of the model, not guards in the code: they stand for a scanner of 1.7.0 during a rolling deploy, since a scan of 1.8.0 never reads a staged file. Without them the model finds the sweep deleting, or leaving stale, the staged file such a scan indexed (the reviewer's mutations of both guards). The residual risk is a removed photo's file, indexed by an old scanner at its staged path, being deleted or going stale; never a live photo's file. Also not modelled: `restore_photos` picking a new primary for a stack whose primary is in the trash, and the sweep restoring when the same-hash rows elsewhere all point at missing files.
+
+Thumbnail and face-crop clean-up, rendition files, stored album and tag counts after a removal, PostgreSQL lock waits and deadlocks, and the exact copies (`FileCopy`) a permanent delete leaves on disk, which is by design: the copy in the other folder stays and comes back as a photo of its own on the next scan.

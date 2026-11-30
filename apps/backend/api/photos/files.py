@@ -13,16 +13,19 @@ import os
 import shutil
 import uuid
 from collections.abc import Callable, Collection, Container, Iterable, Mapping
+from datetime import datetime
 from typing import TYPE_CHECKING, Literal, NamedTuple
 
 from django.db import transaction
-from django.db.models import Exists, OuterRef, QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 
 from api.metadata.reader import existing_sidecars
 from api.models.file import File, FileCopy
 from api.models.photo_search import PhotoSearch
+from api.models.staged_deletion import StagedDeletion
 from api.photos import indexed_mtimes
+from api.photos.paths import STAGED_FOR_DELETION_SUFFIX
 from api.video import transcode_cache
 
 if TYPE_CHECKING:
@@ -31,9 +34,6 @@ if TYPE_CHECKING:
     from api.models.photo_stack import PhotoStack
 
 logger = logging.getLogger(__name__)
-
-# What a file being deleted with its photo is renamed to first; no scan reads it.
-_DELETING_SUFFIX = ".librephotos-deleting"
 
 
 def missing_files(photo: Photo, among: Container[str] | None = None) -> list[File]:
@@ -121,7 +121,7 @@ def stand_in_for_gone_main_files(photos: QuerySet[Photo]) -> int:
     return sum(stand_in_for_main_file(photo) for photo in flagged.iterator())
 
 
-def remove_photo(photo: Photo) -> bool:
+def remove_photo(photo: Photo, trashed_before: datetime | None = None) -> bool:
     """Delete the photo's unshared files from disk and mark it removed.
 
     Only a photo still in the trash and not removed yet: the row is re-read,
@@ -134,27 +134,69 @@ def remove_photo(photo: Photo) -> bool:
     so the photo stays in the trash whole. The renamed files are deleted
     once the removal is committed.
     """
+    token = uuid.uuid4()
+    journal = _journal_staging(photo, token)
     staged: list[tuple[str, str]] = []
     try:
         with transaction.atomic():
-            if not _mark_removed(photo):
+            _claim_journal(token, len(journal))
+            if not _mark_removed(photo, trashed_before):
+                StagedDeletion.objects.filter(token=token).delete()
                 return False
             _dissolve_groups(photo)
-            staged = _stage_for_deletion(_unlink_files(photo))
+            staged = _stage_for_deletion(_unlink_files(photo), journal)
             image_hash = photo.image_hash
-            transaction.on_commit(lambda: _delete_staged(staged, image_hash))
+            transaction.on_commit(lambda: _delete_staged(staged, image_hash, token))
     except Exception:
-        _unstage(staged)
+        _put_back(staged)
+        _forget_settled(token)
         raise
     return True
 
 
-def _mark_removed(photo: Photo) -> bool:
+class StagingNotJournaledError(Exception):
+    pass
+
+
+def _journal_staging(photo: Photo, token: uuid.UUID) -> dict[str, str]:
+    rows = [
+        StagedDeletion(
+            token=token,
+            photo_id=photo.pk,
+            file_hash=file.hash,
+            path=file.path,
+            staged_path=f"{file.path}.{uuid.uuid4().hex}{STAGED_FOR_DELETION_SUFFIX}",
+        )
+        for file in photo.files.all()
+    ]
+    StagedDeletion.objects.bulk_create(rows)
+    return {row.path: row.staged_path for row in rows}
+
+
+def _claim_journal(token: uuid.UUID, rows: int) -> None:
+    claimed = StagedDeletion.objects.select_for_update().filter(token=token)
+    if len(claimed.order_by("pk").values_list("pk", flat=True)) != rows:
+        raise StagingNotJournaledError("a sweep settled the removal's journal rows")
+
+
+def _forget_settled(token: uuid.UUID) -> None:
+    settled = [
+        entry.pk
+        for entry in StagedDeletion.objects.filter(token=token)
+        if not os.path.lexists(entry.staged_path)
+    ]
+    StagedDeletion.objects.filter(pk__in=settled).delete()
+
+
+def _mark_removed(photo: Photo, trashed_before: datetime | None = None) -> bool:
     """Trashed to removed, in one conditional UPDATE; False if it was not trashed."""
     from api.models.photo import Photo
 
     now = timezone.now()
-    marked = Photo.objects.filter(pk=photo.pk, in_trashcan=True, removed=False).update(
+    still_trashed = Photo.objects.filter(pk=photo.pk, in_trashcan=True, removed=False)
+    if trashed_before is not None:
+        still_trashed = still_trashed.filter(trashed_at__lte=trashed_before)
+    marked = still_trashed.update(
         removed=True, removed_at=now, main_file=None, last_modified=now
     )
     if marked:
@@ -165,7 +207,7 @@ def _mark_removed(photo: Photo) -> bool:
 def _unlink_files(photo: Photo) -> list[str]:
     """Take the photo's files away; the paths of those only it used."""
     paths: list[str] = []
-    for file in photo.files.all():
+    for file in photo.files.select_for_update(of=("self",)).order_by("pk"):
         shared = (
             file.photo_set.exclude(pk=photo.pk).exists()
             or file.main_photo.exclude(pk=photo.pk).exists()
@@ -181,30 +223,41 @@ def _unlink_files(photo: Photo) -> list[str]:
     return paths
 
 
-def _stage_for_deletion(paths: Iterable[str]) -> list[tuple[str, str]]:
+def _stage_for_deletion(
+    paths: Iterable[str], journal: Mapping[str, str]
+) -> list[tuple[str, str]]:
     """Rename each file on disk aside; on a failure put the renamed ones back."""
+    paths = list(paths)
+    if any(path not in journal for path in paths):
+        raise StagingNotJournaledError(
+            "a file joined the photo after its removal began"
+        )
     staged: list[tuple[str, str]] = []
     try:
         for path in paths:
             if os.path.isfile(path):
-                aside = f"{path}.{uuid.uuid4().hex}{_DELETING_SUFFIX}"
-                os.replace(path, aside)
-                staged.append((path, aside))
+                os.replace(path, journal[path])
+                staged.append((path, journal[path]))
     except OSError:
-        _unstage(staged)
+        _put_back(staged)
         raise
     return staged
 
 
-def _unstage(staged: list[tuple[str, str]]) -> None:
+def _put_back(staged: list[tuple[str, str]]) -> None:
     for path, aside in reversed(staged):
+        if os.path.lexists(path):
+            logger.warning("A file took the path of a staged file, leaving it staged")
+            continue
         try:
             os.replace(aside, path)
         except OSError:
             logger.exception("Could not put back the file renamed to %s", aside)
 
 
-def _delete_staged(staged: list[tuple[str, str]], image_hash: str) -> None:
+def _delete_staged(
+    staged: list[tuple[str, str]], image_hash: str, token: uuid.UUID
+) -> None:
     """After the commit: delete the renamed files and the cached transcode.
 
     A cached transcode is named after the image hash, which no longer belongs
@@ -216,14 +269,17 @@ def _delete_staged(staged: list[tuple[str, str]], image_hash: str) -> None:
             os.remove(aside)
         except OSError:
             logger.exception("Could not delete the removed file %s", aside)
+    _forget_settled(token)
 
 
 def _dissolve_groups(photo: Photo) -> None:
     """Drop the photo from its stacks and duplicate groups, and dissolve a
     group left with one photo or none."""
+    from api.models.photo_stack import PhotoStack
+
     groups: list[PhotoStack | Duplicate] = [
-        *photo.stacks.all(),
-        *photo.duplicates.all(),
+        *photo.stacks.select_for_update(of=("self",)).order_by("pk"),
+        *photo.duplicates.select_for_update(of=("self",)).order_by("pk"),
     ]
     photo.stacks.clear()
     photo.duplicates.clear()
@@ -238,6 +294,121 @@ def _dissolve_groups(photo: Photo) -> None:
             )
             group.photos.clear()
             group.delete()
+        elif isinstance(group, PhotoStack) and group.primary_photo_id == photo.pk:
+            group.auto_select_primary()
+
+
+class StagedSweep(NamedTuple):
+    restored: int
+    deleted: int
+    kept: int
+    failed: int
+
+
+STAGED_SWEEP_FUNC = "api.photos.files.sweep_staged_deletions"
+
+SweepOutcome = Literal["restored", "deleted", "kept", "failed", "settled", "busy"]
+
+
+def sweep_staged_deletions() -> StagedSweep:
+    expired = StagedDeletion.objects.lease_expired().order_by("pk")
+    outcomes = [_settle_staged(pk) for pk in expired.values_list("pk", flat=True)]
+    sweep = StagedSweep(
+        outcomes.count("restored"),
+        outcomes.count("deleted"),
+        outcomes.count("kept"),
+        outcomes.count("failed"),
+    )
+    if any(sweep):
+        logger.info(
+            "Staged deletions: %s files put back, %s deleted, %s kept, %s failed",
+            *sweep,
+        )
+    return sweep
+
+
+def _settle_staged(pk: int) -> SweepOutcome:
+    with transaction.atomic():
+        entry = (
+            StagedDeletion.objects.select_for_update(skip_locked=True)
+            .filter(pk=pk)
+            .first()
+        )
+        if entry is None:
+            return "busy"
+        outcome = _settle_by_references(entry, _referenced_paths(entry))
+        if outcome != "failed":
+            entry.delete()
+        return outcome
+
+
+def _settle_by_references(entry: StagedDeletion, paths: list[str]) -> SweepOutcome:
+    keys = {_path_key(path) for path in paths}
+    if _path_key(entry.staged_path) in keys:
+        logger.warning("Staged file %s is in use, keeping it", entry.file_hash)
+        return "kept"
+    if _path_key(entry.path) in keys:
+        return _restore_staged(entry)
+    if paths and not any(os.path.lexists(path) for path in paths):
+        return _restore_staged(entry)
+    return _discard_staged(entry)
+
+
+def _referenced_paths(entry: StagedDeletion) -> list[str]:
+    paths = [entry.path, entry.staged_path]
+    files = File.objects.select_for_update().filter(
+        Q(pk=entry.file_hash) | Q(path__in=paths)
+    )
+    copies = FileCopy.objects.filter(Q(file_id=entry.file_hash) | Q(path__in=paths))
+    return [
+        *files.order_by("pk").values_list("path", flat=True),
+        *copies.values_list("path", flat=True),
+    ]
+
+
+def _path_key(path: str) -> str:
+    return os.path.normcase(os.path.abspath(path))
+
+
+def _restore_staged(entry: StagedDeletion) -> SweepOutcome:
+    if not os.path.lexists(entry.staged_path):
+        return "settled"
+    target = _free_restore_path(entry.path)
+    if target is None:
+        logger.warning("No free name to restore staged file %s", entry.file_hash)
+        return "failed"
+    if target != entry.path:
+        logger.warning(
+            "The path of file %s is taken, restoring it next to it", entry.file_hash
+        )
+    try:
+        os.replace(entry.staged_path, target)
+    except OSError:
+        logger.exception("Could not put back the staged file %s", entry.file_hash)
+        return "failed"
+    return "restored"
+
+
+def _free_restore_path(path: str) -> str | None:
+    if not os.path.lexists(path):
+        return path
+    stem, ext = os.path.splitext(path)
+    siblings = [f"{stem} (restored){ext}"] + [
+        f"{stem} (restored {number}){ext}"
+        for number in range(2, MAX_RENAME_ATTEMPTS + 1)
+    ]
+    return next((name for name in siblings if not is_taken(name)), None)
+
+
+def _discard_staged(entry: StagedDeletion) -> SweepOutcome:
+    try:
+        os.remove(entry.staged_path)
+    except FileNotFoundError:
+        return "settled"
+    except OSError:
+        logger.exception("Could not delete the staged file %s", entry.file_hash)
+        return "failed"
+    return "deleted"
 
 
 class Removal(NamedTuple):
@@ -250,7 +421,9 @@ class Removal(NamedTuple):
 
 
 def remove_photos(
-    photos: Iterable[Photo], progress: Callable[[int], None] | None = None
+    photos: Iterable[Photo],
+    progress: Callable[[int], None] | None = None,
+    trashed_before: datetime | None = None,
 ) -> Removal:
     """``remove_photo`` each photo, logging and skipping one that fails.
 
@@ -264,7 +437,7 @@ def remove_photos(
     skipped: list[Photo] = []
     for done, photo in enumerate(photos, start=1):
         try:
-            if remove_photo(photo):
+            if remove_photo(photo, trashed_before):
                 removed += 1
             else:
                 skipped.append(photo)

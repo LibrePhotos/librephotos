@@ -23,6 +23,7 @@ from api.mime import (
 )
 from api.models.file import File, FileCopy
 from api.models.user import User
+from api.photos.paths import is_staged_for_deletion
 from api.runtime.features import feature_enabled
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,10 @@ logger = logging.getLogger(__name__)
 # Most optimal value for performance/memory. Found here:
 # https://stackoverflow.com/questions/17731660/hashlib-optimal-size-of-chunks-to-be-used-in-md5-update
 BUFFER_SIZE = 65536
+
+
+class StagedForDeletionError(ValueError):
+    pass
 
 
 def get_or_create_file(path: str, user: User, hash_value: str | None = None) -> File:
@@ -48,6 +53,8 @@ def get_or_create_file(path: str, user: User, hash_value: str | None = None) -> 
         hash_value: ``calculate_hash(user, path)`` when the caller already
             has it; hashing reads the whole file, so it is done only once.
     """
+    if is_staged_for_deletion(path):
+        raise StagedForDeletionError("a file staged for deletion is never indexed")
     existing = File.objects.filter(path=path).first()
     if existing:
         if existing.missing and os.path.exists(path):
@@ -136,6 +143,8 @@ def is_valid_media(path: str, user: User | None, name: str | None = None) -> boo
             the content: a RAW name is taken when LibRaw opens the file, and
             a sidecar name not at all (an upload is a photo or a video).
     """
+    if is_staged_for_deletion(path) or is_staged_for_deletion(name or ""):
+        return False
     if _is_empty(path):
         return False
     if is_video(path=path):

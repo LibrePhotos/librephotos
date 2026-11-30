@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from django.core.exceptions import ObjectNotUpdated
 from django.db import DatabaseError, transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.db.models.functions import Length
 from django.utils import timezone
 
@@ -276,6 +276,22 @@ def generate_event_albums(user: User, job_id: uuid.UUID | str) -> int:
     return 1
 
 
+def _lock_still_missing(user: User, pks: list[uuid.UUID]) -> QuerySet[Photo]:
+    locked = list(
+        Photo.objects.select_for_update()
+        .filter(pk__in=pks)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    still_missing = list(
+        Photo.objects.owned_by(user)
+        .filter(pk__in=locked)
+        .missing()
+        .values_list("pk", flat=True)
+    )
+    return Photo.objects.filter(pk__in=still_missing)
+
+
 # To-Do: This does not belong here
 def delete_missing_photos(user: User, job_id: uuid.UUID | str) -> int:
     lrj = LongRunningJob.claim(user, LongRunningJob.JOB_DELETE_MISSING_PHOTOS, job_id)
@@ -302,14 +318,15 @@ def delete_missing_photos(user: User, job_id: uuid.UUID | str) -> int:
         affected_tag_ids: set[int] = set()
         for start in range(0, target, _DELETE_MISSING_BATCH_SIZE):
             batch_pks = missing_pks[start : start + _DELETE_MISSING_BATCH_SIZE]
-            batch_qs = Photo.objects.filter(pk__in=batch_pks)
-            affected_album_thing_ids.update(
-                AlbumThing.objects.filter(photos__in=batch_qs).values_list(
-                    "id", flat=True
+            with transaction.atomic():
+                batch_qs = _lock_still_missing(user, batch_pks)
+                affected_album_thing_ids.update(
+                    AlbumThing.objects.filter(photos__in=batch_qs).values_list(
+                        "id", flat=True
+                    )
                 )
-            )
-            affected_tag_ids.update(tag_ids_for_photos(batch_qs))
-            batch_qs.delete()
+                affected_tag_ids.update(tag_ids_for_photos(batch_qs))
+                batch_qs.delete()
             lrj.update_progress(current=start + len(batch_pks), target=target)
 
         for album_thing in AlbumThing.objects.filter(id__in=affected_album_thing_ids):
