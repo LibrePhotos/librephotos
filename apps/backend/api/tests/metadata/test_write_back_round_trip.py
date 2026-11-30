@@ -580,10 +580,9 @@ class CaptionRoundTripTest(RealExifToolTestCase):
 
     def test_a_bulk_caption_is_one_job(self):
         user = create_test_user(save_metadata_to_disk=SIDECAR)
-        photos = [
-            self.photo_for(self.make_image(".jpg", f"bulk-{index}"), user)
-            for index in range(2)
-        ]
+        paths = [self.make_image(".jpg", f"bulk-{index}") for index in range(2)]
+        self.tag(paths[1], "-Software=second")
+        photos = [self.photo_for(path, user) for path in paths]
         client = APIClient()
         client.force_authenticate(user=user)
 
