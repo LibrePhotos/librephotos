@@ -49,7 +49,22 @@ Common scenarios that cause missing photos:
 - the scan directory is empty while you have photos in it, or
 - the missing-file check finds that more than the **Missing photos limit** (an admin setting in [Site settings](./settings/index.md#site-settings), 50% by default) of your photos, and more than 100 photos, would lose all their files. The job's error says how many, for example "4,812 of 5,003 photos would be marked missing. Nothing was changed. Is the library mounted?".
 
-Mount the library again and run the scan once more. If you really deleted most of your photos on purpose, ask an administrator to set the **Missing photos limit** to 100% (which turns the check off), scan, and set it back afterwards.
+Mount the library again and run the scan once more. If you really deleted most of your photos on purpose, ask an administrator to raise the **Missing photos limit** to the share the error names, or to 100% (which turns the check off), scan, and set it back afterwards. <Since version="1.8.0" /> The error says which value is enough, for example "... set the missing photos limit in Site settings to 97% or more and scan again"; for an empty scan directory only 100% does it.
+
+### When a share in your library drops
+
+<Since version="1.8.0" />
+
+Your library may hold several disks or network shares, for example a folder of your own and a NAS share mounted below it (`/data/local` and `/data/nas`). When one of them drops, the files on it look deleted, though they are still on the share. LibrePhotos tells the two apart by the mount points: each missing-file check remembers which disks and shares are mounted in your library, and a share it saw before that is not mounted now, or is mounted but cannot be read or reads empty, is left alone. Nothing on it is marked missing, the rest of the library is checked as usual, and the job ends with a warning for each such folder in its errors (an admin sees them in the **Worker logs** table of the **Admin area**), for example "/data/nas looks unmounted; nothing was marked missing there". The check also notices a share that drops while it runs: it asks about the mounts again after it has looked at the files, so a file checked while the share was down is not marked.
+
+**Remove missing photos** makes the same check before each batch and keeps the photos on such a share, with a warning "... looks unmounted; nothing was removed there". It also keeps a photo whose file, or an exact copy of it, is back on disk. [Telling LibrePhotos about deleted files](./auto-scan.md#tell-librephotos-about-deleted-files) answers with a 409 instead.
+
+What you can do:
+
+- Mount the share again and run the scan once more. The photos are found where they were, and nothing was lost.
+- If you took the share away for good and want its photos gone, ask an administrator to set the **Missing photos limit** to 100%, run a scan, and set the limit back. That scan forgets the share, so its photos are marked missing, and **Remove missing photos** removes them afterwards.
+
+Deleting photos on purpose works as before: files deleted from a folder that is still there, even every file of a folder or of the whole library while other files (such as a `notes.txt`) are left, are marked missing, up to the **Missing photos limit**. Up to 1.7.0 the scan directory was only checked when the job started, so a share that dropped during the check, or a share mounted below the scan directory, got its photos marked missing, and **Remove missing photos** then deleted them.
 
 ## How to Identify Missing Photos
 

@@ -17,6 +17,7 @@ from typing import NamedTuple
 from uuid import UUID
 
 from api.directory_watcher.missing_guard import library_root_problem, too_many_missing
+from api.directory_watcher.mount_watch import MountWatch
 from api.models import File, Photo, User
 from api.photos import paths as photo_paths
 from api.photos.files import detach_missing_files, missing_files
@@ -44,20 +45,25 @@ def plan_removal(user: User, paths: Iterable[str]) -> Removal:
 
     The one change made here is the copy takeover of ``missing_files``.
     """
+    watch = MountWatch(user, photo_paths.library_roots(user))
     candidates, ignored = _removed_candidates(user, paths)
     problem = _roots_problem(user, candidates)
     if problem is not None:
         return Removal({}, ignored, problem, False)
     named, unmatched = _named_file_paths(user, candidates)
     gone = _gone_files(user, named)
-    return Removal(gone, ignored + unmatched, _too_many(user, gone), bool(named))
+    problem = _unmounted(watch, gone) or _too_many(user, gone)
+    return Removal(gone, ignored + unmatched, problem, bool(named))
 
 
 def detach_removed(removal: Removal) -> int:
     """Detach the files ``removal`` found gone; the number detached."""
+    detached = 0
     for photo, files in removal.gone.values():
-        detach_missing_files(photo, files)
-    return sum(len(files) for _, files in removal.gone.values())
+        attached = list(photo.files.filter(pk__in=[file.pk for file in files]))
+        detach_missing_files(photo, attached)
+        detached += len(attached)
+    return detached
 
 
 def _removed_candidates(
@@ -129,6 +135,19 @@ def _gone_files(user: User, named: set[str]) -> dict[UUID, tuple[Photo, list[Fil
             if files:
                 gone[photo.pk] = (photo, files)
     return gone
+
+
+def _unmounted(
+    watch: MountWatch, gone: dict[UUID, tuple[Photo, list[File]]]
+) -> str | None:
+    paths = [file.path for _, files in gone.values() for file in files]
+    watch.check(paths)
+    held = next((folder for path in paths if (folder := watch.holder(path))), None)
+    if held is None:
+        return None
+    return (
+        f"{held} looks unmounted; nothing was marked missing. Is the library mounted?"
+    )
 
 
 def _too_many(user: User, gone: dict[UUID, tuple[Photo, list[File]]]) -> str | None:

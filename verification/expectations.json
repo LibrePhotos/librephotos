@@ -298,18 +298,70 @@
     {
       "spec": "scanning/ScanMissing.tla",
       "config": "scanning/ScanMissing.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingBefore.cfg",
       "expect": {
         "status": "invariant",
         "name": "NoFalseMissing"
       },
-      "bug": {
-        "finding": 8,
-        "description": "A share dropping mid-tally gets real files flagged missing (root checked once)"
-      }
+      "mutation": "The code before the fix: the root is checked once, so a share that drops mid-check gets real files flagged missing, and the delete trusts the flag"
     },
     {
       "spec": "scanning/ScanMissing.tla",
-      "config": "scanning/ScanMissingFixed.cfg",
+      "config": "scanning/ScanMissingCheckBeforeStat.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "The mount check before the file checks of a batch: a share that drops in between gets its files flagged"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingDeleteUnchecked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDeleteOfRestored"
+      },
+      "mutation": "Remove missing photos trusting the flag: a photo whose file was put back is deleted"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingNoLockRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDeleteOfLinked"
+      },
+      "mutation": "The disk checks before the lock without asking the database again under it: a photo a scan relinked meanwhile is deleted"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingOneSentinel.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "One known file per library root (the first version of this fix): a share mounted below the root drops and its files are flagged while the known file on the root's disk is there"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingOneSentinelWholeFolder.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DeliberateDeleteFlagged"
+      },
+      "mutation": "One known file per library root: a library whose photos were all deleted on purpose (a leftover file keeps the folder from looking empty) fails as unmounted"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingTooMany.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingWholeFolder.cfg",
       "expect": "ok"
     },
     {

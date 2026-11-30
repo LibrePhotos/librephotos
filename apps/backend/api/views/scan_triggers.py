@@ -259,16 +259,15 @@ class ScanFilesView(APIView):
         user = request_user(request)
         body = parse_body(request, ScanFilesRequest)
         kept, ignored = scannable_files(user, body["paths"], folders=True)
-        # One transaction: a 409 from the scan leaves the removals undone too.
+        removal = plan_removal(user, body["removed_paths"])
+        if removal.problem is not None:
+            raise Conflict(removal.problem, code="library_unavailable")
+        if not kept and not removal.matched:
+            raise ValidationError(
+                "None of the paths is a file or folder in your library.",
+                code="no_files_to_scan",
+            )
         with transaction.atomic():
-            removal = plan_removal(user, body["removed_paths"])
-            if removal.problem is not None:
-                raise Conflict(removal.problem, code="library_unavailable")
-            if not kept and not removal.matched:
-                raise ValidationError(
-                    "None of the paths is a file or folder in your library.",
-                    code="no_files_to_scan",
-                )
             removed_count = detach_removed(removal)
             response = _scan_kept_files(user, kept)
         response.data["file_count"] = len(kept)

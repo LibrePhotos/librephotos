@@ -1,4 +1,5 @@
 import logging
+import os
 import uuid
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
@@ -10,6 +11,8 @@ from django.db.models import Q, QuerySet
 from django.db.models.functions import Length
 from django.utils import timezone
 
+from api.directory_watcher.mount_watch import MountWatch
+from api.directory_watcher.utils import record_unmounted_folders
 from api.lazy_import import LazyModule
 from api.models import (
     AlbumAuto,
@@ -23,6 +26,7 @@ from api.models.file import MD5_HEX_LENGTH
 from api.models.long_running_job import JobCancelledError
 from api.models.tag import refresh_tag_photo_counts, tag_ids_for_photos
 from api.photos.files import stand_in_for_gone_main_files
+from api.photos.paths import library_roots
 
 if TYPE_CHECKING:
     import numpy as np
@@ -292,6 +296,39 @@ def _lock_still_missing(user: User, pks: list[uuid.UUID]) -> QuerySet[Photo]:
     return Photo.objects.filter(pk__in=still_missing)
 
 
+def _back_on_disk(photo: Photo) -> bool:
+    main = photo.main_file
+    if main is None or not main.missing:
+        return False
+    paths = [main.path, *main.copies.values_list("path", flat=True)]
+    return any(path and os.path.exists(path) for path in paths)
+
+
+def _gone_from_disk(
+    user: User, pks: list[uuid.UUID], watch: MountWatch
+) -> list[uuid.UUID]:
+    candidates = (
+        Photo.objects.owned_by(user)
+        .filter(pk__in=pks)
+        .missing()
+        .select_related("main_file")
+    )
+    gone = [photo for photo in candidates if not _back_on_disk(photo)]
+    paths = {
+        photo.pk: photo.main_file.path if photo.main_file else "" for photo in gone
+    }
+    watch.check(path for path in paths.values() if path)
+    return [pk for pk, path in paths.items() if not path or watch.holder(path) is None]
+
+
+def _refresh_counts(album_thing_ids: set[int], tag_ids: set[int]) -> None:
+    for album_thing in AlbumThing.objects.filter(id__in=album_thing_ids):
+        album_thing.photo_count = album_thing.photos.filter(hidden=False).count()
+        album_thing.save(update_fields=["photo_count"])
+        album_thing.update_default_cover_photo()
+    refresh_tag_photo_counts(tag_ids)
+
+
 # To-Do: This does not belong here
 def delete_missing_photos(user: User, job_id: uuid.UUID | str) -> int:
     lrj = LongRunningJob.claim(user, LongRunningJob.JOB_DELETE_MISSING_PHOTOS, job_id)
@@ -299,6 +336,7 @@ def delete_missing_photos(user: User, job_id: uuid.UUID | str) -> int:
         return 0
     try:
         stand_in_for_gone_main_files(Photo.objects.owned_by(user))
+        watch = MountWatch(user, library_roots(user))
 
         missing_pks = list(
             Photo.objects.owned_by(user).missing().values_list("pk", flat=True)
@@ -306,35 +344,25 @@ def delete_missing_photos(user: User, job_id: uuid.UUID | str) -> int:
         target = len(missing_pks)
         lrj.update_progress(current=0, target=target)
 
-        # AlbumPlace, AlbumUser have no m2m_changed receivers, so
-        # the original per-photo .remove() loops were pure overhead — cascade
-        # on Photo.delete() handles the through-rows. Face.photo is
-        # on_delete=CASCADE so Face rows (and their post_delete file cleanup)
-        # come along too. AlbumThing.photos.through and Tag.photos.through both
-        # have receivers that maintain photo_count / cover_photos, but cascade
-        # bypasses the signal, so we snapshot the affected ids per batch and
-        # run the refresh once after each batch completes.
         affected_album_thing_ids: set[int] = set()
         affected_tag_ids: set[int] = set()
-        for start in range(0, target, _DELETE_MISSING_BATCH_SIZE):
-            batch_pks = missing_pks[start : start + _DELETE_MISSING_BATCH_SIZE]
-            with transaction.atomic():
-                batch_qs = _lock_still_missing(user, batch_pks)
-                affected_album_thing_ids.update(
-                    AlbumThing.objects.filter(photos__in=batch_qs).values_list(
-                        "id", flat=True
+        try:
+            for start in range(0, target, _DELETE_MISSING_BATCH_SIZE):
+                batch_pks = missing_pks[start : start + _DELETE_MISSING_BATCH_SIZE]
+                gone = _gone_from_disk(user, batch_pks, watch)
+                with transaction.atomic():
+                    batch_qs = _lock_still_missing(user, gone)
+                    affected_album_thing_ids.update(
+                        AlbumThing.objects.filter(photos__in=batch_qs).values_list(
+                            "id", flat=True
+                        )
                     )
-                )
-                affected_tag_ids.update(tag_ids_for_photos(batch_qs))
-                batch_qs.delete()
-            lrj.update_progress(current=start + len(batch_pks), target=target)
-
-        for album_thing in AlbumThing.objects.filter(id__in=affected_album_thing_ids):
-            album_thing.photo_count = album_thing.photos.filter(hidden=False).count()
-            album_thing.save(update_fields=["photo_count"])
-            album_thing.update_default_cover_photo()
-
-        refresh_tag_photo_counts(affected_tag_ids)
+                    affected_tag_ids.update(tag_ids_for_photos(batch_qs))
+                    batch_qs.delete()
+                lrj.update_progress(current=start + len(batch_pks), target=target)
+        finally:
+            _refresh_counts(affected_album_thing_ids, affected_tag_ids)
+        record_unmounted_folders(job_id, watch.held.values(), "removed")
 
         # File.hash is composed as `md5 + str(user.id)` (see api/models/file.py),
         # so the user-owned subset of missing files is identified by that suffix.
@@ -343,6 +371,7 @@ def delete_missing_photos(user: User, job_id: uuid.UUID | str) -> int:
             hash__endswith=owner_part,
             hash_length=MD5_HEX_LENGTH + len(owner_part),
             missing=True,
+            main_photo__isnull=True,
         ).delete()
 
         lrj.complete()

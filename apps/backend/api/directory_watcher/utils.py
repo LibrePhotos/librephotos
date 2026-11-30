@@ -7,7 +7,7 @@ import hashlib
 import logging
 import os
 import stat
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any, NamedTuple
 from uuid import UUID
 
@@ -311,17 +311,35 @@ def record_skipped_directories(
     failure naming the folder, but not towards the failure threshold: one
     unreadable folder does not make the whole scan fail.
     """
-    if not skipped:
+    _record_left_out(
+        job_id, [f"{entry.path}: {entry.error}, skipped" for entry in skipped]
+    )
+
+
+def record_unmounted_folders(
+    job_id: UUID | str, folders: Iterable[str], outcome: str
+) -> None:
+    _record_left_out(
+        job_id,
+        [
+            f"{folder} looks unmounted; nothing was {outcome} there"
+            for folder in folders
+        ],
+    )
+
+
+def _record_left_out(job_id: UUID | str, lines: list[str]) -> None:
+    if not lines:
         return
 
     def add_skipped(result: dict[str, Any], job: LongRunningJob) -> None:
         errors: list[str] = result.get("errors") or []
-        errors.extend(f"{entry.path}: {entry.error}, skipped" for entry in skipped)
+        errors.extend(lines)
         result["errors"] = errors[-100:]
-        result["error_count"] = result.get("error_count", 0) + len(skipped)
+        result["error_count"] = result.get("error_count", 0) + len(lines)
         result[_SKIPPED_DIRECTORIES_KEY] = result.get(
             _SKIPPED_DIRECTORIES_KEY, 0
-        ) + len(skipped)
+        ) + len(lines)
         if result.get("status") != "failed":
             result["status"] = "partial_failure"
 
