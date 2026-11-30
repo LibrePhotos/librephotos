@@ -5,7 +5,6 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from api.models.person import Person, get_or_create_person
-from api.serializers.person import PersonSerializer
 from api.tests.utils import create_test_person, create_test_user
 
 
@@ -93,7 +92,7 @@ class RenameTest(TestCase):
         self.assertEqual("Ana", self.ana.name)
 
     def test_a_rename_racing_another_is_refused_by_the_constraint(self) -> None:
-        with patch.object(PersonSerializer, "_name_taken", return_value=False):
+        with patch("api.serializers.person.name_taken", return_value=False):
             status, body = self.rename(self.ana, "Anna")
 
         self.assertEqual(400, status, body)

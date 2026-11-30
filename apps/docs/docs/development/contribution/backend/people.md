@@ -12,7 +12,7 @@ sidebar_position: 14
 
 Two callers that miss the lookup at once both insert; the second insert fails on the constraint and its `get_or_create` finds the first one's person. On PostgreSQL the second insert waits for the first one's transaction and fails once it commits; on SQLite the inserts run one after the other under `BEGIN IMMEDIATE`. Either way there is one person, and no later lookup raises `MultipleObjectsReturned`.
 
-`PATCH /api/persons/<id>/` with a `newPersonName` that another of the owner's people of the same kind has answers `400` with the code `unique` on `newPersonName`, as a taken group name does. The serializer checks first, and a rename racing a create hits the constraint, which is the same `400`. The rename saves only the changed columns (`save(update_fields=...)`).
+`PATCH /api/persons/<id>/` with a `newPersonName` that another of the owner's people of the same kind has answers `400` with the code `unique` on `newPersonName`, as a taken group name does. The field validator (`FreePersonName`) checks first; a rename racing a create hits the constraint, which answers the same `400` and code, without the field. The rename saves only the changed columns (`save(update_fields=...)`).
 
 ## Migration 0265
 

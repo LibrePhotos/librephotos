@@ -48,10 +48,30 @@ def person_groups_prefetch(through: str = "") -> Prefetch:
     )
 
 
+def name_taken(user: User, person: Person, name: str) -> bool:
+    return (
+        Person.objects.owned_by(user)
+        .filter(kind=person.kind, name=name)
+        .exclude(pk=person.pk)
+        .exists()
+    )
+
+
 def _name_taken_error(name: str) -> serializers.ValidationError:
     return serializers.ValidationError(
-        {"newPersonName": f"Person '{name}' already exists."}, code="unique"
+        f"Person '{name}' already exists.", code="unique"
     )
+
+
+class FreePersonName:
+    requires_context = True
+
+    def __call__(self, value: str, field: serializers.Field) -> None:
+        person = getattr(field.parent, "instance", None)
+        if not value or not isinstance(person, Person):
+            return
+        if name_taken(request_user(field.context["request"]), person, value):
+            raise _name_taken_error(value)
 
 
 class PersonListQuery(serializers.Serializer[None]):
@@ -71,7 +91,9 @@ class PersonSerializer(serializers.ModelSerializer):
     group_ids = serializers.SerializerMethodField(
         help_text="The ids of the owner's groups the person is in"
     )
-    newPersonName = serializers.CharField(max_length=100, default="", write_only=True)
+    newPersonName = serializers.CharField(
+        max_length=100, default="", write_only=True, validators=[FreePersonName()]
+    )
     cover_photo = serializers.CharField(max_length=100, default="", write_only=True)
     birth_date = serializers.DateField(
         required=False,
@@ -174,21 +196,6 @@ class PersonSerializer(serializers.ModelSerializer):
                 "The birth date cannot be in the future", code="future_date"
             )
         return value
-
-    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        name = attrs.get("newPersonName")
-        if name and isinstance(self.instance, Person) and self._name_taken(name):
-            raise _name_taken_error(name)
-        return attrs
-
-    def _name_taken(self, name: str) -> bool:
-        assert isinstance(self.instance, Person)
-        return (
-            Person.objects.owned_by(self._requester())
-            .filter(kind=self.instance.kind, name=name)
-            .exclude(pk=self.instance.pk)
-            .exists()
-        )
 
     def update(self, instance: Person, validated_data: dict[str, Any]) -> Person:
         """Rename, or set the cover; and set or clear the birth date (#2750).
