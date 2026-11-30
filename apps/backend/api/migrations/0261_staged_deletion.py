@@ -6,7 +6,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("api", "0259_photo_rating_edits"),
+        ("api", "0260_photo_file_writer"),
     ]
 
     operations = [
