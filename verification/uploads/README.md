@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a1779aa48.
+Last confirmed against the code at 2aff491a0, UploadImportJob and UploadFollowups with the fix for findings 12, 14, 15, 19 and 24.
 
 ## ChunkedUpload
 
@@ -123,34 +123,35 @@ Promise: one sealed Import Uploads job finishes only once each upload was proces
 | Action | Backend |
 |---|---|
 | `Claim` | `apps/backend/api/jobs/store.py` `claim` (QUEUED -> RUNNING, attempts + 1) |
-| `Record` | `apps/backend/api/jobs/upload_import.py` `import_uploaded_photo` -> `run_upload_steps`, then `record_upload` -> `apps/backend/api/directory_watcher/utils.py` `update_job_result` (`progress_current + 1`, committed) |
-| `FinishCheck` | `utils.py` `finish_job_if_complete`: the conditional UPDATE `finished=True`, committed |
-| `Hook` | `utils.py` `_on_job_finished` -> `upload_import.on_import_finished` -> `apps/backend/api/jobs/upload_followups.py` `request_upload_followups` |
+| `Record` | `apps/backend/api/jobs/upload_import.py` `import_uploaded_photo` -> `run_upload_steps`, then `record_upload`: in one transaction `apps/backend/api/directory_watcher/utils.py` `first_count` (the photo's `CountedJobItem`, unique per job; with `RecordOnce`) and `update_job_result` (`progress_current + 1`) |
+| `FinishCheck` | `utils.py` `finish_job_if_complete`: the conditional UPDATE `finished=True`; with `HookInTxn` its transaction also runs `_FINISH_HOOKS_IN_TRANSACTION` (`upload_import.on_import_finished` -> `apps/backend/api/jobs/upload_followups.py` `request_upload_followups`) |
+| `Hook` | before the fix: `utils.py` `_on_job_finished` -> `on_import_finished` after the commit |
 | `Ack` | `apps/backend/api/jobs/worker.py` `run_task` -> `store.succeed` deletes the task |
 | `Crash` | the worker dies holding the task: `store.requeue_worker` / `store.requeue_expired` -> `store._lost` (requeued, or failed after `MaxAttempts`) |
-| `SweepFlip` | `upload_import.sweep_upload_imports` -> `_lost_jobs` (filters `progress_current < progress_target`) -> `_finish_lost`: `finished=True` |
-| `SweepHook` | `_finish_lost`: `update_job_result(record_lost)`, `on_import_finished` |
+| `SweepFlip` | `upload_import.sweep_upload_imports` -> `_lost_jobs` (`progress_current < progress_target`, no task waiting or held) -> `_finish_lost`: `finished=True` while still short of the target; with `HookInTxn` the lost count and `on_import_finished` commit with it |
+| `SweepFinish` | with `SweepFinishes`: `sweep_upload_imports` -> `_counted_jobs` (sealed, unfinished, `progress_current >= progress_target`) -> `finish_job_if_complete` |
+| `SweepHook` | before the fix: `_finish_lost`: `update_job_result(record_lost)`, `on_import_finished` after the commit |
 | `SweepCrash` | the worker running the sweep dies; its rerun finds the job finished and returns |
 
-Constants: `Ph` (uploads), `MaxAttempts`, `MaxCrashes`; switches for the proposed fixes `RecordOnce` (count each photo once), `HookInTxn` (request the follow-ups in the transaction that sets `finished`) and `SweepFinishes` (the sweep also finishes a sealed job that reached its target).
+Constants: `Ph` (uploads), `MaxAttempts`, `MaxCrashes`; the switches of the fix, all on in the code: `RecordOnce` (count each photo once), `HookInTxn` (request the follow-ups in the transaction that sets `finished`) and `SweepFinishes` (the sweep also finishes a sealed job that reached its target).
 
 Every config uses `Ph = {p1, p2}` and `MaxAttempts = 2`.
 
 | Config | MaxCrashes | RecordOnce | HookInTxn | SweepFinishes | Kind | Expected | Finding |
 |---|---|---|---|---|---|---|---|
-| IJ_early | 1 | FALSE | FALSE | FALSE | current code | NoEarlyFinish | #12 |
-| IJ_hook | 1 | FALSE | FALSE | FALSE | current code | FollowupsRequested | #14 |
-| IJ_ends | 2 | FALSE | FALSE | FALSE | current code | JobEnds | #15 |
-| IJ_fixed | 3 | TRUE | TRUE | TRUE | fixed model | ok | |
-| IJ_fixed_broken_norecordonce | 3 | FALSE | TRUE | TRUE | mutation (fix without RecordOnce) | NoEarlyFinish | |
-| IJ_fixed_broken_nohooktxn | 3 | TRUE | FALSE | TRUE | mutation (fix without HookInTxn) | FollowupsRequested | |
-| IJ_fixed_broken_nosweepfinish | 3 | TRUE | TRUE | FALSE | mutation (fix without SweepFinishes) | JobEnds | |
+| IJ_early | 1 | TRUE | TRUE | TRUE | current code | ok | #12 (fixed) |
+| IJ_hook | 1 | TRUE | TRUE | TRUE | current code | ok | #14 (fixed) |
+| IJ_ends | 2 | TRUE | TRUE | TRUE | current code | ok | #15 (fixed) |
+| IJ_fixed | 3 | TRUE | TRUE | TRUE | current code, every property | ok | |
+| IJ_fixed_broken_norecordonce | 3 | FALSE | TRUE | TRUE | mutation (without RecordOnce, as before the fix) | NoEarlyFinish | |
+| IJ_fixed_broken_nohooktxn | 3 | TRUE | FALSE | TRUE | mutation (without HookInTxn, as before the fix) | FollowupsRequested | |
+| IJ_fixed_broken_nosweepfinish | 3 | TRUE | TRUE | FALSE | mutation (without SweepFinishes, as before the fix) | JobEnds | |
 
-The current-code configs each check one property; the fixed and mutation configs check all three.
+IJ_early, IJ_hook and IJ_ends each check the one property their finding broke; the others check all three.
 
-- #12: a task re-run after a kill counts its upload twice, so the job finishes before the other upload was processed.
-- #14: a kill after `finished=True` commits and before `on_import_finished` loses the follow-ups.
-- #15: a job whose count reached its target with a task lost stays "processing" forever, because the sweep only finishes jobs with `progress_current < progress_target`.
+- #12 (fixed): a task re-run after a kill counted its upload twice, so the job finished before the other upload was processed. Each photo is now counted once per job.
+- #14 (fixed): a kill after `finished=True` committed and before `on_import_finished` lost the follow-ups. The request now commits with `finished`, in the task and in the sweep.
+- #15 (fixed): a job whose count reached its target with a task lost stayed "processing" forever, because the sweep only finished jobs with `progress_current < progress_target`. The sweep now finishes a sealed job that reached its target.
 
 ## UploadFollowups
 
@@ -158,29 +159,31 @@ Promise: every follow-up request is covered by a pass that saw `photos_added`, a
 
 | Action | Backend |
 |---|---|
-| `ReqAdd` | `apps/backend/api/jobs/upload_followups.py` `request_upload_followups`: `_states(user).update(photos_added=True)` |
+| `ReqAdd` | `apps/backend/api/jobs/upload_followups.py` `request_upload_followups`: `photos_added=True`, `photos_added_requests + 1` |
 | `ReqMark` | `request_upload_followups`: `FollowupLease.mark_dirty`, else `schedule_upload_followups` (`apps/backend/api/jobs/queue.py` `schedule_once_by`) |
 | `Fire` | `apps/backend/api/jobs/scheduler.py` `fire`: the ONCE schedule is deleted and its task queued |
 | `Acquire` | `run_upload_followups`: `FollowupLease.acquire`, else `_look_again_when_the_lease_expires` |
-| `Take` | `_run_pass` -> `_take_photos_added` (clears the flag before any work) |
-| `Steps` | `_run_pass`: `FOLLOWUP_STEPS` (`rebuild_similarity_index` needs `photos_added`), then `lease.renew()` |
+| `Take` | `_run_pass` -> `_photos_added` reads `photos_added` and `photos_added_requests` (before the fix `_take_photos_added` cleared the flag here) |
+| `Steps` | `_run_pass`: `FOLLOWUP_STEPS` (`rebuild_similarity_index` needs `photos_added`), `lease.renew()` after each, then `FollowupLease.clear_photos_added`: the conditional UPDATE `photos_added=False` while the lease is held and `photos_added_requests` is what the pass read |
 | `Release` | `FollowupLease.release`: `_free`, else `_go_again`, else schedule now |
 | `Crash` | the worker dies mid-run: the task is queued again (`apps/backend/api/jobs/store.py` `_lost`); the lease stays held until it expires |
-| `Expire` | `LEASE` (15 min) passes without a renew: the holder is dead, or (`SlowExpire`) one step ran longer than the lease without a heartbeat |
+| `Expire` | `LEASE` (15 min) passes without a renew: the holder is dead, or (`SlowExpire` without `Heartbeat`) one step ran longer than the lease |
 
-Constants: `Req` (requests), `Tasks` (task deliveries), `MaxCrashes`; `SlowExpire` (a live run's lease may expire mid-step), `TakeAtEnd` (the proposed fix: clear `photos_added` only once the pass is through), `FreeIgnoresDirty` (mutation: `_free` without its `dirty=False` condition).
+Constants: `Req` (requests), `Tasks` (task deliveries), `MaxCrashes`; `SlowExpire` (one step may run longer than the lease); `Heartbeat` (the code since the fix: every step renews the lease between its sidecar requests, `apps/backend/api/search/similarity.py` `build_image_similarity_index` after each page, and those requests' timeouts in `apps/backend/api/runtime/http_timeouts.py` are far below `LEASE`, so a live run's lease does not expire); `TakeAtEnd` (the code since the fix: `photos_added` is cleared only once the pass is through); and the mutations `ClearIgnoresRequests` (cleared without comparing `photos_added_requests`) and `FreeIgnoresDirty` (`_free` without its `dirty=False` condition).
 
 Every config uses `Req = {q1, q2}` and `Tasks = {t1, t2, t3, t4}`.
 
-| Config | MaxCrashes | SlowExpire | TakeAtEnd | FreeIgnoresDirty | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|---|
-| FU_nocrash | 0 | FALSE | FALSE | FALSE | current code, no crashes | ok | |
-| FU_crash | 1 | FALSE | FALSE | FALSE | current code | EveryRequestCovered | #19 |
-| FU_slow | 0 | TRUE | FALSE | FALSE | current code, slow step | OneRunAtATime | unnumbered lead: step outlasts the lease |
-| FU_fixed | 1 | FALSE | TRUE | FALSE | fixed model | ok | |
-| FU_nocrash_broken_freeignoresdirty | 0 | FALSE | FALSE | TRUE | mutation | EveryRequestCovered | |
+| Config | MaxCrashes | SlowExpire | Heartbeat | TakeAtEnd | Mutation | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|
+| FU_nocrash | 0 | FALSE | TRUE | TRUE | | current code, no crashes | ok | |
+| FU_crash | 1 | FALSE | TRUE | TRUE | | current code | ok | #19 (fixed) |
+| FU_slow | 0 | TRUE | TRUE | TRUE | | current code, slow step | ok | #24 (fixed) |
+| FU_crash_broken_takeatstart | 1 | FALSE | TRUE | FALSE | | mutation (the flag cleared before the steps, as before the fix) | EveryRequestCovered | |
+| FU_nocrash_broken_clearignoresrequests | 0 | FALSE | TRUE | TRUE | ClearIgnoresRequests | mutation | EveryRequestCovered | |
+| FU_slow_broken_noheartbeat | 0 | TRUE | FALSE | TRUE | | mutation (a step without a heartbeat, as before the fix) | OneRunAtATime | |
+| FU_nocrash_broken_freeignoresdirty | 0 | FALSE | TRUE | TRUE | FreeIgnoresDirty | mutation | EveryRequestCovered | |
 
-FU_slow checks only `OneRunAtATime`; the others check both properties.
+FU_slow and FU_slow_broken_noheartbeat check only `OneRunAtATime`; the others check both properties.
 
-- #19: a pass killed after `_take_photos_added` loses `photos_added`, so the rerun skips `rebuild_similarity_index` and the new photos stay out of the similarity index.
-- Step outlasts the lease: `rebuild_similarity_index`, `cluster_new_faces` and `extract_text` do not call `run.heartbeat`; one that runs longer than `LEASE` lets the lease expire, and a run queued meanwhile acquires it and does the steps while the first is still in them. `_run_pass` notices only after the step, at `lease.renew()`.
+- #19 (fixed): a pass killed after `_take_photos_added` lost `photos_added`, so the rerun skipped `rebuild_similarity_index` and the new photos stayed out of the similarity index. The flag is now cleared at the end of the pass, and only when no request came in meanwhile (`photos_added_requests`, migration 0266): a request during the pass keeps it for the next one.
+- #24 (fixed): `rebuild_similarity_index` did not call `run.heartbeat`; a rebuild longer than `LEASE` let the lease expire, and a run queued meanwhile acquired it and did the steps while the first was still in them. The rebuild now renews the lease after every page, in the follow-ups and in the embedding job.

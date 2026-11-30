@@ -43,6 +43,7 @@ class UploadFollowupState(models.Model):
     lease_expires_at = models.DateTimeField(null=True, blank=True)
     dirty = models.BooleanField(default=False)
     photos_added = models.BooleanField(default=False)
+    photos_added_requests = models.PositiveBigIntegerField(default=0)
     face_watermark = models.PositiveIntegerField(default=0)
     last_clustered_at = models.DateTimeField(null=True, blank=True)
     last_face_label_at = models.DateTimeField(null=True, blank=True)

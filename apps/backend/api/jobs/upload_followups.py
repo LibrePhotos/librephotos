@@ -38,7 +38,7 @@ from datetime import datetime, timedelta
 from typing import Literal, TypedDict
 
 from constance import config as site_config
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from api.directory_watcher.processing_jobs import (
@@ -124,7 +124,9 @@ def followup_status(user: User) -> FollowupStatus:
 
 def request_upload_followups(user: User, delay: timedelta = DEBOUNCE) -> None:
     """Photos were added for ``user``: run the follow-ups within ``delay``."""
-    _states(user).update(photos_added=True)
+    _states(user).update(
+        photos_added=True, photos_added_requests=F("photos_added_requests") + 1
+    )
     if FollowupLease.mark_dirty(user):
         # The run holding the lease loops once more when it is done.
         return
@@ -201,6 +203,13 @@ class FollowupLease:
         clean = self._held().filter(dirty=False)
         return bool(clean.update(lease_holder="", lease_expires_at=None))
 
+    def clear_photos_added(self, requests_seen: int) -> bool:
+        return bool(
+            self._held()
+            .filter(photos_added_requests=requests_seen)
+            .update(photos_added=False)
+        )
+
     def _go_again(self) -> bool:
         """Held and dirty to held and clean, renewed for one more pass."""
         return bool(
@@ -250,7 +259,7 @@ def rebuild_similarity_index(run: FollowupRun) -> None:
     if run.index_rebuilt or not run.photos_added:
         return
     run.index_rebuilt = True
-    build_image_similarity_index(run.user)
+    build_image_similarity_index(run.user, heartbeat=run.heartbeat)
 
 
 def encode_faces(run: FollowupRun) -> None:
@@ -313,25 +322,20 @@ FOLLOWUP_STEPS: tuple[FollowupStep, ...] = (
 )
 
 
-def _take_photos_added(user: User) -> bool:
-    """Clear ``photos_added`` before any work; whether it was set.
-
-    Photos added during the pass set it again, and the request that does so
-    also marks the lease dirty, so the next pass sees them.
-    """
-    return bool(
+def _photos_added(user: User) -> tuple[bool, int]:
+    added, requests = (
         UploadFollowupState.objects.owned_by(user)
-        .filter(photos_added=True)
-        .update(photos_added=False)
+        .values_list("photos_added", "photos_added_requests")
+        .get()
     )
+    return added, requests
 
 
 def _run_pass(lease: FollowupLease) -> bool:
     """One pass over the steps; ``False`` when the lease was lost in between."""
     user = lease.user
-    run = FollowupRun(
-        user=user, photos_added=_take_photos_added(user), heartbeat=lease.renew
-    )
+    photos_added, requests_seen = _photos_added(user)
+    run = FollowupRun(user=user, photos_added=photos_added, heartbeat=lease.renew)
     for step in FOLLOWUP_STEPS:
         try:
             step(run)
@@ -343,6 +347,7 @@ def _run_pass(lease: FollowupLease) -> bool:
         if not lease.renew():
             logger.warning("upload follow-ups of user %s lost their lease", user.id)
             return False
+    lease.clear_photos_added(requests_seen)
     return True
 
 

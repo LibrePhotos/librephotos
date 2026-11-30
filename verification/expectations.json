@@ -512,18 +512,6 @@
     {
       "spec": "uploads/UploadFollowups.tla",
       "config": "uploads/FU_crash.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "EveryRequestCovered"
-      },
-      "bug": {
-        "finding": 19,
-        "description": "A crashed follow-up pass loses photos_added, so the similarity index is not rebuilt"
-      }
-    },
-    {
-      "spec": "uploads/UploadFollowups.tla",
-      "config": "uploads/FU_fixed.cfg",
       "expect": "ok"
     },
     {
@@ -537,44 +525,50 @@
     },
     {
       "spec": "uploads/UploadFollowups.tla",
+      "config": "uploads/FU_slow_broken_noheartbeat.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneRunAtATime"
+      },
+      "mutation": "A step without a heartbeat (the index rebuild before the fix) that outlasts the lease lets a second run start"
+    },
+    {
+      "spec": "uploads/UploadFollowups.tla",
+      "config": "uploads/FU_nocrash_broken_clearignoresrequests.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EveryRequestCovered"
+      },
+      "mutation": "Clearing photos_added at the end of the pass without comparing photos_added_requests drops a request made during the pass"
+    },
+    {
+      "spec": "uploads/UploadFollowups.tla",
+      "config": "uploads/FU_crash_broken_takeatstart.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EveryRequestCovered"
+      },
+      "mutation": "Clearing photos_added before the steps (the code before the fix) loses it when the pass is killed"
+    },
+    {
+      "spec": "uploads/UploadFollowups.tla",
       "config": "uploads/FU_nocrash.cfg",
       "expect": "ok"
     },
     {
       "spec": "uploads/UploadFollowups.tla",
       "config": "uploads/FU_slow.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "OneRunAtATime"
-      },
-      "bug": {
-        "finding": 24,
-        "description": "A step without a heartbeat that outlasts the 15 min lease lets a second follow-up run start"
-      }
+      "expect": "ok"
     },
     {
       "spec": "uploads/UploadImportJob.tla",
       "config": "uploads/IJ_early.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "NoEarlyFinish"
-      },
-      "bug": {
-        "finding": 12,
-        "description": "A re-run after a kill counts the upload twice, so the import job finishes early"
-      }
+      "expect": "ok"
     },
     {
       "spec": "uploads/UploadImportJob.tla",
       "config": "uploads/IJ_ends.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "JobEnds"
-      },
-      "bug": {
-        "finding": 15,
-        "description": "The import job stays processing forever: the sweep only finishes jobs with current < target"
-      }
+      "expect": "ok"
     },
     {
       "spec": "uploads/UploadImportJob.tla",
@@ -611,14 +605,7 @@
     {
       "spec": "uploads/UploadImportJob.tla",
       "config": "uploads/IJ_hook.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "FollowupsRequested"
-      },
-      "bug": {
-        "finding": 14,
-        "description": "Follow-ups are lost when the worker is killed after finished=True"
-      }
+      "expect": "ok"
     },
     {
       "spec": "uploads/UploadComplete.tla",

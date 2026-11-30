@@ -35,7 +35,9 @@ Claim(p) ==
   /\ UNCHANGED <<processed, recorded, current, finished, requested, sweepPc, crashes>>
 
 \* run_upload_steps then record_upload -> update_job_result:
-\* progress_current + 1, committed (RecordOnce: the proposed fix, counted once per photo)
+\* progress_current + 1, committed (RecordOnce: first_count records the photo's
+\* CountedJobItem in the same transaction, so a second delivery counts nothing
+\* and goes on to the finish check)
 Record(p) ==
   /\ ts[p] = "run"
   /\ processed' = [processed EXCEPT ![p] = TRUE]
@@ -48,6 +50,8 @@ Record(p) ==
 
 \* finish_job_if_complete: the conditional UPDATE finished=True, committed;
 \* refresh_planner_stats() and _on_job_finished -> on_import_finished come after
+\* (HookInTxn: on_import_finished runs in the transaction of the UPDATE, through
+\* _FINISH_HOOKS_IN_TRANSACTION, so a kill rolls both back)
 FinishCheck(p) ==
   /\ ts[p] = "rec"
   /\ IF ~finished /\ current >= Target
@@ -84,12 +88,25 @@ Crash(p) ==
 
 NoOpenTask == \A p \in Ph : ts[p] \in Ended
 
-\* sweep_upload_imports -> _lost_jobs / _finish_lost: lost_now.update(finished=True)
-\* _lost_jobs filters progress_current < progress_target (SweepFinishes: the
-\* proposed fix, the sweep also finishes a sealed job that reached its target)
+\* sweep_upload_imports -> _lost_jobs / _finish_lost: lost_now.update(finished=True),
+\* only for a job still short of its target (progress_current < progress_target)
 SweepFlip ==
   /\ sweepPc = "idle"
-  /\ ~finished /\ (SweepFinishes \/ current < Target) /\ NoOpenTask
+  /\ ~finished /\ current < Target /\ NoOpenTask
+  /\ finished' = TRUE
+  /\ IF HookInTxn
+       THEN /\ requested' = TRUE
+            /\ UNCHANGED sweepPc
+       ELSE /\ sweepPc' = "flipped"
+            /\ UNCHANGED requested
+  /\ UNCHANGED <<ts, attempts, processed, recorded, current, crashes>>
+
+\* SweepFinishes: sweep_upload_imports -> _counted_jobs -> finish_job_if_complete,
+\* for a sealed job that reached its target, whether or not its tasks are over
+SweepFinish ==
+  /\ SweepFinishes
+  /\ sweepPc = "idle"
+  /\ ~finished /\ current >= Target
   /\ finished' = TRUE
   /\ IF HookInTxn
        THEN /\ requested' = TRUE
@@ -115,11 +132,11 @@ SweepCrash ==
 
 Next ==
   \/ \E p \in Ph : Claim(p) \/ Record(p) \/ FinishCheck(p) \/ Hook(p) \/ Ack(p) \/ Crash(p)
-  \/ SweepFlip \/ SweepHook \/ SweepCrash
+  \/ SweepFlip \/ SweepFinish \/ SweepHook \/ SweepCrash
 
 Spec == Init /\ [][Next]_vars
 
-Quiescent == NoOpenTask /\ sweepPc = "idle" /\ ~ENABLED SweepFlip
+Quiescent == NoOpenTask /\ sweepPc = "idle" /\ ~ENABLED SweepFlip /\ ~ENABLED SweepFinish
 
 TypeOK ==
   /\ ts \in [Ph -> {"queued", "run", "rec", "hook", "ack", "acked", "failed"}]

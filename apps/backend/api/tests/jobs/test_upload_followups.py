@@ -237,7 +237,7 @@ class RunUploadFollowupsTest(TestCase):
         run_upload_followups(self.user.id)
 
         self.embed.assert_not_called()
-        self.index.assert_called_once_with(self.user)
+        self.index.assert_called_once_with(self.user, heartbeat=mock.ANY)
         self.assertFalse(_state(self.user).photos_added)
 
     def test_nothing_added_and_nothing_missing_rebuilds_nothing(self):
@@ -280,7 +280,7 @@ class RunUploadFollowupsTest(TestCase):
         _schedules(self.user).delete()  # the run below is the one it scheduled
         calls = []
 
-        def index(user):
+        def index(user, heartbeat):
             calls.append(user)
             if len(calls) == 1:
                 request_upload_followups(self.user)
@@ -333,7 +333,7 @@ class RunUploadFollowupsTest(TestCase):
         request_upload_followups(self.user)
         _schedules(self.user).delete()
 
-        def index(user):
+        def index(user, heartbeat):
             UploadFollowupState.objects.owned_by(self.user).update(
                 lease_holder="someone-else"
             )
@@ -365,7 +365,7 @@ class RunUploadFollowupsTest(TestCase):
         )
         run_upload_followups(self.user.id)
 
-        self.index.assert_called_once_with(self.user)
+        self.index.assert_called_once_with(self.user, heartbeat=mock.ANY)
 
     def test_a_deleted_user_is_skipped(self):
         user_id = self.user.id

@@ -4,7 +4,8 @@
 \* the at-least-once queue, the FollowupLease and the photos_added flag.
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS Req, Tasks, MaxCrashes, SlowExpire, TakeAtEnd, FreeIgnoresDirty
+CONSTANTS Req, Tasks, MaxCrashes, SlowExpire, Heartbeat, TakeAtEnd, ClearIgnoresRequests,
+          FreeIgnoresDirty
 
 Active == {"pass", "steps", "release"}
 
@@ -70,8 +71,8 @@ Acquire(t) ==
             /\ UNCHANGED <<holder, live, dirty>>
   /\ UNCHANGED <<reqPc, added, snap, covered, crashes>>
 
-\* _run_pass: _take_photos_added clears the flag before any work
-\* (TakeAtEnd: the proposed fix, cleared only once the pass is through)
+\* _run_pass: before the fix, _take_photos_added cleared the flag before any work
+\* (TakeAtEnd: _photos_added only reads the flag and photos_added_requests)
 Take(t) ==
   /\ runPc[t] = "pass"
   /\ snap' = [snap EXCEPT ![t] = added]
@@ -79,16 +80,21 @@ Take(t) ==
   /\ runPc' = [runPc EXCEPT ![t] = "steps"]
   /\ UNCHANGED <<reqPc, dirty, holder, live, scheduled, covered, crashes>>
 
-\* FOLLOWUP_STEPS (rebuild_similarity_index needs photos_added), then lease.renew()
+\* FOLLOWUP_STEPS (rebuild_similarity_index needs photos_added), then lease.renew();
+\* TakeAtEnd: FollowupLease.clear_photos_added, conditional on the lease and on
+\* photos_added_requests being what the pass read (no request came in meanwhile;
+\* ClearIgnoresRequests: mutation, cleared whatever came in)
 Steps(t) ==
   /\ runPc[t] = "steps"
   /\ covered' = covered \cup snap[t]
-  /\ added' = IF TakeAtEnd THEN added \ snap[t] ELSE added
   /\ IF holder = t /\ live
        THEN /\ runPc' = [runPc EXCEPT ![t] = "release"]
+            /\ added' = IF TakeAtEnd /\ (added = snap[t] \/ ClearIgnoresRequests)
+                          THEN {} ELSE added
             /\ UNCHANGED scheduled
        ELSE /\ runPc' = [runPc EXCEPT ![t] = "done"]
             /\ scheduled' = TRUE
+            /\ UNCHANGED added
   /\ UNCHANGED <<reqPc, dirty, holder, live, snap, crashes>>
 
 \* FollowupLease.release: _free, else _go_again, else schedule now
@@ -119,10 +125,14 @@ Crash(t) ==
   /\ UNCHANGED <<reqPc, added, dirty, holder, live, scheduled, snap, covered>>
 
 \* LEASE (15 min) passes without renew: the holder is dead, or (SlowExpire)
-\* one step ran longer than the lease without a heartbeat
+\* one step runs longer than the lease. With Heartbeat every step renews the
+\* lease between sidecar requests (build_image_similarity_index after each page,
+\* the embeddings after each batch, the faces after each face), whose timeouts
+\* (api/runtime/http_timeouts.py) are far below LEASE, so a live run's lease
+\* does not expire
 Expire ==
   /\ Held
-  /\ SlowExpire \/ runPc[holder] \notin Active
+  /\ (SlowExpire /\ ~Heartbeat) \/ runPc[holder] \notin Active
   /\ live' = FALSE
   /\ dirty' = FALSE
   /\ UNCHANGED <<reqPc, added, holder, scheduled, runPc, snap, covered, crashes>>

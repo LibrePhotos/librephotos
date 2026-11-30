@@ -64,6 +64,8 @@ from api.directory_watcher.file_handlers import (
 )
 from api.directory_watcher.utils import (
     finish_job_if_complete,
+    first_count,
+    item_key,
     record_item_error,
     update_job_result,
 )
@@ -161,9 +163,9 @@ def seal_upload_imports(jobs: LongRunningJobQuerySet) -> list[str]:
 def _finish_lost(job_id: str, user_id: int | None) -> None:
     """Finish a lost job, counting its missing files as failed."""
     now = timezone.now()
-    lost_now = _import_jobs().filter(job_id=job_id, finished=False)
-    if not lost_now.update(finished=True, finished_at=now):
-        return  # Its last task came in, or another sweep finished it.
+    lost_now = _import_jobs().filter(
+        job_id=job_id, finished=False, progress_current__lt=F("progress_target")
+    )
 
     def record_lost(result: dict[str, Any], job: LongRunningJob) -> dict[str, Any]:
         missing = max(job.progress_target - job.progress_current, 0)
@@ -177,9 +179,12 @@ def _finish_lost(job_id: str, user_id: int | None) -> None:
             )
         return {"failed": failed} if missing else {}
 
-    update_job_result(job_id, record_lost)
+    with transaction.atomic():
+        if not lost_now.update(finished=True, finished_at=now):
+            return
+        update_job_result(job_id, record_lost)
+        on_import_finished(job_id, user_id)
     logger.warning("job %s: finished as lost, some uploads were not processed", job_id)
-    on_import_finished(job_id, user_id)
 
 
 def _lost_jobs(now: datetime) -> LongRunningJobQuerySet:
@@ -196,10 +201,20 @@ def _lost_jobs(now: datetime) -> LongRunningJobQuerySet:
     )
 
 
+def _counted_jobs() -> LongRunningJobQuerySet:
+    return _import_jobs().filter(
+        sealed=True,
+        finished=False,
+        cancelled=False,
+        progress_current__gte=F("progress_target"),
+    )
+
+
 def sweep_upload_imports() -> None:
-    """Every minute: seal idle import jobs and finish lost ones."""
     now = timezone.now()
     seal_upload_imports(_import_jobs().filter(last_file_at__lt=now - IDLE_SEAL))
+    for job_id in _counted_jobs().values_list("job_id", flat=True):
+        finish_job_if_complete(job_id)
     lost = list(_lost_jobs(now).values_list("job_id", "started_by_id"))
     # Tasks still waiting may be these jobs', queued behind a scan.
     if not lost or tasks_are_waiting():
@@ -351,8 +366,10 @@ def record_upload(job_id: str, outcome: UploadOutcome) -> None:
             result["failed_files"] = failed_files[-FAILED_FILES_KEPT:]
         return fields
 
-    if update_job_result(job_id, add) is None:
-        return
+    with transaction.atomic():
+        counted_now = first_count(job_id, item_key("upload", outcome.photo_id))
+        if counted_now and update_job_result(job_id, add) is None:
+            return
     finish_job_if_complete(job_id)
 
 
