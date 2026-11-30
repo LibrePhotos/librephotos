@@ -19,9 +19,11 @@
 \* trash before the transaction (it stands for DuplicateDetailView, which since
 \* 1.8.0 hides the photos another resolve trashed), so only an interleaving can
 \* break the promise.
-\* Fix = TRUE, the code since 1.8.0: resolve locks the group's photo rows (in pk
-\* order, then the group row, in _lock) and refuses a kept photo that is in the
-\* trash (KeptPhotoInTrashError, a 409 from the view).
+\* Fix = TRUE, the code since 1.8.0: resolve locks the group's photo rows (FOR
+\* NO KEY UPDATE in pk order, then the group row, in _lock) and refuses a kept
+\* photo that is in the trash (KeptPhotoInTrashError, a 409 from the view).
+\* p and q share a hash: a request that keeps by hash keeps a copy out of the
+\* trash when the group has one.
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS DB, Fix, Requests, ViewChecksKeep
@@ -44,11 +46,18 @@ Init ==
   /\ photoLock = [p \in Photos |-> "free"]
   /\ dbLock = "free"
 
-\* _photo_to_keep: any photo of the group, in the trash or not.
+Hash == [p \in Photos |-> IF p = "r" THEN "near" ELSE "exact"]
+
+LiveCopies(r) == {c \in Members[group[r]] \ trash : Hash[c] = Hash[keep[r]]}
+
+\* _photo_to_keep: by id, that photo, in the trash or not; by hash, a member
+\* with that hash out of the trash when one is, else one in the trash.
 View(r) ==
   /\ pc[r] = "view"
-  /\ pc' = [pc EXCEPT ![r] = IF ViewChecksKeep /\ keep[r] \in trash THEN "done" ELSE "begin"]
-  /\ UNCHANGED <<trash, pend, group, keep, groupLock, photoLock, dbLock>>
+  /\ \E k \in {keep[r]} \cup LiveCopies(r) :
+       /\ keep' = [keep EXCEPT ![r] = k]
+       /\ pc' = [pc EXCEPT ![r] = IF ViewChecksKeep /\ k \in trash THEN "done" ELSE "begin"]
+  /\ UNCHANGED <<trash, pend, group, groupLock, photoLock, dbLock>>
 
 \* transaction.atomic() (SQLite: BEGIN IMMEDIATE takes the write lock).
 Begin(r) ==
@@ -59,7 +68,8 @@ Begin(r) ==
   /\ UNCHANGED <<trash, pend, group, keep, groupLock, photoLock>>
 
 \* self._lock(): SELECT ... FOR UPDATE of the group row.
-\* Fix: also SELECT ... FOR UPDATE of the group's photos.
+\* Fix: also SELECT ... FOR NO KEY UPDATE of the group's photos, which
+\* conflicts with itself and with the trash UPDATE.
 Lock(r) ==
   /\ pc[r] = "lock"
   /\ groupLock[group[r]] = "free"

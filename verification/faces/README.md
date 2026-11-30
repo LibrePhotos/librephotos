@@ -43,24 +43,22 @@ Promise: every resolve keeps a photo, so the photos two groups share keep at lea
 
 | Action | Backend |
 |---|---|
-| `View` | `POST /api/duplicates/<id>/resolve` -> `apps/backend/api/views/duplicates.py` `DuplicateResolveView` -> `_photo_to_keep` (any photo of the group, in the trash or not) |
+| `View` | `POST /api/duplicates/<id>/resolve` -> `apps/backend/api/views/duplicates.py` `DuplicateResolveView` -> `_photo_to_keep`: by `keep_photo_id` that photo, in the trash or not; by `keep_photo_hash` the lowest-pk member with that hash out of the trash, else one in the trash (`p` and `q` share a hash) |
 | `Begin` | `transaction.atomic()` (SQLite: BEGIN IMMEDIATE takes the write lock) |
-| `Lock` | `apps/backend/api/models/duplicate.py` `Duplicate.resolve` -> `_lock`: with `Fix`, `select_for_update` of the group's photo rows in pk order, then of the group row; without it, the group row only |
+| `Lock` | `apps/backend/api/models/duplicate.py` `Duplicate.resolve` -> `_lock`: with `Fix`, `select_for_update(no_key=True)` (FOR NO KEY UPDATE) of the group's photo rows in pk order, then of the group row; without it, the group row only |
 | `Trash` | `Duplicate.resolve`: with `Fix`, `_is_live` refuses a kept photo in the trash (`KeptPhotoInTrashError`, 409 `kept_photo_in_trash`); then `_trash`: the group's other photos not in the trash yet -> `apps/backend/api/models/photo.py` `trash_photos` |
 | `Commit`, `Crash` | the commit, or a kill that rolls back |
 
-Constants: `DB` (`"pg"` or `"sqlite"`), `Requests`, `ViewChecksKeep` (the request refuses a kept photo already in the trash before the transaction; it stands for `DuplicateDetailView`, which since 1.8.0 hides the photos another group's resolve trashed, and for `auto_select_best_photo`, which never suggests a trashed photo), `Fix` (the code since 1.8.0: `resolve` also locks the group's photo rows and refuses a kept photo that is in the trash; FALSE is the code before it). The model takes the photo and group locks in one step; the code takes the photos in pk order and then the group, and `dismiss` and `revert` lock in the same order, so two reviews never wait on each other in a circle.
+Constants: `DB` (`"pg"` or `"sqlite"`), `Requests`, `ViewChecksKeep` (the request refuses a kept photo already in the trash before the transaction; it stands for `DuplicateDetailView`, which since 1.8.0 hides the photos another group's resolve trashed, and for `auto_select_best_photo`, which never suggests a trashed photo), `Fix` (the code since 1.8.0: `resolve` also locks the group's photo rows and refuses a kept photo that is in the trash; FALSE is the code before it). The model takes the photo and group locks in one step; the code takes the photos in pk order and then the group, and `dismiss` and `revert` lock in the same order, so two reviews never wait on each other in a circle. The photo lock is FOR NO KEY UPDATE: it conflicts with itself, with the trash UPDATE and with a DELETE, but not with the FOR KEY SHARE that an insert referencing the photo takes (a Face, an album membership, a `Duplicate.photos` row), so those inserts never wait on a resolve. The model's photo lock is that conflict between resolves.
 
 Every config uses `Requests = {"r1", "r2"}` and checks `SomeCopyKept`.
 
 | Config | DB | Fix | ViewChecksKeep | Kind | Expected | Finding |
 |---|---|---|---|---|---|---|
-| DuplicateResolvePg | "pg" | TRUE | FALSE | current code | ok | |
-| DuplicateResolveSqlite | "sqlite" | TRUE | FALSE | current code | ok | |
+| DuplicateResolveFixedPg | "pg" | TRUE | FALSE | current code | ok | |
+| DuplicateResolveFixedSqlite | "sqlite" | TRUE | FALSE | current code | ok | |
 | DuplicateResolveViewCheckPg | "pg" | TRUE | TRUE | current code, trashed photos not offered | ok | |
 | DuplicateResolveViewCheckSqlite | "sqlite" | TRUE | TRUE | current code, trashed photos not offered | ok | |
-| DuplicateResolveFixedPg | "pg" | TRUE | FALSE | fixed model as first written | ok | |
-| DuplicateResolveFixedSqlite | "sqlite" | TRUE | FALSE | fixed model as first written | ok | |
 | DuplicateResolvePgUnlocked | "pg" | FALSE | FALSE | mutation: the code before 1.8.0 | SomeCopyKept | #7 |
 | DuplicateResolveSqliteUnlocked | "sqlite" | FALSE | FALSE | mutation: the code before 1.8.0 | SomeCopyKept | #7 |
 | DuplicateResolveViewCheckPgUnlocked | "pg" | FALSE | TRUE | mutation: hiding trashed photos without the lock | SomeCopyKept | #7 |

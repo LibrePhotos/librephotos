@@ -233,7 +233,11 @@ class Duplicate(models.Model):
         from api.models.photo import Photo
 
         members = Photo.objects.filter(pk__in=self.photos.values("pk"))
-        list(members.select_for_update().order_by("pk").values_list("pk", flat=True))
+        list(
+            members.select_for_update(no_key=True)
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
         self.refresh_from_db(from_queryset=Duplicate.objects.select_for_update())
 
     def _trash(self, photo_ids: list[uuid.UUID]) -> int:

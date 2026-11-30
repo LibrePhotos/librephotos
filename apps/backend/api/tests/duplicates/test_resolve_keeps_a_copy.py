@@ -69,6 +69,34 @@ class ResolveKeepsACopyTest(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(self._live(), {self.q.pk, self.r.pk})
 
+    def test_keeping_by_hash_keeps_the_copy_out_of_the_trash(self) -> None:
+        Photo.objects.filter(pk=self.q.pk).update(image_hash=self.p.image_hash)
+        self.assertEqual(self._resolve(self.exact, self.q).status_code, 200)
+
+        response = self.client.post(
+            f"/api/duplicates/{self.visual.id}/resolve/",
+            {"keep_photo_hash": self.p.image_hash},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.visual.refresh_from_db()
+        self.assertEqual(self.visual.kept_photo_id, self.q.pk)
+        self.assertEqual(self._live(), {self.q.pk})
+
+    def test_keeping_by_hash_refuses_when_every_copy_is_in_the_trash(self) -> None:
+        Photo.objects.filter(pk=self.q.pk).update(image_hash=self.p.image_hash)
+        trash_photos(Photo.objects.filter(pk__in=[self.p.pk, self.q.pk]))
+
+        response = self.client.post(
+            f"/api/duplicates/{self.visual.id}/resolve/",
+            {"keep_photo_hash": self.p.image_hash},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 409, response.content)
+        self.assertEqual(self._live(), {self.r.pk})
+
     def test_resolve_locks_the_photos_before_the_group(self) -> None:
         real_lock = QuerySet.select_for_update
         locked: list[type] = []
@@ -111,6 +139,30 @@ class DuplicateDetailTrashTest(TestCase):
         self.assertNotIn(str(self.q.pk), shown)
         self.assertEqual(detail["photo_count"], 2)
         self.assertNotEqual(detail["suggested_photo_hash"], self.q.image_hash)
+
+    def test_the_list_and_the_detail_count_the_same_photos(self) -> None:
+        s = create_test_photo(owner=self.user)
+        self.visual.photos.add(s)
+        self.visual.resolve(self.p)
+        trash_photos(Photo.objects.filter(pk=s.pk))
+        Duplicate.trashed_photos.through.objects.filter(photo_id=s.pk).delete()
+        Photo.objects.filter(pk=self.r.pk).update(removed=True, in_trashcan=False)
+
+        detail = self._detail()
+        listed = self.client.get("/api/duplicates/").json()["results"]
+
+        self.assertEqual(detail["photo_count"], 2)
+        self.assertEqual(len(detail["photos"]), 2)
+        [row] = [row for row in listed if row["id"] == str(self.visual.id)]
+        self.assertEqual(row["photo_count"], 2)
+
+    def test_the_list_hides_a_group_with_one_photo_left_to_show(self) -> None:
+        trash_photos(Photo.objects.filter(pk__in=[self.p.pk, self.q.pk]))
+
+        listed = self.client.get("/api/duplicates/").json()["results"]
+
+        self.assertEqual(self._detail()["photo_count"], 1)
+        self.assertNotIn(str(self.visual.id), [row["id"] for row in listed])
 
     def test_the_photos_its_own_resolution_trashed_are_shown(self) -> None:
         self.visual.resolve(self.p)

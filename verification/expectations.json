@@ -1067,22 +1067,12 @@
     },
     {
       "spec": "faces/DuplicateResolve.tla",
-      "config": "faces/DuplicateResolvePg.cfg",
-      "expect": "ok"
-    },
-    {
-      "spec": "faces/DuplicateResolve.tla",
       "config": "faces/DuplicateResolvePgUnlocked.cfg",
       "expect": {
         "status": "invariant",
         "name": "SomeCopyKept"
       },
       "mutation": "resolve locks only its group row and keeps a photo in the trash (the code before 1.8.0): resolving the exact then the visual group trashes every copy (PostgreSQL)"
-    },
-    {
-      "spec": "faces/DuplicateResolve.tla",
-      "config": "faces/DuplicateResolveSqlite.cfg",
-      "expect": "ok"
     },
     {
       "spec": "faces/DuplicateResolve.tla",

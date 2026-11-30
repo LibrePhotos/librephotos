@@ -14,7 +14,7 @@ import logging
 from uuid import UUID
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Exists, OuterRef, Q, Sum
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
@@ -48,6 +48,17 @@ from api.serializers.photo_groups import UnlinkGroupResponseSerializer
 logger = logging.getLogger(__name__)
 
 
+def _shown_photo_count() -> Count:
+    trashed_by_the_group = Duplicate.objects.filter(
+        pk=OuterRef("pk"), trashed_photos=OuterRef("photos")
+    )
+    return Count(
+        "photos",
+        filter=Q(photos__removed=False)
+        & (Q(photos__in_trashcan=False) | Q(Exists(trashed_by_the_group))),
+    )
+
+
 def _metadata_or_none(photo: Photo) -> PhotoMetadata | None:
     """The photo's metadata row, or None when it has none (reverse one-to-one)."""
     try:
@@ -77,7 +88,7 @@ class DuplicateListView(PaginatedViewMixin, APIView):
         duplicates = (
             Duplicate.objects.owned_by(user)
             .prefetch_related("photos__thumbnail", "kept_photo__thumbnail")
-            .annotate(photos_count=Count("photos"))
+            .annotate(photos_count=_shown_photo_count())
             .order_by("-created_at")
         )
 
@@ -141,7 +152,11 @@ class DuplicateDetailView(APIView):
     def get(self, request: Request, duplicate_id: str) -> Response:
         user = request_user(request)
         try:
-            duplicate = Duplicate.objects.owned_by(user).get(id=duplicate_id)
+            duplicate = (
+                Duplicate.objects.owned_by(user)
+                .annotate(photos_count=_shown_photo_count())
+                .get(id=duplicate_id)
+            )
         except Duplicate.DoesNotExist:
             raise NotFound("Duplicate group not found")
 
@@ -196,7 +211,7 @@ class DuplicateDetailView(APIView):
                 "duplicate_type_display": duplicate.get_duplicate_type_display(),
                 "review_status": duplicate.review_status,
                 "review_status_display": duplicate.get_review_status_display(),
-                "photo_count": len(photo_data),
+                "photo_count": getattr(duplicate, "photos_count"),
                 "potential_savings": duplicate.potential_savings,
                 "similarity_score": duplicate.similarity_score,
                 "created_at": duplicate.created_at,
@@ -215,7 +230,7 @@ class DuplicateDetailView(APIView):
 def _photo_to_keep(
     duplicate: Duplicate, keep_photo_id: UUID | None, keep_photo_hash: str | None
 ) -> Photo:
-    photos = duplicate.photos.order_by("pk")
+    photos = duplicate.photos.order_by("in_trashcan", "removed", "pk")
     if keep_photo_id is not None:
         photos = photos.filter(pk=keep_photo_id)
     else:
