@@ -10,11 +10,13 @@ when the ``AUTO_CREATE_USER_DIRECTORY`` site setting is on (#2038).
 
 import logging
 import os
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
 from django.conf import settings
+from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
+from api.accounts.library_lock import hold_library_folders
 from api.models import LibraryFolder, User
 from api.photos.paths import is_valid_path
 
@@ -165,6 +167,37 @@ def normalize_scan_directory(
     return abs_scan_directory
 
 
+DIRECTORY_LABELS = {
+    "scan_directory": "Scan directory",
+    "upload_directory": "Upload directory",
+}
+
+
+def claim_directories(user: User, fields: Iterable[str]) -> None:
+    hold_library_folders()
+    stored = _stored_directories(user)
+    for field in fields:
+        value = getattr(user, field, "")
+        if field not in DIRECTORY_LABELS or not value:
+            continue
+        label = DIRECTORY_LABELS[field]
+        try:
+            reject_overlap_with_another_user(value, stored, label, field)
+            if field == "scan_directory":
+                reject_overlap_with_own_folders(value, user, label)
+        except ValidationError as error:
+            if field == "scan_directory":
+                raise
+            raise ValidationError({field: error.detail}) from error
+
+
+def _stored_directories(user: User) -> User:
+    stored = None
+    if user.pk is not None:
+        stored = User.objects.filter(pk=user.pk).only(*DIRECTORY_LABELS).first()
+    return stored if stored is not None else User(pk=user.pk)
+
+
 #: The most further library folders one user may have (#123).
 MAX_LIBRARY_FOLDERS = 50
 
@@ -256,8 +289,20 @@ def auto_create_user_directory(user: User, claim_existing: bool = False) -> None
         )
         return
 
-    user.scan_directory = candidate
-    user.save(update_fields=["scan_directory"])
+    with transaction.atomic():
+        hold_library_folders()
+        reason = _overlap_refusal(user, candidate)
+        if reason is None:
+            user.scan_directory = candidate
+            user.save(update_fields=["scan_directory"])
+    if reason is not None:
+        logger.warning(
+            "Not assigning data folder %s to user %s: %s",
+            candidate,
+            user.username,
+            reason,
+        )
+        return
     logger.info("Assigned data folder %s to user %s", candidate, user.username)
 
 
@@ -269,16 +314,22 @@ def _refusal(
     if os.path.dirname(candidate) != data_root:
         return f"the username does not name a folder directly inside {data_root}"
 
-    try:
-        reject_overlap_with_another_user(candidate, user)
-    except ValidationError as error:
-        # error.detail is a list of messages here: the reason is a plain string.
-        reasons = " ".join(str(detail) for detail in error.detail)
-        return f"{candidate} is not available. {reasons}"
+    reason = _overlap_refusal(user, candidate)
+    if reason is not None:
+        return reason
 
     if os.path.lexists(candidate):
         return _existing_folder_refusal(candidate, claim_existing)
     return _create_folder(candidate, claim_existing)
+
+
+def _overlap_refusal(user: User, candidate: str) -> str | None:
+    try:
+        reject_overlap_with_another_user(candidate, user)
+    except ValidationError as error:
+        reasons = " ".join(str(detail) for detail in error.detail)
+        return f"{candidate} is not available. {reasons}"
+    return None
 
 
 def _existing_folder_refusal(candidate: str, claim_existing: bool) -> str | None:

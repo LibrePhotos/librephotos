@@ -28,7 +28,9 @@ from rest_framework.request import Request
 from rest_framework_simplejwt.tokens import Token
 
 from api.accounts.directories import (
+    DIRECTORY_LABELS,
     auto_create_user_directory,
+    claim_directories,
     normalize_scan_directory,
 )
 from api.accounts.permissions import may_create_account
@@ -609,18 +611,22 @@ class UserSerializer(serializers.ModelSerializer):
         # make sure username is always lowercase
         if "username" in validated_data.keys():
             validated_data["username"] = validated_data["username"].lower()
-        if "is_superuser" in validated_data.keys():
-            is_superuser = validated_data.pop("is_superuser")
-            if (
-                is_superuser
-                and self.context["request"].user.is_authenticated
-                and self.context["request"].user.is_superuser
-            ):
+        is_superuser = validated_data.pop("is_superuser", False)
+        as_superuser = (
+            is_superuser
+            and self.context["request"].user.is_authenticated
+            and self.context["request"].user.is_superuser
+        )
+        with transaction.atomic():
+            if "scan_directory" in validated_data:
+                claim_directories(
+                    User(scan_directory=validated_data["scan_directory"]),
+                    ["scan_directory"],
+                )
+            if as_superuser:
                 user = User.objects.create_superuser(**validated_data)
             else:
                 user = User.objects.create_user(**validated_data)
-        else:
-            user = User.objects.create_user(**validated_data)
         logger.info("Created user %s", user.id)
         # Only an admin gets here (anonymous sign-up uses SignupUserSerializer),
         # so an existing folder of that name is theirs to hand out.
@@ -938,7 +944,11 @@ class ManageUserSerializer(serializers.ModelSerializer):
         assign_fields(instance, validated_data, ("first_name", "last_name"))
 
         changed = [f for f in MANAGED_USER_FIELDS if getattr(instance, f) != before[f]]
-        save_user_fields(instance, changed)
+        directories = [field for field in changed if field in DIRECTORY_LABELS]
+        with transaction.atomic():
+            if directories:
+                claim_directories(instance, directories)
+            save_user_fields(instance, changed)
         self.password_changed = "password" in changed
         return instance
 

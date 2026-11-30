@@ -19,6 +19,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from api.accounts.library_lock import share_library_folders
 from api.directory_watcher.file_grouping import (
     FILE_TYPE_PRIORITY,
     find_matching_image_for_video,
@@ -59,6 +60,7 @@ from api.photos.media_files import (
     is_video,
     looks_like_media,
 )
+from api.photos.paths import library_of
 from api.places.membership import refresh_photo_places
 from api.runtime.features import feature_enabled
 from api.stacks.live_photo import (
@@ -569,6 +571,34 @@ def _insert_photo(
     return photo
 
 
+class LeftLibraryError(Exception):
+    pass
+
+
+class WalkedLibrary(NamedTuple):
+    version: str
+    paths: Sequence[str]
+
+
+def left_library(user: User, walked: WalkedLibrary) -> list[str]:
+    library = library_of(user)
+    if library.version() == walked.version:
+        return []
+    return [path for path in walked.paths if not library.contains(path)]
+
+
+def _require_library(user: User, walked: WalkedLibrary) -> None:
+    share_library_folders()
+    current = (
+        User.objects.filter(pk=user.pk)
+        .only("scan_directory", "upload_directory", "excluded_folders")
+        .first()
+    )
+    left = list(walked.paths) if current is None else left_library(current, walked)
+    if left:
+        raise LeftLibraryError(left)
+
+
 class _Grouped(NamedTuple):
     photo: Photo
     created: bool
@@ -589,7 +619,10 @@ def _first_photo(
 
 
 def group_files_into_photo(
-    user: User, files: list[File], job_id: UUID | str
+    user: User,
+    files: list[File],
+    job_id: UUID | str,
+    walked: WalkedLibrary | None = None,
 ) -> Photo | None:
     """
     Phase 2: Group a list of related files into a single Photo.
@@ -612,7 +645,7 @@ def group_files_into_photo(
         return None
 
     # Filter out metadata files for main photo creation - they're sidecars
-    non_metadata_files = [f for f in files if f.type != File.METADATA_FILE]
+    non_metadata_files = _media_files(files)
 
     if not non_metadata_files:
         # Only metadata files - no photo to create
@@ -624,10 +657,11 @@ def group_files_into_photo(
     if not main_file:
         return None
 
+    group = partial(_photo_for_group, user, files, main_file, job_id, walked)
     try:
-        grouped = _photo_for_group(user, files, non_metadata_files, main_file, job_id)
+        grouped = group()
     except IntegrityError:
-        grouped = _photo_for_group(user, files, non_metadata_files, main_file, job_id)
+        grouped = group()
     photo = grouped.photo
     if grouped.main_file_changed:
         renditions.follow_main_file(photo)
@@ -667,17 +701,24 @@ class GroupLookupMovedError(Exception):
 GROUP_LOOKUP_ATTEMPTS = 3
 
 
+def _media_files(files: list[File]) -> list[File]:
+    return [f for f in files if f.type != File.METADATA_FILE]
+
+
 def _photo_for_group(
     user: User,
     files: list[File],
-    non_metadata_files: list[File],
     main_file: File,
     job_id: UUID | str,
+    walked: WalkedLibrary | None,
 ) -> _Grouped:
+    non_metadata_files = _media_files(files)
     image_hash = hash_for_owner(main_file.hash, user.id)
     for _ in range(GROUP_LOOKUP_ATTEMPTS):
         seen = _group_photo(user, non_metadata_files, main_file, image_hash)
         with transaction.atomic():
+            if walked is not None:
+                _require_library(user, walked)
             if seen is not None:
                 _lock_photo_row(seen)
             _lock_file_row(main_file)
@@ -983,6 +1024,27 @@ def _only_copies(file_paths: list[str], files: list[File]) -> bool:
     return not {file.path for file in files} & set(file_paths)
 
 
+def _group_skipped(
+    user: User,
+    file_paths: list[str],
+    job_id: UUID | str,
+    walked: WalkedLibrary | None,
+) -> bool:
+    if is_job_cancelled(job_id):
+        logger.info("job %s was cancelled, skipping a file group", job_id)
+        return True
+    if walked is not None and left_library(user, walked):
+        _log_left_library(job_id, file_paths)
+        return True
+    return False
+
+
+def _log_left_library(job_id: UUID | str, file_paths: list[str]) -> None:
+    logger.info(
+        "job %s: skipping files no longer in the library: %s", job_id, file_paths
+    )
+
+
 def _describe_failure(path: str, error: Exception) -> str:
     # The path is part of the text because update_scan_counter de-duplicates
     # the errors list by exact string, and one dropped mount reports the same
@@ -1011,6 +1073,7 @@ def handle_file_group(
     file_paths: list[str],
     job_id: UUID | str,
     rebuild_thumbnails: bool = False,
+    library: str = "",
 ) -> None:
     """
     Phase 2 handler: Process a group of related files into a single Photo.
@@ -1038,8 +1101,9 @@ def handle_file_group(
         path for path in file_paths if not takeout.is_takeout_candidate(path)
     ]
     known = {os.path.dirname(path): takeout_names for path in media_paths}
+    walked = WalkedLibrary(library, media_paths) if library else None
     with takeout.directory_listings(known):
-        _handle_media_group(user, media_paths, job_id, rebuild_thumbnails)
+        _handle_media_group(user, media_paths, job_id, rebuild_thumbnails, walked)
 
 
 def _handle_media_group(
@@ -1047,15 +1111,12 @@ def _handle_media_group(
     file_paths: list[str],
     job_id: UUID | str,
     rebuild_thumbnails: bool = False,
+    walked: WalkedLibrary | None = None,
 ) -> None:
     """``handle_file_group`` for the group's media files and XMP sidecars."""
     error = None
     try:
-        # Cancelling a scan does not take the groups the cluster has already
-        # pulled off the queue back, so each one checks the flag itself and
-        # only counts toward the target (#2198).
-        if is_job_cancelled(job_id):
-            logger.info("job %s was cancelled, skipping a file group", job_id)
+        if _group_skipped(user, file_paths, job_id, walked):
             return
         start = datetime.datetime.now()
         observed = _observe_media(file_paths)
@@ -1071,8 +1132,11 @@ def _handle_media_group(
             logger.warning("job %s: %s", job_id, error)
             return
 
-        # Group files into a Photo
-        photo = group_files_into_photo(user, files, job_id)
+        try:
+            photo = group_files_into_photo(user, files, job_id, walked)
+        except LeftLibraryError:
+            _log_left_library(job_id, file_paths)
+            return
 
         if not photo:
             error = f"Could not create photo for files: {file_paths}"

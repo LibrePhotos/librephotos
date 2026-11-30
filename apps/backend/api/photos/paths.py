@@ -10,9 +10,12 @@ of checks.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import os.path
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from types import ModuleType
 from typing import TYPE_CHECKING
@@ -60,7 +63,7 @@ def library_folder_paths(user: User) -> list[str]:
     return list(paths.values_list("path", flat=True))
 
 
-def library_roots(user: User) -> list[str]:
+def library_roots(user: User, folders: Sequence[str] | None = None) -> list[str]:
     """The folders ``user``'s library lives in, absolute.
 
     The scan directory (the main folder) first, then the further library
@@ -76,7 +79,9 @@ def library_roots(user: User) -> list[str]:
     """
     if not user.scan_directory:
         return []
-    roots = [user.scan_directory, *library_folder_paths(user)]
+    if folders is None:
+        folders = library_folder_paths(user)
+    roots = [user.scan_directory, *folders]
     upload_root = user.upload_root()
     if not any(is_valid_path(upload_root, root) for root in roots):
         roots.append(upload_root)
@@ -104,6 +109,10 @@ class Library:
         """Whether ``path`` is in the library: in a root, and not left out."""
         return self.root_of(path) is not None and not self.is_excluded(path)
 
+    def version(self) -> str:
+        spelled = json.dumps([self.roots, self.excluded])
+        return hashlib.sha256(spelled.encode()).hexdigest()[:16]
+
 
 def excluded_folders(user: User) -> list[str]:
     """The folders ``user`` left out of their library (#791)."""
@@ -113,9 +122,9 @@ def excluded_folders(user: User) -> list[str]:
     return [path for path in stored if isinstance(path, str) and path]
 
 
-def library_of(user: User) -> Library:
+def library_of(user: User, folders: Sequence[str] | None = None) -> Library:
     """``user``'s library: its roots and left-out folders, read once."""
-    return Library(tuple(library_roots(user)), tuple(excluded_folders(user)))
+    return Library(tuple(library_roots(user, folders)), tuple(excluded_folders(user)))
 
 
 def is_valid_path(path: str, root_path: str) -> bool:

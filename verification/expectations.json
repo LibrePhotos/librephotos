@@ -3068,6 +3068,104 @@
         "name": "ReadFindsFile"
       },
       "mutation": "Without the scan and move exclusion the claim alone does not keep a rescan read off a move: a read that finds the claim busy goes on without it"
+    },
+    {
+      "spec": "auth/DirOverlap.tla",
+      "config": "auth/DirOverlapConcurrent.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/DirOverlap.tla",
+      "config": "auth/DirOverlapStale.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/DirOverlap.tla",
+      "config": "auth/DirOverlapBrokenNoLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoOverlap"
+      },
+      "mutation": "The code before this fix: two overlap checks run before either save commits, so two admins give two users overlapping libraries"
+    },
+    {
+      "spec": "auth/DirOverlap.tla",
+      "config": "auth/DirOverlapBrokenFullSave.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoOverlap"
+      },
+      "mutation": "A full save of a row loaded before another request moved the library writes the old folder back next to the one another user now holds"
+    },
+    {
+      "spec": "auth/ScanDirChange.tla",
+      "config": "auth/ScanDirChange.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/ScanDirChange.tla",
+      "config": "auth/ScanDirChangeBrokenNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoImportOutsideLibrary"
+      },
+      "mutation": "The code before this fix: a file group queued before the library moved imports the old folder"
+    },
+    {
+      "spec": "auth/ScanDirChange.tla",
+      "config": "auth/ScanDirChangeBrokenUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoImportOutsideLibrary"
+      },
+      "mutation": "Checking the paths against the library without the lock: the library moves between the check and the insert"
+    },
+    {
+      "spec": "sharing/LibraryFolderOverlap.tla",
+      "config": "sharing/LibraryFolderOverlapPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/LibraryFolderOverlap.tla",
+      "config": "sharing/LibraryFolderOverlapSqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/LibraryFolderOverlap.tla",
+      "config": "sharing/LibraryFolderOverlapPgScanDir.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/LibraryFolderOverlap.tla",
+      "config": "sharing/LibraryFolderOverlapSqliteScanDir.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/LibraryFolderOverlap.tla",
+      "config": "sharing/LibraryFolderOverlapBrokenNoLockPg.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoTwoOwners"
+      },
+      "mutation": "The code before this fix on PostgreSQL: two library folder adds both pass their check under READ COMMITTED"
+    },
+    {
+      "spec": "sharing/LibraryFolderOverlap.tla",
+      "config": "sharing/LibraryFolderOverlapBrokenNoLockSqliteScanDir.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoTwoOwners"
+      },
+      "mutation": "The code before this fix on SQLite: the scan directory's check ran outside the IMMEDIATE transaction that a folder add holds"
+    },
+    {
+      "spec": "sharing/LibraryFolderOverlap.tla",
+      "config": "sharing/LibraryFolderOverlapBrokenFoldersOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoTwoOwners"
+      },
+      "mutation": "Locking only the library folder adds: a scan directory change still interleaves with one"
     }
   ]
 }
