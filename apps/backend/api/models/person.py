@@ -167,6 +167,8 @@ def person_ids_for_photos(photos: QuerySet[Photo]) -> list[int]:
 
 
 def refresh_person_face_counts(person_ids: Collection[int]) -> int:
+    if not person_ids:
+        return 0
     counted = counted_face_q("faces__") & Q(
         faces__photo__owner=F("cluster_owner")  # owner-scope: the person's own photos
     )
