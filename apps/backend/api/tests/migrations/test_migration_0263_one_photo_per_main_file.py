@@ -164,19 +164,29 @@ class OnePhotoPerMainFileMigrationTest(TestCase):
         self.assertEqual(self.second.pk, move.photo_id)
         self.assertEqual(1, PendingMoveFile.objects.filter(move=move).count())
 
-    def test_two_pending_moves_become_one_with_every_file(self):
-        self.begin_move(self.first, "a.jpg")
+    def test_the_pending_move_of_a_dropped_photo_moves_to_the_kept_one(self):
         self.begin_move(self.second, "b.jpg")
+        Photo.objects.filter(pk=self.second.pk).update(in_trashcan=True)
 
         self.run_merge()
 
+        self.assertEqual([self.first.pk], self.kept())
         move = PendingMove.objects.get()
         self.assertEqual(self.first.pk, move.photo_id)
-        self.assertEqual(
-            {"/new/a.jpg", "/new/b.jpg"},
-            set(PendingMoveFile.objects.filter(move=move).values_list("dest", flat=True)),
-        )
-        self.assertEqual(["/old/a.jpg", "/old/b.jpg"], move.indexed)
+        self.assertEqual(["/new/b.jpg"], [f.dest for f in move.files.all()])
+
+    def test_two_pending_moves_stop_the_migration(self):
+        self.begin_move(self.first, "a.jpg")
+        self.begin_move(self.second, "b.jpg")
+
+        with self.assertRaises(RuntimeError) as raised:
+            self.run_merge()
+
+        self.assertIn(str(self.first.pk), str(raised.exception))
+        self.assertIn(str(self.second.pk), str(raised.exception))
+        self.assertIn("previous LibrePhotos version", str(raised.exception))
+        self.assertEqual(2, Photo.objects.filter(main_file=self.file).count())
+        self.assertEqual(2, PendingMove.objects.count())
 
     def test_a_new_rating_is_queued_for_write_back(self):
         User.objects.filter(pk=self.user.pk).update(

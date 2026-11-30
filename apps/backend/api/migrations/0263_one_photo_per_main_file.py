@@ -2,8 +2,8 @@
 
 Two scan tasks for exact copies of one file (``IMG_1.jpg`` and ``IMG_1 (1).jpg``
 in one folder) share one File row, and both could look for a Photo, find none and
-each insert one. The scan now looks and inserts under a lock on the File row, and
-this constraint backs it. The photos a race already made merge first, like 0159 did
+each insert one. The scan now looks and inserts under locks on the photo and the
+File row, and this constraint backs it. The photos a race already made merge first, like 0159 did
 for repeated Nextcloud scans.
 
 The kept photo is the one not in the trash, then the one with a pending move, then
@@ -13,9 +13,11 @@ the others it takes the highest rating (queued for write-back when it changes an
 the owner writes metadata to files), public if any was public, every relation
 (albums, events, tags, things, covers, shares, likes, stacks, duplicate groups,
 metadata edit history), a one-to-one row it does not have (edit, caption, OCR text,
-public link), the files of their pending moves, and their faces, a face at the box
-of one of its own being dropped, the labelled one winning. An edit of a dropped
-photo is dropped when the kept one has its own.
+public link, a pending move), and their faces, a face at the box of one of its own
+being dropped, the labelled one winning. An edit of a dropped photo is dropped when
+the kept one has its own. Two pending moves in one group cannot be merged (both move
+the same source to different places): the migration then stops and names the
+photos, so the previous version can finish the moves first.
 Stored counts are recomputed, a stack or duplicate group left with fewer than two
 photos is removed, and each dropped photo gets a tombstone for the sync clients.
 """
@@ -108,24 +110,28 @@ def _photo_links(Photo):
     return [(model, name) for (_, name), model in sorted(links.items())]
 
 
-def _merge_pending_moves(apps, keep_id, merge_ids):
+def _refuse_two_pending_moves(apps, Photo, groups):
     PendingMove = apps.get_model("api", "PendingMove")
-    PendingMoveFile = apps.get_model("api", "PendingMoveFile")
-    moves = list(PendingMove.objects.filter(photo_id__in=merge_ids).order_by("pk"))
-    if not moves:
+    moving = set(PendingMove.objects.values_list("photo_id", flat=True))
+    if not moving:
         return
-    kept = PendingMove.objects.filter(photo_id=keep_id).first()
-    if kept is None:
-        kept = moves.pop(0)
-        PendingMove.objects.filter(pk=kept.pk).update(photo_id=keep_id)
-    for move in moves:
-        PendingMoveFile.objects.filter(move_id=move.pk).update(move_id=kept.pk)
-        kept.indexed = sorted(set(kept.indexed) | set(move.indexed))
-        kept.held_until = max(kept.held_until, move.held_until)
-        PendingMove.objects.filter(pk=move.pk).delete()
-    PendingMove.objects.filter(pk=kept.pk).update(
-        indexed=kept.indexed, held_until=kept.held_until
-    )
+    clashes = []
+    for group in groups:
+        ids = Photo.objects.filter(
+            owner_id=group["owner_id"], main_file_id=group["main_file_id"]
+        ).values_list("pk", flat=True)
+        pending = sorted(str(pk) for pk in ids if pk in moving)
+        if len(pending) > 1:
+            clashes.append(", ".join(pending))
+    if clashes:
+        raise RuntimeError(
+            "0263_one_photo_per_main_file merges the photos that share a main"
+            " file, but more than one photo of a group has a move a kill cut"
+            " short, and their moves cannot be merged: "
+            + "; ".join(clashes)
+            + ". Start the previous LibrePhotos version once, so its move sweep"
+            " finishes those moves, then upgrade again."
+        )
 
 
 def _move_one_to_one_rows(Photo, keep_id, merge_ids):
@@ -209,6 +215,7 @@ def merge_photos_sharing_a_main_file(apps, schema_editor):
         for rel in Photo._meta.related_objects
         if rel.many_to_many
     }
+    _refuse_two_pending_moves(apps, Photo, groups)
     links = _photo_links(Photo)
     User = apps.get_model("api", "User")
     owners_mode = dict(
@@ -272,7 +279,6 @@ def merge_photos_sharing_a_main_file(apps, schema_editor):
             )
 
             _merge_faces(Face, Person, keep.pk, merge_ids, person_ids)
-            _merge_pending_moves(apps, keep.pk, merge_ids)
             for model, field_name in links:
                 _move_rows(model, field_name, keep.pk, merge_ids)
             _move_one_to_one_rows(Photo, keep.pk, merge_ids)
