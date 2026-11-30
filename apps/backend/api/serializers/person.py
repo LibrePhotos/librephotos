@@ -3,6 +3,7 @@ from collections.abc import Callable
 from typing import Any, TypeVar
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
 from django.db.models import OuterRef, Prefetch, QuerySet
 from django.utils import timezone
 from rest_framework import serializers
@@ -47,6 +48,32 @@ def person_groups_prefetch(through: str = "") -> Prefetch:
     )
 
 
+def name_taken(user: User, person: Person, name: str) -> bool:
+    return (
+        Person.objects.owned_by(user)
+        .filter(kind=person.kind, name=name)
+        .exclude(pk=person.pk)
+        .exists()
+    )
+
+
+def _name_taken_error(name: str) -> serializers.ValidationError:
+    return serializers.ValidationError(
+        f"Person '{name}' already exists.", code="unique"
+    )
+
+
+class FreePersonName:
+    requires_context = True
+
+    def __call__(self, value: str, field: serializers.Field) -> None:
+        person = getattr(field.parent, "instance", None)
+        if not value or not isinstance(person, Person):
+            return
+        if name_taken(request_user(field.context["request"]), person, value):
+            raise _name_taken_error(value)
+
+
 class PersonListQuery(serializers.Serializer[None]):
     """People: all of them, or the ones in one group (#1126)."""
 
@@ -64,7 +91,9 @@ class PersonSerializer(serializers.ModelSerializer):
     group_ids = serializers.SerializerMethodField(
         help_text="The ids of the owner's groups the person is in"
     )
-    newPersonName = serializers.CharField(max_length=100, default="", write_only=True)
+    newPersonName = serializers.CharField(
+        max_length=100, default="", write_only=True, validators=[FreePersonName()]
+    )
     cover_photo = serializers.CharField(max_length=100, default="", write_only=True)
     birth_date = serializers.DateField(
         required=False,
@@ -174,15 +203,23 @@ class PersonSerializer(serializers.ModelSerializer):
         A rename and a cover in one request rename only, as before the birth
         date came. A request with none of them changes nothing.
         """
+        fields: list[str] = []
         if "birth_date" in validated_data:
             instance.birth_date = validated_data["birth_date"]
+            fields.append("birth_date")
         if "newPersonName" in validated_data:
             instance.name = validated_data["newPersonName"]
+            fields.append("name")
         elif "cover_photo" in validated_data:
             self._set_cover(instance, validated_data["cover_photo"])
-        elif "birth_date" not in validated_data:
+            fields += ["cover_photo", "cover_face"]
+        if not fields:
             return instance
-        instance.save()
+        try:
+            with transaction.atomic():
+                instance.save(update_fields=fields)
+        except IntegrityError:
+            raise _name_taken_error(instance.name) from None
         return instance
 
     def _set_cover(self, instance: Person, photo_ref: str) -> None:

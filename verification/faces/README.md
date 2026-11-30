@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a1779aa48; DuplicateResolve at 94bd69a5e plus the fix of 1.8.0 (`fix/race-dup-resolve`).
+Last confirmed against the code at a1779aa48; DuplicateResolve at 94bd69a5e plus the fix of 1.8.0 (`fix/race-dup-resolve`); PersonGetOrCreate at a03479725 plus the unique constraint of 1.8.0 (`fix/race-people`).
 
 ## AlbumMembers
 
@@ -69,26 +69,29 @@ Every config uses `Requests = {"r1", "r2"}` and checks `SomeCopyKept`.
 
 ## PersonGetOrCreate
 
-Promise: at most one Person per name and owner, so no later lookup raises `MultipleObjectsReturned`. Concurrent callers of `get_or_create_person`: scan-face chunks on several workers saving XMP face regions with the same name, upload imports, and face-label requests from browser tabs, none in an outer transaction. Django's `get_or_create` is a `get()`, then a `create()` in its own `atomic()`, then on `IntegrityError` a `get()` again; on SQLite, BEGIN IMMEDIATE serializes the creates, not the get-then-create.
+Promise: at most one Person per owner, kind and name, so no later lookup raises `MultipleObjectsReturned`. Concurrent callers of `get_or_create_person`: scan-face chunks on several workers saving XMP face regions with the same name, upload imports, and face-label requests from browser tabs, none in an outer transaction. Django's `get_or_create` is a `get()`, then a `create()` in its own `atomic()`, then on `IntegrityError` a `get()` again; on SQLite, BEGIN IMMEDIATE serializes the creates, not the get-then-create. Since 1.8.0 the unique constraint `unique_person_name_per_owner_and_kind` on `(cluster_owner, kind, name)` (migration 0265, for people with an owner) makes the second create fail, and a rename to a taken name answers 400.
 
 | Action | Backend |
 |---|---|
 | `Get` | `apps/backend/api/models/person.py` `get_or_create_person` -> `Person.objects.get_or_create`: the `get(name=..., cluster_owner=..., kind=...)` |
 | `Create` | the `create()` in its own `atomic()`; with `Unique`, an `IntegrityError` sends the caller back to `Get` |
 | `Crash` | a worker killed between the get and the create |
+| `Later` | a later request with the same name (the next photo, the next label) by a caller that got a person |
+| `Rename` | `PATCH /api/persons/<id>/` -> `apps/backend/api/serializers/person.py` `PersonSerializer.update` renaming another person to the name: `save(update_fields=["name"])` in one `atomic()`; with `Unique`, the `IntegrityError` is a 400 (`unique`) and nothing changes (the serializer's `validate` refuses a taken name first; the constraint covers a rename racing a create) |
 
-Callers: `apps/backend/api/faces/photo_faces.py` `_save_new_faces` -> `_get_or_create_named_person` (chunks fanned out by `apps/backend/api/jobs/queue.py` `enqueue_group`), `apps/backend/api/views/faces.py` `SetFacePersonLabel` and `AddFaceView`. The spec also defines a `Later` action (a later request with the same name) that is not part of `Next`.
+Callers: `apps/backend/api/faces/photo_faces.py` `_save_new_faces` -> `_get_or_create_named_person` (chunks fanned out by `apps/backend/api/jobs/queue.py` `enqueue_group`), `apps/backend/api/views/faces.py` `SetFacePersonLabel` and `AddFaceView`, `apps/backend/api/faces/cluster_manager.py` `_create_cluster_person`.
 
-Constants: `Callers`, `Unique` (the proposed fix: a unique constraint on `(name, cluster_owner, kind)`; the code has none).
+Constants: `Callers`, `Unique` (the unique constraint since 1.8.0; FALSE is the code before it), `Retry` (`get_or_create`'s lookup after a create that failed on the constraint; FALSE is the mutation where the `IntegrityError` reaches the caller).
 
-Both configs use `Callers = {"w1", "w2", "w3"}` and check `AtMostOnePerson` and `NoMultipleObjectsReturned`.
+Every config uses `Callers = {"w1", "w2", "w3"}` and checks `AtMostOnePerson`, `NoMultipleObjectsReturned` and `EveryCallerGotAPerson` (a caller that finished found or created a person).
 
-| Config | Unique | Kind | Expected | Finding |
-|---|---|---|---|---|
-| PersonGetOrCreate | FALSE | current code | AtMostOnePerson | #11 |
-| PersonGetOrCreateFixed | TRUE | fixed model | ok | |
+| Config | Unique | Retry | Kind | Expected | Finding |
+|---|---|---|---|---|---|
+| PersonGetOrCreate | TRUE | TRUE | current code | ok | |
+| PersonGetOrCreateUnconstrained | FALSE | TRUE | mutation: the code before 1.8.0 | AtMostOnePerson | #11 |
+| PersonGetOrCreateNoRetry | TRUE | FALSE | mutation: the constraint without the lookup after it | EveryCallerGotAPerson | |
 
-- #11: two concurrent callers both miss in `get()` and both create, so two people share a name; every later `get()` raises `MultipleObjectsReturned` in the scan and the label views.
+- #11 (fixed in 1.8.0): two concurrent callers both missed in `get()` and both created, so two people shared a name; every later `get()` raised `MultipleObjectsReturned` in the scan and the label views. Migration 0265 merges the people a race already made before the constraint goes on (`apps/docs/docs/development/contribution/backend/people.md`).
 
 ## PersonMerge
 
