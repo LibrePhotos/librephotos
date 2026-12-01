@@ -296,6 +296,8 @@ When either ceiling is reached, the least recently played entries are deleted un
 
 The files live under `protected_media/transcoded/`, named by image hash, and are deleted along with the photo. Deleting the directory by hand is safe at any time — it costs only the CPU to convert those videos again.
 
+<Since version="1.8.0" /> A conversion in progress writes to its own `<image hash>.mp4.<token>.part` next to a `<image hash>.mp4.claim` marker, and the folder holds a `.transcode-cache.lock` file that the web processes take while they start, finish or discard a conversion. `TRANSCODE_CACHE_MAX_CONCURRENT` counts the `.part` files. Up to 1.7.0 two conversions of one video could share a `.part` file, so a video deleted or rescanned while it converted could leave a half-written copy in the cache, and two plays at the same moment could both pass the concurrency limit.
+
 ### What a live conversion may take
 
 The conversion a viewer is waiting on is bounded too, and for a different reason than the cached copy. Left to itself ffmpeg uses every core and converts as fast as the hardware allows, so one person opening one video can starve the web UI, a running scan and every other user — while playback needs output only a little faster than real time. The extra throughput buys nothing: on a fast host it races through footage the viewer may never reach.
