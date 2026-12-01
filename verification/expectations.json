@@ -1,6 +1,140 @@
 {
   "checks": [
     {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegen.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenUnlockedMismatch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ThumbnailsMatch"
+      },
+      "mutation": "No lock on the rotate path (the code before 1.8.0): a second click arriving while the first renders leaves the big thumbnail and the square showing different turns"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenUnlockedMismatchOpposite.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ThumbnailsMatch"
+      },
+      "mutation": "No lock on the rotate path (the code before 1.8.0), a left and a right click: the thumbnails disagree"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenUnlockedLostTurn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLostTurn"
+      },
+      "mutation": "No lock on the rotate path (the code before 1.8.0): two clicks that load the photo before either saves lose a turn"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenLockSaveOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ThumbnailsMatch"
+      },
+      "mutation": "A lock that covers the load and the save but not the regeneration: no turn is lost, the thumbnails still disagree"
+    },
+    {
+      "spec": "derived/StaleEnrichment.tla",
+      "config": "derived/StaleEnrichment.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/StaleEnrichment.tla",
+      "config": "derived/StaleEnrichmentBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/StaleEnrichment.tla",
+      "config": "derived/StaleEnrichmentUnguardedText.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TextDescribesPicture"
+      },
+      "mutation": "OCR stored without checking the image_hash it loaded (the code before 1.8.0): the text of a replaced picture sticks and needs_ocr never reads the new one"
+    },
+    {
+      "spec": "derived/StaleEnrichment.tla",
+      "config": "derived/StaleEnrichmentUnguardedCategory.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UserCategoryKept"
+      },
+      "mutation": "is_document saved from the category_source loaded before the OCR call (the code before 1.8.0): a category the user set meanwhile is overwritten"
+    },
+    {
+      "spec": "derived/StaleEnrichment.tla",
+      "config": "derived/StaleEnrichmentCategoryOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TextDescribesPicture"
+      },
+      "mutation": "Only the category guard: the text of a replaced picture still sticks"
+    },
+    {
+      "spec": "derived/SimilarityRebuild.tla",
+      "config": "derived/SimilarityRebuild.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/SimilarityRebuild.tla",
+      "config": "derived/SimilarityRebuildPages3.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/SimilarityRebuild.tla",
+      "config": "derived/SimilarityRebuildBeginWithPage.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewEmbeddingIndexed"
+      },
+      "mutation": "The begin sent with the first page (the code before 1.8.0): a rebuild that read page 1 before a new embedding commits after the one that read it, and the embedding is out of the index"
+    },
+    {
+      "spec": "derived/SimilarityRebuild.tla",
+      "config": "derived/SimilarityRebuildBeginWithPageOnePage.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewEmbeddingIndexed"
+      },
+      "mutation": "The begin sent with the first page (the code before 1.8.0), a one-page index: the older snapshot commits last"
+    },
+    {
+      "spec": "derived/SimilarityRebuild.tla",
+      "config": "derived/SimilarityRebuildBeginWithPagePage2.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/ZipArchive.tla",
+      "config": "derived/ZipArchive.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/ZipArchive.tla",
+      "config": "derived/ZipArchiveNoSweep.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EventuallyNoArchive"
+      },
+      "mutation": "The sweep removes only .part files (the code before 1.8.0): an archive whose worker died before scheduling delete_zip_file stays on disk for good"
+    },
+    {
+      "spec": "derived/ZipArchive.tla",
+      "config": "derived/ZipArchiveSweepAny.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NotDeletedWhileDownloading"
+      },
+      "mutation": "A sweep without the day-old rule removes an archive while it is downloaded"
+    },
+    {
       "spec": "jobs/ClusteringGate.tla",
       "config": "jobs/ClusteringGate.cfg",
       "expect": "ok"

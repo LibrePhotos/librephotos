@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
 from django.db.models import Q, QuerySet
+from django.utils import timezone
 
 from api.jobs.queue import enqueue_followup
 from api.models.long_running_job import (
@@ -93,25 +94,34 @@ def store_clip_embeddings(objs: list[Photo], with_tags: bool = False) -> list[Ph
             )
             unreadable.append(obj)
             continue
-        obj.clip_embeddings = img_emb.tolist()
-        obj.clip_embeddings_magnitude = magnitude
-        obj.clip_embeddings_model = OPENCLIP
-        # Only these columns: ``obj`` was loaded before the sidecar call, and a
-        # whole-row save would put back whatever the rest of the row held then.
-        obj.save(
-            update_fields=[
-                "clip_embeddings",
-                "clip_embeddings_magnitude",
-                "clip_embeddings_model",
-                "last_modified",
-            ]
-        )
+        if not _store_embedding(obj, img_emb.tolist(), magnitude):
+            logger.info(
+                "Embedding of %s dropped: its picture was replaced meanwhile",
+                obj.image_hash,
+            )
+            continue
         if photo_tags is not None:
             try:
                 _store_tags_if_missing(obj, photo_tags)
             except Exception:
                 logger.exception("Could not store the tags of %s", obj.image_hash)
     return unreadable
+
+
+def _store_embedding(
+    photo: Photo, embedding: list[float], magnitude: float | None
+) -> bool:
+    stored = Photo.objects.filter(pk=photo.pk, image_hash=photo.image_hash).update(
+        clip_embeddings=embedding,
+        clip_embeddings_magnitude=magnitude,
+        clip_embeddings_model=OPENCLIP,
+        last_modified=timezone.now(),
+    )
+    if stored:
+        photo.clip_embeddings = embedding
+        photo.clip_embeddings_magnitude = magnitude
+        photo.clip_embeddings_model = OPENCLIP
+    return bool(stored)
 
 
 def _drop_earlier_embeddings(objs: Iterable[Photo]) -> None:

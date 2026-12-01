@@ -883,24 +883,29 @@ def rotate_photo(
     if rotate_edit(photo, angle, flip_horizontal):
         return None
 
+    _turn_and_render(photo, angle, flip_horizontal)
+    return write_orientation_to_disk(photo)
+
+
+def _turn_and_render(photo: Photo, angle: int, flip_horizontal: bool) -> None:
     from api.thumbnails import render
 
-    # ``compose_orientation`` counts clockwise in EXIF terms, but the
-    # renderer draws local orientation 6 as a turn counter-clockwise
-    # (``apply_local_orientation``), so ``angle`` comes out counter-clockwise.
-    photo.local_orientation = compose_orientation(
-        photo.local_orientation,
-        delta_angle_cw=angle,
-        flip_h=flip_horizontal,
-    )
-    photo.save(update_fields=["local_orientation", "last_modified"])
-    if angle % 180 == 90:
-        _swap_shown_size(photo)
-
-    # Regenerate thumbnails so the UI sees the updated orientation.
-    render.regenerate_thumbnails(photo.thumbnail)
-
-    return write_orientation_to_disk(photo)
+    with transaction.atomic():
+        locked = (
+            type(photo)
+            .objects.select_for_update()
+            .only("local_orientation")
+            .get(pk=photo.pk)
+        )
+        photo.local_orientation = compose_orientation(
+            locked.local_orientation,
+            delta_angle_cw=angle,
+            flip_h=flip_horizontal,
+        )
+        photo.save(update_fields=["local_orientation", "last_modified"])
+        if angle % 180 == 90:
+            _swap_shown_size(photo)
+        render.regenerate_thumbnails(photo.thumbnail)
 
 
 def _swap_shown_size(photo: Photo) -> None:
@@ -908,6 +913,7 @@ def _swap_shown_size(photo: Photo) -> None:
     metadata = getattr(photo, "metadata", None)
     if metadata is None:
         return
+    metadata.refresh_from_db(fields=["width", "height"])
     metadata.width, metadata.height = metadata.height, metadata.width
     metadata.save(update_fields=["width", "height"])
 

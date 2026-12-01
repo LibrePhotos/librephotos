@@ -202,6 +202,8 @@ def _port_url(port: int, path: str) -> str:
 def _call(client: _Client, method: str, url: str, **kwargs: Any) -> requests.Response:
     if method == "POST":
         return _checked(client.post(url, **kwargs))
+    if method == "DELETE":
+        return _checked(client.delete(url, **kwargs))
     return _checked(client.get(url, **kwargs))
 
 
@@ -230,6 +232,16 @@ def post(
 ) -> requests.Response:
     """POST *json* to a sidecar; the response, or HTTPError for an error status."""
     return _send("POST", service, path, json=json, timeout=timeout)
+
+
+def delete(
+    service: str,
+    path: str,
+    *,
+    json: object,
+    timeout: float | tuple[float, float],
+) -> requests.Response:
+    return _send("DELETE", service, path, json=json, timeout=timeout)
 
 
 def get(

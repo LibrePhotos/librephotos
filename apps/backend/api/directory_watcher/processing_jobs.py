@@ -12,6 +12,7 @@ from uuid import UUID
 
 import requests
 from django import db
+from django.db import transaction
 from django.db.models import F, Model, Q, QuerySet
 
 from api.classification import captioning
@@ -715,25 +716,26 @@ def detect_document(photo: Photo) -> bool | None:
 def _derive_is_document(
     photo: Photo, ocr_text: str | None, text_area_fraction: float | None
 ) -> bool:
-    """Re-derive and persist ``photo.is_document`` from its current evidence.
-
-    Skips photos the user has manually corrected (``category_source == "user"``)
-    and only writes when the derived value actually changed, via a targeted
-    ``save(update_fields=["is_document", "last_modified"])``: ``last_modified``
-    must be named for ``auto_now`` to reach the row, and the mobile delta sync
-    only re-sends a photo whose ``last_modified`` moved. Returns the value in
-    force after the call (unchanged for user-corrected photos).
-    """
     if photo.category_source == CategorySource.USER:
         return photo.is_document
 
     new_value = classify_document(
         ocr_text, text_area_fraction, _tag_labels_for_photo(photo)
     )
-    if new_value != photo.is_document:
-        photo.is_document = new_value
-        photo.save(update_fields=["is_document", "last_modified"])
+    if new_value == photo.is_document:
+        return new_value
+    written = _set_unless_user_category(
+        Photo.objects.filter(pk=photo.pk), is_document=new_value
+    )
+    if not written:
+        photo.refresh_from_db(fields=["is_document", "category_source"])
+        return photo.is_document
+    photo.is_document = new_value
     return new_value
+
+
+def _set_unless_user_category(photos: QuerySet[Photo], **flags: bool) -> int:
+    return photos.exclude(category_source=CategorySource.USER).update(**flags)
 
 
 def _run_ocr_for_photo(photo: Photo) -> None:
@@ -773,28 +775,28 @@ def _run_ocr_for_photo(photo: Photo) -> None:
     ocr_text = data.get("text", "") or ""
     text_area_fraction = data.get("text_area_fraction")
 
-    # update_or_create runs PhotoOcr.save(), which applies the text/blocks caps.
-    PhotoOcr.objects.update_or_create(
-        photo=photo,
-        defaults={
-            "text": ocr_text,
-            "blocks": data.get("blocks", []) or [],
-            "source_width": data.get("image_width"),
-            "source_height": data.get("image_height"),
-            "engine": ocr_model,
-            "mean_confidence": data.get("mean_confidence"),
-            "text_area_fraction": text_area_fraction,
-        },
-    )
-
-    if photo.ocr_failures:
-        Photo.objects.filter(pk=photo.pk).update(ocr_failures=0)
-
-    # Derive the document category from the fresh OCR evidence + tag labels
-    # (unless the user has pinned the category). The text cap (20k chars) never
-    # affects the decision -- the thresholds are tens of chars -- so the raw
-    # service text is safe to classify on.
-    _derive_is_document(photo, ocr_text, text_area_fraction)
+    with transaction.atomic():
+        if not _still_the_loaded_picture(photo):
+            logger.info(
+                "OCR of photo %s dropped: its picture was replaced meanwhile",
+                photo.image_hash,
+            )
+            return
+        PhotoOcr.objects.update_or_create(
+            photo=photo,
+            defaults={
+                "text": ocr_text,
+                "blocks": data.get("blocks", []) or [],
+                "source_width": data.get("image_width"),
+                "source_height": data.get("image_height"),
+                "engine": ocr_model,
+                "mean_confidence": data.get("mean_confidence"),
+                "text_area_fraction": text_area_fraction,
+            },
+        )
+        if photo.ocr_failures:
+            Photo.objects.filter(pk=photo.pk).update(ocr_failures=0)
+        _derive_is_document(photo, ocr_text, text_area_fraction)
 
     # Note: OCR text is not folded into PhotoSearch.recreate_search_captions yet
     # -- indexing OCR text for search is a separate work package.
@@ -803,6 +805,16 @@ def _run_ocr_for_photo(photo: Photo) -> None:
         ocr_model,
         image_path,
         len(data.get("text", "") or ""),
+    )
+
+
+def _still_the_loaded_picture(photo: Photo) -> bool:
+    return (
+        Photo.objects.select_for_update()
+        .filter(pk=photo.pk, image_hash=photo.image_hash)
+        .values_list("pk", flat=True)
+        .first()
+        is not None
     )
 
 
@@ -848,12 +860,8 @@ def classify_media(user: User, job_id: UUID) -> None:
         pending_document: list[Photo] = []
 
         def flush() -> None:
-            if pending_screenshot:
-                Photo.objects.bulk_update(pending_screenshot, ["is_screenshot"])
-                pending_screenshot.clear()
-            if pending_document:
-                Photo.objects.bulk_update(pending_document, ["is_document"])
-                pending_document.clear()
+            _write_category_flags(pending_screenshot, "is_screenshot")
+            _write_category_flags(pending_document, "is_document")
 
         for idx, photo in enumerate(_listed(photo_ids, existing_photos, job_id)):
             # Check for cancellation periodically
@@ -893,6 +901,14 @@ def classify_media(user: User, job_id: UUID) -> None:
     except Exception as err:
         logger.exception("An error occurred: ")
         lrj.fail(error=err)
+
+
+def _write_category_flags(pending: list[Photo], flag: str) -> None:
+    for value in (True, False):
+        ids = [photo.pk for photo in pending if getattr(photo, flag) is value]
+        if ids:
+            _set_unless_user_category(Photo.objects.filter(pk__in=ids), **{flag: value})
+    pending.clear()
 
 
 UNPROBED_VIDEO = Q(

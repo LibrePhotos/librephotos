@@ -220,13 +220,10 @@ def _remove_partial_zip(path: str) -> None:
         logger.error("Could not remove partial zip %s: %s", path, e)
 
 
-def _remove_abandoned_partial_zips(output_directory: str) -> None:
-    """Remove the partial archives of zip jobs whose worker was killed.
+ABANDONED_SUFFIXES = (".part", ".zip")
 
-    A container restart mid-archive leaves its ``.part`` behind, and
-    ``delete_zip_file`` is scheduled only for a finished archive. Untouched for
-    a day, it is no running job's.
-    """
+
+def _remove_abandoned_zips(output_directory: str) -> None:
     cutoff = time.time() - 24 * 60 * 60
     try:
         entries = list(os.scandir(output_directory))
@@ -234,7 +231,11 @@ def _remove_abandoned_partial_zips(output_directory: str) -> None:
         return
     for entry in entries:
         try:
-            abandoned = entry.name.endswith(".part") and entry.stat().st_mtime < cutoff
+            abandoned = (
+                entry.name.endswith(ABANDONED_SUFFIXES)
+                and entry.is_file()
+                and entry.stat().st_mtime < cutoff
+            )
         except OSError:
             continue
         if abandoned:
@@ -258,7 +259,7 @@ def zip_photos_task(
     try:
         if not os.path.exists(output_directory):
             os.mkdir(output_directory)
-        _remove_abandoned_partial_zips(output_directory)
+        _remove_abandoned_zips(output_directory)
         files_added: dict[str, str] = {}  # Track files by path to avoid duplicates
 
         with zipfile.ZipFile(
