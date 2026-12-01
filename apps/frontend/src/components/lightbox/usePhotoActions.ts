@@ -8,8 +8,8 @@ import {
   useSetPhotosHiddenMutation,
   useSetPhotosRatingMutation,
 } from "../../api_client/photos/hooks";
-import { settleEach } from "../../api_client/settleEach";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
+import { useSettleEach } from "../../api_client/useSettleEach";
 import { isFavorite as isFavoriteFor, ratesWithStars } from "../../util/rating";
 
 type Options = {
@@ -35,6 +35,7 @@ export function usePhotoActions({ photoDetail, isPublic, onAfterTrashToggle, bef
   const { mutate: setFavorite } = useSetFavoritePhotosMutation();
   const { mutate: setHidden } = useSetPhotosHiddenMutation();
   const { mutate: setArchived } = useSetPhotosArchivedMutation();
+  const settleEach = useSettleEach();
   const { mutateAsync: markDeleted } = useMarkPhotosDeletedMutation();
   // Whether this photo has a live share link, for the share button's colour.
   const { data: photoShares } = useFetchPhotoSharesQuery(!isPublic);
@@ -88,7 +89,7 @@ export function usePhotoActions({ photoDetail, isPublic, onAfterTrashToggle, bef
       );
     if (beforeTrash) beforeTrash(trash);
     else trash();
-  }, [photo, markDeleted, onAfterTrashToggle, beforeTrash]);
+  }, [photo, markDeleted, onAfterTrashToggle, beforeTrash, settleEach]);
 
   return {
     isFavorite,

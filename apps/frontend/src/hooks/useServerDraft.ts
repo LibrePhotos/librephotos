@@ -1,5 +1,6 @@
-import { useReducer, useRef } from "react";
+import { useEffect, useReducer, useRef } from "react";
 import { plainDataEqual } from "../util/helpers";
+import { SAVE_TIMEOUT_MS, settleWithin } from "../util/settleWithin";
 
 /**
  * An edit of a value the server stores, as one state machine instead of a local copy that an
@@ -69,6 +70,10 @@ export function useServerDraft<T>(server: T, { save, rebase, isEqual = Object.is
   const lastSeq = useRef(0);
   const inFlight = useRef(0);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const known = useRef(server);
+  useEffect(() => {
+    known.current = server;
+  }, [server]);
   const value = state.status === "clean" ? server : rebase ? rebase(server, state.base, state.draft) : state.draft;
 
   const commit = async (next: T = value): Promise<boolean> => {
@@ -80,8 +85,12 @@ export function useServerDraft<T>(server: T, { save, rebase, isEqual = Object.is
     const seq = ++lastSeq.current;
     dispatch({ type: "save", draft: next, seq, server });
     inFlight.current += 1;
-    const run = queue.current.then(() => save(next, server));
-    queue.current = run.catch(() => false);
+    const run = queue.current.then(async () => {
+      const stored = await settleWithin(save(next, known.current), SAVE_TIMEOUT_MS, false);
+      if (stored) known.current = next;
+      return stored;
+    });
+    queue.current = run;
     const saved = await run;
     inFlight.current -= 1;
     dispatch({ type: "settled", seq, outcome: saved ? "saved" : keepOnFailure ? "kept" : "reverted" });

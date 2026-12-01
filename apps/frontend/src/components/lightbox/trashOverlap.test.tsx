@@ -8,6 +8,7 @@ import { makePhoto } from "./photoFixture.test-utils";
 import { usePhotoActions } from "./usePhotoActions";
 
 const calls = vi.hoisted(() => [] as { hash: string; resolve: () => void }[]);
+const refreshed = vi.hoisted(() => [] as string[]);
 
 vi.mock("../../api_client/photos/hooks", () => {
   const idle = () => ({ mutate: () => undefined, mutateAsync: async () => undefined, isPending: false });
@@ -23,6 +24,9 @@ vi.mock("../../api_client/photos/hooks", () => {
           new Promise<void>(resolve => {
             calls.push({ hash: image_hashes[0] ?? "", resolve });
           }),
+        onSuccess: (_data: void, { image_hashes }: { image_hashes: string[] }) => {
+          refreshed.push(image_hashes[0] ?? "");
+        },
       }),
   };
 });
@@ -38,6 +42,7 @@ const unmounts: (() => void)[] = [];
 afterEach(() => {
   while (unmounts.length) defined(unmounts.pop())();
   calls.length = 0;
+  refreshed.length = 0;
 });
 
 const photo = (hash: string): Photo => makePhoto({ id: hash, image_hash: hash });
@@ -78,4 +83,33 @@ it("runs the lightbox's step for every trashed photo when a second trash went ou
   await act(async () => defined(calls[1]).resolve());
 
   expect(afterTrash).toEqual(["A", "B"]);
+});
+
+it("does not step the viewer for a trash that answers after it closed, and still refreshes the lists", async () => {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  const afterTrash: string[] = [];
+  let latest: ReturnType<typeof usePhotoActions> | undefined;
+  function Host() {
+    latest = usePhotoActions({
+      photoDetail: photo("A"),
+      isPublic: false,
+      onAfterTrashToggle: () => afterTrash.push("A"),
+    });
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <Host />
+      </QueryClientProvider>
+    )
+  );
+  await act(async () => defined(latest).toggleTrash());
+  await act(async () => root.unmount());
+
+  await act(async () => defined(calls[0]).resolve());
+
+  expect(afterTrash).toEqual([]);
+  expect(refreshed).toEqual(["A"]);
 });

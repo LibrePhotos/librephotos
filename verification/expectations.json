@@ -3588,6 +3588,15 @@
       "mutation": "Any save that settles ends the saving state, not only the newest"
     },
     {
+      "spec": "web-ui/DraftSeq.tla",
+      "config": "web-ui/DraftSeqDiffPatch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastDraftWins"
+      },
+      "mutation": "A changed-fields PATCH diffed against the cache at commit time (the first version of this fix, and the photo list preferences before 1.8.0): a value set back while the save of another was out is left out of its request, so the server keeps the older one"
+    },
+    {
       "spec": "web-ui/EditorSession.tla",
       "config": "web-ui/EditorSession.cfg",
       "expect": "ok"

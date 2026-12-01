@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { SAVE_TIMEOUT_MS, settleWithin } from "../../util/settleWithin";
 
 function toggled(ids: readonly number[], id: number): number[] {
   return ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id];
@@ -18,18 +19,20 @@ export function useChecklistSave(initial: readonly number[], put: (ids: number[]
     if (sending.current || sameIds(wanted.current, stored.current)) return;
     const sent = wanted.current;
     sending.current = true;
-    void put(sent).then(
-      () => {
+    void settleWithin(
+      put(sent).then(() => true),
+      SAVE_TIMEOUT_MS,
+      false
+    ).then(saved => {
+      sending.current = false;
+      if (saved) {
         stored.current = sent;
-        sending.current = false;
         flush();
-      },
-      () => {
-        sending.current = false;
-        wanted.current = stored.current;
-        setChecked(stored.current);
+        return;
       }
-    );
+      wanted.current = stored.current;
+      setChecked(stored.current);
+    });
   };
 
   const change = (next: number[]) => {

@@ -6,7 +6,7 @@ import {
   useRestoreFacesMutation,
   useSetFacesPersonLabelMutation,
 } from "../../../api_client/faces";
-import { settleEach } from "../../../api_client/settleEach";
+import { useSettleEach } from "../../../api_client/useSettleEach";
 import type { FaceActionHandlers } from "../faceActionRules";
 import type { FaceCell } from "./useVirtualizedGrid";
 
@@ -27,6 +27,7 @@ function toggled(ids: ReadonlySet<number>, faceIds: readonly number[], pending: 
  * another person on the same tab) is not pending there.
  */
 export function useFaceActions() {
+  const settleEach = useSettleEach();
   const { mutateAsync: setFacesPersonLabel } = useSetFacesPersonLabelMutation();
   const { mutateAsync: deleteFaces } = useDeleteFacesMutation();
   const { mutateAsync: restoreFaces } = useRestoreFacesMutation();
@@ -56,7 +57,7 @@ export function useFaceActions() {
     (face: FaceCell, personName: string) => {
       settleEach(setFacesPersonLabel, { faceIds: [face.id], personName }, track([face.id]));
     },
-    [track, setFacesPersonLabel]
+    [track, setFacesPersonLabel, settleEach]
   );
 
   const actions = useMemo<FaceActionHandlers>(
@@ -73,7 +74,7 @@ export function useFaceActions() {
       },
       restore: face => settleEach(restoreFaces, { faceIds: [face.id] }, track([face.id])),
     }),
-    [labelFace, track, restoreFaces, openLabelDialog, openDeleteDialog]
+    [labelFace, track, restoreFaces, openLabelDialog, openDeleteDialog, settleEach]
   );
 
   const labelTargetAs = (personName: string) => {

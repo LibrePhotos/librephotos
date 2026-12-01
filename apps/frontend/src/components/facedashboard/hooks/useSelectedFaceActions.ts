@@ -5,7 +5,7 @@ import {
   useRestoreFacesMutation,
   useSetFacesPersonLabelMutation,
 } from "../../../api_client/faces";
-import { settleEach } from "../../../api_client/settleEach";
+import { useSettleEach } from "../../../api_client/useSettleEach";
 import type { FaceActionsState } from "./useFaceActions";
 import type { FaceSelection } from "./useVirtualizedGrid";
 
@@ -22,6 +22,7 @@ export function useSelectedFaceActions(
   dropFaces: (faceIds: readonly number[]) => void,
   track: FaceActionsState["track"]
 ) {
+  const settleEach = useSettleEach();
   const { mutateAsync: deleteFaces } = useDeleteFacesMutation();
   const { mutateAsync: setFacesPersonLabel } = useSetFacesPersonLabelMutation();
   const { mutateAsync: restoreFaces } = useRestoreFacesMutation();
@@ -53,6 +54,6 @@ export function useSelectedFaceActions(
       label: (faces: readonly FaceSelection[], personName: string) =>
         send(faces, (faceIds, callbacks) => settleEach(setFacesPersonLabel, { faceIds, personName }, callbacks)),
     }),
-    [send, selectedFaces, deleteFaces, restoreFaces, setFacesPersonLabel]
+    [send, selectedFaces, deleteFaces, restoreFaces, setFacesPersonLabel, settleEach]
   );
 }

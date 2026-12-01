@@ -214,6 +214,26 @@ describe("AlbumCollectionsModal", () => {
     expect(checkbox("City").checked).toBe(false);
   });
 
+  it("gives up on a save that never answers, shows the stored list and saves the next tick", async () => {
+    vi.useFakeTimers();
+    try {
+      await renderChecklist();
+      await click(checkbox("Family"));
+      expect(stubs.puts).toHaveLength(1);
+
+      await act(async () => vi.advanceTimersByTime(30_000));
+      expect(checkbox("Family").checked).toBe(false);
+
+      await click(checkbox("Family"));
+      expect(stubs.puts.map(put => put.ids)).toEqual([
+        [3, 5],
+        [3, 5],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps a box ticked while Add created a collection", async () => {
     let created: (collection: AlbumCollection) => void = () => undefined;
     stubs.create.mockImplementation(() => new Promise<AlbumCollection>(resolve => (created = resolve)));

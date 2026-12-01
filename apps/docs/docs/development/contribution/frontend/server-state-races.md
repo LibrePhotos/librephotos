@@ -10,13 +10,16 @@ A click can send a request before the one before it has answered. These rules ke
 agreement when that happens. The models that check them are in `verification/web-ui/` (see
 [Formal verification](../formal-verification.md)).
 
-## Per-request callbacks: `settleEach`
+## Per-request callbacks: `useSettleEach`
 
 React Query 5 runs the callbacks passed to `mutate(variables, { onSuccess, onError })` only for the newest call of
 that `useMutation`: a second call before the first answered drops the first call's callbacks. Work that must happen
-for every request goes in the hook's own `onSuccess`/`onSettled`, or through `settleEach(mutateAsync, variables,
-{ onSuccess, onError })` from `src/api_client/settleEach.ts`, which settles each request's promise on its own and
-never leaves a rejection unhandled. The QueryClient still reports a failure once.
+for every request goes in the hook's own `onSuccess`/`onSettled`, or through the function `useSettleEach()` from
+`src/api_client/useSettleEach.ts` returns: `settleEach(mutateAsync, variables, { onSuccess, onError })` settles
+each request's promise on its own and never leaves a rejection unhandled. Like `mutate()`'s own callbacks, they are
+skipped once the component that sent the request has unmounted, so a trash that answers after the viewer closed
+does not step the viewer and open it again; the mutation's own `onSuccess` (the cache updates) still runs. The
+QueryClient still reports a failure once.
 
 It is used where requests overlap by design:
 
@@ -32,7 +35,8 @@ An album's collections and a person's groups are checklists saved on every tick
 (`components/album/useChecklistSave.ts`). One PUT is in flight at a time, of the newest list; when it answers and
 the list changed meanwhile, the newest list is sent next. A refused PUT shows the last stored list again. **Add**
 files the new collection or group into the list as it is when the create answers, not as it was when Add was
-clicked. Two PUTs can therefore never reach the server out of order.
+clicked. Two PUTs can therefore never reach the server out of order. A PUT that has not answered after 30 seconds
+(`settleWithin` in `src/util/settleWithin.ts`) counts as refused, so a lost request cannot block the list for good.
 
 ## A trash while a list loads
 
@@ -46,13 +50,21 @@ Query drops the running fetch's answer, which the server may have read before th
 preferences, first-time setup):
 
 - **One save at a time.** `commit()` queues its `save()` behind the saves before it, so the server stores the values
-  in the order they were committed. Only the newest save settles the draft.
+  in the order they were committed. Only the newest save settles the draft. A save that has not answered after
+  30 seconds counts as refused and lets the next one go; its request is not aborted, so in the rare case it still
+  lands later it can overwrite a newer value until the next fetch shows it.
 - **Rebase.** The draft keeps the server value it started from (`base`). With the `rebase` option the value shown is
   the server's current value with the edited fields on top; `rebaseFields(server, base, draft)` does that for an
   object field by field. The Settings page (`useUserSettingsDraft`) uses it and sends only the fields that differ
   from the stored profile, so **Save changes** never reverts a field another tab, the mobile app, the photo order or
   the timeline's default filter changed after the first edit.
-- `save(value, stored)` gets the server value of the commit, for a patch of the changed fields.
+- `save(value, stored)` gets the value the client last knew stored when the save is sent: the last save that
+  answered, or the last fetch. A patch of the changed fields is built against it, so a value set back while the save
+  of another was out is still sent. A diff against the value at commit time left it out, and the server kept the
+  older value.
+- **Conflicts.** `rebaseFields` keeps the user's value for every field they edited, also when the server changed the
+  same field meanwhile: the save then writes the user's value over the other change, without a notice. Fields the
+  user did not edit always follow the server.
 
 ## The caption editor
 

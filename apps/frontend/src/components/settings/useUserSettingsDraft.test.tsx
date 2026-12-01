@@ -6,12 +6,14 @@ import { defined } from "../../util/defined.test-utils";
 import { useUserSettingsDraft } from "./useUserSettingsDraft";
 
 const patches = vi.hoisted(() => [] as unknown[]);
+const held = vi.hoisted(() => ({ answers: [] as (() => void)[], hold: false }));
 
 vi.mock("../../api_client/user/hooks", () => ({
   useUpdateUserMutation: () => ({
-    mutateAsync: async (patch: unknown) => {
+    mutateAsync: (patch: unknown) => {
       patches.push(patch);
-      return patch;
+      if (!held.hold) return Promise.resolve(patch);
+      return new Promise(resolve => held.answers.push(() => resolve(patch)));
     },
   }),
 }));
@@ -23,6 +25,8 @@ const unmounts: (() => void)[] = [];
 afterEach(() => {
   while (unmounts.length) defined(unmounts.pop())();
   patches.length = 0;
+  held.answers.length = 0;
+  held.hold = false;
 });
 
 const stored = User.parse({
@@ -88,4 +92,21 @@ it("shows a field changed elsewhere while the edits stay", async () => {
 
   expect(draft.current().user).toMatchObject({ first_name: "Grace", photo_order: "oldest" });
   expect(draft.current().pending).toBe(true);
+});
+
+it("sends a field set back while the save of its change was out, so the server keeps the newest", async () => {
+  held.hold = true;
+  const draft = await mount();
+  await act(async () => draft.current().edit(user => ({ ...user, first_name: "Grace" })));
+  await act(async () => void draft.current().save());
+  await act(async () => draft.current().edit(user => ({ ...user, first_name: "Ada" })));
+  await act(async () => void draft.current().save());
+
+  await act(async () => defined(held.answers[0])());
+  await act(async () => defined(held.answers[1])());
+
+  expect(patches).toEqual([
+    { id: 1, first_name: "Grace" },
+    { id: 1, first_name: "Ada" },
+  ]);
 });

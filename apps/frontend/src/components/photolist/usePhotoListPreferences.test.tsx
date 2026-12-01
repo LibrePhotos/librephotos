@@ -76,6 +76,36 @@ describe("usePhotoListPreferences", () => {
     expect(preferences().localImageScale).toBe(3);
   });
 
+  it("sends a size set back while the save of another was out, so the server ends with the newest", async () => {
+    let answer: () => void = () => undefined;
+    mocks.save.mockImplementationOnce(() => new Promise(resolve => (answer = () => resolve({}))));
+    await act(async () => preferences().handleThumbnailSizeChange(3));
+    await act(async () => vi.advanceTimersByTime(500));
+    await act(async () => preferences().handleThumbnailSizeChange(1));
+    await act(async () => vi.advanceTimersByTime(500));
+
+    await act(async () => answer());
+
+    expect(mocks.save.mock.calls.map(([sent]) => sent)).toEqual([
+      { id: 1, image_scale: 3 },
+      { id: 1, image_scale: 1 },
+    ]);
+  });
+
+  it("lets the next save go when one never answers", async () => {
+    mocks.save.mockImplementationOnce(() => new Promise(() => undefined));
+    await act(async () => preferences().handleThumbnailSizeChange(3));
+    await act(async () => vi.advanceTimersByTime(500));
+    await act(async () => preferences().handleThumbnailSizeChange(2));
+    await act(async () => vi.advanceTimersByTime(500));
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+
+    await act(async () => vi.advanceTimersByTime(30_000));
+
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+    expect(mocks.save.mock.calls[1]?.[0]).toEqual({ id: 1, image_scale: 2 });
+  });
+
   it("goes back to the stored size when the save is refused", async () => {
     mocks.save.mockRejectedValue(new Error("refused"));
     await act(async () => preferences().handleThumbnailSizeChange(3));

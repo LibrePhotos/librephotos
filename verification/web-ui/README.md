@@ -75,17 +75,20 @@ one (`CacheMatchesServer`), and the newest committed value is the one the server
 | Action | Code |
 |---|---|
 | `Edit(v)` | `edit`/`update`: the draft is `v` |
-| `Commit` | `commit()`: skipped when nothing runs and the draft equals the server's value; else a new `seq`, status `saving`, and `save(next)` queued behind the saves before it (`OneInFlight`) |
-| `Apply(r)`, `Refuse(r)` | the server stores or refuses request `r`; with `Reorder` in any order the transport delivers them, with `OneInFlight` only once every earlier request has answered |
+| `Commit` | `commit()`: skipped when nothing runs and the draft equals the server's value; else a new `seq`, status `saving`, and `save(next, known)` queued behind the saves before it (`OneInFlight`) |
+| `Apply(r)`, `Refuse(r)` | the server stores or refuses request `r`; with `Reorder` in any order the transport delivers them, with `OneInFlight` only once every earlier request has answered (or timed out after 30 s, `settleWithin`). With `DiffPatch` the request carries only what differs from its base, nothing when the draft equals it: the cache at commit time, or with `DiffAtSend` `known`, the value last answered by a save or a fetch when the request is sent |
 | `Answer(r)` | `save()` resolves; `settled(seq)` is ignored unless `seq` is the state's (`SeqGuard`) |
 | `Refetch` | the invalidation each answer starts reads the server again |
 
-| Config | Reorder | SeqGuard | OneInFlight | Kind | Expected |
-|---|---|---|---|---|---|
-| DraftSeq | TRUE | TRUE | TRUE | current code | ok |
-| DraftSeqLastWins | TRUE | TRUE | TRUE | current code | ok |
-| DraftSeqLastWinsConcurrent | TRUE | TRUE | FALSE | mutation (the code before 1.8.0) | LastDraftWins |
-| DraftSeqNoSeqGuard | TRUE | FALSE | TRUE | mutation | NewestSettles |
+| Config | Reorder | SeqGuard | OneInFlight | DiffPatch | DiffAtSend | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| DraftSeq | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| DraftSeqLastWins | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| DraftSeqLastWinsConcurrent | TRUE | TRUE | FALSE | FALSE | FALSE | mutation (the code before 1.8.0) | LastDraftWins |
+| DraftSeqNoSeqGuard | TRUE | FALSE | TRUE | FALSE | FALSE | mutation | NewestSettles |
+| DraftSeqDiffPatch | TRUE | TRUE | TRUE | TRUE | FALSE | mutation (a diff against the cache at commit time) | LastDraftWins |
+
+A save that has not answered after 30 seconds counts as refused and lets the next one go (`settleWithin`); the request itself is not aborted, so one that still lands later can be applied after a newer one. The model does not take that late landing.
 
 ## DraftRebase
 

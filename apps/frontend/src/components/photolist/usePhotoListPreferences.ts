@@ -52,9 +52,9 @@ export const usePhotoListPreferences = (userSelfDetails: PreferenceFields | unde
   // Only the changed preferences are sent: echoing the whole profile back sent the avatar URL,
   // which the backend rejects as "not a file" (#2153).
   const draft = useServerDraft(stored, {
-    save: preferences =>
+    save: (preferences, storedNow) =>
       userId
-        ? updateUser.mutateAsync({ id: userId, ...changedPreferences(stored, preferences) }).then(
+        ? updateUser.mutateAsync({ id: userId, ...changedPreferences(storedNow, preferences) }).then(
             () => true,
             () => false
           )

@@ -18,53 +18,63 @@
 (* OneInFlight: commit() chains save() behind the one before it (a FIFO    *)
 (* queue), so a request reaches the server only once every earlier one    *)
 (* has answered, whatever order the transport would deliver them in.       *)
+(*                                                                         *)
+(* DiffPatch: the request carries only what differs from a base: the      *)
+(* cache when commit() ran (the code before 1.8.0: save(next, server)), or *)
+(* with DiffAtSend the value the client last knew stored when the request *)
+(* is sent (useServerDraft's `known`, the last answered save or fetch). A *)
+(* request with nothing to carry leaves the server as it is.              *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences
 
-CONSTANTS Vals, MaxReq, Reorder, SeqGuard, OneInFlight
+CONSTANTS Vals, MaxReq, Reorder, SeqGuard, OneInFlight, DiffPatch, DiffAtSend
 
-VARIABLES status, draft, stSeq, reqs, server, cache, refetchDue, failed, lastCommitted
+VARIABLES status, draft, stSeq, reqs, server, cache, refetchDue, failed, lastCommitted, known
 
-vars == <<status, draft, stSeq, reqs, server, cache, refetchDue, failed, lastCommitted>>
+vars == <<status, draft, stSeq, reqs, server, cache, refetchDue, failed, lastCommitted, known>>
 
 Init ==
   /\ status = "clean" /\ draft = 0 /\ stSeq = 0 /\ reqs = <<>>
   /\ server = 0 /\ cache = 0 /\ refetchDue = FALSE /\ failed = FALSE /\ lastCommitted = 0
+  /\ known = 0
 
 InFlight == {i \in 1..Len(reqs) : reqs[i].st # "done"}
 Shown == IF status = "clean" THEN cache ELSE draft
 
 Edit(v) ==
   /\ status' = "editing" /\ draft' = v
-  /\ UNCHANGED <<stSeq, reqs, server, cache, refetchDue, failed, lastCommitted>>
+  /\ UNCHANGED <<stSeq, reqs, server, cache, refetchDue, failed, lastCommitted, known>>
 
 Commit ==
   /\ status # "clean" /\ Len(reqs) < MaxReq
   /\ IF InFlight = {} /\ draft = cache
        THEN /\ status' = "clean" /\ UNCHANGED <<stSeq, reqs, lastCommitted>>
-       ELSE /\ reqs' = Append(reqs, [val |-> draft, st |-> "sent", resp |-> 0])
+       ELSE /\ reqs' = Append(reqs, [val |-> draft, base |-> cache, st |-> "sent", resp |-> 0])
             /\ stSeq' = Len(reqs) + 1 /\ status' = "saving" /\ lastCommitted' = draft
-  /\ UNCHANGED <<draft, server, cache, refetchDue, failed>>
+  /\ UNCHANGED <<draft, server, cache, refetchDue, failed, known>>
 
 Oldest(i) == \A j \in InFlight : reqs[j].st = "sent" => j >= i
 
 Released(i) == ~OneInFlight \/ \A j \in 1..(i - 1) : reqs[j].st = "done"
 
+Empty(i) == DiffPatch /\ reqs[i].val = (IF DiffAtSend THEN known ELSE reqs[i].base)
+
 Apply(i) ==
   /\ i \in 1..Len(reqs) /\ reqs[i].st = "sent" /\ (Reorder \/ Oldest(i)) /\ Released(i)
-  /\ server' = reqs[i].val
-  /\ reqs' = [reqs EXCEPT ![i].st = "took", ![i].resp = reqs[i].val]
-  /\ UNCHANGED <<status, draft, stSeq, cache, refetchDue, failed, lastCommitted>>
+  /\ server' = IF Empty(i) THEN server ELSE reqs[i].val
+  /\ reqs' = [reqs EXCEPT ![i].st = "took", ![i].resp = IF Empty(i) THEN server ELSE reqs[i].val]
+  /\ UNCHANGED <<status, draft, stSeq, cache, refetchDue, failed, lastCommitted, known>>
 
 Refuse(i) ==
   /\ i \in 1..Len(reqs) /\ reqs[i].st = "sent" /\ (Reorder \/ Oldest(i)) /\ Released(i)
   /\ reqs' = [reqs EXCEPT ![i].st = "refused"] /\ failed' = TRUE
-  /\ UNCHANGED <<status, draft, stSeq, server, cache, refetchDue, lastCommitted>>
+  /\ UNCHANGED <<status, draft, stSeq, server, cache, refetchDue, lastCommitted, known>>
 
 Answer(i) ==
   /\ i \in 1..Len(reqs) /\ reqs[i].st \in {"took", "refused"}
   /\ reqs' = [reqs EXCEPT ![i].st = "done"]
   /\ cache' = IF reqs[i].st = "took" THEN reqs[i].resp ELSE cache
+  /\ known' = IF reqs[i].st = "took" THEN reqs[i].resp ELSE known
   /\ refetchDue' = TRUE
   /\ IF status = "saving" /\ (stSeq = i \/ ~SeqGuard)
        THEN status' = "clean"
@@ -73,7 +83,7 @@ Answer(i) ==
 
 Refetch ==
   /\ refetchDue
-  /\ cache' = server /\ refetchDue' = FALSE
+  /\ cache' = server /\ known' = server /\ refetchDue' = FALSE
   /\ UNCHANGED <<status, draft, stSeq, reqs, server, failed, lastCommitted>>
 
 Next ==
