@@ -92,5 +92,12 @@
       "CREATE TABLE `photo_edit_base` (\n\t`photo_id` text PRIMARY KEY NOT NULL,\n\t`image_hash` text NOT NULL,\n\t`rating` integer NOT NULL,\n\t`is_favorite` integer NOT NULL,\n\t`hidden` integer NOT NULL,\n\t`archived` integer NOT NULL,\n\t`in_trashcan` integer NOT NULL\n);",
       "ALTER TABLE `outbox` ADD `retries` integer DEFAULT 0 NOT NULL;"
     ]
+  },
+  {
+    "tag": "0005_sync_sweep",
+    "statements": [
+      "CREATE TABLE `sync_seen` (\n\t`entity` text NOT NULL,\n\t`id` text NOT NULL,\n\tPRIMARY KEY(`entity`, `id`)\n);",
+      "ALTER TABLE `sync_state` ADD `sweep` integer DEFAULT false NOT NULL;"
+    ]
   }
 ]

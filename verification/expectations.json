@@ -2783,10 +2783,7 @@
         "status": "invariant",
         "name": "NoStranded"
       },
-      "bug": {
-        "finding": null,
-        "description": "mobile-sync #2: an edit made during a drain is never replayed by that drain"
-      }
+      "mutation": "startRun hands a trigger the running drain and nothing more (the code before 1.8.0): an edit made during a drain is never replayed by that drain"
     },
     {
       "spec": "auth/SsoLink.tla",

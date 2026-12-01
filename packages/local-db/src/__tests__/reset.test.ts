@@ -6,7 +6,18 @@ import { createDatabase } from "../database";
 import type { SqlExecutor, SqlValue } from "../executor";
 import { createTestDb, rawCount, type TestDb } from "../testing";
 import { insertLocalAlbum, insertLocalAsset, remotePhoto, seedRemotePhotos } from "../fixtures";
-import { clearEntity, clearMirror, localDataAccount, logoutPending, markLogoutPending, wipeLocalData } from "../reset";
+import {
+  clearEntity,
+  clearMirror,
+  localDataAccount,
+  logoutPending,
+  markLogoutPending,
+  recordSeenSql,
+  scheduleReseed,
+  sweepUnseen,
+  wipeLocalData,
+} from "../reset";
+import { runBatch } from "../batch";
 import { getMeta, setMeta } from "../queries/app-meta";
 import { wipeAndRebuild } from "../migrate";
 
@@ -133,5 +144,37 @@ describe("table-wide deletes reach the update hook", () => {
       }
     }
     expect(bare).toEqual([]);
+  });
+});
+
+describe("the sweep of an integrity reseed", () => {
+  let t: TestDb;
+  beforeEach(async () => {
+    t = createTestDb();
+    for (const id of [5, 6, -1]) {
+      await t.db.run(sql`INSERT INTO user_album (id, title, photo_count) VALUES (${id}, 'a', 1)`);
+      await t.db.run(sql`INSERT INTO user_album_photo (album_id, photo_id, ordering) VALUES (${id}, 'p1', 0)`);
+    }
+    await t.db.run(sql`INSERT INTO sync_state (entity, cursor_id, status) VALUES ('user_album', 'c', 'done')`);
+  });
+  afterEach(() => t.close());
+
+  it("removes the rows the reseed did not see and keeps albums made offline", async () => {
+    await scheduleReseed(t.db, "user_album");
+    await runBatch(t.db, recordSeenSql("user_album", [5]));
+    await sweepUnseen(t.db, "user_album");
+
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM user_album WHERE id IN (5, -1)")).toBe(2);
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM user_album")).toBe(2);
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM user_album_photo WHERE album_id = 6")).toBe(0);
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM sync_seen")).toBe(0);
+  });
+
+  it("deletes nothing at the end of an ordinary pass", async () => {
+    await runBatch(t.db, recordSeenSql("user_album", [5]));
+    await sweepUnseen(t.db, "user_album");
+
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM user_album")).toBe(3);
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM sync_seen")).toBe(0);
   });
 });

@@ -28,7 +28,7 @@ import {
 } from "@/mutations/outbox";
 import { drainOutbox, reconcileTempAlbum, type OutboxExecutor } from "../outbox/replay";
 import { syncAll } from "../orchestrator";
-import { FakeSource, emptyStore, photoItem } from "./fake-source";
+import { FakeSource, emptyStore, photoItem, userAlbumItem } from "./fake-source";
 
 /** Executor that records calls and can be told to fail specific kinds. */
 function makeExecutor(over: Partial<OutboxExecutor> = {}): OutboxExecutor & { calls: string[] } {
@@ -454,6 +454,43 @@ describe("drainOutbox", () => {
     });
     await drainOutbox(t.db, exec);
     expect(await mirror(t, "hA")).toEqual({ is_favorite: 0, rating: 0, hidden: 1 });
+  });
+});
+
+describe("a refused album or person edit", () => {
+  let t: TestDb;
+  beforeEach(() => {
+    t = createTestDb();
+  });
+  afterEach(() => t.close());
+
+  it("re-pulls the albums from the server, so the refused change leaves the phone", async () => {
+    const store = emptyStore();
+    store.photo = [photoItem("p1", { image_hash: "hA" })];
+    store.user_album = [userAlbumItem(5, { photo_ids: [] })];
+    const source = new FakeSource(store);
+    await syncAll(t.db, source, { skipIntegrity: true });
+
+    await addPhotosToAlbum(t.db, { albumId: 5, title: "album 5", photoIds: ["p1"], imageHashes: ["hA"] });
+    const { tempId } = await createAlbum(t.db, { title: "offline", photoIds: ["p1"] });
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM user_album_photo")).toBe(2);
+
+    const refused = makeExecutor({
+      albumAdd: async () => {
+        throw new ApiError(403, "/albums/user/edit/5/", "forbidden");
+      },
+      albumCreate: async () => {
+        throw new ApiError(400, "/albums/user/", "bad request");
+      },
+    });
+    await syncAll(t.db, source, {
+      skipIntegrity: true,
+      replayOutbox: (ctx) => drainOutbox(ctx.db, refused, { now: () => ctx.now }),
+    });
+
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM user_album_photo")).toBe(0);
+    expect(rawCount(t, `SELECT COUNT(*) AS c FROM user_album WHERE id = ${tempId}`)).toBe(0);
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM user_album WHERE id = 5")).toBe(1);
   });
 });
 

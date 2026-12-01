@@ -286,7 +286,17 @@ export const syncState = sqliteTable("sync_state", {
   status: text("status"), // 'idle' | 'running' | 'done' | 'error'
   progressCurrent: integer("progress_current").notNull().default(0),
   progressTotal: integer("progress_total").notNull().default(0),
+  sweep: integer("sweep", { mode: "boolean" }).notNull().default(false),
 });
+
+export const syncSeen = sqliteTable(
+  "sync_seen",
+  {
+    entity: text("entity").notNull(),
+    id: text("id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.entity, t.id] })]
+);
 
 /** Offline mutations (doc 03 §6). Survives a wipe-and-reseed. */
 export const outbox = sqliteTable(

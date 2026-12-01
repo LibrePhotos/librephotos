@@ -6,10 +6,11 @@
  * ./chaining.test.ts and ../../__tests__/pipeline.test.ts.
  */
 import { sql } from "drizzle-orm";
+import { createDatabase, type SqlExecutor } from "@librephotos/local-db";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
 import { claimNextJob, enqueueJob, enqueueJobs, getJob } from "../queue";
 import { runWorker, resetBootReclaimForTests, type JobHandlers } from "../worker";
-import { MAX_JOB_ATTEMPTS } from "../types";
+import { MAX_JOB_ATTEMPTS, jobPayload } from "../types";
 import { defined } from "@/test/defined";
 
 /** Synchronous yield: keeps the tests fast and deterministic. */
@@ -96,6 +97,49 @@ describe("job worker", () => {
 
     await runWorker(t.db, { handlers, yield: fastYield });
     expect(chunks).toEqual([0, 1, 2, 3]);
+  });
+
+  it("records a job as done and enqueues its chained jobs in one step, so a kill cannot lose the chain", async () => {
+    await enqueueJob(t.db, { kind: "remote_delta", payload: { entity: "photo", page: 0 } });
+    let killed = false;
+    const dying: SqlExecutor = {
+      exec: (text, params, method) => {
+        if (killed || /^\s*INSERT INTO job_queue/i.test(text)) {
+          killed = true;
+          return Promise.reject(new Error("process killed"));
+        }
+        return t.executor.exec(text, params, method);
+      },
+      batch: (statements) => {
+        if (killed || statements.some((s) => /^\s*INSERT INTO job_queue/i.test(s.sql))) {
+          killed = true;
+          return Promise.reject(new Error("process killed"));
+        }
+        return t.executor.batch(statements);
+      },
+    };
+    const chain: JobHandlers = {
+      remote_delta: async (ctx) => {
+        const page = jobPayload("remote_delta", ctx.job).page ?? 0;
+        return page === 0 ? { enqueue: [{ kind: "remote_delta", payload: { entity: "photo", page: 1 } }] } : undefined;
+      },
+    };
+    await runWorker(createDatabase(dying), { handlers: chain, yield: fastYield }).catch(() => undefined);
+    expect(killed).toBe(true);
+
+    resetBootReclaimForTests();
+    const pages: number[] = [];
+    await runWorker(t.db, {
+      handlers: {
+        remote_delta: async (ctx) => {
+          const page = jobPayload("remote_delta", ctx.job).page ?? 0;
+          pages.push(page);
+          return page === 0 ? { enqueue: [{ kind: "remote_delta", payload: { entity: "photo", page: 1 } }] } : undefined;
+        },
+      },
+      yield: fastYield,
+    });
+    expect(pages).toEqual([0, 1]);
   });
 
   it("aggregates applied/deleted counts across jobs", async () => {

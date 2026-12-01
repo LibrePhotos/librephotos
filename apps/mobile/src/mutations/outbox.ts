@@ -20,8 +20,10 @@ import {
   forgetTempAlbumSql,
   isPhotoEditKind,
   revertPhotoEditSql,
+  scheduleReseedSql,
   runBatch,
   type AppDatabase,
+  type SyncEntity,
 } from "@librephotos/local-db";
 import { isArray, isRecord, parseJson } from "@/lib/guards";
 import { OUTBOX_SCHEMAS, type OutboxKind, type OutboxPayload, type OutboxRow } from "./types";
@@ -193,6 +195,16 @@ function editedHashes(row: Pick<OutboxRow, "payload">): string[] {
   }
 }
 
+const RESEEDED_ON_DROP: Partial<Record<string, SyncEntity>> = {
+  album_add: "user_album",
+  album_remove: "user_album",
+  album_create: "user_album",
+  album_rename: "user_album",
+  album_delete: "user_album",
+  album_cover: "user_album",
+  person_rename: "person",
+};
+
 function tempAlbumOf(row: Pick<OutboxRow, "kind" | "payload">): number | null {
   if (row.kind !== "album_create" || !row.payload) return null;
   try {
@@ -208,7 +220,8 @@ function revertSql(row: Pick<OutboxRow, "kind" | "payload">): SQL[] {
   if (row.kind === "caption") return hashes.map(forgetPhotoDetailSql);
   if (isPhotoEditKind(row.kind)) return revertPhotoEditSql({ kind: row.kind, imageHashes: hashes });
   const tempId = tempAlbumOf(row);
-  return tempId === null ? [] : forgetTempAlbumSql(tempId);
+  const reseeded = RESEEDED_ON_DROP[row.kind];
+  return [...(tempId === null ? [] : forgetTempAlbumSql(tempId)), ...(reseeded ? scheduleReseedSql(reseeded) : [])];
 }
 
 export async function dropOutboxRow(db: AppDatabase, row: Pick<OutboxRow, "id" | "kind" | "payload">): Promise<void> {
