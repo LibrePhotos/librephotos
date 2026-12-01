@@ -98,6 +98,8 @@ Each task has one row: what it does, why, and what happens to your photos (they 
 - **Automatic** tasks start by themselves after the update. If one fails, its row says why and offers **Retry**; it is not started again by itself.
 - **Optional** tasks wait for you: **Start** runs it, **Not now** hides it for good. While another job runs, **Start** waits and says so.
 
+<Since version="1.8.0" /> With PostgreSQL, pressing **Start** or **Retry** while LibrePhotos starts its automatic tasks no longer fails now and then with "Could not start the upgrade task": both take their locks in the same order (every user's start lock, then the task's row), so the later one waits and then says the task is already running.
+
 When a task is done, its row says so for a day, then goes; the card goes with its last task. A new install never shows the card: the tasks are about data an older release left behind.
 
 | Task | Kind | When it shows |
@@ -125,6 +127,8 @@ The copies go into a `backups` folder next to the database:
 | Single container with SQLite | `backups` in the folder you mount at `/db` |
 
 Each backup is named after the release that made it, which is the release you updated to, and the time in UTC, for example `librephotos-<release>-20261013T083000Z.sqlite3`. It holds the database as the release you ran before left it, so it is what you need to go back to that release. A `.json` file with the same name says which migrations were about to run. The newest three are kept; set `DB_BACKUP_KEEP` to keep more or fewer (see [Environment variables](environment-variables.md#single-container-image)). Each one is about as large as the database.
+
+<Since version="1.8.0" /> An update whose migrations stopped half-way (Docker tries again after 30 seconds, and on Windows or macOS you start LibrePhotos again) makes no new backup when it tries again, as long as some of its migrations were applied: then only that release has changed the database since the backup it made before its first try (an older release refuses to start on it), so that backup, the newest one whose `.json` file lists every migration still pending, still holds your data from before the update. It stays and is not pruned. In every other case a new backup is made: a new release, a migration the backup did not list, a try that failed before its first migration, and a database you restored and used with the release before. Up to 1.7.0 every try made a backup of the half-updated database and pruned the oldest, so the newest backup was not the one from before the update, and after three tries none was left.
 
 A backup needs twice the size of the database in free disk space. If there is less, LibrePhotos does not start and says how much space to free (on Windows in a message box, in Docker in `command_backup_database.log` in the logs folder).
 

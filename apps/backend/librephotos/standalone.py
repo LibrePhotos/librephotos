@@ -1113,9 +1113,10 @@ def run_server(
     url = f"http://{shown_host}:{port}/"
     data_dir = os.environ["BASE_DATA"]
     # Held until this process ends; the OS drops it then, however it ends.
-    lock = instance_lock.acquire(data_dir, url)
+    lock = instance_lock.acquire(data_dir, url) or _wait_for_other_instance(
+        data_dir, url, open_browser, tray, startup
+    )
     if lock is None:
-        _wait_for_other_instance(data_dir, url, open_browser, tray, startup)
         return
     if _already_running(url):
         # LibrePhotos from another data folder on this port: show it instead
@@ -1176,9 +1177,7 @@ def run_server(
 
 def _wait_for_other_instance(
     data_dir: str, url: str, open_browser: bool, tray: bool, startup: Startup
-) -> None:
-    """Another process holds the data folder: wait for it to answer, then
-    open the browser on it. Changes nothing on disk (#2316)."""
+) -> instance_lock.InstanceLock | None:
     other = instance_lock.holder_url(data_dir) or url
     print(f"LibrePhotos is already starting from {data_dir} at {other}", flush=True)
     if not _already_running(other):
@@ -1187,6 +1186,9 @@ def _wait_for_other_instance(
         startup.notify(*NOTICE_ALREADY_STARTING)
         deadline = time.monotonic() + OTHER_INSTANCE_TIMEOUT_SECONDS
         while not _already_running(other):
+            freed = instance_lock.acquire(data_dir, url)
+            if freed is not None:
+                return freed
             if time.monotonic() >= deadline:
                 raise StartupError(
                     "LibrePhotos is already starting from this data folder, "
@@ -1194,9 +1196,10 @@ def _wait_for_other_instance(
                     f"{OTHER_INSTANCE_TIMEOUT_SECONDS / 60:.0f} minutes."
                 )
             if startup.wait(_OTHER_INSTANCE_POLL_SECONDS):
-                return
+                return None
     if open_browser:
         webbrowser.open(other)
+    return None
 
 
 def _capture_console_output() -> None:

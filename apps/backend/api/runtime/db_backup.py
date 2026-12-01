@@ -43,6 +43,7 @@ FREE_SPACE_FACTOR = 2
 # SQLite's own companions of a database file.
 SQLITE_COMPANIONS = ("-wal", "-shm", "-journal")
 _UNSAFE_NAME_CHARS = re.compile(r"[^A-Za-z0-9._-]+")
+BEFORE_MIGRATING = "before migrating"
 
 
 class BackupError(Exception):
@@ -183,18 +184,50 @@ def write_sidecar(backup: Path, source: Path, info: BackupInfo, now: datetime) -
     )
 
 
-def prune_backups(directory: Path, keep: int) -> list[Path]:
-    """Delete all but the newest ``keep`` backups (at least one stays) and their JSON files."""
-    backups = sorted(
+def newest_first(directory: Path) -> list[Path]:
+    return sorted(
         directory.glob(f"{BACKUP_PREFIX}*{BACKUP_SUFFIX}"),
         key=lambda path: (path.stat().st_mtime, path.name),
         reverse=True,
     )
+
+
+def prune_backups(directory: Path, keep: int) -> list[Path]:
+    backups = newest_first(directory)
     removed = backups[max(1, keep) :]
     for old in removed:
         remove_database_file(old)
         old.with_suffix(SIDECAR_SUFFIX).unlink(missing_ok=True)
     return removed
+
+
+def _read_sidecar(backup: Path) -> dict[str, object] | None:
+    try:
+        record = json.loads(
+            backup.with_suffix(SIDECAR_SUFFIX).read_text(encoding="utf-8")
+        )
+    except OSError, ValueError:
+        return None
+    return record if isinstance(record, dict) else None
+
+
+def restore_point(directory: Path, info: BackupInfo) -> Path | None:
+    if info.reason != BEFORE_MIGRATING or not info.pending_migrations:
+        return None
+    for backup in newest_first(directory):
+        record = _read_sidecar(backup)
+        if record is None:
+            continue
+        pending = record.get("pending_migrations")
+        if (
+            record.get("reason") == BEFORE_MIGRATING
+            and record.get("version") == info.version
+            and record.get("git_hash") == info.git_hash
+            and isinstance(pending, list)
+            and set(info.pending_migrations) < set(pending)
+        ):
+            return backup
+    return None
 
 
 def backup_sqlite(
@@ -259,11 +292,16 @@ def backup_database(
     info = BackupInfo(
         version=settings.IMAGE_TAG or "dev",
         git_hash=settings.GIT_HASH,
-        reason="before migrating" if pending else "on request",
+        reason=BEFORE_MIGRATING if pending else "on request",
         applied_migrations=applied,
         pending_migrations=pending,
     )
-    target = backup_sqlite(source, backup_dir(source), info, keep)
-    # The standalone build reads the count for its tray status (#2316).
     applying = f" before applying {len(pending)} pending migrations" if pending else ""
-    return f"Backed up the database to {target}{applying}"
+    kept = restore_point(backup_dir(source), info) if only_if_pending else None
+    target = kept or backup_sqlite(source, backup_dir(source), info, keep)
+    done = (
+        "Resuming the update with the backup made before it,"
+        if kept
+        else "Backed up the database to"
+    )
+    return f"{done} {target}{applying}"

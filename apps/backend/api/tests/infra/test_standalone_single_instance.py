@@ -13,13 +13,14 @@ import sys
 import tempfile
 import types
 from types import SimpleNamespace
+from unittest import skipIf
 from unittest.mock import MagicMock, call, patch
 
 from django.test import SimpleTestCase
 
 from api.runtime import supervisor
 from api.tests.stubs import stub_modules
-from librephotos import instance_lock, standalone
+from librephotos import instance_lock, root_watch, standalone
 
 URL = "http://127.0.0.1:8000/"
 
@@ -65,6 +66,110 @@ class InstanceLockTest(SimpleTestCase):
         with open(instance_lock.lock_path(self.data), "w") as handle:
             handle.write("not json")
         self.assertIsNone(instance_lock.holder_url(self.data))
+
+
+class ChildrenHoldTheLockTest(SimpleTestCase):
+    def setUp(self):
+        self.data = temporary_data_dir(self)
+        patcher = patch.object(instance_lock, "_shared", [])
+        self.shared = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def let_children_go(self):
+        while self.shared:
+            os.close(self.shared.pop())
+
+    @skipIf(sys.platform == "win32", "Windows ends the children with their job")
+    def test_the_folder_stays_locked_until_the_last_child_is_gone(self):
+        root = instance_lock.acquire(self.data, URL)
+        self.assertIsNotNone(root)
+        self.addCleanup(self.let_children_go)
+        self.assertTrue(instance_lock.hold_shared(self.data))
+
+        root.release()
+
+        self.assertIsNone(instance_lock.acquire(self.data, URL))
+        self.let_children_go()
+        again = instance_lock.acquire(self.data, URL)
+        self.assertIsNotNone(again)
+        again.release()
+
+    @skipIf(sys.platform == "win32", "Windows ends the children with their job")
+    def test_a_child_cannot_share_a_folder_a_new_start_is_taking(self):
+        taking = instance_lock.open_members(self.data)
+        self.addCleanup(os.close, taking)
+        self.assertTrue(instance_lock.flock_now(taking, shared=False))
+
+        self.assertFalse(instance_lock.hold_shared(self.data))
+        self.assertEqual(self.shared, [])
+
+    @skipIf(sys.platform == "win32", "Windows ends the children with their job")
+    def test_the_root_keeps_its_lock_exclusive_while_children_share(self):
+        root = instance_lock.acquire(self.data, URL)
+        self.addCleanup(root.release)
+        self.addCleanup(self.let_children_go)
+
+        self.assertTrue(instance_lock.hold_shared(self.data))
+        self.assertIsNone(instance_lock.acquire(self.data, URL))
+        with open(instance_lock.lock_path(self.data), "a+b") as other:
+            self.assertFalse(instance_lock.try_lock(other))
+
+    def test_without_a_data_folder_a_child_runs_as_before(self):
+        self.assertTrue(instance_lock.hold_shared(""))
+        self.assertEqual(self.shared, [])
+
+    def test_a_child_of_a_gone_instance_exits_when_it_cannot_share(self):
+        with (
+            patch.dict(os.environ, {root_watch.ROOT_PID_ENV: "7"}),
+            patch.object(root_watch, "_watching", []),
+            patch.object(root_watch.sys, "platform", "linux"),
+            patch.object(instance_lock, "hold_shared", return_value=False) as held,
+            patch.object(root_watch.os, "_exit", side_effect=SystemExit) as exit_now,
+            self.assertRaises(SystemExit),
+        ):
+            root_watch.watch_root()
+        held.assert_called_once_with(self.data)
+        exit_now.assert_called_once_with(1)
+
+
+class LateChildTest(SimpleTestCase):
+    def watch(self, *, alive):
+        steps = []
+
+        def hold(data_dir):
+            steps.append("hold")
+            return True
+
+        def root_alive(pid):
+            steps.append("check")
+            return alive
+
+        with (
+            patch.dict(os.environ, {root_watch.ROOT_PID_ENV: "7", "BASE_DATA": "d"}),
+            patch.object(root_watch, "_watching", []),
+            patch.object(root_watch.sys, "platform", "linux"),
+            patch.object(instance_lock, "hold_shared", side_effect=hold),
+            patch.object(root_watch, "root_alive", side_effect=root_alive),
+            patch.object(root_watch, "exit_with_root"),
+            patch.object(root_watch.os, "_exit", side_effect=SystemExit) as exit_now,
+        ):
+            try:
+                root_watch.watch_root()
+            except SystemExit:
+                steps.append("exit")
+        return steps, exit_now
+
+    def test_a_child_of_a_root_already_gone_exits_before_it_starts(self):
+        steps, exit_now = self.watch(alive=False)
+
+        self.assertEqual(steps, ["hold", "check", "exit"])
+        exit_now.assert_called_once_with(1)
+
+    def test_a_child_of_a_live_root_carries_on(self):
+        steps, exit_now = self.watch(alive=True)
+
+        self.assertEqual(steps, ["hold", "check"])
+        exit_now.assert_not_called()
 
 
 class SecondStartTest(SimpleTestCase):
@@ -115,6 +220,36 @@ class SecondStartTest(SimpleTestCase):
             self.assertRaisesMessage(standalone.StartupError, "has not answered"),
         ):
             self.second_start(lambda url: False)
+
+    def test_it_starts_once_the_other_instance_lets_go_of_the_folder(self):
+        startup = standalone.Startup()
+        real_acquire = instance_lock.acquire
+        taken = []
+
+        def gone(url):
+            self.first.release()
+            return False
+
+        def acquire(data_dir, url):
+            lock = real_acquire(data_dir, url)
+            if lock is not None:
+                taken.append(lock)
+                self.addCleanup(lock.release)
+            return lock
+
+        with (
+            patch.object(standalone, "_already_running", side_effect=gone),
+            patch.object(instance_lock, "acquire", side_effect=acquire),
+            patch.object(standalone, "_OTHER_INSTANCE_POLL_SECONDS", 0),
+            patch.object(standalone, "OTHER_INSTANCE_TIMEOUT_SECONDS", 0),
+            patch.object(startup, "notify"),
+            patch.object(standalone, "_capture_console_output"),
+            patch.object(standalone, "sync_installed_version"),
+            patch.object(standalone, "check_port", side_effect=RuntimeError("started")),
+            self.assertRaisesMessage(RuntimeError, "started"),
+        ):
+            standalone.run_server("127.0.0.1", 8000, False, False, startup)
+        self.assertEqual(len(taken), 1)
 
     def test_quit_while_waiting_stops_waiting(self):
         startup = standalone.Startup()

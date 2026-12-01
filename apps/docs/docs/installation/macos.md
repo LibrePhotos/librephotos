@@ -171,6 +171,9 @@ What happens next to the app (in `/Applications`, or wherever you put it):
 - The download goes into `LibrePhotos Server.app-1.8.0.partial` and is unpacked into
   `LibrePhotos Server.app-1.8.0`, with a small `LibrePhotos Server.app-1.8.0.librephotos-update.json`
   next to it that says it was checked. Neither is an app to macOS, so neither shows up in Launchpad.
+  <Since version="1.8.0" /> The `.librephotos-update.json` file is written before the unpacked app gets its
+  name, so quitting LibrePhotos at that moment no longer leaves a `LibrePhotos Server.app-1.8.0` that every
+  later try refused as "in the way" until you deleted it by hand (up to 1.7.0).
 - On **Restart to update**, `LibrePhotos Server.app` is renamed to `LibrePhotos Server.app-old` and
   the new copy to `LibrePhotos Server.app`. The Dock, Launchpad and the login item keep starting
   the same path.

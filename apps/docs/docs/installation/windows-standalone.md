@@ -149,6 +149,12 @@ else happens. Once the first one shows its start-up page, a second start opens t
 page at once. Up to 1.3.0 a second start during the first one's database update started a second
 copy, which could show an error and stop the first copy's background services.
 
+<Since version="1.8.0" /> On macOS and Linux every background process of LibrePhotos holds the data folder too, not
+only the main one. When the main process was ended by force (Force Quit, a crash), a start right after it waits,
+with the same notification, until the old background processes have stopped (they notice within about half a
+minute) and then starts by itself. Up to 1.7.0 it started at once and updated the database while the old workers
+still wrote to it. On Windows the old background processes end together with the main one, as before.
+
 Started from a terminal instead, it prints its log there and Ctrl-C stops it; `--no-tray` leaves the
 icon out. Without a terminal that output goes to `console.log` in the logs folder. <Since version="1.4.0" /> The log of the
 start before is kept as `console.previous.log` next to it, so a failed start can
