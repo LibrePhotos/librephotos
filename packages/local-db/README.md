@@ -190,6 +190,14 @@ checked again), `markFailed`, `resetInFlightUploads`, `localBackupCounts`, and
 off), `recordServerHas` (a single "the server has it" answer) and
 `switchFolderAccount` (hashes rebuilt for another server account).
 
+The writes that settle a claim (`markDone`, `markSkipped`, `markAbsent`,
+`markFailed`, `setQueueState`, `setUploadProgress`) take an asset id or an
+`UploadClaim` (`checkClaim(item)`, `uploadClaim(job)`): with a claim they write
+only the row that was claimed, still in the state it was claimed in and with the
+same `enqueued_at`. `switchFolderAccount` deletes the queue and the next
+`enqueueBackups` inserts new rows, so an answer of the account that was signed in
+before never lands on the new account's row.
+
 ### Edits of a file's own metadata
 
 `local_asset` also holds what the desktop viewer edits and reads from a file and

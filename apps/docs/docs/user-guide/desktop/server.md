@@ -20,6 +20,8 @@ Open **LibrePhotos** in the sidebar, enter the **Server address** (`photos.examp
 
 The page shows how many files are on the server, how many are **Only on this computer**, and the uploads under way. **Pause uploads** stops uploading (checks go on), and a failed upload can be retried. Uploads continue where they stopped after a restart. Uploads run while the app is open.
 
+<Since version="1.8.0" /> **Pause uploads** also stops the file that is being uploaded at that moment, mid-file; **Resume uploads** continues it from the last part the server received. Signing in to another account stops the uploads of the previous one, and an answer the previous account's server sends late no longer marks a file as backed up for the new account.
+
 To upload one picture, also one outside the library, choose **Upload to LibrePhotos** in the viewer's **⋮** menu or in the info panel.
 
 Uploading must be allowed on the server (**Allow uploads** in the admin settings), and your user needs a scan directory.

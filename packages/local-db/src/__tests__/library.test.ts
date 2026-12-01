@@ -23,8 +23,11 @@ import {
 } from "../queries/library";
 import { ftsQuery, localSearchTerms, rebuildLocalSearch, searchLocalAssets } from "../queries/local-search";
 import {
+  checkClaim,
   claimExistenceChecks,
   claimNextUpload,
+  markFailed,
+  uploadClaim,
   enqueueBackups,
   localBackupCounts,
   cancelFolderBackups,
@@ -329,6 +332,41 @@ describe("backup queue for concurrent workers", () => {
     expect(await pendingHashes(t.db, 10)).toEqual([]);
     await upsertWalkedFiles(t.db, root, [file("locked.jpg", { size: 1001 })]);
     expect((await pendingHashes(t.db, 10)).map((r) => r.uri)).toEqual([path]);
+  });
+
+  it("drops an answer for a row that an account switch replaced", async () => {
+    await enqueueBackups(t.db, 1);
+    const checks = await claimExistenceChecks(t.db, 2);
+    const upload = await claimNextUpload(t.db);
+    expect(upload).not.toBeNull();
+    await switchFolderAccount(t.db, 42);
+    expect(await enqueueBackups(t.db, 2)).toBe(3);
+    const fresh = await claimExistenceChecks(t.db, 10);
+    expect(fresh).toHaveLength(3);
+    for (const c of checks) await markSkipped(t.db, checkClaim(c));
+    if (upload) {
+      await setUploadProgress(t.db, uploadClaim(upload), { uploadId: "old", offset: 9 });
+      await markDone(t.db, uploadClaim(upload), "old-photo");
+      await markFailed(t.db, uploadClaim(upload), "old error");
+    }
+    expect(await localBackupCounts(t.db, "folder")).toMatchObject({ checking: 3, onServer: 1, failed: 0 });
+    expect(await t.db.all(sql`SELECT upload_id FROM upload_queue WHERE upload_id IS NOT NULL`)).toEqual([]);
+    for (const c of fresh) await markAbsent(t.db, checkClaim(c));
+    expect(await localBackupCounts(t.db, "folder")).toMatchObject({ pending: 3, checking: 0 });
+  });
+
+  it("applies an answer to the row it was claimed from", async () => {
+    await enqueueBackups(t.db, 1);
+    const [check] = await claimExistenceChecks(t.db, 1);
+    expect(check).toBeDefined();
+    if (check) await markSkipped(t.db, checkClaim(check));
+    const upload = await claimNextUpload(t.db);
+    expect(upload).not.toBeNull();
+    if (upload) {
+      await setUploadProgress(t.db, uploadClaim(upload), { uploadId: "u", offset: 9 });
+      await markDone(t.db, uploadClaim(upload), "p");
+    }
+    expect(await localBackupCounts(t.db, "folder")).toMatchObject({ onServer: 3 });
   });
 
   it("rebuilds hashes and forgets the queue when the account changes", async () => {
