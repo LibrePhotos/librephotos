@@ -4,6 +4,7 @@ import uuid
 from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
+from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
@@ -94,18 +95,31 @@ def store_clip_embeddings(objs: list[Photo], with_tags: bool = False) -> list[Ph
             )
             unreadable.append(obj)
             continue
-        if not _store_embedding(obj, img_emb.tolist(), magnitude):
+        if not _store_results(obj, img_emb.tolist(), magnitude, photo_tags):
             logger.info(
                 "Embedding of %s dropped: its picture was replaced meanwhile",
                 obj.image_hash,
             )
-            continue
-        if photo_tags is not None:
-            try:
-                _store_tags_if_missing(obj, photo_tags)
-            except Exception:
-                logger.exception("Could not store the tags of %s", obj.image_hash)
     return unreadable
+
+
+def _store_results(
+    photo: Photo,
+    embedding: list[float],
+    magnitude: float | None,
+    tags: Iterable[str] | None,
+) -> bool:
+    with transaction.atomic():
+        if not _store_embedding(photo, embedding, magnitude):
+            return False
+        if tags is None:
+            return True
+        try:
+            with transaction.atomic():
+                _store_tags_if_missing(photo, tags)
+        except Exception:
+            logger.exception("Could not store the tags of %s", photo.image_hash)
+    return True
 
 
 def _store_embedding(

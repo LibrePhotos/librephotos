@@ -10,31 +10,41 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 with the fix for findings 1, 3, 5 and 6.
+Last confirmed against the code at aacc2621d with the fix for findings 1, 3, 5 and 6.
 
 ## RotateRegen
 
-Promise: two rotations of one photo at once keep both turns, and once both are done the big thumbnail and the square show the photo's `local_orientation`. The web lightbox sends one POST per click without waiting, and each request runs in its own thread or web process.
+Promise: two rotations of one photo at once keep both turns, folding the rotation into the file's own EXIF Orientation (media-file write-back) never changes what is shown, and once everything is done the thumbnails show the photo as it is shown. The web lightbox sends one POST per click without waiting, each request in its own thread or web process; a Write Metadata job or a queued retry folds a photo outside any rotation (process 3). Quarter turns 0..3 stand for the orientations; the photo is shown at file orientation + `local_orientation`.
 
 | Action | Backend |
 |---|---|
-| `Load` | `apps/backend/api/metadata/photo_writer.py` `_turn_and_render`: the Photo row under `select_for_update()` in `transaction.atomic()` (before 1.8.0: `_get_rotatable_photo` in `api/views/photos.py`, no lock) |
-| `Save` | `compose_orientation` on the loaded `local_orientation`, `photo.save(update_fields=["local_orientation", "last_modified"])` |
-| `Delete` | `api/thumbnails/render.py` `regenerate_thumbnails` -> `delete_thumbnail_files` |
-| `Plan` | `generate_thumbnail` -> `_create_missing_static_thumbnails`: the files not on disk now |
-| `WriteBig`, `WriteSq` | `create_static_thumbnails`: the big WebP, then the square from it (from the big file when another request wrote it) |
+| `Load` | `api/views/photos.py` `_get_rotatable_photo` |
+| `Turn` | `apps/backend/api/metadata/photo_writer.py` `_turn`: one short `transaction.atomic()` that locks the PhotoEdit row (and gives way to `rotate_edit` when the edit is shown), bumps `Thumbnail.revision` (`render.bump_revision`), locks the Photo row, composes the turn on the `local_orientation` read under the lock and swaps the shown size |
+| `FoldWrite` | `write_rotation` -> `_fold_rotation_into_file`, under the per-photo file claim: reads `local_orientation` again and writes the file |
+| `FoldReset` | `_adopt_written_orientation`: one short transaction (Thumbnail, then Photo row) that sets `local_orientation` to what is left on top of the fold (`render.local_orientation_after`) and bumps the revision; the fold then renders while it still holds the claim |
+| `SkipFold` | the claim is busy: the fold is queued (process 3) |
+| `Render` | `api/thumbnails/render.py` `stage_static_thumbnails`: renders to `<hash>.<token>.staged.webp` outside any transaction |
+| `Publish` | `publish_static_thumbnails`: the Thumbnail row locked; only while the revision is the one rendered for, `os.replace` the staged files into place and bump it; otherwise drop them |
 
-Constants: `Turn1`, `Turn2` (quarter turns of each request), `Locked` (the code since 1.8.0: load to last write under one Photo row lock), `LockSaveOnly` (a lock around load and save only).
+A render whose publish is dropped needs no retry: whatever moved the revision (a turn or a fold) renders after itself. `rotate_photo` renders after the write-back, in a `finally`, unless its fold changed `local_orientation` and so already rendered.
 
-| Config | Turn1 | Turn2 | Locked | LockSaveOnly | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|---|
-| RotateRegen | 1 | 1 | TRUE | FALSE | current code | ok | #1 (fixed) |
-| RotateRegenUnlockedMismatch | 1 | 1 | FALSE | FALSE | mutation (the code before 1.8.0) | ThumbnailsMatch | |
-| RotateRegenUnlockedMismatchOpposite | 1 | 3 | FALSE | FALSE | mutation (the code before 1.8.0) | ThumbnailsMatch | |
-| RotateRegenUnlockedLostTurn | 1 | 1 | FALSE | FALSE | mutation (the code before 1.8.0) | NoLostTurn | |
-| RotateRegenLockSaveOnly | 1 | 1 | FALSE | TRUE | mutation | ThumbnailsMatch | |
+Constants: `Turn1`, `Turn2`; `Fold` (the requests fold, media-file write-back), `LibraryFold` (a fold outside a rotation); `LockedCompose`, `FoldRereads`, `FoldRenders`, `Fenced` (the code since 1.8.0, all TRUE); `FenceOnOrient` (fence on `local_orientation` instead of the revision).
 
-- #1 (fixed): two quick rotate clicks lost a turn, or left the grid square one turn behind the big thumbnail. The rotation now holds the Photo row from the load through the regeneration; on SQLite the IMMEDIATE transaction serializes the two requests.
+| Config | Turn1 | Turn2 | Fold | LibraryFold | LockedCompose | FoldRereads | FoldRenders | Fenced | FenceOnOrient | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| RotateRegen | 1 | 1 | FALSE | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | current code | ok | #1 (fixed) |
+| RotateRegenOpposite | 1 | 3 | FALSE | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | current code | ok | |
+| RotateRegenFold | 1 | 1 | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | current code | ok | |
+| RotateRegenFoldOpposite | 1 | 3 | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | current code | ok | |
+| RotateRegenLibraryFold | 1 | 1 | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | current code | ok | |
+| RotateRegenBefore | 1 | 1 | TRUE | FALSE | FALSE | FALSE | TRUE | FALSE | FALSE | mutation (the code before 1.8.0) | ShownTurn | |
+| RotateRegenUnlocked | 1 | 1 | FALSE | FALSE | FALSE | TRUE | TRUE | TRUE | FALSE | mutation | NoLostTurn | |
+| RotateRegenUnfenced | 1 | 1 | FALSE | FALSE | TRUE | TRUE | TRUE | FALSE | FALSE | mutation | ThumbnailsMatch | |
+| RotateRegenFenceOnOrient | 1 | 1 | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | mutation | ThumbnailsMatch | |
+| RotateRegenOldFold | 1 | 1 | TRUE | FALSE | TRUE | FALSE | TRUE | TRUE | FALSE | mutation | ShownTurn | |
+| RotateRegenFoldNoRender | 1 | 1 | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | FALSE | mutation | ThumbnailsMatch | |
+
+- #1 (fixed): two quick rotate clicks lost a turn or left the grid square a turn behind the big thumbnail, and with media-file write-back two folds counted one turn twice. The turn is now composed under the row locks, the thumbnails are rendered outside any transaction and published under a revision fence, and a fold re-reads the orientation under the file claim and keeps what was composed on top of it. Kills and render failures are not modelled: a render that fails leaves the previous thumbnails in place and the staged files removed.
 
 ## StaleEnrichment
 
@@ -50,7 +60,7 @@ Promise: once the scan has caught up and no task runs, the stored OCR text is th
 | `Requeue` | the follow-up OCR run picks photos without text for the active engine (`needs_ocr`) |
 | `UserSet` | the category endpoint: `is_document`, `category_source="user"` |
 
-The search embedding (`api/search/embedding_jobs.py` `_store_embedding`, a conditional UPDATE on the loaded image_hash) and Classify Media (`_write_category_flags`, UPDATEs that skip `category_source="user"`) have the same shape.
+The search embedding (`api/search/embedding_jobs.py` `_store_results`: a conditional UPDATE on the loaded image_hash, and the Things of the run in the same transaction) and Classify Media (`_write_category_flags`, UPDATEs that skip `category_source="user"`) have the same shape.
 
 Constants: `Tasks`, `MaxReplace`, `Guard` (the code since 1.8.0), `GuardCategoryOnly` (only the category half of it).
 

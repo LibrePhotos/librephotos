@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
+import uuid
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from django.conf import settings
@@ -173,6 +176,17 @@ def exif_orientation_showing(exif_orientation: int, local_orientation: int) -> i
     raise ValueError(
         f"no EXIF orientation shows {exif_orientation} under {local_orientation}"
     )
+
+
+def local_orientation_after(folded: int, current: int) -> int:
+    probe = pyvips.Image.new_from_array(np.arange(6, dtype=np.uint8).reshape(2, 3))
+    start = apply_local_orientation(probe, folded)
+    target = apply_local_orientation(probe, current).numpy()
+    for candidate in range(1, 9):
+        shown = apply_local_orientation(start, candidate).numpy()
+        if shown.shape == target.shape and (shown == target).all():
+            return candidate
+    raise ValueError(f"no local orientation turns {folded} into {current}")
 
 
 def _media_path(output_path: str, hash: str, file_type: str) -> str:
@@ -379,16 +393,31 @@ def create_static_thumbnails(
     renders it; the smaller ones are resized from it (in memory, or from the
     file when only they are missing), which is what RAW files always did.
     """
-    big_path = _media_path("thumbnails_big", hash, ".webp")
+    _write_static_thumbnails(
+        input_path,
+        {path: _media_path(path, hash, ".webp") for path in output_paths},
+        _media_path("thumbnails_big", hash, ".webp"),
+        local_orientation,
+    )
+
+
+def _write_static_thumbnails(
+    input_path: str,
+    targets: dict[str, str],
+    big_source: str,
+    local_orientation: int,
+) -> None:
     big: pyvips.Image | None = None
-    if "thumbnails_big" in output_paths:
-        big = _render_big_thumbnail(input_path, big_path, local_orientation)
-    smaller = [path for path in output_paths if path != "thumbnails_big"]
+    if "thumbnails_big" in targets:
+        big = _render_big_thumbnail(
+            input_path, targets["thumbnails_big"], local_orientation
+        )
+        big_source = targets["thumbnails_big"]
+    smaller = [path for path in targets if path != "thumbnails_big"]
     if not smaller:
         return
-    # The big thumbnail carries the EXIF and local orientation already.
     if big is None:
-        big = _load_big_thumbnail(big_path)
+        big = _load_big_thumbnail(big_source)
     big = big.copy_memory()
     for output_path in smaller:
         small = big.thumbnail_image(
@@ -396,7 +425,7 @@ def create_static_thumbnails(
             height=SQUARE_THUMBNAIL_HEIGHTS[output_path],
             size=pyvips.enums.Size.DOWN,
         )
-        small.write_to_file(_media_path(output_path, hash, ".webp"), **_square_webp())
+        small.write_to_file(targets[output_path], **_square_webp())
 
 
 # A five-second clip of a 4K HEVC video takes a slow ARM box well under a
@@ -887,9 +916,99 @@ def regenerate_thumbnails(
 
 
 def _count_rebuild(thumbnail: Thumbnail) -> None:
-    rows = Thumbnail.objects.filter(pk=thumbnail.pk)
+    thumbnail.revision = bump_revision(thumbnail.pk)
+
+
+def bump_revision(thumbnail_id: uuid.UUID) -> int:
+    rows = Thumbnail.objects.filter(pk=thumbnail_id)
     rows.update(revision=F("revision") + 1)
-    thumbnail.revision = rows.values_list("revision", flat=True).get()
+    return rows.values_list("revision", flat=True).get()
+
+
+STAGED_SUFFIX = ".staged.webp"
+
+
+@dataclass(frozen=True)
+class StagedThumbnails:
+    revision: int
+    local_orientation: int
+    files: tuple[tuple[str, str], ...]
+
+
+def rotate_thumbnails(
+    thumbnail: Thumbnail, local_orientation: int, revision: int
+) -> bool:
+    staged = stage_static_thumbnails(thumbnail, local_orientation, revision)
+    return publish_static_thumbnails(thumbnail, staged)
+
+
+def stage_static_thumbnails(
+    thumbnail: Thumbnail, local_orientation: int, revision: int
+) -> StagedThumbnails:
+    photo_hash = thumbnail.photo.image_hash
+    token = uuid.uuid4().hex
+    targets = {
+        output_path: f"{_media_path(output_path, photo_hash, '')}.{token}{STAGED_SUFFIX}"
+        for output_path in STATIC_THUMBNAIL_DIRS
+    }
+    staged = StagedThumbnails(
+        revision,
+        local_orientation,
+        tuple(
+            (path, _media_path(output_path, photo_hash, ".webp"))
+            for output_path, path in targets.items()
+        ),
+    )
+    thumbnail.photo.local_orientation = local_orientation
+    try:
+        input_path, orientation = thumbnail_source(
+            thumbnail.photo, thumbnail.main_file_path()
+        )
+        _write_static_thumbnails(
+            input_path, targets, targets["thumbnails_big"], orientation
+        )
+    except Exception:
+        discard_staged(staged)
+        raise
+    return staged
+
+
+def discard_staged(staged: StagedThumbnails) -> None:
+    for path, _ in staged.files:
+        with contextlib.suppress(OSError):
+            os.remove(path)
+
+
+def publish_static_thumbnails(thumbnail: Thumbnail, staged: StagedThumbnails) -> bool:
+    photo = thumbnail.photo
+    photo_hash = photo.image_hash
+    with transaction.atomic():
+        revision = (
+            Thumbnail.objects.select_for_update()
+            .filter(pk=thumbnail.pk)
+            .values_list("revision", flat=True)
+            .first()
+        )
+        if revision != staged.revision:
+            discard_staged(staged)
+            return False
+        size_before = big_thumbnail_size(photo_hash)
+        finals = set()
+        for path, final in staged.files:
+            os.replace(path, final)
+            finals.add(final)
+        for path in thumbnail_file_paths(photo_hash):
+            if path not in finals:
+                with contextlib.suppress(OSError):
+                    os.remove(path)
+        thumbnail.refresh_from_db()
+        photo.local_orientation = staged.local_orientation
+        _count_rebuild(thumbnail)
+        refresh_thumbhash(thumbnail)
+        calculate_aspect_ratio(thumbnail)
+        refresh_perceptual_hash(thumbnail)
+        place_after_regeneration(photo, size_before, big_thumbnail_size(photo_hash))
+    return True
 
 
 def refresh_dominant_color(thumbnail: Thumbnail) -> None:

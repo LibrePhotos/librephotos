@@ -111,5 +111,5 @@ class RotationGridVersionTest(EditedPhotoTestCase):
 
         self.assertEqual(response.status_code, 200, response.content[:300])
         (tile,) = response.json()["photos"]
-        self.assertEqual(tile["thumbnail_version"], 1)
+        self.assertEqual(tile["thumbnail_version"], 2)
         self.assertEqual(grid_key(tile), grid_key(self.summary(photo)))

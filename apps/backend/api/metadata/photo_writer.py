@@ -14,7 +14,7 @@ import os
 import uuid
 from collections.abc import Callable, Collection, Sequence
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from django.db import transaction
 from django.utils import timezone
@@ -75,6 +75,7 @@ from api.models.photo_metadata import (
     merged_keywords_of,
 )
 from api.models.tag import Tag
+from api.models.thumbnail import Thumbnail
 from api.models.user import User
 from api.photos import indexed_mtimes
 from api.photos.paths import is_nextcloud_copy
@@ -883,14 +884,42 @@ def rotate_photo(
     if rotate_edit(photo, angle, flip_horizontal):
         return None
 
-    _turn_and_render(photo, angle, flip_horizontal)
-    return write_orientation_to_disk(photo)
+    turned = _turn(photo, angle, flip_horizontal)
+    if turned is None:
+        from api.editing.renditions import EditMovedOnError
+
+        if rotate_edit(photo, angle, flip_horizontal):
+            return None
+        raise EditMovedOnError(photo.image_hash)
+    try:
+        return write_orientation_to_disk(photo)
+    finally:
+        _render_turn(photo, turned)
 
 
-def _turn_and_render(photo: Photo, angle: int, flip_horizontal: bool) -> None:
+class _Turned(NamedTuple):
+    local_orientation: int
+    revision: int | None
+
+
+def _render_turn(photo: Photo, turned: _Turned) -> None:
+    if turned.revision is None or photo.local_orientation != turned.local_orientation:
+        return
     from api.thumbnails import render
 
+    render.rotate_thumbnails(photo.thumbnail, turned.local_orientation, turned.revision)
+
+
+def _turn(photo: Photo, angle: int, flip_horizontal: bool) -> _Turned | None:
+    from api.models.photo_edit import PhotoEdit
+    from api.thumbnails import render
+
+    thumbnail = getattr(photo, "thumbnail", None)
     with transaction.atomic():
+        edit = PhotoEdit.objects.select_for_update().filter(pk=photo.pk).first()
+        if edit is not None and edit.shown:
+            return None
+        revision = None if thumbnail is None else render.bump_revision(thumbnail.pk)
         locked = (
             type(photo)
             .objects.select_for_update()
@@ -905,7 +934,7 @@ def _turn_and_render(photo: Photo, angle: int, flip_horizontal: bool) -> None:
         photo.save(update_fields=["local_orientation", "last_modified"])
         if angle % 180 == 90:
             _swap_shown_size(photo)
-        render.regenerate_thumbnails(photo.thumbnail)
+    return _Turned(photo.local_orientation, revision)
 
 
 def _swap_shown_size(photo: Photo) -> None:
@@ -954,6 +983,7 @@ def write_rotation(photo: Photo, use_sidecar: bool) -> None:
     """
     if not keeps_edits(photo):
         return
+    photo.refresh_from_db(fields=["local_orientation"])
     if use_sidecar:
         _write_sidecar_orientation(photo)
     else:
@@ -1044,9 +1074,8 @@ def _fold_rotation_into_file(photo: Photo) -> None:
         )
         return
 
-    combined = exif_orientation_showing(
-        _orientation_on_disk(path), photo.local_orientation
-    )
+    folded = photo.local_orientation or 1
+    combined = exif_orientation_showing(_orientation_on_disk(path), folded)
     indexed = _indexed_files(photo)
     write_metadata(path, {Tags.ORIENTATION: combined}, use_sidecar=False)
 
@@ -1062,24 +1091,44 @@ def _fold_rotation_into_file(photo: Photo) -> None:
         return
 
     indexed_mtimes.record_own_write(indexed)
-    _adopt_written_orientation(photo, combined)
+    _adopt_written_orientation(photo, folded, combined)
 
 
-def _adopt_written_orientation(photo: Photo, combined: int) -> None:
+def _adopt_written_orientation(photo: Photo, folded: int, combined: int) -> None:
     """Fold a confirmed media-file orientation write back into the DB.
 
     The file's own EXIF now carries the whole rotation: ``local_orientation``
     goes back to 1 so the renderer does not apply it twice, and
     ``PhotoMetadata.orientation`` records what the file says.
     """
-    if photo.local_orientation != 1:
-        photo.local_orientation = 1
-        photo.save(update_fields=["local_orientation"])
+    from api.thumbnails import render
 
+    thumbnail = getattr(photo, "thumbnail", None)
+    revision = None
+    with transaction.atomic():
+        if thumbnail is not None:
+            Thumbnail.objects.select_for_update().filter(pk=thumbnail.pk).first()
+        current = (
+            type(photo)
+            .objects.select_for_update()
+            .values_list("local_orientation", flat=True)
+            .get(pk=photo.pk)
+        )
+        remaining = render.local_orientation_after(folded, current or 1)
+        moved = remaining != current
+        if moved:
+            type(photo).objects.filter(pk=photo.pk).update(local_orientation=remaining)
+            if thumbnail is not None:
+                revision = render.bump_revision(thumbnail.pk)
+        PhotoMetadata.objects.filter(photo=photo).exclude(orientation=combined).update(
+            orientation=combined
+        )
+    photo.local_orientation = remaining
     metadata = getattr(photo, "metadata", None)
-    if metadata is not None and metadata.orientation != combined:
+    if metadata is not None:
         metadata.orientation = combined
-        metadata.save(update_fields=["orientation"])
+    if thumbnail is not None and revision is not None:
+        render.rotate_thumbnails(thumbnail, remaining, revision)
 
 
 def _write_face_regions(photo: Photo, use_sidecar: bool) -> None:

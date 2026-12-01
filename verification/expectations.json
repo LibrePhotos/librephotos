@@ -7,39 +7,77 @@
     },
     {
       "spec": "derived/RotateRegen.tla",
-      "config": "derived/RotateRegenUnlockedMismatch.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "ThumbnailsMatch"
-      },
-      "mutation": "No lock on the rotate path (the code before 1.8.0): a second click arriving while the first renders leaves the big thumbnail and the square showing different turns"
+      "config": "derived/RotateRegenOpposite.cfg",
+      "expect": "ok"
     },
     {
       "spec": "derived/RotateRegen.tla",
-      "config": "derived/RotateRegenUnlockedMismatchOpposite.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "ThumbnailsMatch"
-      },
-      "mutation": "No lock on the rotate path (the code before 1.8.0), a left and a right click: the thumbnails disagree"
+      "config": "derived/RotateRegenFold.cfg",
+      "expect": "ok"
     },
     {
       "spec": "derived/RotateRegen.tla",
-      "config": "derived/RotateRegenUnlockedLostTurn.cfg",
+      "config": "derived/RotateRegenFoldOpposite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenLibraryFold.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShownTurn"
+      },
+      "mutation": "the code before 1.8.0: compose on the loaded orientation, publish unfenced, fold the in-memory orientation and reset it to 1; two clicks with media-file write-back fold one turn twice"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenUnlocked.cfg",
       "expect": {
         "status": "invariant",
         "name": "NoLostTurn"
       },
-      "mutation": "No lock on the rotate path (the code before 1.8.0): two clicks that load the photo before either saves lose a turn"
+      "mutation": "Compose on the orientation the request loaded, not the one under the row lock: two clicks lose a turn"
     },
     {
       "spec": "derived/RotateRegen.tla",
-      "config": "derived/RotateRegenLockSaveOnly.cfg",
+      "config": "derived/RotateRegenUnfenced.cfg",
       "expect": {
         "status": "invariant",
         "name": "ThumbnailsMatch"
       },
-      "mutation": "A lock that covers the load and the save but not the regeneration: no turn is lost, the thumbnails still disagree"
+      "mutation": "Publish the staged thumbnails without checking the revision: a click whose render was overtaken publishes the older turn last"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenFenceOnOrient.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ThumbnailsMatch"
+      },
+      "mutation": "Fence the publish on local_orientation instead of the revision: after a fold and a new turn the orientation is the same value again, and a render from before the fold is published"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenOldFold.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShownTurn"
+      },
+      "mutation": "Fold the request's in-memory orientation and reset local_orientation to 1 unconditionally: a turn composed by the other click is folded twice or lost"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenFoldNoRender.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ThumbnailsMatch"
+      },
+      "mutation": "A fold outside a rotation does not render after its reset: a render that read the file mid-fold is published and nothing replaces it"
     },
     {
       "spec": "derived/StaleEnrichment.tla",
