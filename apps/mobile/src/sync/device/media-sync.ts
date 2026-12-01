@@ -30,11 +30,22 @@
  * `ascending` and stores a watermark, so a truncated run simply resumes where
  * it stopped on the next sync.
  */
-import type { AppDatabase, SyncLogEntry } from "@librephotos/local-db";
+import { z } from "zod";
+import {
+  albumAssetModified,
+  albumMembersCreatedBetween,
+  finishMediaScanPass,
+  getMediaScanPass,
+  getMetaNumber,
+  META_MEDIA_DIFF_DONE_AT,
+  META_MEDIA_DIFF_REQUESTED_AT,
+  setMediaScanPass,
+  type AppDatabase,
+  type SyncLogEntry,
+} from "@librephotos/local-db";
+import { parseJson } from "@/lib/guards";
 import type { MediaAlbum, MediaAsset, MediaProvider } from "./types";
 import {
-  albumAssetIndex,
-  albumAssetModified,
   existingAssetIds,
   getAlbumWatermark,
   getLocalAlbum,
@@ -156,32 +167,55 @@ type RunContext = {
   albumIndex: number;
   albums: number;
   total: number;
+  pass: ScanPass;
 };
 
-type StreamEnd = { done: boolean; after: string | undefined };
+export const MEDIA_DIFF_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
-type DiffRound = { after: string | undefined; present: Set<string> };
+const PASS_ALBUMS_TTL_MS = 10 * 60 * 1000;
 
-type DiffPass = { rounds: Map<string, DiffRound>; diffed: Set<string> };
+const DiffRoundSchema = z.object({ last: z.number().nullable(), ties: z.array(z.string()) });
 
-const diffPasses = new WeakMap<AppDatabase, DiffPass>();
+const ScanPassSchema = z.object({
+  startedAt: z.number(),
+  diff: z.boolean(),
+  diffed: z.array(z.string()),
+  rounds: z.record(z.string(), DiffRoundSchema),
+});
 
-function diffPassFor(db: AppDatabase): DiffPass {
-  let pass = diffPasses.get(db);
-  if (!pass) {
-    pass = { rounds: new Map(), diffed: new Set() };
-    diffPasses.set(db, pass);
+type ScanPass = z.infer<typeof ScanPassSchema>;
+
+type PassAlbums = { startedAt: number; fetchedAt: number; access: "all" | "limited"; albums: MediaAlbum[] };
+
+const passAlbums = new WeakMap<AppDatabase, PassAlbums>();
+
+async function mediaDiffDue(db: AppDatabase, now: number): Promise<boolean> {
+  const done = await getMetaNumber(db, META_MEDIA_DIFF_DONE_AT);
+  if (done == null) return true;
+  const requested = await getMetaNumber(db, META_MEDIA_DIFF_REQUESTED_AT);
+  return (requested != null && requested > done) || now - done >= MEDIA_DIFF_INTERVAL_MS;
+}
+
+function parseScanPass(raw: string): ScanPass | null {
+  try {
+    const parsed = ScanPassSchema.safeParse(parseJson(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
   }
+}
+
+async function loadScanPass(db: AppDatabase, now: number): Promise<ScanPass> {
+  const raw = await getMediaScanPass(db);
+  const stored = raw == null ? null : parseScanPass(raw);
+  if (stored) return stored;
+  const pass: ScanPass = { startedAt: now, diff: await mediaDiffDue(db, now), diffed: [], rounds: {} };
+  await setMediaScanPass(db, JSON.stringify(pass), now);
   return pass;
 }
 
-function diffRoundFor(pass: DiffPass, albumId: string): DiffRound {
-  let round = pass.rounds.get(albumId);
-  if (!round) {
-    round = { after: undefined, present: new Set() };
-    pass.rounds.set(albumId, round);
-  }
-  return round;
+async function saveScanPass(ctx: RunContext): Promise<void> {
+  await setMediaScanPass(ctx.db, JSON.stringify(ctx.pass), ctx.now);
 }
 
 function throwIfAborted(signal?: AbortSignal): void {
@@ -196,16 +230,15 @@ function throwIfAborted(signal?: AbortSignal): void {
 async function streamAssets(
   ctx: RunContext,
   base: { albumId?: string; createdAfter?: number; ascending?: boolean },
-  onPage: (assets: MediaAsset[]) => Promise<void>,
-  from?: string
-): Promise<StreamEnd> {
-  let after = from;
+  onPage: (assets: MediaAsset[]) => Promise<void>
+): Promise<boolean> {
+  let after: string | undefined;
   for (;;) {
     throwIfAborted(ctx.signal);
     const remaining = ctx.budget - ctx.scanned;
     if (remaining <= 0) {
       ctx.truncated = true;
-      return { done: false, after };
+      return false;
     }
     const page = await ctx.provider.getAssets({
       ...base,
@@ -224,11 +257,11 @@ async function streamAssets(
       });
     }
     await ctx.yield();
-    if (!page.hasNextPage || page.assets.length === 0) return { done: true, after: undefined };
+    if (!page.hasNextPage || page.assets.length === 0) return true;
     after = page.endCursor;
     if (ctx.scanned >= ctx.budget) {
       ctx.truncated = true;
-      return { done: false, after };
+      return false;
     }
   }
 }
@@ -292,29 +325,38 @@ async function syncAlbum(ctx: RunContext, album: MediaAlbum): Promise<void> {
   if (sawAny) (await setAlbumWatermark(ctx.db, album.id, maxCreated, ctx.now));
   else if (isFirstSync) (await setAlbumWatermark(ctx.db, album.id, 0, ctx.now));
 
-  if (ctx.truncated || isFirstSync || diffPassFor(ctx.db).diffed.has(album.id)) return;
+  if (ctx.truncated || !ctx.pass.diff || ctx.pass.diffed.includes(album.id)) return;
+  if (isFirstSync) {
+    ctx.pass.diffed.push(album.id);
+    await saveScanPass(ctx);
+    return;
+  }
   await fullDiff(ctx, album, albumId);
 }
 
+async function unlinkGone(ctx: RunContext, albumId: string, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await unlinkAlbumAssets(ctx.db, albumId, ids);
+  for (const id of ids) ctx.removedIds.add(id);
+}
+
 async function fullDiff(ctx: RunContext, album: MediaAlbum, albumId: string | undefined): Promise<void> {
-  const pass = diffPassFor(ctx.db);
-  const round = diffRoundFor(pass, album.id);
+  const round = ctx.pass.rounds[album.id] ?? { last: null, ties: [] };
+  let last = round.last;
+  let ties = new Set(round.ties);
   let addedLinks = 0;
   let changed = 0;
+  let removed = 0;
 
-  const end = await streamAssets(
+  const done = await streamAssets(
     ctx,
-    { albumId, ascending: true },
+    { albumId, ascending: true, createdAfter: last == null ? undefined : last - 1 },
     async (assets) => {
-      const stored = await albumAssetModified(
-        ctx.db,
-        album.id,
-        assets.map((a) => a.id)
-      );
+      const ids = assets.map((a) => a.id);
+      const stored = await albumAssetModified(ctx.db, album.id, ids);
       const toWrite: MediaAsset[] = [];
       const toLink: string[] = [];
       for (const a of assets) {
-        round.present.add(a.id);
         const prevModified = stored.get(a.id);
         if (prevModified === undefined) {
           toWrite.push(a);
@@ -327,26 +369,35 @@ async function fullDiff(ctx: RunContext, album: MediaAlbum, albumId: string | un
         }
       }
       await writeAssets(ctx, album.id, toWrite, toLink);
-    },
-    round.after
+
+      const onPage = new Set(ids);
+      const high = Math.max(...assets.map((a) => a.creationTime));
+      const gone = (await albumMembersCreatedBetween(ctx.db, album.id, last, high)).filter(
+        (id) => !onPage.has(id) && !ties.has(id)
+      );
+      await unlinkGone(ctx, album.id, gone);
+      removed += gone.length;
+
+      const nextTies = new Set(high === last ? ties : []);
+      for (const a of assets) if (a.creationTime === high) nextTies.add(a.id);
+      last = high;
+      ties = nextTies;
+      ctx.pass.rounds[album.id] = { last, ties: [...ties] };
+      await saveScanPass(ctx);
+    }
   );
+  if (!done) return;
 
-  if (!end.done) {
-    round.after = end.after;
-    return;
-  }
-  pass.rounds.delete(album.id);
-  pass.diffed.add(album.id);
-
-  const removed = [...(await albumAssetIndex(ctx.db, album.id)).keys()].filter((id) => !round.present.has(id));
-  if (removed.length > 0) {
-    await unlinkAlbumAssets(ctx.db, album.id, removed);
-    for (const id of removed) ctx.removedIds.add(id);
-  }
+  const tail = (await albumMembersCreatedBetween(ctx.db, album.id, last, null)).filter((id) => !ties.has(id));
+  await unlinkGone(ctx, album.id, tail);
+  removed += tail.length;
+  delete ctx.pass.rounds[album.id];
+  ctx.pass.diffed.push(album.id);
+  await saveScanPass(ctx);
   ctx.log?.({
     op: "device",
     level: "info",
-    message: `fullDiff ${album.title}: +${addedLinks} ~${changed} -${removed.length}`,
+    message: `fullDiff ${album.title}: +${addedLinks} ~${changed} -${removed}`,
   });
 }
 
@@ -399,16 +450,28 @@ export async function syncDeviceMedia(
     complete: true,
   };
 
-  let perm = await provider.getPermissions();
-  if (!perm.granted && perm.canAskAgain) perm = await provider.requestPermissions();
-  acc.access = perm.accessPrivileges;
-  await setMediaAccess(db, perm.accessPrivileges, now);
-  if (!perm.granted || perm.accessPrivileges === "none") {
-    opts.log?.({ op: "device", level: "warn", message: "media permission not granted" });
-    return acc;
+  const pass = await loadScanPass(db, now);
+  let cached = passAlbums.get(db);
+  if (!cached || cached.startedAt !== pass.startedAt || now - cached.fetchedAt > PASS_ALBUMS_TTL_MS) {
+    let perm = await provider.getPermissions();
+    if (!perm.granted && perm.canAskAgain) perm = await provider.requestPermissions();
+    acc.access = perm.accessPrivileges;
+    await setMediaAccess(db, perm.accessPrivileges, now);
+    if (!perm.granted || perm.accessPrivileges === "none") {
+      passAlbums.delete(db);
+      opts.log?.({ op: "device", level: "warn", message: "media permission not granted" });
+      return acc;
+    }
+    cached = {
+      startedAt: pass.startedAt,
+      fetchedAt: now,
+      access: perm.accessPrivileges,
+      albums: await resolveAlbums(provider, perm.accessPrivileges, opts.libraryTitle ?? "All Photos"),
+    };
+    passAlbums.set(db, cached);
   }
-
-  const albums = await resolveAlbums(provider, perm.accessPrivileges, opts.libraryTitle ?? "All Photos");
+  acc.access = cached.access;
+  const { albums } = cached;
   acc.albums = albums.length;
 
   const ctx: RunContext = {
@@ -432,14 +495,20 @@ export async function syncDeviceMedia(
     albumIndex: 0,
     albums: albums.length,
     total: albums.reduce((sum, a) => sum + (a.assetCount || 0), 0),
+    pass,
   };
 
-  for (const [index, album] of albums.entries()) {
-    throwIfAborted(opts.signal);
-    if (ctx.truncated) break;
-    ctx.album = album.title;
-    ctx.albumIndex = index;
-    await syncAlbum(ctx, album);
+  try {
+    for (const [index, album] of albums.entries()) {
+      throwIfAborted(opts.signal);
+      if (ctx.truncated) break;
+      ctx.album = album.title;
+      ctx.albumIndex = index;
+      await syncAlbum(ctx, album);
+    }
+  } catch (err) {
+    passAlbums.delete(db);
+    throw err;
   }
 
   acc.added = ctx.addedIds.size;
@@ -453,7 +522,8 @@ export async function syncDeviceMedia(
   // whole library has actually been walked — after a truncated run the unread
   // assets are not orphans, they are simply unread.
   if (!ctx.truncated) {
-    diffPasses.delete(db);
+    passAlbums.delete(db);
+    await finishMediaScanPass(db, pass.diff ? pass.startedAt : null, now);
     acc.deleted = (await sweepOrphanAssets(db)).length;
   }
 

@@ -7,12 +7,20 @@ import {
   seedRemotePhotos,
   type TestDb,
 } from "@librephotos/local-db/testing";
-import { enqueueBackups, getBackupConfig, markFailed, MAX_ATTEMPTS } from "@librephotos/local-db";
-import { syncDeviceMedia, LIBRARY_ALBUM_ID } from "@/sync/device/media-sync";
+import {
+  enqueueBackups,
+  getBackupConfig,
+  getMediaScanPass,
+  isSharedUpload,
+  markFailed,
+  MAX_ATTEMPTS,
+  requestMediaDiff,
+} from "@librephotos/local-db";
+import { syncDeviceMedia, LIBRARY_ALBUM_ID, MEDIA_DIFF_INTERVAL_MS } from "@/sync/device/media-sync";
 import { runHashPass } from "@/sync/device/hasher";
 import { runUploadItem } from "@/sync/upload/worker";
 import { makeUploadGate, type DeviceProbe, type DeviceState } from "@/sync/upload/gate";
-import { enqueueSharedUploads, isSharedUpload } from "@/sync/upload/shared";
+import { enqueueSharedUploads } from "@/sync/upload/shared";
 import { createJobHandlers, enqueueUploadWindow } from "@/sync/jobs/handlers";
 import type { JobContext } from "@/sync/jobs/worker";
 import { FakeSource, emptyStore } from "@/sync/__tests__/fake-source";
@@ -47,6 +55,7 @@ async function row(t: TestDb, id: string) {
 }
 
 async function backupPass(t: TestDb, media: FakeMedia, hasher: FakeHasher, server: Server, now: number) {
+  await requestMediaDiff(t.db, now);
   await syncDeviceMedia(t.db, media, { now, yield: noYield });
   await t.db.run(sql`UPDATE local_album SET backup_selection = 1 WHERE id = ${LIBRARY_ALBUM_ID}`);
   await runHashPass(t.db, hasher, { userId: USER, now, yield: noYield });
@@ -130,7 +139,7 @@ describe("camera-roll backup sees every change", () => {
     expect(server.uploads).toHaveLength(1);
   });
 
-  it("finishes a diff the budget cuts short instead of starting it over", async () => {
+  it("finishes a diff the budget cuts short, resuming from the stored round", async () => {
     const media = new FakeMedia();
     const library = Array.from({ length: 90 }, (_, i) => asset(`p${String(i).padStart(3, "0")}`, { creationTime: 1_000 + i }));
     media.setAlbum("cam", "Camera", library);
@@ -139,17 +148,71 @@ describe("camera-roll backup sees every change", () => {
     }
 
     media.setAlbum("cam", "Camera", [...library.slice(1), asset("late", { creationTime: 10 })]);
+    await requestMediaDiff(t.db, 2);
+    const first = await syncDeviceMedia(t.db, media, { now: 2, pageSize: 10, maxAssetsPerRun: 25, yield: noYield });
+    expect(first.complete).toBe(false);
+    expect(await getMediaScanPass(t.db)).toContain("rounds");
+    media.queries = [];
     const runs: boolean[] = [];
     for (let chunk = 0; chunk < 40; chunk += 1) {
-      const res = await syncDeviceMedia(t.db, media, { now: 2, pageSize: 10, maxAssetsPerRun: 25, yield: noYield });
+      const res = await syncDeviceMedia(t.db, media, { now: 3, pageSize: 10, maxAssetsPerRun: 25, yield: noYield });
       runs.push(res.complete);
       if (res.complete) break;
     }
 
     expect(runs.at(-1)).toBe(true);
-    expect(runs.length).toBeLessThan(20);
+    expect(media.queries.filter((q) => q.albumId == null && q.createdAfter == null && q.first > 1)).toEqual([]);
     expect(await row(t, "p000")).toBeUndefined();
     expect(await row(t, "late")).toBeDefined();
+    expect(await getMediaScanPass(t.db)).toBeNull();
+  });
+
+  it("diffs at most once a day unless a change is reported", async () => {
+    const media = new FakeMedia();
+    const server = new Server();
+    media.setAlbum("cam", "Camera", [asset("a1", { creationTime: 100, modificationTime: 100 })]);
+    await backupPass(t, media, new FakeHasher(), server, 1_000);
+    media.setAlbum("cam", "Camera", [asset("a1", { creationTime: 100, modificationTime: 500 })]);
+
+    media.queries = [];
+    await syncDeviceMedia(t.db, media, { now: 2_000, yield: noYield });
+    expect(media.queries.filter((q) => q.first > 1).every((q) => q.createdAfter != null)).toBe(true);
+    expect((await row(t, "a1"))?.modified_at).toBe(100);
+
+    await syncDeviceMedia(t.db, media, { now: 1_000 + MEDIA_DIFF_INTERVAL_MS, yield: noYield });
+    expect((await row(t, "a1"))?.modified_at).toBe(500);
+  });
+
+  it("leaves an edited photo alone when its album is excluded from backup", async () => {
+    const media = new FakeMedia();
+    const server = new Server();
+    media.setAlbum("cam", "Camera", [asset("a1", { creationTime: 100, modificationTime: 100 })]);
+    await backupPass(t, media, new FakeHasher(), server, 1_000);
+    await t.db.run(sql`UPDATE local_album SET backup_selection = 2 WHERE id = 'cam'`);
+
+    media.setAlbum("cam", "Camera", [asset("a1", { creationTime: 100, modificationTime: 500 })]);
+    await requestMediaDiff(t.db, 2_000);
+    await syncDeviceMedia(t.db, media, { now: 2_000, yield: noYield });
+    await runHashPass(t.db, new FakeHasher(), { userId: USER, now: 2_000, yield: noYield });
+
+    expect(await row(t, "a1")).toEqual({ hash: `md5:a1${USER}`, modified_at: 500, state: "done" });
+  });
+
+  it("backs up an edit of a photo whose bytes are only in iCloud", async () => {
+    const media = new FakeMedia();
+    const server = new Server();
+    media.setAlbum("cam", "Camera", [asset("a1", { creationTime: 100, modificationTime: 100 })]);
+    await backupPass(t, media, new FakeHasher(), server, 1_000);
+
+    media.setAlbum("cam", "Camera", [asset("a1", { creationTime: 100, modificationTime: 500 })]);
+    const hasher = new FakeHasher();
+    hasher.remote.add("a1");
+    await requestMediaDiff(t.db, 2_000);
+    await syncDeviceMedia(t.db, media, { now: 2_000, yield: noYield });
+    await runHashPass(t.db, hasher, { userId: USER, now: 2_000, yield: noYield });
+
+    expect(await row(t, "a1")).toEqual({ hash: null, modified_at: 500, state: "pending" });
+    expect((await enqueueUploadWindow(t.db, 2_000)).map((j) => j.payload?.assetId)).toEqual(["a1"]);
   });
 });
 
@@ -216,6 +279,24 @@ describe("the Wi-Fi-only gate around the transfer", () => {
     expect(res.gated).toBe("wifi_required");
     expect(server.uploads).toHaveLength(0);
     expect((await row(t, "a1"))?.state).toBe("pending");
+  });
+
+  it("counts no attempt when the transfer fails because the phone just left Wi-Fi", async () => {
+    const probe = new Probe();
+    const gate = makeUploadGate({ wifiOnly: true, chargingOnly: false }, probe);
+    const server = new Server();
+    server.uploadFile = async () => {
+      probe.state = { ...probe.state, onWifi: false };
+      throw new Error("The network connection was lost.");
+    };
+
+    const res = await runUploadItem(t.db, "a1", { userId: USER, transport: server, gate, now: () => 1 });
+
+    expect(res.gated).toBe("wifi_required");
+    const queue = await t.db.get<{ state: string; attempts: number }>(
+      sql`SELECT state, attempts FROM upload_queue WHERE asset_id = 'a1'`
+    );
+    expect(queue).toEqual({ state: "pending", attempts: 0 });
   });
 
   it("stops a transfer when the phone leaves Wi-Fi and leaves the row pending", async () => {

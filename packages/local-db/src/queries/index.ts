@@ -3,6 +3,7 @@ export * from "./app-meta";
 export * from "./backup";
 export * from "./counts";
 export * from "./detail";
+export * from "./device-backup";
 export * from "./filters";
 export * from "./library";
 export * from "./local-edits";

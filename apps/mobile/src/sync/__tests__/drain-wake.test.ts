@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { createTestDb, insertLocalAlbum, insertLocalAsset, type TestDb } from "@librephotos/local-db/testing";
 import { enqueueBackups, setBackupConfig, type AppDatabase } from "@librephotos/local-db";
-import { syncBackupOnly, type SyncAllOptions } from "@/sync/orchestrator";
+import { syncBackupOnly, syncDueJobs, type SyncAllOptions } from "@/sync/orchestrator";
 import { createDrainWake, type WakeClock } from "@/sync/drain-wake";
 import { resetBootReclaimForTests } from "@/sync/jobs/worker";
 import { GATE_RETRY_MS } from "@/sync/jobs/types";
@@ -106,5 +106,47 @@ describe("the drain wake", () => {
     expect(await wake.arm(t.db)).toBe(waiting.next_attempt_at);
     clock.advanceTo(waiting.next_attempt_at);
     expect(started).toEqual([t.db]);
+  });
+
+  it("wakes only the jobs that are due: ten minutes of waiting for Wi-Fi run no camera-roll scan", async () => {
+    await setBackupConfig(t.db, { enabled: true, wifiOnly: true });
+    await insertLocalAsset(t.db, { id: "a1", hash: "h7" });
+    await insertLocalAlbum(t.db, { id: "cam", backupSelection: 1, assetIds: ["a1"] });
+    await enqueueBackups(t.db, 0);
+    let scans = 0;
+    let hashes = 0;
+    let gated = 0;
+    const seams: SyncAllOptions = {
+      yield: () => Promise.resolve(),
+      budgets: { uploadWindow: 1 },
+      backupEnabled: () => Promise.resolve(true),
+      scanChunk: async () => {
+        scans += 1;
+        return { complete: true, added: 0, scanned: 0 };
+      },
+      hashBatch: async () => {
+        hashes += 1;
+        return { hashed: 0, failed: 0, more: false };
+      },
+      uploadAsset: async () => {
+        gated += 1;
+        return { uploaded: false, skipped: false, gated: "wifi_required" };
+      },
+    };
+    await syncBackupOnly(t.db, new FakeSource(emptyStore()), seams);
+    scans = 0;
+    hashes = 0;
+    gated = 0;
+
+    for (let minute = 1; minute <= 10; minute += 1) {
+      await t.db.run(sql`UPDATE job_queue SET next_attempt_at = 0 WHERE kind = 'upload_asset' AND state = 'pending'`);
+      await syncDueJobs(t.db, new FakeSource(emptyStore()), seams);
+    }
+
+    expect(gated).toBe(10);
+    expect(scans).toBe(0);
+    expect(hashes).toBe(0);
+    const live = await t.db.all<{ kind: string }>(sql`SELECT kind FROM job_queue WHERE state = 'pending'`);
+    expect(live.map((j) => j.kind)).toEqual(["upload_asset"]);
   });
 });

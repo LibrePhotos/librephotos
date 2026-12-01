@@ -179,20 +179,28 @@ queue row says **Processing on server**, and its grid tile shows an hourglass
 instead of the upload arrow. The Backup tab only says everything is backed up
 once the server has finished.
 
-<Since version="1.8.0" /> Every backup scan compares each photo on the phone
-with the one it backed up, so it notices a photo you edited on the phone (the
-edit keeps the photo's date), and a photo deleted and another added in between
-two scans. An edited photo is backed up again as a new photo on the server; the
-version backed up before stays there. On a large camera roll a scan reads the
-whole library in small steps, so the first sync after opening the app takes a
-little longer before the Backup tab is idle.
+<Since version="1.8.0" /> When the app starts, when the phone reports a change
+to the photo library while the app runs, and at least once a day, the backup
+scan compares each photo on the phone with the one it backed up. So it notices a
+photo you edited on the phone (the edit keeps the photo's date), also one whose
+original is only in iCloud, and a photo deleted and another added in between two
+scans. In between, a scan only looks for new photos. An edited photo is backed
+up again as a new photo on the server; the version backed up before stays
+there. A photo in an album you excluded from backup is not backed up again.
+On a large camera roll the comparison reads the library in small steps and
+carries on where it stopped if the app is closed.
 
 <Since version="1.8.0" /> **Wi-Fi only** holds for the whole upload: the app
 checks again right before a photo is sent and stops the upload when the phone
 leaves Wi-Fi (or the charger, with **Charging only**). The Backup tab says
-*Waiting for Wi-Fi*, and the photo is sent again from the start. When the
-phone is back on Wi-Fi while the app is open, the waiting uploads start within
-a minute; before, they waited for the next time the app was opened.
+*Waiting for Wi-Fi*, the photo is sent again from the start, and an upload
+stopped this way does not count as a failed attempt. When the phone is back on
+Wi-Fi while the app is open, the waiting uploads start within a minute, without
+scanning the photo library again; before, they waited for the next time the app
+was opened. Two limits: the app notices the move off Wi-Fi a moment after it
+happens, so the end of a photo can still go over cellular; and on iOS an upload
+that carries on while the app is in the background cannot be stopped until the
+app runs again.
 
 <Since version="1.8.0" /> A photo the server rejected five times (for example
 because your account has no Scan Directory) is no longer sent again on every
@@ -244,4 +252,5 @@ share extension is being finalized.
 <Since version="1.8.0" /> Shared photos upload even when backup is off: the
 **Backup** switch only covers the camera roll. They still wait for Wi-Fi or
 the charger when **Wi-Fi only** or **Charging only** is on. Sharing the
-same file again after it was uploaded uploads it again.
+same file again after it was uploaded checks it again: a changed file is
+uploaded, and an unchanged one shows as already on the server.

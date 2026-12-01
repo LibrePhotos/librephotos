@@ -20,7 +20,9 @@
 (*   done/skipped_exists row back to pending when the asset's hash had    *)
 (*   been cleared and the mirror has no photo with the new hash.          *)
 (* Enqueue = enqueueBackups (upload-queue.ts): only an asset with no      *)
-(*   upload_queue row and whose hash the server does not have.            *)
+(*   upload_queue row and whose hash the mirror (remote_photo) lacks.     *)
+(* Pull = the photos delta: the mirror catches up with the server.        *)
+(* RependSkipped: TRUE is the code; FALSE re-pends only done rows.        *)
 (* Check = processItem (upload/worker.ts): exists(stored hash),           *)
 (*   skipped_exists when the server has it.                               *)
 (* Send = processItem: the transport reads and checksums the bytes on     *)
@@ -30,7 +32,7 @@
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS Created1, Created2, Created3, MaxVer, MaxOs, ServerHasA1,
-          FullDiffAlways, ReenqueueOnChange
+          FullDiffAlways, ReenqueueOnChange, RependSkipped
 
 \* Three asset slots; CreatedN is the creation time of an asset already in
 \* the library at the start, 0 for a slot the OS may fill later.
@@ -42,10 +44,10 @@ ServerInit == IF ServerHasA1 THEN {<<"a1", 0>>} ELSE {}
 NoHash == 99
 
 VARIABLES present, born, created, ver, inMirror, mVer, hash, queue,
-          watermark, server, scanDue, osSteps
+          watermark, server, mirror, scanDue, osSteps
 
 vars == <<present, born, created, ver, inMirror, mVer, hash, queue,
-          watermark, server, scanDue, osSteps>>
+          watermark, server, mirror, scanDue, osSteps>>
 
 Vers == 0..MaxVer
 
@@ -60,6 +62,7 @@ TypeOK ==
   /\ queue \in [Assets -> {"none", "pending", "uploading", "done", "skipped"}]
   /\ watermark \in {0} \cup Times
   /\ server \subseteq (Assets \X Vers)
+  /\ mirror \subseteq server
   /\ scanDue \in BOOLEAN
   /\ osSteps \in 0..MaxOs
 
@@ -75,6 +78,7 @@ Init ==
   /\ queue = [a \in Assets |-> "none"]
   /\ watermark = 0
   /\ server = ServerInit
+  /\ mirror = {}
   /\ scanDue = TRUE
   /\ osSteps = 0
 
@@ -86,13 +90,13 @@ OsEdit(a) ==
   /\ Os /\ present[a] /\ ver[a] < MaxVer
   /\ ver' = [ver EXCEPT ![a] = @ + 1]
   /\ scanDue' = TRUE /\ osSteps' = osSteps + 1
-  /\ UNCHANGED <<present, born, created, inMirror, mVer, hash, queue, watermark, server>>
+  /\ UNCHANGED <<mirror, present, born, created, inMirror, mVer, hash, queue, watermark, server>>
 
 OsDelete(a) ==
   /\ Os /\ present[a]
   /\ present' = [present EXCEPT ![a] = FALSE]
   /\ scanDue' = TRUE /\ osSteps' = osSteps + 1
-  /\ UNCHANGED <<born, created, ver, inMirror, mVer, hash, queue, watermark, server>>
+  /\ UNCHANGED <<mirror, born, created, ver, inMirror, mVer, hash, queue, watermark, server>>
 
 \* A new asset. Its creation time may be older than the newest one (AirDrop
 \* and some imports keep the original date; a restore from Recently Deleted).
@@ -102,7 +106,7 @@ OsAdd(a, c) ==
   /\ born' = [born EXCEPT ![a] = TRUE]
   /\ created' = [created EXCEPT ![a] = c]
   /\ scanDue' = TRUE /\ osSteps' = osSteps + 1
-  /\ UNCHANGED <<ver, inMirror, mVer, hash, queue, watermark, server>>
+  /\ UNCHANGED <<mirror, ver, inMirror, mVer, hash, queue, watermark, server>>
 
 PresentSet == {a \in Assets : present[a]}
 
@@ -125,7 +129,9 @@ Scan ==
         /\ watermark' = IF fast = {} THEN watermark
                         ELSE MaxOf({watermark} \cup {created[a] : a \in fast})
   /\ scanDue' = FALSE
-  /\ UNCHANGED <<present, born, created, ver, server, osSteps>>
+  /\ UNCHANGED <<mirror, present, born, created, ver, server, osSteps>>
+
+RependStates == IF RependSkipped THEN {"done", "skipped"} ELSE {"done"}
 
 HashEnabled(a) == inMirror[a] /\ hash[a] = NoHash /\ present[a]
 
@@ -133,26 +139,26 @@ HashEnabled(a) == inMirror[a] /\ hash[a] = NoHash /\ present[a]
 Hash(a) ==
   /\ HashEnabled(a)
   /\ hash' = [hash EXCEPT ![a] = ver[a]]
-  /\ queue' = IF ReenqueueOnChange /\ queue[a] \in {"done", "skipped"}
-                 /\ <<a, ver[a]>> \notin server
+  /\ queue' = IF ReenqueueOnChange /\ queue[a] \in RependStates
+                 /\ <<a, ver[a]>> \notin mirror
               THEN [queue EXCEPT ![a] = "pending"] ELSE queue
-  /\ UNCHANGED <<present, born, created, ver, inMirror, mVer, watermark, server, scanDue, osSteps>>
+  /\ UNCHANGED <<mirror, present, born, created, ver, inMirror, mVer, watermark, server, scanDue, osSteps>>
 
 EnqueueEnabled(a) ==
   /\ inMirror[a] /\ hash[a] # NoHash /\ queue[a] = "none"
-  /\ <<a, hash[a]>> \notin server
+  /\ <<a, hash[a]>> \notin mirror
 
 \* enqueueBackups.
 Enqueue(a) ==
   /\ EnqueueEnabled(a)
   /\ queue' = [queue EXCEPT ![a] = "pending"]
-  /\ UNCHANGED <<present, born, created, ver, inMirror, mVer, hash, watermark, server, scanDue, osSteps>>
+  /\ UNCHANGED <<mirror, present, born, created, ver, inMirror, mVer, hash, watermark, server, scanDue, osSteps>>
 
 \* processItem step 1: GET /api/exists/{hash}.
 Check(a) ==
   /\ queue[a] = "pending" /\ inMirror[a] /\ hash[a] # NoHash
   /\ queue' = [queue EXCEPT ![a] = IF <<a, hash[a]>> \in server THEN "skipped" ELSE "uploading"]
-  /\ UNCHANGED <<present, born, created, ver, inMirror, mVer, hash, watermark, server, scanDue, osSteps>>
+  /\ UNCHANGED <<mirror, present, born, created, ver, inMirror, mVer, hash, watermark, server, scanDue, osSteps>>
 
 \* processItem steps 2-3: upload the bytes on disk now, complete, markDone.
 Send(a) ==
@@ -162,12 +168,20 @@ Send(a) ==
           /\ queue' = [queue EXCEPT ![a] = "done"]
      ELSE /\ queue' = [queue EXCEPT ![a] = "pending"]
           /\ UNCHANGED server
-  /\ UNCHANGED <<present, born, created, ver, inMirror, mVer, hash, watermark, scanDue, osSteps>>
+  /\ UNCHANGED <<mirror, present, born, created, ver, inMirror, mVer, hash, watermark, scanDue, osSteps>>
+
+\* The photos delta pull: the mirror (remote_photo) catches up with the
+\* server.
+Pull ==
+  /\ mirror # server
+  /\ mirror' = server
+  /\ UNCHANGED <<present, born, created, ver, inMirror, mVer, hash, queue, watermark, server, scanDue, osSteps>>
 
 Next ==
   \/ \E a \in Assets : OsEdit(a) \/ OsDelete(a) \/ Hash(a) \/ Enqueue(a) \/ Check(a) \/ Send(a)
   \/ \E a \in Assets, c \in Times : OsAdd(a, c)
   \/ Scan
+  \/ Pull
 
 Spec == Init /\ [][Next]_vars
 

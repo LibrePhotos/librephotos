@@ -24,18 +24,16 @@ import {
   clearMirror,
   scheduleReseed,
   getMetaNumber,
-  LOCAL_FIRST,
-  MAX_ATTEMPTS,
   META_FAVORITE_MIN_RATING,
   META_LAST_INTEGRITY,
   setMeta,
   setMetaNumber,
   SYNC_ENTITIES,
+  uploadWindowCandidates,
   type AppDatabase,
+  type UploadScope,
 } from "@librephotos/local-db";
 import { checkIntegrity, type IntegrityReport } from "@/sync/integrity";
-import { HASH_STATE_ICLOUD } from "@/sync/device/hasher";
-import { SHARED_UPLOADS_ALBUM_ID } from "@/sync/upload/shared";
 import { pullEntityStep, type PullOptions } from "@/sync/remote/delta";
 import type { RemoteSyncSource } from "@/sync/remote/source";
 import { jobSizer, type JobSizer } from "./sizing";
@@ -128,8 +126,6 @@ export type JobSeams = {
  * Upload window
  * ---------------------------------------------------------------------- */
 
-export type UploadScope = "all" | "shared";
-
 /**
  * Enqueue `upload_asset` jobs for the next few assets the upload queue considers
  * eligible, up to the window size. Deliberately reads `upload_queue` rather than
@@ -147,26 +143,8 @@ export async function enqueueUploadWindow(
   limit = UPLOAD_WINDOW,
   scope: UploadScope = "all"
 ): Promise<JobSpec<"upload_asset">[]> {
-  const sharedOnly =
-    scope === "shared"
-      ? sql`AND EXISTS (SELECT 1 FROM local_album_asset laa
-                        WHERE laa.asset_id = uq.asset_id AND laa.album_id = ${SHARED_UPLOADS_ALBUM_ID})`
-      : sql``;
-  const rows = await db.all<{ asset_id: string }>(
-    sql`SELECT uq.asset_id AS asset_id
-        FROM upload_queue uq JOIN local_asset la ON la.id = uq.asset_id
-        WHERE (uq.state = 'pending' OR (uq.state = 'failed' AND uq.attempts < ${MAX_ATTEMPTS}))
-          AND (uq.next_attempt_at IS NULL OR uq.next_attempt_at <= ${now})
-          ${sharedOnly}
-          AND (la.hash IS NOT NULL OR la.hash_state = ${HASH_STATE_ICLOUD})
-          AND NOT EXISTS (
-            SELECT 1 FROM job_queue j
-            WHERE j.dedupe_key = 'upload_asset:' || uq.asset_id AND j.state IN ('pending', 'running')
-          )
-        ORDER BY ${LOCAL_FIRST}, uq.enqueued_at ASC, uq.asset_id ASC
-        LIMIT ${limit}`
-  );
-  return rows.map((r) => ({ kind: "upload_asset", payload: { assetId: r.asset_id } }));
+  const ids = await uploadWindowCandidates(db, now, limit, scope);
+  return ids.map((assetId) => ({ kind: "upload_asset", payload: { assetId } }));
 }
 
 /** How many `upload_asset` jobs are already live (keeps the window a window). */

@@ -19,6 +19,7 @@
  */
 import { sql } from "drizzle-orm";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
+import { requestMediaDiff } from "@librephotos/local-db";
 import { syncAll, type SyncAllOptions } from "../orchestrator";
 import { syncDeviceMedia } from "../device/media-sync";
 import { runHashPass } from "../device/hasher";
@@ -168,22 +169,24 @@ describe("sync pipeline: no step may starve the one behind it", () => {
     expect(await hashedCount(t)).toBe(40);
   });
 
-  it("re-reads an unchanged library on the second run but writes and re-hashes nothing", async () => {
+  it("takes the incremental fast path on a second run the same day and re-hashes nothing", async () => {
     const media = new FakeMedia();
     media.setAlbum("cam", "Camera", library(150));
     await syncAll(t.db, new FakeSource(emptyStore()), steps(media, new FakeHasher()));
     expect(await assetCount(t)).toBe(150);
-    expect(await hashedCount(t)).toBe(150);
 
+    media.queries = [];
     const hasher = new FakeHasher();
     await syncAll(t.db, new FakeSource(emptyStore()), steps(media, hasher));
 
+    const assetQueries = media.queries.filter((q) => q.first > 1);
+    expect(assetQueries.length).toBeGreaterThan(0);
+    expect(assetQueries.every((q) => q.createdAfter != null)).toBe(true);
     expect(hasher.order).toEqual([]);
-    expect(await assetCount(t)).toBe(150);
     expect(await hashedCount(t)).toBe(150);
   });
 
-  it("sees an edit that keeps the library size on the next run and hashes the new bytes", async () => {
+  it("sees an edit that keeps the library size once a change is reported and hashes the new bytes", async () => {
     const media = new FakeMedia();
     media.setAlbum("cam", "Camera", library(120));
     await syncAll(t.db, new FakeSource(emptyStore()), steps(media, new FakeHasher()));
@@ -192,6 +195,7 @@ describe("sync pipeline: no step may starve the one behind it", () => {
     media.setAlbum("cam", "Camera", edited);
     const hasher = new FakeHasher();
     hasher.map.set("p0007", "edited");
+    await requestMediaDiff(t.db, Date.now() + 1);
     await syncAll(t.db, new FakeSource(emptyStore()), steps(media, hasher));
 
     expect(hasher.order).toEqual(["p0007"]);

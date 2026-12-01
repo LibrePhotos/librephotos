@@ -104,41 +104,6 @@ export async function existingAssetIds(db: AppDatabase, ids: string[], chunkSize
   return out;
 }
 
-/** Membership index (asset_id → modified_at) for one album, for the full diff. */
-export async function albumAssetIndex(db: AppDatabase, albumId: string): Promise<Map<string, number>> {
-  const rows = await db.all<{ id: string; modified_at: number | null }>(
-    sql`SELECT la.id AS id, la.modified_at AS modified_at
-        FROM local_album_asset laa JOIN local_asset la ON la.id = laa.asset_id
-        WHERE laa.album_id = ${albumId}`
-  );
-  const out = new Map<string, number>();
-  for (const r of rows) out.set(r.id, r.modified_at ?? 0);
-  return out;
-}
-
-export async function albumAssetModified(
-  db: AppDatabase,
-  albumId: string,
-  ids: string[],
-  chunkSize = 400
-): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
-  for (let i = 0; i < ids.length; i += chunkSize) {
-    const chunk = ids.slice(i, i + chunkSize);
-    if (chunk.length === 0) continue;
-    const rows = await db.all<{ id: string; modified_at: number | null }>(
-      sql`SELECT la.id AS id, la.modified_at AS modified_at
-          FROM local_album_asset laa JOIN local_asset la ON la.id = laa.asset_id
-          WHERE laa.album_id = ${albumId} AND la.id IN (${sql.join(
-            chunk.map((id) => sql`${id}`),
-            sql`, `
-          )})`
-    );
-    for (const r of rows) out.set(r.id, r.modified_at ?? 0);
-  }
-  return out;
-}
-
 export type LocalAlbumRow = {
   id: string;
   title: string | null;

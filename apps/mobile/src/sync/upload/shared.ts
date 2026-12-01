@@ -10,11 +10,10 @@
  * (the shared URIs) is provided by the receiving screen.
  */
 import { sql, type SQL } from "drizzle-orm";
-import type { AppDatabase } from "@librephotos/local-db";
+import { SHARED_UPLOADS_ALBUM_ID, type AppDatabase } from "@librephotos/local-db";
 import { isRecord } from "@/lib/guards";
 
-/** Synthetic album that owns shared one-off uploads (selection 0 = not in the backup timeline). */
-export const SHARED_UPLOADS_ALBUM_ID = "__shared_uploads__";
+export { SHARED_UPLOADS_ALBUM_ID };
 
 export type SharedUploadItem = {
   /** Stable id for the asset (e.g. the content:// uri or a generated id). */
@@ -73,11 +72,4 @@ export async function enqueueSharedUploads(db: AppDatabase, items: SharedUploadI
     if (Array.isArray(result)) for (const row of result) if (isRecord(row) && row.queued === 1) queued += 1;
   }
   return queued;
-}
-
-export async function isSharedUpload(db: AppDatabase, assetId: string): Promise<boolean> {
-  const row = await db.get<{ x: number } | undefined>(
-    sql`SELECT 1 AS x FROM local_album_asset WHERE album_id = ${SHARED_UPLOADS_ALBUM_ID} AND asset_id = ${assetId}`
-  );
-  return row != null;
 }

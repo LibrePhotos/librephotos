@@ -2661,6 +2661,15 @@
       "mutation": "a new hash leaves a done or skipped_exists row as it is, so the edit is never uploaded"
     },
     {
+      "spec": "mobile-device/CameraRollBackup.tla",
+      "config": "mobile-device/CameraRollBackupRependDoneOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BackedUpLatest"
+      },
+      "mutation": "only done rows are re-pended, so a photo the server already had (skipped_exists) and that was edited is never uploaded again"
+    },
+    {
       "spec": "mobile-device/GateResume.tla",
       "config": "mobile-device/GateResume.cfg",
       "expect": "ok"
@@ -2687,6 +2696,15 @@
         "name": "UploadsOnceOnWifi"
       },
       "mutation": "the network listener fires on every change but nothing wakes the queue at notBefore, so a trigger that joins a drain in flight is lost"
+    },
+    {
+      "spec": "mobile-device/GateResume.tla",
+      "config": "mobile-device/GateResumeWakeFullSync.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoScanWithoutChange"
+      },
+      "mutation": "the wake starts a full sync, which scans the camera roll every GATE_RETRY_MS while uploads wait for Wi-Fi"
     },
     {
       "spec": "mobile-device/MobileLogout.tla",
@@ -2895,6 +2913,11 @@
     },
     {
       "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItemAtomicCancel.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
       "config": "mobile-device/UploadItemCrash.cfg",
       "expect": "ok"
     },
@@ -2912,9 +2935,30 @@
       "config": "mobile-device/UploadItemGateOnce.cfg",
       "expect": {
         "status": "invariant",
+        "name": "NoStartOnCellular"
+      },
+      "mutation": "the code before this fix: the gate is read once before the network work, so a move to cellular before the transfer starts it over cellular"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItemNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoAttemptBurnedByGate"
+      },
+      "mutation": "a transfer that fails because the phone left Wi-Fi, before the listener cancels it, counts an attempt, so five moves off Wi-Fi park the photo at the cap"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItemSplitBytes.cfg",
+      "expect": {
+        "status": "invariant",
         "name": "WifiOnlyHonoured"
       },
-      "mutation": "the code before this fix: the gate is read once before the network work, so a move to cellular before or during the transfer sends the photo over cellular"
+      "bug": {
+        "finding": null,
+        "description": "Known limit: between the move off Wi-Fi and the listener's cancel the transfer goes on, and on iOS the background URLSession keeps sending while the app is suspended, so some bytes can cross cellular with Wi-Fi only on"
+      }
     },
     {
       "spec": "mobile-sync/AccountSwitch.tla",

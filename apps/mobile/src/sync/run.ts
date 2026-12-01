@@ -10,7 +10,14 @@
  * chunk, a hash batch, a single upload. The queue decides what runs next.
  */
 import { endpoints, userIdFromAccessToken } from "@librephotos/api-client";
-import { enqueueBackups, getBackupConfig, queueSummary, type AppDatabase } from "@librephotos/local-db";
+import {
+  enqueueBackups,
+  getBackupConfig,
+  isSharedUpload,
+  queueSummary,
+  requestMediaDiff,
+  type AppDatabase,
+} from "@librephotos/local-db";
 import { apiClient } from "@/lib/apiClient";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { useSettingsStore } from "@/stores/settings";
@@ -20,6 +27,7 @@ import {
   repairSync,
   syncAll,
   syncBackupOnly,
+  syncDueJobs,
   type SyncAllOptions,
   type SyncReason,
   type SyncResult,
@@ -33,7 +41,6 @@ import { createExpoMediaProvider } from "./device/expo-media-provider";
 import { createExpoAssetHasher } from "./device/expo-asset-hasher";
 import type { MediaProvider, AssetHasher, AssetMaterializer } from "./device/types";
 import { runUploadItem } from "./upload/worker";
-import { isSharedUpload } from "./upload/shared";
 import { makeUploadGate, type DeviceProbe } from "./upload/gate";
 import { createExpoUploadTransport } from "./upload/expo-transport";
 import { createExpoDeviceProbe } from "./upload/expo-probe";
@@ -82,8 +89,10 @@ function getDeviceProbe(): DeviceProbe {
 }
 
 const drainWake = createDrainWake((db) => {
-  void runSync(db, { reason: "foreground" });
+  void runDueJobs(db);
 });
+
+const MEDIA_CHANGE_DEBOUNCE_MS = 5_000;
 
 async function armDrainWake(db: AppDatabase): Promise<void> {
   await drainWake.arm(db).catch(() => null);
@@ -234,10 +243,20 @@ export function registerDeviceMediaListener(
   db: AppDatabase,
   getUserId: () => number | null
 ): () => void {
+  void requestMediaDiff(db).catch(() => undefined);
+  let debounce: ReturnType<typeof setTimeout> | null = null;
   const sub = getMediaProvider().addChangeListener(() => {
-    void runSync(db, { userId: getUserId(), reason: "foreground" });
+    void requestMediaDiff(db).catch(() => undefined);
+    if (debounce) clearTimeout(debounce);
+    debounce = setTimeout(() => {
+      debounce = null;
+      void runSync(db, { userId: getUserId(), reason: "foreground" });
+    }, MEDIA_CHANGE_DEBOUNCE_MS);
   });
-  return () => sub.remove();
+  return () => {
+    if (debounce) clearTimeout(debounce);
+    sub.remove();
+  };
 }
 
 export type RunSyncOptions = {
@@ -255,6 +274,27 @@ export type RunSyncOptions = {
 function accountFor(userId: number | null | undefined): Account | null {
   const account = activeAccount();
   return account && (userId == null || userId === account.userId) ? account : null;
+}
+
+async function runDueJobs(db: AppDatabase): Promise<void> {
+  const account = accountFor(null);
+  if (!account) return;
+  useSyncStore.getState().setRunning(true, "wake");
+  try {
+    await syncDueJobs(db, getSource(), {
+      ...appSeams(account),
+      reason: "wake",
+      onWorkerProgress: () => {
+        publishQueue(db).catch(() => undefined);
+      },
+    });
+  } catch (err) {
+    useSyncStore.getState().setError(err instanceof Error ? err.message : String(err));
+  } finally {
+    await publishQueue(db);
+    useSyncStore.getState().setRunning(false);
+    await armDrainWake(db);
+  }
 }
 
 /** Run a full sync (single-flight in the orchestrator), updating the UI store. */

@@ -121,62 +121,70 @@ Promise: once a scan has run after the last change the mirror is the camera roll
 
 | Action | Code |
 |---|---|
-| `OsAdd`, `OsDelete`, `OsEdit` | the photo library |
-| `Scan` | one pass of `syncDeviceMedia` (`sync/device/media-sync.ts`): the fast path after the album watermark, then with `FullDiffAlways` `fullDiff` on every album (without it only when the album count differs), then `sweepOrphanAssets`. A pass spans several `device_scan` chunks; a diff round the budget cuts short resumes from its cursor, and an album diffed in this pass is not diffed again until the pass ends |
-| `Hash` | `runHashPass` / `storeHash` (`sync/device/hasher.ts`); with `ReenqueueOnChange` the same batch puts a `done` or `skipped_exists` row back to `pending` when the asset's hash had been cleared and the mirror has no photo with the new hash |
-| `Enqueue` | `enqueueBackups` |
+| `OsAdd`, `OsDelete`, `OsEdit` | the photo library; each one sets `scanDue`, which stands for a diff request: the media-library listener (`registerDeviceMediaListener` in `sync/run.ts`, `requestMediaDiff`), the start of a session, or a day since the last diff |
+| `Scan` | one pass of `syncDeviceMedia` (`sync/device/media-sync.ts`): the fast path after the album watermark, then, in a pass that a request or the daily interval made a diff pass, `fullDiff` on every album (with `FullDiffAlways`; without it only when the album count differs), then `sweepOrphanAssets`. A pass spans several `device_scan` chunks; the pass and each album's diff round (the last creation time read and the ids read at it) are stored in `app_meta` (`media_scan_pass`), so a round cut short by the budget or a kill resumes from there |
+| `Hash` | `runHashPass` with `storeAssetHash` or `deferAssetHash` (`packages/local-db`); with `ReenqueueOnChange` the same batch puts a row in `RependStates` back to `pending` when the asset's hash had been cleared, the asset is selected for backup and not excluded, and the mirror has no photo with the new hash (an iCloud-only asset is re-pended when it is deferred) |
+| `Enqueue` | `enqueueBackups`: only an asset with no `upload_queue` row and whose hash the mirror (`remote_photo`) lacks |
+| `Pull` | the photos delta: the mirror catches up with the server |
 | `Check`, `Send` | `processItem` (`sync/upload/worker.ts`): `exists` with the stored hash, then the transport checksums and sends the bytes on disk now |
 
-The existence check uses the stored hash: a photo edited after it was hashed and before the scan saw the edit is skipped as already on the server, and the next scan, which clears its hash, puts it back to `pending`.
+The existence check uses the stored hash: a photo edited after it was hashed and before the scan saw the edit is skipped as already on the server, and the next diff, which clears its hash, puts it back to `pending`. `ServerHasA1` puts a1 on the server and not in the mirror, so `skipped_exists` is reachable.
 
-| Config | MaxVer | MaxOs | ServerHasA1 | FullDiffAlways | ReenqueueOnChange | Kind | Expected |
-|---|---|---|---|---|---|---|---|
-| CameraRollBackup | 1 | 2 | TRUE | TRUE | TRUE | current code | ok |
-| CameraRollBackupBig | 2 | 3 | TRUE | TRUE | TRUE | current code, more edits and changes | ok |
-| CameraRollBackupCountDiff | 1 | 2 | FALSE | FALSE | FALSE | mutation (the code before this fix) | MirrorIsLibrary |
-| CameraRollBackupCountDiffNoEdits | 0 | 2 | FALSE | FALSE | FALSE | mutation (the code before this fix, no edits: a delete plus an older add) | MirrorIsLibrary |
-| CameraRollBackupCountDiffUpload | 1 | 2 | FALSE | FALSE | FALSE | mutation (the code before this fix, upload promise only) | BackedUpLatest |
-| CameraRollBackupNoDiff | 1 | 2 | TRUE | FALSE | TRUE | mutation (count-only diff) | MirrorIsLibrary |
-| CameraRollBackupNoReenqueue | 1 | 2 | TRUE | TRUE | FALSE | mutation (a done row blocks the edit) | BackedUpLatest |
+| Config | MaxVer | MaxOs | ServerHasA1 | FullDiffAlways | ReenqueueOnChange | RependSkipped | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|
+| CameraRollBackup | 1 | 2 | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| CameraRollBackupBig | 2 | 3 | TRUE | TRUE | TRUE | TRUE | current code, more edits and changes | ok |
+| CameraRollBackupCountDiff | 1 | 2 | FALSE | FALSE | FALSE | TRUE | mutation (the code before this fix) | MirrorIsLibrary |
+| CameraRollBackupCountDiffNoEdits | 0 | 2 | FALSE | FALSE | FALSE | TRUE | mutation (the code before this fix, no edits: a delete plus an older add) | MirrorIsLibrary |
+| CameraRollBackupCountDiffUpload | 1 | 2 | FALSE | FALSE | FALSE | TRUE | mutation (the code before this fix, upload promise only) | BackedUpLatest |
+| CameraRollBackupNoDiff | 1 | 2 | TRUE | FALSE | TRUE | TRUE | mutation (count-only diff) | MirrorIsLibrary |
+| CameraRollBackupNoReenqueue | 1 | 2 | TRUE | TRUE | FALSE | TRUE | mutation (a done row blocks the edit) | BackedUpLatest |
+| CameraRollBackupRependDoneOnly | 1 | 2 | TRUE | TRUE | TRUE | FALSE | mutation (only done rows are re-pended, a skipped_exists row blocks the edit) | BackedUpLatest |
 
 ## UploadItem
 
-Promise: no byte crosses a cellular network while the user asked for Wi-Fi only, each photo becomes at most one server photo across kills and retries, and a job that ended left its row settled.
+Promise: no transfer starts on cellular while the user asked for Wi-Fi only, a transfer broken by the move off Wi-Fi never counts against the attempt cap, each photo becomes at most one server photo across kills and retries, and a job that ended left its row settled.
 
 | Action | Code |
 |---|---|
-| `Flip` | the phone moves between Wi-Fi and cellular; with `GateAtStart` a move that closes the gate during the transfer cancels it (`gate.watch`, `expo-probe.ts` `onChange`, `expo-transport.ts` `cancelAsync`) and the row goes back to `pending` |
+| `Flip` | the phone moves between Wi-Fi and cellular; without `SplitAbort` a move that closes the gate during the transfer also cancels it, in the same step |
+| `Abort` | with `SplitAbort`, later: `gate.watch` (`expo-probe.ts` `onChange`) reads the gate, finds it closed and cancels the task (`expo-transport.ts` `cancelAsync`); the row goes back to `pending` |
 | `Claim`, `Restart` | the job queue, `runBootReclaim` |
 | `Gate` | `gate.check()` in the `uploadAsset` seam (`sync/run.ts`) and in `runUploadItem` |
 | `Check` | `GET /api/exists/{hash}` |
-| `Start` | with `GateAtStart` the gate is read again right before the transfer (`processItem`), then the upload task starts |
-| `Finish`, `Fail` | `/api/upload/complete/`, which can commit and still look failed; `markFailed` |
+| `Start` | with `GateAtStart` the gate is read again right before the transfer (`processItem`): closed, the row goes back to `pending`; open, the upload task starts |
+| `Finish` | `/api/upload/complete/`, which can commit and still look failed |
+| `Fail` | a call fails; with `RecheckOnError` a transfer that fails while the gate is closed goes back to `pending` without an attempt (the catch in `processItem` reads the gate) |
 | `Kill` | the OS kills the app at any await |
 
-| Config | MaxFlips | GateAtStart | ExistsCheck | Kind | Expected |
-|---|---|---|---|---|---|
-| UploadItem | 2 | TRUE | TRUE | current code | ok |
-| UploadItemBig | 3 | TRUE | TRUE | current code, one more network change | ok |
-| UploadItemCrash | 2 | TRUE | TRUE | current code, crash properties only | ok |
-| UploadItemGateOnce | 2 | FALSE | TRUE | mutation (the code before this fix: the gate is read once) | WifiOnlyHonoured |
-| UploadItemCrashBrokenNoExists | 2 | TRUE | FALSE | mutation (no existence check) | AtMostOnce |
+| Config | MaxFlips | GateAtStart | ExistsCheck | SplitAbort | RecheckOnError | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| UploadItem | 2 | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| UploadItemBig | 3 | TRUE | TRUE | TRUE | TRUE | current code, one more network change | ok |
+| UploadItemCrash | 2 | TRUE | TRUE | TRUE | TRUE | current code, crash properties only | ok |
+| UploadItemAtomicCancel | 2 | TRUE | TRUE | FALSE | TRUE | the cancel as one step with the move, adds WifiOnlyHonoured | ok |
+| UploadItemSplitBytes | 2 | TRUE | TRUE | TRUE | TRUE | current code, known limit | WifiOnlyHonoured |
+| UploadItemNoRecheck | 2 | TRUE | TRUE | TRUE | FALSE | mutation (the first version of this fix: the transfer's network error races the listener) | NoAttemptBurnedByGate |
+| UploadItemGateOnce | 2 | FALSE | TRUE | TRUE | TRUE | mutation (the code before this fix: the gate is read once) | NoStartOnCellular |
+| UploadItemCrashBrokenNoExists | 2 | TRUE | FALSE | TRUE | TRUE | mutation (no existence check) | AtMostOnce |
 
-`MaxKills` and `MaxFails` are 2. The model does not count the bytes that cross between the network change and the cancel.
+`MaxKills` and `MaxFails` are 2. Known limit (`UploadItemSplitBytes`): between the move off Wi-Fi and the listener's cancel the transfer goes on, so some bytes can cross cellular. On iOS the upload runs in a background URLSession, which keeps sending while the app is suspended and its JavaScript cannot cancel it; expo-file-system has no option to forbid cellular for that session.
 
 ## GateResume
 
-Promise (liveness): once the phone stays on Wi-Fi, a photo waiting for Wi-Fi is uploaded while the app is open.
+Promise (liveness): once the phone stays on Wi-Fi, a photo waiting for Wi-Fi is uploaded while the app is open; and (invariant) the wake that brings it back never scans the camera roll.
 
 | Action | Code |
 |---|---|
 | `Flip` | the phone moves between cellular and Wi-Fi; with `TriggerOnGateChange` the network listener fires on it (the code fires only on offline to online) |
 | `RunJob` | an `upload_asset` job: gated (re-enqueued with `notBefore = now + GATE_RETRY_MS`) or the upload |
 | `EndDrain` | the worker stops when no job is eligible now |
-| `Tick` | `GATE_RETRY_MS` passes; with `ArmTimer` the wake (`sync/drain-wake.ts`, armed by every run in `sync/run.ts` at `nextJobDueAt`) starts a drain |
+| `Tick` | `GATE_RETRY_MS` passes; with `ArmTimer` the wake (`sync/drain-wake.ts`, armed by every run in `sync/run.ts` at `nextJobDueAt`) starts `syncDueJobs`, which enqueues nothing; with `WakeFullSync` it starts a full sync, which scans |
 
-| Config | TriggerOnGateChange | ArmTimer | MaxFlips | Kind | Expected |
-|---|---|---|---|---|---|
-| GateResume | FALSE | TRUE | 2 | current code | ok |
-| GateResumeBig | FALSE | TRUE | 3 | current code, one more network change | ok |
-| GateResumeNoWake | FALSE | FALSE | 2 | mutation (the code before this fix) | UploadsOnceOnWifi (liveness) |
-| GateResumeTriggerOnly | TRUE | FALSE | 2 | mutation (a network trigger without the wake) | UploadsOnceOnWifi (liveness) |
+| Config | TriggerOnGateChange | ArmTimer | WakeFullSync | MaxFlips | Kind | Expected |
+|---|---|---|---|---|---|---|
+| GateResume | FALSE | TRUE | FALSE | 2 | current code | ok |
+| GateResumeBig | FALSE | TRUE | FALSE | 3 | current code, one more network change | ok |
+| GateResumeNoWake | FALSE | FALSE | FALSE | 2 | mutation (the code before this fix) | UploadsOnceOnWifi (liveness) |
+| GateResumeTriggerOnly | TRUE | FALSE | FALSE | 2 | mutation (a network trigger without the wake) | UploadsOnceOnWifi (liveness) |
+| GateResumeWakeFullSync | FALSE | TRUE | TRUE | 2 | mutation (the first version of this fix: the wake ran a full sync every minute while uploads waited for Wi-Fi) | NoScanWithoutChange |

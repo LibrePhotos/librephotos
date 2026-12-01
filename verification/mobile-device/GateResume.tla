@@ -22,15 +22,19 @@
 (* ArmTimer: TRUE is the code. Every run in sync/run.ts ends with          *)
 (* drainWake.arm (sync/drain-wake.ts): a timer at the earliest             *)
 (* next_attempt_at of a pending job (nextJobDueAt) that starts a drain     *)
-(* then.                                                                   *)
+(* then. The drain it starts is syncDueJobs: it enqueues nothing and runs  *)
+(* only the jobs that are due.                                             *)
+(* WakeFullSync: the mutation where the wake starts a full sync instead,   *)
+(* which enqueues a device_scan (and a camera-roll diff) every             *)
+(* GATE_RETRY_MS while the phone waits for Wi-Fi.                          *)
 (***************************************************************************)
 EXTENDS Naturals
 
-CONSTANTS TriggerOnGateChange, ArmTimer, MaxFlips
+CONSTANTS TriggerOnGateChange, ArmTimer, WakeFullSync, MaxFlips
 
-VARIABLES net, drain, job, uploaded, flips
+VARIABLES net, drain, job, uploaded, flips, scanned
 
-vars == <<net, drain, job, uploaded, flips>>
+vars == <<net, drain, job, uploaded, flips, scanned>>
 
 TypeOK ==
   /\ net \in {"wifi", "cellular"}
@@ -38,10 +42,11 @@ TypeOK ==
   /\ job \in {"eligible", "later"}
   /\ uploaded \in BOOLEAN
   /\ flips \in 0..MaxFlips
+  /\ scanned \in BOOLEAN
 
 Init ==
   /\ net = "cellular" /\ drain = TRUE /\ job = "eligible"
-  /\ uploaded = FALSE /\ flips = 0
+  /\ uploaded = FALSE /\ flips = 0 /\ scanned = FALSE
 
 \* The phone moves between cellular and Wi-Fi; it never goes offline.
 Flip ==
@@ -49,7 +54,7 @@ Flip ==
   /\ net' = IF net = "wifi" THEN "cellular" ELSE "wifi"
   /\ flips' = flips + 1
   /\ drain' = IF TriggerOnGateChange /\ net' = "wifi" THEN TRUE ELSE drain
-  /\ UNCHANGED <<job, uploaded>>
+  /\ UNCHANGED <<job, uploaded, scanned>>
 
 \* The drain runs the upload_asset job: gated, or the upload.
 RunJob ==
@@ -57,19 +62,20 @@ RunJob ==
   /\ IF net = "wifi"
      THEN uploaded' = TRUE /\ UNCHANGED job
      ELSE job' = "later" /\ UNCHANGED uploaded
-  /\ UNCHANGED <<net, flips, drain>>
+  /\ UNCHANGED <<net, flips, drain, scanned>>
 
 \* Nothing eligible now: the drain ends.
 EndDrain ==
   /\ drain /\ (job = "later" \/ uploaded)
   /\ drain' = FALSE
-  /\ UNCHANGED <<net, job, uploaded, flips>>
+  /\ UNCHANGED <<net, job, uploaded, flips, scanned>>
 
 \* GATE_RETRY_MS passes.
 Tick ==
   /\ job = "later"
   /\ job' = "eligible"
   /\ drain' = IF ArmTimer THEN TRUE ELSE drain
+  /\ scanned' = (scanned \/ (ArmTimer /\ WakeFullSync))
   /\ UNCHANGED <<net, uploaded, flips>>
 
 Next == Flip \/ RunJob \/ EndDrain \/ Tick
@@ -78,4 +84,6 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(RunJob) /\ WF_vars(EndDrain) /\ WF_vars
 
 \* Once the phone stays on Wi-Fi, the waiting photo is uploaded.
 UploadsOnceOnWifi == (<>[](net = "wifi")) => <>uploaded
+\* The library does not change in this model, so no wake may scan it.
+NoScanWithoutChange == ~scanned
 ===============================================================================

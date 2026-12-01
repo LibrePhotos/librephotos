@@ -281,6 +281,10 @@ async function processItem(
         }
       );
     } catch (err) {
+      if (blockedBy === undefined && opts.gate) {
+        const decision = await opts.gate.check();
+        if (!decision.allowed) blockedBy = decision.reason;
+      }
       if (blockedBy === undefined) throw err;
     } finally {
       unwatch?.();

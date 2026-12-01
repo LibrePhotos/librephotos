@@ -48,7 +48,7 @@ import {
   type OutboxReplayResult,
 } from "./jobs/handlers";
 
-export type SyncReason = "login" | "foreground" | "refresh" | "connectivity" | "outbox" | "manual";
+export type SyncReason = "login" | "foreground" | "refresh" | "connectivity" | "outbox" | "manual" | "wake";
 
 export type { OutboxReplayResult };
 
@@ -121,6 +121,14 @@ export async function stopSync(): Promise<void> {
       () => undefined
     );
   }
+}
+
+export function syncDueJobs(
+  db: AppDatabase,
+  source: RemoteSyncSource,
+  opts: SyncAllOptions = {}
+): Promise<SyncResult> {
+  return startRun(db, source, { ...opts, skipIntegrity: true }, () => []);
 }
 
 /**
