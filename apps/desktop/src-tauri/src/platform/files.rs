@@ -96,16 +96,26 @@ impl Listing {
     }
 }
 
-fn same_ignoring_case(a: &Path, b: &Path) -> bool {
-    let fold = |p: &Path| {
-        let s = p.to_string_lossy().to_lowercase();
-        if cfg!(windows) {
-            s.replace('/', "\\")
-        } else {
-            s
-        }
-    };
-    fold(a) == fold(b)
+fn same_name_ignoring_case(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
+    a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+}
+
+fn with_real_tail(asked: &Path, real: &Path) -> PathBuf {
+    let asked_parts: Vec<_> = asked.components().collect();
+    let real_parts: Vec<_> = real.components().collect();
+    let same = asked_parts
+        .iter()
+        .rev()
+        .zip(real_parts.iter().rev())
+        .take_while(|(a, r)| {
+            matches!((a, r), (std::path::Component::Normal(x), std::path::Component::Normal(y)) if same_name_ignoring_case(x, y))
+        })
+        .count();
+    let mut out: PathBuf = asked_parts[..asked_parts.len() - same].iter().collect();
+    for part in &real_parts[real_parts.len() - same..] {
+        out.push(part);
+    }
+    out
 }
 
 #[cfg(windows)]
@@ -173,7 +183,7 @@ pub fn real_path(path: &Path) -> Option<PathBuf> {
     std::fs::symlink_metadata(path).ok()?;
     Some(
         os_real_path(path)
-            .filter(|real| same_ignoring_case(real, path))
+            .map(|real| with_real_tail(path, &real))
             .unwrap_or_else(|| path.to_path_buf()),
     )
 }
@@ -359,6 +369,21 @@ pub fn walk_since(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_real_path_corrects_only_the_components_that_differ_in_case() {
+        let s = MAIN_SEPARATOR;
+        let asked = PathBuf::from(format!("C:{s}Users{s}RUNNER~1{s}lib{s}trip{s}\u{e4}.jpg"));
+        let real = PathBuf::from(format!(
+            "C:{s}Users{s}runneradmin{s}lib{s}Trip{s}\u{c4}.jpg"
+        ));
+        assert_eq!(
+            with_real_tail(&asked, &real),
+            PathBuf::from(format!("C:{s}Users{s}RUNNER~1{s}lib{s}Trip{s}\u{c4}.jpg"))
+        );
+        let elsewhere = PathBuf::from(format!("D:{s}store{s}x.jpg"));
+        assert_eq!(with_real_tail(&asked, &elsewhere), asked);
+    }
 
     #[test]
     fn paths_within() {
