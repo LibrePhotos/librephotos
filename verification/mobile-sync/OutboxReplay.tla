@@ -4,9 +4,14 @@
 (* row in one db.batch), apps/mobile/src/mutations/outbox.ts nextOutboxRow,   *)
 (* markInflight, failOutboxRow, dropOutboxRow, deleteOutboxRow, and           *)
 (* apps/mobile/src/sync/outbox/replay.ts drainOutbox (one replay worker).     *)
-(* HeadOfLine:      fix, a failed row in its backoff window blocks later rows *)
-(* ParkOnTransient: code, a network/5xx failure counts toward MAX_ATTEMPTS    *)
-(* RevertOnDrop:    fix, a 4xx drop puts the server value back in the mirror  *)
+(* HeadOfLine:      a failed row in its backoff window blocks later rows      *)
+(*                  (nextOutboxRow looks only at the oldest live row)         *)
+(* ParkOnTransient: before 1.8.0, a network failure counted toward            *)
+(*                  MAX_ATTEMPTS and parked the row; since 1.8.0 it is kept   *)
+(*                  without counting                                         *)
+(* RevertOnDrop:    a drop puts the server value back in the mirror           *)
+(*                  (settlePhotoEditsSql restores photo_edit_base)            *)
+(* AllowReject:     the server may answer 4xx, or 5xx until MAX_ATTEMPTS      *)
 (* SignOut:         a replay may be answered 401 with the session ended      *)
 (* KeepOnSignOut:   code (#3177), releaseOutboxRow puts that row back without *)
 (*                  counting an attempt and the pass stops until the next    *)
@@ -48,21 +53,35 @@ SendOk == /\ busy > 0
           /\ server' = rows[busy].v
           /\ rows' = Set(busy, "st", "done") /\ busy' = 0
           /\ UNCHANGED <<mirror, last, rejected, signedIn>>
-(* network error or 5xx: failOutboxRow; a timeout may come after the server applied *)
+(* network error, no answer: failOutboxRow; a timeout may come after the     *)
+(* server applied                                                            *)
 SendTransient == /\ busy > 0
                  /\ \E applied \in BOOLEAN :
                       server' = IF applied THEN rows[busy].v ELSE server
-                 /\ LET a == IF rows[busy].att < MaxAttempts THEN rows[busy].att + 1 ELSE MaxAttempts
+                 /\ LET a == IF ParkOnTransient /\ rows[busy].att < MaxAttempts
+                           THEN rows[busy].att + 1 ELSE rows[busy].att
                     IN rows' = [rows EXCEPT ![busy] =
                                   [v |-> @.v, att |-> a, open |-> FALSE,
                                    st |-> IF ParkOnTransient /\ a >= MaxAttempts THEN "parked" ELSE "failed"]]
                  /\ busy' = 0
                  /\ UNCHANGED <<mirror, last, rejected, signedIn>>
-(* isPermanent 4xx: dropOutboxRow + toast; the mirror keeps the optimistic value *)
+Revert(i) == IF RevertOnDrop /\ ~\E j \in 1..Len(rows) : j # i /\ Live(j) THEN server ELSE mirror
+(* a 5xx answer: failOutboxRow counts it; at MAX_ATTEMPTS drainOutbox drops   *)
+(* the row like a 4xx                                                        *)
+SendServerError == /\ busy > 0 /\ AllowReject
+                   /\ LET a == rows[busy].att + 1
+                      IN IF a >= MaxAttempts
+                         THEN /\ rows' = Set(busy, "st", "dropped") /\ rejected' = TRUE
+                              /\ mirror' = Revert(busy)
+                         ELSE /\ rows' = [rows EXCEPT ![busy] =
+                                             [v |-> @.v, att |-> a, open |-> FALSE, st |-> "failed"]]
+                              /\ UNCHANGED <<mirror, rejected>>
+                   /\ busy' = 0
+                   /\ UNCHANGED <<server, last, signedIn>>
+(* isPermanent 4xx: dropOutboxRow + toast                                    *)
 SendReject == /\ busy > 0 /\ AllowReject
               /\ rows' = Set(busy, "st", "dropped") /\ busy' = 0 /\ rejected' = TRUE
-              /\ mirror' = IF RevertOnDrop /\ ~\E j \in 1..Len(rows) : j # busy /\ Live(j)
-                           THEN server ELSE mirror
+              /\ mirror' = Revert(busy)
               /\ UNCHANGED <<server, last, signedIn>>
 (* 401 with sessionEnded: releaseOutboxRow and break, or a drop before #3177 *)
 SendSignedOut == /\ busy > 0 /\ SignOut /\ signedIn
@@ -76,10 +95,11 @@ SignIn == /\ ~signedIn /\ signedIn' = TRUE
 Window == \E i \in 1..Len(rows) : /\ rows[i].st = "failed" /\ ~rows[i].open
                                  /\ rows' = Set(i, "open", TRUE)
                                  /\ UNCHANGED <<server, mirror, last, busy, rejected, signedIn>>
-Next == (\E v \in Vals : Edit(v)) \/ Claim \/ SendOk \/ SendTransient \/ SendReject \/ Window
+Next == (\E v \in Vals : Edit(v)) \/ Claim \/ SendOk \/ SendTransient \/ SendServerError \/ SendReject \/ Window
         \/ SendSignedOut \/ SignIn
 Spec == Init /\ [][Next]_vars
 Quiescent == busy = 0 /\ \A i \in 1..Len(rows) : ~Live(i)
 IntentKept == (Quiescent /\ ~rejected) => server = last
 MirrorTruth == Quiescent => mirror = server
+Claimable == \A i \in 1..Len(rows) : rows[i].st = "failed" => rows[i].att < MaxAttempts
 =============================================================================

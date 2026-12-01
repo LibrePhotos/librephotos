@@ -278,7 +278,7 @@ export async function switchFolderAccount(db: AppDatabase, userId: number): Prom
       sql`UPDATE local_asset SET hash = substr(hash, 1, 32) || ${String(userId)}
           WHERE hash IS NOT NULL AND length(hash) > 32 AND uri IS NOT NULL`
     ),
-    db.run(sql`DELETE FROM upload_queue`),
+    db.run(sql`DELETE FROM upload_queue WHERE true`),
   ]);
 }
 

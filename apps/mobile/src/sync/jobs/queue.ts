@@ -237,7 +237,7 @@ export async function pruneJobs(db: AppDatabase, keep = 200): Promise<number> {
 
 /** Remove every live job (used by repair, which re-enqueues from a clean slate). */
 export async function clearJobs(db: AppDatabase): Promise<void> {
-  await db.run(sql`DELETE FROM job_queue`);
+  await db.run(sql`DELETE FROM job_queue WHERE true`);
 }
 
 /** One job row by id (tests + the status screen's in-flight detail). */

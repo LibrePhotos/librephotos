@@ -14,10 +14,16 @@
  * `pending` once it is older than a threshold, so replay never wedges.
  */
 import { sql, type SQL } from "drizzle-orm";
-import type { AppDatabase } from "@librephotos/local-db";
+import {
+  forgetPhotoDetailSql,
+  isPhotoEditKind,
+  runBatch,
+  settlePhotoEditsSql,
+  type AppDatabase,
+} from "@librephotos/local-db";
+import { isArray, isRecord, parseJson } from "@/lib/guards";
 import { OUTBOX_SCHEMAS, type OutboxKind, type OutboxPayload, type OutboxRow } from "./types";
 
-/** Cap on retry attempts before a row is parked as permanently failed. */
 export const MAX_ATTEMPTS = 8;
 /** Backoff base (ms): delay = base * 2^attempts. */
 export const BACKOFF_BASE_MS = 15_000;
@@ -97,58 +103,71 @@ export async function reclaimStaleInflight(
   return before;
 }
 
-/**
- * The next row eligible to replay: a `pending` row, or a `failed` row under the
- * attempt cap whose backoff window has passed. Oldest first (FIFO by id).
- */
 export async function nextOutboxRow(db: AppDatabase, now = Date.now()): Promise<OutboxRow | null> {
-  const row = await db.get<OutboxRow | undefined>(
+  const head = await db.get<OutboxRow | undefined>(
     sql`SELECT id, created_at, kind, payload, state, attempts, last_error, inflight_at, next_attempt_at
         FROM outbox
-        WHERE state = 'pending'
-           OR (state = 'failed' AND attempts < ${MAX_ATTEMPTS}
-               AND (next_attempt_at IS NULL OR next_attempt_at <= ${now}))
+        WHERE state IN ('pending', 'inflight', 'failed')
         ORDER BY id ASC
         LIMIT 1`
   );
-  return row ?? null;
+  if (!head) return null;
+  if (head.state === "pending") return head;
+  if (head.state === "failed" && (head.next_attempt_at == null || head.next_attempt_at <= now)) return head;
+  return null;
 }
 
 export async function markInflight(db: AppDatabase, id: number, now = Date.now()): Promise<void> {
   await db.run(sql`UPDATE outbox SET state = 'inflight', inflight_at = ${now} WHERE id = ${id}`);
 }
 
-/** Success — remove the row (server truth arrives on the next delta). */
 export async function deleteOutboxRow(db: AppDatabase, id: number): Promise<void> {
-  await db.run(sql`DELETE FROM outbox WHERE id = ${id}`);
+  await runBatch(db, [sql`DELETE FROM outbox WHERE id = ${id}`, ...settlePhotoEditsSql()]);
 }
 
-/** Permanent drop (4xx): the mutation is invalid; the next delta restores truth. */
-export async function dropOutboxRow(db: AppDatabase, id: number): Promise<void> {
-  await db.run(sql`DELETE FROM outbox WHERE id = ${id}`);
+function editedHashes(row: Pick<OutboxRow, "payload">): string[] {
+  try {
+    const raw = row.payload ? parseJson(row.payload) : null;
+    if (!isRecord(raw)) return [];
+    if (isArray(raw.imageHashes)) return raw.imageHashes.filter((h) => typeof h === "string");
+    return typeof raw.imageHash === "string" ? [raw.imageHash] : [];
+  } catch {
+    return [];
+  }
+}
+
+function revertSql(row: Pick<OutboxRow, "kind" | "payload">): SQL[] {
+  const hashes = editedHashes(row);
+  if (row.kind === "caption") return [...settlePhotoEditsSql(), ...hashes.map(forgetPhotoDetailSql)];
+  return settlePhotoEditsSql(isPhotoEditKind(row.kind) ? { kind: row.kind, imageHashes: hashes } : undefined);
+}
+
+export async function dropOutboxRow(db: AppDatabase, row: Pick<OutboxRow, "id" | "kind" | "payload">): Promise<void> {
+  await runBatch(db, [sql`DELETE FROM outbox WHERE id = ${row.id}`, ...revertSql(row)]);
 }
 
 export async function releaseOutboxRow(db: AppDatabase, row: Pick<OutboxRow, "id" | "state">): Promise<void> {
   await db.run(sql`UPDATE outbox SET state = ${row.state}, inflight_at = NULL WHERE id = ${row.id}`);
 }
 
-/** Transient failure (network/5xx): bump attempts, set the backoff window. */
 export async function failOutboxRow(
   db: AppDatabase,
   id: number,
   error: string,
   now = Date.now(),
-  base = BACKOFF_BASE_MS
-): Promise<void> {
+  base = BACKOFF_BASE_MS,
+  counted = true
+): Promise<number> {
   const attempts =
     ((await db.get<{ attempts: number } | undefined>(sql`SELECT attempts FROM outbox WHERE id = ${id}`))
-      ?.attempts ?? 0) + 1;
+      ?.attempts ?? 0) + (counted ? 1 : 0);
   await db.run(
     sql`UPDATE outbox
         SET state = 'failed', attempts = ${attempts}, last_error = ${error},
             inflight_at = NULL, next_attempt_at = ${now + backoffDelay(attempts, base)}
         WHERE id = ${id}`
   );
+  return attempts;
 }
 
 /** Rows for the sync-status screen (newest first). */

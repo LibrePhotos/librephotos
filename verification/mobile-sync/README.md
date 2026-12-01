@@ -12,7 +12,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`).
 
-The findings are numbered as in the maintainers' mobile-sync verification report. #1 is fixed; the other configurations record open bugs and the models of their proposed fixes.
+The findings are numbered as in the maintainers' mobile-sync verification report. #1 is fixed; #3, #4, #5 and #7 and the clobber half of #2 are fixed in 1.8.0 (MigrationBoot and OutboxReplay last confirmed against the code of that fix); the stranded half of #2 is still open.
 
 ## AccountSwitch
 
@@ -79,42 +79,44 @@ Promise: a healthy database is never wiped (`NoSpuriousWipe`), a wipe keeps the 
 
 | Action | Code |
 |---|---|
-| `Create`, `Read`, `Batch` | `packages/local-db/src/migrate.ts` `runMigrations`: bookkeeping table, applied tags, one `executor.batch` per migration; any error goes to `wipeAndRebuild` |
-| `WRead`, `WDrop`, `WRestore` | `wipeAndRebuild`: read the preserved rows and `preservedMeta`, drop and rebuild in one batch that also writes the meta keys back, restore the outbox and upload queue in a second |
+| `Create`, `Read`, `Batch` | `packages/local-db/src/migrate.ts` `runMigrations`: one run per executor (a second caller gets the running one), bookkeeping table, applied tags, one `executor.batch` per migration; a failed batch whose tag another connection recorded is skipped, any other error goes to `wipeAndRebuild` |
+| `WRead`, `WDrop`, `WRestore` | `wipeAndRebuild`: read the preserved rows and `preservedMeta`, then one batch drops, rebuilds, writes the meta keys back and restores the outbox and upload queue (the columns `src/schema.ts` declares) |
 | `Kill` | the app is killed; both callers start over |
 
 The two callers are `apps/mobile/src/db/DatabaseGate.tsx` and `apps/mobile/src/sync/background/tasks.ts`. Constants: `SingleFlight` (fix: the second caller awaits the first), `RestoreInBatch` (fix: restore inside the rebuild batch), `Broken` (the migration itself fails, a legitimate wipe), `MetaInBatch` (the code since #3177: the meta keys go back inside the rebuild batch), `MaxKills`. Every config checks `MetaKept` too.
 
 | Config | SingleFlight | RestoreInBatch | Broken | MetaInBatch | MaxKills | Invariants | Kind | Expected |
 |---|---|---|---|---|---|---|---|---|
-| MigrationBootRace | FALSE | FALSE | FALSE | TRUE | 0 | NoSpuriousWipe | current code | NoSpuriousWipe (#7) |
-| MigrationBootTornWipe | TRUE | FALSE | TRUE | TRUE | 1 | OutboxKept | current code | OutboxKept (#7) |
-| MigrationBootFixed | TRUE | TRUE | FALSE | TRUE | 1 | NoSpuriousWipe, OutboxKept | fixed model | ok |
-| MigrationBootFixedBroken | TRUE | TRUE | TRUE | TRUE | 1 | OutboxKept | fixed model | ok |
+| MigrationBootRace | FALSE | FALSE | FALSE | TRUE | 0 | NoSpuriousWipe | mutation: the code before 1.8.0 | NoSpuriousWipe (#7) |
+| MigrationBootTornWipe | TRUE | FALSE | TRUE | TRUE | 1 | OutboxKept | mutation: restore in a second batch (before 1.8.0) | OutboxKept (#7) |
+| MigrationBootFixed | TRUE | TRUE | FALSE | TRUE | 1 | NoSpuriousWipe, OutboxKept | current code | ok |
+| MigrationBootFixedBroken | TRUE | TRUE | TRUE | TRUE | 1 | OutboxKept | current code, a migration that fails | ok |
 | MigrationBootMetaDropped | TRUE | TRUE | TRUE | FALSE | 1 | OutboxKept | mutation: the meta keys dropped with `app_meta` (before #3177) | MetaKept |
 
 ## OutboxReplay
 
-Promise: once the outbox is quiet and nothing was rejected, the server holds the last edit (`IntentKept`), and the mirror shows what the server holds (`MirrorTruth`).
+Promise: once the outbox is quiet and nothing was rejected, the server holds the last edit (`IntentKept`), the mirror shows what the server holds (`MirrorTruth`), and a failed row can always be claimed again (`Claimable`).
 
 | Action | Code |
 |---|---|
 | `Edit` | `apps/mobile/src/mutations/actions.ts` `mutate()`: mirror write and outbox row in one batch |
-| `Claim` | `apps/mobile/src/mutations/outbox.ts` `nextOutboxRow` and `markInflight` |
-| `SendOk`, `SendTransient`, `SendReject` | `apps/mobile/src/sync/outbox/replay.ts` `drainOutbox`: `deleteOutboxRow`, `failOutboxRow`, `dropOutboxRow` |
+| `Claim` | `apps/mobile/src/mutations/outbox.ts` `nextOutboxRow` (the oldest live row, or nothing while it waits out its backoff) and `markInflight` |
+| `SendOk`, `SendTransient`, `SendServerError`, `SendReject` | `apps/mobile/src/sync/outbox/replay.ts` `drainOutbox`: `deleteOutboxRow`; `failOutboxRow` uncounted for no answer, counted for a 5xx; `dropOutboxRow` for a 4xx or the `MAX_ATTEMPTS`th 5xx, which restores the columns of the edit from `photo_edit_base` (`settlePhotoEditsSql` in `packages/local-db`) |
 | `Window` | a row's backoff window passes |
 | `SendSignedOut` | a 401 with `sessionEnded`: `releaseOutboxRow` puts the row back uncounted and the pass stops (#3177) |
 | `SignIn` | the same account signs in again; replay starts only while signed in |
 
-Constants: `MaxEdits`, `MaxAttempts`, `HeadOfLine` (fix: a row in backoff blocks later rows), `ParkOnTransient` (code: network errors count toward `MAX_ATTEMPTS`), `RevertOnDrop` (fix), `AllowReject`, `SignOut` (a 401 that ends the session may come), `KeepOnSignOut` (the code since #3177). Every config has `SignOut = TRUE` and `KeepOnSignOut = TRUE` except OutboxReplaySignOutDrops.
+Constants: `MaxEdits`, `MaxAttempts`, `HeadOfLine` (a row in backoff blocks later rows), `ParkOnTransient` (before 1.8.0: network errors count toward `MAX_ATTEMPTS` and park the row), `RevertOnDrop`, `AllowReject` (4xx and 5xx answers), `SignOut` (a 401 that ends the session may come), `KeepOnSignOut` (the code since #3177). Every config has `SignOut = TRUE` and `KeepOnSignOut = TRUE` except OutboxReplaySignOutDrops.
 
 | Config | HeadOfLine | ParkOnTransient | RevertOnDrop | AllowReject | Invariants | Kind | Expected |
 |---|---|---|---|---|---|---|---|
-| OutboxReplayFifo | FALSE | FALSE | TRUE | FALSE | IntentKept | current code | IntentKept (#3) |
-| OutboxReplayPark | TRUE | TRUE | TRUE | FALSE | IntentKept | current code | IntentKept (#4) |
-| OutboxReplayDrop | TRUE | FALSE | FALSE | TRUE | MirrorTruth | current code | MirrorTruth (#5) |
-| OutboxReplayFixed | TRUE | FALSE | TRUE | TRUE | IntentKept, MirrorTruth | fixed model | ok |
+| OutboxReplayFifo | FALSE | FALSE | TRUE | FALSE | IntentKept | mutation: the code before 1.8.0 | IntentKept (#3) |
+| OutboxReplayPark | TRUE | TRUE | TRUE | FALSE | IntentKept | mutation: the code before 1.8.0 | IntentKept (#4) |
+| OutboxReplayDrop | TRUE | FALSE | FALSE | TRUE | MirrorTruth | mutation: the code before 1.8.0 | MirrorTruth (#5) |
+| OutboxReplayFixed | TRUE | FALSE | TRUE | TRUE | IntentKept, MirrorTruth, Claimable | current code | ok |
 | OutboxReplaySignOutDrops | TRUE | FALSE | TRUE | TRUE | IntentKept | mutation: a 401 that ends the session drops the row (before #3177) | IntentKept |
+
+The model leaves out the delta pull: a 5xx answered after the server applied the edit is dropped and reverted, and the next pull brings the server's value back, since the edit moved the photo's `last_modified`.
 
 ## SyncDrain
 
@@ -126,13 +128,13 @@ Promise: an edit with a live outbox row is never overwritten in the mirror by a 
 | `Edit` | `favoritePhotos`: mirror write and outbox row in one batch |
 | `Claim`, `End` | `apps/mobile/src/sync/jobs/worker.ts` `runWorker` (priority order, `hasEligibleJob`, `pruneJobs`) |
 | `OutboxStep` | `drainOutbox` |
-| `Fetch`, `Apply` | `pullEntityStep` and `applyPhotosPage`, whose upsert overwrites the mirror |
+| `Fetch`, `Apply` | `pullEntityStep` and `applyPhotosPage`; since 1.8.0 `upsertRemotePhotosSql` keeps each column a live outbox row of the photo writes (`photoEditKept`) |
 
 Constants: `MaxEdits`, `MaxPages`, `FixMode` (`"none"`: code; `"enqueue"`: a trigger enqueues `outbox_replay` into the running drain; `"rerun"`: a trigger makes the drain run again), `SkipPending` (fix: the applier leaves photos with a live outbox row alone).
 
 | Config | FixMode | SkipPending | Invariants | Kind | Expected |
 |---|---|---|---|---|---|
-| SyncDrainStranded | "none" | TRUE | NoStranded | current code | NoStranded (#2) |
-| SyncDrainClobber | "rerun" | FALSE | NoClobber | current code | NoClobber (#2) |
+| SyncDrainStranded | "none" | TRUE | NoStranded | current code since 1.8.0 | NoStranded (#2) |
+| SyncDrainClobber | "rerun" | FALSE | NoClobber | mutation: the upsert before 1.8.0 | NoClobber (#2) |
 | SyncDrainEnqueue | "enqueue" | TRUE | NoStranded | mutation: enqueue instead of rerun | NoStranded |
 | SyncDrainFixed | "rerun" | TRUE | NoStranded, NoClobber | fixed model | ok |

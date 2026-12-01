@@ -27,7 +27,7 @@ const MIRROR_TABLES = [
 ] as const;
 
 export async function clearMirror(db: AppDatabase): Promise<void> {
-  await runBatch(db, [...MIRROR_TABLES.map((table) => sql.raw(`DELETE FROM ${table}`)), sql`DELETE FROM sync_state`]);
+  await runBatch(db, [...MIRROR_TABLES.map((table) => sql.raw(`DELETE FROM ${table} WHERE true`)), sql`DELETE FROM sync_state WHERE true`]);
 }
 
 /** The mirror tables (and their membership tables) each entity owns. */
@@ -49,7 +49,7 @@ const ENTITY_TABLES: Record<SyncEntity, string[]> = {
  */
 export async function clearEntity(db: AppDatabase, entity: SyncEntity): Promise<void> {
   await runBatch(db, [
-    ...ENTITY_TABLES[entity].map((table) => sql.raw(`DELETE FROM ${table}`)),
+    ...ENTITY_TABLES[entity].map((table) => sql.raw(`DELETE FROM ${table} WHERE true`)),
     sql`DELETE FROM sync_state WHERE entity = ${entity}`,
   ]);
 }
@@ -78,8 +78,8 @@ export async function wipeLocalData(
           AND name <> ${MIGRATIONS_TABLE}`
   );
   await runBatch(db, [
-    ...tables.map(({ name }) => sql`DELETE FROM ${sql.identifier(name)}`),
-    sql`DELETE FROM local_asset_fts`,
+    ...tables.map(({ name }) => sql`DELETE FROM ${sql.identifier(name)} WHERE true`),
+    sql`DELETE FROM local_asset_fts WHERE true`,
     ...(account === null
       ? []
       : [sql`INSERT INTO app_meta (key, value, updated_at) VALUES (${META_ACCOUNT}, ${account}, ${now})`]),

@@ -3,7 +3,7 @@
  * (EXIF/geo/captions) is expensive, so the viewer detail sheet reads cache-first
  * then refreshes from the network via api-client, writing the fresh payload back.
  */
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import type { AppDatabase } from "../types";
 
 export type CachedDetail = { payload: string; fetched_at: number };
@@ -185,4 +185,8 @@ export async function albumsContainingPhoto(db: AppDatabase, photoId: string): P
 export async function personIdByName(db: AppDatabase, name: string): Promise<number | null> {
   const row = await db.get<{ id: number } | undefined>(sql`SELECT id FROM person WHERE name = ${name} LIMIT 1`);
   return row?.id ?? null;
+}
+
+export function forgetPhotoDetailSql(imageHash: string): SQL {
+  return sql`DELETE FROM remote_photo_detail WHERE photo_id IN (SELECT id FROM remote_photo WHERE image_hash = ${imageHash})`;
 }

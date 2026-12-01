@@ -3,10 +3,12 @@
  */
 import { sql } from "drizzle-orm";
 import { ApiError } from "@librephotos/api-client";
-import { createTestDb, remotePhoto, seedRemotePhotos, type TestDb } from "@librephotos/local-db/testing";
-import { setMetaNumber, META_FAVORITE_MIN_RATING } from "@librephotos/local-db";
+import { createTestDb, rawCount, remotePhoto, seedRemotePhotos, type TestDb } from "@librephotos/local-db/testing";
+import { setMetaNumber, upsertRemotePhotos, META_FAVORITE_MIN_RATING } from "@librephotos/local-db";
 import {
   favoritePhotos,
+  hidePhotos,
+  ratePhoto,
   createAlbum,
   addPhotosToAlbum,
   deleteAlbum,
@@ -46,6 +48,12 @@ function makeExecutor(over: Partial<OutboxExecutor> = {}): OutboxExecutor & { ca
     personRename: rec("personRename"),
     ...over,
   };
+}
+
+async function mirror(t: TestDb, hash: string): Promise<{ is_favorite: number; rating: number; hidden: number }> {
+  return await t.db.get<{ is_favorite: number; rating: number; hidden: number }>(
+    sql`SELECT is_favorite, rating, hidden FROM remote_photo WHERE image_hash = ${hash}`
+  );
 }
 
 describe("drainOutbox", () => {
@@ -120,7 +128,7 @@ describe("drainOutbox", () => {
     expect(exec.calls).toEqual([]);
     const row = await t.db.get<{ state: string; attempts: number; next_attempt_at: number; }>(sql`SELECT state, attempts, next_attempt_at FROM outbox ORDER BY id LIMIT 1`);
     expect(row.state).toBe("failed");
-    expect(row.attempts).toBe(1);
+    expect(row.attempts).toBe(0);
     expect(row.next_attempt_at).toBeGreaterThan(1000);
   });
 
@@ -151,9 +159,10 @@ describe("drainOutbox", () => {
     expect(after.calls).toEqual(["favorite", "favorite"]);
   });
 
-  it("counts an attempt for a 401 that a fresh token got too, so the row parks instead of looping", async () => {
+  it("counts an attempt for a 401 that a fresh token got too, and drops the row at the cap instead of looping", async () => {
     await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
     await enqueueOutbox(t.db, "hide", { imageHashes: ["hA"], hidden: true });
+    const toasts: unknown[] = [];
     const exec = makeExecutor({
       favorite: async () => {
         throw new ApiError(401, "/photosedit/favorite/", "refused with a fresh token");
@@ -161,15 +170,18 @@ describe("drainOutbox", () => {
     });
 
     let clock = 1000;
-    for (let pass = 0; pass < MAX_ATTEMPTS; pass += 1) {
-      await drainOutbox(t.db, exec, { now: () => clock });
+    for (let pass = 0; pass < MAX_ATTEMPTS - 1; pass += 1) {
+      await drainOutbox(t.db, exec, { now: () => clock, onToast: (x) => toasts.push(x) });
       clock += 10_000_000;
     }
-    const parked = await t.db.get<{ state: string; attempts: number }>(sql`SELECT state, attempts FROM outbox ORDER BY id LIMIT 1`);
-    expect(parked).toEqual({ state: "failed", attempts: MAX_ATTEMPTS });
+    expect(exec.calls).toEqual([]);
+    expect(toasts).toEqual([]);
 
-    expect((await drainOutbox(t.db, exec, { now: () => clock })).replayed).toBe(1);
+    const last = await drainOutbox(t.db, exec, { now: () => clock, onToast: (x) => toasts.push(x) });
+    expect(last).toEqual({ replayed: 1, dropped: 1, remaining: 0 });
     expect(exec.calls).toEqual(["hide"]);
+    expect(toasts).toHaveLength(1);
+    expect(await mirror(t, "hA")).toEqual({ is_favorite: 0, rating: 0, hidden: 0 });
   });
 
   it("5xx is treated as transient (kept, not dropped)", async () => {
@@ -212,21 +224,96 @@ describe("drainOutbox", () => {
     expect(await pendingOutboxCount(t.db)).toBe(0);
   });
 
-  it("caps retries so a persistently-failing row eventually parks", async () => {
+  it("never gives up on an edit while the phone is offline, and sends it once it is back online", async () => {
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true }, 0);
+    let online = false;
+    const sent: boolean[] = [];
+    const exec = makeExecutor({
+      favorite: async (p) => {
+        if (!online) throw new TypeError("Network request failed");
+        sent.push(p.favorite);
+      },
+    });
+    let now = 0;
+    for (let i = 0; i < MAX_ATTEMPTS * 2; i++) {
+      await drainOutbox(t.db, exec, { now: () => now });
+      now += 3 * 60 * 60_000;
+    }
+    online = true;
+    const res = await drainOutbox(t.db, exec, { now: () => now });
+    expect(res).toEqual({ replayed: 1, dropped: 0, remaining: 0 });
+    expect(sent).toEqual([true]);
+    expect(await mirror(t, "hA")).toMatchObject({ is_favorite: 1 });
+  });
+
+  it("drops an edit the server keeps failing on after MAX_ATTEMPTS answers, and puts the server value back", async () => {
     await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
+    const toasts: unknown[] = [];
     const exec = makeExecutor({
       favorite: async () => {
-        throw new TypeError("down");
+        throw new ApiError(503, "/photosedit/favorite/", "unavailable");
       },
     });
     let now = 1000;
-    for (let i = 0; i < MAX_ATTEMPTS + 2; i++) {
-      await drainOutbox(t.db, exec, { now: () => now });
-      now += 10 ** 12; // jump well past any backoff window
+    for (let i = 0; i < MAX_ATTEMPTS; i++) {
+      await drainOutbox(t.db, exec, { now: () => now, onToast: (x) => toasts.push(x) });
+      now += 10 ** 12;
     }
-    const row = await t.db.get<{ attempts: number } | undefined>(sql`SELECT attempts FROM outbox LIMIT 1`);
-    // Row stays (parked) but attempts is capped at MAX_ATTEMPTS.
-    expect(row?.attempts).toBe(MAX_ATTEMPTS);
+    expect(await pendingOutboxCount(t.db)).toBe(0);
+    expect(toasts).toHaveLength(1);
+    expect(await mirror(t, "hA")).toMatchObject({ is_favorite: 0, rating: 0 });
+  });
+
+  it("keeps edits of one photo in order: a later edit waits behind an earlier one in its backoff window", async () => {
+    const server = new Map<string, boolean>();
+    let calls = 0;
+    const exec = makeExecutor({
+      favorite: async (p) => {
+        calls += 1;
+        if (calls === 1) throw new TypeError("Network request failed");
+        server.set("hA", p.favorite);
+      },
+    });
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true }, 1_000);
+    await drainOutbox(t.db, exec, { now: () => 1_000 });
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: false }, 2_000);
+    expect(await drainOutbox(t.db, exec, { now: () => 2_000 })).toEqual({ replayed: 0, dropped: 0, remaining: 2 });
+    await drainOutbox(t.db, exec, { now: () => 120_000 });
+
+    expect(server.get("hA")).toBe(false);
+    expect(await mirror(t, "hA")).toMatchObject({ is_favorite: 0 });
+    expect(await pendingOutboxCount(t.db)).toBe(0);
+  });
+
+  it("puts the server's value back in the mirror when the server refuses an edit (4xx)", async () => {
+    await ratePhoto(t.db, { imageHash: "hA", rating: 5 });
+    await hidePhotos(t.db, { imageHashes: ["hA"], hidden: true });
+    const exec = makeExecutor({
+      rating: async () => {
+        throw new ApiError(403, "/photosedit/rating/", "forbidden");
+      },
+    });
+    expect(await drainOutbox(t.db, exec)).toEqual({ replayed: 1, dropped: 1, remaining: 0 });
+    expect(await mirror(t, "hA")).toEqual({ is_favorite: 0, rating: 0, hidden: 1 });
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM photo_edit_base")).toBe(0);
+  });
+
+  it("keeps the photo's server value while an edit waits, so the later refusal restores what the server holds", async () => {
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
+    await upsertRemotePhotos(t.db, [
+      { ...remotePhoto({ id: "p1", imageHash: "hA" }), hidden: true, searchLocation: "Berlin" },
+    ]);
+    expect(await mirror(t, "hA")).toEqual({ is_favorite: 1, rating: 4, hidden: 1 });
+    const located = await t.db.get<{ search_location: string }>(sql`SELECT search_location FROM remote_photo WHERE id = 'p1'`);
+    expect(located.search_location).toBe("Berlin");
+
+    const exec = makeExecutor({
+      favorite: async () => {
+        throw new ApiError(404, "/photosedit/favorite/", "not found");
+      },
+    });
+    await drainOutbox(t.db, exec);
+    expect(await mirror(t, "hA")).toEqual({ is_favorite: 0, rating: 0, hidden: 1 });
   });
 });
 

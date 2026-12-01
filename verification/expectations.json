@@ -2660,10 +2660,7 @@
         "status": "invariant",
         "name": "NoSpuriousWipe"
       },
-      "bug": {
-        "finding": null,
-        "description": "mobile-sync #7: two runMigrations calls at boot wipe a healthy database"
-      }
+      "mutation": "runMigrations without the per-executor single flight (the code before 1.8.0): two callers at boot race on one migration and the loser wipes a healthy database"
     },
     {
       "spec": "mobile-sync/MigrationBoot.tla",
@@ -2672,10 +2669,7 @@
         "status": "invariant",
         "name": "OutboxKept"
       },
-      "bug": {
-        "finding": null,
-        "description": "mobile-sync #7: a kill during wipeAndRebuild loses the outbox and upload queue"
-      }
+      "mutation": "wipeAndRebuild restores the outbox and upload queue in a second batch (the code before 1.8.0): a kill between the batches loses them"
     },
     {
       "spec": "mobile-sync/OutboxReplay.tla",
@@ -2684,10 +2678,7 @@
         "status": "invariant",
         "name": "MirrorTruth"
       },
-      "bug": {
-        "finding": null,
-        "description": "mobile-sync #5: a 4xx drop keeps the optimistic mirror value"
-      }
+      "mutation": "a dropped edit keeps its optimistic mirror value (the code before 1.8.0)"
     },
     {
       "spec": "mobile-sync/OutboxReplay.tla",
@@ -2696,10 +2687,7 @@
         "status": "invariant",
         "name": "IntentKept"
       },
-      "bug": {
-        "finding": null,
-        "description": "mobile-sync #3: an edit in its backoff window is sent after a later edit"
-      }
+      "mutation": "nextOutboxRow skips a row in its backoff window (the code before 1.8.0): a later edit of the same photo reaches the server first and the older one wins"
     },
     {
       "spec": "mobile-sync/OutboxReplay.tla",
@@ -2722,10 +2710,7 @@
         "status": "invariant",
         "name": "IntentKept"
       },
-      "bug": {
-        "finding": null,
-        "description": "mobile-sync #4: offline edits are parked for good after 8 network failures"
-      }
+      "mutation": "network failures count toward MAX_ATTEMPTS (the code before 1.8.0): an edit made offline is parked for good"
     },
     {
       "spec": "mobile-sync/SyncDrain.tla",
@@ -2734,10 +2719,7 @@
         "status": "invariant",
         "name": "NoClobber"
       },
-      "bug": {
-        "finding": null,
-        "description": "mobile-sync #2: the pull overwrites an edit made while the drain runs"
-      }
+      "mutation": "the photo upsert overwrites the columns of a pending edit (the code before 1.8.0): a pull clobbers an edit made while the drain runs"
     },
     {
       "spec": "mobile-sync/SyncDrain.tla",

@@ -307,6 +307,16 @@ export const outbox = sqliteTable(
   (t) => [index("idx_outbox_state").on(t.state)]
 );
 
+export const photoEditBase = sqliteTable("photo_edit_base", {
+  photoId: text("photo_id").primaryKey(),
+  imageHash: text("image_hash").notNull(),
+  rating: integer("rating").notNull(),
+  isFavorite: integer("is_favorite", { mode: "boolean" }).notNull(),
+  hidden: integer("hidden", { mode: "boolean" }).notNull(),
+  archived: integer("archived", { mode: "boolean" }).notNull(),
+  inTrashcan: integer("in_trashcan", { mode: "boolean" }).notNull(),
+});
+
 /** Upload queue (doc 03 §5). Survives a wipe-and-reseed. */
 export const uploadQueue = sqliteTable(
   "upload_queue",

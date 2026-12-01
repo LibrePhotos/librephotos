@@ -106,6 +106,13 @@ written to the photo's file or XMP sidecar when
 [Write edits to files](../exif-data.md#what-librephotos-writes) is on, the same as a favorite
 set on the web.
 
+<Since version="1.8.0" /> The app sends queued changes in the order you made
+them, so the last change you made to a photo is the one the server keeps. It
+keeps trying for as long as the phone is offline. A change the server refuses,
+or fails on eight times in a row, is dropped with a message, and the photo shows
+what the server holds again. A sync that runs while you edit no longer undoes the
+edit on the phone.
+
 :::note[Star ratings <Since version="1.3.0" />]
 Until this fix, a star rating set in the app showed on the phone but never
 reached the server. Saving ratings needs a build of the app that includes the

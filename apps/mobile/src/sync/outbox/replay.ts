@@ -14,6 +14,7 @@
  * this module imports nothing from expo, so it stays in the Node test project.
  */
 import { sql } from "drizzle-orm";
+import { ZodError } from "zod";
 import { ApiError } from "@librephotos/api-client";
 import type { AppDatabase, SyncLogEntry } from "@librephotos/local-db";
 import { isRecord, parseJson } from "@/lib/guards";
@@ -38,6 +39,7 @@ import {
   deleteOutboxRow,
   dropOutboxRow,
   failOutboxRow,
+  MAX_ATTEMPTS,
   markInflight,
   nextOutboxRow,
   pendingOutboxCount,
@@ -86,6 +88,7 @@ function isSignedOut(err: unknown): boolean {
 
 /** True for a hard client error we should NOT retry (drop the row). */
 function isPermanent(err: unknown): boolean {
+  if (err instanceof ZodError || err instanceof SyntaxError) return true;
   if (!(err instanceof ApiError)) return false;
   // 408/429 are retryable despite being 4xx; everything else 4xx is permanent.
   if (err.status === 401 || err.status === 408 || err.status === 429) return false;
@@ -225,20 +228,18 @@ export async function drainOutbox(
         opts.log?.({ op: "replay", entity: row.kind, level: "warn", message: "kept until the next sign-in: the session ended" });
         break;
       }
-      if (isPermanent(err)) {
-        await dropOutboxRow(db, row.id);
+      const message = err instanceof Error ? err.message : String(err);
+      const answered = err instanceof ApiError;
+      const attempts = isPermanent(err) ? MAX_ATTEMPTS : await failOutboxRow(db, row.id, message, now(), undefined, answered);
+      if (attempts >= MAX_ATTEMPTS) {
+        await dropOutboxRow(db, row);
         dropped += 1;
-        const message = err instanceof Error ? err.message : String(err);
         opts.log?.({ op: "replay", entity: row.kind, level: "error", message: `dropped: ${message}` });
         opts.onToast?.({ level: "error", kind: row.kind as OutboxKind, message });
-      } else {
-        // Transient (network / 5xx): keep + backoff, and stop — the rest will
-        // fail the same way until connectivity returns.
-        const message = err instanceof Error ? err.message : String(err);
-        await failOutboxRow(db, row.id, message, now());
-        opts.log?.({ op: "replay", entity: row.kind, level: "warn", message: `retry: ${message}` });
-        break;
+        continue;
       }
+      opts.log?.({ op: "replay", entity: row.kind, level: "warn", message: `retry: ${message}` });
+      break;
     }
   }
 
