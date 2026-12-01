@@ -14,6 +14,7 @@ export * from "./photo-edits";
 export * from "./search";
 export * from "./sync-log";
 export * from "./sync-state";
+export * from "./thumb-cache";
 export * from "./timeline";
 export * from "./upload-processing";
 export * from "./upload-queue";

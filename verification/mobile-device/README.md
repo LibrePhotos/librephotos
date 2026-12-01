@@ -12,6 +12,33 @@ everystate -config <X>.cfg <Spec>.tla
 
 Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied.
 
+## ThumbCache
+
+Promise: a thumb_cache row the grid reads always names a file that exists, also after a kill; between prefetches and clears no file is left that no row names; and the cache directory stays within the cap plus the thumbnail being fetched.
+
+| Action | Code |
+|---|---|
+| `Download`, `Record` | `prefetchThumb` (`sync/thumb-prefetch.ts`): `downloadAsync` to the photo's path, then `recordThumb`; with `Locked` both inside `withThumbLock` |
+| `Select`, `EvictFirst`, `EvictSecond` | `evictForCap` (`sync/thumbs.ts`): with `Fixed` the row (`removeThumb`) before the file; without, the file first |
+| `ClearRead`, `ClearRows`, `ClearFiles` | Settings "Clear cache", at any time: `clearThumbCacheFiles` runs `clearThumbRows` (`packages/local-db`, one `DELETE ... RETURNING file_path`) and then deletes those files, inside `withThumbLock` with `Locked`. `ClearRead` exists only for `ClearMode = "split"` (a SELECT, then a separate DELETE); `"rowsOnly"` deletes the rows and no files |
+| `KillAndRestart` | the OS kills the app; with `Fixed` the first `prefetchNewThumbs` after a start runs `sweepThumbFiles` (files without a row, rows without a file, compared by file name so an app update that moves the container keeps the cache) before any download |
+
+The model does not choose which row is least recently used: the grid's reads bump `last_used` (`touchThumbs`, at most once an hour per row so the write does not re-run the queries that read it).
+
+| Config | Cap | MaxKills | Fixed | ClearMode | Locked | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| ThumbCache | 1 | 1 | TRUE | returning | TRUE | current code | ok |
+| ThumbCacheBig | 2 | 2 | TRUE | returning | TRUE | current code, a larger cap and two kills | ok |
+| ThumbCacheClearSplit | 1 | 1 | TRUE | split | FALSE | mutation (the first version of this fix: a SELECT, then a DELETE that also takes a row recorded in between) | NoOrphanFileAtRest |
+| ThumbCacheClearUnlocked | 1 | 1 | TRUE | returning | FALSE | mutation (no lock: a prefetch downloads while the clear still deletes files) | DiskWithinCap |
+| ThumbCacheClearRedownload | 1 | 1 | TRUE | returning | FALSE | mutation (no lock: a prefetch re-downloads a cleared photo to the same path and the clear then deletes its file) | NoDanglingRowAtRest |
+| ThumbCacheDangling | 1 | 1 | FALSE | rowsOnly | FALSE | mutation (the code before this fix: a kill between the file and the row) | NoDanglingRowAtRest |
+| ThumbCacheReadRace | 1 | 1 | FALSE | rowsOnly | FALSE | mutation (the code before this fix: a read between the file and the row) | NoDanglingRow |
+| ThumbCacheDisk | 1 | 1 | FALSE | rowsOnly | FALSE | mutation (the code before this fix: a kill between the download and the row leaks the file) | DiskWithinCap |
+| ThumbCacheDiskClear | 1 | 0 | FALSE | rowsOnly | FALSE | mutation (the code before this fix: Clear cache leaves the files) | DiskWithinCap |
+
+`Photos` is `{p1, p2, p3}` and `MaxClears` 1. Last confirmed against the code at 1bb9bdaf8 with fix/race-mobile-thumb-cache applied.
+
 ## MobileSession
 
 Promise: nothing goes to the server as an account that is not the signed-in one, the mirror holds only the signed-in account's data, and a device photo counts as backed up only if it is on this account.

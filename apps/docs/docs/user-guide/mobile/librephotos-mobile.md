@@ -131,6 +131,14 @@ Full-resolution originals are fetched on demand when you open a photo, so
 viewing an original still needs a connection unless it is a photo already on
 your device.
 
+<Since version="1.8.0" /> The grid thumbnails stay within the cache size set in
+Settings, and when the cache is full the app removes the thumbnails you have
+not looked at for the longest time. **Clear cache** in Settings deletes the
+thumbnail files from the phone, not only the app's list of them, and waits for
+a thumbnail that is being saved at that moment. A thumbnail the app was killed
+in the middle of saving or removing is cleaned up the next time it syncs, so no
+grid tile stays blank, and an app update keeps the cache.
+
 ## Backup setup
 
 The app can back up new photos and videos from your phone's camera roll to your

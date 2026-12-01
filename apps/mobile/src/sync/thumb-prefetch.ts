@@ -11,14 +11,15 @@ import { sql } from "drizzle-orm";
 import { mediaHeaders, squareThumbnailUrl } from "@librephotos/api-client";
 import type { AppDatabase } from "@librephotos/local-db";
 import {
+  clearThumbs,
+  createThumbLock,
   DEFAULT_THUMB_CAP_BYTES,
+  evictForCap,
   getThumb,
-  lruCandidates,
   recordThumb,
-  removeThumb,
-  selectEvictions,
-  thumbCacheTotalBytes,
+  sweepThumbFiles,
   touchThumb,
+  type ThumbFiles,
 } from "./thumbs";
 
 const THUMB_DIR = `${FileSystem.cacheDirectory ?? ""}thumbs/`;
@@ -30,6 +31,33 @@ async function ensureDir(): Promise<void> {
 
 export async function deleteThumbFiles(): Promise<void> {
   await FileSystem.deleteAsync(THUMB_DIR, { idempotent: true });
+}
+
+const thumbFiles: ThumbFiles = {
+  dir: THUMB_DIR,
+  async list() {
+    const info = await FileSystem.getInfoAsync(THUMB_DIR);
+    if (!info.exists) return [];
+    return await FileSystem.readDirectoryAsync(THUMB_DIR);
+  },
+  async remove(path) {
+    await FileSystem.deleteAsync(path, { idempotent: true });
+  },
+};
+
+const withThumbLock = createThumbLock();
+
+let swept: Promise<unknown> | null = null;
+
+function sweepOnce(db: AppDatabase): Promise<unknown> {
+  swept ??= withThumbLock(() => sweepThumbFiles(db, thumbFiles)).catch(() => {
+    swept = null;
+  });
+  return swept;
+}
+
+export async function clearThumbCacheFiles(db: AppDatabase): Promise<void> {
+  await withThumbLock(() => clearThumbs(db, thumbFiles));
 }
 
 function pathFor(photoId: string): string {
@@ -48,7 +76,7 @@ export async function cachedThumbUri(db: AppDatabase, photoId: string, now = Dat
  * Prefetch one grid thumbnail. No-op if already cached. Enforces the LRU cap
  * (evicting oldest entries + their files) before recording the new entry.
  */
-export async function prefetchThumb(
+async function fetchThumb(
   db: AppDatabase,
   args: {
     photoId: string;
@@ -78,6 +106,10 @@ export async function prefetchThumb(
   return dest;
 }
 
+export async function prefetchThumb(db: AppDatabase, args: Parameters<typeof fetchThumb>[1]): Promise<string | null> {
+  return await withThumbLock(() => fetchThumb(db, args));
+}
+
 /**
  * Sync step 6 (doc 03 §1): best-effort prefetch of grid thumbnails for the most
  * recent visible remote photos that aren't cached yet, so a freshly-synced
@@ -95,6 +127,7 @@ export async function prefetchNewThumbs(
   }
 ): Promise<number> {
   if (!args.serverAddress) return 0;
+  await sweepOnce(db);
   const limit = args.limit ?? 60;
   const rows = await db.all<{ id: string; image_hash: string }>(
     sql`SELECT rp.id AS id, rp.image_hash AS image_hash
@@ -126,23 +159,11 @@ export async function prefetchNewThumbs(
   return fetched;
 }
 
-/** Evict least-recently-used thumbs (rows + files) to fit `incomingBytes`. */
 export async function enforceCap(
   db: AppDatabase,
   incomingBytes: number,
   capBytes: number,
   keepPhotoId?: string
 ): Promise<void> {
-  const total = await thumbCacheTotalBytes(db);
-  if (total + incomingBytes <= capBytes) return;
-  const victims = selectEvictions(
-    await lruCandidates(db),
-    capBytes,
-    incomingBytes,
-    keepPhotoId ? new Set([keepPhotoId]) : new Set()
-  );
-  for (const v of victims) {
-    await FileSystem.deleteAsync(v.file_path, { idempotent: true });
-    await removeThumb(db, v.photo_id);
-  }
+  await evictForCap(db, thumbFiles, incomingBytes, capBytes, keepPhotoId);
 }
