@@ -151,20 +151,30 @@ Constants: `LatchExpires` (the code since 1.8.0: errors are held back only for t
 
 ## UploadQueueOwner
 
-Promise: a signed-in user never sees another user's files in the tab's upload queue, and no request for a file goes with another user's session. The signed-in user changes without a page load: "Leave site?" answered with Stay during a logout or a session end, or an in-app sign-in after the shell's client-side redirect to `/login`.
+Promise: a signed-in user never sees another user's files in the tab's upload queue, no request for a file goes with another user's session, a new token for the same user (a password change) never stops the queue, and once the sessions stop changing the tab shows the browser's user. The signed-in user changes without a page load: "Leave site?" answered with Stay during a logout or a session end, an in-app sign-in after the shell's client-side redirect to `/login`, or a sign-in or logout in another tab of the browser, which shares the cookies and runs no boundary in this tab.
 
 | Action | Code |
 |---|---|
-| `Start`, `Retry` | `useUploadQueue` `start`, `retry` |
-| `Take`, `Answer`, `Fail` | `drain`, `processOne`, `uploadFile`; the worker's `fenceFor` |
+| `Start`, `Retry` | `useUploadQueue` `start`, `retry`; the store records the refresh cookie's `user_id` at the queue session's first file (`owner()`) |
+| `Take`, `Answer`, `Fail` | `drain`, `processOne`, `uploadFile`; the worker's `fenceFor`, which with `CheckPerRequest` compares the queue's owner with the refresh cookie's user before each `exists`, chunk and `complete` request, and the transport's `forUser` guard, which compares it with the `user_id` of the bearer token it is about to send |
 | `SessionEnds` | `api_client/session.ts` `beginLogout`, `expireSession` -> `onSessionBoundary` -> `endSession` (`clearAtSessionBoundary` in `index.tsx`) |
 | `SignIn` | `useLoginMutation` -> `beginSession` -> `onSessionBoundary` -> `endSession` |
+| `ElsewhereChanges` | another tab's `useLoginMutation`, `beginLogout` or `expireSession`: the shared cookies change, and with `Signal` a message naming the user left signed in (`null` after a logout) goes out on the `librephotos-session` `BroadcastChannel` |
+| `Renew` | `renew_session` (`api/accounts/sessions.py`) after a password change: new cookies for the same user, no message |
+| `Deliver`, `Lose` | `followOtherTabs` -> `sessionChangedElsewhere`: for another user than the tab shows, the boundary listeners run and the page loads again, for the same user nothing happens; or the message never arrives |
 
-Constants: `Users`, `Files`, `Chunks`, `MaxBoundaries`, `MaxFaults`, `ClearAtBoundary` (the code since 1.8.0: a session boundary empties the queue), `FenceWorker` (the code since 1.8.0: the worker of an ended queue session sends and changes nothing).
+Constants: `Users`, `Files`, `Chunks`, `MaxBoundaries` (boundaries in this tab and changes in other tabs together), `MaxFaults`, `MaxLost` (messages missed), `MaxRenewals`, `ClearAtBoundary` (the code since 1.8.0: a session boundary empties the queue), `FenceWorker` (the code since 1.8.0: the worker of an ended queue session sends and changes nothing), `OtherTab` (another tab can sign in or out), `Signal` (the code since 1.8.0: the session BroadcastChannel), `CheckPerRequest` (the code since 1.8.0: the owner check before each request), `KeyByUser` (the code since 1.8.0: the check compares users, not tokens).
 
-| Config | ClearAtBoundary | FenceWorker | Kind | Expected |
-|---|---|---|---|---|
-| UploadQueueOwner | TRUE | TRUE | current code | ok |
-| UploadQueueOwnerKept | FALSE | FALSE | mutation (the first version of the module store) | NoForeignSend |
-| UploadQueueOwnerKeptShown | FALSE | FALSE | mutation (the first version of the module store), card only | NoForeignItemShown |
-| UploadQueueOwnerUnfenced | TRUE | FALSE | mutation | NoForeignSend |
+The model checks and sends in one step. In the code the transport compares the user of the very access token it puts in the `Authorization` header, which the server reads before the `jwt` cookie, so the request goes as the user it checked; it reads no token more than an unguarded request does. `TabFollowsSession` needs every message to arrive (weak fairness on `Deliver`), so `UploadQueueOwnerLostSignal` checks the invariants only.
+
+| Config | ClearAtBoundary | FenceWorker | OtherTab | Signal | CheckPerRequest | KeyByUser | MaxLost | MaxRenewals | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| UploadQueueOwner | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | 0 | 1 | current code | ok | |
+| UploadQueueOwnerLostSignal | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | 1 | 1 | current code, a missed message | ok | |
+| UploadQueueOwnerOtherTab | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | 0 | 0 | mutation (the code before this fix, #3208 included) | NoForeignSend | cross-tab sign-in, fixed |
+| UploadQueueOwnerNoCheck | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | 0 | 0 | mutation | NoForeignSend | |
+| UploadQueueOwnerNoSignal | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | 0 | 1 | mutation | TabFollowsSession | |
+| UploadQueueOwnerRawToken | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | 0 | 1 | mutation (the first version of this fix) | RenewalKeepsUploading | |
+| UploadQueueOwnerKept | FALSE | FALSE | FALSE | FALSE | FALSE | TRUE | 0 | 0 | mutation (the first version of the module store) | NoForeignSend | |
+| UploadQueueOwnerKeptShown | FALSE | FALSE | FALSE | FALSE | FALSE | TRUE | 0 | 0 | mutation (the first version of the module store), card only | NoForeignItemShown | |
+| UploadQueueOwnerUnfenced | TRUE | FALSE | FALSE | FALSE | FALSE | TRUE | 0 | 0 | mutation | NoForeignSend | |

@@ -3,6 +3,7 @@ export {
   ApiError,
   extractServerCode,
   extractServerMessage,
+  forUser,
   runningJobId,
   serverFieldErrors,
   type ServerFieldError,

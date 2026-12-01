@@ -1,18 +1,25 @@
 import { useSyncExternalStore } from "react";
-import { onSessionBoundary } from "../../api_client/session";
+import { currentUser, onSessionBoundary, sessionChangedElsewhere } from "../../api_client/session";
 import { EMPTY_QUEUE, reduceQueue, type QueueEvent, type QueueState } from "./uploadQueueState";
+
+type QueueOwner = { user: number | null };
 
 export type QueueStore = {
   get: () => QueueState;
   dispatch: (event: QueueEvent) => void;
   subscribe: (listener: () => void) => () => void;
   session: () => number;
+  owner: () => QueueOwner | null;
   endSession: () => void;
 };
 
-export function createQueueStore(initial: QueueState = EMPTY_QUEUE): QueueStore {
+export function createQueueStore(
+  initial: QueueState = EMPTY_QUEUE,
+  signedIn: () => number | null = currentUser
+): QueueStore {
   let state = initial;
   let session = 0;
+  let owner: QueueOwner | null = null;
   const listeners = new Set<() => void>();
   const change = (next: QueueState) => {
     if (next === state) return;
@@ -21,14 +28,19 @@ export function createQueueStore(initial: QueueState = EMPTY_QUEUE): QueueStore 
   };
   return {
     get: () => state,
-    dispatch: event => change(reduceQueue(state, event)),
+    dispatch: event => {
+      if (event.type === "added" && owner === null) owner = { user: signedIn() };
+      change(reduceQueue(state, event));
+    },
     subscribe: listener => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     session: () => session,
+    owner: () => owner,
     endSession: () => {
       session += 1;
+      owner = null;
       change(EMPTY_QUEUE);
     },
   };
@@ -38,13 +50,24 @@ export type Fence = {
   live: () => boolean;
   cancelled: () => boolean;
   send: (event: QueueEvent) => void;
+  ownerUser: () => number | null;
 };
 
-export function fenceFor(store: QueueStore): Fence {
+export function fenceFor(store: QueueStore, signedIn: () => number | null = currentUser): Fence {
   const session = store.session();
-  const live = () => store.session() === session;
+  const owner = store.owner();
+  const ownerUser = () => owner?.user ?? null;
+  const live = () => {
+    if (store.session() !== session) return false;
+    const user = signedIn();
+    if (owner === null || owner.user === user) return true;
+    store.endSession();
+    sessionChangedElsewhere(user);
+    return false;
+  };
   return {
     live,
+    ownerUser,
     cancelled: () => !live() || store.get().run === "cancelling",
     send: event => {
       if (live()) store.dispatch(event);

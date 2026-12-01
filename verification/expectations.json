@@ -2552,6 +2552,47 @@
       "mutation": "the queue is emptied at the session boundary but the old worker is not fenced: its next chunk goes with the next user's session"
     },
     {
+      "spec": "web-core/UploadQueueOwner.tla",
+      "config": "web-core/UploadQueueOwnerLostSignal.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-core/UploadQueueOwner.tla",
+      "config": "web-core/UploadQueueOwnerOtherTab.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoForeignSend"
+      },
+      "mutation": "no cross-tab signal and no per-request check (the code before 1.8.0, #3208 included): another tab signs in as someone else while a chunk is in flight, and the next chunk of the old user's file goes with the new user's cookies"
+    },
+    {
+      "spec": "web-core/UploadQueueOwner.tla",
+      "config": "web-core/UploadQueueOwnerNoCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoForeignSend"
+      },
+      "mutation": "the session BroadcastChannel without the per-request check: the next chunk goes out before the other tab's message arrives"
+    },
+    {
+      "spec": "web-core/UploadQueueOwner.tla",
+      "config": "web-core/UploadQueueOwnerNoSignal.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "TabFollowsSession"
+      },
+      "mutation": "the per-request check without the session BroadcastChannel: nothing is sent with the wrong session, but an idle tab keeps showing the old user after another tab signed in or out"
+    },
+    {
+      "spec": "web-core/UploadQueueOwner.tla",
+      "config": "web-core/UploadQueueOwnerRawToken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RenewalKeepsUploading"
+      },
+      "mutation": "the per-request check keyed on the raw refresh token (the first version of this fix): a password change renews the same user's session and stops the upload"
+    },
+    {
       "spec": "mobile-sync/DeltaHorizon.tla",
       "config": "mobile-sync/DeltaHorizonCode.cfg",
       "expect": "ok"

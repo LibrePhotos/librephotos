@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { decodeJwtExp, isExpiryClose } from "./jwt";
+import { decodeJwtExp, isExpiryClose, userIdFromAccessToken } from "./jwt";
 import type { ApiClient, ApiClientConfig, RequestOptions, ResponseType, TokenSupplier } from "./types";
 
 /**
@@ -181,6 +181,24 @@ function sessionChanged(endpoint: string): ApiError {
   );
 }
 
+function userMoved(endpoint: string): ApiError {
+  return new ApiError(401, endpoint, "API error: the request's user is no longer signed in", undefined, null, true);
+}
+
+export function forUser(client: ApiClient, userId: number): ApiClient {
+  const request = <T>(endpoint: string, options: RequestOptions = {}) =>
+    client.request<T>(endpoint, { ...options, onlyForUser: userId });
+  return {
+    ...client,
+    request,
+    get: <T>(endpoint: string) => request<T>(endpoint, { method: "GET" }),
+    post: <T>(endpoint: string, data?: unknown) => request<T>(endpoint, { method: "POST", body: data }),
+    patch: <T>(endpoint: string, data?: unknown) => request<T>(endpoint, { method: "PATCH", body: data }),
+    delete: <T>(endpoint: string, data?: unknown) => request<T>(endpoint, { method: "DELETE", body: data }),
+    getBlob: (endpoint: string) => request<Blob>(endpoint, { method: "GET", responseType: "blob" }),
+  };
+}
+
 /**
  * Build the injectable, React-free fetch transport with a single-flight refresh
  * interceptor. Adapted from apps/frontend `api_client/api.ts` and the original
@@ -316,11 +334,15 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
   };
 
   const request = async <T>(endpoint: string, requestOptions: RequestOptions = {}): Promise<T> => {
-    const { responseType = "auto", ...options } = requestOptions;
+    const { responseType = "auto", onlyForUser, ...options } = requestOptions;
     const headers = new Headers(options.headers ?? {});
+    const refuseOtherUser = (bearer: string | null) => {
+      if (onlyForUser !== undefined && userIdFromAccessToken(bearer) !== onlyForUser) throw userMoved(endpoint);
+    };
 
     const session = await tokens.getRefreshToken();
     const { token, refreshed: early } = await authHeader(endpoint, session);
+    refuseOtherUser(token);
     if (token) headers.set("Authorization", `Bearer ${token}`);
 
     const rawBody = options.body;
@@ -358,6 +380,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       if (refreshed.kind === "unavailable") throw refreshUnavailable(endpoint, refreshed);
       freshTokenRefused = refreshed.kind === "token";
       if (refreshed.kind === "token" && !early) {
+        refuseOtherUser(refreshed.access);
         headers.set("Authorization", `Bearer ${refreshed.access}`);
         response = await doFetch(`${resolveRoot()}${endpoint}`, { ...init, headers });
       }
