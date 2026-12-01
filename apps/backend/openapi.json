@@ -11630,6 +11630,9 @@
               }
             },
             "description": ""
+          },
+          "409": {
+            "description": "selection_changed: with select_all, the query no longer matches expected_count photos; the entry's count is the current one"
           }
         }
       }

@@ -30,7 +30,7 @@ from api.accounts.permissions import IsOwnerOrReadOnly, IsPhotoOrAlbumSharedTo
 from api.albums.member_grants import photos_seen_through_albums, seen_links
 from api.albums.timeline_filter import timeline_filter_q
 from api.classification import captioning
-from api.drf.exceptions import Conflict, ServiceUnavailable
+from api.drf.exceptions import Conflict, SelectionChanged, ServiceUnavailable
 from api.drf.pagination import DefaultPagination
 from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user, scope_user
@@ -86,6 +86,7 @@ from api.serializers.photos import (
     PhotoSelectionRequest,
     PhotoSerializer,
     PhotoSummarySerializer,
+    PurgePhotosRequest,
     RecentlyAddedPhotosSerializer,
     RotatePhotoRequest,
     RotatePhotoResponse,
@@ -1078,15 +1079,27 @@ class SavePhotoCaption(APIView):
         return Response({"status": True})
 
 
+TRASH_CHANGED = "The trash changed since you selected; nothing was deleted."
+
+
 class DeletePhotos(APIView):
     permission_classes = (IsAuthenticated,)
 
-    @extend_schema(request=PhotoSelectionRequest, responses={200: DeletePhotosResponse})
+    @extend_schema(
+        request=PurgePhotosRequest,
+        responses={
+            200: DeletePhotosResponse,
+            409: OpenApiResponse(
+                description="selection_changed: with select_all, the query no longer "
+                "matches expected_count photos; the entry's count is the current one"
+            ),
+        },
+    )
     def delete(self, request: Request) -> Response:
         from api.photos.selection import build_photo_queryset
 
         user = request_user(request)
-        data = parse_body(request, PhotoSelectionRequest)
+        data = parse_body(request, PurgePhotosRequest)
 
         if data["select_all"]:
             query_params = data["query"]
@@ -1100,8 +1113,11 @@ class DeletePhotos(APIView):
             if excluded_hashes:
                 photos_qs = photos_qs.exclude(image_hash__in=excluded_hashes)
 
-            # build_photo_queryset is already bound to the requester's photos.
-            removal = remove_photos(photos_qs)
+            selected = list(photos_qs.values_list("pk", flat=True))
+            expected = data.get("expected_count")
+            if expected is not None and len(selected) != expected:
+                raise SelectionChanged(TRASH_CHANGED, len(selected))
+            removal = remove_photos(Photo.objects.filter(pk__in=selected))
 
             logger.info(
                 "%s photos were permanently deleted via select_all for user %s.",

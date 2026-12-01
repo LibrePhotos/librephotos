@@ -121,6 +121,28 @@ Constants: `Photos`, `BatchSize`, `Mode`, `MaxScanSteps`. On PostgreSQL the scan
 
 - 2: a photo a scan relinked after the job listed it was deleted by pk; its file was left without a photo and came back as a new one on the next scan.
 
+## PurgeSelectAll
+
+Promise: **Delete permanently** on a select-all in the trash deletes as many photos as the user confirmed (`PurgeCountConfirmed`), and only photos the user was shown (`PurgeOnlySeen`), while another tab or device trashes and restores photos.
+
+| Action | Code |
+|---|---|
+| `Select` | the selection bar's **Select all** on the Trash page; the dialog says **Delete n photos permanently?** |
+| `Trash(p)`, `Restore(p)` | another tab or device: `trash_photos`, `restore_photos` |
+| `Confirm` | `TrashcanActions.tsx`: the purge with the query and `expected_count = n` (`CountCheck`) |
+| `Server` | `DeletePhotos.delete` (`api/views/photos.py`): the query's pks read once; another number than `expected_count` is a 409 `selection_changed` with the current `count`, which the dialog shows; else `remove_photos` on those pks, each still in the trash (`_mark_removed`) |
+| `Reconfirm` | the dialog's red button for the count the 409 named |
+
+Constants: `Photos = {p1, p2, p3}`.
+
+| Config | CountCheck | Property | Kind | Expected | Finding |
+|---|---|---|---|---|---|
+| PurgeSelectAll | TRUE | PurgeCountConfirmed | code | ok | |
+| PurgeSelectAllNoCount | FALSE | PurgeCountConfirmed | mutation: the code before 1.8.0 | PurgeCountConfirmed | 7 |
+| PurgeSelectAllSwap | TRUE | PurgeOnlySeen | code, open | PurgeOnlySeen | 7 |
+
+- 7 (partly fixed): up to 1.7.0 a photo moved to the trash while the dialog was open was purged with the others. The count closes that; a restore and a trash elsewhere that keep the number the same are still not seen. Closing it needs a snapshot on the server's clock, such as the `trashed_at` the selection was made at.
+
 ## Not modelled
 
 `ScanFinds` reaches a staged file only when the process that staged it has died, and never between the sweep's reference check and its delete. These are assumptions of the model, not guards in the code: they stand for a scanner of 1.7.0 during a rolling deploy, since a scan of 1.8.0 never reads a staged file. Without them the model finds the sweep deleting, or leaving stale, the staged file such a scan indexed (the reviewer's mutations of both guards). The residual risk is a removed photo's file, indexed by an old scanner at its staged path, being deleted or going stale; never a live photo's file. Also not modelled: `restore_photos` picking a new primary for a stack whose primary is in the trash, and the sweep restoring when the same-hash rows elsewhere all point at missing files.

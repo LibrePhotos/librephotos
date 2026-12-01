@@ -1568,6 +1568,18 @@ class PhotoSelectionRequest(serializers.Serializer[None]):
         return attrs
 
 
+class PurgePhotosRequest(PhotoSelectionRequest):
+    expected_count = serializers.IntegerField(
+        min_value=0,
+        required=False,
+        help_text=(
+            "With select_all: the number of photos the user confirmed. When the "
+            "query matches another number, nothing is deleted (409 "
+            "selection_changed, whose entry carries the current count)."
+        ),
+    )
+
+
 class SetPhotosDeletedRequest(PhotoSelectionRequest):
     deleted = JsonBooleanField(help_text="true moves to the trash, false restores")
 

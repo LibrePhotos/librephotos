@@ -2893,9 +2893,14 @@ export async function setPhotosCategory(
 export async function deletePhotos(
   client: ApiClient,
   imageHashes: string[],
-  selectAll?: SelectAllPhotos
+  selectAll?: SelectAllPhotos,
+  expectedCount?: number
 ): Promise<S.DeletePhotosResponse> {
-  const res = await client.delete<unknown>("/photosedit/delete/", photoSelection(imageHashes, selectAll));
+  const body = {
+    ...photoSelection(imageHashes, selectAll),
+    ...(selectAll && expectedCount !== undefined && { expected_count: expectedCount }),
+  };
+  const res = await client.delete<unknown>("/photosedit/delete/", body);
   return parseResponse(S.DeletePhotosResponse, res, "delete photos");
 }
 

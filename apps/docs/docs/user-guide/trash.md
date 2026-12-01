@@ -11,6 +11,8 @@ sidebar_position: 17
 3. Select the images you want to delete forever (click **Select** at the right of the header, or tick a photo's checkbox; the selection bar appears under the header).
 4. Click the red trash icon in the selection bar (tooltip *Delete permanently*, or *Delete N photos permanently* when more than one is selected), then confirm in the **Delete N photos permanently?** dialog by clicking its red button. This cannot be undone.
 
+<Since version="1.8.0" /> When you selected everything with **Select all** and the trash changed before you confirmed (a photo moved to the trash or restored in another tab or on another device), nothing is deleted. The dialog asks again with the number of photos the trash now holds for your selection, and its red button deletes those. Up to 1.7.0 a photo moved to the trash while the dialog was open was deleted with the others. LibrePhotos compares the number of photos, so a restore and a new photo in the trash at the same moment, which keep the number the same, are not noticed.
+
 You can also restore a photo instead of deleting it: select it in Trash and click the blue undo-arrow icon (tooltip *Restore photo*) to remove the "deleted" status.
 
 <Since version="1.5.0" /> While a photo is in the trash, its faces are not on the [face dashboard](./face-recognition.md#train-faces) and face training does not use them. Restoring the photo brings them back.

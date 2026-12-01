@@ -360,6 +360,15 @@ describe("bulk photo mutations", () => {
     expect(defined(all.requests[0]).body).toEqual(selectAllBody);
   });
 
+  it("sends the count the user confirmed with a selected-all delete", async () => {
+    const all = fakeServer({ status: true, count: 3, failed_count: 0 });
+    await endpoints.deletePhotos(all.client, [], selectAll, 3);
+    expect(defined(all.requests[0]).body).toEqual({ ...selectAllBody, expected_count: 3 });
+    const hashes = fakeServer({ status: true, results: [], deleted: [], not_deleted: [] });
+    await endpoints.deletePhotos(hashes.client, ["h1"], undefined, 1);
+    expect(defined(hashes.requests[0]).body).toEqual({ image_hashes: ["h1"] });
+  });
+
   it("fails loudly on a delete answer without the status flag", async () => {
     await expect(endpoints.deletePhotos(fakeServer({ count: 1 }).client, ["h1"])).rejects.toBeInstanceOf(
       ResponseParseError
