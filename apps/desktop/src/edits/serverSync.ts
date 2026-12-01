@@ -1,11 +1,14 @@
-import { ApiError, endpoints } from "@librephotos/api-client/core";
+import { ApiError, createApiClient, endpoints, forUser, type ApiClient } from "@librephotos/api-client/core";
 import {
   claimOutboxEntry,
   completeOutboxEntry,
   countOutboxWithError,
-  discardOutboxWithError,
+  countStuckOutbox,
+  deleteMetaWithoutAsset,
+  discardStuckOutbox,
   enqueueOutboxEntry,
   getMeta,
+  getMetaEntry,
   META_FAVORITE_MIN_RATING,
   outboxCounts,
   outboxEntries,
@@ -25,12 +28,14 @@ import { db } from "../db/database";
 import { createLiveStore } from "../db/live";
 import { inTauri } from "../ipc";
 import { ContractError, errorMessage, isTransient, serverCall } from "../server/errors";
-import { client, loadSession, onSessionChange, serverUrl, signedInUser } from "../server/session";
+import { accessToken, client, loadSession, onSessionChange, serverUrl, signedInUser } from "../server/session";
+import { nativeFetch } from "../server/transport";
 
 export const EDIT_KIND = "desktop_photo_edit";
 const RETRY_EVERY_MS = 30_000;
 export const LEGACY_EDIT_ERROR = "queued before the update for another account, so the app cannot tell which server it is for";
 const ADOPTED_KEY = "desktop_edit_outbox_adopted";
+export const EARLIER_MD5S = "server_md5s:";
 const FOLDER_ACCOUNT_KEY = "folder_account";
 
 const Md5 = z.string().regex(/^[0-9a-f]{32}$/);
@@ -86,6 +91,13 @@ function permanent(error: unknown): boolean {
   return error instanceof ApiError && !isTransient(error);
 }
 
+const NOT_COUNTED_STATUSES = new Set([401, 408, 429, 502, 503, 504]);
+
+export function countsAsAttempt(error: unknown): boolean {
+  if (error instanceof ApiError) return !NOT_COUNTED_STATUSES.has(error.status);
+  return !isTransient(error);
+}
+
 export class AccountChanged extends Error {
   constructor() {
     super("the signed-in account changed while the edit was being sent");
@@ -93,50 +105,72 @@ export class AccountChanged extends Error {
   }
 }
 
-type Call = <T>(request: () => Promise<T>) => Promise<T>;
+export type Account = { server: string; userId: number };
 
-function asAccount(payload: Pick<EditPayload, "server" | "userId">): Call {
-  return request => {
-    if (serverUrl() !== payload.server || signedInUser() !== payload.userId) return Promise.reject(new AccountChanged());
-    return serverCall(request);
+export function clientFor(account: Account, send: typeof fetch = nativeFetch): ApiClient {
+  const stillSignedIn = () => {
+    if (serverUrl() !== account.server || signedInUser() !== account.userId) throw new AccountChanged();
   };
+  const guarded = createApiClient({
+    baseUrl: () => {
+      stillSignedIn();
+      return account.server;
+    },
+    tokens: {
+      getAccessToken: () => {
+        stillSignedIn();
+        return accessToken();
+      },
+      getRefreshToken: () => null,
+      setAccessToken: () => undefined,
+      clearTokens: () => undefined,
+    },
+    fetch: (input, init) => {
+      try {
+        stillSignedIn();
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      return send(input, init);
+    },
+  });
+  return forUser(guarded, account.userId);
 }
 
-async function sendKeywords(call: Call, hash: string, change: z.infer<typeof KeywordChange>): Promise<void> {
-  const current = await call(() => endpoints.fetchPhotoTags(client, hash));
+async function sendKeywords(api: ApiClient, hash: string, change: z.infer<typeof KeywordChange>): Promise<void> {
+  const current = await serverCall(() => endpoints.fetchPhotoTags(api, hash));
   const have = new Map(current.map(tag => [norm(tag.name), tag]));
   for (const name of change.remove) {
     const tag = have.get(norm(name));
-    if (tag) await call(() => endpoints.removePhotosFromTag(client, tag.id, [hash]));
+    if (tag) await serverCall(() => endpoints.removePhotosFromTag(api, tag.id, [hash]));
   }
   for (const name of change.add) {
     if (have.has(norm(name)) || name.trim() === "") continue;
-    const tag = await call(() => endpoints.createTag(client, name.trim()));
-    await call(() => endpoints.addPhotosToTag(client, tag.id, [hash]));
+    const tag = await serverCall(() => endpoints.createTag(api, name.trim()));
+    await serverCall(() => endpoints.addPhotosToTag(api, tag.id, [hash]));
   }
 }
 
-async function serverHash(call: Call, md5s: readonly string[], userId: number): Promise<string | null> {
+async function serverHash(api: ApiClient, md5s: readonly string[], userId: number): Promise<string | null> {
   for (const md5 of md5s) {
-    const exists = await call(() => endpoints.uploadExists(client, md5, userId));
+    const exists = await serverCall(() => endpoints.uploadExists(api, md5, userId));
     if (exists.exists) return `${md5}${userId}`;
   }
   return null;
 }
 
-export async function sendEdit(payload: EditPayload): Promise<"sent" | "not-on-server"> {
+export async function sendEdit(payload: EditPayload, api: ApiClient = clientFor(payload)): Promise<"sent" | "not-on-server"> {
   const { md5s, userId, field, value } = payload;
-  const call = asAccount(payload);
-  const hash = await serverHash(call, md5s, userId);
+  const hash = await serverHash(api, md5s, userId);
   if (hash === null) return "not-on-server";
   if (field === "rating" && typeof value === "number") {
-    await call(() => endpoints.setPhotoRating(client, hash, value));
+    await serverCall(() => endpoints.setPhotoRating(api, hash, value));
   } else if (field === "caption" && typeof value === "string") {
-    await call(() => endpoints.savePhotoCaption(client, hash, value));
+    await serverCall(() => endpoints.savePhotoCaption(api, hash, value));
   } else if (field === "takenAt" && typeof value === "string") {
-    await call(() => endpoints.setPhotoTimestamp(client, hash, value));
+    await serverCall(() => endpoints.setPhotoTimestamp(api, hash, value));
   } else if (field === "keywords" && typeof value === "object") {
-    await sendKeywords(call, hash, value);
+    await sendKeywords(api, hash, value);
   } else {
     throw new UnsendableEdit(`a ${field} edit with a ${typeof value} value`);
   }
@@ -201,7 +235,7 @@ async function drain(): Promise<void> {
             await rejectOutboxEntry(db, entry.id, errorMessage(error));
             continue;
           }
-          await retryOutboxEntry(db, entry.id, errorMessage(error), Date.now(), undefined, { countAttempt: !isTransient(error) });
+          await retryOutboxEntry(db, entry.id, errorMessage(error), Date.now(), undefined, { countAttempt: countsAsAttempt(error) });
           break;
         }
       }
@@ -216,20 +250,33 @@ export function wakeEditSync(): void {
   void drain().catch((e: unknown) => console.warn("[edits] sync:", e));
 }
 
-export type StoredAccount = { server: string; userId: number };
+export type LastSwitch = { account: Account; at: number };
 
-async function storedAccount(): Promise<StoredAccount | null> {
-  const server = serverUrl();
-  const userId = signedInUser();
-  if (server !== null && userId !== null) return { server, userId };
-  const folder = await getMeta(db, FOLDER_ACCOUNT_KEY);
-  const cut = folder?.lastIndexOf("|") ?? -1;
-  const id = folder ? Number(folder.slice(cut + 1)) : NaN;
-  return folder && cut > 0 && Number.isInteger(id) ? { server: folder.slice(0, cut), userId: id } : null;
+export async function lastSwitch(): Promise<LastSwitch | null> {
+  const folder = await getMetaEntry(db, FOLDER_ACCOUNT_KEY);
+  const value = folder?.value ?? null;
+  const cut = value?.lastIndexOf("|") ?? -1;
+  const id = value ? Number(value.slice(cut + 1)) : NaN;
+  if (!value || cut <= 0 || !Number.isInteger(id) || folder?.updatedAt == null) return null;
+  return { account: { server: value.slice(0, cut), userId: id }, at: folder.updatedAt };
 }
 
-export async function adoptLegacyEdits(account: StoredAccount | null): Promise<{ adopted: number; parked: number }> {
-  const once = (await getMeta(db, ADOPTED_KEY)) === null;
+function liveAccount(): Account | null {
+  const server = serverUrl();
+  const userId = signedInUser();
+  return server !== null && userId !== null ? { server, userId } : null;
+}
+
+export async function adoptLegacyEdits(
+  live: Account | null,
+  switched: LastSwitch | null,
+): Promise<{ adopted: number; parked: number }> {
+  const pending = (await getMeta(db, ADOPTED_KEY)) === null;
+  if (pending && live === null) return { adopted: 0, parked: 0 };
+  const stored =
+    pending && live !== null && switched !== null && switched.account.server === live.server && switched.account.userId === live.userId
+      ? switched
+      : null;
   let adopted = 0;
   let parked = 0;
   for (const entry of await outboxEntries(db, [EDIT_KIND])) {
@@ -237,7 +284,8 @@ export async function adoptLegacyEdits(account: StoredAccount | null): Promise<{
     const legacy = LegacyEditPayload.safeParse(outboxPayload(entry));
     if (!legacy.success) continue;
     const { md5, userId, field, value } = legacy.data;
-    if (once && account !== null && userId === account.userId) {
+    const account = stored?.account;
+    if (stored !== null && account !== undefined && userId === account.userId && entry.created_at >= stored.at) {
       const payload = EditPayload.parse({
         server: account.server,
         md5s: [md5],
@@ -252,19 +300,23 @@ export async function adoptLegacyEdits(account: StoredAccount | null): Promise<{
       parked++;
     }
   }
-  if (once) await setMeta(db, ADOPTED_KEY, "1");
+  if (pending) await setMeta(db, ADOPTED_KEY, "1");
   return { adopted, parked };
+}
+
+async function adoptNow(): Promise<void> {
+  await adoptLegacyEdits(liveAccount(), await lastSwitch());
 }
 
 export async function retryRejectedEdits(): Promise<number> {
   const n = await retryStuckOutbox(db);
-  await adoptLegacyEdits(await storedAccount());
+  await adoptNow();
   wakeEditSync();
   return n;
 }
 
-export async function discardParkedEdits(): Promise<number> {
-  return discardOutboxWithError(db, EDIT_KIND, LEGACY_EDIT_ERROR);
+export async function discardStuckEdits(): Promise<number> {
+  return discardStuckOutbox(db, EDIT_KIND);
 }
 
 async function readFavoriteThreshold(): Promise<void> {
@@ -282,11 +334,14 @@ export function startEditSync(): void {
   started = true;
   void resetInflightOutbox(db)
     .then(() => loadSession())
-    .then(async () => adoptLegacyEdits(await storedAccount()))
+    .then(() => adoptNow())
+    .then(() => deleteMetaWithoutAsset(db, EARLIER_MD5S))
     .catch(() => 0)
     .then(() => wakeEditSync());
   onSessionChange(() => {
-    wakeEditSync();
+    void adoptNow()
+      .catch(() => undefined)
+      .then(() => wakeEditSync());
     void readFavoriteThreshold().catch(() => undefined);
   });
   void readFavoriteThreshold().catch(() => undefined);
@@ -302,11 +357,18 @@ export function useEditSyncCounts(): OutboxCounts {
   )[0];
 }
 
-const parkedStore = createLiveStore<number>(0);
+export type StuckEdits = { refused: number; gaveUp: number; parked: number };
 
-export function useParkedEditCount(): number {
-  return parkedStore.use("edit-outbox-parked", ["outbox"], () =>
-    inTauri ? countOutboxWithError(db, EDIT_KIND, LEGACY_EDIT_ERROR) : Promise.resolve(0),
-  )[0];
+const stuckStore = createLiveStore<StuckEdits>({ refused: 0, gaveUp: 0, parked: 0 });
+
+export function useStuckEdits(): StuckEdits {
+  return stuckStore.use("edit-outbox-stuck", ["outbox"], async () => {
+    if (!inTauri) return { refused: 0, gaveUp: 0, parked: 0 };
+    const [{ refused, gaveUp }, parked] = await Promise.all([
+      countStuckOutbox(db, EDIT_KIND),
+      countOutboxWithError(db, EDIT_KIND, LEGACY_EDIT_ERROR),
+    ]);
+    return { refused: refused - parked, gaveUp, parked };
+  })[0];
 }
 

@@ -2147,6 +2147,15 @@
     },
     {
       "spec": "desktop-data/EditOutbox.tla",
+      "config": "desktop-data/EditOutboxGuardBeforeAwait.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SentToItsAccount"
+      },
+      "mutation": "the account is checked once before the request awaits the token, not in the fetch that sends it: a switch in between sends the entry to the other account"
+    },
+    {
+      "spec": "desktop-data/EditOutbox.tla",
       "config": "desktop-data/EditOutboxBefore.cfg",
       "expect": {
         "status": "invariant",
@@ -2167,14 +2176,7 @@
     {
       "spec": "desktop-data/EditOutbox.tla",
       "config": "desktop-data/EditOutboxUpgradeSameUid.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "SentToItsAccount"
-      },
-      "bug": {
-        "finding": null,
-        "description": "Known residual of the one-time adoption: an edit an older version queued for the same user id on another server is assigned the server signed in when the app is updated, because the old entry never recorded its server"
-      }
+      "expect": "ok"
     },
     {
       "spec": "desktop-data/EditOutbox.tla",

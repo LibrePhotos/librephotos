@@ -4,6 +4,7 @@ import type { AppDatabase } from "../types";
 
 export const OUTBOX_MAX_ATTEMPTS = 8;
 export const OUTBOX_BACKOFF_MS = 15_000;
+export const OUTBOX_MAX_UNCOUNTED_DOUBLINGS = 6;
 
 export type OutboxEntry = {
   id: number;
@@ -104,10 +105,18 @@ export async function retryOutboxEntry(
   opts: { countAttempt?: boolean } = {}
 ): Promise<void> {
   const counted = opts.countAttempt === false ? 0 : 1;
+  const keyed = sql`json_valid(payload) AND json_extract(payload, '$.key') IS NOT NULL`;
+  const backoff = sql`COALESCE(CASE WHEN ${keyed} THEN json_extract(payload, '$.backoff') END, 0)`;
+  const doublings = counted
+    ? sql`MIN(attempts, 10)`
+    : sql`MIN(${backoff}, ${OUTBOX_MAX_UNCOUNTED_DOUBLINGS})`;
+  const payload = counted
+    ? sql`payload`
+    : sql`CASE WHEN ${keyed} THEN json_set(payload, '$.backoff', ${backoff} + 1) ELSE payload END`;
   await runBatch(db, [
     dropSuperseded(id),
     sql`UPDATE outbox SET state = 'failed', attempts = attempts + ${counted}, last_error = ${error}, inflight_at = NULL,
-          next_attempt_at = ${now} + ${backoffMs} * (1 << MIN(attempts, 10))
+          next_attempt_at = ${now} + ${backoffMs} * (1 << ${doublings}), payload = ${payload}
         WHERE id = ${id}`,
   ]);
 }
@@ -131,6 +140,21 @@ export async function rewriteOutboxEntry(db: AppDatabase, id: number, payload: u
         WHERE id = ${id} AND state <> 'inflight' RETURNING id`
   );
   return rows.length > 0;
+}
+
+const stuck = sql`(state = 'rejected' OR (state = 'failed' AND attempts >= ${OUTBOX_MAX_ATTEMPTS}))`;
+
+export async function countStuckOutbox(db: AppDatabase, kind: string): Promise<{ refused: number; gaveUp: number }> {
+  const row = await db.get<{ refused: number | null; gave_up: number | null } | undefined>(
+    sql`SELECT SUM(state = 'rejected') AS refused, SUM(state = 'failed') AS gave_up FROM outbox
+        WHERE kind = ${kind} AND ${stuck}`
+  );
+  return { refused: row?.refused ?? 0, gaveUp: row?.gave_up ?? 0 };
+}
+
+export async function discardStuckOutbox(db: AppDatabase, kind: string): Promise<number> {
+  const rows = await db.all<{ id: number }>(sql`DELETE FROM outbox WHERE kind = ${kind} AND ${stuck} RETURNING id`);
+  return rows.length;
 }
 
 export async function countOutboxWithError(db: AppDatabase, kind: string, error: string): Promise<number> {

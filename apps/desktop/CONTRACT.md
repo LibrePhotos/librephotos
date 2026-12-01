@@ -194,22 +194,29 @@ UI: `src/edits/`.
   payload `{ server, md5s, userId, field, value }`, keyed by server + first md5 + user id + field
   so the newest edit replaces a waiting one; a keyword edit is `{ add, remove }` against the
   keywords shown when it was made and gets a key of its own, so two keyword edits never replace
-  each other). `md5s` are the MD5s the server may know the picture by: the ones the file had
-  before each save into the file (`app_meta` `server_md5s:<path>`, the last 8) and its current
-  one. The replay (`src/edits/serverSync.ts`; at start, after a sign-in, every 30 s and after
-  each edit) claims only the signed-in account's entries (`claimOutboxEntry` with the scope
-  `{ server, userId }`), asks `uploadExists` for each MD5 in turn (none known: done), then
-  `setPhotoRating`, `savePhotoCaption`, `setPhotoTimestamp`, or `fetchPhotoTags` + `createTag` /
-  `addPhotosToTag` / `removePhotosFromTag` for the keywords added and removed. Every request first
-  checks that the session is still the entry's server and user; if not (`AccountChanged`) the
-  entry goes back in line for that account. Network errors, 5xx, 408, 429 and 401 back off
-  (15 s x 2^attempts) without counting an attempt; other errors count, and stop after 8. Other
-  4xx and contract errors are kept as `rejected` (Settings: "Try again"). An entry an older
-  version queued without a server is adopted once at start (`adoptLegacyEdits`, marker `app_meta`
-  `desktop_edit_outbox_adopted`): with the user id of the stored account (the session, else
-  `folder_account`) it gets that account's server and is sent (a keyword list becomes keywords to
-  add); any other is parked (`rejected` with `LEGACY_EDIT_ERROR`), never sent, and listed in
-  Settings with "Discard" (`discardOutboxWithError`).
+  each other; keywords are compared ignoring case, so changing only a keyword's case is not sent).
+  `md5s` are the MD5s the server may know the picture by: the ones the file had before each save
+  into the file (`app_meta` `server_md5s:<asset id>`, the last 8, recorded signed in or not; rows of
+  assets that are gone are removed at start) and its current one. The replay
+  (`src/edits/serverSync.ts`; at start, after a sign-in, every 30 s and after each edit) claims
+  only the signed-in account's entries (`claimOutboxEntry` with the scope `{ server, userId }`),
+  asks `uploadExists` for each MD5 in turn (none known: done), then `setPhotoRating`,
+  `savePhotoCaption`, `setPhotoTimestamp`, or `fetchPhotoTags` + `createTag` / `addPhotosToTag` /
+  `removePhotosFromTag` for the keywords added and removed. Each send uses its own client
+  (`clientFor`, wrapped in `forUser`): its base URL, its access token and the fetch that hands the
+  request to Rust all check that the session is still the entry's server and user, and the token
+  must belong to that user; if not (`AccountChanged`) the entry goes back in line for that
+  account. It never refreshes tokens itself. Network errors, 401, 408, 429, 502, 503 and 504 back
+  off (15 s doubling up to 16 min, counted in the payload's `backoff`) without counting an attempt;
+  other errors, a 500 among them, count and stop after 8 ("failed on the server again and
+  again"). Other 4xx and contract errors are kept as `rejected`. Settings offers "Try again" and
+  "Discard" for those. An entry an older version queued without a server is adopted once, at the
+  first moment a session is live (`adoptLegacyEdits`, marker `app_meta`
+  `desktop_edit_outbox_adopted`): it gets the live account's server only if the live account is
+  `folder_account`, the entry has its user id and was queued at or after `folder_account`'s
+  `updated_at` (the last account switch). A keyword list becomes keywords to add, so keywords
+  removed in that edit are not removed on the server. Any other old entry is parked (`rejected`
+  with `LEGACY_EDIT_ERROR`), never sent, until discarded.
 - Server-only sections (people, albums, Add to album) use `fetchPhotoDetails`, `fetchPhotoAlbums`,
   `fetchUserAlbumsList`, `addPhotosToUserAlbum`, `createUserAlbum`; `favorite_min_rating` comes
   from `fetchUserSelfDetails` at sign-in (`app_meta`, then `refreshFavorites`).

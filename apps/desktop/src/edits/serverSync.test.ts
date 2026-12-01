@@ -10,7 +10,13 @@ const fake = vi.hoisted(() => ({
   addedTags: [] as string[],
   serverTags: [] as { id: number; name: string }[],
   fileMd5: "a".repeat(32),
+  failWith: null as number | null,
 }));
+
+function jwtFor(userId: number): string {
+  const claims = btoa(JSON.stringify({ user_id: userId, exp: 4_102_444_800 })).replace(/=+$/, "");
+  return `e30.${claims}.sig`;
+}
 
 vi.mock("../db/database", async () => ({ db: (await import("../test/nodeDb")).sharedNodeDb().db }));
 vi.mock("../db/live", () => ({ createLiveStore: () => ({ use: () => [null, () => undefined], clear: () => undefined }) }));
@@ -33,22 +39,26 @@ vi.mock("../server/session", () => ({
   onSessionChange: () => () => undefined,
   signedInUser: () => fake.user,
   serverUrl: () => fake.server,
+  accessToken: () => (fake.user === null ? null : jwtFor(fake.user)),
   loadSession: async () => undefined,
 }));
+vi.mock("../server/transport", () => ({ nativeFetch: async () => new Response("{}", { status: 200 }) }));
 vi.mock("@librephotos/api-client/core", async importOriginal => {
   const real = await importOriginal<typeof import("@librephotos/api-client/core")>();
-  const net = async () => {
+  const net = async (api: unknown) => {
     if (fake.offline) throw new TypeError("Failed to fetch");
+    await (api as { get(endpoint: string): Promise<unknown> }).get("/ping/");
   };
   return {
     ...real,
     endpoints: {
-      uploadExists: async (_c: unknown, md5: string, userId: number) => {
-        await net();
+      uploadExists: async (api: unknown, md5: string, userId: number) => {
+        await net(api);
         return { exists: fake.known.has(`${fake.server}|${md5}${userId}`), photo_id: "p" };
       },
-      setPhotoRating: async (_c: unknown, hash: string, value: number) => {
-        await net();
+      setPhotoRating: async (api: unknown, hash: string, value: number) => {
+        await net(api);
+        if (fake.failWith !== null) throw new real.ApiError(fake.failWith, "/photosedit/rating/", "failed");
         fake.sent.push({ server: fake.server, hash, value });
       },
       fetchPhotoTags: async () => fake.serverTags,
@@ -63,9 +73,19 @@ vi.mock("@librephotos/api-client/core", async importOriginal => {
   };
 });
 
-const { EDIT_KIND, LEGACY_EDIT_ERROR, adoptLegacyEdits, discardParkedEdits, queueServerEdit, sendEdit, wakeEditSync } = await import(
-  "./serverSync"
-);
+const {
+  AccountChanged,
+  EDIT_KIND,
+  EARLIER_MD5S,
+  LEGACY_EDIT_ERROR,
+  adoptLegacyEdits,
+  clientFor,
+  discardStuckEdits,
+  queueServerEdit,
+  sendEdit,
+  wakeEditSync,
+} = await import("./serverSync");
+const realCore = await vi.importActual<typeof import("@librephotos/api-client/core")>("@librephotos/api-client/core");
 const { savePhotoEdit } = await import("./photoEdits");
 const { settle, sharedNodeDb } = await import("../test/nodeDb");
 const testDb = sharedNodeDb();
@@ -97,6 +117,7 @@ beforeEach(() => {
     addedTags: [],
     serverTags: [],
     fileMd5: md5A,
+    failWith: null,
   });
 });
 
@@ -122,40 +143,93 @@ describe("server edit sync", { timeout: 60_000 }, () => {
     expect(fake.sent).toEqual([{ server: X, hash: `${md5A}2`, value: 4 }]);
   });
 
-  it("sends edits an older version queued, once, to the account that was signed in when the app was updated", async () => {
+  const legacy = (userId: number, field: string, value: unknown, createdAt: number) =>
+    enqueueOutboxEntry(testDb.db, EDIT_KIND, { md5: md5A, userId, field, value }, { key: `${md5A}${userId}:${field}`, now: createdAt });
+  const switchedTo = (server: string, userId: number, at: number) => ({ account: { server, userId }, at });
+
+  it("sends edits an older version queued, once, to the account signed in since then", async () => {
     fake.known.add(`${X}|${md5A}2`);
-    const legacy = (field: string, value: unknown) =>
-      enqueueOutboxEntry(testDb.db, EDIT_KIND, { md5: md5A, userId: 2, field, value }, { key: `${md5A}2:${field}` });
-    await legacy("rating", 4);
-    await legacy("keywords", ["beach"]);
-    expect(await adoptLegacyEdits({ server: X, userId: 2 })).toEqual({ adopted: 2, parked: 0 });
+    await legacy(2, "rating", 4, 200);
+    await legacy(2, "keywords", ["beach"], 300);
+    expect(await adoptLegacyEdits(null, switchedTo(X, 2, 100))).toEqual({ adopted: 0, parked: 0 });
+    expect(await adoptLegacyEdits({ server: X, userId: 2 }, switchedTo(X, 2, 100))).toEqual({ adopted: 2, parked: 0 });
     await drainRounds();
     expect(fake.sent).toEqual([{ server: X, hash: `${md5A}2`, value: 4 }]);
     expect(fake.addedTags).toEqual([`${md5A}2`]);
     expect(fake.removedTags).toEqual([]);
     expect(outbox()).toEqual([]);
 
-    await legacy("rating", 5);
-    expect(await adoptLegacyEdits({ server: X, userId: 2 })).toEqual({ adopted: 0, parked: 1 });
+    await legacy(2, "rating", 5, 400);
+    expect(await adoptLegacyEdits({ server: X, userId: 2 }, switchedTo(X, 2, 100))).toEqual({ adopted: 0, parked: 1 });
     await drainRounds();
     expect(fake.sent).toHaveLength(1);
   });
 
-  it("keeps an older version's edit of another account parked, never sent, until it is discarded", async () => {
-    fake.known.add(`${X}|${md5A}1`);
-    fake.known.add(`${Y}|${md5A}1`);
-    await enqueueOutboxEntry(testDb.db, EDIT_KIND, { md5: md5A, userId: 1, field: "rating", value: 4 }, { key: `${md5A}1:rating` });
-    expect(await adoptLegacyEdits({ server: X, userId: 2 })).toEqual({ adopted: 0, parked: 1 });
-    fake.user = 1;
+  it("parks, and never sends, an older version's edit made before the last account switch, even with the same user id", async () => {
+    fake.known.add(`${X}|${md5A}2`);
+    fake.known.add(`${Y}|${md5A}2`);
+    await legacy(2, "rating", 4, 50);
+    expect(await adoptLegacyEdits({ server: X, userId: 2 }, switchedTo(X, 2, 100))).toEqual({ adopted: 0, parked: 1 });
     for (const server of [X, Y]) {
       fake.server = server;
       await drainRounds();
     }
     expect(fake.sent).toEqual([]);
-    expect(await adoptLegacyEdits({ server: X, userId: 1 })).toEqual({ adopted: 0, parked: 0 });
     expect(outbox()).toEqual([{ state: "rejected", attempts: 1, last_error: LEGACY_EDIT_ERROR }]);
-    expect(await discardParkedEdits()).toBe(1);
+  });
+
+  it("parks an older version's edit of another user, or when the live session is not the stored account, until discarded", async () => {
+    fake.known.add(`${X}|${md5A}1`);
+    await legacy(1, "rating", 4, 200);
+    await legacy(2, "caption", "x", 200);
+    expect(await adoptLegacyEdits({ server: Y, userId: 2 }, switchedTo(X, 2, 100))).toEqual({ adopted: 0, parked: 2 });
+    fake.user = 1;
+    await drainRounds();
+    expect(fake.sent).toEqual([]);
+    expect(await adoptLegacyEdits({ server: X, userId: 1 }, switchedTo(X, 1, 100))).toEqual({ adopted: 0, parked: 0 });
+    expect(await discardStuckEdits()).toBe(2);
     expect(outbox()).toEqual([]);
+  });
+
+  it("checks the account again right before the request leaves, not only when the send starts", async () => {
+    const urls: string[] = [];
+    const api = clientFor({ server: X, userId: 2 }, async input => {
+      urls.push(String(input));
+      return new Response(JSON.stringify({ status: true }), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    await realCore.endpoints.setPhotoRating(api, "h", 3).catch(() => undefined);
+    expect(urls).toHaveLength(1);
+    expect(urls[0]?.startsWith(`${X}/api/`)).toBe(true);
+    const switching = realCore.endpoints.setPhotoRating(api, "h", 4);
+    fake.server = Y;
+    await expect(switching).rejects.toBeInstanceOf(AccountChanged);
+    fake.server = X;
+    fake.user = 3;
+    await expect(realCore.endpoints.setPhotoRating(api, "h", 5)).rejects.toBeInstanceOf(AccountChanged);
+    expect(urls).toHaveLength(1);
+  });
+
+  it("counts a repeated server error toward giving up, but not a gateway error", async () => {
+    fake.known.add(`${X}|${md5A}2`);
+    await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, { rating: 4 });
+    fake.failWith = 503;
+    testDb.sqlite.exec("UPDATE outbox SET next_attempt_at = NULL");
+    await drainRounds(1);
+    expect(outbox()).toEqual([{ state: "failed", attempts: 0, last_error: "HTTP 503" }]);
+    fake.failWith = 500;
+    testDb.sqlite.exec("UPDATE outbox SET next_attempt_at = NULL");
+    await drainRounds(1);
+    expect(outbox()).toEqual([{ state: "failed", attempts: 1, last_error: "HTTP 500" }]);
+    fake.failWith = null;
+  });
+
+  it("remembers a photo's MD5 before saving into it even while signed out", async () => {
+    fake.user = null;
+    fake.server = null;
+    const file = { path: "/p/a.jpg", name: "a.jpg", size: 10, modifiedMs: 1, kind: "image" as const };
+    await savePhotoEdit(file, { rating: 2 });
+    const [row] = testDb.rows("SELECT key, value FROM app_meta WHERE key LIKE ?", `${EARLIER_MD5S}%`);
+    expect(row?.value).toBe(JSON.stringify([md5A]));
   });
 
   it("does not count network failures, so an edit made offline is sent once online", async () => {

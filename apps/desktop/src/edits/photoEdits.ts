@@ -16,7 +16,7 @@ import { md5File, statPaths } from "../db/seams";
 import { inTauri, writeMetadata, type FileEntry, type ImageInfo } from "../ipc";
 import { forgetInfo } from "../lib/infoCache";
 import { serverUrl, signedInUser } from "../server/session";
-import { queueServerEdit } from "./serverSync";
+import { EARLIER_MD5S, queueServerEdit } from "./serverSync";
 import { loadSettings, type MetadataTarget } from "./settings";
 
 export type PhotoEdit = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string };
@@ -83,17 +83,16 @@ export async function localEditsOf(path: string): Promise<LocalAssetEdits | null
   return inTauri ? localAssetEdits(db, path) : null;
 }
 
-async function ensureRow(path: string): Promise<{ hash: string | null }> {
+async function ensureRow(path: string): Promise<{ id: string; hash: string | null }> {
   const row = await localAssetByUri(db, path);
-  if (row) return { hash: row.hash };
+  if (row) return { id: row.id, hash: row.hash };
   const [entry] = await statPaths([path]);
   if (!entry) throw new Error(`${path} is not a picture or video`);
-  await upsertLooseFile(db, entry);
-  return { hash: null };
+  return { id: await upsertLooseFile(db, entry), hash: null };
 }
 
-async function serverMd5(path: string, hash: string | null, userId: number): Promise<string | null> {
-  if (hash && hash.endsWith(String(userId)) && hash.length === 32 + String(userId).length) return hash.slice(0, 32);
+async function fileMd5(path: string, hash: string | null): Promise<string | null> {
+  if (hash && hash.length > 32 && /^[0-9a-f]{32}/.test(hash)) return hash.slice(0, 32);
   try {
     return await md5File(path);
   } catch {
@@ -101,11 +100,10 @@ async function serverMd5(path: string, hash: string | null, userId: number): Pro
   }
 }
 
-const EARLIER_MD5S = "server_md5s:";
 const MAX_EARLIER_MD5S = 8;
 
-async function earlierMd5s(path: string): Promise<string[]> {
-  const raw = await getMeta(db, EARLIER_MD5S + path);
+async function earlierMd5s(assetId: string): Promise<string[]> {
+  const raw = await getMeta(db, EARLIER_MD5S + assetId);
   if (raw === null) return [];
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -115,25 +113,25 @@ async function earlierMd5s(path: string): Promise<string[]> {
   }
 }
 
-async function rememberMd5(path: string, earlier: readonly string[], md5: string): Promise<void> {
+async function rememberMd5(assetId: string, earlier: readonly string[], md5: string): Promise<void> {
   if (earlier.includes(md5)) return;
-  await setMeta(db, EARLIER_MD5S + path, JSON.stringify([...earlier, md5].slice(-MAX_EARLIER_MD5S)));
+  await setMeta(db, EARLIER_MD5S + assetId, JSON.stringify([...earlier, md5].slice(-MAX_EARLIER_MD5S)));
 }
 
 export async function savePhotoEdit(file: FileEntry, edit: PhotoEdit, keywordsBefore: readonly string[] | null = null): Promise<SaveResult> {
   const { metadataTarget } = await loadSettings();
-  const row = inTauri ? await ensureRow(file.path) : { hash: null };
+  const row = inTauri ? await ensureRow(file.path) : null;
   const userId = inTauri ? signedInUser() : null;
   const server = inTauri ? serverUrl() : null;
-  const md5 = userId === null ? null : await serverMd5(file.path, row.hash, userId);
-  const earlier = inTauri ? await earlierMd5s(file.path) : [];
+  const md5 = row !== null && (userId !== null || metadataTarget === "file") ? await fileMd5(file.path, row.hash) : null;
+  const earlier = row !== null ? await earlierMd5s(row.id) : [];
   let modifiedMs = file.modifiedMs;
   let sidecar: string | null = null;
   if (metadataTarget !== "app") {
     const outcome = await writeMetadata(file.path, edit, metadataTarget);
     modifiedMs = outcome.modifiedMs;
     sidecar = outcome.sidecar;
-    if (outcome.wroteFile && md5 !== null) await rememberMd5(file.path, earlier, md5);
+    if (outcome.wroteFile && md5 !== null && row !== null) await rememberMd5(row.id, earlier, md5);
   }
   if (inTauri) await setLocalAssetEdits(db, file.path, edit, { appOnly: metadataTarget === "app" });
   forgetInfo(file.path);

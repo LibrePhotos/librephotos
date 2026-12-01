@@ -21,11 +21,12 @@ Promise: no edit is sent to an account other than the one it was made for (`Sent
 
 | Action | Code |
 |---|---|
-| `Adopt` | `startEditSync` -> `adoptLegacyEdits`, once (an `app_meta` marker): an old entry with the stored account's user id gets that account's server; the others stay parked, never claimed |
+| `Adopt` | `adoptLegacyEdits`, once (an `app_meta` marker), when a session is first live: an old entry gets the live account's server only if that account is `folder_account`, the entry has its user id and was created at or after `folder_account`'s `updated_at` (the last account switch); the others stay parked, never claimed |
 | `Edit` | `queueServerEdit` -> `enqueueOutboxEntry`, keyed by server, md5, user id and field |
 | `Claim` | `claimOutboxEntry` with the scope `{ server, userId }`: the lowest id among the signed-in account's entries (`PerAccountClaim`; by user id alone without `SameServer`) |
 | `Check` | the check of the code before 1.8.0: an entry of another account is requeued and the drain stops |
-| `Send` | `sendEdit` then `completeOutboxEntry`; with `Guard` every request first checks that the session is still the entry's account (`asAccount`) |
+| `Guarded` | with `Guard` but not `GuardAtFetch`: the account check runs before the request awaits its token, a separate step |
+| `Send` | `sendEdit` then `completeOutboxEntry`; with `Guard` and `GuardAtFetch` the per-send client (`clientFor`) checks that the session is still the entry's account in its base URL, its token and the fetch that sends the request, so the check and the request are one step |
 | `Bounce` | `AccountChanged` or signed out: `requeueOutboxEntry`, the drain stops |
 | `Switch` | sign out, or sign in to another account, at any moment, also while an entry is in flight; the outbox is kept |
 
@@ -33,18 +34,19 @@ Promise: no edit is sent to an account other than the one it was made for (`Sent
 
 | Config | PerAccountClaim | SameServer | Guard | Upgrade | Bounds | Kind | Expected |
 |---|---|---|---|---|---|---|---|
+| EditOutboxGuardBeforeAwait | TRUE | TRUE | TRUE, not at fetch | none | 3, 2 | mutation | SentToItsAccount |
 | EditOutboxCode | TRUE | TRUE | TRUE | none | 3 edits, 2 switches | current code | ok |
 | EditOutboxFixed | TRUE | TRUE | TRUE | none | 3 edits, 3 switches | current code, one more switch | ok |
 | EditOutboxUpgradeSame | TRUE | TRUE | TRUE | same | 2, 2 | current code after the update | ok |
 | EditOutboxUpgradeOtherUser | TRUE | TRUE | TRUE | otherUser | 2, 2 | current code after the update | ok |
-| EditOutboxUpgradeSameUid | TRUE | TRUE | TRUE | sameUidOtherServer | 2, 2 | known residual | SentToItsAccount |
+| EditOutboxUpgradeSameUid | TRUE | TRUE | TRUE | sameUidOtherServer | 2, 2 | current code after the update | ok |
 | EditOutboxForeignBlocks | FALSE | TRUE | TRUE | none | 3, 2 | mutation | liveness |
 | EditOutboxUserIdOnly | TRUE | FALSE | TRUE | none | 3, 2 | mutation | liveness |
 | EditOutboxUnguarded | TRUE | TRUE | FALSE | none | 3, 2 | mutation | SentToItsAccount |
 | EditOutboxBefore | FALSE | FALSE | FALSE | none | 3, 2 | the code before 1.8.0 | SentToItsAccount |
 | EditOutboxUpgradeBefore | FALSE | FALSE | FALSE | otherUser | 2, 2 | the code before 1.8.0 | SentToItsAccount |
 
-The residual: an old entry made for the same user id on another server cannot be told apart from one of the stored account, since it never recorded its server, so the one-time adoption sends it to the stored account's server. Every entry queued from 1.8.0 on names its server.
+All configs but `EditOutboxGuardBeforeAwait` set `GuardAtFetch`. An old entry made for the same user id on another server was made before the switch to the stored account, so it is parked.
 
 ## LibraryIndex
 

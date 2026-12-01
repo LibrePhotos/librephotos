@@ -4,7 +4,9 @@ import {
   claimOutboxEntry,
   completeOutboxEntry,
   countOutboxWithError,
+  countStuckOutbox,
   discardOutboxWithError,
+  discardStuckOutbox,
   enqueueOutboxEntry,
   outboxCounts,
   outboxEntries,
@@ -106,13 +108,32 @@ describe("outbox", () => {
     await expect(claimOutboxEntry(t.db, 0, { kind: "edit", match: { "a') OR 1=1 --": 1 } })).rejects.toThrow();
   });
 
-  it("retries without counting an attempt when asked to", async () => {
-    const id = await enqueueOutboxEntry(t.db, "k", { a: 1 });
+  it("retries without counting an attempt when asked to, backing off up to a cap", async () => {
+    const id = await enqueueOutboxEntry(t.db, "k", { a: 1 }, { key: "x" });
+    const waits: number[] = [];
     for (let i = 0; i < OUTBOX_MAX_ATTEMPTS + 2; i++) {
-      expect((await claimOutboxEntry(t.db, i * 10 * OUTBOX_BACKOFF_MS))?.id).toBe(id);
-      await retryOutboxEntry(t.db, id, "offline", i * 10 * OUTBOX_BACKOFF_MS, OUTBOX_BACKOFF_MS, { countAttempt: false });
+      const now = i * 100 * OUTBOX_BACKOFF_MS;
+      expect((await claimOutboxEntry(t.db, now))?.id).toBe(id);
+      await retryOutboxEntry(t.db, id, "offline", now, OUTBOX_BACKOFF_MS, { countAttempt: false });
+      const [entry] = await outboxEntries(t.db, ["k"]);
+      waits.push(((entry?.next_attempt_at ?? 0) - now) / OUTBOX_BACKOFF_MS);
     }
-    expect((await outboxEntries(t.db, ["k"]))[0]).toMatchObject({ state: "failed", attempts: 0, last_error: "offline" });
+    expect(waits).toEqual([1, 2, 4, 8, 16, 32, 64, 64, 64, 64]);
+    const [entry] = await outboxEntries(t.db, ["k"]);
+    expect(entry).toMatchObject({ state: "failed", attempts: 0, last_error: "offline" });
+    expect(entry && outboxPayload(entry)).toEqual({ a: 1 });
+  });
+
+  it("counts and discards the entries that will not be sent on their own", async () => {
+    const refused = await enqueueOutboxEntry(t.db, "k", 1);
+    const gaveUp = await enqueueOutboxEntry(t.db, "k", 2);
+    const retrying = await enqueueOutboxEntry(t.db, "k", 3);
+    await rejectOutboxEntry(t.db, refused, "400");
+    for (let i = 0; i < OUTBOX_MAX_ATTEMPTS; i++) await retryOutboxEntry(t.db, gaveUp, "500", 0);
+    await retryOutboxEntry(t.db, retrying, "500", 0);
+    expect(await countStuckOutbox(t.db, "k")).toEqual({ refused: 1, gaveUp: 1 });
+    expect(await discardStuckOutbox(t.db, "k")).toBe(2);
+    expect((await outboxEntries(t.db, ["k"])).map((e) => e.id)).toEqual([retrying]);
   });
 
   it("rewrites an entry once it is known whose it is, and discards only the parked ones", async () => {
