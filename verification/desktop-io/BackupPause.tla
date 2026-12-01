@@ -4,7 +4,7 @@
    chunks and then completeUpload.
    Abort: setUploadsPaused(true) aborts the AbortController of every running job; the
    request in flight is cancelled (http_fetch_abort) and the job ends, the row back to
-   pending with the offset of the last chunk the server took.
+   pending with the offset the app last recorded (setUploadProgress).
    CheckEachRequest: every request of the job goes through stoppable(), which refuses
    once the job's controller is aborted (signal.throwIfAborted()).
    Promise (docs user-guide/desktop/server.md): "Pause uploads stops uploading": once the

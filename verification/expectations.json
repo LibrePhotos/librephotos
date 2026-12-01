@@ -2587,6 +2587,25 @@
       "expect": "ok"
     },
     {
+      "spec": "desktop-io/ImportPublish.tla",
+      "config": "desktop-io/ImportPublishAtomicOnly.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/ImportPublish.tla",
+      "config": "desktop-io/ImportPublishCheckOnly.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/ImportPublish.tla",
+      "config": "desktop-io/ImportPublishTornMarker.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "WholeOrRetried"
+      },
+      "mutation": "the marker is written in place and finish_publish trusts any marker file, so a kill while it is written leaves a torn marker that is published as an import of no files, and every later start finds the marker and keeps an empty library"
+    },
+    {
       "spec": "desktop-io/MtimeCache.tla",
       "config": "desktop-io/MtimeCache.cfg",
       "expect": "ok"

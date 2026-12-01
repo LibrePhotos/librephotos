@@ -59,10 +59,16 @@ pub fn rotate_file(path: &str, clockwise: bool) -> Result<i64, String> {
     Ok(modified_ms(&meta))
 }
 
+pub const ANIMATED_PNG: &str =
+    "rotating an animated PNG on disk would drop its animation; rotated in view only";
+
 fn rotate_reencode(p: &Path, clockwise: bool) -> Result<(), String> {
     let read = filelock::stamp(p)?;
     let data = std::fs::read(p).map_err(|e| e.to_string())?;
     let fmt = image::ImageFormat::from_path(p).map_err(|e| e.to_string())?;
+    if fmt == image::ImageFormat::Png && pngmeta::is_animated(&data) {
+        return Err(ANIMATED_PNG.into());
+    }
     let mut dec = image::ImageReader::with_format(Cursor::new(&data), fmt)
         .into_decoder()
         .map_err(|e| e.to_string())?;
@@ -79,7 +85,9 @@ fn rotate_reencode(p: &Path, clockwise: bool) -> Result<(), String> {
     let mut buf = Cursor::new(Vec::new());
     img.write_to(&mut buf, fmt).map_err(|e| e.to_string())?;
     let out = if fmt == image::ImageFormat::Png {
-        pngmeta::carry_metadata(&data, buf.get_ref()).ok_or("the PNG could not be re-encoded")?
+        let axes_swapped = !orient::swaps_axes(u16::from(o.to_exif()));
+        pngmeta::carry_metadata(&data, buf.get_ref(), axes_swapped)
+            .ok_or("the PNG could not be re-encoded")?
     } else {
         buf.into_inner()
     };
@@ -409,6 +417,113 @@ mod tests {
         let shown = image::DynamicImage::from_decoder(dec).unwrap().into_rgb8();
         assert_eq!(shown.dimensions(), (4, 2));
         assert_eq!(shown.get_pixel(3, 1), &image::Rgb([255, 0, 0]));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn chunk_data(png: &[u8], kind: &[u8; 4]) -> Vec<u8> {
+        pngmeta::chunks(png)
+            .unwrap()
+            .iter()
+            .find(|c| &c.kind == kind)
+            .unwrap()
+            .data
+            .to_vec()
+    }
+
+    fn xmp_itxt(compressed: bool, packet: &[u8]) -> Vec<u8> {
+        let mut d = b"XML:com.adobe.xmp\0".to_vec();
+        d.extend_from_slice(&[u8::from(compressed), 0, 0, 0]);
+        if compressed {
+            use std::io::Write;
+            let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+            z.write_all(packet).unwrap();
+            d.extend(z.finish().unwrap());
+        } else {
+            d.extend_from_slice(packet);
+        }
+        d
+    }
+
+    #[test]
+    fn rotating_a_png_resets_the_xmp_orientation_it_applied() {
+        let dir = scratch("png-xmp-orient");
+        let packet = b"<x:xmpmeta><rdf:Description tiff:Orientation=\"6\" xmp:Rating=\"6\"/><tiff:Orientation>6</tiff:Orientation></x:xmpmeta>";
+        for compressed in [false, true] {
+            let p = dir.join(format!("x{compressed}.png"));
+            std::fs::write(
+                &p,
+                png_with(
+                    image::RgbImage::new(4, 2),
+                    &[
+                        (b"eXIf", exif_with_orientation(6)),
+                        (b"iTXt", xmp_itxt(compressed, packet)),
+                    ],
+                ),
+            )
+            .unwrap();
+            rotate_file(p.to_str().unwrap(), true).unwrap();
+            let itxt = chunk_data(&std::fs::read(&p).unwrap(), b"iTXt");
+            let text = String::from_utf8_lossy(&itxt);
+            assert!(text.contains("tiff:Orientation=\"1\""), "{text}");
+            assert!(text.contains("<tiff:Orientation>1<"), "{text}");
+            assert!(text.contains("xmp:Rating=\"6\""), "{text}");
+            assert_eq!(itxt[18], 0, "stored uncompressed");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn rotating_a_png_swaps_phys_only_when_the_axes_swap() {
+        let dir = scratch("png-phys");
+        let phys = [&2835u32.to_be_bytes()[..], &3780u32.to_be_bytes()[..], &[1]].concat();
+        let turned = [&3780u32.to_be_bytes()[..], &2835u32.to_be_bytes()[..], &[1]].concat();
+        for o in 1..=8u16 {
+            let p = dir.join(format!("o{o}.png"));
+            std::fs::write(
+                &p,
+                png_with(
+                    image::RgbImage::new(4, 2),
+                    &[(b"pHYs", phys.clone()), (b"eXIf", exif_with_orientation(o))],
+                ),
+            )
+            .unwrap();
+            rotate_file(p.to_str().unwrap(), true).unwrap();
+            let after = std::fs::read(&p).unwrap();
+            let dims = image::load_from_memory(&after)
+                .unwrap()
+                .into_rgb8()
+                .dimensions();
+            let swapped = !orient::swaps_axes(o);
+            assert_eq!(
+                dims,
+                if swapped { (2, 4) } else { (4, 2) },
+                "orientation {o}"
+            );
+            assert_eq!(
+                chunk_data(&after, b"pHYs"),
+                if swapped {
+                    turned.clone()
+                } else {
+                    phys.clone()
+                },
+                "orientation {o}"
+            );
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_animated_png_is_not_rotated_on_disk() {
+        let dir = scratch("apng");
+        let p = dir.join("a.png");
+        let actl = [&1u32.to_be_bytes()[..], &0u32.to_be_bytes()[..]].concat();
+        let png = png_with(image::RgbImage::new(4, 2), &[(b"acTL", actl)]);
+        std::fs::write(&p, &png).unwrap();
+        assert_eq!(
+            rotate_file(p.to_str().unwrap(), true),
+            Err(ANIMATED_PNG.to_string())
+        );
+        assert_eq!(std::fs::read(&p).unwrap(), png);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

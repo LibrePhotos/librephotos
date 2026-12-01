@@ -2631,6 +2631,7 @@ dependencies = [
  "crc32fast",
  "fast_image_resize",
  "flashraw",
+ "flate2",
  "image",
  "itoa",
  "jiff 1.0.3",

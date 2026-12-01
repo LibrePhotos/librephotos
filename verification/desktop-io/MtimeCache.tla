@@ -28,7 +28,8 @@ Init ==
 Tick == clock < MaxTick /\ clock' = clock + 1 /\ UNCHANGED <<version, mtime, cache, rendering, served, rots>>
 
 \* rotate_file writes the file; the file system stamps it. With Fix, filelock::move_mtime_past
-\* (after replace_file and rotate_file) sets it to the old mtime + MTIME_STEP when it is not newer.
+\* (after replace_file and rotate_file) sets it to max(now, old mtime + MTIME_STEP) when it is
+\* not newer. A stamp that is not newer means clock <= mtime here, so that is mtime + 1.
 Rotate ==
   /\ rots < MaxRot
   /\ version' = version + 1

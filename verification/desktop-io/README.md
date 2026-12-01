@@ -147,13 +147,17 @@ Promise: the import is applied whole, or tried again (`WholeOrRetried`).
 
 | Action | Code |
 |---|---|
-| `Start` | `import_once`: with `Fix`, `finish_publish` when the staging folder holds the marker; else `has_data` stops it |
-| `Stage` | `stage`: copy settings and library, settle and sync them, write the marker last |
+| `Start` | `import_once`: with `Fix`, `finish_publish` when the staging folder holds a marker that `staged_files` reads (any marker file without `CheckMarker`); else `has_data` stops it |
+| `Stage` | `stage`: copy settings and library, settle and sync them, write the marker last; with `AtomicMarker` through `<marker>.tmp` and a rename, else a kill can leave it torn |
 | `Publish` | `publish`: one rename per file (settings, library, marker), then the staging folder is removed |
+| `FinishTorn` | without `CheckMarker`: `finish_publish` of a torn marker publishes no files, moves the torn marker and removes the staging folder |
 | `Crash` | the app is killed; the next start runs `import_once` again |
 
-| Config | Fix | MaxCrash | Kind | Expected |
-|---|---|---|---|---|
-| ImportPublish | TRUE | 2 | current code | ok |
-| ImportPublishFixed | TRUE | 3 | current code, one more crash | ok |
-| ImportPublishBefore | FALSE | 2 | mutation (the code before) | WholeOrRetried |
+| Config | Fix | AtomicMarker | CheckMarker | MaxCrash | Kind | Expected |
+|---|---|---|---|---|---|---|
+| ImportPublish | TRUE | TRUE | TRUE | 2 | current code | ok |
+| ImportPublishFixed | TRUE | TRUE | TRUE | 3 | current code, one more crash | ok |
+| ImportPublishAtomicOnly | TRUE | TRUE | FALSE | 2 | the marker rename alone | ok |
+| ImportPublishCheckOnly | TRUE | FALSE | TRUE | 2 | the marker check alone | ok |
+| ImportPublishBefore | FALSE | FALSE | FALSE | 2 | mutation (the code before) | WholeOrRetried |
+| ImportPublishTornMarker | TRUE | FALSE | FALSE | 2 | mutation (the marker written in place, any marker trusted) | WholeOrRetried |

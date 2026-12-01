@@ -69,7 +69,7 @@ pub fn move_mtime_past(path: &Path, before: Stamp) -> Result<(), String> {
     std::fs::OpenOptions::new()
         .write(true)
         .open(path)
-        .and_then(|f| f.set_modified(old + MTIME_STEP))
+        .and_then(|f| f.set_modified(SystemTime::now().max(old + MTIME_STEP)))
         .map_err(|e| e.to_string())
 }
 
@@ -308,7 +308,9 @@ mod tests {
         let dir = temp_dir("granule");
         let photo = dir.join("a.jpg");
         std::fs::write(&photo, b"old").unwrap();
-        let granule = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let ahead = SystemTime::now() + Duration::from_secs(3600);
+        let granule = UNIX_EPOCH
+            + Duration::from_secs(ahead.duration_since(UNIX_EPOCH).unwrap().as_secs() / 2 * 2);
         stays_on(&photo, granule);
         let read = stamp(&photo).unwrap();
         std::fs::write(&photo, b"new").unwrap();
@@ -323,6 +325,24 @@ mod tests {
         move_mtime_past(&photo, read).unwrap();
         let later = std::fs::metadata(&photo).unwrap().modified().unwrap();
         assert_eq!(later, granule + MTIME_STEP + Duration::from_millis(400));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_bump_never_lags_behind_the_clock() {
+        let dir = temp_dir("clock");
+        let photo = dir.join("a.jpg");
+        std::fs::write(&photo, b"old").unwrap();
+        let long_ago = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        stays_on(&photo, long_ago);
+        let read = stamp(&photo).unwrap();
+        let started = SystemTime::now();
+        std::fs::write(&photo, b"new").unwrap();
+        stays_on(&photo, long_ago);
+        move_mtime_past(&photo, read).unwrap();
+        let now = std::fs::metadata(&photo).unwrap().modified().unwrap();
+        assert!(millis(now) >= millis(started));
+        assert!(now < SystemTime::now() + MTIME_STEP);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

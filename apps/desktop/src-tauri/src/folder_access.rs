@@ -20,28 +20,44 @@ pub trait Scope: Send + Sync {
     fn resume(&self, bookmark: &[u8]) -> Result<Resumed, String>;
 }
 
+pub const MAX_FAILED_STARTS: u32 = 10;
+pub const FORGET_AFTER_MS: i64 = 30 * 24 * 60 * 60 * 1000;
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+struct Failed {
+    starts: u32,
+    since_ms: i64,
+}
+
 #[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Saved {
     folders: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    failed: BTreeMap<String, Failed>,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Restored {
     pub folders: Vec<String>,
-    pub dropped: Vec<String>,
+    pub unavailable: Vec<String>,
+    pub forgotten: Vec<String>,
 }
 
 #[derive(Default)]
 struct Grants {
     open: BTreeMap<String, String>,
     unresolved: BTreeMap<String, String>,
+    failed: BTreeMap<String, Failed>,
 }
 
 impl Grants {
-    fn saved(&self) -> BTreeMap<String, String> {
-        let mut all = self.unresolved.clone();
-        all.extend(self.open.clone());
-        all
+    fn saved(&self) -> Saved {
+        let mut folders = self.unresolved.clone();
+        folders.extend(self.open.clone());
+        Saved {
+            folders,
+            failed: self.failed.clone(),
+        }
     }
 }
 
@@ -51,19 +67,15 @@ pub struct FolderAccess {
     grants: Mutex<Grants>,
 }
 
-fn load(file: &Path) -> BTreeMap<String, String> {
+fn load(file: &Path) -> Saved {
     std::fs::read(file)
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Saved>(&bytes).ok())
-        .map(|saved| saved.folders)
         .unwrap_or_default()
 }
 
-fn save(file: &Path, folders: &BTreeMap<String, String>) -> Result<(), String> {
-    let saved = Saved {
-        folders: folders.clone(),
-    };
-    let json = serde_json::to_vec_pretty(&saved).map_err(|e| e.to_string())?;
+fn save(file: &Path, saved: &Saved) -> Result<(), String> {
+    let json = serde_json::to_vec_pretty(saved).map_err(|e| e.to_string())?;
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
@@ -77,6 +89,12 @@ fn save(file: &Path, folders: &BTreeMap<String, String>) -> Result<(), String> {
     std::fs::rename(&staged, file).map_err(|e| format!("{}: {e}", file.display()))
 }
 
+fn unix_millis() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
 impl FolderAccess {
     pub fn disabled() -> FolderAccess {
         FolderAccess {
@@ -87,14 +105,25 @@ impl FolderAccess {
     }
 
     pub fn restore(file: PathBuf, scope: Box<dyn Scope>) -> (FolderAccess, Restored) {
+        FolderAccess::restore_at(file, scope, unix_millis())
+    }
+
+    pub fn restore_at(
+        file: PathBuf,
+        scope: Box<dyn Scope>,
+        now_ms: i64,
+    ) -> (FolderAccess, Restored) {
         let mut restored = Restored::default();
         let mut grants = Grants::default();
+        let saved = load(&file);
         let mut changed = false;
-        for (folder, encoded) in load(&file) {
+        for (folder, encoded) in saved.folders {
             let resumed = STANDARD
                 .decode(&encoded)
                 .map_err(|e| e.to_string())
                 .and_then(|bookmark| scope.resume(&bookmark));
+            let before = saved.failed.get(&folder).copied();
+            changed |= before.is_some();
             match resumed {
                 Ok(r) if r.stale || r.folder != folder => {
                     changed = true;
@@ -113,8 +142,20 @@ impl FolderAccess {
                     restored.folders.push(r.folder);
                 }
                 Err(_) => {
-                    grants.unresolved.insert(folder.clone(), encoded);
-                    restored.dropped.push(folder);
+                    changed = true;
+                    let failed = Failed {
+                        starts: before.map_or(0, |f| f.starts) + 1,
+                        since_ms: before.map_or(now_ms, |f| f.since_ms),
+                    };
+                    if failed.starts >= MAX_FAILED_STARTS
+                        || now_ms - failed.since_ms >= FORGET_AFTER_MS
+                    {
+                        restored.forgotten.push(folder);
+                    } else {
+                        grants.unresolved.insert(folder.clone(), encoded);
+                        grants.failed.insert(folder.clone(), failed);
+                        restored.unavailable.push(folder);
+                    }
                 }
             }
         }
@@ -136,6 +177,7 @@ impl FolderAccess {
         let bookmark = scope.create(folder)?;
         let mut grants = self.grants.lock().unwrap();
         grants.unresolved.remove(folder);
+        grants.failed.remove(folder);
         grants
             .open
             .insert(folder.to_string(), STANDARD.encode(bookmark));
@@ -311,7 +353,7 @@ mod tests {
             restored.folders,
             ["/Users/u/Photos/2024", "/Volumes/Card/DCIM"]
         );
-        assert!(restored.dropped.is_empty());
+        assert!(restored.unavailable.is_empty());
         assert_eq!(
             *resumed.lock().unwrap(),
             ["/Users/u/Photos/2024", "/Volumes/Card/DCIM"]
@@ -336,7 +378,7 @@ mod tests {
             ..Fake::default()
         };
         let (access, restored) = FolderAccess::restore(s.file(), Box::new(fake));
-        assert_eq!(restored.dropped, ["/a"]);
+        assert_eq!(restored.unavailable, ["/a"]);
         assert_eq!(restored.folders, ["/b2", "/c"]);
         assert_eq!(access.folders(), ["/b2", "/c"]);
         let json = saved(&s.file());
@@ -350,8 +392,65 @@ mod tests {
         assert_eq!(json["folders"]["/b2"], STANDARD.encode("bm:/b2"));
 
         let (access, restored) = FolderAccess::restore(s.file(), Box::new(Fake::default()));
-        assert!(restored.dropped.is_empty());
+        assert!(restored.unavailable.is_empty());
         assert_eq!(access.folders(), ["/a", "/b2", "/c"]);
+    }
+
+    fn gone(folder: &str) -> Box<Fake> {
+        Box::new(Fake {
+            gone: vec![folder.into()],
+            ..Fake::default()
+        })
+    }
+
+    #[test]
+    fn forgets_a_folder_after_ten_failed_starts() {
+        let s = Scratch::new("ten");
+        let (access, _) = FolderAccess::restore(s.file(), Box::new(Fake::default()));
+        access.remember("/a").unwrap();
+        access.remember("/b").unwrap();
+        for start in 1..MAX_FAILED_STARTS {
+            let (_, restored) = FolderAccess::restore_at(s.file(), gone("/a"), i64::from(start));
+            assert_eq!(restored.unavailable, ["/a"], "start {start}");
+        }
+        let (access, restored) = FolderAccess::restore_at(s.file(), gone("/a"), 10);
+        assert_eq!(restored.forgotten, ["/a"]);
+        assert_eq!(access.folders(), ["/b"]);
+        let json = saved(&s.file());
+        assert_eq!(json["folders"].as_object().unwrap().len(), 1);
+        assert!(json.get("failed").is_none());
+    }
+
+    #[test]
+    fn forgets_a_folder_that_failed_for_thirty_days() {
+        let s = Scratch::new("thirty");
+        let (access, _) = FolderAccess::restore(s.file(), Box::new(Fake::default()));
+        access.remember("/a").unwrap();
+        let day = 24 * 60 * 60 * 1000;
+        let (_, restored) = FolderAccess::restore_at(s.file(), gone("/a"), 0);
+        assert_eq!(restored.unavailable, ["/a"]);
+        let (_, restored) = FolderAccess::restore_at(s.file(), gone("/a"), 29 * day);
+        assert_eq!(restored.unavailable, ["/a"]);
+        let (_, restored) = FolderAccess::restore_at(s.file(), gone("/a"), 30 * day);
+        assert_eq!(restored.forgotten, ["/a"]);
+    }
+
+    #[test]
+    fn a_folder_that_opens_again_starts_its_count_over() {
+        let s = Scratch::new("recovers");
+        let (access, _) = FolderAccess::restore(s.file(), Box::new(Fake::default()));
+        access.remember("/a").unwrap();
+        for start in 0..5 {
+            FolderAccess::restore_at(s.file(), gone("/a"), start);
+        }
+        assert_eq!(saved(&s.file())["failed"]["/a"]["starts"], 5);
+        let (_, restored) = FolderAccess::restore_at(s.file(), Box::new(Fake::default()), 6);
+        assert_eq!(restored.folders, ["/a"]);
+        assert!(saved(&s.file()).get("failed").is_none());
+        for start in 7..15 {
+            let (_, restored) = FolderAccess::restore_at(s.file(), gone("/a"), start);
+            assert_eq!(restored.unavailable, ["/a"]);
+        }
     }
 
     #[test]
