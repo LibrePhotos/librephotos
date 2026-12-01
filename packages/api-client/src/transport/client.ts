@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { decodeJwtExp, isExpiryClose } from "./jwt";
+import { decodeJwtExp, isExpiryClose, userIdFromAccessToken } from "./jwt";
 import type { ApiClient, ApiClientConfig, RequestOptions, ResponseType, TokenSupplier } from "./types";
 
 /**
@@ -181,13 +181,13 @@ function sessionChanged(endpoint: string): ApiError {
   );
 }
 
-function sessionMoved(endpoint: string): ApiError {
-  return new ApiError(401, endpoint, "API error: the request's session is no longer signed in", undefined, null, true);
+function userMoved(endpoint: string): ApiError {
+  return new ApiError(401, endpoint, "API error: the request's user is no longer signed in", undefined, null, true);
 }
 
-export function forSession(client: ApiClient, session: string): ApiClient {
+export function forUser(client: ApiClient, userId: number): ApiClient {
   const request = <T>(endpoint: string, options: RequestOptions = {}) =>
-    client.request<T>(endpoint, { ...options, onlyForSession: session });
+    client.request<T>(endpoint, { ...options, onlyForUser: userId });
   return {
     ...client,
     request,
@@ -334,16 +334,15 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
   };
 
   const request = async <T>(endpoint: string, requestOptions: RequestOptions = {}): Promise<T> => {
-    const { responseType = "auto", onlyForSession, ...options } = requestOptions;
+    const { responseType = "auto", onlyForUser, ...options } = requestOptions;
     const headers = new Headers(options.headers ?? {});
-    const refuseOtherSession = (stored: string | null) => {
-      if (onlyForSession !== undefined && stored !== onlyForSession) throw sessionMoved(endpoint);
+    const refuseOtherUser = (bearer: string | null) => {
+      if (onlyForUser !== undefined && userIdFromAccessToken(bearer) !== onlyForUser) throw userMoved(endpoint);
     };
-    const stillOwnSession = async () => refuseOtherSession(await tokens.getRefreshToken());
 
     const session = await tokens.getRefreshToken();
-    refuseOtherSession(session);
     const { token, refreshed: early } = await authHeader(endpoint, session);
+    refuseOtherUser(token);
     if (token) headers.set("Authorization", `Bearer ${token}`);
 
     const rawBody = options.body;
@@ -367,7 +366,6 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       ...(config.useCredentials ? { credentials: "include" } : {}),
     };
 
-    await stillOwnSession();
     let response = await doFetch(`${resolveRoot()}${endpoint}`, init);
     let freshTokenRefused = false;
 
@@ -382,8 +380,8 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       if (refreshed.kind === "unavailable") throw refreshUnavailable(endpoint, refreshed);
       freshTokenRefused = refreshed.kind === "token";
       if (refreshed.kind === "token" && !early) {
+        refuseOtherUser(refreshed.access);
         headers.set("Authorization", `Bearer ${refreshed.access}`);
-        await stillOwnSession();
         response = await doFetch(`${resolveRoot()}${endpoint}`, { ...init, headers });
       }
     }

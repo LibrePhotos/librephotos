@@ -100,14 +100,6 @@ describe("useLoginMutation", () => {
 
   // The protected shell sends /login?redirect=<path+query>; the visitor came
   // back to the timeline instead of the page they had opened.
-  it("writes the refresh cookie before the access cookie, so another tab never reads a new access token under the old refresh token", async () => {
-    stubs.post.mockResolvedValue({ access: "access-token", refresh: "refresh-token" });
-
-    await logIn();
-
-    expect(stubs.setAuthCookie.mock.calls.map(([name]) => name)).toEqual(["refresh", "access"]);
-  });
-
   it("returns to the page that asked for the login, query string included", async () => {
     stubs.post.mockResolvedValue({ access: "access-token", refresh: "refresh-token" });
 

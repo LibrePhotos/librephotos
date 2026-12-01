@@ -1,3 +1,4 @@
+import { userIdFromAccessToken } from "@librephotos/api-client";
 import { clearAuthCookies, getAuthCookie } from "./authCookies";
 import { loadPage, reloadPage } from "./pageLoad";
 
@@ -32,23 +33,39 @@ function sessionChannel(): BroadcastChannel | null {
   return channel;
 }
 
-function tellOtherTabs(): void {
-  sessionChannel()?.postMessage("boundary");
+type SessionMessage = { user: number | null };
+
+function isSessionMessage(data: unknown): data is SessionMessage {
+  if (typeof data !== "object" || data === null || !("user" in data)) return false;
+  return data.user === null || typeof data.user === "number";
 }
 
-export function currentSession(): string | null {
-  return getAuthCookie("refresh") ?? null;
+let shownUser: number | null = null;
+
+function tellOtherTabs(user: number | null): void {
+  shownUser = user;
+  const message: SessionMessage = { user };
+  sessionChannel()?.postMessage(message);
 }
 
-export function sessionChangedElsewhere(): void {
+export function currentUser(): number | null {
+  return userIdFromAccessToken(getAuthCookie("refresh") ?? null);
+}
+
+export function sessionChangedElsewhere(user: number | null): void {
+  if (user === shownUser) return;
+  shownUser = user;
   crossSessionBoundary();
   reloadPage();
 }
 
 export function followOtherTabs(): () => void {
+  shownUser = currentUser();
   const listening = sessionChannel();
   if (!listening) return () => {};
-  const onMessage = () => sessionChangedElsewhere();
+  const onMessage = (event: MessageEvent<unknown>) => {
+    if (isSessionMessage(event.data)) sessionChangedElsewhere(event.data.user);
+  };
   listening.addEventListener("message", onMessage);
   return () => listening.removeEventListener("message", onMessage);
 }
@@ -57,12 +74,12 @@ function endSession(session: string | null | undefined): void {
   if (sessionEnding(session)) return;
   ended = { refresh: session ?? undefined };
   crossSessionBoundary();
-  tellOtherTabs();
+  tellOtherTabs(null);
 }
 
-export function beginSession(): void {
+export function beginSession(refresh: string): void {
   crossSessionBoundary();
-  tellOtherTabs();
+  tellOtherTabs(userIdFromAccessToken(refresh));
 }
 
 /**

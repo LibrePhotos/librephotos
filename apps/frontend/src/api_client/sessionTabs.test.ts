@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { clearAuthCookies, setAuthCookie } from "./authCookies";
-import { beginLogout, beginSession, expireSession, followOtherTabs, onSessionBoundary } from "./session";
+import {
+  beginLogout,
+  beginSession,
+  expireSession,
+  followOtherTabs,
+  onSessionBoundary,
+  sessionChangedElsewhere,
+} from "./session";
 
 const stubs = vi.hoisted(() => ({ reloads: { count: 0 }, pageLoads: [] as string[] }));
 
@@ -12,6 +19,15 @@ vi.mock("./pageLoad", () => ({
 }));
 
 const CHANNEL = "librephotos-session";
+const ALICE = 7;
+const BOB = 8;
+
+let tokenCount = 0;
+const jwt = (userId: number) => {
+  tokenCount += 1;
+  const payload = btoa(JSON.stringify({ user_id: userId, jti: tokenCount }));
+  return `h.${payload.replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_")}.s`;
+};
 
 function otherTab() {
   const channel = new BroadcastChannel(CHANNEL);
@@ -28,14 +44,26 @@ function otherTab() {
       : new Promise<void>(resolve => {
           wake = resolve;
         });
-  return { heard, next, post: () => channel.postMessage("boundary") };
+  return { heard, next, post: (user: number | null) => channel.postMessage({ user }) };
 }
 
-let refreshCount = 0;
-const signedIn = () => {
-  refreshCount += 1;
-  setAuthCookie("refresh", `refresh-${refreshCount}`);
-  setAuthCookie("access", `access-${refreshCount}`);
+const signedInAs = (userId: number) => {
+  const refresh = jwt(userId);
+  setAuthCookie("refresh", refresh);
+  setAuthCookie("access", jwt(userId));
+  return refresh;
+};
+
+const thisTabShows = (userId: number) => {
+  signedInAs(userId);
+  let wake = () => {};
+  const boundary = new Promise<void>(resolve => {
+    wake = resolve;
+  });
+  const crossed = vi.fn<() => void>(() => wake());
+  onTestFinished(onSessionBoundary(crossed));
+  onTestFinished(followOtherTabs());
+  return { crossed, boundary };
 };
 
 afterEach(() => {
@@ -45,40 +73,62 @@ afterEach(() => {
 });
 
 describe("the session boundary across tabs", () => {
-  it.each([
-    ["a sign-in", () => beginSession()],
-    ["a logout", () => beginLogout()],
-    ["a session that ran out", () => void expireSession(async () => {}, `refresh-${refreshCount}`)],
-  ])("tells the other tabs about %s", async (_name, boundary) => {
-    signedIn();
+  it("tells the other tabs who signed in", async () => {
     const tab = otherTab();
-    boundary();
+    beginSession(jwt(BOB));
     await tab.next();
-    expect(tab.heard).toEqual(["boundary"]);
+    expect(tab.heard).toEqual([{ user: BOB }]);
   });
 
-  it("ends this tab's session and loads the page again when another tab crosses a boundary", async () => {
-    const crossed = vi.fn<() => void>();
-    onTestFinished(onSessionBoundary(crossed));
-    let reloaded = () => {};
-    const reloadedOnce = new Promise<void>(resolve => {
-      reloaded = resolve;
-    });
-    onTestFinished(onSessionBoundary(() => reloaded()));
-    onTestFinished(followOtherTabs());
+  it.each([
+    ["a logout", () => beginLogout()],
+    ["a session that ran out", (refresh: string) => void expireSession(async () => {}, refresh)],
+  ])("tells the other tabs about %s as signed out", async (_name, boundary) => {
+    const refresh = signedInAs(ALICE);
+    const tab = otherTab();
+    boundary(refresh);
+    await tab.next();
+    expect(tab.heard).toEqual([{ user: null }]);
+  });
 
-    otherTab().post();
-    await reloadedOnce;
+  it("ends this tab's session and loads the page again when another tab signs in as someone else", async () => {
+    const { crossed, boundary } = thisTabShows(ALICE);
+
+    otherTab().post(BOB);
+    await boundary;
 
     expect(crossed).toHaveBeenCalledTimes(1);
     expect(stubs.reloads.count).toBe(1);
   });
 
+  it("ends this tab's session and loads the page again when another tab signs out", async () => {
+    const { crossed, boundary } = thisTabShows(ALICE);
+
+    otherTab().post(null);
+    await boundary;
+
+    expect(crossed).toHaveBeenCalledTimes(1);
+    expect(stubs.reloads.count).toBe(1);
+  });
+
+  it("keeps this tab as it is when the same user signs in again in another tab", () => {
+    const { crossed } = thisTabShows(ALICE);
+
+    sessionChangedElsewhere(ALICE);
+    expect(crossed).not.toHaveBeenCalled();
+    expect(stubs.reloads.count).toBe(0);
+
+    sessionChangedElsewhere(BOB);
+    expect(crossed).toHaveBeenCalledTimes(1);
+    expect(stubs.reloads.count).toBe(1);
+
+    sessionChangedElsewhere(BOB);
+    expect(crossed).toHaveBeenCalledTimes(1);
+  });
   it("does not answer its own message", async () => {
-    signedIn();
-    onTestFinished(followOtherTabs());
+    thisTabShows(ALICE);
     const tab = otherTab();
-    beginSession();
+    beginSession(jwt(BOB));
     await tab.next();
     expect(stubs.reloads.count).toBe(0);
   });

@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
-import { currentSession, onSessionBoundary, sessionChangedElsewhere } from "../../api_client/session";
+import { currentUser, onSessionBoundary, sessionChangedElsewhere } from "../../api_client/session";
 import { EMPTY_QUEUE, reduceQueue, type QueueEvent, type QueueState } from "./uploadQueueState";
 
-type QueueOwner = { session: string | null };
+type QueueOwner = { user: number | null };
 
 export type QueueStore = {
   get: () => QueueState;
@@ -15,7 +15,7 @@ export type QueueStore = {
 
 export function createQueueStore(
   initial: QueueState = EMPTY_QUEUE,
-  signedIn: () => string | null = currentSession
+  signedIn: () => number | null = currentUser
 ): QueueStore {
   let state = initial;
   let session = 0;
@@ -29,7 +29,7 @@ export function createQueueStore(
   return {
     get: () => state,
     dispatch: event => {
-      if (event.type === "added" && owner === null) owner = { session: signedIn() };
+      if (event.type === "added" && owner === null) owner = { user: signedIn() };
       change(reduceQueue(state, event));
     },
     subscribe: listener => {
@@ -50,23 +50,24 @@ export type Fence = {
   live: () => boolean;
   cancelled: () => boolean;
   send: (event: QueueEvent) => void;
-  ownerSession: () => string | null;
+  ownerUser: () => number | null;
 };
 
-export function fenceFor(store: QueueStore, signedIn: () => string | null = currentSession): Fence {
+export function fenceFor(store: QueueStore, signedIn: () => number | null = currentUser): Fence {
   const session = store.session();
   const owner = store.owner();
-  const ownerSession = () => owner?.session ?? null;
+  const ownerUser = () => owner?.user ?? null;
   const live = () => {
     if (store.session() !== session) return false;
-    if (owner === null || owner.session === signedIn()) return true;
+    const user = signedIn();
+    if (owner === null || owner.user === user) return true;
     store.endSession();
-    sessionChangedElsewhere();
+    sessionChangedElsewhere(user);
     return false;
   };
   return {
     live,
-    ownerSession,
+    ownerUser,
     cancelled: () => !live() || store.get().run === "cancelling",
     send: event => {
       if (live()) store.dispatch(event);

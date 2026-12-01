@@ -7,14 +7,16 @@
 (* <Navigate to="/login"> and an in-app sign-in (useLoginMutation), in     *)
 (* this tab or, sharing the cookies, in another tab of the browser.        *)
 (*                                                                         *)
-(* `session` is the browser's session (the refresh cookie every tab        *)
-(* reads); `tabUser` is the user this tab shows. One worker                *)
-(* (useUploadQueue drain) takes the oldest pending file and sends its      *)
-(* chunks one by one; every request goes with the session that is signed   *)
-(* in when it is sent. A chunk can fail (the file ends as error), and      *)
-(* Retry re-queues a failed file shown in the card. A queued file belongs  *)
-(* to the queue's owner: the session signed in when the queue's first      *)
-(* file was added (`qOwner`, Unset while the queue's session has none).  *)
+(* `session` is the user of the browser's session (the refresh cookie      *)
+(* every tab reads) and `gen` its token: a sign-in and a renewal after a   *)
+(* password change (renew_session) give a new token. `tabUser` is the user *)
+(* this tab shows. One worker (useUploadQueue drain) takes the oldest      *)
+(* pending file and sends its chunks one by one; every request goes with   *)
+(* the session that is signed in when it is sent. A chunk can fail (the    *)
+(* file ends as error), and Retry re-queues a failed file shown in the     *)
+(* card. A queued file belongs to the queue's owner: the session signed in *)
+(* when the queue's first file was added (`qOwner` and `qGen`, Unset while *)
+(* the queue's session has none).                                          *)
 (*                                                                         *)
 (* ClearAtBoundary: the code since 1.8.0 -- beginLogout, expireSession and *)
 (* a sign-in (onSessionBoundary) end the queue's session: endSession       *)
@@ -24,33 +26,43 @@
 (* nothing, once that session ended.                                       *)
 (* OtherTab: another tab signs in or out, which sets the shared cookies    *)
 (* and runs no boundary in this tab.                                       *)
-(* Signal: the code since 1.8.0 -- a boundary in another tab posts on the  *)
-(* session BroadcastChannel, and this tab, when the message arrives, ends  *)
-(* its queue's session and loads the page again. MaxLost messages are      *)
-(* missed (a tab that was frozen, a browser without BroadcastChannel).     *)
+(* Signal: the code since 1.8.0 -- a boundary in another tab posts the     *)
+(* user it leaves signed in on the session BroadcastChannel; this tab,     *)
+(* when the message names another user than it shows, ends its queue's    *)
+(* session and loads the page again. MaxLost messages are missed (a tab    *)
+(* that was frozen, a browser without BroadcastChannel).                   *)
 (* CheckPerRequest: the code since 1.8.0 -- before each request the        *)
-(* worker, and the transport after it reads the access token, compare the  *)
-(* refresh cookie with the queue's owner; on a difference nothing is sent, *)
-(* the queue's session ends and the page loads again.                      *)
+(* worker compares the refresh cookie's user with the queue's owner, and   *)
+(* the transport the bearer token's; on a difference nothing is sent, the  *)
+(* queue's session ends and the page loads again.                          *)
+(* KeyByUser: the code since 1.8.0 -- the check compares users; FALSE      *)
+(* compares the raw tokens, so a renewal for the same user stops the queue.*)
 (***************************************************************************)
 EXTENDS Naturals
 
-CONSTANTS Users, Files, Chunks, MaxBoundaries, MaxFaults, MaxLost,
-          ClearAtBoundary, FenceWorker, OtherTab, Signal, CheckPerRequest
+CONSTANTS Users, Files, Chunks, MaxBoundaries, MaxFaults, MaxLost, MaxRenewals,
+          ClearAtBoundary, FenceWorker, OtherTab, Signal, CheckPerRequest, KeyByUser
 
 None == "none"
 Unset == "unset"
+NoMessage == "nomessage"
 
-VARIABLES session, tabUser, qOwner, owner, status, worker, wEpoch, left, epoch,
-          boundaries, faults, message, lost, foreignShown, foreignSent
+VARIABLES session, gen, tabUser, qOwner, qGen, owner, status, worker, wEpoch, left, epoch,
+          boundaries, renewals, faults, message, lost, foreignShown, foreignSent,
+          stoppedSameUser
 
-vars == <<session, tabUser, qOwner, owner, status, worker, wEpoch, left, epoch,
-          boundaries, faults, message, lost, foreignShown, foreignSent>>
+vars == <<session, gen, tabUser, qOwner, qGen, owner, status, worker, wEpoch, left, epoch,
+          boundaries, renewals, faults, message, lost, foreignShown, foreignSent,
+          stoppedSameUser>>
 
 Statuses == {"absent", "pending", "uploading", "done", "error"}
 
 TypeOK ==
   /\ session \in Users \cup {None}
+  /\ gen \in Nat
+  /\ qGen \in Nat
+  /\ renewals \in 0..MaxRenewals
+  /\ stoppedSameUser \in BOOLEAN
   /\ tabUser \in Users \cup {None}
   /\ qOwner \in Users \cup {None, Unset}
   /\ owner \in [Files -> Users \cup {None}]
@@ -61,15 +73,19 @@ TypeOK ==
   /\ epoch \in Nat
   /\ boundaries \in 0..MaxBoundaries
   /\ faults \in 0..MaxFaults
-  /\ message \in BOOLEAN
+  /\ message \in Users \cup {None, NoMessage}
   /\ lost \in 0..MaxLost
   /\ foreignShown \in BOOLEAN
   /\ foreignSent \in BOOLEAN
 
 Init ==
   /\ session \in Users
+  /\ gen = 0
   /\ tabUser = session
   /\ qOwner = Unset
+  /\ qGen = 0
+  /\ renewals = 0
+  /\ stoppedSameUser = FALSE
   /\ owner = [f \in Files |-> None]
   /\ status = [f \in Files |-> "absent"]
   /\ worker = None
@@ -78,7 +94,7 @@ Init ==
   /\ epoch = 0
   /\ boundaries = 0
   /\ faults = 0
-  /\ message = FALSE
+  /\ message = NoMessage
   /\ lost = 0
   /\ foreignShown = FALSE
   /\ foreignSent = FALSE
@@ -89,7 +105,9 @@ Send(f) == foreignSent' = (foreignSent \/ owner[f] # session)
 Fenced == FenceWorker /\ wEpoch # epoch
 
 (* The request about to go out belongs to a queue whose owner is no longer the browser's session. *)
-Stale == CheckPerRequest /\ qOwner # Unset /\ qOwner # session
+Stale ==
+  /\ CheckPerRequest /\ qOwner # Unset
+  /\ (qOwner # session \/ (~KeyByUser /\ qGen # gen))
 
 (* The card after the step: every file it shows is the user's the tab shows. *)
 CheckShown(st, ow, u) ==
@@ -98,8 +116,8 @@ CheckShown(st, ow, u) ==
 Clear ==
   IF ClearAtBoundary
   THEN /\ owner' = [f \in Files |-> None] /\ status' = [f \in Files |-> "absent"]
-       /\ qOwner' = Unset /\ epoch' = epoch + 1
-  ELSE UNCHANGED <<owner, status, qOwner, epoch>>
+       /\ qOwner' = Unset /\ qGen' = 0 /\ epoch' = epoch + 1
+  ELSE UNCHANGED <<owner, status, qOwner, qGen, epoch>>
 
 ClearedStatus == IF ClearAtBoundary THEN [f \in Files |-> "absent"] ELSE status
 ClearedOwner == IF ClearAtBoundary THEN [f \in Files |-> None] ELSE owner
@@ -114,16 +132,18 @@ CatchUp ==
 Refuse ==
   /\ CatchUp
   /\ worker' = None /\ left' = 0
-  /\ UNCHANGED <<session, wEpoch, boundaries, faults, message, lost, foreignSent>>
+  /\ stoppedSameUser' = (stoppedSameUser \/ qOwner = session)
+  /\ UNCHANGED <<session, gen, renewals, wEpoch, boundaries, faults, message, lost, foreignSent>>
 
 (* start: the user the tab shows adds a file; it joins the queue's owner. *)
 Start(f) ==
   /\ tabUser # None /\ status[f] = "absent" /\ owner[f] = None
   /\ qOwner' = IF qOwner = Unset THEN session ELSE qOwner
+  /\ qGen' = IF qOwner = Unset THEN gen ELSE qGen
   /\ owner' = [owner EXCEPT ![f] = IF qOwner = Unset THEN session ELSE qOwner]
   /\ status' = [status EXCEPT ![f] = "pending"]
-  /\ UNCHANGED <<session, tabUser, worker, wEpoch, left, epoch, boundaries, faults,
-                 message, lost, foreignShown, foreignSent>>
+  /\ UNCHANGED <<session, gen, renewals, tabUser, worker, wEpoch, left, epoch, boundaries,
+                 faults, message, lost, foreignShown, foreignSent, stoppedSameUser>>
 
 (* drain/next: an idle worker takes the oldest pending file and sends its first chunk. *)
 Take(f) ==
@@ -133,26 +153,29 @@ Take(f) ==
      ELSE /\ worker' = f /\ wEpoch' = epoch /\ left' = Chunks - 1
           /\ status' = [status EXCEPT ![f] = "uploading"]
           /\ Send(f)
-          /\ UNCHANGED <<session, tabUser, qOwner, owner, epoch, boundaries, faults,
-                         message, lost, foreignShown>>
+          /\ UNCHANGED <<session, gen, renewals, tabUser, qOwner, qGen, owner, epoch, boundaries,
+                         faults, message, lost, foreignShown, stoppedSameUser>>
 
 (* A chunk answers: the next chunk, or the file is done. A fenced worker stops. *)
 Answer ==
   /\ worker # None
   /\ IF Fenced
      THEN /\ worker' = None /\ left' = 0
-          /\ UNCHANGED <<session, tabUser, qOwner, owner, status, wEpoch, epoch, boundaries,
-                         faults, message, lost, foreignShown, foreignSent>>
+          /\ UNCHANGED <<session, gen, renewals, tabUser, qOwner, qGen, owner, status, wEpoch,
+                         epoch, boundaries, faults, message, lost, foreignShown, foreignSent,
+                         stoppedSameUser>>
      ELSE IF left > 0 /\ Stale
      THEN Refuse
      ELSE IF left > 0
      THEN /\ left' = left - 1 /\ Send(worker)
-          /\ UNCHANGED <<session, tabUser, qOwner, owner, status, worker, wEpoch, epoch,
-                         boundaries, faults, message, lost, foreignShown>>
+          /\ UNCHANGED <<session, gen, renewals, tabUser, qOwner, qGen, owner, status, worker,
+                         wEpoch, epoch, boundaries, faults, message, lost, foreignShown,
+                         stoppedSameUser>>
      ELSE /\ status' = [status EXCEPT ![worker] = IF @ = "absent" THEN "absent" ELSE "done"]
           /\ worker' = None
-          /\ UNCHANGED <<session, tabUser, qOwner, owner, wEpoch, left, epoch, boundaries,
-                         faults, message, lost, foreignShown, foreignSent>>
+          /\ UNCHANGED <<session, gen, renewals, tabUser, qOwner, qGen, owner, wEpoch, left, epoch,
+                         boundaries, faults, message, lost, foreignShown, foreignSent,
+                         stoppedSameUser>>
 
 (* A chunk fails: the file ends as error, unless the worker is fenced. *)
 Fail ==
@@ -161,15 +184,16 @@ Fail ==
   /\ status' = IF Fenced \/ status[worker] = "absent" THEN status
                ELSE [status EXCEPT ![worker] = "error"]
   /\ worker' = None /\ left' = 0
-  /\ UNCHANGED <<session, tabUser, qOwner, owner, wEpoch, epoch, boundaries, message, lost,
-                 foreignShown, foreignSent>>
+  /\ UNCHANGED <<session, gen, renewals, tabUser, qOwner, qGen, owner, wEpoch, epoch,
+                 boundaries, message, lost, foreignShown, foreignSent, stoppedSameUser>>
 
 (* Retry in the card: a failed file it shows is queued again. *)
 Retry(f) ==
   /\ tabUser # None /\ status[f] = "error"
   /\ status' = [status EXCEPT ![f] = "pending"]
-  /\ UNCHANGED <<session, tabUser, qOwner, owner, worker, wEpoch, left, epoch, boundaries,
-                 faults, message, lost, foreignShown, foreignSent>>
+  /\ UNCHANGED <<session, gen, renewals, tabUser, qOwner, qGen, owner, worker, wEpoch, left,
+                 epoch, boundaries, faults, message, lost, foreignShown, foreignSent,
+                 stoppedSameUser>>
 
 (* beginLogout or expireSession in this tab, and the login page load that does not happen. *)
 SessionEnds ==
@@ -177,42 +201,57 @@ SessionEnds ==
   /\ boundaries' = boundaries + 1
   /\ session' = None /\ tabUser' = None
   /\ Clear
-  /\ UNCHANGED <<worker, wEpoch, left, faults, message, lost, foreignShown, foreignSent>>
+  /\ UNCHANGED <<gen, renewals, worker, wEpoch, left, faults, message, lost, foreignShown,
+                 foreignSent, stoppedSameUser>>
 
 (* useLoginMutation: a user signs in, in this tab. *)
 SignIn(u) ==
   /\ tabUser = None /\ boundaries < MaxBoundaries
   /\ boundaries' = boundaries + 1
-  /\ session' = u /\ tabUser' = u
+  /\ session' = u /\ gen' = gen + 1 /\ tabUser' = u
   /\ Clear
   /\ CheckShown(ClearedStatus, ClearedOwner, u)
-  /\ UNCHANGED <<worker, wEpoch, left, faults, message, lost, foreignSent>>
+  /\ UNCHANGED <<renewals, worker, wEpoch, left, faults, message, lost, foreignSent,
+                 stoppedSameUser>>
 
-(* Another tab signs in as u, or out (u = None): the cookies change, no boundary runs here. *)
+(* Another tab signs in as u (someone else, or the same user again), or out (u = None): *)
+(* the cookies change, no boundary runs here, and with Signal the message names u.     *)
 ElsewhereChanges(u) ==
-  /\ OtherTab /\ u # session /\ boundaries < MaxBoundaries
+  /\ OtherTab /\ (u # session \/ u # None) /\ boundaries < MaxBoundaries
   /\ boundaries' = boundaries + 1
-  /\ session' = u
-  /\ message' = (message \/ Signal)
-  /\ UNCHANGED <<tabUser, qOwner, owner, status, worker, wEpoch, left, epoch, faults, lost,
-                 foreignShown, foreignSent>>
+  /\ session' = u /\ gen' = gen + 1
+  /\ message' = IF Signal THEN u ELSE message
+  /\ UNCHANGED <<renewals, tabUser, qOwner, qGen, owner, status, worker, wEpoch, left, epoch,
+                 faults, lost, foreignShown, foreignSent, stoppedSameUser>>
 
-(* The session channel's message reaches this tab. *)
+(* A password change (renew_session), in any tab: a new token for the same user, no message. *)
+Renew ==
+  /\ session # None /\ renewals < MaxRenewals
+  /\ renewals' = renewals + 1 /\ gen' = gen + 1
+  /\ UNCHANGED <<session, tabUser, qOwner, qGen, owner, status, worker, wEpoch, left, epoch,
+                 boundaries, faults, message, lost, foreignShown, foreignSent, stoppedSameUser>>
+
+(* The session channel's message reaches this tab: it acts only on another user. *)
 Deliver ==
-  /\ message
-  /\ message' = FALSE
-  /\ CatchUp
-  /\ UNCHANGED <<session, worker, wEpoch, left, boundaries, faults, lost, foreignSent>>
+  /\ message # NoMessage
+  /\ message' = NoMessage
+  /\ IF message # tabUser
+     THEN /\ CatchUp
+          /\ UNCHANGED <<session, gen, renewals, worker, wEpoch, left, boundaries, faults, lost,
+                         foreignSent, stoppedSameUser>>
+     ELSE UNCHANGED <<session, gen, renewals, tabUser, qOwner, qGen, owner, status, worker,
+                      wEpoch, left, epoch, boundaries, faults, lost, foreignShown, foreignSent,
+                      stoppedSameUser>>
 
 (* The message never reaches this tab. *)
 Lose ==
-  /\ message /\ lost < MaxLost
-  /\ message' = FALSE /\ lost' = lost + 1
-  /\ UNCHANGED <<session, tabUser, qOwner, owner, status, worker, wEpoch, left, epoch,
-                 boundaries, faults, foreignShown, foreignSent>>
+  /\ message # NoMessage /\ lost < MaxLost
+  /\ message' = NoMessage /\ lost' = lost + 1
+  /\ UNCHANGED <<session, gen, renewals, tabUser, qOwner, qGen, owner, status, worker, wEpoch,
+                 left, epoch, boundaries, faults, foreignShown, foreignSent, stoppedSameUser>>
 
 Next ==
-  \/ Answer \/ Fail \/ SessionEnds \/ Deliver \/ Lose
+  \/ Answer \/ Fail \/ SessionEnds \/ Deliver \/ Lose \/ Renew
   \/ \E f \in Files : Start(f) \/ Take(f) \/ Retry(f)
   \/ \E u \in Users : SignIn(u)
   \/ \E u \in Users \cup {None} : ElsewhereChanges(u)
@@ -224,6 +263,9 @@ NoForeignItemShown == ~foreignShown
 
 (* No request for a file goes with another user's session. *)
 NoForeignSend == ~foreignSent
+
+(* A new token for the user who owns the queue never stops it. *)
+RenewalKeepsUploading == ~stoppedSameUser
 
 (* Once the sessions stop changing, the tab shows the browser's session. *)
 TabFollowsSession == <>[](tabUser = session)

@@ -11,9 +11,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidateUserAlbumPhotos } from "../../albums/invalidateUserAlbumPhotos";
 import { queryClient } from "../../api";
 import { mutationErrorMeta, type MutationErrorOptions } from "../../mutationErrors";
-import { clientFor, type UploadSession } from "../sessionClient";
+import { clientFor, type UploadOwner } from "../ownerClient";
 
-type UploadFinishedOptions = UploadSession & {
+type UploadFinishedOptions = UploadOwner & {
   formData: FormData;
   // shouldInvalidate is used by the onSuccess callback to determine
   // whether to invalidate queries after upload completion

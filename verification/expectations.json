@@ -2267,6 +2267,15 @@
       "mutation": "the per-request check without the session BroadcastChannel: nothing is sent with the wrong session, but an idle tab keeps showing the old user after another tab signed in or out"
     },
     {
+      "spec": "web-core/UploadQueueOwner.tla",
+      "config": "web-core/UploadQueueOwnerRawToken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RenewalKeepsUploading"
+      },
+      "mutation": "the per-request check keyed on the raw refresh token (the first version of this fix): a password change renews the same user's session and stops the upload"
+    },
+    {
       "spec": "mobile-sync/DeltaHorizon.tla",
       "config": "mobile-sync/DeltaHorizonCode.cfg",
       "expect": "ok"

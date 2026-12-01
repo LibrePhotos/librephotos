@@ -1,13 +1,13 @@
 import { ApiError, endpoints, type UploadExistsResponse } from "@librephotos/api-client";
 import { apiClient } from "../api";
 import { notifyParseError } from "../parseErrors";
-import { clientFor, type UploadSession } from "./sessionClient";
+import { clientFor, type UploadOwner } from "./ownerClient";
 
 /**
  * Whether this user already has a file with this MD5 (the server keys uploads by MD5 plus user id),
  * and that photo's id. Called outside React Query, so an answer that does not parse is reported here.
  */
-export async function uploadExists(md5: string, userId: number, owner: UploadSession): Promise<UploadExistsResponse> {
+export async function uploadExists(md5: string, userId: number, owner: UploadOwner): Promise<UploadExistsResponse> {
   try {
     return await endpoints.uploadExists(clientFor(owner), md5, userId);
   } catch (error) {

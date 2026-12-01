@@ -7,13 +7,13 @@ import { defined } from "../../util/defined.test-utils";
 import { clearAtSessionBoundary, createQueueStore, type QueueStore } from "./uploadQueueStore";
 import { useUploadQueue, type UploadQueue } from "./useUploadQueue";
 
-type ChunkCall = { form_data: FormData; offset: number; chunk_size: number; session: string | null };
-type FinishCall = { formData: FormData; shouldInvalidate: boolean; session: string | null };
+type ChunkCall = { form_data: FormData; offset: number; chunk_size: number; owner: number | null };
+type FinishCall = { formData: FormData; shouldInvalidate: boolean; owner: number | null };
 
 const stubs = vi.hoisted(() => ({
   user: { id: 7 },
   md5: vi.fn<(file: File, isCancelled?: () => boolean) => Promise<string>>(),
-  request: vi.fn<(url: string, options?: { onlyForSession?: string }) => Promise<unknown>>(),
+  request: vi.fn<(url: string, options?: { onlyForUser?: number }) => Promise<unknown>>(),
   uploadChunk: vi.fn<(opts: ChunkCall) => Promise<unknown>>(),
   uploadFinished: vi.fn<(opts: FinishCall) => Promise<unknown>>(),
   reloads: { count: 0 },
@@ -63,10 +63,18 @@ const until = async (done: () => boolean) => {
   for (let i = 0; i < 50 && !done(); i += 1) await tick();
 };
 const file = (name: string, bytes: number) => new File([new Uint8Array(bytes)], name, { type: "image/jpeg" });
-const chunkSessions = () => stubs.uploadChunk.mock.calls.map(([opts]) => opts.session);
-const signInCookies = (user: string) => {
-  setAuthCookie("access", `access-${user}`);
-  setAuthCookie("refresh", `refresh-${user}`);
+const chunkOwners = () => stubs.uploadChunk.mock.calls.map(([opts]) => opts.owner);
+const ALICE = 7;
+const BOB = 8;
+let tokenCount = 0;
+const jwt = (userId: number) => {
+  tokenCount += 1;
+  const payload = btoa(JSON.stringify({ user_id: String(userId), jti: tokenCount, exp: 9999999999 }));
+  return `h.${payload.replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_")}.s`;
+};
+const signInCookies = (userId: number) => {
+  setAuthCookie("access", jwt(userId));
+  setAuthCookie("refresh", jwt(userId));
 };
 
 beforeAll(() => {
@@ -75,7 +83,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  stubs.user = { id: 7 };
+  stubs.user = { id: ALICE };
   stubs.reloads.count = 0;
   stubs.md5.mockImplementation(async f => `md5-${f.name}`);
   stubs.request.mockResolvedValue({ exists: false });
@@ -87,7 +95,7 @@ beforeEach(async () => {
       })
   );
   stubs.uploadFinished.mockResolvedValue({ job_id: "j1", photo_id: "p1" });
-  signInCookies("alice");
+  signInCookies(ALICE);
   store = createQueueStore();
   onTestFinished(clearAtSessionBoundary(store));
   onTestFinished(followOtherTabs());
@@ -110,12 +118,12 @@ const aliceUploading = async () => {
   });
   await tick();
   expect(defined(shown).items.map(i => i.status)).toEqual(["uploading", "pending"]);
-  expect(chunkSessions()).toEqual(["refresh-alice"]);
+  expect(chunkOwners()).toEqual([ALICE]);
 };
 
-const otherTabPosts = () => {
+const otherTabPosts = (user: number | null) => {
   const otherTab = new BroadcastChannel("librephotos-session");
-  otherTab.postMessage("boundary");
+  otherTab.postMessage({ user });
   otherTab.close();
 };
 
@@ -132,7 +140,7 @@ const aliceSendsNothingMore = async () => {
 };
 
 const bobUploads = async () => {
-  stubs.user = { id: 8 };
+  stubs.user = { id: BOB };
   await act(async () => {
     root.render(<Tab />);
   });
@@ -141,18 +149,29 @@ const bobUploads = async () => {
   });
   await settle();
   expect(defined(shown).items.map(i => [i.file.name, i.status])).toEqual([["bob.jpg", "done"]]);
-  expect(chunkSessions()).toEqual(["refresh-alice", "refresh-bob"]);
+  expect(chunkOwners()).toEqual([ALICE, BOB]);
   expect(defined(stubs.uploadChunk.mock.calls[1])[0].form_data.get("user")).toBe("8");
-  expect(stubs.uploadFinished.mock.calls.map(([opts]) => opts.session)).toEqual(["refresh-bob"]);
-  expect(stubs.request.mock.calls.at(-1)?.[1]?.onlyForSession).toBe("refresh-bob");
+  expect(stubs.uploadFinished.mock.calls.map(([opts]) => opts.owner)).toEqual([BOB]);
+  expect(stubs.request.mock.calls.at(-1)?.[1]?.onlyForUser).toBe(BOB);
+};
+
+const aliceFinishes = async () => {
+  await act(async () => {
+    releaseChunk();
+  });
+  await settle();
+  expect(defined(shown).items.map(i => i.status)).toEqual(["done", "done"]);
+  expect(stubs.uploadFinished.mock.calls.map(([opts]) => opts.owner)).toEqual([ALICE, ALICE]);
+  expect(stubs.request.mock.calls.map(([, options]) => options?.onlyForUser)).toEqual([ALICE, ALICE]);
+  expect(stubs.reloads.count).toBe(0);
 };
 
 describe("the upload queue when another tab changes the session", () => {
   it("is cleared, and the page loads again, when another tab signs in as someone else while a chunk is in flight", async () => {
     await aliceUploading();
 
-    signInCookies("bob");
-    otherTabPosts();
+    signInCookies(BOB);
+    otherTabPosts(BOB);
     await until(() => stubs.reloads.count > 0);
     expect(stubs.reloads.count).toBe(1);
     expect(defined(shown).items).toEqual([]);
@@ -164,7 +183,7 @@ describe("the upload queue when another tab changes the session", () => {
   it("sends nothing more of the old user's files when the cookies changed and no message came", async () => {
     await aliceUploading();
 
-    signInCookies("bob");
+    signInCookies(BOB);
     await aliceSendsNothingMore();
     expect(stubs.reloads.count).toBe(1);
 
@@ -175,19 +194,27 @@ describe("the upload queue when another tab changes the session", () => {
     await aliceUploading();
 
     clearAuthCookies();
+    otherTabPosts(null);
+    await until(() => stubs.reloads.count > 0);
     await aliceSendsNothingMore();
     expect(stubs.reloads.count).toBe(1);
   });
 
-  it("keeps uploading when the access token is refreshed in another tab", async () => {
+  it("keeps uploading when the password changed and the session was renewed for the same user", async () => {
     await aliceUploading();
 
-    setAuthCookie("access", "access-alice-refreshed");
-    await act(async () => {
-      releaseChunk();
-    });
-    await settle();
-    expect(defined(shown).items.map(i => i.status)).toEqual(["done", "done"]);
-    expect(stubs.reloads.count).toBe(0);
+    signInCookies(ALICE);
+    await aliceFinishes();
+  });
+
+  it("keeps uploading, and does not reload, when the same user signs in again in another tab", async () => {
+    await aliceUploading();
+
+    signInCookies(ALICE);
+    otherTabPosts(ALICE);
+    await tick();
+    await tick();
+    expect(defined(shown).items.map(i => i.status)).toEqual(["uploading", "pending"]);
+    await aliceFinishes();
   });
 });

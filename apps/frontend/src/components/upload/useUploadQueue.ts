@@ -126,7 +126,7 @@ export function useUploadQueue(store: QueueStore = uploadQueueStore): UploadQueu
         form_data: formData,
         offset,
         chunk_size: chunk.size,
-        session: fence.ownerSession(),
+        owner: fence.ownerUser(),
       });
       offset = response.offset;
       uploadId = response.upload_id;
@@ -142,7 +142,7 @@ export function useUploadQueue(store: QueueStore = uploadQueueStore): UploadQueu
     const formData = new FormData();
     Object.entries(fields).forEach(([key, value]) => formData.append(key, value));
     if (albumId !== undefined) formData.append("album_id", albumId.toString());
-    return uploadFinishedMutation.mutateAsync({ formData, shouldInvalidate: false, session: fence.ownerSession() });
+    return uploadFinishedMutation.mutateAsync({ formData, shouldInvalidate: false, owner: fence.ownerUser() });
   };
 
   /**
@@ -171,7 +171,7 @@ export function useUploadQueue(store: QueueStore = uploadQueueStore): UploadQueu
       fence.send({ type: "hashing", id: item.id });
       const md5 = await calculateMD5(item.file, fence.cancelled);
       if (fence.cancelled()) throw new UploadCancelledError();
-      const known = await uploadExists(md5, user.id, { session: fence.ownerSession() });
+      const known = await uploadExists(md5, user.id, { owner: fence.ownerUser() });
       if (known.exists) {
         fence.send({ type: "finished", id: item.id, result: { status: "duplicate" } });
         return { uploaded: false, existing: existingIn(item, known.photo_id) };

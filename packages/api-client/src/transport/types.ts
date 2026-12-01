@@ -66,7 +66,7 @@ export type RequestOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
   /** Not sent to fetch; see ResponseType. */
   responseType?: ResponseType;
-  onlyForSession?: string;
+  onlyForUser?: number;
 };
 
 export interface ApiClient {
