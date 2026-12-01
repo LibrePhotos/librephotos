@@ -374,7 +374,10 @@ class AlbumUserEditSerializer(serializers.ModelSerializer):
         return [photo.id for photo in validated_data.get("photos", [])]
 
     def _refuse_a_cover_the_album_does_not_show(
-        self, instance: AlbumUser, validated_data: dict[str, Any]
+        self,
+        instance: AlbumUser,
+        validated_data: dict[str, Any],
+        new_photo_pks: list[Any],
     ) -> None:
         cover = validated_data.get("cover_photo")
         if cover is None:
@@ -385,10 +388,8 @@ class AlbumUserEditSerializer(serializers.ModelSerializer):
             .filter(albumuser=instance, photo=cover)
             .exists()
         )
-        adding = "photos" in validated_data or validated_data.get("select_all")
         added = (
-            adding
-            and cover.pk in self._resolve_new_photo_pks(validated_data)
+            cover.pk in new_photo_pks
             and Photo.objects.filter(pk=cover.pk).shown().exists()
         )
         if removed or not (shown_now or added):
@@ -434,7 +435,11 @@ class AlbumUserEditSerializer(serializers.ModelSerializer):
                     }
                 )
 
-        self._refuse_a_cover_the_album_does_not_show(instance, validated_data)
+        adding = "photos" in validated_data or validated_data.get("select_all")
+        new_photo_pks = self._resolve_new_photo_pks(validated_data) if adding else []
+        self._refuse_a_cover_the_album_does_not_show(
+            instance, validated_data, new_photo_pks
+        )
 
         if "locked" in validated_data.keys():
             instance.locked = validated_data["locked"]
@@ -463,8 +468,8 @@ class AlbumUserEditSerializer(serializers.ModelSerializer):
             instance.cover_photo = cover_photo
             logger.info("Changed cover photo to %s", cover_photo)
 
-        if "photos" in validated_data.keys() or validated_data.get("select_all"):
-            photo_pks = self._resolve_new_photo_pks(validated_data)
+        if adding:
+            photo_pks = new_photo_pks
             already_in_album = set(instance.photos.values_list("id", flat=True))
             new_pks = [pk for pk in photo_pks if pk not in already_in_album]
             if new_pks:
