@@ -18,6 +18,7 @@ pub mod packaged;
 pub mod pipeline;
 pub mod pixels;
 pub mod platform;
+pub mod pngmeta;
 pub mod protocol;
 pub mod request;
 pub mod server;

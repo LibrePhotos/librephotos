@@ -47,6 +47,8 @@ The viewer opens what the app can show: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC an
 
 On a Mac, press `⌘` wherever this page says `Ctrl`.
 
+<Since version="1.8.0" /> A rotated PNG keeps its colour profile and its EXIF and XMP metadata. A rotation always shows at once, also for pictures on a memory card or a drive formatted as FAT32 or HFS+, whose file times are coarse: the app moves the file's modified time forward by up to 2 seconds when the file system would keep the old one.
+
 The **⋮** menu holds the rest: **Show in folder**, **Add this folder to library**, **Upload to LibrePhotos** (while a server is connected), **Set as default photo viewer** (Windows only) and **Clear thumbnail cache**.
 
 Favourites, ratings, captions, keywords and dates are explained in [Editing a picture's details](./editing.md).

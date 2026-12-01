@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -30,10 +31,24 @@ pub struct Restored {
     pub dropped: Vec<String>,
 }
 
+#[derive(Default)]
+struct Grants {
+    open: BTreeMap<String, String>,
+    unresolved: BTreeMap<String, String>,
+}
+
+impl Grants {
+    fn saved(&self) -> BTreeMap<String, String> {
+        let mut all = self.unresolved.clone();
+        all.extend(self.open.clone());
+        all
+    }
+}
+
 pub struct FolderAccess {
     file: Option<PathBuf>,
     scope: Option<Box<dyn Scope>>,
-    grants: Mutex<BTreeMap<String, String>>,
+    grants: Mutex<Grants>,
 }
 
 fn load(file: &Path) -> BTreeMap<String, String> {
@@ -53,7 +68,12 @@ fn save(file: &Path, folders: &BTreeMap<String, String>) -> Result<(), String> {
         std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
     let staged = file.with_extension("json.tmp");
-    std::fs::write(&staged, json).map_err(|e| format!("{}: {e}", staged.display()))?;
+    std::fs::File::create(&staged)
+        .and_then(|mut f| {
+            f.write_all(&json)?;
+            f.sync_all()
+        })
+        .map_err(|e| format!("{}: {e}", staged.display()))?;
     std::fs::rename(&staged, file).map_err(|e| format!("{}: {e}", file.display()))
 }
 
@@ -62,13 +82,13 @@ impl FolderAccess {
         FolderAccess {
             file: None,
             scope: None,
-            grants: Mutex::new(BTreeMap::new()),
+            grants: Mutex::new(Grants::default()),
         }
     }
 
     pub fn restore(file: PathBuf, scope: Box<dyn Scope>) -> (FolderAccess, Restored) {
         let mut restored = Restored::default();
-        let mut grants = BTreeMap::new();
+        let mut grants = Grants::default();
         let mut changed = false;
         for (folder, encoded) in load(&file) {
             let resumed = STANDARD
@@ -80,26 +100,26 @@ impl FolderAccess {
                     changed = true;
                     match scope.create(&r.folder) {
                         Ok(fresh) => {
-                            grants.insert(r.folder.clone(), STANDARD.encode(fresh));
+                            grants.open.insert(r.folder.clone(), STANDARD.encode(fresh));
                         }
                         Err(_) => {
-                            grants.insert(r.folder.clone(), encoded);
+                            grants.open.insert(r.folder.clone(), encoded);
                         }
                     }
                     restored.folders.push(r.folder);
                 }
                 Ok(r) => {
-                    grants.insert(r.folder.clone(), encoded);
+                    grants.open.insert(r.folder.clone(), encoded);
                     restored.folders.push(r.folder);
                 }
                 Err(_) => {
-                    changed = true;
+                    grants.unresolved.insert(folder.clone(), encoded);
                     restored.dropped.push(folder);
                 }
             }
         }
         if changed {
-            let _ = save(&file, &grants);
+            let _ = save(&file, &grants.saved());
         }
         let access = FolderAccess {
             file: Some(file),
@@ -115,13 +135,16 @@ impl FolderAccess {
         };
         let bookmark = scope.create(folder)?;
         let mut grants = self.grants.lock().unwrap();
-        grants.insert(folder.to_string(), STANDARD.encode(bookmark));
-        save(file, &grants)?;
+        grants.unresolved.remove(folder);
+        grants
+            .open
+            .insert(folder.to_string(), STANDARD.encode(bookmark));
+        save(file, &grants.saved())?;
         Ok(true)
     }
 
     pub fn folders(&self) -> Vec<String> {
-        self.grants.lock().unwrap().keys().cloned().collect()
+        self.grants.lock().unwrap().open.keys().cloned().collect()
     }
 }
 
@@ -300,7 +323,7 @@ mod tests {
     }
 
     #[test]
-    fn drops_folders_that_are_gone_and_refreshes_stale_or_moved_ones() {
+    fn keeps_folders_it_cannot_open_now_and_refreshes_stale_or_moved_ones() {
         let s = Scratch::new("stale");
         let (access, _) = FolderAccess::restore(s.file(), Box::new(Fake::default()));
         for folder in ["/a", "/b", "/c"] {
@@ -323,8 +346,28 @@ mod tests {
             .keys()
             .cloned()
             .collect();
-        assert_eq!(keys, ["/b2", "/c"]);
+        assert_eq!(keys, ["/a", "/b2", "/c"]);
         assert_eq!(json["folders"]["/b2"], STANDARD.encode("bm:/b2"));
+
+        let (access, restored) = FolderAccess::restore(s.file(), Box::new(Fake::default()));
+        assert!(restored.dropped.is_empty());
+        assert_eq!(access.folders(), ["/a", "/b2", "/c"]);
+    }
+
+    #[test]
+    fn picking_a_folder_again_replaces_a_bookmark_that_did_not_open() {
+        let s = Scratch::new("again");
+        let (access, _) = FolderAccess::restore(s.file(), Box::new(Fake::default()));
+        access.remember("/a").unwrap();
+        let fake = Fake {
+            gone: vec!["/a".into()],
+            ..Fake::default()
+        };
+        let (access, _) = FolderAccess::restore(s.file(), Box::new(fake));
+        assert!(access.folders().is_empty());
+        access.remember("/a").unwrap();
+        assert_eq!(access.folders(), ["/a"]);
+        assert_eq!(saved(&s.file())["folders"]["/a"], STANDARD.encode("bm:/a"));
     }
 
     #[test]

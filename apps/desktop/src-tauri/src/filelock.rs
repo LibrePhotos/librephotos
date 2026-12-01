@@ -2,7 +2,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 static HELD: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 static FREED: Condvar = Condvar::new();
@@ -48,6 +48,29 @@ impl Drop for PathLock {
 pub struct Stamp {
     len: u64,
     modified: Option<SystemTime>,
+}
+
+pub const MTIME_STEP: Duration = Duration::from_secs(2);
+
+fn millis(t: SystemTime) -> u128 {
+    t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis())
+}
+
+pub fn move_mtime_past(path: &Path, before: Stamp) -> Result<(), String> {
+    let Some(old) = before.modified else {
+        return Ok(());
+    };
+    let now = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .map_err(|e| e.to_string())?;
+    if millis(now) > millis(old) {
+        return Ok(());
+    }
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .and_then(|f| f.set_modified(old + MTIME_STEP))
+        .map_err(|e| e.to_string())
 }
 
 pub fn stamp(path: &Path) -> Result<Stamp, String> {
@@ -147,6 +170,9 @@ pub fn replace_file(path: &Path, data: &[u8], read: Option<Stamp>) -> Result<(),
         e.to_string()
     })?;
     sync_dir(path);
+    if let Some(read) = read {
+        let _ = move_mtime_past(path, read);
+    }
     Ok(())
 }
 
@@ -265,6 +291,51 @@ mod tests {
         assert_eq!(std::fs::read(&photo).unwrap(), b"another app's edit");
         let left = std::fs::read_dir(&dir).unwrap().count();
         assert_eq!(left, 1);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn stays_on(path: &Path, t: SystemTime) {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(t)
+            .unwrap();
+    }
+
+    #[test]
+    fn a_write_inside_one_mtime_granule_still_gets_a_newer_mtime() {
+        let dir = temp_dir("granule");
+        let photo = dir.join("a.jpg");
+        std::fs::write(&photo, b"old").unwrap();
+        let granule = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        stays_on(&photo, granule);
+        let read = stamp(&photo).unwrap();
+        std::fs::write(&photo, b"new").unwrap();
+        stays_on(&photo, granule);
+        move_mtime_past(&photo, read).unwrap();
+        let now = std::fs::metadata(&photo).unwrap().modified().unwrap();
+        assert_eq!(now, granule + MTIME_STEP);
+
+        let read = stamp(&photo).unwrap();
+        std::fs::write(&photo, b"newer").unwrap();
+        stays_on(&photo, granule + MTIME_STEP + Duration::from_millis(400));
+        move_mtime_past(&photo, read).unwrap();
+        let later = std::fs::metadata(&photo).unwrap().modified().unwrap();
+        assert_eq!(later, granule + MTIME_STEP + Duration::from_millis(400));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_replace_never_keeps_the_mtime_it_read() {
+        let dir = temp_dir("replace-mtime");
+        let photo = dir.join("a.jpg");
+        std::fs::write(&photo, b"old").unwrap();
+        let ahead = SystemTime::now() + Duration::from_secs(3600);
+        stays_on(&photo, ahead);
+        replace_file(&photo, b"new", Some(stamp(&photo).unwrap())).unwrap();
+        let now = std::fs::metadata(&photo).unwrap().modified().unwrap();
+        assert!(millis(now) > millis(ahead));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

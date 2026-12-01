@@ -2628,6 +2628,7 @@ version = "0.1.0"
 dependencies = [
  "arboard",
  "base64 0.23.1",
+ "crc32fast",
  "fast_image_resize",
  "flashraw",
  "image",

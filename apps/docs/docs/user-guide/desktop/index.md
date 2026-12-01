@@ -76,6 +76,7 @@ To update, install the newer disk image the same way and replace the app. To rem
 
 - **A picture you open from Finder** shows on its own at first, because the sandbox gives the app only that file. Click **Show the whole folder** and choose the folder (it is already selected) to see the other pictures in it; the app remembers the folder from then on. Pictures in your Pictures folder show their folder right away.
 - **Library folders** you add are remembered the same way.
+- <Since version="1.8.0" /> **A folder the app cannot open** at a start, for example on a drive that is not plugged in, stays remembered and is opened again at the next start.
 - **Its data is separate** from the downloaded build's: it lives in `~/Library/Containers/com.librephotos.viewer`, and it starts with an empty library and signed out. Add your folders and sign in again; your edits are in the pictures' sidecars, so both builds see them. With both installed, Finder can open a picture with either; keep one.
 - **Removing it**: drag it from Applications to the Trash (or hold it in Launchpad and click the cross). Delete `~/Library/Containers/com.librephotos.viewer` to remove its data too.
 

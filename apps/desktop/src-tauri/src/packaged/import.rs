@@ -1,5 +1,5 @@
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -47,6 +47,10 @@ pub fn staging_dir(root: &Path) -> PathBuf {
 }
 
 pub fn import_once(legacy: &Path, root: &Path) -> Outcome {
+    let staging = staging_dir(root);
+    if staging.join(MARKER).is_file() {
+        return finish_publish(&staging, root);
+    }
     if has_data(root) {
         return Outcome::HasData;
     }
@@ -57,7 +61,6 @@ pub fn import_once(legacy: &Path, root: &Path) -> Outcome {
     if files.is_empty() {
         return Outcome::NothingToImport;
     }
-    let staging = staging_dir(root);
     match stage(legacy, &staging, &files).and_then(|()| publish(&staging, root, &files)) {
         Ok(()) => Outcome::Imported(files.iter().map(|f| f.to_string()).collect()),
         Err(e) => {
@@ -65,6 +68,39 @@ pub fn import_once(legacy: &Path, root: &Path) -> Outcome {
             Outcome::Failed(e)
         }
     }
+}
+
+fn finish_publish(staging: &Path, root: &Path) -> Outcome {
+    let files: Vec<String> = fs::read(staging.join(MARKER))
+        .ok()
+        .and_then(|json| serde_json::from_slice::<serde_json::Value>(&json).ok())
+        .and_then(|marker| {
+            marker["files"].as_array().map(|names| {
+                names
+                    .iter()
+                    .filter_map(|n| n.as_str().map(str::to_string))
+                    .collect()
+            })
+        })
+        .unwrap_or_default();
+    let names: Vec<&str> = [SETTINGS, localdb::FILE_NAME]
+        .into_iter()
+        .filter(|name| files.iter().any(|f| f == name))
+        .collect();
+    match publish(staging, root, &names) {
+        Ok(()) => Outcome::Imported(names.iter().map(|f| f.to_string()).collect()),
+        Err(e) => Outcome::Failed(e),
+    }
+}
+
+fn write_synced(path: &Path, data: &[u8]) -> io::Result<()> {
+    let mut f = fs::File::create(path)?;
+    f.write_all(data)?;
+    f.sync_all()
+}
+
+fn sync(path: &Path) -> io::Result<()> {
+    fs::OpenOptions::new().write(true).open(path)?.sync_all()
 }
 
 fn remove_dir(dir: &Path) -> io::Result<()> {
@@ -93,8 +129,11 @@ fn stage(legacy: &Path, staging: &Path, files: &[&str]) -> Result<(), String> {
         files,
         imported_at_ms: unix_millis(),
     };
+    for name in files {
+        sync(&staging.join(name)).map_err(|e| at(name, &e))?;
+    }
     let json = serde_json::to_vec_pretty(&marker).map_err(|e| at(MARKER, &e))?;
-    fs::write(staging.join(MARKER), json).map_err(|e| at(MARKER, &e))
+    write_synced(&staging.join(MARKER), &json).map_err(|e| at(MARKER, &e))
 }
 
 fn settle_database(path: &Path) -> Result<(), String> {
@@ -121,7 +160,10 @@ fn settle_database(path: &Path) -> Result<(), String> {
 fn publish(staging: &Path, root: &Path, files: &[&str]) -> Result<(), String> {
     fs::create_dir_all(root).map_err(|e| format!("creating {}: {e}", root.display()))?;
     for name in files.iter().chain([&MARKER]) {
-        fs::rename(staging.join(name), root.join(name)).map_err(|e| format!("{name}: {e}"))?;
+        let (from, to) = (staging.join(name), root.join(name));
+        if from.exists() && !to.exists() {
+            fs::rename(from, to).map_err(|e| format!("{name}: {e}"))?;
+        }
     }
     remove_dir(staging).map_err(|e| format!("removing the import folder: {e}"))
 }
@@ -295,6 +337,60 @@ mod tests {
             Outcome::Imported(vec![localdb::FILE_NAME.into()])
         );
         assert_eq!(rows_in(&s.root()), 2);
+        assert!(!staging.exists());
+    }
+
+    fn staged(s: &Scratch) -> PathBuf {
+        drop(library_with_rows(&s.legacy(), 3));
+        fs::write(s.legacy().join(SETTINGS), b"{}").unwrap();
+        let staging = staging_dir(&s.root());
+        stage(&s.legacy(), &staging, &[SETTINGS, localdb::FILE_NAME]).unwrap();
+        fs::create_dir_all(s.root()).unwrap();
+        staging
+    }
+
+    #[test]
+    fn finishes_a_publish_that_was_killed_after_the_first_file() {
+        let s = Scratch::new("half-published");
+        let staging = staged(&s);
+        fs::rename(staging.join(SETTINGS), s.root().join(SETTINGS)).unwrap();
+        assert_eq!(
+            import_once(&s.legacy(), &s.root()),
+            Outcome::Imported(vec![SETTINGS.into(), localdb::FILE_NAME.into()])
+        );
+        assert_eq!(rows_in(&s.root()), 3);
+        assert!(s.root().join(MARKER).is_file());
+        assert!(!staging.exists());
+        assert_eq!(import_once(&s.legacy(), &s.root()), Outcome::HasData);
+    }
+
+    #[test]
+    fn finishes_a_publish_that_was_killed_before_the_marker() {
+        let s = Scratch::new("marker-left");
+        let staging = staged(&s);
+        for name in [SETTINGS, localdb::FILE_NAME] {
+            fs::rename(staging.join(name), s.root().join(name)).unwrap();
+        }
+        assert!(matches!(
+            import_once(&s.legacy(), &s.root()),
+            Outcome::Imported(_)
+        ));
+        assert!(s.root().join(MARKER).is_file());
+        assert!(!staging.exists());
+        assert_eq!(rows_in(&s.root()), 3);
+    }
+
+    #[test]
+    fn never_replaces_a_library_the_app_made_after_a_half_publish() {
+        let s = Scratch::new("made-since");
+        let staging = staged(&s);
+        fs::rename(staging.join(SETTINGS), s.root().join(SETTINGS)).unwrap();
+        drop(library_with_rows(&s.root(), 7));
+        assert!(matches!(
+            import_once(&s.legacy(), &s.root()),
+            Outcome::Imported(_)
+        ));
+        assert_eq!(rows_in(&s.root()), 7);
         assert!(!staging.exists());
     }
 

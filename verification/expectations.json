@@ -2568,6 +2568,95 @@
       "mutation": "refreshToken stores its answer without checking the refresh token, so the old account's token lands in the new account's session"
     },
     {
+      "spec": "desktop-io/ImportPublish.tla",
+      "config": "desktop-io/ImportPublish.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/ImportPublish.tla",
+      "config": "desktop-io/ImportPublishBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "WholeOrRetried"
+      },
+      "mutation": "import_once skips the import as soon as the packaged folder holds any of the files (the code before), so a kill after the first rename leaves settings without the library for good"
+    },
+    {
+      "spec": "desktop-io/ImportPublish.tla",
+      "config": "desktop-io/ImportPublishFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/MtimeCache.tla",
+      "config": "desktop-io/MtimeCache.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/MtimeCache.tla",
+      "config": "desktop-io/MtimeCacheBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverStale"
+      },
+      "mutation": "a write keeps whatever mtime the file system stamps (the code before), so on FAT32 or HFS+ a rotation inside one mtime granule keeps the old cache key and the old picture is served"
+    },
+    {
+      "spec": "desktop-io/MtimeCache.tla",
+      "config": "desktop-io/MtimeCacheFineGrain.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/MtimeCache.tla",
+      "config": "desktop-io/MtimeCacheFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/RotateWrite.tla",
+      "config": "desktop-io/RotateWrite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/RotateWrite.tla",
+      "config": "desktop-io/RotateWriteCrash.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ExifXmpAgree"
+      },
+      "mutation": "the EXIF tag and the XMP digit are patched in place one after the other (the code of #3225), so a kill between the two leaves them disagreeing"
+    },
+    {
+      "spec": "desktop-io/RotateWrite.tla",
+      "config": "desktop-io/RotateWriteFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/RotateWrite.tla",
+      "config": "desktop-io/RotateWriteNoLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "KeepsEveryRotation"
+      },
+      "mutation": "no lock between rotate_file and write_metadata (the code before #3225), so a save renames its older copy over a rotation"
+    },
+    {
+      "spec": "desktop-io/RotateWrite.tla",
+      "config": "desktop-io/RotateWriteOneWriteNoLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "KeepsEveryRotation"
+      },
+      "mutation": "one replace per rotation but no lock, so a save that read the file before the rotation renames its copy over it"
+    },
+    {
+      "spec": "desktop-io/RotateWrite.tla",
+      "config": "desktop-io/RotateWriteXmp.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "XmpIntact"
+      },
+      "mutation": "no lock and in-place patches (the code before #3225), so the XMP digit is written at an offset a save has moved"
+    },
+    {
       "spec": "desktop-io/SessionTransient.tla",
       "config": "desktop-io/SessionTransient.cfg",
       "expect": "ok"

@@ -80,7 +80,8 @@ URL shape (built by `src/ipc.ts` `imageUrl()`):
 - macOS/Linux: `lpview://localhost/<kind>?path=...&w=...&h=...&v=...[&p=low]`
 
 `p` is a scheduling hint, not part of the picture's identity: no `p` (the stage, its neighbours) is
-served before `p=low` (the filmstrip), which is served before pre-warming. The filmstrip also hands
+served before `p=low` (the filmstrip), which is served before pre-warming. Pre-warming's own lane
+is never reachable from a URL: `p=idle` is read as `p=low`. The filmstrip also hands
 out its loads a few at a time, visible items centre-out first (`src/lib/thumbQueue.ts`), since the
 webview sends all `<img>` requests at once and in DOM order.
 
@@ -181,8 +182,16 @@ UI: `src/edits/`.
   otherwise the call rejects with "the file was changed by another app while it was being saved"
   and nothing is written. Temp files of this name that another run left behind for 10 minutes or
   more are removed by the next write of that file. Rotating a JPEG or TIFF that already has an
-  orientation tag is not a rewrite: the tag (and the XMP orientation digit) is patched in place,
-  a few bytes at a fixed offset under the same lock, then synced; the file keeps its size.
+  orientation tag is not a rewrite: the tag is patched in place, a few bytes at a fixed offset
+  under the same lock, then synced; the file keeps its size. A JPEG whose XMP packet also has a
+  `tiff:Orientation` digit gets both changed in one `replace_file` instead, so they never disagree.
+- After every write (`replace_file`, `rotate_file`), when the file's mtime in milliseconds is not
+  newer than the one that was read (FAT32 keeps 2 s steps, HFS+ 1 s), it is set to that mtime plus
+  2 s (`filelock::move_mtime_past`), so `rotate_file` and `write_metadata` always answer a new
+  `modifiedMs` and no mtime-keyed cache serves the picture from before.
+- Rotating a PNG keeps its colour (`iCCP`, `sRGB`, `gAMA`, `cHRM`, `cICP`, `mDCV`, `cLLI`), `eXIf`
+  and text (`tEXt`, `zTXt`, `iTXt`) chunks and turns `pHYs`; an EXIF orientation is applied to the
+  pixels before the rotation and then reset to 1. `trash_file` takes the file's lock as well.
 - `target: "file"`: JPEG only (others reject with a message naming the format): the APP1 XMP
   segment is updated or inserted after APP0/EXIF, the rest of the file copied unchanged (at most
   64 KB of XMP). An existing sidecar is updated as well, since readers prefer it.

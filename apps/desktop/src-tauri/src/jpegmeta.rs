@@ -361,6 +361,18 @@ pub fn set_file_orientation(path: &Path, o: u16) -> Result<(), String> {
             } else {
                 o.to_be_bytes()
             };
+            let digits = xmp_orientation_digits(&head, &segs);
+            if !digits.is_empty() {
+                let mut data = std::fs::read(path).map_err(|e| e.to_string())?;
+                if !data.starts_with(&head) {
+                    return Err(filelock::CHANGED_MEANWHILE.into());
+                }
+                data[base + at..base + at + 2].copy_from_slice(&bytes);
+                for d in digits {
+                    data[d] = b'0' + o as u8;
+                }
+                return filelock::replace_file(path, &data, Some(read));
+            }
             let mut f = std::fs::OpenOptions::new()
                 .write(true)
                 .open(path)
@@ -369,7 +381,6 @@ pub fn set_file_orientation(path: &Path, o: u16) -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
             f.write_all(&bytes).map_err(|e| e.to_string())?;
             f.sync_all().map_err(|e| e.to_string())?;
-            patch_xmp_orientation(path, &head, &segs, o)?;
             return Ok(());
         }
     }
@@ -405,31 +416,22 @@ pub fn set_file_orientation(path: &Path, o: u16) -> Result<(), String> {
     filelock::replace_file(path, &out, Some(read))
 }
 
-fn patch_xmp_orientation(path: &Path, head: &[u8], segs: &[Segment], o: u16) -> Result<(), String> {
+fn xmp_orientation_digits(head: &[u8], segs: &[Segment]) -> Vec<usize> {
     let Some(s) = segs.iter().find(|s| {
         s.marker == 0xE1 && head[s.payload.clone()].starts_with(b"http://ns.adobe.com/xap/1.0/\0")
     }) else {
-        return Ok(());
+        return Vec::new();
     };
     let p = &head[s.payload.clone()];
-    for pat in [&b"tiff:Orientation=\""[..], &b"<tiff:Orientation>"[..]] {
-        if let Some(i) = p.windows(pat.len()).position(|w| w == pat) {
-            let at = i + pat.len();
-            if p.get(at).is_some_and(|c| c.is_ascii_digit())
-                && !p.get(at + 1).is_some_and(|c| c.is_ascii_digit())
-            {
-                let mut f = std::fs::OpenOptions::new()
-                    .write(true)
-                    .open(path)
-                    .map_err(|e| e.to_string())?;
-                f.seek(SeekFrom::Start((s.payload.start + at) as u64))
-                    .map_err(|e| e.to_string())?;
-                f.write_all(&[b'0' + o as u8]).map_err(|e| e.to_string())?;
-                f.sync_all().map_err(|e| e.to_string())?;
-            }
-        }
-    }
-    Ok(())
+    [&b"tiff:Orientation=\""[..], &b"<tiff:Orientation>"[..]]
+        .iter()
+        .filter_map(|pat| {
+            let at = p.windows(pat.len()).position(|w| w == *pat)? + pat.len();
+            (p.get(at).is_some_and(|c| c.is_ascii_digit())
+                && !p.get(at + 1).is_some_and(|c| c.is_ascii_digit()))
+            .then_some(s.payload.start + at)
+        })
+        .collect()
 }
 
 pub fn set_tiff_file_orientation(path: &Path, o: u16) -> Result<(), String> {
@@ -573,6 +575,41 @@ mod tests {
         assert_eq!(parse_head(&after).unwrap().orientation, 6);
         let diff = jpeg.iter().zip(&after).filter(|(a, b)| a != b).count();
         assert_eq!(diff, 1, "only the orientation byte changes");
+    }
+
+    #[test]
+    fn rewrites_exif_and_xmp_orientation_together() {
+        let jpeg = with_exif(&tiny_jpeg(40, 24), &tiff_le(Some(1), &tiny_jpeg(16, 8)));
+        let packet = b"http://ns.adobe.com/xap/1.0/\0<x:xmpmeta><rdf:Description tiff:Orientation=\"1\"/><tiff:Orientation>1</tiff:Orientation></x:xmpmeta>";
+        let mut xmp = vec![0xFF, 0xE1];
+        xmp.extend_from_slice(&((2 + packet.len()) as u16).to_be_bytes());
+        xmp.extend_from_slice(packet);
+        let segs = segments(&jpeg).unwrap();
+        let at = exif_segment(&jpeg, &segs).unwrap().end();
+        let mut both = jpeg[..at].to_vec();
+        both.extend_from_slice(&xmp);
+        both.extend_from_slice(&jpeg[at..]);
+        let dir = std::env::temp_dir().join(format!("lpview-jpeg-xmp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("both.jpg");
+        std::fs::write(&p, &both).unwrap();
+        set_file_orientation(&p, 6).unwrap();
+        let after = std::fs::read(&p).unwrap();
+        assert_eq!(after.len(), both.len());
+        assert_eq!(parse_head(&after).unwrap().orientation, 6);
+        let text = String::from_utf8_lossy(&after);
+        assert!(text.contains("tiff:Orientation=\"6\""));
+        assert!(text.contains("<tiff:Orientation>6<"));
+        let diff = both.iter().zip(&after).filter(|(a, b)| a != b).count();
+        assert_eq!(diff, 3);
+        let names: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        assert_eq!(names, ["both.jpg"]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
