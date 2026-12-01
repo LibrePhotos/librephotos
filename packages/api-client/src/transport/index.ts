@@ -1,6 +1,9 @@
 export {
   createApiClient,
   ApiError,
+  retryAfterMs,
+  isNetworkFailure,
+  markNetworkFailure,
   extractServerCode,
   extractServerMessage,
   forUser,

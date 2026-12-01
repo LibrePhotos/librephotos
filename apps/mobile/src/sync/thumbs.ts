@@ -32,7 +32,7 @@ export async function clearThumbCache(db: AppDatabase): Promise<string[]> {
   const paths = (await db.all<{ file_path: string }>(sql`SELECT file_path FROM thumb_cache`)).map(
     (r) => r.file_path
   );
-  await db.run(sql`DELETE FROM thumb_cache`);
+  await db.run(sql`DELETE FROM thumb_cache WHERE true`);
   return paths;
 }
 

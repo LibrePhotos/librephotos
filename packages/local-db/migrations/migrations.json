@@ -85,5 +85,12 @@
       "DELETE FROM local_asset_fts;",
       "INSERT INTO local_asset_fts(rowid, terms) SELECT asset_rowid, terms FROM local_asset_search_terms;"
     ]
+  },
+  {
+    "tag": "0004_photo_edit_base",
+    "statements": [
+      "CREATE TABLE `photo_edit_base` (\n\t`photo_id` text PRIMARY KEY NOT NULL,\n\t`image_hash` text NOT NULL,\n\t`rating` integer NOT NULL,\n\t`is_favorite` integer NOT NULL,\n\t`hidden` integer NOT NULL,\n\t`archived` integer NOT NULL,\n\t`in_trashcan` integer NOT NULL\n);",
+      "ALTER TABLE `outbox` ADD `retries` integer DEFAULT 0 NOT NULL;"
+    ]
   }
 ]

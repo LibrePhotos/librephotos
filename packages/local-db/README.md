@@ -108,12 +108,17 @@ The algorithm (`runMigrations`), to implement the same way in Rust:
 2. For each migration in array order whose tag is not applied: in ONE
    transaction, run its statements, then
    `INSERT INTO __local_db_migrations (tag, applied_at) VALUES (?, <ms epoch>)`.
-3. If anything fails: **wipe and rebuild**. Read every row of `outbox` and
-   `upload_queue`, drop every view, then every table except FTS shadow tables
-   (they go with their virtual table), recreate the bookkeeping table, apply all
-   migrations (recording each), and re-insert the saved rows with only the
-   columns that still exist (`INSERT OR IGNORE`). The remote mirror is
-   disposable; the app re-seeds it.
+3. If a migration's transaction fails and its tag is now recorded (another
+   connection applied it), go on. If anything else fails: **wipe and rebuild**.
+   Read every row of `outbox` and `upload_queue`, then in ONE transaction drop
+   every view, then every table except FTS shadow tables (they go with their
+   virtual table), recreate the bookkeeping table, apply all migrations
+   (recording each), and re-insert the saved rows with only the columns the
+   schema declares (`INSERT OR IGNORE`). The remote mirror is disposable; the
+   app re-seeds it.
+
+`runMigrations` runs once per executor at a time; a second call gets the
+running one.
 
 From Rust: `const MIGRATIONS: &str = include_str!("<path>/packages/local-db/migrations/migrations.json");`,
 parse with serde into `Vec<{ tag: String, statements: Vec<String> }>`, and
@@ -125,6 +130,10 @@ never shipped, so the history was squashed into one baseline; from now on
 migrations only append.
 
 ## Change hub
+
+A statement that empties a table carries a `WHERE` (`DELETE FROM t WHERE true`):
+without one SQLite truncates the table without calling the update hook, and
+the phone's live queries miss the change. `reset.test.ts` enforces it.
 
 `createChangeHub({ subscribe, defer? })` turns raw change events (one per row
 from SQLite's update hook) into a few flushes per second, scoped by table:

@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, createApiClient, forUser, runningJobId, serverFieldErrors } from "../transport";
+import {
+  ApiError,
+  createApiClient,
+  forUser,
+  isNetworkFailure,
+  retryAfterMs,
+  runningJobId,
+  serverFieldErrors,
+} from "../transport";
 import type { TokenSupplier } from "../transport";
 import { defined } from "./defined";
 
@@ -719,6 +727,33 @@ describe("createApiClient errors", () => {
     );
     expect(error.serverMessage).toBeNull();
     expect(error.serverCode).toBe("job_start_failed");
+  });
+
+  it("reads Retry-After as seconds or as a date, and leaves it null when absent or unreadable", async () => {
+    const after = (value: string) =>
+      rejection(client(new Response(null, { status: 503, headers: { "retry-after": value } })).get("/x/"));
+    expect((await after("120")).retryAfterMs).toBe(120_000);
+    expect((await after("soon")).retryAfterMs).toBeNull();
+    expect((await rejection(client(new Response(null, { status: 503 })).get("/x/"))).retryAfterMs).toBeNull();
+    expect(retryAfterMs("Wed, 21 Oct 2015 07:28:30 GMT", Date.parse("Wed, 21 Oct 2015 07:28:00 GMT"))).toBe(30_000);
+    expect(retryAfterMs("Wed, 21 Oct 2015 07:28:00 GMT", Date.parse("Wed, 21 Oct 2015 07:29:00 GMT"))).toBe(0);
+    expect(retryAfterMs("9".repeat(400))).toBeNull();
+    expect(retryAfterMs("Infinity")).toBeNull();
+  });
+
+  it("marks a request that got no answer as a network failure, and nothing else", async () => {
+    const offline = createApiClient({
+      baseUrl: "https://demo.example.com",
+      tokens: makeTokens().tokens,
+      fetch: mockFetch(async () => {
+        throw new TypeError("Network request failed");
+      }),
+    });
+    const failure: unknown = await offline.get("/x/").catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(TypeError);
+    expect(isNetworkFailure(failure)).toBe(true);
+    expect(isNetworkFailure(new TypeError("Network request failed"))).toBe(false);
+    expect(isNetworkFailure(await rejection(client(new Response(null, { status: 503 })).get("/x/")))).toBe(false);
   });
 
   it("leaves serverCode null without an errors[] code", async () => {

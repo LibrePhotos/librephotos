@@ -17,6 +17,7 @@ export class ApiError extends Error {
   readonly serverMessage: string | null;
   readonly serverCode: string | null;
   readonly sessionEnded: boolean;
+  readonly retryAfterMs: number | null;
 
   constructor(
     status: number,
@@ -24,7 +25,8 @@ export class ApiError extends Error {
     message: string,
     body?: unknown,
     serverMessage: string | null = null,
-    sessionEnded = false
+    sessionEnded = false,
+    retryAfterMs: number | null = null
   ) {
     super(message);
     this.name = "ApiError";
@@ -34,7 +36,26 @@ export class ApiError extends Error {
     this.serverMessage = serverMessage;
     this.serverCode = extractServerCode(body);
     this.sessionEnded = sessionEnded;
+    this.retryAfterMs = retryAfterMs;
   }
+}
+
+export function retryAfterMs(header: string | null, now = Date.now()): number | null {
+  if (header === null || header.trim() === "") return null;
+  const value = header.trim();
+  const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - now;
+  return Number.isFinite(ms) ? Math.max(0, ms) : null;
+}
+
+const networkFailures = new WeakSet<object>();
+
+export function markNetworkFailure(error: unknown): unknown {
+  if (typeof error === "object" && error !== null) networkFailures.add(error);
+  return error;
+}
+
+export function isNetworkFailure(error: unknown): boolean {
+  return typeof error === "object" && error !== null && networkFailures.has(error);
 }
 
 /** The entries of the backend's error envelope, `{"errors": [...]}`. */
@@ -214,7 +235,11 @@ export function forUser(client: ApiClient, userId: number): ApiClient {
 export function createApiClient(config: ApiClientConfig): ApiClient {
   // Look the global up per call, so a fetch stubbed after the client was built
   // (tests) is still the one that runs.
-  const doFetch: typeof fetch = config.fetch ?? ((input, init) => globalThis.fetch(input, init));
+  const sendFetch: typeof fetch = config.fetch ?? ((input, init) => globalThis.fetch(input, init));
+  const doFetch: typeof fetch = (input, init) =>
+    sendFetch(input, init).catch((error: unknown) => {
+      throw markNetworkFailure(error);
+    });
   const tokens: TokenSupplier = config.tokens;
 
   const resolveRoot = (): string => {
@@ -409,7 +434,8 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         parsedBody,
         // A 500 is an unhandled exception; whatever its body says is not for users.
         response.status === 500 ? null : extractServerMessage(parsedBody),
-        response.status === 401 && !freshTokenRefused && !endpoint.includes("/auth/token/")
+        response.status === 401 && !freshTokenRefused && !endpoint.includes("/auth/token/"),
+        retryAfterMs(response.headers.get("retry-after"))
       );
     }
 

@@ -1,5 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "./batch";
+import { photoEditKept, refreshPhotoEditBaseSql } from "./queries/photo-edits";
 import type { AppDatabase } from "./types";
 
 export const BATCH_SIZE = 1000;
@@ -52,30 +53,34 @@ async function chunked<T>(db: AppDatabase, rows: readonly T[], build: (batch: T[
 }
 
 export function upsertRemotePhotosSql(rows: readonly RemotePhotoInput[]): SQL[] {
-  return rows.map(
-    (r) =>
-      sql`INSERT INTO remote_photo
-        (id, image_hash, owner_id, timestamp, added_on, last_modified, type, video_length_ms,
-         rating, is_favorite, hidden, archived, is_screenshot, is_document, in_trashcan, removed,
-         is_public, aspect_ratio, latitude, longitude, search_location, dominant_color, bucket_day,
-         bucket_month)
-        VALUES (${r.id}, ${r.imageHash}, ${r.ownerId}, ${r.timestamp}, ${r.addedOn}, ${r.lastModified},
-         ${r.type}, ${r.videoLengthMs}, ${r.rating}, ${b(r.isFavorite)}, ${b(r.hidden)}, ${b(r.archived)},
-         ${b(r.isScreenshot)}, ${b(r.isDocument)}, ${b(r.inTrashcan)},
-         ${b(r.removed)}, ${b(r.isPublic)}, ${r.aspectRatio}, ${r.latitude}, ${r.longitude},
-         ${r.searchLocation}, ${r.dominantColor}, ${r.bucketDay}, ${r.bucketMonth})
-        ON CONFLICT(id) DO UPDATE SET
-          image_hash = excluded.image_hash, owner_id = excluded.owner_id, timestamp = excluded.timestamp,
-          added_on = excluded.added_on, last_modified = excluded.last_modified, type = excluded.type,
-          video_length_ms = excluded.video_length_ms, rating = excluded.rating,
-          is_favorite = excluded.is_favorite, hidden = excluded.hidden, archived = excluded.archived,
-          is_screenshot = excluded.is_screenshot, is_document = excluded.is_document,
-          in_trashcan = excluded.in_trashcan,
-          removed = excluded.removed, is_public = excluded.is_public, aspect_ratio = excluded.aspect_ratio,
-          latitude = excluded.latitude, longitude = excluded.longitude,
-          search_location = excluded.search_location, dominant_color = excluded.dominant_color,
-          bucket_day = excluded.bucket_day, bucket_month = excluded.bucket_month`
-  );
+  return [
+    ...rows.map(
+      (r) =>
+        sql`INSERT INTO remote_photo
+          (id, image_hash, owner_id, timestamp, added_on, last_modified, type, video_length_ms,
+           rating, is_favorite, hidden, archived, is_screenshot, is_document, in_trashcan, removed,
+           is_public, aspect_ratio, latitude, longitude, search_location, dominant_color, bucket_day,
+           bucket_month)
+          VALUES (${r.id}, ${r.imageHash}, ${r.ownerId}, ${r.timestamp}, ${r.addedOn}, ${r.lastModified},
+           ${r.type}, ${r.videoLengthMs}, ${r.rating}, ${b(r.isFavorite)}, ${b(r.hidden)}, ${b(r.archived)},
+           ${b(r.isScreenshot)}, ${b(r.isDocument)}, ${b(r.inTrashcan)},
+           ${b(r.removed)}, ${b(r.isPublic)}, ${r.aspectRatio}, ${r.latitude}, ${r.longitude},
+           ${r.searchLocation}, ${r.dominantColor}, ${r.bucketDay}, ${r.bucketMonth})
+          ON CONFLICT(id) DO UPDATE SET
+            image_hash = excluded.image_hash, owner_id = excluded.owner_id, timestamp = excluded.timestamp,
+            added_on = excluded.added_on, last_modified = excluded.last_modified, type = excluded.type,
+            video_length_ms = excluded.video_length_ms, rating = ${photoEditKept("rating")},
+            is_favorite = ${photoEditKept("is_favorite")}, hidden = ${photoEditKept("hidden")},
+            archived = ${photoEditKept("archived")},
+            is_screenshot = excluded.is_screenshot, is_document = excluded.is_document,
+            in_trashcan = ${photoEditKept("in_trashcan")},
+            removed = excluded.removed, is_public = excluded.is_public, aspect_ratio = excluded.aspect_ratio,
+            latitude = excluded.latitude, longitude = excluded.longitude,
+            search_location = excluded.search_location, dominant_color = excluded.dominant_color,
+            bucket_day = excluded.bucket_day, bucket_month = excluded.bucket_month`
+    ),
+    ...refreshPhotoEditBaseSql(rows),
+  ];
 }
 
 export function deleteRemotePhotosSql(ids: readonly string[]): SQL[] {
@@ -83,6 +88,7 @@ export function deleteRemotePhotosSql(ids: readonly string[]): SQL[] {
   return chunk(ids, BATCH_SIZE).flatMap((batch) => [
     sql`DELETE FROM remote_photo WHERE id IN (${inList(batch)})`,
     sql`DELETE FROM remote_photo_detail WHERE photo_id IN (${inList(batch)})`,
+    sql`DELETE FROM photo_edit_base WHERE photo_id IN (${inList(batch)})`,
   ]);
 }
 

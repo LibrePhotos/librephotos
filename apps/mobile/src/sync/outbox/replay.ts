@@ -14,7 +14,8 @@
  * this module imports nothing from expo, so it stays in the Node test project.
  */
 import { sql } from "drizzle-orm";
-import { ApiError } from "@librephotos/api-client";
+import { ZodError } from "zod";
+import { ApiError, isNetworkFailure } from "@librephotos/api-client";
 import type { AppDatabase, SyncLogEntry } from "@librephotos/local-db";
 import { isRecord, parseJson } from "@/lib/guards";
 import {
@@ -38,6 +39,7 @@ import {
   deleteOutboxRow,
   dropOutboxRow,
   failOutboxRow,
+  MAX_ATTEMPTS,
   markInflight,
   nextOutboxRow,
   pendingOutboxCount,
@@ -84,8 +86,15 @@ function isSignedOut(err: unknown): boolean {
   return err instanceof ApiError && err.status === 401 && err.sessionEnded;
 }
 
+const OUTAGE_STATUSES: ReadonlySet<number> = new Set([408, 429, 502, 503, 504]);
+
+function isOutage(err: unknown): boolean {
+  return err instanceof ApiError ? OUTAGE_STATUSES.has(err.status) : isNetworkFailure(err);
+}
+
 /** True for a hard client error we should NOT retry (drop the row). */
 function isPermanent(err: unknown): boolean {
+  if (err instanceof ZodError || err instanceof SyntaxError) return true;
   if (!(err instanceof ApiError)) return false;
   // 408/429 are retryable despite being 4xx; everything else 4xx is permanent.
   if (err.status === 401 || err.status === 408 || err.status === 429) return false;
@@ -225,20 +234,25 @@ export async function drainOutbox(
         opts.log?.({ op: "replay", entity: row.kind, level: "warn", message: "kept until the next sign-in: the session ended" });
         break;
       }
+      const message = err instanceof Error ? err.message : String(err);
       if (isPermanent(err)) {
-        await dropOutboxRow(db, row.id);
+        await dropOutboxRow(db, row);
         dropped += 1;
-        const message = err instanceof Error ? err.message : String(err);
         opts.log?.({ op: "replay", entity: row.kind, level: "error", message: `dropped: ${message}` });
         opts.onToast?.({ level: "error", kind: row.kind as OutboxKind, message });
-      } else {
-        // Transient (network / 5xx): keep + backoff, and stop — the rest will
-        // fail the same way until connectivity returns.
-        const message = err instanceof Error ? err.message : String(err);
-        await failOutboxRow(db, row.id, message, now());
-        opts.log?.({ op: "replay", entity: row.kind, level: "warn", message: `retry: ${message}` });
-        break;
+        continue;
       }
+      const attempts = await failOutboxRow(db, row.id, message, {
+        now: now(),
+        counted: !isOutage(err),
+        retryAfterMs: err instanceof ApiError ? err.retryAfterMs : null,
+      });
+      opts.log?.(
+        attempts >= MAX_ATTEMPTS
+          ? { op: "replay", entity: row.kind, level: "error", message: `kept until Retry or Discard: ${message}` }
+          : { op: "replay", entity: row.kind, level: "warn", message: `retry: ${message}` }
+      );
+      break;
     }
   }
 

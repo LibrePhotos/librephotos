@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import { getMetaNumber, META_FAVORITE_MIN_RATING, type AppDatabase } from "@librephotos/local-db";
+import { capturePhotoEditBaseSql, getMetaNumber, META_FAVORITE_MIN_RATING, type AppDatabase } from "@librephotos/local-db";
 import { isRecord, parseJson } from "@/lib/guards";
 import { enqueueOutboxSql } from "./outbox";
 
@@ -38,6 +38,7 @@ export async function favoritePhotos(
   const outboxId = await mutate(
     db,
     [
+      capturePhotoEditBaseSql(args.imageHashes),
       sql`UPDATE remote_photo SET is_favorite = ${args.favorite ? 1 : 0}, rating = ${rating}
           WHERE image_hash IN (${inList(args.imageHashes)})`,
     ],
@@ -53,7 +54,10 @@ export async function hidePhotos(
 ): Promise<MutationResult> {
   const outboxId = await mutate(
     db,
-    [sql`UPDATE remote_photo SET hidden = ${args.hidden ? 1 : 0} WHERE image_hash IN (${inList(args.imageHashes)})`],
+    [
+      capturePhotoEditBaseSql(args.imageHashes),
+      sql`UPDATE remote_photo SET hidden = ${args.hidden ? 1 : 0} WHERE image_hash IN (${inList(args.imageHashes)})`,
+    ],
     enqueueOutboxSql("hide", { imageHashes: args.imageHashes, hidden: args.hidden }, now)
   );
   return { outboxId };
@@ -67,6 +71,7 @@ export async function trashPhotos(
   const outboxId = await mutate(
     db,
     [
+      capturePhotoEditBaseSql(args.imageHashes),
       sql`UPDATE remote_photo SET in_trashcan = ${args.deleted ? 1 : 0}
           WHERE image_hash IN (${inList(args.imageHashes)})`,
     ],
@@ -84,6 +89,7 @@ export async function archivePhotos(
   const outboxId = await mutate(
     db,
     [
+      capturePhotoEditBaseSql(args.imageHashes),
       sql`UPDATE remote_photo SET archived = ${args.archived ? 1 : 0}
           WHERE image_hash IN (${inList(args.imageHashes)})`,
     ],
@@ -102,6 +108,7 @@ export async function ratePhoto(
   const outboxId = await mutate(
     db,
     [
+      capturePhotoEditBaseSql([args.imageHash]),
       sql`UPDATE remote_photo SET rating = ${args.rating}, is_favorite = ${isFavorite}
           WHERE image_hash = ${args.imageHash}`,
     ],
