@@ -15,19 +15,21 @@ import time
 from unittest.mock import patch
 
 import pyvips
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from api.runtime import binaries
 from api.sharing import copies
 from api.sharing.copies import COPIES_DIR, delete_copies
+from api.tests.queue_recorder import run_queued
 from api.tests.utils import (
     create_test_file,
     create_test_library_share,
     create_test_photo,
     create_test_user,
 )
+from librephotos.instance_lock import try_lock
 
 GPS_TAGS = ("GPSLatitude", "GPSLongitude", "GPSPosition", "GPSCoordinates")
 
@@ -171,34 +173,38 @@ class LibraryMediaTest(TestCase):
         self.assertEqual(response.status_code, 404)
 
     def lock_path(self):
-        copy_dir = os.path.join(self.media_root, COPIES_DIR, str(self.owner.pk))
-        os.makedirs(copy_dir, exist_ok=True)
-        return os.path.join(copy_dir, f"{self.photo.image_hash}.jpg.lock")
+        lock = copies.copy_lock_path(self.owner.pk, f"{self.photo.image_hash}.jpg")
+        os.makedirs(os.path.dirname(lock), exist_ok=True)
+        return lock
+
+    def hold_lock(self):
+        handle = open(self.lock_path(), "a+b")
+        self.addCleanup(handle.close)
+        self.assertTrue(try_lock(handle))
+        return handle
 
     def test_a_copy_another_request_is_making_is_a_503_at_once(self):
-        lock = self.lock_path()
-        open(lock, "w").close()
+        holder = self.hold_lock()
         url = f"/media/photos/{self.photo.image_hash}"
         started = time.monotonic()
         response = client_for(self.recipient).get(url)
-        # No worker waits for another: ask again later, never the original.
         self.assertLess(time.monotonic() - started, 5)
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response["Retry-After"], "30")
-        os.remove(lock)
+        holder.close()
         self.assertEqual(client_for(self.recipient).get(url).status_code, 200)
 
-    def test_a_stale_lock_is_taken_over_once(self):
-        lock = self.lock_path()
-        open(lock, "w").close()
-        old = time.time() - copies.STALE_LOCK_SECONDS - 10
-        os.utime(lock, (old, old))
+    def test_a_lock_held_for_long_is_never_taken_over(self):
+        self.hold_lock()
+        old = time.time() - 3600
+        os.utime(self.lock_path(), (old, old))
         url = f"/media/photos/{self.photo.image_hash}"
-        # A stale lock that cannot be removed: one try, then 503, no loop.
-        with patch.object(copies, "_remove") as remove:
-            self.assertEqual(client_for(self.recipient).get(url).status_code, 503)
-        self.assertEqual(remove.call_count, 1)
-        # One that can be removed is taken over.
+        self.assertEqual(client_for(self.recipient).get(url).status_code, 503)
+        self.assertTrue(os.path.exists(self.lock_path()))
+
+    def test_a_lock_file_a_killed_request_left_does_not_block(self):
+        open(self.lock_path(), "w").close()
+        url = f"/media/photos/{self.photo.image_hash}"
         self.assertEqual(client_for(self.recipient).get(url).status_code, 200)
 
     def test_a_recipient_makes_a_bounded_number_of_new_copies(self):
@@ -256,9 +262,9 @@ class LibraryMediaTest(TestCase):
         self.assertTrue(os.listdir(copy_dir))
         api = APIClient()
         api.force_authenticate(user=self.owner)
-        with self.captureOnCommitCallbacks(execute=True):
-            response = api.delete(f"/api/library-shares/{self.share.pk}/")
+        response = api.delete(f"/api/library-shares/{self.share.pk}/")
         self.assertEqual(response.status_code, 204)
+        run_queued()
         self.assertFalse(os.path.exists(copy_dir))
 
     def test_a_cascade_removes_the_owners_copies_too(self):
@@ -271,13 +277,55 @@ class LibraryMediaTest(TestCase):
         copy_dir = os.path.join(self.media_root, COPIES_DIR, str(self.owner.pk))
         other = create_test_user()
         create_test_library_share(owner=self.owner, recipient=other)
-        with self.captureOnCommitCallbacks(execute=True):
-            self.recipient.delete()
-        # Another share is left: the copies stay.
+        self.recipient.delete()
+        run_queued()
         self.assertTrue(os.path.exists(copy_dir))
-        with self.captureOnCommitCallbacks(execute=True):
-            other.delete()
+        other.delete()
+        run_queued()
         self.assertFalse(os.path.exists(copy_dir))
+
+    def test_a_copy_made_after_the_last_share_ended_is_removed(self):
+        url = f"/media/photos/{self.photo.image_hash}"
+        copy_dir = os.path.join(self.media_root, COPIES_DIR, str(self.owner.pk))
+        real_make = copies._make
+
+        def make_while_the_share_ends(*args):
+            self.share.delete()
+            run_queued()
+            return real_make(*args)
+
+        with patch.object(copies, "_make", side_effect=make_while_the_share_ends):
+            response = client_for(self.recipient).get(url)
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual([], os.listdir(copy_dir) if os.path.isdir(copy_dir) else [])
+
+    def test_the_forget_job_outlives_the_request_that_queued_it(self):
+        self.assertEqual(
+            client_for(self.recipient)
+            .get(f"/media/photos/{self.photo.image_hash}")
+            .status_code,
+            200,
+        )
+        copy_dir = os.path.join(self.media_root, COPIES_DIR, str(self.owner.pk))
+        with self.captureOnCommitCallbacks(execute=False) as callbacks:
+            self.share.delete()
+        self.assertEqual([], callbacks)
+        run_queued()
+        self.assertFalse(os.path.exists(copy_dir))
+
+    def test_the_forget_job_keeps_the_copies_of_a_library_shared_again(self):
+        self.assertEqual(
+            client_for(self.recipient)
+            .get(f"/media/photos/{self.photo.image_hash}")
+            .status_code,
+            200,
+        )
+        copy_dir = os.path.join(self.media_root, COPIES_DIR, str(self.owner.pk))
+        self.share.delete()
+        create_test_library_share(owner=self.owner, recipient=self.recipient)
+        run_queued()
+        self.assertTrue(os.listdir(copy_dir))
 
     def test_the_recipient_gets_no_embedded_motion_video_without_originals(self):
         response = client_for(self.recipient).get(
@@ -383,3 +431,17 @@ class LibraryVideoCopyTest(TestCase):
         self.assertTrue(os.path.exists(copy))
         tags = _exiftool_json(copy)
         self.assertFalse(_has_gps(tags), tags)
+
+
+class CopyLockStripesTest(SimpleTestCase):
+    def test_every_copy_takes_one_of_a_fixed_number_of_lock_files(self):
+        locks = {
+            copies.copy_lock_path(owner, f"{number}.jpg")
+            for owner in range(4)
+            for number in range(2000)
+        }
+
+        self.assertLessEqual(len(locks), copies.COPY_LOCK_STRIPES)
+        self.assertEqual(
+            copies.copy_lock_path(1, "a.jpg"), copies.copy_lock_path(1, "a.jpg")
+        )

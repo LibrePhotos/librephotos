@@ -162,6 +162,8 @@ Every person you share your library with is listed under **Your library**, with 
 - **Preview a photo as Ben**: your newest photo, with what you see next to what they see.
 - **Stop sharing**. They lose access at once, including photo links they already opened. Photos and albums you shared with them one by one stay shared.
 
+<Since version="1.8.0" /> When you stop sharing your library with the last person, the copies without metadata LibrePhotos made for them are deleted by a background job, also when two shares end at once, the server restarts right after, or someone was still downloading a copy. Up to 1.7.0, such copies could stay on the server's disk.
+
 ### A library shared with you
 
 When someone shares their library with you, **Sharing** shows it under **Libraries shared with you**. Click it to open the library, read-only, as a timeline of its days. The page says what the owner shares; a day shows no place when they do not share locations.

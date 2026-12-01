@@ -170,6 +170,9 @@ def remote_size(file_obj: _RemoteFile) -> int | None:
         return None
 
 
+UNREAD_DOWNLOAD = 0
+
+
 class LocalCopy(enum.Enum):
     """How a local copy compares with its remote file."""
 
@@ -265,6 +268,9 @@ def download(
                 return False
             if mtime is not None:
                 os.utime(temp_path, (mtime, mtime))
+            File.objects.filter(path=local_path).update(
+                indexed_mtime_ns=UNREAD_DOWNLOAD
+            )
             os.replace(temp_path, local_path)
             return True
         except requests_errors.SSLError:
@@ -314,6 +320,23 @@ def indexed_paths(user: User, root: str) -> set[str]:
     return paths
 
 
+def recorded_reads(root: str) -> dict[str, int]:
+    rows = File.objects.filter(
+        folder_path_q("path", root), indexed_mtime_ns__isnull=False
+    ).values_list("path", "indexed_mtime_ns")
+    return {path: mtime_ns for path, mtime_ns in rows if mtime_ns is not None}
+
+
+def _read_as_it_is(local_path: str, reads: Mapping[str, int]) -> bool:
+    recorded = reads.get(local_path)
+    if recorded is None:
+        return True
+    try:
+        return os.stat(local_path).st_mtime_ns == recorded
+    except OSError:
+        return False
+
+
 @dataclass
 class _SyncResult:
     """What one pass over the remote listing found to do."""
@@ -328,6 +351,7 @@ def _sync_local_copies(
     root: str,
     remote_files: list[_RemoteFile],
     indexed: set[str],
+    reads: Mapping[str, int],
 ) -> _SyncResult:
     """Download what is new or changed, and say which files need processing."""
     result = _SyncResult()
@@ -342,7 +366,11 @@ def _sync_local_copies(
             continue
         result.listed.add(local_path)
         state = compare_local_copy(local_path, remote)
-        if state is LocalCopy.CURRENT and local_path in indexed:
+        if (
+            state is LocalCopy.CURRENT
+            and local_path in indexed
+            and _read_as_it_is(local_path, reads)
+        ):
             continue
         if state in (LocalCopy.CURRENT, LocalCopy.RETIMED):
             # Not indexed yet, or dated by the download day until now.
@@ -426,7 +454,9 @@ def scan_photos(user: User, job_id: uuid.UUID | str) -> dict[str, bool]:
         # Only new and changed files are handed on: every one of them is
         # processed in full, and an unchanged indexed file has nothing new to
         # give (#2257, #2258).
-        synced = _sync_local_copies(nc, root, remote_files, indexed_paths(user, root))
+        synced = _sync_local_copies(
+            nc, root, remote_files, indexed_paths(user, root), recorded_reads(root)
+        )
         paths = sorted(synced.to_process)
         paths += [
             path

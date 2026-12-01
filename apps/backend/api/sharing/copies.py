@@ -29,25 +29,27 @@ import glob
 import logging
 import os
 import shutil
-import time
 import uuid
-from collections.abc import Callable
-from functools import partial
+import zlib
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 
 from django.conf import settings
-from django.db import transaction
 from django.db.models import F, Q
 from django.db.models.signals import post_delete
 from django.utils import timezone
 
+from api.jobs.queue import enqueue_task_at
 from api.mime import JPEG_EXTENSION, MP4_EXTENSION, extension
-from api.models import CopyBudget, LibraryShare, Photo
+from api.models import CopyBudget, LibraryShare, Photo, User
 from api.runtime import binaries
 from api.video.no_metadata import NO_METADATA
+from librephotos.instance_lock import try_lock
 
 logger = logging.getLogger(__name__)
 
 COPIES_DIR = "library_copies"
+COPY_LOCKS_DIR = "library_copy_locks"
 JPEG_QUALITY = 92
 # Remuxing copies the streams, so it runs at disk speed; a video still being
 # remuxed after this is stuck on the file.
@@ -58,8 +60,8 @@ VIDEO_NO_METADATA = (*NO_METADATA, "-map_metadata:s:v", "-1", "-map_metadata:s:a
 # New copies one recipient may have made in an hour; a copy already made is
 # served without counting.
 COPIES_PER_HOUR = 300
-# A lock older than the longest a copy may take was left by a dead worker.
-STALE_LOCK_SECONDS = REMUX_TIMEOUT + 60
+LOCK_SUFFIX = ".lock"
+COPY_LOCK_STRIPES = 1024
 
 
 class CopyUnavailableError(Exception):
@@ -72,6 +74,11 @@ def copies_root() -> str:
 
 def owner_copies_dir(owner_id: int | None) -> str:
     return os.path.join(copies_root(), str(owner_id))
+
+
+def copy_lock_path(owner_id: int | None, name: str) -> str:
+    stripe = zlib.crc32(f"{owner_id}/{name}".encode()) % COPY_LOCK_STRIPES
+    return os.path.join(settings.MEDIA_ROOT, COPY_LOCKS_DIR, f"{stripe}{LOCK_SUFFIX}")
 
 
 def copy_name(photo: Photo, original: str, tag: str = "") -> str:
@@ -127,33 +134,11 @@ def _write_video(source: str, part: str) -> None:
     )
 
 
-def _create(lock: str) -> bool:
-    try:
-        os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
-        return True
-    except FileExistsError:
-        return False
-
-
-def _is_stale(lock: str) -> bool:
-    try:
-        return time.time() - os.path.getmtime(lock) > STALE_LOCK_SECONDS
-    except OSError:
-        return True
-
-
-def _take_lock(lock: str) -> bool:
-    """Create ``lock``; False while another request holds it.
-
-    A lock older than any copy takes was left by a dead worker: it is taken
-    over once, and if that fails too the caller answers "try again later".
-    """
-    if _create(lock):
-        return True
-    if not _is_stale(lock):
-        return False
-    _remove(lock)
-    return _create(lock)
+@contextmanager
+def _copy_lock(lock: str) -> Iterator[bool]:
+    os.makedirs(os.path.dirname(lock), exist_ok=True)
+    with open(lock, "a+b") as handle:
+        yield try_lock(handle)
 
 
 def _hour() -> datetime.datetime:
@@ -259,11 +244,9 @@ def ensure_copy(
     if os.path.exists(final):
         return final
     os.makedirs(os.path.dirname(final), exist_ok=True)
-    lock = final + ".lock"
-    if not _take_lock(lock):
-        # Another request is making it: no worker waits for it.
-        raise CopyUnavailableError(photo.image_hash)
-    try:
+    with _copy_lock(copy_lock_path(photo.owner_id, os.path.basename(final))) as held:
+        if not held:
+            raise CopyUnavailableError(photo.image_hash)
         if os.path.exists(final):
             return final
         allowed = (
@@ -273,9 +256,15 @@ def ensure_copy(
         )
         if not allowed:
             raise CopyUnavailableError(photo.image_hash)
-        return _make(photo, original, final)
-    finally:
-        _remove(lock)
+        made = _make(photo, original, final)
+    if made is not None and allow_new is None and not _shared(photo.owner):
+        _remove(made)
+        return None
+    return made
+
+
+def _shared(owner: User | None) -> bool:
+    return owner is not None and LibraryShare.objects.owned_by(owner).exists()
 
 
 def _remove(path: str) -> None:
@@ -296,21 +285,26 @@ def delete_copies(image_hash: str) -> None:
 
 
 def forget_owner_copies(owner_id: int) -> None:
-    """Remove every copy of ``owner_id``'s photos: their last share ended."""
+    if _shared(User.objects.filter(pk=owner_id).first()):
+        return
     shutil.rmtree(owner_copies_dir(owner_id), ignore_errors=True)
 
 
 def forget_copies_after_last_share(
     sender: type[LibraryShare], instance: LibraryShare, using: str, **kwargs: object
 ) -> None:
-    """When an owner's last library share goes, by the API or by a cascade
-    (a deleted account), their copies go once the delete commits."""
     owner_id = instance.owner_id
+    list(
+        User.objects.using(using)
+        .select_for_update(no_key=True)
+        .filter(pk=owner_id)
+        .values_list("pk", flat=True)
+    )
     remaining = LibraryShare.objects.using(using).filter(
         owner_id=owner_id  # owner-scope: the deleted share's owner
     )
     if not remaining.exists():
-        transaction.on_commit(partial(forget_owner_copies, owner_id), using=using)
+        enqueue_task_at(forget_owner_copies, owner_id, at=timezone.now())
 
 
 def register() -> None:

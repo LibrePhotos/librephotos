@@ -213,6 +213,46 @@ class NextcloudRemoteChangesTest(TestCase):
         self.assertFalse(result["status"])
         return LongRunningJob.objects.get(job_id=str(job_id))
 
+    def test_a_change_downloaded_by_a_stopped_scan_is_processed_by_the_next(self):
+        self._stopped_scan_then_next(_png(11), MAR_2020)
+
+    def test_a_row_indexed_before_reads_were_recorded_gets_the_change(self):
+        self._stopped_scan_then_next(
+            _png(11), MAR_2020, before=self._forget_the_recorded_read
+        )
+
+    def test_a_change_that_kept_the_modification_time_gets_processed(self):
+        self._stopped_scan_then_next(_png(200), JAN_2019)
+
+    def _forget_the_recorded_read(self):
+        File.objects.filter(path=self._local("a.png")).update(
+            indexed_mtime_ns=None, indexed_sidecar_mtimes=None
+        )
+
+    def _stopped_scan_then_next(self, content, modified, before=None):
+        self.server["/Photos/a.png"] = (_png(9), JAN_2019)
+        self._scan()
+        if before is not None:
+            before()
+        self.server["/Photos/a.png"] = (content, modified)
+        self._scan_that_stops(
+            attribute="stop_if_cancelled",
+            side_effect=directory_watcher.JobCancelledError,
+        )
+        self._forget_calls()
+
+        with mock.patch(
+            "api.directory_watcher.file_handlers._picture_verdict",
+            return_value="same picture",
+        ):
+            self._scan()
+
+        self.assertEqual([], self._downloaded())
+        self.assertEqual(["a.png"], self._processed())
+        self._forget_calls()
+        self._scan()
+        self.assertEqual([], self._processed())
+
     def test_a_scan_cancelled_during_the_import_flags_nothing_missing(self):
         self._delete_b_and_add_c()
 
