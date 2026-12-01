@@ -75,7 +75,6 @@ from api.models.photo_metadata import (
     merged_keywords_of,
 )
 from api.models.tag import Tag
-from api.models.thumbnail import Thumbnail
 from api.models.user import User
 from api.photos import indexed_mtimes
 from api.photos.paths import is_nextcloud_copy
@@ -907,7 +906,16 @@ def _render_turn(photo: Photo, turned: _Turned) -> None:
         return
     from api.thumbnails import render
 
-    render.rotate_thumbnails(photo.thumbnail, turned.local_orientation, turned.revision)
+    try:
+        render.rotate_thumbnails(
+            photo.thumbnail, turned.local_orientation, turned.revision
+        )
+    except Exception:
+        logger.exception(
+            "the thumbnails of photo %s were not rendered after its turn; "
+            "the queued repair renders them",
+            photo.image_hash,
+        )
 
 
 def _turn(photo: Photo, angle: int, flip_horizontal: bool) -> _Turned | None:
@@ -919,7 +927,6 @@ def _turn(photo: Photo, angle: int, flip_horizontal: bool) -> _Turned | None:
         edit = PhotoEdit.objects.select_for_update().filter(pk=photo.pk).first()
         if edit is not None and edit.shown:
             return None
-        revision = None if thumbnail is None else render.bump_revision(thumbnail.pk)
         locked = (
             type(photo)
             .objects.select_for_update()
@@ -932,6 +939,11 @@ def _turn(photo: Photo, angle: int, flip_horizontal: bool) -> _Turned | None:
             flip_h=flip_horizontal,
         )
         photo.save(update_fields=["local_orientation", "last_modified"])
+        revision = (
+            None
+            if thumbnail is None
+            else render.request_thumbnails(photo, thumbnail.pk)
+        )
         if angle % 180 == 90:
             _swap_shown_size(photo)
     return _Turned(photo.local_orientation, revision)
@@ -1106,8 +1118,6 @@ def _adopt_written_orientation(photo: Photo, folded: int, combined: int) -> None
     thumbnail = getattr(photo, "thumbnail", None)
     revision = None
     with transaction.atomic():
-        if thumbnail is not None:
-            Thumbnail.objects.select_for_update().filter(pk=thumbnail.pk).first()
         current = (
             type(photo)
             .objects.select_for_update()
@@ -1119,7 +1129,7 @@ def _adopt_written_orientation(photo: Photo, folded: int, combined: int) -> None
         if moved:
             type(photo).objects.filter(pk=photo.pk).update(local_orientation=remaining)
             if thumbnail is not None:
-                revision = render.bump_revision(thumbnail.pk)
+                revision = render.request_thumbnails(photo, thumbnail.pk)
         PhotoMetadata.objects.filter(photo=photo).exclude(orientation=combined).update(
             orientation=combined
         )
@@ -1128,7 +1138,14 @@ def _adopt_written_orientation(photo: Photo, folded: int, combined: int) -> None
     if metadata is not None:
         metadata.orientation = combined
     if thumbnail is not None and revision is not None:
-        render.rotate_thumbnails(thumbnail, remaining, revision)
+        try:
+            render.rotate_thumbnails(thumbnail, remaining, revision)
+        except Exception:
+            logger.exception(
+                "the thumbnails of photo %s were not rendered after its fold; "
+                "the queued repair renders them",
+                photo.image_hash,
+            )
 
 
 def _write_face_regions(photo: Photo, use_sidecar: bool) -> None:

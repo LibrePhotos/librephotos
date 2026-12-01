@@ -42,6 +42,15 @@ def thumbnail_path(output_dir: str, photo_hash: str, extension: str) -> str:
     return os.path.join(settings.MEDIA_ROOT, output_dir, photo_hash + extension)
 
 
+STAGED_THUMBNAIL_DIR = "thumbnails_staged"
+
+
+def staged_thumbnail_path(photo_hash: str, token: str, output_dir: str) -> str:
+    return thumbnail_path(
+        STAGED_THUMBNAIL_DIR, f"{photo_hash}.{token}.{output_dir}", ".webp"
+    )
+
+
 def thumbnail_file_paths(photo_hash: str) -> list[str]:
     """Every path a thumbnail named after ``photo_hash`` can have.
 
@@ -79,6 +88,8 @@ class Thumbnail(models.Model):
     # (#649) they are the squares themselves.
     video_poster = models.BooleanField(default=False)
     revision = models.PositiveIntegerField(default=0, db_default=0)
+    render_version = models.PositiveIntegerField(default=0, db_default=0)
+    rendered_version = models.PositiveIntegerField(default=0, db_default=0)
 
     class Meta:
         indexes = [

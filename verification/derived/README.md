@@ -10,41 +10,72 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at aacc2621d with the fix for findings 1, 3, 5 and 6.
+Last confirmed against the code at cd32965f8 with the fix for findings 1, 3, 5 and 6.
 
 ## RotateRegen
 
-Promise: two rotations of one photo at once keep both turns, folding the rotation into the file's own EXIF Orientation (media-file write-back) never changes what is shown, and once everything is done the thumbnails show the photo as it is shown. The web lightbox sends one POST per click without waiting, each request in its own thread or web process; a Write Metadata job or a queued retry folds a photo outside any rotation (process 3). Quarter turns 0..3 stand for the orientations; the photo is shown at file orientation + `local_orientation`.
+Promise: two rotations of one photo at once keep both turns; folding the rotation into the file's own EXIF Orientation (media-file write-back) never changes what is shown; once everything is done the thumbnails show the photo as it is shown; and the public `?v=` of the grid moves only with new thumbnail bytes, so what a browser keeps for a year under the current `?v=` is what is on disk. The web lightbox sends one POST per click without waiting, each request in its own thread or web process. A Write Metadata job or a queued retry folds a photo outside any rotation (process 3), a rescan rebuild, probe repair or editor save rebuilds its thumbnails (process 4), and the repair task renders what a failed or killed render left stale (process 5). Quarter turns 0..3 stand for the orientations; the photo is shown at file orientation + `local_orientation`.
 
 | Action | Backend |
 |---|---|
 | `Load` | `api/views/photos.py` `_get_rotatable_photo` |
-| `Turn` | `apps/backend/api/metadata/photo_writer.py` `_turn`: one short `transaction.atomic()` that locks the PhotoEdit row (and gives way to `rotate_edit` when the edit is shown), bumps `Thumbnail.revision` (`render.bump_revision`), locks the Photo row, composes the turn on the `local_orientation` read under the lock and swaps the shown size |
+| `Turn` | `apps/backend/api/metadata/photo_writer.py` `_turn`: one short `transaction.atomic()`, PhotoEdit row (gives way to `rotate_edit` when the edit is shown), Photo row, compose on the `local_orientation` read under the lock, then `render.request_thumbnails`: `Thumbnail.render_version + 1` and a `repair_thumbnails` task for it, queued in the same transaction |
 | `FoldWrite` | `write_rotation` -> `_fold_rotation_into_file`, under the per-photo file claim: reads `local_orientation` again and writes the file |
-| `FoldReset` | `_adopt_written_orientation`: one short transaction (Thumbnail, then Photo row) that sets `local_orientation` to what is left on top of the fold (`render.local_orientation_after`) and bumps the revision; the fold then renders while it still holds the claim |
+| `FoldReset` | `_adopt_written_orientation`: one short transaction (Photo, then Thumbnail): `local_orientation` := what is left on top of the fold (`render.local_orientation_after`), and a render request; the fold then renders while it holds the claim |
 | `SkipFold` | the claim is busy: the fold is queued (process 3) |
-| `Render` | `api/thumbnails/render.py` `stage_static_thumbnails`: renders to `<hash>.<token>.staged.webp` outside any transaction |
-| `Publish` | `publish_static_thumbnails`: the Thumbnail row locked; only while the revision is the one rendered for, `os.replace` the staged files into place and bump it; otherwise drop them |
+| `RegenStart` | `api/thumbnails/render.py` `regenerate_thumbnails` -> `want_thumbnails`: a render request under the Photo row lock (RescanStaged); before 1.8.0 it wrote the files in place (`RegenWrite`) and then bumped the revision (`RegenBump`) |
+| `RepairStart` | `repair_thumbnails(photo_id, version)`: nothing when `rendered_version >= version`, else a render for the row as it is now |
+| `Render` | `stage_static_thumbnails`: renders to `thumbnails_staged/` outside any transaction |
+| `RenderFail` | the render raises or the worker dies after the turn committed: nothing is published (the rotate view still answers 200) |
+| `Publish` | `publish_static_thumbnails`: Photo, then Thumbnail row locked; only while `render_version` is the one rendered for, replace both files (all or nothing), set `rendered_version` and move the public `revision`; else drop them |
 
-A render whose publish is dropped needs no retry: whatever moved the revision (a turn or a fold) renders after itself. `rotate_photo` renders after the write-back, in a `finally`, unless its fold changed `local_orientation` and so already rendered.
+A render whose publish is dropped needs no retry: whatever moved `render_version` renders after itself, and its repair task renders if that render fails.
 
-Constants: `Turn1`, `Turn2`; `Fold` (the requests fold, media-file write-back), `LibraryFold` (a fold outside a rotation); `LockedCompose`, `FoldRereads`, `FoldRenders`, `Fenced` (the code since 1.8.0, all TRUE); `FenceOnOrient` (fence on `local_orientation` instead of the revision).
+Constants: `Turn1`, `Turn2`; `Fold`, `LibraryFold`, `Rescan` (which processes run); `CanFail` (renders may fail); `LockedCompose`, `FoldRereads`, `FoldRenders`, `Fenced`, `RescanStaged`, `Repair` (the code since 1.8.0, all TRUE); `FenceOnOrient` (fence on `local_orientation`), `TurnBumpsPublic` (move `?v=` with the turn). Invariants: `NoLostTurn`, `ShownTurn`, `ThumbnailsMatch`, `VersionMatchesBytes`; a mutation config checks the one it breaks.
 
-| Config | Turn1 | Turn2 | Fold | LibraryFold | LockedCompose | FoldRereads | FoldRenders | Fenced | FenceOnOrient | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| RotateRegen | 1 | 1 | FALSE | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | current code | ok | #1 (fixed) |
-| RotateRegenOpposite | 1 | 3 | FALSE | FALSE | TRUE | TRUE | TRUE | TRUE | FALSE | current code | ok | |
-| RotateRegenFold | 1 | 1 | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | current code | ok | |
-| RotateRegenFoldOpposite | 1 | 3 | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | current code | ok | |
-| RotateRegenLibraryFold | 1 | 1 | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | current code | ok | |
-| RotateRegenBefore | 1 | 1 | TRUE | FALSE | FALSE | FALSE | TRUE | FALSE | FALSE | mutation (the code before 1.8.0) | ShownTurn | |
-| RotateRegenUnlocked | 1 | 1 | FALSE | FALSE | FALSE | TRUE | TRUE | TRUE | FALSE | mutation | NoLostTurn | |
-| RotateRegenUnfenced | 1 | 1 | FALSE | FALSE | TRUE | TRUE | TRUE | FALSE | FALSE | mutation | ThumbnailsMatch | |
-| RotateRegenFenceOnOrient | 1 | 1 | FALSE | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | mutation | ThumbnailsMatch | |
-| RotateRegenOldFold | 1 | 1 | TRUE | FALSE | TRUE | FALSE | TRUE | TRUE | FALSE | mutation | ShownTurn | |
-| RotateRegenFoldNoRender | 1 | 1 | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | FALSE | mutation | ThumbnailsMatch | |
+| Config | Runs | Changed constants | Kind | Expected | Finding |
+|---|---|---|---|---|---|
+| RotateRegen | two turns of 1 | | current code | ok | #1 (fixed) |
+| RotateRegenOpposite | turns 1 and 3 | | current code | ok | |
+| RotateRegenFold | turns, folds, a library fold | | current code | ok | |
+| RotateRegenFoldOpposite | turns 1 and 3, folds, a library fold | | current code | ok | |
+| RotateRegenLibraryFold | turns, a library fold | | current code | ok | |
+| RotateRegenRescan | turns, a rebuild | | current code | ok | |
+| RotateRegenRescanFold | turns, folds, a rebuild | | current code | ok | |
+| RotateRegenFail | turns, failing renders | | current code | ok | |
+| RotateRegenFoldFail | turns, folds, failing renders | | current code | ok | |
+| RotateRegenBefore | turns, folds | LockedCompose, FoldRereads, Fenced, Repair FALSE | mutation (the code before 1.8.0) | ShownTurn | |
+| RotateRegenUnlocked | turns | LockedCompose FALSE | mutation | NoLostTurn | |
+| RotateRegenUnfenced | turns | Fenced FALSE | mutation | ThumbnailsMatch | |
+| RotateRegenFenceOnOrient | turns, a library fold | FenceOnOrient TRUE | mutation | ThumbnailsMatch | |
+| RotateRegenOldFold | turns, folds | FoldRereads FALSE | mutation | ShownTurn | |
+| RotateRegenFoldNoRender | turns, folds, a library fold | FoldRenders, Repair FALSE | mutation | ThumbnailsMatch | |
+| RotateRegenRescanInPlace | turns, a rebuild | RescanStaged FALSE | mutation (the rebuild before 1.8.0) | ThumbnailsMatch | |
+| RotateRegenRescanInPlaceVersion | turns, a rebuild | RescanStaged FALSE | mutation (the rebuild before 1.8.0) | VersionMatchesBytes | |
+| RotateRegenNoRepair | turns, failing renders | Repair FALSE | mutation | ThumbnailsMatch | |
+| RotateRegenTurnBumpsPublic | turns | TurnBumpsPublic TRUE | mutation | VersionMatchesBytes | |
 
-- #1 (fixed): two quick rotate clicks lost a turn or left the grid square a turn behind the big thumbnail, and with media-file write-back two folds counted one turn twice. The turn is now composed under the row locks, the thumbnails are rendered outside any transaction and published under a revision fence, and a fold re-reads the orientation under the file claim and keeps what was composed on top of it. Kills and render failures are not modelled: a render that fails leaves the previous thumbnails in place and the staged files removed.
+- #1 (fixed): two quick rotate clicks lost a turn or left the grid square a turn behind the big thumbnail, with media-file write-back two folds counted one turn twice, and a rebuild that rendered in place could overwrite a rotation that completed meanwhile. Kills are modelled as `RenderFail`; video thumbnails, which no rotation or fold changes, are still rebuilt in place.
+
+## RowLockOrder
+
+Promise: the transactions around a photo's thumbnails cannot deadlock on PostgreSQL. Each takes its rows in its order and holds them until its commit; the order since 1.8.0 is PhotoEdit, then Photo, then Thumbnail everywhere.
+
+| Transaction | Backend | Order since 1.8.0 | Order before |
+|---|---|---|---|
+| `rekey` | `apps/backend/api/directory_watcher/file_handlers.py` `rekey_replaced_file` (`_lock_photos_for_rekey`, `File.rekey`, the discards, `forget_edit`) | PhotoEdit, Photo, Thumbnail | Photo, Thumbnail, PhotoEdit |
+| `turn` | `api/metadata/photo_writer.py` `_turn` | PhotoEdit, Photo, Thumbnail | PhotoEdit, Thumbnail, Photo (first fix) |
+| `publish` | `api/thumbnails/render.py` `publish_static_thumbnails`, `want_thumbnails` | Photo, Thumbnail | Thumbnail, Photo (first fix) |
+| `fold` | `api/metadata/photo_writer.py` `_adopt_written_orientation` | Photo, Thumbnail | Thumbnail, Photo (first fix) |
+| `editor` | `api/editing/renditions.py` `_store` | PhotoEdit, Photo, Thumbnail | PhotoEdit, Thumbnail, Photo |
+| `purge` | `api/photos/retention.py` `cleanup_deleted_photos` (`_delete_locked`) | Photo, Thumbnail | Thumbnail, Photo (the cascade) |
+
+| Config | Transactions | NewOrder | Kind | Expected |
+|---|---|---|---|---|
+| RowLockOrder | all six | TRUE | current code | ok |
+| RowLockOrderBefore | all six | FALSE | mutation | deadlock |
+| RowLockOrderBeforeRekeyTurn | rekey, turn | FALSE | mutation (first fix) | deadlock |
+| RowLockOrderBeforeEditorRekey | editor, rekey | FALSE | mutation (the code before 1.8.0) | deadlock |
 
 ## StaleEnrichment
 

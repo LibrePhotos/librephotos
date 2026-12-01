@@ -1,14 +1,17 @@
+import uuid
 from unittest.mock import patch
 
 import numpy as np
-from django.db import connection
+from django.db import connection, transaction
 from django.test import TransactionTestCase
 
+from api.directory_watcher import file_handlers
 from api.editing import files, renditions
 from api.editing.recipe import recipe_from_json
+from api.metadata import photo_writer
 from api.metadata.orientation import compose_orientation
 from api.metadata.photo_writer import rotate_photo
-from api.models import Photo, PhotoEdit
+from api.models import File, Photo, PhotoEdit
 from api.models.thumbnail import Thumbnail
 from api.tests.derived_race_threads import HOLDER, WAITER, HeldRace
 from api.tests.editing.edited_photo import EXPOSURE
@@ -89,3 +92,27 @@ class RotateRacePostgresTest(TransactionTestCase):
         self.assertEqual(2, len(edit.history))
         self.assertEqual(1, Photo.objects.get(pk=self.photo.pk).local_orientation)
         self.assertGreater(Thumbnail.objects.get(pk=self.photo.pk).revision, 1)
+
+    def test_a_turn_waits_for_a_rekey_instead_of_deadlocking(self):
+        race = HeldRace()
+        old_hash = self.photo.main_file.hash
+
+        def rekey():
+            with transaction.atomic():
+                file_handlers._lock_photos_for_rekey([self.photo.pk])
+                existing = File.objects.get(pk=old_hash)
+                existing.rekey(uuid.uuid4().hex, existing.type)
+                race.hold_once()
+                file_handlers._discard_cheap_derived_content(
+                    Photo.objects.get(pk=self.photo.pk), old_hash
+                )
+
+        race.run(
+            hold=rekey,
+            wait=lambda: photo_writer._turn(fresh(self.photo), 270, False),
+        )
+
+        self.assertEqual({HOLDER, WAITER}, race.finished)
+        self.assertTrue(race.blocked)
+        self.assertNotEqual(1, Photo.objects.get(pk=self.photo.pk).local_orientation)
+        self.assertGreater(Thumbnail.objects.get(pk=self.photo.pk).render_version, 0)

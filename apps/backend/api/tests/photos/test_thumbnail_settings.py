@@ -19,6 +19,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from PIL import Image
 
 from api.models import Face
+from api.tests.photos.staged_writer import placeholder_writer
 from api.tests.utils import create_test_face, create_test_photo, create_test_user
 from api.thumbnails import face_boxes, render
 from librephotos.settings import production
@@ -304,13 +305,9 @@ class RegenerateKeepsFaceBoxesOnTheFacesTest(TestCase):
         Image.new("RGB", size).save(path, "WEBP")
 
     def _regenerate(self, size, **kwargs):
-        def generate(instance):
-            self._write_big(size)
-
         with mock.patch(
-            "api.thumbnails.render.generate_thumbnail",
-            autospec=True,
-            side_effect=generate,
+            "api.thumbnails.render._write_static_thumbnails",
+            side_effect=placeholder_writer(size),
         ):
             render.regenerate_thumbnails(self.thumbnail, **kwargs)
         self.face.refresh_from_db()

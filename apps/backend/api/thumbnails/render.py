@@ -3,9 +3,11 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
+import shutil
 import uuid
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from datetime import timedelta
+from typing import TYPE_CHECKING, NamedTuple
 
 from django.conf import settings
 from django.db import transaction
@@ -22,10 +24,14 @@ from api.models.thumbnail import (
     ANIMATED_THUMBNAIL_DIRS,
     STATIC_THUMBNAIL_DIRS,
     Thumbnail,
+    staged_thumbnail_path,
     thumbnail_file_paths,
     thumbnail_path,
 )
-from api.photos.file_cleanup import delete_thumbnail_files
+from api.photos.file_cleanup import (
+    delete_thumbnail_files,
+    remove_abandoned_staged_thumbnails,
+)
 from api.photos.media_files import is_raw
 from api.runtime import binaries, sidecars
 from api.runtime.features import feature_enabled
@@ -792,21 +798,16 @@ def _create_missing_static_thumbnails(thumbnail: Thumbnail) -> None:
     Made from the photo's edit when it has one (``thumbnail_source``).
     """
     photo = thumbnail.photo
-    missing = [
-        output_path
+    if all(
+        does_static_thumbnail_exist(output_path, photo.image_hash)
         for output_path in STATIC_THUMBNAIL_DIRS
-        if not does_static_thumbnail_exist(output_path, photo.image_hash)
-    ]
-    if missing:
-        input_path, local_orientation = thumbnail_source(
-            photo, thumbnail.main_file_path()
-        )
-        create_static_thumbnails(
-            input_path=input_path,
-            hash=photo.image_hash,
-            output_paths=missing,
-            local_orientation=local_orientation,
-        )
+    ):
+        return
+    ticket = want_thumbnails(thumbnail, request=False)
+    staged = stage_static_thumbnails(
+        thumbnail, ticket.local_orientation, ticket.version
+    )
+    publish_static_thumbnails(thumbnail, staged, first_build=True)
 
 
 def _create_missing_video_thumbnails(thumbnail: Thumbnail, extension: str) -> str:
@@ -833,6 +834,8 @@ def generate_thumbnail(thumbnail: Thumbnail) -> None:
     """
     photo = thumbnail.photo
     try:
+        if thumbnail._state.adding:
+            thumbnail.save()
         photo_hash = photo.image_hash
         square_extension = ".webp"
         # Set again when a video's stills are there (create_video_posters).
@@ -849,7 +852,9 @@ def generate_thumbnail(thumbnail: Thumbnail) -> None:
         thumbnail.square_thumbnail.name = os.path.join(
             "square_thumbnails", photo_hash + square_extension
         )
-        thumbnail.save()
+        thumbnail.save(
+            update_fields=["thumbnail_big", "square_thumbnail", "video_poster"]
+        )
         if photo.video:
             _remove_replaced_video_squares(photo_hash, square_extension)
     except Exception as e:
@@ -881,6 +886,23 @@ def regenerate_thumbnails(
     ``rescale_faces=False`` leaves the face boxes to the caller: a saved edit
     moves them through its geometry (``api.editing.renditions``).
     """
+    if thumbnail.photo.video:
+        _regenerate_in_place(thumbnail, keep_old_on_failure, rescale_faces)
+        return
+    ticket = want_thumbnails(thumbnail)
+    staged = stage_static_thumbnails(
+        thumbnail, ticket.local_orientation, ticket.version
+    )
+    published = publish_static_thumbnails(
+        thumbnail, staged, rescale_faces=rescale_faces
+    )
+    if published and keep_old_on_failure:
+        refresh_dominant_color(thumbnail)
+
+
+def _regenerate_in_place(
+    thumbnail: Thumbnail, keep_old_on_failure: bool, rescale_faces: bool
+) -> None:
     photo_hash = thumbnail.photo.image_hash
     big_before = big_thumbnail_size(photo_hash)
     if not keep_old_on_failure:
@@ -925,7 +947,13 @@ def bump_revision(thumbnail_id: uuid.UUID) -> int:
     return rows.values_list("revision", flat=True).get()
 
 
-STAGED_SUFFIX = ".staged.webp"
+REPAIR_DELAY = timedelta(minutes=2)
+REPAIR_KEY_PREFIX = "thumbnail-repair"
+
+
+class RenderTicket(NamedTuple):
+    local_orientation: int
+    version: int
 
 
 @dataclass(frozen=True)
@@ -933,6 +961,64 @@ class StagedThumbnails:
     revision: int
     local_orientation: int
     files: tuple[tuple[str, str], ...]
+
+
+def request_thumbnails(photo: Photo, thumbnail_id: uuid.UUID) -> int:
+    from api.jobs.queue import enqueue_task_at
+
+    rows = Thumbnail.objects.filter(pk=thumbnail_id)
+    rows.update(render_version=F("render_version") + 1)
+    version = rows.values_list("render_version", flat=True).get()
+    enqueue_task_at(
+        repair_thumbnails,
+        photo.pk,
+        version,
+        at=timezone.now() + REPAIR_DELAY,
+        dedupe_key=f"{REPAIR_KEY_PREFIX}:{photo.pk}:{version}",
+    )
+    return version
+
+
+def want_thumbnails(thumbnail: Thumbnail, request: bool = True) -> RenderTicket:
+    photo = thumbnail.photo
+    with transaction.atomic():
+        orientation = (
+            Photo.objects.select_for_update()
+            .values_list("local_orientation", flat=True)
+            .get(pk=photo.pk)
+        )
+        if request:
+            version = request_thumbnails(photo, thumbnail.pk)
+        else:
+            version = (
+                Thumbnail.objects.filter(pk=thumbnail.pk)
+                .values_list("render_version", flat=True)
+                .get()
+            )
+    return RenderTicket(orientation or 1, version)
+
+
+def repair_thumbnails(photo_id: uuid.UUID, version: int) -> None:
+    thumbnail = (
+        Thumbnail.objects.select_related("photo", "photo__main_file")
+        .filter(pk=photo_id)
+        .first()
+    )
+    if (
+        thumbnail is None
+        or thumbnail.rendered_version >= version
+        or thumbnail.photo.video
+        or thumbnail.photo.main_file is None
+    ):
+        return
+    ticket = want_thumbnails(thumbnail, request=False)
+    thumbnail.refresh_from_db(fields=["rendered_version"])
+    if thumbnail.rendered_version >= ticket.version:
+        return
+    staged = stage_static_thumbnails(
+        thumbnail, ticket.local_orientation, ticket.version
+    )
+    publish_static_thumbnails(thumbnail, staged)
 
 
 def rotate_thumbnails(
@@ -945,10 +1031,11 @@ def rotate_thumbnails(
 def stage_static_thumbnails(
     thumbnail: Thumbnail, local_orientation: int, revision: int
 ) -> StagedThumbnails:
+    remove_abandoned_staged_thumbnails()
     photo_hash = thumbnail.photo.image_hash
     token = uuid.uuid4().hex
     targets = {
-        output_path: f"{_media_path(output_path, photo_hash, '')}.{token}{STAGED_SUFFIX}"
+        output_path: staged_thumbnail_path(photo_hash, token, output_path)
         for output_path in STATIC_THUMBNAIL_DIRS
     }
     staged = StagedThumbnails(
@@ -961,6 +1048,7 @@ def stage_static_thumbnails(
     )
     thumbnail.photo.local_orientation = local_orientation
     try:
+        os.makedirs(os.path.dirname(targets["thumbnails_big"]), exist_ok=True)
         input_path, orientation = thumbnail_source(
             thumbnail.photo, thumbnail.main_file_path()
         )
@@ -979,36 +1067,104 @@ def discard_staged(staged: StagedThumbnails) -> None:
             os.remove(path)
 
 
-def publish_static_thumbnails(thumbnail: Thumbnail, staged: StagedThumbnails) -> bool:
+def publish_static_thumbnails(
+    thumbnail: Thumbnail,
+    staged: StagedThumbnails,
+    rescale_faces: bool = True,
+    first_build: bool = False,
+) -> bool:
     photo = thumbnail.photo
     photo_hash = photo.image_hash
     with transaction.atomic():
-        revision = (
+        Photo.objects.select_for_update().filter(pk=photo.pk).first()
+        version = (
             Thumbnail.objects.select_for_update()
             .filter(pk=thumbnail.pk)
-            .values_list("revision", flat=True)
+            .values_list("render_version", flat=True)
             .first()
         )
-        if revision != staged.revision:
+        if version != staged.revision:
             discard_staged(staged)
             return False
         size_before = big_thumbnail_size(photo_hash)
-        finals = set()
-        for path, final in staged.files:
-            os.replace(path, final)
-            finals.add(final)
+        _replace_all(staged)
+        finals = {final for _, final in staged.files}
         for path in thumbnail_file_paths(photo_hash):
             if path not in finals:
                 with contextlib.suppress(OSError):
                     os.remove(path)
+        rows = Thumbnail.objects.filter(pk=thumbnail.pk)
+        if first_build:
+            rows.update(rendered_version=staged.revision)
+            thumbnail.rendered_version = staged.revision
+            return True
+        rows.update(
+            rendered_version=staged.revision,
+            revision=F("revision") + 1,
+            video_poster=False,
+        )
         thumbnail.refresh_from_db()
+        if not thumbnail.thumbnail_big or not thumbnail.square_thumbnail:
+            thumbnail.thumbnail_big.name = os.path.join(
+                "thumbnails_big", photo_hash + ".webp"
+            )
+            thumbnail.square_thumbnail.name = os.path.join(
+                "square_thumbnails", photo_hash + ".webp"
+            )
+            thumbnail.save(update_fields=["thumbnail_big", "square_thumbnail"])
         photo.local_orientation = staged.local_orientation
-        _count_rebuild(thumbnail)
         refresh_thumbhash(thumbnail)
         calculate_aspect_ratio(thumbnail)
         refresh_perceptual_hash(thumbnail)
-        place_after_regeneration(photo, size_before, big_thumbnail_size(photo_hash))
+        if rescale_faces:
+            place_after_regeneration(photo, size_before, big_thumbnail_size(photo_hash))
     return True
+
+
+def _replace_all(staged: StagedThumbnails) -> None:
+    replaced: list[tuple[str, str | None]] = []
+    try:
+        for path, final in staged.files:
+            os.makedirs(os.path.dirname(final), exist_ok=True)
+            backup = _backup(final, path)
+            try:
+                os.replace(path, final)
+            except OSError:
+                if backup is not None:
+                    with contextlib.suppress(OSError):
+                        os.remove(backup)
+                raise
+            replaced.append((final, backup))
+    except OSError:
+        for final, backup in reversed(replaced):
+            _restore(final, backup)
+        discard_staged(staged)
+        raise
+    for _, backup in replaced:
+        if backup is not None:
+            with contextlib.suppress(OSError):
+                os.remove(backup)
+
+
+def _backup(final: str, staged_path: str) -> str | None:
+    if not os.path.exists(final):
+        return None
+    backup = f"{staged_path}.previous"
+    try:
+        os.link(final, backup)
+    except OSError:
+        shutil.copy2(final, backup)
+    return backup
+
+
+def _restore(final: str, backup: str | None) -> None:
+    try:
+        if backup is None:
+            os.remove(final)
+        else:
+            os.replace(backup, final)
+    except OSError:
+        logger.error("could not put back thumbnail %s after a failed publish", final)
 
 
 def refresh_dominant_color(thumbnail: Thumbnail) -> None:
@@ -1117,7 +1273,7 @@ def calculate_aspect_ratio(thumbnail: Thumbnail) -> None:
         ratio = round(width / height, 2)
         changed = ratio != thumbnail.aspect_ratio
         thumbnail.aspect_ratio = ratio
-        thumbnail.save()
+        thumbnail.save(update_fields=["aspect_ratio"])
         if changed:
             _resend_photo(thumbnail)
     except FileNotFoundError:
@@ -1153,7 +1309,7 @@ def calculate_dominant_color(thumbnail: Thumbnail, palette_size: int = 16) -> No
     # Stored as the text of the RGB list, e.g. "[12, 34, 56]"; the
     # serializers read it back that way.
     thumbnail.dominant_color = str(dominant_color)
-    thumbnail.save()
+    thumbnail.save(update_fields=["dominant_color"])
     _resend_photo(thumbnail)
 
 

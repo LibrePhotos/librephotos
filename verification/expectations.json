@@ -27,12 +27,32 @@
     },
     {
       "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenRescan.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenRescanFold.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenFail.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenFoldFail.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
       "config": "derived/RotateRegenBefore.cfg",
       "expect": {
         "status": "invariant",
         "name": "ShownTurn"
       },
-      "mutation": "the code before 1.8.0: compose on the loaded orientation, publish unfenced, fold the in-memory orientation and reset it to 1; two clicks with media-file write-back fold one turn twice"
+      "mutation": "the code before 1.8.0: compose on the loaded orientation, rebuild in place, fold the in-memory orientation and reset it to 1; two clicks with media-file write-back fold one turn twice"
     },
     {
       "spec": "derived/RotateRegen.tla",
@@ -50,7 +70,7 @@
         "status": "invariant",
         "name": "ThumbnailsMatch"
       },
-      "mutation": "Publish the staged thumbnails without checking the revision: a click whose render was overtaken publishes the older turn last"
+      "mutation": "Publish the staged thumbnails without checking render_version: a click whose render was overtaken publishes the older turn last"
     },
     {
       "spec": "derived/RotateRegen.tla",
@@ -59,7 +79,7 @@
         "status": "invariant",
         "name": "ThumbnailsMatch"
       },
-      "mutation": "Fence the publish on local_orientation instead of the revision: after a fold and a new turn the orientation is the same value again, and a render from before the fold is published"
+      "mutation": "Fence the publish on local_orientation instead of render_version: after a fold and a new turn the orientation is the same value again, and a render from before the fold is published"
     },
     {
       "spec": "derived/RotateRegen.tla",
@@ -77,7 +97,72 @@
         "status": "invariant",
         "name": "ThumbnailsMatch"
       },
-      "mutation": "A fold outside a rotation does not render after its reset: a render that read the file mid-fold is published and nothing replaces it"
+      "mutation": "Without the repair task, a fold outside a rotation that does not render after its reset leaves a render that read the file mid-fold"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenRescanInPlace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ThumbnailsMatch"
+      },
+      "mutation": "regenerate_thumbnails writing in place and bumping afterwards (the code before 1.8.0): a rotation completed during a rebuild's render is overwritten with the older orientation"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenRescanInPlaceVersion.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "VersionMatchesBytes"
+      },
+      "mutation": "regenerate_thumbnails writing in place (the code before 1.8.0): new bytes go out under the ?v= of the old ones, which browsers keep for a year"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenNoRepair.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ThumbnailsMatch"
+      },
+      "mutation": "No repair task with the render request: a render that fails, or a worker killed after the turn, leaves the thumbnails a turn behind for good"
+    },
+    {
+      "spec": "derived/RotateRegen.tla",
+      "config": "derived/RotateRegenTurnBumpsPublic.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "VersionMatchesBytes"
+      },
+      "mutation": "Move the public ?v= with the turn instead of the publish: browsers fetch the new ?v= before the new bytes exist and keep the old picture under it"
+    },
+    {
+      "spec": "derived/RowLockOrder.tla",
+      "config": "derived/RowLockOrder.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/RowLockOrder.tla",
+      "config": "derived/RowLockOrderBefore.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The lock orders the code before 1.8.0 and in the first fix: re-key, turn, publish, fold, editor save and purge deadlock"
+    },
+    {
+      "spec": "derived/RowLockOrder.tla",
+      "config": "derived/RowLockOrderBeforeRekeyTurn.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A re-key (Photo, then Thumbnail) and a turn (Thumbnail, then Photo) deadlock"
+    },
+    {
+      "spec": "derived/RowLockOrder.tla",
+      "config": "derived/RowLockOrderBeforeEditorRekey.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "An editor save (PhotoEdit, Thumbnail, Photo) and a re-key (Photo, Thumbnail, PhotoEdit) deadlock (the code before 1.8.0)"
     },
     {
       "spec": "derived/StaleEnrichment.tla",

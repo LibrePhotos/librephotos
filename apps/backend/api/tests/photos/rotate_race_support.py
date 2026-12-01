@@ -7,6 +7,8 @@ from django.test import override_settings
 
 from api.metadata import photo_writer
 from api.models import Photo
+from api.models.thumbnail import STAGED_THUMBNAIL_DIR
+from api.tests.queue_recorder import queued_calls
 from api.thumbnails import render
 
 FOLDERS = ("thumbnails_big", "square_thumbnails")
@@ -53,12 +55,16 @@ def on_disk(photo):
 
 
 def staged_files(photo):
-    return [
-        name
-        for folder in FOLDERS
-        for name in os.listdir(os.path.dirname(render._media_path(folder, "x", "")))
-        if name.startswith(photo.image_hash) and name.endswith(render.STAGED_SUFFIX)
-    ]
+    folder = os.path.dirname(render._media_path(STAGED_THUMBNAIL_DIR, "x", ""))
+    if not os.path.isdir(folder):
+        return []
+    return [name for name in os.listdir(folder) if name.startswith(photo.image_hash)]
+
+
+def run_repairs():
+    for call in queued_calls():
+        if call.func == "api.thumbnails.render.repair_thumbnails":
+            render.repair_thumbnails(*call.args)
 
 
 def fake_rendering(test, write_back=False):
