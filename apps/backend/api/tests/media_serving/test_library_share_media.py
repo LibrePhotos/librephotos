@@ -15,7 +15,7 @@ import time
 from unittest.mock import patch
 
 import pyvips
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -431,3 +431,17 @@ class LibraryVideoCopyTest(TestCase):
         self.assertTrue(os.path.exists(copy))
         tags = _exiftool_json(copy)
         self.assertFalse(_has_gps(tags), tags)
+
+
+class CopyLockStripesTest(SimpleTestCase):
+    def test_every_copy_takes_one_of_a_fixed_number_of_lock_files(self):
+        locks = {
+            copies.copy_lock_path(owner, f"{number}.jpg")
+            for owner in range(4)
+            for number in range(2000)
+        }
+
+        self.assertLessEqual(len(locks), copies.COPY_LOCK_STRIPES)
+        self.assertEqual(
+            copies.copy_lock_path(1, "a.jpg"), copies.copy_lock_path(1, "a.jpg")
+        )

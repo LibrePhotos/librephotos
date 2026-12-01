@@ -3183,6 +3183,20 @@
     },
     {
       "spec": "sharing/NextcloudChange.tla",
+      "config": "sharing/NextcloudChangeLegacy.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/NextcloudChange.tla",
+      "config": "sharing/NextcloudChangeBrokenNoReset.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CompleteScanImportsTheChange"
+      },
+      "mutation": "The first version of this fix: a row indexed before reads were recorded keeps no record after a download, so a change a stopped scan downloaded is still skipped"
+    },
+    {
+      "spec": "sharing/NextcloudChange.tla",
       "config": "sharing/NextcloudChangeBrokenPathOnly.cfg",
       "expect": {
         "status": "invariant",

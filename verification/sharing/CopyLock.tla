@@ -13,10 +13,13 @@
 \*               (budget spent: CopyUnavailableError; unreadable file: None).
 \*   Release(w): Mode = "file": remove the lock file, by path again.
 \*   Kill(w)   : a worker is hard-killed while it holds the lock.
-\* Mode = "kernel" is the code: _copy_lock opens the lock file and takes an
-\* OS lock on it (librephotos.instance_lock.try_lock: flock, or
-\* msvcrt.locking on Windows), which the OS drops with its holder, so nobody
-\* takes over or removes a lock file. Mode = "file" is the code before this
+\* Mode = "kernel" is the code: _copy_lock opens one of 1024 stripe files
+\* (copy_lock_path: crc32 of "<owner>/<copy name>") and takes an OS lock on it
+\* (librephotos.instance_lock.try_lock: flock, or msvcrt.locking on Windows),
+\* which the OS drops with its holder, so nobody takes over or removes a lock
+\* file. Requests for one copy always share a stripe, so the model's one lock
+\* stands for it; a request for another copy on the same stripe is told to
+\* come back too (a false 503), which only makes fewer makers and is left out. Mode = "file" is the code before this
 \* fix (an O_EXCL file, taken over when old). Mode = "kernelRacy" is the
 \* mutation: that lock taken as "is it free?" then "take it", two steps.
 EXTENDS Naturals, FiniteSets

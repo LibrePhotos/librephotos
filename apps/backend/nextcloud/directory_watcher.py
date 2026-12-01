@@ -170,6 +170,9 @@ def remote_size(file_obj: _RemoteFile) -> int | None:
         return None
 
 
+UNREAD_DOWNLOAD = 0
+
+
 class LocalCopy(enum.Enum):
     """How a local copy compares with its remote file."""
 
@@ -265,6 +268,9 @@ def download(
                 return False
             if mtime is not None:
                 os.utime(temp_path, (mtime, mtime))
+            File.objects.filter(path=local_path).update(
+                indexed_mtime_ns=UNREAD_DOWNLOAD
+            )
             os.replace(temp_path, local_path)
             return True
         except requests_errors.SSLError:

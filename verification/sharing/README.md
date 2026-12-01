@@ -48,21 +48,23 @@ also after a scan that downloaded it stopped before processing it; a partly down
 
 | Action | Backend (`apps/backend/nextcloud/directory_watcher.py`) |
 |---|---|
-| `Snap` | `scan_photos` -> `indexed_paths` and `recorded_reads`, before any download |
+| `Snap` | `scan_photos` -> `indexed_paths` and `recorded_reads`, before any download; `rec` is the File row's recorded read (`Null`: none, a row indexed before #2296) |
 | `Compare` | `_sync_local_copies` -> `compare_local_copy`; a `CURRENT` copy is skipped only when it is indexed and `_read_as_it_is`: the File row's recorded `indexed_mtime_ns` is the copy's `st_mtime_ns` now |
-| `DownloadWrite`, `DownloadMove` | `download`: a `.part` file, then `os.replace` |
+| `DownloadWrite`, `DownloadMove` | `download`: a `.part` file; with `Reset` the File row's record becomes `UNREAD_DOWNLOAD` (0), then `os.replace` |
 | `Process` | `handle_new_image`, which records the mtime it read (`indexed_mtimes.record`) |
 | `Stop` | a cancel (`stop_if_cancelled`), a kill or a lost lease after the downloads |
 | `Change`, `StartScan`, `Finish`, `Other` | the server's change, a scan's start and end, and another scan reading the file |
 
-| Config | Skip | Download | Kind | Expected |
-|---|---|---|---|---|
-| NextcloudChange | content | atomic | current code | ok |
-| NextcloudChangeBrokenPathOnly | path | atomic | mutation (the code before this fix) | CompleteScanImportsTheChange |
-| NextcloudChangeBrokenDirect | content | direct | mutation | NeverIndexesAPartialFile |
+| Config | Skip | Download | Reset | Legacy | Kind | Expected |
+|---|---|---|---|---|---|---|
+| NextcloudChange | record | atomic | TRUE | FALSE | current code | ok |
+| NextcloudChangeLegacy | record | atomic | TRUE | TRUE | current code, a photo imported before reads were recorded | ok |
+| NextcloudChangeBrokenNoReset | record | atomic | FALSE | TRUE | mutation (the first version of this fix) | CompleteScanImportsTheChange |
+| NextcloudChangeBrokenPathOnly | path | atomic | FALSE | FALSE | mutation (the code before this fix) | CompleteScanImportsTheChange |
+| NextcloudChangeBrokenDirect | record | direct | TRUE | FALSE | mutation | NeverIndexesAPartialFile |
 
-A File row without a record (indexed before #2296), a sidecar (no record is kept for one) and an exact copy (it
-shares the row of the file it copies) keep the path rule; the model leaves them out.
+A sidecar (no record is kept for one) and an exact copy (it shares the row of the file it copies) keep the path
+rule; the model leaves them out.
 
 ## CopiesForget
 
@@ -96,7 +98,7 @@ Promise: at most one live request makes a given copy at a time.
 
 | Action | Backend (`apps/backend/api/sharing/copies.py`) |
 |---|---|
-| `Create(w)` | `_copy_lock`: open the copy's lock file (`copy_lock_path`, under `MEDIA_ROOT/library_copy_locks/`) and take an OS lock on it (`try_lock` from `librephotos/instance_lock.py`: `flock`, or `msvcrt.locking` on Windows); 503 at once when it is held |
+| `Create(w)` | `_copy_lock`: open the copy's stripe, one of 1024 lock files under `MEDIA_ROOT/library_copy_locks/` (`copy_lock_path`: crc32 of `<owner>/<copy name>`), and take an OS lock on it (`try_lock` from `librephotos/instance_lock.py`: `flock`, or `msvcrt.locking` on Windows); 503 at once when it is held |
 | `Make(w)`, `Release(w)` | `os.path.exists(final)` again, `_allow_new_copy`, `_make`; closing the file drops the lock. The lock file stays |
 | `Kill(w)` | the holder dies; the OS drops its lock |
 | `Stale(w)`, `Remove(w)`, `Retake(w)` | `Mode = "file"` only: the code before, which took over a lock file older than `STALE_LOCK_SECONDS` or missing, and removed it by path |
@@ -107,4 +109,6 @@ Promise: at most one live request makes a given copy at a time.
 | CopyLockBrokenFile | file | mutation (the code before this fix) | OneMaker |
 | CopyLockBrokenRacy | kernelRacy | mutation | OneMaker |
 
-Lock files live outside the copy folders and are never removed, so a holder's file is never unlinked under it.
+Lock files live outside the copy folders and are never removed, so a holder's file is never unlinked under it. Two
+different copies on one stripe exclude each other too (a 503 for the second), which the model leaves out: it only
+makes fewer makers.

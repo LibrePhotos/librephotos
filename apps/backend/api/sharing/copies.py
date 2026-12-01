@@ -30,6 +30,7 @@ import logging
 import os
 import shutil
 import uuid
+import zlib
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
@@ -60,6 +61,7 @@ VIDEO_NO_METADATA = (*NO_METADATA, "-map_metadata:s:v", "-1", "-map_metadata:s:a
 # served without counting.
 COPIES_PER_HOUR = 300
 LOCK_SUFFIX = ".lock"
+COPY_LOCK_STRIPES = 1024
 
 
 class CopyUnavailableError(Exception):
@@ -75,9 +77,8 @@ def owner_copies_dir(owner_id: int | None) -> str:
 
 
 def copy_lock_path(owner_id: int | None, name: str) -> str:
-    return os.path.join(
-        settings.MEDIA_ROOT, COPY_LOCKS_DIR, str(owner_id), name + LOCK_SUFFIX
-    )
+    stripe = zlib.crc32(f"{owner_id}/{name}".encode()) % COPY_LOCK_STRIPES
+    return os.path.join(settings.MEDIA_ROOT, COPY_LOCKS_DIR, f"{stripe}{LOCK_SUFFIX}")
 
 
 def copy_name(photo: Photo, original: str, tag: str = "") -> str:
