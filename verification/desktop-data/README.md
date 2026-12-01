@@ -88,20 +88,23 @@ Promise: once quiet, a live query shows the last commit (`SeesLastCommit`).
 
 ## WriteBack
 
-Promise: the photo is always a whole JPEG (`Intact`), and no write of the app drops another write it never read (`NoAppClobber`).
+Promises: the photo is always a whole file (`Intact`); no write of the app drops an edit another write of the app made after it read the file (`AppEditsKept`); and none drops an edit another app made after the read (`ExternalEditsKept`).
 
 | Action | Code |
 |---|---|
-| `Read` | `xmp/files.rs` `write_jpeg` / `write_sidecar`, `jpegmeta.rs` `set_file_orientation`, `ops.rs` `rotate_reencode`: the `filelock::stamp` (size, mtime) and the bytes of the file; with `Lock` under `filelock::lock` of the path, which `xmp::files::write` and `ops::rotate_file` hold for the whole save or rotation |
+| `Read` | `filelock::stamp` (size, mtime), then the bytes: `xmp/files.rs` `write_jpeg` / `write_sidecar`, `jpegmeta.rs` `set_file_orientation`, `ops.rs` `rotate_reencode`; with `Lock` under `filelock::lock_all` of every file the call writes, which `xmp::files::write` and `ops::rotate_file` hold until the rename |
 | `Open`, `Write1`, `Write2` | `filelock::replace_file` creates the temp file (with `Unique` one name per write: `<file>.<pid>-<n>.lpview-tmp`), writes it in two parts and syncs it |
-| `Rename` | renames the temp file over the photo; with `Check` only if the photo still has the stamp that was read, else the save fails and the temp file is removed |
+| `Verify` | with `Check`, the file still has the stamp that was read; otherwise the write gives up and removes its temp file |
+| `Rename` | renames the temp file over the file. With `Split` the app's `Verify` and `Rename` are two steps, as the code's two system calls are; without it they are one (an idealisation). The external editor renames without any check |
 
-The check and the rename are one step in the model. In the code they are two system calls, so an external app that saves within that gap still loses its save; the window is a stat and a rename long instead of the whole read, edit and write.
+| Config | Unique | Lock | Check | Split | Invariants | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| WriteBackCode | TRUE | TRUE | TRUE | TRUE | Intact, AppEditsKept | current code | ok |
+| WriteBackAtomic | TRUE | TRUE | TRUE | FALSE | all | current code with check and rename as one step | ok |
+| WriteBackExternal | TRUE | TRUE | TRUE | TRUE | Intact, ExternalEditsKept | known residual | ExternalEditsKept |
+| WriteBackNoLock | TRUE | FALSE | TRUE | TRUE | Intact, AppEditsKept | mutation | AppEditsKept |
+| WriteBackBefore | FALSE | FALSE | FALSE | FALSE | all | the code before 1.8.0 | Intact |
+| WriteBackUniqueOnly | TRUE | FALSE | FALSE | FALSE | Intact, AppEditsKept | mutation | AppEditsKept |
+| WriteBackFixedNoCheck | TRUE | TRUE | FALSE | FALSE | all | mutation | NoAppClobber |
 
-| Config | Unique | Lock | Check | Kind | Expected |
-|---|---|---|---|---|---|
-| WriteBackCode | TRUE | TRUE | TRUE | current code | ok |
-| WriteBackFixed | TRUE | TRUE | TRUE | fixed model | ok |
-| WriteBackBefore | FALSE | FALSE | FALSE | the code before 1.8.0 | Intact |
-| WriteBackUniqueOnly | TRUE | FALSE | FALSE | mutation | NoAppClobber |
-| WriteBackFixedNoCheck | TRUE | TRUE | FALSE | mutation | NoAppClobber |
+`WriteBackExternal` is the residual: another app that saves between the check and the rename loses its save, a window of two system calls instead of the whole read, edit and write. `WriteBackNoLock` shows the lock is needed once the check and the rename are separate steps.

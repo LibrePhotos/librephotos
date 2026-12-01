@@ -368,6 +368,7 @@ pub fn set_file_orientation(path: &Path, o: u16) -> Result<(), String> {
             f.seek(SeekFrom::Start((base + at) as u64))
                 .map_err(|e| e.to_string())?;
             f.write_all(&bytes).map_err(|e| e.to_string())?;
+            f.sync_all().map_err(|e| e.to_string())?;
             patch_xmp_orientation(path, &head, &segs, o)?;
             return Ok(());
         }
@@ -424,6 +425,7 @@ fn patch_xmp_orientation(path: &Path, head: &[u8], segs: &[Segment], o: u16) -> 
                 f.seek(SeekFrom::Start((s.payload.start + at) as u64))
                     .map_err(|e| e.to_string())?;
                 f.write_all(&[b'0' + o as u8]).map_err(|e| e.to_string())?;
+                f.sync_all().map_err(|e| e.to_string())?;
             }
         }
     }
@@ -451,7 +453,8 @@ pub fn set_tiff_file_orientation(path: &Path, o: u16) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     f.seek(SeekFrom::Start(at as u64))
         .map_err(|e| e.to_string())?;
-    f.write_all(&bytes).map_err(|e| e.to_string())
+    f.write_all(&bytes).map_err(|e| e.to_string())?;
+    f.sync_all().map_err(|e| e.to_string())
 }
 
 pub fn tiff_orientation(head: &[u8]) -> u16 {

@@ -215,7 +215,14 @@ pub fn write(path: &str, edits: &Edits, target: Target) -> Result<WriteOutcome, 
     if edits.is_empty() {
         return Err("nothing to save".into());
     }
-    let _writing = crate::filelock::lock(p);
+    let written: Vec<PathBuf> = match target {
+        Target::Sidecar => vec![sidecar_for_write(p)],
+        Target::File => std::iter::once(p.to_path_buf())
+            .chain(existing_sidecar(p))
+            .collect(),
+    };
+    let _writing =
+        crate::filelock::lock_all(&written.iter().map(PathBuf::as_path).collect::<Vec<_>>());
     let mut sidecar = None;
     let mut wrote_file = false;
     match target {
@@ -305,6 +312,46 @@ mod tests {
             .map(|e| e.file_name())
             .collect();
         assert_eq!(names, ["a.jpg"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn two_pictures_sharing_one_sidecar_never_save_over_each_other() {
+        let dir = temp_dir("shared-sidecar");
+        let (raw, jpg) = (dir.join("IMG.CR2"), dir.join("IMG.JPG"));
+        std::fs::write(&raw, b"raw").unwrap();
+        std::fs::write(&jpg, tiny_jpeg()).unwrap();
+        let shared = dir.join("IMG.xmp");
+        std::fs::write(&shared, new_packet(&rating(1)).unwrap()).unwrap();
+        let start = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let workers: Vec<_> = [raw.clone(), jpg.clone()]
+            .into_iter()
+            .enumerate()
+            .map(|(i, picture)| {
+                let start = start.clone();
+                std::thread::spawn(move || {
+                    let path = picture.to_string_lossy().into_owned();
+                    start.wait();
+                    for round in 0..20u8 {
+                        let edits = if i == 0 {
+                            rating(round % 5 + 1)
+                        } else {
+                            Edits {
+                                caption: Some(format!("caption {round}")),
+                                ..Default::default()
+                            }
+                        };
+                        write(&path, &edits, Target::Sidecar).unwrap();
+                    }
+                })
+            })
+            .collect();
+        for w in workers {
+            w.join().unwrap();
+        }
+        let (_, fields) = read_sidecar(&jpg).unwrap();
+        assert_eq!(fields.rating, Some(5));
+        assert_eq!(fields.caption.as_deref(), Some("caption 19"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

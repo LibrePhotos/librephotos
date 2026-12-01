@@ -13,7 +13,7 @@ pub const CHANGED_MEANWHILE: &str =
 
 #[derive(Debug)]
 pub struct PathLock {
-    key: PathBuf,
+    keys: Vec<PathBuf>,
 }
 
 fn key_of(path: &Path) -> PathBuf {
@@ -21,26 +21,25 @@ fn key_of(path: &Path) -> PathBuf {
 }
 
 pub fn lock(path: &Path) -> PathLock {
-    let key = key_of(path);
-    let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
-    while held.contains(&key) {
-        held = FREED.wait(held).unwrap_or_else(|e| e.into_inner());
-    }
-    held.push(key.clone());
-    PathLock { key }
+    lock_all(&[path])
 }
 
-pub fn is_locked(path: &Path) -> bool {
-    let key = key_of(path);
-    HELD.lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .contains(&key)
+pub fn lock_all(paths: &[&Path]) -> PathLock {
+    let mut keys: Vec<PathBuf> = paths.iter().map(|p| key_of(p)).collect();
+    keys.sort();
+    keys.dedup();
+    let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
+    while keys.iter().any(|k| held.contains(k)) {
+        held = FREED.wait(held).unwrap_or_else(|e| e.into_inner());
+    }
+    held.extend(keys.iter().cloned());
+    PathLock { keys }
 }
 
 impl Drop for PathLock {
     fn drop(&mut self) {
         let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
-        held.retain(|k| k != &self.key);
+        held.retain(|k| !self.keys.contains(k));
         FREED.notify_all();
     }
 }
@@ -87,7 +86,51 @@ fn sync_dir(path: &Path) {
 #[cfg(not(unix))]
 fn sync_dir(_path: &Path) {}
 
+fn is_stale_temp(file_name: &str, of: &str) -> bool {
+    let Some(rest) = file_name
+        .strip_prefix(of)
+        .and_then(|r| r.strip_suffix(".lpview-tmp"))
+    else {
+        return false;
+    };
+    if rest.is_empty() {
+        return true;
+    }
+    let Some((pid, seq)) = rest.strip_prefix('.').and_then(|r| r.split_once('-')) else {
+        return false;
+    };
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    digits(pid) && digits(seq) && pid != std::process::id().to_string()
+}
+
+const STALE_TEMP_AGE: std::time::Duration = std::time::Duration::from_secs(600);
+
+fn old_enough(entry: &std::fs::DirEntry) -> bool {
+    entry
+        .metadata()
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age >= STALE_TEMP_AGE)
+}
+
+fn sweep_stale_temps(path: &Path) {
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+        return;
+    };
+    let name = name.to_string_lossy();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if is_stale_temp(&entry.file_name().to_string_lossy(), &name) && old_enough(&entry) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 pub fn replace_file(path: &Path, data: &[u8], read: Option<Stamp>) -> Result<(), String> {
+    sweep_stale_temps(path);
     let tmp = temp_name(path);
     if let Err(e) = write_synced(&tmp, data) {
         let _ = std::fs::remove_file(&tmp);
@@ -117,6 +160,53 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    fn is_locked(path: &Path) -> bool {
+        let key = key_of(path);
+        HELD.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(&key)
+    }
+
+    #[test]
+    fn temp_files_another_run_left_behind_are_swept_by_the_next_write() {
+        let dir = temp_dir("sweep");
+        let photo = dir.join("a.jpg");
+        std::fs::write(&photo, b"old").unwrap();
+        let hour_ago = SystemTime::now() - std::time::Duration::from_secs(3600);
+        let old = |name: &str| {
+            let f = std::fs::File::create(dir.join(name)).unwrap();
+            f.set_modified(hour_ago).unwrap();
+        };
+        let mine = format!("a.jpg.{}-99.lpview-tmp", std::process::id());
+        for name in [
+            "a.jpg.lpview-tmp",
+            "a.jpg.1-0.lpview-tmp",
+            mine.as_str(),
+            "b.jpg.1-0.lpview-tmp",
+            "a.jpg.x.jpg.1-0.lpview-tmp",
+        ] {
+            old(name);
+        }
+        std::fs::write(dir.join("a.jpg.2-0.lpview-tmp"), b"fresh").unwrap();
+        replace_file(&photo, b"new", None).unwrap();
+        let mut left: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        let mut want = vec![
+            "a.jpg".to_string(),
+            "a.jpg.2-0.lpview-tmp".to_string(),
+            mine,
+            "a.jpg.x.jpg.1-0.lpview-tmp".to_string(),
+            "b.jpg.1-0.lpview-tmp".to_string(),
+        ];
+        want.sort();
+        assert_eq!(left, want);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -2228,13 +2228,34 @@
     },
     {
       "spec": "desktop-data/WriteBack.tla",
-      "config": "desktop-data/WriteBackFixed.cfg",
+      "config": "desktop-data/WriteBackCode.cfg",
       "expect": "ok"
     },
     {
       "spec": "desktop-data/WriteBack.tla",
-      "config": "desktop-data/WriteBackCode.cfg",
+      "config": "desktop-data/WriteBackAtomic.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/WriteBack.tla",
+      "config": "desktop-data/WriteBackExternal.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ExternalEditsKept"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Known residual: the check that the file is still the one read and the rename are two system calls, so another app that saves between them loses its save"
+      }
+    },
+    {
+      "spec": "desktop-data/WriteBack.tla",
+      "config": "desktop-data/WriteBackNoLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AppEditsKept"
+      },
+      "mutation": "no per-path lock: with the check and the rename as two steps, two writes of the app both pass the check and the later rename drops the other one's edit"
     },
     {
       "spec": "desktop-data/WriteBack.tla",
@@ -2250,7 +2271,7 @@
       "config": "desktop-data/WriteBackUniqueOnly.cfg",
       "expect": {
         "status": "invariant",
-        "name": "NoAppClobber"
+        "name": "AppEditsKept"
       },
       "mutation": "a temp file per writer but no lock and no check: a save renames over a rotate made after it read the photo, or the other way round"
     },
