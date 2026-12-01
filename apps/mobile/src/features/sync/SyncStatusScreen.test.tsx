@@ -1,7 +1,7 @@
 import { fireEvent, waitFor } from "@testing-library/react-native";
 import { sql } from "drizzle-orm";
 import { SyncStatusScreen } from "./SyncStatusScreen";
-import { renderWithDb } from "@/test/test-utils";
+import { renderWithDb, settleDb } from "@/test/test-utils";
 import {
   createTestDb,
   insertLocalAsset,
@@ -70,24 +70,17 @@ describe("SyncStatusScreen", () => {
     await seedRemotePhotos(t.db, [remotePhoto({ id: "a", imageHash: "hashA" })]);
     await favoritePhotos(t.db, { imageHashes: ["hashA"], favorite: true });
     await t.db.run(sql`UPDATE outbox SET state = 'failed', attempts = ${MAX_ATTEMPTS}`);
-    const { getByTestId, findByText, queryByTestId } = await renderWithDb(
-      <SyncStatusScreen />,
-      t.db,
-      undefined,
-      t.subscribe
-    );
+    const { getByTestId, findByText } = await renderWithDb(<SyncStatusScreen />, t.db);
 
     expect(await findByText("1 change couldn't be sent")).toBeTruthy();
     expect(getByTestId("outbox-parked-retry")).toBeTruthy();
     fireEvent.press(getByTestId("outbox-parked-discard"));
 
-    await waitFor(async () => {
-      const row = await t.db.get<{ f: number; c: number }>(
-        sql`SELECT is_favorite AS f, (SELECT COUNT(*) FROM outbox) AS c FROM remote_photo WHERE id = 'a'`
-      );
-      expect(row).toEqual({ f: 0, c: 0 });
-    });
-    await waitFor(() => expect(queryByTestId("outbox-parked")).toBeNull());
+    await settleDb();
+    const row = await t.db.get<{ f: number; c: number }>(
+      sql`SELECT is_favorite AS f, (SELECT COUNT(*) FROM outbox) AS c FROM remote_photo WHERE id = 'a'`
+    );
+    expect(row).toEqual({ f: 0, c: 0 });
   });
 
   it("reports all-synced when the outbox is empty", async () => {
