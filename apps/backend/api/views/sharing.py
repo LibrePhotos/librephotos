@@ -52,6 +52,7 @@ from api.serializers.shared_with_me import (
     SharedPersonPhotosQuery,
     SharedPersonSerializer,
 )
+from api.sharing.grants import LIBRARY_GRANTS, GrantLookup
 from api.sharing.indirect import redact_indirect_rows
 from api.views.custom_api_view import ListViewSet
 
@@ -121,8 +122,22 @@ class SharedToMeThingListViewSet(_SharedGroupListViewSet):
         return thing_links(user, [TAG_THING_TYPE])
 
 
+class _IndirectPhotoListViewSet(ListViewSet):
+    library_grants: GrantLookup | None = None
+
+    def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        viewer = request_user(request)
+        self.library_grants = GrantLookup.read_now(viewer)
+        response = super().list(request, *args, **kwargs)
+        redact_indirect_rows(response.data["results"], viewer, self.library_grants)
+        return response
+
+    def get_serializer_context(self) -> dict[str, Any]:
+        return {**super().get_serializer_context(), LIBRARY_GRANTS: self.library_grants}
+
+
 @extend_schema_view(list=extend_schema(parameters=[SharedGroupPhotosQuery]))
-class _SharedGroupPhotoListViewSet(ListViewSet):
+class _SharedGroupPhotoListViewSet(_IndirectPhotoListViewSet):
     """The photos shared with you under one place or thing title.
 
     A title none of them has is a 404, as after the last one was unshared.
@@ -144,13 +159,6 @@ class _SharedGroupPhotoListViewSet(ListViewSet):
         if not photos.exists():
             raise NotFound("Nothing shared with you has this title")
         return with_photo_summary_relations(photos)
-
-    def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        response = super().list(request, *args, **kwargs)
-        # Photos the requester reads through an album (#464) show only what
-        # its "What members see" allows.
-        redact_indirect_rows(response.data["results"], request_user(request))
-        return response
 
 
 class SharedToMePlacePhotoListViewSet(_SharedGroupPhotoListViewSet):
@@ -187,7 +195,7 @@ class SharedToMePersonListViewSet(ListViewSet):
 
 
 @extend_schema_view(list=extend_schema(parameters=[SharedPersonPhotosQuery]))
-class SharedToMePersonPhotoListViewSet(ListViewSet):
+class SharedToMePersonPhotoListViewSet(_IndirectPhotoListViewSet):
     """The photos shared with you that show one of the shared people.
 
     A person on none of them (or not shared, or not named) is a 404.
@@ -205,13 +213,6 @@ class SharedToMePersonPhotoListViewSet(ListViewSet):
         if not photos.exists():
             raise NotFound("No such person on the photos shared with you")
         return with_photo_summary_relations(photos)
-
-    def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        response = super().list(request, *args, **kwargs)
-        # Photos the requester reads through an album (#464) or a shared
-        # person (#668) show only what those allow.
-        redact_indirect_rows(response.data["results"], request_user(request))
-        return response
 
 
 class SharedFromMePhotoSuperSimpleListViewSet(ListViewSet):

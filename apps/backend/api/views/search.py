@@ -30,6 +30,7 @@ from api.serializers.search import (
     SearchListQuery,
     SearchTermExamplesSerializer,
 )
+from api.sharing.grants import LIBRARY_GRANTS
 from api.sharing.library_search import LibrarySearch
 from api.views.custom_api_view import ListViewSet
 
@@ -86,7 +87,7 @@ def _taken(photo: Photo) -> float:
 
 
 def _size_answer(
-    matches: QuerySet[Photo], sort: str, context: dict[str, Request]
+    matches: QuerySet[Photo], sort: str, context: dict[str, object]
 ) -> Response:
     queryset = _size_sorted(matches, sort)
     serializer = PhotoSummarySerializer(
@@ -153,16 +154,20 @@ class SearchListViewSet(ListViewSet):
         query = parse_query(request, SearchListQuery)
         sort = query["sort"]
         photos = with_photo_summary_relations(Photo.visible.owned_by(user))
-        context = {"request": request}
+        search_filter = SemanticSearchFilter()
+        libraries = search_filter.library_search(request)
+        context: dict[str, object] = {
+            "request": request,
+            LIBRARY_GRANTS: libraries.lookup(user),
+        }
         similar: Photo | None = query["similar_to"]
         if user.semantic_search_topk == 0 and similar is None:
-            return self._grouped(request, photos, sort, context)
-        search_filter = SemanticSearchFilter()
+            return self._grouped(photos, sort, context, libraries)
         own = search_filter.structured_queryset(request, photos)
         text = query["search"].strip()
         search = RankedSearch(
             user,
-            search_filter.library_search(request),
+            libraries,
             photo_embedding(similar) if similar is not None else None,
         )
         ranked, matches = _ranked_search(search, own, text, query["language"], similar)
@@ -183,17 +188,17 @@ class SearchListViewSet(ListViewSet):
 
     def _grouped(
         self,
-        request: Request,
         photos: QuerySet[Photo],
         sort: str,
-        context: dict[str, Request],
+        context: dict[str, object],
+        libraries: LibrarySearch,
     ) -> Response:
         if sort in SIZE_SORT_ORDERINGS:
-            matches = self._with_libraries(request, self.filter_queryset(photos))
+            matches = self._with_libraries(libraries, self.filter_queryset(photos))
             return _size_answer(matches, sort, context)
         ordering = "exif_timestamp" if sort == "oldest" else "-exif_timestamp"
         queryset = self._with_libraries(
-            request, self.filter_queryset(photos.order_by(ordering))
+            libraries, self.filter_queryset(photos.order_by(ordering))
         ).order_by(ordering)
         grouped_photos = get_photos_ordered_by_date(
             queryset, undated_date=LEGACY_UNDATED_DATE
@@ -202,11 +207,11 @@ class SearchListViewSet(ListViewSet):
         return Response({"results": serializer.data})
 
     def _with_libraries(
-        self, request: Request, own: QuerySet[Photo]
+        self, libraries: LibrarySearch, own: QuerySet[Photo]
     ) -> QuerySet[Photo]:
         """``own`` matches plus the matches in the libraries the requester
         shows in their timeline, under each owner's rules (#2731)."""
-        shared = SemanticSearchFilter().library_search(request).word_matches()
+        shared = libraries.word_matches()
         if shared is None:
             return own
         return with_photo_summary_relations(

@@ -15,7 +15,7 @@ from django.utils.dateparse import parse_datetime
 
 from api.models.duplicate import Duplicate
 from api.models.file import File
-from api.models.library_share import LibraryShare
+from api.models.library_share import LibraryShare, received_library_shares
 from api.models.photo_stack import PhotoStack
 from api.models.place_names import town_name
 from api.models.scopes import SharedOwnedQuerySet
@@ -132,7 +132,9 @@ class PhotoQuerySet(SharedOwnedQuerySet["Photo"]):
 
 
 def shared_library_q(
-    user: User, shares: QuerySet[LibraryShare] | None = None, prefix: str = ""
+    user: User,
+    shares: QuerySet[LibraryShare] | list[int] | None = None,
+    prefix: str = "",
 ) -> Q:
     """The photos of the libraries shared with ``user``, as a ``Q``.
 
@@ -142,8 +144,8 @@ def shared_library_q(
     adds no join of its own.
     """
     if shares is None:
-        shares = LibraryShare.objects.received_by(user)
-    owners = shares.values("owner_id")
+        shares = [share.owner_id for share in received_library_shares(user)]
+    owners = shares if isinstance(shares, list) else shares.values("owner_id")
     # owner-scope: library sharers
     return Q(**{f"{prefix}owner__in": owners}) & shown_photo_q(prefix)
 

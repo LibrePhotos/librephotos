@@ -43,6 +43,7 @@ from api.serializers.photos import (
     with_person_video_time,
     with_photo_summary_relations,
 )
+from api.sharing.grants import LIBRARY_GRANTS
 from api.timeline.days import (
     StaleCursorError,
     Walk,
@@ -172,7 +173,11 @@ class DayViewSet(DayViewMixin):
         items = PhotoSummarySerializer(
             rows[:limit],
             many=True,
-            context={"request": request, "public": params["public"]},
+            context={
+                "request": request,
+                "public": params["public"],
+                LIBRARY_GRANTS: view.grants,
+            },
         ).data
         more = len(rows) > limit
         return Response({"items": items, "next": rows[limit - 1].pk if more else None})

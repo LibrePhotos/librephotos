@@ -1221,15 +1221,14 @@ class MediaServingView(APIView):
         photo = self._lookup_photo(fname, user, allow_uuid=True)
         if photo is None:
             return self._refuse(user)
+        grant = self._library_grant(photo, user)
+        if grant is not None and not grant.originals:
+            return self._refuse(user)
         if not self._may_access(photo, user, original=True):
             # A public page's visitor: only with every switch on.
             public = self._public_grant(photo)
             if public is None or not public.originals:
                 return self._refuse(user)
-        # A motion photo's video comes out of the original file (#2731).
-        grant = self._library_grant(photo, user)
-        if grant is not None and not grant.originals:
-            return self._refuse(user)
         main_file = photo.main_file
         embedded_media_file = (
             main_file.embedded_media.first() if main_file is not None else None

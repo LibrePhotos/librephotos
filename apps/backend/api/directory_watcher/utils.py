@@ -129,7 +129,9 @@ def walk_directory(
         The subdirectories that were skipped because they could not be listed.
     """
     walk = _DirectoryWalk(callback, skip_patterns(), excluded)
-    walk.walk_entries(directory, _list_directory(directory))
+    walk.walk_entries(
+        directory, _list_directory(directory), os.path.realpath(directory)
+    )
     return walk.skipped
 
 
@@ -145,7 +147,10 @@ def _directory_identity(path: str) -> _DirectoryIdentity:
     return os.path.normcase(os.path.realpath(path))
 
 
-def _list_directory(directory: str) -> tuple[_DirectoryIdentity, list[str]]:
+_Listing = tuple[_DirectoryIdentity, list[str], frozenset[str]]
+
+
+def _list_directory(directory: str) -> _Listing:
     """The directory's identity and the paths of its entries.
 
     Raises ``OSError`` when it cannot be read; listing it whole up front means
@@ -154,7 +159,14 @@ def _list_directory(directory: str) -> tuple[_DirectoryIdentity, list[str]]:
     """
     identity = _directory_identity(directory)
     with os.scandir(directory) as entries:
-        return identity, [entry.path for entry in entries]
+        listed = [
+            (entry.path, entry.is_symlink() or entry.is_junction()) for entry in entries
+        ]
+    return (
+        identity,
+        [path for path, _ in listed],
+        frozenset(path for path, link in listed if link),
+    )
 
 
 class _DirectoryWalk:
@@ -166,11 +178,12 @@ class _DirectoryWalk:
         self.callback = callback
         self.skip_list = skip_list
         self.excluded = excluded
+        self.real_excluded = tuple(os.path.realpath(folder) for folder in excluded)
         # The directories on the current path, to cut symlink loops.
         self.ancestors: set[_DirectoryIdentity] = set()
         self.skipped: list[SkippedDirectory] = []
 
-    def walk_subdirectory(self, directory: str) -> None:
+    def walk_subdirectory(self, directory: str, real_directory: str) -> None:
         try:
             listing = _list_directory(directory)
         except OSError as error:
@@ -179,7 +192,7 @@ class _DirectoryWalk:
             logger.warning("skipping a directory the scan cannot list: %s", reason)
             self.skipped.append(SkippedDirectory(directory, reason))
             return
-        self.walk_entries(directory, listing)
+        self.walk_entries(directory, listing, real_directory)
 
     def left_out(self, path: str) -> bool:
         """Whether the walk passes ``path`` by: hidden, a skip pattern, left out."""
@@ -194,12 +207,18 @@ class _DirectoryWalk:
         if self.left_out(directory):
             logger.info("not walking a hidden or skipped folder a scan names")
             return
-        self.walk_subdirectory(directory)
+        real_directory = os.path.realpath(directory)
+        if self.left_out_by_target(real_directory):
+            return
+        self.walk_subdirectory(directory, real_directory)
+
+    def left_out_by_target(self, real_path: str) -> bool:
+        return any(is_valid_path(real_path, folder) for folder in self.real_excluded)
 
     def walk_entries(
-        self, directory: str, listing: tuple[_DirectoryIdentity, list[str]]
+        self, directory: str, listing: _Listing, real_directory: str
     ) -> None:
-        identity, paths = listing
+        identity, paths, links = listing
         if identity in self.ancestors:
             logger.warning(
                 "skipping %s: symlink loop back to a directory already being scanned",
@@ -211,8 +230,15 @@ class _DirectoryWalk:
             for fpath in paths:
                 if self.left_out(fpath):
                     continue
+                real_path = (
+                    os.path.realpath(fpath)
+                    if fpath in links
+                    else os.path.join(real_directory, os.path.basename(fpath))
+                )
+                if self.left_out_by_target(real_path):
+                    continue
                 if os.path.isdir(fpath):
-                    self.walk_subdirectory(fpath)
+                    self.walk_subdirectory(fpath, real_path)
                 elif os.path.isfile(fpath):
                     self.callback.append(fpath)
                 else:
@@ -250,7 +276,11 @@ def walk_files(
     for fpath in scan_files:
         if os.path.isdir(fpath):
             walk.walk_named_directory(fpath)
-        elif os.path.isfile(fpath) and not walk.left_out(fpath):
+        elif (
+            os.path.isfile(fpath)
+            and not walk.left_out(fpath)
+            and not walk.left_out_by_target(os.path.realpath(fpath))
+        ):
             walk.callback.append(fpath)
     # A file named on its own and inside a named folder is read once.
     callback.extend(dict.fromkeys(walk.callback))

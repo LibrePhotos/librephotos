@@ -18,11 +18,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from django.db.models import Exists, OuterRef, Q, QuerySet
+from django.db.models import Exists, OuterRef, Q
 from rest_framework.exceptions import NotFound
 
 from api.albums.timeline_filter import resolve_timeline_filter
 from api.models import LibraryShare, Photo, PhotoStack, User
+from api.models.library_share import received_library_shares
 from api.models.photo import shared_library_q
 
 # Params that make a day-album read a view of the requester's own library.
@@ -43,18 +44,15 @@ def owner_only_view(params: Mapping[str, Any]) -> bool:
     return any(params.get(name) not in (None, "", False) for name in OWNER_ONLY_PARAMS)
 
 
-def timeline_shares(user: User) -> QuerySet[LibraryShare]:
+def timeline_shares(user: User) -> list[LibraryShare]:
     """The libraries ``user`` shows in their timeline."""
-    return LibraryShare.objects.received_by(user).filter(show_in_timeline=True)
+    return [share for share in received_library_shares(user) if share.show_in_timeline]
 
 
 def library_share(user: User, owner_id: int) -> LibraryShare:
     """The share of ``owner_id``'s library with ``user``; a 404 without one."""
-    share = (
-        LibraryShare.objects.received_by(user)
-        .filter(owner_id=owner_id)  # owner-scope: the library asked for
-        .select_related("owner")
-        .first()
+    share = next(
+        (s for s in received_library_shares(user) if s.owner_id == owner_id), None
     )
     if share is None:
         raise NotFound("No such library shared with you")
@@ -72,7 +70,7 @@ def _stack_q(prefix: str) -> Q:
 def library_photos_q(
     user: User,
     params: Mapping[str, Any],
-    shares: QuerySet[LibraryShare],
+    owner_ids: list[int],
     prefix: str = "",
 ) -> Q | None:
     """The photos of ``shares`` a day-album read with ``params`` shows.
@@ -87,7 +85,7 @@ def library_photos_q(
     timeline_filter = resolve_timeline_filter(user, params)
     if timeline_filter.favorites:
         return None
-    q = shared_library_q(user, shares, prefix) & Q(
+    q = shared_library_q(user, owner_ids, prefix) & Q(
         **{f"{prefix}thumbnail__aspect_ratio__isnull": False}
     )
     for condition in timeline_filter.q(user, prefix=prefix):
