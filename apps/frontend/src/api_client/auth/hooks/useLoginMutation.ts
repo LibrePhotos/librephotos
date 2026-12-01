@@ -9,8 +9,8 @@ import { beginSession } from "../../session";
 const login = async (credentials: LoginPost) => {
   const data = await endpoints.login(apiClient, credentials);
   beginSession();
-  setAuthCookie("access", data.access);
   setAuthCookie("refresh", data.refresh);
+  setAuthCookie("access", data.access);
   return data;
 };
 

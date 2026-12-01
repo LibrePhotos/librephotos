@@ -22,7 +22,12 @@ const stubs = vi.hoisted(() => ({
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => () => {} }));
 vi.mock("../../api_client/pageLoad", () => ({ loadPage: (url: string) => stubs.pageLoads.push(url) }));
 vi.mock("../../api_client/api", () => ({
-  apiClient: { get: stubs.exists, patch: vi.fn<() => Promise<unknown>>(), post: stubs.post },
+  apiClient: {
+    get: stubs.exists,
+    request: (url: string) => stubs.exists(url),
+    patch: vi.fn<() => Promise<unknown>>(),
+    post: stubs.post,
+  },
   queryClient: { invalidateQueries: () => {} },
 }));
 vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({

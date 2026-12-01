@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, createApiClient, runningJobId, serverFieldErrors } from "../transport";
+import { ApiError, createApiClient, forSession, runningJobId, serverFieldErrors } from "../transport";
 import type { TokenSupplier } from "../transport";
 import { defined } from "./defined";
 
@@ -895,5 +895,91 @@ describe("createApiClient bodies and response types", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("forSession", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("sends while the refresh token is still the session's", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ ok: true }));
+    const { tokens } = makeTokens();
+    const client = forSession(
+      createApiClient({
+        baseUrl: "https://demo.example.com",
+        tokens,
+        fetch: fetchMock,
+      }),
+      "refresh-1"
+    );
+
+    await client.post("/upload/complete/", { upload_id: "u1" });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = defined(fetchMock.mock.calls[0]);
+    expect(defined(init).method).toBe("POST");
+    expect(new Headers(defined(init).headers).get("Authorization")).toBe(`Bearer ${FUTURE_JWT}`);
+    expect(Object.keys(defined(init))).not.toContain("onlyForSession");
+  });
+
+  it("sends nothing once another session's tokens are stored", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ ok: true }));
+    const { tokens, store } = makeTokens();
+    store.refresh = "refresh-2";
+    const client = forSession(
+      createApiClient({
+        baseUrl: "https://demo.example.com",
+        tokens,
+        fetch: fetchMock,
+      }),
+      "refresh-1"
+    );
+
+    const error = await client.get("/exists/abc7").catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 401, sessionEnded: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when another session signs in while the access token is read", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ ok: true }));
+    const { tokens, store } = makeTokens();
+    tokens.getAccessToken = vi.fn(() => {
+      const read = store.access;
+      store.refresh = "refresh-2";
+      store.access = "access-2";
+      return read;
+    });
+    const client = forSession(
+      createApiClient({
+        baseUrl: "https://demo.example.com",
+        tokens,
+        fetch: fetchMock,
+      }),
+      "refresh-1"
+    );
+
+    await expect(client.request("/upload/", { method: "POST", body: "chunk" })).rejects.toMatchObject({
+      status: 401,
+      sessionEnded: true,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("leaves requests outside it unguarded", async () => {
+    const fetchMock = mockFetch(async () => jsonResponse({ ok: true }));
+    const { tokens, store } = makeTokens();
+    store.refresh = "refresh-2";
+    const client = createApiClient({
+      baseUrl: "https://demo.example.com",
+      tokens,
+      fetch: fetchMock,
+    });
+
+    await client.get("/user/1/");
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

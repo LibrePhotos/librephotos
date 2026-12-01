@@ -1,5 +1,5 @@
 import { clearAuthCookies, getAuthCookie } from "./authCookies";
-import { loadPage } from "./pageLoad";
+import { loadPage, reloadPage } from "./pageLoad";
 
 const PUBLIC_URL = import.meta.env.VITE_PUBLIC_URL || import.meta.env.PUBLIC_URL || "";
 
@@ -23,14 +23,46 @@ function crossSessionBoundary(): void {
   boundaryListeners.forEach(listener => listener());
 }
 
+const SESSION_CHANNEL = "librephotos-session";
+
+let channel: BroadcastChannel | null = null;
+
+function sessionChannel(): BroadcastChannel | null {
+  if (!channel && typeof BroadcastChannel !== "undefined") channel = new BroadcastChannel(SESSION_CHANNEL);
+  return channel;
+}
+
+function tellOtherTabs(): void {
+  sessionChannel()?.postMessage("boundary");
+}
+
+export function currentSession(): string | null {
+  return getAuthCookie("refresh") ?? null;
+}
+
+export function sessionChangedElsewhere(): void {
+  crossSessionBoundary();
+  reloadPage();
+}
+
+export function followOtherTabs(): () => void {
+  const listening = sessionChannel();
+  if (!listening) return () => {};
+  const onMessage = () => sessionChangedElsewhere();
+  listening.addEventListener("message", onMessage);
+  return () => listening.removeEventListener("message", onMessage);
+}
+
 function endSession(session: string | null | undefined): void {
   if (sessionEnding(session)) return;
   ended = { refresh: session ?? undefined };
   crossSessionBoundary();
+  tellOtherTabs();
 }
 
 export function beginSession(): void {
   crossSessionBoundary();
+  tellOtherTabs();
 }
 
 /**

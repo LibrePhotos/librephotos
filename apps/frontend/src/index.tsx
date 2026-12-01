@@ -8,6 +8,7 @@ import React from "react";
 // css
 import { createRoot } from "react-dom/client";
 import { apiClient, queryClient } from "./api_client/api";
+import { followOtherTabs } from "./api_client/session";
 import { App } from "./App";
 import { askBeforeLeavingWhileUploading, clearAtSessionBoundary } from "./components/upload/uploadQueueStore";
 import { i18nReady } from "./i18n";
@@ -23,6 +24,7 @@ installErrorReporting();
 installNewBuildReload();
 askBeforeLeavingWhileUploading();
 clearAtSessionBoundary();
+followOtherTabs();
 const root = createRoot(container);
 Promise.allSettled([wdyrReady, i18nReady]).then(() =>
   root.render(

@@ -122,7 +122,12 @@ export function useUploadQueue(store: QueueStore = uploadQueueStore): UploadQueu
       formData.append("md5", "");
       formData.append("offset", offset.toString());
       formData.append("user", user.id.toString());
-      const response = await uploadMutation.mutateAsync({ form_data: formData, offset, chunk_size: chunk.size });
+      const response = await uploadMutation.mutateAsync({
+        form_data: formData,
+        offset,
+        chunk_size: chunk.size,
+        session: fence.ownerSession(),
+      });
       offset = response.offset;
       uploadId = response.upload_id;
       sent += chunk.size;
@@ -133,11 +138,11 @@ export function useUploadQueue(store: QueueStore = uploadQueueStore): UploadQueu
     return completeUpload(item, { upload_id: uploadId, md5, user: user.id.toString(), filename: file.name }, fence);
   };
 
-  const complete = (fields: Record<string, string>, albumId?: number) => {
+  const complete = (fence: Fence, fields: Record<string, string>, albumId?: number) => {
     const formData = new FormData();
     Object.entries(fields).forEach(([key, value]) => formData.append(key, value));
     if (albumId !== undefined) formData.append("album_id", albumId.toString());
-    return uploadFinishedMutation.mutateAsync({ formData, shouldInvalidate: false });
+    return uploadFinishedMutation.mutateAsync({ formData, shouldInvalidate: false, session: fence.ownerSession() });
   };
 
   /**
@@ -145,12 +150,12 @@ export function useUploadQueue(store: QueueStore = uploadQueueStore): UploadQueu
    * leaves the staged file in place, so it is completed again into the library alone.
    */
   const completeUpload = async (item: UploadItem, fields: Record<string, string>, fence: Fence): Promise<Completed> => {
-    if (!item.album) return { answer: await complete(fields) };
+    if (!item.album) return { answer: await complete(fence, fields) };
     try {
-      return { answer: await complete(fields, item.album.id) };
+      return { answer: await complete(fence, fields, item.album.id) };
     } catch (err) {
       if (!isUploadAlbumRefusal(err) || fence.cancelled()) throw err;
-      return { answer: await complete(fields), albumOutcome: "library_only" };
+      return { answer: await complete(fence, fields), albumOutcome: "library_only" };
     }
   };
 
@@ -166,7 +171,7 @@ export function useUploadQueue(store: QueueStore = uploadQueueStore): UploadQueu
       fence.send({ type: "hashing", id: item.id });
       const md5 = await calculateMD5(item.file, fence.cancelled);
       if (fence.cancelled()) throw new UploadCancelledError();
-      const known = await uploadExists(md5, user.id);
+      const known = await uploadExists(md5, user.id, { session: fence.ownerSession() });
       if (known.exists) {
         fence.send({ type: "finished", id: item.id, result: { status: "duplicate" } });
         return { uploaded: false, existing: existingIn(item, known.photo_id) };

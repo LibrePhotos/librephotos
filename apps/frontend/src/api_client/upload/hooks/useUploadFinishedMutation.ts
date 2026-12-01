@@ -9,10 +9,11 @@ import {
 } from "@librephotos/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { invalidateUserAlbumPhotos } from "../../albums/invalidateUserAlbumPhotos";
-import { apiClient, queryClient } from "../../api";
+import { queryClient } from "../../api";
 import { mutationErrorMeta, type MutationErrorOptions } from "../../mutationErrors";
+import { clientFor, type UploadSession } from "../sessionClient";
 
-type UploadFinishedOptions = {
+type UploadFinishedOptions = UploadSession & {
   formData: FormData;
   // shouldInvalidate is used by the onSuccess callback to determine
   // whether to invalidate queries after upload completion
@@ -62,7 +63,8 @@ export function useRefreshUploadAlbums(): (albumIds: number[]) => void {
   };
 }
 
-const uploadFinished = (options: UploadFinishedOptions) => endpoints.completeUpload(apiClient, options.formData);
+const uploadFinished = (options: UploadFinishedOptions) =>
+  endpoints.completeUpload(clientFor(options), options.formData);
 
 export const useUploadFinishedMutation = (options: MutationErrorOptions = {}) =>
   useMutation({
