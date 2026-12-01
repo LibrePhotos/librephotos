@@ -49,7 +49,7 @@ from api.metadata.library_write import (
 )
 from api.metadata.photo_writer import rotate_photo, write_target
 from api.mime import mime_type
-from api.models import AlbumUser, Face, LongRunningJob, Photo, User
+from api.models import AlbumUser, DeletionLog, Face, LongRunningJob, Photo, User
 from api.models.album_thing import (
     album_thing_ids_for_photos,
     refresh_album_thing_photo_counts,
@@ -905,9 +905,9 @@ class SetPhotosShared(APIView):
         user = request_user(request)
         data = parse_body(request, SetPhotosSharedRequest)
         shared = data["val_shared"]
-        target_user_id = data["target_user_id"]
-
-        through_model = Photo.shared_to.through
+        recipient = User.objects.filter(pk=data["target_user_id"]).first()
+        if recipient is None:
+            raise NotFound("No such user")
 
         if data["select_all"]:
             query_params = data["query"]
@@ -921,97 +921,70 @@ class SetPhotosShared(APIView):
         else:
             image_hashes = data["image_hashes"]
 
-        """
-        From https://stackoverflow.com/questions/6996176/how-to-create-an-object-for-a-django-model-with-a-many-to-many-field/10116452#10116452
-        # Access the through model directly
-        ThroughModel = Sample.users.through
-
-        users = Users.objects.filter(pk__in=[1,2])
-
-        sample_object = Sample()
-        sample_object.save()
-
-        ThroughModel.objects.bulk_create([
-            ThroughModel(users_id=users[0].pk, sample_id=sample_object.pk),
-            ThroughModel(users_id=users[1].pk, sample_id=sample_object.pk)
-        ])
-        """
-
-        # Look up photo UUIDs from image_hashes (image_hash is no longer the primary key).
-        # Scope to owner=request.user so a user can only (un)share photos they actually
-        # own, matching the sibling SetPhotos* endpoints. Without this, an authenticated
-        # user could add an arbitrary target_user_id to the shared_to of someone else's
-        # private photos (cross-user IDOR). See issue #1860.
-        photos = (
-            Photo.objects.owned_by(user)
-            .filter(image_hash__in=image_hashes)
-            .only("id", "image_hash")
+        with transaction.atomic():
+            photo_ids = list(
+                Photo.objects.owned_by(user)
+                .filter(image_hash__in=image_hashes)
+                .order_by("pk")
+                .select_for_update(no_key=True)
+                .values_list("id", flat=True)
+            )
+            if shared:
+                res_count = _share_photos_with(photo_ids, recipient)
+            else:
+                res_count = _unshare_photos_from(photo_ids, recipient)
+        logger.info(
+            "%s %s's %s images to user %s",
+            "Shared" if shared else "Unshared",
+            user.id,
+            res_count,
+            recipient.id,
         )
-        photo_ids = [photo.id for photo in photos]
-
-        # This endpoint writes the Photo.shared_to through table directly
-        # (bulk_create / queryset delete), which fires no m2m_changed signal,
-        # so the delta-sync bookkeeping (api/sync_signals.py) is done here by
-        # hand: bump last_modified on a share so the row crosses the newly
-        # shared user's cursor, and emit a tombstone on an un-share so that
-        # user's mirror drops it (visibility loss = deletion, doc 04 §2).
-        from api.models import DeletionLog
-
-        if shared:
-            already_existing = through_model.objects.filter(
-                user_id=target_user_id, photo_id__in=photo_ids
-            ).only("photo_id")
-            already_existing_photo_ids = set(e.photo_id for e in already_existing)
-            newly_shared_ids = [
-                photo_id
-                for photo_id in photo_ids
-                if photo_id not in already_existing_photo_ids
-            ]
-            res = through_model.objects.bulk_create(
-                [
-                    through_model(user_id=target_user_id, photo_id=photo_id)
-                    for photo_id in newly_shared_ids
-                ]
-            )
-            if newly_shared_ids:
-                Photo.objects.filter(id__in=newly_shared_ids).update(
-                    last_modified=timezone.now()
-                )
-                # Cancel any stale tombstone from a previous un-share so the
-                # resurrected row is not shadowed on the recipient's next pull.
-                DeletionLog.objects.filter(
-                    entity=DeletionLog.ENTITY_PHOTO,
-                    entity_id__in=[str(i) for i in newly_shared_ids],
-                    owner_id=target_user_id,  # owner-scope: the recipient's tombstones
-                ).delete()
-            logger.info(
-                "Shared %s's %s images to user %s", user.id, len(res), target_user_id
-            )
-            res_count = len(res)
-        else:
-            # delete() returns (count, per-model counts): only the count matters.
-            res_count, _ = through_model.objects.filter(
-                user_id=target_user_id, photo_id__in=photo_ids
-            ).delete()
-            if photo_ids:
-                Photo.objects.filter(id__in=photo_ids).update(
-                    last_modified=timezone.now()
-                )
-                DeletionLog.objects.bulk_create(
-                    [
-                        DeletionLog(
-                            entity=DeletionLog.ENTITY_PHOTO,
-                            entity_id=str(photo_id),
-                            owner_id=target_user_id,
-                        )
-                        for photo_id in photo_ids
-                    ]
-                )
-            logger.info(
-                "Unshared %s's %s images to user %s", user.id, res_count, target_user_id
-            )
-
         return Response({"status": True, "count": res_count})
+
+
+def _share_photos_with(photo_ids: list[uuid.UUID], recipient: User) -> int:
+    through_model = Photo.shared_to.through
+    already_shared = set(
+        through_model.objects.filter(
+            user_id=recipient.id, photo_id__in=photo_ids
+        ).values_list("photo_id", flat=True)
+    )
+    newly_shared_ids = [pk for pk in photo_ids if pk not in already_shared]
+    created = through_model.objects.bulk_create(
+        [
+            through_model(user_id=recipient.id, photo_id=photo_id)
+            for photo_id in newly_shared_ids
+        ]
+    )
+    if newly_shared_ids:
+        Photo.objects.filter(id__in=newly_shared_ids).update(
+            last_modified=timezone.now()
+        )
+        DeletionLog.objects.owned_by(recipient).filter(
+            entity=DeletionLog.ENTITY_PHOTO,
+            entity_id__in=[str(i) for i in newly_shared_ids],
+        ).delete()
+    return len(created)
+
+
+def _unshare_photos_from(photo_ids: list[uuid.UUID], recipient: User) -> int:
+    count, _ = Photo.shared_to.through.objects.filter(
+        user_id=recipient.id, photo_id__in=photo_ids
+    ).delete()
+    if photo_ids:
+        Photo.objects.filter(id__in=photo_ids).update(last_modified=timezone.now())
+        DeletionLog.objects.bulk_create(
+            [
+                DeletionLog(
+                    entity=DeletionLog.ENTITY_PHOTO,
+                    entity_id=str(photo_id),
+                    owner=recipient,
+                )
+                for photo_id in photo_ids
+            ]
+        )
+    return count
 
 
 class GeneratePhotoCaption(APIView):

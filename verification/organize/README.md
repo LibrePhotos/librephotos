@@ -282,3 +282,39 @@ Constants: switches `MoverClaims`, `FreshPath`, `Writer`, `Reader`, `Vanish`, `L
 `MoveClaimScanNotExclusive` shows that the claim alone does not keep a rescan read off a move, because the read goes on without a busy claim: the scan and move exclusion does. A read outside a scan job (the import of a fresh upload) is not covered by that exclusion.
 
 Not modelled: the pending-move journal and its sweep (`MoveKill`), the lease end of the claim, which the mover renews together with the journal, also every 16 MiB of a cross-device copy and of the sweep's byte comparison.
+
+## UserAlbumCover
+
+Promise: a user album's card shows as its cover only a photo the album shows (in the album, not hidden, trashed or
+removed), to its owner, its members and the visitors of its public link.
+
+| Action | Backend |
+|---|---|
+| `PickCover` | `AlbumUserEditSerializer.update` (`apps/backend/api/serializers/album_user.py`) stores `cover_photo`; with `Fixed` it refuses a photo the album does not show |
+| `Hide`, `Trash`, `Restore`, `TakeOut`, `PutBack` | the owner changes the photo or the album; none of them clears `cover_photo` |
+| `CardCover` | `AlbumUserListSerializer.get_cover_photo`; with `Fixed` the cover comes through the album's vouched links to its owner's photos (`cover_links` in `with_album_user_list_relations`), so a cover the album no longer shows falls back to its first shown photo |
+
+| Config | Fixed | MembershipOnly | Kind | Expected |
+|---|---|---|---|---|
+| UserAlbumCover | TRUE | FALSE | current code | ok |
+| UserAlbumCoverBrokenStoredCover | FALSE | FALSE | mutation (the code before this fix) | CardShowsOnlyWhatTheAlbumShows |
+| UserAlbumCoverBrokenMembershipOnly | TRUE | TRUE | mutation | CardShowsOnlyWhatTheAlbumShows |
+
+## ShareTombstone
+
+Promise: once nothing runs, a photo is shared with a recipient exactly when no tombstone of it is logged for them, so
+their synced device drops every un-shared photo and keeps every shared one.
+
+| Action | Backend (`SetPhotosShared.post`, `apps/backend/api/views/photos.py`) |
+|---|---|
+| `SLock`, `ULock` | with `Locked`: `transaction.atomic()` and `select_for_update(no_key=True)` of the selected photos in pk order (SQLite: the IMMEDIATE transaction) |
+| `SRead`, `SCreate`, `SClear` | `_share_photos_with`: the rows that exist, `bulk_create` of the missing ones, the recipient's tombstones of the newly shared photos deleted |
+| `UDelete`, `UTomb` | `_unshare_photos_from`: the rows deleted, one tombstone per photo |
+
+| Config | StartShared | Locked | ShareOnly | Kind | Expected |
+|---|---|---|---|---|---|
+| ShareTombstone | FALSE | TRUE | FALSE | current code | ok |
+| ShareTombstoneShared | TRUE | TRUE | FALSE | current code | ok |
+| ShareTombstoneBrokenUnlocked | FALSE | FALSE | FALSE | mutation (the code before this fix) | UnshareReachesDevice |
+| ShareTombstoneBrokenUnlockedStale | FALSE | FALSE | FALSE | mutation (the code before this fix) | ShareReachesDevice |
+| ShareTombstoneBrokenShareOnly | FALSE | TRUE | TRUE | mutation | UnshareReachesDevice |

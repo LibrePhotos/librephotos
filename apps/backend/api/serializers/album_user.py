@@ -6,6 +6,7 @@ from typing import Any
 from django.db.models import (
     Count,
     DateTimeField,
+    F,
     Min,
     OuterRef,
     Prefetch,
@@ -372,6 +373,30 @@ class AlbumUserEditSerializer(serializers.ModelSerializer):
             return list(photos.values_list("id", flat=True))
         return [photo.id for photo in validated_data.get("photos", [])]
 
+    def _refuse_a_cover_the_album_does_not_show(
+        self,
+        instance: AlbumUser,
+        validated_data: dict[str, Any],
+        new_photo_pks: list[Any],
+    ) -> None:
+        cover = validated_data.get("cover_photo")
+        if cover is None:
+            return
+        removed = cover.image_hash in (validated_data.get("removedPhotos") or [])
+        shown_now = (
+            AlbumUserPhoto.objects.of_album_owner()
+            .filter(albumuser=instance, photo=cover)
+            .exists()
+        )
+        added = (
+            cover.pk in new_photo_pks
+            and Photo.objects.filter(pk=cover.pk).shown().exists()
+        )
+        if removed or not (shown_now or added):
+            raise serializers.ValidationError(
+                {"cover_photo": "Pick a cover among the photos this album shows."}
+            )
+
     def create(self, validated_data: dict[str, Any]) -> AlbumUser:
         title = validated_data["title"]
 
@@ -410,6 +435,12 @@ class AlbumUserEditSerializer(serializers.ModelSerializer):
                     }
                 )
 
+        adding = "photos" in validated_data or validated_data.get("select_all")
+        new_photo_pks = self._resolve_new_photo_pks(validated_data) if adding else []
+        self._refuse_a_cover_the_album_does_not_show(
+            instance, validated_data, new_photo_pks
+        )
+
         if "locked" in validated_data.keys():
             instance.locked = validated_data["locked"]
 
@@ -437,8 +468,8 @@ class AlbumUserEditSerializer(serializers.ModelSerializer):
             instance.cover_photo = cover_photo
             logger.info("Changed cover photo to %s", cover_photo)
 
-        if "photos" in validated_data.keys() or validated_data.get("select_all"):
-            photo_pks = self._resolve_new_photo_pks(validated_data)
+        if adding:
+            photo_pks = new_photo_pks
             already_in_album = set(instance.photos.values_list("id", flat=True))
             new_pks = [pk for pk in photo_pks if pk not in already_in_album]
             if new_pks:
@@ -486,11 +517,19 @@ def with_album_user_list_relations(
             photo_count=Coalesce(Subquery(visible_photo_count), 0),
             first_photo_date=Subquery(first_photo_date, output_field=DateTimeField()),
         )
-        .select_related("owner", "cover_photo", "share")
-        # The cover renders six photo columns; the embedding and EXIF blobs
-        # of every album's cover were read for nothing.
-        .defer(*(f"cover_photo__{name}" for name in HEAVY_PHOTO_COLUMNS))
+        .select_related("owner", "share")
         .prefetch_related(
+            Prefetch(
+                "photo_links",
+                queryset=AlbumUserPhoto.objects.of_album_owner()
+                .filter(
+                    photo_id=F("albumuser__cover_photo_id"),
+                    photo__thumbnail__aspect_ratio__isnull=False,
+                )
+                .select_related("photo")
+                .defer(*(f"photo__{name}" for name in HEAVY_PHOTO_COLUMNS)),
+                to_attr="cover_links",
+            ),
             "shared_to",
             # The roles, for ``my_role`` (#464).
             "memberships",
@@ -565,17 +604,13 @@ class AlbumUserListSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(PhotoSuperSimpleSerializer(allow_null=True))
     def get_cover_photo(self, obj: AlbumUser) -> dict[str, Any] | None:
-        if obj.cover_photo:
-            return shared_serializer(
-                self, PhotoSuperSimpleSerializer
-            ).to_representation(obj.cover_photo)
-        # The prefetched fallback cover (``with_album_user_list_relations``).
-        first_links = loaded_list(obj, "first_links", AlbumUserPhoto)
-        if not first_links:
-            # An empty album (#612) has no cover, rather than one with blank fields.
+        links = loaded_list(obj, "cover_links", AlbumUserPhoto) or loaded_list(
+            obj, "first_links", AlbumUserPhoto
+        )
+        if not links:
             return None
         return shared_serializer(self, PhotoSuperSimpleSerializer).to_representation(
-            first_links[0].photo
+            links[0].photo
         )
 
     def get_photo_count(self, obj: AlbumUser) -> int:

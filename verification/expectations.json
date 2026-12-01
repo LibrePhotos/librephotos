@@ -3568,6 +3568,66 @@
       "mutation": "Without the scan and move exclusion the claim alone does not keep a rescan read off a move: a read that finds the claim busy goes on without it"
     },
     {
+      "spec": "organize/UserAlbumCover.tla",
+      "config": "organize/UserAlbumCover.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/UserAlbumCover.tla",
+      "config": "organize/UserAlbumCoverBrokenStoredCover.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CardShowsOnlyWhatTheAlbumShows"
+      },
+      "mutation": "The code before this fix: the card shows the stored cover whenever one is set, also once it is hidden, trashed or out of the album"
+    },
+    {
+      "spec": "organize/UserAlbumCover.tla",
+      "config": "organize/UserAlbumCoverBrokenMembershipOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CardShowsOnlyWhatTheAlbumShows"
+      },
+      "mutation": "The card checks only that the cover is in the album"
+    },
+    {
+      "spec": "organize/ShareTombstone.tla",
+      "config": "organize/ShareTombstone.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/ShareTombstone.tla",
+      "config": "organize/ShareTombstoneShared.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/ShareTombstone.tla",
+      "config": "organize/ShareTombstoneBrokenUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UnshareReachesDevice"
+      },
+      "mutation": "The code before this fix: a share's tombstone delete removes the tombstone of an un-share that ran between its statements"
+    },
+    {
+      "spec": "organize/ShareTombstone.tla",
+      "config": "organize/ShareTombstoneBrokenUnlockedStale.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShareReachesDevice"
+      },
+      "mutation": "The code before this fix: an un-share's tombstone lands after a share that read the photo as shared"
+    },
+    {
+      "spec": "organize/ShareTombstone.tla",
+      "config": "organize/ShareTombstoneBrokenShareOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UnshareReachesDevice"
+      },
+      "mutation": "Only the share takes the photo lock"
+    },
+    {
       "spec": "auth/DirOverlap.tla",
       "config": "auth/DirOverlapConcurrent.cfg",
       "expect": "ok"

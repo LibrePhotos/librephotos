@@ -168,6 +168,8 @@ You can customize the cover image for **People Albums**, **User Albums** and **E
 
 On an event, the picker marks the cover in use and starts with **Automatic**, which goes back to the event's first photo.
 
+<Since version="1.8.0" /> A user album's cover is always a photo the album shows. A cover you hide, move to the trash or take out of the album is replaced by the album's first photo on its card, for you, for the people you shared it with and on its public link, and comes back when you restore it or put it back. Setting a cover that is not in the album, or is hidden or in the trash, is refused. Up to 1.7.0, the card kept such a cover, and the people you shared the album with could see that photo's date, rating and hidden state on it.
+
 :::tip
 The cover picker loads photos in batches of 50 for better performance. Click "Load more photos" to see additional photos if your album is large.
 :::
