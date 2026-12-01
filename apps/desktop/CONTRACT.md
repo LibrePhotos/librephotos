@@ -207,7 +207,7 @@ UI: `src/edits/`.
   request to Rust all check that the session is still the entry's server and user, and the token
   must belong to that user; if not (`AccountChanged`) the entry goes back in line for that
   account. It never refreshes tokens itself. Network errors, 401, 408, 429, 502, 503 and 504 back
-  off (15 s doubling up to 16 min, counted in the payload's `backoff`) without counting an attempt;
+  off (15 s doubling up to 16 min, counted in `outbox.retries`) without counting an attempt;
   other errors, a 500 among them, count and stop after 8 ("failed on the server again and
   again"). Other 4xx and contract errors are kept as `rejected`. Settings offers "Try again" and
   "Discard" for those. An entry an older version queued without a server is adopted once, at the

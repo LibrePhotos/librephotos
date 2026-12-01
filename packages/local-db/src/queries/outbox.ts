@@ -105,18 +105,11 @@ export async function retryOutboxEntry(
   opts: { countAttempt?: boolean } = {}
 ): Promise<void> {
   const counted = opts.countAttempt === false ? 0 : 1;
-  const keyed = sql`json_valid(payload) AND json_extract(payload, '$.key') IS NOT NULL`;
-  const backoff = sql`COALESCE(CASE WHEN ${keyed} THEN json_extract(payload, '$.backoff') END, 0)`;
-  const doublings = counted
-    ? sql`MIN(attempts, 10)`
-    : sql`MIN(${backoff}, ${OUTBOX_MAX_UNCOUNTED_DOUBLINGS})`;
-  const payload = counted
-    ? sql`payload`
-    : sql`CASE WHEN ${keyed} THEN json_set(payload, '$.backoff', ${backoff} + 1) ELSE payload END`;
+  const doublings = counted ? sql`MIN(attempts, 10)` : sql`MIN(retries, ${OUTBOX_MAX_UNCOUNTED_DOUBLINGS})`;
   await runBatch(db, [
     dropSuperseded(id),
     sql`UPDATE outbox SET state = 'failed', attempts = attempts + ${counted}, last_error = ${error}, inflight_at = NULL,
-          next_attempt_at = ${now} + ${backoffMs} * (1 << ${doublings}), payload = ${payload}
+          next_attempt_at = ${now} + ${backoffMs} * (1 << ${doublings}), retries = retries + ${1 - counted}
         WHERE id = ${id}`,
   ]);
 }
@@ -135,7 +128,7 @@ export async function rejectOutboxEntry(db: AppDatabase, id: number, error: stri
 
 export async function rewriteOutboxEntry(db: AppDatabase, id: number, payload: unknown, key: string): Promise<boolean> {
   const rows = await db.all<{ id: number }>(
-    sql`UPDATE outbox SET payload = ${JSON.stringify({ key, payload })}, state = 'pending', attempts = 0,
+    sql`UPDATE outbox SET payload = ${JSON.stringify({ key, payload })}, state = 'pending', attempts = 0, retries = 0,
           last_error = NULL, next_attempt_at = NULL, inflight_at = NULL
         WHERE id = ${id} AND state <> 'inflight' RETURNING id`
   );

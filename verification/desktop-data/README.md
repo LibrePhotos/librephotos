@@ -45,8 +45,9 @@ Promise: no edit is sent to an account other than the one it was made for (`Sent
 | EditOutboxUnguarded | TRUE | TRUE | FALSE | none | 3, 2 | mutation | SentToItsAccount |
 | EditOutboxBefore | FALSE | FALSE | FALSE | none | 3, 2 | the code before 1.8.0 | SentToItsAccount |
 | EditOutboxUpgradeBefore | FALSE | FALSE | FALSE | otherUser | 2, 2 | the code before 1.8.0 | SentToItsAccount |
+| EditOutboxUpgradeAnyLive | TRUE | TRUE | TRUE | same, live account not checked | 2, 2 | mutation | SentToItsAccount |
 
-All configs but `EditOutboxGuardBeforeAwait` set `GuardAtFetch`. An old entry made for the same user id on another server was made before the switch to the stored account, so it is parked.
+All configs but `EditOutboxGuardBeforeAwait` set `GuardAtFetch`, and all but `EditOutboxUpgradeAnyLive` check that the live account is `folder_account` (`CheckLive`). A sign-in may come before the adoption: then nothing is adopted and the old entries stay parked until Discard, even if the stored account signs in again later; `OldOfStoredSent` holds for an adoption made while the stored account was live. An old entry made for the same user id on another server was made before the switch to the stored account, so it is parked.
 
 ## LibraryIndex
 

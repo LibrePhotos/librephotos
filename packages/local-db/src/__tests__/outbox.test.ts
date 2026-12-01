@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   OUTBOX_BACKOFF_MS,
   OUTBOX_MAX_ATTEMPTS,
@@ -109,7 +110,7 @@ describe("outbox", () => {
   });
 
   it("retries without counting an attempt when asked to, backing off up to a cap", async () => {
-    const id = await enqueueOutboxEntry(t.db, "k", { a: 1 }, { key: "x" });
+    const id = await enqueueOutboxEntry(t.db, "k", { a: 1 });
     const waits: number[] = [];
     for (let i = 0; i < OUTBOX_MAX_ATTEMPTS + 2; i++) {
       const now = i * 100 * OUTBOX_BACKOFF_MS;
@@ -122,6 +123,7 @@ describe("outbox", () => {
     const [entry] = await outboxEntries(t.db, ["k"]);
     expect(entry).toMatchObject({ state: "failed", attempts: 0, last_error: "offline" });
     expect(entry && outboxPayload(entry)).toEqual({ a: 1 });
+    expect(await t.db.get(sql`SELECT retries FROM outbox`)).toEqual({ retries: OUTBOX_MAX_ATTEMPTS + 2 });
   });
 
   it("counts and discards the entries that will not be sent on their own", async () => {

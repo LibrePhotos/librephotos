@@ -2188,6 +2188,15 @@
       "mutation": "the code before 1.8.0 meeting old entries of another account: they are sent to whichever server is signed in"
     },
     {
+      "spec": "desktop-data/EditOutbox.tla",
+      "config": "desktop-data/EditOutboxUpgradeAnyLive.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SentToItsAccount"
+      },
+      "mutation": "adoption without checking that the live account is folder_account: after a sign-in to the same user id on another server, the stored account's old edits are sent there"
+    },
+    {
       "spec": "desktop-data/LibraryIndex.tla",
       "config": "desktop-data/LibraryIndexFixed.cfg",
       "expect": "ok"
