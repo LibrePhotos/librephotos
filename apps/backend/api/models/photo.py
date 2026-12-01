@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Collection, Iterable
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from django.contrib.auth.models import AnonymousUser
-from django.db import models, transaction
-from django.db.models import F, Q, QuerySet, Value
-from django.db.models.functions import Coalesce
+from django.db import connection, models, transaction
+from django.db.models import F, Q, QuerySet
+from django.db.models.functions import Coalesce, Now
+from django.db.models.sql import Query
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from api.models.duplicate import Duplicate
 from api.models.file import File
@@ -188,12 +191,23 @@ def trash_photos(photos: QuerySet[Photo]) -> int:
     ``auto_now``) so the delta-sync feed carries the change. Returns the
     number of rows updated.
     """
-    now = timezone.now()
     return photos.update(
         in_trashcan=True,
-        trashed_at=Coalesce(F("trashed_at"), Value(now, models.DateTimeField())),
-        last_modified=now,
+        trashed_at=Coalesce(F("trashed_at"), Now()),
+        last_modified=timezone.now(),
     )
+
+
+def database_now() -> datetime:
+    now_sql, params = Query(None).get_compiler(connection=connection).compile(Now())
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT {now_sql}", tuple(params))
+        row = cursor.fetchone()
+    value: object = row[0] if row else None
+    parsed = parse_datetime(value) if isinstance(value, str) else value
+    if not isinstance(parsed, datetime):
+        raise RuntimeError(f"The database answered {value!r} for its clock")
+    return parsed if timezone.is_aware(parsed) else parsed.replace(tzinfo=UTC)
 
 
 def _reselect_hidden_primaries(stacks: list[uuid.UUID], hidden_primary: Q) -> None:

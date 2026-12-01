@@ -128,6 +128,7 @@ type Props = Readonly<{
   error?: ListFailure;
   // Query params for server-side select all
   photosetQuery?: BulkPhotoQuery;
+  trashSnapshotAt?: string | null;
   // When set, an All/Photos/Videos filter is shown in the header. The value is
   // the current selection (from the route's `?media` param) — passing it keeps
   // the memoized grid re-rendering when the filter changes.
@@ -230,6 +231,7 @@ function PhotoListViewComponent({
   emptyStateConfig,
   error,
   photosetQuery,
+  trashSnapshotAt,
   mediaType,
   headerActions,
   headerMenu,
@@ -370,6 +372,7 @@ function PhotoListViewComponent({
               idx2hash={idx2hash}
               dispatch={dispatch}
               photosetQuery={photosetQuery}
+              trashSnapshotAt={trashSnapshotAt ?? null}
               totalCount={totalCount}
               albumID={albumID}
               ownerUsername={ownerUsername}

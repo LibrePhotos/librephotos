@@ -110,6 +110,15 @@ class EditMovedOn(Conflict):
         self.entry_fields = {"version": str(version)}
 
 
+class SelectionChanged(Conflict):
+    default_detail = "The photos the selection stands for changed."
+    default_code = "selection_changed"
+
+    def __init__(self, message: str, count: int, snapshot_at: str) -> None:
+        super().__init__(message)
+        self.entry_fields = {"count": str(count), "snapshot_at": snapshot_at}
+
+
 class NameConflict(Conflict):
     """Names of the photos to move are taken in the target folder (#352).
 
