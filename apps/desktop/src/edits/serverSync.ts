@@ -2,7 +2,10 @@ import { ApiError, endpoints } from "@librephotos/api-client/core";
 import {
   claimOutboxEntry,
   completeOutboxEntry,
+  countOutboxWithError,
+  discardOutboxWithError,
   enqueueOutboxEntry,
+  getMeta,
   META_FAVORITE_MIN_RATING,
   outboxCounts,
   outboxEntries,
@@ -13,6 +16,7 @@ import {
   resetInflightOutbox,
   retryOutboxEntry,
   retryStuckOutbox,
+  rewriteOutboxEntry,
   setMeta,
   type OutboxCounts,
 } from "@librephotos/local-db";
@@ -21,11 +25,13 @@ import { db } from "../db/database";
 import { createLiveStore } from "../db/live";
 import { inTauri } from "../ipc";
 import { ContractError, errorMessage, isTransient, serverCall } from "../server/errors";
-import { client, onSessionChange, serverUrl, signedInUser } from "../server/session";
+import { client, loadSession, onSessionChange, serverUrl, signedInUser } from "../server/session";
 
 export const EDIT_KIND = "desktop_photo_edit";
 const RETRY_EVERY_MS = 30_000;
-export const LEGACY_EDIT_ERROR = "queued by an older version of the app, which did not record the server; save the edit again";
+export const LEGACY_EDIT_ERROR = "queued before the update for another account, so the app cannot tell which server it is for";
+const ADOPTED_KEY = "desktop_edit_outbox_adopted";
+const FOLDER_ACCOUNT_KEY = "folder_account";
 
 const Md5 = z.string().regex(/^[0-9a-f]{32}$/);
 const KeywordChange = z.object({ add: z.array(z.string()), remove: z.array(z.string()) });
@@ -36,7 +42,12 @@ const EditPayload = z.object({
   field: z.enum(["rating", "caption", "keywords", "takenAt"]),
   value: z.union([z.number(), z.string(), KeywordChange]),
 });
-const LegacyEditPayload = z.object({ md5: Md5, userId: z.number().int() });
+const LegacyEditPayload = z.object({
+  md5: Md5,
+  userId: z.number().int(),
+  field: z.enum(["rating", "caption", "keywords", "takenAt"]),
+  value: z.union([z.number(), z.string(), z.array(z.string())]),
+});
 export type EditPayload = z.infer<typeof EditPayload>;
 export type ServerEdit = { rating?: number; caption?: string; keywords?: string[]; takenAt?: string };
 export type EditTarget = { server: string; userId: number; md5s: string[] };
@@ -205,23 +216,55 @@ export function wakeEditSync(): void {
   void drain().catch((e: unknown) => console.warn("[edits] sync:", e));
 }
 
-export async function rejectLegacyEdits(): Promise<number> {
-  let rejected = 0;
+export type StoredAccount = { server: string; userId: number };
+
+async function storedAccount(): Promise<StoredAccount | null> {
+  const server = serverUrl();
+  const userId = signedInUser();
+  if (server !== null && userId !== null) return { server, userId };
+  const folder = await getMeta(db, FOLDER_ACCOUNT_KEY);
+  const cut = folder?.lastIndexOf("|") ?? -1;
+  const id = folder ? Number(folder.slice(cut + 1)) : NaN;
+  return folder && cut > 0 && Number.isInteger(id) ? { server: folder.slice(0, cut), userId: id } : null;
+}
+
+export async function adoptLegacyEdits(account: StoredAccount | null): Promise<{ adopted: number; parked: number }> {
+  const once = (await getMeta(db, ADOPTED_KEY)) === null;
+  let adopted = 0;
+  let parked = 0;
   for (const entry of await outboxEntries(db, [EDIT_KIND])) {
-    const body = outboxPayload(entry);
-    if (entry.state !== "inflight" && !EditPayload.safeParse(body).success && LegacyEditPayload.safeParse(body).success) {
+    if (entry.state === "inflight") continue;
+    const legacy = LegacyEditPayload.safeParse(outboxPayload(entry));
+    if (!legacy.success) continue;
+    const { md5, userId, field, value } = legacy.data;
+    if (once && account !== null && userId === account.userId) {
+      const payload = EditPayload.parse({
+        server: account.server,
+        md5s: [md5],
+        userId,
+        field,
+        value: Array.isArray(value) ? { add: value, remove: [] } : value,
+      });
+      const key = `${account.server}|${md5}${userId}:${field}${field === "keywords" ? `:${entry.id}` : ""}`;
+      if (await rewriteOutboxEntry(db, entry.id, payload, key)) adopted++;
+    } else if (entry.state !== "rejected" || entry.last_error !== LEGACY_EDIT_ERROR) {
       await rejectOutboxEntry(db, entry.id, LEGACY_EDIT_ERROR);
-      rejected++;
+      parked++;
     }
   }
-  return rejected;
+  if (once) await setMeta(db, ADOPTED_KEY, "1");
+  return { adopted, parked };
 }
 
 export async function retryRejectedEdits(): Promise<number> {
   const n = await retryStuckOutbox(db);
-  await rejectLegacyEdits();
+  await adoptLegacyEdits(await storedAccount());
   wakeEditSync();
   return n;
+}
+
+export async function discardParkedEdits(): Promise<number> {
+  return discardOutboxWithError(db, EDIT_KIND, LEGACY_EDIT_ERROR);
 }
 
 async function readFavoriteThreshold(): Promise<void> {
@@ -238,7 +281,8 @@ export function startEditSync(): void {
   if (started || !inTauri) return;
   started = true;
   void resetInflightOutbox(db)
-    .then(() => rejectLegacyEdits())
+    .then(() => loadSession())
+    .then(async () => adoptLegacyEdits(await storedAccount()))
     .catch(() => 0)
     .then(() => wakeEditSync());
   onSessionChange(() => {
@@ -255,6 +299,14 @@ const countsStore = createLiveStore<OutboxCounts>({ pending: 0, inflight: 0, fai
 export function useEditSyncCounts(): OutboxCounts {
   return countsStore.use("edit-outbox", ["outbox"], () =>
     inTauri ? outboxCounts(db, [EDIT_KIND]) : Promise.resolve({ pending: 0, inflight: 0, failed: 0, rejected: 0 }),
+  )[0];
+}
+
+const parkedStore = createLiveStore<number>(0);
+
+export function useParkedEditCount(): number {
+  return parkedStore.use("edit-outbox-parked", ["outbox"], () =>
+    inTauri ? countOutboxWithError(db, EDIT_KIND, LEGACY_EDIT_ERROR) : Promise.resolve(0),
   )[0];
 }
 

@@ -33,6 +33,7 @@ vi.mock("../server/session", () => ({
   onSessionChange: () => () => undefined,
   signedInUser: () => fake.user,
   serverUrl: () => fake.server,
+  loadSession: async () => undefined,
 }));
 vi.mock("@librephotos/api-client/core", async importOriginal => {
   const real = await importOriginal<typeof import("@librephotos/api-client/core")>();
@@ -62,7 +63,9 @@ vi.mock("@librephotos/api-client/core", async importOriginal => {
   };
 });
 
-const { EDIT_KIND, LEGACY_EDIT_ERROR, queueServerEdit, rejectLegacyEdits, sendEdit, wakeEditSync } = await import("./serverSync");
+const { EDIT_KIND, LEGACY_EDIT_ERROR, adoptLegacyEdits, discardParkedEdits, queueServerEdit, sendEdit, wakeEditSync } = await import(
+  "./serverSync"
+);
 const { savePhotoEdit } = await import("./photoEdits");
 const { settle, sharedNodeDb } = await import("../test/nodeDb");
 const testDb = sharedNodeDb();
@@ -119,13 +122,40 @@ describe("server edit sync", { timeout: 60_000 }, () => {
     expect(fake.sent).toEqual([{ server: X, hash: `${md5A}2`, value: 4 }]);
   });
 
-  it("parks an edit queued before the server was recorded instead of sending it to whichever server is signed in", async () => {
+  it("sends edits an older version queued, once, to the account that was signed in when the app was updated", async () => {
     fake.known.add(`${X}|${md5A}2`);
-    await enqueueOutboxEntry(testDb.db, EDIT_KIND, { md5: md5A, userId: 2, field: "rating", value: 4 }, { key: `${md5A}2:rating` });
-    expect(await rejectLegacyEdits()).toBe(1);
+    const legacy = (field: string, value: unknown) =>
+      enqueueOutboxEntry(testDb.db, EDIT_KIND, { md5: md5A, userId: 2, field, value }, { key: `${md5A}2:${field}` });
+    await legacy("rating", 4);
+    await legacy("keywords", ["beach"]);
+    expect(await adoptLegacyEdits({ server: X, userId: 2 })).toEqual({ adopted: 2, parked: 0 });
     await drainRounds();
+    expect(fake.sent).toEqual([{ server: X, hash: `${md5A}2`, value: 4 }]);
+    expect(fake.addedTags).toEqual([`${md5A}2`]);
+    expect(fake.removedTags).toEqual([]);
+    expect(outbox()).toEqual([]);
+
+    await legacy("rating", 5);
+    expect(await adoptLegacyEdits({ server: X, userId: 2 })).toEqual({ adopted: 0, parked: 1 });
+    await drainRounds();
+    expect(fake.sent).toHaveLength(1);
+  });
+
+  it("keeps an older version's edit of another account parked, never sent, until it is discarded", async () => {
+    fake.known.add(`${X}|${md5A}1`);
+    fake.known.add(`${Y}|${md5A}1`);
+    await enqueueOutboxEntry(testDb.db, EDIT_KIND, { md5: md5A, userId: 1, field: "rating", value: 4 }, { key: `${md5A}1:rating` });
+    expect(await adoptLegacyEdits({ server: X, userId: 2 })).toEqual({ adopted: 0, parked: 1 });
+    fake.user = 1;
+    for (const server of [X, Y]) {
+      fake.server = server;
+      await drainRounds();
+    }
     expect(fake.sent).toEqual([]);
+    expect(await adoptLegacyEdits({ server: X, userId: 1 })).toEqual({ adopted: 0, parked: 0 });
     expect(outbox()).toEqual([{ state: "rejected", attempts: 1, last_error: LEGACY_EDIT_ERROR }]);
+    expect(await discardParkedEdits()).toBe(1);
+    expect(outbox()).toEqual([]);
   });
 
   it("does not count network failures, so an edit made offline is sent once online", async () => {

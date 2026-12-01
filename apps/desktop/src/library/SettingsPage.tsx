@@ -1,5 +1,5 @@
-import { IconRefresh } from "@tabler/icons-react";
-import { retryRejectedEdits, useEditSyncCounts } from "../edits/serverSync";
+import { IconRefresh, IconTrash } from "@tabler/icons-react";
+import { discardParkedEdits, retryRejectedEdits, useEditSyncCounts, useParkedEditCount } from "../edits/serverSync";
 import { TARGET_LABEL, useAppSettings, type MetadataTarget } from "../edits/settings";
 import { errorText } from "../lib/infoCache";
 import { Button } from "../ui/Button";
@@ -22,6 +22,8 @@ export function SettingsPage({ notify }: { notify(text: string, tone?: "error"):
   const [settings, save] = useAppSettings();
   const counts = useEditSyncCounts();
   const waiting = counts.pending + counts.inflight + counts.failed;
+  const parked = useParkedEditCount();
+  const refused = counts.rejected - parked;
   const set = (patch: Parameters<typeof save>[0]) =>
     save(patch).catch((err: unknown) => notify(`Couldn't save the setting: ${errorText(err)}`, "error"));
   return (
@@ -64,20 +66,40 @@ export function SettingsPage({ notify }: { notify(text: string, tone?: "error"):
           title="Changes for the server"
           description="Edits of pictures that are also on your LibrePhotos server go there too. Without a connection they wait here and are sent when the server can be reached."
           actions={
-            counts.rejected + counts.failed > 0 ? (
-              <Button
-                variant="light"
-                size="compact"
-                leftIcon={IconRefresh}
-                onClick={() =>
-                  void retryRejectedEdits().then(
-                    n => notify(`Trying ${n} ${n === 1 ? "change" : "changes"} again`),
-                    (err: unknown) => notify(errorText(err), "error"),
-                  )
-                }
-              >
-                Try again
-              </Button>
+            refused + counts.failed > 0 || parked > 0 ? (
+              <>
+                {refused + counts.failed > 0 && (
+                  <Button
+                    variant="light"
+                    size="compact"
+                    leftIcon={IconRefresh}
+                    onClick={() =>
+                      void retryRejectedEdits().then(
+                        n => notify(`Trying ${n} ${n === 1 ? "change" : "changes"} again`),
+                        (err: unknown) => notify(errorText(err), "error"),
+                      )
+                    }
+                  >
+                    Try again
+                  </Button>
+                )}
+                {parked > 0 && (
+                  <Button
+                    variant="light"
+                    size="compact"
+                    leftIcon={IconTrash}
+                    data-testid="discard-parked-edits"
+                    onClick={() =>
+                      void discardParkedEdits().then(
+                        n => notify(`Discarded ${n} ${n === 1 ? "change" : "changes"}`),
+                        (err: unknown) => notify(errorText(err), "error"),
+                      )
+                    }
+                  >
+                    Discard
+                  </Button>
+                )}
+              </>
             ) : undefined
           }
         >
@@ -86,7 +108,9 @@ export function SettingsPage({ notify }: { notify(text: string, tone?: "error"):
               ? "Everything is sent."
               : [
                   waiting > 0 && `${waiting} ${waiting === 1 ? "change waits" : "changes wait"} for the server`,
-                  counts.rejected > 0 && `${counts.rejected} refused by the server`,
+                  refused > 0 && `${refused} refused by the server`,
+                  parked > 0 &&
+                    `${parked} from before the update ${parked === 1 ? "was" : "were"} made with another account and ${parked === 1 ? "is" : "are"} not sent`,
                 ]
                   .filter(Boolean)
                   .join(" · ")}

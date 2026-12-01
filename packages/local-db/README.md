@@ -213,7 +213,9 @@ write wins), `claimOutboxEntry` (atomic, oldest first; with a scope
 `{ kind, match }` only keyed entries of that kind whose payload has those field
 values, such as the signed-in server and user), `completeOutboxEntry`,
 `retryOutboxEntry` (15 s x 2^attempts, at most 8 attempts; `countAttempt: false`
-for a failure that is not the entry's fault, such as being offline), `rejectOutboxEntry`
+for a failure that is not the entry's fault, such as being offline), `rewriteOutboxEntry`
+(a new payload and key for an entry that is not in flight), `countOutboxWithError` and
+`discardOutboxWithError` (rejected entries of one kind with one error), `rejectOutboxEntry`
 (the server refused it; kept, not dropped), `requeueOutboxEntry`,
 `resetInflightOutbox`, `retryStuckOutbox` and `outboxCounts`.
 

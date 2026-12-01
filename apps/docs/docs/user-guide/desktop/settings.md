@@ -28,6 +28,8 @@ The details are in [Where edits are saved](./editing.md#where-edits-are-saved).
 
 How many of your edits wait to be sent to your LibrePhotos server, for pictures that are on it (see [Pictures on your LibrePhotos server](./editing.md#pictures-on-your-librephotos-server)). **Everything is sent** when none wait. Changes the server refused stay here; **Try again** sends them once more.
 
+<Since version="1.8.0" /> Changes from before the update to 1.8.0 that were made with another account than the one signed in at the update are listed as not sent: the app cannot tell which server they belong to, so it never sends them. **Discard** removes them.
+
 ## About and licences
 
 <Since version="1.7.0" />

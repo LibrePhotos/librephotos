@@ -2124,8 +2124,7 @@
       "spec": "desktop-data/EditOutbox.tla",
       "config": "desktop-data/EditOutboxForeignBlocks.cfg",
       "expect": {
-        "status": "liveness",
-        "name": "MineSent"
+        "status": "liveness"
       },
       "mutation": "claim the oldest entry of any account and stop at one of another account (the code before 1.8.0): the signed-in account's edits wait behind it for good"
     },
@@ -2133,8 +2132,7 @@
       "spec": "desktop-data/EditOutbox.tla",
       "config": "desktop-data/EditOutboxUserIdOnly.cfg",
       "expect": {
-        "status": "liveness",
-        "name": "MineSent"
+        "status": "liveness"
       },
       "mutation": "match entries by user id alone: an entry made for another server with the same user id is claimed and bounced again and again"
     },
@@ -2155,6 +2153,37 @@
         "name": "SentToItsAccount"
       },
       "mutation": "the code before 1.8.0: entries record no server and the drain compares user ids once, so an edit reaches the account with the same user id on another server"
+    },
+    {
+      "spec": "desktop-data/EditOutbox.tla",
+      "config": "desktop-data/EditOutboxUpgradeSame.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/EditOutbox.tla",
+      "config": "desktop-data/EditOutboxUpgradeOtherUser.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/EditOutbox.tla",
+      "config": "desktop-data/EditOutboxUpgradeSameUid.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SentToItsAccount"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Known residual of the one-time adoption: an edit an older version queued for the same user id on another server is assigned the server signed in when the app is updated, because the old entry never recorded its server"
+      }
+    },
+    {
+      "spec": "desktop-data/EditOutbox.tla",
+      "config": "desktop-data/EditOutboxUpgradeBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SentToItsAccount"
+      },
+      "mutation": "the code before 1.8.0 meeting old entries of another account: they are sent to whichever server is signed in"
     },
     {
       "spec": "desktop-data/LibraryIndex.tla",

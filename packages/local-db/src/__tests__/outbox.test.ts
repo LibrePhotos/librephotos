@@ -3,6 +3,8 @@ import {
   OUTBOX_MAX_ATTEMPTS,
   claimOutboxEntry,
   completeOutboxEntry,
+  countOutboxWithError,
+  discardOutboxWithError,
   enqueueOutboxEntry,
   outboxCounts,
   outboxEntries,
@@ -12,6 +14,7 @@ import {
   resetInflightOutbox,
   retryOutboxEntry,
   retryStuckOutbox,
+  rewriteOutboxEntry,
 } from "../queries/outbox";
 import { createTestDb, type TestDb } from "../testing";
 
@@ -110,5 +113,19 @@ describe("outbox", () => {
       await retryOutboxEntry(t.db, id, "offline", i * 10 * OUTBOX_BACKOFF_MS, OUTBOX_BACKOFF_MS, { countAttempt: false });
     }
     expect((await outboxEntries(t.db, ["k"]))[0]).toMatchObject({ state: "failed", attempts: 0, last_error: "offline" });
+  });
+
+  it("rewrites an entry once it is known whose it is, and discards only the parked ones", async () => {
+    const old = await enqueueOutboxEntry(t.db, "edit", { md5: "m", userId: 2 });
+    const other = await enqueueOutboxEntry(t.db, "edit", { md5: "n", userId: 3 });
+    const refused = await enqueueOutboxEntry(t.db, "edit", { server: "s", userId: 2 }, { key: "k2" });
+    await rejectOutboxEntry(t.db, other, "parked");
+    await rejectOutboxEntry(t.db, refused, "400");
+    expect(await rewriteOutboxEntry(t.db, old, { server: "s", userId: 2 }, "k1")).toBe(true);
+    expect((await claimOutboxEntry(t.db, 0, { kind: "edit", match: { server: "s", userId: 2 } }))?.id).toBe(old);
+    expect(await rewriteOutboxEntry(t.db, old, { server: "t", userId: 2 }, "k1")).toBe(false);
+    expect(await countOutboxWithError(t.db, "edit", "parked")).toBe(1);
+    expect(await discardOutboxWithError(t.db, "edit", "parked")).toBe(1);
+    expect((await outboxEntries(t.db, ["edit"])).map((e) => e.id)).toEqual([old, refused]);
   });
 });

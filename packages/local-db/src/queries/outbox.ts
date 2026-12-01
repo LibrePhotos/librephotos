@@ -124,6 +124,29 @@ export async function rejectOutboxEntry(db: AppDatabase, id: number, error: stri
   ]);
 }
 
+export async function rewriteOutboxEntry(db: AppDatabase, id: number, payload: unknown, key: string): Promise<boolean> {
+  const rows = await db.all<{ id: number }>(
+    sql`UPDATE outbox SET payload = ${JSON.stringify({ key, payload })}, state = 'pending', attempts = 0,
+          last_error = NULL, next_attempt_at = NULL, inflight_at = NULL
+        WHERE id = ${id} AND state <> 'inflight' RETURNING id`
+  );
+  return rows.length > 0;
+}
+
+export async function countOutboxWithError(db: AppDatabase, kind: string, error: string): Promise<number> {
+  const row = await db.get<{ n: number } | undefined>(
+    sql`SELECT COUNT(*) AS n FROM outbox WHERE kind = ${kind} AND state = 'rejected' AND last_error = ${error}`
+  );
+  return row?.n ?? 0;
+}
+
+export async function discardOutboxWithError(db: AppDatabase, kind: string, error: string): Promise<number> {
+  const rows = await db.all<{ id: number }>(
+    sql`DELETE FROM outbox WHERE kind = ${kind} AND state = 'rejected' AND last_error = ${error} RETURNING id`
+  );
+  return rows.length;
+}
+
 export async function resetInflightOutbox(db: AppDatabase): Promise<number> {
   const rows = await db.all<{ id: number }>(
     sql`UPDATE outbox SET state = 'pending', inflight_at = NULL WHERE state = 'inflight' RETURNING id`

@@ -205,7 +205,11 @@ UI: `src/edits/`.
   entry goes back in line for that account. Network errors, 5xx, 408, 429 and 401 back off
   (15 s x 2^attempts) without counting an attempt; other errors count, and stop after 8. Other
   4xx and contract errors are kept as `rejected` (Settings: "Try again"). An entry an older
-  version queued without a server is `rejected` at start and never sent.
+  version queued without a server is adopted once at start (`adoptLegacyEdits`, marker `app_meta`
+  `desktop_edit_outbox_adopted`): with the user id of the stored account (the session, else
+  `folder_account`) it gets that account's server and is sent (a keyword list becomes keywords to
+  add); any other is parked (`rejected` with `LEGACY_EDIT_ERROR`), never sent, and listed in
+  Settings with "Discard" (`discardOutboxWithError`).
 - Server-only sections (people, albums, Add to album) use `fetchPhotoDetails`, `fetchPhotoAlbums`,
   `fetchUserAlbumsList`, `addPhotosToUserAlbum`, `createUserAlbum`; `favorite_min_rating` comes
   from `fetchUserSelfDetails` at sign-in (`app_meta`, then `refreshFavorites`).

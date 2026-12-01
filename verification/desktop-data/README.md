@@ -17,10 +17,11 @@ Last confirmed against the code at 71db3ea37.
 
 ## EditOutbox
 
-Promise: no edit is sent to an account other than the one it was made for (`SentToItsAccount`), and once the drain runs every queued edit of the signed-in account is sent (`MineSent`). An account is a server and a user id: two servers can each have a user 2.
+Promise: no edit is sent to an account other than the one it was made for (`SentToItsAccount`), once the drain runs every queued edit of the signed-in account is sent (`MineSent`), and after an update the old edits of the stored account are sent while it stays signed in (`OldOfStoredSent`). An account is a server and a user id: two servers can each have a user 2. An entry is the account it was made with and the account its payload names; an older version's entry names no server.
 
 | Action | Code |
 |---|---|
+| `Adopt` | `startEditSync` -> `adoptLegacyEdits`, once (an `app_meta` marker): an old entry with the stored account's user id gets that account's server; the others stay parked, never claimed |
 | `Edit` | `queueServerEdit` -> `enqueueOutboxEntry`, keyed by server, md5, user id and field |
 | `Claim` | `claimOutboxEntry` with the scope `{ server, userId }`: the lowest id among the signed-in account's entries (`PerAccountClaim`; by user id alone without `SameServer`) |
 | `Check` | the check of the code before 1.8.0: an entry of another account is requeued and the drain stops |
@@ -28,14 +29,22 @@ Promise: no edit is sent to an account other than the one it was made for (`Sent
 | `Bounce` | `AccountChanged` or signed out: `requeueOutboxEntry`, the drain stops |
 | `Switch` | sign out, or sign in to another account, at any moment, also while an entry is in flight; the outbox is kept |
 
-| Config | PerAccountClaim | SameServer | Guard | Bounds | Kind | Expected |
-|---|---|---|---|---|---|---|
-| EditOutboxCode | TRUE | TRUE | TRUE | 3 edits, 2 switches | current code | ok |
-| EditOutboxFixed | TRUE | TRUE | TRUE | 3 edits, 3 switches | current code, one more switch | ok |
-| EditOutboxForeignBlocks | FALSE | TRUE | TRUE | 3, 2 | mutation | MineSent (liveness) |
-| EditOutboxUserIdOnly | TRUE | FALSE | TRUE | 3, 2 | mutation | MineSent (liveness) |
-| EditOutboxUnguarded | TRUE | TRUE | FALSE | 3, 2 | mutation | SentToItsAccount |
-| EditOutboxBefore | FALSE | FALSE | FALSE | 3, 2 | the code before 1.8.0 | SentToItsAccount |
+`Upgrade` picks the old entries the update finds: none, one made with the stored account (`same`), two of another user id on either server (`otherUser`), or one of the same user id on the other server (`sameUidOtherServer`).
+
+| Config | PerAccountClaim | SameServer | Guard | Upgrade | Bounds | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| EditOutboxCode | TRUE | TRUE | TRUE | none | 3 edits, 2 switches | current code | ok |
+| EditOutboxFixed | TRUE | TRUE | TRUE | none | 3 edits, 3 switches | current code, one more switch | ok |
+| EditOutboxUpgradeSame | TRUE | TRUE | TRUE | same | 2, 2 | current code after the update | ok |
+| EditOutboxUpgradeOtherUser | TRUE | TRUE | TRUE | otherUser | 2, 2 | current code after the update | ok |
+| EditOutboxUpgradeSameUid | TRUE | TRUE | TRUE | sameUidOtherServer | 2, 2 | known residual | SentToItsAccount |
+| EditOutboxForeignBlocks | FALSE | TRUE | TRUE | none | 3, 2 | mutation | liveness |
+| EditOutboxUserIdOnly | TRUE | FALSE | TRUE | none | 3, 2 | mutation | liveness |
+| EditOutboxUnguarded | TRUE | TRUE | FALSE | none | 3, 2 | mutation | SentToItsAccount |
+| EditOutboxBefore | FALSE | FALSE | FALSE | none | 3, 2 | the code before 1.8.0 | SentToItsAccount |
+| EditOutboxUpgradeBefore | FALSE | FALSE | FALSE | otherUser | 2, 2 | the code before 1.8.0 | SentToItsAccount |
+
+The residual: an old entry made for the same user id on another server cannot be told apart from one of the stored account, since it never recorded its server, so the one-time adoption sends it to the stored account's server. Every entry queued from 1.8.0 on names its server.
 
 ## LibraryIndex
 
