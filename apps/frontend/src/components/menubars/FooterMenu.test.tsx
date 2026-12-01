@@ -5,12 +5,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
-import type { UploadQueue } from "../upload/useUploadQueue";
+import type { QueueState } from "../upload/uploadQueueState";
 import { FooterMenu } from "./FooterMenu";
 
 const stubs = vi.hoisted(() => ({
   logout: vi.fn<() => void>(),
-  queue: null as UploadQueue | null,
+  queue: { items: [], run: "idle" } as QueueState,
   openImports: [] as ImportJob[],
 }));
 
@@ -25,20 +25,18 @@ vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
 }));
 vi.mock("../../hooks/useAuth", () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 vi.mock("../demo/useDemoSite", () => ({ useDemoSite: () => null }));
+vi.mock("../upload/uploadQueueStore", async importOriginal => ({
+  ...(await importOriginal<typeof import("../upload/uploadQueueStore")>()),
+  uploadQueueStore: { get: () => stubs.queue, dispatch: () => {}, subscribe: () => () => {} },
+}));
 vi.mock("../upload/UploadContext", async importOriginal => ({
   ...(await importOriginal<typeof import("../upload/UploadContext")>()),
-  useOptionalUpload: () => stubs.queue,
   useOptionalUploadProcessing: () => ({ openImports: stubs.openImports }),
 }));
 
-const queue = (isUploading: boolean): UploadQueue => ({
+const queue = (isUploading: boolean): QueueState => ({
   items: [{ id: "a", file: new File([], "a.jpg"), status: isUploading ? "uploading" : "done", progress: 0 }],
   run: isUploading ? "uploading" : "idle",
-  isUploading,
-  start: vi.fn<UploadQueue["start"]>(),
-  retry: vi.fn<UploadQueue["retry"]>(),
-  cancel: vi.fn<UploadQueue["cancel"]>(),
-  reset: vi.fn<UploadQueue["reset"]>(),
 });
 
 let root: Root;

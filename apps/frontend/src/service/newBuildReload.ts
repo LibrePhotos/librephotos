@@ -9,7 +9,11 @@ const STALE_CHUNK_MESSAGES = [
 
 export const NEW_BUILD_RELOAD_GUARD_MS = 60_000;
 
-let reloading = false;
+let reloadAskedAt: number | undefined;
+
+function reloading(): boolean {
+  return reloadAskedAt !== undefined && Math.abs(Date.now() - reloadAskedAt) < NEW_BUILD_RELOAD_GUARD_MS;
+}
 
 function isStaleChunkError(error: unknown): boolean {
   return error instanceof Error && STALE_CHUNK_MESSAGES.some(message => error.message.startsWith(message));
@@ -20,13 +24,13 @@ function reloadOnce(): boolean {
   const lastReload = readNewBuildReloadTime();
   if (lastReload !== undefined && Math.abs(now - lastReload) < NEW_BUILD_RELOAD_GUARD_MS) return false;
   if (!writeNewBuildReloadTime(now)) return false;
-  reloading = true;
+  reloadAskedAt = now;
   window.location.reload();
   return true;
 }
 
 export function reloadsForNewBuild(error: unknown): boolean {
-  return reloading || (isStaleChunkError(error) && reloadOnce());
+  return reloading() || (isStaleChunkError(error) && reloadOnce());
 }
 
 export function installNewBuildReload(): () => void {

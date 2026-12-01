@@ -299,6 +299,12 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     return stored !== null && stored !== session;
   };
 
+  const storedSince = async (sent: string | null, session: string): Promise<Refreshed | null> => {
+    const access = await tokens.getAccessToken();
+    if (!access || access === sent) return null;
+    return (await tokens.getRefreshToken()) === session ? { kind: "token", access } : { kind: "superseded" };
+  };
+
   const refreshSettled = async (): Promise<void> => {
     await Promise.all([...flights.values()].map(flight => flight.answer));
   };
@@ -348,7 +354,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       session !== null &&
       !(await sessionNow(session))
     ) {
-      const refreshed = early ?? (await refreshToken(session));
+      const refreshed = early ?? (await storedSince(token, session)) ?? (await refreshToken(session));
       if (refreshed.kind === "unavailable") throw refreshUnavailable(endpoint, refreshed);
       freshTokenRefused = refreshed.kind === "token";
       if (refreshed.kind === "token" && !early) {
@@ -367,7 +373,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       if (response.status === 500) config.onServerError?.(endpoint, response.clone());
       if (response.status === 401 && !(await ownedByAnotherSession(session))) {
         if (config.onUnauthorized) {
-          await config.onUnauthorized(endpoint, response.clone());
+          await config.onUnauthorized(endpoint, response.clone(), session);
         } else if (!endpoint.includes("/auth/token/obtain/")) {
           await tokens.clearTokens();
           config.onAuthError?.();

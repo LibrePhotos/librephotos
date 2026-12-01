@@ -46,25 +46,11 @@ const LEGACY_KEYS: Partial<Record<StorageKey, string>> = {
 type Listener = () => void;
 const listeners = new Map<StorageKey, Set<Listener>>();
 
-/**
- * The raw text stored under `key`, or null. A value still under the legacy key is moved to the
- * new key and removed from the old one here, so the move happens once; a value the browser refuses
- * to move is read from where it is.
- */
 function readRaw(key: StorageKey): string | null {
   const current = localStorage.getItem(key);
   if (current !== null) return current;
   const legacyKey = LEGACY_KEYS[key];
-  if (legacyKey === undefined) return null;
-  const legacy = localStorage.getItem(legacyKey);
-  if (legacy === null) return null;
-  try {
-    localStorage.setItem(key, legacy);
-    localStorage.removeItem(legacyKey);
-  } catch {
-    // Storage that refuses a write (full, or disabled) still gives back the value it holds.
-  }
-  return legacy;
+  return legacyKey === undefined ? null : localStorage.getItem(legacyKey);
 }
 
 /**

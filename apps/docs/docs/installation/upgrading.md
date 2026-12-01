@@ -62,6 +62,8 @@ With Docker Compose, the backend's healthcheck asks `/api/healthz/ready`, so `do
 
 Up to 1.6.0, such a tab showed "Something went wrong" right away, and you had to reload it yourself.
 
+<Since version="1.8.0" /> When the tab asks *Leave site?* before that reload (files are uploading, or an edit is not saved) and you stay, it tries again for the next missing part a minute later, and its errors are saved again. Up to 1.7.0 such a tab never reloaded itself again and saved no more errors.
+
 ## The Update available card {#update-available}
 
 <Since version="1.5.0" /> When a newer release is out, admins see an **Update available** card at the top of **Account menu > Admin area**: "LibrePhotos 1.5.0 is available", the release you run, and when the new one was published. The sidebar shows a dot next to the version, with "Update available: 1.5.0" when you point at it.
