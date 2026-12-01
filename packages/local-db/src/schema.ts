@@ -267,6 +267,7 @@ export const localAlbumAsset = sqliteTable(
   {
     albumId: text("album_id").notNull(),
     assetId: text("asset_id").notNull(),
+    seenRound: integer("seen_round"),
   },
   (t) => [
     primaryKey({ columns: [t.albumId, t.assetId] }),

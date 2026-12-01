@@ -121,8 +121,8 @@ Promise: once a scan has run after the last change the mirror is the camera roll
 
 | Action | Code |
 |---|---|
-| `OsAdd`, `OsDelete`, `OsEdit` | the photo library; each one sets `scanDue`, which stands for a diff request: the media-library listener (`registerDeviceMediaListener` in `sync/run.ts`, `requestMediaDiff`), the start of a session, or a day since the last diff |
-| `Scan` | one pass of `syncDeviceMedia` (`sync/device/media-sync.ts`): the fast path after the album watermark, then, in a pass that a request or the daily interval made a diff pass, `fullDiff` on every album (with `FullDiffAlways`; without it only when the album count differs), then `sweepOrphanAssets`. A pass spans several `device_scan` chunks; the pass and each album's diff round (the last creation time read and the ids read at it) are stored in `app_meta` (`media_scan_pass`), so a round cut short by the budget or a kill resumes from there |
+| `OsAdd`, `OsDelete`, `OsEdit` | the photo library; each one sets `scanDue`, which stands for a diff request: the media-library listener (`registerDeviceMediaListener` in `sync/run.ts` through `createMediaChangeGate`, at most one request every ten minutes and one scan a minute), the start of a session, opening the Backup screen, or a day since the last diff |
+| `Scan` | one pass of `syncDeviceMedia` (`sync/device/media-sync.ts`): the fast path after the album watermark, then, in a pass that a request or the daily interval made a diff pass, `fullDiff` on every album (with `FullDiffAlways`; without it only when the album count differs), then `sweepOrphanAssets`. A pass spans several `device_scan` chunks; the pass and each album's last creation time read are stored in `app_meta` (`media_scan_pass`) and the photos read in `local_album_asset.seen_round`, so a round cut short by the budget or a kill resumes from there (`ScanResume` models the chunks) |
 | `Hash` | `runHashPass` with `storeAssetHash` or `deferAssetHash` (`packages/local-db`); with `ReenqueueOnChange` the same batch puts a row in `RependStates` back to `pending` when the asset's hash had been cleared, the asset is selected for backup and not excluded, and the mirror has no photo with the new hash (an iCloud-only asset is re-pended when it is deferred) |
 | `Enqueue` | `enqueueBackups`: only an asset with no `upload_queue` row and whose hash the mirror (`remote_photo`) lacks |
 | `Pull` | the photos delta: the mirror catches up with the server |
@@ -140,6 +140,29 @@ The existence check uses the stored hash: a photo edited after it was hashed and
 | CameraRollBackupNoDiff | 1 | 2 | TRUE | FALSE | TRUE | TRUE | mutation (count-only diff) | MirrorIsLibrary |
 | CameraRollBackupNoReenqueue | 1 | 2 | TRUE | TRUE | FALSE | TRUE | mutation (a done row blocks the edit) | BackedUpLatest |
 | CameraRollBackupRependDoneOnly | 1 | 2 | TRUE | TRUE | TRUE | FALSE | mutation (only done rows are re-pended, a skipped_exists row blocks the edit) | BackedUpLatest |
+
+## ScanResume
+
+Promise: a diff round never unlinks a photo that is still in the album; it ends with the album as the provider has it (except a photo deleted after the round read it, which the next round unlinks); and it always ends, so `device_scan` stops re-enqueueing itself. `CameraRollBackup` treats a scan pass as one step; this model splits one album's round into budgeted chunks, with three photos that share a creation time, one without a creation time (0), an OS delete and a kill.
+
+| Action | Code |
+|---|---|
+| `Chunk` | one `device_scan` job's share of `fullDiff` (`sync/device/media-sync.ts`): read ascending from `createdAfter = last - 1` (`last` kept in `app_meta` `media_scan_pass`) |
+| `Chunk`, `Mode = "seen"` | each photo read is marked in `local_album_asset.seen_round` (migration `0006_album_asset_seen_round`); a photo already marked this round is skipped and does not count against the budget, so a group sharing one time that is larger than the budget still advances; when the read reaches the end, `albumMembersNotSeen` is unlinked |
+| `Chunk`, `Mode = "window"` | the code before this fix: every read counts, each page unlinks the members created in `[last, high)` that it did not list, and the ids read at `last` are carried over |
+| `Kill` | the app is killed between chunks; `"seenInMemory"` loses the marks |
+| `OsDelete` | a photo is deleted during the round |
+
+Left out: a photo whose creation date the user moves earlier during a round is not read again and is unlinked, then linked again by the next round.
+
+| Config | Budget | Mode | Kind | Expected |
+|---|---|---|---|---|
+| ScanResume | 2 | seen | current code | ok |
+| ScanResumeBudgetOne | 1 | seen | current code, one photo per chunk | ok |
+| ScanResumeWindow | 2 | window | mutation (the code before this fix: three photos at one time and a budget of two re-read forever) | PassCompletes (liveness) |
+| ScanResumeSeenInMemory | 2 | seenInMemory | mutation (the marks do not survive a kill) | NoUnlinkPresent |
+
+`GroupTime` is 1, `MaxKills` and `MaxDeletes` are 1.
 
 ## UploadItem
 

@@ -18,38 +18,51 @@ function idList(ids: readonly string[]): SQL {
   );
 }
 
-export async function albumAssetModified(
+export type AlbumAssetState = { modified: number; seen: boolean };
+
+export async function albumAssetStates(
   db: AppDatabase,
   albumId: string,
   ids: readonly string[],
+  round: number,
   chunkSize = 400
-): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
+): Promise<Map<string, AlbumAssetState>> {
+  const out = new Map<string, AlbumAssetState>();
   for (let i = 0; i < ids.length; i += chunkSize) {
     const chunk = ids.slice(i, i + chunkSize);
     if (chunk.length === 0) continue;
-    const rows = await db.all<{ id: string; modified_at: number | null }>(
-      sql`SELECT la.id AS id, la.modified_at AS modified_at
+    const rows = await db.all<{ id: string; modified_at: number | null; seen_round: number | null }>(
+      sql`SELECT la.id AS id, la.modified_at AS modified_at, laa.seen_round AS seen_round
           FROM local_album_asset laa JOIN local_asset la ON la.id = laa.asset_id
           WHERE laa.album_id = ${albumId} AND la.id IN (${idList(chunk)})`
     );
-    for (const r of rows) out.set(r.id, r.modified_at ?? 0);
+    for (const r of rows) out.set(r.id, { modified: r.modified_at ?? 0, seen: r.seen_round === round });
   }
   return out;
 }
 
-export async function albumMembersCreatedBetween(
+export async function markAlbumAssetsSeen(
   db: AppDatabase,
   albumId: string,
-  from: number | null,
-  before: number | null
-): Promise<string[]> {
-  const lower = from == null ? sql`` : sql`AND la.created_at >= ${from}`;
-  const upper = before == null ? sql`` : sql`AND la.created_at < ${before}`;
+  ids: readonly string[],
+  round: number,
+  chunkSize = 400
+): Promise<void> {
+  const statements: SQL[] = [];
+  for (let i = 0; i < ids.length; i += chunkSize) {
+    const chunk = ids.slice(i, i + chunkSize);
+    if (chunk.length === 0) continue;
+    statements.push(
+      sql`UPDATE local_album_asset SET seen_round = ${round} WHERE album_id = ${albumId} AND asset_id IN (${idList(chunk)})`
+    );
+  }
+  if (statements.length > 0) await runBatch(db, statements);
+}
+
+export async function albumMembersNotSeen(db: AppDatabase, albumId: string, round: number): Promise<string[]> {
   const rows = await db.all<{ id: string }>(
-    sql`SELECT la.id AS id
-        FROM local_album_asset laa JOIN local_asset la ON la.id = laa.asset_id
-        WHERE laa.album_id = ${albumId} AND la.created_at IS NOT NULL ${lower} ${upper}`
+    sql`SELECT asset_id AS id FROM local_album_asset
+        WHERE album_id = ${albumId} AND (seen_round IS NULL OR seen_round <> ${round})`
   );
   return rows.map((r) => r.id);
 }
@@ -86,7 +99,10 @@ function selectedForBackup(assetId: string): SQL {
 }
 
 function rependEditedBackup(assetId: string, hash: string | null, now: number): SQL {
-  const notOnServer = hash == null ? sql`` : sql`AND NOT EXISTS (SELECT 1 FROM remote_photo rp WHERE rp.image_hash = ${hash})`;
+  const notOnServer =
+    hash == null
+      ? sql`AND EXISTS (SELECT 1 FROM local_asset la WHERE la.id = ${assetId} AND la.modified_at > upload_queue.enqueued_at)`
+      : sql`AND NOT EXISTS (SELECT 1 FROM remote_photo rp WHERE rp.image_hash = ${hash})`;
   return sql`UPDATE upload_queue
              SET state = 'pending', progress = 0, attempts = 0, last_error = NULL, next_attempt_at = NULL,
                  server_photo_id = NULL, server_ready_at = NULL, upload_id = NULL, upload_offset = 0,

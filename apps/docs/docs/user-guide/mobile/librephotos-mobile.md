@@ -179,16 +179,24 @@ queue row says **Processing on server**, and its grid tile shows an hourglass
 instead of the upload arrow. The Backup tab only says everything is backed up
 once the server has finished.
 
-<Since version="1.8.0" /> When the app starts, when the phone reports a change
-to the photo library while the app runs, and at least once a day, the backup
-scan compares each photo on the phone with the one it backed up. So it notices a
-photo you edited on the phone (the edit keeps the photo's date), also one whose
-original is only in iCloud, and a photo deleted and another added in between two
-scans. In between, a scan only looks for new photos. An edited photo is backed
-up again as a new photo on the server; the version backed up before stays
-there. A photo in an album you excluded from backup is not backed up again.
-On a large camera roll the comparison reads the library in small steps and
-carries on where it stopped if the app is closed.
+<Since version="1.8.0" /> When the app starts, when you open the **Backup** tab,
+when the phone reports a change to the photo library while the app runs (at
+most once every ten minutes), and at least once a day, the backup scan compares
+each photo on the phone with the one it backed up. So it notices a photo you
+edited on the phone (the edit keeps the photo's date), also one whose original
+is only in iCloud, and a photo deleted and another added in between two scans.
+In between, a scan only looks for new photos, at most once a minute while the
+phone keeps reporting changes. An edited photo is backed up again as a new photo
+on the server; the version backed up before stays there. A photo in an album you
+excluded from backup is not backed up again. On a large camera roll the
+comparison reads the library in small steps and carries on where it stopped if
+the app is closed, also through thousands of photos that share one date or have
+none.
+
+<Since version="1.8.0" /> An iCloud-only photo whose modification date changes
+is downloaded once to check it, also when only its metadata changed (on iOS,
+marking it as a favorite can do that); if the bytes are the same, the Backup
+tab shows it as already on the server.
 
 <Since version="1.8.0" /> **Wi-Fi only** holds for the whole upload: the app
 checks again right before a photo is sent and stops the upload when the phone

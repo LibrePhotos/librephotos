@@ -167,6 +167,51 @@ describe("camera-roll backup sees every change", () => {
     expect(await getMediaScanPass(t.db)).toBeNull();
   });
 
+  it("gets through more photos sharing one creation time than a run may read, and unlinks a deleted one", async () => {
+    const media = new FakeMedia();
+    media.permission = { granted: true, canAskAgain: true, accessPrivileges: "limited" };
+    const burst = Array.from({ length: 250 }, (_, i) => asset(`b${String(i).padStart(3, "0")}`, { creationTime: 5_000 }));
+    media.setAlbum("cam", "Camera", burst);
+    for (let run = 0; run < 10; run += 1) {
+      if ((await syncDeviceMedia(t.db, media, { now: 1, pageSize: 50, maxAssetsPerRun: 100, yield: noYield })).complete) break;
+    }
+    expect(await row(t, "b123")).toBeDefined();
+
+    media.setAlbum("cam", "Camera", burst.filter((a) => a.id !== "b123"));
+    await requestMediaDiff(t.db, 2);
+    const runs: boolean[] = [];
+    for (let run = 0; run < 10; run += 1) {
+      const res = await syncDeviceMedia(t.db, media, { now: 3, pageSize: 50, maxAssetsPerRun: 100, yield: noYield });
+      runs.push(res.complete);
+      if (res.complete) break;
+    }
+
+    expect(runs).toEqual([false, false, true]);
+    expect(await row(t, "b123")).toBeUndefined();
+    expect(await row(t, "b200")).toBeDefined();
+  });
+
+  it("keeps photos without a creation time through a resumed diff and unlinks only the deleted one", async () => {
+    const media = new FakeMedia();
+    const undated = Array.from({ length: 30 }, (_, i) => asset(`u${String(i).padStart(2, "0")}`, { creationTime: 0, modificationTime: 1 }));
+    const dated = Array.from({ length: 60 }, (_, i) => asset(`d${String(i).padStart(2, "0")}`, { creationTime: 1_000 + i }));
+    media.setAlbum("cam", "Camera", [...undated, ...dated]);
+    for (let run = 0; run < 20; run += 1) {
+      if ((await syncDeviceMedia(t.db, media, { now: 1, pageSize: 10, maxAssetsPerRun: 25, yield: noYield })).complete) break;
+    }
+
+    media.setAlbum("cam", "Camera", [...undated.filter((a) => a.id !== "u07"), ...dated]);
+    await requestMediaDiff(t.db, 2);
+    for (let run = 0; run < 20; run += 1) {
+      if ((await syncDeviceMedia(t.db, media, { now: 3, pageSize: 10, maxAssetsPerRun: 25, yield: noYield })).complete) break;
+    }
+
+    expect(await row(t, "u07")).toBeUndefined();
+    const left = await t.db.get<{ c: number }>(sql`SELECT COUNT(*) AS c FROM local_asset WHERE id LIKE 'u%'`);
+    expect(left.c).toBe(29);
+    expect(await row(t, "d59")).toBeDefined();
+  });
+
   it("diffs at most once a day unless a change is reported", async () => {
     const media = new FakeMedia();
     const server = new Server();
@@ -204,14 +249,14 @@ describe("camera-roll backup sees every change", () => {
     media.setAlbum("cam", "Camera", [asset("a1", { creationTime: 100, modificationTime: 100 })]);
     await backupPass(t, media, new FakeHasher(), server, 1_000);
 
-    media.setAlbum("cam", "Camera", [asset("a1", { creationTime: 100, modificationTime: 500 })]);
+    media.setAlbum("cam", "Camera", [asset("a1", { creationTime: 100, modificationTime: 5_000 })]);
     const hasher = new FakeHasher();
     hasher.remote.add("a1");
     await requestMediaDiff(t.db, 2_000);
     await syncDeviceMedia(t.db, media, { now: 2_000, yield: noYield });
     await runHashPass(t.db, hasher, { userId: USER, now: 2_000, yield: noYield });
 
-    expect(await row(t, "a1")).toEqual({ hash: null, modified_at: 500, state: "pending" });
+    expect(await row(t, "a1")).toEqual({ hash: null, modified_at: 5_000, state: "pending" });
     expect((await enqueueUploadWindow(t.db, 2_000)).map((j) => j.payload?.assetId)).toEqual(["a1"]);
   });
 });

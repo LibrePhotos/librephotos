@@ -6,7 +6,7 @@
  * pulls expo native modules) on press, keeping the static module graph
  * test-friendly — same pattern as the Sync status screen.
  */
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -23,6 +23,7 @@ import {
   listBackupAlbums,
   queueList,
   queueSummary,
+  requestMediaDiff,
   retryFailed,
   setAlbumBackupSelection,
   setBackupConfig,
@@ -67,6 +68,10 @@ export function BackupScreen() {
   const state = useBackupState();
 
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void requestMediaDiff(db).catch(() => undefined);
+  }, [db]);
 
   const onToggleEnabled = useCallback(
     async (value: boolean) => {

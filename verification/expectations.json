@@ -2902,6 +2902,34 @@
       "mutation": "neither the refresh guard nor the wipe: the old account's refreshed token is used inside the new session"
     },
     {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResume.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeBudgetOne.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeSeenInMemory.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUnlinkPresent"
+      },
+      "mutation": "the seen marks live in memory, so after a kill the round never reads the photos before `last` again and unlinks them"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeWindow.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "PassCompletes"
+      },
+      "mutation": "the code before this fix: each chunk re-reads the photos at `last` against its budget, so a group sharing one creation time larger than the budget is read forever and the pass never ends"
+    },
+    {
       "spec": "mobile-device/UploadItem.tla",
       "config": "mobile-device/UploadItem.cfg",
       "expect": "ok"

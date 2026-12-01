@@ -2,7 +2,8 @@ import { sql } from "drizzle-orm";
 import { createTestDb, type TestDb } from "../testing";
 import { insertLocalAlbum, insertLocalAsset, remotePhoto, seedRemotePhotos } from "../fixtures";
 import {
-  albumMembersCreatedBetween,
+  albumMembersNotSeen,
+  markAlbumAssetsSeen,
   deferAssetHash,
   storeAssetHash,
   uploadWindowCandidates,
@@ -56,6 +57,14 @@ describe("device backup queries", () => {
     expect(await uploadWindowCandidates(t.db, 5, 4, "all")).toEqual(["a"]);
   });
 
+  it("does not re-pend an iCloud-only photo whose modification is older than its queue row", async () => {
+    await backedUp(t, "a", 1, "done");
+    await t.db.run(sql`UPDATE local_asset SET modified_at = 0 WHERE id = 'a'`);
+    await t.db.run(sql`UPDATE upload_queue SET enqueued_at = 10 WHERE asset_id = 'a'`);
+    await deferAssetHash(t.db, "a", 20);
+    expect(await stateOf(t, "a")).toBe("done");
+  });
+
   it("keeps a row at the attempt cap out of the upload window", async () => {
     await insertLocalAsset(t.db, { id: "a", hash: "h" });
     await insertLocalAlbum(t.db, { id: "cam", backupSelection: 1, assetIds: ["a"] });
@@ -64,13 +73,13 @@ describe("device backup queries", () => {
     expect(await uploadWindowCandidates(t.db, 10 ** 12, 4, "all")).toEqual([]);
   });
 
-  it("lists an album's members by creation time, from inclusive and before exclusive", async () => {
-    await insertLocalAsset(t.db, { id: "a", createdAt: 10 });
-    await insertLocalAsset(t.db, { id: "b", createdAt: 20 });
-    await insertLocalAsset(t.db, { id: "c", createdAt: 30 });
+  it("lists the members a diff round has not seen", async () => {
+    await insertLocalAsset(t.db, { id: "a" });
+    await insertLocalAsset(t.db, { id: "b" });
+    await insertLocalAsset(t.db, { id: "c" });
     await insertLocalAlbum(t.db, { id: "cam", backupSelection: 0, assetIds: ["a", "b", "c"] });
-    expect((await albumMembersCreatedBetween(t.db, "cam", 20, 30)).sort()).toEqual(["b"]);
-    expect((await albumMembersCreatedBetween(t.db, "cam", null, 30)).sort()).toEqual(["a", "b"]);
-    expect((await albumMembersCreatedBetween(t.db, "cam", 20, null)).sort()).toEqual(["b", "c"]);
+    await markAlbumAssetsSeen(t.db, "cam", ["a", "b"], 1);
+    await markAlbumAssetsSeen(t.db, "cam", ["b"], 2);
+    expect((await albumMembersNotSeen(t.db, "cam", 2)).sort()).toEqual(["a", "c"]);
   });
 });

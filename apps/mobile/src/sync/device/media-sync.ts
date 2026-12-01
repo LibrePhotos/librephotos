@@ -32,11 +32,12 @@
  */
 import { z } from "zod";
 import {
-  albumAssetModified,
-  albumMembersCreatedBetween,
+  albumAssetStates,
+  albumMembersNotSeen,
   finishMediaScanPass,
   getMediaScanPass,
   getMetaNumber,
+  markAlbumAssetsSeen,
   META_MEDIA_DIFF_DONE_AT,
   META_MEDIA_DIFF_REQUESTED_AT,
   setMediaScanPass,
@@ -174,7 +175,7 @@ export const MEDIA_DIFF_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 const PASS_ALBUMS_TTL_MS = 10 * 60 * 1000;
 
-const DiffRoundSchema = z.object({ last: z.number().nullable(), ties: z.array(z.string()) });
+const DiffRoundSchema = z.object({ last: z.number().nullable() });
 
 const ScanPassSchema = z.object({
   startedAt: z.number(),
@@ -230,7 +231,7 @@ function throwIfAborted(signal?: AbortSignal): void {
 async function streamAssets(
   ctx: RunContext,
   base: { albumId?: string; createdAfter?: number; ascending?: boolean },
-  onPage: (assets: MediaAsset[]) => Promise<void>
+  onPage: (assets: MediaAsset[]) => Promise<number | void>
 ): Promise<boolean> {
   let after: string | undefined;
   for (;;) {
@@ -246,8 +247,8 @@ async function streamAssets(
       after,
     });
     if (page.assets.length > 0) {
-      await onPage(page.assets);
-      ctx.scanned += page.assets.length;
+      const charged = await onPage(page.assets);
+      ctx.scanned += charged ?? page.assets.length;
       ctx.onProgress?.({
         album: ctx.album,
         albumIndex: ctx.albumIndex,
@@ -340,64 +341,68 @@ async function unlinkGone(ctx: RunContext, albumId: string, ids: string[]): Prom
   for (const id of ids) ctx.removedIds.add(id);
 }
 
+function creationOf(asset: MediaAsset): number {
+  return Number.isFinite(asset.creationTime) && asset.creationTime > 0 ? asset.creationTime : 0;
+}
+
 async function fullDiff(ctx: RunContext, album: MediaAlbum, albumId: string | undefined): Promise<void> {
-  const round = ctx.pass.rounds[album.id] ?? { last: null, ties: [] };
-  let last = round.last;
-  let ties = new Set(round.ties);
+  const roundId = ctx.pass.startedAt;
+  let last = ctx.pass.rounds[album.id]?.last ?? null;
   let addedLinks = 0;
   let changed = 0;
-  let removed = 0;
 
   const done = await streamAssets(
     ctx,
-    { albumId, ascending: true, createdAfter: last == null ? undefined : last - 1 },
+    { albumId, ascending: true, createdAfter: last == null || last <= 0 ? undefined : last - 1 },
     async (assets) => {
-      const ids = assets.map((a) => a.id);
-      const stored = await albumAssetModified(ctx.db, album.id, ids);
+      const states = await albumAssetStates(
+        ctx.db,
+        album.id,
+        assets.map((a) => a.id),
+        roundId
+      );
+      const fresh = assets.filter((a) => states.get(a.id)?.seen !== true);
       const toWrite: MediaAsset[] = [];
       const toLink: string[] = [];
-      for (const a of assets) {
-        const prevModified = stored.get(a.id);
-        if (prevModified === undefined) {
+      for (const a of fresh) {
+        const prev = states.get(a.id);
+        if (prev === undefined) {
           toWrite.push(a);
           toLink.push(a.id);
           addedLinks += 1;
-        } else if (prevModified !== a.modificationTime) {
+        } else if (prev.modified !== a.modificationTime) {
           toWrite.push(a);
           ctx.updatedIds.add(a.id);
           changed += 1;
         }
       }
       await writeAssets(ctx, album.id, toWrite, toLink);
-
-      const onPage = new Set(ids);
-      const high = Math.max(...assets.map((a) => a.creationTime));
-      const gone = (await albumMembersCreatedBetween(ctx.db, album.id, last, high)).filter(
-        (id) => !onPage.has(id) && !ties.has(id)
+      await markAlbumAssetsSeen(
+        ctx.db,
+        album.id,
+        fresh.map((a) => a.id),
+        roundId
       );
-      await unlinkGone(ctx, album.id, gone);
-      removed += gone.length;
-
-      const nextTies = new Set(high === last ? ties : []);
-      for (const a of assets) if (a.creationTime === high) nextTies.add(a.id);
-      last = high;
-      ties = nextTies;
-      ctx.pass.rounds[album.id] = { last, ties: [...ties] };
+      for (const a of assets) last = Math.max(last ?? 0, creationOf(a));
+      ctx.pass.rounds[album.id] = { last };
       await saveScanPass(ctx);
+      return fresh.length;
     }
   );
   if (!done) return;
 
-  const tail = (await albumMembersCreatedBetween(ctx.db, album.id, last, null)).filter((id) => !ties.has(id));
-  await unlinkGone(ctx, album.id, tail);
-  removed += tail.length;
+  const gone = await albumMembersNotSeen(ctx.db, album.id, roundId);
+  if (gone.length > 0) {
+    await unlinkAlbumAssets(ctx.db, album.id, gone);
+    for (const id of gone) ctx.removedIds.add(id);
+  }
   delete ctx.pass.rounds[album.id];
   ctx.pass.diffed.push(album.id);
   await saveScanPass(ctx);
   ctx.log?.({
     op: "device",
     level: "info",
-    message: `fullDiff ${album.title}: +${addedLinks} ~${changed} -${removed}`,
+    message: `fullDiff ${album.title}: +${addedLinks} ~${changed} -${gone.length}`,
   });
 }
 

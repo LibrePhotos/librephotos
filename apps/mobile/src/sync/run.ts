@@ -49,6 +49,7 @@ import { createAdaptiveYield } from "./activity";
 import type { UploadTransport } from "./upload/transport";
 import { accountKey, activeAccount, isActiveAccount, type Account } from "./account";
 import { createDrainWake } from "./drain-wake";
+import { createMediaChangeGate } from "./media-change";
 
 let source: RemoteSyncSource | null = null;
 function getSource(): RemoteSyncSource {
@@ -91,8 +92,6 @@ function getDeviceProbe(): DeviceProbe {
 const drainWake = createDrainWake((db) => {
   void runDueJobs(db);
 });
-
-const MEDIA_CHANGE_DEBOUNCE_MS = 5_000;
 
 async function armDrainWake(db: AppDatabase): Promise<void> {
   await drainWake.arm(db).catch(() => null);
@@ -235,26 +234,29 @@ export async function backupQueueSummary(db: AppDatabase) {
   return await queueSummary(db);
 }
 
-/**
- * Subscribe to camera-roll changes; a change nudges a foreground sync while the
- * app is open (doc 03 §4). Returns an unsubscribe handle. App-only.
- */
 export function registerDeviceMediaListener(
   db: AppDatabase,
   getUserId: () => number | null
 ): () => void {
   void requestMediaDiff(db).catch(() => undefined);
-  let debounce: ReturnType<typeof setTimeout> | null = null;
-  const sub = getMediaProvider().addChangeListener(() => {
-    void requestMediaDiff(db).catch(() => undefined);
-    if (debounce) clearTimeout(debounce);
-    debounce = setTimeout(() => {
-      debounce = null;
-      void runSync(db, { userId: getUserId(), reason: "foreground" });
-    }, MEDIA_CHANGE_DEBOUNCE_MS);
-  });
+  const gate = createMediaChangeGate(
+    {
+      requestDiff: () => {
+        void requestMediaDiff(db).catch(() => undefined);
+      },
+      runScan: () => {
+        void runBackupNow(db, getUserId());
+      },
+    },
+    {
+      now: () => Date.now(),
+      setTimeout: (fire, ms) => setTimeout(fire, ms),
+      clearTimeout: (handle) => clearTimeout(handle),
+    }
+  );
+  const sub = getMediaProvider().addChangeListener(() => gate.onChange());
   return () => {
-    if (debounce) clearTimeout(debounce);
+    gate.cancel();
     sub.remove();
   };
 }
