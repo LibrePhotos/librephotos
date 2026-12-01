@@ -184,6 +184,8 @@ The **backup engine** (`src/server/backup.ts`) is TypeScript and its queue is th
 
 Ratings, captions, keywords and the date taken are written where other photo apps read them: an XMP sidecar by default, the JPEG's own XMP segment, or the local database only. `src-tauri/src/xmp/` is a small XML scanner that splices the changed properties into the original packet, so everything else in it stays byte for byte; a sidecar that does not parse is refused, never overwritten. When signed in, each edit is also queued in `outbox` and replayed against the server by `src/edits/serverSync.ts`. The tags, the sidecar names and the replay are in the contract's "Edits" section; what users see is in [Editing a picture's details](../user-guide/desktop/editing.md).
 
+<Since version="1.8.0" /> Every write into a file, a save of details or a rotation, holds a lock on each file it writes (`src-tauri/src/filelock.rs`, keyed on the canonical path, so two pictures sharing one sidecar share its lock) from its read to its rename, writes a temp file of its own and syncs it, and renames it over the file only if the file's size and mtime are still the ones it read. The next write of a file removes temp files a crashed run left next to it. A rotation that only changes an existing orientation tag patches those bytes in place under the lock. The model `verification/desktop-data/WriteBack.tla` checks it, with the check and the rename as two steps; another app that saves between those two system calls still loses its save.
+
 ## Design tokens and UI primitives
 
 The desktop has no Mantine; it draws the web app's Mantine 9 theme with plain CSS so it reads as the same product. `src/styles.css` holds the tokens (`--lp-color-*`, `--lp-radius-*`, `--lp-space-*`, `--lp-font-*`, `--lp-shadow-*`, `--lp-z-*`, sizes such as `--lp-topbar-height`), taken from `apps/frontend/src/theme`; new CSS uses them, never raw colours (the short legacy names at the end of the file, `--bg`, `--surface`, `--text`, are only for older code). `:root` follows `prefers-color-scheme`; `.lp-dark` forces the dark values on the viewer (top bar, stage, filmstrip, info panel), which is dark in both schemes like the web lightbox; `.lp-app-scheme` brings the app's scheme back for menus and dialogs opened from the viewer, as Mantine's portalled dropdowns do on the web. Photo-side colours (`--lp-stage`, the scrims) are the same in both schemes.
@@ -197,6 +199,7 @@ The desktop has no Mantine; it draws the web app's Mantine 9 theme with plain CS
 | `npm ci`, `npx tauri dev` / `npx tauri build` (in `apps/desktop`) | run or build the app |
 | `npm run dev` | the UI alone in a browser, answering from a mock in `src/ipc.ts`; `?empty` starts with nothing open, `?big` with 2,000 files |
 | `node node_modules/typescript/bin/tsc --noEmit`, `node node_modules/vite/bin/vite.js build` | the UI's checks |
+| `npm test` | <Since version="1.8.0" /> the UI's vitest tests (`src/**/*.test.ts`); `src/test/nodeDb.ts` gives them the shared database's migrations on Node's built-in `node:sqlite`, behind an executor that answers asynchronously like the Tauri one |
 | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (in `src-tauri`) | the Rust checks |
 | `cargo test --test corpus -- --ignored --nocapture --test-threads=1` | tests against the real files of `desktop-test-corpus` |
 | `cargo run --example bench -- [--full] [--quick] [paths...]` | decode times per file (thumb, a 2560 x 1440 `screen`, full), cold and cached, as Markdown tables with per-format medians |
@@ -225,7 +228,7 @@ For test runs over the Chrome DevTools Protocol the page exposes `window.__lpDev
 
 | Job | Does |
 | --- | --- |
-| `check` | `npm ci`, the UI's typecheck and build, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` |
+| `check` | `npm ci`, the UI's typecheck, tests and build, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` |
 | `installer` | builds the NSIS installer with `npx tauri build --bundles nsis`, stamped with the release tag (`0.0.0` outside a release), and smoke-tests it with `apps/desktop/scripts/smoke-installer.mjs` |
 | `msix` | packages the same exe as an MSIX for the Microsoft Store, installs, launches, imports and removes it on the runner, runs the Windows App Certification Kit and, when configured, submits it to the Store; see [Desktop app: Microsoft Store package](./desktop-store.md) |
 | `macos`, `macos-smoke`, `macos-release` | clippy and the tests on macOS, the universal app as a disk image and a Mac App Store package, both installed, opened and removed on Apple Silicon and Intel runners, signed, notarized and uploaded when configured, the disk image attached to releases; see [Desktop app: macOS builds](./desktop-macos.md) |

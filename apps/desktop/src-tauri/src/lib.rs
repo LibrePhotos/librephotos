@@ -3,6 +3,7 @@ pub mod cache;
 pub mod commands;
 pub mod decode;
 pub mod diskcache;
+pub mod filelock;
 pub mod folder_access;
 pub mod formats;
 pub mod heif;

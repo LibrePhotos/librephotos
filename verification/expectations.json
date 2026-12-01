@@ -2111,6 +2111,180 @@
       "mutation": "The count without the snapshot cutoff (the first version of this fix): a restore and a trash elsewhere that keep the number the same purge the newly trashed photo"
     },
     {
+      "spec": "desktop-data/EditOutbox.tla",
+      "config": "desktop-data/EditOutboxFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/EditOutbox.tla",
+      "config": "desktop-data/EditOutboxCode.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "MineSent"
+      },
+      "bug": {
+        "finding": null,
+        "description": "desktop-data #6: the drain claims the oldest entry of any account and stops at an entry of another account, so the signed-in account's edits wait behind it for good"
+      }
+    },
+    {
+      "spec": "desktop-data/LibraryIndex.tla",
+      "config": "desktop-data/LibraryIndexFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LibraryIndex.tla",
+      "config": "desktop-data/LibraryIndexCode.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DbMatchesDisk"
+      },
+      "bug": {
+        "finding": null,
+        "description": "desktop-data #1 and #4: a temp file renamed over a photo deletes its row, walk batches and fs events are applied on separate chains from stale stats"
+      }
+    },
+    {
+      "spec": "desktop-data/LibraryIndex.tla",
+      "config": "desktop-data/LibraryIndexWalkRace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DbMatchesDisk"
+      },
+      "bug": {
+        "finding": null,
+        "description": "desktop-data #4: the walk applies a batch read before a watcher event, and its gone-sweep deletes a file the watcher added back"
+      }
+    },
+    {
+      "spec": "desktop-data/LibraryIndex.tla",
+      "config": "desktop-data/LibraryIndexEvents.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DbMatchesDisk"
+      },
+      "bug": {
+        "finding": null,
+        "description": "desktop-data #4: two fs://changed batches are applied at the same time, so a create overtakes a later remove"
+      }
+    },
+    {
+      "spec": "desktop-data/LibraryIndex.tla",
+      "config": "desktop-data/LibraryIndexRestatOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DbMatchesDisk"
+      },
+      "mutation": "only the re-stat half of the fix: a walk batch re-stats its files but still races the events"
+    },
+    {
+      "spec": "desktop-data/LibraryIndex.tla",
+      "config": "desktop-data/LibraryIndexSerialOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DbMatchesDisk"
+      },
+      "mutation": "only the queue half of the fix: one chain, but every write uses the stat taken when it was queued"
+    },
+    {
+      "spec": "desktop-data/StaleRead.tla",
+      "config": "desktop-data/StaleReadFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/StaleRead.tla",
+      "config": "desktop-data/StaleReadCode.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StoredIsCurrent"
+      },
+      "bug": {
+        "finding": null,
+        "description": "desktop-data #3: the metadata and hash passes write their result for whatever version of the file the row holds now"
+      }
+    },
+    {
+      "spec": "desktop-data/LiveQuery.tla",
+      "config": "desktop-data/LiveQuery.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LiveQuery.tla",
+      "config": "desktop-data/LiveQueryNoSeq.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SeesLastCommit"
+      },
+      "mutation": "a live query shows whichever read answers last, not the newest one"
+    },
+    {
+      "spec": "desktop-data/LiveQuery.tla",
+      "config": "desktop-data/LiveQueryResetAfter.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SeesLastCommit"
+      },
+      "mutation": "the change hub resets its dirty flag after the listeners ran, so a write made during a flush is never flushed"
+    },
+    {
+      "spec": "desktop-data/WriteBack.tla",
+      "config": "desktop-data/WriteBackCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/WriteBack.tla",
+      "config": "desktop-data/WriteBackAtomic.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/WriteBack.tla",
+      "config": "desktop-data/WriteBackExternal.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ExternalEditsKept"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Known residual: the check that the file is still the one read and the rename are two system calls, so another app that saves between them loses its save"
+      }
+    },
+    {
+      "spec": "desktop-data/WriteBack.tla",
+      "config": "desktop-data/WriteBackNoLock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AppEditsKept"
+      },
+      "mutation": "no per-path lock: with the check and the rename as two steps, two writes of the app both pass the check and the later rename drops the other one's edit"
+    },
+    {
+      "spec": "desktop-data/WriteBack.tla",
+      "config": "desktop-data/WriteBackBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "Intact"
+      },
+      "mutation": "the code before 1.8.0: a save and a rotate of one photo write the same temp file at once and rename a mix of both over the photo"
+    },
+    {
+      "spec": "desktop-data/WriteBack.tla",
+      "config": "desktop-data/WriteBackUniqueOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AppEditsKept"
+      },
+      "mutation": "a temp file per writer but no lock and no check: a save renames over a rotate made after it read the photo, or the other way round"
+    },
+    {
+      "spec": "desktop-data/WriteBack.tla",
+      "config": "desktop-data/WriteBackFixedNoCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoAppClobber"
+      },
+      "mutation": "a per-path lock and a temp file per writer, but no check that the photo is still the one that was read, so an app write still lands over an external edit made after the read"
+    },
+    {
       "spec": "desktop-io/DesktopSession.tla",
       "config": "desktop-io/DesktopSession.cfg",
       "expect": "ok"

@@ -1,3 +1,4 @@
+use crate::filelock;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 use std::path::Path;
@@ -344,6 +345,7 @@ fn add_orientation_to_exif(tiff_data: &[u8], o: u16) -> Option<Vec<u8>> {
 }
 
 pub fn set_file_orientation(path: &Path, o: u16) -> Result<(), String> {
+    let read = filelock::stamp(path)?;
     let head = read_head(path).map_err(|e| e.to_string())?;
     let segs = segments(&head).ok_or("not a JPEG file")?;
     if !segs.iter().any(|s| s.marker == 0xDA) {
@@ -366,6 +368,7 @@ pub fn set_file_orientation(path: &Path, o: u16) -> Result<(), String> {
             f.seek(SeekFrom::Start((base + at) as u64))
                 .map_err(|e| e.to_string())?;
             f.write_all(&bytes).map_err(|e| e.to_string())?;
+            f.sync_all().map_err(|e| e.to_string())?;
             patch_xmp_orientation(path, &head, &segs, o)?;
             return Ok(());
         }
@@ -399,7 +402,7 @@ pub fn set_file_orientation(path: &Path, o: u16) -> Result<(), String> {
     out.extend_from_slice(&data[..cut.start]);
     out.extend_from_slice(&new_seg);
     out.extend_from_slice(&data[cut.end..]);
-    replace_file(path, &out)
+    filelock::replace_file(path, &out, Some(read))
 }
 
 fn patch_xmp_orientation(path: &Path, head: &[u8], segs: &[Segment], o: u16) -> Result<(), String> {
@@ -422,21 +425,11 @@ fn patch_xmp_orientation(path: &Path, head: &[u8], segs: &[Segment], o: u16) -> 
                 f.seek(SeekFrom::Start((s.payload.start + at) as u64))
                     .map_err(|e| e.to_string())?;
                 f.write_all(&[b'0' + o as u8]).map_err(|e| e.to_string())?;
+                f.sync_all().map_err(|e| e.to_string())?;
             }
         }
     }
     Ok(())
-}
-
-pub fn replace_file(path: &Path, data: &[u8]) -> Result<(), String> {
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".lpview-tmp");
-    let tmp = std::path::PathBuf::from(tmp);
-    std::fs::write(&tmp, data).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        e.to_string()
-    })
 }
 
 pub fn set_tiff_file_orientation(path: &Path, o: u16) -> Result<(), String> {
@@ -460,7 +453,8 @@ pub fn set_tiff_file_orientation(path: &Path, o: u16) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     f.seek(SeekFrom::Start(at as u64))
         .map_err(|e| e.to_string())?;
-    f.write_all(&bytes).map_err(|e| e.to_string())
+    f.write_all(&bytes).map_err(|e| e.to_string())?;
+    f.sync_all().map_err(|e| e.to_string())
 }
 
 pub fn tiff_orientation(head: &[u8]) -> u16 {
