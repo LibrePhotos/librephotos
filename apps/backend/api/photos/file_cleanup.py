@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from functools import partial
 from typing import Any
 
@@ -17,7 +18,12 @@ from django.db.models.signals import post_delete
 
 from api.models.face import Face
 from api.models.photo import Photo
-from api.models.thumbnail import Thumbnail, thumbnail_file_paths
+from api.models.thumbnail import (
+    STAGED_THUMBNAIL_DIR,
+    Thumbnail,
+    thumbnail_file_paths,
+    thumbnail_path,
+)
 from api.sharing.copies import delete_copies
 
 logger = logging.getLogger(__name__)
@@ -33,6 +39,42 @@ def delete_thumbnail_files(photo_hash: str) -> None:
                 os.remove(path)
             except OSError:
                 logger.error("could not remove thumbnail %s", path)
+    remove_staged_thumbnails(photo_hash)
+
+
+STAGED_MAX_AGE_SECONDS = 60 * 60
+
+
+def _staged_entries() -> list[os.DirEntry[str]]:
+    folder = os.path.dirname(thumbnail_path(STAGED_THUMBNAIL_DIR, "x", ""))
+    try:
+        return list(os.scandir(folder))
+    except OSError:
+        return []
+
+
+def remove_staged_thumbnails(photo_hash: str) -> None:
+    for entry in _staged_entries():
+        if entry.name.startswith(f"{photo_hash}."):
+            _remove_quietly(entry.path)
+
+
+def remove_abandoned_staged_thumbnails(now: float | None = None) -> None:
+    cutoff = (time.time() if now is None else now) - STAGED_MAX_AGE_SECONDS
+    for entry in _staged_entries():
+        try:
+            abandoned = entry.stat().st_mtime < cutoff
+        except OSError:
+            continue
+        if abandoned:
+            _remove_quietly(entry.path)
+
+
+def _remove_quietly(path: str) -> None:
+    try:
+        os.remove(path)
+    except OSError:
+        logger.warning("could not remove staged thumbnail %s", path)
 
 
 def _remove_face_crop(face_id: int, path: str) -> None:

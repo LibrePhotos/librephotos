@@ -1568,6 +1568,25 @@ class PhotoSelectionRequest(serializers.Serializer[None]):
         return attrs
 
 
+class PurgePhotosRequest(PhotoSelectionRequest):
+    expected_count = serializers.IntegerField(
+        min_value=0,
+        required=False,
+        help_text=(
+            "With select_all: the number of photos the user confirmed. When the "
+            "query matches another number, nothing is deleted (409 "
+            "selection_changed, whose entry carries the current count and snapshot_at)."
+        ),
+    )
+    trashed_before = serializers.DateTimeField(
+        required=False,
+        help_text=(
+            "With select_all: the snapshot_at of the trash listing the user selected "
+            "in. Only photos trashed at or before it are counted and deleted."
+        ),
+    )
+
+
 class SetPhotosDeletedRequest(PhotoSelectionRequest):
     deleted = JsonBooleanField(help_text="true moves to the trash, false restores")
 

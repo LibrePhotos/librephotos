@@ -25,6 +25,7 @@
     "apps/frontend/src/components/lightbox/{use*,unsavedDrafts}.ts",
     "apps/frontend/src/components/facedashboard/hooks/**/*.{ts,tsx}",
     "apps/frontend/src/components/photolist/{use*.ts,SelectionActions.tsx,StackSelectionActions.tsx}",
+    "apps/frontend/src/components/album/useChecklistSave.ts",
     "apps/frontend/src/hooks/{useServerDraft,useJobQueue,useWorkerStatus,useKeyedState,useBeforeUnloadWarning,useScreenWakeLock,useAuth}.ts",
     "apps/frontend/src/service/{newBuildReload.ts,errorReporting/**,notifications/ToastWithUndo.tsx}",
     "apps/frontend/src/util/storage.ts",

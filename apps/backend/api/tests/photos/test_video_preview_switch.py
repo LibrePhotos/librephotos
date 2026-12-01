@@ -21,6 +21,7 @@ from api.models import Photo, Thumbnail
 from api.runtime.features import forget_site_switches
 from api.serializers.photos import PhotoSummarySerializer, with_photo_summary_relations
 from api.serializers.simple import PhotoSimpleSerializer, has_animated_preview
+from api.tests.photos.staged_writer import placeholder_writer
 from api.tests.utils import create_test_photo, create_test_user
 from api.thumbnails import render
 
@@ -189,13 +190,13 @@ class VideoSquareRenderTest(_MediaRootTestCase):
     @override_config(VIDEO_PREVIEWS_ENABLED=False)
     def test_a_photo_is_not_touched_by_the_switch(self):
         photo = create_test_photo(owner=self.user)
-        with mock.patch.object(render, "create_static_thumbnails") as stills:
+        with mock.patch.object(
+            render, "_write_static_thumbnails", side_effect=placeholder_writer()
+        ) as stills:
             with self.captureOnCommitCallbacks(execute=True):
                 render.generate_thumbnail(photo.thumbnail)
 
-        self.assertEqual(
-            stills.call_args.kwargs["output_paths"], ["thumbnails_big", SQUARE]
-        )
+        self.assertEqual(list(stills.call_args.args[1]), ["thumbnails_big", SQUARE])
         photo.thumbnail.refresh_from_db()
         self.assertTrue(photo.thumbnail.square_thumbnail.name.endswith(".webp"))
 

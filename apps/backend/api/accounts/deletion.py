@@ -15,6 +15,7 @@ from typing import Any
 from django.db.models.signals import pre_delete
 from django.utils import timezone
 
+from api.jobs.queue import enqueue_task
 from api.models import (
     AlbumAuto,
     AlbumPlace,
@@ -29,6 +30,7 @@ from api.models import (
     User,
 )
 from api.models.user import get_deleted_user
+from api.search.similarity import forget_similarity_index
 
 # The models of GENERATED_ALBUMS plus the two that are handed over with them.
 type OwnedRowModel = (
@@ -179,6 +181,7 @@ def prepare_user_deletion(sender: type[User], instance: User, **kwargs: Any) -> 
     _turn_off_public_links(instance)
     _drop_others_photos_from_albums(instance)
     _hand_over_unique_rows(instance, get_deleted_user())
+    enqueue_task(forget_similarity_index, instance.id)
 
 
 def register() -> None:

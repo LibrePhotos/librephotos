@@ -31,7 +31,7 @@ import { PersonHeaderMenu } from "./PersonHeaderMenu";
 type Rename = ReturnType<typeof useRenamePersonAlbumMutation>["mutate"];
 type Delete = ReturnType<typeof useDeletePersonAlbumMutation>["mutate"];
 type Merge = ReturnType<typeof useMergePersonMutation>["mutate"];
-type SetGroups = ReturnType<typeof useSetPersonGroupsMutation>["mutate"];
+type SetGroups = ReturnType<typeof useSetPersonGroupsMutation>["mutateAsync"];
 type SetCover = ReturnType<typeof useSetPersonAlbumCoverMutation>["mutate"];
 type CoverProps = React.ComponentProps<typeof AlbumCoverPickerModal>;
 
@@ -65,7 +65,7 @@ vi.mock("../../api_client/albums/hooks", () => ({
     ],
     isLoading: false,
   }),
-  useSetPersonGroupsMutation: () => ({ mutate: stubs.setGroups }),
+  useSetPersonGroupsMutation: () => ({ mutateAsync: stubs.setGroups }),
   useCreatePersonGroupMutation: () => ({ mutateAsync: vi.fn<(name: string) => Promise<void>>(), isPending: false }),
   useSetPersonAlbumCoverMutation: () => ({ mutate: stubs.setCover }),
 }));
@@ -133,7 +133,7 @@ beforeEach(async () => {
   stubs.rename.mockReset();
   stubs.remove.mockReset();
   stubs.merge.mockReset();
-  stubs.setGroups.mockReset();
+  stubs.setGroups.mockReset().mockImplementation(() => new Promise<never>(() => undefined));
   stubs.setCover.mockReset();
   stubs.birthDate.mockReset();
   stubs.cover = undefined;
@@ -205,7 +205,7 @@ describe("PersonHeaderMenu", () => {
     expect(box("Work").checked).toBe(false);
     await act(async () => box("Work").click());
 
-    expect(stubs.setGroups).toHaveBeenCalledWith({ personId: "5", groupIds: [3, 4] }, expect.anything());
+    expect(stubs.setGroups).toHaveBeenCalledWith({ personId: "5", groupIds: [3, 4] });
     expect(box("Work").checked).toBe(true);
   });
 

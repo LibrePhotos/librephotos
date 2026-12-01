@@ -207,16 +207,15 @@ class ZipPhotosTaskHappyPathTest(ZipPhotosTaskTestBase):
 
         self.assertEqual(os.listdir(os.path.dirname(result)), ["out.zip"])
 
-    def test_removes_a_partial_archive_left_by_a_killed_worker(self):
-        """Only a day-old one: a younger one may be another job's, still running."""
+    def test_removes_day_old_archives_left_by_a_killed_worker(self):
         zip_dir = os.path.join(self.media_root, "zip")
         os.makedirs(zip_dir)
         two_days_ago = time.time() - 2 * 24 * 60 * 60
         for name, modified in (
             ("killed.zip.part", two_days_ago),
             ("running.zip.part", None),
-            # Finished: its own scheduled delete_zip_file removes it.
-            ("finished.zip", two_days_ago),
+            ("killed_before_its_delete_was_scheduled.zip", two_days_ago),
+            ("just_finished.zip", None),
         ):
             path = os.path.join(zip_dir, name)
             with open(path, "wb") as handle:
@@ -229,7 +228,7 @@ class ZipPhotosTaskHappyPathTest(ZipPhotosTaskTestBase):
 
         self.assertEqual(
             sorted(os.listdir(zip_dir)),
-            ["finished.zip", "out.zip", "running.zip.part"],
+            ["just_finished.zip", "out.zip", "running.zip.part"],
         )
 
 

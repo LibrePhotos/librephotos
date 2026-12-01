@@ -39,6 +39,12 @@ export function reportMutationError(error: unknown, mutation: Mutation<unknown, 
   notification.saveFailed(error instanceof ApiError ? error.serverMessage : null);
 }
 
+export function reportSaveFailure(error: unknown): void {
+  if (error instanceof ResponseParseError) return;
+  if (error instanceof ApiError && (error.status === 500 || error.status === 401)) return;
+  notification.saveFailed(error instanceof ApiError ? error.serverMessage : null);
+}
+
 /** The server's reason when a response says the saved edit did not reach the file (`write_error`, #2294). */
 function writeErrorOf(data: unknown): string | null {
   if (typeof data !== "object" || data === null || !("write_error" in data)) return null;

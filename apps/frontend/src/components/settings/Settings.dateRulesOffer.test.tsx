@@ -121,10 +121,9 @@ beforeEach(async () => {
     datetime_rules: "[]",
     burst_detection_rules: "[]",
   };
-  // The server takes the save; the next fetch returns what was saved.
   mocks.save.mockImplementation(async user => {
-    mocks.user = { ...user };
-    return user;
+    mocks.user = { ...mocks.user, ...user };
+    return mocks.user;
   });
   container = document.createElement("div");
   document.body.appendChild(container);

@@ -20,6 +20,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.drf.exceptions import EditMovedOn
 from api.drf.params import parse_body
 from api.drf.request_user import request_user
 from api.editing import renditions
@@ -31,6 +32,7 @@ from api.serving.caching import not_modified
 NOT_EDITABLE = "Videos cannot be edited."
 FILE_MISSING = "The photo's file is not on disk. Rescan its folder or restore the file."
 NOT_DECODABLE = "The photo's file cannot be read as a picture."
+EDITED_ELSEWHERE = "The photo's edit was saved somewhere else since you opened it."
 # The source changes with the file and its rotation, which the ETag carries:
 # the browser keeps it, and asks whether it is still current every time.
 SOURCE_CACHE_CONTROL = "private, no-cache"
@@ -49,6 +51,11 @@ def _state(photo: Photo) -> Response:
         # Never edited: the default recipe at version 0. No row is made.
         edit = PhotoEdit(photo=photo)
     return Response(PhotoEditStateSerializer(edit).data)
+
+
+def _stored_version(photo: Photo) -> int:
+    edit = PhotoEdit.objects.filter(pk=photo.pk).only("version").first()
+    return edit.version if edit is not None else 0
 
 
 class PhotoEditView(APIView):
@@ -75,17 +82,28 @@ class PhotoEditView(APIView):
             "Save the photo's recipe and history. The thumbnails show the edit when "
             "this answers; the full-size rendition is rendered afterwards (rendition "
             "pending). 400 not_editable for a video, not_decodable for a file that "
-            "is not a picture; 404 file_missing when the file is not on disk."
+            "is not a picture; 404 file_missing when the file is not on disk; 409 "
+            "edit_moved_on when base_version is not the stored version."
         ),
         request=PhotoEditUpdateRequest,
-        responses={200: PhotoEditStateSerializer},
+        responses={
+            200: PhotoEditStateSerializer,
+            409: OpenApiResponse(
+                description="edit_moved_on: the edit was saved again since the "
+                "version the client opened; the entry's version is the stored one"
+            ),
+        },
     )
     def put(self, request: Request, photo_id: uuid.UUID) -> Response:
         photo = _owned_photo(request, photo_id)
         data = parse_body(request, PhotoEditUpdateRequest)
         try:
             renditions.save_edit(
-                photo, data["settings"], data["history"], data["history_cursor"]
+                photo,
+                data["settings"],
+                data["history"],
+                data["history_cursor"],
+                data["base_version"],
             )
         except renditions.NotEditableError as error:
             raise ValidationError(NOT_EDITABLE, code="not_editable") from error
@@ -93,6 +111,8 @@ class PhotoEditView(APIView):
             raise NotFound(FILE_MISSING, code="file_missing") from error
         except renditions.RenderError as error:
             raise ValidationError(NOT_DECODABLE, code="not_decodable") from error
+        except renditions.EditMovedOnError as error:
+            raise EditMovedOn(EDITED_ELSEWHERE, _stored_version(photo)) from error
         return _state(photo)
 
     @extend_schema(

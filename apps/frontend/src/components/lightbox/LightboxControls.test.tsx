@@ -24,8 +24,7 @@ type StubUser = Pick<User, "id" | "favorite_min_rating" | "rating_mode">;
 const FAVORITE_USER: StubUser = { id: 1, favorite_min_rating: 4, rating_mode: "favorite" };
 
 const stubs = vi.hoisted(() => ({
-  markDeleted:
-    vi.fn<(variables: { image_hashes: string[]; deleted: boolean }, options: { onSuccess: () => void }) => void>(),
+  markDeleted: vi.fn<(variables: { image_hashes: string[]; deleted: boolean }) => Promise<void>>(async () => undefined),
   setFavorite: vi.fn<(variables: { image_hashes: string[]; favorite: boolean }) => void>(),
   setRating: vi.fn<(variables: { image_hashes: string[]; rating: number }) => void>(),
   setArchived: vi.fn<(variables: { image_hashes: string[]; archived: boolean }) => void>(),
@@ -44,7 +43,7 @@ vi.mock("../photolist/FileActionItems", () => ({
 vi.mock("./EditedDownloadItems", () => ({ EditedDownloadItems: () => null }));
 vi.mock("../../api_client/photos/hooks", () => ({
   useFetchPhotoSharesQuery: () => ({ data: [] }),
-  useMarkPhotosDeletedMutation: () => ({ mutate: stubs.markDeleted }),
+  useMarkPhotosDeletedMutation: () => ({ mutateAsync: stubs.markDeleted }),
   useSetFavoritePhotosMutation: () => ({ mutate: stubs.setFavorite }),
   useSetPhotosRatingMutation: () => ({ mutate: stubs.setRating, isPending: false }),
   useSetPhotosHiddenMutation: () => ({ mutate: () => {} }),
@@ -230,8 +229,7 @@ describe("LightboxControls", () => {
       defined(container.querySelector<HTMLButtonElement>('[aria-label="lightbox.toolbar.deletePhoto"]')).click();
     });
 
-    expect(stubs.markDeleted).toHaveBeenCalledWith({ image_hashes: ["h1"], deleted: true }, expect.anything());
-    defined(stubs.markDeleted.mock.calls[0])[1].onSuccess();
+    expect(stubs.markDeleted).toHaveBeenCalledWith({ image_hashes: ["h1"], deleted: true });
     expect(onAfterTrashToggle).toHaveBeenCalledTimes(1);
   });
 

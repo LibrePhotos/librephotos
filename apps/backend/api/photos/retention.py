@@ -17,11 +17,13 @@ import logging
 from datetime import datetime, timedelta
 
 from constance import config as site_config
+from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
 from api.models import DeletionLog, LongRunningJob, Photo, User
 from api.models.long_running_job import JobCancelledError
+from api.photos.file_cleanup import remove_abandoned_staged_thumbnails
 from api.photos.files import Removal, remove_photos
 
 logger = logging.getLogger(__name__)
@@ -42,11 +44,18 @@ def cleanup_deleted_photos() -> None:
     )
     for photo in deleted_photos:
         try:
-            photo.delete()
+            _delete_locked(photo)
         except Exception:
             logger.exception(
                 "Could not delete removed photo %s, skipping it.", photo.image_hash
             )
+    remove_abandoned_staged_thumbnails()
+
+
+def _delete_locked(photo: Photo) -> None:
+    with transaction.atomic():
+        Photo.objects.select_for_update().filter(pk=photo.pk).first()
+        photo.delete()
 
 
 def trash_retention_days() -> int:

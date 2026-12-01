@@ -23,7 +23,7 @@ const stubs = vi.hoisted(() => ({
   user: undefined as Pick<User, "id" | "favorite_min_rating" | "rating_mode"> | undefined,
   hidden: vi.fn<(variables: { image_hashes: string[]; hidden: boolean }) => void>(),
   archived: vi.fn<(variables: { image_hashes: string[]; archived: boolean }) => void>(),
-  deleted: vi.fn<(variables: { image_hashes: string[]; deleted: boolean }, options: MutateOptions) => void>(),
+  deleted: vi.fn<(variables: { image_hashes: string[]; deleted: boolean }) => Promise<void>>(async () => undefined),
   rotate: vi.fn<(variables: { image_hash: string; clockwiseDegrees: number }, options: MutateOptions) => void>(),
   addFace: vi.fn<(variables: AddFaceVariables) => void>(),
   shares: [{ photo_id: "p1" }],
@@ -31,7 +31,7 @@ const stubs = vi.hoisted(() => ({
 
 vi.mock("../../api_client/photos/hooks", () => ({
   useFetchPhotoSharesQuery: (enabled: boolean) => ({ data: enabled ? stubs.shares : undefined }),
-  useMarkPhotosDeletedMutation: () => ({ mutate: stubs.deleted }),
+  useMarkPhotosDeletedMutation: () => ({ mutateAsync: stubs.deleted }),
   useSetFavoritePhotosMutation: () => ({ mutate: stubs.favorite }),
   useSetPhotosHiddenMutation: () => ({ mutate: stubs.hidden }),
   useSetPhotosArchivedMutation: () => ({ mutate: stubs.archived }),
@@ -105,10 +105,8 @@ describe("usePhotoActions", () => {
     expect(stubs.hidden).toHaveBeenCalledWith({ image_hashes: ["h1"], hidden: true });
     act(() => hook.current().toggleArchived());
     expect(stubs.archived).toHaveBeenCalledWith({ image_hashes: ["h1"], archived: true });
-    act(() => hook.current().toggleTrash());
-    const [variables, options] = defined(stubs.deleted.mock.calls[0]);
-    expect(variables).toEqual({ image_hashes: ["h1"], deleted: true });
-    options.onSuccess?.();
+    await act(async () => hook.current().toggleTrash());
+    expect(stubs.deleted).toHaveBeenCalledWith({ image_hashes: ["h1"], deleted: true });
     expect(onAfterTrashToggle).toHaveBeenCalledTimes(1);
   });
 
@@ -124,7 +122,7 @@ describe("usePhotoActions", () => {
     expect(stubs.deleted).not.toHaveBeenCalled();
 
     act(() => defined(held)());
-    expect(stubs.deleted).toHaveBeenCalledWith({ image_hashes: ["h1"], deleted: true }, expect.anything());
+    expect(stubs.deleted).toHaveBeenCalledWith({ image_hashes: ["h1"], deleted: true });
   });
 
   it("opens and closes the share link dialog for the photo", async () => {

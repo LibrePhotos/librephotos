@@ -1,0 +1,158 @@
+# derived
+
+TLA+ models of data the backend derives from a photo and keeps beside it: the thumbnails a rotation makes again, the text and search embedding the ML jobs store, the per-user similarity index and the download archives. The transcode cache and the editor's thumbnails against the HTTP cache are modelled in `caches/`.
+
+Run one model from this folder:
+
+```
+everystate -config <X>.cfg <Spec>.tla
+```
+
+`node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
+
+Last confirmed against the code at cd32965f8 with the fix for findings 1, 3, 5 and 6.
+
+## RotateRegen
+
+Promise: two rotations of one photo at once keep both turns; folding the rotation into the file's own EXIF Orientation (media-file write-back) never changes what is shown; once everything is done the thumbnails show the photo as it is shown; and the public `?v=` of the grid moves only with new thumbnail bytes, so what a browser keeps for a year under the current `?v=` is what is on disk. The web lightbox sends one POST per click without waiting, each request in its own thread or web process. A Write Metadata job or a queued retry folds a photo outside any rotation (process 3), a rescan rebuild, probe repair or editor save rebuilds its thumbnails (process 4), and the repair task renders what a failed or killed render left stale (process 5). Quarter turns 0..3 stand for the orientations; the photo is shown at file orientation + `local_orientation`.
+
+| Action | Backend |
+|---|---|
+| `Load` | `api/views/photos.py` `_get_rotatable_photo` |
+| `Turn` | `apps/backend/api/metadata/photo_writer.py` `_turn`: one short `transaction.atomic()`, PhotoEdit row (gives way to `rotate_edit` when the edit is shown), Photo row, compose on the `local_orientation` read under the lock, then `render.request_thumbnails`: `Thumbnail.render_version + 1` and a `repair_thumbnails` task for it, queued in the same transaction |
+| `FoldWrite` | `write_rotation` -> `_fold_rotation_into_file`, under the per-photo file claim: reads `local_orientation` again and writes the file |
+| `FoldReset` | `_adopt_written_orientation`: one short transaction (Photo, then Thumbnail): `local_orientation` := what is left on top of the fold (`render.local_orientation_after`), and a render request; the fold then renders while it holds the claim |
+| `SkipFold` | the claim is busy: the fold is queued (process 3) |
+| `RegenStart` | `api/thumbnails/render.py` `regenerate_thumbnails` -> `want_thumbnails`: a render request under the Photo row lock (RescanStaged); before 1.8.0 it wrote the files in place (`RegenWrite`) and then bumped the revision (`RegenBump`) |
+| `RepairStart` | `repair_thumbnails(photo_id, version)`: nothing when `rendered_version >= version`, else a render for the row as it is now |
+| `Render` | `stage_static_thumbnails`: renders to `thumbnails_staged/` outside any transaction |
+| `RenderFail` | the render raises or the worker dies after the turn committed: nothing is published (the rotate view still answers 200) |
+| `Publish` | `publish_static_thumbnails`: Photo, then Thumbnail row locked; only while `render_version` is the one rendered for, replace both files (all or nothing), set `rendered_version` and move the public `revision`; else drop them |
+
+A render whose publish is dropped needs no retry: whatever moved `render_version` renders after itself, and its repair task renders if that render fails.
+
+Constants: `Turn1`, `Turn2`; `Fold`, `LibraryFold`, `Rescan` (which processes run); `CanFail` (renders may fail); `LockedCompose`, `FoldRereads`, `FoldRenders`, `Fenced`, `RescanStaged`, `Repair` (the code since 1.8.0, all TRUE); `FenceOnOrient` (fence on `local_orientation`), `TurnBumpsPublic` (move `?v=` with the turn). Invariants: `NoLostTurn`, `ShownTurn`, `ThumbnailsMatch`, `VersionMatchesBytes`; a mutation config checks the one it breaks.
+
+| Config | Runs | Changed constants | Kind | Expected | Finding |
+|---|---|---|---|---|---|
+| RotateRegen | two turns of 1 | | current code | ok | #1 (fixed) |
+| RotateRegenOpposite | turns 1 and 3 | | current code | ok | |
+| RotateRegenFold | turns, folds, a library fold | | current code | ok | |
+| RotateRegenFoldOpposite | turns 1 and 3, folds, a library fold | | current code | ok | |
+| RotateRegenLibraryFold | turns, a library fold | | current code | ok | |
+| RotateRegenRescan | turns, a rebuild | | current code | ok | |
+| RotateRegenRescanFold | turns, folds, a rebuild | | current code | ok | |
+| RotateRegenFail | turns, failing renders | | current code | ok | |
+| RotateRegenFoldFail | turns, folds, failing renders | | current code | ok | |
+| RotateRegenBefore | turns, folds | LockedCompose, FoldRereads, Fenced, Repair FALSE | mutation (the code before 1.8.0) | ShownTurn | |
+| RotateRegenUnlocked | turns | LockedCompose FALSE | mutation | NoLostTurn | |
+| RotateRegenUnfenced | turns | Fenced FALSE | mutation | ThumbnailsMatch | |
+| RotateRegenFenceOnOrient | turns, a library fold | FenceOnOrient TRUE | mutation | ThumbnailsMatch | |
+| RotateRegenOldFold | turns, folds | FoldRereads FALSE | mutation | ShownTurn | |
+| RotateRegenFoldNoRender | turns, folds, a library fold | FoldRenders, Repair FALSE | mutation | ThumbnailsMatch | |
+| RotateRegenRescanInPlace | turns, a rebuild | RescanStaged FALSE | mutation (the rebuild before 1.8.0) | ThumbnailsMatch | |
+| RotateRegenRescanInPlaceVersion | turns, a rebuild | RescanStaged FALSE | mutation (the rebuild before 1.8.0) | VersionMatchesBytes | |
+| RotateRegenNoRepair | turns, failing renders | Repair FALSE | mutation | ThumbnailsMatch | |
+| RotateRegenTurnBumpsPublic | turns | TurnBumpsPublic TRUE | mutation | VersionMatchesBytes | |
+
+- #1 (fixed): two quick rotate clicks lost a turn or left the grid square a turn behind the big thumbnail, with media-file write-back two folds counted one turn twice, and a rebuild that rendered in place could overwrite a rotation that completed meanwhile. Kills are modelled as `RenderFail`; video thumbnails, which no rotation or fold changes, are still rebuilt in place.
+
+## RowLockOrder
+
+Promise: the transactions around a photo's thumbnails cannot deadlock on PostgreSQL. Each takes its rows in its order and holds them until its commit; the order since 1.8.0 is PhotoEdit, then Photo, then Thumbnail everywhere.
+
+| Transaction | Backend | Order since 1.8.0 | Order before |
+|---|---|---|---|
+| `rekey` | `apps/backend/api/directory_watcher/file_handlers.py` `rekey_replaced_file` (`_lock_photos_for_rekey`, `File.rekey`, the discards, `forget_edit`) | PhotoEdit, Photo, Thumbnail | Photo, Thumbnail, PhotoEdit |
+| `turn` | `api/metadata/photo_writer.py` `_turn` | PhotoEdit, Photo, Thumbnail | PhotoEdit, Thumbnail, Photo (first fix) |
+| `publish` | `api/thumbnails/render.py` `publish_static_thumbnails`, `want_thumbnails` | Photo, Thumbnail | Thumbnail, Photo (first fix) |
+| `fold` | `api/metadata/photo_writer.py` `_adopt_written_orientation` | Photo, Thumbnail | Thumbnail, Photo (first fix) |
+| `editor` | `api/editing/renditions.py` `_store` | PhotoEdit, Photo, Thumbnail | PhotoEdit, Thumbnail, Photo |
+| `purge` | `api/photos/retention.py` `cleanup_deleted_photos` (`_delete_locked`) | Photo, Thumbnail | Thumbnail, Photo (the cascade) |
+
+| Config | Transactions | NewOrder | Kind | Expected |
+|---|---|---|---|---|
+| RowLockOrder | all six | TRUE | current code | ok |
+| RowLockOrderBefore | all six | FALSE | mutation | deadlock |
+| RowLockOrderBeforeRekeyTurn | rekey, turn | FALSE | mutation (first fix) | deadlock |
+| RowLockOrderBeforeEditorRekey | editor, rekey | FALSE | mutation (the code before 1.8.0) | deadlock |
+
+## StaleEnrichment
+
+Promise: once the scan has caught up and no task runs, the stored OCR text is the current picture's or there is none (so the next OCR run reads it), and a category the user set stays as they set it. One photo, OCR tasks `Tasks`, a file replaced up to `MaxReplace` times.
+
+| Action | Backend |
+|---|---|
+| `Load` | `apps/backend/api/directory_watcher/processing_jobs.py` `_photo_for_task`: image_hash, category_source, is_document |
+| `Read` | `_run_ocr_for_photo`: the OCR sidecar reads the file as it is now |
+| `Write` | `_run_ocr_for_photo`: in `transaction.atomic()`, `_still_the_loaded_picture` (`select_for_update` on the Photo row with the loaded image_hash), `PhotoOcr.objects.update_or_create`, then `_derive_is_document` (an UPDATE that skips `category_source="user"`) |
+| `Replace` | another program writes a different picture to the file |
+| `Rekey` | `api/directory_watcher/file_handlers.py` (NEW_PICTURE): new image_hash and `discard_generated_content` in one transaction |
+| `Requeue` | the follow-up OCR run picks photos without text for the active engine (`needs_ocr`) |
+| `UserSet` | the category endpoint: `is_document`, `category_source="user"` |
+
+The search embedding (`api/search/embedding_jobs.py` `_store_results`: a conditional UPDATE on the loaded image_hash, and the Things of the run in the same transaction) and Classify Media (`_write_category_flags`, UPDATEs that skip `category_source="user"`) have the same shape.
+
+Constants: `Tasks`, `MaxReplace`, `Guard` (the code since 1.8.0), `GuardCategoryOnly` (only the category half of it).
+
+| Config | Tasks | MaxReplace | Guard | GuardCategoryOnly | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|
+| StaleEnrichment | 2 | 1 | TRUE | FALSE | current code | ok | #3 (fixed) |
+| StaleEnrichmentBig | 3 | 2 | TRUE | FALSE | current code, larger bounds | ok | |
+| StaleEnrichmentUnguardedText | 2 | 1 | FALSE | FALSE | mutation (the code before 1.8.0) | TextDescribesPicture | |
+| StaleEnrichmentUnguardedCategory | 2 | 1 | FALSE | FALSE | mutation (the code before 1.8.0) | UserCategoryKept | |
+| StaleEnrichmentCategoryOnly | 2 | 1 | FALSE | TRUE | mutation | TextDescribesPicture | |
+
+- #3 (fixed): OCR text and the search embedding read from a picture that a rescan replaced meanwhile were stored on the new picture, and nothing read it again; OCR and Classify Media overwrote a category the user set during their run.
+
+## SimilarityRebuild
+
+Promise: an embedding committed before a rebuild starts is in the index once the rebuilds are done. Two rebuilds of one user's index ("trig", started by the embedding job after it stored the embedding, and "other", started at any time); the sidecar handles one POST at a time.
+
+| Action | Backend |
+|---|---|
+| `Embed` | `apps/backend/api/search/embedding_jobs.py` `store_clip_embeddings` |
+| `BeginEarly` | `api/search/similarity.py` `_begin_rebuild`: the begin POST with an empty page, before any page is read; the sidecar's `begin_rebuild` supersedes the open rebuild |
+| `Read` | `_build_pages`: the keyset query of one page |
+| `Post` | `_post_build_page`: a page with the rebuild token, the last one with `commit`; a superseded rebuild is answered 409 and stops |
+| `Kill` | the worker dies; the task is delivered again |
+
+Constants: `Pages`, `PageOfP` (the page the new embedding is on), `BeginFirst` (the code since 1.8.0; before it the begin went with page 1).
+
+| Config | Pages | PageOfP | BeginFirst | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|
+| SimilarityRebuild | 2 | 1 | TRUE | current code | ok | #5 (fixed) |
+| SimilarityRebuildPages3 | 3 | 2 | TRUE | current code | ok | |
+| SimilarityRebuildBeginWithPage | 2 | 1 | FALSE | mutation (the code before 1.8.0) | NewEmbeddingIndexed | |
+| SimilarityRebuildBeginWithPageOnePage | 1 | 1 | FALSE | mutation (the code before 1.8.0) | NewEmbeddingIndexed | |
+| SimilarityRebuildBeginWithPagePage2 | 2 | 2 | FALSE | code before 1.8.0, embedding on page 2 | ok | |
+
+- #5 (fixed): a rebuild that read page 1 before a new embedding was stored could begin after, and commit after, the rebuild that read it, so the new photo stayed out of the index until the next rebuild.
+
+## ZipArchive
+
+Promise: every download archive is deleted eventually, and never while the client downloads it.
+
+| Action | Backend |
+|---|---|
+| `Claim` | `apps/backend/api/photos/zip_downloads.py` `zip_photos_task`: `LongRunningJob.claim`; a redelivered task gets None |
+| `WritePart`, `Publish` | the archive streamed into `<name>.zip.part`, then `os.replace` |
+| `Complete`, `Schedule` | `lrj.complete()`, then `schedule_once("...delete_zip_file", at=now + 1 day)` |
+| `Kill`, `Redeliver` | the worker dies at any point; the task is delivered again |
+| `Download`, `ClientDelete` | the web client fetches the archive after SUCCESS, then deletes it |
+| `ScheduledDelete` | `delete_zip_file` a day later |
+| `SweepPart` | `_remove_abandoned_zips` at the next archive build: a `.part` or `.zip` untouched for a day (before 1.8.0 only `.part`) |
+
+Constants: `MaxDeliveries`, `Sweep` (the code since 1.8.0), `SweepSparesDownload` (FALSE: a sweep without the day-old rule).
+
+| Config | MaxDeliveries | Sweep | SweepSparesDownload | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|
+| ZipArchive | 2 | TRUE | TRUE | current code | ok | #6 (fixed) |
+| ZipArchiveNoSweep | 2 | FALSE | TRUE | mutation (the code before 1.8.0) | liveness EventuallyNoArchive | |
+| ZipArchiveSweepAny | 2 | TRUE | FALSE | mutation | NotDeletedWhileDownloading | |
+
+- #6 (fixed): a worker killed between publishing an archive and scheduling its delete left the archive on disk for good.
+
+## Not modelled
+
+- Deleting a user now queues `forget_similarity_index`, which sends `DELETE /build/` to the similarity sidecar; before 1.8.0 the deleted user's vectors stayed on disk. One request, no interleaving to model.

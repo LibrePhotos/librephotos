@@ -23,6 +23,7 @@ from api.models.long_running_job import JobCancelledError
 from api.runtime.features import forget_site_switches
 from api.serializers.photos import PhotoSummarySerializer, with_photo_summary_relations
 from api.serializers.simple import PhotoSimpleSerializer, has_video_poster
+from api.tests.photos.staged_writer import placeholder_writer
 from api.tests.utils import create_test_job, create_test_photo, create_test_user
 from api.thumbnails import posters, render
 
@@ -181,7 +182,9 @@ class PosterFlagTest(TestCase):
 class PosterRenderTest(_MediaRootTestCase):
     def test_a_photo_is_not_marked(self):
         photo = create_test_photo(owner=self.user)
-        with mock.patch.object(render, "create_static_thumbnails"):
+        with mock.patch.object(
+            render, "_write_static_thumbnails", side_effect=placeholder_writer()
+        ):
             with self.captureOnCommitCallbacks(execute=True):
                 render.generate_thumbnail(photo.thumbnail)
         photo.thumbnail.refresh_from_db()

@@ -259,7 +259,7 @@ class FailedWritesReachTheCallerTest(RealExifToolTestCase):
             {Tags.ORIENTATION_XMP: 8}, self.read_tags(sidecar, Tags.ORIENTATION_XMP)
         )
 
-    @patch("api.thumbnails.render.regenerate_thumbnails")
+    @patch("api.thumbnails.render.rotate_thumbnails")
     def test_a_rotation_that_cannot_be_written_is_reported(self, regenerate):
         # The rotation is kept in the database and the response says the file
         # was not written.

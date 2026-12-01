@@ -21,6 +21,7 @@ from rest_framework.exceptions import (
     PermissionDenied,
     ValidationError,
 )
+from rest_framework.fields import DateTimeField
 from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -30,7 +31,7 @@ from api.accounts.permissions import IsOwnerOrReadOnly, IsPhotoOrAlbumSharedTo
 from api.albums.member_grants import photos_seen_through_albums, seen_links
 from api.albums.timeline_filter import timeline_filter_q
 from api.classification import captioning
-from api.drf.exceptions import Conflict, ServiceUnavailable
+from api.drf.exceptions import Conflict, SelectionChanged, ServiceUnavailable
 from api.drf.pagination import DefaultPagination
 from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user, scope_user
@@ -56,6 +57,7 @@ from api.models.album_thing import (
 from api.models.person import person_ids_for_photos, refresh_person_face_counts
 from api.models.photo import (
     CategorySource,
+    database_now,
     restore_photos,
     shared_library_q,
     trash_photos,
@@ -86,6 +88,7 @@ from api.serializers.photos import (
     PhotoSelectionRequest,
     PhotoSerializer,
     PhotoSummarySerializer,
+    PurgePhotosRequest,
     RecentlyAddedPhotosSerializer,
     RotatePhotoRequest,
     RotatePhotoResponse,
@@ -1078,15 +1081,28 @@ class SavePhotoCaption(APIView):
         return Response({"status": True})
 
 
+TRASH_CHANGED = "The trash changed since you selected; nothing was deleted."
+
+
 class DeletePhotos(APIView):
     permission_classes = (IsAuthenticated,)
 
-    @extend_schema(request=PhotoSelectionRequest, responses={200: DeletePhotosResponse})
+    @extend_schema(
+        request=PurgePhotosRequest,
+        responses={
+            200: DeletePhotosResponse,
+            409: OpenApiResponse(
+                description="selection_changed: with select_all, the query no longer "
+                "matches expected_count photos (trashed at or before trashed_before); "
+                "the entry's count and snapshot_at are the current ones"
+            ),
+        },
+    )
     def delete(self, request: Request) -> Response:
         from api.photos.selection import build_photo_queryset
 
         user = request_user(request)
-        data = parse_body(request, PhotoSelectionRequest)
+        data = parse_body(request, PurgePhotosRequest)
 
         if data["select_all"]:
             query_params = data["query"]
@@ -1100,8 +1116,23 @@ class DeletePhotos(APIView):
             if excluded_hashes:
                 photos_qs = photos_qs.exclude(image_hash__in=excluded_hashes)
 
-            # build_photo_queryset is already bound to the requester's photos.
-            removal = remove_photos(photos_qs)
+            trashed_before = data.get("trashed_before")
+            bounded = photos_qs
+            if trashed_before is not None:
+                bounded = photos_qs.filter(trashed_at__lte=trashed_before)
+            selected = list(bounded.values_list("pk", flat=True))
+            expected = data.get("expected_count")
+            if expected is not None and len(selected) != expected:
+                snapshot_at = database_now()
+                current = photos_qs.filter(trashed_at__lte=snapshot_at).count()
+                raise SelectionChanged(
+                    TRASH_CHANGED,
+                    current,
+                    DateTimeField().to_representation(snapshot_at),
+                )
+            removal = remove_photos(
+                Photo.objects.filter(pk__in=selected), trashed_before=trashed_before
+            )
 
             logger.info(
                 "%s photos were permanently deleted via select_all for user %s.",

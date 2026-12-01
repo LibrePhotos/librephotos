@@ -121,6 +121,30 @@ Constants: `Photos`, `BatchSize`, `Mode`, `MaxScanSteps`. On PostgreSQL the scan
 
 - 2: a photo a scan relinked after the job listed it was deleted by pk; its file was left without a photo and came back as a new one on the next scan.
 
+## PurgeSelectAll
+
+Promise: **Delete permanently** on a select-all in the trash deletes as many photos as the user confirmed (`PurgeCountConfirmed`), and only photos that were in the trash when the user was shown them (`PurgeOnlySeen`), while another tab or device trashes and restores photos.
+
+| Action | Code |
+|---|---|
+| `Select` | the trash listing (`DayViewSet.list` with `in_trashcan`) answers `snapshot_at`, `database_now()` just before it reads the days; **Select all** shows **Delete n photos permanently?** |
+| `Trash(p)`, `Restore(p)` | another tab or device: `trash_photos` stamps `trashed_at` with the database's `Now()`, `restore_photos` clears it |
+| `Confirm` | `TrashcanActions.tsx`: the purge with the query, `expected_count = n` (`CountCheck`) and `trashed_before = snapshot_at` (`Cutoff`) |
+| `Server` | `DeletePhotos.delete` (`api/views/photos.py`): the query's pks with `trashed_at <= trashed_before`, read once; another number than `expected_count` is a 409 `selection_changed` with the current `count` and `snapshot_at`, which the dialog shows; else `remove_photos(..., trashed_before)`, each photo still in the trash and still trashed by then (`_mark_removed`) |
+| `Reconfirm` | the dialog's red button for what the 409 named |
+
+`stamp[p]` is `trashed_at` on the database clock. Constants: `Photos = {p1, p2, p3}`, `MaxClock = 4`.
+
+| Config | CountCheck | Cutoff | Property | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|
+| PurgeSelectAll | TRUE | TRUE | PurgeCountConfirmed | code | ok | |
+| PurgeSelectAllSwap | TRUE | TRUE | PurgeOnlySeen | code | ok | 7 fixed |
+| PurgeSelectAllNoCount | FALSE | FALSE | PurgeCountConfirmed | mutation: the code before 1.8.0 | PurgeCountConfirmed | 7 |
+| PurgeSelectAllNoCutoff | TRUE | FALSE | PurgeOnlySeen | mutation: the count alone | PurgeOnlySeen | |
+
+- 7 (fixed): up to 1.7.0 a photo moved to the trash while the dialog was open was purged with the others. The count alone missed a restore and a trash elsewhere that keep the number the same; the snapshot cutoff spares a photo trashed (or restored and trashed again) after the listing.
+- The model takes the server's read and the purge as one step; in the code each removal re-checks `trashed_at <= trashed_before` in its conditional update, so a photo trashed again between the two is spared too.
+
 ## Not modelled
 
 `ScanFinds` reaches a staged file only when the process that staged it has died, and never between the sweep's reference check and its delete. These are assumptions of the model, not guards in the code: they stand for a scanner of 1.7.0 during a rolling deploy, since a scan of 1.8.0 never reads a staged file. Without them the model finds the sweep deleting, or leaving stale, the staged file such a scan indexed (the reviewer's mutations of both guards). The residual risk is a removed photo's file, indexed by an old scanner at its staged path, being deleted or going stale; never a live photo's file. Also not modelled: `restore_photos` picking a new primary for a stack whose primary is in the trash, and the sweep restoring when the same-hash rows elsewhere all point at missing files.

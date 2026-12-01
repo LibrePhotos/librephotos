@@ -33,7 +33,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Final, NamedTuple
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
@@ -345,9 +345,9 @@ def _store(
         with transaction.atomic():
             transaction.on_commit(partial(committed.append, True))
             edit = PhotoEdit.objects.select_for_update().filter(pk=photo.pk).first()
-            if base_version is not None and (
-                edit is None or edit.version != base_version
-            ):
+            Photo.objects.select_for_update().filter(pk=photo.pk).first()
+            current = edit.version if edit is not None else 0
+            if base_version is not None and current != base_version:
                 return None
             if edit is None:
                 if not create:
@@ -389,16 +389,36 @@ def _store(
 
 
 def save_edit(
-    photo: Photo, recipe: Recipe, history: list[HistoryStep], history_cursor: int
+    photo: Photo,
+    recipe: Recipe,
+    history: list[HistoryStep],
+    history_cursor: int,
+    base_version: int | None = None,
 ) -> PhotoEdit:
     """Store ``photo``'s edit and show it; the full-size rendition is queued.
 
     Raises ``NotEditableError`` for a video and ``FileMissingError`` without a
     file on disk, before anything is stored.
     """
-    edit = _save_on(photo, None, recipe, history, history_cursor)
-    assert edit is not None
+    try:
+        edit = _save_on(photo, base_version, recipe, history, history_cursor)
+    except IntegrityError as error:
+        if base_version != 0 or not _lost_row_insert(error):
+            raise
+        raise EditMovedOnError(photo.image_hash) from error
+    if edit is None:
+        raise EditMovedOnError(photo.image_hash)
     return edit
+
+
+UNIQUE_VIOLATION: Final = "23505"
+
+
+def _lost_row_insert(error: IntegrityError) -> bool:
+    if getattr(error.__cause__, "sqlstate", None) == UNIQUE_VIOLATION:
+        return True
+    message = str(error)
+    return "UNIQUE constraint failed" in message and "photoedit" in message.lower()
 
 
 def _save_on(
