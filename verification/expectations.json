@@ -910,6 +910,15 @@
       "mutation": "Replace with mine sent without base_version: an edit saved after the 409 is overwritten unseen"
     },
     {
+      "spec": "metadata/EditorBaseVersion.tla",
+      "config": "metadata/EditorBaseVersionKeepAdopts.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUnseenOverwrite"
+      },
+      "mutation": "The 409 moves the base to the named version before the user answers (the first version of this fix): after Keep editing the next Save replaces the other edit without asking"
+    },
+    {
       "spec": "metadata/RatingWriteBack.tla",
       "config": "metadata/RatingWriteBack.cfg",
       "expect": "ok"

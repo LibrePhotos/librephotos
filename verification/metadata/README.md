@@ -56,7 +56,7 @@ EditorVersions checks `NoStaleRendition`, `ReadyHasFile`, `VersionMonotonic`, `L
 
 ## EditorBaseVersion
 
-Promise: a save never replaces an edit version that its user did not see: the version the editor opened on, or the one a 409 named. Two editors (two tabs, or a tab and another client) and a rotation or `render_again` write the same `PhotoEdit` row.
+Promise: a save never replaces an edit version that its user did not choose to replace: the version the editor opened on, or the one a 409 named and they answered with **Replace with mine**. Two editors (two tabs, or a tab and another client) and a rotation or `render_again` write the same `PhotoEdit` row.
 
 | Action | Code |
 |---|---|
@@ -65,15 +65,16 @@ Promise: a save never replaces an edit version that its user did not see: the ve
 | `Store(t)` | `save_edit` -> `_store` under the row lock (`select_for_update` / `BEGIN IMMEDIATE`): another stored version is a 409 `edit_moved_on` naming it (`EditMovedOn`), else the recipe is stored, version + 1 |
 | `Rotate` | `rotate_edit` or `render_again`: a new version under the lock |
 | `Replace(t)` | the dialog's **Replace with mine**: the save again, on the version the 409 named (`ReplaceOnSeen`) |
-| `KeepEditing(t)` | the dialog's **Keep editing** |
+| `KeepEditing(t)` | the dialog's **Keep editing**: the base stays the version the editor opened on, so the next Save gets the 409 again (`AdoptOnAsk` moves it on the 409 already) |
 
 Constants: `Tabs = {t1, t2}`, `MaxVer = 4`.
 
-| Config | BaseCheck | ReplaceOnSeen | Kind | Expected |
-|---|---|---|---|---|
-| EditorBaseVersion | TRUE | TRUE | current code | ok |
-| EditorBaseVersionNoBase | FALSE | TRUE | mutation (the web editor up to 1.7.0) | NoUnseenOverwrite |
-| EditorBaseVersionBlindReplace | TRUE | FALSE | mutation | NoUnseenOverwrite |
+| Config | BaseCheck | ReplaceOnSeen | AdoptOnAsk | Kind | Expected |
+|---|---|---|---|---|---|
+| EditorBaseVersion | TRUE | TRUE | FALSE | current code | ok |
+| EditorBaseVersionNoBase | FALSE | TRUE | FALSE | mutation (the web editor up to 1.7.0) | NoUnseenOverwrite |
+| EditorBaseVersionBlindReplace | TRUE | FALSE | FALSE | mutation | NoUnseenOverwrite |
+| EditorBaseVersionKeepAdopts | TRUE | TRUE | TRUE | mutation (the first version of this fix) | NoUnseenOverwrite |
 
 The regression tests are `apps/backend/api/tests/editing/test_edit_base_version.py` and the conflict tests in `apps/frontend/src/components/editor/PhotoEditor.test.tsx`. Older clients that send no `base_version` still overwrite; the model's promise holds for the web editor.
 

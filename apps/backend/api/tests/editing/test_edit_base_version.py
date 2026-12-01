@@ -69,11 +69,24 @@ class BaseVersionTest(EditedPhotoTestCase):
         self.assertEqual(response.json()["version"], 3)
 
     def test_a_first_save_that_loses_the_row_insert_is_refused(self):
-        collide = IntegrityError("duplicate key value violates unique constraint")
+        collide = IntegrityError("UNIQUE constraint failed: api_photoedit.photo_id")
         with mock.patch.object(PhotoEdit, "save", side_effect=collide):
             response = self.put_on(EXPOSURE, 0)
 
         self.assertEqual(response.status_code, 409)
+
+    def test_another_integrity_error_is_not_taken_for_a_lost_insert(self):
+        broken = IntegrityError("NOT NULL constraint failed: api_photoedit.settings")
+        with mock.patch.object(PhotoEdit, "save", side_effect=broken):
+            with self.assertRaises(IntegrityError):
+                self.put_on(EXPOSURE, 0)
+
+    def test_a_unique_violation_on_a_save_with_a_later_base_is_not_a_conflict(self):
+        opened = self.save(EXPOSURE)["version"]
+        collide = IntegrityError("UNIQUE constraint failed: api_photoedit.photo_id")
+        with mock.patch.object(PhotoEdit, "save", side_effect=collide):
+            with self.assertRaises(IntegrityError):
+                self.put_on(CROP, opened)
 
     def test_a_save_on_the_version_a_409_named_is_stored(self):
         opened = self.client.get(self.url()).json()["version"]

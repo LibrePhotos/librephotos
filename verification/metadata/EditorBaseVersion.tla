@@ -17,61 +17,68 @@
    Replace(t)     the "Replace the edit saved elsewhere?" dialog's Replace
                   with mine: the save is sent again, with ReplaceOnSeen on
                   the version the 409 named, otherwise without base_version.
-   KeepEditing(t) the dialog's Keep editing.
+   KeepEditing(t) the dialog's Keep editing: the base stays the version the
+                  editor opened on, so the next Save is asked about again.
+                  With AdoptOnAsk (the first version of this fix) the 409
+                  already moved the base to the named version.
 
-   `known[t]` is every version the tab's user has seen: the one it opened,
-   or the one the dialog told it about. A store that replaces a version its
-   user never saw loses that edit without anyone choosing it. *)
+   `known[t]` is every version the tab's user chose to replace: the one it
+   opened, or the one named by a 409 they answered with Replace with mine.
+   A store that replaces any other version loses that edit without anyone
+   choosing it. *)
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS Tabs, MaxVer, BaseCheck, ReplaceOnSeen
+CONSTANTS Tabs, MaxVer, BaseCheck, ReplaceOnSeen, AdoptOnAsk
 
-VARIABLES ver, pc, base, known, lost
+VARIABLES ver, pc, base, known, lost, named
 
-vars == <<ver, pc, base, known, lost>>
+vars == <<ver, pc, base, known, lost, named>>
 
 Init ==
   /\ ver = 0 /\ pc = [t \in Tabs |-> "closed"]
   /\ base = [t \in Tabs |-> 0] /\ known = [t \in Tabs |-> {}] /\ lost = FALSE
+  /\ named = [t \in Tabs |-> 0]
 
 Open(t) ==
   /\ pc[t] = "closed" /\ ver < MaxVer
   /\ pc' = [pc EXCEPT ![t] = "open"]
   /\ base' = [base EXCEPT ![t] = ver]
   /\ known' = [known EXCEPT ![t] = {ver}]
-  /\ UNCHANGED <<ver, lost>>
+  /\ UNCHANGED <<ver, lost, named>>
 
 Send(t) ==
   /\ pc[t] = "open"
   /\ pc' = [pc EXCEPT ![t] = "sent"]
-  /\ UNCHANGED <<ver, base, known, lost>>
+  /\ UNCHANGED <<ver, base, known, lost, named>>
 
 Store(t) ==
   /\ pc[t] \in {"sent", "forced"} /\ ver < MaxVer
   /\ IF BaseCheck /\ pc[t] = "sent" /\ ver # base[t]
        THEN /\ pc' = [pc EXCEPT ![t] = "asked"]
-            /\ known' = [known EXCEPT ![t] = known[t] \cup {ver}]
-            /\ base' = [base EXCEPT ![t] = ver]
-            /\ UNCHANGED <<ver, lost>>
+            /\ named' = [named EXCEPT ![t] = ver]
+            /\ base' = IF AdoptOnAsk THEN [base EXCEPT ![t] = ver] ELSE base
+            /\ UNCHANGED <<ver, lost, known>>
        ELSE /\ lost' = (lost \/ ver \notin known[t])
             /\ ver' = ver + 1
             /\ pc' = [pc EXCEPT ![t] = "closed"]
-            /\ UNCHANGED <<known, base>>
+            /\ UNCHANGED <<known, base, named>>
 
 Rotate ==
   /\ ver < MaxVer
   /\ ver' = ver + 1
-  /\ UNCHANGED <<pc, base, known, lost>>
+  /\ UNCHANGED <<pc, base, known, lost, named>>
 
 Replace(t) ==
   /\ pc[t] = "asked"
   /\ pc' = [pc EXCEPT ![t] = IF ReplaceOnSeen THEN "sent" ELSE "forced"]
-  /\ UNCHANGED <<ver, base, known, lost>>
+  /\ base' = [base EXCEPT ![t] = named[t]]
+  /\ known' = [known EXCEPT ![t] = known[t] \cup {named[t]}]
+  /\ UNCHANGED <<ver, lost, named>>
 
 KeepEditing(t) ==
   /\ pc[t] = "asked"
   /\ pc' = [pc EXCEPT ![t] = "open"]
-  /\ UNCHANGED <<ver, base, known, lost>>
+  /\ UNCHANGED <<ver, base, known, lost, named>>
 
 Next ==
   \/ \E t \in Tabs : Open(t) \/ Send(t) \/ Store(t) \/ Replace(t) \/ KeepEditing(t)

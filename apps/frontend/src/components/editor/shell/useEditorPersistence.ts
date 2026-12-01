@@ -2,12 +2,7 @@ import type { PhotoEdit, PhotoEditUpdate } from "@librephotos/api-client";
 import { useDisclosure } from "@mantine/hooks";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  editMovedOnVersion,
-  useDeletePhotoEditMutation,
-  useSavePhotoEditMutation,
-} from "../../../api_client/editing/photoEdits";
-import { reportSaveFailure } from "../../../api_client/mutationErrors";
+import { useDeletePhotoEditMutation, useSavePhotoEditMutation } from "../../../api_client/editing/photoEdits";
 import { notification } from "../../../service/notifications";
 import { toServerEdit, type EditSession } from "../state/session";
 
@@ -21,15 +16,22 @@ type Args = Readonly<{
 
 export function useEditorPersistence({ photoId, session, baseVersion, onSaved, onDone }: Args) {
   const { t } = useTranslation();
-  const saveMutation = useSavePhotoEditMutation({ reportsErrors: true });
-  const deleteMutation = useDeletePhotoEditMutation();
-  const [revertAsked, revertDialog] = useDisclosure(false);
   const [conflictAsked, conflictDialog] = useDisclosure(false);
   const base = useRef(baseVersion);
-  const afterConflict = useRef<() => void>(onDone);
+  const named = useRef<number | null>(null);
+  const pendingAfter = useRef<() => void>(onDone);
+  const saveMutation = useSavePhotoEditMutation({
+    onMovedOn: stored => {
+      named.current = stored;
+      conflictDialog.open();
+    },
+  });
+  const deleteMutation = useDeletePhotoEditMutation();
+  const [revertAsked, revertDialog] = useDisclosure(false);
 
   const send = (after: () => void) => {
     const edit = toServerEdit(session);
+    pendingAfter.current = after;
     saveMutation.mutate(
       { photoId, edit: { ...edit, base_version: base.current } },
       {
@@ -39,16 +41,6 @@ export function useEditorPersistence({ photoId, session, baseVersion, onSaved, o
           notification.success(t("editor.saved"));
           after();
         },
-        onError: error => {
-          const stored = editMovedOnVersion(error);
-          if (stored === null) {
-            reportSaveFailure(error);
-            return;
-          }
-          base.current = stored;
-          afterConflict.current = after;
-          conflictDialog.open();
-        },
       }
     );
   };
@@ -57,7 +49,15 @@ export function useEditorPersistence({ photoId, session, baseVersion, onSaved, o
 
   const overwrite = () => {
     conflictDialog.close();
-    send(afterConflict.current);
+    if (named.current === null) return;
+    base.current = named.current;
+    named.current = null;
+    send(pendingAfter.current);
+  };
+
+  const keepEditing = () => {
+    named.current = null;
+    conflictDialog.close();
   };
 
   const revert = () =>
@@ -79,6 +79,6 @@ export function useEditorPersistence({ photoId, session, baseVersion, onSaved, o
     cancelRevert: revertDialog.close,
     conflictAsked,
     overwrite,
-    keepEditing: conflictDialog.close,
+    keepEditing,
   };
 }

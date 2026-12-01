@@ -402,12 +402,22 @@ def save_edit(
     try:
         edit = _save_on(photo, base_version, recipe, history, history_cursor)
     except IntegrityError as error:
-        if base_version is None:
+        if base_version != 0 or not _lost_row_insert(error):
             raise
         raise EditMovedOnError(photo.image_hash) from error
     if edit is None:
         raise EditMovedOnError(photo.image_hash)
     return edit
+
+
+UNIQUE_VIOLATION: Final = "23505"
+
+
+def _lost_row_insert(error: IntegrityError) -> bool:
+    if getattr(error.__cause__, "sqlstate", None) == UNIQUE_VIOLATION:
+        return True
+    message = str(error)
+    return "UNIQUE constraint failed" in message and "photoedit" in message.lower()
 
 
 def _save_on(
