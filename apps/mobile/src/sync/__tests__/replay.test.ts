@@ -15,7 +15,15 @@ import {
   setAlbumCover,
   archivePhotos,
 } from "@/mutations/actions";
-import { enqueueOutbox, pendingOutboxCount, MAX_ATTEMPTS, INFLIGHT_STALE_MS } from "@/mutations/outbox";
+import {
+  discardParkedOutbox,
+  enqueueOutbox,
+  outboxSummary,
+  pendingOutboxCount,
+  retryParkedOutbox,
+  MAX_ATTEMPTS,
+  INFLIGHT_STALE_MS,
+} from "@/mutations/outbox";
 import { drainOutbox, reconcileTempAlbum, type OutboxExecutor } from "../outbox/replay";
 import { syncAll } from "../orchestrator";
 import { FakeSource, emptyStore, photoItem } from "./fake-source";
@@ -159,10 +167,9 @@ describe("drainOutbox", () => {
     expect(after.calls).toEqual(["favorite", "favorite"]);
   });
 
-  it("counts an attempt for a 401 that a fresh token got too, and drops the row at the cap instead of looping", async () => {
+  it("counts an attempt for a 401 that a fresh token got too, so the row parks instead of looping", async () => {
     await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
     await enqueueOutbox(t.db, "hide", { imageHashes: ["hA"], hidden: true });
-    const toasts: unknown[] = [];
     const exec = makeExecutor({
       favorite: async () => {
         throw new ApiError(401, "/photosedit/favorite/", "refused with a fresh token");
@@ -170,18 +177,15 @@ describe("drainOutbox", () => {
     });
 
     let clock = 1000;
-    for (let pass = 0; pass < MAX_ATTEMPTS - 1; pass += 1) {
-      await drainOutbox(t.db, exec, { now: () => clock, onToast: (x) => toasts.push(x) });
+    for (let pass = 0; pass < MAX_ATTEMPTS; pass += 1) {
+      await drainOutbox(t.db, exec, { now: () => clock });
       clock += 10_000_000;
     }
-    expect(exec.calls).toEqual([]);
-    expect(toasts).toEqual([]);
+    const parked = await t.db.get<{ state: string; attempts: number }>(sql`SELECT state, attempts FROM outbox ORDER BY id LIMIT 1`);
+    expect(parked).toEqual({ state: "failed", attempts: MAX_ATTEMPTS });
 
-    const last = await drainOutbox(t.db, exec, { now: () => clock, onToast: (x) => toasts.push(x) });
-    expect(last).toEqual({ replayed: 1, dropped: 1, remaining: 0 });
+    expect((await drainOutbox(t.db, exec, { now: () => clock })).replayed).toBe(1);
     expect(exec.calls).toEqual(["hide"]);
-    expect(toasts).toHaveLength(1);
-    expect(await mirror(t, "hA")).toEqual({ is_favorite: 0, rating: 0, hidden: 0 });
   });
 
   it("5xx is treated as transient (kept, not dropped)", async () => {
@@ -246,22 +250,77 @@ describe("drainOutbox", () => {
     expect(await mirror(t, "hA")).toMatchObject({ is_favorite: 1 });
   });
 
-  it("drops an edit the server keeps failing on after MAX_ATTEMPTS answers, and puts the server value back", async () => {
+  it("never parks an edit during a gateway outage, and waits as long as Retry-After asks", async () => {
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
+    let outage = true;
+    const statuses = [502, 503, 504, 429];
+    let call = 0;
+    const exec = makeExecutor({
+      favorite: async () => {
+        if (!outage) return;
+        const status = statuses[call % statuses.length] ?? 503;
+        call += 1;
+        throw new ApiError(status, "/photosedit/favorite/", "gateway", undefined, null, false, 90_000);
+      },
+    });
+    let now = 1000;
+    for (let i = 0; i < MAX_ATTEMPTS * 3; i++) {
+      await drainOutbox(t.db, exec, { now: () => now });
+      const row = await t.db.get<{ attempts: number; next_attempt_at: number }>(
+        sql`SELECT attempts, next_attempt_at FROM outbox LIMIT 1`
+      );
+      expect(row).toEqual({ attempts: 0, next_attempt_at: now + 90_000 });
+      now += 90_000;
+    }
+    outage = false;
+    expect(await drainOutbox(t.db, exec, { now: () => now })).toEqual({ replayed: 1, dropped: 0, remaining: 0 });
+    expect(await mirror(t, "hA")).toMatchObject({ is_favorite: 1 });
+  });
+
+  it("parks an edit after MAX_ATTEMPTS server errors and keeps the phone's value, and Discard puts the server value back", async () => {
     await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
     const toasts: unknown[] = [];
     const exec = makeExecutor({
       favorite: async () => {
-        throw new ApiError(503, "/photosedit/favorite/", "unavailable");
+        throw new ApiError(500, "/photosedit/favorite/", "boom");
       },
     });
     let now = 1000;
-    for (let i = 0; i < MAX_ATTEMPTS; i++) {
+    for (let i = 0; i < MAX_ATTEMPTS + 2; i++) {
       await drainOutbox(t.db, exec, { now: () => now, onToast: (x) => toasts.push(x) });
       now += 10 ** 12;
     }
+    expect(toasts).toEqual([]);
+    expect(await outboxSummary(t.db)).toMatchObject({ failed: 1, parked: 1 });
+    expect(await mirror(t, "hA")).toMatchObject({ is_favorite: 1, rating: 4 });
+
+    expect(await discardParkedOutbox(t.db)).toBe(1);
     expect(await pendingOutboxCount(t.db)).toBe(0);
-    expect(toasts).toHaveLength(1);
     expect(await mirror(t, "hA")).toMatchObject({ is_favorite: 0, rating: 0 });
+  });
+
+  it("holds a later edit of the same field behind a parked one, and Retry sends both in order", async () => {
+    let failing = true;
+    const sent: boolean[] = [];
+    const exec = makeExecutor({
+      favorite: async (p) => {
+        if (failing) throw new ApiError(500, "/photosedit/favorite/", "boom");
+        sent.push(p.favorite);
+      },
+    });
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
+    let now = 1000;
+    for (let i = 0; i < MAX_ATTEMPTS; i++) {
+      await drainOutbox(t.db, exec, { now: () => now });
+      now += 10 ** 12;
+    }
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: false });
+    failing = false;
+    expect(await drainOutbox(t.db, exec, { now: () => now })).toEqual({ replayed: 0, dropped: 0, remaining: 2 });
+
+    expect(await retryParkedOutbox(t.db)).toBe(1);
+    expect(await drainOutbox(t.db, exec, { now: () => now })).toEqual({ replayed: 2, dropped: 0, remaining: 0 });
+    expect(sent).toEqual([true, false]);
   });
 
   it("keeps edits of one photo in order: a later edit waits behind an earlier one in its backoff window", async () => {

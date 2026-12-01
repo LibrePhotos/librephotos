@@ -17,6 +17,7 @@ export class ApiError extends Error {
   readonly serverMessage: string | null;
   readonly serverCode: string | null;
   readonly sessionEnded: boolean;
+  readonly retryAfterMs: number | null;
 
   constructor(
     status: number,
@@ -24,7 +25,8 @@ export class ApiError extends Error {
     message: string,
     body?: unknown,
     serverMessage: string | null = null,
-    sessionEnded = false
+    sessionEnded = false,
+    retryAfterMs: number | null = null
   ) {
     super(message);
     this.name = "ApiError";
@@ -34,7 +36,16 @@ export class ApiError extends Error {
     this.serverMessage = serverMessage;
     this.serverCode = extractServerCode(body);
     this.sessionEnded = sessionEnded;
+    this.retryAfterMs = retryAfterMs;
   }
+}
+
+export function retryAfterMs(header: string | null, now = Date.now()): number | null {
+  if (header === null || header.trim() === "") return null;
+  const value = header.trim();
+  if (/^\d+$/.test(value)) return Number(value) * 1000;
+  const at = Date.parse(value);
+  return Number.isNaN(at) ? null : Math.max(0, at - now);
 }
 
 /** The entries of the backend's error envelope, `{"errors": [...]}`. */
@@ -409,7 +420,8 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         parsedBody,
         // A 500 is an unhandled exception; whatever its body says is not for users.
         response.status === 500 ? null : extractServerMessage(parsedBody),
-        response.status === 401 && !freshTokenRefused && !endpoint.includes("/auth/token/")
+        response.status === 401 && !freshTokenRefused && !endpoint.includes("/auth/token/"),
+        retryAfterMs(response.headers.get("retry-after"))
       );
     }
 

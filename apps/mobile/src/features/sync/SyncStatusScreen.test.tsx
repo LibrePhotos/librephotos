@@ -1,4 +1,4 @@
-import { waitFor } from "@testing-library/react-native";
+import { fireEvent, waitFor } from "@testing-library/react-native";
 import { sql } from "drizzle-orm";
 import { SyncStatusScreen } from "./SyncStatusScreen";
 import { renderWithDb } from "@/test/test-utils";
@@ -10,7 +10,8 @@ import {
   type TestDb,
 } from "@librephotos/local-db/testing";
 import { appendSyncLog, upsertSyncState } from "@librephotos/local-db";
-import { enqueueOutbox } from "@/mutations/outbox";
+import { enqueueOutbox, MAX_ATTEMPTS } from "@/mutations/outbox";
+import { favoritePhotos } from "@/mutations/actions";
 import { claimNextJob, enqueueJob, enqueueJobs, failJob } from "@/sync/jobs/queue";
 import { MAX_JOB_ATTEMPTS } from "@/sync/jobs/types";
 import { useAuthStore } from "@/stores/auth";
@@ -63,6 +64,30 @@ describe("SyncStatusScreen", () => {
       expect(getByTestId("outbox-badge")).toBeTruthy();
       expect(getByTestId("outbox-badge").props.children).toHaveProperty("props.children", 2);
     });
+  });
+
+  it("offers Retry and Discard for changes that couldn't be sent, and Discard puts the server value back", async () => {
+    await seedRemotePhotos(t.db, [remotePhoto({ id: "a", imageHash: "hashA" })]);
+    await favoritePhotos(t.db, { imageHashes: ["hashA"], favorite: true });
+    await t.db.run(sql`UPDATE outbox SET state = 'failed', attempts = ${MAX_ATTEMPTS}`);
+    const { getByTestId, findByText, queryByTestId } = await renderWithDb(
+      <SyncStatusScreen />,
+      t.db,
+      undefined,
+      t.subscribe
+    );
+
+    expect(await findByText("1 change couldn't be sent")).toBeTruthy();
+    expect(getByTestId("outbox-parked-retry")).toBeTruthy();
+    fireEvent.press(getByTestId("outbox-parked-discard"));
+
+    await waitFor(async () => {
+      const row = await t.db.get<{ f: number; c: number }>(
+        sql`SELECT is_favorite AS f, (SELECT COUNT(*) FROM outbox) AS c FROM remote_photo WHERE id = 'a'`
+      );
+      expect(row).toEqual({ f: 0, c: 0 });
+    });
+    await waitFor(() => expect(queryByTestId("outbox-parked")).toBeNull());
   });
 
   it("reports all-synced when the outbox is empty", async () => {

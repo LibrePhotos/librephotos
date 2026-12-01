@@ -1,6 +1,7 @@
 export {
   createApiClient,
   ApiError,
+  retryAfterMs,
   extractServerCode,
   extractServerMessage,
   forUser,

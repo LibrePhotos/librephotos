@@ -7,3 +7,5 @@ CREATE TABLE `photo_edit_base` (
 	`archived` integer NOT NULL,
 	`in_trashcan` integer NOT NULL
 );
+--> statement-breakpoint
+ALTER TABLE `outbox` ADD `retries` integer DEFAULT 0 NOT NULL;

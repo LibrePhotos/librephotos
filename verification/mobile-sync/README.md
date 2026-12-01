@@ -95,28 +95,32 @@ The two callers are `apps/mobile/src/db/DatabaseGate.tsx` and `apps/mobile/src/s
 
 ## OutboxReplay
 
-Promise: once the outbox is quiet and nothing was rejected, the server holds the last edit (`IntentKept`), the mirror shows what the server holds (`MirrorTruth`), and a failed row can always be claimed again (`Claimable`).
+Promise: once the outbox is quiet and nothing was refused by the server or discarded by the user, the server holds the last edit (`IntentKept`); the mirror shows what the server holds (`MirrorTruth`); a failed row can always be claimed again (`Claimable`); while a row is held after `MAX_ATTEMPTS` server errors, the phone shows the user's last edit (`HeldKeepsIntent`); and an outage of gateway or network failures gives no row up (`NothingGivenUp`).
 
 | Action | Code |
 |---|---|
 | `Edit` | `apps/mobile/src/mutations/actions.ts` `mutate()`: mirror write and outbox row in one batch |
 | `Claim` | `apps/mobile/src/mutations/outbox.ts` `nextOutboxRow` (the oldest live row, or nothing while it waits out its backoff) and `markInflight` |
-| `SendOk`, `SendTransient`, `SendServerError`, `SendReject` | `apps/mobile/src/sync/outbox/replay.ts` `drainOutbox`: `deleteOutboxRow`; `failOutboxRow` uncounted for no answer, counted for a 5xx; `dropOutboxRow` for a 4xx or the `MAX_ATTEMPTS`th 5xx, which restores the columns of the edit from `photo_edit_base` (`settlePhotoEditsSql` in `packages/local-db`) |
+| `SendOk`, `SendTransient`, `SendServerError`, `SendReject` | `apps/mobile/src/sync/outbox/replay.ts` `drainOutbox`: `deleteOutboxRow`; `failOutboxRow` uncounted for no answer, 408, 429, 502, 503 and 504 (honouring `Retry-After`), counted for any other 5xx and for a 401 a fresh token got too, which holds the row at `MAX_ATTEMPTS`; `dropOutboxRow` for a 4xx, which restores the columns of the edit from `photo_edit_base` (`settlePhotoEditsSql` in `packages/local-db`) |
+| `Retry`, `Discard` | `retryParkedOutbox` (Retry in Sync status, and `DatabaseGate` at every app start) and `discardParkedOutbox` (Discard, which deletes the held rows and restores the server values) in `apps/mobile/src/mutations/outbox.ts` |
 | `Window` | a row's backoff window passes |
 | `SendSignedOut` | a 401 with `sessionEnded`: `releaseOutboxRow` puts the row back uncounted and the pass stops (#3177) |
 | `SignIn` | the same account signs in again; replay starts only while signed in |
 
-Constants: `MaxEdits`, `MaxAttempts`, `HeadOfLine` (a row in backoff blocks later rows), `ParkOnTransient` (before 1.8.0: network errors count toward `MAX_ATTEMPTS` and park the row), `RevertOnDrop`, `AllowReject` (4xx and 5xx answers), `SignOut` (a 401 that ends the session may come), `KeepOnSignOut` (the code since #3177). Every config has `SignOut = TRUE` and `KeepOnSignOut = TRUE` except OutboxReplaySignOutDrops.
+Constants: `MaxEdits`, `MaxAttempts`, `HeadOfLine` (a row in backoff blocks later rows), `ParkOnTransient` (before 1.8.0: network errors count toward `MAX_ATTEMPTS` and park the row), `RevertOnDrop`, `AllowReject` (4xx answers), `AllowServerError` (other 5xx answers), `DropAtCap` (mutation: the cap drops instead of holding), `SignOut` (a 401 that ends the session may come), `KeepOnSignOut` (the code since #3177). Every config has `SignOut = TRUE` and `KeepOnSignOut = TRUE` except OutboxReplaySignOutDrops.
 
 | Config | HeadOfLine | ParkOnTransient | RevertOnDrop | AllowReject | Invariants | Kind | Expected |
 |---|---|---|---|---|---|---|---|
 | OutboxReplayFifo | FALSE | FALSE | TRUE | FALSE | IntentKept | mutation: the code before 1.8.0 | IntentKept (#3) |
 | OutboxReplayPark | TRUE | TRUE | TRUE | FALSE | IntentKept | mutation: the code before 1.8.0 | IntentKept (#4) |
 | OutboxReplayDrop | TRUE | FALSE | FALSE | TRUE | MirrorTruth | mutation: the code before 1.8.0 | MirrorTruth (#5) |
-| OutboxReplayFixed | TRUE | FALSE | TRUE | TRUE | IntentKept, MirrorTruth, Claimable | current code | ok |
+| OutboxReplayFixed | TRUE | FALSE | TRUE | TRUE | IntentKept, MirrorTruth, Claimable, HeldKeepsIntent | current code | ok |
+| OutboxReplayOutage | TRUE | FALSE | TRUE | FALSE | IntentKept, MirrorTruth, NothingGivenUp | current code, only gateway and network failures | ok |
+| OutboxReplayOutageCounted | TRUE | TRUE | TRUE | FALSE | IntentKept, MirrorTruth, NothingGivenUp | mutation: an outage counts toward the cap (before 1.8.0) | NothingGivenUp |
+| OutboxReplayDropAtCap | TRUE | FALSE | TRUE | FALSE | IntentKept | mutation: `DropAtCap`, the cap drops the row | IntentKept |
 | OutboxReplaySignOutDrops | TRUE | FALSE | TRUE | TRUE | IntentKept | mutation: a 401 that ends the session drops the row (before #3177) | IntentKept |
 
-The model leaves out the delta pull: a 5xx answered after the server applied the edit is dropped and reverted, and the next pull brings the server's value back, since the edit moved the photo's `last_modified`.
+`AllowServerError` equals `AllowReject` in every configuration except OutboxReplayDropAtCap, which allows server errors and no 4xx, so that only the cap can end an edit. The model has one photo flag, so a held row blocks every later row; the code holds back only a later row that writes the same field of the same photo (or the same album or person), which is the same thing for one flag.
 
 ## SyncDrain
 

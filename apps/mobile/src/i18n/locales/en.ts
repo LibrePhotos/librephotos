@@ -306,6 +306,9 @@ export const en = {
     pendingCount: "{{count}} change waiting to sync",
     pendingCount_other: "{{count}} changes waiting to sync",
     outbox: "Outbox",
+    outboxParked: "{{count}} change couldn't be sent",
+    outboxParked_other: "{{count}} changes couldn't be sent",
+    outboxDiscard: "Discard",
     allSynced: "All changes synced",
     // Job queue — "which stage is running, how far along, what is blocking it".
     queue: "Work queue",

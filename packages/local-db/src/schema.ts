@@ -303,6 +303,7 @@ export const outbox = sqliteTable(
     inflightAt: integer("inflight_at"),
     /** Earliest ms-epoch a failed row may be retried (exponential backoff). */
     nextAttemptAt: integer("next_attempt_at"),
+    retries: integer("retries").notNull().default(0),
   },
   (t) => [index("idx_outbox_state").on(t.state)]
 );

@@ -57,7 +57,6 @@ export async function enqueueOutbox<K extends OutboxKind>(
   return row.id;
 }
 
-/** Count of rows that still need to be pushed (pending + failed + inflight). */
 export async function pendingOutboxCount(db: AppDatabase): Promise<number> {
   const row = await db.get<{ c: number }>(
     sql`SELECT COUNT(*) AS c FROM outbox WHERE state IN ('pending', 'failed', 'inflight')`
@@ -65,17 +64,22 @@ export async function pendingOutboxCount(db: AppDatabase): Promise<number> {
   return row.c;
 }
 
-export type OutboxSummary = { pending: number; inflight: number; failed: number; total: number };
+export type OutboxSummary = { pending: number; inflight: number; failed: number; parked: number; total: number };
 
-export const EMPTY_OUTBOX_SUMMARY: OutboxSummary = Object.freeze({ pending: 0, inflight: 0, failed: 0, total: 0 });
+export const EMPTY_OUTBOX_SUMMARY: OutboxSummary = Object.freeze({ pending: 0, inflight: 0, failed: 0, parked: 0, total: 0 });
 
 export async function outboxSummary(db: AppDatabase): Promise<OutboxSummary> {
-  const rows = await db.all<{ state: string; c: number; }>(sql`SELECT state, COUNT(*) AS c FROM outbox GROUP BY state`);
-  const s: OutboxSummary = { pending: 0, inflight: 0, failed: 0, total: 0 };
+  const rows = await db.all<{ state: string; c: number; parked: number }>(
+    sql`SELECT state, COUNT(*) AS c, SUM(attempts >= ${MAX_ATTEMPTS}) AS parked FROM outbox GROUP BY state`
+  );
+  const s: OutboxSummary = { pending: 0, inflight: 0, failed: 0, parked: 0, total: 0 };
   for (const r of rows) {
     if (r.state === "pending") s.pending = r.c;
     else if (r.state === "inflight") s.inflight = r.c;
-    else if (r.state === "failed") s.failed = r.c;
+    else if (r.state === "failed") {
+      s.failed = r.c;
+      s.parked = r.parked;
+    }
     s.total += r.c;
   }
   return s;
@@ -103,18 +107,64 @@ export async function reclaimStaleInflight(
   return before;
 }
 
+const ROW_COLUMNS = sql`id, created_at, kind, payload, state, attempts, last_error, inflight_at, next_attempt_at`;
+
+const parked = sql`state = 'failed' AND attempts >= ${MAX_ATTEMPTS}`;
+
+type Target = { photos: Map<string, Set<string>>; keys: Set<string> };
+
+const PHOTO_COLUMNS: Partial<Record<string, readonly string[]>> = {
+  favorite: ["rating", "is_favorite"],
+  rating: ["rating", "is_favorite"],
+  hide: ["hidden"],
+  trash: ["in_trashcan"],
+  archive: ["archived"],
+  caption: ["caption"],
+};
+
+function targetOf(row: Pick<OutboxRow, "kind" | "payload">): Target {
+  const target: Target = { photos: new Map(), keys: new Set() };
+  const columns = PHOTO_COLUMNS[row.kind];
+  if (columns) {
+    for (const hash of editedHashes(row)) target.photos.set(hash, new Set(columns));
+    return target;
+  }
+  try {
+    const raw = row.payload ? parseJson(row.payload) : null;
+    if (!isRecord(raw)) return target;
+    if (typeof raw.albumId === "number") target.keys.add(`album:${raw.albumId}`);
+    if (typeof raw.tempId === "number") target.keys.add(`album:${raw.tempId}`);
+    if (typeof raw.personId === "number") target.keys.add(`person:${raw.personId}`);
+  } catch {
+    return target;
+  }
+  return target;
+}
+
+function overlaps(a: Target, b: Target): boolean {
+  for (const key of a.keys) if (b.keys.has(key)) return true;
+  for (const [hash, columns] of a.photos) {
+    const other = b.photos.get(hash);
+    if (other && [...columns].some((c) => other.has(c))) return true;
+  }
+  return false;
+}
+
 export async function nextOutboxRow(db: AppDatabase, now = Date.now()): Promise<OutboxRow | null> {
   const head = await db.get<OutboxRow | undefined>(
-    sql`SELECT id, created_at, kind, payload, state, attempts, last_error, inflight_at, next_attempt_at
-        FROM outbox
-        WHERE state IN ('pending', 'inflight', 'failed')
+    sql`SELECT ${ROW_COLUMNS} FROM outbox
+        WHERE state IN ('pending', 'inflight', 'failed') AND NOT (${parked})
         ORDER BY id ASC
         LIMIT 1`
   );
   if (!head) return null;
-  if (head.state === "pending") return head;
-  if (head.state === "failed" && (head.next_attempt_at == null || head.next_attempt_at <= now)) return head;
-  return null;
+  const ready =
+    head.state === "pending" ||
+    (head.state === "failed" && (head.next_attempt_at == null || head.next_attempt_at <= now));
+  if (!ready) return null;
+  const older = await db.all<OutboxRow>(sql`SELECT ${ROW_COLUMNS} FROM outbox WHERE ${parked} AND id < ${head.id}`);
+  const target = targetOf(head);
+  return older.some((row) => overlaps(targetOf(row), target)) ? null : head;
 }
 
 export async function markInflight(db: AppDatabase, id: number, now = Date.now()): Promise<void> {
@@ -150,24 +200,47 @@ export async function releaseOutboxRow(db: AppDatabase, row: Pick<OutboxRow, "id
   await db.run(sql`UPDATE outbox SET state = ${row.state}, inflight_at = NULL WHERE id = ${row.id}`);
 }
 
-export async function failOutboxRow(
-  db: AppDatabase,
-  id: number,
-  error: string,
-  now = Date.now(),
-  base = BACKOFF_BASE_MS,
-  counted = true
-): Promise<number> {
-  const attempts =
-    ((await db.get<{ attempts: number } | undefined>(sql`SELECT attempts FROM outbox WHERE id = ${id}`))
-      ?.attempts ?? 0) + (counted ? 1 : 0);
+export const MAX_BACKOFF_EXPONENT = 6;
+
+export type FailOptions = { now?: number; base?: number; counted?: boolean; retryAfterMs?: number | null };
+
+export async function failOutboxRow(db: AppDatabase, id: number, error: string, opts: FailOptions = {}): Promise<number> {
+  const now = opts.now ?? Date.now();
+  const base = opts.base ?? BACKOFF_BASE_MS;
+  const counted = opts.counted ?? true;
+  const row = await db.get<{ attempts: number; retries: number } | undefined>(
+    sql`SELECT attempts, retries FROM outbox WHERE id = ${id}`
+  );
+  const attempts = (row?.attempts ?? 0) + (counted ? 1 : 0);
+  const retries = (row?.retries ?? 0) + (counted ? 0 : 1);
+  const delay = opts.retryAfterMs ?? backoffDelay(Math.min(attempts + retries, MAX_BACKOFF_EXPONENT), base);
   await db.run(
     sql`UPDATE outbox
-        SET state = 'failed', attempts = ${attempts}, last_error = ${error},
-            inflight_at = NULL, next_attempt_at = ${now + backoffDelay(attempts, base)}
+        SET state = 'failed', attempts = ${attempts}, retries = ${retries}, last_error = ${error},
+            inflight_at = NULL, next_attempt_at = ${now + delay}
         WHERE id = ${id}`
   );
   return attempts;
+}
+
+export async function retryParkedOutbox(db: AppDatabase): Promise<number> {
+  const rows = await db.all<{ id: number }>(
+    sql`UPDATE outbox SET attempts = 0, retries = 0, next_attempt_at = NULL WHERE ${parked} RETURNING id`
+  );
+  return rows.length;
+}
+
+export async function discardParkedOutbox(db: AppDatabase): Promise<number> {
+  const rows = await db.all<OutboxRow>(sql`SELECT ${ROW_COLUMNS} FROM outbox WHERE ${parked} ORDER BY id`);
+  if (rows.length === 0) return 0;
+  await runBatch(db, [
+    sql`DELETE FROM outbox WHERE id IN (${sql.join(
+      rows.map((r) => sql`${r.id}`),
+      sql`, `
+    )})`,
+    ...rows.flatMap(revertSql),
+  ]);
+  return rows.length;
 }
 
 /** Rows for the sync-status screen (newest first). */

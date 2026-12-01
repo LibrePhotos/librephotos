@@ -86,6 +86,12 @@ function isSignedOut(err: unknown): boolean {
   return err instanceof ApiError && err.status === 401 && err.sessionEnded;
 }
 
+const OUTAGE_STATUSES: ReadonlySet<number> = new Set([408, 429, 502, 503, 504]);
+
+function isOutage(err: unknown): boolean {
+  return !(err instanceof ApiError) || OUTAGE_STATUSES.has(err.status);
+}
+
 /** True for a hard client error we should NOT retry (drop the row). */
 function isPermanent(err: unknown): boolean {
   if (err instanceof ZodError || err instanceof SyntaxError) return true;
@@ -229,16 +235,23 @@ export async function drainOutbox(
         break;
       }
       const message = err instanceof Error ? err.message : String(err);
-      const answered = err instanceof ApiError;
-      const attempts = isPermanent(err) ? MAX_ATTEMPTS : await failOutboxRow(db, row.id, message, now(), undefined, answered);
-      if (attempts >= MAX_ATTEMPTS) {
+      if (isPermanent(err)) {
         await dropOutboxRow(db, row);
         dropped += 1;
         opts.log?.({ op: "replay", entity: row.kind, level: "error", message: `dropped: ${message}` });
         opts.onToast?.({ level: "error", kind: row.kind as OutboxKind, message });
         continue;
       }
-      opts.log?.({ op: "replay", entity: row.kind, level: "warn", message: `retry: ${message}` });
+      const attempts = await failOutboxRow(db, row.id, message, {
+        now: now(),
+        counted: !isOutage(err),
+        retryAfterMs: err instanceof ApiError ? err.retryAfterMs : null,
+      });
+      opts.log?.(
+        attempts >= MAX_ATTEMPTS
+          ? { op: "replay", entity: row.kind, level: "error", message: `kept until Retry or Discard: ${message}` }
+          : { op: "replay", entity: row.kind, level: "warn", message: `retry: ${message}` }
+      );
       break;
     }
   }

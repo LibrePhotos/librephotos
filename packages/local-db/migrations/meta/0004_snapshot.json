@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "942496e1-a897-4798-a2da-1aba24e3c4b2",
+  "id": "2103a294-f9dc-469b-83a3-1897a756c555",
   "prevId": "ab89865b-0484-4826-b565-eef6bcfa1db7",
   "tables": {
     "app_meta": {
@@ -705,6 +705,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "retries": {
+          "name": "retries",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
         }
       },
       "indexes": {

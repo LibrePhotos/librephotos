@@ -11,6 +11,7 @@ import { useTimelineFilterStore } from "@/features/timeline/timelineFilter";
 import { resumeStoredSession, tellServerLoggedOut } from "@/features/auth/session";
 import { apiClient } from "@/lib/apiClient";
 import { useAuthStore } from "@/stores/auth";
+import { retryParkedOutbox } from "@/mutations/outbox";
 import { openDb } from "./client";
 import { createLiveQueryClient, DbProvider, type DbChangeSubscribe } from "./provider";
 
@@ -44,6 +45,7 @@ async function openGate(): Promise<Ready> {
     onWipe: (err) => console.warn("[db] migration failed, wiping and rebuilding the mirror", err),
   });
   await checkSession(db);
+  await retryParkedOutbox(db);
   const queries = createLiveQueryClient();
   const warm = prefetchTimeline(queries, db, useTimelineFilterStore.getState().filter).catch(() => undefined);
   await Promise.race([warm, new Promise((resolve) => setTimeout(resolve, WARM_UP_BUDGET_MS))]);

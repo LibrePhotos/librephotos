@@ -108,10 +108,15 @@ set on the web.
 
 <Since version="1.8.0" /> The app sends queued changes in the order you made
 them, so the last change you made to a photo is the one the server keeps. It
-keeps trying for as long as the phone is offline. A change the server refuses,
-or fails on eight times in a row, is dropped with a message, and the photo shows
-what the server holds again. A sync that runs while you edit no longer undoes the
-edit on the phone.
+keeps trying for as long as the phone is offline or the server is down or being
+updated, and waits as long as the server asks it to. A change the server refuses
+is dropped with a message, and the photo shows what the server holds again. A
+change the server fails on eight times in a row stays on the phone:
+**Sync status** then says how many changes couldn't be sent, with **Retry** and
+**Discard**. Retry sends them again (the app also does that each time it starts),
+and Discard drops them and shows what the server holds. Until then, a later
+change to the same thing waits behind them. A sync that runs while you edit no
+longer undoes the edit on the phone.
 
 :::note[Star ratings <Since version="1.3.0" />]
 Until this fix, a star rating set in the app showed on the phone but never
