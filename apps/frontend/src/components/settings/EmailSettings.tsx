@@ -110,7 +110,7 @@ export function EmailSettings(): React.JSX.Element {
   const { mutate: save, isPending: isSaving } = useUpdateEmailConfigMutation({ reportsErrors: true });
   const { mutate: sendTest, isPending: isTesting } = useSendTestEmailMutation({ reportsErrors: true });
 
-  const form = useForm<EmailFormValues>({
+  const form = useForm({
     initialValues: {
       provider: "disabled",
       from_email: "",
