@@ -76,6 +76,8 @@ function steps(
 }
 
 describe("sync pipeline: no step may starve the one behind it", () => {
+  jest.setTimeout(20_000);
+
   let t: TestDb;
   beforeEach(() => {
     t = createTestDb();

@@ -161,7 +161,7 @@ describe("camera-roll backup sees every change", () => {
     }
 
     expect(runs.at(-1)).toBe(true);
-    expect(media.queries.filter((q) => q.albumId == null && q.createdAfter == null && q.first > 1)).toEqual([]);
+    expect(media.queries.filter((q) => q.albumId == null && q.after == null && q.createdAfter == null && q.first > 1)).toEqual([]);
     expect(await row(t, "p000")).toBeUndefined();
     expect(await row(t, "late")).toBeDefined();
     expect(await getMediaScanPass(t.db)).toBeNull();
@@ -210,6 +210,57 @@ describe("camera-roll backup sees every change", () => {
     const left = await t.db.get<{ c: number }>(sql`SELECT COUNT(*) AS c FROM local_asset WHERE id LIKE 'u%'`);
     expect(left.c).toBe(29);
     expect(await row(t, "d59")).toBeDefined();
+  });
+
+  it("reads a large album of undated photos about once per round, not once per run", async () => {
+    const media = new FakeMedia();
+    media.permission = { granted: true, canAskAgain: true, accessPrivileges: "limited" };
+    const undated = Array.from({ length: 1_000 }, (_, i) => asset(`u${String(i).padStart(4, "0")}`, { creationTime: 0, modificationTime: 1 }));
+    media.setAlbum("cam", "Camera", undated);
+    for (let run = 0; run < 40; run += 1) {
+      if ((await syncDeviceMedia(t.db, media, { now: 1, pageSize: 50, maxAssetsPerRun: 50, yield: noYield })).complete) break;
+    }
+
+    media.setAlbum("cam", "Camera", undated.filter((a) => a.id !== "u0500"));
+    await requestMediaDiff(t.db, 2);
+    media.queries = [];
+    let runs = 0;
+    for (; runs < 60; runs += 1) {
+      if ((await syncDeviceMedia(t.db, media, { now: 3, pageSize: 50, maxAssetsPerRun: 50, yield: noYield })).complete) break;
+    }
+
+    const read = media.queries.filter((q) => q.first > 1).reduce((sum, q) => sum + q.first, 0);
+    expect(runs).toBeLessThan(25);
+    expect(read).toBeLessThan(2_500);
+    expect(await row(t, "u0500")).toBeUndefined();
+    expect(await row(t, "u0999")).toBeDefined();
+  });
+
+  it("falls back to the creation time when the stored cursor no longer fits the album", async () => {
+    const media = new FakeMedia();
+    media.permission = { granted: true, canAskAgain: true, accessPrivileges: "limited" };
+    const undated = Array.from({ length: 120 }, (_, i) => asset(`u${String(i).padStart(3, "0")}`, { creationTime: 0, modificationTime: 1 }));
+    media.setAlbum("cam", "Camera", undated);
+    for (let run = 0; run < 20; run += 1) {
+      if ((await syncDeviceMedia(t.db, media, { now: 1, pageSize: 20, maxAssetsPerRun: 40, yield: noYield })).complete) break;
+    }
+
+    await requestMediaDiff(t.db, 2);
+    expect((await syncDeviceMedia(t.db, media, { now: 3, pageSize: 20, maxAssetsPerRun: 40, yield: noYield })).complete).toBe(false);
+    media.setAlbum("cam", "Camera", undated.filter((a) => a.id !== "u005"));
+    for (let run = 0; run < 20; run += 1) {
+      if ((await syncDeviceMedia(t.db, media, { now: 3, pageSize: 20, maxAssetsPerRun: 40, yield: noYield })).complete) break;
+    }
+
+    expect(await row(t, "u040")).toBeDefined();
+    expect((await t.db.get<{ c: number }>(sql`SELECT COUNT(*) AS c FROM local_asset`)).c).toBe(120);
+
+    await requestMediaDiff(t.db, 4);
+    for (let run = 0; run < 20; run += 1) {
+      if ((await syncDeviceMedia(t.db, media, { now: 5, pageSize: 20, maxAssetsPerRun: 40, yield: noYield })).complete) break;
+    }
+    expect(await row(t, "u005")).toBeUndefined();
+    expect((await t.db.get<{ c: number }>(sql`SELECT COUNT(*) AS c FROM local_asset`)).c).toBe(119);
   });
 
   it("diffs at most once a day unless a change is reported", async () => {

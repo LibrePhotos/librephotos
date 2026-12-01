@@ -143,24 +143,27 @@ The existence check uses the stored hash: a photo edited after it was hashed and
 
 ## ScanResume
 
-Promise: a diff round never unlinks a photo that is still in the album; it ends with the album as the provider has it (except a photo deleted after the round read it, which the next round unlinks); and it always ends, so `device_scan` stops re-enqueueing itself. `CameraRollBackup` treats a scan pass as one step; this model splits one album's round into budgeted chunks, with three photos that share a creation time, one without a creation time (0), an OS delete and a kill.
+Promise: a diff round never unlinks a photo that is still in the album; it ends with the album as the provider has it (except a photo deleted after the round read it, which the next round unlinks); and it always ends, so `device_scan` stops re-enqueueing itself. `CameraRollBackup` treats a scan pass as one step; this model splits one album's round into budgeted chunks, with three photos that share a creation time, two without one (0), an OS delete and a kill.
 
 | Action | Code |
 |---|---|
-| `Chunk` | one `device_scan` job's share of `fullDiff` (`sync/device/media-sync.ts`): read ascending from `createdAfter = last - 1` (`last` kept in `app_meta` `media_scan_pass`) |
-| `Chunk`, `Mode = "seen"` | each photo read is marked in `local_album_asset.seen_round` (migration `0006_album_asset_seen_round`); a photo already marked this round is skipped and does not count against the budget, so a group sharing one time that is larger than the budget still advances; when the read reaches the end, `albumMembersNotSeen` is unlinked |
-| `Chunk`, `Mode = "window"` | the code before this fix: every read counts, each page unlinks the members created in `[last, high)` that it did not list, and the ids read at `last` are carried over |
+| `Chunk` | one `device_scan` job's share of `fullDiff` (`sync/device/media-sync.ts`). With `UseCursor` it resumes from the provider cursor stored with the round in `app_meta` (`media_scan_pass`), an offset into the album as on Android; with `StaleCheck` only while the album still has the count it had (`totalCount`), otherwise from `createdAfter = last - 1` |
+| `Chunk`, `Mode = "seen"` | each photo read is marked in `local_album_asset.seen_round` (migration `0006_album_asset_seen_round`); a marked photo is skipped and not charged to the budget, at most `FreeCap` of them per chunk (`FREE_READS_PER_BUDGET` times the budget); when the read reaches the end, `albumMembersNotSeen` is unlinked |
+| `Chunk`, `Mode = "window"` | the code before the seen marks: every read counts, each page unlinks the members created in `[last, high)` that it did not list, and the ids read at `last` are carried over |
 | `Kill` | the app is killed between chunks; `"seenInMemory"` loses the marks |
 | `OsDelete` | a photo is deleted during the round |
 
-Left out: a photo whose creation date the user moves earlier during a round is not read again and is unlinked, then linked again by the next round.
+Left out: a photo whose creation date the user moves earlier during a round is unlinked and linked again by the next round; an add plus a delete before the cursor between two chunks keeps the count, so the cursor is trusted and can skip a photo, which that round then unlinks and the next one links again.
 
-| Config | Budget | Mode | Kind | Expected |
-|---|---|---|---|---|
-| ScanResume | 2 | seen | current code | ok |
-| ScanResumeBudgetOne | 1 | seen | current code, one photo per chunk | ok |
-| ScanResumeWindow | 2 | window | mutation (the code before this fix: three photos at one time and a budget of two re-read forever) | PassCompletes (liveness) |
-| ScanResumeSeenInMemory | 2 | seenInMemory | mutation (the marks do not survive a kill) | NoUnlinkPresent |
+| Config | Budget | FreeCap | Mode | UseCursor | StaleCheck | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| ScanResume | 2 | 8 | seen | TRUE | TRUE | current code | ok |
+| ScanResumeBudgetOne | 1 | 4 | seen | TRUE | TRUE | current code, one photo per chunk | ok |
+| ScanResumeCapped | 1 | 1 | seen | TRUE | TRUE | current code, one skipped photo per chunk | ok |
+| ScanResumeCapNoCursor | 1 | 1 | seen | FALSE | TRUE | mutation (the cap without the cursor: the undated photos already read use up every chunk) | PassCompletes (liveness) |
+| ScanResumeNoStaleCheck | 1 | 4 | seen | TRUE | FALSE | mutation (a cursor trusted after a delete before it skips a photo) | NoUnlinkPresent |
+| ScanResumeWindow | 2 | 8 | window | FALSE | TRUE | mutation (the code before the seen marks: three photos at one time and a budget of two re-read forever) | PassCompletes (liveness) |
+| ScanResumeSeenInMemory | 2 | 8 | seenInMemory | TRUE | TRUE | mutation (the marks do not survive a kill) | NoUnlinkPresent |
 
 `GroupTime` is 1, `MaxKills` and `MaxDeletes` are 1.
 
@@ -195,7 +198,7 @@ Promise: no transfer starts on cellular while the user asked for Wi-Fi only, a t
 
 ## GateResume
 
-Promise (liveness): once the phone stays on Wi-Fi, a photo waiting for Wi-Fi is uploaded while the app is open; and (invariant) the wake that brings it back never scans the camera roll.
+Promise (liveness): once the phone stays on Wi-Fi, a photo waiting for Wi-Fi is uploaded while the app is open, and every reported change to the photo library is diffed eventually; (invariant) the wake that brings uploads back never scans the camera roll.
 
 | Action | Code |
 |---|---|
@@ -203,11 +206,14 @@ Promise (liveness): once the phone stays on Wi-Fi, a photo waiting for Wi-Fi is 
 | `RunJob` | an `upload_asset` job: gated (re-enqueued with `notBefore = now + GATE_RETRY_MS`) or the upload |
 | `EndDrain` | the worker stops when no job is eligible now |
 | `Tick` | `GATE_RETRY_MS` passes; with `ArmTimer` the wake (`sync/drain-wake.ts`, armed by every run in `sync/run.ts` at `nextJobDueAt`) starts `syncDueJobs`, which enqueues nothing; with `WakeFullSync` it starts a full sync, which scans |
+| `Change` | the media-library listener (`createMediaChangeGate` in `sync/media-change.ts`): outside the ten minutes after the last diff it asks for one; inside them, with `TrailingDiff`, it arms one trailing diff for the end of the window, and without, the request is dropped |
+| `Diff`, `WindowEnds` | `requestMediaDiff` plus a backup scan; `MEDIA_CHANGE_MIN_DIFF_GAP_MS` passes and an armed trailing diff fires |
 
-| Config | TriggerOnGateChange | ArmTimer | WakeFullSync | MaxFlips | Kind | Expected |
-|---|---|---|---|---|---|---|
-| GateResume | FALSE | TRUE | FALSE | 2 | current code | ok |
-| GateResumeBig | FALSE | TRUE | FALSE | 3 | current code, one more network change | ok |
-| GateResumeNoWake | FALSE | FALSE | FALSE | 2 | mutation (the code before this fix) | UploadsOnceOnWifi (liveness) |
-| GateResumeTriggerOnly | TRUE | FALSE | FALSE | 2 | mutation (a network trigger without the wake) | UploadsOnceOnWifi (liveness) |
-| GateResumeWakeFullSync | FALSE | TRUE | TRUE | 2 | mutation (the first version of this fix: the wake ran a full sync every minute while uploads waited for Wi-Fi) | NoScanWithoutChange |
+| Config | TriggerOnGateChange | ArmTimer | WakeFullSync | TrailingDiff | MaxFlips | MaxChanges | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|
+| GateResume | FALSE | TRUE | FALSE | TRUE | 2 | 2 | current code | ok |
+| GateResumeBig | FALSE | TRUE | FALSE | TRUE | 3 | 3 | current code, more changes | ok |
+| GateResumeNoWake | FALSE | FALSE | FALSE | TRUE | 2 | 2 | mutation (the code before this fix) | UploadsOnceOnWifi (liveness) |
+| GateResumeTriggerOnly | TRUE | FALSE | FALSE | TRUE | 2 | 2 | mutation (a network trigger without the wake) | UploadsOnceOnWifi (liveness) |
+| GateResumeWakeFullSync | FALSE | TRUE | TRUE | TRUE | 2 | 2 | mutation (the wake ran a full sync every minute while uploads waited for Wi-Fi) | NoScanWithoutChange |
+| GateResumeDropDiff | FALSE | TRUE | FALSE | FALSE | 2 | 2 | mutation (the change gate drops a request inside the window) | EveryChangeDiffed (liveness) |

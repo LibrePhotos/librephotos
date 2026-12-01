@@ -2707,6 +2707,15 @@
       "mutation": "the wake starts a full sync, which scans the camera roll every GATE_RETRY_MS while uploads wait for Wi-Fi"
     },
     {
+      "spec": "mobile-device/GateResume.tla",
+      "config": "mobile-device/GateResumeDropDiff.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EveryChangeDiffed"
+      },
+      "mutation": "a change reported within ten minutes of the last diff is dropped, so an edit made then waits for the next start, Backup tab visit or daily diff"
+    },
+    {
       "spec": "mobile-device/MobileLogout.tla",
       "config": "mobile-device/MobileLogout.cfg",
       "expect": "ok"
@@ -2910,6 +2919,29 @@
       "spec": "mobile-device/ScanResume.tla",
       "config": "mobile-device/ScanResumeBudgetOne.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeCapped.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeCapNoCursor.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "PassCompletes"
+      },
+      "mutation": "uncharged reads are capped but the round resumes only by creation time, so undated photos already read use up every chunk and the round never ends"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeNoStaleCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUnlinkPresent"
+      },
+      "mutation": "the stored cursor is trusted after a photo before it was deleted, so the offset skips a photo, which the round then unlinks"
     },
     {
       "spec": "mobile-device/ScanResume.tla",

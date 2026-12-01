@@ -1,6 +1,7 @@
 ------------------------------ MODULE GateResume ------------------------------
 (***************************************************************************)
-(* Backup waiting for Wi-Fi, with the app open in the foreground.          *)
+(* Backup waiting for Wi-Fi, with the app open in the foreground, and the  *)
+(* media-library change gate.                                              *)
 (*                                                                         *)
 (* An upload_asset job that meets a closed gate re-enqueues itself with    *)
 (* notBefore = now + GATE_RETRY_MS (sync/jobs/handlers.ts, types.ts) and the *)
@@ -13,8 +14,8 @@
 (* Cellular -> Wi-Fi keeps isConnected true. Plugging in the charger fires  *)
 (* nothing.                                                                 *)
 (*                                                                         *)
-(* The model keeps the app in the foreground and the library unchanged,    *)
-(* so only the network listener and the wake can start a drain.            *)
+(* The model keeps the app in the foreground, so only the network listener *)
+(* and the wake can start the upload drain.                                *)
 (*                                                                         *)
 (* TriggerOnGateChange: the network listener fires on any change that can  *)
 (* open the gate. Not enough on its own: runSync joins a drain that is     *)
@@ -27,14 +28,23 @@
 (* WakeFullSync: the mutation where the wake starts a full sync instead,   *)
 (* which enqueues a device_scan (and a camera-roll diff) every             *)
 (* GATE_RETRY_MS while the phone waits for Wi-Fi.                          *)
+(*                                                                         *)
+(* The change gate (sync/media-change.ts createMediaChangeGate): a         *)
+(* media-library change asks for a camera-roll diff. A diff runs at most   *)
+(* once every MEDIA_CHANGE_MIN_DIFF_GAP_MS; a change inside that window    *)
+(* arms one trailing diff at its end (TrailingDiff, the code) instead of   *)
+(* being dropped.                                                          *)
 (***************************************************************************)
 EXTENDS Naturals
 
-CONSTANTS TriggerOnGateChange, ArmTimer, WakeFullSync, MaxFlips
+CONSTANTS TriggerOnGateChange, ArmTimer, WakeFullSync, MaxFlips, TrailingDiff, MaxChanges
 
-VARIABLES net, drain, job, uploaded, flips, scanned
+VARIABLES net, drain, job, uploaded, flips, scanned,
+          changes, changed, diffNow, window, trailing
 
-vars == <<net, drain, job, uploaded, flips, scanned>>
+upload == <<net, drain, job, uploaded, flips, scanned>>
+gate == <<changes, changed, diffNow, window, trailing>>
+vars == <<net, drain, job, uploaded, flips, scanned, changes, changed, diffNow, window, trailing>>
 
 TypeOK ==
   /\ net \in {"wifi", "cellular"}
@@ -43,10 +53,17 @@ TypeOK ==
   /\ uploaded \in BOOLEAN
   /\ flips \in 0..MaxFlips
   /\ scanned \in BOOLEAN
+  /\ changes \in 0..MaxChanges
+  /\ changed \in BOOLEAN
+  /\ diffNow \in BOOLEAN
+  /\ window \in {"open", "closed"}
+  /\ trailing \in BOOLEAN
 
 Init ==
   /\ net = "cellular" /\ drain = TRUE /\ job = "eligible"
   /\ uploaded = FALSE /\ flips = 0 /\ scanned = FALSE
+  /\ changes = 0 /\ changed = FALSE /\ diffNow = FALSE
+  /\ window = "open" /\ trailing = FALSE
 
 \* The phone moves between cellular and Wi-Fi; it never goes offline.
 Flip ==
@@ -55,6 +72,7 @@ Flip ==
   /\ flips' = flips + 1
   /\ drain' = IF TriggerOnGateChange /\ net' = "wifi" THEN TRUE ELSE drain
   /\ UNCHANGED <<job, uploaded, scanned>>
+  /\ UNCHANGED gate
 
 \* The drain runs the upload_asset job: gated, or the upload.
 RunJob ==
@@ -63,12 +81,14 @@ RunJob ==
      THEN uploaded' = TRUE /\ UNCHANGED job
      ELSE job' = "later" /\ UNCHANGED uploaded
   /\ UNCHANGED <<net, flips, drain, scanned>>
+  /\ UNCHANGED gate
 
 \* Nothing eligible now: the drain ends.
 EndDrain ==
   /\ drain /\ (job = "later" \/ uploaded)
   /\ drain' = FALSE
   /\ UNCHANGED <<net, job, uploaded, flips, scanned>>
+  /\ UNCHANGED gate
 
 \* GATE_RETRY_MS passes.
 Tick ==
@@ -77,13 +97,47 @@ Tick ==
   /\ drain' = IF ArmTimer THEN TRUE ELSE drain
   /\ scanned' = (scanned \/ (ArmTimer /\ WakeFullSync))
   /\ UNCHANGED <<net, uploaded, flips>>
+  /\ UNCHANGED gate
 
-Next == Flip \/ RunJob \/ EndDrain \/ Tick
+\* The phone reports a change to the photo library (onChange).
+Change ==
+  /\ changes < MaxChanges
+  /\ changes' = changes + 1
+  /\ changed' = TRUE
+  /\ IF window = "open"
+     THEN diffNow' = TRUE /\ UNCHANGED trailing
+     ELSE trailing' = (trailing \/ TrailingDiff) /\ UNCHANGED diffNow
+  /\ UNCHANGED window
+  /\ UNCHANGED upload
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(RunJob) /\ WF_vars(EndDrain) /\ WF_vars(Tick)
+\* fireScan or runDiff: requestMediaDiff, and the scan pass diffs the
+\* library; the next ten minutes are the window.
+Diff ==
+  /\ diffNow
+  /\ diffNow' = FALSE /\ changed' = FALSE /\ window' = "closed"
+  /\ UNCHANGED <<changes, trailing>>
+  /\ UNCHANGED upload
+
+\* MEDIA_CHANGE_MIN_DIFF_GAP_MS passes; an armed trailing diff fires.
+WindowEnds ==
+  /\ window = "closed"
+  /\ window' = "open"
+  /\ IF trailing THEN diffNow' = TRUE /\ trailing' = FALSE ELSE UNCHANGED <<diffNow, trailing>>
+  /\ UNCHANGED <<changes, changed>>
+  /\ UNCHANGED upload
+
+Next == Flip \/ RunJob \/ EndDrain \/ Tick \/ Change \/ Diff \/ WindowEnds
+
+Spec == Init /\ [][Next]_vars
+        /\ WF_vars(RunJob) /\ WF_vars(EndDrain) /\ WF_vars(Tick)
+        /\ WF_vars(Diff) /\ WF_vars(WindowEnds)
 
 \* Once the phone stays on Wi-Fi, the waiting photo is uploaded.
 UploadsOnceOnWifi == (<>[](net = "wifi")) => <>uploaded
-\* The library does not change in this model, so no wake may scan it.
+
+\* Every reported change to the library is diffed eventually.
+EveryChangeDiffed == [](changed => <>~changed)
+
+\* No wake scans the camera roll.
 NoScanWithoutChange == ~scanned
 ===============================================================================

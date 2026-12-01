@@ -1,6 +1,7 @@
 import {
   createMediaChangeGate,
   MEDIA_CHANGE_DEBOUNCE_MS,
+  MEDIA_CHANGE_MIN_DIFF_GAP_MS,
   MEDIA_CHANGE_MIN_RUN_GAP_MS,
   type MediaChangeClock,
 } from "../media-change";
@@ -71,5 +72,30 @@ describe("media-library change events", () => {
     clock.advance(MEDIA_CHANGE_MIN_RUN_GAP_MS * 3);
 
     expect(scans).toEqual([MEDIA_CHANGE_DEBOUNCE_MS]);
+  });
+
+  it("runs a diff ten minutes after the last one for a change inside the window, instead of dropping it", () => {
+    const clock = new Clock();
+    const log: string[] = [];
+    const gate = createMediaChangeGate(
+      {
+        runScan: () => log.push(`scan@${clock.now()}`),
+        requestDiff: () => log.push(`diff@${clock.now()}`),
+      },
+      clock
+    );
+
+    gate.onChange();
+    clock.advance(120_000);
+    gate.onChange();
+    clock.advance(48 * 3600_000);
+
+    expect(log).toEqual([
+      "diff@5000",
+      "scan@5000",
+      "scan@125000",
+      `diff@${5_000 + MEDIA_CHANGE_MIN_DIFF_GAP_MS}`,
+      `scan@${5_000 + MEDIA_CHANGE_MIN_DIFF_GAP_MS}`,
+    ]);
   });
 });

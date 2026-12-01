@@ -181,7 +181,8 @@ once the server has finished.
 
 <Since version="1.8.0" /> When the app starts, when you open the **Backup** tab,
 when the phone reports a change to the photo library while the app runs (at
-most once every ten minutes), and at least once a day, the backup scan compares
+most once every ten minutes; a change within ten minutes of the last comparison
+is compared when they are up), and at least once a day, the backup scan compares
 each photo on the phone with the one it backed up. So it notices a photo you
 edited on the phone (the edit keeps the photo's date), also one whose original
 is only in iCloud, and a photo deleted and another added in between two scans.

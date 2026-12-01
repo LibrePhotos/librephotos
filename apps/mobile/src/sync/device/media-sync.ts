@@ -45,7 +45,7 @@ import {
   type SyncLogEntry,
 } from "@librephotos/local-db";
 import { parseJson } from "@/lib/guards";
-import type { MediaAlbum, MediaAsset, MediaProvider } from "./types";
+import type { MediaAlbum, MediaAsset, MediaPage, MediaProvider } from "./types";
 import {
   existingAssetIds,
   getAlbumWatermark,
@@ -151,6 +151,7 @@ type RunContext = {
   now: number;
   pageSize: number;
   budget: number;
+  freeReads: number;
   signal?: AbortSignal;
   log?: (entry: SyncLogEntry) => void;
   onProgress?: (progress: DeviceSyncProgress) => void;
@@ -175,7 +176,14 @@ export const MEDIA_DIFF_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 const PASS_ALBUMS_TTL_MS = 10 * 60 * 1000;
 
-const DiffRoundSchema = z.object({ last: z.number().nullable() });
+export const FREE_READS_PER_BUDGET = 4;
+
+const DiffRoundSchema = z.object({
+  last: z.number().nullable(),
+  cursor: z.object({ after: z.string(), createdAfter: z.number().nullable(), total: z.number() }).nullable().catch(null),
+});
+
+type DiffRound = z.infer<typeof DiffRoundSchema>;
 
 const ScanPassSchema = z.object({
   startedAt: z.number(),
@@ -228,12 +236,16 @@ function throwIfAborted(signal?: AbortSignal): void {
  * loop in between so the UI thread keeps running. Stops early (and marks the run
  * truncated) once the per-run asset budget is spent.
  */
+type StreamStart = { after: string; total: number };
+
 async function streamAssets(
   ctx: RunContext,
   base: { albumId?: string; createdAfter?: number; ascending?: boolean },
-  onPage: (assets: MediaAsset[]) => Promise<number | void>
-): Promise<boolean> {
-  let after: string | undefined;
+  onPage: (assets: MediaAsset[], page: MediaPage) => Promise<number | void>,
+  start?: StreamStart
+): Promise<boolean | "stale"> {
+  let after = start?.after;
+  let first = true;
   for (;;) {
     throwIfAborted(ctx.signal);
     const remaining = ctx.budget - ctx.scanned;
@@ -246,9 +258,12 @@ async function streamAssets(
       first: Math.min(ctx.pageSize, remaining),
       after,
     });
+    if (first && start && page.totalCount !== start.total) return "stale";
+    first = false;
     if (page.assets.length > 0) {
-      const charged = await onPage(page.assets);
+      const charged = await onPage(page.assets, page);
       ctx.scanned += charged ?? page.assets.length;
+      ctx.freeReads += page.assets.length - (charged ?? page.assets.length);
       ctx.onProgress?.({
         album: ctx.album,
         albumIndex: ctx.albumIndex,
@@ -260,7 +275,7 @@ async function streamAssets(
     await ctx.yield();
     if (!page.hasNextPage || page.assets.length === 0) return true;
     after = page.endCursor;
-    if (ctx.scanned >= ctx.budget) {
+    if (ctx.scanned >= ctx.budget || ctx.freeReads >= ctx.budget * FREE_READS_PER_BUDGET) {
       ctx.truncated = true;
       return false;
     }
@@ -347,49 +362,72 @@ function creationOf(asset: MediaAsset): number {
 
 async function fullDiff(ctx: RunContext, album: MediaAlbum, albumId: string | undefined): Promise<void> {
   const roundId = ctx.pass.startedAt;
-  let last = ctx.pass.rounds[album.id]?.last ?? null;
+  const stored: DiffRound = ctx.pass.rounds[album.id] ?? { last: null, cursor: null };
+  let last = stored.last;
   let addedLinks = 0;
   let changed = 0;
 
-  const done = await streamAssets(
-    ctx,
-    { albumId, ascending: true, createdAfter: last == null || last <= 0 ? undefined : last - 1 },
-    async (assets) => {
-      const states = await albumAssetStates(
-        ctx.db,
-        album.id,
-        assets.map((a) => a.id),
-        roundId
-      );
-      const fresh = assets.filter((a) => states.get(a.id)?.seen !== true);
-      const toWrite: MediaAsset[] = [];
-      const toLink: string[] = [];
-      for (const a of fresh) {
-        const prev = states.get(a.id);
-        if (prev === undefined) {
-          toWrite.push(a);
-          toLink.push(a.id);
-          addedLinks += 1;
-        } else if (prev.modified !== a.modificationTime) {
-          toWrite.push(a);
-          ctx.updatedIds.add(a.id);
-          changed += 1;
-        }
+  const readPage = async (assets: MediaAsset[], page: MediaPage, createdAfter: number | null): Promise<number> => {
+    const states = await albumAssetStates(
+      ctx.db,
+      album.id,
+      assets.map((a) => a.id),
+      roundId
+    );
+    const fresh = assets.filter((a) => states.get(a.id)?.seen !== true);
+    const toWrite: MediaAsset[] = [];
+    const toLink: string[] = [];
+    for (const a of fresh) {
+      const prev = states.get(a.id);
+      if (prev === undefined) {
+        toWrite.push(a);
+        toLink.push(a.id);
+        addedLinks += 1;
+      } else if (prev.modified !== a.modificationTime) {
+        toWrite.push(a);
+        ctx.updatedIds.add(a.id);
+        changed += 1;
       }
-      await writeAssets(ctx, album.id, toWrite, toLink);
-      await markAlbumAssetsSeen(
-        ctx.db,
-        album.id,
-        fresh.map((a) => a.id),
-        roundId
-      );
-      for (const a of assets) last = Math.max(last ?? 0, creationOf(a));
-      ctx.pass.rounds[album.id] = { last };
-      await saveScanPass(ctx);
-      return fresh.length;
     }
-  );
-  if (!done) return;
+    await writeAssets(ctx, album.id, toWrite, toLink);
+    await markAlbumAssetsSeen(
+      ctx.db,
+      album.id,
+      fresh.map((a) => a.id),
+      roundId
+    );
+    for (const a of assets) last = Math.max(last ?? 0, creationOf(a));
+    ctx.pass.rounds[album.id] = {
+      last,
+      cursor: page.hasNextPage ? { after: page.endCursor, createdAfter, total: page.totalCount } : null,
+    };
+    await saveScanPass(ctx);
+    return fresh.length;
+  };
+
+  const fromTime = (): Promise<boolean | "stale"> => {
+    const createdAfter = last == null || last <= 0 ? null : last - 1;
+    return streamAssets(
+      ctx,
+      { albumId, ascending: true, createdAfter: createdAfter ?? undefined },
+      (assets, page) => readPage(assets, page, createdAfter)
+    );
+  };
+
+  let done: boolean | "stale";
+  if (stored.cursor) {
+    const { createdAfter } = stored.cursor;
+    done = await streamAssets(
+      ctx,
+      { albumId, ascending: true, createdAfter: createdAfter ?? undefined },
+      (assets, page) => readPage(assets, page, createdAfter),
+      stored.cursor
+    );
+    if (done === "stale") done = await fromTime();
+  } else {
+    done = await fromTime();
+  }
+  if (done !== true) return;
 
   const gone = await albumMembersNotSeen(ctx.db, album.id, roundId);
   if (gone.length > 0) {
@@ -485,6 +523,7 @@ export async function syncDeviceMedia(
     now,
     pageSize: opts.pageSize ?? PAGE,
     budget: opts.maxAssetsPerRun ?? MAX_ASSETS_PER_RUN,
+    freeReads: 0,
     signal: opts.signal,
     log: opts.log,
     onProgress: opts.onProgress,

@@ -3,42 +3,47 @@
 (* One album's camera-roll diff round, read in budgeted device_scan        *)
 (* chunks (apps/mobile/src/sync/device/media-sync.ts fullDiff).            *)
 (* CameraRollBackup treats a whole scan pass as one step; this model       *)
-(* splits it into chunks, with photos that share a creation time and a     *)
-(* photo without one (time 0, as many photos without EXIF report on        *)
-(* Android), an OS delete during the round, and a kill between chunks.     *)
+(* splits it into chunks, with photos that share a creation time, photos   *)
+(* without one (time 0, as many photos without EXIF report on Android), an *)
+(* OS delete during the round, and a kill between chunks.                  *)
 (*                                                                         *)
-(* Each chunk reads the album in ascending creation time, resuming with    *)
-(* createdAfter = last - 1, so the photos at `last` are read again. The    *)
-(* provider's order within one creation time is fixed (OrderSeq).          *)
+(* The provider reads the album in ascending creation time, in a fixed     *)
+(* order within one time (OrderSeq). A chunk resumes either from the       *)
+(* stored provider cursor (UseCursor), which is an offset into the album   *)
+(* as it is now, as on Android, or from createdAfter = last - 1, which     *)
+(* reads the photos at `last` again. With StaleCheck a cursor is used only *)
+(* while the album still has the count it had when the cursor was stored   *)
+(* (the page's totalCount); otherwise the chunk falls back to the time.    *)
 (*                                                                         *)
-(* Mode "window" (the code before this fix): the chunk's budget counts     *)
-(* every photo read; each page unlinks the album's members created in      *)
-(* [last, high of the page) that the page did not list, remembering the    *)
-(* ids read at `last` (ties); the round ends when the read reaches the end *)
-(* and unlinks the members at or after `last` that were not read.          *)
-(* Mode "seen" (the code): a photo read in this round is marked seen in    *)
-(* local_album_asset.seen_round; a photo already seen is skipped and does  *)
-(* not count against the budget; the round ends when the read reaches the *)
-(* end, and only then unlinks the members not seen in this round.          *)
+(* Mode "window" (the code before the seen marks): every read counts       *)
+(* against the budget; each page unlinks the album's members created in    *)
+(* [last, high of the page) that it did not list, remembering the ids read *)
+(* at `last`; the round ends at the end of the read and unlinks the        *)
+(* members at or after `last` that were not read.                          *)
+(* Mode "seen" (the code): a photo read in this round is marked in         *)
+(* local_album_asset.seen_round; a marked photo is skipped and not charged *)
+(* to the budget, but at most FreeCap of them are read per chunk           *)
+(* (FREE_READS_PER_BUDGET); the round ends at the end of the read, and     *)
+(* only then unlinks the members not seen in this round.                   *)
 (* Mode "seenInMemory": "seen" with the marks kept in memory, so a kill    *)
-(* forgets them while `last` survives in app_meta.                         *)
+(* forgets them while `last` and the cursor survive in app_meta.           *)
 (*                                                                         *)
 (* Left out: a photo whose creation date the user moves earlier during a   *)
-(* round is not read again and is unlinked, then linked again by the next  *)
-(* round.                                                                  *)
+(* round, and an add plus a delete before the cursor between two chunks    *)
+(* (the count stays the same).                                             *)
 (***************************************************************************)
 EXTENDS Integers, Sequences, FiniteSets
 
-CONSTANTS Budget, GroupTime, Mode, MaxKills, MaxDeletes
+CONSTANTS Budget, FreeCap, GroupTime, Mode, UseCursor, StaleCheck, MaxKills, MaxDeletes
 
-Items == {"u", "a", "b", "c"}
-Time == [x \in Items |-> IF x = "u" THEN 0 ELSE GroupTime]
-OrderSeq == <<"u", "a", "b", "c">>
+Items == {"u1", "u2", "a", "b", "c"}
+Time == [x \in Items |-> IF x \in {"u1", "u2"} THEN 0 ELSE GroupTime]
+OrderSeq == <<"u1", "u2", "a", "b", "c">>
 None == -1
 
-VARIABLES present, linked, last, ties, seen, done, kills, deletes, read, late
+VARIABLES present, linked, last, ties, seen, cursor, total, done, kills, deletes, read, late
 
-vars == <<present, linked, last, ties, seen, done, kills, deletes, read, late>>
+vars == <<present, linked, last, ties, seen, cursor, total, done, kills, deletes, read, late>>
 
 TypeOK ==
   /\ present \subseteq Items
@@ -46,6 +51,8 @@ TypeOK ==
   /\ last \in {None} \cup {Time[x] : x \in Items}
   /\ ties \subseteq Items
   /\ seen \subseteq Items
+  /\ cursor \in {None} \cup 0..Len(OrderSeq)
+  /\ total \in 0..Len(OrderSeq)
   /\ done \in BOOLEAN
   /\ kills \in 0..MaxKills
   /\ deletes \in 0..MaxDeletes
@@ -55,6 +62,7 @@ TypeOK ==
 Init ==
   /\ present = Items /\ linked = Items
   /\ last = None /\ ties = {} /\ seen = {}
+  /\ cursor = None /\ total = 0
   /\ done = FALSE /\ kills = 0 /\ deletes = 0
   /\ read = {} /\ late = {}
 
@@ -62,42 +70,60 @@ Min(a, b) == IF a < b THEN a ELSE b
 SetOf(s) == {s[i] : i \in 1..Len(s)}
 MaxTime(S) == CHOOSE t \in {Time[x] : x \in S} : \A y \in S : Time[y] <= t
 
-Stream == SelectSeq(OrderSeq, LAMBDA x : x \in present /\ (last = None \/ Time[x] >= last))
-Fresh == SelectSeq(Stream, LAMBDA x : x \notin seen)
-WindowPage == SetOf(SubSeq(Stream, 1, Min(Budget, Len(Stream))))
-SeenPage == SetOf(SubSeq(Fresh, 1, Min(Budget, Len(Fresh))))
+Album == SelectSeq(OrderSeq, LAMBDA x : x \in present)
+ByTime == SelectSeq(Album, LAMBDA x : last = None \/ Time[x] >= last)
+CursorOK == UseCursor /\ cursor # None /\ (~StaleCheck \/ total = Len(Album))
+Source == IF CursorOK THEN SubSeq(Album, cursor + 1, Len(Album)) ELSE ByTime
+StartAt == IF CursorOK THEN cursor ELSE Len(Album) - Len(ByTime)
+
+\* How far one "seen" chunk reads: skipped (marked) photos up to FreeCap,
+\* fresh ones up to Budget. Returns the number read, the fresh ones, and
+\* whether the read reached the end.
+RECURSIVE Walk(_, _, _, _)
+Walk(s, i, free, charged) ==
+  IF i > Len(s) THEN [n |-> i - 1, fresh |-> {}, end |-> TRUE]
+  ELSE IF s[i] \in seen
+       THEN IF free = FreeCap THEN [n |-> i - 1, fresh |-> {}, end |-> FALSE]
+            ELSE Walk(s, i + 1, free + 1, charged)
+       ELSE IF charged = Budget THEN [n |-> i - 1, fresh |-> {}, end |-> FALSE]
+            ELSE LET r == Walk(s, i + 1, free, charged + 1)
+                 IN [r EXCEPT !.fresh = @ \cup {s[i]}]
+
+WindowPage == SetOf(SubSeq(ByTime, 1, Min(Budget, Len(ByTime))))
+SeenWalk == Walk(Source, 1, 0, 0)
 
 WindowChunk ==
-  LET page == SubSeq(Stream, 1, Min(Budget, Len(Stream)))
-      P == SetOf(page)
+  LET P == WindowPage
       high == IF P = {} THEN last ELSE MaxTime(P)
       gone == {x \in linked : (last = None \/ Time[x] >= last) /\ Time[x] < high
                               /\ x \notin P /\ x \notin ties}
       ties2 == {x \in P : Time[x] = high} \cup (IF high = last THEN ties ELSE {})
-      atEnd == Len(Stream) <= Budget
+      atEnd == Len(ByTime) <= Budget
       tail == IF atEnd THEN {x \in linked : (high = None \/ Time[x] >= high) /\ x \notin ties2} ELSE {}
   IN /\ linked' = (linked \ gone) \ tail
      /\ ties' = IF atEnd THEN {} ELSE ties2
      /\ last' = IF atEnd THEN None ELSE high
      /\ done' = atEnd
-     /\ UNCHANGED seen
+     /\ read' = read \cup P
+     /\ UNCHANGED <<seen, cursor, total>>
 
 SeenChunk ==
-  LET fresh == SelectSeq(Stream, LAMBDA x : x \notin seen)
-      page == SubSeq(fresh, 1, Min(Budget, Len(fresh)))
-      P == SetOf(page)
-      seen2 == seen \cup P
-      atEnd == Len(fresh) <= Budget
-  IN /\ seen' = IF atEnd THEN {} ELSE seen2
-     /\ last' = IF atEnd THEN None ELSE IF P = {} THEN last ELSE MaxTime(P)
-     /\ linked' = IF atEnd THEN linked \cap seen2 ELSE linked
-     /\ done' = atEnd
+  LET r == SeenWalk
+      readNow == SetOf(SubSeq(Source, 1, r.n))
+      seen2 == seen \cup r.fresh
+  IN /\ seen' = IF r.end THEN {} ELSE seen2
+     /\ last' = IF r.end THEN None ELSE IF readNow = {} THEN last
+                ELSE IF last # None /\ last > MaxTime(readNow) THEN last ELSE MaxTime(readNow)
+     /\ cursor' = IF r.end \/ ~UseCursor THEN None ELSE StartAt + r.n
+     /\ total' = Len(Album)
+     /\ linked' = IF r.end THEN linked \cap seen2 ELSE linked
+     /\ done' = r.end
+     /\ read' = read \cup r.fresh
      /\ UNCHANGED ties
 
 Chunk ==
   /\ ~done
   /\ IF Mode = "window" THEN WindowChunk ELSE SeenChunk
-  /\ read' = read \cup (IF Mode = "window" THEN WindowPage ELSE SeenPage)
   /\ UNCHANGED <<present, kills, deletes, late>>
 
 OsDelete(x) ==
@@ -105,13 +131,13 @@ OsDelete(x) ==
   /\ present' = present \ {x}
   /\ deletes' = deletes + 1
   /\ late' = IF x \in read THEN late \cup {x} ELSE late
-  /\ UNCHANGED <<linked, last, ties, seen, done, kills, read>>
+  /\ UNCHANGED <<linked, last, ties, seen, cursor, total, done, kills, read>>
 
 Kill ==
   /\ ~done /\ kills < MaxKills
   /\ kills' = kills + 1
   /\ seen' = IF Mode = "seenInMemory" THEN {} ELSE seen
-  /\ UNCHANGED <<present, linked, last, ties, done, deletes, read, late>>
+  /\ UNCHANGED <<present, linked, last, ties, cursor, total, done, deletes, read, late>>
 
 Next == Chunk \/ Kill \/ \E x \in Items : OsDelete(x)
 
