@@ -308,6 +308,29 @@ class BackupDatabaseTest(BackupTestCase):
             self.assertIn(str(backup), message)
             self.assertIn("before applying 2 pending migrations", message)
 
+    def test_a_restored_database_run_by_the_old_release_is_backed_up_again(self):
+        pending = ["api.0252_a", "api.0253_b", "api.0254_c"]
+        with override_settings(IMAGE_TAG="1.8.0", GIT_HASH="abc1234"):
+            self.run_backup(sqlite_connection(str(self.source)), pending=pending)
+            [first] = self.backups.glob("*.sqlite3")
+            os.utime(first, (1_000_000, 1_000_000))
+            with closing(sqlite3.connect(self.source)) as db:
+                db.execute("DELETE FROM photo WHERE id > 10")
+                db.commit()
+            message = self.run_backup(
+                sqlite_connection(str(self.source)), pending=pending
+            )
+            [second] = set(self.backups.glob("*.sqlite3")) - {first}
+            resumed = self.run_backup(
+                sqlite_connection(str(self.source)), pending=pending[1:], applied=161
+            )
+
+        self.assertIn(f"Backed up the database to {second}", message)
+        with closing(sqlite3.connect(second)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM photo").fetchone(), (10,))
+        self.assertIn(str(second), resumed)
+        self.assertEqual(len(list(self.backups.glob("*.sqlite3"))), 2)
+
     def test_a_new_release_or_new_migrations_back_up_again(self):
         runs = [
             ("1.8.0", ["api.0252_a"]),

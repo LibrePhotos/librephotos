@@ -22,6 +22,7 @@ import sys
 from typing import IO
 
 LOCK_NAME = "librephotos.lock"
+MEMBERS_NAME = "librephotos.members.lock"
 # Windows file locks are mandatory: a locked byte cannot be read by anyone
 # else. The lock covers one byte far past the content, so the URL stays
 # readable for the second start.
@@ -53,16 +54,35 @@ def try_lock(handle: IO[bytes]) -> bool:
     return True
 
 
-def share_lock(descriptor: int) -> bool:
+def flock_now(descriptor: int, *, shared: bool) -> bool:
     if sys.platform == "win32":
         return True
     import fcntl
 
+    mode = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
     try:
-        fcntl.flock(descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        fcntl.flock(descriptor, mode | fcntl.LOCK_NB)
     except OSError:
         return False
     return True
+
+
+def members_path(data_dir: str) -> str:
+    return os.path.join(data_dir, MEMBERS_NAME)
+
+
+def open_members(data_dir: str) -> int:
+    return os.open(members_path(data_dir), os.O_RDWR | os.O_CREAT, 0o600)
+
+
+def no_members_left(data_dir: str) -> bool:
+    if sys.platform == "win32":
+        return True
+    descriptor = open_members(data_dir)
+    try:
+        return flock_now(descriptor, shared=False)
+    finally:
+        os.close(descriptor)
 
 
 _shared: list[int] = []
@@ -72,10 +92,10 @@ def hold_shared(data_dir: str) -> bool:
     if sys.platform == "win32" or _shared or not data_dir:
         return True
     try:
-        descriptor = os.open(lock_path(data_dir), os.O_RDONLY)
+        descriptor = open_members(data_dir)
     except OSError:
         return True
-    if not share_lock(descriptor):
+    if not flock_now(descriptor, shared=True):
         os.close(descriptor)
         return False
     _shared.append(descriptor)
@@ -99,16 +119,13 @@ def acquire(data_dir: str, url: str) -> InstanceLock | None:
     os.makedirs(data_dir, exist_ok=True)
     # "a+b": opening must not truncate what the holder wrote.
     handle = open(lock_path(data_dir), "a+b")  # noqa: SIM115 - held for the process's life
-    if not try_lock(handle):
+    if not try_lock(handle) or not no_members_left(data_dir):
         handle.close()
         return None
     handle.seek(0)
     handle.truncate()
     handle.write(json.dumps({"url": url, "pid": os.getpid()}).encode("utf-8"))
     handle.flush()
-    if not share_lock(handle.fileno()):
-        handle.close()
-        return None
     return InstanceLock(handle)
 
 

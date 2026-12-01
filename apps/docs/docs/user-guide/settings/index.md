@@ -180,7 +180,7 @@ Below the Features card is an **Email (SMTP)** card that configures outgoing e-m
 - `Username` is the login for the provider. For SendGrid, leave this blank — it uses the literal username `apikey`.
 - `Password / API key` is write-only: it is encrypted before it is stored and never returned by the API. Leaving the field blank keeps the existing credential unchanged; use **Remove the stored credential** to delete it (it asks first, since most providers refuse to send mail, password reset links included, until a credential is entered again).
 - **Send test email** sends a test message to your own account's e-mail address to check the configuration end to end. It stays disabled until the configuration is valid.
-- <Since version="1.8.0" /> Saving writes only the fields that were sent. Two admins saving different fields at the same time both keep their change; up to 1.7.0 the later save wrote back the whole configuration as it read it and undid the other admin's change.
+- <Since version="1.8.0" /> **Save** sends only the fields you changed, and the server writes only those. When the settings change on the server while the card is open (another admin saved), the fields you have not touched show the new values and yours stay as you typed them. So two admins changing different fields both keep their change. Up to 1.7.0 every save sent the whole card as it was when it loaded, and undid the other admin's change.
 
 ## Admin Tools
 

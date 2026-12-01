@@ -14,22 +14,24 @@ Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-pl
 
 ## BackupPrune
 
-Promise (`apps/backend/api/runtime/db_backup.py` `backup_database`; docs `installation/upgrading.md`): while the database holds some of a release's migrations, the copy from before them is still in `db/backups` (`RestorePointKept`), and it is the newest copy named after that release (`NewestIsPreUpgrade`).
+Promises (`apps/backend/api/runtime/db_backup.py` `backup_database`; docs `installation/upgrading.md`): `migrate` never runs without a copy of the data it is about to change (`BackedUpBeforeMigrate`); while the database holds some of a release's migrations, the copy of its data from before them is still in `db/backups` (`RestorePointKept`), and it is the newest copy named after that release (`NewestIsPreUpgrade`).
 
 | Action | Code |
 |---|---|
-| `Backup` | `backup_database(only_if_pending=True)` before `migrate`: with `Fix = "skip_resumed"` none when `restore_point` finds a copy this release and git hash made "before migrating" whose pending migrations include every one still pending; else `backup_sqlite` and `prune_backups(keep)` |
+| `Backup` | `backup_database(only_if_pending=True)` before `migrate`: with `Fix = "strict"` none when `restore_point` finds a copy this release and git hash made "before migrating" whose pending list holds every pending migration and more (so this release's `migrate` applied some since, and nothing else wrote: the release before refuses a database with them, librephotos.E002), the newest such copy; else `backup_sqlite` and `prune_backups(keep)` |
 | `Apply` | `migrate` commits the next migration |
 | `Fail` | a migration raises or the process is killed: the earlier ones stay applied |
 | `Restart` | the entrypoint's `until prepare_database` loop, or the user starting the Windows or macOS app again |
+| `Restore`, `RunOld` | the docs' "Going back": a copy from before the update over the database, then the release before runs and changes the data |
 
-Constants: `N` migrations, `Keep` copies, `MaxStarts` retries, `Fix` (`"skip_resumed"`: the code since 1.8.0; `"none"`: the code before).
+Constants: `N` migrations, `Keep` copies, `MaxStarts` retries and restores, `MaxGen` data versions, `Fix` (`"strict"`: the code since 1.8.0; `"subset"`: the first draft, any copy of ours whose list holds the pending ones; `"none"`: the code before). Which matching copy is reused does not change what is backed up (any match means one was made for the current data); the code names the newest.
 
 | Config | Kind | Expected | Finding |
 |---|---|---|---|
 | BackupPruneCode | code | ok | |
 | BackupPruneBrokenNoSkip | the code before 1.8.0 | RestorePointKept | 1 |
 | BackupPruneBrokenNoSkipNewest | the code before 1.8.0 | NewestIsPreUpgrade | 1 |
+| BackupPruneBrokenStaleCopy | mutation `Fix = "subset"`: a restored copy, used by the release before, is reused | BackedUpBeforeMigrate | |
 
 ## ErrorRepeat
 
@@ -57,14 +59,18 @@ Promise (`apps/backend/librephotos/instance_lock.py`, `root_watch.py`, `standalo
 |---|---|
 | `KillRoot` | Task Manager, Force Quit or a crash of the root; on Windows the job object ends every child with it |
 | `ChildrenExit` | `root_watch.exit_with_root` in each child notices and exits |
-| `Launch` | `instance_lock.acquire`: an exclusive `flock` (POSIX) or `msvcrt.locking` (Windows), then on POSIX a shared one; with `ChildrenHoldLock` each child holds a shared lock too (`watch_root` calls `hold_shared`), so the folder is free only once the last process is gone |
-| `Retry` | `_wait_for_other_instance` tries `acquire` again on each poll and starts once it gets the lock |
+| `Launch` | `instance_lock.acquire`, from `run_server` and again on each poll of `_wait_for_other_instance`: the exclusive lock on `librephotos.lock` (`flock`, `msvcrt.locking`), held for the root's life |
+| `CheckMembers` | `Design = "members"`: `no_members_left`, an exclusive try-lock of `librephotos.members.lock` released at once; it fails while a child holds its shared lock there (`watch_root` calls `hold_shared`), and then `acquire` lets go of the main lock too |
+| `DropEx`, `Share` | `Design = "downgrade"`: a `flock` conversion of the main lock to a shared one that releases before it relocks |
 | `Migrate`, `Serve`, `DieLaunch` | `prepare_database`, the sidecars and server, a launch that dies |
+
+A child of a dead root that takes its shared lock only after a new start checked joins the new instance's members; its `root_watch` exits it on its first look, which the model leaves out.
 
 | Config | Kind | Expected | Finding |
 |---|---|---|---|
 | InstanceLockPosix, InstanceLockWindows | code | ok | |
-| InstanceLockPosixBrokenRootOnly | the code before 1.8.0: only the root holds the lock | OneInstance | 3 |
+| InstanceLockPosixBrokenRootOnly | the code before 1.8.0: only the root holds a lock | OneInstance | 3 |
+| InstanceLockPosixBrokenDowngrade | mutation: the first draft, the root's lock converted to a shared one | OneInstance | |
 | InstanceLockNoLockFile | mutation: only the health check | OneInstance | |
 
 ## StageMarker
@@ -126,4 +132,4 @@ Promise (`apps/backend/api/jobs/upgrade_tasks.py` `_start_once`, `_start_locked`
 - 5: a kill between the two folder renames leaves no program folder. Open: the fix needs a launcher outside the swapped folder.
 - 6: a startup and the admin's Start took the task row and the User rows in opposite order and deadlocked on PostgreSQL.
 
-The email settings (`api/serializers/email_config.py`) are not modelled: since 1.8.0 a save writes only the fields it was sent (`save(update_fields=...)`), so two admins saving different fields keep both.
+The email settings are not modelled: since 1.8.0 the card sends only the fields the admin changed (`changedSettings` in `apps/frontend/src/components/settings/EmailSettings.tsx`, rebased on the server's values when they change), and the server writes only the fields it was sent (`save(update_fields=...)` in `api/serializers/email_config.py`), so two admins saving different fields keep both.

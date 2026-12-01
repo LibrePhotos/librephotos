@@ -3537,6 +3537,15 @@
       "mutation": "Every retried start backs up the half-migrated database (the code before 1.8.0), so the newest copy named after the release is not the one from before the update"
     },
     {
+      "spec": "platform/BackupPrune.tla",
+      "config": "platform/BackupPruneBrokenStaleCopy.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BackedUpBeforeMigrate"
+      },
+      "mutation": "The first draft of the fix reused any copy of this release whose pending list held the pending migrations: after restoring it and running the release before, a retry migrated the changed data with only the stale copy"
+    },
+    {
       "spec": "platform/ErrorRepeat.tla",
       "config": "platform/ErrorRepeatCode.cfg",
       "expect": "ok"
@@ -3603,6 +3612,15 @@
         "name": "OneInstance"
       },
       "mutation": "Only the root holds librephotos.lock (the code before 1.8.0): a launch right after a hard kill of the root migrates while the old instance's children still write"
+    },
+    {
+      "spec": "platform/InstanceLock.tla",
+      "config": "platform/InstanceLockPosixBrokenDowngrade.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneInstance"
+      },
+      "mutation": "The first draft of the fix turned the root's exclusive flock into a shared one that the children shared: a conversion that releases before it relocks lets two starts both get through"
     },
     {
       "spec": "platform/InstanceLock.tla",

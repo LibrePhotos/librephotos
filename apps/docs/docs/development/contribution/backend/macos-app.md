@@ -119,14 +119,18 @@ and every child (services, workers, start-up commands) watches it (`librephotos/
 by `bootstrap_process` and by the services' `serve_forever`). When the root is gone, also after
 `kill -9`, a child ends its own children first (ExifTool's Perl) and then itself.
 
-<Since version="1.8.0" /> The children also hold the data folder's lock. `instance_lock.acquire` takes the
-exclusive `flock` on `librephotos.lock`, writes the URL and turns it into a shared lock; `watch_root` calls
-`instance_lock.hold_shared`, which takes a shared lock of the child's own (a forked worker shares its
-parent's). A new start's exclusive lock therefore fails until the last process of the old instance is gone,
-and `_wait_for_other_instance` tries it again on each poll and starts once it gets it. A child that cannot
-take its shared lock (a new start is taking the folder) exits at once. Up to 1.7.0 only the root held the
-lock, so a start right after a `kill -9` of the root migrated while the old workers still wrote, for up to
-the half minute `root_watch` gives them. Model: `verification/platform/InstanceLock.tla`.
+<Since version="1.8.0" /> The children also hold the data folder. The root keeps its exclusive `flock` on
+`librephotos.lock` for its whole life, and every child takes a shared `flock` on a second file,
+`librephotos.members.lock` (`watch_root` calls `instance_lock.hold_shared`; a forked worker shares its parent's).
+`instance_lock.acquire`, once it has the main lock, try-locks the members file exclusively and lets go of both
+when that fails: a child of a dead root is still running. `_wait_for_other_instance` calls `acquire` again on
+each poll and starts once it succeeds. The lock is never converted: a `flock` conversion may release before it
+relocks, and two starts could then both get through. A child that cannot take its shared lock (a new start is
+checking the members file) exits at once. A child of the dead root that only takes its lock after a new start
+checked can join the new instance's members, but its `root_watch` finds the root gone on its first look and
+exits it. Up to 1.7.0 only the root held a lock, so a start right after a `kill -9` of the root migrated while
+the old workers still wrote, for up to the half minute `root_watch` gives them. Model:
+`verification/platform/InstanceLock.tla`.
 
 ## Updating an app bundle
 

@@ -1,77 +1,113 @@
 ---------------------------- MODULE InstanceLock ----------------------------
 (* One standalone LibrePhotos per data folder (#2316).                       *)
-(* librephotos/standalone.py run_server: instance_lock.acquire(data_dir)    *)
-(* (flock / msvcrt.locking on <data>/librephotos.lock, held by the root      *)
-(* process only; the OS drops it when the root ends), else                   *)
-(* _wait_for_other_instance. The holder then runs prepare_database (backup,  *)
-(* migrate), the sidecars and `run_workers` (the job cluster) as children.   *)
+(* librephotos/standalone.py run_server: instance_lock.acquire(data_dir),   *)
+(* else _wait_for_other_instance, which calls acquire again on each poll.   *)
+(* The holder then runs prepare_database (backup, migrate), the sidecars and *)
+(* `run_workers` (the job cluster) as children.                              *)
 (* When the root dies without cleanup: on Windows its job object             *)
 (* (_take_children_down_with_us, KILL_ON_JOB_CLOSE) ends every child with it;*)
 (* elsewhere each child's root_watch.exit_with_root polls every 2 s, then    *)
 (* stops its own children (5 s), SIGTERMs itself and _exit(1)s 20 s later.   *)
 (* Old: the instance already running (root A plus its children).            *)
 (* Launches: later double-clicks.                                            *)
-(* Platform = "posix" | "windows". LockFile = FALSE is the mutation (only    *)
-(* the health check, as before #2316). ChildrenHoldLock = TRUE is the code   *)
-(* since 1.8.0: acquire turns the root's lock into a shared one and every     *)
-(* child takes a shared lock too (root_watch.watch_root -> instance_lock.     *)
-(* hold_shared), so the file is free only once the last process of the old   *)
-(* instance is gone. A waiting launch tries the lock again on each poll       *)
-(* (_wait_for_other_instance) and starts once it gets it.                     *)
+(* Design = "members" is the code since 1.8.0: the root holds the exclusive  *)
+(* lock on librephotos.lock (flock / msvcrt.locking) for its life; on POSIX  *)
+(* every child holds a shared flock on librephotos.members.lock              *)
+(* (root_watch.watch_root -> instance_lock.hold_shared), and acquire, once   *)
+(* it has the main lock, try-locks the members file exclusively and lets go  *)
+(* of both when a child of a dead root still holds it.                       *)
+(* Design = "downgrade" is a mutation (the first draft of the fix, with a    *)
+(* flock conversion that releases before it relocks): the root turns its    *)
+(* exclusive lock on librephotos.lock into a shared one and the children     *)
+(* share that file.                                                          *)
+(* LockFile = FALSE is a mutation too (only the health check, as before      *)
+(* #2316). ChildrenHoldLock = FALSE: the code before 1.8.0, only the root    *)
+(* holds a lock.                                                             *)
 EXTENDS Naturals
-CONSTANTS Launches, Platform, LockFile, ChildrenHoldLock
-VARIABLES rootAlive, childrenAlive, holder, st
-vars == <<rootAlive, childrenAlive, holder, st>>
+CONSTANTS Launches, Platform, LockFile, ChildrenHoldLock, Design
+VARIABLES rootAlive, childrenAlive, ex, sh, st
+vars == <<rootAlive, childrenAlive, ex, sh, st>>
 None == "none"
 Old == "old"
 
 TypeOK == /\ rootAlive \in BOOLEAN /\ childrenAlive \in BOOLEAN
-          /\ holder \in Launches \cup {None, Old}
-          /\ st \in [Launches -> {"idle", "locked", "migrating", "serving", "waiting", "dead"}]
+          /\ ex \in Launches \cup {None, Old}
+          /\ sh \subseteq Launches \cup {Old}
+          /\ st \in [Launches -> {"idle", "taken", "converting", "locked",
+                                  "migrating", "serving", "waiting", "dead"}]
 
-Init == /\ rootAlive = TRUE /\ childrenAlive = TRUE /\ holder = Old
+Init == /\ rootAlive = TRUE /\ childrenAlive = TRUE
+        /\ ex = (IF Design = "members" THEN Old ELSE None)
+        /\ sh = (IF Design = "members" THEN {} ELSE {Old})
         /\ st = [l \in Launches |-> "idle"]
 
-LockFree == /\ holder = None
-            /\ ~(ChildrenHoldLock /\ childrenAlive)
+(* The old instance's children hold their shared lock (POSIX only; on       *)
+(* Windows they die with the root).                                         *)
+OldChildrenHold == ChildrenHoldLock /\ childrenAlive /\ Platform = "posix"
+
+(* An exclusive try-lock of librephotos.lock succeeds.                       *)
+MainFree == /\ ex = None /\ sh = {}
+            /\ (Design = "members" \/ ~OldChildrenHold)
 
 (* Task Manager / Force Quit / a crash of the root process only.             *)
-KillRoot == /\ rootAlive /\ rootAlive' = FALSE /\ holder' = None
+KillRoot == /\ rootAlive /\ rootAlive' = FALSE
+            /\ ex' = (IF ex = Old THEN None ELSE ex)
+            /\ sh' = sh \ {Old}
             /\ childrenAlive' = (childrenAlive /\ Platform # "windows")
             /\ UNCHANGED st
 
 (* root_watch.exit_with_root in each child notices and exits.                *)
 ChildrenExit == /\ ~rootAlive /\ childrenAlive /\ childrenAlive' = FALSE
-                /\ UNCHANGED <<rootAlive, holder, st>>
+                /\ UNCHANGED <<rootAlive, ex, sh, st>>
 
-(* instance_lock.acquire; without the lock file only _already_running,       *)
+(* instance_lock.acquire, first from run_server, then from each poll of     *)
+(* _wait_for_other_instance; without the lock file only _already_running,   *)
 (* which a starting or a dead root does not answer.                          *)
 Launch(l) ==
-  /\ st[l] = "idle"
-  /\ IF LockFile
-     THEN IF LockFree THEN holder' = l /\ st' = [st EXCEPT ![l] = "locked"]
-          ELSE st' = [st EXCEPT ![l] = "waiting"] /\ UNCHANGED holder
-     ELSE st' = [st EXCEPT ![l] = "locked"] /\ UNCHANGED holder
-  /\ UNCHANGED <<rootAlive, childrenAlive>>
+  /\ st[l] \in {"idle", "waiting"}
+  /\ IF ~LockFile
+     THEN st' = [st EXCEPT ![l] = "locked"] /\ UNCHANGED ex
+     ELSE IF MainFree THEN ex' = l /\ st' = [st EXCEPT ![l] = "taken"]
+          ELSE st' = [st EXCEPT ![l] = "waiting"] /\ UNCHANGED ex
+  /\ UNCHANGED <<rootAlive, childrenAlive, sh>>
 
-(* _wait_for_other_instance: acquire again on each poll.                    *)
-Retry(l) == /\ st[l] = "waiting" /\ LockFile /\ LockFree
-            /\ holder' = l /\ st' = [st EXCEPT ![l] = "locked"]
-            /\ UNCHANGED <<rootAlive, childrenAlive>>
+(* "members": the exclusive try-lock of librephotos.members.lock, released  *)
+(* at once; when it fails, acquire closes the main lock too and returns None.*)
+CheckMembers(l) ==
+  /\ Design = "members" /\ st[l] = "taken"
+  /\ IF OldChildrenHold
+     THEN ex' = (IF ex = l THEN None ELSE ex) /\ st' = [st EXCEPT ![l] = "waiting"]
+     ELSE st' = [st EXCEPT ![l] = "locked"] /\ UNCHANGED ex
+  /\ UNCHANGED <<rootAlive, childrenAlive, sh>>
+
+(* "downgrade": flock(LOCK_SH) on the held exclusive lock drops it first ... *)
+DropEx(l) == /\ Design = "downgrade" /\ st[l] = "taken" /\ ex = l
+             /\ ex' = None /\ st' = [st EXCEPT ![l] = "converting"]
+             /\ UNCHANGED <<rootAlive, childrenAlive, sh>>
+
+(* ... then takes the shared one, which fails only while someone holds it   *)
+(* exclusively (share_lock's result is checked).                              *)
+Share(l) == /\ Design = "downgrade" /\ st[l] = "converting"
+            /\ IF ex = None
+               THEN sh' = sh \cup {l} /\ st' = [st EXCEPT ![l] = "locked"]
+               ELSE UNCHANGED sh /\ st' = [st EXCEPT ![l] = "waiting"]
+            /\ UNCHANGED <<rootAlive, childrenAlive, ex>>
 
 (* prepare_database: backup_database and migrate, in children of l.          *)
 Migrate(l) == /\ st[l] = "locked" /\ st' = [st EXCEPT ![l] = "migrating"]
-              /\ UNCHANGED <<rootAlive, childrenAlive, holder>>
+              /\ UNCHANGED <<rootAlive, childrenAlive, ex, sh>>
 (* check_sidecar_ports, STARTUP_COMMANDS, the job cluster, the server.       *)
 Serve(l) == /\ st[l] = "migrating" /\ st' = [st EXCEPT ![l] = "serving"]
-            /\ UNCHANGED <<rootAlive, childrenAlive, holder>>
-DieLaunch(l) == /\ st[l] \in {"locked", "migrating", "serving"}
+            /\ UNCHANGED <<rootAlive, childrenAlive, ex, sh>>
+DieLaunch(l) == /\ st[l] \in {"taken", "converting", "locked", "migrating", "serving"}
                 /\ st' = [st EXCEPT ![l] = "dead"]
-                /\ holder' = IF holder = l THEN None ELSE holder
+                /\ ex' = (IF ex = l THEN None ELSE ex)
+                /\ sh' = sh \ {l}
                 /\ UNCHANGED <<rootAlive, childrenAlive>>
 
 Next == KillRoot \/ ChildrenExit
-        \/ \E l \in Launches : Launch(l) \/ Retry(l) \/ Migrate(l) \/ Serve(l) \/ DieLaunch(l)
+        \/ \E l \in Launches : Launch(l) \/ CheckMembers(l) \/ DropEx(l) \/ Share(l)
+                               \/ Migrate(l) \/ Serve(l) \/ DieLaunch(l)
 Spec == Init /\ [][Next]_vars
 
 Working(l) == st[l] \in {"migrating", "serving"}

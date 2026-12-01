@@ -96,14 +96,27 @@ class ChildrenHoldTheLockTest(SimpleTestCase):
 
     @skipIf(sys.platform == "win32", "Windows ends the children with their job")
     def test_a_child_cannot_share_a_folder_a_new_start_is_taking(self):
-        with open(instance_lock.lock_path(self.data), "a+b") as taking:
-            self.assertTrue(instance_lock.try_lock(taking))
-            self.assertFalse(instance_lock.hold_shared(self.data))
+        taking = instance_lock.open_members(self.data)
+        self.addCleanup(os.close, taking)
+        self.assertTrue(instance_lock.flock_now(taking, shared=False))
+
+        self.assertFalse(instance_lock.hold_shared(self.data))
         self.assertEqual(self.shared, [])
 
-    def test_without_a_lock_file_a_child_runs_as_before(self):
+    @skipIf(sys.platform == "win32", "Windows ends the children with their job")
+    def test_the_root_keeps_its_lock_exclusive_while_children_share(self):
+        root = instance_lock.acquire(self.data, URL)
+        self.addCleanup(root.release)
+        self.addCleanup(self.let_children_go)
+
         self.assertTrue(instance_lock.hold_shared(self.data))
+        self.assertIsNone(instance_lock.acquire(self.data, URL))
+        with open(instance_lock.lock_path(self.data), "a+b") as other:
+            self.assertFalse(instance_lock.try_lock(other))
+
+    def test_without_a_data_folder_a_child_runs_as_before(self):
         self.assertTrue(instance_lock.hold_shared(""))
+        self.assertEqual(self.shared, [])
 
     def test_a_child_of_a_gone_instance_exits_when_it_cannot_share(self):
         with (

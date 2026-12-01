@@ -51,13 +51,66 @@ const IS_CUSTOM = (provider: string) => provider === "custom";
 const LABEL_SPAN = { base: 12, sm: 8 };
 const CONTROL_SPAN = { base: 12, sm: 4 };
 
+type EmailFormValues = {
+  provider: string;
+  from_email: string;
+  host: string;
+  port: number;
+  use_tls: boolean;
+  use_ssl: boolean;
+  username: string;
+  secret: string;
+};
+type IsDirty = (key: keyof EmailFormValues) => boolean;
+
+function storedValues(stored: EmailConfig): EmailFormValues {
+  return {
+    provider: stored.provider,
+    from_email: stored.from_email,
+    host: stored.host,
+    port: stored.port,
+    use_tls: stored.use_tls,
+    use_ssl: stored.use_ssl,
+    username: stored.username,
+    secret: "",
+  };
+}
+
+function rebased(server: EmailFormValues, current: EmailFormValues, isDirty: IsDirty): EmailFormValues {
+  const pick = <K extends keyof EmailFormValues>(key: K): EmailFormValues[K] =>
+    isDirty(key) ? current[key] : server[key];
+  return {
+    provider: pick("provider"),
+    from_email: pick("from_email"),
+    host: pick("host"),
+    port: pick("port"),
+    use_tls: pick("use_tls"),
+    use_ssl: pick("use_ssl"),
+    username: pick("username"),
+    secret: current.secret,
+  };
+}
+
+function changedSettings(values: EmailFormValues, isDirty: IsDirty): EmailConfigUpdate {
+  return {
+    ...(isDirty("provider") && { provider: values.provider }),
+    ...(isDirty("from_email") && { from_email: values.from_email }),
+    ...(isDirty("host") && { host: values.host }),
+    ...(isDirty("port") && { port: values.port }),
+    ...(isDirty("use_tls") && { use_tls: values.use_tls }),
+    ...(isDirty("use_ssl") && { use_ssl: values.use_ssl }),
+    ...(isDirty("username") && { username: values.username }),
+    ...(values.secret !== "" && { secret: values.secret }),
+  };
+}
+
 export function EmailSettings(): React.JSX.Element {
   const { t } = useTranslation();
   const { data: config, isLoading } = useGetEmailConfigQuery();
   const { mutate: save, isPending: isSaving } = useUpdateEmailConfigMutation({ reportsErrors: true });
   const { mutate: sendTest, isPending: isTesting } = useSendTestEmailMutation({ reportsErrors: true });
 
-  const form = useForm({
+  const form = useForm<EmailFormValues>({
     initialValues: {
       provider: "disabled",
       from_email: "",
@@ -76,21 +129,10 @@ export function EmailSettings(): React.JSX.Element {
   // The admin has to look the credential up and type it again, so removing it asks first.
   const [clearSecretOpened, clearSecretDialog] = useDisclosure(false);
 
-  // Reads the form at load time; `form` is a new object every render and is not a trigger.
   const loadConfig = useEffectEvent((stored: EmailConfig) => {
-    const values = {
-      provider: stored.provider,
-      from_email: stored.from_email,
-      host: stored.host,
-      port: stored.port,
-      use_tls: stored.use_tls,
-      use_ssl: stored.use_ssl,
-      username: stored.username,
-      secret: "",
-    };
-    form.setValues(values);
-    // The stored configuration is what a change is measured against.
-    form.resetDirty(values);
+    const server = storedValues(stored);
+    form.setValues(rebased(server, form.values, key => form.isDirty(key)));
+    form.resetDirty(server);
     setHasSecret(stored.has_secret);
   });
   useEffect(() => {
@@ -122,14 +164,10 @@ export function EmailSettings(): React.JSX.Element {
     notification.error((error instanceof ApiError && error.serverMessage) || t("emailsettings.savefailed"));
   };
 
-  const onSave = ({ secret, ...settings }: typeof form.values) => {
+  const onSave = (values: EmailFormValues) => {
     setTestResult(null);
-    const payload: EmailConfigUpdate = settings;
-    // Only send the secret when the admin actually typed a new value, so a
-    // blank field leaves the stored credential untouched.
-    if (secret) {
-      payload.secret = secret;
-    }
+    const payload = changedSettings(values, key => form.isDirty(key));
+    const { secret } = values;
     save(payload, {
       onSuccess: () => {
         form.setFieldValue("secret", "");

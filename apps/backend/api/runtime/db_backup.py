@@ -184,13 +184,16 @@ def write_sidecar(backup: Path, source: Path, info: BackupInfo, now: datetime) -
     )
 
 
-def prune_backups(directory: Path, keep: int) -> list[Path]:
-    """Delete all but the newest ``keep`` backups (at least one stays) and their JSON files."""
-    backups = sorted(
+def newest_first(directory: Path) -> list[Path]:
+    return sorted(
         directory.glob(f"{BACKUP_PREFIX}*{BACKUP_SUFFIX}"),
         key=lambda path: (path.stat().st_mtime, path.name),
         reverse=True,
     )
+
+
+def prune_backups(directory: Path, keep: int) -> list[Path]:
+    backups = newest_first(directory)
     removed = backups[max(1, keep) :]
     for old in removed:
         remove_database_file(old)
@@ -211,7 +214,7 @@ def _read_sidecar(backup: Path) -> dict[str, object] | None:
 def restore_point(directory: Path, info: BackupInfo) -> Path | None:
     if info.reason != BEFORE_MIGRATING or not info.pending_migrations:
         return None
-    for backup in sorted(directory.glob(f"{BACKUP_PREFIX}*{BACKUP_SUFFIX}")):
+    for backup in newest_first(directory):
         record = _read_sidecar(backup)
         if record is None:
             continue
@@ -221,7 +224,7 @@ def restore_point(directory: Path, info: BackupInfo) -> Path | None:
             and record.get("version") == info.version
             and record.get("git_hash") == info.git_hash
             and isinstance(pending, list)
-            and set(info.pending_migrations) <= set(pending)
+            and set(info.pending_migrations) < set(pending)
         ):
             return backup
     return None

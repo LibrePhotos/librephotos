@@ -128,7 +128,7 @@ The copies go into a `backups` folder next to the database:
 
 Each backup is named after the release that made it, which is the release you updated to, and the time in UTC, for example `librephotos-<release>-20261013T083000Z.sqlite3`. It holds the database as the release you ran before left it, so it is what you need to go back to that release. A `.json` file with the same name says which migrations were about to run. The newest three are kept; set `DB_BACKUP_KEEP` to keep more or fewer (see [Environment variables](environment-variables.md#single-container-image)). Each one is about as large as the database.
 
-<Since version="1.8.0" /> An update whose migrations stopped half-way (Docker tries again after 30 seconds, and on Windows or macOS you start LibrePhotos again) makes no new backup when it tries again: the backup this release made before its first try, which its `.json` file names, still holds the database from before the update, so it stays and is not pruned. A new release, or a migration that backup did not list as pending, makes a new one. Up to 1.7.0 every try made a backup of the half-updated database and pruned the oldest, so the newest backup was not the one from before the update, and after three tries none was left.
+<Since version="1.8.0" /> An update whose migrations stopped half-way (Docker tries again after 30 seconds, and on Windows or macOS you start LibrePhotos again) makes no new backup when it tries again, as long as some of its migrations were applied: then only that release has changed the database since the backup it made before its first try (an older release refuses to start on it), so that backup, the newest one whose `.json` file lists every migration still pending, still holds your data from before the update. It stays and is not pruned. In every other case a new backup is made: a new release, a migration the backup did not list, a try that failed before its first migration, and a database you restored and used with the release before. Up to 1.7.0 every try made a backup of the half-updated database and pruned the oldest, so the newest backup was not the one from before the update, and after three tries none was left.
 
 A backup needs twice the size of the database in free disk space. If there is less, LibrePhotos does not start and says how much space to free (on Windows in a message box, in Docker in `command_backup_database.log` in the logs folder).
 
@@ -143,7 +143,7 @@ PostgreSQL databases are not backed up automatically: use `pg_dump` as shown abo
 3. Copy the backup from `db/backups` into the `db` folder and name it `librephotos.sqlite3`.
 4. Start the release you ran before the update. On Windows, put its program folder back ([Going back to the previous release](windows-standalone.md#going-back)) or unzip its `librephotos-windows-x64.zip` from the [releases page](https://github.com/LibrePhotos/librephotos/releases); for Docker, use that release's image tag.
 
-Starting the release named in the backup's file name, or any newer one, on the restored database runs the update again. <Since version="1.8.0" /> The release named in the backup keeps that backup instead of making another of the same database; a newer release makes a new one.
+Starting the release named in the backup's file name, or any newer one, on the restored database runs the update again, after making a new backup.
 
 ### A damaged SQLite database {#sqlite-malformed}
 
