@@ -53,6 +53,35 @@ def try_lock(handle: IO[bytes]) -> bool:
     return True
 
 
+def share_lock(descriptor: int) -> bool:
+    if sys.platform == "win32":
+        return True
+    import fcntl
+
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except OSError:
+        return False
+    return True
+
+
+_shared: list[int] = []
+
+
+def hold_shared(data_dir: str) -> bool:
+    if sys.platform == "win32" or _shared or not data_dir:
+        return True
+    try:
+        descriptor = os.open(lock_path(data_dir), os.O_RDONLY)
+    except OSError:
+        return True
+    if not share_lock(descriptor):
+        os.close(descriptor)
+        return False
+    _shared.append(descriptor)
+    return True
+
+
 class InstanceLock:
     """The held lock; released when the process ends, or by ``release``."""
 
@@ -77,6 +106,9 @@ def acquire(data_dir: str, url: str) -> InstanceLock | None:
     handle.truncate()
     handle.write(json.dumps({"url": url, "pid": os.getpid()}).encode("utf-8"))
     handle.flush()
+    if not share_lock(handle.fileno()):
+        handle.close()
+        return None
     return InstanceLock(handle)
 
 

@@ -3512,6 +3512,172 @@
       "spec": "caches/EditThumbCache.tla",
       "config": "caches/EditThumbCacheRenamed.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "platform/BackupPrune.tla",
+      "config": "platform/BackupPruneCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/BackupPrune.tla",
+      "config": "platform/BackupPruneBrokenNoSkip.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RestorePointKept"
+      },
+      "mutation": "Every retried start backs up the half-migrated database and prunes (the code before 1.8.0), so after three retries no copy from before the update is left"
+    },
+    {
+      "spec": "platform/BackupPrune.tla",
+      "config": "platform/BackupPruneBrokenNoSkipNewest.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewestIsPreUpgrade"
+      },
+      "mutation": "Every retried start backs up the half-migrated database (the code before 1.8.0), so the newest copy named after the release is not the one from before the update"
+    },
+    {
+      "spec": "platform/ErrorRepeat.tla",
+      "config": "platform/ErrorRepeatCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/ErrorRepeat.tla",
+      "config": "platform/ErrorRepeatBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneReport"
+      },
+      "mutation": "save_event finds and creates in autocommit without a lock (the code before 1.8.0), so one error in two processes makes two new reports, each shared"
+    },
+    {
+      "spec": "platform/ErrorRepeat.tla",
+      "config": "platform/ErrorRepeatBrokenUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneReport"
+      },
+      "mutation": "save_event without its transaction and fingerprint lock, with the fork reset: two processes still make two new reports"
+    },
+    {
+      "spec": "platform/ErrorRepeat.tla",
+      "config": "platform/ErrorRepeatBrokenForkKeepsQueue.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountedOnce"
+      },
+      "mutation": "A forked child keeps the parent's queued events (no start_empty_after_fork), so an error is counted in both processes"
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapCode.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StartsARelease"
+      },
+      "bug": {
+        "finding": 5,
+        "description": "Open: a kill of the finisher between renaming the program folder to librephotos-old and the new release into its place leaves no program folder to start; the fix needs a launcher outside the swapped folder"
+      }
+    },
+    {
+      "spec": "platform/FolderSwap.tla",
+      "config": "platform/FolderSwapFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/InstanceLock.tla",
+      "config": "platform/InstanceLockPosix.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/InstanceLock.tla",
+      "config": "platform/InstanceLockWindows.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/InstanceLock.tla",
+      "config": "platform/InstanceLockPosixBrokenRootOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneInstance"
+      },
+      "mutation": "Only the root holds librephotos.lock (the code before 1.8.0): a launch right after a hard kill of the root migrates while the old instance's children still write"
+    },
+    {
+      "spec": "platform/InstanceLock.tla",
+      "config": "platform/InstanceLockNoLockFile.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneInstance"
+      },
+      "mutation": "No lock file, only the health check (the code before #2316): a second launch starts while the first one migrates"
+    },
+    {
+      "spec": "platform/SecretKey.tla",
+      "config": "platform/SecretKeyFresh.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/SecretKey.tla",
+      "config": "platform/SecretKeyLegacy.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/SecretKey.tla",
+      "config": "platform/SecretKeyReplaceBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneKey"
+      },
+      "mutation": "_publish with os.replace instead of os.link: a later process replaces the key an earlier one already signed with"
+    },
+    {
+      "spec": "platform/StageMarker.tla",
+      "config": "platform/StageMarkerMac.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/StageMarker.tla",
+      "config": "platform/StageMarkerWindows.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/StageMarker.tla",
+      "config": "platform/StageMarkerMacBrokenMarkerAfter.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverInTheWay"
+      },
+      "mutation": "On macOS the marker is written after the rename (the code before 1.8.0): a kill between the two leaves a folder every later try calls folder_in_the_way"
+    },
+    {
+      "spec": "platform/UpgradeStart.tla",
+      "config": "platform/UpgradeStartPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/UpgradeStart.tla",
+      "config": "platform/UpgradeStartSqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/UpgradeStart.tla",
+      "config": "platform/UpgradeStartNoBusyCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QueuedOnce"
+      },
+      "mutation": "The admin's Start skips _refuse_while_busy and _refuse_running, so a startup and a Start both queue the task"
+    },
+    {
+      "spec": "platform/UpgradeStart.tla",
+      "config": "platform/UpgradeStartPgBrokenOrder.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoWaitCycle"
+      },
+      "mutation": "_start_once takes the task row before the User rows (the code before 1.8.0), the other order from _start_locked, so a startup and the admin's Start deadlock on PostgreSQL"
     }
   ]
 }

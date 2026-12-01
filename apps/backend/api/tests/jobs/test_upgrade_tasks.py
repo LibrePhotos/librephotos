@@ -438,6 +438,28 @@ class StartingTasksTest(UpgradeTaskTestCase):
 
 
 class StartingAtStartupTest(UpgradeTaskTestCase):
+    def test_a_startup_takes_the_start_locks_before_the_task_row(self):
+        create_test_upgrade_task_state(STRIP)
+        taken = []
+        real_lock = upgrade_tasks.lock_all_starts
+        real_record = upgrade_tasks._record_start
+
+        def lock_all_starts():
+            taken.append("users")
+            real_lock()
+
+        def record_start(state):
+            taken.append("task row")
+            return real_record(state)
+
+        with (
+            mock.patch("api.jobs.store.add", new_callable=QueueRecorder),
+            mock.patch.object(upgrade_tasks, "lock_all_starts", lock_all_starts),
+            mock.patch.object(upgrade_tasks, "_record_start", record_start),
+        ):
+            self.assertEqual(start_automatic_tasks(), [STRIP])
+        self.assertEqual(taken[:2], ["users", "task row"])
+
     def test_automatic_tasks_are_queued_once(self):
         create_test_upgrade_task_state(STRIP)
         create_test_upgrade_task_state(EXPOSURE)

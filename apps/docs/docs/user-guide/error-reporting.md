@@ -37,7 +37,7 @@ Turning sharing on while reports are saved asks a second question first: **Send 
 
 **Send all** sends every report not sent yet; **Delete all** removes them all. Reports already sent stay on the server they went to.
 
-At most 30 reports are kept, none older than 30 days. The same error again within a day counts as another occurrence of the same report.
+At most 30 reports are kept, none older than 30 days. The same error again within a day counts as another occurrence of the same report. <Since version="1.8.0" /> This holds when two processes (the server and a worker) hit the same error at the same moment: one report is made and sent, the other counts as its second occurrence. Up to 1.7.0 they could make two reports, and with sending on, both were sent.
 
 ## What a report holds
 

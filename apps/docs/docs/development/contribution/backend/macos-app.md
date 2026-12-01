@@ -119,6 +119,15 @@ and every child (services, workers, start-up commands) watches it (`librephotos/
 by `bootstrap_process` and by the services' `serve_forever`). When the root is gone, also after
 `kill -9`, a child ends its own children first (ExifTool's Perl) and then itself.
 
+<Since version="1.8.0" /> The children also hold the data folder's lock. `instance_lock.acquire` takes the
+exclusive `flock` on `librephotos.lock`, writes the URL and turns it into a shared lock; `watch_root` calls
+`instance_lock.hold_shared`, which takes a shared lock of the child's own (a forked worker shares its
+parent's). A new start's exclusive lock therefore fails until the last process of the old instance is gone,
+and `_wait_for_other_instance` tries it again on each poll and starts once it gets it. A child that cannot
+take its shared lock (a new start is taking the folder) exits at once. Up to 1.7.0 only the root held the
+lock, so a start right after a `kill -9` of the root migrated while the old workers still wrote, for up to
+the half minute `root_watch` gives them. Model: `verification/platform/InstanceLock.tla`.
+
 ## Updating an app bundle
 
 The updater (`api/updates`, `librephotos/updater.py`) works on the app as its program folder:
@@ -129,6 +138,12 @@ check wants both the launcher and the binary, and `finish-update` runs from the 
 app that Launch Services started (it sets `__CFBundleIdentifier`) is started again with `open -n -a`, so it
 is again the app macOS knows, with its privacy permissions; a start from Terminal is repeated as it was.
 The update check offers a Mac only releases that have `librephotos-macos-arm64.zip`.
+
+<Since version="1.8.0" /> `stage_release` writes the marker next to the prepared app
+(`LibrePhotos Server.app-<version>.librephotos-update.json`) before it renames the unpacked app to that
+name, and removes it again when the rename fails. Up to 1.7.0 it wrote the marker after the rename, so a
+quit between the two left a prepared app without a marker, which every later try refused as
+`folder_in_the_way`. Model: `verification/platform/StageMarker.tla`.
 
 The move to an installed version is a Windows matter (`Moves` stays off on macOS).
 

@@ -195,6 +195,28 @@ class EmailConfigApiTest(TestCase):
         self.assertEqual(EmailConfig.load().secret, "keepme")
         self.assertEqual(EmailConfig.load().host, "smtp.other.org")
 
+    def test_two_saves_of_different_fields_keep_both(self):
+        from api.serializers.email_config import EmailConfigRequest
+
+        EmailConfig.load()
+        real_is_valid = EmailConfigRequest.is_valid
+
+        def other_admin_saves_first(serializer, *args, **kwargs):
+            EmailConfig.objects.filter(pk=1).update(host="smtp.other.org")
+            return real_is_valid(serializer, *args, **kwargs)
+
+        self.client.force_authenticate(self.admin)
+        with patch.object(EmailConfigRequest, "is_valid", other_admin_saves_first):
+            resp = self.client.post(
+                CONFIG_URL, {"from_email": "no-reply@example.org"}, format="json"
+            )
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["host"], "smtp.other.org")
+        saved = EmailConfig.load()
+        self.assertEqual(saved.host, "smtp.other.org")
+        self.assertEqual(saved.from_email, "no-reply@example.org")
+
     def test_clear_secret_wipes_it(self):
         c = EmailConfig.load()
         c.secret = "gone"
