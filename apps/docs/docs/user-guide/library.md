@@ -211,6 +211,8 @@ The integration is off by default, and the **Nextcloud** section is hidden on th
 
 A Nextcloud scan shows up as a **Scan photos** job that counts the new and changed files it imports. When it finishes, it starts the same follow-up jobs as a local scan: tags, places, search embeddings and faces. <Since version="1.5.0" /> Up to 1.4.0, the job showed as finished after its first photo, and the imported photos only got tags, places and faces from the next local scan.
 
+<Since version="1.8.0" /> A file changed on the server that a scan downloaded but did not get to import, because you cancelled the scan or the server stopped, is imported by the next scan. Up to 1.7.0, every later scan skipped it, and the photo kept the old version until the file changed on the server again.
+
 ### Nextcloud with a self-signed certificate
 
 LibrePhotos checks the certificate of an `https://` Nextcloud server, and refuses a server whose certificate it does not trust. A Nextcloud with a self-signed certificate (for example the default certificate of TrueNAS) or one from your own certificate authority then shows **Disconnected**. LibrePhotos has no switch that turns this check off. <Since version="1.4.0" /> Instead, an admin tells it which certificate to trust:

@@ -3175,6 +3175,98 @@
         "name": "NoTwoOwners"
       },
       "mutation": "Locking only the library folder adds: a scan directory change still interleaves with one"
+    },
+    {
+      "spec": "sharing/NextcloudChange.tla",
+      "config": "sharing/NextcloudChange.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/NextcloudChange.tla",
+      "config": "sharing/NextcloudChangeBrokenPathOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CompleteScanImportsTheChange"
+      },
+      "mutation": "The code before this fix: a copy downloaded by a scan that stopped before processing it is skipped by every later scan, because its path is indexed"
+    },
+    {
+      "spec": "sharing/NextcloudChange.tla",
+      "config": "sharing/NextcloudChangeBrokenDirect.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverIndexesAPartialFile"
+      },
+      "mutation": "Downloading in place instead of to a .part file and os.replace: a kill mid-write leaves a partial file that is indexed"
+    },
+    {
+      "spec": "sharing/CopiesForget.tla",
+      "config": "sharing/CopiesForgetPg.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/CopiesForget.tla",
+      "config": "sharing/CopiesForgetSqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/CopiesForget.tla",
+      "config": "sharing/CopiesForgetBrokenPg.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoCopyWithoutShare"
+      },
+      "mutation": "The code before this fix on PostgreSQL: two deletes of an owner's last two shares each see the other's share (write skew) and neither forgets the copies"
+    },
+    {
+      "spec": "sharing/CopiesForget.tla",
+      "config": "sharing/CopiesForgetBrokenSqliteCopy.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoCopyWithoutShare"
+      },
+      "mutation": "The code before this fix: a copy written after the forget's rmtree stays"
+    },
+    {
+      "spec": "sharing/CopiesForget.tla",
+      "config": "sharing/CopiesForgetBrokenSqliteKill.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoCopyWithoutShare"
+      },
+      "mutation": "The code before this fix: a kill between the commit and on_commit loses the forget"
+    },
+    {
+      "spec": "sharing/CopiesForget.tla",
+      "config": "sharing/CopiesForgetBrokenNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoCopyWithoutShare"
+      },
+      "mutation": "The owner row lock and the durable forget without the check after os.replace: a copy written after the rmtree stays"
+    },
+    {
+      "spec": "sharing/CopyLock.tla",
+      "config": "sharing/CopyLock.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/CopyLock.tla",
+      "config": "sharing/CopyLockBrokenFile.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneMaker"
+      },
+      "mutation": "The code before this fix: a lock file taken over when old or missing, and removed by path, lets two requests make one copy"
+    },
+    {
+      "spec": "sharing/CopyLock.tla",
+      "config": "sharing/CopyLockBrokenRacy.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneMaker"
+      },
+      "mutation": "An OS lock taken as is-it-free then take-it, two steps"
     }
   ]
 }
