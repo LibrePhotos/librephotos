@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "bb77332a-ed4c-420e-88ed-aa96ceb296e4",
-  "prevId": "942496e1-a897-4798-a2da-1aba24e3c4b2",
+  "id": "23fe26c6-7b6a-4b4c-ae22-24ad71ad1f25",
+  "prevId": "2103a294-f9dc-469b-83a3-1897a756c555",
   "tables": {
     "app_meta": {
       "name": "app_meta",
@@ -705,6 +705,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "retries": {
+          "name": "retries",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
         }
       },
       "indexes": {
