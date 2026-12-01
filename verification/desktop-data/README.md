@@ -1,0 +1,104 @@
+# desktop-data
+
+TLA+ models of the desktop app's own data: the folder library against the files on disk, the metadata and hash
+passes, live queries, writing edits back into files, and the outbox that replays edits on the server
+(`apps/desktop/src/{library,edits,db}`, `apps/desktop/src-tauri/src/{platform/watch.rs,xmp,jpegmeta.rs,ops.rs}`,
+`packages/local-db/src/queries/{library,outbox}.ts`).
+
+Run one model from this folder:
+
+```
+everystate -config <X>.cfg <Spec>.tla
+```
+
+`node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
+
+Last confirmed against the code at 71db3ea37.
+
+## EditOutbox
+
+Promise: once the drain runs, every queued edit of the signed-in account is sent (`MineSent`).
+
+| Action | Code |
+|---|---|
+| `Edit` | `queueServerEdit` -> `enqueueOutboxEntry`, keyed by md5, user id and field |
+| `Claim` | `claimOutboxEntry`: the lowest id; with `PerAccountClaim` only entries of the signed-in account |
+| `Foreign` | `drain`: the claimed entry belongs to another account, `requeueOutboxEntry` and stop |
+| `Send` | `sendEdit`, then `completeOutboxEntry` |
+| `Switch` | sign out, or sign in as another account; the outbox is kept |
+
+| Config | PerAccountClaim | Kind | Expected |
+|---|---|---|---|
+| EditOutboxFixed | TRUE | fixed model | ok |
+| EditOutboxCode | FALSE | current code | MineSent (liveness) |
+
+## LibraryIndex
+
+Promise: once the disk, the watcher and the walk are quiet, the rows of a root are the files on disk (`DbMatchesDisk`).
+
+| Action | Code |
+|---|---|
+| `Create`, `Delete` | another app or the user adds or deletes a photo |
+| `AtomicSave` | `jpegmeta::replace_file`, an editor or a download: a temp file renamed over the photo |
+| `Emit` | `platform/watch.rs` `Pending::resolve`: one `fs://changed` batch, resolved against the disk |
+| `Stat`, `Write` | `indexer.ts` `applyChanges`: with `Restat` the paths are stat'ed when the batch is applied; with `Serial` every batch goes through one chain |
+| `WalkKnown`, `WalkList`, `WalkDone` | `indexer.ts` `scan`: the known rows, the listing, then the batch and the gone-sweep |
+| `Crash` | the app is killed; the next start walks again |
+
+| Config | Serial | Restat | AllowSave | Walk | Kind | Expected |
+|---|---|---|---|---|---|---|
+| LibraryIndexFixed | TRUE | TRUE | TRUE | TRUE | fixed model | ok |
+| LibraryIndexCode | FALSE | FALSE | TRUE | TRUE | current code | DbMatchesDisk |
+| LibraryIndexWalkRace | FALSE | FALSE | FALSE | TRUE | current code, no saves | DbMatchesDisk |
+| LibraryIndexEvents | FALSE | FALSE | FALSE | FALSE | current code, events only | DbMatchesDisk |
+| LibraryIndexRestatOnly | FALSE | TRUE | TRUE | TRUE | mutation | DbMatchesDisk |
+| LibraryIndexSerialOnly | TRUE | FALSE | FALSE | TRUE | mutation | DbMatchesDisk |
+
+## StaleRead
+
+Promise: once quiet, the metadata (or hash) a row holds was read from the file's current version (`StoredIsCurrent`).
+
+| Action | Code |
+|---|---|
+| `Modify`, `Upsert` | another app saves the file; the watcher's batch marks the row pending again |
+| `Claim` | `pendingMetadata` / `pendingHashes` |
+| `Read` | `readMetadata` / `md5File` |
+| `Apply` | `applyFileMetadata` / `setFileHashes`; with `Guard` only while the row still has the size and mtime it was claimed with |
+
+| Config | Guard | Kind | Expected |
+|---|---|---|---|
+| StaleReadFixed | TRUE | fixed model | ok |
+| StaleReadCode | FALSE | current code | StoredIsCurrent |
+
+## LiveQuery
+
+Promise: once quiet, a live query shows the last commit (`SeesLastCommit`).
+
+| Action | Code |
+|---|---|
+| `Commit`, `HubEmit` | a write, then the Rust change hub's `db://changed` |
+| `JsRecv`, `FlushStart`, `FlushEnd` | the JS change hub: dirty, then `flush()` calls each watcher |
+| `LoadExec`, `LoadDone` | `live.ts` `run()`: the read, and its answer shown only if it is the newest |
+
+| Config | SeqCheck | ResetFirst | Kind | Expected |
+|---|---|---|---|---|
+| LiveQuery | TRUE | TRUE | current code | ok |
+| LiveQueryNoSeq | FALSE | TRUE | mutation | SeesLastCommit |
+| LiveQueryResetAfter | TRUE | FALSE | mutation | SeesLastCommit |
+
+## WriteBack
+
+Promise: the photo is always a whole JPEG (`Intact`), and no write of the app drops another write it never read (`NoAppClobber`).
+
+| Action | Code |
+|---|---|
+| `Read` | `xmp/files.rs` `write_jpeg` / `jpegmeta.rs` `set_file_orientation` read the photo |
+| `Open`, `Write1`, `Write2` | `replace_file` creates the temp file and writes it in two parts |
+| `Rename` | `replace_file` renames the temp file over the photo; with `Check` only if the photo is still the one that was read |
+
+| Config | Unique | Lock | Check | Kind | Expected |
+|---|---|---|---|---|---|
+| WriteBackFixed | TRUE | TRUE | TRUE | fixed model | ok |
+| WriteBackCode | FALSE | FALSE | FALSE | current code | Intact |
+| WriteBackCodeClobber | TRUE | FALSE | FALSE | current code with a unique temp name | NoAppClobber |
+| WriteBackFixedNoCheck | TRUE | TRUE | FALSE | mutation | NoAppClobber |

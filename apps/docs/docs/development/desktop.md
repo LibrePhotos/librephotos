@@ -197,6 +197,7 @@ The desktop has no Mantine; it draws the web app's Mantine 9 theme with plain CS
 | `npm ci`, `npx tauri dev` / `npx tauri build` (in `apps/desktop`) | run or build the app |
 | `npm run dev` | the UI alone in a browser, answering from a mock in `src/ipc.ts`; `?empty` starts with nothing open, `?big` with 2,000 files |
 | `node node_modules/typescript/bin/tsc --noEmit`, `node node_modules/vite/bin/vite.js build` | the UI's checks |
+| `npm test` | <Since version="1.8.0" /> the UI's vitest tests (`src/**/*.test.ts`); `src/test/nodeDb.ts` gives them the shared database's migrations on Node's built-in `node:sqlite`, behind an executor that answers asynchronously like the Tauri one |
 | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (in `src-tauri`) | the Rust checks |
 | `cargo test --test corpus -- --ignored --nocapture --test-threads=1` | tests against the real files of `desktop-test-corpus` |
 | `cargo run --example bench -- [--full] [--quick] [paths...]` | decode times per file (thumb, a 2560 x 1440 `screen`, full), cold and cached, as Markdown tables with per-format medians |
@@ -225,7 +226,7 @@ For test runs over the Chrome DevTools Protocol the page exposes `window.__lpDev
 
 | Job | Does |
 | --- | --- |
-| `check` | `npm ci`, the UI's typecheck and build, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` |
+| `check` | `npm ci`, the UI's typecheck, tests and build, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` |
 | `installer` | builds the NSIS installer with `npx tauri build --bundles nsis`, stamped with the release tag (`0.0.0` outside a release), and smoke-tests it with `apps/desktop/scripts/smoke-installer.mjs` |
 | `msix` | packages the same exe as an MSIX for the Microsoft Store, installs, launches, imports and removes it on the runner, runs the Windows App Certification Kit and, when configured, submits it to the Store; see [Desktop app: Microsoft Store package](./desktop-store.md) |
 | `macos`, `macos-smoke`, `macos-release` | clippy and the tests on macOS, the universal app as a disk image and a Mac App Store package, both installed, opened and removed on Apple Silicon and Intel runners, signed, notarized and uploaded when configured, the disk image attached to releases; see [Desktop app: macOS builds](./desktop-macos.md) |
