@@ -132,6 +132,46 @@ class ChildrenHoldTheLockTest(SimpleTestCase):
         exit_now.assert_called_once_with(1)
 
 
+class LateChildTest(SimpleTestCase):
+    def watch(self, *, alive):
+        steps = []
+
+        def hold(data_dir):
+            steps.append("hold")
+            return True
+
+        def root_alive(pid):
+            steps.append("check")
+            return alive
+
+        with (
+            patch.dict(os.environ, {root_watch.ROOT_PID_ENV: "7", "BASE_DATA": "d"}),
+            patch.object(root_watch, "_watching", []),
+            patch.object(root_watch.sys, "platform", "linux"),
+            patch.object(instance_lock, "hold_shared", side_effect=hold),
+            patch.object(root_watch, "root_alive", side_effect=root_alive),
+            patch.object(root_watch, "exit_with_root"),
+            patch.object(root_watch.os, "_exit", side_effect=SystemExit) as exit_now,
+        ):
+            try:
+                root_watch.watch_root()
+            except SystemExit:
+                steps.append("exit")
+        return steps, exit_now
+
+    def test_a_child_of_a_root_already_gone_exits_before_it_starts(self):
+        steps, exit_now = self.watch(alive=False)
+
+        self.assertEqual(steps, ["hold", "check", "exit"])
+        exit_now.assert_called_once_with(1)
+
+    def test_a_child_of_a_live_root_carries_on(self):
+        steps, exit_now = self.watch(alive=True)
+
+        self.assertEqual(steps, ["hold", "check"])
+        exit_now.assert_not_called()
+
+
 class SecondStartTest(SimpleTestCase):
     """A start while another holds the folder only waits and opens the browser."""
 

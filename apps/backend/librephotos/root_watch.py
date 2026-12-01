@@ -40,6 +40,9 @@ def watch_root() -> threading.Thread | None:
     if not instance_lock.hold_shared(os.environ.get("BASE_DATA", "")):
         logger.warning("Another LibrePhotos holds the data folder now; exiting")
         os._exit(1)
+    if not root_alive(pid):
+        logger.warning("Process %s that started this one is gone; exiting", pid)
+        os._exit(1)
     thread = threading.Thread(
         target=exit_with_root, args=(pid,), daemon=True, name="root-watch"
     )

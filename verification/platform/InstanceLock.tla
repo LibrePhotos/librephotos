@@ -23,10 +23,17 @@
 (* LockFile = FALSE is a mutation too (only the health check, as before      *)
 (* #2316). ChildrenHoldLock = FALSE: the code before 1.8.0, only the root    *)
 (* holds a lock.                                                             *)
+(* late: one child the old root started just before it died, still in its    *)
+(* bootstrap. LateChecksRoot = TRUE is the code since 1.8.0: watch_root      *)
+(* takes the shared lock (hold_shared), then checks root_alive at once and   *)
+(* exits when the root is gone, before the child does anything; FALSE is a   *)
+(* mutation, the first look only on the root-watch thread, while the child   *)
+(* already works.                                                            *)
 EXTENDS Naturals
-CONSTANTS Launches, Platform, LockFile, ChildrenHoldLock, Design
-VARIABLES rootAlive, childrenAlive, ex, sh, st
-vars == <<rootAlive, childrenAlive, ex, sh, st>>
+CONSTANTS Launches, Platform, LockFile, ChildrenHoldLock, Design, LateChecksRoot
+VARIABLES rootAlive, childrenAlive, ex, sh, st, late
+vars == <<rootAlive, childrenAlive, ex, sh, st, late>>
+others == <<rootAlive, childrenAlive, ex, sh, st>>
 None == "none"
 Old == "old"
 
@@ -35,15 +42,18 @@ TypeOK == /\ rootAlive \in BOOLEAN /\ childrenAlive \in BOOLEAN
           /\ sh \subseteq Launches \cup {Old}
           /\ st \in [Launches -> {"idle", "taken", "converting", "locked",
                                   "migrating", "serving", "waiting", "dead"}]
+          /\ late \in {"pending", "holding", "gone"}
 
 Init == /\ rootAlive = TRUE /\ childrenAlive = TRUE
         /\ ex = (IF Design = "members" THEN Old ELSE None)
         /\ sh = (IF Design = "members" THEN {} ELSE {Old})
         /\ st = [l \in Launches |-> "idle"]
+        /\ late = "pending"
 
 (* The old instance's children hold their shared lock (POSIX only; on       *)
 (* Windows they die with the root).                                         *)
-OldChildrenHold == ChildrenHoldLock /\ childrenAlive /\ Platform = "posix"
+OldChildrenHold == /\ ChildrenHoldLock /\ Platform = "posix"
+                   /\ (childrenAlive \/ late = "holding")
 
 (* An exclusive try-lock of librephotos.lock succeeds.                       *)
 MainFree == /\ ex = None /\ sh = {}
@@ -105,15 +115,26 @@ DieLaunch(l) == /\ st[l] \in {"taken", "converting", "locked", "migrating", "ser
                 /\ sh' = sh \ {l}
                 /\ UNCHANGED <<rootAlive, childrenAlive>>
 
-Next == KillRoot \/ ChildrenExit
-        \/ \E l \in Launches : Launch(l) \/ CheckMembers(l) \/ DropEx(l) \/ Share(l)
-                               \/ Migrate(l) \/ Serve(l) \/ DieLaunch(l)
+(* The late child reaches watch_root: hold_shared, then (with              *)
+(* LateChecksRoot) root_alive before anything else.                          *)
+LateJoin == /\ Platform = "posix" /\ ChildrenHoldLock /\ late = "pending"
+            /\ late' = IF LateChecksRoot /\ ~rootAlive THEN "gone" ELSE "holding"
+            /\ UNCHANGED others
+(* Its root-watch thread finds the root gone and the child exits.            *)
+LateExit == /\ late = "holding" /\ ~rootAlive /\ late' = "gone"
+            /\ UNCHANGED others
+
+Next == LateJoin \/ LateExit
+        \/ ((KillRoot \/ ChildrenExit
+             \/ \E l \in Launches : Launch(l) \/ CheckMembers(l) \/ DropEx(l) \/ Share(l)
+                                    \/ Migrate(l) \/ Serve(l) \/ DieLaunch(l))
+            /\ UNCHANGED late)
 Spec == Init /\ [][Next]_vars
 
 Working(l) == st[l] \in {"migrating", "serving"}
 (* Nothing migrates or serves the data folder while another instance's      *)
 (* processes still write to it.                                              *)
 OneInstance ==
-  /\ \A l \in Launches : Working(l) => ~rootAlive /\ ~childrenAlive
+  /\ \A l \in Launches : Working(l) => ~rootAlive /\ ~childrenAlive /\ late # "holding"
   /\ \A l, m \in Launches : (Working(l) /\ Working(m)) => l = m
 =============================================================================

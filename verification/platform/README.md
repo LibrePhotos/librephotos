@@ -64,13 +64,14 @@ Promise (`apps/backend/librephotos/instance_lock.py`, `root_watch.py`, `standalo
 | `DropEx`, `Share` | `Design = "downgrade"`: a `flock` conversion of the main lock to a shared one that releases before it relocks |
 | `Migrate`, `Serve`, `DieLaunch` | `prepare_database`, the sidecars and server, a launch that dies |
 
-A child of a dead root that takes its shared lock only after a new start checked joins the new instance's members; its `root_watch` exits it on its first look, which the model leaves out.
+`LateJoin` and `LateExit` are a child the old root started just before it died: `watch_root` takes its shared lock, then checks `root_alive` before the child does anything and exits when the root is gone (`LateChecksRoot`); one still holding its lock keeps a new start waiting until its root-watch thread ends it. A child that only checks on that thread can join a new instance's members after its check and write alongside it.
 
 | Config | Kind | Expected | Finding |
 |---|---|---|---|
 | InstanceLockPosix, InstanceLockWindows | code | ok | |
 | InstanceLockPosixBrokenRootOnly | the code before 1.8.0: only the root holds a lock | OneInstance | 3 |
 | InstanceLockPosixBrokenDowngrade | mutation: the first draft, the root's lock converted to a shared one | OneInstance | |
+| InstanceLockPosixBrokenLateAsync | mutation `LateChecksRoot = FALSE`: the late child checks its root only on the root-watch thread | OneInstance | |
 | InstanceLockNoLockFile | mutation: only the health check | OneInstance | |
 
 ## StageMarker

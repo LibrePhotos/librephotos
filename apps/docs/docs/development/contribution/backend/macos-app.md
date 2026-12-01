@@ -126,9 +126,10 @@ by `bootstrap_process` and by the services' `serve_forever`). When the root is g
 when that fails: a child of a dead root is still running. `_wait_for_other_instance` calls `acquire` again on
 each poll and starts once it succeeds. The lock is never converted: a `flock` conversion may release before it
 relocks, and two starts could then both get through. A child that cannot take its shared lock (a new start is
-checking the members file) exits at once. A child of the dead root that only takes its lock after a new start
-checked can join the new instance's members, but its `root_watch` finds the root gone on its first look and
-exits it. Up to 1.7.0 only the root held a lock, so a start right after a `kill -9` of the root migrated while
+checking the members file) exits at once. Right after taking its shared lock, `watch_root` checks that its root is
+still alive, before the child does anything else, and exits when it is not: a child the old root started just
+before it died would otherwise join a new instance's members after that start checked, and work until its
+root-watch thread noticed. Up to 1.7.0 only the root held a lock, so a start right after a `kill -9` of the root migrated while
 the old workers still wrote, for up to the half minute `root_watch` gives them. Model:
 `verification/platform/InstanceLock.tla`.
 

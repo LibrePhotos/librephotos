@@ -3624,6 +3624,15 @@
     },
     {
       "spec": "platform/InstanceLock.tla",
+      "config": "platform/InstanceLockPosixBrokenLateAsync.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneInstance"
+      },
+      "mutation": "A late child of a dead root that only checks its root on the root-watch thread joins a new instance's members after its check and writes alongside it"
+    },
+    {
+      "spec": "platform/InstanceLock.tla",
       "config": "platform/InstanceLockNoLockFile.cfg",
       "expect": {
         "status": "invariant",
