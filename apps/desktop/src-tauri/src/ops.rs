@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use crate::filelock;
 use crate::formats::{ext_of, is_jpeg};
 use crate::jpegmeta;
 use crate::listing::modified_ms;
@@ -27,6 +28,7 @@ fn trash_context() -> trash::TrashContext {
 
 pub fn rotate_file(path: &str, clockwise: bool) -> Result<i64, String> {
     let p = Path::new(path);
+    let _writing = filelock::lock(p);
     let ext = ext_of(p);
     if is_jpeg(&ext) {
         let head = jpegmeta::read_head(p).map_err(|e| e.to_string())?;
@@ -50,6 +52,7 @@ pub fn rotate_file(path: &str, clockwise: bool) -> Result<i64, String> {
 }
 
 fn rotate_reencode(p: &Path, clockwise: bool) -> Result<(), String> {
+    let read = filelock::stamp(p)?;
     let img = image::open(p).map_err(|e| e.to_string())?;
     let img = if clockwise {
         img.rotate90()
@@ -59,7 +62,7 @@ fn rotate_reencode(p: &Path, clockwise: bool) -> Result<(), String> {
     let fmt = image::ImageFormat::from_path(p).map_err(|e| e.to_string())?;
     let mut buf = std::io::Cursor::new(Vec::new());
     img.write_to(&mut buf, fmt).map_err(|e| e.to_string())?;
-    jpegmeta::replace_file(p, buf.get_ref())
+    filelock::replace_file(p, buf.get_ref(), Some(read))
 }
 
 pub fn reveal_in_folder(path: &str) -> Result<(), String> {

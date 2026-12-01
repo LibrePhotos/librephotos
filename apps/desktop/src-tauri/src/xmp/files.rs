@@ -147,17 +147,23 @@ pub fn writes_into_file(path: &Path) -> bool {
 
 fn write_sidecar(media: &Path, edits: &Edits) -> Result<PathBuf, String> {
     let target = sidecar_for_write(media);
-    let text = if target.is_file() {
+    let read = if target.is_file() {
+        Some(crate::filelock::stamp(&target)?)
+    } else {
+        None
+    };
+    let text = if read.is_some() {
         update_packet(&read_text(&target)?, edits)
             .map_err(|e| format!("Couldn't update {}: {e}", target.display()))?
     } else {
         new_packet(edits)?
     };
-    jpegmeta::replace_file(&target, text.as_bytes())?;
+    crate::filelock::replace_file(&target, text.as_bytes(), read)?;
     Ok(target)
 }
 
 fn write_jpeg(path: &Path, edits: &Edits) -> Result<(), String> {
+    let read = crate::filelock::stamp(path)?;
     let data = std::fs::read(path).map_err(|e| e.to_string())?;
     let segs = jpegmeta::segments(&data).ok_or("not a JPEG file")?;
     if !segs.iter().any(|s| s.marker == 0xDA) {
@@ -198,7 +204,7 @@ fn write_jpeg(path: &Path, edits: &Edits) -> Result<(), String> {
     out.extend_from_slice(&data[..cut.start]);
     out.extend_from_slice(&seg);
     out.extend_from_slice(&data[cut.end..]);
-    jpegmeta::replace_file(path, &out)
+    crate::filelock::replace_file(path, &out, Some(read))
 }
 
 pub fn write(path: &str, edits: &Edits, target: Target) -> Result<WriteOutcome, String> {
@@ -209,6 +215,7 @@ pub fn write(path: &str, edits: &Edits, target: Target) -> Result<WriteOutcome, 
     if edits.is_empty() {
         return Err("nothing to save".into());
     }
+    let _writing = crate::filelock::lock(p);
     let mut sidecar = None;
     let mut wrote_file = false;
     match target {
@@ -260,6 +267,45 @@ mod tests {
             rating: Some(r),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn saves_and_rotations_of_one_photo_at_once_leave_a_whole_jpeg() {
+        let dir = temp_dir("concurrent");
+        let photo = dir.join("a.jpg");
+        std::fs::write(&photo, tiny_jpeg()).unwrap();
+        let path = photo.to_string_lossy().into_owned();
+        let start = std::sync::Arc::new(std::sync::Barrier::new(8));
+        let workers: Vec<_> = (0..8u8)
+            .map(|i| {
+                let (path, start) = (path.clone(), start.clone());
+                std::thread::spawn(move || {
+                    start.wait();
+                    for round in 0..10u8 {
+                        if i % 2 == 0 {
+                            write(&path, &rating((round + i) % 5 + 1), Target::File).unwrap();
+                        } else {
+                            crate::ops::rotate_file(&path, round % 2 == 0).unwrap();
+                        }
+                    }
+                })
+            })
+            .collect();
+        for w in workers {
+            w.join().unwrap();
+        }
+        let data = std::fs::read(&photo).unwrap();
+        let segs = jpegmeta::segments(&data).unwrap();
+        assert!(segs.iter().any(|s| s.marker == 0xDA));
+        assert!(image::load_from_memory(&data).is_ok());
+        assert!(read_embedded(&photo).is_some_and(|f| f.rating.is_some()));
+        let names: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        assert_eq!(names, ["a.jpg"]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

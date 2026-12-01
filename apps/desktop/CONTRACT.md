@@ -172,6 +172,12 @@ UI: `src/edits/`.
 - `target: "sidecar"`: the first existing of `IMG.xmp`, `IMG.XMP`, `IMG.jpg.xmp`, `IMG.jpg.XMP`
   (the server's order), else a new `IMG.jpg.xmp`. A sidecar that does not parse, or has no
   `rdf:RDF`, is refused, never overwritten. Written to a temp file and renamed.
+- Every write into a file (`write_metadata`, `rotate_file`) holds a lock on the picture's path
+  for the whole read, edit and write (`filelock::lock`), so a save and a rotation of one picture
+  run one after the other. Each write has a temp file of its own (`<file>.<pid>-<n>.lpview-tmp`),
+  synced before the rename, and is renamed over the file only if the file still has the size and
+  mtime it had when it was read (`filelock::replace_file`); otherwise the call rejects with
+  "the file was changed by another app while it was being saved" and nothing is written.
 - `target: "file"`: JPEG only (others reject with a message naming the format): the APP1 XMP
   segment is updated or inserted after APP0/EXIF, the rest of the file copied unchanged (at most
   64 KB of XMP). An existing sidecar is updated as well, since readers prefer it.

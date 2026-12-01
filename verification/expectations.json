@@ -2234,26 +2234,25 @@
     {
       "spec": "desktop-data/WriteBack.tla",
       "config": "desktop-data/WriteBackCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/WriteBack.tla",
+      "config": "desktop-data/WriteBackBefore.cfg",
       "expect": {
         "status": "invariant",
         "name": "Intact"
       },
-      "bug": {
-        "finding": null,
-        "description": "desktop-data #2: a save and a rotate of one photo write the same temp file at once and rename a mix of both over the photo"
-      }
+      "mutation": "the code before 1.8.0: a save and a rotate of one photo write the same temp file at once and rename a mix of both over the photo"
     },
     {
       "spec": "desktop-data/WriteBack.tla",
-      "config": "desktop-data/WriteBackCodeClobber.cfg",
+      "config": "desktop-data/WriteBackUniqueOnly.cfg",
       "expect": {
         "status": "invariant",
         "name": "NoAppClobber"
       },
-      "bug": {
-        "finding": null,
-        "description": "desktop-data #2: with a temp file per writer, a save still renames over a rotate (or the other way round) made after it read the photo"
-      }
+      "mutation": "a temp file per writer but no lock and no check: a save renames over a rotate made after it read the photo, or the other way round"
     },
     {
       "spec": "desktop-data/WriteBack.tla",

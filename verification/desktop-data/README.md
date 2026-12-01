@@ -92,13 +92,16 @@ Promise: the photo is always a whole JPEG (`Intact`), and no write of the app dr
 
 | Action | Code |
 |---|---|
-| `Read` | `xmp/files.rs` `write_jpeg` / `jpegmeta.rs` `set_file_orientation` read the photo |
-| `Open`, `Write1`, `Write2` | `replace_file` creates the temp file and writes it in two parts |
-| `Rename` | `replace_file` renames the temp file over the photo; with `Check` only if the photo is still the one that was read |
+| `Read` | `xmp/files.rs` `write_jpeg` / `write_sidecar`, `jpegmeta.rs` `set_file_orientation`, `ops.rs` `rotate_reencode`: the `filelock::stamp` (size, mtime) and the bytes of the file; with `Lock` under `filelock::lock` of the path, which `xmp::files::write` and `ops::rotate_file` hold for the whole save or rotation |
+| `Open`, `Write1`, `Write2` | `filelock::replace_file` creates the temp file (with `Unique` one name per write: `<file>.<pid>-<n>.lpview-tmp`), writes it in two parts and syncs it |
+| `Rename` | renames the temp file over the photo; with `Check` only if the photo still has the stamp that was read, else the save fails and the temp file is removed |
+
+The check and the rename are one step in the model. In the code they are two system calls, so an external app that saves within that gap still loses its save; the window is a stat and a rename long instead of the whole read, edit and write.
 
 | Config | Unique | Lock | Check | Kind | Expected |
 |---|---|---|---|---|---|
+| WriteBackCode | TRUE | TRUE | TRUE | current code | ok |
 | WriteBackFixed | TRUE | TRUE | TRUE | fixed model | ok |
-| WriteBackCode | FALSE | FALSE | FALSE | current code | Intact |
-| WriteBackCodeClobber | TRUE | FALSE | FALSE | current code with a unique temp name | NoAppClobber |
+| WriteBackBefore | FALSE | FALSE | FALSE | the code before 1.8.0 | Intact |
+| WriteBackUniqueOnly | TRUE | FALSE | FALSE | mutation | NoAppClobber |
 | WriteBackFixedNoCheck | TRUE | TRUE | FALSE | mutation | NoAppClobber |

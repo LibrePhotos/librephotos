@@ -45,6 +45,8 @@ Where your edits go is set under **Where edits are saved** in [Settings](./setti
 
 Each panel shows where its picture's edits go, under **Edits are saved** in **Details**.
 
+<Since version="1.8.0" /> Saving a detail and rotating the same picture at the same moment no longer risks a damaged file: the app does one after the other. If another app changes the picture or its sidecar while the desktop app is saving into it, the app keeps the other app's version and shows a message instead of overwriting it; save the detail again.
+
 ### The XMP sidecar
 
 The sidecar is the file LibrePhotos itself writes when **Write edits to files** is set to the sidecar, and the one digiKam and darktable use (Lightroom only reads `IMG_1234.xmp`, so it sees the app's edits when such a sidecar was there already):
