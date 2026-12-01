@@ -17,6 +17,25 @@ export async function setMeta(db: AppDatabase, key: string, value: string, now =
   );
 }
 
+export async function getMetaEntry(
+  db: AppDatabase,
+  key: string
+): Promise<{ value: string | null; updatedAt: number | null } | null> {
+  const row = await db.get<{ value: string | null; updated_at: number | null } | undefined>(
+    sql`SELECT value, updated_at FROM app_meta WHERE key = ${key}`
+  );
+  return row ? { value: row.value, updatedAt: row.updated_at } : null;
+}
+
+export async function deleteMetaWithoutAsset(db: AppDatabase, prefix: string): Promise<number> {
+  const rows = await db.all<{ key: string }>(
+    sql`DELETE FROM app_meta WHERE substr(key, 1, ${prefix.length}) = ${prefix}
+          AND NOT EXISTS (SELECT 1 FROM local_asset la WHERE la.id = substr(app_meta.key, ${prefix.length + 1}))
+        RETURNING key`
+  );
+  return rows.length;
+}
+
 export async function getMetaNumber(db: AppDatabase, key: string): Promise<number | null> {
   const raw = await getMeta(db, key);
   if (raw == null) return null;

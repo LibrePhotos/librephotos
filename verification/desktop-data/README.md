@@ -17,20 +17,37 @@ Last confirmed against the code at 71db3ea37.
 
 ## EditOutbox
 
-Promise: once the drain runs, every queued edit of the signed-in account is sent (`MineSent`).
+Promise: no edit is sent to an account other than the one it was made for (`SentToItsAccount`), once the drain runs every queued edit of the signed-in account is sent (`MineSent`), and after an update the old edits of the stored account are sent while it stays signed in (`OldOfStoredSent`). An account is a server and a user id: two servers can each have a user 2. An entry is the account it was made with and the account its payload names; an older version's entry names no server.
 
 | Action | Code |
 |---|---|
-| `Edit` | `queueServerEdit` -> `enqueueOutboxEntry`, keyed by md5, user id and field |
-| `Claim` | `claimOutboxEntry`: the lowest id; with `PerAccountClaim` only entries of the signed-in account |
-| `Foreign` | `drain`: the claimed entry belongs to another account, `requeueOutboxEntry` and stop |
-| `Send` | `sendEdit`, then `completeOutboxEntry` |
-| `Switch` | sign out, or sign in as another account; the outbox is kept |
+| `Adopt` | `adoptLegacyEdits`, once (an `app_meta` marker), when a session is first live: an old entry gets the live account's server only if that account is `folder_account`, the entry has its user id and was created at or after `folder_account`'s `updated_at` (the last account switch); the others stay parked, never claimed |
+| `Edit` | `queueServerEdit` -> `enqueueOutboxEntry`, keyed by server, md5, user id and field |
+| `Claim` | `claimOutboxEntry` with the scope `{ server, userId }`: the lowest id among the signed-in account's entries (`PerAccountClaim`; by user id alone without `SameServer`) |
+| `Check` | the check of the code before 1.8.0: an entry of another account is requeued and the drain stops |
+| `Guarded` | with `Guard` but not `GuardAtFetch`: the account check runs before the request awaits its token, a separate step |
+| `Send` | `sendEdit` then `completeOutboxEntry`; with `Guard` and `GuardAtFetch` the per-send client (`clientFor`) checks that the session is still the entry's account in its base URL, its token and the fetch that sends the request, so the check and the request are one step |
+| `Bounce` | `AccountChanged` or signed out: `requeueOutboxEntry`, the drain stops |
+| `Switch` | sign out, or sign in to another account, at any moment, also while an entry is in flight; the outbox is kept |
 
-| Config | PerAccountClaim | Kind | Expected |
-|---|---|---|---|
-| EditOutboxFixed | TRUE | fixed model | ok |
-| EditOutboxCode | FALSE | current code | MineSent (liveness) |
+`Upgrade` picks the old entries the update finds: none, one made with the stored account (`same`), two of another user id on either server (`otherUser`), or one of the same user id on the other server (`sameUidOtherServer`).
+
+| Config | PerAccountClaim | SameServer | Guard | Upgrade | Bounds | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| EditOutboxGuardBeforeAwait | TRUE | TRUE | TRUE, not at fetch | none | 3, 2 | mutation | SentToItsAccount |
+| EditOutboxCode | TRUE | TRUE | TRUE | none | 3 edits, 2 switches | current code | ok |
+| EditOutboxFixed | TRUE | TRUE | TRUE | none | 3 edits, 3 switches | current code, one more switch | ok |
+| EditOutboxUpgradeSame | TRUE | TRUE | TRUE | same | 2, 2 | current code after the update | ok |
+| EditOutboxUpgradeOtherUser | TRUE | TRUE | TRUE | otherUser | 2, 2 | current code after the update | ok |
+| EditOutboxUpgradeSameUid | TRUE | TRUE | TRUE | sameUidOtherServer | 2, 2 | current code after the update | ok |
+| EditOutboxForeignBlocks | FALSE | TRUE | TRUE | none | 3, 2 | mutation | liveness |
+| EditOutboxUserIdOnly | TRUE | FALSE | TRUE | none | 3, 2 | mutation | liveness |
+| EditOutboxUnguarded | TRUE | TRUE | FALSE | none | 3, 2 | mutation | SentToItsAccount |
+| EditOutboxBefore | FALSE | FALSE | FALSE | none | 3, 2 | the code before 1.8.0 | SentToItsAccount |
+| EditOutboxUpgradeBefore | FALSE | FALSE | FALSE | otherUser | 2, 2 | the code before 1.8.0 | SentToItsAccount |
+| EditOutboxUpgradeAnyLive | TRUE | TRUE | TRUE | same, live account not checked | 2, 2 | mutation | SentToItsAccount |
+
+All configs but `EditOutboxGuardBeforeAwait` set `GuardAtFetch`, and all but `EditOutboxUpgradeAnyLive` check that the live account is `folder_account` (`CheckLive`). A sign-in may come before the adoption: then nothing is adopted and the old entries stay parked until Discard, even if the stored account signs in again later; `OldOfStoredSent` holds for an adoption made while the stored account was live. An old entry made for the same user id on another server was made before the switch to the stored account, so it is parked.
 
 ## LibraryIndex
 
