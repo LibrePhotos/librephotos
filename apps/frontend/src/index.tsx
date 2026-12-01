@@ -9,6 +9,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { apiClient, queryClient } from "./api_client/api";
 import { App } from "./App";
+import { askBeforeLeavingWhileUploading } from "./components/upload/uploadQueueStore";
 import { i18nReady } from "./i18n";
 import { installErrorReporting } from "./service/errorReporting/reportBrowserError";
 import { installNewBuildReload } from "./service/newBuildReload";
@@ -20,6 +21,7 @@ if (!container) {
 // Uncaught errors go to the server's saved error reports (#2938), which sends nothing on its own.
 installErrorReporting();
 installNewBuildReload();
+askBeforeLeavingWhileUploading();
 const root = createRoot(container);
 Promise.allSettled([wdyrReady, i18nReady]).then(() =>
   root.render(

@@ -466,6 +466,99 @@ describe("apiClient refresh across a logout", () => {
   });
 });
 
+describe("apiClient session end", () => {
+  beforeEach(() => {
+    window.history.pushState({}, "", "/settings");
+    clearCookies();
+    pageLoads.length = 0;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    clearCookies();
+  });
+
+  it("loads the login page once for a session however many of its requests fail", async () => {
+    const { apiClient: client } = await freshClient();
+    stubFetch([
+      [endsWith("/auth/token/refresh/"), () => json({ detail: "expired" }, 401)],
+      [url => url.includes("/jobs/"), () => json({ detail: "expired" }, 401)],
+    ]);
+    setCookie("access", "first-session");
+    setCookie("refresh", "first-refresh");
+
+    await expect(client.get("/jobs/worker/")).rejects.toMatchObject({ status: 401 });
+    await expect(client.get("/jobs/worker/")).rejects.toMatchObject({ status: 401 });
+
+    expect(pageLoads).toHaveLength(1);
+  });
+
+  it("sends a session signed in after a login page load that did not happen to the login page when it ends", async () => {
+    const { apiClient: client } = await freshClient();
+    stubFetch([
+      [endsWith("/auth/token/refresh/"), () => json({ detail: "expired" }, 401)],
+      [url => url.includes("/jobs/"), () => json({ detail: "expired" }, 401)],
+    ]);
+    setCookie("access", "first-session");
+    setCookie("refresh", "first-refresh");
+    await expect(client.get("/jobs/worker/")).rejects.toMatchObject({ status: 401 });
+    expect(pageLoads).toHaveLength(1);
+
+    setCookie("access", "second-session");
+    setCookie("refresh", "second-refresh");
+    await expect(client.get("/jobs/worker/")).rejects.toMatchObject({ status: 401 });
+
+    expect(pageLoads).toHaveLength(2);
+  });
+
+  it("ends a session signed in after a login page load that did not happen when another tab logs it out", async () => {
+    const { apiClient: client } = await freshClient();
+    const { clearAuthCookies } = await import("./authCookies");
+    let jobs = 0;
+    stubFetch([
+      [endsWith("/auth/token/refresh/"), () => json({ detail: "expired" }, 401)],
+      [
+        url => url.includes("/jobs/"),
+        () => {
+          jobs += 1;
+          if (jobs === 2) clearAuthCookies();
+          return json({ detail: "expired" }, 401);
+        },
+      ],
+    ]);
+    setCookie("access", "first-session");
+    setCookie("refresh", "first-refresh");
+    await expect(client.get("/jobs/worker/")).rejects.toMatchObject({ status: 401 });
+
+    setCookie("access", "second-session");
+    setCookie("refresh", "second-refresh");
+    await expect(client.get("/jobs/worker/")).rejects.toMatchObject({ status: 401 });
+
+    expect(pageLoads).toHaveLength(2);
+  });
+
+  it("sends a session signed in after a logout whose login page load did not happen to the login page when it ends", async () => {
+    const { apiClient: client } = await freshClient();
+    const { beginLogout, redirectToLogin } = await import("./session");
+    const { clearAuthCookies } = await import("./authCookies");
+    stubFetch([
+      [endsWith("/auth/token/refresh/"), () => json({ detail: "expired" }, 401)],
+      [url => url.includes("/jobs/"), () => json({ detail: "expired" }, 401)],
+    ]);
+    setCookie("access", "first-session");
+    setCookie("refresh", "first-refresh");
+    beginLogout();
+    clearAuthCookies();
+    redirectToLogin();
+
+    setCookie("access", "second-session");
+    setCookie("refresh", "second-refresh");
+    await expect(client.get("/jobs/worker/")).rejects.toMatchObject({ status: 401 });
+
+    expect(pageLoads).toEqual(["/login", expect.stringMatching(/^\/login\?session=expired/)]);
+  });
+});
+
 describe("apiClient request bodies", () => {
   beforeEach(() => {
     window.history.pushState({}, "", "/settings");

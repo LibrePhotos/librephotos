@@ -50,7 +50,7 @@ export interface ApiClientConfig {
    * endpoint included, with a clone of the response. The request still rejects
    * with an ApiError afterwards; a hook that throws rejects it with that error.
    */
-  onUnauthorized?: (endpoint: string, response: Response) => void | Promise<void>;
+  onUnauthorized?: (endpoint: string, response: Response, session: string | null) => void | Promise<void>;
   /** Called on 500 responses (surface a notification, etc.). Gets a clone of the response. */
   onServerError?: (endpoint: string, response: Response) => void;
 }

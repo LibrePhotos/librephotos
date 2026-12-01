@@ -1,6 +1,6 @@
 # web-core
 
-TLA+ models of the web app's session and transport: the shared token refresh (`packages/api-client/src/transport/client.ts`) with the web's cookie token supplier (`apps/frontend/src/api_client/api.ts`), against a logout.
+TLA+ models of the web app's core: the shared token refresh (`packages/api-client/src/transport/client.ts`) with the web's cookie token supplier (`apps/frontend/src/api_client/api.ts`) against a logout, the tab's session phase, the upload queue and where it lives, followed jobs, the move of legacy localStorage keys, and the reload after a deploy with the error reporting it holds back.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied.
+Last confirmed against the code at e9df8bdc9 with the web-core fixes (fix/race-web-core) applied.
 
 ## SessionRefresh
 
@@ -30,19 +30,121 @@ Promise: once a logout has cleared the cookies, no tab holds an access token aga
 | `UseLogoutMutation_onSettled` | `clearAuthCookies()`, `redirectToLogin()` |
 | `ExpireSession_clear` | a tab whose refresh answer was not stored ends its session (`expireSession`), and its logout call clears the `jwt` cookie again |
 
-Constants: `ReqsA`, `ReqsB` (requests per tab), `CheckCookieBeforeStore` (the code), `RetryWithCurrent` (the proposed fix for finding 3: a 401 for a token that is no longer the access cookie retries with the cookie), `LogoutFirst` (the code), `RefreshOnlyForSession` (the code), `BoundedWait` (the code), `CancelLate` (the code). The model treats a cancelled refresh as one step: a fetch aborted before its answer arrived never applies that answer's `Set-Cookie`, and one that had its answer already is `RefreshToken_resolve` before the cancel.
+Constants: `ReqsA`, `ReqsB` (requests per tab), `CheckCookieBeforeStore` (the code), `RetryWithCurrent` (the code since 1.8.0, `storedSince`: a 401 for a token that is no longer the access cookie retries with the cookie), `LogoutFirst` (the code), `RefreshOnlyForSession` (the code), `BoundedWait` (the code), `CancelLate` (the code). The model treats a cancelled refresh as one step: a fetch aborted before its answer arrived never applies that answer's `Set-Cookie`, and one that had its answer already is `RefreshToken_resolve` before the cancel.
 
 | Config | CheckCookieBeforeStore | RetryWithCurrent | LogoutFirst | RefreshOnlyForSession | BoundedWait | CancelLate | Kind | Expected | Finding |
 |---|---|---|---|---|---|---|---|---|---|
-| SessionRefresh | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | current code | ok | |
+| SessionRefresh | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok | |
 | SessionRefreshUnguarded | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | mutation | SignedOutStaysSignedOut | |
 | SessionRefreshRetry | FALSE | FALSE | FALSE | FALSE | FALSE | FALSE | mutation | NoRetryAfterLogout | |
 | SessionRefreshJwtLate | TRUE | FALSE | FALSE | TRUE | FALSE | FALSE | mutation | JwtGoneAfterLogout | |
 | SessionRefreshCapturedToken | TRUE | FALSE | TRUE | FALSE | FALSE | FALSE | mutation (the second version of this fix) | JwtGoneAfterLogout | |
 | SessionRefreshTimeout | TRUE | FALSE | TRUE | TRUE | TRUE | FALSE | mutation (the third version of this fix) | JwtGoneAfterLogout | |
-| SessionRefreshStampede | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | current code | OneRefreshPerTab | #3 |
-| SessionRefreshFixed | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | fixed model | ok | |
+| SessionRefreshStampede | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | mutation (the code before 1.8.0) | OneRefreshPerTab | #3, fixed |
 
-- #3: a 401 that arrives after a refresh finished starts a second refresh for the same expired token.
+- #3 (fixed in 1.8.0): a 401 that arrived after a refresh finished started a second refresh for the same expired token.
 
 The login page sends a visitor into the app only when a refresh cookie is there (`hasLiveSession`); the model's `SignedOutStaysSignedOut` (no access token after the logout) is the stronger promise. Not modelled: a tab whose refresh answer lands after another tab logged out and signed in as someone else; it fails without touching the new session, and its `jwt` answer lasts until the new session's next refresh.
+
+## SessionPhase
+
+Promise: every session that ends sends the tab to the login page, even when the page load for an earlier session was refused ("Leave site?" while files upload or an edit is unsaved) and someone signed in again in that tab or another one.
+
+| Action | Code |
+|---|---|
+| `ExpireSession` | `api_client/session.ts` `expireSession`, called by `handleUnauthorized` in `api.ts` with the refresh token the request was sent with (the `session` argument of `onUnauthorized`) |
+| `BeforeUnload_stay` | the user stays on "Leave site?" (`useBeforeUnloadWarning`, `askBeforeLeavingWhileUploading`) |
+| `LoadPage_commit` | `pageLoad.ts` `loadPage`: the login page loads and the module starts over |
+| `SignIn` | `useLoginMutation` sets the cookies, in this tab or another |
+| `LogoutInOtherTab`, `RefreshTokenRunsOut` | the session ends on the server |
+
+Constants: `PhaseFollowsSession` (the code since 1.8.0: the phase belongs to the session it ended).
+
+| Config | PhaseFollowsSession | Kind | Expected | Finding |
+|---|---|---|---|---|
+| SessionPhase | TRUE | current code | ok | |
+| SessionPhaseLatch | FALSE | mutation (the code before 1.8.0) | EverySessionEndReachesLogin | #2, fixed |
+
+## UploadQueue
+
+Promise: the card's run and the worker agree, no file waits with no worker, no file is uploaded twice, a cancel starts no new request for the file in flight, and the queue drains. One worker over three files (one into an album), with chunk failures, lost completion answers, retries and cancels at any time.
+
+| Action | Code |
+|---|---|
+| `Start`, `Retry`, `Cancel` | `components/upload/useUploadQueue.ts` `start`, `retry`, `cancel` |
+| `CalculateMD5_done`, `UploadExists_answer`, `UploadChunk_answer` | `processOne`, `uploadFile` (`throwIfCancelled` before each chunk) |
+| `CompleteUpload_albumRefused` | `completeUpload`: an album refusal completes again into the library; since 1.8.0 not after a cancel |
+| `CompleteUpload_done`, `CompleteUpload_answerLost`, `FileExisting_done` | the completion's answer, and the end of `drain` |
+
+Constants: `CheckExists` (the code: a retry asks `uploadExists` first), `CheckCancelBeforeLibraryComplete` (the code since 1.8.0).
+
+| Config | CheckExists | CheckCancelBeforeLibraryComplete | Kind | Expected | Finding |
+|---|---|---|---|---|---|
+| UploadQueue | TRUE | TRUE | current code | ok | |
+| UploadQueueLibraryRetry | TRUE | FALSE | mutation (the code before 1.8.0) | CancelStopsRequests | #5, fixed |
+| UploadQueueBroken | FALSE | TRUE | mutation | NeverUploadedTwice | |
+
+## UploadProviderMount
+
+Promise: logging out or closing the tab while files upload asks first, whatever the router mounted since the upload started. The protected shell, which mounts the `UploadProvider`, unmounts on a page outside it (the user's public photos) and mounts again on the way back.
+
+| Action | Code |
+|---|---|
+| `UseUploadQueue_start`, `UploadFile_chunk` | the queue's worker, which runs whatever is mounted |
+| `ProtectedShell_unmount`, `ProtectedShell_mount` | `routes/_protected/route.tsx` |
+| `UseLogoutGuard_requestLogout` | `useLogoutGuard`, which reads `uploadQueueStore` |
+| `CloseTab` | the `beforeunload` listener of `askBeforeLeavingWhileUploading` (`index.tsx`) |
+
+Constants: `MaxMounts`, `Chunks`, `StoreOutlivesShell` (the code since 1.8.0: one module-level store per tab).
+
+| Config | StoreOutlivesShell | Kind | Expected | Finding |
+|---|---|---|---|---|
+| UploadProviderMount | TRUE | current code | ok | |
+| UploadProviderMountPerShell | FALSE | mutation (the code before 1.8.0) | LogoutAsksWhileUploading | #1, fixed |
+| UploadProviderMountPerShellClose | FALSE | mutation (the code before 1.8.0), tab close only | CloseAsksWhileUploading | #1, fixed |
+
+## FollowedJob
+
+Promise: the end of a job the tab follows is reported at most once, and eventually, however many components follow it and mount or unmount (`api_client/jobs/followedJobs.ts`, `useFollowJob`).
+
+| Config | SettleOnce | Kind | Expected |
+|---|---|---|---|
+| FollowedJob | TRUE | current code | ok |
+| FollowedJobBroken | FALSE | mutation | ReportedAtMostOnce |
+
+## StorageMigration
+
+Promise: moving a value from its legacy localStorage key never overwrites an edit saved since, and the legacy value is never lost before the user replaced it. Two tabs, each reading its own copy of the storage area, which another tab's writes reach later.
+
+| Action | Code |
+|---|---|
+| `ReadRaw` | `util/storage.ts` `readRaw` |
+| `WriteStored` | `writeStored`: writes the new key and removes the legacy one |
+| `Propagate` | another tab's writes reach this tab's copy |
+
+Constants: `Tabs`, `SharedView` (every tab sees every write at once), `ReadOnlyMigration` (the code since 1.8.0: the read only falls back to the legacy value).
+
+| Config | SharedView | ReadOnlyMigration | Kind | Expected | Finding |
+|---|---|---|---|---|---|
+| StorageMigration | FALSE | TRUE | current code | ok | |
+| StorageMigrationSharedView | TRUE | TRUE | current code, shared view | ok | |
+| StorageMigrationMoveOnRead | FALSE | FALSE | mutation (the code before 1.8.0) | MigrationNeverOverwritesAnEdit | #6, fixed |
+
+## NewBuildReload
+
+Promise: a page that outlived its new-build reload (the user stayed on "Leave site?") reports errors again once the guard time passed, and a failed load of the Sentry client does not drop every later report.
+
+| Action | Code |
+|---|---|
+| `StaleChunkError` | `service/newBuildReload.ts` `reloadsForNewBuild` -> `reloadOnce` |
+| `OtherError` | `service/errorReporting/reportBrowserError.ts` `reportBrowserError` -> `loadClient` |
+| `BeforeUnload_stay`, `Reload_commit` | `location.reload()` refused or done |
+| `Tick` | the guard time (`NEW_BUILD_RELOAD_GUARD_MS`) passes |
+
+Constants: `LatchExpires` (the code since 1.8.0: errors are held back only for the guard time), `RetryClientLoad` (the code since 1.8.0: a failed client load is not kept), `MaxLoadFailures`.
+
+| Config | LatchExpires | RetryClientLoad | Kind | Expected | Finding |
+|---|---|---|---|---|---|
+| NewBuildReload | TRUE | TRUE | current code | ok | |
+| NewBuildReloadLatch | FALSE | TRUE | mutation (the code before 1.8.0) | ReportsResumeAfterRefusedReload | #4, fixed |
+| NewBuildReloadCachedClient | TRUE | FALSE | mutation (the code before 1.8.0) | FailedClientLoadIsRetried | #4, fixed |

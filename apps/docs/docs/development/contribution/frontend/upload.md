@@ -22,6 +22,10 @@ The frontend never triggers a scan itself. While the backend handles `complete`,
 <Since version="1.7.0" /> `UploadDropTarget` wraps the whole app, so its root `div` carries no `role`, `tabIndex` or `aria-*`. react-dropzone's `getRootProps` gives the root `role="presentation"`, and `aria-disabled="true"` when `disabled` is set (uploads off, `allow_upload` false, as on a view-only demo); the component overrides both with `undefined`. Up to 1.6.0 that `aria-disabled` made screen readers treat every page as disabled content and made Playwright refuse to click anything without `force: true`. With uploads off the root has no drag handlers, but react-dropzone's document listeners still keep a dropped file from opening in the tab.
 
 :::note
+<Since version="1.8.0" /> The queue is one store per tab (`uploadQueueStore` in `components/upload/uploadQueueStore.ts`), not state of the `UploadProvider`. The provider sits in the protected app shell, which unmounts when the user opens a page outside it, such as their public photos, while the worker goes on sending chunks. Coming back mounted a new, empty queue, so the progress card was gone, and logging out or closing the tab no longer asked first. Now the worker, every `UploadProvider`, the logout guard (`useLogoutGuard`, also on public pages) and the tab-close guard read the same store; `askBeforeLeavingWhileUploading()` in `index.tsx` adds the `beforeunload` listener while the queue runs and removes it when the queue drains. Tests pass their own store to `useUploadQueue(store)` and `useLogoutGuard(logout, store)`.
+
+<Since version="1.8.0" /> When the server refuses the album of an upload and the user cancels meanwhile, the queue sends no second, library-only `complete`: the file ends as cancelled. Up to 1.7.0 the second completion was still sent and made the photo.
+
 `GET /api/scanuploadedphotos` still exists on the backend, but it is only an alias of the same view as `/api/fullscanphotos` and nothing in the web frontend calls it.
 :::
 

@@ -2028,13 +2028,59 @@
       "mutation": "logout keeps the outbox, so the next account replays the old account's edits"
     },
     {
-      "spec": "web-core/SessionRefresh.tla",
-      "config": "web-core/SessionRefresh.cfg",
+      "spec": "web-core/FollowedJob.tla",
+      "config": "web-core/FollowedJob.cfg",
       "expect": "ok"
     },
     {
+      "spec": "web-core/FollowedJob.tla",
+      "config": "web-core/FollowedJobBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReportedAtMostOnce"
+      },
+      "mutation": "no module-level settled set: two mounted components each report the end of one followed job"
+    },
+    {
+      "spec": "web-core/NewBuildReload.tla",
+      "config": "web-core/NewBuildReload.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-core/NewBuildReload.tla",
+      "config": "web-core/NewBuildReloadCachedClient.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FailedClientLoadIsRetried"
+      },
+      "mutation": "the failed load of the Sentry client is kept (the code before 1.8.0), so every later report is dropped"
+    },
+    {
+      "spec": "web-core/NewBuildReload.tla",
+      "config": "web-core/NewBuildReloadLatch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReportsResumeAfterRefusedReload"
+      },
+      "mutation": "the reload latch is set for good (the code before 1.8.0): after the user stayed on the page, every later error is held back and no later stale chunk reloads"
+    },
+    {
+      "spec": "web-core/SessionPhase.tla",
+      "config": "web-core/SessionPhase.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-core/SessionPhase.tla",
+      "config": "web-core/SessionPhaseLatch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EverySessionEndReachesLogin"
+      },
+      "mutation": "one ending phase per page (the code before 1.8.0): after a login page load that did not happen, a later session's end never reaches the login page"
+    },
+    {
       "spec": "web-core/SessionRefresh.tla",
-      "config": "web-core/SessionRefreshFixed.cfg",
+      "config": "web-core/SessionRefresh.cfg",
       "expect": "ok"
     },
     {
@@ -2071,10 +2117,7 @@
         "status": "invariant",
         "name": "OneRefreshPerTab"
       },
-      "bug": {
-        "finding": 3,
-        "description": "A 401 that arrives after a refresh finished starts a second refresh for the same expired token"
-      }
+      "mutation": "a 401 always refreshes (the code before 1.8.0): a 401 that arrives after another request's refresh finished refreshes the same expired token again"
     },
     {
       "spec": "web-core/SessionRefresh.tla",
@@ -2093,6 +2136,71 @@
         "name": "JwtGoneAfterLogout"
       },
       "mutation": "the logout posts after its 10 s wait without cancelling the refresh still in flight, whose late answer re-sets the jwt cookie after the logout cleared it"
+    },
+    {
+      "spec": "web-core/StorageMigration.tla",
+      "config": "web-core/StorageMigration.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-core/StorageMigration.tla",
+      "config": "web-core/StorageMigrationMoveOnRead.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MigrationNeverOverwritesAnEdit"
+      },
+      "mutation": "the read moves the legacy value to the new key (the code before 1.8.0): a tab whose copy of the storage is behind overwrites another tab's newer edit"
+    },
+    {
+      "spec": "web-core/StorageMigration.tla",
+      "config": "web-core/StorageMigrationSharedView.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-core/UploadProviderMount.tla",
+      "config": "web-core/UploadProviderMount.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-core/UploadProviderMount.tla",
+      "config": "web-core/UploadProviderMountPerShell.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LogoutAsksWhileUploading"
+      },
+      "mutation": "one queue store per UploadProvider (the code before 1.8.0): after the protected shell remounts, logging out mid-upload does not ask"
+    },
+    {
+      "spec": "web-core/UploadProviderMount.tla",
+      "config": "web-core/UploadProviderMountPerShellClose.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CloseAsksWhileUploading"
+      },
+      "mutation": "one queue store per UploadProvider (the code before 1.8.0): after the protected shell remounts, closing the tab mid-upload does not ask"
+    },
+    {
+      "spec": "web-core/UploadQueue.tla",
+      "config": "web-core/UploadQueue.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-core/UploadQueue.tla",
+      "config": "web-core/UploadQueueBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverUploadedTwice"
+      },
+      "mutation": "a retry skips uploadExists and sends the bytes of a file the server already made a photo of"
+    },
+    {
+      "spec": "web-core/UploadQueue.tla",
+      "config": "web-core/UploadQueueLibraryRetry.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CancelStopsRequests"
+      },
+      "mutation": "no cancel check before the library-only completion (the code before 1.8.0): cancel does not stop the second completion of an album-refused upload"
     },
     {
       "spec": "mobile-sync/DeltaHorizon.tla",

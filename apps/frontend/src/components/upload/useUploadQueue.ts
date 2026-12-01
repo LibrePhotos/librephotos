@@ -1,5 +1,5 @@
 import type { UploadCompleteResponse } from "@librephotos/api-client";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef } from "react";
 import {
   invalidateUploadQueries,
   isUploadAlbumRefusal,
@@ -14,17 +14,14 @@ import i18n from "../../i18n";
 import { fileExistingIntoAlbums, type ExistingInAlbum } from "./albumFiling";
 import { calculateChunks, calculateMD5, UploadCancelledError } from "./chunkedUpload";
 import {
-  EMPTY_QUEUE,
   nextPending,
-  reduceQueue,
   type AlbumOutcome,
   type Finished,
-  type QueueEvent,
   type QueueRun,
-  type QueueState,
   type UploadAlbumTarget,
   type UploadItem,
 } from "./uploadQueueState";
+import { uploadQueueStore, useQueueState, type QueueStore } from "./uploadQueueStore";
 
 export type UploadQueue = {
   items: UploadItem[];
@@ -62,34 +59,6 @@ type Run = { uploadedAny: boolean; filled: Set<number>; jobIds: Set<string>; exi
 
 type User = { id: number };
 
-type QueueStore = {
-  get: () => QueueState;
-  dispatch: (event: QueueEvent) => void;
-  subscribe: (listener: () => void) => () => void;
-};
-
-/**
- * The queue's state in one place that the worker reads synchronously and React renders from, so
- * the worker's "am I running" and the card's never disagree, not even for a render.
- */
-function createQueueStore(): QueueStore {
-  let state = EMPTY_QUEUE;
-  const listeners = new Set<() => void>();
-  return {
-    get: () => state,
-    dispatch: event => {
-      const next = reduceQueue(state, event);
-      if (next === state) return;
-      state = next;
-      listeners.forEach(listener => listener());
-    },
-    subscribe: listener => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-}
-
 const sequentially = <T>(list: T[], fn: (item: T) => Promise<void>): Promise<void> =>
   list.reduce((chain, item) => chain.then(() => fn(item)), Promise.resolve());
 
@@ -125,14 +94,13 @@ const note = (current: Run, { uploaded, filedInto, jobId, existing }: Processed)
  * (`useUploadProcessing`), or at once by a server that names no import job.
  * Every change goes through `reduceQueue` (`uploadQueueState.ts`).
  */
-export function useUploadQueue(): UploadQueue {
+export function useUploadQueue(store: QueueStore = uploadQueueStore): UploadQueue {
   const { data: userSelfDetails } = useCurrentUserSelfDetailsQuery();
   const uploadMutation = useUploadMutation();
   // The card reports a failed file, and an album refusal is retried without the album.
   const uploadFinishedMutation = useUploadFinishedMutation({ reportsErrors: true });
   const refreshAlbums = useRefreshUploadAlbums();
-  const [store] = useState(createQueueStore);
-  const { items, run } = useSyncExternalStore(store.subscribe, store.get);
+  const { items, run } = useQueueState(store);
   const { dispatch } = store;
 
   const userRef = useRef(userSelfDetails);
@@ -185,7 +153,7 @@ export function useUploadQueue(): UploadQueue {
     try {
       return { answer: await complete(fields, item.album.id) };
     } catch (err) {
-      if (!isUploadAlbumRefusal(err)) throw err;
+      if (!isUploadAlbumRefusal(err) || isCancelled()) throw err;
       return { answer: await complete(fields), albumOutcome: "library_only" };
     }
   };
