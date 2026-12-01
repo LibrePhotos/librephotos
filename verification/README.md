@@ -41,7 +41,7 @@ violated property) and `trace` (the shortest path to it).
 | `stateful-paths.json` | the globs of stateful code (`include`, `exclude`, and `gated` globs that count a file only when it writes or caches): a change there needs a change here in the same PR |
 | `COVERAGE.md` | the stateful areas of the repo and which of them have models yet |
 
-Areas: [`jobs`](jobs/README.md), [`uploads`](uploads/README.md), [`scanning`](scanning/README.md),
+Areas: [`caches`](caches/README.md), [`jobs`](jobs/README.md), [`uploads`](uploads/README.md), [`scanning`](scanning/README.md),
 [`metadata`](metadata/README.md), [`faces`](faces/README.md), [`trash`](trash/README.md), [`web-core`](web-core/README.md),
 [`mobile-sync`](mobile-sync/README.md), [`mobile-device`](mobile-device/README.md), [`desktop-io`](desktop-io/README.md),
 [`auth`](auth/README.md), [`organize`](organize/README.md), [`sharing`](sharing/README.md).

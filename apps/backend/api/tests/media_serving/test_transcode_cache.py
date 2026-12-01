@@ -203,7 +203,7 @@ class RunTranscodeTest(CacheDirectoryTestCase):
     def setUp(self):
         super().setUp()
         self.final = os.path.join(self.root, "clip.mp4")
-        self.part = self.final + ".part"
+        self.part = transcode_cache._claim_output(self.final)
 
     def _command(self, script):
         return ["sh", "-c", script.format(part=shlex.quote(self.part))]
@@ -350,8 +350,10 @@ class EnsureCachedTest(CacheDirectoryTestCase):
                 self.assertFalse(
                     transcode_cache.ensure_cached(self.photo, start=self._start)
                 )
-        # And no claim is left behind to block a later, roomier attempt.
-        self.assertEqual(os.listdir(self.root), [])
+        self.assertEqual(
+            [transcode_cache.LOCK_NAME],
+            os.listdir(self.root),
+        )
 
     def test_caching_switched_off_does_nothing_at_all(self):
         with override_settings(TRANSCODE_CACHE_MAX_GB=0):
@@ -370,13 +372,13 @@ class DiscardTest(CacheDirectoryTestCase):
         user = create_test_user()
         photo = create_test_photo(owner=user, video=True, in_trashcan=True)
         final = _write(transcode_cache.final_path(photo.image_hash))
-        part = _write(final + ".part")
+        transcode_cache._claim_output(final)
 
         with self.captureOnCommitCallbacks(execute=True):
             remove_photo(photo)
 
         self.assertFalse(os.path.exists(final))
-        self.assertFalse(os.path.exists(part))
+        self.assertFalse(os.path.exists(transcode_cache._claim_path(final)))
 
 
 class TranscodingUserTestCase(CacheDirectoryTestCase):

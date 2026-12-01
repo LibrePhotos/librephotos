@@ -3281,6 +3281,97 @@
         "name": "OneMaker"
       },
       "mutation": "An OS lock taken as is-it-free then take-it, two steps"
+    },
+    {
+      "spec": "caches/TranscodeCache.tla",
+      "config": "caches/TranscodeCache.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "caches/TranscodeCache.tla",
+      "config": "caches/TranscodeCacheBeforeServed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ServedIsComplete"
+      },
+      "mutation": "One shared part-file name and no lock (the code before 1.8.0): after a discard the next play claims the same name, and the first conversion's rename publishes the second one's half-written file"
+    },
+    {
+      "spec": "caches/TranscodeCache.tla",
+      "config": "caches/TranscodeCacheBeforeCap.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CapHolds"
+      },
+      "mutation": "Count, then create (the code before 1.8.0): two claims both pass TRANSCODE_CACHE_MAX_CONCURRENT"
+    },
+    {
+      "spec": "caches/TranscodeCache.tla",
+      "config": "caches/TranscodeCacheSharedPart.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ServedIsComplete"
+      },
+      "mutation": "The lock without per-conversion output files: a discarded conversion still publishes the next one's file"
+    },
+    {
+      "spec": "caches/TranscodeCache.tla",
+      "config": "caches/TranscodeCacheLockedSharedPartCap.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CapHolds"
+      },
+      "mutation": "The lock without per-conversion output files: a discard removes the counted part while its ffmpeg runs, so the cap is passed"
+    },
+    {
+      "spec": "caches/TranscodeCache.tla",
+      "config": "caches/TranscodeCacheUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CapHolds"
+      },
+      "mutation": "Per-conversion output files without the lock: count-then-create still passes the cap"
+    },
+    {
+      "spec": "caches/EditThumbCache.tla",
+      "config": "caches/EditThumbCacheCurrentServer.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ServerShowsCommitted"
+      },
+      "bug": {
+        "finding": 4,
+        "description": "An editor save killed before its commit leaves the thumbnails showing an edit the database never stored"
+      }
+    },
+    {
+      "spec": "caches/EditThumbCache.tla",
+      "config": "caches/EditThumbCacheCurrentCache.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CacheShowsCommitted"
+      },
+      "bug": {
+        "finding": 4,
+        "description": "A grid fetch during an editor save that is then killed keeps the uncommitted picture under the current ?v= for a year"
+      }
+    },
+    {
+      "spec": "caches/EditThumbCache.tla",
+      "config": "caches/EditThumbCacheCurrentCacheAbort.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CacheShowsCommitted"
+      },
+      "bug": {
+        "finding": 4,
+        "description": "A grid fetch during an editor save that then rolls back keeps the uncommitted picture under the current ?v= for a year"
+      }
+    },
+    {
+      "spec": "caches/EditThumbCache.tla",
+      "config": "caches/EditThumbCacheRenamed.cfg",
+      "expect": "ok"
     }
   ]
 }

@@ -34,7 +34,9 @@ import shutil
 import tempfile
 import threading
 import time
-from collections.abc import Callable
+import uuid
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import IO, TYPE_CHECKING
 
 from django.conf import settings
@@ -42,6 +44,7 @@ from django.conf import settings
 from api.runtime import binaries
 from api.video import color
 from api.video.no_metadata import NO_METADATA
+from librephotos.instance_lock import try_lock
 
 if TYPE_CHECKING:
     # Not imported at run time: api.models reaches this module through
@@ -74,6 +77,10 @@ SPACE_CHECK_SECONDS = 15
 STALL_SECONDS = 30 * 60
 
 PART_SUFFIX = ".part"
+CLAIM_SUFFIX = ".claim"
+FINAL_SUFFIX = ".mp4"
+LOCK_NAME = ".transcode-cache.lock"
+LOCK_POLL_SECONDS = 0.05
 
 
 def _root() -> str:
@@ -104,7 +111,23 @@ def final_path(image_hash: str | None) -> str | None:
     root = _root()
     if not root or not image_hash or not is_safe_file_stem(image_hash):
         return None
-    return os.path.join(root, f"{image_hash}.mp4")
+    return os.path.join(root, f"{image_hash}{FINAL_SUFFIX}")
+
+
+def _claim_path(final: str) -> str:
+    return final + CLAIM_SUFFIX
+
+
+def _output_path(final: str, token: str) -> str:
+    return f"{final}.{token}{PART_SUFFIX}"
+
+
+@contextmanager
+def _locked(root: str) -> Iterator[None]:
+    with open(os.path.join(root, LOCK_NAME), "a+b") as handle:
+        while not try_lock(handle):
+            time.sleep(LOCK_POLL_SECONDS)
+        yield
 
 
 def cached_path(photo: Photo) -> str | None:
@@ -129,12 +152,15 @@ def cached_path(photo: Photo) -> str | None:
 def discard(image_hash: str | None) -> None:
     """Forget a video: called when the photo it belongs to is deleted."""
     path = final_path(image_hash)
-    for candidate in [path, (path + PART_SUFFIX) if path else None]:
-        if candidate and os.path.exists(candidate):
-            try:
-                os.remove(candidate)
-            except OSError:
-                logger.warning("could not remove cached transcode %s", candidate)
+    if path is None or not os.path.isdir(_root()):
+        return
+    with _locked(_root()):
+        for candidate in (path, _claim_path(path)):
+            if os.path.exists(candidate):
+                try:
+                    os.remove(candidate)
+                except OSError:
+                    logger.warning("could not remove cached transcode %s", candidate)
 
 
 def estimated_size(photo: Photo) -> int:
@@ -165,7 +191,7 @@ def _entries(root: str) -> list[tuple[str, float, int]]:
     except OSError:
         return entries
     for name in names:
-        if name.endswith(PART_SUFFIX):
+        if not name.endswith(FINAL_SUFFIX):
             continue
         path = os.path.join(root, name)
         try:
@@ -208,6 +234,24 @@ def _drop_stale_parts(root: str, now: float | None = None) -> None:
                 logger.info("removed abandoned transcode %s", path)
         except OSError:
             continue
+    for name in names:
+        if name.endswith(CLAIM_SUFFIX):
+            _drop_claim_without_output(os.path.join(root, name))
+
+
+def _drop_claim_without_output(claim: str) -> None:
+    final = claim[: -len(CLAIM_SUFFIX)]
+    token = _claim_token(final)
+    if token is None or not os.path.exists(_output_path(final, token)):
+        _remove(claim)
+
+
+def _claim_token(final: str) -> str | None:
+    try:
+        with open(_claim_path(final), encoding="ascii") as handle:
+            return handle.read().strip() or None
+    except OSError, ValueError:
+        return None
 
 
 def free_bytes(root: str) -> int:
@@ -320,31 +364,53 @@ def run_transcode(
             )
         except binaries.ToolMissingError:
             logger.warning("could not start a transcode for %s", final)
-            _remove(part)
-            return False
+            return _finish(part, final, root, publish=False)
         abandoned = _watch(process, part, root, final)
         complaint = _tail(stderr) if process.returncode != 0 else ""
 
     if abandoned:
-        _remove(part)
-        return False
+        return _finish(part, final, root, publish=False)
     if process.returncode != 0:
         logger.warning(
             "transcode of %s failed (%s): %s", final, process.returncode, complaint
         )
-        _remove(part)
-        return False
+        return _finish(part, final, root, publish=False)
+    return _finish(part, final, root, publish=_has_content(part))
+
+
+def _has_content(part: str) -> bool:
     try:
-        if os.path.getsize(part) == 0:
-            _remove(part)
-            return False
-        os.replace(part, final)
+        return os.path.getsize(part) > 0
     except OSError:
-        logger.warning("could not publish cached transcode %s", final, exc_info=True)
+        return False
+
+
+def _finish(part: str, final: str, root: str, publish: bool) -> bool:
+    with _locked(root):
+        own = _claim_token(final) == _token_of(part, final)
+        if own:
+            _remove(_claim_path(final))
+        if publish and not own:
+            logger.info("dropped a transcode of %s discarded meanwhile", final)
+        if publish and own:
+            try:
+                os.replace(part, final)
+            except OSError:
+                logger.warning(
+                    "could not publish cached transcode %s", final, exc_info=True
+                )
+            else:
+                logger.info("cached a seekable copy of %s", final)
+                return True
         _remove(part)
         return False
-    logger.info("cached a seekable copy of %s", final)
-    return True
+
+
+def _token_of(part: str, final: str) -> str | None:
+    prefix = final + "."
+    if not part.startswith(prefix) or not part.endswith(PART_SUFFIX):
+        return None
+    return part[len(prefix) : -len(PART_SUFFIX)] or None
 
 
 def _watch(process: binaries.Process, part: str, root: str, final: str) -> bool:
@@ -422,25 +488,37 @@ def _claim(photo: Photo, root: str, final: str) -> str | None:
         logger.warning("cannot create the transcode cache at %s", root)
         return None
 
-    _drop_stale_parts(root)
-    if _in_flight(root) >= _max_concurrent():
-        return None
-    if not make_room(root, estimated_size(photo)):
-        logger.info("no room to cache a transcode of %s", final)
-        return None
+    with _locked(root):
+        _drop_stale_parts(root)
+        if _in_flight(root) >= _max_concurrent():
+            return None
+        if not make_room(root, estimated_size(photo)):
+            logger.info("no room to cache a transcode of %s", final)
+            return None
+        return _claim_output(final)
 
-    part = final + PART_SUFFIX
+
+def _claim_output(final: str) -> str | None:
+    token = uuid.uuid4().hex
     try:
-        # O_EXCL is the claim, and it is the only one that holds across the
-        # several worker processes the backend runs: whoever creates the
-        # part-file owns the conversion, and everyone else moves on.
-        os.close(os.open(part, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))
+        descriptor = os.open(
+            _claim_path(final), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644
+        )
     except FileExistsError:
         return None
     except OSError:
-        logger.warning("cannot write to the transcode cache at %s", root)
+        logger.warning("cannot write to the transcode cache at %s", final)
         return None
-    return part
+    with os.fdopen(descriptor, "w", encoding="ascii") as handle:
+        handle.write(token)
+    output = _output_path(final, token)
+    try:
+        os.close(os.open(output, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))
+    except OSError:
+        logger.warning("cannot write to the transcode cache at %s", final)
+        _remove(_claim_path(final))
+        return None
+    return output
 
 
 def ensure_cached(
