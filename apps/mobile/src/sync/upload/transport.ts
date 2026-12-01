@@ -30,6 +30,7 @@ export type UploadFileInput = {
    * skip a second full read of the same file; absent, it measures its own.
    */
   md5?: string;
+  signal?: AbortSignal;
 };
 
 export type UploadCompleteInput = {

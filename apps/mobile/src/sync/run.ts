@@ -33,6 +33,7 @@ import { createExpoMediaProvider } from "./device/expo-media-provider";
 import { createExpoAssetHasher } from "./device/expo-asset-hasher";
 import type { MediaProvider, AssetHasher, AssetMaterializer } from "./device/types";
 import { runUploadItem } from "./upload/worker";
+import { isSharedUpload } from "./upload/shared";
 import { makeUploadGate, type DeviceProbe } from "./upload/gate";
 import { createExpoUploadTransport } from "./upload/expo-transport";
 import { createExpoDeviceProbe } from "./upload/expo-probe";
@@ -40,6 +41,7 @@ import { jobQueueSnapshot } from "./jobs/status";
 import { createAdaptiveYield } from "./activity";
 import type { UploadTransport } from "./upload/transport";
 import { accountKey, activeAccount, isActiveAccount, type Account } from "./account";
+import { createDrainWake } from "./drain-wake";
 
 let source: RemoteSyncSource | null = null;
 function getSource(): RemoteSyncSource {
@@ -77,6 +79,14 @@ function getUploadTransport(account: Account): UploadTransport {
 }
 function getDeviceProbe(): DeviceProbe {
   return (deviceProbe ??= createExpoDeviceProbe());
+}
+
+const drainWake = createDrainWake((db) => {
+  void runSync(db, { reason: "foreground" });
+});
+
+async function armDrainWake(db: AppDatabase): Promise<void> {
+  await drainWake.arm(db).catch(() => null);
 }
 
 /** Push the current queue snapshot to the UI store after every job settles. */
@@ -153,7 +163,7 @@ function appSeams(account: Account): SyncAllOptions {
 
     uploadAsset: async (ctx, assetId) => {
       const config = await getBackupConfig(ctx.db);
-      if (!config.enabled) return { uploaded: false, skipped: true };
+      if (!config.enabled && !(await isSharedUpload(ctx.db, assetId))) return { uploaded: false, skipped: true };
 
       const gate = makeUploadGate(
         { wifiOnly: config.wifiOnly, chargingOnly: config.chargingOnly },
@@ -168,6 +178,7 @@ function appSeams(account: Account): SyncAllOptions {
       const result = await runUploadItem(ctx.db, assetId, {
         userId,
         transport: getUploadTransport(account),
+        gate,
         // The single sanctioned iCloud download. It is reached only here, i.e.
         // only with backup on and the gate satisfied, and it returns the md5 of
         // the bytes it fetched so nothing downloads twice.
@@ -272,6 +283,7 @@ export async function runSync(db: AppDatabase, opts: RunSyncOptions): Promise<Sy
   } finally {
     await publishQueue(db);
     useSyncStore.getState().setRunning(false);
+    await armDrainWake(db);
   }
 }
 
@@ -303,6 +315,7 @@ export async function runBackupNow(
   } finally {
     await publishQueue(db);
     useSyncStore.getState().setRunning(false);
+    await armDrainWake(db);
   }
   return await queueSummary(db);
 }
@@ -330,5 +343,6 @@ export async function repair(db: AppDatabase, userId?: number | null): Promise<S
   } finally {
     await publishQueue(db);
     useSyncStore.getState().setRunning(false);
+    await armDrainWake(db);
   }
 }

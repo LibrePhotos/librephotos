@@ -2606,6 +2606,89 @@
       "expect": "ok"
     },
     {
+      "spec": "mobile-device/CameraRollBackup.tla",
+      "config": "mobile-device/CameraRollBackup.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/CameraRollBackup.tla",
+      "config": "mobile-device/CameraRollBackupBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/CameraRollBackup.tla",
+      "config": "mobile-device/CameraRollBackupCountDiff.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MirrorIsLibrary"
+      },
+      "mutation": "the code before this fix: the scan diffs an album only when its count changed and a done row blocks a re-backup, so an edit, or a delete plus an older-dated add, is never seen"
+    },
+    {
+      "spec": "mobile-device/CameraRollBackup.tla",
+      "config": "mobile-device/CameraRollBackupCountDiffNoEdits.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MirrorIsLibrary"
+      },
+      "mutation": "the code before this fix without edits: a delete plus an add with an older creation date keeps the count, so neither is seen"
+    },
+    {
+      "spec": "mobile-device/CameraRollBackup.tla",
+      "config": "mobile-device/CameraRollBackupCountDiffUpload.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BackedUpLatest"
+      },
+      "mutation": "the code before this fix: an edited photo is never uploaded again"
+    },
+    {
+      "spec": "mobile-device/CameraRollBackup.tla",
+      "config": "mobile-device/CameraRollBackupNoDiff.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MirrorIsLibrary"
+      },
+      "mutation": "the scan diffs an album only when its count changed"
+    },
+    {
+      "spec": "mobile-device/CameraRollBackup.tla",
+      "config": "mobile-device/CameraRollBackupNoReenqueue.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BackedUpLatest"
+      },
+      "mutation": "a new hash leaves a done or skipped_exists row as it is, so the edit is never uploaded"
+    },
+    {
+      "spec": "mobile-device/GateResume.tla",
+      "config": "mobile-device/GateResume.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/GateResume.tla",
+      "config": "mobile-device/GateResumeBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/GateResume.tla",
+      "config": "mobile-device/GateResumeNoWake.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "UploadsOnceOnWifi"
+      },
+      "mutation": "the code before this fix: nothing starts a drain when a gated upload's notBefore passes, so a move from cellular to Wi-Fi with the app open never uploads"
+    },
+    {
+      "spec": "mobile-device/GateResume.tla",
+      "config": "mobile-device/GateResumeTriggerOnly.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "UploadsOnceOnWifi"
+      },
+      "mutation": "the network listener fires on every change but nothing wakes the queue at notBefore, so a trigger that joins a drain in flight is lost"
+    },
+    {
       "spec": "mobile-device/MobileLogout.tla",
       "config": "mobile-device/MobileLogout.cfg",
       "expect": "ok"
@@ -2799,6 +2882,39 @@
         "name": "NoRequestAsOtherAccount"
       },
       "mutation": "neither the refresh guard nor the wipe: the old account's refreshed token is used inside the new session"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItem.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItemBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItemCrash.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItemCrashBrokenNoExists.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AtMostOnce"
+      },
+      "mutation": "no existence check: a completion that committed but looked failed uploads the photo again"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItemGateOnce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "WifiOnlyHonoured"
+      },
+      "mutation": "the code before this fix: the gate is read once before the network work, so a move to cellular before or during the transfer sends the photo over cellular"
     },
     {
       "spec": "mobile-sync/AccountSwitch.tla",

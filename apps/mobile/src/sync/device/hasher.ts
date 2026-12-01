@@ -26,7 +26,7 @@
  * (selection, batching, composition, invalidation) is Node-tested with a fake.
  */
 import { sql } from "drizzle-orm";
-import { HASH_STATE_ICLOUD, type AppDatabase, type SyncLogEntry } from "@librephotos/local-db";
+import { HASH_STATE_ICLOUD, runBatch, type AppDatabase, type SyncLogEntry } from "@librephotos/local-db";
 import { HASH_BATCH_SIZE } from "@/sync/jobs/types";
 import type { AssetHasher, AssetHashResult, LocalMediaType } from "./types";
 
@@ -144,10 +144,17 @@ export async function selectUnhashed(
  * `hash_state` too: whatever was once deferred has now been read.
  */
 export async function storeHash(db: AppDatabase, assetId: string, md5: string, userId: number, now: number): Promise<void> {
-  await db.run(
-    sql`UPDATE local_asset SET hash = ${md5 + String(userId)}, hashed_at = ${now}, hash_state = NULL
-        WHERE id = ${assetId}`
-  );
+  const hash = md5 + String(userId);
+  await runBatch(db, [
+    sql`UPDATE upload_queue
+        SET state = 'pending', progress = 0, attempts = 0, last_error = NULL, next_attempt_at = NULL,
+            server_photo_id = NULL, server_ready_at = NULL, upload_id = NULL, upload_offset = 0, enqueued_at = ${now}
+        WHERE asset_id = ${assetId} AND state IN ('done', 'skipped_exists')
+          AND EXISTS (SELECT 1 FROM local_asset la WHERE la.id = ${assetId} AND la.hash IS NULL)
+          AND NOT EXISTS (SELECT 1 FROM remote_photo rp WHERE rp.image_hash = ${hash})`,
+    sql`UPDATE local_asset SET hash = ${hash}, hashed_at = ${now}, hash_state = NULL
+        WHERE id = ${assetId}`,
+  ]);
 }
 
 export { HASH_STATE_ICLOUD };

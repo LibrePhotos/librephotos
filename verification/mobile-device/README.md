@@ -1,6 +1,6 @@
 # mobile-device
 
-TLA+ models of the mobile app's session: the token refresh and the device backup against a logout and a login as another account.
+TLA+ models of the mobile app's session (the token refresh and the device backup against a logout and a login as another account) and of the camera-roll backup: the scan, the hash, the upload and the Wi-Fi gate.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied.
+Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; CameraRollBackup, UploadItem and GateResume against 159a3d30a with fix/race-mobile-device applied.
 
 ## ThumbCache
 
@@ -114,3 +114,69 @@ With `WipeFirstWhenUnmarked` a logout whose two marker writes both failed stops 
 | MobileLogoutGateHangs | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | 2 | 1 | 1 | 0 | mutation (the third version of `DatabaseGate`: a throwing migration leaves the spinner) | NeverStuck |
 
 Known limit (`MobileLogoutNoMarkerLeft`): when the keychain refuses the marker and the app is killed before the next keychain call clears the tokens, the next start signs in again; killed after that but before the database marker or the wipe, it keeps the data until the next sign-in and logout. Nothing durable is left to write to. The model has no time: `EndSessionFirst` matters because it moves the token clear in front of the database marker, whose write can wait seconds behind the drain, so the first window is the gap between two keychain calls rather than that wait. With a working keychain (`MaxKeyFailures` 0) every property holds.
+
+## CameraRollBackup
+
+Promise: once a scan has run after the last change the mirror is the camera roll, and once every worker is idle the server has the current bytes of every photo. The OS adds (with a creation date older than the newest photo, as AirDrop and restores do), deletes and edits photos; an edit keeps the id and the creation date and bumps modificationTime and the bytes.
+
+| Action | Code |
+|---|---|
+| `OsAdd`, `OsDelete`, `OsEdit` | the photo library |
+| `Scan` | one pass of `syncDeviceMedia` (`sync/device/media-sync.ts`): the fast path after the album watermark, then with `FullDiffAlways` `fullDiff` on every album (without it only when the album count differs), then `sweepOrphanAssets`. A pass spans several `device_scan` chunks; a diff round the budget cuts short resumes from its cursor, and an album diffed in this pass is not diffed again until the pass ends |
+| `Hash` | `runHashPass` / `storeHash` (`sync/device/hasher.ts`); with `ReenqueueOnChange` the same batch puts a `done` or `skipped_exists` row back to `pending` when the asset's hash had been cleared and the mirror has no photo with the new hash |
+| `Enqueue` | `enqueueBackups` |
+| `Check`, `Send` | `processItem` (`sync/upload/worker.ts`): `exists` with the stored hash, then the transport checksums and sends the bytes on disk now |
+
+The existence check uses the stored hash: a photo edited after it was hashed and before the scan saw the edit is skipped as already on the server, and the next scan, which clears its hash, puts it back to `pending`.
+
+| Config | MaxVer | MaxOs | ServerHasA1 | FullDiffAlways | ReenqueueOnChange | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| CameraRollBackup | 1 | 2 | TRUE | TRUE | TRUE | current code | ok |
+| CameraRollBackupBig | 2 | 3 | TRUE | TRUE | TRUE | current code, more edits and changes | ok |
+| CameraRollBackupCountDiff | 1 | 2 | FALSE | FALSE | FALSE | mutation (the code before this fix) | MirrorIsLibrary |
+| CameraRollBackupCountDiffNoEdits | 0 | 2 | FALSE | FALSE | FALSE | mutation (the code before this fix, no edits: a delete plus an older add) | MirrorIsLibrary |
+| CameraRollBackupCountDiffUpload | 1 | 2 | FALSE | FALSE | FALSE | mutation (the code before this fix, upload promise only) | BackedUpLatest |
+| CameraRollBackupNoDiff | 1 | 2 | TRUE | FALSE | TRUE | mutation (count-only diff) | MirrorIsLibrary |
+| CameraRollBackupNoReenqueue | 1 | 2 | TRUE | TRUE | FALSE | mutation (a done row blocks the edit) | BackedUpLatest |
+
+## UploadItem
+
+Promise: no byte crosses a cellular network while the user asked for Wi-Fi only, each photo becomes at most one server photo across kills and retries, and a job that ended left its row settled.
+
+| Action | Code |
+|---|---|
+| `Flip` | the phone moves between Wi-Fi and cellular; with `GateAtStart` a move that closes the gate during the transfer cancels it (`gate.watch`, `expo-probe.ts` `onChange`, `expo-transport.ts` `cancelAsync`) and the row goes back to `pending` |
+| `Claim`, `Restart` | the job queue, `runBootReclaim` |
+| `Gate` | `gate.check()` in the `uploadAsset` seam (`sync/run.ts`) and in `runUploadItem` |
+| `Check` | `GET /api/exists/{hash}` |
+| `Start` | with `GateAtStart` the gate is read again right before the transfer (`processItem`), then the upload task starts |
+| `Finish`, `Fail` | `/api/upload/complete/`, which can commit and still look failed; `markFailed` |
+| `Kill` | the OS kills the app at any await |
+
+| Config | MaxFlips | GateAtStart | ExistsCheck | Kind | Expected |
+|---|---|---|---|---|---|
+| UploadItem | 2 | TRUE | TRUE | current code | ok |
+| UploadItemBig | 3 | TRUE | TRUE | current code, one more network change | ok |
+| UploadItemCrash | 2 | TRUE | TRUE | current code, crash properties only | ok |
+| UploadItemGateOnce | 2 | FALSE | TRUE | mutation (the code before this fix: the gate is read once) | WifiOnlyHonoured |
+| UploadItemCrashBrokenNoExists | 2 | TRUE | FALSE | mutation (no existence check) | AtMostOnce |
+
+`MaxKills` and `MaxFails` are 2. The model does not count the bytes that cross between the network change and the cancel.
+
+## GateResume
+
+Promise (liveness): once the phone stays on Wi-Fi, a photo waiting for Wi-Fi is uploaded while the app is open.
+
+| Action | Code |
+|---|---|
+| `Flip` | the phone moves between cellular and Wi-Fi; with `TriggerOnGateChange` the network listener fires on it (the code fires only on offline to online) |
+| `RunJob` | an `upload_asset` job: gated (re-enqueued with `notBefore = now + GATE_RETRY_MS`) or the upload |
+| `EndDrain` | the worker stops when no job is eligible now |
+| `Tick` | `GATE_RETRY_MS` passes; with `ArmTimer` the wake (`sync/drain-wake.ts`, armed by every run in `sync/run.ts` at `nextJobDueAt`) starts a drain |
+
+| Config | TriggerOnGateChange | ArmTimer | MaxFlips | Kind | Expected |
+|---|---|---|---|---|---|
+| GateResume | FALSE | TRUE | 2 | current code | ok |
+| GateResumeBig | FALSE | TRUE | 3 | current code, one more network change | ok |
+| GateResumeNoWake | FALSE | FALSE | 2 | mutation (the code before this fix) | UploadsOnceOnWifi (liveness) |
+| GateResumeTriggerOnly | TRUE | FALSE | 2 | mutation (a network trigger without the wake) | UploadsOnceOnWifi (liveness) |

@@ -1,10 +1,4 @@
 /**
- * Camera-roll → local_asset diff (doc 03 §4). Pure orchestration over a
- * {@link MediaProvider}: permission flow, album enumeration, a `createdAfter`
- * fast path per album, and a metadata-only full id-diff fallback when an album's
- * count no longer matches the DB (Immich's `checkAddition` → `fullDiff`
- * pattern). Deletions surface from the full diff + a final orphan sweep.
- *
  * No expo imports: the app wires the real expo-media-library provider in
  * sync/run; the Node tests drive a fake provider.
  *
@@ -40,7 +34,7 @@ import type { AppDatabase, SyncLogEntry } from "@librephotos/local-db";
 import type { MediaAlbum, MediaAsset, MediaProvider } from "./types";
 import {
   albumAssetIndex,
-  albumMembershipCount,
+  albumAssetModified,
   existingAssetIds,
   getAlbumWatermark,
   getLocalAlbum,
@@ -164,6 +158,32 @@ type RunContext = {
   total: number;
 };
 
+type StreamEnd = { done: boolean; after: string | undefined };
+
+type DiffRound = { after: string | undefined; present: Set<string> };
+
+type DiffPass = { rounds: Map<string, DiffRound>; diffed: Set<string> };
+
+const diffPasses = new WeakMap<AppDatabase, DiffPass>();
+
+function diffPassFor(db: AppDatabase): DiffPass {
+  let pass = diffPasses.get(db);
+  if (!pass) {
+    pass = { rounds: new Map(), diffed: new Set() };
+    diffPasses.set(db, pass);
+  }
+  return pass;
+}
+
+function diffRoundFor(pass: DiffPass, albumId: string): DiffRound {
+  let round = pass.rounds.get(albumId);
+  if (!round) {
+    round = { after: undefined, present: new Set() };
+    pass.rounds.set(albumId, round);
+  }
+  return round;
+}
+
 function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw new DeviceSyncAbortedError();
 }
@@ -176,19 +196,16 @@ function throwIfAborted(signal?: AbortSignal): void {
 async function streamAssets(
   ctx: RunContext,
   base: { albumId?: string; createdAfter?: number; ascending?: boolean },
-  onPage: (assets: MediaAsset[]) => Promise<void>
-): Promise<void> {
-  let after: string | undefined;
+  onPage: (assets: MediaAsset[]) => Promise<void>,
+  from?: string
+): Promise<StreamEnd> {
+  let after = from;
   for (;;) {
     throwIfAborted(ctx.signal);
-    // Clamp the fetch to what is left of the budget. Without this the budget was
-    // only ever checked *after* a whole page had been read, so a `maxAssetsPerRun`
-    // of 150 against a 200-asset page still did 200 assets of work — the job
-    // budget was advisory rather than a cap.
     const remaining = ctx.budget - ctx.scanned;
     if (remaining <= 0) {
       ctx.truncated = true;
-      return;
+      return { done: false, after };
     }
     const page = await ctx.provider.getAssets({
       ...base,
@@ -206,16 +223,13 @@ async function streamAssets(
         total: ctx.total,
       });
     }
-    // Hand the thread back before touching the provider again. This is the
-    // single most important line in the module: without it a large library
-    // locks the UI until enumeration finishes.
     await ctx.yield();
-    if (!page.hasNextPage || page.assets.length === 0) return;
+    if (!page.hasNextPage || page.assets.length === 0) return { done: true, after: undefined };
+    after = page.endCursor;
     if (ctx.scanned >= ctx.budget) {
       ctx.truncated = true;
-      return;
+      return { done: false, after };
     }
-    after = page.endCursor;
   }
 }
 
@@ -243,11 +257,6 @@ async function writeAssets(ctx: RunContext, albumId: string, assets: MediaAsset[
   if (linkIds.length > 0) (await linkAlbumAssets(ctx.db, albumId, linkIds));
 }
 
-/**
- * Reconcile one album. Fast path: pull only assets created after the stored
- * watermark and link them. If the album's provider count still disagrees with
- * our membership afterward, run the full id-diff (adds, removals, edits).
- */
 async function syncAlbum(ctx: RunContext, album: MediaAlbum): Promise<void> {
   const stored = await getLocalAlbum(ctx.db, album.id);
   await upsertLocalAlbum(ctx.db, {
@@ -283,52 +292,53 @@ async function syncAlbum(ctx: RunContext, album: MediaAlbum): Promise<void> {
   if (sawAny) (await setAlbumWatermark(ctx.db, album.id, maxCreated, ctx.now));
   else if (isFirstSync) (await setAlbumWatermark(ctx.db, album.id, 0, ctx.now));
 
-  // A truncated album is *expected* to disagree with the provider count — the
-  // rest of it simply has not been read yet. Running the full diff here would
-  // re-scan the album from scratch and defeat the budget.
-  if (ctx.truncated) return;
-
-  // ---- full diff fallback: only when counts still disagree ----------------
-  const ourCount = await albumMembershipCount(ctx.db, album.id);
-  if (ourCount !== album.assetCount) await fullDiff(ctx, album, albumId);
+  if (ctx.truncated || isFirstSync || diffPassFor(ctx.db).diffed.has(album.id)) return;
+  await fullDiff(ctx, album, albumId);
 }
 
-/**
- * Metadata-only sorted-merge of the album's full asset id set against the DB.
- * Adds missing, re-links, upserts modified (modificationTime change ⇒ hash
- * invalidation via upsertLocalAssets), and unlinks assets gone from the album.
- * Streams page by page like the fast path; only the id set is held in memory.
- */
 async function fullDiff(ctx: RunContext, album: MediaAlbum, albumId: string | undefined): Promise<void> {
-  const stored = await albumAssetIndex(ctx.db, album.id);
-  const present = new Set<string>();
+  const pass = diffPassFor(ctx.db);
+  const round = diffRoundFor(pass, album.id);
   let addedLinks = 0;
   let changed = 0;
 
-  await streamAssets(ctx, { albumId, ascending: false }, async (assets) => {
-    const toWrite: MediaAsset[] = [];
-    const toLink: string[] = [];
-    for (const a of assets) {
-      present.add(a.id);
-      const prevModified = stored.get(a.id);
-      if (prevModified === undefined) {
-        toWrite.push(a);
-        toLink.push(a.id);
-        addedLinks += 1;
-      } else if (prevModified !== a.modificationTime) {
-        toWrite.push(a); // edit → re-hash
-        ctx.updatedIds.add(a.id);
-        changed += 1;
+  const end = await streamAssets(
+    ctx,
+    { albumId, ascending: true },
+    async (assets) => {
+      const stored = await albumAssetModified(
+        ctx.db,
+        album.id,
+        assets.map((a) => a.id)
+      );
+      const toWrite: MediaAsset[] = [];
+      const toLink: string[] = [];
+      for (const a of assets) {
+        round.present.add(a.id);
+        const prevModified = stored.get(a.id);
+        if (prevModified === undefined) {
+          toWrite.push(a);
+          toLink.push(a.id);
+          addedLinks += 1;
+        } else if (prevModified !== a.modificationTime) {
+          toWrite.push(a);
+          ctx.updatedIds.add(a.id);
+          changed += 1;
+        }
       }
-    }
-    await writeAssets(ctx, album.id, toWrite, toLink);
-  });
+      await writeAssets(ctx, album.id, toWrite, toLink);
+    },
+    round.after
+  );
 
-  // A truncated full diff has not seen the whole album, so "missing" ids are
-  // simply unread — unlinking them would delete live photos from the mirror.
-  if (ctx.truncated) return;
+  if (!end.done) {
+    round.after = end.after;
+    return;
+  }
+  pass.rounds.delete(album.id);
+  pass.diffed.add(album.id);
 
-  const removed = [...stored.keys()].filter((id) => !present.has(id));
+  const removed = [...(await albumAssetIndex(ctx.db, album.id)).keys()].filter((id) => !round.present.has(id));
   if (removed.length > 0) {
     await unlinkAlbumAssets(ctx.db, album.id, removed);
     for (const id of removed) ctx.removedIds.add(id);
@@ -443,6 +453,7 @@ export async function syncDeviceMedia(
   // whole library has actually been walked — after a truncated run the unread
   // assets are not orphans, they are simply unread.
   if (!ctx.truncated) {
+    diffPasses.delete(db);
     acc.deleted = (await sweepOrphanAssets(db)).length;
   }
 

@@ -33,6 +33,7 @@ import {
   markDone,
   markFailed,
   markSkipped,
+  MAX_ATTEMPTS,
   nextEligible,
   QUEUE_ITEM_COLUMNS,
   setQueueState,
@@ -44,7 +45,7 @@ import { sql } from "drizzle-orm";
 import { storeHash } from "@/sync/device/hasher";
 import type { AssetMaterializer } from "@/sync/device/types";
 import type { UploadGate } from "./gate";
-import { rawMd5, type UploadTransport } from "./transport";
+import { rawMd5, type UploadResult, type UploadTransport } from "./transport";
 
 export class UploadAbortedError extends Error {
   constructor() {
@@ -79,6 +80,7 @@ export type WorkerResult = {
   uploaded: number;
   skipped: number;
   failed: number;
+  gated?: string;
   /** Set when the run stopped because the gate blocked (not drained). */
   stoppedReason?: "gated" | "aborted" | "drained" | "budget";
   gateReason?: string;
@@ -172,9 +174,13 @@ export async function runUploadItem(
   if (item.state === "done" || item.state === "skipped_exists") {
     return { uploaded: false, skipped: true, failed: false };
   }
+  if (item.state === "failed" && item.attempts >= MAX_ATTEMPTS) {
+    return { uploaded: false, skipped: false, failed: false };
+  }
 
   const res: WorkerResult = { uploaded: 0, skipped: 0, failed: 0 };
   await processItem(db, item, opts, now, base, res);
+  if (res.gated) return { uploaded: false, skipped: false, failed: false, gated: res.gated };
   return {
     uploaded: res.uploaded > 0,
     skipped: res.skipped > 0,
@@ -240,16 +246,51 @@ async function processItem(
       return;
     }
 
-    // 2. Chunked upload of the bytes.
+    if (opts.gate) {
+      const decision = await opts.gate.check();
+      if (!decision.allowed) {
+        await setQueueState(db, assetId, "pending");
+        res.gated = decision.reason;
+        return;
+      }
+    }
     await setQueueState(db, assetId, "uploading", 0);
     const filename = name ?? assetId;
-    const { uploadId, md5: uploadedMd5 } = await opts.transport.uploadFile(
-      { assetId, uri: readableUri, filename, type: item.type, hash, userId: opts.userId, md5: fetchedMd5 },
-      (p) => {
-        if (p.total > 0) setQueueState(db, assetId, "uploading", p.sent / p.total).catch(() => undefined);
-        opts.onProgress?.(assetId, p.sent, p.total);
-      }
-    );
+    const transfer = new AbortController();
+    let blockedBy: string | undefined;
+    const unwatch = opts.gate?.watch?.((reason) => {
+      blockedBy = reason;
+      transfer.abort();
+    });
+    let uploaded: UploadResult | undefined;
+    try {
+      uploaded = await opts.transport.uploadFile(
+        {
+          assetId,
+          uri: readableUri,
+          filename,
+          type: item.type,
+          hash,
+          userId: opts.userId,
+          md5: fetchedMd5,
+          signal: transfer.signal,
+        },
+        (p) => {
+          if (p.total > 0) setQueueState(db, assetId, "uploading", p.sent / p.total).catch(() => undefined);
+          opts.onProgress?.(assetId, p.sent, p.total);
+        }
+      );
+    } catch (err) {
+      if (blockedBy === undefined) throw err;
+    } finally {
+      unwatch?.();
+    }
+    if (!uploaded) {
+      await setQueueState(db, assetId, "pending", 0);
+      res.gated = blockedBy;
+      return;
+    }
+    const { uploadId, md5: uploadedMd5 } = uploaded;
 
     // 3. Finalize with device-timestamp fallback (issue #614). The checksum is
     // the one the transport measured on the bytes it just sent; the stored hash

@@ -15,8 +15,6 @@
  *   1. hashing makes progress *while* the scan is still running;
  *   2. uploads begin while hashing is still in progress (not after it);
  *   3. hashes already computed survive a reload (no restart from zero);
- *   4. the second run takes the incremental fast path instead of re-reading the
- *      whole library;
  *   5. an interrupted run leaves durable work behind, not a discarded call stack.
  */
 import { sql } from "drizzle-orm";
@@ -170,22 +168,36 @@ describe("sync pipeline: no step may starve the one behind it", () => {
     expect(await hashedCount(t)).toBe(40);
   });
 
-  it("takes the incremental fast path on the second run", async () => {
+  it("re-reads an unchanged library on the second run but writes and re-hashes nothing", async () => {
     const media = new FakeMedia();
     media.setAlbum("cam", "Camera", library(150));
     await syncAll(t.db, new FakeSource(emptyStore()), steps(media, new FakeHasher()));
     expect(await assetCount(t)).toBe(150);
+    expect(await hashedCount(t)).toBe(150);
 
-    // Second run over an unchanged library: every asset query must be a
-    // watermark-scoped probe, never a full re-read of the album. (With iOS
-    // smart albums in the mix this used to fall into the full-diff fallback on
-    // every single run.)
-    media.queries = [];
+    const hasher = new FakeHasher();
+    await syncAll(t.db, new FakeSource(emptyStore()), steps(media, hasher));
+
+    expect(hasher.order).toEqual([]);
+    expect(await assetCount(t)).toBe(150);
+    expect(await hashedCount(t)).toBe(150);
+  });
+
+  it("sees an edit that keeps the library size on the next run and hashes the new bytes", async () => {
+    const media = new FakeMedia();
+    media.setAlbum("cam", "Camera", library(120));
     await syncAll(t.db, new FakeSource(emptyStore()), steps(media, new FakeHasher()));
 
-    const assetQueries = media.queries.filter((q) => q.first > 1);
-    expect(assetQueries.length).toBeGreaterThan(0);
-    expect(assetQueries.every((q) => q.createdAfter != null)).toBe(true);
-    expect(await assetCount(t)).toBe(150);
+    const edited = library(120).map((a) => (a.id === "p0007" ? { ...a, modificationTime: 99_999 } : a));
+    media.setAlbum("cam", "Camera", edited);
+    const hasher = new FakeHasher();
+    hasher.map.set("p0007", "edited");
+    await syncAll(t.db, new FakeSource(emptyStore()), steps(media, hasher));
+
+    expect(hasher.order).toEqual(["p0007"]);
+    const row = await t.db.get<{ hash: string; modified_at: number }>(
+      sql`SELECT hash, modified_at FROM local_asset WHERE id = 'p0007'`
+    );
+    expect(row).toEqual({ hash: `edited${USER_ID}`, modified_at: 99_999 });
   });
 });
