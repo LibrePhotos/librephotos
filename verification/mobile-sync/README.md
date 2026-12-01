@@ -12,7 +12,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`).
 
-The findings are numbered as in the maintainers' mobile-sync verification report. #1 is fixed; #3, #4, #5 and #7 and the clobber half of #2 are fixed in 1.8.0 (MigrationBoot and OutboxReplay last confirmed against the code of that fix); the stranded half of #2 is still open.
+The findings are numbered as in the maintainers' mobile-sync verification report. #1 is fixed; #2, #3, #4, #5 and #7 are fixed in 1.8.0 (MigrationBoot, OutboxReplay and SyncDrain last confirmed against the code of those fixes), and every configuration that recorded one of them is now a mutation of the code before it.
 
 ## AccountSwitch
 
@@ -154,9 +154,9 @@ Promise: an edit with a live outbox row is never overwritten in the mirror by a 
 
 | Action | Code |
 |---|---|
-| `Trigger`, `Notify` | `apps/mobile/src/sync/orchestrator.ts` `startRun`, which returns the running drain; `apps/mobile/src/mutations/useMutations.ts` `after()` |
+| `Trigger`, `Notify` | `apps/mobile/src/sync/orchestrator.ts` `startRun`, which returns the running drain and, since 1.8.0, records the request in its `RunState`; `apps/mobile/src/mutations/useMutations.ts` `after()` |
 | `Edit` | `favoritePhotos`: mirror write and outbox row in one batch |
-| `Claim`, `End` | `apps/mobile/src/sync/jobs/worker.ts` `runWorker` (priority order, `hasEligibleJob`, `pruneJobs`) |
+| `Claim`, `End` | `apps/mobile/src/sync/jobs/worker.ts` `runWorker` (priority order, `hasEligibleJob`, `pruneJobs`); at the end `drain` in `orchestrator.ts` takes the recorded requests and runs again, or closes the run in the same step |
 | `OutboxStep` | `drainOutbox` |
 | `Fetch`, `Apply` | `pullEntityStep` and `applyPhotosPage`; since 1.8.0 `upsertRemotePhotosSql` keeps each column a live outbox row of the photo writes (`photoEditKept`) |
 
@@ -164,7 +164,7 @@ Constants: `MaxEdits`, `MaxPages`, `FixMode` (`"none"`: code; `"enqueue"`: a tri
 
 | Config | FixMode | SkipPending | Invariants | Kind | Expected |
 |---|---|---|---|---|---|
-| SyncDrainStranded | "none" | TRUE | NoStranded | current code since 1.8.0 | NoStranded (#2) |
+| SyncDrainStranded | "none" | TRUE | NoStranded | mutation: `startRun` before 1.8.0 | NoStranded (#2) |
 | SyncDrainClobber | "rerun" | FALSE | NoClobber | mutation: the upsert before 1.8.0 | NoClobber (#2) |
 | SyncDrainEnqueue | "enqueue" | TRUE | NoStranded | mutation: enqueue instead of rerun | NoStranded |
-| SyncDrainFixed | "rerun" | TRUE | NoStranded, NoClobber | fixed model | ok |
+| SyncDrainFixed | "rerun" | TRUE | NoStranded, NoClobber | current code | ok |

@@ -32,7 +32,6 @@ import type { AppDatabase, SyncLogEntry } from "@librephotos/local-db";
 import {
   claimNextJob,
   completeJob,
-  enqueueJobs,
   failJob,
   hasEligibleJob,
   pruneJobs,
@@ -261,7 +260,7 @@ async function runOne(
       return;
     }
 
-    await completeJob(db, job.id, now());
+    await completeJob(db, job.id, now(), outcome?.enqueue ?? []);
     stats.succeeded += 1;
     stats.byKind[job.kind] = (stats.byKind[job.kind] ?? 0) + 1;
 
@@ -270,9 +269,6 @@ async function runOne(
     if (outcome) {
       stats.applied += outcome.applied ?? 0;
       stats.deleted += outcome.deleted ?? 0;
-      // Chained work is enqueued only after the outcome is recorded, so a job
-      // that re-enqueues *itself* is not blocked by its own dedupe key.
-      if (outcome.enqueue?.length) (await enqueueJobs(db, outcome.enqueue, now()));
     }
 
     // Every settled job is timed. A job over the budget is logged as a warning

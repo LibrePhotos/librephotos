@@ -16,6 +16,7 @@ import {
   deleteRemotePhotosSql,
   deleteSharedUsersSql,
   deleteUserAlbumsSql,
+  recordSeenSql,
   runBatch,
   settleUploadsSql,
   upsertAutoAlbumsSql,
@@ -65,12 +66,17 @@ function lastModifiedOf(items: { last_modified?: number | null }[]): number | nu
 async function applyPage(
   db: AppDatabase,
   entity: SyncEntity,
-  env: PageEnvelope<{ last_modified?: number | null }>,
+  env: PageEnvelope<{ id: string | number; last_modified?: number | null }>,
   writes: SQL[],
   deletes: SQL[]
 ): Promise<ApplyResult> {
   const resumeCursor = env.resume_cursor ?? env.next_cursor;
-  await runBatch(db, [...writes, ...deletes, ...advanceCursorSql(entity, resumeCursor, lastModifiedOf(env.items))]);
+  await runBatch(db, [
+    ...writes,
+    ...recordSeenSql(entity, env.items.map((item) => item.id)),
+    ...deletes,
+    ...advanceCursorSql(entity, resumeCursor, lastModifiedOf(env.items)),
+  ]);
   return { applied: env.items.length, deleted: env.tombstones.length };
 }
 

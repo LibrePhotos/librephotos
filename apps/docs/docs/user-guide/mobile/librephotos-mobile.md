@@ -185,6 +185,13 @@ app schedules this automatically, and you can trigger it yourself from the Sync
 status screen. A re-sync never loses server data — it just rebuilds the local
 mirror.
 
+<Since version="1.8.0" /> The automatic re-sync after a count mismatch also
+removes the photos, albums and people the server no longer has, so the mismatch
+is not reported again on every sync. A change you make while a sync runs is
+sent before that sync ends. When the server refuses a change to an album or a
+person, the app reads the albums or people from the server again, so the phone
+shows what the server holds.
+
 ## Memories reminder
 
 The app can remind you about your **memories** — photos from this day in

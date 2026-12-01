@@ -2,11 +2,78 @@
  * @jest-environment node
  */
 import { sql } from "drizzle-orm";
+import type { SyncPhotosResponse } from "@librephotos/api-client";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
-import { getMetaNumber, getSyncState, META_FAVORITE_MIN_RATING, recentSyncLog } from "@librephotos/local-db";
+import {
+  getMetaNumber,
+  getSyncState,
+  setMetaNumber,
+  META_FAVORITE_MIN_RATING,
+  recentSyncLog,
+  type AppDatabase,
+} from "@librephotos/local-db";
+import { favoritePhotos } from "@/mutations/actions";
+import { pendingOutboxCount } from "@/mutations/outbox";
+import { drainOutbox, type OutboxExecutor } from "../outbox/replay";
 import { syncAll, needsInitialSeed, repairSync } from "../orchestrator";
+import type { SyncPullParams } from "../remote/source";
 import { createThrottle } from "../throttle";
-import { FakeSource, emptyStore, photoItem } from "./fake-source";
+import { FakeSource, emptyStore, keysetPage, personItem, photoItem } from "./fake-source";
+
+class GatedSource extends FakeSource {
+  gate: Promise<void> | null = null;
+
+  override async photos(p: SyncPullParams): Promise<SyncPhotosResponse> {
+    this.calls.photo = (this.calls.photo ?? 0) + 1;
+    const page = keysetPage(this.store.photo, p);
+    if (this.gate) {
+      const gate = this.gate;
+      this.gate = null;
+      await gate;
+    }
+    return page;
+  }
+}
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve: () => void = () => undefined;
+  const promise = new Promise<void>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 20; i += 1) await new Promise<void>((r) => setTimeout(r, 0));
+}
+
+function favoriteServer(server: Map<string, boolean>): OutboxExecutor & { sent: boolean[] } {
+  const sent: boolean[] = [];
+  const nothing = async (): Promise<void> => undefined;
+  return {
+    sent,
+    favorite: async (p) => {
+      sent.push(p.favorite);
+      for (const h of p.imageHashes) server.set(h, p.favorite);
+    },
+    hide: nothing,
+    trash: nothing,
+    archive: nothing,
+    rating: nothing,
+    caption: nothing,
+    albumAdd: nothing,
+    albumRemove: nothing,
+    albumCreate: async () => ({ id: 1 }),
+    albumRename: nothing,
+    albumDelete: nothing,
+    albumCover: nothing,
+    personRename: nothing,
+  };
+}
+
+async function favoriteOf(db: AppDatabase, hash: string): Promise<number> {
+  return (await db.get<{ f: number }>(sql`SELECT is_favorite AS f FROM remote_photo WHERE image_hash = ${hash}`)).f;
+}
 
 async function photoCount(t: TestDb): Promise<number> {
   return (await t.db.get<{ c: number }>(sql`SELECT COUNT(*) AS c FROM remote_photo`)).c;
@@ -82,6 +149,97 @@ describe("orchestrator", () => {
     // "progress deferred indefinitely" failure the job queue exists to end.
     expect(source.calls.photo).toBe(2);
     expect((await getSyncState(t.db, "photo"))?.status).toBe("done");
+  });
+
+  it("replays an edit made while the drain runs before that drain ends, and the pull does not undo it", async () => {
+    await setMetaNumber(t.db, META_FAVORITE_MIN_RATING, 4);
+    const store = emptyStore();
+    store.photo = [photoItem("p1", { image_hash: "h1", last_modified: 1000 })];
+    const source = new GatedSource(store);
+    const server = new Map<string, boolean>([["h1", false]]);
+    const exec = favoriteServer(server);
+    const replayOutbox = (ctx: { db: AppDatabase }, budget: number) => drainOutbox(ctx.db, exec, { maxRows: budget });
+    await syncAll(t.db, source, { replayOutbox, skipIntegrity: true });
+
+    store.photo = [photoItem("p1", { image_hash: "h1", last_modified: 3000, search_location: "Berlin" })];
+    const gate = deferred();
+    source.gate = gate.promise;
+    const first = syncAll(t.db, source, { replayOutbox, skipIntegrity: true });
+    await settle();
+
+    await favoritePhotos(t.db, { imageHashes: ["h1"], favorite: true });
+    const second = syncAll(t.db, source, { replayOutbox, skipIntegrity: true });
+    expect(second).toBe(first);
+
+    gate.resolve();
+    await first;
+
+    expect(exec.sent).toEqual([true]);
+    expect(server.get("h1")).toBe(true);
+    expect(await favoriteOf(t.db, "h1")).toBe(1);
+    expect(await pendingOutboxCount(t.db)).toBe(0);
+  });
+
+  it("keeps a request made during a run that stops on its job budget for the next run", async () => {
+    const store = emptyStore();
+    store.photo = [photoItem("p1")];
+    const source = new FakeSource(store);
+    let asked = false;
+    const first = syncAll(t.db, source, {
+      skipIntegrity: true,
+      maxJobs: 1,
+      yield: () => {
+        if (!asked) {
+          asked = true;
+          expect(syncAll(t.db, source, { skipIntegrity: true })).toBe(first);
+        }
+        return Promise.resolve();
+      },
+    });
+    const result = await first;
+
+    expect(result.jobs.stoppedReason).toBe("budget");
+    expect(
+      (await t.db.get<{ c: number }>(sql`SELECT COUNT(*) AS c FROM job_queue WHERE kind = 'outbox_replay' AND state = 'pending'`)).c
+    ).toBe(1);
+  });
+
+  it("removes the rows the server no longer has when integrity drift reseeds an entity", async () => {
+    const store = emptyStore();
+    store.photo = [photoItem("p1"), photoItem("p2")];
+    const source = new FakeSource(store);
+    await syncAll(t.db, source);
+    expect(await photoCount(t)).toBe(2);
+
+    store.photo = [photoItem("p1")];
+    const r1 = await syncAll(t.db, source);
+    expect(r1.integrity?.drifts.map((d) => d.entity)).toEqual(["photo"]);
+    expect(await photoCount(t)).toBe(1);
+
+    const r2 = await syncAll(t.db, source);
+    expect(r2.integrity?.ok).toBe(true);
+    expect(await photoCount(t)).toBe(1);
+  });
+
+  it("repairs the mirror in full when Repair sync is asked for during a running sync", async () => {
+    const store = emptyStore();
+    store.photo = [photoItem("p1")];
+    store.person = [personItem(1)];
+    const source = new GatedSource(store);
+    await syncAll(t.db, source, { skipIntegrity: true });
+
+    const gate = deferred();
+    source.gate = gate.promise;
+    const running = syncAll(t.db, source, { skipIntegrity: true });
+    await settle();
+    const repaired = repairSync(t.db, source, { skipIntegrity: true });
+    await settle();
+    gate.resolve();
+    await expect(running).rejects.toThrow("sync aborted");
+    await repaired;
+
+    expect((await t.db.get<{ c: number }>(sql`SELECT COUNT(*) AS c FROM person`)).c).toBe(1);
+    expect((await getSyncState(t.db, "person"))?.status).toBe("done");
   });
 
   it("repairSync wipes the mirror and re-seeds", async () => {

@@ -22,6 +22,7 @@
 import { sql } from "drizzle-orm";
 import {
   clearMirror,
+  scheduleReseed,
   getMetaNumber,
   LOCAL_FIRST,
   META_FAVORITE_MIN_RATING,
@@ -30,7 +31,6 @@ import {
   setMetaNumber,
   SYNC_ENTITIES,
   type AppDatabase,
-  type SyncEntity,
 } from "@librephotos/local-db";
 import { checkIntegrity, type IntegrityReport } from "@/sync/integrity";
 import { HASH_STATE_ICLOUD } from "@/sync/device/hasher";
@@ -425,15 +425,4 @@ export function createJobHandlers(seams: JobSeams): JobHandlers {
       return { note: `drift on ${report.drifts.length} entity/ies`, enqueue: drifted };
     },
   };
-}
-
-/**
- * Mark an entity for reseed on the next pull by clearing its cursor. The rows
- * stay put (so the UI keeps showing stale-but-present data) until the reseed
- * replaces them from zero.
- */
-export async function scheduleReseed(db: AppDatabase, entity: SyncEntity): Promise<void> {
-  await db.run(
-    sql`UPDATE sync_state SET cursor_id = NULL, cursor_modified = NULL, status = 'idle' WHERE entity = ${entity}`
-  );
 }

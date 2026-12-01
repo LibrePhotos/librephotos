@@ -7,9 +7,12 @@
 (* apps/mobile/src/sync/remote/delta.ts pullEntityStep (fetch, then apply),   *)
 (* apps/mobile/src/sync/remote/applier.ts applyPhotosPage (upsert overwrites),*)
 (* apps/mobile/src/mutations/useMutations.ts after() (write, then notify).    *)
-(* FixMode "none": code. "enqueue": startRun enqueues outbox_replay while a   *)
-(* drain runs. "rerun": a trigger during a drain makes the drain run again.   *)
-(* SkipPending: fix, the applier leaves photos with a live outbox row alone.  *)
+(* FixMode "none": before 1.8.0. "enqueue": startRun enqueues outbox_replay   *)
+(* while a drain runs. "rerun": the code since 1.8.0, a trigger during a      *)
+(* drain is recorded (RunState.requests) and the drain enqueues its jobs and  *)
+(* runs the worker again before it closes.                                   *)
+(* SkipPending: since 1.8.0, the photo upsert keeps the columns of a photo    *)
+(* with a live outbox row (photoEditKept).                                   *)
 EXTENDS Naturals, Sequences
 CONSTANTS MaxEdits, MaxPages, FixMode, SkipPending
 VARIABLES inFlight, jobs, wpc, snap, server, mirror, last, ob, notify, dirty, edits, pages
