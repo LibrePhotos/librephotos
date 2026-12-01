@@ -390,6 +390,8 @@ An edit is one `PhotoEdit` row per photo (`api/models/photo_edit.py`): the recip
 
 `rendition` is `none` (no edit, a revert, or a recipe that changes nothing), `pending`, `ready` or `failed`. The recipes are stored and answered in their sparse normal form (`recipe_to_json`): a value at its default is left out, whatever the request wrote out. A photo has something to revert when its `history` is not empty or its `settings` are not the default recipe; a `version` above 0 only says that it was edited at some point.
 
+<Since version="1.8.0" /> A `PUT` may carry `base_version`: the `version` the client opened the editor on (0 for a photo never edited). The save compares it with the stored version under the edit row's lock (`_store`, `select_for_update` on PostgreSQL, `BEGIN IMMEDIATE` on SQLite) and stores nothing when they differ: the answer is a 409 `edit_moved_on` whose `errors` entry carries the stored `version` as a string. Two first saves of a photo never edited that race on PostgreSQL insert the same row; the second fails its insert and gets the same 409. A client that resends on the version the 409 named replaces the edit it has now been told about, and is refused again if the edit moved on once more. Without `base_version` a save overwrites what is stored, as it did up to 1.7.0, so older clients keep working. The web editor sends it, and asks *Replace the edit saved elsewhere?* on a 409. The model is `verification/metadata/EditorBaseVersion.tla`.
+
 A `PUT` is refused with a 400 whose `errors` entry names the field at fault:
 
 | Code | Field | When |

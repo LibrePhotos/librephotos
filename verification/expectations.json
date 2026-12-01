@@ -887,6 +887,29 @@
       "mutation": "Up to 1.7.0: render_again stores the recipe it loaded without checking the version, overwriting a save made meanwhile (#16)"
     },
     {
+      "spec": "metadata/EditorBaseVersion.tla",
+      "config": "metadata/EditorBaseVersion.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/EditorBaseVersion.tla",
+      "config": "metadata/EditorBaseVersionNoBase.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUnseenOverwrite"
+      },
+      "mutation": "A save without base_version (the web editor up to 1.7.0): the second of two tabs replaces an edit its user never saw"
+    },
+    {
+      "spec": "metadata/EditorBaseVersion.tla",
+      "config": "metadata/EditorBaseVersionBlindReplace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUnseenOverwrite"
+      },
+      "mutation": "Replace with mine sent without base_version: an edit saved after the 409 is overwritten unseen"
+    },
+    {
       "spec": "metadata/RatingWriteBack.tla",
       "config": "metadata/RatingWriteBack.cfg",
       "expect": "ok"

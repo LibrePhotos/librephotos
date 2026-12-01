@@ -33,7 +33,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Final, NamedTuple
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
@@ -345,9 +345,8 @@ def _store(
         with transaction.atomic():
             transaction.on_commit(partial(committed.append, True))
             edit = PhotoEdit.objects.select_for_update().filter(pk=photo.pk).first()
-            if base_version is not None and (
-                edit is None or edit.version != base_version
-            ):
+            current = edit.version if edit is not None else 0
+            if base_version is not None and current != base_version:
                 return None
             if edit is None:
                 if not create:
@@ -389,15 +388,25 @@ def _store(
 
 
 def save_edit(
-    photo: Photo, recipe: Recipe, history: list[HistoryStep], history_cursor: int
+    photo: Photo,
+    recipe: Recipe,
+    history: list[HistoryStep],
+    history_cursor: int,
+    base_version: int | None = None,
 ) -> PhotoEdit:
     """Store ``photo``'s edit and show it; the full-size rendition is queued.
 
     Raises ``NotEditableError`` for a video and ``FileMissingError`` without a
     file on disk, before anything is stored.
     """
-    edit = _save_on(photo, None, recipe, history, history_cursor)
-    assert edit is not None
+    try:
+        edit = _save_on(photo, base_version, recipe, history, history_cursor)
+    except IntegrityError as error:
+        if base_version is None:
+            raise
+        raise EditMovedOnError(photo.image_hash) from error
+    if edit is None:
+        raise EditMovedOnError(photo.image_hash)
     return edit
 
 

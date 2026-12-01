@@ -7,6 +7,7 @@
 import type { PhotoEdit, PhotoEditUpdate } from "@librephotos/api-client";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api_client/apiError";
 import { defined } from "../../util/defined.test-utils";
 import {
   buttonWithText,
@@ -20,15 +21,17 @@ import {
   type MountedEditor,
 } from "./editorHarness.test-utils";
 
-type SaveOptions = { onSuccess?: () => void };
+type SaveOptions = { onSuccess?: (saved: PhotoEdit) => void; onError?: (error: unknown) => void };
+type RemoveOptions = { onSuccess?: () => void };
 const stubs = vi.hoisted(() => ({
   edit: undefined as PhotoEdit | undefined,
   save: vi.fn<(variables: { photoId: string; edit: PhotoEditUpdate }, options?: SaveOptions) => void>(),
-  remove: vi.fn<(photoId: string, options?: SaveOptions) => void>(),
+  remove: vi.fn<(photoId: string, options?: RemoveOptions) => void>(),
   toast: vi.fn<(message: string) => void>(),
 }));
 
-vi.mock("../../api_client/editing/photoEdits", () => ({
+vi.mock("../../api_client/editing/photoEdits", async importOriginal => ({
+  editMovedOnVersion: (await importOriginal<typeof import("../../api_client/editing/photoEdits")>()).editMovedOnVersion,
   usePhotoEditQuery: () => ({
     data: stubs.edit,
     isFetchedAfterMount: true,
@@ -168,8 +171,35 @@ describe("PhotoEditor", { timeout: 20000 }, () => {
     expect(lastSaved().edit.settings).toEqual({ version: 1, light: { exposure: 0.5 } });
     expect(lastSaved().edit.history[0]).toMatchObject({ action: "set", control: "light.exposure", value: 0.5 });
 
-    await act(async () => defined(stubs.save.mock.calls.at(-1))[1]?.onSuccess?.());
+    await act(async () => defined(stubs.save.mock.calls.at(-1))[1]?.onSuccess?.(editOf({ version: 1 })));
     expect(stubs.toast).toHaveBeenCalledWith("Edit saved");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the version it opened on, so an edit saved elsewhere since is not overwritten", async () => {
+    await open(editOf({ version: 4 }));
+    await typeValue("Brightness", "+0,5");
+    await click(saveButton());
+    expect(lastSaved().edit.base_version).toBe(4);
+  });
+
+  it("asks before replacing an edit saved elsewhere, and replaces it only when told to", async () => {
+    const { onClose } = await open(editOf({ version: 4 }));
+    await typeValue("Brightness", "+0,5");
+    await click(saveButton());
+    const moved = new ApiError("Conflict", 409, "The photo's edit was saved somewhere else since you opened it.", "", {
+      errors: [{ code: "edit_moved_on", message: "moved on", version: "5" }],
+    });
+    await act(async () => defined(stubs.save.mock.calls.at(-1))[1]?.onError?.(moved));
+
+    expect(document.body.textContent).toContain("Replace the edit saved elsewhere?");
+    expect(onClose).not.toHaveBeenCalled();
+    await click(buttonWithText("Replace with mine"));
+
+    expect(stubs.save).toHaveBeenCalledTimes(2);
+    expect(lastSaved().edit.base_version).toBe(5);
+    expect(lastSaved().edit.settings).toEqual({ version: 1, light: { exposure: 0.5 } });
+    await act(async () => defined(stubs.save.mock.calls.at(-1))[1]?.onSuccess?.(editOf({ version: 6 })));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

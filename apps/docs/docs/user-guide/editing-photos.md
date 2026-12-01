@@ -145,6 +145,12 @@ answered, the editor closes, says *Edit saved*, and you are back in the photo vi
 
 If the save fails, the editor says why and stays open with your changes, so you can try again.
 
+<Since version="1.8.0" /> If the photo's edit was saved somewhere else after you opened the editor
+(in another tab, another browser, or by turning the photo), the save stops and asks *Replace the edit
+saved elsewhere?*: **Replace with mine** saves your edit over it, and **Keep editing** leaves both as
+they are, so you can close the editor without saving and open it again to see the other edit. Up to
+1.7.0 the later save replaced the other edit and its history without asking.
+
 If you close the editor (or press `Escape`, go back or follow a link) with changes that are not
 saved, it asks *Save your changes?*: **Discard** drops them, **Keep editing** stays in the editor and
 **Save** saves them.

@@ -4724,6 +4724,12 @@
       "message": "This removes the edit and its history, and the photo shows its original again. The original file itself was never changed.",
       "confirm": "Revert"
     },
+    "editedElsewhere": {
+      "title": "Replace the edit saved elsewhere?",
+      "message": "This photo's edit was saved in another tab or app after you opened the editor. Saving yours replaces that edit and its history.",
+      "confirm": "Replace with mine",
+      "keep": "Keep editing"
+    },
     "simple": {
       "adjust": "Adjust",
       "filters": "Filters",

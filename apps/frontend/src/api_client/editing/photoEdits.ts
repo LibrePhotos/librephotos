@@ -2,7 +2,14 @@
  * A photo's edit (non-destructive photo editing): its recipe and history, saved and deleted by the
  * photo's id, and the reduced source the editor's preview works on.
  */
-import { endpoints, photoGridKeys, photoKeys, type PhotoEdit, type PhotoEditUpdate } from "@librephotos/api-client";
+import {
+  ApiError,
+  endpoints,
+  photoGridKeys,
+  photoKeys,
+  type PhotoEdit,
+  type PhotoEditUpdate,
+} from "@librephotos/api-client";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { apiClient } from "../api";
 import { mutationErrorMeta, type MutationErrorOptions } from "../mutationErrors";
@@ -47,6 +54,19 @@ export const useSavePhotoEditMutation = (options?: MutationErrorOptions) => {
     },
   });
 };
+
+function firstErrorEntry(body: unknown): unknown {
+  if (typeof body !== "object" || body === null || !("errors" in body)) return null;
+  const errors: unknown = body.errors;
+  return Array.isArray(errors) ? errors.at(0) : null;
+}
+
+export function editMovedOnVersion(error: unknown): number | null {
+  if (!(error instanceof ApiError) || error.status !== 409 || error.serverCode !== "edit_moved_on") return null;
+  const entry = firstErrorEntry(error.body);
+  const version = typeof entry === "object" && entry !== null && "version" in entry ? Number(entry.version) : NaN;
+  return Number.isInteger(version) && version >= 0 ? version : null;
+}
 
 /**
  * Remove a photo's edit, history and rendition: the photo shows its original again. Like a save, it

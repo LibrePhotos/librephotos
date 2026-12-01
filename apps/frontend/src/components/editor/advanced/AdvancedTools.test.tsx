@@ -28,7 +28,9 @@ const stubs = vi.hoisted(() => ({
   toast: vi.fn<(message: string) => void>(),
 }));
 
-vi.mock("../../../api_client/editing/photoEdits", () => ({
+vi.mock("../../../api_client/editing/photoEdits", async importOriginal => ({
+  editMovedOnVersion: (await importOriginal<typeof import("../../../api_client/editing/photoEdits")>())
+    .editMovedOnVersion,
   usePhotoEditQuery: () => ({
     data: stubs.edit,
     isFetchedAfterMount: true,

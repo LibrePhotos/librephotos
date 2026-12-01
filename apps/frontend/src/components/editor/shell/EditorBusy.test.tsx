@@ -20,7 +20,7 @@ import {
 } from "../editorHarness.test-utils";
 
 type Answer = Readonly<{ succeed: () => void; fail: () => void }>;
-type Options = { onSuccess?: () => void; onError?: () => void };
+type Options = { onSuccess?: (saved: PhotoEdit) => void; onError?: (error: unknown) => void };
 
 const stubs = vi.hoisted(() => ({
   edit: undefined as PhotoEdit | undefined,
@@ -38,18 +38,20 @@ function useFakeMutation<V>(record: (variables: V, answer: Answer) => void) {
       record(variables, {
         succeed: () => {
           setPending(false);
-          options?.onSuccess?.();
+          options?.onSuccess?.(editOf());
         },
         fail: () => {
           setPending(false);
-          options?.onError?.();
+          options?.onError?.(new Error("refused"));
         },
       });
     },
   };
 }
 
-vi.mock("../../../api_client/editing/photoEdits", () => ({
+vi.mock("../../../api_client/editing/photoEdits", async importOriginal => ({
+  editMovedOnVersion: (await importOriginal<typeof import("../../../api_client/editing/photoEdits")>())
+    .editMovedOnVersion,
   usePhotoEditQuery: () => ({
     data: stubs.edit,
     isFetchedAfterMount: true,
@@ -62,7 +64,9 @@ vi.mock("../../../api_client/editing/photoEdits", () => ({
   useDeletePhotoEditMutation: () => useFakeMutation<string>((_id, answer) => stubs.reverts.push(answer)),
   fetchEditSource: () => Promise.reject(new Error("not in a test")),
 }));
-vi.mock("../../../service/notifications", () => ({ notification: { success: () => {}, warning: () => {} } }));
+vi.mock("../../../service/notifications", () => ({
+  notification: { success: () => {}, warning: () => {}, saveFailed: () => {} },
+}));
 vi.mock("@tanstack/react-router", () => ({ useBlocker: () => ({ status: "idle" }) }));
 
 beforeAll(stubBrowser);
