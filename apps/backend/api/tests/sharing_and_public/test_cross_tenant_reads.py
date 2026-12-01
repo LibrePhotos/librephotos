@@ -43,6 +43,7 @@ from api.tests.utils import (
     create_test_duplicate,
     create_test_face,
     create_test_job,
+    create_test_library_share,
     create_test_person,
     create_test_person_group,
     create_test_photo,
@@ -472,6 +473,29 @@ class SharedReadTest(TestCase):
                 with self.subTest(user=user.pk, url=url):
                     _, body = self.get(user, url)
                     self.assertNotIn(hidden.image_hash, body)
+
+    def test_a_library_page_reaches_only_a_current_recipient(self):
+        taken = timezone.now() - datetime.timedelta(days=30)
+        photo = create_test_photo(
+            owner=self.sharer, exif_timestamp=taken, search_location="LibraryTown"
+        )
+        share = create_test_library_share(owner=self.sharer, recipient=self.recipient)
+        url = (
+            f"/api/days/{day_id(timezone.localtime(taken).date())}/photos/"
+            f"?library={self.sharer.pk}"
+        )
+
+        status, body = self.get(self.recipient, url)
+        self.assertEqual(status, 200, body[:300])
+        self.assertIn(str(photo.pk), body)
+        self.assertNotIn("LibraryTown", body)
+        status, body = self.get(self.stranger, url)
+        self.assertEqual(status, 404, body[:300])
+        self.assertNotIn(str(photo.pk), body)
+        share.delete()
+        status, body = self.get(self.recipient, url)
+        self.assertEqual(status, 404, body[:300])
+        self.assertNotIn(str(photo.pk), body)
 
     def test_the_recipients_counts_include_the_shares(self):
         _, body = self.get(self.recipient, "/api/sync/counts/")

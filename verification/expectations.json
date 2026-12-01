@@ -3841,6 +3841,57 @@
       "mutation": "An OS lock taken as is-it-free then take-it, two steps"
     },
     {
+      "spec": "sharing/LibraryPageGrants.tla",
+      "config": "sharing/LibraryPageGrants.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/LibraryPageGrants.tla",
+      "config": "sharing/LibraryPageGrantsLiveRowsFailClosed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/LibraryPageGrants.tla",
+      "config": "sharing/LibraryPageGrantsBrokenLateGrants.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUnredactedRow"
+      },
+      "mutation": "The code before this fix: the photos read through the live share rows and the grants read afterwards, a share ended in between shows a row with no redaction"
+    },
+    {
+      "spec": "sharing/LibraryPageGrants.tla",
+      "config": "sharing/LibraryPageGrantsBrokenLiveRows.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoUnredactedRow"
+      },
+      "mutation": "The grants read first but the photos still through the live share rows, and a photo without a grant left unredacted"
+    },
+    {
+      "spec": "sharing/PublicLinkRevoke.tla",
+      "config": "sharing/PublicLinkRevoke.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/PublicLinkRevoke.tla",
+      "config": "sharing/PublicLinkRevokeBrokenUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RevokedStaysRevoked"
+      },
+      "mutation": "The code before this fix: the link loaded and saved in two statements, so a save that loaded before a revoke writes the revoked slug back"
+    },
+    {
+      "spec": "sharing/PublicLinkRevoke.tla",
+      "config": "sharing/PublicLinkRevokeBrokenKeepSlug.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RevokedStaysRevoked"
+      },
+      "mutation": "The lock, with a revoke that keeps its slug"
+    },
+    {
       "spec": "caches/TranscodeCache.tla",
       "config": "caches/TranscodeCache.cfg",
       "expect": "ok"

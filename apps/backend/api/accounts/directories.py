@@ -18,7 +18,7 @@ from rest_framework.exceptions import ValidationError
 
 from api.accounts.library_lock import hold_library_folders
 from api.models import LibraryFolder, User
-from api.photos.paths import is_valid_path
+from api.photos.paths import is_valid_path, nextcloud_media_root
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +92,13 @@ def reject_overlap_with_another_user(
     current = getattr(user, field, "") if user is not None else ""
     if current and spell(abs_scan_directory) == spell(current):
         return
+
+    downloads = nextcloud_media_root()
+    if is_valid_path(spell(abs_scan_directory), spell(downloads)):
+        raise ValidationError(
+            f"{label} lies in {downloads}, where the Nextcloud scan keeps every "
+            f"user's downloads. Choose a folder outside it."
+        )
 
     for username, taken, kind in _taken_by_others(user):
         if directories_overlap(abs_scan_directory, taken, spell):

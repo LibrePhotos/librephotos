@@ -22,15 +22,15 @@ switch of their own and the original file only when every switch is on.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, MutableMapping
+from collections.abc import Iterable, Mapping, MutableMapping
 from dataclasses import dataclass, fields
 from typing import Final, Literal
 
 from django.contrib.auth.models import AnonymousUser
-from django.db.models import QuerySet
 from rest_framework.serializers import BaseSerializer
 
 from api.models import LibraryShare, User
+from api.models.library_share import received_library_shares
 from api.models.user import public_sharing_settings
 
 Switch = Literal[
@@ -105,7 +105,7 @@ def _account(viewer: User | AnonymousUser | None) -> User | None:
 
 def received_grants(viewer: User | AnonymousUser | None) -> dict[int, LibraryGrant]:
     """Owner id -> grant, for every library shared with ``viewer``; one query."""
-    shares = LibraryShare.objects.received_by(_account(viewer))
+    shares = received_library_shares(viewer)
     return {share.owner_id: LibraryGrant.of(share) for share in shares}
 
 
@@ -121,35 +121,38 @@ def library_grant(
     account = _account(viewer)
     if account is None or owner_id is None or owner_id == account.pk:
         return None
-    share = (
-        LibraryShare.objects.received_by(account)
-        .filter(owner_id=owner_id)  # owner-scope: the photo's owner
-        .first()
-    )
-    return LibraryGrant.of(share) if share is not None else None
+    return received_grants(account).get(owner_id)
 
 
-def without_switch(
-    viewer: User | AnonymousUser | None, switch: str
-) -> QuerySet[LibraryShare, int]:
+def without_switch(viewer: User | AnonymousUser | None, switch: str) -> list[int]:
     """The owner ids whose library share with ``viewer`` has ``switch`` off.
 
     Their photos shared one by one or in an album follow the library share
     too, so the "Shared with you" places and people leave them out.
     """
-    return (
-        LibraryShare.objects.received_by(_account(viewer))
-        .filter(**{switch: False})
-        .values_list("owner_id", flat=True)
-    )
+    return [
+        share.owner_id
+        for share in received_library_shares(viewer)
+        if not getattr(share, switch)
+    ]
 
 
 class GrantLookup:
     """``library_grant`` for many photos of one viewer: one query in all."""
 
-    def __init__(self, viewer: User | AnonymousUser | None) -> None:
+    def __init__(
+        self,
+        viewer: User | AnonymousUser | None,
+        grants: Mapping[int, LibraryGrant] | None = None,
+    ) -> None:
         self._viewer = _account(viewer)
-        self._grants: dict[int, LibraryGrant] | None = None
+        self._grants: dict[int, LibraryGrant] | None = (
+            None if grants is None else dict(grants)
+        )
+
+    @classmethod
+    def read_now(cls, viewer: User | AnonymousUser | None) -> GrantLookup:
+        return cls(viewer, received_grants(viewer))
 
     def for_owner(self, owner_id: int | None) -> LibraryGrant | None:
         if self._viewer is None or owner_id is None or owner_id == self._viewer.pk:
@@ -157,6 +160,19 @@ class GrantLookup:
         if self._grants is None:
             self._grants = received_grants(self._viewer)
         return self._grants.get(owner_id)
+
+
+class LibraryViewLookup(GrantLookup):
+    @classmethod
+    def of_shares(
+        cls, viewer: User | AnonymousUser | None, shares: Iterable[LibraryShare]
+    ) -> LibraryViewLookup:
+        return cls(viewer, {share.owner_id: LibraryGrant.of(share) for share in shares})
+
+    def for_owner(self, owner_id: int | None) -> LibraryGrant | None:
+        if self._viewer is None or owner_id is None or owner_id == self._viewer.pk:
+            return None
+        return (self._grants or {}).get(owner_id, LibraryGrant())
 
 
 class UnknownViewerLookup(GrantLookup):
@@ -171,6 +187,7 @@ class UnknownViewerLookup(GrantLookup):
 
 
 _LOOKUP_ATTR = "_library_grant_lookup"
+LIBRARY_GRANTS: Final = "library_grants"
 
 
 def lookup_for(serializer: BaseSerializer) -> GrantLookup:
@@ -186,11 +203,13 @@ def lookup_for(serializer: BaseSerializer) -> GrantLookup:
     if isinstance(lookup, GrantLookup):
         return lookup
     request = serializer.context.get("request")
-    lookup = (
-        UnknownViewerLookup()
-        if request is None
-        else GrantLookup(getattr(request, "user", None))
-    )
+    given = serializer.context.get(LIBRARY_GRANTS)
+    if isinstance(given, GrantLookup):
+        lookup = given
+    elif request is None:
+        lookup = UnknownViewerLookup()
+    else:
+        lookup = GrantLookup(getattr(request, "user", None))
     setattr(root, _LOOKUP_ATTR, lookup)
     return lookup
 

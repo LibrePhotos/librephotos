@@ -1,5 +1,7 @@
 import uuid
+from typing import Any
 
+from django.db import transaction
 from django.db.models import QuerySet
 from django.http import HttpResponse, HttpResponseBase
 from django.utils import timezone
@@ -133,28 +135,39 @@ class SetPhotoShare(APIView):
         if photo is None:
             raise NotFound("No such photo")
 
-        if action == "disable":
-            share = PhotoShare.objects.filter(photo=photo).first()
-            if share is not None:
-                # Revoking has to actually revoke: keeping the slug would hand
-                # the next share out under the withdrawn URL, so everyone that
-                # link ever reached would silently get access again (issue #76).
-                share.enabled = False
-                share.slug = None
-                share.expires_at = None
-                share.save()
-            return Response({"status": True, "share": _share_payload(share)})
-
-        share, _ = PhotoShare.objects.get_or_create(photo=photo)
-        if action == "rotate":
-            share.rotate()
-        else:
-            share.enabled = True
-        if "expires_at" in data:
-            share.expires_at = data["expires_at"]
-        share.save()
-
+        with transaction.atomic():
+            still_owned = list(
+                Photo.objects.owned_by(request_user(request))
+                .select_for_update(no_key=True)
+                .filter(pk=photo.pk)
+                .values_list("pk")
+            )
+            if not still_owned:
+                raise NotFound("No such photo")
+            share = _changed_share(photo, action, data)
         return Response({"status": True, "share": _share_payload(share)})
+
+
+def _changed_share(
+    photo: Photo, action: str, data: dict[str, Any]
+) -> PhotoShare | None:
+    if action == "disable":
+        share = PhotoShare.objects.filter(photo=photo).first()
+        if share is not None:
+            share.enabled = False
+            share.slug = None
+            share.expires_at = None
+            share.save()
+        return share
+    share, _ = PhotoShare.objects.get_or_create(photo=photo)
+    if action == "rotate":
+        share.rotate()
+    else:
+        share.enabled = True
+    if "expires_at" in data:
+        share.expires_at = data["expires_at"]
+    share.save()
+    return share
 
 
 class PhotoShareList(APIView):

@@ -253,6 +253,8 @@ Things to know:
 
 In the **Nextcloud** section, click **Scan** to download and scan photos from your configured Nextcloud directory. Files are copied to the local filesystem under `nextcloud_media/<username>/` before being processed.
 
+<Since version="1.8.0" /> These downloads belong to the user whose Nextcloud they come from. A library scan never imports them, also when its scan directory holds `nextcloud_media` (for example a scan directory set to the data root), and a scan directory, upload folder or library folder inside `nextcloud_media` is refused. A symbolic link into `nextcloud_media` is not followed into it either. Up to 1.7.0, a scan of the data folder walked into the Nextcloud downloads folder.
+
 <Since version="1.5.0" /> If a download is interrupted by a connection failure, timeout or incomplete response, LibrePhotos tries it up to three times in total, waiting one second before the second attempt and two seconds before the third. Each attempt starts from the beginning. Partial downloads are removed, and an existing local copy is replaced only after the new download completes. If all three attempts fail, the scan job fails; fix the connection to Nextcloud and run **Scan** again. Certificate, authentication and local filesystem errors are not retried.
 
 <Since version="1.4.0" /> A repeat scan keeps the local copies in step with the server:

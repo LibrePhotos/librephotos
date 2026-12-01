@@ -176,6 +176,8 @@ The details panel of their photo says whose photo it is and, for each field they
 
 To leave a library, open it, click the **⋮** at the right of its title and choose **Leave Anna's library** (with the owner's name). LibrePhotos asks first. The owner can share it with you again.
 
+<Since version="1.8.0" /> A page, a search or a photo's details from a shared library shows the photos as the share stood when it started loading. When you leave, or the owner stops sharing or turns a switch on, while one loads, it still shows the photos as the share was then, never with more than it allowed, and a motion photo's video still needs **Download original files**. Up to 1.7.0, something that was loading while you left could show the photos' places, map positions and ratings.
+
 ## What the users you share with see
 
 <Since version="1.5.0" />
@@ -239,6 +241,8 @@ Only whole albums can be shared as a slideshow: there is no slideshow link for a
 Toggle **"Public sharing"** off again and the link stops working immediately. The slug is burned at the same time, so turning public sharing back on generates a brand-new URL rather than reviving the old one. Anyone who still holds the withdrawn link, including someone you shared it with by mistake, keeps getting a "not found" page.
 
 This also means a custom slug is not kept across a revoke: set it again after re-enabling the link if you want it back.
+
+<Since version="1.8.0" /> A revoked link stays revoked when another change of the same link, such as new photo details settings or a new expiry, is saved at the same moment. Up to 1.7.0, that change could bring the revoked link back.
 
 ### Configuring Public Link Settings
 
@@ -311,6 +315,8 @@ Because the slug is random, the link can be withdrawn:
 
 - **Replace link** mints a new slug. The previous URL, and the image and video URLs behind it, stop working at once.
 - **Revoke** switches the share off and burns the slug, so anyone still holding that link gets a "not found" page. Sharing the photo again creates a brand-new link rather than reviving the old one.
+
+<Since version="1.8.0" /> A revoke stays a revoke when a new expiry or another share of the same photo is saved at the same moment. Up to 1.7.0, that save could bring the revoked link back.
 
 Your active photo links are listed under the **Photos** tab of your **Public links** page, each with its own copy, QR code, change-expiry, replace and revoke buttons (on a phone the buttons sit under the link) and, where one is set, when it expires ("Expires in 3 days") or expired ("Expired 2 days ago", in orange).
 

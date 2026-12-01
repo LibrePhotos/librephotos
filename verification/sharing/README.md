@@ -112,3 +112,59 @@ Promise: at most one live request makes a given copy at a time.
 Lock files live outside the copy folders and are never removed, so a holder's file is never unlinked under it. Two
 different copies on one stripe exclude each other too (a 503 for the second), which the model leaves out: it only
 makes fewer makers.
+
+## LibraryPageGrants
+
+Promise: a recipient never gets a photo of a shared library with no redaction at all, and gets its location only
+when the owner had that switch on at some moment of the request.
+
+| Action | Backend |
+|---|---|
+| `Step1(r)`, `Step2(r)` | the read of the shares (`library_share`, `timeline_shares` in `apps/backend/api/sharing/library_photos.py`) and the read of the photos (`library_view`, `own_view` in `api/timeline/photos.py`), in the order `Mode` says |
+| `Serialize(r)` | `PhotoSummarySerializer` with the grants read: `LibraryViewLookup` (`api/sharing/grants.py`), handed over as `TimelineView.grants` under the `LIBRARY_GRANTS` context key; a photo of an owner missing from them is shown as with every switch off |
+| `Leave`, `Share`, `FlipOn`, `FlipOff` | the recipient leaves or the owner stops sharing, shares again, or turns `share_location` on or off |
+| `Crash(r)` | the request dies; the client retries |
+
+Constants: `Mode`, `LiveRows` (with `fixed`: the photos through the live share rows, as a view that reaches photos
+another way would; a row whose owner is missing from the shares read is then redacted as `LibraryGrant()`).
+
+| Config | Mode | LiveRows | Kind | Expected |
+|---|---|---|---|---|
+| LibraryPageGrants | fixed | FALSE | current code | ok |
+| LibraryPageGrantsLiveRowsFailClosed | fixed | TRUE | current code, the fail-closed default | ok |
+| LibraryPageGrantsBrokenLateGrants | code | FALSE | mutation (the code before this fix) | NoUnredactedRow |
+| LibraryPageGrantsBrokenLiveRows | grantsFirst | FALSE | mutation | NoUnredactedRow |
+
+Every other read of a shared library's photos takes the same one read: `received_library_shares`
+(`api/models/library_share.py`) keeps the requester's shares for the rest of the request
+(`OneReadOfLibrarySharesMiddleware`, `api/sharing/middleware.py`), and `shared_library_q`, `visible_to`,
+`received_grants`, `library_grant`, `timeline_shares` and `library_share` all read it. The search
+(`api/views/search.py`) and the "Shared with you" photo lists also hand their grants to the serializer
+(`LIBRARY_GRANTS`, `GrantLookup.read_now`).
+
+## PublicLinkRevoke
+
+Promise: a slug a committed revoke dropped never opens the link again.
+
+| Action | Backend |
+|---|---|
+| `Load(r)` | `SetPhotoShare.post` (`apps/backend/api/views/public_photos.py`) or `SetUserAlbumPublic.post` (`api/views/public_albums.py`): the link row, or a new one |
+| `Save(r)` | `share.save()` with the columns as loaded: a revoke clears `enabled` and the slug, a save keeps the slug it loaded |
+| `Kill(r)` | the request dies between the two |
+| `Visit` | `active_photo_share(slug)` / `PublicAlbumBySlug` |
+
+With `Mode = "locked"`, `Load` and `Save` are one step: one `transaction.atomic()` that first locks the photo or
+album row (`select_for_update(no_key=True)`) on PostgreSQL and begins IMMEDIATE on SQLite.
+
+| Config | Mode | Kind | Expected |
+|---|---|---|---|
+| PublicLinkRevoke | locked | current code | ok |
+| PublicLinkRevokeBrokenUnlocked | code | mutation (the code before this fix) | RevokedStaysRevoked |
+| PublicLinkRevokeBrokenKeepSlug | lockedKeepSlug | mutation | RevokedStaysRevoked |
+
+## Nextcloud downloads
+
+Not a model: the Nextcloud scan downloads below `DATA_ROOT/nextcloud_media/<user>`, which no library walk enters
+(`_discover_scan_paths` leaves it out, or the other users' folders in it for a root stored there before; the walk
+compares symbolic link targets too), and no scan directory, upload folder or library folder may lie in it
+(`reject_overlap_with_another_user`). A path rule, not an order of steps.

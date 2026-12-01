@@ -70,6 +70,7 @@ from api.photos.paths import (
     library_folder_paths,
     library_of,
     library_roots,
+    nextcloud_media_root,
 )
 from api.runtime.features import feature_enabled
 from api.search.embedding_jobs import batch_calculate_clip_embedding
@@ -424,8 +425,26 @@ def _discover_scan_paths(
         return photo_list, walk_files(scan_files, photo_list, excluded=excluded)
     skipped: list[SkippedDirectory] = []
     for root in roots:
-        skipped += walk_directory(root, photo_list, excluded=excluded)
+        left_out = [*excluded, *_other_downloads(root)]
+        skipped += walk_directory(root, photo_list, excluded=left_out)
     return photo_list, skipped
+
+
+def _other_downloads(root: str) -> list[str]:
+    downloads = nextcloud_media_root()
+    real_root = os.path.realpath(root)
+    if not is_valid_path(real_root, os.path.realpath(downloads)):
+        return [downloads]
+    try:
+        names = sorted(os.listdir(downloads))
+    except OSError:
+        return []
+    folders = [os.path.join(downloads, name) for name in names]
+    return [
+        folder
+        for folder in folders
+        if not is_valid_path(real_root, os.path.realpath(folder))
+    ]
 
 
 def _partition_scan_paths(
