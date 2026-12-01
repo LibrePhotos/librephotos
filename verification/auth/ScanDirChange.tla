@@ -23,6 +23,8 @@
 \* transaction on SQLite) in the transaction that inserts the Photo, reads A's
 \* library again and imports only when its version is the one the walk saw or
 \* every path is still in it; Move takes that lock exclusively.
+\* "lockedSkip" is a mutation: the locked check that never imports, which
+\* ImportsWhileUnmoved catches (over-skipping).
 EXTENDS Naturals
 
 CONSTANTS Recheck
@@ -58,6 +60,8 @@ Import(g) ==
        [] Recheck = "locked" ->
             IF aDir = "old" THEN DoImport(g)
             ELSE /\ pc' = [pc EXCEPT ![g] = "done"] /\ UNCHANGED <<aPhotos, badImport>>
+       [] Recheck = "lockedSkip" ->
+            /\ pc' = [pc EXCEPT ![g] = "done"] /\ UNCHANGED <<aPhotos, badImport>>
        [] Recheck = "unlocked" ->
             /\ pc' = [pc EXCEPT ![g] = IF aDir = "old" THEN "checked" ELSE "done"]
             /\ UNCHANGED <<aPhotos, badImport>>
@@ -97,6 +101,11 @@ TypeOK == pc \in [G -> {"none", "queued", "checked", "done"}]
 
 \* A file is imported into A's library only while it lies in A's library.
 NoImportOutsideLibrary == ~badImport
+
+\* A group whose library never moved is imported: the check skips nothing
+\* it should not. Move is one way, so aDir = "old" means it never ran.
+ImportsWhileUnmoved ==
+  (aDir = "old" /\ queued = G /\ \A g \in G : pc[g] = "done") => aPhotos = G
 
 \* Not checked: what C's scan does with a file A already owns depends on the
 \* scan's known-path test (#2034 docstring: skips or takes over), not modelled.

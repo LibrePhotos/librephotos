@@ -549,6 +549,47 @@ def update_scan_counter(
         finish_job_if_complete(job_id)
 
 
+LEFT_LIBRARY_KEY = "files_left_library"
+
+
+def left_library_notice(files: int) -> str:
+    return (
+        f"{files} files were not imported because their folder left the library"
+        " during the scan"
+    )
+
+
+def count_left_library(job_id: UUID | str, files: int, item: str | None) -> None:
+    def add_left(result: dict[str, Any], job: LongRunningJob) -> dict[str, Any]:
+        before = result.get(LEFT_LIBRARY_KEY, 0)
+        result[LEFT_LIBRARY_KEY] = before + files
+        errors = [
+            line
+            for line in result.get("errors") or []
+            if line != left_library_notice(before)
+        ]
+        errors.append(left_library_notice(before + files))
+        result["errors"] = errors[-100:]
+        if not before:
+            result["error_count"] = result.get("error_count", 0) + 1
+            result[_SKIPPED_DIRECTORIES_KEY] = (
+                result.get(_SKIPPED_DIRECTORIES_KEY, 0) + 1
+            )
+        if result.get("status") != "failed":
+            result["status"] = "partial_failure"
+        return {
+            "progress_current": F("progress_current") + 1,
+            "last_progress_at": timezone.now(),
+        }
+
+    with transaction.atomic():
+        if not first_count(job_id, item):
+            return
+        if update_job_result(job_id, add_left, unfinished_only=True) is None:
+            return
+    finish_job_if_complete(job_id)
+
+
 def update_batch_counter(
     job_id: UUID | str,
     done: int,

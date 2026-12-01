@@ -188,7 +188,8 @@ assigns; `sharing/LibraryFolderOverlap.tla` models library folder adds against s
 ## ScanDirChange
 
 Promise: a scan imports a file into a user's library only while the file lies in it: not after the library moved,
-nor after the folder was removed from it or left out.
+nor after the folder was removed from it or left out (`NoImportOutsideLibrary`); and a group whose library never moved
+is imported (`ImportsWhileUnmoved`).
 
 | Action | Backend |
 |---|---|
@@ -203,7 +204,9 @@ nor after the folder was removed from it or left out.
 | ScanDirChange | locked | current code | ok |
 | ScanDirChangeBrokenNoRecheck | none | mutation (the code before this fix) | NoImportOutsideLibrary |
 | ScanDirChangeBrokenUnlocked | unlocked | mutation (the early check in `_handle_media_group` alone) | NoImportOutsideLibrary |
+| ScanDirChangeBrokenOverSkip | lockedSkip | mutation (a check that never imports) | ImportsWhileUnmoved |
 
-The model leaves out the files a refused group reads before the insert (its File rows stay without a photo, as
-for any group that fails) and a folder the library gains during the walk, whose files are imported when every
+The model leaves out the files a refused group reads before the insert (its File rows stay without a photo; the
+next owner's scan of that folder takes them, as for a path another user scanned first), the count of skipped files
+in the job's result and a folder the library gains during the walk, whose files are imported when every
 path of their group is in the current library.

@@ -3121,6 +3121,15 @@
       "mutation": "Checking the paths against the library without the lock: the library moves between the check and the insert"
     },
     {
+      "spec": "auth/ScanDirChange.tla",
+      "config": "auth/ScanDirChangeBrokenOverSkip.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ImportsWhileUnmoved"
+      },
+      "mutation": "A locked check that never imports: a group whose library never moved is skipped"
+    },
+    {
       "spec": "sharing/LibraryFolderOverlap.tla",
       "config": "sharing/LibraryFolderOverlapPg.cfg",
       "expect": "ok"

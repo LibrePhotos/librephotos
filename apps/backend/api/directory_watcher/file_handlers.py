@@ -30,6 +30,7 @@ from api.directory_watcher.file_grouping import (
 )
 from api.directory_watcher.generated_content import discard_generated_content
 from api.directory_watcher.utils import (
+    count_left_library,
     is_job_cancelled,
     item_key,
     update_scan_counter,
@@ -1024,27 +1025,6 @@ def _only_copies(file_paths: list[str], files: list[File]) -> bool:
     return not {file.path for file in files} & set(file_paths)
 
 
-def _group_skipped(
-    user: User,
-    file_paths: list[str],
-    job_id: UUID | str,
-    walked: WalkedLibrary | None,
-) -> bool:
-    if is_job_cancelled(job_id):
-        logger.info("job %s was cancelled, skipping a file group", job_id)
-        return True
-    if walked is not None and left_library(user, walked):
-        _log_left_library(job_id, file_paths)
-        return True
-    return False
-
-
-def _log_left_library(job_id: UUID | str, file_paths: list[str]) -> None:
-    logger.info(
-        "job %s: skipping files no longer in the library: %s", job_id, file_paths
-    )
-
-
 def _describe_failure(path: str, error: Exception) -> str:
     # The path is part of the text because update_scan_counter de-duplicates
     # the errors list by exact string, and one dropped mount reports the same
@@ -1115,27 +1095,26 @@ def _handle_media_group(
 ) -> None:
     """``handle_file_group`` for the group's media files and XMP sidecars."""
     error = None
+    left = False
     try:
-        if _group_skipped(user, file_paths, job_id, walked):
+        if is_job_cancelled(job_id):
+            logger.info("job %s was cancelled, skipping a file group", job_id)
+            return
+        left = walked is not None and bool(left_library(user, walked))
+        if left:
             return
         start = datetime.datetime.now()
         observed = _observe_media(file_paths)
 
         files = _collect_file_records(user, file_paths)
         if not files:
-            if not any(looks_like_media(path) for path in file_paths):
-                # A RawTherapee .pp3, an Apple .aae: nothing here is a
-                # photo, so there is nothing to report as failed.
-                logger.info("job %s: ignoring non-media files: %s", job_id, file_paths)
-                return
-            error = f"No valid files in group: {file_paths}"
-            logger.warning("job %s: %s", job_id, error)
+            error = _no_files_error(job_id, file_paths)
             return
 
         try:
             photo = group_files_into_photo(user, files, job_id, walked)
         except LeftLibraryError:
-            _log_left_library(job_id, file_paths)
+            left = True
             return
 
         if not photo:
@@ -1171,12 +1150,29 @@ def _handle_media_group(
         _log_file_group_failure(job_id, file_paths, e)
         error = _describe_failure(", ".join(file_paths), e)
     finally:
-        update_scan_counter(
-            job_id,
-            failed=error is not None,
-            error=error,
-            item=item_key("group", *file_paths),
-        )
+        _count_group(job_id, file_paths, error, left)
+
+
+def _no_files_error(job_id: UUID | str, file_paths: list[str]) -> str | None:
+    if not any(looks_like_media(path) for path in file_paths):
+        logger.info("job %s: ignoring non-media files: %s", job_id, file_paths)
+        return None
+    error = f"No valid files in group: {file_paths}"
+    logger.warning("job %s: %s", job_id, error)
+    return error
+
+
+def _count_group(
+    job_id: UUID | str, file_paths: list[str], error: str | None, left: bool
+) -> None:
+    item = item_key("group", *file_paths)
+    if not left:
+        update_scan_counter(job_id, failed=error is not None, error=error, item=item)
+        return
+    logger.info(
+        "job %s: skipping files no longer in the library: %s", job_id, file_paths
+    )
+    count_left_library(job_id, len(file_paths), item)
 
 
 def _probe_videos_unfinished(user: User) -> bool:

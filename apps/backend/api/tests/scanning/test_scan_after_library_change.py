@@ -10,8 +10,9 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from api.directory_watcher import file_handlers, scan_photos
+from api.directory_watcher.utils import LEFT_LIBRARY_KEY, left_library_notice
 from api.jobs.payload import decode_args, decode_kwargs, encode_args, encode_kwargs
-from api.models import Photo
+from api.models import LongRunningJob, Photo, User
 from api.tests.scanning.test_sidecar_association_on_scan import create_unique_png
 from api.tests.utils import create_test_user
 
@@ -74,15 +75,17 @@ class ScanAfterLibraryChangeTest(TestCase):
             stack.enter_context(patch("api.jobs.store.add", queue))
             yield queue
 
-    def walk(self, queue: StoredQueue) -> None:
-        scan_photos(self.user, False, str(uuid.uuid4()))
+    def walk(self, queue: StoredQueue, user: User | None = None) -> str:
+        job_id = str(uuid.uuid4())
+        scan_photos(user or self.user, False, job_id)
         self.assertTrue(queue.tasks, "the scan queued no file group")
+        return job_id
 
-    def move_library(self, folder: str) -> None:
+    def move_library(self, folder: str, user: User | None = None) -> None:
         client = APIClient()
         client.force_authenticate(user=self.admin)
         answer = client.patch(
-            f"/api/manage/user/{self.user.pk}/",
+            f"/api/manage/user/{(user or self.user).pk}/",
             {"scan_directory": folder},
             format="json",
         )
@@ -103,11 +106,16 @@ class ScanAfterLibraryChangeTest(TestCase):
 
     def test_a_group_queued_before_the_library_moved_imports_nothing(self) -> None:
         with self.scan_environment() as queue:
-            self.walk(queue)
+            job_id = self.walk(queue)
             self.move_library(self.new)
             queue.drain()
 
         self.assertEqual([], self.photos())
+        job = LongRunningJob.objects.get(job_id=job_id)
+        self.assertTrue(job.finished)
+        self.assertFalse(job.failed)
+        self.assertEqual(1, job.result[LEFT_LIBRARY_KEY])
+        self.assertEqual([left_library_notice(1)], job.result["errors"])
 
     def test_a_group_queued_before_its_folder_was_left_out_imports_nothing(
         self,
@@ -139,6 +147,28 @@ class ScanAfterLibraryChangeTest(TestCase):
                 queue.drain()
 
         self.assertEqual([], self.photos())
+
+    def test_the_next_owner_of_a_refused_folder_imports_its_files(self) -> None:
+        real_collect = file_handlers._collect_file_records
+
+        def move_then_collect(user, paths):
+            self.move_library(self.new)
+            return real_collect(user, paths)
+
+        with self.scan_environment() as queue:
+            self.walk(queue)
+            with patch.object(
+                file_handlers, "_collect_file_records", side_effect=move_then_collect
+            ):
+                queue.drain()
+            heir = create_test_user()
+            self.move_library(self.old, heir)
+            self.walk(queue, User.objects.get(pk=heir.pk))
+            queue.drain()
+
+        self.assertEqual([], self.photos())
+        [photo] = Photo.objects.owned_by(heir)
+        self.assertEqual(self.photo_path, photo.main_file.path)
 
     def test_an_unchanged_library_imports_the_group(self) -> None:
         with self.scan_environment() as queue:

@@ -54,7 +54,7 @@ The rules for scan directories hold for every library folder: a folder may not b
 
 **Remove…** in a folder's menu takes it out of the library. Its files stay on disk and its photos stay the user's, outside the library; tick **Also move its photos to the user's trash** to move them to the trash right after, as when the scan directory changes. The main folder cannot be removed; change the scan directory instead.
 
-<Since version="1.8.0" /> A scan that is running when you change a user's scan directory, upload folder or library folders imports nothing from a folder that is no longer in the library. Up to 1.7.0, it imported the files it had already found in the old folder.
+<Since version="1.8.0" /> A scan that is running when you change a user's scan directory, upload folder or library folders imports nothing from a folder that is no longer in the library. The scan's entry in the job list then says how many files it did not import for that reason. Up to 1.7.0, it imported the files it had already found in the old folder.
 
 A folder that cannot be read (an unplugged disk) is shown as **Not found** and skipped by scans; its photos are not marked missing.
 
