@@ -20,6 +20,7 @@ from django.db import transaction
 from django.db.models import Count
 
 from api.accounts.directories import (
+    ResolvedPaths,
     normalize_library_folder,
     reject_library_folder_claim,
 )
@@ -91,11 +92,12 @@ def library_folder_entries(user: User) -> list[LibraryFolderEntry]:
 
 def add_library_folder(user: User, path: str) -> LibraryFolder:
     """Add ``path`` to ``user``'s library; ``ValidationError`` when it cannot be."""
-    abs_path = normalize_library_folder(path, user)
+    spell = ResolvedPaths()
+    abs_path = normalize_library_folder(path, user, spell)
     with transaction.atomic():
         hold_library_folders()
         user.refresh_from_db(fields=["scan_directory", "upload_directory"])
-        reject_library_folder_claim(abs_path, user)
+        reject_library_folder_claim(abs_path, user, spell)
         return LibraryFolder.objects.create(owner=user, path=abs_path)
 
 

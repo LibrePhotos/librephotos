@@ -169,7 +169,7 @@ row it loaded before another changed the library.
 | Action | Backend |
 |---|---|
 | `Load(r)` | `ManageUserViewSet.get_object()` |
-| `Check(r)` | `normalize_scan_directory` answers early; with `Lock`, `claim_directories` (`apps/backend/api/accounts/directories.py`) takes the library folders lock (`hold_library_folders` in `api/accounts/library_lock.py`: `pg_advisory_xact_lock` on PostgreSQL, the IMMEDIATE transaction on SQLite) and runs the overlap check again in the transaction that saves |
+| `Check(r)` | `normalize_scan_directory` answers early; with `Lock`, `claim_directories` (`apps/backend/api/accounts/directories.py`) takes the library folders lock (`hold_library_folders` in `api/accounts/library_lock.py`: `pg_advisory_xact_lock` on PostgreSQL, the IMMEDIATE transaction on SQLite) and runs the overlap check again in the transaction that saves, on the paths the request resolved before the lock (`ResolvedPaths`) |
 | `Save(r)` | `save_user_fields(instance, changed)` with `FieldSave`, a full `save()` without |
 | `Crash(r)` | the request dies before it saves |
 
@@ -182,8 +182,10 @@ Constants: `Lock`, `FieldSave`, `WithStale` (a third request edits only A's name
 | DirOverlapBrokenNoLock | FALSE | TRUE | mutation (the code before this fix) | NoOverlap |
 | DirOverlapBrokenFullSave | TRUE | FALSE | mutation | NoOverlap |
 
-The same lock and check guard a scan directory given on user creation and the folder `auto_create_user_directory`
-assigns; `sharing/LibraryFolderOverlap.tla` models library folder adds against scan directory changes.
+The model's folders are resolved paths: the code resolves every path it compares (`realpath`, which folds a symlink or
+junction onto its target) before the lock and compares those spellings under it, so an alias of another user's folder
+is the same folder here. The same lock and check guard a scan directory given on user creation and the folder
+`auto_create_user_directory` assigns; `sharing/LibraryFolderOverlap.tla` models library folder adds against scan directory changes.
 
 ## ScanDirChange
 

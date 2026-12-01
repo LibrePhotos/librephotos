@@ -29,6 +29,7 @@ from rest_framework_simplejwt.tokens import Token
 
 from api.accounts.directories import (
     DIRECTORY_LABELS,
+    ResolvedPaths,
     auto_create_user_directory,
     claim_directories,
     normalize_scan_directory,
@@ -590,6 +591,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data: dict[str, Any]) -> User:
         validated_data.pop("current_password", None)
+        spell = ResolvedPaths()
         if "scan_directory" in validated_data.keys():
             if (
                 not self.context["request"].user.is_superuser
@@ -601,7 +603,7 @@ class UserSerializer(serializers.ModelSerializer):
                 # otherwise a user can be created pointing outside DATA_ROOT
                 # or at a directory that does not exist. See issue #492.
                 abs_scan_directory = normalize_scan_directory(
-                    validated_data["scan_directory"]
+                    validated_data["scan_directory"], spell=spell
                 )
                 if abs_scan_directory is None:
                     validated_data.pop("scan_directory")
@@ -622,6 +624,7 @@ class UserSerializer(serializers.ModelSerializer):
                 claim_directories(
                     User(scan_directory=validated_data["scan_directory"]),
                     ["scan_directory"],
+                    spell,
                 )
             if as_superuser:
                 user = User.objects.create_superuser(**validated_data)
@@ -927,12 +930,15 @@ class ManageUserSerializer(serializers.ModelSerializer):
         if "password" in validated_data:
             set_password_if_allowed(instance, validated_data)
 
+        spell = ResolvedPaths()
         if "scan_directory" in validated_data:
-            self.apply_scan_directory(instance, validated_data.pop("scan_directory"))
+            self.apply_scan_directory(
+                instance, validated_data.pop("scan_directory"), spell
+            )
 
         if "upload_directory" in validated_data:
             self.apply_upload_directory(
-                instance, validated_data.pop("upload_directory")
+                instance, validated_data.pop("upload_directory"), spell
             )
 
         if "username" in validated_data:
@@ -947,14 +953,16 @@ class ManageUserSerializer(serializers.ModelSerializer):
         directories = [field for field in changed if field in DIRECTORY_LABELS]
         with transaction.atomic():
             if directories:
-                claim_directories(instance, directories)
+                claim_directories(instance, directories, spell)
             save_user_fields(instance, changed)
         self.password_changed = "password" in changed
         return instance
 
-    def apply_scan_directory(self, instance: User, new_scan_directory: str) -> None:
+    def apply_scan_directory(
+        self, instance: User, new_scan_directory: str, spell: ResolvedPaths
+    ) -> None:
         abs_new_scan_directory = normalize_scan_directory(
-            new_scan_directory, user=instance
+            new_scan_directory, user=instance, spell=spell
         )
         if abs_new_scan_directory is None:
             return
@@ -962,7 +970,9 @@ class ManageUserSerializer(serializers.ModelSerializer):
         instance.scan_directory = abs_new_scan_directory
         logger.info("Updated scan directory for user %s", instance.scan_directory)
 
-    def apply_upload_directory(self, instance: User, new_upload_directory: str) -> None:
+    def apply_upload_directory(
+        self, instance: User, new_upload_directory: str, spell: ResolvedPaths
+    ) -> None:
         """Set where web uploads go; an empty value restores the default.
 
         The folder passes the same checks as a scan directory: it must exist
@@ -983,6 +993,7 @@ class ManageUserSerializer(serializers.ModelSerializer):
                 user=instance,
                 label="Upload directory",
                 field="upload_directory",
+                spell=spell,
             )
         except ValidationError as e:
             raise ValidationError({"upload_directory": e.detail}) from e
