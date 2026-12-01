@@ -5,7 +5,7 @@
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">The Mac app | LibrePhotos</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://docs.librephotos.com/img/social/default.jpg"><meta data-rh="true" name="twitter:image" content="https://docs.librephotos.com/img/social/default.jpg"><meta data-rh="true" property="og:url" content="https://docs.librephotos.com/docs/development/contribution/backend/macos-app"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" property="og:image:width" content="1200"><meta data-rh="true" property="og:image:height" content="630"><meta data-rh="true" property="og:image:type" content="image/jpeg"><meta data-rh="true" property="og:image:alt" content="LibrePhotos: self-hosted photo management"><meta data-rh="true" name="twitter:image:alt" content="LibrePhotos: self-hosted photo management"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="The Mac app | LibrePhotos"><meta data-rh="true" name="description" content="How LibrePhotos Server.app is built, signed and proven on GitHub&#x27;s macOS runners, how the built-in updater swaps an app bundle, what the menu bar needs from the main thread, and why the server is not in the Mac App Store."><meta data-rh="true" property="og:description" content="How LibrePhotos Server.app is built, signed and proven on GitHub&#x27;s macOS runners, how the built-in updater swaps an app bundle, what the menu bar needs from the main thread, and why the server is not in the Mac App Store."><link data-rh="true" rel="icon" href="/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://docs.librephotos.com/docs/development/contribution/backend/macos-app"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/development/contribution/backend/macos-app" hreflang="en"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/development/contribution/backend/macos-app" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://docs.librephotos.com/docs/development/"},{"@type":"ListItem","position":2,"name":"Contribution","item":"https://docs.librephotos.com/docs/development/contribution/"},{"@type":"ListItem","position":3,"name":"Backend","item":"https://docs.librephotos.com/docs/development/contribution/backend/"},{"@type":"ListItem","position":4,"name":"The Mac app","item":"https://docs.librephotos.com/docs/development/contribution/backend/macos-app"}]}</script><link rel="alternate" type="application/rss+xml" href="/blog/rss.xml" title="LibrePhotos RSS Feed">
 <link rel="alternate" type="application/atom+xml" href="/blog/atom.xml" title="LibrePhotos Atom Feed"><link rel="stylesheet" href="/assets/css/styles.ed5b058a.css">
-<script src="/assets/js/runtime~main.e84db522.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.5dea80d4.js" defer="defer"></script>
 <script src="/assets/js/main.45cde931.js" defer="defer"></script>
 </head>
 <body>
@@ -78,6 +78,19 @@ notifications are <code>osascript</code>, started without waiting so a failure n
 and every child (services, workers, start-up commands) watches it (<code>librephotos/root_watch.py</code>, started
 by <code>bootstrap_process</code> and by the services&#x27; <code>serve_forever</code>). When the root is gone, also after
 <code>kill -9</code>, a child ends its own children first (ExifTool&#x27;s Perl) and then itself.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The children also hold the data folder. The root keeps its exclusive <code>flock</code> on
+<code>librephotos.lock</code> for its whole life, and every child takes a shared <code>flock</code> on a second file,
+<code>librephotos.members.lock</code> (<code>watch_root</code> calls <code>instance_lock.hold_shared</code>; a forked worker shares its parent&#x27;s).
+<code>instance_lock.acquire</code>, once it has the main lock, try-locks the members file exclusively and lets go of both
+when that fails: a child of a dead root is still running. <code>_wait_for_other_instance</code> calls <code>acquire</code> again on
+each poll and starts once it succeeds. The lock is never converted: a <code>flock</code> conversion may release before it
+relocks, and two starts could then both get through. A child that cannot take its shared lock (a new start is
+checking the members file) exits at once. Right after taking its shared lock, <code>watch_root</code> checks that its root is
+still alive, before the child does anything else, and exits when it is not: a child the old root started just
+before it died would otherwise join a new instance&#x27;s members after that start checked, and work until its
+root-watch thread noticed. Up to 1.7.0 only the root held a lock, so a start right after a <code>kill -9</code> of the root migrated while
+the old workers still wrote, for up to the half minute <code>root_watch</code> gives them. Model:
+<code>verification/platform/InstanceLock.tla</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="updating-an-app-bundle">Updating an app bundle<a href="#updating-an-app-bundle" class="hash-link" aria-label="Direct link to Updating an app bundle" title="Direct link to Updating an app bundle" translate="no">​</a></h2>
 <p>The updater (<code>api/updates</code>, <code>librephotos/updater.py</code>) works on the app as its program folder:
 <code>ReleaseLayout.program_folder</code> goes up from <code>Resources/librephotos</code> to <code>LibrePhotos Server.app</code>.
@@ -87,6 +100,11 @@ check wants both the launcher and the binary, and <code>finish-update</code> run
 app that Launch Services started (it sets <code>__CFBundleIdentifier</code>) is started again with <code>open -n -a</code>, so it
 is again the app macOS knows, with its privacy permissions; a start from Terminal is repeated as it was.
 The update check offers a Mac only releases that have <code>librephotos-macos-arm64.zip</code>.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <code>stage_release</code> writes the marker next to the prepared app
+(<code>LibrePhotos Server.app-&lt;version&gt;.librephotos-update.json</code>) before it renames the unpacked app to that
+name, and removes it again when the rename fails. Up to 1.7.0 it wrote the marker after the rename, so a
+quit between the two left a prepared app without a marker, which every later try refused as
+<code>folder_in_the_way</code>. Model: <code>verification/platform/StageMarker.tla</code>.</p>
 <p>The move to an installed version is a Windows matter (<code>Moves</code> stays off on macOS).</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="open-at-login">Open at Login<a href="#open-at-login" class="hash-link" aria-label="Direct link to Open at Login" title="Direct link to Open at Login" translate="no">​</a></h2>
 <p><code>librephotos/login_item.py</code> writes <code>~/Library/LaunchAgents/com.librephotos.server.plist</code>, which runs
