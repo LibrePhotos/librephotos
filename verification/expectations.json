@@ -2118,14 +2118,43 @@
     {
       "spec": "desktop-data/EditOutbox.tla",
       "config": "desktop-data/EditOutboxCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/EditOutbox.tla",
+      "config": "desktop-data/EditOutboxForeignBlocks.cfg",
       "expect": {
         "status": "liveness",
         "name": "MineSent"
       },
-      "bug": {
-        "finding": null,
-        "description": "desktop-data #6: the drain claims the oldest entry of any account and stops at an entry of another account, so the signed-in account's edits wait behind it for good"
-      }
+      "mutation": "claim the oldest entry of any account and stop at one of another account (the code before 1.8.0): the signed-in account's edits wait behind it for good"
+    },
+    {
+      "spec": "desktop-data/EditOutbox.tla",
+      "config": "desktop-data/EditOutboxUserIdOnly.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "MineSent"
+      },
+      "mutation": "match entries by user id alone: an entry made for another server with the same user id is claimed and bounced again and again"
+    },
+    {
+      "spec": "desktop-data/EditOutbox.tla",
+      "config": "desktop-data/EditOutboxUnguarded.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SentToItsAccount"
+      },
+      "mutation": "check the account once after the claim, not before every request: a sign-in to another account while the edit is in flight sends it there"
+    },
+    {
+      "spec": "desktop-data/EditOutbox.tla",
+      "config": "desktop-data/EditOutboxBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SentToItsAccount"
+      },
+      "mutation": "the code before 1.8.0: entries record no server and the drain compares user ids once, so an edit reaches the account with the same user id on another server"
     },
     {
       "spec": "desktop-data/LibraryIndex.tla",

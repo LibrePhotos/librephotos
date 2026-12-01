@@ -89,4 +89,26 @@ describe("outbox", () => {
       [b, "pending", null],
     ]);
   });
+
+  it("claims only the entries of the given account, past older entries of another one", async () => {
+    const mine = { kind: "edit", match: { server: "https://a.example", userId: 2 } };
+    const foreign = await enqueueOutboxEntry(t.db, "edit", { server: "https://b.example", userId: 2 }, { key: "x" });
+    const other = await enqueueOutboxEntry(t.db, "edit", { server: "https://a.example", userId: 3 }, { key: "y" });
+    const own = await enqueueOutboxEntry(t.db, "edit", { server: "https://a.example", userId: 2 }, { key: "z" });
+    await enqueueOutboxEntry(t.db, "other", { server: "https://a.example", userId: 2 }, { key: "w" });
+    expect((await claimOutboxEntry(t.db, 0, mine))?.id).toBe(own);
+    expect(await claimOutboxEntry(t.db, 0, mine)).toBeNull();
+    expect((await claimOutboxEntry(t.db, 0, { kind: "edit", match: { server: "https://a.example", userId: 3 } }))?.id).toBe(other);
+    expect((await claimOutboxEntry(t.db, 0))?.id).toBe(foreign);
+    await expect(claimOutboxEntry(t.db, 0, { kind: "edit", match: { "a') OR 1=1 --": 1 } })).rejects.toThrow();
+  });
+
+  it("retries without counting an attempt when asked to", async () => {
+    const id = await enqueueOutboxEntry(t.db, "k", { a: 1 });
+    for (let i = 0; i < OUTBOX_MAX_ATTEMPTS + 2; i++) {
+      expect((await claimOutboxEntry(t.db, i * 10 * OUTBOX_BACKOFF_MS))?.id).toBe(id);
+      await retryOutboxEntry(t.db, id, "offline", i * 10 * OUTBOX_BACKOFF_MS, OUTBOX_BACKOFF_MS, { countAttempt: false });
+    }
+    expect((await outboxEntries(t.db, ["k"]))[0]).toMatchObject({ state: "failed", attempts: 0, last_error: "offline" });
+  });
 });

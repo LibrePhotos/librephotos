@@ -1,10 +1,12 @@
 import {
   DEFAULT_FAVORITE_MIN_RATING,
+  getMeta,
   getMetaNumber,
   localAssetByUri,
   localAssetEdits,
   META_FAVORITE_MIN_RATING,
   setLocalAssetEdits,
+  setMeta,
   upsertLooseFile,
   type EditField,
   type LocalAssetEdits,
@@ -13,7 +15,7 @@ import { db } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
 import { inTauri, writeMetadata, type FileEntry, type ImageInfo } from "../ipc";
 import { forgetInfo } from "../lib/infoCache";
-import { signedInUser } from "../server/session";
+import { serverUrl, signedInUser } from "../server/session";
 import { queueServerEdit } from "./serverSync";
 import { loadSettings, type MetadataTarget } from "./settings";
 
@@ -99,20 +101,44 @@ async function serverMd5(path: string, hash: string | null, userId: number): Pro
   }
 }
 
-export async function savePhotoEdit(file: FileEntry, edit: PhotoEdit): Promise<SaveResult> {
+const EARLIER_MD5S = "server_md5s:";
+const MAX_EARLIER_MD5S = 8;
+
+async function earlierMd5s(path: string): Promise<string[]> {
+  const raw = await getMeta(db, EARLIER_MD5S + path);
+  if (raw === null) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((m): m is string => typeof m === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+async function rememberMd5(path: string, earlier: readonly string[], md5: string): Promise<void> {
+  if (earlier.includes(md5)) return;
+  await setMeta(db, EARLIER_MD5S + path, JSON.stringify([...earlier, md5].slice(-MAX_EARLIER_MD5S)));
+}
+
+export async function savePhotoEdit(file: FileEntry, edit: PhotoEdit, keywordsBefore: readonly string[] | null = null): Promise<SaveResult> {
   const { metadataTarget } = await loadSettings();
   const row = inTauri ? await ensureRow(file.path) : { hash: null };
   const userId = inTauri ? signedInUser() : null;
+  const server = inTauri ? serverUrl() : null;
   const md5 = userId === null ? null : await serverMd5(file.path, row.hash, userId);
+  const earlier = inTauri ? await earlierMd5s(file.path) : [];
   let modifiedMs = file.modifiedMs;
   let sidecar: string | null = null;
   if (metadataTarget !== "app") {
     const outcome = await writeMetadata(file.path, edit, metadataTarget);
     modifiedMs = outcome.modifiedMs;
     sidecar = outcome.sidecar;
+    if (outcome.wroteFile && md5 !== null) await rememberMd5(file.path, earlier, md5);
   }
   if (inTauri) await setLocalAssetEdits(db, file.path, edit, { appOnly: metadataTarget === "app" });
   forgetInfo(file.path);
-  const serverQueued = userId !== null && md5 !== null && (await queueServerEdit(md5, userId, edit)) > 0;
+  const md5s = [...new Set([...earlier, ...(md5 === null ? [] : [md5])])];
+  const serverQueued =
+    userId !== null && server !== null && md5s.length > 0 && (await queueServerEdit({ server, userId, md5s }, edit, keywordsBefore)) > 0;
   return { modifiedMs, savedTo: metadataTarget, sidecar, serverQueued };
 }

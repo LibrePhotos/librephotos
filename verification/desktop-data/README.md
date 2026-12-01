@@ -17,20 +17,25 @@ Last confirmed against the code at 71db3ea37.
 
 ## EditOutbox
 
-Promise: once the drain runs, every queued edit of the signed-in account is sent (`MineSent`).
+Promise: no edit is sent to an account other than the one it was made for (`SentToItsAccount`), and once the drain runs every queued edit of the signed-in account is sent (`MineSent`). An account is a server and a user id: two servers can each have a user 2.
 
 | Action | Code |
 |---|---|
-| `Edit` | `queueServerEdit` -> `enqueueOutboxEntry`, keyed by md5, user id and field |
-| `Claim` | `claimOutboxEntry`: the lowest id; with `PerAccountClaim` only entries of the signed-in account |
-| `Foreign` | `drain`: the claimed entry belongs to another account, `requeueOutboxEntry` and stop |
-| `Send` | `sendEdit`, then `completeOutboxEntry` |
-| `Switch` | sign out, or sign in as another account; the outbox is kept |
+| `Edit` | `queueServerEdit` -> `enqueueOutboxEntry`, keyed by server, md5, user id and field |
+| `Claim` | `claimOutboxEntry` with the scope `{ server, userId }`: the lowest id among the signed-in account's entries (`PerAccountClaim`; by user id alone without `SameServer`) |
+| `Check` | the check of the code before 1.8.0: an entry of another account is requeued and the drain stops |
+| `Send` | `sendEdit` then `completeOutboxEntry`; with `Guard` every request first checks that the session is still the entry's account (`asAccount`) |
+| `Bounce` | `AccountChanged` or signed out: `requeueOutboxEntry`, the drain stops |
+| `Switch` | sign out, or sign in to another account, at any moment, also while an entry is in flight; the outbox is kept |
 
-| Config | PerAccountClaim | Kind | Expected |
-|---|---|---|---|
-| EditOutboxFixed | TRUE | fixed model | ok |
-| EditOutboxCode | FALSE | current code | MineSent (liveness) |
+| Config | PerAccountClaim | SameServer | Guard | Bounds | Kind | Expected |
+|---|---|---|---|---|---|---|
+| EditOutboxCode | TRUE | TRUE | TRUE | 3 edits, 2 switches | current code | ok |
+| EditOutboxFixed | TRUE | TRUE | TRUE | 3 edits, 3 switches | current code, one more switch | ok |
+| EditOutboxForeignBlocks | FALSE | TRUE | TRUE | 3, 2 | mutation | MineSent (liveness) |
+| EditOutboxUserIdOnly | TRUE | FALSE | TRUE | 3, 2 | mutation | MineSent (liveness) |
+| EditOutboxUnguarded | TRUE | TRUE | FALSE | 3, 2 | mutation | SentToItsAccount |
+| EditOutboxBefore | FALSE | FALSE | FALSE | 3, 2 | the code before 1.8.0 | SentToItsAccount |
 
 ## LibraryIndex
 

@@ -89,6 +89,7 @@ export function useEditable(file: FileEntry | null, handlers: EditHandlers): Edi
     (edit: PhotoEdit): Promise<SaveResult | null> => {
       if (!file) return Promise.resolve(null);
       const target = file;
+      const keywordsBefore = valueRef.current?.keywords ?? null;
       setPending(p => ({
         path: target.path,
         edit: p && p.path === target.path ? { ...p.edit, ...edit } : edit,
@@ -97,7 +98,7 @@ export function useEditable(file: FileEntry | null, handlers: EditHandlers): Edi
       setSaving(true);
       const run = chain.current.then(async () => {
         try {
-          const result = await savePhotoEdit(target, edit);
+          const result = await savePhotoEdit(target, edit, keywordsBefore);
           setPending(p => (p && p.path === target.path ? { ...p, settled: true } : p));
           handlersRef.current.onSaved(target, result, edit);
           return result;

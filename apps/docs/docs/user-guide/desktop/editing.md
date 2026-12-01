@@ -76,4 +76,6 @@ When you are [connected to a server](./server.md) and the picture is on it (the 
 
 If the server cannot be reached, the change waits in the app and is sent when the server answers again (the app tries every 30 seconds and after you sign in). The latest change of a detail wins: three rating changes made offline send one rating. [Settings](./settings.md#changes-for-the-server) shows how many changes are waiting. A change the server refuses is kept there with **Try again**, not thrown away.
 
+<Since version="1.8.0" /> A waiting change belongs to the server and the account it was made with. If you sign in to another account or another server, it waits until you sign in to that account again, and the other account's changes are sent meanwhile. Being offline for a long time no longer makes a change give up. A keyword change sends only the keywords you added and removed, so a tag someone added to the photo on the server in the meantime stays. Pictures saved **Into the photo file** keep sending their changes to the same photo on the server after every save, although each save changes the file. Changes that an older version of the app was still holding when you updated are shown as not sent; save them again.
+
 Changes made on the server or in the web app are not copied back into your files by the desktop app.

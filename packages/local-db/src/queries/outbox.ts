@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "../batch";
 import type { AppDatabase } from "../types";
 
@@ -55,13 +55,31 @@ export function outboxPayload(entry: Pick<OutboxEntry, "payload">): unknown {
   return value;
 }
 
-export async function claimOutboxEntry(db: AppDatabase, now = Date.now()): Promise<OutboxEntry | null> {
+export type OutboxScope = { kind: string; match: Readonly<Record<string, string | number>> };
+
+const FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function inScope(scope: OutboxScope | undefined): SQL {
+  if (!scope) return sql`1 = 1`;
+  const fields = Object.entries(scope.match).map(([field, value]) => {
+    if (!FIELD_NAME.test(field)) throw new Error(`not an outbox payload field: ${field}`);
+    return sql`json_extract(payload, ${`$.payload.${field}`}) IS ${value}`;
+  });
+  return sql.join([sql`kind = ${scope.kind}`, sql`json_extract(payload, '$.key') IS NOT NULL`, ...fields], sql` AND `);
+}
+
+export async function claimOutboxEntry(
+  db: AppDatabase,
+  now = Date.now(),
+  scope?: OutboxScope
+): Promise<OutboxEntry | null> {
   const row = await db.get<OutboxEntry | undefined>(
     sql`UPDATE outbox SET state = 'inflight', inflight_at = ${now}
         WHERE id = (SELECT id FROM outbox
-                    WHERE state = 'pending'
-                       OR (state = 'failed' AND attempts < ${OUTBOX_MAX_ATTEMPTS}
-                           AND (next_attempt_at IS NULL OR next_attempt_at <= ${now}))
+                    WHERE (state = 'pending'
+                           OR (state = 'failed' AND attempts < ${OUTBOX_MAX_ATTEMPTS}
+                               AND (next_attempt_at IS NULL OR next_attempt_at <= ${now})))
+                      AND ${inScope(scope)}
                     ORDER BY id LIMIT 1)
         RETURNING ${ENTRY_COLUMNS}`
   );
@@ -82,11 +100,13 @@ export async function retryOutboxEntry(
   id: number,
   error: string,
   now = Date.now(),
-  backoffMs = OUTBOX_BACKOFF_MS
+  backoffMs = OUTBOX_BACKOFF_MS,
+  opts: { countAttempt?: boolean } = {}
 ): Promise<void> {
+  const counted = opts.countAttempt === false ? 0 : 1;
   await runBatch(db, [
     dropSuperseded(id),
-    sql`UPDATE outbox SET state = 'failed', attempts = attempts + 1, last_error = ${error}, inflight_at = NULL,
+    sql`UPDATE outbox SET state = 'failed', attempts = attempts + ${counted}, last_error = ${error}, inflight_at = NULL,
           next_attempt_at = ${now} + ${backoffMs} * (1 << MIN(attempts, 10))
         WHERE id = ${id}`,
   ]);

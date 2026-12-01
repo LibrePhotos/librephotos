@@ -191,12 +191,21 @@ UI: `src/edits/`.
   goes to `local_asset` (`setLocalAssetEdits`; a loose file gets a row first) so search and the
   library follow it, and the info cache is dropped (`forgetInfo`).
 - Server: when signed in, each edited field is queued in `outbox` (kind `desktop_photo_edit`,
-  payload `{ md5, userId, field, value }`, keyed by md5 + field so the newest edit replaces a
-  waiting one). The replay (`src/edits/serverSync.ts`; at start, after a sign-in, every 30 s and
-  after each edit) asks `uploadExists` first (not on the server: done), then `setPhotoRating`,
-  `savePhotoCaption`, `setPhotoTimestamp`, or `fetchPhotoTags` + `createTag` / `addPhotosToTag` /
-  `removePhotosFromTag`. Network errors, 5xx, 408, 429 and 401 back off (15 s x 2^attempts, 8
-  attempts); other 4xx and contract errors are kept as `rejected` (Settings: "Try again").
+  payload `{ server, md5s, userId, field, value }`, keyed by server + first md5 + user id + field
+  so the newest edit replaces a waiting one; a keyword edit is `{ add, remove }` against the
+  keywords shown when it was made and gets a key of its own, so two keyword edits never replace
+  each other). `md5s` are the MD5s the server may know the picture by: the ones the file had
+  before each save into the file (`app_meta` `server_md5s:<path>`, the last 8) and its current
+  one. The replay (`src/edits/serverSync.ts`; at start, after a sign-in, every 30 s and after
+  each edit) claims only the signed-in account's entries (`claimOutboxEntry` with the scope
+  `{ server, userId }`), asks `uploadExists` for each MD5 in turn (none known: done), then
+  `setPhotoRating`, `savePhotoCaption`, `setPhotoTimestamp`, or `fetchPhotoTags` + `createTag` /
+  `addPhotosToTag` / `removePhotosFromTag` for the keywords added and removed. Every request first
+  checks that the session is still the entry's server and user; if not (`AccountChanged`) the
+  entry goes back in line for that account. Network errors, 5xx, 408, 429 and 401 back off
+  (15 s x 2^attempts) without counting an attempt; other errors count, and stop after 8. Other
+  4xx and contract errors are kept as `rejected` (Settings: "Try again"). An entry an older
+  version queued without a server is `rejected` at start and never sent.
 - Server-only sections (people, albums, Add to album) use `fetchPhotoDetails`, `fetchPhotoAlbums`,
   `fetchUserAlbumsList`, `addPhotosToUserAlbum`, `createUserAlbum`; `favorite_min_rating` comes
   from `fetchUserSelfDetails` at sign-in (`app_meta`, then `refreshFavorites`).

@@ -209,8 +209,11 @@ its reader learned the sidecar fields).
 
 `queries/outbox.ts` drives the `outbox` table for any client:
 `enqueueOutboxEntry` (with a `key`, a newer write replaces a waiting one: last
-write wins), `claimOutboxEntry` (atomic, oldest first), `completeOutboxEntry`,
-`retryOutboxEntry` (15 s x 2^attempts, at most 8 attempts), `rejectOutboxEntry`
+write wins), `claimOutboxEntry` (atomic, oldest first; with a scope
+`{ kind, match }` only keyed entries of that kind whose payload has those field
+values, such as the signed-in server and user), `completeOutboxEntry`,
+`retryOutboxEntry` (15 s x 2^attempts, at most 8 attempts; `countAttempt: false`
+for a failure that is not the entry's fault, such as being offline), `rejectOutboxEntry`
 (the server refused it; kept, not dropped), `requeueOutboxEntry`,
 `resetInflightOutbox`, `retryStuckOutbox` and `outboxCounts`.
 
