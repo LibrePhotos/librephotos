@@ -6,6 +6,7 @@ import {
   useRestoreFacesMutation,
   useSetFacesPersonLabelMutation,
 } from "../../../api_client/faces";
+import { useSettleEach } from "../../../api_client/useSettleEach";
 import type { FaceActionHandlers } from "../faceActionRules";
 import type { FaceCell } from "./useVirtualizedGrid";
 
@@ -26,9 +27,10 @@ function toggled(ids: ReadonlySet<number>, faceIds: readonly number[], pending: 
  * another person on the same tab) is not pending there.
  */
 export function useFaceActions() {
-  const { mutate: setFacesPersonLabel } = useSetFacesPersonLabelMutation();
-  const { mutate: deleteFaces } = useDeleteFacesMutation();
-  const { mutate: restoreFaces } = useRestoreFacesMutation();
+  const settleEach = useSettleEach();
+  const { mutateAsync: setFacesPersonLabel } = useSetFacesPersonLabelMutation();
+  const { mutateAsync: deleteFaces } = useDeleteFacesMutation();
+  const { mutateAsync: restoreFaces } = useRestoreFacesMutation();
   const [pendingFaceIds, setPendingFaceIds] = useState<ReadonlySet<number>>(() => new Set());
   // The face a dialog is about stays set while the dialog animates closed
   const [targetFace, setTargetFace] = useState<FaceCell | null>(null);
@@ -53,9 +55,9 @@ export function useFaceActions() {
 
   const labelFace = useCallback(
     (face: FaceCell, personName: string) => {
-      setFacesPersonLabel({ faceIds: [face.id], personName }, track([face.id]));
+      settleEach(setFacesPersonLabel, { faceIds: [face.id], personName }, track([face.id]));
     },
-    [track, setFacesPersonLabel]
+    [track, setFacesPersonLabel, settleEach]
   );
 
   const actions = useMemo<FaceActionHandlers>(
@@ -70,9 +72,9 @@ export function useFaceActions() {
         setTargetFace(face);
         openDeleteDialog();
       },
-      restore: face => restoreFaces({ faceIds: [face.id] }, track([face.id])),
+      restore: face => settleEach(restoreFaces, { faceIds: [face.id] }, track([face.id])),
     }),
-    [labelFace, track, restoreFaces, openLabelDialog, openDeleteDialog]
+    [labelFace, track, restoreFaces, openLabelDialog, openDeleteDialog, settleEach]
   );
 
   const labelTargetAs = (personName: string) => {
@@ -82,7 +84,7 @@ export function useFaceActions() {
   const deleteTarget = () => {
     if (targetFace) {
       const faceIds = [targetFace.id];
-      deleteFaces({ faceIds }, track(faceIds));
+      settleEach(deleteFaces, { faceIds }, track(faceIds));
     }
     closeDeleteDialog();
   };

@@ -248,6 +248,8 @@ Once you have a collection, **My albums** shows a row of chips under its header:
 4. To make a new collection, type its name in **New collection** and click **Add**: it is created and the album is put in it.
 5. Click **Done**.
 
+<Since version="1.8.0" /> Quick ticks are saved one after the other, so the album ends up in exactly the collections that are ticked. If a save fails, the list goes back to what is saved, including ticks made while it was being saved; tick them again. The **Groups…** list of a person works the same way. Up to 1.7.0 two quick ticks could leave a box ticked that was never saved, and a box ticked while **Add** created a collection could be unticked again.
+
 ### Renaming and deleting collections
 
 Open the **⋮** at the end of the chip row and choose **Manage collections…** (while you have no collection yet, click **New collection** on **My albums** instead). The dialog lists your collections with their album counts:

@@ -5,6 +5,7 @@ import {
   useRestoreFacesMutation,
   useSetFacesPersonLabelMutation,
 } from "../../../api_client/faces";
+import { useSettleEach } from "../../../api_client/useSettleEach";
 import type { FaceActionsState } from "./useFaceActions";
 import type { FaceSelection } from "./useVirtualizedGrid";
 
@@ -21,9 +22,10 @@ export function useSelectedFaceActions(
   dropFaces: (faceIds: readonly number[]) => void,
   track: FaceActionsState["track"]
 ) {
-  const { mutate: deleteFaces } = useDeleteFacesMutation();
-  const { mutate: setFacesPersonLabel } = useSetFacesPersonLabelMutation();
-  const { mutate: restoreFaces } = useRestoreFacesMutation();
+  const settleEach = useSettleEach();
+  const { mutateAsync: deleteFaces } = useDeleteFacesMutation();
+  const { mutateAsync: setFacesPersonLabel } = useSetFacesPersonLabelMutation();
+  const { mutateAsync: restoreFaces } = useRestoreFacesMutation();
 
   const send = useCallback(
     (faces: readonly FaceSelection[], request: (faceIds: number[], callbacks: Callbacks) => void) => {
@@ -39,17 +41,19 @@ export function useSelectedFaceActions(
 
   return useMemo(
     () => ({
-      deleteSelected: () => send(selectedFaces, (faceIds, callbacks) => deleteFaces({ faceIds }, callbacks)),
+      deleteSelected: () =>
+        send(selectedFaces, (faceIds, callbacks) => settleEach(deleteFaces, { faceIds }, callbacks)),
       // The Deleted tab's Restore (#127)
-      restoreSelected: () => send(selectedFaces, (faceIds, callbacks) => restoreFaces({ faceIds }, callbacks)),
+      restoreSelected: () =>
+        send(selectedFaces, (faceIds, callbacks) => settleEach(restoreFaces, { faceIds }, callbacks)),
       rejectSelected: () =>
         send(selectedFaces, (faceIds, callbacks) =>
-          setFacesPersonLabel({ faceIds, personName: UNKNOWN_PERSON_NAME }, callbacks)
+          settleEach(setFacesPersonLabel, { faceIds, personName: UNKNOWN_PERSON_NAME }, callbacks)
         ),
       /** The Label faces dialog: the selection, or a cluster's faces ("Add a name"). */
       label: (faces: readonly FaceSelection[], personName: string) =>
-        send(faces, (faceIds, callbacks) => setFacesPersonLabel({ faceIds, personName }, callbacks)),
+        send(faces, (faceIds, callbacks) => settleEach(setFacesPersonLabel, { faceIds, personName }, callbacks)),
     }),
-    [send, selectedFaces, deleteFaces, restoreFaces, setFacesPersonLabel]
+    [send, selectedFaces, deleteFaces, restoreFaces, setFacesPersonLabel, settleEach]
   );
 }

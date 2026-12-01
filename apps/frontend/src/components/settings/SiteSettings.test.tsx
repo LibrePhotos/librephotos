@@ -134,10 +134,14 @@ describe("SiteSettings", () => {
     expect(mocks.save).toHaveBeenCalledWith({ allow_upload: false });
   });
 
-  it("sends each flip of a switch, also two quick ones before the first save is back", async () => {
-    mocks.save.mockReturnValue(new Promise<boolean>(() => {}));
+  it("sends each flip of a switch, the second once the first save is back", async () => {
+    let answer: (saved: boolean) => void = () => undefined;
+    mocks.save.mockReturnValueOnce(new Promise<boolean>(resolve => (answer = resolve)));
+    mocks.save.mockReturnValueOnce(new Promise<boolean>(() => {}));
     await act(async () => switchLabelled("sitesettings.headerupload").click());
     await act(async () => switchLabelled("sitesettings.headerupload").click());
+    expect(mocks.save.mock.calls.map(([input]) => input)).toEqual([{ allow_upload: false }]);
+    await act(async () => answer(true));
     expect(mocks.save.mock.calls.map(([input]) => input)).toEqual([{ allow_upload: false }, { allow_upload: true }]);
   });
 

@@ -49,7 +49,7 @@ type SelectionBarProps = React.ComponentProps<typeof SelectionBar>;
 type PhotoListViewProps = React.ComponentProps<typeof PhotoListView>;
 type UpdateGroups = NonNullable<PhotoListViewProps["updateGroups"]>;
 type UpdateItems = NonNullable<PhotoListViewProps["updateItems"]>;
-type UpdateUser = ReturnType<typeof useUpdateUserMutation>["mutate"];
+type UpdateUser = ReturnType<typeof useUpdateUserMutation>["mutateAsync"];
 
 const pig = vi.hoisted(() => ({ props: [] as PigProps<PigPhoto>[] }));
 const lightbox = vi.hoisted(() => ({ props: [] as LightboxProps[] }));
@@ -85,7 +85,7 @@ vi.mock("../../api_client/photos/hooks", () => ({
 }));
 vi.mock("../../api_client/user/hooks", () => ({
   useCurrentUserSelfDetailsQuery: () => ({ data: userHooks.self, isLoading: false }),
-  useUpdateUserMutation: vi.fn(() => ({ mutate: userHooks.mutate })),
+  useUpdateUserMutation: vi.fn(() => ({ mutateAsync: userHooks.mutate })),
 }));
 vi.mock("../../api_client/user/hooks/usePhotoOrder", () => ({
   useSetPhotoOrderMutation: () => ({ mutate: userHooks.setOrder }),
@@ -293,7 +293,7 @@ async function cleanUp() {
   details.result = { data: undefined, isError: false };
   details.asked = [];
   userHooks.self = { id: 1, image_scale: 1 };
-  userHooks.mutate.mockReset();
+  userHooks.mutate.mockReset().mockImplementation(() => new Promise<never>(() => undefined));
   userHooks.setOrder.mockReset();
   vi.useRealTimers();
 }
