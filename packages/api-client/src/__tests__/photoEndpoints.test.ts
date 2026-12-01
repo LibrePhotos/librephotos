@@ -360,12 +360,19 @@ describe("bulk photo mutations", () => {
     expect(defined(all.requests[0]).body).toEqual(selectAllBody);
   });
 
-  it("sends the count the user confirmed with a selected-all delete", async () => {
+  it("sends the count and the listing's snapshot the user confirmed with a selected-all delete", async () => {
     const all = fakeServer({ status: true, count: 3, failed_count: 0 });
-    await endpoints.deletePhotos(all.client, [], selectAll, 3);
-    expect(defined(all.requests[0]).body).toEqual({ ...selectAllBody, expected_count: 3 });
+    await endpoints.deletePhotos(all.client, [], selectAll, {
+      expectedCount: 3,
+      trashedBefore: "2026-12-01T10:00:00Z",
+    });
+    expect(defined(all.requests[0]).body).toEqual({
+      ...selectAllBody,
+      expected_count: 3,
+      trashed_before: "2026-12-01T10:00:00Z",
+    });
     const hashes = fakeServer({ status: true, results: [], deleted: [], not_deleted: [] });
-    await endpoints.deletePhotos(hashes.client, ["h1"], undefined, 1);
+    await endpoints.deletePhotos(hashes.client, ["h1"], undefined, { expectedCount: 1 });
     expect(defined(hashes.requests[0]).body).toEqual({ image_hashes: ["h1"] });
   });
 

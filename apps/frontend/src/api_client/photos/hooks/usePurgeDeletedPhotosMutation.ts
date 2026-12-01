@@ -6,15 +6,18 @@ import {
   ResponseParseError,
   serverKeys,
   statsKeys,
+  type PurgeBound,
 } from "@librephotos/api-client";
 import { useMutation } from "@tanstack/react-query";
 import { notification } from "../../../service/notifications";
 import { apiClient, queryClient } from "../../api";
 import { selectionArgs, type PhotoSelection } from "../photoSelection";
 
-type PurgeRequest = Readonly<{ selection: PhotoSelection; expectedCount?: number }>;
+type PurgeRequest = Readonly<{ selection: PhotoSelection; bound?: PurgeBound }>;
 
-type PurgeOptions = Readonly<{ onSelectionChanged?: (count: number) => void }>;
+export type TrashNow = Readonly<{ count: number; snapshotAt: string | null }>;
+
+type PurgeOptions = Readonly<{ onSelectionChanged?: (now: TrashNow) => void }>;
 
 function firstErrorEntry(body: unknown): unknown {
   if (typeof body !== "object" || body === null || !("errors" in body)) return null;
@@ -22,11 +25,14 @@ function firstErrorEntry(body: unknown): unknown {
   return Array.isArray(errors) ? errors.at(0) : null;
 }
 
-export function selectionChangedCount(error: unknown): number | null {
+export function trashNowOf(error: unknown): TrashNow | null {
   if (!(error instanceof ApiError) || error.status !== 409 || error.serverCode !== "selection_changed") return null;
   const entry = firstErrorEntry(error.body);
-  const count = typeof entry === "object" && entry !== null && "count" in entry ? Number(entry.count) : NaN;
-  return Number.isInteger(count) && count >= 0 ? count : null;
+  if (typeof entry !== "object" || entry === null) return null;
+  const count = "count" in entry ? Number(entry.count) : NaN;
+  if (!Number.isInteger(count) || count < 0) return null;
+  const snapshotAt = "snapshot_at" in entry && typeof entry.snapshot_at === "string" ? entry.snapshot_at : null;
+  return { count, snapshotAt };
 }
 
 function reportedByTransport(error: unknown): boolean {
@@ -35,9 +41,9 @@ function reportedByTransport(error: unknown): boolean {
 
 export const usePurgeDeletedPhotosMutation = ({ onSelectionChanged }: PurgeOptions = {}) =>
   useMutation({
-    mutationFn: async ({ selection, expectedCount }: PurgeRequest) => {
+    mutationFn: async ({ selection, bound }: PurgeRequest) => {
       const [imageHashes, selectAll] = selectionArgs(selection);
-      const data = await endpoints.deletePhotos(apiClient, imageHashes, selectAll, expectedCount);
+      const data = await endpoints.deletePhotos(apiClient, imageHashes, selectAll, bound);
 
       if (selection.select_all) {
         notification.removePhotos(data.count ?? 0);
@@ -57,11 +63,11 @@ export const usePurgeDeletedPhotosMutation = ({ onSelectionChanged }: PurgeOptio
       queryClient.invalidateQueries({ queryKey: duplicateKeys.all });
     },
     onError: error => {
-      const count = selectionChangedCount(error);
-      if (count !== null) {
+      const now = trashNowOf(error);
+      if (now !== null) {
         void queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("dateAlbums") });
         void queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("dateAlbum") });
-        onSelectionChanged?.(count);
+        onSelectionChanged?.(now);
         return;
       }
       if (!reportedByTransport(error)) notification.saveFailed(error instanceof ApiError ? error.serverMessage : null);

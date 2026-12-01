@@ -259,6 +259,8 @@ The same receiver runs for every `Thumbnail` delete, including the daily removed
 
 <Since version="1.8.0" /> The retention passes its cutoff to `remove_photos(..., trashed_before=cutoff)`, and `remove_photo` adds `trashed_at <= cutoff` to its conditional `UPDATE`. A photo the owner restored and moved to the trash again after the retention listed it has a later `trashed_at`, so it stays in the trash; up to 1.7.0 only `in_trashcan` was checked, and it was deleted at once.
 
+<Since version="1.8.0" /> `trash_photos` stamps `trashed_at` with the database's clock (`Now()`), and the trash listing (`GET /api/days/?in_trashcan=true`) answers `snapshot_at`, `database_now()` read just before the days. A select-all **Delete permanently** sends it back as `trashed_before` with `expected_count`: `DeletePhotos` counts only the query's photos with `trashed_at <= trashed_before`, answers 409 `selection_changed` (with the current `count` and a new `snapshot_at`) when the number differs, and passes the cutoff to `remove_photos`, so a photo trashed, or restored and trashed again, after the listing is left in the trash. Both sides use the database's clock, so the app servers' clocks do not matter. The model is `verification/trash/PurgeSelectAll.tla`.
+
 ### Permanent deletion
 
 `remove_photo` (`api/photos/files.py`) first writes the journal of the files it may rename, then runs one transaction: it claims the journal rows, marks the photo removed, takes it out of its stacks and duplicate groups, unlinks its files and renames each file only it used to the staged path of its journal row, `<path>.<32 hex>.librephotos-deleting`. The renamed files and the journal rows are deleted once the transaction commits.

@@ -21,6 +21,7 @@ from rest_framework.exceptions import (
     PermissionDenied,
     ValidationError,
 )
+from rest_framework.fields import DateTimeField
 from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -56,6 +57,7 @@ from api.models.album_thing import (
 from api.models.person import person_ids_for_photos, refresh_person_face_counts
 from api.models.photo import (
     CategorySource,
+    database_now,
     restore_photos,
     shared_library_q,
     trash_photos,
@@ -1091,7 +1093,8 @@ class DeletePhotos(APIView):
             200: DeletePhotosResponse,
             409: OpenApiResponse(
                 description="selection_changed: with select_all, the query no longer "
-                "matches expected_count photos; the entry's count is the current one"
+                "matches expected_count photos (trashed at or before trashed_before); "
+                "the entry's count and snapshot_at are the current ones"
             ),
         },
     )
@@ -1113,11 +1116,23 @@ class DeletePhotos(APIView):
             if excluded_hashes:
                 photos_qs = photos_qs.exclude(image_hash__in=excluded_hashes)
 
-            selected = list(photos_qs.values_list("pk", flat=True))
+            trashed_before = data.get("trashed_before")
+            bounded = photos_qs
+            if trashed_before is not None:
+                bounded = photos_qs.filter(trashed_at__lte=trashed_before)
+            selected = list(bounded.values_list("pk", flat=True))
             expected = data.get("expected_count")
             if expected is not None and len(selected) != expected:
-                raise SelectionChanged(TRASH_CHANGED, len(selected))
-            removal = remove_photos(Photo.objects.filter(pk__in=selected))
+                snapshot_at = database_now()
+                current = photos_qs.filter(trashed_at__lte=snapshot_at).count()
+                raise SelectionChanged(
+                    TRASH_CHANGED,
+                    current,
+                    DateTimeField().to_representation(snapshot_at),
+                )
+            removal = remove_photos(
+                Photo.objects.filter(pk__in=selected), trashed_before=trashed_before
+            )
 
             logger.info(
                 "%s photos were permanently deleted via select_all for user %s.",

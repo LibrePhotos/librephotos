@@ -123,25 +123,27 @@ Constants: `Photos`, `BatchSize`, `Mode`, `MaxScanSteps`. On PostgreSQL the scan
 
 ## PurgeSelectAll
 
-Promise: **Delete permanently** on a select-all in the trash deletes as many photos as the user confirmed (`PurgeCountConfirmed`), and only photos the user was shown (`PurgeOnlySeen`), while another tab or device trashes and restores photos.
+Promise: **Delete permanently** on a select-all in the trash deletes as many photos as the user confirmed (`PurgeCountConfirmed`), and only photos that were in the trash when the user was shown them (`PurgeOnlySeen`), while another tab or device trashes and restores photos.
 
 | Action | Code |
 |---|---|
-| `Select` | the selection bar's **Select all** on the Trash page; the dialog says **Delete n photos permanently?** |
-| `Trash(p)`, `Restore(p)` | another tab or device: `trash_photos`, `restore_photos` |
-| `Confirm` | `TrashcanActions.tsx`: the purge with the query and `expected_count = n` (`CountCheck`) |
-| `Server` | `DeletePhotos.delete` (`api/views/photos.py`): the query's pks read once; another number than `expected_count` is a 409 `selection_changed` with the current `count`, which the dialog shows; else `remove_photos` on those pks, each still in the trash (`_mark_removed`) |
-| `Reconfirm` | the dialog's red button for the count the 409 named |
+| `Select` | the trash listing (`DayViewSet.list` with `in_trashcan`) answers `snapshot_at`, `database_now()` just before it reads the days; **Select all** shows **Delete n photos permanently?** |
+| `Trash(p)`, `Restore(p)` | another tab or device: `trash_photos` stamps `trashed_at` with the database's `Now()`, `restore_photos` clears it |
+| `Confirm` | `TrashcanActions.tsx`: the purge with the query, `expected_count = n` (`CountCheck`) and `trashed_before = snapshot_at` (`Cutoff`) |
+| `Server` | `DeletePhotos.delete` (`api/views/photos.py`): the query's pks with `trashed_at <= trashed_before`, read once; another number than `expected_count` is a 409 `selection_changed` with the current `count` and `snapshot_at`, which the dialog shows; else `remove_photos(..., trashed_before)`, each photo still in the trash and still trashed by then (`_mark_removed`) |
+| `Reconfirm` | the dialog's red button for what the 409 named |
 
-Constants: `Photos = {p1, p2, p3}`.
+`stamp[p]` is `trashed_at` on the database clock. Constants: `Photos = {p1, p2, p3}`, `MaxClock = 4`.
 
-| Config | CountCheck | Property | Kind | Expected | Finding |
-|---|---|---|---|---|---|
-| PurgeSelectAll | TRUE | PurgeCountConfirmed | code | ok | |
-| PurgeSelectAllNoCount | FALSE | PurgeCountConfirmed | mutation: the code before 1.8.0 | PurgeCountConfirmed | 7 |
-| PurgeSelectAllSwap | TRUE | PurgeOnlySeen | code, open | PurgeOnlySeen | 7 |
+| Config | CountCheck | Cutoff | Property | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|
+| PurgeSelectAll | TRUE | TRUE | PurgeCountConfirmed | code | ok | |
+| PurgeSelectAllSwap | TRUE | TRUE | PurgeOnlySeen | code | ok | 7 fixed |
+| PurgeSelectAllNoCount | FALSE | FALSE | PurgeCountConfirmed | mutation: the code before 1.8.0 | PurgeCountConfirmed | 7 |
+| PurgeSelectAllNoCutoff | TRUE | FALSE | PurgeOnlySeen | mutation: the count alone | PurgeOnlySeen | |
 
-- 7 (partly fixed): up to 1.7.0 a photo moved to the trash while the dialog was open was purged with the others. The count closes that; a restore and a trash elsewhere that keep the number the same are still not seen. Closing it needs a snapshot on the server's clock, such as the `trashed_at` the selection was made at.
+- 7 (fixed): up to 1.7.0 a photo moved to the trash while the dialog was open was purged with the others. The count alone missed a restore and a trash elsewhere that keep the number the same; the snapshot cutoff spares a photo trashed (or restored and trashed again) after the listing.
+- The model takes the server's read and the purge as one step; in the code each removal re-checks `trashed_at <= trashed_before` in its conditional update, so a photo trashed again between the two is spared too.
 
 ## Not modelled
 

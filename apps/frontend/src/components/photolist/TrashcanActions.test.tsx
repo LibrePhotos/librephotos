@@ -8,8 +8,8 @@ import { defined } from "../../util/defined.test-utils";
 import type { Selected } from "./photoListSelection";
 import { TrashcanActions } from "./TrashcanActions";
 
-type Purge = { selection: unknown; expectedCount?: number };
-type PurgeOptions = { onSelectionChanged?: (count: number) => void };
+type Purge = { selection: unknown; bound?: { expectedCount: number; trashedBefore?: string } };
+type PurgeOptions = { onSelectionChanged?: (now: { count: number; snapshotAt: string | null }) => void };
 
 const stubs = vi.hoisted(() => ({
   purge: vi.fn<(request: Purge, callbacks?: { onSuccess?: () => void }) => void>(),
@@ -49,6 +49,9 @@ afterEach(() => {
 
 const allOfTwo: Selected = { kind: "all", query: { in_trashcan: true }, excluded: [], total: 2 };
 
+const LISTED = "2026-12-01T10:00:00.000000Z";
+const NOW = "2026-12-01T10:05:00.000000Z";
+
 async function render(selected: Selected) {
   const container = document.createElement("div");
   document.body.appendChild(container);
@@ -56,7 +59,7 @@ async function render(selected: Selected) {
   await act(async () =>
     root.render(
       <MantineProvider env="test">
-        <TrashcanActions selected={selected} onDone={() => undefined} />
+        <TrashcanActions selected={selected} snapshotAt={LISTED} onDone={() => undefined} />
       </MantineProvider>
     )
   );
@@ -78,27 +81,27 @@ async function confirmDelete() {
 }
 
 describe("TrashcanActions' Delete permanently", () => {
-  it("sends the number of photos the user confirmed with a select all", async () => {
+  it("sends the number of photos the user confirmed and the listing's snapshot with a select all", async () => {
     await render(allOfTwo);
     await act(async () => button("Delete 2 photos permanently").click());
     await confirmDelete();
 
     expect(stubs.purge).toHaveBeenCalledTimes(1);
-    expect(defined(stubs.purge.mock.calls[0])[0].expectedCount).toBe(2);
+    expect(defined(stubs.purge.mock.calls[0])[0].bound).toEqual({ expectedCount: 2, trashedBefore: LISTED });
   });
 
-  it("asks again with the count the server holds when the trash changed, and sends that count", async () => {
+  it("asks again with the count the server holds when the trash changed, and sends that count and snapshot", async () => {
     await render(allOfTwo);
     await act(async () => button("Delete 2 photos permanently").click());
     await confirmDelete();
 
-    await act(async () => stubs.options.onSelectionChanged?.(3));
+    await act(async () => stubs.options.onSelectionChanged?.({ count: 3, snapshotAt: NOW }));
 
     expect(document.body.textContent).toContain("Delete 3 photos permanently?");
     expect(document.body.textContent).toContain("3 photos match the selection now");
     await confirmDelete();
     expect(stubs.purge).toHaveBeenCalledTimes(2);
-    expect(defined(stubs.purge.mock.calls[1])[0].expectedCount).toBe(3);
+    expect(defined(stubs.purge.mock.calls[1])[0].bound).toEqual({ expectedCount: 3, trashedBefore: NOW });
   });
 
   it("sends no count for photos picked one by one", async () => {
@@ -109,6 +112,6 @@ describe("TrashcanActions' Delete permanently", () => {
     await act(async () => button("Delete permanently").click());
     await confirmDelete();
 
-    expect(defined(stubs.purge.mock.calls[0])[0].expectedCount).toBeUndefined();
+    expect(defined(stubs.purge.mock.calls[0])[0].bound).toBeUndefined();
   });
 });

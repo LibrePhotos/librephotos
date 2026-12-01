@@ -1575,7 +1575,14 @@ class PurgePhotosRequest(PhotoSelectionRequest):
         help_text=(
             "With select_all: the number of photos the user confirmed. When the "
             "query matches another number, nothing is deleted (409 "
-            "selection_changed, whose entry carries the current count)."
+            "selection_changed, whose entry carries the current count and snapshot_at)."
+        ),
+    )
+    trashed_before = serializers.DateTimeField(
+        required=False,
+        help_text=(
+            "With select_all: the snapshot_at of the trash listing the user selected "
+            "in. Only photos trashed at or before it are counted and deleted."
         ),
     )
 

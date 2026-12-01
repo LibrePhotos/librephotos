@@ -501,6 +501,15 @@ describe("days with the timeline filter", () => {
     ]);
   });
 
+  it("reads the trash listing's snapshot time, and none for a listing without one", async () => {
+    const trash = await endpoints.fetchDayList(
+      fakeServer({ ...days, snapshot_at: "2026-12-01T10:00:00.123000Z" }).client
+    );
+    expect(trash.snapshotAt).toBe("2026-12-01T10:00:00.123000Z");
+    expect(trash.days).toHaveLength(2);
+    expect((await endpoints.fetchDayList(fakeServer(days).client)).snapshotAt).toBeNull();
+  });
+
   it("reads a page of a day and the cursor of the next one", async () => {
     const page = await endpoints.fetchDayPhotos(fakeServer(dayPhotos).client, 20240615, null);
     expect(page.items.map(photo => photo.image_hash)).toEqual(["abcdef0123456789hash1", "abcdef0123456789hash2"]);

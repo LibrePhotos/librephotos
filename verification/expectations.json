@@ -1842,14 +1842,16 @@
     {
       "spec": "trash/PurgeSelectAll.tla",
       "config": "trash/PurgeSelectAllSwap.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/PurgeSelectAll.tla",
+      "config": "trash/PurgeSelectAllNoCutoff.cfg",
       "expect": {
         "status": "invariant",
         "name": "PurgeOnlySeen"
       },
-      "bug": {
-        "finding": 7,
-        "description": "The count bound does not see a restore and a trash elsewhere that keep the number the same while the dialog is open: the newly trashed photo is purged. A snapshot on the server's clock (trashed_at at select time) would close it."
-      }
+      "mutation": "The count without the snapshot cutoff (the first version of this fix): a restore and a trash elsewhere that keep the number the same purge the newly trashed photo"
     },
     {
       "spec": "desktop-io/DesktopSession.tla",

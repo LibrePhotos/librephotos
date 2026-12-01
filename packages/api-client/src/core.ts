@@ -8,6 +8,7 @@ export type {
   DateTimeChange,
   MapBounds,
   PhotoCategory,
+  PurgeBound,
   SearchFilters,
   SelectAllPhotos,
   SharedGroupKind,

@@ -4,7 +4,11 @@ import { IconArrowBackUp as ArrowBackUp, IconTrash as Trash } from "@tabler/icon
 import { useLocation } from "@tanstack/react-router";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useMarkPhotosDeletedMutation, usePurgeDeletedPhotosMutation } from "../../api_client/photos/hooks";
+import {
+  useMarkPhotosDeletedMutation,
+  usePurgeDeletedPhotosMutation,
+  type TrashNow,
+} from "../../api_client/photos/hooks";
 import { DisabledReason } from "../common/DisabledReason";
 import { ConfirmModal } from "../modals/ConfirmModal";
 import { hasSelection, selectedCount, toPhotoSelection } from "./photoListSelection";
@@ -12,26 +16,31 @@ import type { Selected } from "./photoListSelection";
 
 type Props = {
   selected: Selected;
+  snapshotAt?: string | null;
   /** The action is done: select mode ends. */
   onDone: () => void;
 };
 
-export function TrashcanActions({ selected, onDone }: Readonly<Props>) {
+export function TrashcanActions({ selected, snapshotAt = null, onDone }: Readonly<Props>) {
   const [deleteDialogOpen, { open: openDeleteDialog, close: closeDeleteDialog }] = useDisclosure(false);
   const { t } = useTranslation();
   const location = useLocation();
   const markPhotosDeleted = useMarkPhotosDeletedMutation();
-  const [changedCount, setChangedCount] = useState<number | null>(null);
-  const purgeDeletedPhotos = usePurgeDeletedPhotosMutation({ onSelectionChanged: setChangedCount });
+  const [trashNow, setTrashNow] = useState<TrashNow | null>(null);
+  const purgeDeletedPhotos = usePurgeDeletedPhotosMutation({ onSelectionChanged: setTrashNow });
   const count = selectedCount(selected);
-  const confirmCount = changedCount ?? count;
+  const confirmCount = trashNow?.count ?? count;
+  const trashedBefore = (trashNow ? trashNow.snapshotAt : snapshotAt) ?? undefined;
 
   const handlePermanentDelete = () => {
     purgeDeletedPhotos.mutate(
-      { selection: toPhotoSelection(selected), expectedCount: selected.kind === "all" ? confirmCount : undefined },
+      {
+        selection: toPhotoSelection(selected),
+        bound: selected.kind === "all" ? { expectedCount: confirmCount, trashedBefore } : undefined,
+      },
       {
         onSuccess: () => {
-          setChangedCount(null);
+          setTrashNow(null);
           onDone();
           closeDeleteDialog();
         },
@@ -40,7 +49,7 @@ export function TrashcanActions({ selected, onDone }: Readonly<Props>) {
   };
 
   const closePermanentDelete = () => {
-    setChangedCount(null);
+    setTrashNow(null);
     closeDeleteDialog();
   };
 
@@ -85,9 +94,7 @@ export function TrashcanActions({ selected, onDone }: Readonly<Props>) {
         loading={purgeDeletedPhotos.isPending}
         title={t("trash.deleteConfirmTitle", { count: confirmCount })}
         message={
-          changedCount === null
-            ? t("trash.permanentDeleteWarning")
-            : t("trash.selectionChanged", { count: changedCount })
+          trashNow === null ? t("trash.permanentDeleteWarning") : t("trash.selectionChanged", { count: trashNow.count })
         }
         confirmLabel={
           confirmCount === 1

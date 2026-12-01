@@ -11632,7 +11632,7 @@
             "description": ""
           },
           "409": {
-            "description": "selection_changed: with select_all, the query no longer matches expected_count photos; the entry's count is the current one"
+            "description": "selection_changed: with select_all, the query no longer matches expected_count photos (trashed at or before trashed_before); the entry's count and snapshot_at are the current ones"
           }
         }
       }
@@ -18576,6 +18576,11 @@
             "items": {
               "$ref": "#/components/schemas/Day"
             }
+          },
+          "snapshot_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "With in_trashcan: the database's time just before the days were read. A select-all Delete permanently sends it as trashed_before, so a photo trashed after it is left alone."
           }
         },
         "required": [

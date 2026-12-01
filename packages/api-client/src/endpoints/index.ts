@@ -192,8 +192,15 @@ export async function fetchDays(
   client: ApiClient,
   filter: DateAlbumFilter = {}
 ): Promise<S.IncompleteDatePhotosGroup[]> {
+  return (await fetchDayList(client, filter)).days;
+}
+
+export type DayList = { days: S.IncompleteDatePhotosGroup[]; snapshotAt: string | null };
+
+export async function fetchDayList(client: ApiClient, filter: DateAlbumFilter = {}): Promise<DayList> {
   const res = await client.get<unknown>(`/days/${buildQuery(dateAlbumParams(filter))}`);
-  return parseResponse(S.FetchDaysResponse, res, "days").results.map(S.dayGroup);
+  const list = parseResponse(S.FetchDaysResponse, res, "days");
+  return { days: list.results.map(S.dayGroup), snapshotAt: list.snapshot_at ?? null };
 }
 
 /**
@@ -2890,15 +2897,18 @@ export async function setPhotosCategory(
 }
 
 /** Delete photos for good, with their files: only those in the trash (by hash, or selected-all). */
+export type PurgeBound = { expectedCount: number; trashedBefore?: string };
+
 export async function deletePhotos(
   client: ApiClient,
   imageHashes: string[],
   selectAll?: SelectAllPhotos,
-  expectedCount?: number
+  bound?: PurgeBound
 ): Promise<S.DeletePhotosResponse> {
   const body = {
     ...photoSelection(imageHashes, selectAll),
-    ...(selectAll && expectedCount !== undefined && { expected_count: expectedCount }),
+    ...(selectAll && bound && { expected_count: bound.expectedCount }),
+    ...(selectAll && bound?.trashedBefore !== undefined && { trashed_before: bound.trashedBefore }),
   };
   const res = await client.delete<unknown>("/photosedit/delete/", body);
   return parseResponse(S.DeletePhotosResponse, res, "delete photos");
