@@ -115,6 +115,8 @@ You can share individual photos (or a selection of photos) with other users:
 
 Shared photos show up in the recipient's sharing area, grouped by the person who shared them: they open **Sharing**, click the **Shared with you** tile, then the **Photos** tab (the page is titled *Photos others shared*).
 
+<Since version="1.8.0" /> When you share and unshare the same photos with someone at almost the same time, for example with two quick clicks or from two tabs, the last change wins on their phone too. Up to 1.7.0, a photo you unshared that way could stay on their phone. Sharing with a user that no longer exists is refused ("No such user").
+
 ## Sharing your whole library
 
 <Since version="1.5.0" />

@@ -462,6 +462,17 @@ class SharedReadTest(TestCase):
                 status, body = self.get(self.stranger, url)
                 self.assertNotIn(marker, body)
 
+    def test_a_shared_album_card_never_carries_a_cover_the_album_hides(self):
+        hidden = create_test_photo(owner=self.sharer, hidden=True)
+        self.album.photos.add(hidden)
+        type(self.album).objects.filter(pk=self.album.pk).update(cover_photo=hidden)
+
+        for user in (self.recipient, self.sharer):
+            for url in ("/api/albums/user/shared/tome/", "/api/albums/user/list/"):
+                with self.subTest(user=user.pk, url=url):
+                    _, body = self.get(user, url)
+                    self.assertNotIn(hidden.image_hash, body)
+
     def test_the_recipients_counts_include_the_shares(self):
         _, body = self.get(self.recipient, "/api/sync/counts/")
         counts = json.loads(body)
