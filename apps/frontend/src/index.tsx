@@ -9,7 +9,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { apiClient, queryClient } from "./api_client/api";
 import { App } from "./App";
-import { askBeforeLeavingWhileUploading } from "./components/upload/uploadQueueStore";
+import { askBeforeLeavingWhileUploading, clearAtSessionBoundary } from "./components/upload/uploadQueueStore";
 import { i18nReady } from "./i18n";
 import { installErrorReporting } from "./service/errorReporting/reportBrowserError";
 import { installNewBuildReload } from "./service/newBuildReload";
@@ -22,6 +22,7 @@ if (!container) {
 installErrorReporting();
 installNewBuildReload();
 askBeforeLeavingWhileUploading();
+clearAtSessionBoundary();
 const root = createRoot(container);
 Promise.allSettled([wdyrReady, i18nReady]).then(() =>
   root.render(

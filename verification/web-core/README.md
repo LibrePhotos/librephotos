@@ -148,3 +148,23 @@ Constants: `LatchExpires` (the code since 1.8.0: errors are held back only for t
 | NewBuildReload | TRUE | TRUE | current code | ok | |
 | NewBuildReloadLatch | FALSE | TRUE | mutation (the code before 1.8.0) | ReportsResumeAfterRefusedReload | #4, fixed |
 | NewBuildReloadCachedClient | TRUE | FALSE | mutation (the code before 1.8.0) | FailedClientLoadIsRetried | #4, fixed |
+
+## UploadQueueOwner
+
+Promise: a signed-in user never sees another user's files in the tab's upload queue, and no request for a file goes with another user's session. The signed-in user changes without a page load: "Leave site?" answered with Stay during a logout or a session end, or an in-app sign-in after the shell's client-side redirect to `/login`.
+
+| Action | Code |
+|---|---|
+| `Start`, `Retry` | `useUploadQueue` `start`, `retry` |
+| `Take`, `Answer`, `Fail` | `drain`, `processOne`, `uploadFile`; the worker's `fenceFor` |
+| `SessionEnds` | `api_client/session.ts` `beginLogout`, `expireSession` -> `onSessionBoundary` -> `endSession` (`clearAtSessionBoundary` in `index.tsx`) |
+| `SignIn` | `useLoginMutation` -> `beginSession` -> `onSessionBoundary` -> `endSession` |
+
+Constants: `Users`, `Files`, `Chunks`, `MaxBoundaries`, `MaxFaults`, `ClearAtBoundary` (the code since 1.8.0: a session boundary empties the queue), `FenceWorker` (the code since 1.8.0: the worker of an ended queue session sends and changes nothing).
+
+| Config | ClearAtBoundary | FenceWorker | Kind | Expected |
+|---|---|---|---|---|
+| UploadQueueOwner | TRUE | TRUE | current code | ok |
+| UploadQueueOwnerKept | FALSE | FALSE | mutation (the first version of the module store) | NoForeignSend |
+| UploadQueueOwnerKeptShown | FALSE | FALSE | mutation (the first version of the module store), card only | NoForeignItemShown |
+| UploadQueueOwnerUnfenced | TRUE | FALSE | mutation | NoForeignSend |

@@ -514,6 +514,29 @@ describe("createApiClient 401 after another request's refresh", () => {
     expect(new Headers(defined(retry[1]).headers).get("Authorization")).toBe("Bearer fresh-1");
   });
 
+  it("does not retry with another session's access token stored between the session check and its read", async () => {
+    const { tokens, store } = makeTokens();
+    let accessReads = 0;
+    tokens.getAccessToken = vi.fn(() => {
+      accessReads += 1;
+      if (accessReads === 2) {
+        store.refresh = "refresh-of-the-next-account";
+        store.access = "access-of-the-next-account";
+      }
+      return store.access;
+    });
+    const onUnauthorized = vi.fn<(endpoint: string, response: Response, session: string | null) => void>();
+    const fetchMock = mockFetch(async () => jsonResponse({}, 401));
+    const client = createApiClient({ baseUrl: "https://demo.example.com", tokens, fetch: fetchMock, onUnauthorized });
+
+    await expect(client.get("/photos/1/")).rejects.toMatchObject({ status: 401, sessionEnded: true });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const authorizations = fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers).get("Authorization"));
+    expect(authorizations).toEqual([`Bearer ${FUTURE_JWT}`]);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
   it("refreshes when the access token is still the one the refused request was sent with", async () => {
     const { tokens } = makeTokens();
     let refreshes = 0;

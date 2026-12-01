@@ -12,8 +12,25 @@ function sessionEnding(session: string | null | undefined): boolean {
   return ended !== null && (!session || session === ended.refresh);
 }
 
+const boundaryListeners = new Set<() => void>();
+
+export function onSessionBoundary(listener: () => void): () => void {
+  boundaryListeners.add(listener);
+  return () => boundaryListeners.delete(listener);
+}
+
+function crossSessionBoundary(): void {
+  boundaryListeners.forEach(listener => listener());
+}
+
 function endSession(session: string | null | undefined): void {
-  if (!sessionEnding(session)) ended = { refresh: session ?? undefined };
+  if (sessionEnding(session)) return;
+  ended = { refresh: session ?? undefined };
+  crossSessionBoundary();
+}
+
+export function beginSession(): void {
+  crossSessionBoundary();
 }
 
 /**

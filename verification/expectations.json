@@ -2203,6 +2203,38 @@
       "mutation": "no cancel check before the library-only completion (the code before 1.8.0): cancel does not stop the second completion of an album-refused upload"
     },
     {
+      "spec": "web-core/UploadQueueOwner.tla",
+      "config": "web-core/UploadQueueOwner.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-core/UploadQueueOwner.tla",
+      "config": "web-core/UploadQueueOwnerKept.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoForeignSend"
+      },
+      "mutation": "the queue is kept across a change of user (the first version of the module store): the old user's worker goes on sending, and Retry sends the old user's files, with the next user's session"
+    },
+    {
+      "spec": "web-core/UploadQueueOwner.tla",
+      "config": "web-core/UploadQueueOwnerKeptShown.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoForeignItemShown"
+      },
+      "mutation": "the queue is kept across a change of user (the first version of the module store): the next user sees the old user's files"
+    },
+    {
+      "spec": "web-core/UploadQueueOwner.tla",
+      "config": "web-core/UploadQueueOwnerUnfenced.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoForeignSend"
+      },
+      "mutation": "the queue is emptied at the session boundary but the old worker is not fenced: its next chunk goes with the next user's session"
+    },
+    {
       "spec": "mobile-sync/DeltaHorizon.tla",
       "config": "mobile-sync/DeltaHorizonCode.cfg",
       "expect": "ok"

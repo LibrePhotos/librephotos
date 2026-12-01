@@ -4,9 +4,11 @@ import { useNavigate } from "@tanstack/react-router";
 import { apiClient } from "../../api";
 import { setAuthCookie } from "../../authCookies";
 import { mutationErrorMeta } from "../../mutationErrors";
+import { beginSession } from "../../session";
 
 const login = async (credentials: LoginPost) => {
   const data = await endpoints.login(apiClient, credentials);
+  beginSession();
   setAuthCookie("access", data.access);
   setAuthCookie("refresh", data.refresh);
   return data;

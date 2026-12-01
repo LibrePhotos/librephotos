@@ -36,6 +36,7 @@ While files upload, a card in the bottom right corner lists them with their stat
 - Closing or reloading the tab while an upload runs asks first, with your browser's own *Leave site?* dialog. Moving to another page inside LibrePhotos does not stop the upload.
 - Logging out while an upload runs asks first too: **Stop and log out** cancels the upload, **Keep uploading** keeps it going.
 - <Since version="1.8.0" /> Both also hold after you opened a page outside the app, such as your public photos, while files upload: the upload goes on, the card shows it again when you come back, and closing the tab or logging out still asks first. Up to 1.7.0 the card was gone after such a page and nothing asked.
+- <Since version="1.8.0" /> Logging out, or a session that runs out, cancels the upload and clears the card, also when you stay on the page. Whoever signs in next in that tab starts with an empty card.
 - A cancelled or abandoned upload leaves a partial file on the server. A daily cleanup on the server deletes it once it got no new data for a day. `python manage.py delete_expired_uploads` does the same by hand. <Since version="1.7.0" /> Up to 1.6.0 the day counted from the start of the upload, so a very long upload could be deleted while it was still running.
 
 ### After the upload: processing on the server

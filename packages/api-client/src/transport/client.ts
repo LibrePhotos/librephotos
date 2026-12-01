@@ -299,9 +299,10 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     return stored !== null && stored !== session;
   };
 
-  const storedSince = async (sent: string | null): Promise<Refreshed | null> => {
+  const storedSince = async (sent: string | null, session: string): Promise<Refreshed | null> => {
     const access = await tokens.getAccessToken();
-    return access && access !== sent ? { kind: "token", access } : null;
+    if (!access || access === sent) return null;
+    return (await tokens.getRefreshToken()) === session ? { kind: "token", access } : { kind: "superseded" };
   };
 
   const refreshSettled = async (): Promise<void> => {
@@ -353,7 +354,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       session !== null &&
       !(await sessionNow(session))
     ) {
-      const refreshed = early ?? (await storedSince(token)) ?? (await refreshToken(session));
+      const refreshed = early ?? (await storedSince(token, session)) ?? (await refreshToken(session));
       if (refreshed.kind === "unavailable") throw refreshUnavailable(endpoint, refreshed);
       freshTokenRefused = refreshed.kind === "token";
       if (refreshed.kind === "token" && !early) {
