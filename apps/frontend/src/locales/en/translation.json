@@ -1163,6 +1163,8 @@
       "details": "Details",
       "info": "Info",
       "addCaption": "Add a caption",
+      "captionChangedElsewhere": "The caption was changed somewhere else while you edited it.",
+      "useSavedCaption": "Use that caption",
       "addTags": "Add tags",
       "timetaken": "Time taken",
       "filepath": "File path",

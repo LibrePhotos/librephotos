@@ -3512,6 +3512,140 @@
       "spec": "caches/EditThumbCache.tla",
       "config": "caches/EditThumbCacheRenamed.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "web-ui/ChecklistSave.tla",
+      "config": "web-ui/ChecklistSave.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/ChecklistSave.tla",
+      "config": "web-ui/ChecklistSaveBothFail.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShownIsStored"
+      },
+      "mutation": "A PUT per tick that undoes itself with mutate()'s onError (the code before 1.8.0): when two fail, only the newest onError runs and a box stays ticked that the server never stored"
+    },
+    {
+      "spec": "web-ui/ChecklistSave.tla",
+      "config": "web-ui/ChecklistSaveCreate.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TicksKept"
+      },
+      "mutation": "Add saves the list captured before its await (the code before 1.8.0): a box ticked while the collection was created is unticked again"
+    },
+    {
+      "spec": "web-ui/ChecklistSave.tla",
+      "config": "web-ui/ChecklistSaveReorder.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TicksKept"
+      },
+      "mutation": "A PUT per tick (the code before 1.8.0): the server applies two PUTs out of order and keeps the older list"
+    },
+    {
+      "spec": "web-ui/DraftRebase.tla",
+      "config": "web-ui/DraftRebase.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/DraftRebase.tla",
+      "config": "web-ui/DraftRebaseWholeCopy.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LatestWriteKept"
+      },
+      "mutation": "Save changes PATCHes the whole profile copied at the first edit (the code before 1.8.0): a field changed elsewhere meanwhile is reverted"
+    },
+    {
+      "spec": "web-ui/DraftSeq.tla",
+      "config": "web-ui/DraftSeq.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/DraftSeq.tla",
+      "config": "web-ui/DraftSeqLastWins.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/DraftSeq.tla",
+      "config": "web-ui/DraftSeqLastWinsConcurrent.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastDraftWins"
+      },
+      "mutation": "Saves sent while an earlier one runs (the code before 1.8.0): the server applies them out of order and keeps an older value"
+    },
+    {
+      "spec": "web-ui/DraftSeq.tla",
+      "config": "web-ui/DraftSeqNoSeqGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewestSettles"
+      },
+      "mutation": "Any save that settles ends the saving state, not only the newest"
+    },
+    {
+      "spec": "web-ui/EditorSession.tla",
+      "config": "web-ui/EditorSession.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/EditorSession.tla",
+      "config": "web-ui/EditorSessionNoAsk.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSilentLoss"
+      },
+      "mutation": "Leaving the editor with unsaved changes without asking"
+    },
+    {
+      "spec": "web-ui/EditorSession.tla",
+      "config": "web-ui/EditorSessionNoInert.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSilentLoss"
+      },
+      "mutation": "Edits accepted while a save runs (no inert shell)"
+    },
+    {
+      "spec": "web-ui/EditorSession.tla",
+      "config": "web-ui/EditorSessionSavedCurrent.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoSilentLoss"
+      },
+      "mutation": "Marking the current session saved instead of what was sent, with edits accepted while saving"
+    },
+    {
+      "spec": "web-ui/FacePending.tla",
+      "config": "web-ui/FacePending.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/FacePending.tla",
+      "config": "web-ui/FacePendingMutateOptions.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShownFacesActionable"
+      },
+      "mutation": "The settle callbacks passed to mutate() (the code before 1.8.0): React Query runs them only for the newest call, so an earlier face stays pending"
+    },
+    {
+      "spec": "web-ui/TrashListPatch.tla",
+      "config": "web-ui/TrashListPatch.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/TrashListPatch.tla",
+      "config": "web-ui/TrashListPatchNoRefetch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ListMatchesServer"
+      },
+      "mutation": "The trash edits a day list in place and leaves a running fetch of it alone (the code before 1.8.0): the older answer puts the photo back"
     }
   ]
 }

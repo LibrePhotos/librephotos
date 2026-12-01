@@ -10,19 +10,13 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { defined } from "../../util/defined.test-utils";
 import { usePhotoListPreferences } from "./usePhotoListPreferences";
 
-type SaveCallbacks = { onSuccess?: () => void; onError?: () => void };
-
 const mocks = vi.hoisted(() => ({
   save: vi.fn<(user: Partial<User>) => Promise<unknown>>(),
 }));
 
 vi.mock("../../api_client/user/hooks", () => ({
   useUpdateUserMutation: () => ({
-    mutate: (user: Partial<User>, callbacks: SaveCallbacks) =>
-      void mocks.save(user).then(
-        () => callbacks.onSuccess?.(),
-        () => callbacks.onError?.()
-      ),
+    mutateAsync: (user: Partial<User>) => mocks.save(user),
   }),
 }));
 vi.mock("../../api_client/user/hooks/usePhotoOrder", () => ({
