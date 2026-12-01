@@ -7,7 +7,6 @@ import {
   META_FAVORITE_MIN_RATING,
   setLocalAssetEdits,
   setMeta,
-  upsertLooseFile,
   type EditField,
   type LocalAssetEdits,
 } from "@librephotos/local-db";
@@ -15,6 +14,7 @@ import { db } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
 import { inTauri, writeMetadata, type FileEntry, type ImageInfo } from "../ipc";
 import { forgetInfo } from "../lib/infoCache";
+import { writeLooseFile } from "../library/indexer";
 import { serverUrl, signedInUser } from "../server/session";
 import { EARLIER_MD5S, queueServerEdit } from "./serverSync";
 import { loadSettings, type MetadataTarget } from "./settings";
@@ -83,12 +83,14 @@ export async function localEditsOf(path: string): Promise<LocalAssetEdits | null
   return inTauri ? localAssetEdits(db, path) : null;
 }
 
-async function ensureRow(path: string): Promise<{ id: string; hash: string | null }> {
+async function ensureRow(path: string): Promise<{ id: string; uri: string; hash: string | null }> {
   const row = await localAssetByUri(db, path);
-  if (row) return { id: row.id, hash: row.hash };
+  if (row) return { id: row.id, uri: path, hash: row.hash };
   const [entry] = await statPaths([path]);
   if (!entry) throw new Error(`${path} is not a picture or video`);
-  return { id: await upsertLooseFile(db, entry), hash: null };
+  const real = entry.path === path ? null : await localAssetByUri(db, entry.path);
+  if (real) return { id: real.id, uri: entry.path, hash: real.hash };
+  return { id: await writeLooseFile(entry), uri: entry.path, hash: null };
 }
 
 async function fileMd5(path: string, hash: string | null): Promise<string | null> {
@@ -133,7 +135,7 @@ export async function savePhotoEdit(file: FileEntry, edit: PhotoEdit, keywordsBe
     sidecar = outcome.sidecar;
     if (outcome.wroteFile && md5 !== null && row !== null) await rememberMd5(row.id, earlier, md5);
   }
-  if (inTauri) await setLocalAssetEdits(db, file.path, edit, { appOnly: metadataTarget === "app" });
+  if (row !== null) await setLocalAssetEdits(db, row.uri, edit, { appOnly: metadataTarget === "app" });
   forgetInfo(file.path);
   const md5s = [...new Set([...earlier, ...(md5 === null ? [] : [md5])])];
   const serverQueued =

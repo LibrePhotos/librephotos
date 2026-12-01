@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -41,6 +42,49 @@ pub fn sidecar_candidates(media: &Path) -> Vec<PathBuf> {
 
 pub fn existing_sidecar(media: &Path) -> Option<PathBuf> {
     sidecar_candidates(media).into_iter().find(|p| p.is_file())
+}
+
+pub fn is_sidecar(path: &Path) -> bool {
+    ext_of(path) == "xmp"
+}
+
+pub fn sidecar_ms(media: &Path) -> Option<i64> {
+    let sidecar = existing_sidecar(media)?;
+    std::fs::metadata(sidecar).ok().map(|m| modified_ms(&m))
+}
+
+pub fn sidecar_names(media_name: &str) -> Vec<String> {
+    sidecar_candidates(Path::new(media_name))
+        .into_iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect()
+}
+
+#[derive(Default, Debug)]
+pub struct SidecarTimes(HashMap<String, i64>);
+
+fn name_key(name: &str) -> String {
+    if cfg!(any(windows, target_os = "macos")) {
+        name.to_lowercase()
+    } else {
+        name.to_string()
+    }
+}
+
+impl SidecarTimes {
+    pub fn note(&mut self, name: &str, meta: &std::fs::Metadata) {
+        self.0.insert(name_key(name), modified_ms(meta));
+    }
+
+    pub fn of(&self, media_name: &str) -> Option<i64> {
+        sidecar_names(media_name)
+            .iter()
+            .find_map(|n| self.0.get(&name_key(n)).copied())
+    }
+}
+
+pub fn names_match(a: &str, b: &str) -> bool {
+    name_key(a) == name_key(b)
 }
 
 pub fn sidecar_for_write(media: &Path) -> PathBuf {

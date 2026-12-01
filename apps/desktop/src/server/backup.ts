@@ -229,7 +229,7 @@ async function prepare(job: ClaimedUpload, path: string, user: number) {
   let md5 = job.hash && fresh ? md5Of(job.hash) : null;
   if (!md5) {
     md5 = await md5File(path);
-    await setFileHashes(db, [{ path, md5 }], user);
+    await setFileHashes(db, [{ path, md5 }], user, Date.now(), new Map([[path, { size_bytes: now.size, modified_at: now.mtimeMs }]]));
   }
   const resume = fresh && job.upload_id ? { uploadId: job.upload_id, offset: Math.min(Math.max(job.upload_offset, 0), now.size) } : null;
   return { md5, size: now.size, mtime: now.mtimeMs, uploadId: resume?.uploadId ?? null, offset: resume?.offset ?? 0 };

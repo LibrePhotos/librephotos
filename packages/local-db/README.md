@@ -177,9 +177,14 @@ Queries (`src/queries/library.ts`, `upload-queue.ts`, `local-search.ts`):
 `setFolderBackup`, `knownFolderFiles`, and for the file seams `upsertWalkedFiles`
 (walk batches, watcher created/modified), `removeLocalPaths` (a path and
 everything below it), `renameLocalPaths` (files and folder prefixes; the row,
-its hash and upload state survive), `pendingMetadata` + `applyFileMetadata`
-(`FileMeta` batches; dated files sort by `takenMs`), `pendingHashes` +
-`setFileHashes` (MD5 + user id, the server's image hash),
+its hash and upload state survive; a rename from a path without a row keeps the
+target's row), `pendingMetadata` + `applyFileMetadata` (`FileMeta` batches;
+dated files sort by `takenMs`), `pendingHashes` + `setFileHashes` (MD5 + user
+id, the server's image hash); both passes get the version they claimed and
+store a result only for it (`claimed`: size and `modified_at`, plus
+`sidecar_modified_at` for metadata). A changed XMP sidecar
+(`WalkedFile.sidecarMs`, kept in `sidecar_modified_at`) only sets `meta_state`
+back to pending. A new row's id is its path unless a renamed row still holds it,
 `localTimelineDays`, `localTimelinePage`, `localAssetsByHash`, `localAssetByUri`,
 `searchLocalAssets`, `rebuildLocalSearch`, `enqueueBackups`, `requestUpload`,
 `claimExistenceChecks`, `claimNextUpload`, `setUploadProgress`, `markDone`,
