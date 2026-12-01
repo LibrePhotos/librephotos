@@ -2218,6 +2218,20 @@
     },
     {
       "spec": "desktop-data/LibraryIndex.tla",
+      "config": "desktop-data/LibraryIndexWindowsStamps.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LibraryIndex.tla",
+      "config": "desktop-data/LibraryIndexStampAfterList.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "CatchesUp"
+      },
+      "mutation": "the safety walk reads a folder's time after listing it: a file added between the listing and the time read is missed, and the next walk skips the folder because its time has not changed since"
+    },
+    {
+      "spec": "desktop-data/LibraryIndex.tla",
       "config": "desktop-data/LibraryIndexCaseStatAsked.cfg",
       "expect": {
         "status": "invariant",

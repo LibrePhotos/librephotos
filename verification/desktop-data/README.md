@@ -59,9 +59,9 @@ Promise: once the disk, the watcher and the walk are quiet, the rows of a root a
 | `AtomicSave` | `filelock::replace_file`, an editor or a download: a temp file renamed over the photo |
 | `Emit` | `platform/watch.rs` `Pending::resolve`: one `fs://changed` batch, resolved against the disk |
 | `Stat`, `Write` | `indexer.ts` `syncPaths`: with `Restat` the batch's paths are stat'ed (`stat_many`) right before the write; with `RealName = "full"` the stat answers the whole path as on disk (the OS real path), `"last"` only its last component, `"none"` the path asked; a path found under another spelling is renamed to it; with `Serial` walk batches, the gone-sweep and events go through one chain (`inLane`) |
-| `WalkKnown`, `WalkList`, `WalkDone` | `indexer.ts` `scan`: the known rows (in the chain with `KnownInLane`), the listing, then the batch and the gone-sweep |
+| `WalkKnown`, `WalkStamp`, `WalkList`, `WalkDone` | `indexer.ts` `scan`: the known rows (in the chain with `KnownInLane`), the folder's time (`walk_since`; before the listing with `StampFirst`, after it otherwise), the listing, then the batch and the gone-sweep. With `KnownInLane` and `Restat` the sweep reads the rows again in the chain and re-stats every row the walk did not see and every walked file whose row changed (`Sweep`) |
 | `Overflow` | the watcher drops its events; with `Rescan` it says so (notify's `Rescan` flag, a watcher error) and `applyChanges` watches the root again and walks it, after the walk that runs; with `Silent` it says nothing, as notify 8's Windows backend |
-| `SafetyWalk` | with `SafetyWalks` (Windows): every 15 minutes each root is watched again and walked |
+| `SafetyWalk` | with `SafetyWalks` (Windows): every 15 minutes each root is watched again and walked; with `Light` the walk passes the folder time of the last walk and skips the folder when its time has not changed (`safetyWalk`) |
 | `Crash` | the app is killed; the next start walks again |
 
 | Config | Kind | Expected |
@@ -70,6 +70,8 @@ Promise: once the disk, the watcher and the walk are quiet, the rows of a root a
 | LibraryIndexFixed | current code without overflows | ok |
 | LibraryIndexCaseInsensitive | current code on a case-insensitive volume, 1 file, 2 spellings of the file and of its folder | ok |
 | LibraryIndexWindows | current code, silent overflow, safety walk, `CatchesUp` under fairness | ok |
+| LibraryIndexWindowsStamps | as LibraryIndexWindows, the safety walk skips unchanged folders | ok |
+| LibraryIndexStampAfterList | mutation: the folder time is read after the listing | CatchesUp (liveness) |
 | LibraryIndexCaseStatAsked | mutation: stat answers the spelling it was asked | DbMatchesDisk |
 | LibraryIndexCaseLastOnly | mutation: stat corrects only the file name, not its folder | DbMatchesDisk |
 | LibraryIndexWindowsNoSafetyWalk | mutation: no safety walk where overflows are silent | CatchesUp (liveness) |
@@ -81,7 +83,7 @@ Promise: once the disk, the watcher and the walk are quiet, the rows of a root a
 | LibraryIndexRestatOnly | mutation: re-stat without the chain | DbMatchesDisk |
 | LibraryIndexSerialOnly | mutation: the chain without the re-stat | DbMatchesDisk |
 
-`LibraryIndexKnownOutsideLane` is how the first version of the fix failed: a rescan walk read the known rows while a write queued before it was still waiting. `LibraryIndexCaseStatAsked` is how the second failed: on Windows and macOS a stat of the old spelling still found the file, so its row stayed next to the new one. `LibraryIndexCaseLastOnly` is how the third failed: the stat corrected the file name but not a folder renamed in case only.
+`LibraryIndexKnownOutsideLane` is how the first version of the fix failed: a rescan walk read the known rows while a write queued before it was still waiting. `LibraryIndexCaseStatAsked` is how the second failed: on Windows and macOS a stat of the old spelling still found the file, so its row stayed next to the new one. `LibraryIndexCaseLastOnly` is how the third failed: the stat corrected the file name but not a folder renamed in case only. `LibraryIndexStampAfterList` is how the first safety walk with folder times failed: a file added between the listing and the time read was missed, and every later walk skipped the folder. Checking the folder times also showed that a sweep against the rows read when the walk started misses a row written after that whose file is gone again, so the sweep reads the rows again in the chain.
 
 ## StaleRead
 

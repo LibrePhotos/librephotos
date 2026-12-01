@@ -100,7 +100,20 @@ fn same_name_ignoring_case(a: &std::ffi::OsStr, b: &std::ffi::OsStr) -> bool {
     a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
 }
 
-fn with_real_tail(asked: &Path, real: &Path) -> PathBuf {
+#[cfg(windows)]
+fn is_reparse_point(path: &Path) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    std::fs::symlink_metadata(path)
+        .is_ok_and(|m| m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0)
+}
+
+#[cfg(not(windows))]
+fn is_reparse_point(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
+}
+
+fn with_real_tail(asked: &Path, real: &Path, reparse: impl Fn(&Path) -> bool) -> PathBuf {
     let asked_parts: Vec<_> = asked.components().collect();
     let real_parts: Vec<_> = real.components().collect();
     let same = asked_parts
@@ -111,6 +124,21 @@ fn with_real_tail(asked: &Path, real: &Path) -> PathBuf {
             matches!((a, r), (std::path::Component::Normal(x), std::path::Component::Normal(y)) if same_name_ignoring_case(x, y))
         })
         .count();
+    let differs = asked_parts
+        .iter()
+        .rev()
+        .zip(real_parts.iter().rev())
+        .take(same)
+        .any(|(a, r)| a != r);
+    if !differs {
+        return asked.to_path_buf();
+    }
+    let first = asked_parts.len() - same;
+    let below = (first..asked_parts.len())
+        .rev()
+        .find(|&i| reparse(&asked_parts[..=i].iter().collect::<PathBuf>()))
+        .map_or(first, |i| i + 1);
+    let same = asked_parts.len() - below;
     let mut out: PathBuf = asked_parts[..asked_parts.len() - same].iter().collect();
     for part in &real_parts[real_parts.len() - same..] {
         out.push(part);
@@ -138,7 +166,7 @@ mod mac_path {
     use std::os::unix::ffi::OsStrExt;
     use std::path::{Path, PathBuf};
 
-    const O_RDONLY: c_int = 0;
+    const O_EVTONLY: c_int = 0x8000;
     const O_CLOEXEC: c_int = 0x0100_0000;
     const F_GETPATH: c_int = 50;
     const MAXPATHLEN: usize = 1024;
@@ -153,7 +181,7 @@ mod mac_path {
         let c = CString::new(path.as_os_str().as_bytes()).ok()?;
         let mut buf = vec![0u8; MAXPATHLEN];
         let got = unsafe {
-            let fd = open(c.as_ptr(), O_RDONLY | O_CLOEXEC);
+            let fd = open(c.as_ptr(), O_EVTONLY | O_CLOEXEC);
             if fd < 0 {
                 return None;
             }
@@ -179,11 +207,48 @@ fn os_real_path(path: &Path) -> Option<PathBuf> {
     Some(path.to_path_buf())
 }
 
+#[cfg(windows)]
+pub fn folder_mtimes_reliable(root: &Path) -> bool {
+    use windows::Win32::Storage::FileSystem::{GetVolumeInformationW, GetVolumePathNameW};
+    use windows::core::HSTRING;
+    let mut volume = [0u16; 512];
+    let mut fs_name = [0u16; 64];
+    let ok = unsafe {
+        GetVolumePathNameW(&HSTRING::from(root.as_os_str()), &mut volume).is_ok() && {
+            let end = volume.iter().position(|c| *c == 0).unwrap_or(volume.len());
+            GetVolumeInformationW(
+                &HSTRING::from_wide(&volume[..end]),
+                None,
+                None,
+                None,
+                None,
+                Some(&mut fs_name),
+            )
+            .is_ok()
+        }
+    };
+    if !ok {
+        return false;
+    }
+    let end = fs_name
+        .iter()
+        .position(|c| *c == 0)
+        .unwrap_or(fs_name.len());
+    let name = String::from_utf16_lossy(&fs_name[..end]).to_ascii_uppercase();
+    !matches!(name.as_str(), "FAT" | "FAT12" | "FAT16" | "FAT32" | "EXFAT")
+}
+
+#[cfg(not(windows))]
+pub fn folder_mtimes_reliable(_root: &Path) -> bool {
+    true
+}
+
 pub fn real_path(path: &Path) -> Option<PathBuf> {
     std::fs::symlink_metadata(path).ok()?;
     Some(
         os_real_path(path)
-            .map(|real| with_real_tail(path, &real))
+            .map(|real| with_real_tail(path, &real, is_reparse_point))
+            .filter(|respelled| respelled == path || std::fs::symlink_metadata(respelled).is_ok())
             .unwrap_or_else(|| path.to_path_buf()),
     )
 }
@@ -317,6 +382,7 @@ pub fn walk_since(
     let mut stack = vec![dir.to_path_buf()];
     let mut first = true;
     while let Some(d) = stack.pop() {
+        let mtime = std::fs::metadata(&d).map(|m| modified_ms(&m)).unwrap_or(0);
         let entries = match std::fs::read_dir(&d) {
             Ok(e) => e,
             Err(e) if first => return Err(e),
@@ -324,7 +390,6 @@ pub fn walk_since(
         };
         first = false;
         let path = d.to_string_lossy().into_owned();
-        let mtime = std::fs::metadata(&d).map(|m| modified_ms(&m)).unwrap_or(0);
         let skipped = since.is_some_and(|m| m.get(&path) == Some(&mtime));
         if !f(Visit::Dir {
             path,
@@ -378,11 +443,27 @@ mod tests {
             "C:{s}Users{s}runneradmin{s}lib{s}Trip{s}\u{c4}.jpg"
         ));
         assert_eq!(
-            with_real_tail(&asked, &real),
+            with_real_tail(&asked, &real, |_| false),
             PathBuf::from(format!("C:{s}Users{s}RUNNER~1{s}lib{s}Trip{s}\u{c4}.jpg"))
         );
         let elsewhere = PathBuf::from(format!("D:{s}store{s}x.jpg"));
-        assert_eq!(with_real_tail(&asked, &elsewhere), asked);
+        assert_eq!(with_real_tail(&asked, &elsewhere, |_| false), asked);
+    }
+
+    #[test]
+    fn case_is_taken_only_from_below_the_deepest_reparse_point() {
+        let s = MAIN_SEPARATOR;
+        let asked = PathBuf::from(format!("C:{s}lib{s}photos{s}trip{s}a.jpg"));
+        let real = PathBuf::from(format!("C:{s}data{s}Photos{s}Trip{s}a.jpg"));
+        let junction = PathBuf::from(format!("C:{s}lib{s}photos"));
+        assert_eq!(
+            with_real_tail(&asked, &real, |p| p == junction.as_path()),
+            PathBuf::from(format!("C:{s}lib{s}photos{s}Trip{s}a.jpg"))
+        );
+        assert_eq!(
+            with_real_tail(&asked, &real, |_| false),
+            PathBuf::from(format!("C:{s}lib{s}Photos{s}Trip{s}a.jpg"))
+        );
     }
 
     #[test]

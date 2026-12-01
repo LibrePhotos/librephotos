@@ -264,8 +264,11 @@ type LibraryFile = FileEntry & {
   back to pending), so only new and changed files are written and vanished ones removed
   (`removeLocalPaths`). A root that cannot be read (unplugged drive) keeps its rows. On Windows
   every root is also watched again and walked every 15 minutes (only the folders whose mtime changed
-  since the last walk; a root still walking skips the cycle), since notify does not report lost
-  events there.
+  since the last walk, all of them on FAT and exFAT volumes; a root still walking skips the cycle),
+  since notify does not report lost events there. On an SMB share that is one listing and one stat
+  per folder over the network each cycle. At the end of a walk the rows are read again in the chain
+  and the rows the walk did not see, and walked files whose rows changed meanwhile, are stat'ed
+  again.
 - `fs://changed`: `renamed` -> `renameLocalPaths` (the row, its MD5 and upload state survive; a
   folder moves its files; a rename from a path without a row, such as a temp file renamed over a
   photo by an atomic save or a finished download, keeps the target's row), then every path of the
@@ -354,11 +357,11 @@ modules hand over the camera roll). None of these write a database. UI: `src/db/
 
 | Command | Args | Returns |
 |---|---|---|
-| `fs_walk` | `{ root, since?: Record<folder, mtimeMs>, onBatch: Channel<WalkBatch> }` | `number` of files. Streams `{ files: FsEntry[], dirs: { path, mtimeMs, skipped }[], done }` batches of up to 500 files as they are found (hidden folders, `$RECYCLE.BIN`, `@eaDir` skipped); every folder read is in `dirs` with its mtime, and with `since` the files of a folder whose mtime equals the one given are not sent (`skipped`). The last batch has `done: true`. Rejects when `root` cannot be read. |
+| `fs_walk` | `{ root, since?: Record<folder, mtimeMs>, onBatch: Channel<WalkBatch> }` | `number` of files. Streams `{ files: FsEntry[], dirs: { path, mtimeMs, skipped }[], done }` batches of up to 500 files as they are found (hidden folders, `$RECYCLE.BIN`, `@eaDir` skipped); every folder read is in `dirs` with its mtime, read before the folder is listed, and with `since` the files of a folder whose mtime equals the one given are not sent (`skipped`). On FAT, FAT32 and exFAT volumes `since` is ignored and every file is sent (`folder_mtimes_reliable`). The last batch has `done: true`. Rejects when `root` cannot be read. |
 | `fs_watch` | `{ root }` | `string`: the normalised root that `fs://changed` names. Starts a recursive watcher (replacing one for the same root). |
 | `fs_unwatch` | `{ root }` | `boolean`: whether a watcher was stopped |
 | `fs_read_metadata` | `{ paths }` (at most 4096) | `(FileMeta \| null)[]` in the order given: headers only, 4 threads; null when unreadable |
-| `fs_stat` | `{ paths }` (at most 4096) | `(FsEntry \| null)[]`: null for missing files, folders and unsupported kinds; `path` and `name` as on disk, folders included (`GetFinalPathNameByHandleW` / `fcntl(F_GETPATH)`; a path asked in another case on a case-insensitive volume answers the file's real path). A folder with 16 or more of the asked files is listed once |
+| `fs_stat` | `{ paths }` (at most 4096) | `(FsEntry \| null)[]`: null for missing files, folders and unsupported kinds; `path` and `name` as on disk, folders included (`GetFinalPathNameByHandleW` / `fcntl(F_GETPATH)`; a path asked in another case on a case-insensitive volume answers the file's real path; components down to the deepest symlink or junction keep the asked spelling, and a respelled path that does not exist is not used). A folder with 16 or more of the asked files is listed once |
 | `fs_md5` | `{ path }` | `string`: MD5, lower-case hex (streamed) |
 
 ```ts

@@ -407,4 +407,31 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
     await settle();
     expect(rows("SELECT uri FROM local_asset WHERE uri LIKE '/sw/%' ORDER BY uri")).toEqual([{ uri: a }]);
   });
+
+  it("removes at the end of a walk a row written after the walk read the known rows", async () => {
+    const root = "/rw";
+    await addRoot(root);
+    await settle();
+    const x = "/rw/x.jpg";
+    const started = gate();
+    const release = gate();
+    fake.state.walk = async (r, onBatch) => {
+      started.open();
+      await release.wait;
+      const files = [...fake.disk.values()].filter(e => e.path.startsWith(`${r}/`));
+      if (files.length > 0) await onBatch(files);
+      return files.length;
+    };
+    emit({ root, rescan: true });
+    await started.wait;
+    fake.disk.set(x, entry(x));
+    emit({ root, created: [entry(x)] });
+    await settle();
+    expect(inDb(x)).toHaveLength(1);
+    fake.disk.delete(x);
+    release.open();
+    await settle();
+    fake.state.walk = null;
+    expect(inDb(x)).toHaveLength(0);
+  });
 });

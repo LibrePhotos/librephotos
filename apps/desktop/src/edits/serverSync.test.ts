@@ -10,6 +10,7 @@ const fake = vi.hoisted(() => ({
   addedTags: [] as string[],
   serverTags: [] as { id: number; name: string }[],
   fileMd5: "a".repeat(32),
+  real: new Map<string, string>(),
   failWith: null as number | null,
 }));
 
@@ -30,7 +31,10 @@ vi.mock("../ipc", () => ({
 vi.mock("../db/seams", () => ({
   md5File: async () => fake.fileMd5,
   statPaths: async (paths: string[]) =>
-    paths.map(path => ({ path, folder: "/p", name: path.slice(3), size: 10, mtimeMs: 1, kind: "image" })),
+    paths.map(asked => {
+      const path = fake.real.get(asked) ?? asked;
+      return { path, folder: "/p", name: path.slice(3), size: 10, mtimeMs: 1, sidecarMs: null, kind: "image" };
+    }),
 }));
 vi.mock("../lib/infoCache", () => ({ forgetInfo: () => undefined }));
 vi.mock("./settings", () => ({ loadSettings: async () => ({ metadataTarget: "file" }) }));
@@ -118,6 +122,7 @@ beforeEach(() => {
     serverTags: [],
     fileMd5: md5A,
     failWith: null,
+    real: new Map<string, string>(),
   });
 });
 
@@ -291,5 +296,13 @@ describe("server edit sync", { timeout: 60_000 }, () => {
     }
     expect(fake.fileMd5).toBe("c".repeat(32));
     expect(fake.sent).toEqual([3, 4, 5].map(value => ({ server: X, hash: `${md5A}2`, value })));
+  });
+
+  it("keeps the edits of a picture opened under another spelling on its row", async () => {
+    fake.real.set("/p/a.jpg", "/p/A.jpg");
+    const file = { path: "/p/a.jpg", name: "a.jpg", size: 10, modifiedMs: 1, kind: "image" as const };
+    await savePhotoEdit(file, { rating: 3 });
+    await savePhotoEdit(file, { caption: "same row" });
+    expect(testDb.rows("SELECT uri, rating, caption FROM local_asset")).toEqual([{ uri: "/p/A.jpg", rating: 3, caption: "same row" }]);
   });
 });

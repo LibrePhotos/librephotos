@@ -330,11 +330,11 @@ async function scan(root: FolderRoot): Promise<void> {
   const t0 = performance.now();
   try {
     const known = new Map((await inLane(() => knownFolderFiles(db, root.id))).map(f => [f.uri, f]));
-    const seen = new Set<string>();
+    const walked = new Map<string, FsEntry>();
     const stamps = new Map<string, number>();
     let written = 0;
     const total = await walkRoot(root.path, async files => {
-      for (const f of files) seen.add(f.path);
+      for (const f of files) walked.set(f.path, f);
       const fresh = files.filter(f => isFresh(known, f));
       if (fresh.length > 0) {
         await inLane(() => syncPaths(root, fresh.map(f => f.path)));
@@ -343,8 +343,13 @@ async function scan(root: FolderRoot): Promise<void> {
         reportProgress();
       }
     }, { onDirs: recordDirs(stamps) });
-    const gone = [...known.keys()].filter(uri => !seen.has(uri));
-    if (gone.length > 0) await inLane(() => syncPaths(root, gone));
+    const gone = await inLane(async () => {
+      const rows = new Map((await knownFolderFiles(db, root.id)).map(f => [f.uri, f]));
+      const missing = [...rows.keys()].filter(uri => !walked.has(uri));
+      const stale = [...walked.values()].filter(f => isFresh(rows, f)).map(f => f.path);
+      if (missing.length + stale.length > 0) await syncPaths(root, [...stale, ...missing]);
+      return missing;
+    });
     dirStamps.set(root.id, stamps);
     if (localStorage.getItem("lpLibraryTrace")) {
       console.info(`[library] walked ${root.path}: ${total} files, ${written} new/changed, ${gone.length} gone in ${Math.round(performance.now() - t0)} ms`);

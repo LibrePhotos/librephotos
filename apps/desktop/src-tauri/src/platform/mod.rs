@@ -62,6 +62,7 @@ pub fn walk(
     since: Option<&HashMap<String, i64>>,
     mut send: impl FnMut(WalkBatch) -> bool,
 ) -> Result<usize, String> {
+    let since = since.filter(|_| files::folder_mtimes_reliable(root));
     let mut buf = Vec::with_capacity(batch);
     let mut dirs = Vec::new();
     let mut total = 0;
@@ -402,6 +403,43 @@ mod tests {
         want.sort();
         assert_eq!(skipped, want);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_junction_keeps_its_own_spelling() {
+        let dir = temp_dir("junction");
+        let target = dir.join("data").join("Photos");
+        std::fs::create_dir_all(target.join("Trip")).unwrap();
+        std::fs::write(target.join("Trip").join("a.jpg"), b"x").unwrap();
+        std::fs::create_dir_all(dir.join("lib")).unwrap();
+        let link = dir.join("lib").join("photos");
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&link)
+            .arg(&target)
+            .output()
+            .is_ok_and(|o| o.status.success());
+        if made {
+            let asked = link.join("trip").join("a.jpg");
+            let got = stat(asked.to_str().unwrap()).map(|e| e.path);
+            assert_eq!(
+                got,
+                Some(
+                    link.join("Trip")
+                        .join("a.jpg")
+                        .to_string_lossy()
+                        .into_owned()
+                )
+            );
+            std::fs::remove_dir(&link).unwrap();
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn folder_times_count_on_the_test_volume() {
+        assert!(files::folder_mtimes_reliable(&std::env::temp_dir()));
     }
 
     #[test]
