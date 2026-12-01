@@ -9,7 +9,7 @@ use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
 
 use super::FsEntry;
-use super::files::{DirCache, is_within, normalize_dir, skip_dir, walk_each};
+use super::files::{DirCache, is_within, normalize_dir, skip_dir, stat_one, walk_each};
 use crate::xmp::files::is_sidecar;
 
 pub const QUIET: Duration = Duration::from_millis(350);
@@ -156,7 +156,7 @@ impl Pending {
             match std::fs::metadata(&to) {
                 Ok(m) if to_in && from_in && !from.exists() => {
                     let dir = m.is_dir();
-                    if dir || dirs.stat(&to).is_some() {
+                    if dir || stat_one(&to).is_some() {
                         out.renamed.push(Renamed {
                             from: from_s,
                             to: to.to_string_lossy().into_owned(),
@@ -170,7 +170,7 @@ impl Pending {
                     if from_in && !from.exists() {
                         removed.insert(from_s);
                     }
-                    add_created(&mut created, &mut dirs, &to);
+                    add_created(&mut created, &to);
                 }
                 _ => {
                     if from_in && !from.exists() {
@@ -186,11 +186,11 @@ impl Pending {
             match std::fs::metadata(&p) {
                 Ok(m) if m.is_dir() => {
                     if appeared {
-                        add_created(&mut created, &mut dirs, &p);
+                        add_created(&mut created, &p);
                     }
                 }
                 Ok(_) => {
-                    if let Some(s) = dirs.stat(&p) {
+                    if let Some(s) = stat_one(&p) {
                         if appeared {
                             created.insert(s.path.clone(), s.into());
                         } else {
@@ -207,7 +207,7 @@ impl Pending {
         for sidecar in sidecars.iter().filter(|s| inside(s)) {
             for media in dirs.media_of_sidecar(sidecar) {
                 if inside(&media)
-                    && let Some(s) = dirs.stat(&media)
+                    && let Some(s) = stat_one(&media)
                 {
                     modified.insert(s.path.clone(), s.into());
                 }
@@ -222,7 +222,7 @@ impl Pending {
     }
 }
 
-fn add_created(created: &mut BTreeMap<String, FsEntry>, dirs: &mut DirCache, p: &Path) {
+fn add_created(created: &mut BTreeMap<String, FsEntry>, p: &Path) {
     match std::fs::metadata(p) {
         Ok(m) if m.is_dir() => {
             let _ = walk_each(p, |s| {
@@ -231,7 +231,7 @@ fn add_created(created: &mut BTreeMap<String, FsEntry>, dirs: &mut DirCache, p: 
             });
         }
         Ok(_) => {
-            if let Some(s) = dirs.stat(p) {
+            if let Some(s) = stat_one(p) {
                 created.insert(s.path.clone(), s.into());
             }
         }

@@ -3,7 +3,9 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { FileKind } from "../ipc";
 
 export type FsEntry = { path: string; folder: string; name: string; size: number; mtimeMs: number; sidecarMs: number | null; kind: FileKind };
-export type WalkBatch = { files: FsEntry[]; done: boolean };
+export type DirStamp = { path: string; mtimeMs: number; skipped: boolean };
+export type WalkBatch = { files: FsEntry[]; dirs: DirStamp[]; done: boolean };
+export type WalkOptions = { since?: Readonly<Record<string, number>>; onDirs?: (dirs: DirStamp[]) => void };
 export type FileMeta = {
   path: string;
   format: string;
@@ -28,18 +30,23 @@ function needTauri(): void {
   if (!isTauri()) throw new Error("file access needs the desktop app");
 }
 
-export async function walkRoot(root: string, onBatch: (files: FsEntry[]) => void | Promise<void>): Promise<number> {
+export async function walkRoot(
+  root: string,
+  onBatch: (files: FsEntry[]) => void | Promise<void>,
+  opts: WalkOptions = {},
+): Promise<number> {
   needTauri();
   let pending = Promise.resolve();
   let finished: () => void = () => undefined;
   const lastBatch = new Promise<void>(resolve => (finished = resolve));
   const channel = new Channel<WalkBatch>(batch => {
     pending = pending.then(async () => {
+      if (batch.dirs.length > 0) opts.onDirs?.(batch.dirs);
       if (batch.files.length > 0) await onBatch(batch.files);
       if (batch.done) finished();
     });
   });
-  const total = await invoke<number>("fs_walk", { root, onBatch: channel });
+  const total = await invoke<number>("fs_walk", { root, since: opts.since ?? null, onBatch: channel });
   await lastBatch;
   await pending;
   return total;

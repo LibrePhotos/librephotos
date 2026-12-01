@@ -35,7 +35,9 @@ const fake = vi.hoisted(() => {
     readMetadata: ((paths: string[]) => Promise<(Meta | null)[]>) | null;
     md5: ((path: string) => Promise<string>) | null;
     watched: string[];
-  } = { handler: null, walk: null, readMetadata: null, md5: null, watched: [] };
+    dirMtime: Map<string, number>;
+    sent: string[];
+  } = { handler: null, walk: null, readMetadata: null, md5: null, watched: [], dirMtime: new Map(), sent: [] };
   return { disk, state };
 });
 
@@ -44,9 +46,23 @@ vi.mock("../ipc", () => ({ inTauri: true }));
 vi.mock("../db/seams", () => {
   const under = (root: string) => [...fake.disk.values()].filter(e => e.path.startsWith(`${root}/`));
   return {
-    walkRoot: async (root: string, onBatch: (files: Entry[]) => void | Promise<void>) => {
+    walkRoot: async (
+      root: string,
+      onBatch: (files: Entry[]) => void | Promise<void>,
+      opts: {
+        since?: Readonly<Record<string, number>>;
+        onDirs?: (dirs: { path: string; mtimeMs: number; skipped: boolean }[]) => void;
+      } = {},
+    ) => {
       if (fake.state.walk) return fake.state.walk(root, onBatch);
-      const files = under(root);
+      const all = under(root);
+      const dirs = [...new Set([root, ...all.map(e => e.folder)])].map(path => {
+        const mtimeMs = fake.state.dirMtime.get(path) ?? 1;
+        return { path, mtimeMs, skipped: opts.since?.[path] === mtimeMs };
+      });
+      opts.onDirs?.(dirs);
+      const files = all.filter(e => !dirs.some(d => d.skipped && d.path === e.folder));
+      fake.state.sent.push(...files.map(f => f.path));
       if (files.length > 0) await onBatch(files);
       return files.length;
     },
@@ -72,7 +88,7 @@ Object.assign(globalThis, {
   localStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
 });
 
-const { addRoot, lossBackoff, setLibraryAccount, startLibrary } = await import("./indexer");
+const { addRoot, lossBackoff, rootOf, safetyWalk, setLibraryAccount, startLibrary } = await import("./indexer");
 const { addFolderRoot, setLocalAssetEdits, upsertWalkedFiles } = await import("@librephotos/local-db");
 const { settle, sharedNodeDb } = await import("../test/nodeDb");
 const { db, rows } = sharedNodeDb();
@@ -335,5 +351,60 @@ describe("library indexer against the disk", { timeout: 60_000 }, () => {
     for (let i = 0; i < 10; i++) lossBackoff("r", 4);
     expect(lossBackoff("r", 5)).toBe(15 * 60_000);
     expect(lossBackoff("r", 10 * 3600_000)).toBe(0);
+  });
+
+  it("keeps one row per file when a folder is renamed in case only", async () => {
+    const old = "/cf/Trip/a.jpg";
+    const renamed = "/cf/trip/a.jpg";
+    fake.disk.set(old, entry(old));
+    await addRoot("/cf");
+    await settle();
+    await setLocalAssetEdits(db, old, { rating: 2 }, { appOnly: true });
+    fake.disk.delete(old);
+    fake.disk.set(renamed, entry(renamed));
+    emit({ root: "/cf", rescan: true });
+    await settle();
+    expect(rows("SELECT uri, rating FROM local_asset WHERE uri LIKE '/cf/%' ORDER BY uri")).toEqual([{ uri: renamed, rating: 2 }]);
+  });
+
+  it("walks again on Windows only the folders that changed, and skips a cycle while a walk runs", async () => {
+    const [a, b, c] = ["/sw/d1/a.jpg", "/sw/d2/b.jpg", "/sw/d2/c.jpg"];
+    fake.disk.set(a, entry(a));
+    fake.disk.set(b, entry(b));
+    await addRoot("/sw");
+    await settle();
+    const root = await rootOf("/sw");
+    if (!root) throw new Error("no root");
+    fake.disk.set(c, entry(c));
+    fake.disk.delete(b);
+    fake.state.dirMtime.set("/sw/d2", 2);
+    fake.state.sent = [];
+    expect(await safetyWalk(root)).toBe("changed folders");
+    await settle();
+    expect(fake.state.sent).toEqual([c]);
+    expect(rows("SELECT uri FROM local_asset WHERE uri LIKE '/sw/%' ORDER BY uri")).toEqual([{ uri: a }, { uri: c }]);
+    fake.state.sent = [];
+    expect(await safetyWalk(root)).toBe("changed folders");
+    expect(fake.state.sent).toEqual([]);
+    const listed = gate();
+    const release = gate();
+    fake.state.walk = async () => {
+      listed.open();
+      await release.wait;
+      return 0;
+    };
+    const running = safetyWalk(root);
+    await listed.wait;
+    expect(await safetyWalk(root)).toBe("skipped");
+    release.open();
+    await running;
+    fake.state.walk = null;
+    await settle();
+    expect(rows("SELECT uri FROM local_asset WHERE uri LIKE '/sw/%' ORDER BY uri")).toEqual([{ uri: a }, { uri: c }]);
+    fake.disk.delete(c);
+    fake.state.dirMtime.delete("/sw/d2");
+    await safetyWalk(root);
+    await settle();
+    expect(rows("SELECT uri FROM local_asset WHERE uri LIKE '/sw/%' ORDER BY uri")).toEqual([{ uri: a }]);
   });
 });

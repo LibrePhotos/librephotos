@@ -7,7 +7,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use serde::Serialize;
 
 use crate::formats::FileKind;
-use files::{DirCache, FileStat, taken_ms, walk_each};
+use files::{FileStat, Visit, stat_one, taken_ms, walk_since};
+use std::collections::HashMap;
 
 pub const WALK_BATCH: usize = 500;
 pub const META_THREADS: usize = 4;
@@ -43,23 +44,48 @@ impl From<FileStat> for FsEntry {
 #[serde(rename_all = "camelCase")]
 pub struct WalkBatch {
     pub files: Vec<FsEntry>,
+    pub dirs: Vec<DirStamp>,
     pub done: bool,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DirStamp {
+    pub path: String,
+    pub mtime_ms: i64,
+    pub skipped: bool,
 }
 
 pub fn walk(
     root: &Path,
     batch: usize,
+    since: Option<&HashMap<String, i64>>,
     mut send: impl FnMut(WalkBatch) -> bool,
 ) -> Result<usize, String> {
     let mut buf = Vec::with_capacity(batch);
+    let mut dirs = Vec::new();
     let mut total = 0;
     let mut open = true;
-    walk_each(root, |s| {
-        buf.push(FsEntry::from(s));
-        total += 1;
+    walk_since(root, since, |v| {
+        match v {
+            Visit::File(s) => {
+                buf.push(FsEntry::from(s));
+                total += 1;
+            }
+            Visit::Dir {
+                path,
+                mtime,
+                skipped,
+            } => dirs.push(DirStamp {
+                path,
+                mtime_ms: mtime,
+                skipped,
+            }),
+        }
         if buf.len() >= batch {
             open = send(WalkBatch {
                 files: std::mem::replace(&mut buf, Vec::with_capacity(batch)),
+                dirs: std::mem::take(&mut dirs),
                 done: false,
             });
         }
@@ -69,6 +95,7 @@ pub fn walk(
     if open {
         send(WalkBatch {
             files: buf,
+            dirs,
             done: true,
         });
     }
@@ -76,14 +103,13 @@ pub fn walk(
 }
 
 pub fn stat(path: &str) -> Option<FsEntry> {
-    DirCache::default().stat(Path::new(path)).map(FsEntry::from)
+    stat_one(Path::new(path)).map(FsEntry::from)
 }
 
 pub fn stat_many(paths: &[String]) -> Vec<Option<FsEntry>> {
-    let mut dirs = DirCache::default();
-    paths
-        .iter()
-        .map(|p| dirs.stat(Path::new(p)).map(FsEntry::from))
+    files::stat_many(paths)
+        .into_iter()
+        .map(|s| s.map(FsEntry::from))
         .collect()
 }
 
@@ -188,7 +214,7 @@ mod tests {
         std::fs::write(dir.join(".hidden").join("h.jpg"), b"x").unwrap();
         std::fs::write(dir.join("clip.MP4"), b"xyz").unwrap();
         let mut batches = Vec::new();
-        let n = walk(&dir, 3, |b| {
+        let n = walk(&dir, 3, None, |b| {
             batches.push(b);
             true
         })
@@ -222,13 +248,13 @@ mod tests {
         assert_eq!(json["kind"], "video");
 
         let mut calls = 0;
-        walk(&dir, 3, |_| {
+        walk(&dir, 3, None, |_| {
             calls += 1;
             false
         })
         .unwrap();
         assert_eq!(calls, 1);
-        assert!(walk(&dir.join("missing"), 3, |_| true).is_err());
+        assert!(walk(&dir.join("missing"), 3, None, |_| true).is_err());
 
         assert_eq!(
             stat(clip.path.as_str()).map(|e| e.size),
@@ -260,7 +286,7 @@ mod tests {
         touch_at(&dir.join("b.CR3.xmp"), 3_000_000);
         touch_at(&dir.join("other.xmp"), 4_000_000);
         let mut got = Vec::new();
-        walk(&dir, 10, |b| {
+        walk(&dir, 10, None, |b| {
             got.extend(b.files.into_iter().map(|f| (f.name, f.sidecar_ms)));
             true
         })
@@ -305,6 +331,76 @@ mod tests {
         assert_eq!(name(1).as_deref(), Some("Photo.JPG"));
         assert!(got[1].as_ref().is_some_and(|e| e.sidecar_ms.is_some()));
         assert!(got[2].is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn stat_names_folders_and_non_ascii_names_as_on_disk() {
+        let dir = temp_dir("realpath");
+        let trip = dir.join("Trip");
+        std::fs::create_dir_all(&trip).unwrap();
+        std::fs::write(trip.join("a.jpg"), b"x").unwrap();
+        std::fs::write(trip.join("\u{c4}rger.jpg"), b"x").unwrap();
+        let asked = |p: &str| dir.join("trip").join(p).to_string_lossy().into_owned();
+        let many: Vec<String> = (0..files::LISTING_MIN)
+            .map(|_| asked("a.jpg"))
+            .chain([asked("\u{e4}rger.jpg")])
+            .collect();
+        let insensitive = std::fs::metadata(asked("a.jpg")).is_ok();
+        let all = stat_many(&many);
+        let batched = vec![all[0].clone(), all[files::LISTING_MIN].clone()];
+        let single = vec![stat(&asked("a.jpg")), stat(&asked("\u{e4}rger.jpg"))];
+        for got in [single, batched] {
+            if insensitive {
+                assert_eq!(
+                    got[0].as_ref().map(|e| e.path.clone()),
+                    Some(trip.join("a.jpg").to_string_lossy().into_owned())
+                );
+                assert_eq!(
+                    got[1].as_ref().map(|e| e.name.clone()),
+                    Some("\u{c4}rger.jpg".to_string())
+                );
+                assert_eq!(
+                    got[1].as_ref().map(|e| e.folder.clone()),
+                    Some(trip.to_string_lossy().into_owned())
+                );
+            } else {
+                assert!(got[0].is_none() && got[1].is_none());
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_walk_given_folder_times_skips_the_files_of_unchanged_folders() {
+        let dir = temp_dir("since");
+        std::fs::create_dir_all(dir.join("same")).unwrap();
+        std::fs::create_dir_all(dir.join("new")).unwrap();
+        std::fs::write(dir.join("same").join("a.jpg"), b"x").unwrap();
+        std::fs::write(dir.join("new").join("b.jpg"), b"x").unwrap();
+        let mut stamps = HashMap::new();
+        walk(&dir, 10, None, |b| {
+            stamps.extend(b.dirs.into_iter().map(|d| (d.path, d.mtime_ms)));
+            true
+        })
+        .unwrap();
+        stamps.insert(dir.join("new").to_string_lossy().into_owned(), -1);
+        let mut files = Vec::new();
+        let mut skipped = Vec::new();
+        walk(&dir, 10, Some(&stamps), |b| {
+            files.extend(b.files.into_iter().map(|f| f.name));
+            skipped.extend(b.dirs.into_iter().filter(|d| d.skipped).map(|d| d.path));
+            true
+        })
+        .unwrap();
+        assert_eq!(files, ["b.jpg"]);
+        skipped.sort();
+        let mut want = vec![
+            dir.to_string_lossy().into_owned(),
+            dir.join("same").to_string_lossy().into_owned(),
+        ];
+        want.sort();
+        assert_eq!(skipped, want);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

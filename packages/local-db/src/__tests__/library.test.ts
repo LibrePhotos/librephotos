@@ -6,6 +6,7 @@ import {
   folderWords,
   libraryProgress,
   localAssetByUri,
+  knownFilesIn,
   markHashUnreadable,
   localTimelineDays,
   localTimelinePage,
@@ -251,6 +252,19 @@ describe("folder library", () => {
     expect((await searchLocalAssets(t.db, "summer day")).map((r) => r.name)).toEqual(["x.jpg"]);
     await upsertWalkedFiles(t.db, root, [{ ...file("renamed.jpg"), path: `${summer}\\renamed.jpg`, folder: summer }]);
     expect(await uris(t)).toHaveLength(2);
+  });
+
+  it("lists the known files directly in the given folders", async () => {
+    const day = `${HOLIDAY}\\Day 1`;
+    await upsertWalkedFiles(t.db, root, [
+      file("a.jpg"),
+      { ...file("x.jpg"), path: `${day}\\x.jpg`, folder: day },
+      { ...file("y.jpg"), path: `${HOLIDAY} extra\\y.jpg`, folder: `${HOLIDAY} extra` },
+    ]);
+    expect((await knownFilesIn(t.db, root.id, [HOLIDAY])).map((r) => r.uri)).toEqual([file("a.jpg").path]);
+    expect((await knownFilesIn(t.db, root.id, [day, `${HOLIDAY} extra`])).map((r) => r.uri).sort()).toEqual(
+      [`${day}\\x.jpg`, `${HOLIDAY} extra\\y.jpg`].sort()
+    );
   });
 
   it("keeps a photo's row when a file without a row is renamed over it, as an atomic save does", async () => {

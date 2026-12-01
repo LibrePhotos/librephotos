@@ -274,6 +274,32 @@ export function knownFolderFiles(
   );
 }
 
+function directlyIn(dir: string): SQL {
+  const d = trimSeparators(dir);
+  const rest = sql`substr(la.uri, ${d.length + 2})`;
+  return sql`(substr(la.uri, 1, ${d.length + 1}) IN (${`${d}/`}, ${`${d}\\`})
+              AND instr(${rest}, '/') = 0 AND instr(${rest}, '\\') = 0)`;
+}
+
+export async function knownFilesIn(
+  db: AppDatabase,
+  rootId: string,
+  dirs: readonly string[]
+): Promise<{ id: string; uri: string; size_bytes: number | null; modified_at: number | null; sidecar_modified_at: number | null }[]> {
+  const out = [];
+  for (const batch of chunk(dirs, 50)) {
+    out.push(
+      ...(await db.all<{ id: string; uri: string; size_bytes: number | null; modified_at: number | null; sidecar_modified_at: number | null }>(
+        sql`SELECT la.id AS id, la.uri AS uri, la.size_bytes AS size_bytes, la.modified_at AS modified_at,
+                   la.sidecar_modified_at AS sidecar_modified_at
+            FROM local_album_asset laa JOIN local_asset la ON la.id = laa.asset_id
+            WHERE laa.album_id = ${rootId} AND (${sql.join(batch.map(directlyIn), sql` OR `)})`
+      ))
+    );
+  }
+  return out;
+}
+
 export type PendingFile = { id: string; uri: string } & FileVersion;
 
 export function pendingMetadata(db: AppDatabase, limit: number): Promise<PendingFile[]> {

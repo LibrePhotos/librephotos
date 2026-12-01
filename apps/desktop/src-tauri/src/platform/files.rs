@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{MAIN_SEPARATOR, Path, PathBuf};
 
 use jiff::civil::DateTime;
@@ -6,7 +6,7 @@ use jiff::tz::TimeZone;
 
 use crate::formats::{FileKind, kind_of};
 use crate::listing::modified_ms;
-use crate::xmp::files::{SidecarTimes, is_sidecar, names_match, sidecar_names};
+use crate::xmp::files::{SidecarTimes, is_sidecar, names_match, sidecar_ms, sidecar_names};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FileStat {
@@ -62,13 +62,17 @@ pub fn taken_ms(iso: &str) -> Option<i64> {
 
 #[derive(Default, Debug)]
 struct Listing {
-    files: Vec<String>,
+    real_dir: PathBuf,
+    files: HashSet<String>,
     sidecars: SidecarTimes,
 }
 
 impl Listing {
     fn read(dir: &Path) -> Listing {
-        let mut out = Listing::default();
+        let mut out = Listing {
+            real_dir: real_path(dir).unwrap_or_else(|| dir.to_path_buf()),
+            ..Listing::default()
+        };
         let Ok(entries) = std::fs::read_dir(dir) else {
             return out;
         };
@@ -85,23 +89,103 @@ impl Listing {
                     out.sidecars.note(&name, &meta);
                 }
             } else {
-                out.files.push(name);
+                out.files.insert(name);
             }
         }
         out
     }
+}
 
-    fn on_disk(&self, name: &str) -> Option<&str> {
-        if let Some(exact) = self.files.iter().find(|f| *f == name) {
-            return Some(exact);
+fn same_ignoring_case(a: &Path, b: &Path) -> bool {
+    let fold = |p: &Path| {
+        let s = p.to_string_lossy().to_lowercase();
+        if cfg!(windows) {
+            s.replace('/', "\\")
+        } else {
+            s
         }
-        let mut folded = self.files.iter().filter(|f| f.eq_ignore_ascii_case(name));
-        match (folded.next(), folded.next()) {
-            (Some(only), None) => Some(only),
-            _ => None,
+    };
+    fold(a) == fold(b)
+}
+
+#[cfg(windows)]
+fn os_real_path(path: &Path) -> Option<PathBuf> {
+    let full = std::fs::canonicalize(path).ok()?;
+    let s = full.to_string_lossy();
+    let plain = if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = s.strip_prefix(r"\\?\") {
+        rest.to_string()
+    } else {
+        s.into_owned()
+    };
+    Some(PathBuf::from(plain))
+}
+
+#[cfg(target_os = "macos")]
+mod mac_path {
+    use std::ffi::{CString, OsStr, c_char, c_int};
+    use std::os::unix::ffi::OsStrExt;
+    use std::path::{Path, PathBuf};
+
+    const O_RDONLY: c_int = 0;
+    const O_CLOEXEC: c_int = 0x0100_0000;
+    const F_GETPATH: c_int = 50;
+    const MAXPATHLEN: usize = 1024;
+
+    unsafe extern "C" {
+        fn open(path: *const c_char, oflag: c_int, ...) -> c_int;
+        fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
+        fn close(fd: c_int) -> c_int;
+    }
+
+    pub fn real(path: &Path) -> Option<PathBuf> {
+        let c = CString::new(path.as_os_str().as_bytes()).ok()?;
+        let mut buf = vec![0u8; MAXPATHLEN];
+        let got = unsafe {
+            let fd = open(c.as_ptr(), O_RDONLY | O_CLOEXEC);
+            if fd < 0 {
+                return None;
+            }
+            let r = fcntl(fd, F_GETPATH, buf.as_mut_ptr());
+            close(fd);
+            r
+        };
+        if got < 0 {
+            return None;
         }
+        let len = buf.iter().position(|b| *b == 0)?;
+        Some(PathBuf::from(OsStr::from_bytes(&buf[..len])))
     }
 }
+
+#[cfg(target_os = "macos")]
+fn os_real_path(path: &Path) -> Option<PathBuf> {
+    mac_path::real(path)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn os_real_path(path: &Path) -> Option<PathBuf> {
+    Some(path.to_path_buf())
+}
+
+pub fn real_path(path: &Path) -> Option<PathBuf> {
+    std::fs::symlink_metadata(path).ok()?;
+    Some(
+        os_real_path(path)
+            .filter(|real| same_ignoring_case(real, path))
+            .unwrap_or_else(|| path.to_path_buf()),
+    )
+}
+
+pub fn stat_one(path: &Path) -> Option<FileStat> {
+    kind_of(path)?;
+    let real = real_path(path)?;
+    let meta = std::fs::metadata(&real).ok()?;
+    file_stat_with(&real, &meta, sidecar_ms(&real))
+}
+
+pub const LISTING_MIN: usize = 16;
 
 #[derive(Default, Debug)]
 pub struct DirCache(HashMap<PathBuf, Listing>);
@@ -117,17 +201,12 @@ impl DirCache {
         kind_of(path)?;
         let (dir, name) = (path.parent()?, path.file_name()?.to_string_lossy());
         let listing = self.listing(dir);
-        let real = match listing.on_disk(&name) {
-            Some(real) if real == name => dir.join(real),
-            Some(real) if std::fs::metadata(path).is_ok() => dir.join(real),
-            Some(_) => return None,
-            None => path.to_path_buf(),
-        };
+        if !listing.files.contains(name.as_ref()) {
+            return stat_one(path);
+        }
+        let real = listing.real_dir.join(name.as_ref());
         let meta = std::fs::metadata(&real).ok()?;
-        let side = real
-            .file_name()
-            .and_then(|n| listing.sidecars.of(&n.to_string_lossy()));
-        file_stat_with(&real, &meta, side)
+        file_stat_with(&real, &meta, listing.sidecars.of(&name))
     }
 
     pub fn media_of_sidecar(&mut self, sidecar: &Path) -> Vec<PathBuf> {
@@ -148,6 +227,30 @@ impl DirCache {
         out.sort();
         out
     }
+}
+
+pub fn stat_many(paths: &[String]) -> Vec<Option<FileStat>> {
+    let mut per_dir: HashMap<PathBuf, usize> = HashMap::new();
+    for p in paths {
+        if let Some(dir) = Path::new(p).parent() {
+            *per_dir.entry(dir.to_path_buf()).or_default() += 1;
+        }
+    }
+    let mut dirs = DirCache::default();
+    paths
+        .iter()
+        .map(|p| {
+            let path = Path::new(p);
+            let many = path
+                .parent()
+                .is_some_and(|d| per_dir.get(d).is_some_and(|n| *n >= LISTING_MIN));
+            if many {
+                dirs.stat(path)
+            } else {
+                stat_one(path)
+            }
+        })
+        .collect()
 }
 
 fn file_stat_with(
@@ -180,7 +283,27 @@ pub fn skip_dir(name: &str) -> bool {
         || name == "@eaDir"
 }
 
+pub enum Visit {
+    File(FileStat),
+    Dir {
+        path: String,
+        mtime: i64,
+        skipped: bool,
+    },
+}
+
 pub fn walk_each(dir: &Path, mut f: impl FnMut(FileStat) -> bool) -> std::io::Result<()> {
+    walk_since(dir, None, |v| match v {
+        Visit::File(s) => f(s),
+        Visit::Dir { .. } => true,
+    })
+}
+
+pub fn walk_since(
+    dir: &Path,
+    since: Option<&HashMap<String, i64>>,
+    mut f: impl FnMut(Visit) -> bool,
+) -> std::io::Result<()> {
     let mut stack = vec![dir.to_path_buf()];
     let mut first = true;
     while let Some(d) = stack.pop() {
@@ -190,6 +313,16 @@ pub fn walk_each(dir: &Path, mut f: impl FnMut(FileStat) -> bool) -> std::io::Re
             Err(_) => continue,
         };
         first = false;
+        let path = d.to_string_lossy().into_owned();
+        let mtime = std::fs::metadata(&d).map(|m| modified_ms(&m)).unwrap_or(0);
+        let skipped = since.is_some_and(|m| m.get(&path) == Some(&mtime));
+        if !f(Visit::Dir {
+            path,
+            mtime,
+            skipped,
+        }) {
+            return Ok(());
+        }
         let mut media = Vec::new();
         let mut sidecars = SidecarTimes::default();
         for entry in entries.flatten() {
@@ -199,6 +332,8 @@ pub fn walk_each(dir: &Path, mut f: impl FnMut(FileStat) -> bool) -> std::io::Re
                 if !skip_dir(&entry.file_name().to_string_lossy()) {
                     stack.push(path);
                 }
+            } else if skipped {
+                continue;
             } else if ft.is_file() && is_sidecar(&path) {
                 if let Ok(meta) = entry.metadata() {
                     sidecars.note(&entry.file_name().to_string_lossy(), &meta);
@@ -212,7 +347,7 @@ pub fn walk_each(dir: &Path, mut f: impl FnMut(FileStat) -> bool) -> std::io::Re
             let side = sidecars.of(&entry.file_name().to_string_lossy());
             if let Ok(meta) = entry.metadata()
                 && let Some(s) = file_stat_with(&path, &meta, side)
-                && !f(s)
+                && !f(Visit::File(s))
             {
                 return Ok(());
             }

@@ -2227,6 +2227,15 @@
     },
     {
       "spec": "desktop-data/LibraryIndex.tla",
+      "config": "desktop-data/LibraryIndexCaseLastOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DbMatchesDisk"
+      },
+      "mutation": "stat corrects only the last path component: a folder renamed in case only (Trip -> trip) keeps the old spelling's rows next to the new ones"
+    },
+    {
+      "spec": "desktop-data/LibraryIndex.tla",
       "config": "desktop-data/LibraryIndexWindowsNoSafetyWalk.cfg",
       "expect": {
         "status": "liveness",

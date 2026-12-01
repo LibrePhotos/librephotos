@@ -263,7 +263,8 @@ type LibraryFile = FileEntry & {
   by size, mtime and sidecar time (`sidecar_modified_at`; a changed sidecar only sets `meta_state`
   back to pending), so only new and changed files are written and vanished ones removed
   (`removeLocalPaths`). A root that cannot be read (unplugged drive) keeps its rows. On Windows
-  every root is also watched again and walked every 15 minutes, since notify does not report lost
+  every root is also watched again and walked every 15 minutes (only the folders whose mtime changed
+  since the last walk; a root still walking skips the cycle), since notify does not report lost
   events there.
 - `fs://changed`: `renamed` -> `renameLocalPaths` (the row, its MD5 and upload state survive; a
   folder moves its files; a rename from a path without a row, such as a temp file renamed over a
@@ -353,11 +354,11 @@ modules hand over the camera roll). None of these write a database. UI: `src/db/
 
 | Command | Args | Returns |
 |---|---|---|
-| `fs_walk` | `{ root, onBatch: Channel<WalkBatch> }` | `number` of files. Streams `{ files: FsEntry[], done }` batches of up to 500 as they are found (hidden folders, `$RECYCLE.BIN`, `@eaDir` skipped); the last batch has `done: true`. Rejects when `root` cannot be read. |
+| `fs_walk` | `{ root, since?: Record<folder, mtimeMs>, onBatch: Channel<WalkBatch> }` | `number` of files. Streams `{ files: FsEntry[], dirs: { path, mtimeMs, skipped }[], done }` batches of up to 500 files as they are found (hidden folders, `$RECYCLE.BIN`, `@eaDir` skipped); every folder read is in `dirs` with its mtime, and with `since` the files of a folder whose mtime equals the one given are not sent (`skipped`). The last batch has `done: true`. Rejects when `root` cannot be read. |
 | `fs_watch` | `{ root }` | `string`: the normalised root that `fs://changed` names. Starts a recursive watcher (replacing one for the same root). |
 | `fs_unwatch` | `{ root }` | `boolean`: whether a watcher was stopped |
 | `fs_read_metadata` | `{ paths }` (at most 4096) | `(FileMeta \| null)[]` in the order given: headers only, 4 threads; null when unreadable |
-| `fs_stat` | `{ paths }` (at most 4096) | `(FsEntry \| null)[]`: null for missing files, folders and unsupported kinds; `path` and `name` as on disk (a path asked in another case on a case-insensitive volume answers the file's own name). Each folder is listed once per call |
+| `fs_stat` | `{ paths }` (at most 4096) | `(FsEntry \| null)[]`: null for missing files, folders and unsupported kinds; `path` and `name` as on disk, folders included (`GetFinalPathNameByHandleW` / `fcntl(F_GETPATH)`; a path asked in another case on a case-insensitive volume answers the file's real path). A folder with 16 or more of the asked files is listed once |
 | `fs_md5` | `{ path }` | `string`: MD5, lower-case hex (streamed) |
 
 ```ts

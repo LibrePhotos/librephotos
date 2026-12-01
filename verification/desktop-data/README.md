@@ -55,10 +55,10 @@ Promise: once the disk, the watcher and the walk are quiet, the rows of a root a
 
 | Action | Code |
 |---|---|
-| `Create`, `Delete`, `CaseRename` | another app or the user adds, deletes, or renames a photo in case only (`a.jpg` to `A.jpg`; with `Insensitive`, a volume that still finds it under the old spelling) |
+| `Create`, `Delete`, `CaseRename`, `FolderCaseRename` | another app or the user adds or deletes a photo, or renames a photo or its folder in case only (`a.jpg` to `A.jpg`, `Trip` to `trip`; with `Insensitive`, a volume that still finds it under the old spelling). A name is the file with the spelling of its folder and its own |
 | `AtomicSave` | `filelock::replace_file`, an editor or a download: a temp file renamed over the photo |
 | `Emit` | `platform/watch.rs` `Pending::resolve`: one `fs://changed` batch, resolved against the disk |
-| `Stat`, `Write` | `indexer.ts` `syncPaths`: with `Restat` the batch's paths are stat'ed (`stat_many`) right before the write; with `RealName` the stat answers the name on disk and a path found under another case is renamed to it; with `Serial` walk batches, the gone-sweep and events go through one chain (`inLane`) |
+| `Stat`, `Write` | `indexer.ts` `syncPaths`: with `Restat` the batch's paths are stat'ed (`stat_many`) right before the write; with `RealName = "full"` the stat answers the whole path as on disk (the OS real path), `"last"` only its last component, `"none"` the path asked; a path found under another spelling is renamed to it; with `Serial` walk batches, the gone-sweep and events go through one chain (`inLane`) |
 | `WalkKnown`, `WalkList`, `WalkDone` | `indexer.ts` `scan`: the known rows (in the chain with `KnownInLane`), the listing, then the batch and the gone-sweep |
 | `Overflow` | the watcher drops its events; with `Rescan` it says so (notify's `Rescan` flag, a watcher error) and `applyChanges` watches the root again and walks it, after the walk that runs; with `Silent` it says nothing, as notify 8's Windows backend |
 | `SafetyWalk` | with `SafetyWalks` (Windows): every 15 minutes each root is watched again and walked |
@@ -68,9 +68,10 @@ Promise: once the disk, the watcher and the walk are quiet, the rows of a root a
 |---|---|---|
 | LibraryIndexCode | current code: one chain, re-stat, rescan, known rows in the chain; 2 files, 3 disk changes, 1 crash, 1 overflow | ok |
 | LibraryIndexFixed | current code without overflows | ok |
-| LibraryIndexCaseInsensitive | current code on a case-insensitive volume, 1 file with 2 spellings | ok |
+| LibraryIndexCaseInsensitive | current code on a case-insensitive volume, 1 file, 2 spellings of the file and of its folder | ok |
 | LibraryIndexWindows | current code, silent overflow, safety walk, `CatchesUp` under fairness | ok |
-| LibraryIndexCaseStatAsked | mutation: stat answers the spelling it was asked (the code before this round) | DbMatchesDisk |
+| LibraryIndexCaseStatAsked | mutation: stat answers the spelling it was asked | DbMatchesDisk |
+| LibraryIndexCaseLastOnly | mutation: stat corrects only the file name, not its folder | DbMatchesDisk |
 | LibraryIndexWindowsNoSafetyWalk | mutation: no safety walk where overflows are silent | CatchesUp (liveness) |
 | LibraryIndexBefore | the code before 1.8.0 | DbMatchesDisk |
 | LibraryIndexNoRescan | mutation: a reported overflow is ignored | DbMatchesDisk |
@@ -80,7 +81,7 @@ Promise: once the disk, the watcher and the walk are quiet, the rows of a root a
 | LibraryIndexRestatOnly | mutation: re-stat without the chain | DbMatchesDisk |
 | LibraryIndexSerialOnly | mutation: the chain without the re-stat | DbMatchesDisk |
 
-`LibraryIndexKnownOutsideLane` is how the first version of the fix failed: a rescan walk read the known rows while a write queued before it was still waiting. `LibraryIndexCaseStatAsked` is how the second failed: on Windows and macOS a stat of the old spelling still found the file, so its row stayed next to the new one.
+`LibraryIndexKnownOutsideLane` is how the first version of the fix failed: a rescan walk read the known rows while a write queued before it was still waiting. `LibraryIndexCaseStatAsked` is how the second failed: on Windows and macOS a stat of the old spelling still found the file, so its row stayed next to the new one. `LibraryIndexCaseLastOnly` is how the third failed: the stat corrected the file name but not a folder renamed in case only.
 
 ## StaleRead
 
