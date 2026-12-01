@@ -52,7 +52,31 @@ EditorVersions checks `NoStaleRendition`, `ReadyHasFile`, `VersionMonotonic`, `L
 - #16 (fixed): up to 1.7.0 `render_again` and `rotate_edit` loaded the recipe without a lock and stored it back, overwriting a save the user made meanwhile. They now store only on the version they loaded and load again otherwise; `_mark_unrenderable` (a file the edit cannot be rendered from) marks only that version failed. The regression tests are in `apps/backend/api/tests/editing/test_edit_races.py` and, with two PostgreSQL connections, `test_edit_races_postgres.py`.
 - #21 (fixed): up to 1.7.0 the render task was queued in `on_commit`, so a web process that died after the commit left the rendition pending forever. The task is now a row written in the save's transaction, and `fail_lost_renditions` ends a rendition whose task is gone.
 - #25 (fixed): up to 1.7.0 an older save's `_after_store` that ran after a newer version's rendition was marked ready removed that rendition's file, so the row said "ready" with no file. With the task queued in the transaction this happens even with one save (`EditorVersionsReadyHasFileUnguarded`), so `_after_store` now holds the row lock and keeps a ready rendition; on Postgres the lock waits for the render's ready update to commit, on SQLite both are IMMEDIATE transactions. The same check keeps a newer save's preview from a late reset's cleanup (tests only).
-- Not modelled: a cleanup that fails after the commit (a robust `on_commit` callback: it is logged and leaves only earlier files, the save stands), the preview file, a revert (`reset_edit`), the user's two tabs saving on top of each other (each save is the user's choice; a base version for the editor client is a separate change).
+- Not modelled: a cleanup that fails after the commit (a robust `on_commit` callback: it is logged and leaves only earlier files, the save stands), the preview file, a revert (`reset_edit`). Two tabs saving on top of each other are `EditorBaseVersion` below.
+
+## EditorBaseVersion
+
+Promise: a save never replaces an edit version that its user did not choose to replace: the version the editor opened on, or the one a 409 named and they answered with **Replace with mine**. Two editors (two tabs, or a tab and another client) and a rotation or `render_again` write the same `PhotoEdit` row.
+
+| Action | Code |
+|---|---|
+| `Open(t)` | the web editor loads `GET /api/photos/<id>/edit/`; its `version` is the base (`useEditorPersistence` `baseVersion`) |
+| `Send(t)` | Save: `PUT` with `base_version` (`BaseCheck`) |
+| `Store(t)` | `save_edit` -> `_store` under the row lock (`select_for_update` / `BEGIN IMMEDIATE`): another stored version is a 409 `edit_moved_on` naming it (`EditMovedOn`), else the recipe is stored, version + 1 |
+| `Rotate` | `rotate_edit` or `render_again`: a new version under the lock |
+| `Replace(t)` | the dialog's **Replace with mine**: the save again, on the version the 409 named (`ReplaceOnSeen`) |
+| `KeepEditing(t)` | the dialog's **Keep editing**: the base stays the version the editor opened on, so the next Save gets the 409 again (`AdoptOnAsk` moves it on the 409 already) |
+
+Constants: `Tabs = {t1, t2}`, `MaxVer = 4`.
+
+| Config | BaseCheck | ReplaceOnSeen | AdoptOnAsk | Kind | Expected |
+|---|---|---|---|---|---|
+| EditorBaseVersion | TRUE | TRUE | FALSE | current code | ok |
+| EditorBaseVersionNoBase | FALSE | TRUE | FALSE | mutation (the web editor up to 1.7.0) | NoUnseenOverwrite |
+| EditorBaseVersionBlindReplace | TRUE | FALSE | FALSE | mutation | NoUnseenOverwrite |
+| EditorBaseVersionKeepAdopts | TRUE | TRUE | TRUE | mutation (the first version of this fix) | NoUnseenOverwrite |
+
+The regression tests are `apps/backend/api/tests/editing/test_edit_base_version.py` and the conflict tests in `apps/frontend/src/components/editor/PhotoEditor.test.tsx`. Older clients that send no `base_version` still overwrite; the model's promise holds for the web editor.
 
 ## RatingWriteBack
 

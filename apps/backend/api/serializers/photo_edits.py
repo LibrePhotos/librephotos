@@ -419,6 +419,15 @@ class PhotoEditUpdateRequest(serializers.Serializer[None]):
     settings = RecipeField()
     history = HistoryField()
     history_cursor = serializers.IntegerField(min_value=-1)
+    base_version = serializers.IntegerField(
+        min_value=0,
+        required=False,
+        help_text=(
+            "The edit version the client opened (0 for a photo never edited). "
+            "A save on an older version is refused with 409 edit_moved_on; "
+            "without it the save overwrites whatever is stored."
+        ),
+    )
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         recipe = parse_recipe(attrs["settings"], "settings")
@@ -442,6 +451,7 @@ class PhotoEditUpdateRequest(serializers.Serializer[None]):
             "settings": recipe,
             "history": [step for step, _ in steps],
             "history_cursor": cursor,
+            "base_version": attrs.get("base_version"),
         }
 
 

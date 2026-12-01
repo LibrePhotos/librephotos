@@ -101,6 +101,15 @@ class QueueBusy(Conflict):
     default_code = "queue_busy"
 
 
+class EditMovedOn(Conflict):
+    default_detail = "The photo's edit was saved again."
+    default_code = "edit_moved_on"
+
+    def __init__(self, message: str, version: int) -> None:
+        super().__init__(message)
+        self.entry_fields = {"version": str(version)}
+
+
 class NameConflict(Conflict):
     """Names of the photos to move are taken in the target folder (#352).
 
