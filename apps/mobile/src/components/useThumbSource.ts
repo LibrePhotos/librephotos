@@ -1,9 +1,8 @@
 import { sql } from "drizzle-orm";
 import { useQuery } from "@tanstack/react-query";
 import { squareThumbnailUrl } from "@librephotos/api-client";
-import type { AppDatabase } from "@librephotos/local-db";
+import { touchThumbs, type AppDatabase } from "@librephotos/local-db";
 import { liveQueryKey, useDb, useLiveQueryClient } from "@/db/provider";
-import { touchThumbs } from "@/sync/thumbs";
 
 const MAX_BATCH = 200;
 

@@ -2287,6 +2287,33 @@
     },
     {
       "spec": "mobile-device/ThumbCache.tla",
+      "config": "mobile-device/ThumbCacheClearSplit.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoOrphanFileAtRest"
+      },
+      "mutation": "Clear cache reads the paths and deletes the rows in two statements, so a thumbnail recorded in between loses its row and keeps its file"
+    },
+    {
+      "spec": "mobile-device/ThumbCache.tla",
+      "config": "mobile-device/ThumbCacheClearUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DiskWithinCap"
+      },
+      "mutation": "Clear cache and a prefetch do not wait for each other, so a download lands while the clear still deletes files"
+    },
+    {
+      "spec": "mobile-device/ThumbCache.tla",
+      "config": "mobile-device/ThumbCacheClearRedownload.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDanglingRowAtRest"
+      },
+      "mutation": "Clear cache and a prefetch do not wait for each other, so a photo re-downloaded to the same path keeps its row after the clear deletes its file"
+    },
+    {
+      "spec": "mobile-device/ThumbCache.tla",
       "config": "mobile-device/ThumbCacheDangling.cfg",
       "expect": {
         "status": "invariant",

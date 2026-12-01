@@ -1,37 +1,44 @@
 import { sql } from "drizzle-orm";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
+import { THUMB_TOUCH_INTERVAL_MS, touchThumbs } from "@librephotos/local-db";
 import {
   clearThumbs,
+  createThumbLock,
   evictForCap,
   lruCandidates,
   recordThumb,
   sweepThumbFiles,
-  THUMB_TOUCH_INTERVAL_MS,
-  touchThumbs,
   type ThumbFiles,
 } from "../thumbs";
 
+const DIR = "file:///cache/thumbs/";
+
 class Disk implements ThumbFiles {
-  files = new Set<string>();
+  dir = DIR;
+  names = new Set<string>();
   failOn: string | null = null;
   async list() {
-    return [...this.files];
+    return [...this.names];
   }
   async remove(path: string) {
     if (path === this.failOn) throw new Error("killed");
-    this.files.delete(path);
+    this.names.delete(path.slice(DIR.length));
   }
 }
 
-async function rows(t: TestDb): Promise<string[]> {
-  return (await t.db.all<{ photo_id: string }>(sql`SELECT photo_id FROM thumb_cache ORDER BY photo_id`)).map(
-    (r) => r.photo_id
+async function rows(t: TestDb): Promise<{ photo_id: string; file_path: string }[]> {
+  return await t.db.all<{ photo_id: string; file_path: string }>(
+    sql`SELECT photo_id, file_path FROM thumb_cache ORDER BY photo_id`
   );
 }
 
-async function cached(t: TestDb, disk: Disk, id: string, now: number): Promise<void> {
-  disk.files.add(`/thumbs/${id}.jpg`);
-  await recordThumb(t.db, { photoId: id, filePath: `/thumbs/${id}.jpg`, sizeBytes: 100, now });
+async function ids(t: TestDb): Promise<string[]> {
+  return (await rows(t)).map((r) => r.photo_id);
+}
+
+async function cached(t: TestDb, disk: Disk, id: string, now: number, dir = DIR): Promise<void> {
+  disk.names.add(`${id}.jpg`);
+  await recordThumb(t.db, { photoId: id, filePath: `${dir}${id}.jpg`, sizeBytes: 100, now });
 }
 
 describe("thumb cache files", () => {
@@ -43,12 +50,12 @@ describe("thumb cache files", () => {
     const disk = new Disk();
     await cached(t, disk, "a", 1);
     await cached(t, disk, "b", 2);
-    disk.failOn = "/thumbs/a.jpg";
+    disk.failOn = `${DIR}a.jpg`;
 
     await expect(evictForCap(t.db, disk, 100, 200, "c")).rejects.toThrow("killed");
 
-    expect(await rows(t)).toEqual(["b"]);
-    expect(disk.files.has("/thumbs/a.jpg")).toBe(true);
+    expect(await ids(t)).toEqual(["b"]);
+    expect(disk.names.has("a.jpg")).toBe(true);
   });
 
   it("deletes the files when the cache is cleared", async () => {
@@ -58,21 +65,53 @@ describe("thumb cache files", () => {
 
     await clearThumbs(t.db, disk);
 
-    expect(await rows(t)).toEqual([]);
-    expect(disk.files.size).toBe(0);
+    expect(await ids(t)).toEqual([]);
+    expect(disk.names.size).toBe(0);
+  });
+
+  it("keeps rows and files in step when Clear cache is tapped during a prefetch", async () => {
+    const disk = new Disk();
+    const lock = createThumbLock();
+    await cached(t, disk, "a", 1);
+    let finishDownload = (): void => undefined;
+    const downloading = new Promise<void>((resolve) => {
+      finishDownload = resolve;
+    });
+
+    const prefetch = lock(async () => {
+      disk.names.add("a.jpg");
+      await downloading;
+      await recordThumb(t.db, { photoId: "a", filePath: `${DIR}a.jpg`, sizeBytes: 100, now: 2 });
+    });
+    const clear = lock(() => clearThumbs(t.db, disk));
+    finishDownload();
+    await Promise.all([prefetch, clear]);
+
+    expect(await ids(t)).toEqual([]);
+    expect(disk.names.size).toBe(0);
   });
 
   it("sweeps files without a row and rows without a file", async () => {
     const disk = new Disk();
     await cached(t, disk, "a", 1);
     await cached(t, disk, "b", 2);
-    disk.files.add("/thumbs/orphan.jpg");
-    disk.files.delete("/thumbs/b.jpg");
+    disk.names.add("orphan.jpg");
+    disk.names.delete("b.jpg");
 
-    expect(await sweepThumbFiles(t.db, disk)).toEqual({ files: 1, rows: 1 });
+    expect(await sweepThumbFiles(t.db, disk)).toEqual({ files: 1, rows: 1, moved: 0 });
 
-    expect(await rows(t)).toEqual(["a"]);
-    expect([...disk.files]).toEqual(["/thumbs/a.jpg"]);
+    expect(await ids(t)).toEqual(["a"]);
+    expect([...disk.names]).toEqual(["a.jpg"]);
+  });
+
+  it("keeps the cache when an update moves the app's folder, and points the rows at the new one", async () => {
+    const disk = new Disk();
+    await cached(t, disk, "a", 1, "file:///old-container/cache/thumbs/");
+
+    expect(await sweepThumbFiles(t.db, disk)).toEqual({ files: 0, rows: 0, moved: 1 });
+
+    expect(await rows(t)).toEqual([{ photo_id: "a", file_path: `${DIR}a.jpg` }]);
+    expect([...disk.names]).toEqual(["a.jpg"]);
   });
 
   it("evicts the thumbnail shown longest ago, not the one downloaded first", async () => {
@@ -84,8 +123,8 @@ describe("thumb cache files", () => {
     await touchThumbs(t.db, ["a"], now);
     await evictForCap(t.db, disk, 100, 200, "c");
 
-    expect(await rows(t)).toEqual(["a"]);
-    expect(disk.files.has("/thumbs/b.jpg")).toBe(false);
+    expect(await ids(t)).toEqual(["a"]);
+    expect(disk.names.has("b.jpg")).toBe(false);
   });
 
   it("writes a touch at most once per interval, so showing a tile does not re-run the queries that read it", async () => {

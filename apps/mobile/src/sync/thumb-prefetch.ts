@@ -12,6 +12,7 @@ import { mediaHeaders, squareThumbnailUrl } from "@librephotos/api-client";
 import type { AppDatabase } from "@librephotos/local-db";
 import {
   clearThumbs,
+  createThumbLock,
   DEFAULT_THUMB_CAP_BYTES,
   evictForCap,
   getThumb,
@@ -33,27 +34,30 @@ export async function deleteThumbFiles(): Promise<void> {
 }
 
 const thumbFiles: ThumbFiles = {
+  dir: THUMB_DIR,
   async list() {
     const info = await FileSystem.getInfoAsync(THUMB_DIR);
     if (!info.exists) return [];
-    return (await FileSystem.readDirectoryAsync(THUMB_DIR)).map((name) => `${THUMB_DIR}${name}`);
+    return await FileSystem.readDirectoryAsync(THUMB_DIR);
   },
   async remove(path) {
     await FileSystem.deleteAsync(path, { idempotent: true });
   },
 };
 
+const withThumbLock = createThumbLock();
+
 let swept: Promise<unknown> | null = null;
 
 function sweepOnce(db: AppDatabase): Promise<unknown> {
-  swept ??= sweepThumbFiles(db, thumbFiles).catch(() => {
+  swept ??= withThumbLock(() => sweepThumbFiles(db, thumbFiles)).catch(() => {
     swept = null;
   });
   return swept;
 }
 
 export async function clearThumbCacheFiles(db: AppDatabase): Promise<void> {
-  await clearThumbs(db, thumbFiles);
+  await withThumbLock(() => clearThumbs(db, thumbFiles));
 }
 
 function pathFor(photoId: string): string {
@@ -72,7 +76,7 @@ export async function cachedThumbUri(db: AppDatabase, photoId: string, now = Dat
  * Prefetch one grid thumbnail. No-op if already cached. Enforces the LRU cap
  * (evicting oldest entries + their files) before recording the new entry.
  */
-export async function prefetchThumb(
+async function fetchThumb(
   db: AppDatabase,
   args: {
     photoId: string;
@@ -100,6 +104,10 @@ export async function prefetchThumb(
   await enforceCap(db, size, args.capBytes ?? DEFAULT_THUMB_CAP_BYTES, args.photoId);
   await recordThumb(db, { photoId: args.photoId, filePath: dest, sizeBytes: size, now });
   return dest;
+}
+
+export async function prefetchThumb(db: AppDatabase, args: Parameters<typeof fetchThumb>[1]): Promise<string | null> {
+  return await withThumbLock(() => fetchThumb(db, args));
 }
 
 /**

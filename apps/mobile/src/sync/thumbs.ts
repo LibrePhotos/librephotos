@@ -6,7 +6,7 @@
  * expo-file-system lives in ./thumb-prefetch (app-only), which drives these.
  */
 import { sql } from "drizzle-orm";
-import type { AppDatabase } from "@librephotos/local-db";
+import { clearThumbRows, setThumbPath, thumbPathRows, type AppDatabase } from "@librephotos/local-db";
 
 /** Default LRU cap: 2 GB (configurable in the settings store). */
 export const DEFAULT_THUMB_CAP_BYTES = 2 * 1024 * 1024 * 1024;
@@ -102,22 +102,24 @@ export function selectEvictions(
 }
 
 export type ThumbFiles = {
+  dir: string;
   list(): Promise<string[]>;
   remove(path: string): Promise<void>;
 };
 
-export const THUMB_TOUCH_INTERVAL_MS = 60 * 60 * 1000;
+export function thumbFileName(path: string): string {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
 
-export async function touchThumbs(db: AppDatabase, photoIds: string[], now: number): Promise<void> {
-  if (photoIds.length === 0) return;
-  await db.run(
-    sql`UPDATE thumb_cache SET last_used = ${now}
-        WHERE last_used < ${now - THUMB_TOUCH_INTERVAL_MS}
-          AND photo_id IN (${sql.join(
-            photoIds.map((id) => sql`${id}`),
-            sql`, `
-          )})`
-  );
+export type ThumbLock = <T>(task: () => Promise<T>) => Promise<T>;
+
+export function createThumbLock(): ThumbLock {
+  let tail: Promise<unknown> = Promise.resolve();
+  return <T>(task: () => Promise<T>): Promise<T> => {
+    const result = tail.then(task, task);
+    tail = result.catch(() => undefined);
+    return result;
+  };
 }
 
 export async function evictForCap(
@@ -137,21 +139,34 @@ export async function evictForCap(
   );
   for (const v of victims) {
     await removeThumb(db, v.photo_id);
-    await files.remove(v.file_path);
+    await files.remove(`${files.dir}${thumbFileName(v.file_path)}`);
   }
 }
 
 export async function clearThumbs(db: AppDatabase, files: ThumbFiles): Promise<void> {
-  for (const path of await clearThumbCache(db)) await files.remove(path);
+  for (const path of await clearThumbRows(db)) await files.remove(`${files.dir}${thumbFileName(path)}`);
 }
 
-export async function sweepThumbFiles(db: AppDatabase, files: ThumbFiles): Promise<{ files: number; rows: number }> {
+export async function sweepThumbFiles(
+  db: AppDatabase,
+  files: ThumbFiles
+): Promise<{ files: number; rows: number; moved: number }> {
   const onDisk = new Set(await files.list());
-  const rows = await db.all<{ photo_id: string; file_path: string }>(sql`SELECT photo_id, file_path FROM thumb_cache`);
-  const recorded = new Set(rows.map((r) => r.file_path));
-  const dangling = rows.filter((r) => !onDisk.has(r.file_path));
-  for (const r of dangling) await removeThumb(db, r.photo_id);
-  const orphans = [...onDisk].filter((path) => !recorded.has(path));
-  for (const path of orphans) await files.remove(path);
-  return { files: orphans.length, rows: dangling.length };
+  const rows = await thumbPathRows(db);
+  const recorded = new Set(rows.map((r) => thumbFileName(r.file_path)));
+  let dangling = 0;
+  let moved = 0;
+  for (const r of rows) {
+    const name = thumbFileName(r.file_path);
+    if (!onDisk.has(name)) {
+      await removeThumb(db, r.photo_id);
+      dangling += 1;
+    } else if (r.file_path !== `${files.dir}${name}`) {
+      await setThumbPath(db, r.photo_id, `${files.dir}${name}`);
+      moved += 1;
+    }
+  }
+  const orphans = [...onDisk].filter((name) => !recorded.has(name));
+  for (const name of orphans) await files.remove(`${files.dir}${name}`);
+  return { files: orphans.length, rows: dangling, moved };
 }
