@@ -50,7 +50,11 @@ The same list is on that user's **Library** page; as an admin you can add and re
 
 The rules for scan directories hold for every library folder: a folder may not be the same as, inside or above a folder of another user's library (scan directory, upload folder or a further folder), and the error names the user it clashes with. Within one library, folders may not overlap either: a folder inside the scan directory is already part of the library. A scan directory that would contain one of the user's further folders is refused until you remove that folder.
 
+<Since version="1.8.0" /> The rules also hold when two admins change folders at the same time: the check and the change are made one at a time, so the second change is refused when it clashes with the first. Up to 1.7.0, two changes made at the same moment could both pass and leave two users with overlapping folders.
+
 **Remove…** in a folder's menu takes it out of the library. Its files stay on disk and its photos stay the user's, outside the library; tick **Also move its photos to the user's trash** to move them to the trash right after, as when the scan directory changes. The main folder cannot be removed; change the scan directory instead.
+
+<Since version="1.8.0" /> A scan that is running when you change a user's scan directory, upload folder or library folders imports nothing from a folder that is no longer in the library. The scan's entry in the job list then says how many files it did not import for that reason. Up to 1.7.0, it imported the files it had already found in the old folder.
 
 A folder that cannot be read (an unplugged disk) is shown as **Not found** and skipped by scans; its photos are not marked missing.
 

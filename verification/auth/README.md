@@ -1,8 +1,8 @@
 # auth
 
 TLA+ models of accounts and sign-in: refresh tokens against password changes and logout, the mobile app's
-session hold during its own password change, writes of a loaded User row against a deletion, and SSO linking and
-provisioning by email.
+session hold during its own password change, writes of a loaded User row against a deletion, SSO linking and
+provisioning by email, and the folders a user's library claims.
 
 Run one model from this folder:
 
@@ -160,3 +160,53 @@ Constants: `Trusted` (only a trusted email links), `Lock` (provisioning re-looks
 The models leave out the admin's side of trust (an admin setting an email trusts it) and the migration that
 decides the trust of emails that existed before it, and how addresses are compared (equal apart from the case of
 A to Z, in Python, not with the database's `iexact`); the backend tests cover those.
+
+## DirOverlap
+
+Promise: no two users' libraries overlap (#2034), also when two admins change them at once or a request saves a
+row it loaded before another changed the library.
+
+| Action | Backend |
+|---|---|
+| `Load(r)` | `ManageUserViewSet.get_object()` |
+| `Check(r)` | `normalize_scan_directory` answers early; with `Lock`, `claim_directories` (`apps/backend/api/accounts/directories.py`) takes the library folders lock (`hold_library_folders` in `api/accounts/library_lock.py`: `pg_advisory_xact_lock` on PostgreSQL, the IMMEDIATE transaction on SQLite) and runs the overlap check again in the transaction that saves |
+| `Save(r)` | `save_user_fields(instance, changed)` with `FieldSave`, a full `save()` without |
+| `Crash(r)` | the request dies before it saves |
+
+Constants: `Lock`, `FieldSave`, `WithStale` (a third request edits only A's name), `InitA`, `R1Target`.
+
+| Config | Lock | FieldSave | Kind | Expected |
+|---|---|---|---|---|
+| DirOverlapConcurrent | TRUE | TRUE | current code | ok |
+| DirOverlapStale | TRUE | TRUE | current code | ok |
+| DirOverlapBrokenNoLock | FALSE | TRUE | mutation (the code before this fix) | NoOverlap |
+| DirOverlapBrokenFullSave | TRUE | FALSE | mutation | NoOverlap |
+
+The same lock and check guard a scan directory given on user creation and the folder `auto_create_user_directory`
+assigns; `sharing/LibraryFolderOverlap.tla` models library folder adds against scan directory changes.
+
+## ScanDirChange
+
+Promise: a scan imports a file into a user's library only while the file lies in it: not after the library moved,
+nor after the folder was removed from it or left out (`NoImportOutsideLibrary`); and a group whose library never moved
+is imported (`ImportsWhileUnmoved`).
+
+| Action | Backend |
+|---|---|
+| `Walk` | `scan_photos` reads the library once (`library_of(user, folders).version()`), walks it and queues `handle_file_group(..., library=<version>)` per file group (`apps/backend/api/directory_watcher/scan_jobs.py`) |
+| `Import(g)` | `_handle_media_group` -> `group_files_into_photo` -> `_photo_for_group`: with `Recheck = "locked"`, `_require_library` takes the lock shared (`share_library_folders`) in the transaction that inserts the Photo, reads the library again, and goes on only when its version is the walk's or every path is still in it (`api/directory_watcher/file_handlers.py`) |
+| `ImportChecked(g)`, `Crash(g)` | the insert after an unlocked check, and a worker killed between the two |
+| `Move` | any change of the library under the lock: the scan directory or upload folder (`ManageUserSerializer.update`), a library folder added or removed (`add_library_folder`, `remove_library_folder`), folders left out (`set_excluded_folders`) |
+| `Give`, `ScanC` | the old folder given to user C, and C's scan |
+
+| Config | Recheck | Kind | Expected |
+|---|---|---|---|
+| ScanDirChange | locked | current code | ok |
+| ScanDirChangeBrokenNoRecheck | none | mutation (the code before this fix) | NoImportOutsideLibrary |
+| ScanDirChangeBrokenUnlocked | unlocked | mutation (the early check in `_handle_media_group` alone) | NoImportOutsideLibrary |
+| ScanDirChangeBrokenOverSkip | lockedSkip | mutation (a check that never imports) | ImportsWhileUnmoved |
+
+The model leaves out the files a refused group reads before the insert (its File rows stay without a photo; the
+next owner's scan of that folder takes them, as for a path another user scanned first), the count of skipped files
+in the job's result and a folder the library gains during the walk, whose files are imported when every
+path of their group is in the current library.

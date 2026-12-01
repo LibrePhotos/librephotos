@@ -68,6 +68,7 @@ from api.photos.paths import (
     excluded_folders,
     is_valid_path,
     library_folder_paths,
+    library_of,
     library_roots,
 )
 from api.runtime.features import feature_enabled
@@ -377,7 +378,12 @@ class _ScanRoots(NamedTuple):
     problem: str | None = None
 
 
-def _scan_roots(user: User, scan_directory: str, scan_files: list[str]) -> _ScanRoots:
+def _scan_roots(
+    user: User,
+    scan_directory: str,
+    scan_files: list[str],
+    folders: list[str] | None = None,
+) -> _ScanRoots:
     """The folders a scan of ``scan_directory`` walks.
 
     A scan of the scan directory is a library scan: it walks the further
@@ -394,7 +400,7 @@ def _scan_roots(user: User, scan_directory: str, scan_files: list[str]) -> _Scan
         return _ScanRoots([], True, [], problem)
     roots = [scan_directory]
     unavailable: list[SkippedDirectory] = []
-    for folder in library_folder_paths(user):
+    for folder in library_folder_paths(user) if folders is None else folders:
         folder_problem = library_root_problem(user, folder, "The library folder")
         if folder_problem is None:
             roots.append(folder)
@@ -565,6 +571,7 @@ def _queue_scan_work(
     last_scan: LongRunningJob | None,
     job_id: UUID | str,
     force_files: bool = False,
+    library: str = "",
 ) -> None:
     """Queue the file groups and the sidecars whose photo is not in this scan.
 
@@ -573,7 +580,9 @@ def _queue_scan_work(
     ``force_files``: the groups rebuild their thumbnails too (a rescan of
     chosen photos, #2214).
     """
-    group_options = {"rebuild_thumbnails": True} if force_files else {}
+    group_options: dict[str, object] = {"library": library} if library else {}
+    if force_files:
+        group_options["rebuild_thumbnails"] = True
     for idx, (_, paths) in enumerate(_videos_first(groups_to_process)):
         if _queuing_cancelled(idx, job_id):
             return
@@ -823,7 +832,9 @@ def scan_photos(
     try:
         if scan_directory == "":
             scan_directory = user.scan_directory
-        scan_roots = _scan_roots(user, scan_directory, scan_files)
+        folders = library_folder_paths(user)
+        library = library_of(user, folders).version()
+        scan_roots = _scan_roots(user, scan_directory, scan_files, folders)
         if scan_roots.problem is not None:
             # A scan of an unmounted library would flag every photo missing.
             logger.warning(
@@ -890,6 +901,7 @@ def scan_photos(
             last_scan,
             job_id,
             force_files,
+            library,
         )
 
         logger.info("Scanned %s files in : %s", files_found, scan_directory)

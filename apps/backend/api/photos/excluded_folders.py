@@ -18,8 +18,10 @@ import os
 from collections.abc import Iterable
 from typing import TypedDict
 
+from django.db import transaction
 from rest_framework.exceptions import NotFound, ValidationError
 
+from api.accounts.library_lock import hold_library_folders
 from api.directory_watcher.utils import skip_patterns
 from api.models import User
 from api.photos.library_folders import photo_counts
@@ -90,8 +92,11 @@ def normalize_excluded_folders(user: User, paths: Iterable[str]) -> list[str]:
 
 def set_excluded_folders(user: User, paths: Iterable[str]) -> list[str]:
     """Check ``paths`` and store them as the folders ``user`` leaves out."""
-    user.excluded_folders = normalize_excluded_folders(user, paths)
-    user.save(update_fields=["excluded_folders"])
+    with transaction.atomic():
+        hold_library_folders()
+        user.refresh_from_db(fields=["scan_directory", "upload_directory"])
+        user.excluded_folders = normalize_excluded_folders(user, paths)
+        user.save(update_fields=["excluded_folders"])
     return list(user.excluded_folders)
 
 

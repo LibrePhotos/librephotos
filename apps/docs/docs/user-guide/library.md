@@ -80,6 +80,7 @@ A folder that cannot be read right now, such as one on a disk that is unplugged,
 <Since version="1.5.0" /> You can leave folders inside your library folders out of your library, for example the trips of a relative in a shared family folder. Choose **Leave out subfolders…** in a folder's menu (⋮): the dialog shows its subfolders with a checkbox each and how many of your photos are in them. Untick a folder to leave it, and everything in it, out; open a folder with the arrow to get to the folders inside it. **Save** applies the change to every folder at once.
 
 - Scans skip the folders you left out from then on, and so do scans of chosen files and [folder watchers](./auto-scan.md#tell-librephotos-about-new-files). The row of the library folder says how many subfolders are left out.
+- <Since version="1.8.0" /> A scan that is already running when you save skips them too. Up to 1.7.0, it still imported the files it had found in them.
 - Photos already imported from those folders stay in your library until you move them to the trash: tick **Also move my photos outside my library to the trash** before saving. That moves every photo of yours that is outside your library folders to the trash, those in the folders you left out included; you can restore them from the [trash](./trash.md) until it is emptied. Files on disk are never touched.
 - Moving photos into a folder you left out is refused.
 - Tick the folder again to take it back in; the next scan imports its photos again.
