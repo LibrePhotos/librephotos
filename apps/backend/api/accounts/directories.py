@@ -10,7 +10,7 @@ when the ``AUTO_CREATE_USER_DIRECTORY`` site setting is on (#2038).
 
 import logging
 import os
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 
 from django.conf import settings
 from django.db import transaction
@@ -23,7 +23,7 @@ from api.photos.paths import is_valid_path
 logger = logging.getLogger(__name__)
 
 
-def comparable_path(path: str, resolve: bool = True) -> str:
+def comparable_path(path: str) -> str:
     """Spell ``path`` the way the filesystem tells directories apart.
 
     ``realpath`` folds a symlink onto its target, so a link into another
@@ -32,13 +32,29 @@ def comparable_path(path: str, resolve: bool = True) -> str:
     are the same directory; it is a no-op on POSIX. Neither needs the path to
     exist: ``realpath`` resolves as much of it as it can.
     """
-    spelled = os.path.realpath(path) if resolve else os.path.abspath(path)
-    return os.path.normcase(spelled)
+    return os.path.normcase(os.path.realpath(path))
 
 
-def directories_overlap(one: str, other: str, resolve: bool = True) -> bool:
+class ResolvedPaths:
+    def __init__(self) -> None:
+        self._known: dict[str, str] = {}
+
+    def __call__(self, path: str) -> str:
+        known = self._known.get(path)
+        if known is None:
+            known = comparable_path(path)
+            self._known[path] = known
+        return known
+
+
+type Spelling = Callable[[str], str]
+
+
+def directories_overlap(
+    one: str, other: str, spell: Spelling = comparable_path
+) -> bool:
     """True when two directories are the same or one contains the other."""
-    one, other = comparable_path(one, resolve), comparable_path(other, resolve)
+    one, other = spell(one), spell(other)
     return is_valid_path(one, other) or is_valid_path(other, one)
 
 
@@ -47,7 +63,7 @@ def reject_overlap_with_another_user(
     user: User | None,
     label: str = "Scan directory",
     field: str = "scan_directory",
-    resolve: bool = True,
+    spell: Spelling = comparable_path,
 ) -> None:
     """Refuse a directory that reaches into a tree another user owns.
 
@@ -74,13 +90,11 @@ def reject_overlap_with_another_user(
     # spelling, and a raw string compare would read that as a change and lock
     # the user out of its own directory.
     current = getattr(user, field, "") if user is not None else ""
-    if current and comparable_path(abs_scan_directory, resolve) == comparable_path(
-        current, resolve
-    ):
+    if current and spell(abs_scan_directory) == spell(current):
         return
 
     for username, taken, kind in _taken_by_others(user):
-        if directories_overlap(abs_scan_directory, taken, resolve):
+        if directories_overlap(abs_scan_directory, taken, spell):
             raise ValidationError(
                 f"{label} overlaps the {kind} of user "
                 f"'{username}' ({taken}). Every photo has "
@@ -116,7 +130,7 @@ def reject_overlap_with_own_folders(
     user: User,
     label: str,
     folder_id: int | None = None,
-    resolve: bool = True,
+    spell: Spelling = comparable_path,
 ) -> None:
     """Refuse a directory that overlaps one of ``user``'s further library folders.
 
@@ -130,7 +144,7 @@ def reject_overlap_with_own_folders(
     if folder_id is not None:
         folders = folders.exclude(pk=folder_id)
     for path in folders.values_list("path", flat=True):
-        if directories_overlap(abs_directory, path, resolve):
+        if directories_overlap(abs_directory, path, spell):
             raise ValidationError(
                 f"{label} overlaps the library folder {path} of this user."
                 " Remove that folder from the library first."
@@ -142,6 +156,7 @@ def normalize_scan_directory(
     user: User | None = None,
     label: str = "Scan directory",
     field: str = "scan_directory",
+    spell: Spelling = comparable_path,
 ) -> str | None:
     """Return ``scan_directory`` as a usable absolute library root.
 
@@ -168,9 +183,9 @@ def normalize_scan_directory(
     if not os.path.exists(abs_scan_directory):
         raise ValidationError(f"{label} does not exist")
 
-    reject_overlap_with_another_user(abs_scan_directory, user, label, field)
+    reject_overlap_with_another_user(abs_scan_directory, user, label, field, spell)
     if user is not None and field == "scan_directory":
-        reject_overlap_with_own_folders(abs_scan_directory, user, label)
+        reject_overlap_with_own_folders(abs_scan_directory, user, label, spell=spell)
 
     return abs_scan_directory
 
@@ -181,7 +196,7 @@ DIRECTORY_LABELS = {
 }
 
 
-def claim_directories(user: User, fields: Iterable[str]) -> None:
+def claim_directories(user: User, fields: Iterable[str], spell: ResolvedPaths) -> None:
     hold_library_folders()
     stored = _stored_directories(user)
     for field in fields:
@@ -190,9 +205,9 @@ def claim_directories(user: User, fields: Iterable[str]) -> None:
             continue
         label = DIRECTORY_LABELS[field]
         try:
-            reject_overlap_with_another_user(value, stored, label, field, False)
+            reject_overlap_with_another_user(value, stored, label, field, spell)
             if field == "scan_directory":
-                reject_overlap_with_own_folders(value, user, label, resolve=False)
+                reject_overlap_with_own_folders(value, user, label, spell=spell)
         except ValidationError as error:
             if field == "scan_directory":
                 raise
@@ -210,7 +225,9 @@ def _stored_directories(user: User) -> User:
 MAX_LIBRARY_FOLDERS = 50
 
 
-def normalize_library_folder(path: str, user: User) -> str:
+def normalize_library_folder(
+    path: str, user: User, spell: Spelling = comparable_path
+) -> str:
     """Return ``path`` as a usable further library folder of ``user`` (#123).
 
     It must be an existing folder inside ``settings.DATA_ROOT``, overlap no
@@ -226,13 +243,15 @@ def normalize_library_folder(path: str, user: User) -> str:
         raise ValidationError({"path": f"{label} must be inside the data root."})
     if not os.path.isdir(abs_path):
         raise ValidationError({"path": f"{label} does not exist."})
-    _reject_folder_overlaps(abs_path, user, resolve=True)
+    _reject_folder_overlaps(abs_path, user, spell)
     return abs_path
 
 
-def reject_library_folder_claim(abs_path: str, user: User) -> None:
+def reject_library_folder_claim(
+    abs_path: str, user: User, spell: ResolvedPaths
+) -> None:
     _require_room(user)
-    _reject_folder_overlaps(abs_path, user, resolve=False)
+    _reject_folder_overlaps(abs_path, user, spell)
 
 
 def _require_room(user: User) -> None:
@@ -244,25 +263,25 @@ def _require_room(user: User) -> None:
         )
 
 
-def _reject_folder_overlaps(abs_path: str, user: User, resolve: bool) -> None:
+def _reject_folder_overlaps(abs_path: str, user: User, spell: Spelling) -> None:
     label = "The folder"
     try:
-        _reject_overlap_with_main_folders(abs_path, user, resolve)
-        reject_overlap_with_own_folders(abs_path, user, label, resolve=resolve)
-        reject_overlap_with_another_user(abs_path, user, label, "", resolve)
+        _reject_overlap_with_main_folders(abs_path, user, spell)
+        reject_overlap_with_own_folders(abs_path, user, label, spell=spell)
+        reject_overlap_with_another_user(abs_path, user, label, "", spell)
     except ValidationError as error:
         raise ValidationError({"path": error.detail}) from error
 
 
 def _reject_overlap_with_main_folders(
-    abs_path: str, user: User, resolve: bool = True
+    abs_path: str, user: User, spell: Spelling
 ) -> None:
     """Refuse a further folder that overlaps the scan directory or upload folder."""
     for taken, kind in (
         (user.scan_directory, "scan directory"),
         (user.upload_root(), "upload folder"),
     ):
-        if directories_overlap(abs_path, taken, resolve):
+        if directories_overlap(abs_path, taken, spell):
             raise ValidationError(
                 f"The folder overlaps the {kind} of this user ({taken}),"
                 " which is already in the library."
@@ -302,7 +321,8 @@ def auto_create_user_directory(user: User, claim_existing: bool = False) -> None
 
     data_root = os.path.abspath(settings.DATA_ROOT)
     candidate = os.path.abspath(os.path.join(data_root, user.username))
-    reason = _refusal(user, data_root, candidate, claim_existing)
+    spell = ResolvedPaths()
+    reason = _refusal(user, data_root, candidate, claim_existing, spell)
     if reason is not None:
         logger.warning(
             "Not creating a data folder for user %s: %s. "
@@ -315,7 +335,7 @@ def auto_create_user_directory(user: User, claim_existing: bool = False) -> None
 
     with transaction.atomic():
         hold_library_folders()
-        reason = _overlap_refusal(user, candidate, resolve=False)
+        reason = _overlap_refusal(user, candidate, spell)
         if reason is None:
             user.scan_directory = candidate
             user.save(update_fields=["scan_directory"])
@@ -331,14 +351,18 @@ def auto_create_user_directory(user: User, claim_existing: bool = False) -> None
 
 
 def _refusal(
-    user: User, data_root: str, candidate: str, claim_existing: bool
+    user: User,
+    data_root: str,
+    candidate: str,
+    claim_existing: bool,
+    spell: ResolvedPaths,
 ) -> str | None:
     """Why ``candidate`` cannot be ``user``'s folder; None once it is there and
     ``user`` may take it (the folder is created here when it is missing)."""
     if os.path.dirname(candidate) != data_root:
         return f"the username does not name a folder directly inside {data_root}"
 
-    reason = _overlap_refusal(user, candidate)
+    reason = _overlap_refusal(user, candidate, spell)
     if reason is not None:
         return reason
 
@@ -347,9 +371,9 @@ def _refusal(
     return _create_folder(candidate, claim_existing)
 
 
-def _overlap_refusal(user: User, candidate: str, resolve: bool = True) -> str | None:
+def _overlap_refusal(user: User, candidate: str, spell: Spelling) -> str | None:
     try:
-        reject_overlap_with_another_user(candidate, user, resolve=resolve)
+        reject_overlap_with_another_user(candidate, user, spell=spell)
     except ValidationError as error:
         reasons = " ".join(str(detail) for detail in error.detail)
         return f"{candidate} is not available. {reasons}"

@@ -1,5 +1,6 @@
 import os
 import shutil
+import sys
 import tempfile
 from unittest.mock import patch
 
@@ -10,6 +11,7 @@ from rest_framework.test import APIClient
 from api.accounts import directories
 from api.accounts.directories import auto_create_user_directory
 from api.models import LibraryFolder, User
+from api.photos import library_folders
 from api.serializers import user as user_serializers
 from api.tests.utils import create_test_user
 
@@ -24,7 +26,7 @@ def error_fields(answer):
     return [error["field"] for error in answer.json()["errors"]]
 
 
-class LibraryFolderClaimTest(TestCase):
+class FolderClaimTestBase(TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix="lp-claims-")
         self.addCleanup(shutil.rmtree, self.root, True)
@@ -64,6 +66,8 @@ class LibraryFolderClaimTest(TestCase):
     def stored(self, user):
         return User.objects.get(pk=user.pk).scan_directory
 
+
+class LibraryFolderClaimTest(FolderClaimTestBase):
     def test_a_scan_directory_claimed_while_another_is_checked_is_refused(self):
         competitor, ran = self.after_the_checks(lambda: self.give_bob(self.kids))
         with competitor:
@@ -155,3 +159,77 @@ class LibraryFolderClaimTest(TestCase):
 
         self.assertEqual("", self.stored(carol))
         self.assertEqual(candidate, self.stored(self.bob))
+
+
+def make_alias(target, alias):
+    try:
+        os.symlink(target, alias, target_is_directory=True)
+        return True
+    except OSError, NotImplementedError:
+        pass
+    if sys.platform != "win32":
+        return False
+    import _winapi
+
+    try:
+        _winapi.CreateJunction(target, alias)
+    except OSError:
+        return False
+    return True
+
+
+class AliasedFolderClaimTest(FolderClaimTestBase):
+    def setUp(self):
+        super().setUp()
+        self.real = os.path.join(self.root, "real")
+        self.real_sub = os.path.join(self.real, "sub")
+        os.makedirs(self.real_sub)
+        self.link = os.path.join(self.root, "link")
+        if not make_alias(self.real, self.link):
+            self.skipTest("this system cannot make a symlink or junction")
+        self.link_sub = os.path.join(self.link, "sub")
+
+    def claim_for_alice(self, field, path):
+        return admin_client(self.admin).patch(
+            f"/api/manage/user/{self.alice.pk}/", {field: path}, format="json"
+        )
+
+    def test_an_alias_claimed_while_its_target_is_taken_is_refused(self):
+        for field in ("scan_directory", "upload_directory"):
+            for alias in (self.link, self.link_sub):
+                with self.subTest(field=field, alias=alias):
+                    User.objects.filter(pk=self.bob.pk).update(scan_directory="")
+                    competitor, ran = self.after_the_checks(
+                        lambda: self.give_bob(self.real)
+                    )
+                    with competitor:
+                        answer = self.claim_for_alice(field, alias)
+
+                    self.assertEqual(200, ran[0].status_code, ran[0].content)
+                    self.assertEqual(400, answer.status_code, answer.content)
+                    stored = User.objects.get(pk=self.alice.pk)
+                    self.assertNotIn(getattr(stored, field), (self.link, self.link_sub))
+
+    def test_a_target_claimed_while_its_alias_is_taken_is_refused(self):
+        competitor, ran = self.after_the_checks(lambda: self.give_bob(self.link))
+        with competitor:
+            answer = self.claim_for_alice("scan_directory", self.real_sub)
+
+        self.assertEqual(200, ran[0].status_code, ran[0].content)
+        self.assertEqual(400, answer.status_code, answer.content)
+        self.assertEqual(self.alice_home, self.stored(self.alice))
+
+    def test_a_library_folder_inside_an_alias_of_a_taken_folder_is_refused(self):
+        competitor, ran = self.competing(
+            "hold_library_folders", lambda: self.give_bob(self.real), library_folders
+        )
+        with competitor:
+            answer = admin_client(self.admin).post(
+                f"/api/manage/user/{self.alice.pk}/library-folders/",
+                {"path": self.link_sub},
+                format="json",
+            )
+
+        self.assertEqual(200, ran[0].status_code, ran[0].content)
+        self.assertEqual(400, answer.status_code, answer.content)
+        self.assertFalse(LibraryFolder.objects.owned_by(self.alice).exists())

@@ -1172,7 +1172,8 @@ def _count_group(
     logger.info(
         "job %s: skipping files no longer in the library: %s", job_id, file_paths
     )
-    count_left_library(job_id, len(file_paths), item)
+    media = [path for path in file_paths if not is_metadata(path)]
+    count_left_library(job_id, len(media), item)
 
 
 def _probe_videos_unfinished(user: User) -> bool:
