@@ -286,6 +286,9 @@ async function drain(
     stats = stats ? mergeStats(stats, pass) : pass;
     pending = pass.stoppedReason === "drained" ? state.requests.splice(0) : [];
   }
+  while (state.requests.length > 0) {
+    for (const list of state.requests.splice(0)) await enqueueJobs(db, list(), now);
+  }
   state.closed = true;
   if (!stats) throw new SyncAbortedError();
 

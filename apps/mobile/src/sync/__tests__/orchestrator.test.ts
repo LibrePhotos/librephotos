@@ -180,6 +180,30 @@ describe("orchestrator", () => {
     expect(await pendingOutboxCount(t.db)).toBe(0);
   });
 
+  it("keeps a request made during a run that stops on its job budget for the next run", async () => {
+    const store = emptyStore();
+    store.photo = [photoItem("p1")];
+    const source = new FakeSource(store);
+    let asked = false;
+    const first = syncAll(t.db, source, {
+      skipIntegrity: true,
+      maxJobs: 1,
+      yield: () => {
+        if (!asked) {
+          asked = true;
+          expect(syncAll(t.db, source, { skipIntegrity: true })).toBe(first);
+        }
+        return Promise.resolve();
+      },
+    });
+    const result = await first;
+
+    expect(result.jobs.stoppedReason).toBe("budget");
+    expect(
+      (await t.db.get<{ c: number }>(sql`SELECT COUNT(*) AS c FROM job_queue WHERE kind = 'outbox_replay' AND state = 'pending'`)).c
+    ).toBe(1);
+  });
+
   it("removes the rows the server no longer has when integrity drift reseeds an entity", async () => {
     const store = emptyStore();
     store.photo = [photoItem("p1"), photoItem("p2")];
