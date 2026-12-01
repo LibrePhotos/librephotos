@@ -171,7 +171,7 @@ pub async fn fs_read_metadata(
 #[tauri::command]
 pub async fn fs_stat(paths: Vec<String>) -> Result<Vec<Option<platform::FsEntry>>, String> {
     check_paths(&paths)?;
-    blocking(move || Ok(paths.iter().map(|p| platform::stat(p)).collect())).await
+    blocking(move || Ok(platform::stat_many(&paths))).await
 }
 
 #[tauri::command]

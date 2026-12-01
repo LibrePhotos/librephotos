@@ -1,0 +1,1 @@
+ALTER TABLE `local_asset` ADD `sidecar_modified_at` integer;

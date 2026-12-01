@@ -1,10 +1,12 @@
-use std::path::{MAIN_SEPARATOR, Path};
+use std::collections::HashMap;
+use std::path::{MAIN_SEPARATOR, Path, PathBuf};
 
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 
 use crate::formats::{FileKind, kind_of};
 use crate::listing::modified_ms;
+use crate::xmp::files::{SidecarTimes, is_sidecar, names_match, sidecar_names};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FileStat {
@@ -13,6 +15,7 @@ pub struct FileStat {
     pub name: String,
     pub size: i64,
     pub mtime: i64,
+    pub sidecar_ms: Option<i64>,
     pub kind: FileKind,
 }
 
@@ -57,7 +60,101 @@ pub fn taken_ms(iso: &str) -> Option<i64> {
         .map(|t| t.as_millisecond())
 }
 
-pub fn file_stat(path: &Path, meta: &std::fs::Metadata) -> Option<FileStat> {
+#[derive(Default, Debug)]
+struct Listing {
+    files: Vec<String>,
+    sidecars: SidecarTimes,
+}
+
+impl Listing {
+    fn read(dir: &Path) -> Listing {
+        let mut out = Listing::default();
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return out;
+        };
+        for entry in entries.flatten() {
+            if !entry
+                .file_type()
+                .is_ok_and(|t| t.is_file() || t.is_symlink())
+            {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if is_sidecar(Path::new(&name)) {
+                if let Ok(meta) = entry.metadata() {
+                    out.sidecars.note(&name, &meta);
+                }
+            } else {
+                out.files.push(name);
+            }
+        }
+        out
+    }
+
+    fn on_disk(&self, name: &str) -> Option<&str> {
+        if let Some(exact) = self.files.iter().find(|f| *f == name) {
+            return Some(exact);
+        }
+        let mut folded = self.files.iter().filter(|f| f.eq_ignore_ascii_case(name));
+        match (folded.next(), folded.next()) {
+            (Some(only), None) => Some(only),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Default, Debug)]
+pub struct DirCache(HashMap<PathBuf, Listing>);
+
+impl DirCache {
+    fn listing(&mut self, dir: &Path) -> &Listing {
+        self.0
+            .entry(dir.to_path_buf())
+            .or_insert_with(|| Listing::read(dir))
+    }
+
+    pub fn stat(&mut self, path: &Path) -> Option<FileStat> {
+        kind_of(path)?;
+        let (dir, name) = (path.parent()?, path.file_name()?.to_string_lossy());
+        let listing = self.listing(dir);
+        let real = match listing.on_disk(&name) {
+            Some(real) if real == name => dir.join(real),
+            Some(real) if std::fs::metadata(path).is_ok() => dir.join(real),
+            Some(_) => return None,
+            None => path.to_path_buf(),
+        };
+        let meta = std::fs::metadata(&real).ok()?;
+        let side = real
+            .file_name()
+            .and_then(|n| listing.sidecars.of(&n.to_string_lossy()));
+        file_stat_with(&real, &meta, side)
+    }
+
+    pub fn media_of_sidecar(&mut self, sidecar: &Path) -> Vec<PathBuf> {
+        let (Some(dir), Some(name)) = (sidecar.parent(), sidecar.file_name()) else {
+            return Vec::new();
+        };
+        let name = name.to_string_lossy();
+        let listing = self.listing(dir);
+        let mut out: Vec<PathBuf> = listing
+            .files
+            .iter()
+            .filter(|f| {
+                kind_of(Path::new(f)).is_some()
+                    && sidecar_names(f).iter().any(|n| names_match(n, &name))
+            })
+            .map(|f| dir.join(f))
+            .collect();
+        out.sort();
+        out
+    }
+}
+
+fn file_stat_with(
+    path: &Path,
+    meta: &std::fs::Metadata,
+    sidecar_ms: Option<i64>,
+) -> Option<FileStat> {
     let kind = kind_of(path)?;
     meta.is_file().then(|| FileStat {
         path: path.to_string_lossy().into_owned(),
@@ -71,6 +168,7 @@ pub fn file_stat(path: &Path, meta: &std::fs::Metadata) -> Option<FileStat> {
             .unwrap_or_default(),
         size: meta.len() as i64,
         mtime: modified_ms(meta),
+        sidecar_ms,
         kind,
     })
 }
@@ -92,6 +190,8 @@ pub fn walk_each(dir: &Path, mut f: impl FnMut(FileStat) -> bool) -> std::io::Re
             Err(_) => continue,
         };
         first = false;
+        let mut media = Vec::new();
+        let mut sidecars = SidecarTimes::default();
         for entry in entries.flatten() {
             let Ok(ft) = entry.file_type() else { continue };
             let path = entry.path();
@@ -99,10 +199,19 @@ pub fn walk_each(dir: &Path, mut f: impl FnMut(FileStat) -> bool) -> std::io::Re
                 if !skip_dir(&entry.file_name().to_string_lossy()) {
                     stack.push(path);
                 }
-            } else if ft.is_file()
-                && kind_of(&path).is_some()
-                && let Ok(meta) = entry.metadata()
-                && let Some(s) = file_stat(&path, &meta)
+            } else if ft.is_file() && is_sidecar(&path) {
+                if let Ok(meta) = entry.metadata() {
+                    sidecars.note(&entry.file_name().to_string_lossy(), &meta);
+                }
+            } else if ft.is_file() && kind_of(&path).is_some() {
+                media.push(entry);
+            }
+        }
+        for entry in media {
+            let path = entry.path();
+            let side = sidecars.of(&entry.file_name().to_string_lossy());
+            if let Ok(meta) = entry.metadata()
+                && let Some(s) = file_stat_with(&path, &meta, side)
                 && !f(s)
             {
                 return Ok(());

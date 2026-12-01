@@ -2,7 +2,7 @@ import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { FileKind } from "../ipc";
 
-export type FsEntry = { path: string; folder: string; name: string; size: number; mtimeMs: number; kind: FileKind };
+export type FsEntry = { path: string; folder: string; name: string; size: number; mtimeMs: number; sidecarMs: number | null; kind: FileKind };
 export type WalkBatch = { files: FsEntry[]; done: boolean };
 export type FileMeta = {
   path: string;
@@ -22,7 +22,7 @@ export type FileMeta = {
   keywords: string[];
 };
 export type FsRenamed = { from: string; to: string; dir: boolean };
-export type FsChanges = { root: string; created: FsEntry[]; modified: FsEntry[]; removed: string[]; renamed: FsRenamed[] };
+export type FsChanges = { root: string; created: FsEntry[]; modified: FsEntry[]; removed: string[]; renamed: FsRenamed[]; rescan: boolean };
 
 function needTauri(): void {
   if (!isTauri()) throw new Error("file access needs the desktop app");

@@ -228,6 +228,7 @@ export const localAsset = sqliteTable(
     keywords: text("keywords"),
     editedAt: integer("edited_at"),
     appOnlyFields: text("app_only_fields"),
+    sidecarModifiedAt: integer("sidecar_modified_at"),
   },
   (t) => [
     index("idx_local_asset_hash").on(t.hash),

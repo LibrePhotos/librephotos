@@ -2204,14 +2204,62 @@
     {
       "spec": "desktop-data/LibraryIndex.tla",
       "config": "desktop-data/LibraryIndexCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LibraryIndex.tla",
+      "config": "desktop-data/LibraryIndexCaseInsensitive.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LibraryIndex.tla",
+      "config": "desktop-data/LibraryIndexWindows.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/LibraryIndex.tla",
+      "config": "desktop-data/LibraryIndexCaseStatAsked.cfg",
       "expect": {
         "status": "invariant",
         "name": "DbMatchesDisk"
       },
-      "bug": {
-        "finding": null,
-        "description": "desktop-data #1 and #4: a temp file renamed over a photo deletes its row, walk batches and fs events are applied on separate chains from stale stats"
-      }
+      "mutation": "on a case-insensitive volume stat answers the spelling it was asked, as before the fix: a case-only rename, live or while the app was closed, leaves the old spelling's row next to the new one"
+    },
+    {
+      "spec": "desktop-data/LibraryIndex.tla",
+      "config": "desktop-data/LibraryIndexWindowsNoSafetyWalk.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "CatchesUp"
+      },
+      "mutation": "no periodic walk on Windows, where notify drops events without saying so: a change it lost stays missing until the next start"
+    },
+    {
+      "spec": "desktop-data/LibraryIndex.tla",
+      "config": "desktop-data/LibraryIndexBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DbMatchesDisk"
+      },
+      "mutation": "the code before 1.8.0: a temp file renamed over a photo deletes its row, walk batches and events race on stale stats, and lost watcher events are never caught up"
+    },
+    {
+      "spec": "desktop-data/LibraryIndex.tla",
+      "config": "desktop-data/LibraryIndexNoRescan.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DbMatchesDisk"
+      },
+      "mutation": "a watcher that dropped its events (Rescan flag or an error) is ignored, so the change it lost stays missing until the next start"
+    },
+    {
+      "spec": "desktop-data/LibraryIndex.tla",
+      "config": "desktop-data/LibraryIndexKnownOutsideLane.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DbMatchesDisk"
+      },
+      "mutation": "the walk reads the known rows outside the write chain: a write queued before a rescan lands after the rescan read the rows, and the gone-sweep misses it"
     },
     {
       "spec": "desktop-data/LibraryIndex.tla",
@@ -2220,10 +2268,7 @@
         "status": "invariant",
         "name": "DbMatchesDisk"
       },
-      "bug": {
-        "finding": null,
-        "description": "desktop-data #4: the walk applies a batch read before a watcher event, and its gone-sweep deletes a file the watcher added back"
-      }
+      "mutation": "the code before 1.8.0 without saves: the walk applies a batch read before a watcher event, and its gone-sweep deletes a file the watcher added back"
     },
     {
       "spec": "desktop-data/LibraryIndex.tla",
@@ -2232,10 +2277,7 @@
         "status": "invariant",
         "name": "DbMatchesDisk"
       },
-      "bug": {
-        "finding": null,
-        "description": "desktop-data #4: two fs://changed batches are applied at the same time, so a create overtakes a later remove"
-      }
+      "mutation": "the code before 1.8.0, events only: two fs://changed batches are applied at the same time, so a create overtakes a later remove"
     },
     {
       "spec": "desktop-data/LibraryIndex.tla",
@@ -2263,14 +2305,16 @@
     {
       "spec": "desktop-data/StaleRead.tla",
       "config": "desktop-data/StaleReadCode.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-data/StaleRead.tla",
+      "config": "desktop-data/StaleReadBefore.cfg",
       "expect": {
         "status": "invariant",
         "name": "StoredIsCurrent"
       },
-      "bug": {
-        "finding": null,
-        "description": "desktop-data #3: the metadata and hash passes write their result for whatever version of the file the row holds now"
-      }
+      "mutation": "the code before 1.8.0: the metadata and hash passes write their result for whatever version of the file the row holds now"
     },
     {
       "spec": "desktop-data/LiveQuery.tla",
@@ -2285,6 +2329,33 @@
         "name": "SeesLastCommit"
       },
       "mutation": "a live query shows whichever read answers last, not the newest one"
+    },
+    {
+      "spec": "desktop-data/LiveQuery.tla",
+      "config": "desktop-data/LiveQueryCacheLastAnswer.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CacheHoldsLastCommit"
+      },
+      "mutation": "the per-key cache keeps whichever read answers last, so a view shown again paints an older answer"
+    },
+    {
+      "spec": "desktop-data/LiveQuery.tla",
+      "config": "desktop-data/LiveQueryLateListen.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SeesLastCommit"
+      },
+      "mutation": "no re-read once the db://changed listener is registered: a commit between the first read and the registration is never shown"
+    },
+    {
+      "spec": "desktop-data/LiveQuery.tla",
+      "config": "desktop-data/LiveQueryBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SeesLastCommit"
+      },
+      "mutation": "the code before 1.8.0: the cache keeps the last answer and changes before the listener exists are lost"
     },
     {
       "spec": "desktop-data/LiveQuery.tla",

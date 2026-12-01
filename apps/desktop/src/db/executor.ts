@@ -124,13 +124,17 @@ export type DbInfo = { path: string | null; applied: string[]; wiped: boolean; m
 
 export const dbInfo = (): Promise<DbInfo> => (isTauri() ? invoke<DbInfo>("db_info") : notInTauri());
 
-export function onDbChanged(handler: (tables: string[]) => void): () => void {
+export function onDbChanged(handler: (tables: string[] | null) => void): () => void {
   if (!isTauri()) return () => undefined;
   let unlisten: UnlistenFn | null = null;
   let disposed = false;
   void listen<{ tables: string[] }>("db://changed", e => handler(e.payload.tables)).then(fn => {
-    if (disposed) fn();
-    else unlisten = fn;
+    if (disposed) {
+      fn();
+      return;
+    }
+    unlisten = fn;
+    handler(null);
   });
   return () => {
     disposed = true;

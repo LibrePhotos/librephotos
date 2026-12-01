@@ -72,7 +72,9 @@ async function time(runs: number, f: (run: number) => Promise<unknown>): Promise
 
 async function changeEvents(): Promise<Record<string, unknown>> {
   const events: { at: number; tables: string[] }[] = [];
-  const stop = onDbChanged(tables => events.push({ at: performance.now(), tables }));
+  const stop = onDbChanged(tables => {
+    if (tables !== null) events.push({ at: performance.now(), tables });
+  });
   await new Promise(r => setTimeout(r, 300));
   const t0 = performance.now();
   for (let i = 0; i < 20; i++) {

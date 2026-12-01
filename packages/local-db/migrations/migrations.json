@@ -99,5 +99,11 @@
       "CREATE TABLE `sync_seen` (\n\t`entity` text NOT NULL,\n\t`id` text NOT NULL,\n\tPRIMARY KEY(`entity`, `id`)\n);",
       "ALTER TABLE `sync_state` ADD `sweep` integer DEFAULT false NOT NULL;"
     ]
+  },
+  {
+    "tag": "0006_local_asset_sidecar",
+    "statements": [
+      "ALTER TABLE `local_asset` ADD `sidecar_modified_at` integer;"
+    ]
   }
 ]

@@ -78,8 +78,23 @@ export type WalkedFile = {
   name: string;
   size: number;
   mtimeMs: number;
+  sidecarMs?: number | null;
   kind: "image" | "raw" | "video";
 };
+
+export type FileVersion = { size_bytes: number | null; modified_at: number | null; sidecar_modified_at?: number | null };
+
+function sameVersion(path: string, claimed: ReadonlyMap<string, FileVersion> | undefined): SQL {
+  const v = claimed?.get(path);
+  if (!v) return sql``;
+  const sidecar = v.sidecar_modified_at === undefined ? sql`` : sql` AND sidecar_modified_at IS ${v.sidecar_modified_at}`;
+  return sql` AND size_bytes IS ${v.size_bytes} AND modified_at IS ${v.modified_at}${sidecar}`;
+}
+
+function newAssetId(path: SQL): SQL {
+  return sql`CASE WHEN EXISTS (SELECT 1 FROM local_asset taken WHERE taken.id = ${path})
+                  THEN ${path} || '#' || lower(hex(randomblob(6))) ELSE ${path} END`;
+}
 
 const SEPARATORS = /[\\/]+/;
 
@@ -139,12 +154,13 @@ export async function upsertWalkedFiles(
     const values = sql.join(
       batch.map(
         (f) =>
-          sql`(${f.path}, ${f.name}, ${folderWords(root.path, f.folder)}, ${f.size}, ${f.mtimeMs}, ${f.kind}, ${localDay(f.mtimeMs)})`
+          sql`(${f.path}, ${f.name}, ${folderWords(root.path, f.folder)}, ${f.size}, ${f.mtimeMs}, ${f.sidecarMs ?? null}, ${f.kind}, ${localDay(f.mtimeMs)})`
       ),
       sql`, `
     );
-    const w = sql`WITH w(path, name, folder, size, mtime, kind, day) AS (VALUES ${values})`;
+    const w = sql`WITH w(path, name, folder, size, mtime, sidecar, kind, day) AS (VALUES ${values})`;
     const changed = sql`(local_asset.size_bytes IS NOT w.size OR local_asset.modified_at IS NOT w.mtime)`;
+    const sidecarChanged = sql`(local_asset.sidecar_modified_at IS NOT w.sidecar)`;
     const keptDate = appOnlyHas("takenAt", sql`local_asset.app_only_fields`);
     await runBatch(db, [
       sql`${w}
@@ -153,15 +169,15 @@ export async function upsertWalkedFiles(
             hash = CASE WHEN ${changed} THEN NULL ELSE local_asset.hash END,
             hashed_at = CASE WHEN ${changed} THEN NULL ELSE local_asset.hashed_at END,
             hash_state = CASE WHEN ${changed} THEN NULL ELSE local_asset.hash_state END,
-            meta_state = CASE WHEN ${changed} THEN 'pending' ELSE local_asset.meta_state END,
+            meta_state = CASE WHEN ${changed} OR ${sidecarChanged} THEN 'pending' ELSE local_asset.meta_state END,
             taken_at = CASE WHEN ${changed} AND NOT ${keptDate} THEN NULL ELSE local_asset.taken_at END,
             created_at = CASE WHEN ${changed} AND NOT ${keptDate} THEN w.mtime ELSE local_asset.created_at END,
             bucket_day = CASE WHEN ${changed} AND NOT ${keptDate} THEN w.day ELSE local_asset.bucket_day END,
-            size_bytes = w.size, modified_at = w.mtime
+            size_bytes = w.size, modified_at = w.mtime, sidecar_modified_at = w.sidecar
           FROM w WHERE local_asset.uri = w.path`,
       sql`${w}
-          INSERT INTO local_asset (id, uri, name, folder, size_bytes, modified_at, type, created_at, bucket_day, meta_state)
-          SELECT w.path, w.path, w.name, w.folder, w.size, w.mtime, w.kind, w.mtime, w.day, 'pending' FROM w
+          INSERT INTO local_asset (id, uri, name, folder, size_bytes, modified_at, sidecar_modified_at, type, created_at, bucket_day, meta_state)
+          SELECT ${newAssetId(sql`w.path`)}, w.path, w.name, w.folder, w.size, w.mtime, w.sidecar, w.kind, w.mtime, w.day, 'pending' FROM w
           WHERE NOT EXISTS (SELECT 1 FROM local_asset la WHERE la.uri = w.path)`,
       sql`${w}
           INSERT OR IGNORE INTO local_album_asset (album_id, asset_id)
@@ -180,12 +196,12 @@ export async function upsertLooseFile(db: AppDatabase, f: WalkedFile): Promise<s
             hash = CASE WHEN ${changed} THEN NULL ELSE hash END,
             hashed_at = CASE WHEN ${changed} THEN NULL ELSE hashed_at END,
             hash_state = CASE WHEN ${changed} THEN NULL ELSE hash_state END,
-            size_bytes = ${f.size}, modified_at = ${f.mtimeMs}
+            size_bytes = ${f.size}, modified_at = ${f.mtimeMs}, sidecar_modified_at = ${f.sidecarMs ?? null}
           WHERE uri = ${f.path}`
     ),
     db.run(
-      sql`INSERT INTO local_asset (id, uri, name, folder, size_bytes, modified_at, type, created_at, bucket_day, meta_state)
-          SELECT ${f.path}, ${f.path}, ${f.name}, NULL, ${f.size}, ${f.mtimeMs}, ${f.kind}, ${f.mtimeMs}, ${day}, 'done'
+      sql`INSERT INTO local_asset (id, uri, name, folder, size_bytes, modified_at, sidecar_modified_at, type, created_at, bucket_day, meta_state)
+          SELECT ${newAssetId(sql`${f.path}`)}, ${f.path}, ${f.name}, NULL, ${f.size}, ${f.mtimeMs}, ${f.sidecarMs ?? null}, ${f.kind}, ${f.mtimeMs}, ${day}, 'done'
           WHERE NOT EXISTS (SELECT 1 FROM local_asset WHERE uri = ${f.path})`
     ),
     db.get<{ id: string } | undefined>(sql`SELECT id FROM local_asset WHERE uri = ${f.path}`),
@@ -221,9 +237,11 @@ export async function renameLocalPaths(
     const from = trimSeparators(r.from);
     const to = trimSeparators(r.to);
     if (!r.dir) {
+      const moving = sql`EXISTS (SELECT 1 FROM local_asset src WHERE src.uri = ${from})`;
       statements.push(
-        sql`DELETE FROM local_album_asset WHERE asset_id IN (SELECT id FROM local_asset WHERE uri = ${to} AND uri <> ${from})`,
-        sql`DELETE FROM local_asset WHERE uri = ${to} AND uri <> ${from}`,
+        sql`DELETE FROM local_album_asset WHERE asset_id IN (SELECT id FROM local_asset WHERE uri = ${to} AND uri <> ${from})
+            AND ${moving}`,
+        sql`DELETE FROM local_asset WHERE uri = ${to} AND uri <> ${from} AND ${moving}`,
         sql`UPDATE local_asset SET uri = ${to}, name = ${basename(to)}, folder = ${folderWords(root.path, dirname(to))}
             WHERE uri = ${from}`
       );
@@ -247,17 +265,20 @@ export async function renameLocalPaths(
 export function knownFolderFiles(
   db: AppDatabase,
   rootId: string
-): Promise<{ id: string; uri: string; size_bytes: number | null; modified_at: number | null }[]> {
+): Promise<{ id: string; uri: string; size_bytes: number | null; modified_at: number | null; sidecar_modified_at: number | null }[]> {
   return db.all(
-    sql`SELECT la.id AS id, la.uri AS uri, la.size_bytes AS size_bytes, la.modified_at AS modified_at
+    sql`SELECT la.id AS id, la.uri AS uri, la.size_bytes AS size_bytes, la.modified_at AS modified_at,
+               la.sidecar_modified_at AS sidecar_modified_at
         FROM local_album_asset laa JOIN local_asset la ON la.id = laa.asset_id
         WHERE laa.album_id = ${rootId}`
   );
 }
 
-export function pendingMetadata(db: AppDatabase, limit: number): Promise<{ id: string; uri: string }[]> {
+export type PendingFile = { id: string; uri: string } & FileVersion;
+
+export function pendingMetadata(db: AppDatabase, limit: number): Promise<PendingFile[]> {
   return db.all(
-    sql`SELECT id, uri FROM local_asset WHERE meta_state = 'pending' AND uri IS NOT NULL
+    sql`SELECT id, uri, size_bytes, modified_at, sidecar_modified_at FROM local_asset WHERE meta_state = 'pending' AND uri IS NOT NULL
         ORDER BY modified_at DESC LIMIT ${limit}`
   );
 }
@@ -301,7 +322,8 @@ function editedMetadata(m: FileMetadata): SQL[] {
 export async function applyFileMetadata(
   db: AppDatabase,
   metas: readonly FileMetadata[],
-  failed: readonly string[] = []
+  failed: readonly string[] = [],
+  claimed?: ReadonlyMap<string, FileVersion>
 ): Promise<void> {
   for (const batch of chunk(metas, BATCH_SIZE)) {
     await runBatch(
@@ -318,12 +340,15 @@ export async function applyFileMetadata(
                      latitude = ${m.lat}, longitude = ${m.lon}, format = ${m.format},
                      created_at = CASE WHEN ${kept} THEN created_at ELSE ${created} END,
                      bucket_day = CASE WHEN ${kept} THEN bucket_day ELSE ${day} END${extra}
-                   WHERE uri = ${m.path}`;
+                   WHERE uri = ${m.path}${sameVersion(m.path, claimed)}`;
       })
     );
   }
   for (const batch of chunk(failed, BATCH_SIZE)) {
-    await db.run(sql`UPDATE local_asset SET meta_state = 'failed' WHERE uri IN (${inList(batch)})`);
+    await runBatch(
+      db,
+      batch.map((path) => sql`UPDATE local_asset SET meta_state = 'failed' WHERE uri = ${path}${sameVersion(path, claimed)}`)
+    );
   }
 }
 
@@ -338,7 +363,8 @@ export async function setFileHashes(
   db: AppDatabase,
   hashes: readonly { path: string; md5: string }[],
   userId: number,
-  now = Date.now()
+  now = Date.now(),
+  claimed?: ReadonlyMap<string, FileVersion>
 ): Promise<void> {
   for (const batch of chunk(hashes, BATCH_SIZE)) {
     await runBatch(
@@ -346,7 +372,7 @@ export async function setFileHashes(
       batch.map(
         (h) =>
           sql`UPDATE local_asset SET hash = ${h.md5 + String(userId)}, hashed_at = ${now}, hash_state = NULL
-              WHERE uri = ${h.path}`
+              WHERE uri = ${h.path}${sameVersion(h.path, claimed)}`
       )
     );
   }
@@ -387,6 +413,7 @@ export type LibraryAssetRow = {
   upload_state: string | null;
   on_server: number;
   modified_at: number | null;
+  sidecar_modified_at: number | null;
   in_library: number;
 };
 
@@ -397,7 +424,7 @@ export const LIBRARY_ASSET_COLUMNS = sql`la.id AS id, la.uri AS uri, la.name AS 
   (SELECT uq.state FROM upload_queue uq WHERE uq.asset_id = la.id) AS upload_state,
   (EXISTS (SELECT 1 FROM remote_photo rp WHERE la.hash IS NOT NULL AND rp.image_hash = la.hash)
    OR EXISTS (SELECT 1 FROM upload_queue uq WHERE uq.asset_id = la.id AND uq.state IN ('done', 'skipped_exists'))) AS on_server,
-  la.modified_at AS modified_at,
+  la.modified_at AS modified_at, la.sidecar_modified_at AS sidecar_modified_at,
   EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
           WHERE laa.asset_id = la.id AND l.source = 'folder') AS in_library`;
 
@@ -454,9 +481,12 @@ export async function libraryProgress(
   return { files: row?.files ?? 0, pendingMetadata: row?.pending_meta ?? 0, pendingHashes: row?.pending_hash ?? 0 };
 }
 
-export function pendingHashes(db: AppDatabase, limit: number): Promise<{ id: string; uri: string }[]> {
+export function pendingHashes(
+  db: AppDatabase,
+  limit: number
+): Promise<({ id: string; uri: string } & { size_bytes: number | null; modified_at: number | null })[]> {
   return db.all(
-    sql`SELECT la.id AS id, la.uri AS uri FROM local_asset la
+    sql`SELECT la.id AS id, la.uri AS uri, la.size_bytes AS size_bytes, la.modified_at AS modified_at FROM local_asset la
         WHERE la.hash IS NULL AND la.hash_state IS NULL AND la.uri IS NOT NULL AND ${libraryScope({})}
         ORDER BY la.modified_at DESC LIMIT ${limit}`
   );

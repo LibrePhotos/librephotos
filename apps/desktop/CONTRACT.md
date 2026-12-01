@@ -28,7 +28,7 @@ All paths are absolute OS paths (`C:\Users\...` on Windows). Errors reject with 
 
 ```ts
 type FileKind = "image" | "raw" | "video";
-type FileEntry = { path: string; name: string; size: number; modifiedMs: number; kind: FileKind };
+type FileEntry = { path: string; name: string; size: number; modifiedMs: number; sidecarMs: number | null; kind: FileKind };
 type FolderListing = { folder: string; files: FileEntry[]; index: number; limited: boolean }; // index of `path` when it is a file, else 0; limited: the sandbox let the app read only this file, so `files` holds just it
 type TileInfo = { width: number; height: number; tileSize: number; levels: number }; // displayed full size
 type ImageInfo = {
@@ -260,13 +260,26 @@ type LibraryFile = FileEntry & {
   walk runs. Removing one: `fs_unwatch`, `removeFolderRoot` (files with a live upload stay as loose
   files).
 - At start every root is watched and walked again; each batch is diffed against `knownFolderFiles`
-  by size and mtime, so only new and changed files are written and vanished ones removed
-  (`removeLocalPaths`). A root that cannot be read (unplugged drive) keeps its rows.
-- `fs://changed`: `removed` -> `removeLocalPaths` (a path and everything below it), `renamed` ->
-  `renameLocalPaths` (the row, its MD5 and upload state survive; a folder moves its files),
-  `created`/`modified` -> `upsertWalkedFiles` (a changed file loses its hash and metadata).
+  by size, mtime and sidecar time (`sidecar_modified_at`; a changed sidecar only sets `meta_state`
+  back to pending), so only new and changed files are written and vanished ones removed
+  (`removeLocalPaths`). A root that cannot be read (unplugged drive) keeps its rows. On Windows
+  every root is also watched again and walked every 15 minutes, since notify does not report lost
+  events there.
+- `fs://changed`: `renamed` -> `renameLocalPaths` (the row, its MD5 and upload state survive; a
+  folder moves its files; a rename from a path without a row, such as a temp file renamed over a
+  photo by an atomic save or a finished download, keeps the target's row), then every path of the
+  batch is stat'ed again (`fs_stat`) and written from that stat: present -> `upsertWalkedFiles` (a
+  changed file loses its hash and metadata), gone -> `removeLocalPaths` (a path and everything below
+  it); a path that `fs_stat` answers under another case is renamed to that name first. `rescan` ->
+  the root is watched again and walked (after the walk that runs, if one does), with a backoff from
+  30 s to 15 minutes while it keeps happening.
+- Walk batches, the gone-sweep (its paths stat'ed again too), the known rows a walk starts from and
+  the watcher's batches all go through one chain (`inLane` in `indexer.ts`), in order, so a stale
+  batch never overwrites a newer one.
 - Metadata pass: `pendingMetadata` (256, newest mtime first) -> `fs_read_metadata` (4 Rust
-  threads) -> `applyFileMetadata` (unreadable files are `failed` until they change).
+  threads) -> `applyFileMetadata` (unreadable files are `failed` until they change). Both
+  `applyFileMetadata` writes only while the row still has the size, mtime and sidecar time the pass
+  claimed, `setFileHashes` the size and mtime; a file that changed meanwhile stays pending.
 - Hash pass (only while signed in: a server hash is MD5 + user id): `pendingHashes` (32) ->
   `fs_md5`, 4 at a time -> `setFileHashes`; unreadable files are skipped until they change
   (`markHashUnreadable`); then `enqueueBackups`. The account the hashes belong to is kept in
@@ -276,8 +289,9 @@ type LibraryFile = FileEntry & {
   `localTimelineDays`; search is `searchLocalAssets` (every word prefix-matches the file's name and
   extension, kind, folder words, date words, format, camera and lens; see the package's
   "Local search"); the viewer's badge is `localAssetByUri`. They are live queries
-  (`src/db/live.ts`): cached per key, re-read when the change hub flushes a write to their tables,
-  held while the grid scrolls.
+  (`src/db/live.ts`): cached per key (the answer of the read started last), re-read when the change
+  hub flushes a write to their tables, held while the grid scrolls. Once the `db://changed` listener
+  is registered, every live query reads once more, so a write made before that is not missed.
 - Pre-warming: the UI hands the visible list to `prewarm_thumbs` when idle, so library thumbs come
   from the disk cache.
 
@@ -343,11 +357,11 @@ modules hand over the camera roll). None of these write a database. UI: `src/db/
 | `fs_watch` | `{ root }` | `string`: the normalised root that `fs://changed` names. Starts a recursive watcher (replacing one for the same root). |
 | `fs_unwatch` | `{ root }` | `boolean`: whether a watcher was stopped |
 | `fs_read_metadata` | `{ paths }` (at most 4096) | `(FileMeta \| null)[]` in the order given: headers only, 4 threads; null when unreadable |
-| `fs_stat` | `{ paths }` (at most 4096) | `(FsEntry \| null)[]`: null for missing files, folders and unsupported kinds |
+| `fs_stat` | `{ paths }` (at most 4096) | `(FsEntry \| null)[]`: null for missing files, folders and unsupported kinds; `path` and `name` as on disk (a path asked in another case on a case-insensitive volume answers the file's own name). Each folder is listed once per call |
 | `fs_md5` | `{ path }` | `string`: MD5, lower-case hex (streamed) |
 
 ```ts
-type FsEntry = { path: string; folder: string; name: string; size: number; mtimeMs: number; kind: FileKind };
+type FsEntry = { path: string; folder: string; name: string; size: number; mtimeMs: number; sidecarMs: number | null; kind: FileKind };
 type FileMeta = {
   path: string; format: string; width: number | null; height: number | null;  // oriented
   takenAt: string | null;        // ISO 8601 local time, as in ImageInfo
@@ -358,12 +372,12 @@ type FileMeta = {
   rating: number | null; caption: string | null; keywords: string[];  // as in ImageInfo (sidecar merged)
 };
 type FsChanges = { root: string; created: FsEntry[]; modified: FsEntry[]; removed: string[];
-                   renamed: { from: string; to: string; dir: boolean }[] };
+                   renamed: { from: string; to: string; dir: boolean }[]; rescan: boolean };
 ```
 
 | Event | Payload | When |
 |---|---|---|
-| `fs://changed` | `FsChanges` | A watched root's events, debounced per root (350 ms quiet, 2 s at most) and checked against the disk: `created`/`modified` are supported files that exist now (a folder that appears is walked, its files `created`); `removed` are paths that are gone, files or folders (delete the path and everything below it); `renamed` are the OS's renames inside the root (a folder rename is one pair; the files below it move along), so the writer keeps the row (MD5, server state). Renames out of the root are removals, into it creations. Hidden folders are ignored. |
+| `fs://changed` | `FsChanges` | A watched root's events, debounced per root (350 ms quiet, 2 s at most) and checked against the disk: `created`/`modified` are supported files that exist now (a folder that appears is walked, its files `created`); `removed` are paths that are gone, files or folders (delete the path and everything below it); `renamed` are the OS's renames inside the root (a folder rename is one pair; the files below it move along), so the writer keeps the row (MD5, server state). Renames out of the root are removals, into it creations. Hidden folders are ignored. A changed, created, removed or renamed XMP sidecar reports its picture as `modified`; `sidecarMs` is the mtime of the picture's sidecar (`IMG.xmp`, else `IMG.jpg.xmp`), or null. `rescan` is true when the watcher lost events (notify's `Rescan` flag, or a watcher error). |
 
 Uploads keep `http_fetch`'s `nativeFilePart`: its `ref` is `{ path, offset, len }` (a supported
 picture or video, at most 64 MB).

@@ -1,44 +1,69 @@
 ---------------------------- MODULE LibraryIndex ----------------------------
 (* Desktop folder library: the DB rows of one root against the files on disk. *)
+(* A row is keyed by its path (uri).  A file has one name on disk; on a       *)
+(* case-insensitive volume (Insensitive) a file renamed in case only keeps    *)
+(* being found under its old spelling too.  A name is <<file, spelling>>.     *)
 (* Code (apps/desktop):                                                       *)
-(*  src/library/indexer.ts scan()          walk: knownFolderFiles, walkRoot   *)
-(*                                         batches -> upsertWalkedFiles, then *)
-(*                                         removeLocalPaths(known \ seen)     *)
-(*  src/library/indexer.ts applyChanges()  one call per fs://changed event,   *)
-(*                                         NOT serialized (onFsChanged :273): *)
-(*                                         removeLocalPaths, renameLocalPaths,*)
-(*                                         upsertWalkedFiles, each awaited    *)
+(*  src/library/indexer.ts scan()          walk: knownFolderFiles (in the     *)
+(*                                         lane with KnownInLane), walkRoot   *)
+(*                                         batches and the gone-sweep, each   *)
+(*                                         through syncPaths in the lane      *)
+(*  src/library/indexer.ts applyChanges()  renameLocalPaths, then syncPaths   *)
+(*                                         of every path of the batch, in the *)
+(*                                         lane (Serial); the code before     *)
+(*                                         1.8.0 ran each event on its own    *)
+(*                                         chain without a re-stat            *)
+(*  syncPaths                              fs_stat (stat_many) of the paths   *)
+(*                                         right before the write (Restat):   *)
+(*                                         present -> upsertWalkedFiles, gone *)
+(*                                         -> removeLocalPaths; with RealName *)
+(*                                         stat returns the name on disk and  *)
+(*                                         a path found under another case is *)
+(*                                         renamed to it (renameLocalPaths)   *)
 (*  src-tauri/src/platform/watch.rs        Pending::ingest/resolve: debounce, *)
 (*                                         resolve against the disk at emit   *)
-(*  src-tauri/src/xmp/files.rs, ops.rs     jpegmeta::replace_file: write      *)
-(*                                         <photo>.lpview-tmp, rename over    *)
-(*  packages/local-db queries/library.ts   renameLocalPaths deletes the `to`  *)
-(*                                         row when `from` has none (:225-228)*)
+(*  filelock::replace_file, editors        a temp file renamed over a photo   *)
 (* Each await (one Tauri db_batch) is one step.  A lane is a chain of awaits  *)
 (* that runs in order; different lanes interleave freely.                     *)
-(* Fix = TRUE: one lane for walk batches and events, and every write re-stats *)
-(* its paths at apply time (sync), so a rename from an unknown source counts  *)
-(* as a create.  RestatOnly / SerialOnly turn on half of the fix.             *)
+(* Overflow: the watcher drops its pending events.  With Rescan it says so    *)
+(* (notify's Rescan flag, a watcher error) and the root is watched and walked *)
+(* again, after the walk that is running.  With Silent it says nothing (the   *)
+(* Windows backend of notify 8): only a SafetyWalk (every 15 minutes on       *)
+(* Windows) catches up, so the rows match the disk only eventually.          *)
 EXTENDS Naturals, Sequences, FiniteSets
-CONSTANTS Paths, MaxDiskOps, MaxCrashes, Serial, Restat, AllowSave, Walk
+CONSTANTS Paths, Cases, MaxDiskOps, MaxCrashes, Serial, Restat, AllowSave, Walk,
+          MaxOverflows, Rescan, KnownInLane, Insensitive, RealName, Silent, SafetyWalks
 
-VARIABLES disk, db, touched, over, lanes, wpc, known, seen, listed, diskOps, crashes
-vars == <<disk, db, touched, over, lanes, wpc, known, seen, listed, diskOps, crashes>>
+Names == Paths \X Cases
+
+VARIABLES disk, db, touched, over, lanes, wpc, known, seen, listed, diskOps, crashes, overflows, rerun
+vars == <<disk, db, touched, over, lanes, wpc, known, seen, listed, diskOps, crashes, overflows, rerun>>
 
 Kinds == {"up", "rm", "ren", "sync"}
-Op == [kind : Kinds, p : SUBSET Paths, snap : SUBSET Paths, stated : BOOLEAN]
+Op == [kind : Kinds, p : SUBSET Names, snap : SUBSET Names, stated : BOOLEAN]
 WalkPcs == {"known", "list", "batched", "done"}
 
-TypeOK == /\ disk \subseteq Paths /\ db \subseteq Paths
-          /\ touched \subseteq Paths /\ over \subseteq Paths
+TypeOK == /\ disk \subseteq Names /\ db \subseteq Names
+          /\ touched \subseteq Names /\ over \subseteq Names
           /\ lanes \in Seq(Seq(Op))
-          /\ wpc \in WalkPcs /\ known \subseteq Paths /\ seen \subseteq Paths /\ listed \subseteq Paths
+          /\ wpc \in WalkPcs /\ known \subseteq Names /\ seen \subseteq Names /\ listed \subseteq Names
           /\ diskOps \in 0..MaxDiskOps /\ crashes \in 0..MaxCrashes
+          /\ overflows \in 0..MaxOverflows /\ rerun \in BOOLEAN
+
+OnDisk(f) == \E c \in Cases : <<f, c>> \in disk
+NameOf(f) == CHOOSE n \in disk : n[1] = f
+First == CHOOSE c \in Cases : TRUE
+Other(c) == IF \E d \in Cases \ {c} : TRUE THEN CHOOSE d \in Cases \ {c} : TRUE ELSE c
+
+(* fs_stat of one name: found exactly, or on a case-insensitive volume under *)
+(* any spelling; with RealName it answers the spelling on disk              *)
+Found(n) == IF Insensitive THEN OnDisk(n[1]) ELSE n \in disk
+StatOf(P) == {IF RealName THEN NameOf(n[1]) ELSE n : n \in {m \in P : Found(m)}}
 
 Mk(k, P) == [kind |-> IF Restat THEN "sync" ELSE k, p |-> P, snap |-> {}, stated |-> FALSE]
 NonEmpty(s) == SelectSeq(s, LAMBDA o : o.p # {})
 
-(* Serial: everything is appended to lane 1; code: a new lane per event *)
+(* Serial: everything is appended to lane 1; code before: a lane per event *)
 Enqueue(ops) == IF ops = <<>> THEN lanes
                 ELSE IF Serial
                      THEN IF lanes = <<>> THEN <<ops>> ELSE [lanes EXCEPT ![1] = @ \o ops]
@@ -47,24 +72,30 @@ WalkLane(ops) == IF ops = <<>> THEN lanes
                  ELSE IF Serial \/ lanes = <<>> THEN Enqueue(ops)
                  ELSE Append(lanes, ops)
 
-Init == /\ disk \in SUBSET Paths
+Init == /\ disk \in {D \in SUBSET (Paths \X {First}) : TRUE}
         /\ db \in (IF Walk THEN {disk, {}} ELSE {disk})
         /\ touched = {} /\ over = {} /\ lanes = <<>>
         /\ wpc = (IF Walk THEN "known" ELSE "done") /\ known = {} /\ seen = {} /\ listed = {}
-        /\ diskOps = 0 /\ crashes = 0
+        /\ diskOps = 0 /\ crashes = 0 /\ overflows = 0 /\ rerun = FALSE
 
-DiskStep == diskOps < MaxDiskOps /\ diskOps' = diskOps + 1 /\ UNCHANGED <<db, lanes, wpc, known, seen, listed, crashes>>
+DiskStep == diskOps < MaxDiskOps /\ diskOps' = diskOps + 1
+            /\ UNCHANGED <<db, lanes, wpc, known, seen, listed, crashes, overflows, rerun>>
 (* an external app or the user creates / deletes a photo *)
-Create(f) == /\ DiskStep /\ f \notin disk
-             /\ disk' = disk \cup {f} /\ touched' = touched \cup {f} /\ UNCHANGED over
-Delete(f) == /\ DiskStep /\ f \in disk
-             /\ disk' = disk \ {f} /\ touched' = touched \cup {f} /\ UNCHANGED over
-(* write_jpeg / rotate / exiftool: write <f>.tmp, rename it over f *)
-AtomicSave(f) == /\ AllowSave /\ DiskStep /\ f \in disk
-                 /\ over' = over \cup {f} /\ UNCHANGED <<disk, touched>>
+Create(f) == /\ DiskStep /\ ~OnDisk(f)
+             /\ disk' = disk \cup {<<f, First>>} /\ touched' = touched \cup {<<f, First>>} /\ UNCHANGED over
+Delete(f) == /\ DiskStep /\ OnDisk(f)
+             /\ disk' = disk \ {NameOf(f)} /\ touched' = touched \cup {NameOf(f)} /\ UNCHANGED over
+(* a rename that changes only the case of the name (a.jpg -> A.jpg) *)
+CaseRename(f) == /\ DiskStep /\ OnDisk(f) /\ Other(NameOf(f)[2]) # NameOf(f)[2]
+                 /\ LET n == NameOf(f) IN
+                    /\ disk' = (disk \ {n}) \cup {<<f, Other(n[2])>>}
+                    /\ touched' = touched \cup {n, <<f, Other(n[2])>>}
+                 /\ UNCHANGED over
+(* write <f>.tmp, rename it over f *)
+AtomicSave(f) == /\ AllowSave /\ DiskStep /\ OnDisk(f)
+                 /\ over' = over \cup {NameOf(f)} /\ UNCHANGED <<disk, touched>>
 
-(* debounce_loop -> Pending::resolve: renames first (touched.remove(to)), then
-   touched against the disk; the app gets one fs://changed event *)
+(* debounce_loop -> Pending::resolve: the app gets one fs://changed event *)
 Emit == /\ touched \cup over # {}
         /\ LET plain == touched \ over
                ren == over \cap disk
@@ -74,7 +105,7 @@ Emit == /\ touched \cup over # {}
                       ELSE NonEmpty(<<Mk("rm", rms), Mk("ren", ren), Mk("up", ups)>>)
            IN lanes' = Enqueue(ops)
         /\ touched' = {} /\ over' = {}
-        /\ UNCHANGED <<disk, db, wpc, known, seen, listed, diskOps, crashes>>
+        /\ UNCHANGED <<disk, db, wpc, known, seen, listed, diskOps, crashes, overflows, rerun>>
 
 Apply(o) == CASE o.kind = "up"   -> db \cup o.p
             []   o.kind = "rm"   -> db \ o.p
@@ -85,45 +116,67 @@ Apply(o) == CASE o.kind = "up"   -> db \cup o.p
 Stat(i) == /\ i \in 1..Len(lanes) /\ lanes[i] # <<>>
            /\ Head(lanes[i]).kind = "sync" /\ ~Head(lanes[i]).stated
            /\ LET h == Head(lanes[i])
-              IN lanes' = [lanes EXCEPT ![i][1] = [kind |-> h.kind, p |-> h.p, snap |-> h.p \cap disk, stated |-> TRUE]]
-           /\ UNCHANGED <<disk, db, touched, over, wpc, known, seen, listed, diskOps, crashes>>
+              IN lanes' = [lanes EXCEPT ![i][1] = [kind |-> h.kind, p |-> h.p, snap |-> StatOf(h.p), stated |-> TRUE]]
+           /\ UNCHANGED <<disk, db, touched, over, wpc, known, seen, listed, diskOps, crashes, overflows, rerun>>
 Write(i) == /\ i \in 1..Len(lanes) /\ lanes[i] # <<>>
             /\ (Head(lanes[i]).kind = "sync" => Head(lanes[i]).stated)
             /\ db' = Apply(Head(lanes[i]))
             /\ lanes' = LET rest == Tail(lanes[i]) IN
                         IF rest = <<>> THEN [j \in 1..(Len(lanes) - 1) |-> IF j < i THEN lanes[j] ELSE lanes[j + 1]]
                         ELSE [lanes EXCEPT ![i] = rest]
-            /\ UNCHANGED <<disk, touched, over, wpc, known, seen, listed, diskOps, crashes>>
+            /\ UNCHANGED <<disk, touched, over, wpc, known, seen, listed, diskOps, crashes, overflows, rerun>>
 
-(* scan(): knownFolderFiles *)
-WalkKnown == /\ wpc = "known" /\ known' = db /\ wpc' = "list"
-             /\ UNCHANGED <<disk, db, touched, over, lanes, seen, listed, diskOps, crashes>>
-(* walk_each reads the directory: seen and the batch are fixed here; the batch
-   (fresh = not known) is applied later through walkRoot's pending chain *)
+(* scan(): knownFolderFiles; with KnownInLane it is read in the lane, after *)
+(* every write queued before it                                               *)
+WalkKnown == /\ wpc = "known" /\ (KnownInLane => lanes = <<>>) /\ known' = db /\ wpc' = "list"
+             /\ UNCHANGED <<disk, db, touched, over, lanes, seen, listed, diskOps, crashes, overflows, rerun>>
+(* walk_each reads the directory (names as they are on disk); the batch is the *)
+(* names not known exactly, applied later through walkRoot's pending chain    *)
 WalkList == /\ wpc = "list" /\ seen' = disk /\ listed' = disk \ known
             /\ wpc' = "batched"
-            /\ UNCHANGED <<disk, db, touched, over, lanes, known, diskOps, crashes>>
-(* await walkRoot(...) resolved: upsertWalkedFiles(batch), then removeLocalPaths(gone) *)
+            /\ UNCHANGED <<disk, db, touched, over, lanes, known, diskOps, crashes, overflows, rerun>>
+(* await walkRoot(...) resolved: the batch, then the gone-sweep (known \ seen) *)
 WalkDone == /\ wpc = "batched"
             /\ lanes' = WalkLane(NonEmpty(<<Mk("up", listed), Mk("rm", known \ seen)>>))
-            /\ wpc' = "done"
-            /\ UNCHANGED <<disk, db, touched, over, known, seen, listed, diskOps, crashes>>
+            /\ wpc' = IF rerun THEN "known" ELSE "done"
+            /\ rerun' = FALSE
+            /\ UNCHANGED <<disk, db, touched, over, known, seen, listed, diskOps, crashes, overflows>>
+
+StartWalk == wpc' = "known" /\ known' = {} /\ seen' = {} /\ listed' = {}
+
+(* the watcher drops the root's pending events *)
+Overflow == /\ overflows < MaxOverflows /\ touched \cup over # {}
+            /\ overflows' = overflows + 1
+            /\ touched' = {} /\ over' = {}
+            /\ IF Silent \/ ~Rescan THEN UNCHANGED <<wpc, rerun, known, seen, listed>>
+               ELSE IF wpc = "done"
+                    THEN StartWalk /\ UNCHANGED rerun
+                    ELSE rerun' = TRUE /\ UNCHANGED <<wpc, known, seen, listed>>
+            /\ UNCHANGED <<disk, db, lanes, diskOps, crashes>>
+
+(* Windows: every 15 minutes the root is watched again and walked *)
+SafetyWalk == /\ SafetyWalks /\ wpc = "done" /\ StartWalk
+              /\ UNCHANGED <<disk, db, touched, over, lanes, diskOps, crashes, overflows, rerun>>
 
 (* the app is killed: in-flight lanes, the debouncer and the walk are lost;
    startLibrary scans the root again on the next start *)
 Crash == /\ crashes < MaxCrashes /\ crashes' = crashes + 1
          /\ lanes' = <<>> /\ touched' = {} /\ over' = {}
-         /\ wpc' = "known" /\ known' = {} /\ seen' = {} /\ listed' = {}
-         /\ UNCHANGED <<disk, db, diskOps>>
+         /\ StartWalk /\ rerun' = FALSE
+         /\ UNCHANGED <<disk, db, diskOps, overflows>>
 
-Next == \/ \E f \in Paths : Create(f) \/ Delete(f) \/ AtomicSave(f)
-        \/ Emit
-        \/ \E i \in 1..Len(lanes) : Stat(i) \/ Write(i)
+Lane == \E i \in 1..Len(lanes) : Stat(i) \/ Write(i)
+Next == \/ \E f \in Paths : Create(f) \/ Delete(f) \/ AtomicSave(f) \/ (Insensitive /\ CaseRename(f))
+        \/ Emit \/ Lane
         \/ WalkKnown \/ WalkList \/ WalkDone
+        \/ Overflow \/ SafetyWalk
         \/ Crash
 
 Spec == Init /\ [][Next]_vars
+FairSpec == Spec /\ WF_vars(Emit) /\ WF_vars(Lane) /\ WF_vars(WalkKnown) /\ WF_vars(WalkList)
+            /\ WF_vars(WalkDone) /\ WF_vars(SafetyWalk)
 
-Quiet == touched = {} /\ over = {} /\ lanes = <<>> /\ wpc = "done"
+Quiet == touched = {} /\ over = {} /\ lanes = <<>> /\ wpc = "done" /\ ~rerun
 DbMatchesDisk == Quiet => db = disk
+CatchesUp == <>[](Quiet => db = disk)
 =============================================================================

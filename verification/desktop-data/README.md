@@ -51,25 +51,36 @@ All configs but `EditOutboxGuardBeforeAwait` set `GuardAtFetch`, and all but `Ed
 
 ## LibraryIndex
 
-Promise: once the disk, the watcher and the walk are quiet, the rows of a root are the files on disk (`DbMatchesDisk`).
+Promise: once the disk, the watcher and the walk are quiet, the rows of a root are the files on disk, one row per file under its name on disk (`DbMatchesDisk`); where the watcher can lose events without saying so, the rows match the disk eventually (`CatchesUp`).
 
 | Action | Code |
 |---|---|
-| `Create`, `Delete` | another app or the user adds or deletes a photo |
-| `AtomicSave` | `jpegmeta::replace_file`, an editor or a download: a temp file renamed over the photo |
+| `Create`, `Delete`, `CaseRename` | another app or the user adds, deletes, or renames a photo in case only (`a.jpg` to `A.jpg`; with `Insensitive`, a volume that still finds it under the old spelling) |
+| `AtomicSave` | `filelock::replace_file`, an editor or a download: a temp file renamed over the photo |
 | `Emit` | `platform/watch.rs` `Pending::resolve`: one `fs://changed` batch, resolved against the disk |
-| `Stat`, `Write` | `indexer.ts` `applyChanges`: with `Restat` the paths are stat'ed when the batch is applied; with `Serial` every batch goes through one chain |
-| `WalkKnown`, `WalkList`, `WalkDone` | `indexer.ts` `scan`: the known rows, the listing, then the batch and the gone-sweep |
+| `Stat`, `Write` | `indexer.ts` `syncPaths`: with `Restat` the batch's paths are stat'ed (`stat_many`) right before the write; with `RealName` the stat answers the name on disk and a path found under another case is renamed to it; with `Serial` walk batches, the gone-sweep and events go through one chain (`inLane`) |
+| `WalkKnown`, `WalkList`, `WalkDone` | `indexer.ts` `scan`: the known rows (in the chain with `KnownInLane`), the listing, then the batch and the gone-sweep |
+| `Overflow` | the watcher drops its events; with `Rescan` it says so (notify's `Rescan` flag, a watcher error) and `applyChanges` watches the root again and walks it, after the walk that runs; with `Silent` it says nothing, as notify 8's Windows backend |
+| `SafetyWalk` | with `SafetyWalks` (Windows): every 15 minutes each root is watched again and walked |
 | `Crash` | the app is killed; the next start walks again |
 
-| Config | Serial | Restat | AllowSave | Walk | Kind | Expected |
-|---|---|---|---|---|---|---|
-| LibraryIndexFixed | TRUE | TRUE | TRUE | TRUE | fixed model | ok |
-| LibraryIndexCode | FALSE | FALSE | TRUE | TRUE | current code | DbMatchesDisk |
-| LibraryIndexWalkRace | FALSE | FALSE | FALSE | TRUE | current code, no saves | DbMatchesDisk |
-| LibraryIndexEvents | FALSE | FALSE | FALSE | FALSE | current code, events only | DbMatchesDisk |
-| LibraryIndexRestatOnly | FALSE | TRUE | TRUE | TRUE | mutation | DbMatchesDisk |
-| LibraryIndexSerialOnly | TRUE | FALSE | FALSE | TRUE | mutation | DbMatchesDisk |
+| Config | Kind | Expected |
+|---|---|---|
+| LibraryIndexCode | current code: one chain, re-stat, rescan, known rows in the chain; 2 files, 3 disk changes, 1 crash, 1 overflow | ok |
+| LibraryIndexFixed | current code without overflows | ok |
+| LibraryIndexCaseInsensitive | current code on a case-insensitive volume, 1 file with 2 spellings | ok |
+| LibraryIndexWindows | current code, silent overflow, safety walk, `CatchesUp` under fairness | ok |
+| LibraryIndexCaseStatAsked | mutation: stat answers the spelling it was asked (the code before this round) | DbMatchesDisk |
+| LibraryIndexWindowsNoSafetyWalk | mutation: no safety walk where overflows are silent | CatchesUp (liveness) |
+| LibraryIndexBefore | the code before 1.8.0 | DbMatchesDisk |
+| LibraryIndexNoRescan | mutation: a reported overflow is ignored | DbMatchesDisk |
+| LibraryIndexKnownOutsideLane | mutation: the walk reads the known rows outside the chain | DbMatchesDisk |
+| LibraryIndexWalkRace | the code before, no saves | DbMatchesDisk |
+| LibraryIndexEvents | the code before, events only | DbMatchesDisk |
+| LibraryIndexRestatOnly | mutation: re-stat without the chain | DbMatchesDisk |
+| LibraryIndexSerialOnly | mutation: the chain without the re-stat | DbMatchesDisk |
+
+`LibraryIndexKnownOutsideLane` is how the first version of the fix failed: a rescan walk read the known rows while a write queued before it was still waiting. `LibraryIndexCaseStatAsked` is how the second failed: on Windows and macOS a stat of the old spelling still found the file, so its row stayed next to the new one.
 
 ## StaleRead
 
@@ -77,31 +88,36 @@ Promise: once quiet, the metadata (or hash) a row holds was read from the file's
 
 | Action | Code |
 |---|---|
-| `Modify`, `Upsert` | another app saves the file; the watcher's batch marks the row pending again |
-| `Claim` | `pendingMetadata` / `pendingHashes` |
+| `Modify`, `Upsert` | another app saves the file (or its XMP sidecar); the watcher's batch marks the row pending again |
+| `Claim` | `pendingMetadata` / `pendingHashes`, which return the size and stamp they claimed |
 | `Read` | `readMetadata` / `md5File` |
-| `Apply` | `applyFileMetadata` / `setFileHashes`; with `Guard` only while the row still has the size and mtime it was claimed with |
+| `Apply` | `applyFileMetadata` / `setFileHashes`; with `Guard` only `WHERE size_bytes IS ? AND modified_at IS ?` of the claim |
 
-| Config | Guard | Kind | Expected |
-|---|---|---|---|
-| StaleReadFixed | TRUE | fixed model | ok |
-| StaleReadCode | FALSE | current code | StoredIsCurrent |
+| Config | Guard | MaxVer | Kind | Expected |
+|---|---|---|---|---|
+| StaleReadCode | TRUE | 3 | current code | ok |
+| StaleReadFixed | TRUE | 5 | current code, more versions | ok |
+| StaleReadBefore | FALSE | 3 | the code before 1.8.0 | StoredIsCurrent |
 
 ## LiveQuery
 
-Promise: once quiet, a live query shows the last commit (`SeesLastCommit`).
+Promise: once quiet, a live query shows the last commit (`SeesLastCommit`) and its per-key cache holds it too (`CacheHoldsLastCommit`).
 
 | Action | Code |
 |---|---|
-| `Commit`, `HubEmit` | a write, then the Rust change hub's `db://changed` |
+| `Commit`, `HubEmit` | a write, then the Rust change hub's `db://changed`, lost while no JS listener is registered |
+| `Listen` | `executor.ts` `onDbChanged`: the listener is registered; with `ResyncOnListen` it reports one change of unknown tables |
 | `JsRecv`, `FlushStart`, `FlushEnd` | the JS change hub: dirty, then `flush()` calls each watcher |
-| `LoadExec`, `LoadDone` | `live.ts` `run()`: the read, and its answer shown only if it is the newest |
+| `LoadExec`, `LoadDone` | `live.ts` `run()`: the read, its answer shown only if it is the newest, and cached only if no later-started read is cached (`CacheOrder`) |
 
-| Config | SeqCheck | ResetFirst | Kind | Expected |
-|---|---|---|---|---|
-| LiveQuery | TRUE | TRUE | current code | ok |
-| LiveQueryNoSeq | FALSE | TRUE | mutation | SeesLastCommit |
-| LiveQueryResetAfter | TRUE | FALSE | mutation | SeesLastCommit |
+| Config | SeqCheck | ResetFirst | CacheOrder | ResyncOnListen | Kind | Expected |
+|---|---|---|---|---|---|---|
+| LiveQuery | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| LiveQueryNoSeq | FALSE | TRUE | TRUE | TRUE | mutation | SeesLastCommit |
+| LiveQueryCacheLastAnswer | TRUE | TRUE | FALSE | TRUE | mutation | CacheHoldsLastCommit |
+| LiveQueryLateListen | TRUE | TRUE | TRUE | FALSE | mutation | SeesLastCommit |
+| LiveQueryBefore | TRUE | TRUE | FALSE | FALSE | the code before 1.8.0 | SeesLastCommit |
+| LiveQueryResetAfter | TRUE | FALSE | TRUE | TRUE | mutation | SeesLastCommit |
 
 ## WriteBack
 
