@@ -8,8 +8,13 @@
 (* delete_clustered_people, delete_clusters, write_clusters,                 *)
 (* record_clustering(watermark) -- an unconditional UPDATE.                  *)
 (* Locked = FALSE is the mutation: delete and write as separate steps.       *)
+(* SkipStale = TRUE is the code since 1.8.0: under the lock, a rebuild whose *)
+(* watermark is below the recorded one while a face between the two exists  *)
+(* (clustering_gate.newer_clustering_recorded; faces are never deleted here) *)
+(* changes nothing, and record_clustering keeps the greater watermark.       *)
+(* SkipStale = FALSE is the code before it: an unconditional UPDATE.         *)
 EXTENDS Naturals, FiniteSets
-CONSTANTS Rebuilds, MaxFaces, Locked
+CONSTANTS Rebuilds, MaxFaces, Locked, SkipStale
 VARIABLES faces, pc, plan, clusteredUpTo, watermark, lockHolder
 vars == <<faces, pc, plan, clusteredUpTo, watermark, lockHolder>>
 TypeOK == /\ faces \in 0..MaxFaces /\ pc \in [Rebuilds -> {"idle", "planned", "deleted", "done"}]
@@ -19,8 +24,13 @@ Init == /\ faces = 0 /\ pc = [r \in Rebuilds |-> "idle"] /\ plan = [r \in Rebuil
 AddFace == /\ faces < MaxFaces /\ faces' = faces + 1 /\ UNCHANGED <<pc, plan, clusteredUpTo, watermark, lockHolder>>
 Plan(r) == /\ pc[r] = "idle" /\ plan' = [plan EXCEPT ![r] = faces] /\ pc' = [pc EXCEPT ![r] = "planned"]
            /\ UNCHANGED <<faces, clusteredUpTo, watermark, lockHolder>>
+Stale(r) == SkipStale /\ watermark > plan[r]
 Commit(r) == /\ Locked /\ pc[r] = "planned"
-             /\ clusteredUpTo' = plan[r] /\ watermark' = plan[r] /\ pc' = [pc EXCEPT ![r] = "done"]
+             /\ pc' = [pc EXCEPT ![r] = "done"]
+             /\ IF Stale(r)
+                  THEN UNCHANGED <<clusteredUpTo, watermark>>
+                  ELSE /\ clusteredUpTo' = plan[r]
+                       /\ watermark' = IF SkipStale /\ watermark > plan[r] THEN watermark ELSE plan[r]
              /\ UNCHANGED <<faces, plan, lockHolder>>
 Delete(r) == /\ ~Locked /\ pc[r] = "planned" /\ lockHolder' = lockHolder \cup {r}
              /\ pc' = [pc EXCEPT ![r] = "deleted"] /\ clusteredUpTo' = 0
@@ -33,4 +43,5 @@ Spec == Init /\ [][Next]_vars
 NoInterleavedRebuild == Cardinality(lockHolder) <= 1
 NotNewMeansClustered == watermark <= clusteredUpTo
 WatermarkMonotone == [][watermark' >= watermark]_vars
+ClustersNeverOlder == [][clusteredUpTo' >= clusteredUpTo]_vars
 =============================================================================

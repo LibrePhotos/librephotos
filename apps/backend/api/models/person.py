@@ -4,7 +4,7 @@ from collections.abc import Collection
 from typing import TYPE_CHECKING
 
 from django.core.validators import MinLengthValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Count, F, Q, QuerySet
 
 from api.models.person_group import PersonGroup
@@ -31,6 +31,16 @@ class PersonQuerySet(OwnedQuerySet["Person"]):
         return self.filter(
             groups__in=PersonGroup.objects.owned_by(user).filter(pk=group_id)
         )
+
+    def lock_for_update(self) -> set[int]:
+        return set(
+            self.order_by("pk")
+            .select_for_update(no_key=True)
+            .values_list("pk", flat=True)
+        )
+
+    def lock_for_delete(self) -> set[int]:
+        return set(self.order_by("pk").select_for_update().values_list("pk", flat=True))
 
 
 class Person(SyncedModel):
@@ -117,10 +127,13 @@ class Person(SyncedModel):
     def _calculate_face_count(self) -> None:
         # The count is scoped to the owner's photos, so there must be an owner.
         assert self.cluster_owner is not None
-        self.face_count = self.faces.filter(
-            counted_face_q(), photo__owner=self.cluster_owner.id
-        ).count()
-        self.save(update_fields=["face_count", "last_modified"])
+        with transaction.atomic():
+            if not Person.objects.filter(pk=self.pk).lock_for_update():
+                return
+            self.face_count = self.faces.filter(
+                counted_face_q(), photo__owner=self.cluster_owner.id
+            ).count()
+            self.save(update_fields=["face_count", "last_modified"])
 
     def _set_default_cover_photo(self) -> None:
         # A deleted face keeps its person, but is no cover for it. Only a face
@@ -154,19 +167,23 @@ def person_ids_for_photos(photos: QuerySet[Photo]) -> list[int]:
 
 
 def refresh_person_face_counts(person_ids: Collection[int]) -> int:
+    if not person_ids:
+        return 0
     counted = counted_face_q("faces__") & Q(
         faces__photo__owner=F("cluster_owner")  # owner-scope: the person's own photos
     )
-    people = Person.objects.filter(pk__in=person_ids).annotate(
-        counted=Count("faces", filter=counted)
-    )
-    changed = []
-    for person in people:
-        counted_faces = getattr(person, "counted")
-        if person.face_count != counted_faces:
-            person.face_count = counted_faces
-            changed.append(person)
-    Person.objects.bulk_update(changed, ["face_count"])
+    with transaction.atomic():
+        locked = Person.objects.filter(pk__in=person_ids).lock_for_update()
+        people = Person.objects.filter(pk__in=locked).annotate(
+            counted=Count("faces", filter=counted)
+        )
+        changed = []
+        for person in people:
+            counted_faces = getattr(person, "counted")
+            if person.face_count != counted_faces:
+                person.face_count = counted_faces
+                changed.append(person)
+        Person.objects.bulk_update(changed, ["face_count"])
     return len(changed)
 
 

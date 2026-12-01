@@ -1,6 +1,6 @@
 # faces
 
-TLA+ models of shared-album membership changes, duplicate resolving, person creation by name, and a person merge racing a face label.
+TLA+ models of shared-album membership changes, duplicate resolving, person creation by name, a person merge racing a face label, and the lock order of people and faces.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a1779aa48; DuplicateResolve at 94bd69a5e plus the fix of 1.8.0 (`fix/race-dup-resolve`); PersonGetOrCreate at a03479725 plus the unique constraint of 1.8.0 (`fix/race-people`).
+Last confirmed against the code at a1779aa48; DuplicateResolve at 94bd69a5e plus the fix of 1.8.0 (`fix/race-dup-resolve`); PersonGetOrCreate at a03479725 plus the unique constraint of 1.8.0 (`fix/race-people`); PersonMerge and PersonLocks at a03479725 plus the lock order of 1.8.0 (`fix/race-people-locks`).
 
 ## AlbumMembers
 
@@ -95,33 +95,64 @@ Every config uses `Callers = {"w1", "w2", "w3"}` and checks `AtMostOnePerson`, `
 
 ## PersonMerge
 
-Promise: every person's `face_count` matches its faces once nobody is writing (also when only the label request's 200 is counted), a label the request reported as saved holds (a merge moves it along to the target), and a committed merge leaves every face of the source that nobody relabelled on the target. A merge of S into T (one transaction) races a face label from another tab (autocommit; the project has no `ATOMIC_REQUESTS`). Faces f1 and f2 start on S, f3 is unknown; the label request labels any face as any person.
+Promise: every person's `face_count` matches its faces once nobody is writing (also when only the label request's 200 is counted), a label the request reported as saved holds (a merge moves it along to the target), and a committed merge leaves every face of the source that nobody relabelled on the target. A merge of S into T (one transaction) races a face label from another tab. Faces f1 and f2 start on S, f3 is unknown; the label request labels any face as any person.
 
 | Action | Backend |
 |---|---|
-| `MBegin` | `apps/backend/api/faces/merge.py` `merge_people`, `transaction.atomic()`; with `Fix`, `Person.objects.select_for_update().get(pk=source)` first |
-| `MLoad` | `apps/backend/api/faces/labels.py` `relabel_faces`: `list(faces.owned_by(user).filter(person=source))` |
-| `MUpdate` | `relabel_faces`: `Face.objects.bulk_update(loaded, ["person", ...])` by pk; with `Fix`, `filter(pk__in=loaded, person=source).update(...)` |
-| `MCountS`, `MSaveS`, `MCountT`, `MSaveT` | `labels.py` `_refresh_people` -> `apps/backend/api/models/person.py` `Person._calculate_face_count`: COUNT, then `save()` |
-| `MDelete` | `source.delete()`: the collector's SET_NULL UPDATE on the faces still on S, then the DELETE; with `Fix`, those faces are moved to T first |
+| `MBegin` | `apps/backend/api/faces/merge.py` `merge_people`, `transaction.atomic()`; with `Fix`, `lock_for_update()` of S and T (FOR NO KEY UPDATE in pk order), held to the commit |
+| `MLoad`, `MUpdate` | `apps/backend/api/faces/labels.py` `relabel_faces`: the faces of S; with `Fix`, `select_for_update(no_key=True)` in pk order, so Postgres re-checks `person = S` on the latest committed row and only those move; without it a `list()` and a `bulk_update` by pk |
+| `MCountS`, `MSaveS`, `MCountT`, `MSaveT` | `labels.py` `_refresh_people` -> `apps/backend/api/models/person.py` `Person._calculate_face_count`: COUNT, then `save()`; with `Fix` under the person locks the merge holds |
+| `MDelete` | the end of `merge_people`: with `Fix`, `lock_for_delete()` of S (FOR UPDATE, waits for every statement still referencing it), a second `relabel_faces` of the faces that got S meanwhile, then `source.delete()`; without it the collector's SET_NULL UPDATE on the faces still on S, then the DELETE |
+| `MRecountT` | `Fix` only: the second `relabel_faces` recounts T inside the transaction |
 | `MCommit` | the merge's commit |
-| `MRecountT` | `Fix` only: one recount statement for T after the commit |
 | `MCrash` | the request is killed or errors inside the transaction: everything rolls back |
-| `LLoad` | `apps/backend/api/views/faces.py` `SetFacePersonLabel` -> `get_or_create_person` finds P, `relabel_faces` loads the face |
-| `LUpdate` | `relabel_faces`: `Face.objects.bulk_update([X], ...)`; blocks on the merge's row lock (Postgres) or write lock (SQLite); the FK check fails once P is deleted (an `IntegrityError`, a 500) |
-| `LCount`, `LSave` | `_refresh_people` -> `_calculate_face_count` per person, `save(update_fields=["face_count", ...])`; a person deleted meanwhile makes the save fail |
-| `LRecount` | `Fix` only: one recount statement per person |
-| `LCrash` | the label request is killed between two autocommit statements |
+| `LLoad`, `LUpdate` | `apps/backend/api/views/faces.py` `SetFacePersonLabel` -> `relabel_faces`; with `Fix`, one transaction: `lock_for_update()` of P (waits for a merge holding it; a P gone meanwhile is a `PersonGoneError`, after which the view names a new person of that name), then X (`select_for_update`), then the update; without it the load and the `bulk_update` are separate autocommit statements; the FK check fails once P is deleted (an `IntegrityError`, a 500) |
+| `LCount`, `LSave` | without `Fix`: `_refresh_people` -> `_calculate_face_count` per person, `save(update_fields=["face_count", ...])`; a person deleted meanwhile makes the save fail |
+| `LRecount` | `Fix` only: `_refresh_people` after the commit; per person `lock_for_update()`, then count and save in one transaction |
+| `LCrash` | the label request is killed between two transactions |
 
-Constants: `DB` (`"pg"`: READ COMMITTED with row locks, `"sqlite"`: BEGIN IMMEDIATE, the merge holds the write lock from begin to commit), `Fix` (the proposed fix described in the actions above).
+Constants: `DB` (`"pg"`: READ COMMITTED with row locks, `"sqlite"`: BEGIN IMMEDIATE, the merge holds the write lock from begin to commit), `Fix` (the code since 1.8.0; FALSE is the code before it).
 
 Every config checks `CountsRight`, `CountsRightWhenOk`, `LabelKept` and `NoFaceLost`.
 
 | Config | DB | Fix | Kind | Expected | Finding |
 |---|---|---|---|---|---|
-| PersonMergePg | "pg" | FALSE | current code | LabelKept | #17 |
-| PersonMergeSqlite | "sqlite" | FALSE | current code | CountsRight | #17 |
-| PersonMergeFixedPg | "pg" | TRUE | fixed model | ok | |
-| PersonMergeFixedSqlite | "sqlite" | TRUE | fixed model | ok | |
+| PersonMergePg | "pg" | TRUE | current code | ok | |
+| PersonMergeSqlite | "sqlite" | TRUE | current code | ok | |
+| PersonMergeUnlockedPg | "pg" | FALSE | mutation: the code before 1.8.0 | LabelKept | #17 |
+| PersonMergeUnlockedSqlite | "sqlite" | FALSE | mutation: the code before 1.8.0 | CountsRight | #17 |
 
-- #17: a merge racing a label loses a `face_count` update, silently drops the label on Postgres, or answers 500. The checker reports the first property it finds broken: `LabelKept` on Postgres, `CountsRight` on SQLite.
+- #17 (fixed in 1.8.0): a merge racing a label lost a `face_count` update, silently dropped the label on Postgres, or answered 500. The checker reports the first property it finds broken: `LabelKept` on Postgres, `CountsRight` on SQLite.
+
+## PersonLocks
+
+Promise: no transaction fails on a person deleted under it, nothing committed references a deleted person, and the writers of people and faces never wait on each other in a circle (`CHECK_DEADLOCK TRUE`). It checks the lock order of `apps/docs/docs/development/contribution/backend/people.md` on Postgres: Person rows first, in pk order, then Face rows in pk order. One person A and two faces: the suggested face (`SuggestedFace`) is suggested as A and is a cluster person U's suggestion; the other is labelled A (`person`) and in one of the user's clusters. Up to three of these transactions:
+
+| Transaction | Backend |
+|---|---|
+| `T` (`TRead`, `TLockP`, `TLockF1`, `TLockF2`, `TWrite`, `TCommit`) | `apps/backend/api/faces/classify.py` `classify_face_page`: `predicted_persons()` before the page, then `store_predictions`: with `TrainLocks`, `lock_for_update()` of the predicted people (a person gone is left out), the faces in pk order, `bulk_update`. The page has `TrainPage` faces and predicts `TrainTarget` (A or another person) |
+| `D` (`DLockP`, `DNullA`, `DNullB`, `DDelete`, `DCommit`) | `apps/backend/api/faces/people.py` `delete_people` (`PersonViewSet.perform_destroy`, `classify.delete_clustered_people`): with `DeleteLocksFirst`, `lock_for_delete()`, then `lock_faces_of` (every face referencing A, in pk order); then Django's collector: the SET_NULL UPDATEs (the `person` column first, so face 2 before face 1), the fast delete of the rejection rows, the DELETE |
+| `L` (`LLockP`, `LLockF`, `LReject`, `LCommit`) | `apps/backend/api/faces/labels.py` `relabel_faces` sending face 1 to unknown: with `LabelLocksPeople`, `lock_for_update()` of the faces' people, then the faces, then `record_rejections(among=locked)`; without it the face first and the rejection insert with only its FK check |
+| `M` (`MLockP`, `MLockF1`, `MLockF2`, `MRelabel`, `MSuggest`, `MUpgrade`, `MCommit`) | `apps/backend/api/faces/merge.py` `merge_people` of A: `lock_for_update()` of source and target; with `MergeLocksFaces`, `lock_faces_of([source])`; `relabel_faces` moves the labelled face, the suggestion UPDATE moves the suggested face, then `lock_for_delete()` and `source.delete()` |
+| `C` (`CStart`, `CLockF2`, `CDeletePeople`, `CDeleteClusters`, `CCommit`) | `apps/backend/api/faces/classify.py` `create_all_clusters` under the clustering lock: with `ClusterLocksFaces`, `lock_rebuilt_rows` (the cluster people FOR UPDATE, then every face in the user's clusters, recognised, or referencing them, in pk order); then `delete_clustered_people` (the collector sets the suggested face's `cluster_person` to NULL), `delete_clusters` (the labelled face's `cluster`), `write_clusters` |
+
+Lock modes: `KS` (FOR KEY SHARE: an FK check or an insert referencing A), `NK` (FOR NO KEY UPDATE), `FU` (FOR UPDATE). `FU` conflicts with every mode, `NK` with `NK` and `FU`, `KS` only with `FU`. A face row lock is exclusive.
+
+Every config checks `TypeOK`, `NoForeignKeyError` and `NoDanglingReference`, and deadlocks.
+
+| Config | Txs | TrainLocks | DeleteLocksFirst | LabelLocksPeople | MergeLocksFaces | ClusterLocksFaces | TrainTarget | TrainPage | SuggestedFace | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| PersonLocks | {T, D, L} | TRUE | TRUE | TRUE | TRUE | TRUE | A | 2 | 1 | current code | ok | |
+| PersonLocksMerge | {T, M, L} | TRUE | TRUE | TRUE | TRUE | TRUE | Z | 2 | 1 | current code | ok | |
+| PersonLocksMergePredicted | {T, M, L} | TRUE | TRUE | TRUE | TRUE | TRUE | A | 2 | 1 | current code | ok | |
+| PersonLocksCluster | {T, M, C} | TRUE | TRUE | TRUE | TRUE | TRUE | Z | 2 | 2 | current code | ok | |
+| PersonLocksClusterLabelledFirst | {L, M, C} | TRUE | TRUE | TRUE | TRUE | TRUE | Z | 2 | 1 | current code | ok | |
+| PersonLocksTrainUnlocked | {T, D} | FALSE | FALSE | TRUE | TRUE | TRUE | A | 1 | 1 | mutation: the code before 1.8.0 | NoForeignKeyError | #23 |
+| PersonLocksDeleteUnlocked | {T, D} | TRUE | FALSE | TRUE | TRUE | TRUE | A | 2 | 1 | mutation: a plain `delete()` | deadlock | |
+| PersonLocksLabelUnlocked | {L, D} | TRUE | TRUE | FALSE | TRUE | TRUE | A | 2 | 1 | mutation: the face before its people | deadlock | |
+| PersonLocksMergeUnordered | {T, M} | TRUE | TRUE | TRUE | FALSE | TRUE | Z | 2 | 1 | mutation: the merge locking only the labelled faces | deadlock | |
+| PersonLocksClusterTwoBatches | {M, C} | TRUE | TRUE | TRUE | TRUE | FALSE | Z | 2 | 2 | mutation: the rebuild locking faces in its two deletes | deadlock | |
+
+- #23 (fixed in 1.8.0): a training page wrote a prediction of a person deleted after it read the people, and the job failed on the foreign key. With a page of two faces the code before 1.8.0 can also deadlock with the collector, which takes face 2 first; the one-face page shows the foreign-key failure.
+- The deadlock mutations show why every transaction that writes a person reference locks the people first and then every face it will write, in pk order: a training page against a plain delete, a label that takes the face first against a delete, a merge that took the labelled faces in `relabel_faces` and the suggested face only in its later UPDATE against a training page of both, and a cluster rebuild that took the suggested face in `delete_clustered_people` and the clustered face only in `delete_clusters` against a merge (both found on Postgres 17 in review). The rebuild's deadlock needs the labelled face to have the lower id (`SuggestedFace = 2`).
+- Not modelled: `turned_faces._merge` and the scan's face inserts. The first takes the Person rows (cover, count) before it deletes a Face, which is the same order; the second inserts new Face rows, which nobody else can wait on, and takes only `KS` on the person.

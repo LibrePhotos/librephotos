@@ -35,6 +35,7 @@ from api.faces.drawn_faces import (
     find_face_in_box,
 )
 from api.faces.labels import (
+    PersonGoneError,
     RelabelResult,
     delete_faces,
     relabel_faces,
@@ -51,7 +52,7 @@ from api.faces.twins import twin_faces
 from api.jobs.queue import JobStep
 from api.jobs.start import start_job, start_jobs
 from api.models import Face, LongRunningJob, Photo, User
-from api.models.face import face_photo_shown_q
+from api.models.face import FaceQuerySet, face_photo_shown_q
 from api.models.person import Person, get_or_create_person
 from api.models.thumbnail import Thumbnail
 from api.photos.library_files import in_library
@@ -451,11 +452,11 @@ class SetFacePersonLabel(APIView):
         # ``not_updated`` (it carried the photo id and the face crop path of
         # someone else's photo).
         twin_ids = _twin_ids(user, data["face_ids"], person)
-        result = relabel_faces(
+        result = _relabel_as(
             user,
             Face.objects.owned_by(user).filter(pk__in=[*data["face_ids"], *twin_ids]),
             person,
-        )
+        )[1]
         updated = [FaceListSerializer(face).data for face in result.faces]
         not_updated: list[dict[str, object]] = []
         return Response(
@@ -478,6 +479,17 @@ class SetFacePersonLabel(APIView):
                 ],
             }
         )
+
+
+def _relabel_as(
+    user: User, faces: FaceQuerySet, person: Person | None
+) -> tuple[Person | None, RelabelResult]:
+    try:
+        return person, relabel_faces(user, faces, person)
+    except PersonGoneError:
+        assert person is not None
+        again = get_or_create_person(name=person.name, owner=user, kind=person.kind)
+        return again, relabel_faces(user, faces, again)
 
 
 def _twin_ids(user: User, face_ids: list[int], person: Person | None) -> list[int]:
@@ -607,7 +619,8 @@ class AddFaceView(APIView):
         # A labelling like any other (relabel_faces): the person's count and
         # cover, the photo's search captions, the face tags written back, and
         # the follow-ups' clustering held back (#2738).
-        result = relabel_faces(user, Face.objects.filter(pk=face.pk), person)
+        labelled, result = _relabel_as(user, Face.objects.filter(pk=face.pk), person)
+        assert labelled is not None
 
         return Response(
             {
@@ -617,8 +630,8 @@ class AddFaceView(APIView):
                 "face": {
                     "face_id": face.id,
                     "face_url": face.image.url,
-                    "person": person.id,
-                    "person_name": person.name,
+                    "person": labelled.id,
+                    "person_name": labelled.name,
                     "location": {
                         "top": top,
                         "right": right,

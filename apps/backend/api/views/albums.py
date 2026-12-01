@@ -27,8 +27,9 @@ from api.drf.pagination import (
 from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user
 from api.faces.groups import set_person_groups
-from api.faces.labels import relabel_faces
+from api.faces.labels import PersonGoneError, relabel_faces
 from api.faces.merge import merge_people
+from api.faces.people import delete_people
 from api.models import (
     AlbumCollection,
     AlbumPlace,
@@ -137,6 +138,9 @@ class PersonViewSet(
                 qs = qs.in_group(user, group)
         return qs
 
+    def perform_destroy(self, instance: Person) -> None:
+        delete_people(Person.objects.filter(pk=instance.pk))
+
     @extend_schema(
         description=(
             "Put the person in exactly the listed groups of the requester "
@@ -202,7 +206,10 @@ class PersonViewSet(
                 {"person": "A person cannot be merged into themselves"},
                 code="self_merge",
             )
-        result = merge_people(user, source, target)
+        try:
+            result = merge_people(user, source, target)
+        except PersonGoneError:
+            raise NotFound() from None
         return Response(
             {
                 "moved": result.moved,

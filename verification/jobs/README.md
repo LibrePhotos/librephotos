@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a1779aa48.
+Last confirmed against the code at a1779aa48; ClusteringGate at a03479725 plus the fix of 1.8.0 (`fix/race-people-locks`).
 
 ## QueueLease
 
@@ -142,15 +142,16 @@ Promise: two rebuilds of one user's face clusters (`classify.create_all_clusters
 |---|---|
 | `AddFace` | a new face is stored |
 | `Plan` | `apps/backend/api/faces/classify.py` `create_all_clusters`: watermark = `clustering_gate.latest_face_id`, HDBSCAN plan, outside any transaction |
-| `Commit` | one transaction: `apps/backend/api/faces/clustering_gate.py` `lock_clustering`, `classify.delete_clustered_people`, `classify.delete_clusters`, `classify.write_clusters`, `clustering_gate.record_clustering(watermark)` (an unconditional UPDATE) |
+| `Commit` | one transaction: `apps/backend/api/faces/clustering_gate.py` `lock_clustering`; with `SkipStale`, `clustering_gate.newer_clustering_recorded` ends a rebuild whose watermark is below the recorded one while a face between the two exists (a newer rebuild committed meanwhile; the model never deletes a face); otherwise `classify.delete_clustered_people`, `classify.delete_clusters`, `classify.write_clusters`, `clustering_gate.record_clustering(watermark)`, which keeps the greater of the two watermarks (`Greatest`) with `SkipStale` and writes the planned one without it |
 | `Delete`, `Write` | mutation only: the delete and the write as separate steps without the lock |
 
-Constants: `Rebuilds`, `MaxFaces`; `Locked = FALSE` is the mutation.
+Constants: `Rebuilds`, `MaxFaces`; `Locked = FALSE` is the mutation; `SkipStale` (the code since 1.8.0; FALSE is the code before it). `ClustersNeverOlder` asks that the faces the clusters cover never go back either.
 
-| Config | Rebuilds | MaxFaces | Locked | Checks | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|---|
-| ClusteringGate | {r1, r2} | 3 | TRUE | invariants | current code | ok | |
-| ClusteringGateBroken | {r1, r2} | 3 | FALSE | invariants | mutation | NoInterleavedRebuild | |
-| ClusteringGateWatermark | {r1, r2} | 3 | TRUE | `WatermarkMonotone` | current code | WatermarkMonotone | #22 |
+| Config | Rebuilds | MaxFaces | Locked | SkipStale | Checks | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|
+| ClusteringGate | {r1, r2} | 3 | TRUE | TRUE | invariants | current code | ok | |
+| ClusteringGateBroken | {r1, r2} | 3 | FALSE | TRUE | invariants | mutation | NoInterleavedRebuild | |
+| ClusteringGateWatermark | {r1, r2} | 3 | TRUE | TRUE | `WatermarkMonotone`, `ClustersNeverOlder` | current code | ok | |
+| ClusteringGateWatermarkUnfenced | {r1, r2} | 3 | TRUE | FALSE | `WatermarkMonotone`, `ClustersNeverOlder` | mutation: the code before 1.8.0 | WatermarkMonotone | #22 |
 
-- #22: two rebuilds can move the face-cluster watermark backwards, because `record_clustering` writes the planned watermark unconditionally.
+- #22 (fixed in 1.8.0): two rebuilds could move the face-cluster watermark backwards, because `record_clustering` wrote the planned watermark unconditionally; the older rebuild committing last also replaced the newer clusters with its older ones. Since 1.8.0 it changes nothing (`apps/docs/docs/development/contribution/backend/people.md`).

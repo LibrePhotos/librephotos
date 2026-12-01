@@ -17,14 +17,16 @@
     {
       "spec": "jobs/ClusteringGate.tla",
       "config": "jobs/ClusteringGateWatermark.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/ClusteringGate.tla",
+      "config": "jobs/ClusteringGateWatermarkUnfenced.cfg",
       "expect": {
         "status": "action-property",
         "name": "WatermarkMonotone"
       },
-      "bug": {
-        "finding": 22,
-        "description": "Two rebuilds can move the face-cluster watermark backwards (unconditional record_clustering)"
-      }
+      "mutation": "An unconditional record_clustering (the code before 1.8.0): an older rebuild committing last moves the face-cluster watermark backwards"
     },
     {
       "spec": "jobs/JobRetry.tla",
@@ -1386,37 +1388,97 @@
     },
     {
       "spec": "faces/PersonMerge.tla",
-      "config": "faces/PersonMergeFixedPg.cfg",
-      "expect": "ok"
-    },
-    {
-      "spec": "faces/PersonMerge.tla",
-      "config": "faces/PersonMergeFixedSqlite.cfg",
-      "expect": "ok"
-    },
-    {
-      "spec": "faces/PersonMerge.tla",
       "config": "faces/PersonMergePg.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "LabelKept"
-      },
-      "bug": {
-        "finding": 17,
-        "description": "A merge racing a label silently drops the label (PostgreSQL)"
-      }
+      "expect": "ok"
     },
     {
       "spec": "faces/PersonMerge.tla",
       "config": "faces/PersonMergeSqlite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonMerge.tla",
+      "config": "faces/PersonMergeUnlockedPg.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LabelKept"
+      },
+      "mutation": "The code before 1.8.0 on PostgreSQL: a merge racing a label silently drops the label"
+    },
+    {
+      "spec": "faces/PersonMerge.tla",
+      "config": "faces/PersonMergeUnlockedSqlite.cfg",
       "expect": {
         "status": "invariant",
         "name": "CountsRight"
       },
-      "bug": {
-        "finding": 17,
-        "description": "A merge racing a label loses a face_count update (SQLite)"
-      }
+      "mutation": "The code before 1.8.0 on SQLite: a merge racing a label loses a face_count update"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocks.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksMerge.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksMergePredicted.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksCluster.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksClusterLabelledFirst.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksTrainUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoForeignKeyError"
+      },
+      "mutation": "The code before 1.8.0: a training page writes a prediction of a person deleted after it read the people, and fails on the foreign key"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksDeleteUnlocked.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A person delete that lets the collector lock the faces before the person deadlocks with a training page that locks the person first"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksLabelUnlocked.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A label that locks the face before the people it rejects deadlocks with a person delete"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksMergeUnordered.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A merge that locks only the labelled faces and updates the suggested ones later deadlocks with a training page locking both in pk order"
+    },
+    {
+      "spec": "faces/PersonLocks.tla",
+      "config": "faces/PersonLocksClusterTwoBatches.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A cluster rebuild that locks the suggested faces in delete_clustered_people and the clustered faces only in delete_clusters deadlocks with a merge locking both in pk order (the code before 1.8.0)"
     },
     {
       "spec": "trash/DeleteMissing.tla",
