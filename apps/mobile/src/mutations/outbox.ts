@@ -16,9 +16,11 @@
 import { sql, type SQL } from "drizzle-orm";
 import {
   forgetPhotoDetailSql,
+  forgetSettledPhotoEditsSql,
+  forgetTempAlbumSql,
   isPhotoEditKind,
+  revertPhotoEditSql,
   runBatch,
-  settlePhotoEditsSql,
   type AppDatabase,
 } from "@librephotos/local-db";
 import { isArray, isRecord, parseJson } from "@/lib/guards";
@@ -150,21 +152,26 @@ function overlaps(a: Target, b: Target): boolean {
   return false;
 }
 
+function waiting(row: OutboxRow, now: number): boolean {
+  if (row.state === "pending") return false;
+  if (row.state === "failed") return row.next_attempt_at != null && row.next_attempt_at > now;
+  return true;
+}
+
 export async function nextOutboxRow(db: AppDatabase, now = Date.now()): Promise<OutboxRow | null> {
-  const head = await db.get<OutboxRow | undefined>(
-    sql`SELECT ${ROW_COLUMNS} FROM outbox
-        WHERE state IN ('pending', 'inflight', 'failed') AND NOT (${parked})
-        ORDER BY id ASC
-        LIMIT 1`
+  const live = await db.all<OutboxRow>(
+    sql`SELECT ${ROW_COLUMNS} FROM outbox WHERE state IN ('pending', 'inflight', 'failed') ORDER BY id ASC`
   );
-  if (!head) return null;
-  const ready =
-    head.state === "pending" ||
-    (head.state === "failed" && (head.next_attempt_at == null || head.next_attempt_at <= now));
-  if (!ready) return null;
-  const older = await db.all<OutboxRow>(sql`SELECT ${ROW_COLUMNS} FROM outbox WHERE ${parked} AND id < ${head.id}`);
-  const target = targetOf(head);
-  return older.some((row) => overlaps(targetOf(row), target)) ? null : head;
+  const skipped: Target[] = [];
+  for (const row of live) {
+    const target = targetOf(row);
+    if (row.attempts >= MAX_ATTEMPTS || skipped.some((held) => overlaps(held, target))) {
+      skipped.push(target);
+      continue;
+    }
+    return waiting(row, now) ? null : row;
+  }
+  return null;
 }
 
 export async function markInflight(db: AppDatabase, id: number, now = Date.now()): Promise<void> {
@@ -172,7 +179,7 @@ export async function markInflight(db: AppDatabase, id: number, now = Date.now()
 }
 
 export async function deleteOutboxRow(db: AppDatabase, id: number): Promise<void> {
-  await runBatch(db, [sql`DELETE FROM outbox WHERE id = ${id}`, ...settlePhotoEditsSql()]);
+  await runBatch(db, [sql`DELETE FROM outbox WHERE id = ${id}`, forgetSettledPhotoEditsSql()]);
 }
 
 function editedHashes(row: Pick<OutboxRow, "payload">): string[] {
@@ -186,14 +193,26 @@ function editedHashes(row: Pick<OutboxRow, "payload">): string[] {
   }
 }
 
+function tempAlbumOf(row: Pick<OutboxRow, "kind" | "payload">): number | null {
+  if (row.kind !== "album_create" || !row.payload) return null;
+  try {
+    const raw = parseJson(row.payload);
+    return isRecord(raw) && typeof raw.tempId === "number" ? raw.tempId : null;
+  } catch {
+    return null;
+  }
+}
+
 function revertSql(row: Pick<OutboxRow, "kind" | "payload">): SQL[] {
   const hashes = editedHashes(row);
-  if (row.kind === "caption") return [...settlePhotoEditsSql(), ...hashes.map(forgetPhotoDetailSql)];
-  return settlePhotoEditsSql(isPhotoEditKind(row.kind) ? { kind: row.kind, imageHashes: hashes } : undefined);
+  if (row.kind === "caption") return hashes.map(forgetPhotoDetailSql);
+  if (isPhotoEditKind(row.kind)) return revertPhotoEditSql({ kind: row.kind, imageHashes: hashes });
+  const tempId = tempAlbumOf(row);
+  return tempId === null ? [] : forgetTempAlbumSql(tempId);
 }
 
 export async function dropOutboxRow(db: AppDatabase, row: Pick<OutboxRow, "id" | "kind" | "payload">): Promise<void> {
-  await runBatch(db, [sql`DELETE FROM outbox WHERE id = ${row.id}`, ...revertSql(row)]);
+  await runBatch(db, [sql`DELETE FROM outbox WHERE id = ${row.id}`, ...revertSql(row), forgetSettledPhotoEditsSql()]);
 }
 
 export async function releaseOutboxRow(db: AppDatabase, row: Pick<OutboxRow, "id" | "state">): Promise<void> {
@@ -202,7 +221,14 @@ export async function releaseOutboxRow(db: AppDatabase, row: Pick<OutboxRow, "id
 
 export const MAX_BACKOFF_EXPONENT = 6;
 
+export const MAX_BACKOFF_MS = backoffDelay(MAX_BACKOFF_EXPONENT);
+
 export type FailOptions = { now?: number; base?: number; counted?: boolean; retryAfterMs?: number | null };
+
+function waitFor(retryAfterMs: number | null | undefined, backoff: number, base: number): number {
+  if (retryAfterMs == null || !Number.isFinite(retryAfterMs)) return backoff;
+  return Math.min(Math.max(0, retryAfterMs), backoffDelay(MAX_BACKOFF_EXPONENT, base));
+}
 
 export async function failOutboxRow(db: AppDatabase, id: number, error: string, opts: FailOptions = {}): Promise<number> {
   const now = opts.now ?? Date.now();
@@ -213,7 +239,8 @@ export async function failOutboxRow(db: AppDatabase, id: number, error: string, 
   );
   const attempts = (row?.attempts ?? 0) + (counted ? 1 : 0);
   const retries = (row?.retries ?? 0) + (counted ? 0 : 1);
-  const delay = opts.retryAfterMs ?? backoffDelay(Math.min(attempts + retries, MAX_BACKOFF_EXPONENT), base);
+  const backoff = backoffDelay(Math.min(attempts + retries, MAX_BACKOFF_EXPONENT), base);
+  const delay = waitFor(opts.retryAfterMs, backoff, base);
   await db.run(
     sql`UPDATE outbox
         SET state = 'failed', attempts = ${attempts}, retries = ${retries}, last_error = ${error},
@@ -225,7 +252,7 @@ export async function failOutboxRow(db: AppDatabase, id: number, error: string, 
 
 export async function retryParkedOutbox(db: AppDatabase): Promise<number> {
   const rows = await db.all<{ id: number }>(
-    sql`UPDATE outbox SET attempts = 0, retries = 0, next_attempt_at = NULL WHERE ${parked} RETURNING id`
+    sql`UPDATE outbox SET attempts = ${MAX_ATTEMPTS - 1}, next_attempt_at = NULL WHERE ${parked} RETURNING id`
   );
   return rows.length;
 }
@@ -233,14 +260,16 @@ export async function retryParkedOutbox(db: AppDatabase): Promise<number> {
 export async function discardParkedOutbox(db: AppDatabase): Promise<number> {
   const rows = await db.all<OutboxRow>(sql`SELECT ${ROW_COLUMNS} FROM outbox WHERE ${parked} ORDER BY id`);
   if (rows.length === 0) return 0;
-  await runBatch(db, [
-    sql`DELETE FROM outbox WHERE id IN (${sql.join(
-      rows.map((r) => sql`${r.id}`),
-      sql`, `
-    )})`,
-    ...rows.flatMap(revertSql),
+  const ids = sql.join(
+    rows.map((r) => sql`${r.id}`),
+    sql`, `
+  );
+  const [deleted] = await db.batch([
+    db.all<{ id: number }>(sql`DELETE FROM outbox WHERE id IN (${ids}) AND ${parked} RETURNING id`),
+    ...rows.flatMap(revertSql).map((statement) => db.run(statement)),
+    db.run(forgetSettledPhotoEditsSql()),
   ]);
-  return rows.length;
+  return deleted.length;
 }
 
 /** Rows for the sync-status screen (newest first). */

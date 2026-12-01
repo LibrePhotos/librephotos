@@ -113,9 +113,10 @@ updated, and waits as long as the server asks it to. A change the server refuses
 is dropped with a message, and the photo shows what the server holds again. A
 change the server fails on eight times in a row stays on the phone:
 **Sync status** then says how many changes couldn't be sent, with **Retry** and
-**Discard**. Retry sends them again (the app also does that each time it starts),
-and Discard drops them and shows what the server holds. Until then, a later
-change to the same thing waits behind them. A sync that runs while you edit no
+**Discard**. Retry tries them once more (the app also does that each time it
+starts), and Discard drops them and shows what the server holds. Until then, a
+later change to the same photo, album or person waits behind them; your other
+changes are still sent. A sync that runs while you edit no
 longer undoes the edit on the phone.
 
 :::note[Star ratings <Since version="1.3.0" />]

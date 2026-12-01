@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import { sql } from "drizzle-orm";
-import { ApiError } from "@librephotos/api-client";
+import { ApiError, markNetworkFailure } from "@librephotos/api-client";
 import { createTestDb, rawCount, remotePhoto, seedRemotePhotos, type TestDb } from "@librephotos/local-db/testing";
 import { setMetaNumber, upsertRemotePhotos, META_FAVORITE_MIN_RATING } from "@librephotos/local-db";
 import {
@@ -21,7 +21,9 @@ import {
   outboxSummary,
   pendingOutboxCount,
   retryParkedOutbox,
+  BACKOFF_BASE_MS,
   MAX_ATTEMPTS,
+  MAX_BACKOFF_MS,
   INFLIGHT_STALE_MS,
 } from "@/mutations/outbox";
 import { drainOutbox, reconcileTempAlbum, type OutboxExecutor } from "../outbox/replay";
@@ -127,7 +129,7 @@ describe("drainOutbox", () => {
     await enqueueOutbox(t.db, "hide", { imageHashes: ["hA"], hidden: true });
     const exec = makeExecutor({
       favorite: async () => {
-        throw new TypeError("Network request failed");
+        throw markNetworkFailure(new TypeError("Network request failed"));
       },
     });
     const res = await drainOutbox(t.db, exec, { now: () => 1000 });
@@ -205,7 +207,7 @@ describe("drainOutbox", () => {
     let fail = true;
     const exec = makeExecutor({
       favorite: async () => {
-        if (fail) throw new TypeError("down");
+        if (fail) throw markNetworkFailure(new TypeError("down"));
       },
     });
     await drainOutbox(t.db, exec, { now: () => 1000 }); // fails, backoff window set
@@ -234,7 +236,7 @@ describe("drainOutbox", () => {
     const sent: boolean[] = [];
     const exec = makeExecutor({
       favorite: async (p) => {
-        if (!online) throw new TypeError("Network request failed");
+        if (!online) throw markNetworkFailure(new TypeError("Network request failed"));
         sent.push(p.favorite);
       },
     });
@@ -299,13 +301,17 @@ describe("drainOutbox", () => {
     expect(await mirror(t, "hA")).toMatchObject({ is_favorite: 0, rating: 0 });
   });
 
-  it("holds a later edit of the same field behind a parked one, and Retry sends both in order", async () => {
+  it("holds a later edit of the same field behind a parked one, sends edits of other photos, and Retry sends both in order", async () => {
+    await seedRemotePhotos(t.db, [remotePhoto({ id: "p2", imageHash: "hB" })]);
     let failing = true;
-    const sent: boolean[] = [];
+    const sent: string[] = [];
     const exec = makeExecutor({
       favorite: async (p) => {
         if (failing) throw new ApiError(500, "/photosedit/favorite/", "boom");
-        sent.push(p.favorite);
+        sent.push(`favorite ${String(p.favorite)}`);
+      },
+      hide: async (p) => {
+        sent.push(`hide ${p.imageHashes.join()}`);
       },
     });
     await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
@@ -315,12 +321,87 @@ describe("drainOutbox", () => {
       now += 10 ** 12;
     }
     await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: false });
+    await hidePhotos(t.db, { imageHashes: ["hB"], hidden: true });
     failing = false;
-    expect(await drainOutbox(t.db, exec, { now: () => now })).toEqual({ replayed: 0, dropped: 0, remaining: 2 });
+    expect(await drainOutbox(t.db, exec, { now: () => now })).toEqual({ replayed: 1, dropped: 0, remaining: 2 });
+    expect(sent).toEqual(["hide hB"]);
 
     expect(await retryParkedOutbox(t.db)).toBe(1);
     expect(await drainOutbox(t.db, exec, { now: () => now })).toEqual({ replayed: 2, dropped: 0, remaining: 0 });
-    expect(sent).toEqual([true, false]);
+    expect(sent).toEqual(["hide hB", "favorite true", "favorite false"]);
+  });
+
+  it("Discard puts the server value back on every parked photo", async () => {
+    await seedRemotePhotos(t.db, [remotePhoto({ id: "p2", imageHash: "hB" }), remotePhoto({ id: "p3", imageHash: "hC" })]);
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
+    await favoritePhotos(t.db, { imageHashes: ["hB"], favorite: true });
+    await hidePhotos(t.db, { imageHashes: ["hC"], hidden: true });
+    await t.db.run(sql`UPDATE outbox SET state = 'failed', attempts = ${MAX_ATTEMPTS}`);
+
+    expect(await discardParkedOutbox(t.db)).toBe(3);
+    for (const hash of ["hA", "hB", "hC"]) {
+      expect(await mirror(t, hash)).toEqual({ is_favorite: 0, rating: 0, hidden: 0 });
+    }
+    expect(rawCount(t, "SELECT COUNT(*) AS c FROM photo_edit_base")).toBe(0);
+  });
+
+  it("retries a parked edit once at app start, and parks it again on the next server error", async () => {
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
+    await t.db.run(sql`UPDATE outbox SET state = 'failed', attempts = ${MAX_ATTEMPTS}`);
+    const exec = makeExecutor({
+      favorite: async () => {
+        throw new ApiError(500, "/photosedit/favorite/", "boom");
+      },
+    });
+    expect(await retryParkedOutbox(t.db)).toBe(1);
+    expect(await outboxSummary(t.db)).toMatchObject({ parked: 0 });
+    await drainOutbox(t.db, exec, { now: () => 1000 });
+    expect(await outboxSummary(t.db)).toMatchObject({ parked: 1 });
+    expect(await mirror(t, "hA")).toMatchObject({ is_favorite: 1 });
+  });
+
+  it("counts an error thrown without an HTTP answer that is not a network failure, so the row parks", async () => {
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
+    const exec = makeExecutor({
+      favorite: async () => {
+        throw new TypeError("Cannot read properties of undefined (reading 'id')");
+      },
+    });
+    let now = 1000;
+    for (let i = 0; i < MAX_ATTEMPTS; i++) {
+      await drainOutbox(t.db, exec, { now: () => now });
+      now += 10 ** 12;
+    }
+    expect(await outboxSummary(t.db)).toMatchObject({ parked: 1 });
+  });
+
+  it.each([
+    ["a year", 365 * 24 * 3600 * 1000, MAX_BACKOFF_MS],
+    ["Infinity", Infinity, 2 * BACKOFF_BASE_MS],
+    ["NaN", NaN, 2 * BACKOFF_BASE_MS],
+    ["a past date", -5_000, 0],
+  ])("caps a Retry-After of %s at the longest backoff", async (_label, retryAfter, wait) => {
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
+    const exec = makeExecutor({
+      favorite: async () => {
+        throw new ApiError(503, "/photosedit/favorite/", "maintenance", undefined, null, false, retryAfter);
+      },
+    });
+    await drainOutbox(t.db, exec, { now: () => 1000 });
+    const row = await t.db.get<{ next_attempt_at: number }>(sql`SELECT next_attempt_at FROM outbox LIMIT 1`);
+    expect(row.next_attempt_at).toBe(1000 + wait);
+  });
+
+  it("drops the temporary album when the server refuses an offline album create", async () => {
+    const { tempId } = await createAlbum(t.db, { title: "offline", photoIds: ["p1"] });
+    const exec = makeExecutor({
+      albumCreate: async () => {
+        throw new ApiError(400, "/albums/user/", "bad request");
+      },
+    });
+    expect((await drainOutbox(t.db, exec)).dropped).toBe(1);
+    expect(rawCount(t, `SELECT COUNT(*) AS c FROM user_album WHERE id = ${tempId}`)).toBe(0);
+    expect(rawCount(t, `SELECT COUNT(*) AS c FROM user_album_photo WHERE album_id = ${tempId}`)).toBe(0);
   });
 
   it("keeps edits of one photo in order: a later edit waits behind an earlier one in its backoff window", async () => {
@@ -329,7 +410,7 @@ describe("drainOutbox", () => {
     const exec = makeExecutor({
       favorite: async (p) => {
         calls += 1;
-        if (calls === 1) throw new TypeError("Network request failed");
+        if (calls === 1) throw markNetworkFailure(new TypeError("Network request failed"));
         server.set("hA", p.favorite);
       },
     });

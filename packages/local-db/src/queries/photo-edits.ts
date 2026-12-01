@@ -81,14 +81,15 @@ function restoredColumn(column: PhotoEditColumn): SQL {
                        ELSE (SELECT b.${name} FROM photo_edit_base b WHERE b.photo_id = remote_photo.id) END`;
 }
 
-export function settlePhotoEditsSql(dropped?: { kind: PhotoEditKind; imageHashes: readonly string[] }): SQL[] {
-  const revert =
-    dropped === undefined || dropped.imageHashes.length === 0
-      ? []
-      : [
-          sql`UPDATE remote_photo SET ${sql.join(WRITES[dropped.kind].map(restoredColumn), sql`, `)}
-              WHERE image_hash IN (${list(dropped.imageHashes)})
-                AND id IN (SELECT photo_id FROM photo_edit_base)`,
-        ];
-  return [...revert, sql`DELETE FROM photo_edit_base WHERE NOT ${liveEditOn(sql`photo_edit_base.image_hash`)}`];
+export function revertPhotoEditSql(dropped: { kind: PhotoEditKind; imageHashes: readonly string[] }): SQL[] {
+  if (dropped.imageHashes.length === 0) return [];
+  return [
+    sql`UPDATE remote_photo SET ${sql.join(WRITES[dropped.kind].map(restoredColumn), sql`, `)}
+        WHERE image_hash IN (${list(dropped.imageHashes)})
+          AND id IN (SELECT photo_id FROM photo_edit_base)`,
+  ];
+}
+
+export function forgetSettledPhotoEditsSql(): SQL {
+  return sql`DELETE FROM photo_edit_base WHERE NOT ${liveEditOn(sql`photo_edit_base.image_hash`)}`;
 }

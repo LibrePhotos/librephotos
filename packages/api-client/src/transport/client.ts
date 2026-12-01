@@ -43,9 +43,19 @@ export class ApiError extends Error {
 export function retryAfterMs(header: string | null, now = Date.now()): number | null {
   if (header === null || header.trim() === "") return null;
   const value = header.trim();
-  if (/^\d+$/.test(value)) return Number(value) * 1000;
-  const at = Date.parse(value);
-  return Number.isNaN(at) ? null : Math.max(0, at - now);
+  const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - now;
+  return Number.isFinite(ms) ? Math.max(0, ms) : null;
+}
+
+const networkFailures = new WeakSet<object>();
+
+export function markNetworkFailure(error: unknown): unknown {
+  if (typeof error === "object" && error !== null) networkFailures.add(error);
+  return error;
+}
+
+export function isNetworkFailure(error: unknown): boolean {
+  return typeof error === "object" && error !== null && networkFailures.has(error);
 }
 
 /** The entries of the backend's error envelope, `{"errors": [...]}`. */
@@ -225,7 +235,11 @@ export function forUser(client: ApiClient, userId: number): ApiClient {
 export function createApiClient(config: ApiClientConfig): ApiClient {
   // Look the global up per call, so a fetch stubbed after the client was built
   // (tests) is still the one that runs.
-  const doFetch: typeof fetch = config.fetch ?? ((input, init) => globalThis.fetch(input, init));
+  const sendFetch: typeof fetch = config.fetch ?? ((input, init) => globalThis.fetch(input, init));
+  const doFetch: typeof fetch = (input, init) =>
+    sendFetch(input, init).catch((error: unknown) => {
+      throw markNetworkFailure(error);
+    });
   const tokens: TokenSupplier = config.tokens;
 
   const resolveRoot = (): string => {

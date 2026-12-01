@@ -2710,6 +2710,24 @@
     },
     {
       "spec": "mobile-sync/OutboxReplay.tla",
+      "config": "mobile-sync/OutboxReplayHeldBlocks.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "HeldBlocksOnlyItsEntity"
+      },
+      "mutation": "nextOutboxRow stops at the first row that overlaps a held one: a held favorite of one photo keeps the edits of other photos from being sent"
+    },
+    {
+      "spec": "mobile-sync/OutboxReplay.tla",
+      "config": "mobile-sync/OutboxReplayDiscardFirstOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MirrorTruth"
+      },
+      "mutation": "Discard settles photo_edit_base after each row's revert: only the first held photo gets its server value back"
+    },
+    {
+      "spec": "mobile-sync/OutboxReplay.tla",
       "config": "mobile-sync/OutboxReplayDropAtCap.cfg",
       "expect": {
         "status": "invariant",

@@ -15,7 +15,7 @@
  */
 import { sql } from "drizzle-orm";
 import { ZodError } from "zod";
-import { ApiError } from "@librephotos/api-client";
+import { ApiError, isNetworkFailure } from "@librephotos/api-client";
 import type { AppDatabase, SyncLogEntry } from "@librephotos/local-db";
 import { isRecord, parseJson } from "@/lib/guards";
 import {
@@ -89,7 +89,7 @@ function isSignedOut(err: unknown): boolean {
 const OUTAGE_STATUSES: ReadonlySet<number> = new Set([408, 429, 502, 503, 504]);
 
 function isOutage(err: unknown): boolean {
-  return !(err instanceof ApiError) || OUTAGE_STATUSES.has(err.status);
+  return err instanceof ApiError ? OUTAGE_STATUSES.has(err.status) : isNetworkFailure(err);
 }
 
 /** True for a hard client error we should NOT retry (drop the row). */
