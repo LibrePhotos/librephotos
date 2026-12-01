@@ -2354,6 +2354,80 @@
       "mutation": "a per-path lock and a temp file per writer, but no check that the photo is still the one that was read, so an app write still lands over an external edit made after the read"
     },
     {
+      "spec": "desktop-io/BackupPause.tla",
+      "config": "desktop-io/BackupPause.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/BackupPause.tla",
+      "config": "desktop-io/BackupPauseBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoChunkAfterPauseSeen"
+      },
+      "mutation": "paused is read only before claimNextUpload (the code before), so the file in progress sends its remaining chunks and completes"
+    },
+    {
+      "spec": "desktop-io/BackupPause.tla",
+      "config": "desktop-io/BackupPauseFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/BackupPause.tla",
+      "config": "desktop-io/BackupPauseNoAbort.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoChunkAfterPauseSeen"
+      },
+      "mutation": "every request checks the job's signal, but setUploadsPaused does not abort the job, so nothing ever stops it"
+    },
+    {
+      "spec": "desktop-io/BackupPause.tla",
+      "config": "desktop-io/BackupPauseNoCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoChunkAfterPauseSeen"
+      },
+      "mutation": "the pause aborts the request in flight, but the next request does not check the signal, so a job paused between two chunks sends the next one"
+    },
+    {
+      "spec": "desktop-io/BackupSwitch.tla",
+      "config": "desktop-io/BackupSwitch.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/BackupSwitch.tla",
+      "config": "desktop-io/BackupSwitchFixed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/BackupSwitch.tla",
+      "config": "desktop-io/BackupSwitchStateOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnServerOnlyIfThere"
+      },
+      "mutation": "the answer is written only while the row is still in its claimed state, but not checked against the row's enqueued_at or the account, so another worker's claim of the re-queued row lets the old account's answer through"
+    },
+    {
+      "spec": "desktop-io/BackupSwitch.tla",
+      "config": "desktop-io/BackupSwitchUnguarded.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnServerOnlyIfThere"
+      },
+      "mutation": "markSkipped and markDone write by asset id only (the code before), so the old account's 'exists' lands on the row the account switch re-queued for the new account"
+    },
+    {
+      "spec": "desktop-io/BackupSwitch.tla",
+      "config": "desktop-io/BackupSwitchUploadOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnServerOnlyIfThere"
+      },
+      "mutation": "the code before, uploads only: markDone of the old account's upload lands on the new account's row"
+    },
+    {
       "spec": "desktop-io/DesktopSession.tla",
       "config": "desktop-io/DesktopSession.cfg",
       "expect": "ok"

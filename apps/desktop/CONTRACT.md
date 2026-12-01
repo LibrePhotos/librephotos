@@ -475,6 +475,15 @@ nothing is lost on a restart or a reloaded UI. Rust only hashes (`fs_md5`) and r
   30 s x 2^attempts, at most 5 attempts; "Retry" is `retryFailed`); network errors, 5xx, 429 and
   401 do not count (the row goes back to pending).
 - `resetInFlightUploads` (at engine start): checks in flight are asked again, uploads resume.
+- Accounts: a check or an upload sends its requests for the user it was claimed under
+  (`forUser`), and writes its answer with the claim (`checkClaim`, `uploadClaim`): only the row
+  it claimed, in the state it claimed it in, with the same `enqueued_at`. If that user is no
+  longer the signed-in one, the row goes back to pending instead.
+- Pause and switch: each upload has an `AbortController` whose signal every request of it
+  carries. `server_set_paused` -> `server://status` -> `setUploadsPaused(true)` and a session
+  change to another account (`stopJobsOfOtherAccounts`) abort it: the request in flight is
+  cancelled (`http_fetch_abort`), no further request goes out, and the row goes back to pending
+  with the offset of the last chunk the server took.
 - The info panel asks about one file directly (`uploadExists`); a "yes" is kept with
   `recordServerHas`.
 - Runs only while the window is open (the app has no tray yet).

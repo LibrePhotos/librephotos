@@ -1,0 +1,172 @@
+import { claimExistenceChecks, claimNextUpload, enqueueBackups, switchFolderAccount } from "@librephotos/local-db";
+import type { ApiClient, RequestOptions } from "@librephotos/api-client/core";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createNodeDb, type NodeDb } from "../test/nodeDb";
+
+const state = vi.hoisted(() => ({
+  nodeDb: null as NodeDb | null,
+  url: "https://photos.example" as string | null,
+  user: 1 as number | null,
+  sent: [] as string[],
+  answer: (_endpoint: string, _options: RequestOptions): Promise<unknown> => Promise.resolve({}),
+}));
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(() => Promise.resolve(null)) }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(() => Promise.resolve(() => undefined)) }));
+vi.mock("../ipc", () => ({ inTauri: false }));
+vi.mock("../db/database", () => ({
+  get db() {
+    return state.nodeDb?.db;
+  },
+  hub: { watch: () => () => undefined },
+}));
+vi.mock("../db/seams", () => ({
+  statPaths: (paths: string[]) =>
+    Promise.resolve(paths.map(path => ({ path, folder: "C:/pics", name: "a.jpg", size: SIZE, mtimeMs: 1000, kind: "image" }))),
+  md5File: () => Promise.resolve(MD5),
+}));
+vi.mock("./session", () => {
+  const request = <T>(endpoint: string, options: RequestOptions = {}): Promise<T> => {
+    state.sent.push(endpoint);
+    const signal = options.signal ?? null;
+    if (signal?.aborted) return Promise.reject(signal.reason);
+    return new Promise<T>((resolve, reject) => {
+      signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+      state.answer(endpoint, options).then(value => resolve(value as T), reject);
+    });
+  };
+  const client: ApiClient = {
+    request,
+    get: endpoint => request(endpoint, { method: "GET" }),
+    post: (endpoint, body) => request(endpoint, { method: "POST", body }),
+    patch: (endpoint, body) => request(endpoint, { method: "PATCH", body }),
+    delete: (endpoint, body) => request(endpoint, { method: "DELETE", body }),
+    getBlob: endpoint => request(endpoint, { method: "GET" }),
+    resolveBaseUrl: () => `${state.url ?? ""}/api`,
+  };
+  return {
+    client,
+    isSignedIn: () => state.user !== null,
+    loadSession: () => Promise.resolve(),
+    onSessionChange: () => () => undefined,
+    serverUrl: () => state.url,
+    signedInUser: () => state.user,
+  };
+});
+
+const MD5 = "0123456789abcdef0123456789abcdef";
+const CHUNK = 8 * 1024 * 1024;
+const SIZE = CHUNK * 3;
+
+const { runCheck, runUpload, setUploadsPaused, stopJobsOfOtherAccounts } = await import("./backup");
+
+function deferred<T>() {
+  let resolve: (value: T) => void = () => undefined;
+  const promise = new Promise<T>(r => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+async function until(ok: () => boolean): Promise<void> {
+  for (let i = 0; i < 500 && !ok(); i++) await new Promise<void>(resolve => setImmediate(resolve));
+  expect(ok()).toBe(true);
+}
+
+function seed(t: NodeDb): void {
+  t.sqlite.exec(`INSERT INTO local_album (id, title, backup_selection, source, path) VALUES ('f1', 'pics', 1, 'folder', 'C:/pics');
+    INSERT INTO local_asset (id, name, type, uri, hash, size_bytes, modified_at, folder)
+      VALUES ('x', 'a.jpg', 'image', 'C:/pics/a.jpg', '${MD5}1', ${SIZE}, 1000, 'C:/pics');
+    INSERT INTO local_album_asset (album_id, asset_id) VALUES ('f1', 'x');
+    INSERT INTO upload_queue (asset_id, state, progress, attempts, enqueued_at) VALUES ('x', 'pending', 0, 0, 1);`);
+}
+
+const row = (t: NodeDb) => t.rows("SELECT state, upload_id, upload_offset, enqueued_at FROM upload_queue WHERE asset_id = 'x'")[0];
+
+async function switchToBob(t: NodeDb): Promise<void> {
+  state.user = 2;
+  stopJobsOfOtherAccounts();
+  await switchFolderAccount(t.db, 2);
+  await enqueueBackups(t.db, 2);
+}
+
+describe("the backup engine", () => {
+  let t: NodeDb;
+  beforeEach(() => {
+    t = createNodeDb();
+    state.nodeDb = t;
+    state.url = "https://photos.example";
+    state.user = 1;
+    state.sent = [];
+    setUploadsPaused(false);
+    seed(t);
+  });
+
+  it("never applies an existence answer for the account it switched away from", async () => {
+    const [item] = await claimExistenceChecks(t.db, 1);
+    if (!item) throw new Error("nothing claimed");
+    const alice = deferred<unknown>();
+    state.answer = () => alice.promise;
+    const checked = runCheck(item);
+    await until(() => state.sent.length === 1);
+    await switchToBob(t);
+    expect(row(t)).toMatchObject({ state: "pending", enqueued_at: 2 });
+    alice.resolve({ exists: true, photo_id: "alice-photo" });
+    await checked;
+    expect(row(t)).toMatchObject({ state: "pending", enqueued_at: 2 });
+    expect(t.rows("SELECT hash FROM local_asset WHERE id = 'x'")).toEqual([{ hash: `${MD5}2` }]);
+  });
+
+  it("stops an upload of the old account and leaves the new account's row alone", async () => {
+    const first = deferred<unknown>();
+    state.answer = endpoint => {
+      if (endpoint.startsWith("/exists/")) return Promise.resolve({ exists: false });
+      if (endpoint === "/upload/") return first.promise;
+      return Promise.resolve({ job_id: "j1", photo_id: "p1" });
+    };
+    const job = await claimNextUpload(t.db);
+    if (!job) throw new Error("nothing claimed");
+    const uploading = runUpload(job);
+    await until(() => state.sent.includes("/upload/"));
+    await switchToBob(t);
+    const [bobsCheck] = await claimExistenceChecks(t.db, 1);
+    expect(bobsCheck?.enqueued_at).toBe(2);
+    first.resolve({ upload_id: "u1", offset: CHUNK });
+    await uploading;
+    expect(state.sent.filter(e => e === "/upload/")).toHaveLength(1);
+    expect(state.sent).not.toContain("/upload/complete/");
+    expect(row(t)).toMatchObject({ state: "checking", upload_id: null, upload_offset: 0, enqueued_at: 2 });
+  });
+
+  it("stops the file in progress when uploads are paused and resumes it later", async () => {
+    let offset = 0;
+    const first = deferred<void>();
+    state.answer = endpoint => {
+      if (endpoint.startsWith("/exists/")) return Promise.resolve({ exists: false });
+      if (endpoint === "/upload/") {
+        offset += CHUNK;
+        const answer = { upload_id: "u1", offset };
+        return offset === 2 * CHUNK ? first.promise.then(() => answer) : Promise.resolve(answer);
+      }
+      return Promise.resolve({ job_id: "j1", photo_id: "p1" });
+    };
+    const job = await claimNextUpload(t.db);
+    if (!job) throw new Error("nothing claimed");
+    const uploading = runUpload(job);
+    await until(() => state.sent.filter(e => e === "/upload/").length === 2);
+    setUploadsPaused(true);
+    first.resolve();
+    expect(await uploading).toEqual({ offline: false });
+    expect(state.sent.filter(e => e === "/upload/")).toHaveLength(2);
+    expect(state.sent).not.toContain("/upload/complete/");
+    expect(row(t)).toMatchObject({ state: "pending", upload_id: "u1", upload_offset: CHUNK });
+
+    setUploadsPaused(false);
+    offset = CHUNK;
+    const again = await claimNextUpload(t.db);
+    if (!again) throw new Error("nothing claimed");
+    await runUpload(again);
+    expect(state.sent.filter(e => e === "/upload/")).toHaveLength(4);
+    expect(row(t)).toMatchObject({ state: "done" });
+  });
+});
