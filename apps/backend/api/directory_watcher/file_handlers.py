@@ -9,7 +9,7 @@ import datetime
 import logging
 import os
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from functools import partial
 from typing import NamedTuple
 from uuid import UUID
@@ -45,7 +45,7 @@ from api.editing.thumbnail_source import shows_edit
 from api.metadata import edits, photo_reader, takeout
 from api.metadata.datetime_rules import CaptureTime
 from api.metadata.photo_datetime import extract_date_time
-from api.models import File, LongRunningJob, Person, Photo, Thumbnail, User
+from api.models import File, LongRunningJob, Person, Photo, PhotoEdit, Thumbnail, User
 from api.models.file import content_hash, hash_for_owner, hash_owner_part
 from api.models.photo import CategorySource, PhotoQuerySet
 from api.models.photo_search import PhotoSearch
@@ -412,6 +412,7 @@ def rekey_replaced_file(user: User, path: str, hash_value: str) -> Reindexed | N
     main_photo: Photo | None = None
     rebuild_photo_ids: list[UUID] = []
     with transaction.atomic():
+        _lock_photos_for_rekey(photo_ids)
         if verdict == NEW_PICTURE:
             _discard_embedded_media(existing)
         new_file = existing.rekey(hash_value, detect_file_type(existing.path))
@@ -452,6 +453,12 @@ def rekey_replaced_file(user: User, path: str, hash_value: str) -> Reindexed | N
         _attach_embedded_motion_video(user, main_photo, new_file)
 
     return Reindexed(verdict, main_photo)
+
+
+def _lock_photos_for_rekey(photo_ids: Iterable[UUID]) -> None:
+    ids = sorted(photo_ids)
+    list(PhotoEdit.objects.select_for_update().filter(pk__in=ids).order_by("pk"))
+    list(Photo.objects.select_for_update().filter(pk__in=ids).order_by("pk"))
 
 
 def create_file_record(user: User, path: str) -> File | None:

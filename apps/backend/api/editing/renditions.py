@@ -345,6 +345,7 @@ def _store(
         with transaction.atomic():
             transaction.on_commit(partial(committed.append, True))
             edit = PhotoEdit.objects.select_for_update().filter(pk=photo.pk).first()
+            Photo.objects.select_for_update().filter(pk=photo.pk).first()
             current = edit.version if edit is not None else 0
             if base_version is not None and current != base_version:
                 return None

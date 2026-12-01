@@ -2103,7 +2103,7 @@ class RotationRoundTripTest(RealExifToolTestCase):
         user = create_test_user(save_metadata_to_disk=mode)
         return self.photo_for(raw, user), raw
 
-    @patch("api.thumbnails.render.regenerate_thumbnails")
+    @patch("api.thumbnails.render.rotate_thumbnails")
     def test_raw_media_file_keeps_the_original(self, regenerate):
         photo, path = self._raw_photo(MEDIA_FILE)
 
@@ -2114,7 +2114,7 @@ class RotationRoundTripTest(RealExifToolTestCase):
         self.assertEqual(8, photo.local_orientation)
         self.assertEqual(6, self.read_tags(path, Tags.ORIENTATION)[Tags.ORIENTATION])
 
-    @patch("api.thumbnails.render.regenerate_thumbnails")
+    @patch("api.thumbnails.render.rotate_thumbnails")
     def test_raw_sidecar(self, regenerate):
         photo, path = self._raw_photo(SIDECAR)
 
