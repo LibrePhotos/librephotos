@@ -12,6 +12,30 @@ everystate -config <X>.cfg <Spec>.tla
 
 Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied.
 
+## ThumbCache
+
+Promise: a thumb_cache row the grid reads always names a file that exists, also after a kill, and the cache directory stays within the cap plus the thumbnail being fetched.
+
+| Action | Code |
+|---|---|
+| `Download`, `Record` | `prefetchThumb` (`sync/thumb-prefetch.ts`): `downloadAsync` to the final path, then `recordThumb` |
+| `Select`, `EvictFirst`, `EvictSecond` | `evictForCap` (`sync/thumbs.ts`): with `Fixed` the row (`removeThumb`) before the file; without, the file first |
+| `Clear` | Settings "Clear cache": with `Fixed` `clearThumbCacheFiles` deletes the rows and then their files; without, only the rows |
+| `KillAndRestart` | the OS kills the app; with `Fixed` the first `prefetchNewThumbs` after a start runs `sweepThumbFiles` (files without a row, rows without a file) before any download |
+
+The model does not choose which row is least recently used: the grid's reads bump `last_used` (`touchThumbs`, at most once an hour per row so the write does not re-run the queries that read it).
+
+| Config | Cap | MaxKills | Fixed | Kind | Expected |
+|---|---|---|---|---|---|
+| ThumbCache | 1 | 1 | TRUE | current code | ok |
+| ThumbCacheBig | 2 | 2 | TRUE | current code, a larger cap and two kills | ok |
+| ThumbCacheDangling | 1 | 1 | FALSE | mutation (the code before this fix: a kill between the file and the row) | NoDanglingRowAtRest |
+| ThumbCacheReadRace | 1 | 1 | FALSE | mutation (the code before this fix: a read between the file and the row) | NoDanglingRow |
+| ThumbCacheDisk | 1 | 1 | FALSE | mutation (the code before this fix: a kill between the download and the row leaks the file) | DiskWithinCap |
+| ThumbCacheDiskClear | 1 | 0 | FALSE | mutation (the code before this fix: Clear cache leaves the files) | DiskWithinCap |
+
+`Photos` is `{p1, p2, p3}` and `MaxClears` 1. Last confirmed against the code at 159a3d30a with fix/race-mobile-thumb-cache applied.
+
 ## MobileSession
 
 Promise: nothing goes to the server as an account that is not the signed-in one, the mirror holds only the signed-in account's data, and a device photo counts as backed up only if it is on this account.

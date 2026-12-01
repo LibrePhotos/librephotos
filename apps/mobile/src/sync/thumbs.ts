@@ -100,3 +100,58 @@ export function selectEvictions(
   }
   return victims;
 }
+
+export type ThumbFiles = {
+  list(): Promise<string[]>;
+  remove(path: string): Promise<void>;
+};
+
+export const THUMB_TOUCH_INTERVAL_MS = 60 * 60 * 1000;
+
+export async function touchThumbs(db: AppDatabase, photoIds: string[], now: number): Promise<void> {
+  if (photoIds.length === 0) return;
+  await db.run(
+    sql`UPDATE thumb_cache SET last_used = ${now}
+        WHERE last_used < ${now - THUMB_TOUCH_INTERVAL_MS}
+          AND photo_id IN (${sql.join(
+            photoIds.map((id) => sql`${id}`),
+            sql`, `
+          )})`
+  );
+}
+
+export async function evictForCap(
+  db: AppDatabase,
+  files: ThumbFiles,
+  incomingBytes: number,
+  capBytes: number,
+  keepPhotoId?: string
+): Promise<void> {
+  const total = await thumbCacheTotalBytes(db);
+  if (total + incomingBytes <= capBytes) return;
+  const victims = selectEvictions(
+    await lruCandidates(db),
+    capBytes,
+    incomingBytes,
+    keepPhotoId ? new Set([keepPhotoId]) : new Set()
+  );
+  for (const v of victims) {
+    await removeThumb(db, v.photo_id);
+    await files.remove(v.file_path);
+  }
+}
+
+export async function clearThumbs(db: AppDatabase, files: ThumbFiles): Promise<void> {
+  for (const path of await clearThumbCache(db)) await files.remove(path);
+}
+
+export async function sweepThumbFiles(db: AppDatabase, files: ThumbFiles): Promise<{ files: number; rows: number }> {
+  const onDisk = new Set(await files.list());
+  const rows = await db.all<{ photo_id: string; file_path: string }>(sql`SELECT photo_id, file_path FROM thumb_cache`);
+  const recorded = new Set(rows.map((r) => r.file_path));
+  const dangling = rows.filter((r) => !onDisk.has(r.file_path));
+  for (const r of dangling) await removeThumb(db, r.photo_id);
+  const orphans = [...onDisk].filter((path) => !recorded.has(path));
+  for (const path of orphans) await files.remove(path);
+  return { files: orphans.length, rows: dangling.length };
+}

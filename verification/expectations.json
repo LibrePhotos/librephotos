@@ -2276,6 +2276,52 @@
       "mutation": "DatabaseGate does not catch a failing openDb or runMigrations, so the app stays on its spinner"
     },
     {
+      "spec": "mobile-device/ThumbCache.tla",
+      "config": "mobile-device/ThumbCache.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ThumbCache.tla",
+      "config": "mobile-device/ThumbCacheBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ThumbCache.tla",
+      "config": "mobile-device/ThumbCacheDangling.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDanglingRowAtRest"
+      },
+      "mutation": "the code before this fix: eviction deletes the file before the row, so a kill in between leaves a row whose tile stays blank"
+    },
+    {
+      "spec": "mobile-device/ThumbCache.tla",
+      "config": "mobile-device/ThumbCacheReadRace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDanglingRow"
+      },
+      "mutation": "the code before this fix: eviction deletes the file before the row, so a grid read in between gets a path with no file"
+    },
+    {
+      "spec": "mobile-device/ThumbCache.tla",
+      "config": "mobile-device/ThumbCacheDisk.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DiskWithinCap"
+      },
+      "mutation": "the code before this fix: a kill between the download and recordThumb leaves a file no row names, and nothing deletes it"
+    },
+    {
+      "spec": "mobile-device/ThumbCache.tla",
+      "config": "mobile-device/ThumbCacheDiskClear.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DiskWithinCap"
+      },
+      "mutation": "the code before this fix: Clear cache deletes the rows and leaves the files"
+    },
+    {
       "spec": "mobile-device/MobileSession.tla",
       "config": "mobile-device/MobileSession.cfg",
       "expect": "ok"
