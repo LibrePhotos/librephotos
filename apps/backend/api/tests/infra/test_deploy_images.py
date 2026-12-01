@@ -529,3 +529,38 @@ class DeployImagesTest(SimpleTestCase):
             frontend_builder(dockerfiles[path]) for path in FRONTEND_BUILDERS
         )
         self.assertEqual(first, second)
+
+    def test_backend_supports_graceful_shutdown(self):
+        """Backend compose/k8s configs give workers enough grace time and forward SIGTERM (#3183)."""
+        entrypoint = BACKEND_ENTRYPOINT.read_text(encoding="utf-8")
+        self.assertNotIn("trap - TERM INT", entrypoint)
+        self.assertRegex(entrypoint, r"trap\s+\S+.*TERM")
+
+        for path in (
+            "deploy/compose/docker-compose.yml",
+            "deploy/compose/docker-compose.unified.yml",
+        ):
+            with self.subTest(path=path):
+                compose = load_compose((REPO_ROOT / path).read_text(encoding="utf-8"))
+                backend = (compose.get("services") or {})["backend"]
+                self.assertIs(backend.get("init"), True)
+                grace = str(backend.get("stop_grace_period", ""))
+                match = re.fullmatch(r"(\d+)s", grace)
+                self.assertIsNotNone(match, f"{path}: unexpected stop_grace_period {grace!r}")
+                assert match is not None
+                self.assertGreaterEqual(int(match.group(1)), 30)
+
+        k8s_docs = list(
+            yaml.safe_load_all(
+                (REPO_ROOT / "deploy/k8s/backend.yaml").read_text(encoding="utf-8")
+            )
+        )
+        deployment = next(
+            doc
+            for doc in k8s_docs
+            if isinstance(doc, dict) and doc.get("kind") == "Deployment"
+        )
+        pod_spec = deployment["spec"]["template"]["spec"]
+        self.assertGreaterEqual(
+            int(pod_spec.get("terminationGracePeriodSeconds", 0)), 30
+        )

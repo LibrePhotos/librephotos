@@ -171,8 +171,10 @@ fi
 
 echo "Running backend server..."
 
+workers_pid=""
 if [[ "$demo_site" == false ]]; then
-    python manage.py run_workers 2>&1 | tee "$logs_dir/workers.log" &
+    python manage.py run_workers > >(tee "$logs_dir/workers.log") 2>&1 &
+    workers_pid=$!
 fi
 
 args=(librephotos.asgi:application --host 0.0.0.0 --port 8001 --log-level info --workers "${WEB_CONCURRENCY:-1}")
@@ -189,6 +191,21 @@ fi
 # Give the port to uvicorn. The web app bridges the seconds in between: it
 # shows "not answering" for a 502 or no answer, and reloads once ready.
 stop_startup_page
-trap - TERM INT
 rm -f "$startup_status_file"
-python -m librephotos.web_server "${args[@]}" 2>&1 | tee "$logs_dir/uvicorn_django.log"
+
+web_pid=""
+shutdown_backend() {
+    if [[ -n "$web_pid" ]]; then
+        kill -TERM "$web_pid" 2>/dev/null
+    fi
+    if [[ -n "$workers_pid" ]]; then
+        kill -TERM "$workers_pid" 2>/dev/null
+    fi
+    wait ${web_pid:+"$web_pid"} ${workers_pid:+"$workers_pid"} 2>/dev/null
+    exit 0
+}
+trap shutdown_backend TERM INT
+
+python -m librephotos.web_server "${args[@]}" > >(tee "$logs_dir/uvicorn_django.log") 2>&1 &
+web_pid=$!
+wait "$web_pid"

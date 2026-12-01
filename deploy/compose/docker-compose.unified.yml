@@ -39,6 +39,10 @@ services:
     image: reallibrephotos/librephotos-unified:${tag}
     container_name: backend
     restart: unless-stopped
+    init: true
+    # Exceeds the task queue's STOP_GRACE_SECONDS (25s) so docker stop lets
+    # running jobs requeue cleanly instead of sending SIGKILL after 10s.
+    stop_grace_period: 35s
     volumes:
       - ${scanDirectory}:/data
       - ${data}/protected_media:/protected_media
