@@ -14,6 +14,7 @@ export type ContentViewerProps = {
   mainSrcHash: string;
   nextSrc: string | null;
   nextSrcHash: string | null;
+  nextLoading?: boolean;
   prevSrc: string | null;
   prevSrcHash: string | null;
   type: string;

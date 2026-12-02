@@ -6,6 +6,7 @@ import { useAccessToken } from "../../api_client/auth/hooks";
 import { useMediaDiagnosticsQuery } from "../../api_client/media";
 import { probeMedia } from "../../api_client/media/mediaUrl";
 import { copyText } from "../../util/util";
+import { useAutoplay } from "./useAutoplay";
 import { useSeekShortcut } from "./useSeekShortcut";
 import { useVideoPlayback } from "./useVideoPlayback";
 import { useVideoStart } from "./useVideoStart";
@@ -34,8 +35,8 @@ type VideoPlayerProps = {
   controls: boolean;
   playing: boolean;
   mediaHash?: string;
+  onPlaying?: () => void;
   onEnded?: () => void;
-  /** The video turned out not to play at all (the error panel is up), so it will never end. */
   onUnplayable?: () => void;
   /**
    * Whether the server can convert this clip at all. A motion photo's clip is
@@ -68,6 +69,7 @@ export const VideoPlayer = memo(function VideoPlayer({
   controls,
   playing,
   mediaHash,
+  onPlaying,
   onEnded,
   onUnplayable,
   convertible = true,
@@ -96,16 +98,6 @@ export const VideoPlayer = memo(function VideoPlayer({
   // may see it: the answer is made of absolute paths, ownership and mode bits,
   // which are no use to someone who cannot act on them.
   const { data: diagnostics } = useMediaDiagnosticsQuery(mediaHash, errorKind === "permission" && isAdmin);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !ready) return;
-    if (playing) {
-      video.play().catch(() => {});
-    } else {
-      video.pause();
-    }
-  }, [playing, ready]);
 
   useEffect(
     () => () => {
@@ -148,6 +140,7 @@ export const VideoPlayer = memo(function VideoPlayer({
   useEffect(() => {
     if (failed) reportUnplayable();
   }, [failed]);
+  useAutoplay(videoRef, playing, ready, onUnplayable);
 
   const handleCanPlay = useCallback(() => dispatch({ type: "canPlay" }), [dispatch]);
   const handleError = useCallback(() => dispatch({ type: "error", hasConversion }), [dispatch, hasConversion]);
@@ -395,6 +388,7 @@ export const VideoPlayer = memo(function VideoPlayer({
         onCanPlay={handleCanPlay}
         onLoadedMetadata={videoStart.onLoadedMetadata}
         onError={handleError}
+        onPlaying={onPlaying}
         onEnded={onEnded}
         crossOrigin="use-credentials"
         controlsList="nodownload"

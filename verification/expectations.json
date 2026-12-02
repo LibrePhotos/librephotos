@@ -4770,6 +4770,54 @@
       "mutation": "The settle callbacks passed to mutate() (the code before 1.8.0): React Query runs them only for the newest call, so an earlier face stays pending"
     },
     {
+      "spec": "web-ui/SlideshowStep.tla",
+      "config": "web-ui/SlideshowStep.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/SlideshowStep.tla",
+      "config": "web-ui/SlideshowStepNoPhotoWait.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PhotosAreSeen"
+      },
+      "mutation": "A photo's time runs from the step, not from when it is on screen (the code before 1.8.0): a photo that loads slower than the interval is never seen"
+    },
+    {
+      "spec": "web-ui/SlideshowStep.tla",
+      "config": "web-ui/SlideshowStepNoPageWait.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StopsAtTheEnd"
+      },
+      "mutation": "The end of the loaded pages counts as the end of the list (the code before 1.8.0): the slideshow stops in the middle of a long timeline when the next page is still loading"
+    },
+    {
+      "spec": "web-ui/SlideshowStep.tla",
+      "config": "web-ui/SlideshowStepForgetsEnd.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The end of a video counts only while the slideshow runs (the code before 1.8.0): started on a video that has ended, it waits for ever"
+    },
+    {
+      "spec": "web-ui/SlideshowStep.tla",
+      "config": "web-ui/SlideshowStepBlocked.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "A video the browser does not let start by itself is waited for (the code before 1.8.0): a slideshow opened from a link stands still at the first video"
+    },
+    {
+      "spec": "web-ui/SlideshowStep.tla",
+      "config": "web-ui/SlideshowStepCutsReplay.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "VideosPlayOut"
+      },
+      "mutation": "A video that ended or failed stays so while it plays again (the code before 1.8.0): the slideshow leaves it in the middle"
+    },
+    {
       "spec": "web-ui/TrashListPatch.tla",
       "config": "web-ui/TrashListPatch.cfg",
       "expect": "ok"
@@ -4782,6 +4830,38 @@
         "name": "ListMatchesServer"
       },
       "mutation": "The trash edits a day list in place and leaves a running fetch of it alone (the code before 1.8.0): the older answer puts the photo back"
+    },
+    {
+      "spec": "web-ui/ViewerSteps.tla",
+      "config": "web-ui/ViewerSteps.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/ViewerSteps.tla",
+      "config": "web-ui/ViewerStepsSwipeOutlives.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysClosed"
+      },
+      "mutation": "The step of a swipe still comes when the viewer was closed while the photos slid (the code before 1.8.0): its address opens the viewer again"
+    },
+    {
+      "spec": "web-ui/ViewerSteps.tla",
+      "config": "web-ui/ViewerStepsSwipeFromShown.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneSwipeOnePhoto"
+      },
+      "mutation": "A swipe steps from the photo shown when the slide is over: with a slideshow step in between it skips a photo"
+    },
+    {
+      "spec": "web-ui/ViewerSteps.tla",
+      "config": "web-ui/ViewerStepsEveryAddress.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverJumpsBack"
+      },
+      "mutation": "The router reaches every address, also one a newer navigation replaced: fast stepping jumps back to a photo already left"
     },
     {
       "spec": "platform/BackupPrune.tla",

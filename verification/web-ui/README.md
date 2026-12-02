@@ -2,7 +2,7 @@
 
 TLA+ models of the web app's UI state over server data: the photo editor's session and leave guard, the drafts of
 values the server stores (`hooks/useServerDraft.ts`), the face dashboard's pending faces, the checklists saved on
-every tick, and a trashed photo taken out of a cached day list.
+every tick, a trashed photo taken out of a cached day list, and the photo viewer's slideshow and steps.
 
 Run one model from this folder:
 
@@ -12,7 +12,8 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at aacc2621d with the web UI race fixes (fix/race-web-ui) applied.
+Last confirmed against the code at aacc2621d with the web UI race fixes (fix/race-web-ui) applied;
+SlideshowStep and ViewerSteps at ab639ef8a with their fixes applied.
 
 ## FacePending
 
@@ -106,6 +107,59 @@ value for a field it edited, and the last write elsewhere for every other field.
 | DraftRebase | TRUE | current code | ok |
 | DraftRebaseWholeCopy | FALSE | mutation (the code before 1.8.0) | LatestWriteKept |
 
+## SlideshowStep
+
+Promises: a photo's time does not run while it is still loading, up to the longest wait (`PhotosAreSeen`), the
+slideshow does not leave a video that is playing (`VideosPlayOut`), it stops by itself only after the last item
+(`StopsAtTheEnd`), and while it runs it leaves every item (`MovesOn`).
+
+| Action | Code |
+|---|---|
+| `Tick`, `Step` | the interval of `lightbox/useSlideshow.ts` and its `due` effect |
+| `Seen` | `onSettled`: the main photo of `MediaDisplay` has loaded or failed |
+| `Play`, `Blocked`, `End` | `onPlaying`, `onUnplayable` (`VideoPlayer`, `useAutoplay`) and `onEnded` of the main video |
+| `Page` | the grid loads the next page; until then the next tile is a placeholder (`neighbourLoading`) |
+| `Toggle`, `Hold`, `Arrow` | S, the modes of `useViewerMode` that hold the slideshow, the keys |
+
+Bounds: 3 items, photos and videos in every mix, 1 to 3 of them loaded, a photo's time and the longest wait of 2 units.
+
+| Config | Differs in | Kind | Expected |
+|---|---|---|---|
+| SlideshowStep | | current code | ok |
+| SlideshowStepNoPhotoWait | WaitPhoto = FALSE | mutation (the code before 1.8.0) | PhotosAreSeen |
+| SlideshowStepNoPageWait | WaitPage = FALSE | mutation (the code before 1.8.0) | StopsAtTheEnd |
+| SlideshowStepForgetsEnd | Remember = FALSE | mutation (the code before 1.8.0) | liveness (MovesOn) |
+| SlideshowStepBlocked | Moves = FALSE | mutation (the code before 1.8.0) | liveness (MovesOn) |
+| SlideshowStepCutsReplay | Again = FALSE | mutation (the code before 1.8.0) | VideosPlayOut |
+
+`MovesOn` assumes that a page that is asked for arrives, that a video that plays ends, and that one that does not start
+says so: a video whose download stalls without an error is waited for, as is one the user paused. A hidden tab slows
+the browser's timers down, which is a slower `Tick`.
+
+## ViewerSteps
+
+Promises: a viewer that was closed opens again only when the user opens a photo (`StaysClosed`), a swipe goes to the
+photo it slid in (`OneSwipeOnePhoto`), the address catching up never takes the viewer back (`NeverJumpsBack`), and in
+the end the address names the photo shown (`AddressCatchesUp`).
+
+| Action | Code |
+|---|---|
+| `Arrow(d)` | `goTo` in `Lightbox.tsx`, from a key, a button or the slideshow: the photo shows, and `handleLightboxImageChange` navigates to its address |
+| `Swipe(d)`, `Settle` | `finishSwipe` in `useLightboxGestures.ts` |
+| `Close` | `closeLightbox` in `usePhotoListLightbox.ts`; the viewer unmounts |
+| `Commit` | the router reaches an address: `addressedImage` in `Lightbox.tsx`, `lightboxOpen` in `usePhotoListLightbox.ts` |
+| `Open(p)` | `showLightbox` |
+
+| Config | Captured | Cancelled | LatestOnly | Kind | Expected |
+|---|---|---|---|---|---|
+| ViewerSteps | TRUE | TRUE | TRUE | current code | ok |
+| ViewerStepsSwipeOutlives | TRUE | FALSE | TRUE | mutation (the code before 1.8.0) | StaysClosed |
+| ViewerStepsSwipeFromShown | FALSE | TRUE | TRUE | mutation | OneSwipeOnePhoto |
+| ViewerStepsEveryAddress | TRUE | TRUE | FALSE | mutation | NeverJumpsBack |
+
+`LatestOnly` is the router's: a navigation that a newer one replaced is never committed. The close is one step here; the
+few milliseconds between it and the viewer's unmount are not modelled.
+
 ## EditorSession
 
 Promises: leaving the editor keeps the work unless the user chose Discard (`NoSilentLoss`), and "saved" on screen is
@@ -120,4 +174,6 @@ what the server stores (`NotDirtyMeansStored`). Actions: `session.ts`, `useEdito
 | EditorSessionSavedCurrent | FALSE | FALSE | TRUE | mutation | NoSilentLoss |
 
 Not modelled: the caption draft (`Description.tsx`, which keeps a typed draft and says when the saved caption changed
-elsewhere), undo toasts, and the viewer's timers.
+elsewhere), undo toasts, the viewer's rotation preview, and the timers that only hide something on screen: the thumbnail
+strip, the pointer and the sleep hint of the wall display, the seek and video start notes, the leaving slide. Each of
+those restarts its one timer on every event and clears it on unmount.

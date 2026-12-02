@@ -25,13 +25,18 @@ const stubs = vi.hoisted(() => ({
  * The toolbar: an Edit button when the lightbox offers the editor (taking the focus back from it as
  * LightboxEditButton does), and the trash command (D).
  */
-function ToolbarStub() {
+function ToolbarStub({ isSlideshowActive }: Readonly<{ isSlideshowActive: boolean }>) {
   const openEditor = usePhotoEditorLauncher();
   const editorClosed = useEditorJustClosed();
   const commands = useLightboxCommands();
   useEffect(() => commands.on("delete", stubs.trash), [commands]);
   return openEditor ? (
-    <button type="button" onClick={openEditor} data-autofocus={editorClosed || undefined}>
+    <button
+      type="button"
+      onClick={openEditor}
+      data-autofocus={editorClosed || undefined}
+      data-slideshow={isSlideshowActive}
+    >
       Edit
     </button>
   ) : (
@@ -90,7 +95,7 @@ afterEach(async () => {
   stubs.details = undefined;
 });
 
-async function open(ownerId = 1) {
+async function open(ownerId = 1, startSlideshow = false) {
   stubs.details = makePhoto({
     id: "a",
     image_hash: "ha",
@@ -111,6 +116,7 @@ async function open(ownerId = 1) {
           onCloseRequest={() => {}}
           onChangedIndex={() => {}}
           onImageChange={onImageChange}
+          startSlideshow={startSlideshow}
         />
       </MantineProvider>
     );
@@ -163,6 +169,18 @@ describe("the photo editor in the lightbox", () => {
       });
     });
     expect(document.activeElement).toBe(button("Edit"));
+  });
+
+  it("does not start a slideshow again that was stopped before", async () => {
+    await open(1, true);
+    expect(button("Edit")?.dataset.slideshow).toBe("true");
+    await key("s");
+    expect(button("Edit")?.dataset.slideshow).toBe("false");
+
+    await act(async () => button("Edit")?.click());
+    await act(async () => button("Close editor")?.click());
+
+    expect(button("Edit")?.dataset.slideshow).toBe("false");
   });
 
   it("offers no editor for someone else's photo", async () => {

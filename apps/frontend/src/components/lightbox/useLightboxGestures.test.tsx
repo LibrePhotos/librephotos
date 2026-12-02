@@ -141,6 +141,27 @@ describe("useLightboxGestures", () => {
     expect(cssVar("track", "--lb-swipe-x")).toBe("0px");
   });
 
+  it("does not step once the viewer was closed while the photos slid", async () => {
+    await render("a");
+    await swipe(800, 300, 5, 40);
+    act(() => root.unmount());
+    await act(async () => vi.advanceTimersByTime(1000));
+    expect(onMoveNextRequest).not.toHaveBeenCalled();
+    root = createRoot(container);
+  });
+
+  it("goes to the photo it slid in when a slideshow step came in between", async () => {
+    await render("a", "b");
+    await swipe(800, 300, 5, 40);
+    const later = vi.fn<() => void>();
+    onMoveNextRequest.mockImplementation(later);
+    await render("b", "c", "a");
+    await act(async () => vi.advanceTimersByTime(1000));
+    expect(later).toHaveBeenCalledOnce();
+    expect(current().swipedTo).toBe("b");
+    expect(cssVar("track", "--lb-swipe-x")).toBe("0px");
+  });
+
   it("slides back when the step is refused (an unsaved edit asks first)", async () => {
     await render("a");
     await swipe(800, 300, 5, 40);

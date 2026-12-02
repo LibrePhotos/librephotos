@@ -130,6 +130,15 @@ describe("Lightbox neighbours", () => {
     expect(props.nextSrc).toBe("c");
   });
 
+  it("says whether the next photo is still loading, or the list ends", async () => {
+    const [a, b] = ["a", "b"].map(id => ({ id, image_hash: `h${id}` }));
+    const placeholder = { id: "0", image_hash: "", isTemp: true };
+
+    expect((await open([defined(a), defined(b), placeholder], "a")).nextLoading).toBe(false);
+    expect((await open([defined(a), defined(b), placeholder], "b")).nextLoading).toBe(true);
+    expect((await open([defined(a), defined(b)], "b")).nextLoading).toBe(false);
+  });
+
   it("does not step onto a placeholder for a page that has not loaded", async () => {
     // As PhotoListView passes them today: a made-up id and an empty hash.
     const props = await open(

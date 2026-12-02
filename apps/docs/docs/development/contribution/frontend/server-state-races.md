@@ -66,6 +66,26 @@ preferences, first-time setup):
   same field meanwhile: the save then writes the user's value over the other change, without a notice. Fields the
   user did not edit always follow the server.
 
+## The viewer's slideshow and steps
+
+`useSlideshow` (`components/lightbox/useSlideshow.ts`) keeps one state per item: `loading`, `showing`, `unplayable`,
+`done`. The media on the main slide drives it through `mediaEvents`:
+
+- `onSettled`: the photo has loaded or failed, and its time starts. Without it the time starts after 15 seconds
+  (`PHOTO_MAX_WAIT_MS`).
+- `onUnplayable`: the video cannot play, or the browser refused to start it by itself (`NotAllowedError`, `useAutoplay`).
+  It gets a photo's time.
+- `onPlaying`: the video plays, also after one of the two above or after it had ended. It is waited for again.
+- `onEnded`: also kept while the slideshow is off or held, so starting it on a video that has ended moves on.
+
+An item that is `done` steps to the next one, or stops the slideshow at the end of the list. `nextLoading`
+(`neighbourLoading` in `lightboxNavigation.ts`) says that the next item is a placeholder for a page still loading: that
+is not the end, and the step follows when the page arrives.
+
+A swipe steps when its slide is over, up to 0.3 seconds after the finger lifted. It goes to the photo that slid in, also
+when a slideshow step came in between, and not at all once the viewer closed: a step writes the photo to the address,
+and an address with a photo opens the viewer.
+
 ## The caption editor
 
 `components/lightbox/Description.tsx` keeps a typed draft when the saved caption changes (another tab, a caption

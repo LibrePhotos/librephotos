@@ -47,6 +47,7 @@ export function ContentViewer({
   mainSrcHash,
   nextSrc,
   nextSrcHash,
+  nextLoading,
   prevSrc,
   prevSrcHash,
   type,
@@ -92,7 +93,8 @@ export function ContentViewer({
   const { isZoomed, scale, toggleZoom } = zoom;
   // The rotate buttons only show once the details are in.
   const { rotationAngle, imageCacheKey, suppressRotationTransition, rotate, onImageLoad } = rotation;
-  const wallDisplay = useWallDisplay({ startSlideshow, isPublic, type, mainSrc, nextSrc, onMoveNextRequest, held });
+  const next = { nextSrc, nextLoading, onMoveNextRequest };
+  const wallDisplay = useWallDisplay({ startSlideshow, isPublic, type, mainSrc, held, ...next });
   const { slideshow } = wallDisplay;
   // A drawn box is read against the layer's on-screen rect, which stays right
   // through zoom and pan but not through rotation: the rect of a rotated
@@ -267,8 +269,7 @@ export function ContentViewer({
                       scale={scale}
                       handleDragStart={handleDragStart}
                       playing={playing && !wallDisplay.asleep}
-                      onEnded={slideshow.handleVideoEnded}
-                      onUnplayable={slideshow.handleVideoUnplayable}
+                      {...slideshow.mediaEvents}
                       rotationAngle={rotationAngle}
                       imageCacheKey={imageCacheKey}
                       suppressRotationTransition={suppressRotationTransition}
