@@ -147,7 +147,7 @@ Promise: a diff round never unlinks a photo that is still in the album; it ends 
 
 | Action | Code |
 |---|---|
-| `Chunk` | one `device_scan` job's share of `fullDiff` (`sync/device/media-sync.ts`). With `UseCursor` it resumes from the provider cursor stored with the round in `app_meta` (`media_scan_pass`), an offset into the album as on Android; with `StaleCheck` only while the album still has the count it had (`totalCount`), otherwise from `createdAfter = last - 1` |
+| `Chunk` | one `device_scan` job's share of `fullDiff` (`sync/device/media-sync.ts`). With `UseCursor` it resumes from the provider cursor stored with the round in `app_meta` (`media_scan_pass`), an offset into the album as on Android; with `StaleCheck` only while the album still has the count it had (`totalCount`), otherwise from `createdAfter = last - 1`. On iOS the cursor is a photo's id and `getAssetsAsync` rejects once that photo was deleted; `RejectFallback` treats that as a stale cursor |
 | `Chunk`, `Mode = "seen"` | each photo read is marked in `local_album_asset.seen_round` (migration `0007_album_asset_seen_round`); a marked photo is skipped and not charged to the budget, at most `FreeCap` of them per chunk (`FREE_READS_PER_BUDGET` times the budget); when the read reaches the end, `albumMembersNotSeen` is unlinked |
 | `Chunk`, `Mode = "window"` | the code before the seen marks: every read counts, each page unlinks the members created in `[last, high)` that it did not list, and the ids read at `last` are carried over |
 | `Kill` | the app is killed between chunks; `"seenInMemory"` loses the marks |
@@ -162,10 +162,11 @@ Left out: a photo whose creation date the user moves earlier during a round is u
 | ScanResumeCapped | 1 | 1 | seen | TRUE | TRUE | current code, one skipped photo per chunk | ok |
 | ScanResumeCapNoCursor | 1 | 1 | seen | FALSE | TRUE | mutation (the cap without the cursor: the undated photos already read use up every chunk) | PassCompletes (liveness) |
 | ScanResumeNoStaleCheck | 1 | 4 | seen | TRUE | FALSE | mutation (a cursor trusted after a delete before it skips a photo) | NoUnlinkPresent |
+| ScanResumeCursorRejected | 2 | 8 | seen | TRUE | TRUE | mutation (`RejectFallback` FALSE: the stored cursor names a deleted photo and every retry is rejected) | PassCompletes (liveness) |
 | ScanResumeWindow | 2 | 8 | window | FALSE | TRUE | mutation (the code before the seen marks: three photos at one time and a budget of two re-read forever) | PassCompletes (liveness) |
 | ScanResumeSeenInMemory | 2 | 8 | seenInMemory | TRUE | TRUE | mutation (the marks do not survive a kill) | NoUnlinkPresent |
 
-`GroupTime` is 1, `MaxKills` and `MaxDeletes` are 1.
+`GroupTime` is 1, `MaxKills` and `MaxDeletes` are 1, and `RejectFallback` is TRUE except in `ScanResumeCursorRejected`.
 
 ## UploadItem
 

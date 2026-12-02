@@ -253,11 +253,17 @@ async function streamAssets(
       ctx.truncated = true;
       return false;
     }
-    const page = await ctx.provider.getAssets({
-      ...base,
-      first: Math.min(ctx.pageSize, remaining),
-      after,
-    });
+    let page: MediaPage;
+    try {
+      page = await ctx.provider.getAssets({
+        ...base,
+        first: Math.min(ctx.pageSize, remaining),
+        after,
+      });
+    } catch (err) {
+      if (first && start) return "stale";
+      throw err;
+    }
     if (first && start && page.totalCount !== start.total) return "stale";
     first = false;
     if (page.assets.length > 0) {

@@ -14,6 +14,10 @@
 (* reads the photos at `last` again. With StaleCheck a cursor is used only *)
 (* while the album still has the count it had when the cursor was stored   *)
 (* (the page's totalCount); otherwise the chunk falls back to the time.    *)
+(* On iOS the cursor is a photo's id, and the provider rejects the read    *)
+(* when that photo was deleted (CursorException). With RejectFallback that *)
+(* too falls back to the time; without, the chunk fails and the job is     *)
+(* retried with the same stored cursor.                                    *)
 (*                                                                         *)
 (* Mode "window" (the code before the seen marks): every read counts       *)
 (* against the budget; each page unlinks the album's members created in    *)
@@ -34,16 +38,19 @@
 (***************************************************************************)
 EXTENDS Integers, Sequences, FiniteSets
 
-CONSTANTS Budget, FreeCap, GroupTime, Mode, UseCursor, StaleCheck, MaxKills, MaxDeletes
+CONSTANTS Budget, FreeCap, GroupTime, Mode, UseCursor, StaleCheck, RejectFallback,
+          MaxKills, MaxDeletes
 
 Items == {"u1", "u2", "a", "b", "c"}
 Time == [x \in Items |-> IF x \in {"u1", "u2"} THEN 0 ELSE GroupTime]
 OrderSeq == <<"u1", "u2", "a", "b", "c">>
 None == -1
 
-VARIABLES present, linked, last, ties, seen, cursor, total, done, kills, deletes, read, late
+VARIABLES present, linked, last, ties, seen, cursor, cursorPhoto, total, done, kills,
+          deletes, read, late
 
-vars == <<present, linked, last, ties, seen, cursor, total, done, kills, deletes, read, late>>
+vars == <<present, linked, last, ties, seen, cursor, cursorPhoto, total, done, kills,
+          deletes, read, late>>
 
 TypeOK ==
   /\ present \subseteq Items
@@ -52,6 +59,7 @@ TypeOK ==
   /\ ties \subseteq Items
   /\ seen \subseteq Items
   /\ cursor \in {None} \cup 0..Len(OrderSeq)
+  /\ cursorPhoto \in Items \cup {"none"}
   /\ total \in 0..Len(OrderSeq)
   /\ done \in BOOLEAN
   /\ kills \in 0..MaxKills
@@ -62,7 +70,7 @@ TypeOK ==
 Init ==
   /\ present = Items /\ linked = Items
   /\ last = None /\ ties = {} /\ seen = {}
-  /\ cursor = None /\ total = 0
+  /\ cursor = None /\ cursorPhoto = "none" /\ total = 0
   /\ done = FALSE /\ kills = 0 /\ deletes = 0
   /\ read = {} /\ late = {}
 
@@ -72,6 +80,7 @@ MaxTime(S) == CHOOSE t \in {Time[x] : x \in S} : \A y \in S : Time[y] <= t
 
 Album == SelectSeq(OrderSeq, LAMBDA x : x \in present)
 ByTime == SelectSeq(Album, LAMBDA x : last = None \/ Time[x] >= last)
+Rejected == cursorPhoto # "none" /\ cursorPhoto \notin present
 CursorOK == UseCursor /\ cursor # None /\ (~StaleCheck \/ total = Len(Album))
 Source == IF CursorOK THEN SubSeq(Album, cursor + 1, Len(Album)) ELSE ByTime
 StartAt == IF CursorOK THEN cursor ELSE Len(Album) - Len(ByTime)
@@ -105,7 +114,7 @@ WindowChunk ==
      /\ last' = IF atEnd THEN None ELSE high
      /\ done' = atEnd
      /\ read' = read \cup P
-     /\ UNCHANGED <<seen, cursor, total>>
+     /\ UNCHANGED <<seen, cursor, cursorPhoto, total>>
 
 SeenChunk ==
   LET r == SeenWalk
@@ -115,6 +124,7 @@ SeenChunk ==
      /\ last' = IF r.end THEN None ELSE IF readNow = {} THEN last
                 ELSE IF last # None /\ last > MaxTime(readNow) THEN last ELSE MaxTime(readNow)
      /\ cursor' = IF r.end \/ ~UseCursor THEN None ELSE StartAt + r.n
+     /\ cursorPhoto' = IF r.end \/ ~UseCursor \/ StartAt + r.n = 0 THEN "none" ELSE Album[StartAt + r.n]
      /\ total' = Len(Album)
      /\ linked' = IF r.end THEN linked \cap seen2 ELSE linked
      /\ done' = r.end
@@ -123,6 +133,7 @@ SeenChunk ==
 
 Chunk ==
   /\ ~done
+  /\ RejectFallback \/ ~Rejected
   /\ IF Mode = "window" THEN WindowChunk ELSE SeenChunk
   /\ UNCHANGED <<present, kills, deletes, late>>
 
@@ -131,13 +142,13 @@ OsDelete(x) ==
   /\ present' = present \ {x}
   /\ deletes' = deletes + 1
   /\ late' = IF x \in read THEN late \cup {x} ELSE late
-  /\ UNCHANGED <<linked, last, ties, seen, cursor, total, done, kills, read>>
+  /\ UNCHANGED <<linked, last, ties, seen, cursor, cursorPhoto, total, done, kills, read>>
 
 Kill ==
   /\ ~done /\ kills < MaxKills
   /\ kills' = kills + 1
   /\ seen' = IF Mode = "seenInMemory" THEN {} ELSE seen
-  /\ UNCHANGED <<present, linked, last, ties, cursor, total, done, deletes, read, late>>
+  /\ UNCHANGED <<present, linked, last, ties, cursor, cursorPhoto, total, done, deletes, read, late>>
 
 Next == Chunk \/ Kill \/ \E x \in Items : OsDelete(x)
 

@@ -38,6 +38,7 @@ export class FakeMedia implements MediaProvider {
   albums = new Map<string, { title: string; assets: MediaAsset[]; isSmart?: boolean }>();
   requestCount = 0;
   listeners: (() => void)[] = [];
+  cursorKind: "offset" | "assetId" = "offset";
   /** Query log for asserting fast-path vs full-diff behaviour. */
   queries: MediaQuery[] = [];
 
@@ -86,15 +87,22 @@ export class FakeMedia implements MediaProvider {
     filtered = [...filtered].sort((a, b) =>
       query.ascending ? a.creationTime - b.creationTime : b.creationTime - a.creationTime
     );
-    const start = query.after ? Number(query.after) : 0;
+    const start = this.startOf(query, filtered);
     const slice = filtered.slice(start, start + query.first);
     const end = start + slice.length;
     return {
       assets: slice,
-      endCursor: String(end),
+      endCursor: this.cursorKind === "offset" ? String(end) : (slice.at(-1)?.id ?? query.after ?? ""),
       hasNextPage: end < filtered.length,
       totalCount: filtered.length,
     };
+  }
+  private startOf(query: MediaQuery, filtered: MediaAsset[]): number {
+    if (!query.after) return 0;
+    if (this.cursorKind === "offset") return Number(query.after);
+    const known = [...this.albums.values()].some((a) => a.assets.some((x) => x.id === query.after));
+    if (!known) throw new Error("Couldn't find cursor");
+    return filtered.findIndex((a) => a.id === query.after) + 1;
   }
   addChangeListener(listener: () => void) {
     this.listeners.push(listener);

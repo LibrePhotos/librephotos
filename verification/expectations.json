@@ -2945,6 +2945,15 @@
     },
     {
       "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeCursorRejected.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "PassCompletes"
+      },
+      "mutation": "on iOS the provider rejects a cursor whose photo was deleted, and the round retries with the same stored cursor forever"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
       "config": "mobile-device/ScanResumeSeenInMemory.cfg",
       "expect": {
         "status": "invariant",

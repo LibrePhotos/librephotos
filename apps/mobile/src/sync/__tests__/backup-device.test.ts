@@ -263,6 +263,29 @@ describe("camera-roll backup sees every change", () => {
     expect((await t.db.get<{ c: number }>(sql`SELECT COUNT(*) AS c FROM local_asset`)).c).toBe(119);
   });
 
+  it("goes on when the photo the stored cursor names was deleted, which iOS answers with an error", async () => {
+    const media = new FakeMedia();
+    media.cursorKind = "assetId";
+    media.permission = { granted: true, canAskAgain: true, accessPrivileges: "limited" };
+    const undated = Array.from({ length: 120 }, (_, i) => asset(`u${String(i).padStart(3, "0")}`, { creationTime: 0, modificationTime: 1 }));
+    media.setAlbum("cam", "Camera", undated);
+    const scan = (now: number) =>
+      syncDeviceMedia(t.db, media, { now, pageSize: 20, maxAssetsPerRun: 40, yield: noYield });
+    for (let run = 0; run < 20; run += 1) if ((await scan(1)).complete) break;
+
+    await requestMediaDiff(t.db, 2);
+    expect((await scan(3)).complete).toBe(false);
+    expect(await getMediaScanPass(t.db)).toContain('"after":"u039"');
+    media.setAlbum("cam", "Camera", undated.filter((a) => a.id !== "u039"));
+
+    const runs: boolean[] = [];
+    for (let run = 0; run < 20 && runs.at(-1) !== true; run += 1) runs.push((await scan(3)).complete);
+
+    expect(runs.at(-1)).toBe(true);
+    expect(await row(t, "u040")).toBeDefined();
+    expect((await t.db.get<{ c: number }>(sql`SELECT COUNT(*) AS c FROM local_asset WHERE id <> 'u039'`)).c).toBe(119);
+  });
+
   it("diffs at most once a day unless a change is reported", async () => {
     const media = new FakeMedia();
     const server = new Server();
