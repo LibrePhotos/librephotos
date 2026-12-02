@@ -8,13 +8,26 @@ is fully testable via ppocr.* without touching Flask or the server.
 
 import os
 
+from ppocr.config import (
+    DEFAULT_MODEL,
+    MODELS,
+    is_installed,
+    selected_model_dir,
+)
 from ppocr.detect import OCRDecodeError
 from ppocr.engine import PPOCREngine
 
-from service._common import create_app, json_fields, logger, serve_forever
+from service._common import (
+    MalformedRequest,
+    create_app,
+    json_fields,
+    logger,
+    serve_forever,
+)
 from service._web import ResponseReturnValue
 
 ocr_engine: PPOCREngine | None = None
+ocr_engine_dir: str | None = None
 
 DEFAULT_MIN_CONFIDENCE = 0.6
 
@@ -29,20 +42,36 @@ def _unload_engine() -> None:
 app = create_app("ocr", unload=_unload_engine, is_loaded=lambda: ocr_engine is not None)
 
 
-def _get_engine() -> PPOCREngine:
-    global ocr_engine
-    if ocr_engine is None:
-        ocr_engine = PPOCREngine()
+class ModelMissingError(RuntimeError):
+    pass
+
+
+def _model_dir(model: object) -> str:
+    if model not in MODELS:
+        raise MalformedRequest(f"unknown model {model!r}")
+    return selected_model_dir(str(model))
+
+
+def _get_engine(model_dir: str) -> PPOCREngine:
+    global ocr_engine, ocr_engine_dir
+    if ocr_engine is None or ocr_engine_dir != model_dir:
+        ocr_engine = None
+        if not is_installed(model_dir):
+            name = os.path.basename(model_dir)
+            raise ModelMissingError(f"The model {name} is not downloaded yet")
+        ocr_engine = PPOCREngine(model_dir)
+        ocr_engine_dir = model_dir
     return ocr_engine
 
 
 @app.route("/ocr", methods=["POST"])
 def ocr() -> ResponseReturnValue:
-    image_path, min_confidence, max_side, det_only = json_fields(
+    image_path, min_confidence, max_side, det_only, model = json_fields(
         "image_path",
         min_confidence=DEFAULT_MIN_CONFIDENCE,
         max_side=None,
         det_only=False,
+        model=DEFAULT_MODEL,
     )
     try:
         min_confidence = float(min_confidence)
@@ -53,6 +82,8 @@ def ocr() -> ResponseReturnValue:
         log.warning("%s", e)
         return "", 400
 
+    model_dir = _model_dir(model)
+
     # Validate the input path BEFORE touching the engine: a missing/unreadable
     # file is bad input (400), and checking here means we never pay the model
     # load just to reject it.
@@ -61,7 +92,7 @@ def ocr() -> ResponseReturnValue:
         return {"error": "Image not found"}, 400
 
     try:
-        engine = _get_engine()
+        engine = _get_engine(model_dir)
         result = engine.predict(
             image_path,
             min_confidence=min_confidence,
@@ -69,6 +100,9 @@ def ocr() -> ResponseReturnValue:
             det_only=det_only,
         )
         return result, 200
+    except ModelMissingError as e:
+        log.warning("%s", e)
+        return {"error": str(e)}, 424
     except OCRDecodeError as e:
         # Bad/undecodable input image -> client error, mirroring how the other
         # services treat unusable input.

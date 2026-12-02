@@ -56,6 +56,8 @@ A photo the text recognition service failed on three times is no longer read by 
 
 If the administrator changes the model later, **Extract** also reads again the photos that were read with the previous model.
 
+<Since version="1.8.0" /> Your photos are read with the model the administrator picked. Up to 1.7.0, PP-OCRv6 Small read them whichever model was picked, and when only another model was on the server, every photo failed. After the update, a server set to **PP-OCRv6 Tiny** or **PP-OCRv6 Medium** therefore reads its photos again with that model, after the next scan or upload or when you click **Extract**; photos that had failed three times are tried again, too.
+
 When no model is selected, the buttons are disabled. Administrators then see "Choose a text recognition model in the admin area to enable this.", and other users see "Text recognition is turned off on this server. Ask your administrator to choose a text recognition model."
 
 ## Searching for text {#searching-for-text}
@@ -80,6 +82,6 @@ Without text recognition, LibrePhotos has nothing to go on and no photo is detec
 
 Set **Text recognition (OCR) model** back to **None**. The `ocr` service stops being started within about a minute, and **Extract** is disabled for everyone.
 
-This only stops reading new text. **The text that was already read stays in the database, and search keeps finding it.** If you turned text recognition off for privacy reasons, keep this in mind. LibrePhotos has no button to delete the stored text yet.
+This only stops reading new text. <Since version="1.8.0" /> Text that a job is reading at that moment is not stored either. **The text that was already read stays in the database, and search keeps finding it.** If you turned text recognition off for privacy reasons, keep this in mind. LibrePhotos has no button to delete the stored text yet.
 
 For the other switches that live in Site settings rather than in environment variables, see [Feature Toggles](./feature-toggles.md#switches-in-site-settings).

@@ -202,6 +202,85 @@
       "mutation": "Only the category guard: the text of a replaced picture still sticks"
     },
     {
+      "spec": "derived/GeneratedCaptions.tla",
+      "config": "derived/GeneratedCaptions.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/GeneratedCaptions.tla",
+      "config": "derived/GeneratedCaptionsThreeTasks.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/GeneratedCaptions.tla",
+      "config": "derived/GeneratedCaptionsUnguarded.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DescribesThePicture"
+      },
+      "mutation": "generated captions and things stored without comparing the picture (the code before 1.8.0): what a model said about a replaced picture stays on the new one"
+    },
+    {
+      "spec": "derived/GeneratedCaptions.tla",
+      "config": "derived/GeneratedCaptionsTwoTransactions.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AlbumsAreTheThings"
+      },
+      "mutation": "captions_json and the things' albums written in two transactions (the code before 1.8.0): two runs at once leave the things of one and the albums of the other"
+    },
+    {
+      "spec": "derived/OcrModelSwitch.tla",
+      "config": "derived/OcrModelSwitch.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/OcrModelSwitch.tla",
+      "config": "derived/OcrModelSwitchTwice.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/OcrModelSwitch.tla",
+      "config": "derived/OcrModelSwitchUnnamed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LabelIsTheReader"
+      },
+      "mutation": "the OCR service is not told the model (the code before 1.8.0): the small model's text is filed under the one the admin picked"
+    },
+    {
+      "spec": "derived/OcrModelSwitch.tla",
+      "config": "derived/OcrModelSwitchLate.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ActiveTextKept"
+      },
+      "mutation": "an OCR answer stored without asking which model is selected now (the code before 1.8.0): a late answer replaces the new model's text, or is stored after OCR was turned off"
+    },
+    {
+      "spec": "derived/EmbeddingConversion.tla",
+      "config": "derived/EmbeddingConversion.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/EmbeddingConversion.tla",
+      "config": "derived/EmbeddingConversionMixed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoMixedVectors"
+      },
+      "mutation": "an index rebuild that takes every embedding: vectors of two models in one index"
+    },
+    {
+      "spec": "derived/EmbeddingConversion.tla",
+      "config": "derived/EmbeddingConversionDropAll.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "NewEmbeddingKept"
+      },
+      "mutation": "an embedding that could not be converted is cleared without naming its model: one that Find things stored meanwhile goes with it"
+    },
+    {
       "spec": "derived/SimilarityRebuild.tla",
       "config": "derived/SimilarityRebuild.cfg",
       "expect": "ok"

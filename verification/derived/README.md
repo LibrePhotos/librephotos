@@ -85,7 +85,7 @@ Promise: once the scan has caught up and no task runs, the stored OCR text is th
 |---|---|
 | `Load` | `apps/backend/api/directory_watcher/processing_jobs.py` `_photo_for_task`: image_hash, category_source, is_document |
 | `Read` | `_run_ocr_for_photo`: the OCR sidecar reads the file as it is now |
-| `Write` | `_run_ocr_for_photo`: in `transaction.atomic()`, `_still_the_loaded_picture` (`select_for_update` on the Photo row with the loaded image_hash), `PhotoOcr.objects.update_or_create`, then `_derive_is_document` (an UPDATE that skips `category_source="user"`) |
+| `Write` | `_run_ocr_for_photo`: in `transaction.atomic()`, `still_the_loaded_picture` (`api/photos/loaded_picture.py`: `select_for_update` on the Photo row with the loaded image_hash), `PhotoOcr.objects.update_or_create`, then `_derive_is_document` (an UPDATE that skips `category_source="user"`) |
 | `Replace` | another program writes a different picture to the file |
 | `Rekey` | `api/directory_watcher/file_handlers.py` (NEW_PICTURE): new image_hash and `discard_generated_content` in one transaction |
 | `Requeue` | the follow-up OCR run picks photos without text for the active engine (`needs_ocr`) |
@@ -104,6 +104,69 @@ Constants: `Tasks`, `MaxReplace`, `Guard` (the code since 1.8.0), `GuardCategory
 | StaleEnrichmentCategoryOnly | 2 | 1 | FALSE | TRUE | mutation | TextDescribesPicture | |
 
 - #3 (fixed): OCR text and the search embedding read from a picture that a rescan replaced meanwhile were stored on the new picture, and nothing read it again; OCR and Classify Media overwrote a category the user set during their run.
+
+## GeneratedCaptions
+
+Promise: the generated caption, the things with their albums, and the search embedding stored with them describe the photo's current picture or are absent (`DescribesThePicture`), the albums are the things of `captions_json` (`AlbumsAreTheThings`), the user's caption stays (`UserCaptionKept`), and a photo ends up described (`EventuallyDescribed`). A caption job, Find things, an upload's follow-ups and **Generate caption** in the lightbox work on one photo from different processes while a scan re-keys it.
+
+| Action | Backend |
+|---|---|
+| `Load`, `Read` | `apps/backend/api/classification/captioning.py` `caption_photo`, `api/search/semantic.py` `generate_photo_tags`: the photo, its big thumbnail, the sidecar's answer |
+| `Store` | one transaction: `api/photos/loaded_picture.py` `still_the_loaded_picture` locks the Photo row (`FOR NO KEY UPDATE`) and compares the loaded `image_hash`; then `store_generated_caption`, or `store_search_embedding` and `store_tags` |
+| `StoreCaptions`, `StoreAlbums` | before 1.8.0: `set_captions` and `set_photo_album_things` in transactions of their own, without the comparison |
+| `Rekey`, `Render` | `api/directory_watcher/file_handlers.py` on a new picture: `discard_generated_content` and the new `image_hash` in one transaction that holds the Photo row, then the new thumbnails |
+| `UserCaption` | `PhotoCaption.apply_user_caption` -> `set_captions`, which merges under the `captions_json` row lock (`metadata/RowLostUpdate`) |
+| `Requeue` | `needs_things`, `needs_caption` |
+
+| Config | Tasks | MaxPic | Guard | Atomic | Kind | Expected |
+|---|---|---|---|---|---|---|
+| GeneratedCaptions | 2 | 1 | TRUE | TRUE | current code | ok |
+| GeneratedCaptionsThreeTasks | 3 | 2 | TRUE | TRUE | current code, larger bounds | ok |
+| GeneratedCaptionsUnguarded | 1 | 1 | FALSE | FALSE | mutation (the code before 1.8.0) | DescribesThePicture |
+| GeneratedCaptionsTwoTransactions | 2 | 0 | TRUE | FALSE | mutation (the code before 1.8.0) | AlbumsAreTheThings |
+
+- Reproduced in `api/tests/scanning/test_stale_enrichment.py`, and on two PostgreSQL connections in `test_stale_enrichment_postgres.py`. The row order is Photo, then PhotoCaption, then PhotoSearch and the AlbumThing rows, as in the re-key and the embedding job; a user's caption edit takes no Photo row before the caption commits.
+- The model takes the Thumbnail row to name no file between a re-key and its render. A thumbnail file read in the moment between the re-key's commit and the delete of the old files would describe the old picture.
+
+## OcrModelSwitch
+
+Promise: the text of a photo is filed under the model that read it (`LabelIsTheReader`); once another model is selected, an answer of the old one neither replaces the new one's text nor is stored after OCR was turned off (`ActiveTextKept`); and while a model is selected the photo ends up read by it (`EventuallyActive`).
+
+| Action | Backend |
+|---|---|
+| `Start`, `Answer` | `apps/backend/api/directory_watcher/processing_jobs.py` `_run_ocr_for_photo`: `active_ocr_model()`, then a request that names it (`RequestNamesModel`); `service/ocr/main.py` loads that model |
+| `StoreCheck`, `StoreCommit` | one transaction that holds the Photo row: the setting is read again (`ActiveCheck`), then `PhotoOcr.update_or_create` |
+| `Switch` | the admin saves another **Text recognition (OCR) model** |
+| `Requeue` | `needs_ocr`: no text filed under the selected model |
+
+| Config | MaxSwitch | RequestNamesModel | ActiveCheck | Kind | Expected |
+|---|---|---|---|---|---|
+| OcrModelSwitch | 1 | TRUE | TRUE | current code | ok |
+| OcrModelSwitchTwice | 3 | TRUE | TRUE | current code, without ActiveTextKept | ok |
+| OcrModelSwitchUnnamed | 1 | FALSE | TRUE | mutation (the code before 1.8.0) | LabelIsTheReader |
+| OcrModelSwitchLate | 1 | TRUE | FALSE | mutation (the code before 1.8.0) | ActiveTextKept |
+
+- `OcrModelSwitchUnnamed` needs no race: the service always loaded PP-OCRv6 Small, whatever the admin picked. With the small model on disk its text was filed under the picked one; without it every photo failed, and after three tries was given up.
+- With two switches inside one store (picked back and away again between the check and the commit, milliseconds) the older model's text can replace the new one's; the next run reads the photo again (`OcrModelSwitchTwice`).
+
+## EmbeddingConversion
+
+Promise: after the first rebuild of a conversion to another search model, the similarity index holds vectors of the current model only (`NoMixedVectors`); an embedding of the current model is never lost to the conversion (`NewEmbeddingKept`); the conversion ends with no earlier embedding left (`ConversionEnds`), and what it converted is in the index (`ConvertedIsIndexed`). The embedding job converts, Find things stores embeddings of the new model meanwhile, and a thumbnail may be unreadable.
+
+| Action | Backend |
+|---|---|
+| `Batch`, `Convert` | `apps/backend/api/search/embedding_jobs.py` `_embed_batches`, `_store_embedding`: the vector and its model in one UPDATE |
+| `Unreadable` | `_drop_earlier_embeddings`: the UPDATE's own WHERE leaves out the current model |
+| `Tag` | `api/search/semantic.py` `generate_photo_tags` -> `store_search_embedding` |
+| `Begin`, `Page`, `Finish` | `api/search/similarity.py` `build_image_similarity_index`: `_indexed_photos` takes the current model's embeddings only; before the first batch (`converting`) and after the last |
+
+| Config | CanFail | DropChecksModel | OnlyCurrent | Kind | Expected |
+|---|---|---|---|---|---|
+| EmbeddingConversion | TRUE | TRUE | TRUE | current code | ok |
+| EmbeddingConversionMixed | FALSE | TRUE | FALSE | mutation | NoMixedVectors |
+| EmbeddingConversionDropAll | TRUE | FALSE | TRUE | mutation | NewEmbeddingKept |
+
+- No finding: this part was sound. The rebuilds of two jobs against each other are `SimilarityRebuild`. Not modelled: a worker of a release before the conversion that still runs during a rolling deploy and writes a vector without naming its model.
 
 ## SimilarityRebuild
 
