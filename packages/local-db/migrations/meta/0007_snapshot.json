@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4a28c8e6-756a-4f84-ad1c-60c51c626762",
+  "id": "13ab2a30-383d-4729-9ef0-19b5a73da039",
   "prevId": "9257316e-3974-4826-bfbc-af8926462988",
   "tables": {
     "app_meta": {
@@ -596,6 +596,13 @@
         "sidecar_modified_at": {
           "name": "sidecar_modified_at",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "uploaded_hash": {
+          "name": "uploaded_hash",
+          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

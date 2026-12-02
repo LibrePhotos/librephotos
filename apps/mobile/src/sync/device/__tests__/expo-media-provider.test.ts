@@ -5,7 +5,7 @@ type Page = { assets: NativeAsset[]; endCursor: string; hasNextPage: boolean; to
 type AssetQuery = { album?: string; after?: string; createdAfter?: number; createdBefore?: number };
 
 const mockPlatform = { OS: "ios" };
-const mockGetAssetInfo = jest.fn<Promise<NativeAsset | null | undefined>, [string]>();
+const mockContentUri = jest.fn<Promise<string>, [string]>();
 const mockGetAssets = jest.fn<Promise<Page>, [AssetQuery]>();
 const mockGetAlbums = jest.fn<Promise<{ id: string }[]>, []>();
 const mockGetPermissions = jest.fn<Promise<{ granted: boolean; canAskAgain: boolean; accessPrivileges: string }>, []>();
@@ -23,12 +23,12 @@ jest.mock("react-native", () => ({
 jest.mock("expo-media-library/legacy", () => ({
   MediaType: { photo: "photo", video: "video" },
   SortBy: { creationTime: "creationTime" },
-  getAssetInfoAsync: (id: string) => mockGetAssetInfo(id),
+  getAssetContentUriAsync: (id: string) => mockContentUri(id),
   getAssetsAsync: (query: AssetQuery) => mockGetAssets(query),
   getAlbumsAsync: () => mockGetAlbums(),
   getPermissionsAsync: () => mockGetPermissions(),
 }));
-class IosAsset {
+class NextAsset {
   constructor(private readonly id: string) {}
   getCreationTime() {
     return mockCreationTime(this.id);
@@ -37,13 +37,13 @@ class IosAsset {
     return mockAlbumsOf(this.id);
   }
 }
-class IosAlbum {
+class NextAlbum {
   constructor(private readonly id: string) {}
   getTitle() {
     return mockAlbumTitle(this.id);
   }
 }
-const iosObjects = jest.fn(async () => ({ Asset: IosAsset, Album: IosAlbum }));
+const nextObjects = jest.fn(async () => ({ Asset: NextAsset, Album: NextAlbum }));
 
 const photo = (id: string, over: Partial<NativeAsset> = {}): NativeAsset => ({
   id,
@@ -61,37 +61,52 @@ const page = (assets: NativeAsset[], hasNextPage = false): Page => ({
 const notFound = () => Object.assign(new Error("Asset not found"), { code: "ERR_ASSET_NOT_FOUND" });
 
 beforeEach(() => {
-  for (const mock of [mockGetAssetInfo, mockGetAssets, mockGetAlbums, mockGetPermissions]) mock.mockReset();
+  for (const mock of [mockContentUri, mockGetAssets, mockGetAlbums, mockGetPermissions]) mock.mockReset();
   for (const mock of [mockCreationTime, mockAlbumsOf, mockAlbumTitle]) mock.mockReset();
   mockGetPermissions.mockResolvedValue({ granted: true, canAskAgain: true, accessPrivileges: "all" });
 });
 
 describe("where a photo is, on Android", () => {
-  const provider = createExpoMediaProvider(iosObjects);
+  const provider = createExpoMediaProvider(nextObjects);
   beforeEach(() => {
     mockPlatform.OS = "android";
+    mockContentUri.mockResolvedValue("content://media/external/images/media/12");
+    mockCreationTime.mockResolvedValue(5_000);
+    mockAlbumsOf.mockResolvedValue([{ id: "-77" }]);
+    mockGetAssets.mockResolvedValue(page([photo("12")]));
   });
 
-  it("names the one album the photo is in", async () => {
-    mockGetAssetInfo.mockResolvedValue(photo("12", { albumId: "-77" }));
-    const found = await provider.locate("12", ["-77", "-88"]);
-    expect(found).toMatchObject({ inLibrary: true, albumIds: ["-77"], asset: { id: "12", modificationTime: 6_000 } });
+  it("names the one album the photo is in, without reading its EXIF", async () => {
+    expect(await provider.locate("12", ["-77", "-88"])).toMatchObject({
+      inLibrary: true,
+      albumIds: ["-77"],
+      asset: { id: "12", modificationTime: 6_000 },
+    });
+    expect(mockAlbumsOf).toHaveBeenCalledWith("content://media/external/images/media/12");
     expect((await provider.locate("12", ["-88"]))?.albumIds).toEqual([]);
   });
 
-  it.each([null, undefined])("says a photo without an answer row (%s) is gone", async (answer) => {
-    mockGetAssetInfo.mockResolvedValue(answer);
+  it("finds a photo without a creation time, but not its details", async () => {
+    mockCreationTime.mockResolvedValue(null);
+    expect(await provider.locate("12", ["-77"])).toEqual({ asset: null, inLibrary: true, albumIds: ["-77"] });
+  });
+
+  it("says a photo the library does not know is gone", async () => {
+    mockContentUri.mockRejectedValue(notFound());
     expect(await provider.locate("12", ["-77"])).toBeNull();
   });
 
   it("passes an error on instead of calling the photo gone", async () => {
-    mockGetAssetInfo.mockRejectedValue(new Error("need READ_EXTERNAL_STORAGE permission"));
+    mockContentUri.mockRejectedValue(new Error("need READ_EXTERNAL_STORAGE permission"));
     await expect(provider.locate("12", ["-77"])).rejects.toThrow("permission");
+    mockContentUri.mockResolvedValue("content://media/external/images/media/12");
+    mockAlbumsOf.mockRejectedValue(new Error("query failed"));
+    await expect(provider.locate("12", ["-77"])).rejects.toThrow("query failed");
   });
 });
 
 describe("where a photo is, on iOS", () => {
-  const provider = createExpoMediaProvider(iosObjects);
+  const provider = createExpoMediaProvider(nextObjects);
   beforeEach(() => {
     mockPlatform.OS = "ios";
     mockCreationTime.mockResolvedValue(5_000);
@@ -127,8 +142,8 @@ describe("where a photo is, on iOS", () => {
     await expect(provider.locate("a1", ["private"])).rejects.toThrow("permission missing");
   });
 
-  it("rejects, so nothing is called gone, when the iOS objects cannot be loaded", async () => {
-    iosObjects.mockRejectedValueOnce(new Error("native module missing"));
+  it("rejects, so nothing is called gone, when the native objects cannot be loaded", async () => {
+    nextObjects.mockRejectedValueOnce(new Error("native module missing"));
     await expect(provider.locate("a1", ["private"])).rejects.toThrow("native module missing");
   });
 

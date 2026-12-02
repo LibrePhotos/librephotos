@@ -23,6 +23,7 @@ import {
   listBackupAlbums,
   queueList,
   queueSummary,
+  releaseHeldUploads,
   requestMediaDiff,
   retryFailed,
   setAlbumBackupSelection,
@@ -82,10 +83,15 @@ export function BackupScreen() {
     [db, userId]
   );
 
-  const onBackupNow = useCallback(() => backupNow(db, userId, setBusy), [db, userId]);
+  const onBackupNow = useCallback(async () => {
+    await requestMediaDiff(db);
+    await releaseHeldUploads(db);
+    await backupNow(db, userId, setBusy);
+  }, [db, userId]);
 
   const onRetry = useCallback(async () => {
     await retryFailed(db);
+    await releaseHeldUploads(db);
     // Un-park the iCloud-deferred assets too: "Retry" is also the only way to
     // tell the app that "Optimise iPhone Storage" is off now, or that iOS has
     // pulled the originals back down. Re-checking costs one no-network lookup
@@ -387,6 +393,8 @@ function blockerText(t: Translate, blocker: BackupBlocker): string {
     case "failed":
     default:
       return t("backup.blockerFailed", { count: blocker.count });
+    case "album_unknown":
+      return t("backup.blockerAlbumUnknown", { count: blocker.count });
   }
 }
 

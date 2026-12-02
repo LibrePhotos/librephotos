@@ -70,6 +70,7 @@ export type UploadAssetResult = {
   skipped: boolean;
   /** Set when the wifi/charging gate refused: retry later, don't burn attempts. */
   gated?: string;
+  held?: boolean;
   /**
    * The upload did not land. This has to be reported, not inferred: an upload
    * that neither uploaded nor skipped used to settle as a *successful* job with
@@ -374,7 +375,13 @@ export function createJobHandlers(seams: JobSeams): JobHandlers {
 
       return {
         applied: result.uploaded ? 1 : 0,
-        note: result.uploaded ? `uploaded ${assetId}` : result.skipped ? `already on server` : undefined,
+        note: result.uploaded
+          ? `uploaded ${assetId}`
+          : result.held
+            ? `held ${assetId}: album unknown`
+            : result.skipped
+              ? `already on server`
+              : undefined,
         enqueue: next,
       };
     },

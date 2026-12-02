@@ -2,13 +2,18 @@ import { sql } from "drizzle-orm";
 import { createTestDb, type TestDb } from "../testing";
 import { insertLocalAlbum, insertLocalAsset, remotePhoto, seedRemotePhotos } from "../fixtures";
 import {
+  ALBUM_UNKNOWN_RETRY_MS,
   albumMembersNotSeen,
   beginSelectedUpload,
   deferAssetHash,
   finishMediaScanPass,
   getMediaDiffState,
+  heldUploadCount,
+  holdUploadForAlbum,
   isUploadSelected,
   markAlbumAssetsSeen,
+  releaseHeldUploads,
+  rememberUploadedHash,
   requestMediaDiff,
   SHARED_UPLOADS_ALBUM_ID,
   storeAssetHash,
@@ -16,7 +21,7 @@ import {
   withdrawUnselectedUpload,
   withdrawUnselectedUploads,
 } from "../queries/device-backup";
-import { enqueueBackups, markFailed, MAX_ATTEMPTS, requestUpload } from "../queries/upload-queue";
+import { enqueueBackups, markFailed, MAX_ATTEMPTS, nextEligible, requestUpload } from "../queries/upload-queue";
 
 async function stateOf(t: TestDb, id: string): Promise<string | undefined> {
   return (await t.db.get<{ state: string } | undefined>(sql`SELECT state FROM upload_queue WHERE asset_id = ${id}`))
@@ -64,6 +69,30 @@ describe("device backup queries", () => {
     await t.db.run(sql`DELETE FROM remote_photo WHERE true`);
     expect(await enqueueBackups(t.db, 6)).toBe(0);
     expect(await stateOf(t, "b")).toBe("done");
+  });
+
+  it("keeps a row done when the bytes are the ones that were uploaded, also without the mirror or the row", async () => {
+    await backedUp(t, "a", 1, "done");
+    await rememberUploadedHash(t.db, "a", "same");
+    await storeAssetHash(t.db, "a", "same", 5);
+    expect(await stateOf(t, "a")).toBe("done");
+    await t.db.run(sql`DELETE FROM upload_queue WHERE true`);
+    expect(await enqueueBackups(t.db, 6)).toBe(0);
+    await t.db.run(sql`UPDATE local_asset SET hash = 'other' WHERE id = 'a'`);
+    expect(await enqueueBackups(t.db, 7)).toBe(1);
+  });
+
+  it("holds an upload without an attempt until its time or a release", async () => {
+    await insertLocalAsset(t.db, { id: "a", hash: "h" });
+    await insertLocalAlbum(t.db, { id: "cam", backupSelection: 1, assetIds: ["a"] });
+    await enqueueBackups(t.db, 0);
+    await holdUploadForAlbum(t.db, "a", 100);
+    expect(await heldUploadCount(t.db)).toBe(1);
+    expect(await nextEligible(t.db, 100)).toBeNull();
+    expect((await nextEligible(t.db, 100 + ALBUM_UNKNOWN_RETRY_MS))?.attempts).toBe(0);
+    await releaseHeldUploads(t.db);
+    expect(await heldUploadCount(t.db)).toBe(0);
+    expect((await nextEligible(t.db, 100))?.asset_id).toBe("a");
   });
 
   it("queues an edited photo whose bytes are in iCloud when its hash is deferred", async () => {

@@ -179,13 +179,14 @@ queue row says **Processing on server**, and its grid tile shows an hourglass
 instead of the upload arrow. The Backup tab only says everything is backed up
 once the server has finished.
 
-<Since version="1.8.0" /> When the app starts, when you open the **Backup** tab,
-when the phone reports a change to the photo library while the app runs (at
+<Since version="1.8.0" /> When the app starts, when you open the **Backup** tab
+or tap **Back up now**, when the phone reports a change to the photo library while the app runs (at
 most once every ten minutes; a change within ten minutes of the last comparison
 is compared when they are up), and at least once a day, the backup scan compares
 each photo on the phone with the one it backed up. So it notices a photo you
 edited on the phone (the edit keeps the photo's date), also one whose original
-is only in iCloud, and a photo deleted and another added in between two scans.
+is only in iCloud, a photo you moved to another album (Android does not report a
+move to the app), and a photo deleted and another added in between two scans.
 In between, a scan only looks for new photos, at most once a minute while the
 phone keeps reporting changes. An edited photo is backed up again as a new photo
 on the server; the version backed up before stays there. A photo in an album you
@@ -199,15 +200,20 @@ only in iCloud changes, the app downloads the original once to see whether the
 photo itself changed. On iOS a change to its metadata alone, such as marking it
 as a favorite, can cause that too. The download waits for **Wi-Fi only** and
 **Charging only** like an upload. If the photo is the same, it is not uploaded a
-second time, unless the server no longer has it, for example because you deleted
-it there.
+second time.
+
+<Since version="1.8.0" /> A photo the app backed up and you then deleted on the
+server stays deleted: the app uploads it again only after you edit the photo
+itself on the phone.
 
 <Since version="1.8.0" /> Right before each upload the app checks your album
 choices again, and asks the phone whether the photo is in an album you excluded.
 A photo that is, or that is in no selected album any more, leaves the queue
 without being uploaded, also when it was queued before you changed the choice;
-select its album again and it is queued again. If the phone cannot answer, the
-photo is not uploaded and the app tries again later. Excluding an album does not
+select its album again and it is queued again. If the phone does not say which
+album a photo is in, the photo waits while the others go on: the Backup tab shows
+how many wait, and the app asks again after 15 minutes at the earliest, with its
+next sync, or when you tap **Back up now**. Excluding an album does not
 stop a photo that is already being sent, and while the app may only see the
 photos you selected for it on iOS, it cannot see which albums a photo is in, so
 only exclusions it learned about before count.

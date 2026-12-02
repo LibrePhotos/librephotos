@@ -15,6 +15,7 @@ import {
   markFailed,
   MAX_ATTEMPTS,
   requestMediaDiff,
+  withdrawUnselectedUploads,
 } from "@librephotos/local-db";
 import { syncDeviceMedia, LIBRARY_ALBUM_ID, MEDIA_DIFF_INTERVAL_MS } from "@/sync/device/media-sync";
 import { runHashPass } from "@/sync/device/hasher";
@@ -312,11 +313,13 @@ describe("camera-roll backup sees every change", () => {
     media.setAlbum("cam", "Camera", [asset("a1", { creationTime: 100, modificationTime: 500 })]);
     await requestMediaDiff(t.db, 2_000);
     await syncDeviceMedia(t.db, media, { now: 2_000, yield: noYield });
-    await runHashPass(t.db, new FakeHasher(), { userId: USER, now: 2_000, yield: noYield });
+    const edited = new FakeHasher();
+    edited.map.set("a1", "v2");
+    await runHashPass(t.db, edited, { userId: USER, now: 2_000, yield: noYield });
 
     await enqueueBackups(t.db, 2_000);
 
-    expect(await row(t, "a1")).toEqual({ hash: `md5:a1${USER}`, modified_at: 500, state: null });
+    expect(await row(t, "a1")).toEqual({ hash: `v2${USER}`, modified_at: 500, state: null });
   });
 
   it("backs up an edit of a photo whose bytes are only in iCloud", async () => {
@@ -336,6 +339,76 @@ describe("camera-roll backup sees every change", () => {
 
     expect(await row(t, "a1")).toEqual({ hash: null, modified_at: 5_000, state: "pending" });
     expect((await enqueueUploadWindow(t.db, 2_000)).map((j) => j.payload?.assetId)).toEqual(["a1"]);
+  });
+});
+
+describe("a photo deleted on the server", () => {
+  let t: TestDb;
+  let media: FakeMedia;
+  let server: Server;
+  const hasher = new FakeHasher();
+  beforeEach(async () => {
+    t = createTestDb();
+    media = new FakeMedia();
+    server = new Server();
+    media.setAlbum("cam", "Camera", [asset("a1", { creationTime: 100, modificationTime: 100 })]);
+    await backupPass(t, media, hasher, server, 1_000);
+    expect(server.uploads).toHaveLength(1);
+    server.has.clear();
+  });
+  afterEach(() => t.close());
+
+  const touch = (modificationTime: number) =>
+    media.setAlbum("cam", "Camera", [asset("a1", { creationTime: 100, modificationTime })]);
+
+  it("does not come back when only its date changed on the phone", async () => {
+    touch(500);
+    await backupPass(t, media, hasher, server, 2_000);
+
+    expect(server.uploads).toHaveLength(1);
+    expect((await row(t, "a1"))?.state).toBe("done");
+  });
+
+  it("does not come back when its album is deselected, its date changes and the album is selected again", async () => {
+    await t.db.run(sql`UPDATE local_album SET backup_selection = 0 WHERE id = ${LIBRARY_ALBUM_ID}`);
+    await withdrawUnselectedUploads(t.db);
+    touch(500);
+    await backupPass(t, media, hasher, server, 2_000);
+    expect(server.uploads).toHaveLength(1);
+  });
+
+  it("does not come back when its original had to be fetched from iCloud to look at it", async () => {
+    touch(500);
+    const remote = new FakeHasher();
+    remote.remote.add("a1");
+    await requestMediaDiff(t.db, 2_000);
+    await syncDeviceMedia(t.db, media, { now: 2_000, yield: noYield });
+    await runHashPass(t.db, remote, { userId: USER, now: 2_000, yield: noYield });
+    await enqueueBackups(t.db, 2_000);
+
+    const res = await runUploadItem(t.db, "a1", {
+      userId: USER,
+      transport: server,
+      materialize: (a) => remote.materialize(a),
+      now: () => 2_000,
+    });
+
+    expect(remote.materialized).toEqual(["a1"]);
+    expect(res.skipped).toBe(true);
+    expect(server.uploads).toHaveLength(1);
+    const settled = await t.db.get<{ state: string; server_ready_at: number | null }>(
+      sql`SELECT state, server_ready_at FROM upload_queue WHERE asset_id = 'a1'`
+    );
+    expect(settled).toEqual({ state: "done", server_ready_at: 2_000 });
+  });
+
+  it("is uploaded again once the photo itself was edited", async () => {
+    touch(500);
+    const edited = new FakeHasher();
+    edited.map.set("a1", "v2");
+    server.bytes.set("a1", "v2");
+    await backupPass(t, media, edited, server, 2_000);
+    expect(server.uploads).toHaveLength(2);
   });
 });
 

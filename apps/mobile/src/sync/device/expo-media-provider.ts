@@ -45,14 +45,14 @@ const MEDIA_TYPES = [MediaLibrary.MediaType.photo, MediaLibrary.MediaType.video]
 
 const ASSET_NOT_FOUND = "ERR_ASSET_NOT_FOUND";
 
-export type IosMediaObjects = {
+export type NextMediaObjects = {
   Asset: new (id: string) => { getCreationTime(): Promise<number | null>; getAlbums(): Promise<{ id: string }[]> };
   Album: new (id: string) => { getTitle(): Promise<string> };
 };
 
-async function albumExistsOnIos(albumId: string, iosObjects: () => Promise<IosMediaObjects>): Promise<boolean> {
+async function albumExistsOnIos(albumId: string, nextObjects: () => Promise<NextMediaObjects>): Promise<boolean> {
   try {
-    const { Album } = await iosObjects();
+    const { Album } = await nextObjects();
     await new Album(albumId).getTitle();
     return true;
   } catch {
@@ -61,18 +61,34 @@ async function albumExistsOnIos(albumId: string, iosObjects: () => Promise<IosMe
   }
 }
 
-async function locateOnAndroid(assetId: string, albumIds: readonly string[]): Promise<MediaLocation | null> {
-  const info: MediaLibrary.AssetInfo | null | undefined = await MediaLibrary.getAssetInfoAsync(assetId);
-  if (!info) return null;
-  const inLibrary = info.mediaType === "photo" || info.mediaType === "video";
+function isGone(err: unknown): boolean {
+  return isRecord(err) && err.code === ASSET_NOT_FOUND;
+}
+
+async function locateOnAndroid(
+  assetId: string,
+  albumIds: readonly string[],
+  nextObjects: () => Promise<NextMediaObjects>
+): Promise<MediaLocation | null> {
+  let contentUri: string;
+  try {
+    contentUri = await MediaLibrary.getAssetContentUriAsync(assetId);
+  } catch (err) {
+    if (isGone(err)) return null;
+    throw err;
+  }
+  const { Asset } = await nextObjects();
+  const asset = new Asset(contentUri);
+  const holding = (await asset.getAlbums()).map((a) => a.id);
+  const created = await asset.getCreationTime();
   return {
-    asset: inLibrary ? mapAsset(info) : null,
-    inLibrary,
-    albumIds: albumIds.filter((id) => id === info.albumId),
+    asset: created ? await listedAt(assetId, created) : null,
+    inLibrary: /\/(images|video)\//.test(contentUri),
+    albumIds: albumIds.filter((id) => holding.includes(id)),
   };
 }
 
-async function listedOnIos(assetId: string, created: number): Promise<MediaAsset | null> {
+async function listedAt(assetId: string, created: number): Promise<MediaAsset | null> {
   let after: string | undefined;
   for (;;) {
     const page = await MediaLibrary.getAssetsAsync({
@@ -93,20 +109,20 @@ async function listedOnIos(assetId: string, created: number): Promise<MediaAsset
 async function locateOnIos(
   assetId: string,
   albumIds: readonly string[],
-  iosObjects: () => Promise<IosMediaObjects>
+  nextObjects: () => Promise<NextMediaObjects>
 ): Promise<MediaLocation | null> {
-  const { Asset } = await iosObjects();
+  const { Asset } = await nextObjects();
   const asset = new Asset(`ph://${assetId}`);
   let created: number | null;
   try {
     created = await asset.getCreationTime();
   } catch (err) {
-    if (isRecord(err) && err.code === ASSET_NOT_FOUND) return null;
+    if (isGone(err)) return null;
     throw err;
   }
   const { accessPrivileges } = mapPermission(await MediaLibrary.getPermissionsAsync());
   const holding = accessPrivileges === "all" ? (await asset.getAlbums()).map((a) => a.id) : null;
-  const listed = created == null ? null : await listedOnIos(assetId, created);
+  const listed = created == null ? null : await listedAt(assetId, created);
   return {
     asset: listed,
     inLibrary: created == null || listed != null,
@@ -115,7 +131,7 @@ async function locateOnIos(
 }
 
 export function createExpoMediaProvider(
-  iosObjects: () => Promise<IosMediaObjects> = () => import("expo-media-library/next")
+  nextObjects: () => Promise<NextMediaObjects> = () => import("expo-media-library/next")
 ): MediaProvider {
   return {
     async getPermissions() {
@@ -153,7 +169,7 @@ export function createExpoMediaProvider(
         mediaType: MEDIA_TYPES,
         sortBy: [[MediaLibrary.SortBy.creationTime, query.ascending ?? false]],
       });
-      if (Platform.OS === "ios" && query.albumId != null && !(await albumExistsOnIos(query.albumId, iosObjects))) {
+      if (Platform.OS === "ios" && query.albumId != null && !(await albumExistsOnIos(query.albumId, nextObjects))) {
         throw new Error("the album was deleted while it was read");
       }
       return {
@@ -164,7 +180,8 @@ export function createExpoMediaProvider(
       };
     },
     locate(assetId, albumIds) {
-      return Platform.OS === "ios" ? locateOnIos(assetId, albumIds, iosObjects) : locateOnAndroid(assetId, albumIds);
+      const locateHere = Platform.OS === "ios" ? locateOnIos : locateOnAndroid;
+      return locateHere(assetId, albumIds, nextObjects);
     },
     addChangeListener(listener: () => void) {
       return MediaLibrary.addListener(() => listener());

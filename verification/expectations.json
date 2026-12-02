@@ -2941,6 +2941,11 @@
     },
     {
       "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeSilent.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
       "config": "mobile-device/ScanResumeNoConfirmLeaks.cfg",
       "expect": {
         "status": "invariant",
@@ -3001,6 +3006,43 @@
         "name": "RoundEnds"
       },
       "mutation": "on iOS the provider rejects a cursor whose photo was deleted, and the round retries with the same stored cursor forever"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeHoldBurns.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "HeldIsBackedUp"
+      },
+      "mutation": "a question the phone does not answer counts as a failed upload, so the photo is given up and not uploaded once the phone answers"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServer.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerICloud.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerForgets.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysDeleted"
+      },
+      "mutation": "the uploaded hash is not remembered, so a photo deleted on the server is uploaded again after its modification date changed"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerForgetsICloud.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysDeleted"
+      },
+      "mutation": "the uploaded hash is not remembered, so an iCloud-only photo deleted on the server is uploaded again after it was fetched to look at it"
     },
     {
       "spec": "mobile-device/UploadItem.tla",

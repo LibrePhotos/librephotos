@@ -132,8 +132,54 @@ function forgetBackupOfOldBytes(assetId: string, hash: string | null): SQL {
     hash == null ? sql`` : sql`AND NOT EXISTS (SELECT 1 FROM remote_photo rp WHERE rp.image_hash = ${hash})`;
   return sql`DELETE FROM upload_queue
              WHERE asset_id = ${assetId} AND state IN ('done', 'skipped_exists')
-               AND EXISTS (SELECT 1 FROM local_asset la WHERE la.id = ${assetId} AND la.hash IS NULL)
+               AND EXISTS (SELECT 1 FROM local_asset la
+                           WHERE la.id = ${assetId} AND la.hash IS NULL
+                             AND (${hash} IS NULL OR la.uploaded_hash IS NOT ${hash}))
                ${notOnServer}`;
+}
+
+export async function uploadedHashOf(db: AppDatabase, assetId: string): Promise<string | null> {
+  const row = await db.get<{ uploaded_hash: string | null } | undefined>(
+    sql`SELECT uploaded_hash FROM local_asset WHERE id = ${assetId}`
+  );
+  return row?.uploaded_hash ?? null;
+}
+
+export async function rememberUploadedHash(db: AppDatabase, assetId: string, hash: string): Promise<void> {
+  await db.run(sql`UPDATE local_asset SET uploaded_hash = ${hash} WHERE id = ${assetId}`);
+}
+
+export async function settleUnchangedUpload(db: AppDatabase, assetId: string, now: number): Promise<void> {
+  await db.run(
+    sql`UPDATE upload_queue SET state = 'done', progress = 1, last_error = NULL, next_attempt_at = NULL,
+               server_ready_at = ${now}
+        WHERE asset_id = ${assetId}`
+  );
+}
+
+export const ALBUM_UNKNOWN = "album_unknown";
+export const ALBUM_UNKNOWN_RETRY_MS = 15 * 60 * 1000;
+
+export async function holdUploadForAlbum(db: AppDatabase, assetId: string, now: number): Promise<void> {
+  await db.run(
+    sql`UPDATE upload_queue SET state = 'pending', progress = 0, last_error = ${ALBUM_UNKNOWN},
+               next_attempt_at = ${now + ALBUM_UNKNOWN_RETRY_MS}
+        WHERE asset_id = ${assetId}`
+  );
+}
+
+export async function heldUploadCount(db: AppDatabase): Promise<number> {
+  const row = await db.get<{ c: number }>(
+    sql`SELECT COUNT(*) AS c FROM upload_queue WHERE state = 'pending' AND last_error = ${ALBUM_UNKNOWN}`
+  );
+  return row.c;
+}
+
+export async function releaseHeldUploads(db: AppDatabase): Promise<void> {
+  await db.run(
+    sql`UPDATE upload_queue SET last_error = NULL, next_attempt_at = NULL
+        WHERE state = 'pending' AND last_error = ${ALBUM_UNKNOWN}`
+  );
 }
 
 export async function storeAssetHash(db: AppDatabase, assetId: string, hash: string, now: number): Promise<void> {

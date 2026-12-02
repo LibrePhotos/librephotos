@@ -107,9 +107,10 @@
     ]
   },
   {
-    "tag": "0007_album_asset_seen_round",
+    "tag": "0007_device_backup_marks",
     "statements": [
-      "ALTER TABLE `local_album_asset` ADD `seen_round` integer;"
+      "ALTER TABLE `local_album_asset` ADD `seen_round` integer;",
+      "ALTER TABLE `local_asset` ADD `uploaded_hash` text;"
     ]
   }
 ]

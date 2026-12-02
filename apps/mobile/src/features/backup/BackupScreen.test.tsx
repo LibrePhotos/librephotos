@@ -3,7 +3,14 @@ import { sql } from "drizzle-orm";
 import { BackupScreen } from "./BackupScreen";
 import { renderWithDb, settleDb } from "@/test/test-utils";
 import { createTestDb, insertLocalAlbum, insertLocalAsset, type TestDb } from "@librephotos/local-db/testing";
-import { getBackupConfig, setBackupConfig } from "@librephotos/local-db";
+import {
+  enqueueBackups,
+  getBackupConfig,
+  getMediaDiffState,
+  heldUploadCount,
+  holdUploadForAlbum,
+  setBackupConfig,
+} from "@librephotos/local-db";
 import { setMediaAccess } from "@/sync/device/media-store";
 import { claimNextJob, enqueueJob, failJob } from "@/sync/jobs/queue";
 import { MAX_JOB_ATTEMPTS } from "@/sync/jobs/types";
@@ -138,6 +145,34 @@ describe("BackupScreen", () => {
       // Each pipeline still gets its own denominator on the detail line.
       expect(getByTestId("backup-stage-detail").props.children).toContain("Found 161 of 2867");
     });
+  });
+
+  it("says that a photo waits for the phone to name its album, and Back up now asks again", async () => {
+    await setMediaAccess(t.db, "all");
+    await setBackupConfig(t.db, { enabled: true });
+    await insertLocalAsset(t.db, { id: "a1", hash: "h1" });
+    await insertLocalAlbum(t.db, { id: "cam", backupSelection: 1, assetIds: ["a1"] });
+    await enqueueBackups(t.db);
+    await holdUploadForAlbum(t.db, "a1", Date.now());
+
+    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => {
+      expect(getByTestId("backup-blocker").props.children).toContain("did not say which album");
+    });
+    fireEvent.press(getByTestId("backup-now-button"));
+    await waitFor(async () => expect(await heldUploadCount(t.db)).toBe(0));
+  });
+
+  it("compares the photo library again on Back up now, so a photo moved to another album is noticed", async () => {
+    await setMediaAccess(t.db, "all");
+    await setBackupConfig(t.db, { enabled: true });
+    await insertLocalAlbum(t.db, { id: "cam", backupSelection: 1, assetIds: [] });
+    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(async () => expect((await getMediaDiffState(t.db)).requests).toBe(1));
+
+    fireEvent.press(getByTestId("backup-now-button"));
+
+    await waitFor(async () => expect((await getMediaDiffState(t.db)).requests).toBe(2));
   });
 
   it("blames a stage the queue gave up on, quoting the actual error", async () => {

@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; CameraRollBackup, ScanResume, UploadItem and GateResume against 2b0bc57f1 with fix/race-mobile-device applied.
+Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; CameraRollBackup, ScanResume, DeletedOnServer, UploadItem and GateResume against 2b0bc57f1 with fix/race-mobile-device applied.
 
 ## ThumbCache
 
@@ -149,11 +149,13 @@ Promise: a photo in an album the user excluded is never uploaded, and neither is
 |---|---|
 | `Delete`, `Add`, `MoveIn`, `MoveOut`, `Flicker` | the photo library, between any two pages, also of one job: a delete, a new photo at the end or with an old date, a photo moved into or out of the user album, and (with `Churn`) one that comes and goes without end |
 | `StartPass`, `NextAlbum` | `loadScanPass`; an album's round done |
-| `Read` | one page of `readAlbum` (`sync/device/media-sync.ts`): links the photos, marks them in `local_album_asset.seen_round` (migration `0007_album_asset_seen_round`) and stores the cursor, so a job boundary or a kill changes nothing. `CursorKind` "offset" is Android, a position in the album as it is now; "id" is iOS, rejected when that photo was deleted (`RejectFallback` starts over and skips the marked photos) |
-| `Settle` | `confirmMissing`: a linked photo the round did not read. With `Confirm` the provider is asked where it is (`locate` in `sync/device/expo-media-provider.ts`); only a photo that left the album is unlinked, and an answer that does not come keeps the link |
+| `Read` | one page of `readAlbum` (`sync/device/media-sync.ts`): links the photos, marks them in `local_album_asset.seen_round` (migration `0007_device_backup_marks`) and stores the cursor, so a job boundary or a kill changes nothing. `CursorKind` "offset" is Android, a position in the album as it is now; "id" is iOS, rejected when that photo was deleted (`RejectFallback` starts over and skips the marked photos) |
+| `Settle` | `confirmMissing`: a linked photo the round did not read. With `Confirm` the provider is asked where it is (`locate` in `sync/device/expo-media-provider.ts`); only a photo that left the album is unlinked, and an answer that does not come keeps the link. `Silent` photos are never answered for, until `Wake`, which need not come |
 | `Enqueue` | `enqueueBackups`, from the links |
-| `Take`, `Start` | `processItem` (`sync/upload/worker.ts`): `DbCheck` is `isUploadSelected` and, at the start, `beginSelectedUpload`; `AskProvider` is `createExcludedAlbumCheck` (`sync/upload/selection.ts`), which asks whether an excluded album holds the photo now and links it if so; `CheckAtStart` repeats both right before the transfer. A refused photo leaves the queue (`withdrawUnselectedUpload`) and `Enqueue` takes it again once it is selected |
+| `Take`, `Start` | `processItem` (`sync/upload/worker.ts`): `DbCheck` is `isUploadSelected` and, at the start, `beginSelectedUpload`; `AskProvider` is `createExcludedAlbumCheck` (`sync/upload/selection.ts`), which asks whether an excluded album holds the photo now and links it if so; `CheckAtStart` repeats both right before the transfer. A refused photo leaves the queue (`withdrawUnselectedUpload`) and `Enqueue` takes it again once it is selected. When the phone does not answer, the photo is held (`holdUploadForAlbum`): its row waits 15 minutes, no attempt is used up, and the Backup tab says how many photos wait and why |
 | `Toggle` | the Backup tab: the library selected or not, the user album excluded or not |
+
+The liveness promise with a phone that never answers for some photos (`ScanResumeSilent`): every other selected photo is still uploaded; a photo without an answer is never uploaded while an album is excluded, and is uploaded once the phone answers or nothing is excluded any more. Its links stay as they were, so `IdleIsExact` leaves it out.
 
 Left out: hashing; the fast path, which links and marks like `Read`; and a photo moved into an excluded album, or an album excluded, after the last check and before or during the transfer.
 
@@ -163,13 +165,38 @@ Left out: hashing; the fast path, which links and marks like `Read`; and a photo
 | ScanResumeIds | one photo per page, ids (iOS) | current code | ok |
 | ScanResumeChurn | `Churn`: a photo comes and goes without end | current code | ok |
 | ScanResumeConfirmOnly | `AskProvider` FALSE, photos only deleted or moved out, one per page | control: without photos entering the album the confirmation alone keeps the promise | ok |
+| ScanResumeSilent | `Silent` {a, b}, `MaxChanges` 1 | current code, a phone that may never answer for two photos | ok |
 | ScanResumeNoConfirmLeaks | as ScanResumeConfirmOnly with `Confirm` FALSE | mutation (the code before: a delete moves the next photo past the cursor, the round unlinks it from the excluded album and it is uploaded) | NeverUploadsExcluded |
 | ScanResumeNoConfirm | `Confirm` FALSE | mutation (unlinks on absence) | UnlinksOnlyWhatLeft |
 | ScanResumeNoProviderCheck | `AskProvider` FALSE | mutation (a photo new in the excluded album is linked to the library first, queued and uploaded before that album is read) | NeverUploadsExcluded |
 | ScanResumeNoDbCheck | `DbCheck` FALSE | mutation (a queued photo is uploaded after its album was deselected) | NeverUploadsUnselected |
 | ScanResumeNoCheckAtStart | `CheckAtStart` FALSE | mutation (deselected while the server is asked whether it has the photo) | NeverUploadsUnselected |
+| ScanResumeHoldBurns | `Silent` {a, b}, `HoldBurns` | mutation (the code before: an unanswered question counted as a failed upload, so the photo is given up and stays so once the phone answers) | HeldIsBackedUp (liveness) |
 | ScanResumeCountRestart | `CountRestart` and `Churn` | mutation (the code before: a resumed read starts over when the album's size changed) | RoundEnds (liveness) |
 | ScanResumeCursorRejected | ids, `RejectFallback` FALSE | mutation (the stored cursor names a deleted photo and every retry is rejected) | RoundEnds (liveness) |
+
+## DeletedOnServer
+
+Promise: a photo deleted on the server comes back only if it was edited on the phone since, not because its modification date changed, its album was deselected and selected again, or its original had to be fetched from iCloud to look at it; and the latest edit of a selected photo reaches the server.
+
+| Action | Code |
+|---|---|
+| `Touch`, `Edit` | the phone changes only the modification date, or the photo |
+| `Scan`, `Hash`, `Defer` | the diff clears the hash; `storeAssetHash` and `deferAssetHash` (`packages/local-db`) |
+| `Toggle`, `Enqueue` | the Backup tab (`withdrawUnselectedUploads`); `enqueueBackups` |
+| `Send` | `processItem` (`sync/upload/worker.ts`): settles the row without an upload when the hash is the one that was uploaded (`settleUnchangedUpload`), skips what the server has, uploads the rest; `rememberUploadedHash` stores the hash in `local_asset.uploaded_hash`, which outlives the queue row |
+| `DeleteThere`, `Pull` | the user deletes the photo on the server; the mirror catches up |
+
+A photo that the phone found in the mirror and never queued has no remembered hash: the model starts with a photo the phone uploads itself.
+
+| Config | Remember | ICloud | Kind | Expected |
+|---|---|---|---|---|
+| DeletedOnServer | TRUE | FALSE | current code | ok |
+| DeletedOnServerICloud | TRUE | TRUE | current code, the original is only in iCloud | ok |
+| DeletedOnServerForgets | FALSE | FALSE | mutation (the code before: only the queue row and the mirror say what was backed up) | StaysDeleted |
+| DeletedOnServerForgetsICloud | FALSE | TRUE | mutation, the original is only in iCloud | StaysDeleted |
+
+`MaxVer`, `MaxTouches` and `MaxToggles` are 2.
 
 ## UploadItem
 

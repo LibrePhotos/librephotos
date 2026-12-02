@@ -1,6 +1,14 @@
 import { sql } from "drizzle-orm";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
-import { enqueueBackups, requestMediaDiff, setAlbumBackupSelection } from "@librephotos/local-db";
+import {
+  ALBUM_UNKNOWN_RETRY_MS,
+  enqueueBackups,
+  heldUploadCount,
+  releaseHeldUploads,
+  requestMediaDiff,
+  setAlbumBackupSelection,
+  uploadWindowCandidates,
+} from "@librephotos/local-db";
 import { LIBRARY_ALBUM_ID, syncDeviceMedia } from "@/sync/device/media-sync";
 import { runHashPass } from "@/sync/device/hasher";
 import { runUploadItem } from "@/sync/upload/worker";
@@ -65,12 +73,12 @@ describe("photos of an album excluded from backup", () => {
     throw new Error("the scan pass did not finish");
   };
 
-  const upload = (assetId: string) =>
+  const upload = (assetId: string, now = 1) =>
     runUploadItem(t.db, assetId, {
       userId: USER,
       transport: server,
       inExcludedAlbum: createExcludedAlbumCheck(t.db, media),
-      now: () => 1,
+      now: () => now,
     });
 
   const backUpEverythingQueued = async () => {
@@ -186,18 +194,37 @@ describe("photos of an album excluded from backup", () => {
     expect(server.uploads).toEqual([shared.id]);
   });
 
-  it("are held back, not uploaded, while the photo library cannot answer", async () => {
+  it("are held back without using up an attempt while the photo library cannot answer, and the others go on", async () => {
     await scanAll(2);
     await runHashPass(t.db, hasher, { userId: USER, now: 1, yield: noYield });
     await enqueueBackups(t.db, 1);
-    media.locateError = new Error("photo library unavailable");
+    const locate = media.locate.bind(media);
+    let silent = true;
+    media.locate = (id, albumIds) =>
+      silent && id === "c001" ? Promise.reject(new Error("photo library unavailable")) : locate(id, albumIds);
+    const ready = async (now: number) => await uploadWindowCandidates(t.db, now, 100, "all");
 
-    const res = await upload("c001");
+    for (let round = 0; round < 7; round += 1) {
+      const now = 1 + round * ALBUM_UNKNOWN_RETRY_MS;
+      expect(await ready(now)).toContain("c001");
+      const res = await upload("c001", now);
+      expect(res).toEqual({ uploaded: false, skipped: false, failed: false, held: true });
+      expect(await ready(now + ALBUM_UNKNOWN_RETRY_MS - 1)).not.toContain("c001");
+    }
+    const held = await t.db.get<{ state: string; attempts: number }>(
+      sql`SELECT state, attempts FROM upload_queue WHERE asset_id = 'c001'`
+    );
+    expect(held).toEqual({ state: "pending", attempts: 0 });
+    expect(await heldUploadCount(t.db)).toBe(1);
+    await upload("c002");
+    expect(server.uploads).toEqual(["c002"]);
 
-    expect(server.uploads).toEqual([]);
-    expect(res.failed).toBe(true);
-    expect(res.error).toContain("photo library unavailable");
-    expect(await queued(t)).toContain("c001");
+    await releaseHeldUploads(t.db);
+    silent = false;
+    expect(await ready(1)).toContain("c001");
+    await upload("c001");
+    expect(server.uploads).toEqual(["c002", "c001"]);
+    expect(await heldUploadCount(t.db)).toBe(0);
   });
 
   it("back up an edit made while the album was excluded, once it is selected again", async () => {

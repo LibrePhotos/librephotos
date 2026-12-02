@@ -31,6 +31,7 @@
 import {
   BACKOFF_BASE_MS,
   beginSelectedUpload,
+  holdUploadForAlbum,
   isUploadSelected,
   markDone,
   markFailed,
@@ -38,7 +39,10 @@ import {
   MAX_ATTEMPTS,
   nextEligible,
   QUEUE_ITEM_COLUMNS,
+  rememberUploadedHash,
   setQueueState,
+  settleUnchangedUpload,
+  uploadedHashOf,
   withdrawUnselectedUpload,
   type AppDatabase,
   type QueueItem,
@@ -57,6 +61,8 @@ export class UploadAbortedError extends Error {
     this.name = "UploadAbortedError";
   }
 }
+
+class AlbumUnknownError extends Error {}
 
 export type WorkerOptions = {
   userId: number;
@@ -86,6 +92,7 @@ export type WorkerResult = {
   skipped: number;
   failed: number;
   gated?: string;
+  held: number;
   /** Set when the run stopped because the gate blocked (not drained). */
   stoppedReason?: "gated" | "aborted" | "drained" | "budget";
   gateReason?: string;
@@ -97,7 +104,7 @@ export async function runUploadQueue(db: AppDatabase, opts: WorkerOptions): Prom
   const now = opts.now ?? Date.now;
   const maxItems = opts.maxItems ?? 50;
   const base = opts.backoffBase ?? BACKOFF_BASE_MS;
-  const res: WorkerResult = { uploaded: 0, skipped: 0, failed: 0 };
+  const res: WorkerResult = { uploaded: 0, skipped: 0, failed: 0, held: 0 };
   let processed = 0;
 
   for (;;) {
@@ -157,6 +164,7 @@ export async function runUploadItem(
   skipped: boolean;
   failed: boolean;
   gated?: string;
+  held?: boolean;
   /** Why it failed — the caller turns this into a *failed job*, not a note. */
   error?: string;
 }> {
@@ -183,9 +191,10 @@ export async function runUploadItem(
     return { uploaded: false, skipped: false, failed: false };
   }
 
-  const res: WorkerResult = { uploaded: 0, skipped: 0, failed: 0 };
+  const res: WorkerResult = { uploaded: 0, skipped: 0, failed: 0, held: 0 };
   await processItem(db, item, opts, now, base, res);
   if (res.gated) return { uploaded: false, skipped: false, failed: false, gated: res.gated };
+  if (res.held > 0) return { uploaded: false, skipped: false, failed: false, held: true };
   return {
     uploaded: res.uploaded > 0,
     skipped: res.skipped > 0,
@@ -196,7 +205,11 @@ export async function runUploadItem(
 
 async function stillSelected(db: AppDatabase, assetId: string, opts: WorkerOptions): Promise<boolean> {
   if (!(await isUploadSelected(db, assetId))) return false;
-  return !(await opts.inExcludedAlbum?.(assetId));
+  try {
+    return !(await opts.inExcludedAlbum?.(assetId));
+  } catch (err) {
+    throw new AlbumUnknownError(err instanceof Error ? err.message : String(err));
+  }
 }
 
 async function withdraw(db: AppDatabase, assetId: string): Promise<void> {
@@ -254,9 +267,16 @@ async function processItem(
       await storeHash(db, assetId, fetched.md5, opts.userId, now());
     }
 
+    if ((await uploadedHashOf(db, assetId)) === hash) {
+      await settleUnchangedUpload(db, assetId, now());
+      res.skipped += 1;
+      return;
+    }
+
     // 1. Dedup check — a server row will arrive via delta; the join absorbs it.
     await setQueueState(db, assetId, "checking");
     if (await opts.transport.exists(hash)) {
+      await rememberUploadedHash(db, assetId, hash);
       await markSkipped(db, assetId);
       res.skipped += 1;
       return;
@@ -319,20 +339,28 @@ async function processItem(
     // is only a fallback, because a hash recorded during the hash pass can be
     // stale by the time the bytes go out and the server rejects the mismatch
     // with a permanent 400 (see UploadResult.md5).
+    const sentMd5 = uploadedMd5 ?? fetchedMd5 ?? rawMd5(hash, opts.userId);
     const completed = await opts.transport.complete({
       uploadId,
       filename,
-      md5: uploadedMd5 ?? fetchedMd5 ?? rawMd5(hash, opts.userId),
+      md5: sentMd5,
       userId: opts.userId,
       deviceCreatedAt: item.created_at ?? null,
       deviceModifiedAt: item.modified_at ?? null,
     });
 
+    await rememberUploadedHash(db, assetId, sentMd5 + String(opts.userId));
     await markDone(db, assetId, completed.photoId);
     res.uploaded += 1;
     opts.onUploaded?.(assetId);
   } catch (err) {
     if (opts.signal?.aborted) throw new UploadAbortedError();
+    if (err instanceof AlbumUnknownError) {
+      await holdUploadForAlbum(db, assetId, now());
+      opts.log?.({ op: "upload", level: "warn", message: `held ${assetId}: album unknown (${err.message})` });
+      res.held += 1;
+      return;
+    }
     const message = err instanceof Error ? err.message : String(err);
     await markFailed(db, assetId, message, now(), base);
     res.failed += 1;

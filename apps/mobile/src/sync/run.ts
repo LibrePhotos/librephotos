@@ -215,6 +215,7 @@ function appSeams(account: Account): SyncAllOptions {
         uploaded: result.uploaded,
         skipped: result.skipped,
         gated: result.gated,
+        held: result.held,
         failed: result.failed,
         error: result.error,
       };

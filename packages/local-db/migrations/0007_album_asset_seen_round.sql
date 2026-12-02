@@ -1,1 +1,0 @@
-ALTER TABLE `local_album_asset` ADD `seen_round` integer;
