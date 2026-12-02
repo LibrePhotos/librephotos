@@ -1,167 +1,257 @@
 ------------------------------ MODULE ScanResume ------------------------------
 (***************************************************************************)
-(* One album's camera-roll diff round, read in budgeted device_scan        *)
-(* chunks (apps/mobile/src/sync/device/media-sync.ts fullDiff).            *)
-(* CameraRollBackup treats a whole scan pass as one step; this model       *)
-(* splits it into chunks, with photos that share a creation time, photos   *)
-(* without one (time 0, as many photos without EXIF report on Android), an *)
-(* OS delete during the round, and a kill between chunks.                  *)
+(* The camera-roll diff page by page, and what it lets the backup upload.  *)
 (*                                                                         *)
-(* The provider reads the album in ascending creation time, in a fixed     *)
-(* order within one time (OrderSeq). A chunk resumes either from the       *)
-(* stored provider cursor (UseCursor), which is an offset into the album   *)
-(* as it is now, as on Android, or from createdAfter = last - 1, which     *)
-(* reads the photos at `last` again. With StaleCheck a cursor is used only *)
-(* while the album still has the count it had when the cursor was stored   *)
-(* (the page's totalCount); otherwise the chunk falls back to the time.    *)
-(* On iOS the cursor is a photo's id, and the provider rejects the read    *)
-(* when that photo was deleted (CursorException). With RejectFallback that *)
-(* too falls back to the time; without, the chunk fails and the job is     *)
-(* retried with the same stored cursor.                                    *)
+(* Two albums: "lib" is the whole library (selected for backup) and "priv" *)
+(* a user album that can be excluded. A pass (sync/device/media-sync.ts    *)
+(* syncDeviceMedia) reads lib, then priv. Between any two pages, also of   *)
+(* one job, a photo can be deleted, added (at the front, as an import with *)
+(* an old date, or at the end), or moved into or out of priv. A job        *)
+(* boundary or a kill changes nothing: the links, the marks (seen_round)   *)
+(* and the cursor are stored after every page.                             *)
 (*                                                                         *)
-(* Mode "window" (the code before the seen marks): every read counts       *)
-(* against the budget; each page unlinks the album's members created in    *)
-(* [last, high of the page) that it did not list, remembering the ids read *)
-(* at `last`; the round ends at the end of the read and unlinks the        *)
-(* members at or after `last` that were not read.                          *)
-(* Mode "seen" (the code): a photo read in this round is marked in         *)
-(* local_album_asset.seen_round; a marked photo is skipped and not charged *)
-(* to the budget, but at most FreeCap of them are read per chunk           *)
-(* (FREE_READS_PER_BUDGET); the round ends at the end of the read, and     *)
-(* only then unlinks the members not seen in this round.                   *)
-(* Mode "seenInMemory": "seen" with the marks kept in memory, so a kill    *)
-(* forgets them while `last` and the cursor survive in app_meta.           *)
+(*   Read       one page of readAlbum: link the photos, mark them seen,    *)
+(*              store the cursor. CursorKind "offset" is Android (a row    *)
+(*              position in the album as it is now), "id" is iOS (the last *)
+(*              photo's id; rejected when that photo is gone, and then the *)
+(*              round starts at the front again and skips what it marked). *)
+(*   Settle     confirmMissing: a linked photo the round did not see. With *)
+(*              Confirm the provider is asked (locate): still in the album *)
+(*              keeps the link, gone unlinks it. Without, it is unlinked.  *)
+(*   Enqueue    enqueueBackups, from the links.                            *)
+(*   Take       processItem, first check; Start its second check and       *)
+(*              beginSelectedUpload, right before the transfer.            *)
+(*              DbCheck: the links and the selection allow the photo.      *)
+(*              AskProvider: no excluded album holds the photo now         *)
+(*              (createExcludedAlbumCheck); if one does, it is linked.     *)
+(*              CheckAtStart: both are checked again at Start.             *)
+(*              A photo that fails a check leaves the queue.               *)
 (*                                                                         *)
-(* Left out: a photo whose creation date the user moves earlier during a   *)
-(* round, and an add plus a delete before the cursor between two chunks    *)
-(* (the count stays the same).                                             *)
+(* Mutations: Confirm, DbCheck, AskProvider, CheckAtStart FALSE.           *)
+(* CountRestart: a resumed read whose album has another size starts over   *)
+(* (the code before). RejectFallback FALSE: a rejected cursor is retried.  *)
+(* Churn: photo "o" comes and goes without end.                            *)
+(* IntoPriv: photos can be added to priv or moved there, not only deleted. *)
+(*                                                                         *)
+(* Left out: hashing, the fast path (it links and marks like Read), and a  *)
+(* photo moved into an excluded album between Start's answer from the      *)
+(* provider and the first byte.                                            *)
 (***************************************************************************)
 EXTENDS Integers, Sequences, FiniteSets
 
-CONSTANTS Budget, FreeCap, GroupTime, Mode, UseCursor, StaleCheck, RejectFallback,
-          MaxKills, MaxDeletes
+CONSTANTS PageSize, CursorKind, Confirm, DbCheck, AskProvider, CheckAtStart,
+          CountRestart, RejectFallback, Churn, IntoPriv, MaxChanges, MaxToggles
 
-Items == {"u1", "u2", "a", "b", "c"}
-Time == [x \in Items |-> IF x \in {"u1", "u2"} THEN 0 ELSE GroupTime]
-OrderSeq == <<"u1", "u2", "a", "b", "c">>
-None == -1
+Order == <<"o", "a", "b", "c", "n">>
+Photos == {Order[i] : i \in 1..Len(Order)}
+Late == {"o", "n"}
 
-VARIABLES present, linked, last, ties, seen, cursor, cursorPhoto, total, done, kills,
-          deletes, read, late
+VARIABLES present, inPriv, libL, privL, seen, album, phase, cursor, mark, size,
+          dirty, queue, libSel, excluded, changes, toggles, leaked, unselected
 
-vars == <<present, linked, last, ties, seen, cursor, cursorPhoto, total, done, kills,
-          deletes, read, late>>
+device == <<present, inPriv, changes>>
+scan == <<libL, privL, seen, album, phase, cursor, mark, size, dirty>>
+upload == <<queue, leaked, unselected>>
+user == <<libSel, excluded, toggles>>
+vars == <<device, scan, upload, user>>
+
+None == "none"
 
 TypeOK ==
-  /\ present \subseteq Items
-  /\ linked \subseteq Items
-  /\ last \in {None} \cup {Time[x] : x \in Items}
-  /\ ties \subseteq Items
-  /\ seen \subseteq Items
-  /\ cursor \in {None} \cup 0..Len(OrderSeq)
-  /\ cursorPhoto \in Items \cup {"none"}
-  /\ total \in 0..Len(OrderSeq)
-  /\ done \in BOOLEAN
-  /\ kills \in 0..MaxKills
-  /\ deletes \in 0..MaxDeletes
-  /\ read \subseteq Items
-  /\ late \subseteq Items
+  /\ present \subseteq Photos /\ inPriv \subseteq present
+  /\ libL \subseteq Photos /\ privL \subseteq Photos /\ seen \subseteq Photos
+  /\ album \in {"idle", "lib", "priv"}
+  /\ phase \in {"read", "settle"}
+  /\ cursor \in 0..Len(Order)
+  /\ mark \in Photos \cup {None}
+  /\ size \in 0..Len(Order)
+  /\ dirty \in BOOLEAN
+  /\ queue \in [Photos -> {"none", "pending", "checked", "done"}]
+  /\ libSel \in BOOLEAN /\ excluded \in BOOLEAN
+  /\ changes \in 0..MaxChanges /\ toggles \in 0..MaxToggles
+  /\ leaked \in BOOLEAN /\ unselected \in BOOLEAN
 
 Init ==
-  /\ present = Items /\ linked = Items
-  /\ last = None /\ ties = {} /\ seen = {}
-  /\ cursor = None /\ cursorPhoto = "none" /\ total = 0
-  /\ done = FALSE /\ kills = 0 /\ deletes = 0
-  /\ read = {} /\ late = {}
+  /\ present = Photos \ Late /\ inPriv = {"b", "c"}
+  /\ libL = Photos \ Late /\ privL = {"b", "c"}
+  /\ seen = {} /\ album = "idle" /\ phase = "read"
+  /\ cursor = 0 /\ mark = None /\ size = 0 /\ dirty = TRUE
+  /\ queue = [p \in Photos |-> "none"]
+  /\ libSel = TRUE /\ excluded = TRUE
+  /\ changes = 0 /\ toggles = 0 /\ leaked = FALSE /\ unselected = FALSE
+
+Members == IF album = "priv" THEN inPriv ELSE present
+Listing == SelectSeq(Order, LAMBDA p : p \in Members)
+Links == IF album = "priv" THEN privL ELSE libL
+
+(***************************** the device ******************************)
+
+Budgeted == changes < MaxChanges /\ changes' = changes + 1
+
+Delete(p) ==
+  /\ p \in present /\ Budgeted
+  /\ present' = present \ {p} /\ inPriv' = inPriv \ {p}
+  /\ dirty' = TRUE
+  /\ UNCHANGED <<libL, privL, seen, album, phase, cursor, mark, size>>
+  /\ UNCHANGED upload /\ UNCHANGED user
+
+\* A new photo, in priv or only in the library.
+Add(p, priv) ==
+  /\ p \in Late \ present /\ Budgeted /\ (priv => IntoPriv)
+  /\ present' = present \cup {p}
+  /\ inPriv' = IF priv THEN inPriv \cup {p} ELSE inPriv
+  /\ dirty' = TRUE
+  /\ UNCHANGED <<libL, privL, seen, album, phase, cursor, mark, size>>
+  /\ UNCHANGED upload /\ UNCHANGED user
+
+MoveOut(p) ==
+  /\ p \in inPriv /\ Budgeted
+  /\ inPriv' = inPriv \ {p}
+  /\ dirty' = TRUE
+  /\ UNCHANGED present
+  /\ UNCHANGED <<libL, privL, seen, album, phase, cursor, mark, size>>
+  /\ UNCHANGED upload /\ UNCHANGED user
+
+MoveIn(p) ==
+  /\ IntoPriv /\ p \in present \ inPriv /\ Budgeted
+  /\ inPriv' = inPriv \cup {p}
+  /\ dirty' = TRUE
+  /\ UNCHANGED present
+  /\ UNCHANGED <<libL, privL, seen, album, phase, cursor, mark, size>>
+  /\ UNCHANGED upload /\ UNCHANGED user
+
+\* Unbounded: photo "o" keeps coming and going while a round runs.
+Flicker ==
+  /\ Churn /\ album # "idle"
+  /\ present' = IF "o" \in present THEN present \ {"o"} ELSE present \cup {"o"}
+  /\ UNCHANGED <<inPriv, changes>>
+  /\ UNCHANGED scan /\ UNCHANGED upload /\ UNCHANGED user
+
+(****************************** the scan *******************************)
+
+StartPass ==
+  /\ album = "idle" /\ dirty
+  /\ dirty' = FALSE
+  /\ album' = "lib" /\ phase' = "read" /\ seen' = {}
+  /\ cursor' = 0 /\ mark' = None /\ size' = 0
+  /\ UNCHANGED <<libL, privL>>
+  /\ UNCHANGED device /\ UNCHANGED upload /\ UNCHANGED user
+
+IndexOf(p) == IF \E i \in 1..Len(Listing) : Listing[i] = p
+              THEN CHOOSE i \in 1..Len(Listing) : Listing[i] = p ELSE 0
+Rejected == CursorKind = "id" /\ mark # None /\ mark \notin present
+Moved == CountRestart /\ cursor > 0 /\ size # Len(Listing)
+From == IF Moved \/ Rejected THEN 0
+        ELSE IF CursorKind = "id" THEN (IF mark = None THEN 0 ELSE IndexOf(mark))
+        ELSE cursor
 
 Min(a, b) == IF a < b THEN a ELSE b
-SetOf(s) == {s[i] : i \in 1..Len(s)}
-MaxTime(S) == CHOOSE t \in {Time[x] : x \in S} : \A y \in S : Time[y] <= t
 
-Album == SelectSeq(OrderSeq, LAMBDA x : x \in present)
-ByTime == SelectSeq(Album, LAMBDA x : last = None \/ Time[x] >= last)
-Rejected == cursorPhoto # "none" /\ cursorPhoto \notin present
-CursorOK == UseCursor /\ cursor # None /\ (~StaleCheck \/ total = Len(Album))
-Source == IF CursorOK THEN SubSeq(Album, cursor + 1, Len(Album)) ELSE ByTime
-StartAt == IF CursorOK THEN cursor ELSE Len(Album) - Len(ByTime)
-
-\* How far one "seen" chunk reads: skipped (marked) photos up to FreeCap,
-\* fresh ones up to Budget. Returns the number read, the fresh ones, and
-\* whether the read reached the end.
-RECURSIVE Walk(_, _, _, _)
-Walk(s, i, free, charged) ==
-  IF i > Len(s) THEN [n |-> i - 1, fresh |-> {}, end |-> TRUE]
-  ELSE IF s[i] \in seen
-       THEN IF free = FreeCap THEN [n |-> i - 1, fresh |-> {}, end |-> FALSE]
-            ELSE Walk(s, i + 1, free + 1, charged)
-       ELSE IF charged = Budget THEN [n |-> i - 1, fresh |-> {}, end |-> FALSE]
-            ELSE LET r == Walk(s, i + 1, free, charged + 1)
-                 IN [r EXCEPT !.fresh = @ \cup {s[i]}]
-
-WindowPage == SetOf(SubSeq(ByTime, 1, Min(Budget, Len(ByTime))))
-SeenWalk == Walk(Source, 1, 0, 0)
-
-WindowChunk ==
-  LET P == WindowPage
-      high == IF P = {} THEN last ELSE MaxTime(P)
-      gone == {x \in linked : (last = None \/ Time[x] >= last) /\ Time[x] < high
-                              /\ x \notin P /\ x \notin ties}
-      ties2 == {x \in P : Time[x] = high} \cup (IF high = last THEN ties ELSE {})
-      atEnd == Len(ByTime) <= Budget
-      tail == IF atEnd THEN {x \in linked : (high = None \/ Time[x] >= high) /\ x \notin ties2} ELSE {}
-  IN /\ linked' = (linked \ gone) \ tail
-     /\ ties' = IF atEnd THEN {} ELSE ties2
-     /\ last' = IF atEnd THEN None ELSE high
-     /\ done' = atEnd
-     /\ read' = read \cup P
-     /\ UNCHANGED <<seen, cursor, cursorPhoto, total>>
-
-SeenChunk ==
-  LET r == SeenWalk
-      readNow == SetOf(SubSeq(Source, 1, r.n))
-      seen2 == seen \cup r.fresh
-  IN /\ seen' = IF r.end THEN {} ELSE seen2
-     /\ last' = IF r.end THEN None ELSE IF readNow = {} THEN last
-                ELSE IF last # None /\ last > MaxTime(readNow) THEN last ELSE MaxTime(readNow)
-     /\ cursor' = IF r.end \/ ~UseCursor THEN None ELSE StartAt + r.n
-     /\ cursorPhoto' = IF r.end \/ ~UseCursor \/ StartAt + r.n = 0 THEN "none" ELSE Album[StartAt + r.n]
-     /\ total' = Len(Album)
-     /\ linked' = IF r.end THEN linked \cap seen2 ELSE linked
-     /\ done' = r.end
-     /\ read' = read \cup r.fresh
-     /\ UNCHANGED ties
-
-Chunk ==
-  /\ ~done
+Read ==
+  /\ album # "idle" /\ phase = "read"
   /\ RejectFallback \/ ~Rejected
-  /\ IF Mode = "window" THEN WindowChunk ELSE SeenChunk
-  /\ UNCHANGED <<present, kills, deletes, late>>
+  /\ LET to == Min(From + PageSize, Len(Listing))
+         page == {Listing[i] : i \in (From + 1)..to}
+         end == to = Len(Listing)
+     IN /\ libL' = IF album = "lib" THEN libL \cup page ELSE libL
+        /\ privL' = IF album = "priv" THEN privL \cup page ELSE privL
+        /\ seen' = seen \cup page
+        /\ phase' = IF end THEN "settle" ELSE "read"
+        /\ cursor' = IF end THEN 0 ELSE to
+        /\ mark' = IF end \/ to = 0 THEN None ELSE Listing[to]
+        /\ size' = IF end THEN 0 ELSE Len(Listing)
+  /\ UNCHANGED <<album, dirty>>
+  /\ UNCHANGED device /\ UNCHANGED upload /\ UNCHANGED user
 
-OsDelete(x) ==
-  /\ ~done /\ deletes < MaxDeletes /\ x \in present
-  /\ present' = present \ {x}
-  /\ deletes' = deletes + 1
-  /\ late' = IF x \in read THEN late \cup {x} ELSE late
-  /\ UNCHANGED <<linked, last, ties, seen, cursor, cursorPhoto, total, done, kills, read>>
+Missing == Links \ seen
 
-Kill ==
-  /\ ~done /\ kills < MaxKills
-  /\ kills' = kills + 1
-  /\ seen' = IF Mode = "seenInMemory" THEN {} ELSE seen
-  /\ UNCHANGED <<present, linked, last, ties, cursor, cursorPhoto, total, done, deletes, read, late>>
+Settle(p) ==
+  /\ album # "idle" /\ phase = "settle" /\ p \in Missing
+  /\ IF Confirm /\ p \in Members
+     THEN seen' = seen \cup {p} /\ UNCHANGED <<libL, privL>>
+     ELSE /\ UNCHANGED seen
+          /\ libL' = IF album = "lib" THEN libL \ {p} ELSE libL
+          /\ privL' = IF album = "priv" THEN privL \ {p} ELSE privL
+  /\ UNCHANGED <<album, phase, cursor, mark, size, dirty>>
+  /\ UNCHANGED device /\ UNCHANGED upload /\ UNCHANGED user
 
-Next == Chunk \/ Kill \/ \E x \in Items : OsDelete(x)
+NextAlbum ==
+  /\ album # "idle" /\ phase = "settle" /\ Missing = {}
+  /\ album' = IF album = "lib" THEN "priv" ELSE "idle"
+  /\ phase' = "read" /\ seen' = {}
+  /\ UNCHANGED <<libL, privL, cursor, mark, size, dirty>>
+  /\ UNCHANGED device /\ UNCHANGED upload /\ UNCHANGED user
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(Chunk)
+(***************************** the backup ******************************)
 
-\* Never unlink a photo that is still in the album.
-NoUnlinkPresent == present \subseteq linked
+Selected(p) == libSel /\ p \in libL /\ ~(excluded /\ p \in privL)
+Excluded(p) == excluded /\ p \in inPriv
 
-\* The round ends with the album as the provider has it, except a photo
-\* deleted after this round had already read it, which the next round
-\* unlinks.
-DoneExact == done => (linked \ present) \subseteq late
+Toggle(what) ==
+  /\ toggles < MaxToggles /\ toggles' = toggles + 1
+  /\ libSel' = IF what = "lib" THEN ~libSel ELSE libSel
+  /\ excluded' = IF what = "priv" THEN ~excluded ELSE excluded
+  /\ UNCHANGED device /\ UNCHANGED scan /\ UNCHANGED upload
 
-\* Every round ends: device_scan stops re-enqueueing itself.
-PassCompletes == <>done
+Enqueue(p) ==
+  /\ queue[p] = "none" /\ Selected(p) /\ p \in present
+  /\ queue' = [queue EXCEPT ![p] = "pending"]
+  /\ UNCHANGED <<leaked, unselected>>
+  /\ UNCHANGED device /\ UNCHANGED scan /\ UNCHANGED user
+
+Refused(p) == (DbCheck /\ ~Selected(p)) \/ (AskProvider /\ Excluded(p))
+
+\* A photo an excluded album holds is linked to it, so it is not queued again.
+Relink(p) == privL' = IF AskProvider /\ Excluded(p) THEN privL \cup {p} ELSE privL
+
+Take(p) ==
+  /\ queue[p] = "pending"
+  /\ queue' = [queue EXCEPT ![p] = IF Refused(p) \/ p \notin present THEN "none" ELSE "checked"]
+  /\ Relink(p)
+  /\ UNCHANGED <<leaked, unselected, libL, seen, album, phase, cursor, mark, size, dirty>>
+  /\ UNCHANGED device /\ UNCHANGED user
+
+Start(p) ==
+  /\ queue[p] = "checked"
+  /\ LET go == p \in present /\ ~(CheckAtStart /\ Refused(p))
+     IN /\ queue' = [queue EXCEPT ![p] = IF go THEN "done" ELSE "none"]
+        /\ leaked' = (leaked \/ (go /\ Excluded(p)))
+        /\ unselected' = (unselected \/ (go /\ ~Selected(p)))
+        /\ IF CheckAtStart THEN Relink(p) ELSE UNCHANGED privL
+  /\ UNCHANGED <<libL, seen, album, phase, cursor, mark, size, dirty>>
+  /\ UNCHANGED device /\ UNCHANGED user
+
+ScanStep == StartPass \/ Read \/ NextAlbum \/ \E p \in Photos : Settle(p)
+
+Next ==
+  \/ ScanStep \/ Flicker
+  \/ \E p \in Photos : Delete(p) \/ MoveOut(p) \/ MoveIn(p) \/ Enqueue(p) \/ Take(p) \/ Start(p)
+  \/ \E p \in Late : Add(p, TRUE) \/ Add(p, FALSE)
+  \/ Toggle("lib") \/ Toggle("priv")
+
+Spec == Init /\ [][Next]_vars /\ WF_vars(ScanStep)
+        /\ \A p \in Photos : WF_vars(Enqueue(p)) /\ WF_vars(Take(p)) /\ WF_vars(Start(p))
+
+(***************************** promises ********************************)
+
+\* An excluded photo is never uploaded.
+NeverUploadsExcluded == ~leaked
+
+\* Nothing the user no longer has selected is uploaded.
+NeverUploadsUnselected == ~unselected
+
+\* A link goes only when the photo has left the album.
+UnlinksOnlyWhatLeft ==
+  [][/\ \A p \in libL \ libL' : p \notin present
+     /\ \A p \in privL \ privL' : p \notin inPriv]_vars
+
+\* With no change left to look at, the links are the library.
+IdleIsExact == (album = "idle" /\ ~dirty) => libL = present /\ privL = inPriv
+
+\* Every round ends, whatever happens to the album meanwhile.
+RoundEnds == (album # "idle") ~> (album = "idle")
+
+\* What stays selected gets uploaded.
+SelectedIsBackedUp ==
+  \A p \in Photos : <>[](Selected(p) /\ p \in present /\ ~Excluded(p)) => <>(queue[p] = "done")
 ===============================================================================

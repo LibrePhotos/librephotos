@@ -30,6 +30,8 @@
  */
 import {
   BACKOFF_BASE_MS,
+  beginSelectedUpload,
+  isUploadSelected,
   markDone,
   markFailed,
   markSkipped,
@@ -37,6 +39,7 @@ import {
   nextEligible,
   QUEUE_ITEM_COLUMNS,
   setQueueState,
+  withdrawUnselectedUpload,
   type AppDatabase,
   type QueueItem,
   type SyncLogEntry,
@@ -45,6 +48,7 @@ import { sql } from "drizzle-orm";
 import { storeHash } from "@/sync/device/hasher";
 import type { AssetMaterializer } from "@/sync/device/types";
 import type { UploadGate } from "./gate";
+import type { ExcludedAlbumCheck } from "./selection";
 import { rawMd5, type UploadResult, type UploadTransport } from "./transport";
 
 export class UploadAbortedError extends Error {
@@ -58,6 +62,7 @@ export type WorkerOptions = {
   userId: number;
   transport: UploadTransport;
   gate?: UploadGate;
+  inExcludedAlbum?: ExcludedAlbumCheck;
   /**
    * Fetches an iCloud-only original and checksums it in one go. Absent, an
    * unhashed item fails with a message the Backup screen can show rather than
@@ -189,6 +194,15 @@ export async function runUploadItem(
   };
 }
 
+async function stillSelected(db: AppDatabase, assetId: string, opts: WorkerOptions): Promise<boolean> {
+  if (!(await isUploadSelected(db, assetId))) return false;
+  return !(await opts.inExcludedAlbum?.(assetId));
+}
+
+async function withdraw(db: AppDatabase, assetId: string): Promise<void> {
+  if (!(await withdrawUnselectedUpload(db, assetId))) await setQueueState(db, assetId, "pending", 0);
+}
+
 async function processItem(
   db: AppDatabase,
   item: QueueItem,
@@ -205,6 +219,8 @@ async function processItem(
     return;
   }
   try {
+    if (!(await stillSelected(db, assetId, opts))) return await withdraw(db, assetId);
+
     // 0. The iCloud case: no hash because the bytes are not here yet. Fetch them
     //    once — this single download feeds the hash, the dedupe check and the
     //    upload below, which all read `hash`/`readableUri`/`fetchedMd5` from here.
@@ -254,7 +270,9 @@ async function processItem(
         return;
       }
     }
-    await setQueueState(db, assetId, "uploading", 0);
+    if (!(await stillSelected(db, assetId, opts)) || !(await beginSelectedUpload(db, assetId))) {
+      return await withdraw(db, assetId);
+    }
     const filename = name ?? assetId;
     const transfer = new AbortController();
     let blockedBy: string | undefined;

@@ -314,7 +314,9 @@ describe("camera-roll backup sees every change", () => {
     await syncDeviceMedia(t.db, media, { now: 2_000, yield: noYield });
     await runHashPass(t.db, new FakeHasher(), { userId: USER, now: 2_000, yield: noYield });
 
-    expect(await row(t, "a1")).toEqual({ hash: `md5:a1${USER}`, modified_at: 500, state: "done" });
+    await enqueueBackups(t.db, 2_000);
+
+    expect(await row(t, "a1")).toEqual({ hash: `md5:a1${USER}`, modified_at: 500, state: null });
   });
 
   it("backs up an edit of a photo whose bytes are only in iCloud", async () => {
@@ -329,6 +331,8 @@ describe("camera-roll backup sees every change", () => {
     await requestMediaDiff(t.db, 2_000);
     await syncDeviceMedia(t.db, media, { now: 2_000, yield: noYield });
     await runHashPass(t.db, hasher, { userId: USER, now: 2_000, yield: noYield });
+
+    await enqueueBackups(t.db, 2_000);
 
     expect(await row(t, "a1")).toEqual({ hash: null, modified_at: 5_000, state: "pending" });
     expect((await enqueueUploadWindow(t.db, 2_000)).map((j) => j.payload?.assetId)).toEqual(["a1"]);

@@ -16,9 +16,10 @@
 (*   several device_scan chunks (a diff round resumes from its cursor),   *)
 (*   one job at a time; it is one step here.                              *)
 (* Hash = runHashPass/storeHash (hasher.ts): md5 of the bytes the device  *)
-(*   holds at that moment. With ReenqueueOnChange, the same batch puts a  *)
-(*   done/skipped_exists row back to pending when the asset's hash had    *)
-(*   been cleared and the mirror has no photo with the new hash.          *)
+(*   holds at that moment. With ReenqueueOnChange, the same batch removes *)
+(*   a done/skipped_exists row (forgetBackupOfOldBytes) when the asset's  *)
+(*   hash had been cleared and the mirror has no photo with the new hash, *)
+(*   so Enqueue queues the edit.                                          *)
 (* Enqueue = enqueueBackups (upload-queue.ts): only an asset with no      *)
 (*   upload_queue row and whose hash the mirror (remote_photo) lacks.     *)
 (* Pull = the photos delta: the mirror catches up with the server.        *)
@@ -141,7 +142,7 @@ Hash(a) ==
   /\ hash' = [hash EXCEPT ![a] = ver[a]]
   /\ queue' = IF ReenqueueOnChange /\ queue[a] \in RependStates
                  /\ <<a, ver[a]>> \notin mirror
-              THEN [queue EXCEPT ![a] = "pending"] ELSE queue
+              THEN [queue EXCEPT ![a] = "none"] ELSE queue
   /\ UNCHANGED <<mirror, present, born, created, ver, inMirror, mVer, watermark, server, scanDue, osSteps>>
 
 EnqueueEnabled(a) ==

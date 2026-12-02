@@ -4,11 +4,14 @@
  * throw at runtime in SDK 57). App-only: imported solely by sync/run, never by
  * the pure device-sync module or the Node tests.
  */
+import { Platform } from "react-native";
 import * as MediaLibrary from "expo-media-library/legacy";
+import { isRecord } from "@/lib/guards";
 import type {
   LocalMediaType,
   MediaAlbum,
   MediaAsset,
+  MediaLocation,
   MediaPage,
   MediaPermission,
   MediaProvider,
@@ -38,7 +41,82 @@ function mapPermission(p: MediaLibrary.PermissionResponse): MediaPermission {
   return { granted: p.granted, canAskAgain: p.canAskAgain, accessPrivileges: access };
 }
 
-export function createExpoMediaProvider(): MediaProvider {
+const MEDIA_TYPES = [MediaLibrary.MediaType.photo, MediaLibrary.MediaType.video];
+
+const ASSET_NOT_FOUND = "ERR_ASSET_NOT_FOUND";
+
+export type IosMediaObjects = {
+  Asset: new (id: string) => { getCreationTime(): Promise<number | null>; getAlbums(): Promise<{ id: string }[]> };
+  Album: new (id: string) => { getTitle(): Promise<string> };
+};
+
+async function albumExistsOnIos(albumId: string, iosObjects: () => Promise<IosMediaObjects>): Promise<boolean> {
+  try {
+    const { Album } = await iosObjects();
+    await new Album(albumId).getTitle();
+    return true;
+  } catch {
+    const albums = await MediaLibrary.getAlbumsAsync({ includeSmartAlbums: false });
+    return albums.some((a) => a.id === albumId);
+  }
+}
+
+async function locateOnAndroid(assetId: string, albumIds: readonly string[]): Promise<MediaLocation | null> {
+  const info: MediaLibrary.AssetInfo | null | undefined = await MediaLibrary.getAssetInfoAsync(assetId);
+  if (!info) return null;
+  const inLibrary = info.mediaType === "photo" || info.mediaType === "video";
+  return {
+    asset: inLibrary ? mapAsset(info) : null,
+    inLibrary,
+    albumIds: albumIds.filter((id) => id === info.albumId),
+  };
+}
+
+async function listedOnIos(assetId: string, created: number): Promise<MediaAsset | null> {
+  let after: string | undefined;
+  for (;;) {
+    const page = await MediaLibrary.getAssetsAsync({
+      first: 100,
+      after,
+      createdAfter: created - 1,
+      createdBefore: created + 1,
+      mediaType: MEDIA_TYPES,
+      sortBy: [[MediaLibrary.SortBy.creationTime, true]],
+    });
+    const found = page.assets.find((a) => a.id === assetId);
+    if (found) return mapAsset(found);
+    if (!page.hasNextPage || page.assets.length === 0) return null;
+    after = page.endCursor;
+  }
+}
+
+async function locateOnIos(
+  assetId: string,
+  albumIds: readonly string[],
+  iosObjects: () => Promise<IosMediaObjects>
+): Promise<MediaLocation | null> {
+  const { Asset } = await iosObjects();
+  const asset = new Asset(`ph://${assetId}`);
+  let created: number | null;
+  try {
+    created = await asset.getCreationTime();
+  } catch (err) {
+    if (isRecord(err) && err.code === ASSET_NOT_FOUND) return null;
+    throw err;
+  }
+  const { accessPrivileges } = mapPermission(await MediaLibrary.getPermissionsAsync());
+  const holding = accessPrivileges === "all" ? (await asset.getAlbums()).map((a) => a.id) : null;
+  const listed = created == null ? null : await listedOnIos(assetId, created);
+  return {
+    asset: listed,
+    inLibrary: created == null || listed != null,
+    albumIds: holding && albumIds.filter((id) => holding.includes(id)),
+  };
+}
+
+export function createExpoMediaProvider(
+  iosObjects: () => Promise<IosMediaObjects> = () => import("expo-media-library/next")
+): MediaProvider {
   return {
     async getPermissions() {
       return mapPermission(await MediaLibrary.getPermissionsAsync());
@@ -72,15 +150,21 @@ export function createExpoMediaProvider(): MediaProvider {
         after: query.after,
         album: query.albumId,
         createdAfter: query.createdAfter,
-        mediaType: [MediaLibrary.MediaType.photo, MediaLibrary.MediaType.video],
+        mediaType: MEDIA_TYPES,
         sortBy: [[MediaLibrary.SortBy.creationTime, query.ascending ?? false]],
       });
+      if (Platform.OS === "ios" && query.albumId != null && !(await albumExistsOnIos(query.albumId, iosObjects))) {
+        throw new Error("the album was deleted while it was read");
+      }
       return {
         assets: page.assets.map(mapAsset),
         endCursor: page.endCursor,
         hasNextPage: page.hasNextPage,
         totalCount: page.totalCount,
       };
+    },
+    locate(assetId, albumIds) {
+      return Platform.OS === "ios" ? locateOnIos(assetId, albumIds, iosObjects) : locateOnAndroid(assetId, albumIds);
     },
     addChangeListener(listener: () => void) {
       return MediaLibrary.addListener(() => listener());

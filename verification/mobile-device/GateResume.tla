@@ -34,17 +34,23 @@
 (* once every MEDIA_CHANGE_MIN_DIFF_GAP_MS; a change inside that window    *)
 (* arms one trailing diff at its end (TrailingDiff, the code) instead of   *)
 (* being dropped.                                                          *)
+(* A diff request is a count (requestMediaDiff); a scan pass serves the    *)
+(* requests made before it started and reads the library as it is then.    *)
+(* A run that joins while a device_scan job waits for its retry is         *)
+(* deduplicated against that job, so it adds nothing. ChainDue, the code:  *)
+(* a pass that ends with a request left enqueues another device_scan;      *)
+(* without, the request waits for some later trigger.                      *)
 (***************************************************************************)
-EXTENDS Naturals
+EXTENDS Integers
 
-CONSTANTS TriggerOnGateChange, ArmTimer, WakeFullSync, MaxFlips, TrailingDiff, MaxChanges
+CONSTANTS TriggerOnGateChange, ArmTimer, WakeFullSync, MaxFlips, TrailingDiff, ChainDue, MaxChanges
 
 VARIABLES net, drain, job, uploaded, flips, scanned,
-          changes, changed, diffNow, window, trailing
+          changes, diffNow, window, trailing, requests, served, scanJob, pass, passSees, diffed
 
 upload == <<net, drain, job, uploaded, flips, scanned>>
-gate == <<changes, changed, diffNow, window, trailing>>
-vars == <<net, drain, job, uploaded, flips, scanned, changes, changed, diffNow, window, trailing>>
+gate == <<changes, diffNow, window, trailing, requests, served, scanJob, pass, passSees, diffed>>
+vars == <<upload, gate>>
 
 TypeOK ==
   /\ net \in {"wifi", "cellular"}
@@ -54,15 +60,22 @@ TypeOK ==
   /\ flips \in 0..MaxFlips
   /\ scanned \in BOOLEAN
   /\ changes \in 0..MaxChanges
-  /\ changed \in BOOLEAN
   /\ diffNow \in BOOLEAN
   /\ window \in {"open", "closed"}
   /\ trailing \in BOOLEAN
+  /\ requests \in 0..(MaxChanges + 1) /\ served \in 0..(MaxChanges + 1)
+  /\ scanJob \in BOOLEAN
+  /\ pass \in -1..(MaxChanges + 1)
+  /\ passSees \in 0..MaxChanges /\ diffed \in 0..MaxChanges
+
+NoPass == -1
 
 Init ==
   /\ net = "cellular" /\ drain = TRUE /\ job = "eligible"
   /\ uploaded = FALSE /\ flips = 0 /\ scanned = FALSE
-  /\ changes = 0 /\ changed = FALSE /\ diffNow = FALSE
+  /\ changes = 0 /\ diffNow = FALSE
+  /\ requests = 0 /\ served = 0 /\ scanJob = FALSE /\ pass = NoPass
+  /\ passSees = 0 /\ diffed = 0
   /\ window = "open" /\ trailing = FALSE
 
 \* The phone moves between cellular and Wi-Fi; it never goes offline.
@@ -103,19 +116,34 @@ Tick ==
 Change ==
   /\ changes < MaxChanges
   /\ changes' = changes + 1
-  /\ changed' = TRUE
   /\ IF window = "open"
      THEN diffNow' = TRUE /\ UNCHANGED trailing
      ELSE trailing' = (trailing \/ TrailingDiff) /\ UNCHANGED diffNow
-  /\ UNCHANGED window
+  /\ UNCHANGED <<window, requests, served, scanJob, pass, passSees, diffed>>
   /\ UNCHANGED upload
 
-\* fireScan or runDiff: requestMediaDiff, and the scan pass diffs the
-\* library; the next ten minutes are the window.
+\* fireScan or runDiff: requestMediaDiff and a backup run, whose device_scan
+\* is dropped when one is live; the next ten minutes are the window.
 Diff ==
   /\ diffNow
-  /\ diffNow' = FALSE /\ changed' = FALSE /\ window' = "closed"
-  /\ UNCHANGED <<changes, trailing>>
+  /\ diffNow' = FALSE /\ window' = "closed"
+  /\ requests' = requests + 1 /\ scanJob' = TRUE
+  /\ UNCHANGED <<changes, trailing, served, pass, passSees, diffed>>
+  /\ UNCHANGED upload
+
+\* The first device_scan of a pass.
+StartPass ==
+  /\ scanJob /\ pass = NoPass
+  /\ pass' = requests /\ passSees' = changes
+  /\ UNCHANGED <<changes, diffNow, window, trailing, requests, served, scanJob, diffed>>
+  /\ UNCHANGED upload
+
+\* The last one, after any number of failures and retries.
+FinishPass ==
+  /\ scanJob /\ pass # NoPass
+  /\ served' = pass /\ diffed' = passSees /\ pass' = NoPass
+  /\ scanJob' = (ChainDue /\ requests > pass)
+  /\ UNCHANGED <<changes, diffNow, window, trailing, requests, passSees>>
   /\ UNCHANGED upload
 
 \* MEDIA_CHANGE_MIN_DIFF_GAP_MS passes; an armed trailing diff fires.
@@ -123,20 +151,22 @@ WindowEnds ==
   /\ window = "closed"
   /\ window' = "open"
   /\ IF trailing THEN diffNow' = TRUE /\ trailing' = FALSE ELSE UNCHANGED <<diffNow, trailing>>
-  /\ UNCHANGED <<changes, changed>>
+  /\ UNCHANGED <<changes, requests, served, scanJob, pass, passSees, diffed>>
   /\ UNCHANGED upload
 
 Next == Flip \/ RunJob \/ EndDrain \/ Tick \/ Change \/ Diff \/ WindowEnds
+        \/ StartPass \/ FinishPass
 
 Spec == Init /\ [][Next]_vars
         /\ WF_vars(RunJob) /\ WF_vars(EndDrain) /\ WF_vars(Tick)
         /\ WF_vars(Diff) /\ WF_vars(WindowEnds)
+        /\ WF_vars(StartPass) /\ WF_vars(FinishPass)
 
 \* Once the phone stays on Wi-Fi, the waiting photo is uploaded.
 UploadsOnceOnWifi == (<>[](net = "wifi")) => <>uploaded
 
 \* Every reported change to the library is diffed eventually.
-EveryChangeDiffed == [](changed => <>~changed)
+EveryChangeDiffed == <>[](diffed = changes)
 
 \* No wake scans the camera roll.
 NoScanWithoutChange == ~scanned

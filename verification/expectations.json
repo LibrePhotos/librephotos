@@ -2716,6 +2716,15 @@
       "mutation": "a change reported within ten minutes of the last diff is dropped, so an edit made then waits for the next start, Backup tab visit or daily diff"
     },
     {
+      "spec": "mobile-device/GateResume.tla",
+      "config": "mobile-device/GateResumeStranded.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EveryChangeDiffed"
+      },
+      "mutation": "a diff requested while a pass is under way is deduplicated against its retrying job and nothing starts another pass when that one ends"
+    },
+    {
       "spec": "mobile-device/MobileLogout.tla",
       "config": "mobile-device/MobileLogout.cfg",
       "expect": "ok"
@@ -2917,58 +2926,81 @@
     },
     {
       "spec": "mobile-device/ScanResume.tla",
-      "config": "mobile-device/ScanResumeBudgetOne.cfg",
+      "config": "mobile-device/ScanResumeIds.cfg",
       "expect": "ok"
     },
     {
       "spec": "mobile-device/ScanResume.tla",
-      "config": "mobile-device/ScanResumeCapped.cfg",
+      "config": "mobile-device/ScanResumeChurn.cfg",
       "expect": "ok"
     },
     {
       "spec": "mobile-device/ScanResume.tla",
-      "config": "mobile-device/ScanResumeCapNoCursor.cfg",
-      "expect": {
-        "status": "liveness",
-        "name": "PassCompletes"
-      },
-      "mutation": "uncharged reads are capped but the round resumes only by creation time, so undated photos already read use up every chunk and the round never ends"
+      "config": "mobile-device/ScanResumeConfirmOnly.cfg",
+      "expect": "ok"
     },
     {
       "spec": "mobile-device/ScanResume.tla",
-      "config": "mobile-device/ScanResumeNoStaleCheck.cfg",
+      "config": "mobile-device/ScanResumeNoConfirmLeaks.cfg",
       "expect": {
         "status": "invariant",
-        "name": "NoUnlinkPresent"
+        "name": "NeverUploadsExcluded"
       },
-      "mutation": "the stored cursor is trusted after a photo before it was deleted, so the offset skips a photo, which the round then unlinks"
+      "mutation": "a photo the diff did not read is unlinked without asking the provider: a delete moves the next photo past the cursor, it loses its link to the excluded album and is uploaded"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeNoConfirm.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "UnlinksOnlyWhatLeft"
+      },
+      "mutation": "a photo the diff did not read is unlinked although it is still in the album"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeNoProviderCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverUploadsExcluded"
+      },
+      "mutation": "the worker trusts the links alone: a photo new in an excluded album is linked to the library first, queued and uploaded before that album is read"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeNoDbCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverUploadsUnselected"
+      },
+      "mutation": "the worker does not check the selection: a queued photo is uploaded after its album was deselected"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeNoCheckAtStart.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverUploadsUnselected"
+      },
+      "mutation": "the selection is checked only when the worker takes the row, so an album deselected while the server is asked about the photo is still uploaded"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeCountRestart.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "RoundEnds"
+      },
+      "mutation": "a resumed read starts over whenever the album's size changed, so a round never ends while photos keep coming and going"
     },
     {
       "spec": "mobile-device/ScanResume.tla",
       "config": "mobile-device/ScanResumeCursorRejected.cfg",
       "expect": {
         "status": "liveness",
-        "name": "PassCompletes"
+        "name": "RoundEnds"
       },
       "mutation": "on iOS the provider rejects a cursor whose photo was deleted, and the round retries with the same stored cursor forever"
-    },
-    {
-      "spec": "mobile-device/ScanResume.tla",
-      "config": "mobile-device/ScanResumeSeenInMemory.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "NoUnlinkPresent"
-      },
-      "mutation": "the seen marks live in memory, so after a kill the round never reads the photos before `last` again and unlinks them"
-    },
-    {
-      "spec": "mobile-device/ScanResume.tla",
-      "config": "mobile-device/ScanResumeWindow.cfg",
-      "expect": {
-        "status": "liveness",
-        "name": "PassCompletes"
-      },
-      "mutation": "the code before this fix: each chunk re-reads the photos at `last` against its budget, so a group sharing one creation time larger than the budget is read forever and the pass never ends"
     },
     {
       "spec": "mobile-device/UploadItem.tla",

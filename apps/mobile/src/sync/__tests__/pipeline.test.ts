@@ -20,7 +20,7 @@
 import { sql } from "drizzle-orm";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
 import { requestMediaDiff } from "@librephotos/local-db";
-import { syncAll, type SyncAllOptions } from "../orchestrator";
+import { syncAll, syncDueJobs, type SyncAllOptions } from "../orchestrator";
 import { syncDeviceMedia } from "../device/media-sync";
 import { runHashPass } from "../device/hasher";
 import { resetBootReclaimForTests } from "../jobs/worker";
@@ -60,7 +60,7 @@ function steps(
         pageSize: extra.pageSize ?? 25,
         maxAssetsPerRun: budget,
       });
-      return { complete: r.complete, added: r.added, scanned: r.scanned };
+      return { complete: r.complete, added: r.added, scanned: r.scanned, diffDue: r.diffDue };
     },
     hashBatch: async (ctx, budget) => {
       const r = await runHashPass(ctx.db, hasher, {
@@ -205,5 +205,41 @@ describe("sync pipeline: no step may starve the one behind it", () => {
       sql`SELECT hash, modified_at FROM local_asset WHERE id = 'p0007'`
     );
     expect(row).toEqual({ hash: `edited${USER_ID}`, modified_at: 99_999 });
+  });
+
+  it("runs another diff when one was asked for while a pass was under way and its job had failed", async () => {
+    const media = new FakeMedia();
+    media.permission = { granted: true, canAskAgain: true, accessPrivileges: "limited" };
+    media.setAlbum("cam", "Camera", library(150));
+    await syncAll(t.db, new FakeSource(emptyStore()), steps(media, new FakeHasher()));
+    await requestMediaDiff(t.db);
+    const wired = steps(media, new FakeHasher());
+    const scanChunk = wired.scanChunk;
+    let chunks = 0;
+    await syncAll(t.db, new FakeSource(emptyStore()), {
+      ...wired,
+      scanChunk: async (ctx, budget) => {
+        chunks += 1;
+        if (chunks === 3) {
+          media.setAlbum(
+            "cam",
+            "Camera",
+            library(150).map((a) => (a.id === "p0001" ? { ...a, modificationTime: 99_999 } : a))
+          );
+          await requestMediaDiff(t.db);
+          throw new Error("photo library busy");
+        }
+        if (!scanChunk) throw new Error("no scan");
+        return await scanChunk(ctx, budget);
+      },
+    });
+    const modified = async () =>
+      (await t.db.get<{ m: number }>(sql`SELECT modified_at AS m FROM local_asset WHERE id = 'p0001'`)).m;
+    expect(await modified()).not.toBe(99_999);
+
+    await t.db.run(sql`UPDATE job_queue SET next_attempt_at = 0 WHERE kind = 'device_scan' AND state = 'pending'`);
+    await syncDueJobs(t.db, new FakeSource(emptyStore()), wired);
+
+    expect(await modified()).toBe(99_999);
   });
 });

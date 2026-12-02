@@ -40,6 +40,7 @@ import { runHashPass } from "./device/hasher";
 import { createExpoMediaProvider } from "./device/expo-media-provider";
 import { createExpoAssetHasher } from "./device/expo-asset-hasher";
 import type { MediaProvider, AssetHasher, AssetMaterializer } from "./device/types";
+import { createExcludedAlbumCheck } from "./upload/selection";
 import { runUploadItem } from "./upload/worker";
 import { makeUploadGate, type DeviceProbe } from "./upload/gate";
 import { createExpoUploadTransport } from "./upload/expo-transport";
@@ -139,7 +140,12 @@ function appSeams(account: Account): SyncAllOptions {
           maxAssetsPerRun: budget,
           onProgress: (p) => useSyncStore.getState().setDeviceProgress(p),
         });
-        return { complete: result.complete, added: result.added, scanned: result.scanned };
+        return {
+          complete: result.complete,
+          added: result.added,
+          scanned: result.scanned,
+          diffDue: result.diffDue,
+        };
       } finally {
         useSyncStore.getState().setDeviceProgress(null);
       }
@@ -187,6 +193,7 @@ function appSeams(account: Account): SyncAllOptions {
         userId,
         transport: getUploadTransport(account),
         gate,
+        inExcludedAlbum: createExcludedAlbumCheck(ctx.db, getMediaProvider()),
         // The single sanctioned iCloud download. It is reached only here, i.e.
         // only with backup on and the gate satisfied, and it returns the md5 of
         // the bytes it fetched so nothing downloads twice.

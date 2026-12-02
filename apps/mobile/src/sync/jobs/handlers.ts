@@ -55,6 +55,7 @@ export type ScanChunkResult = {
   complete: boolean;
   added: number;
   scanned: number;
+  diffDue?: boolean;
 };
 export type HashBatchResult = {
   hashed: number;
@@ -290,6 +291,8 @@ export function createJobHandlers(seams: JobSeams): JobHandlers {
       if (result.scanned > 0 || !result.complete) next.push({ kind: "hash_batch" });
       if (!result.complete) {
         next.push({ kind: "device_scan", payload: { chunk: chunk + 1 } });
+      } else if (result.diffDue) {
+        next.push({ kind: "device_scan", payload: { chunk: 0 } });
       }
       return {
         applied: result.added,

@@ -1,14 +1,16 @@
 import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "../batch";
+import { runWrite } from "../database";
 import { HASH_STATE_ICLOUD } from "../schema";
 import type { AppDatabase } from "../types";
-import { getMeta, setMeta } from "./app-meta";
+import { getMeta, getMetaNumber, setMeta } from "./app-meta";
 import { LOCAL_FIRST, MAX_ATTEMPTS } from "./upload-queue";
 
 export const SHARED_UPLOADS_ALBUM_ID = "__shared_uploads__";
 
 export const META_MEDIA_SCAN_PASS = "media_scan_pass";
-export const META_MEDIA_DIFF_REQUESTED_AT = "media_diff_requested_at";
+export const META_MEDIA_DIFF_REQUESTS = "media_diff_requests";
+export const META_MEDIA_DIFF_SERVED = "media_diff_served";
 export const META_MEDIA_DIFF_DONE_AT = "media_diff_done_at";
 
 function idList(ids: readonly string[]): SQL {
@@ -59,10 +61,16 @@ export async function markAlbumAssetsSeen(
   if (statements.length > 0) await runBatch(db, statements);
 }
 
-export async function albumMembersNotSeen(db: AppDatabase, albumId: string, round: number): Promise<string[]> {
+export async function albumMembersNotSeen(
+  db: AppDatabase,
+  albumId: string,
+  round: number,
+  limit: number
+): Promise<string[]> {
   const rows = await db.all<{ id: string }>(
     sql`SELECT asset_id AS id FROM local_album_asset
-        WHERE album_id = ${albumId} AND (seen_round IS NULL OR seen_round <> ${round})`
+        WHERE album_id = ${albumId} AND (seen_round IS NULL OR seen_round <> ${round})
+        ORDER BY asset_id LIMIT ${limit}`
   );
   return rows.map((r) => r.id);
 }
@@ -75,56 +83,109 @@ export async function setMediaScanPass(db: AppDatabase, pass: string, now = Date
   await setMeta(db, META_MEDIA_SCAN_PASS, pass, now);
 }
 
-export async function finishMediaScanPass(db: AppDatabase, diffStartedAt: number | null, now = Date.now()): Promise<void> {
+export type MediaDiffState = { requests: number; served: number; doneAt: number | null };
+
+export async function getMediaDiffState(db: AppDatabase): Promise<MediaDiffState> {
+  return {
+    requests: (await getMetaNumber(db, META_MEDIA_DIFF_REQUESTS)) ?? 0,
+    served: (await getMetaNumber(db, META_MEDIA_DIFF_SERVED)) ?? 0,
+    doneAt: await getMetaNumber(db, META_MEDIA_DIFF_DONE_AT),
+  };
+}
+
+function putMeta(key: string, value: number, now: number): SQL {
+  return sql`INSERT INTO app_meta (key, value, updated_at) VALUES (${key}, ${String(value)}, ${now})
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`;
+}
+
+export async function finishMediaScanPass(
+  db: AppDatabase,
+  diff: { startedAt: number; requests: number } | null,
+  now = Date.now()
+): Promise<void> {
   await runBatch(db, [
     sql`DELETE FROM app_meta WHERE key = ${META_MEDIA_SCAN_PASS}`,
-    ...(diffStartedAt == null
+    ...(diff == null
       ? []
-      : [
-          sql`INSERT INTO app_meta (key, value, updated_at) VALUES (${META_MEDIA_DIFF_DONE_AT}, ${String(diffStartedAt)}, ${now})
-              ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-        ]),
+      : [putMeta(META_MEDIA_DIFF_DONE_AT, diff.startedAt, now), putMeta(META_MEDIA_DIFF_SERVED, diff.requests, now)]),
   ]);
 }
 
 export async function requestMediaDiff(db: AppDatabase, now = Date.now()): Promise<void> {
-  await setMeta(db, META_MEDIA_DIFF_REQUESTED_AT, String(now), now);
+  await db.run(
+    sql`INSERT INTO app_meta (key, value, updated_at) VALUES (${META_MEDIA_DIFF_REQUESTS}, '1', ${now})
+        ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(app_meta.value AS INTEGER) + 1 AS TEXT), updated_at = excluded.updated_at`
+  );
 }
 
-function selectedForBackup(assetId: string): SQL {
-  return sql`EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
-                     WHERE laa.asset_id = ${assetId} AND l.backup_selection = 1)
-             AND NOT EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
-                             WHERE laa.asset_id = ${assetId} AND l.backup_selection = 2)`;
+function maySend(assetId: SQL): SQL {
+  return sql`(EXISTS (SELECT 1 FROM local_album_asset laa
+                      WHERE laa.asset_id = ${assetId} AND laa.album_id = ${SHARED_UPLOADS_ALBUM_ID})
+              OR (EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
+                          WHERE laa.asset_id = ${assetId} AND l.backup_selection = 1)
+                  AND NOT EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
+                                  WHERE laa.asset_id = ${assetId} AND l.backup_selection = 2)))`;
 }
 
-function rependEditedBackup(assetId: string, hash: string | null, now: number): SQL {
+function forgetBackupOfOldBytes(assetId: string, hash: string | null): SQL {
   const notOnServer =
-    hash == null
-      ? sql`AND EXISTS (SELECT 1 FROM local_asset la WHERE la.id = ${assetId} AND la.modified_at > upload_queue.enqueued_at)`
-      : sql`AND NOT EXISTS (SELECT 1 FROM remote_photo rp WHERE rp.image_hash = ${hash})`;
-  return sql`UPDATE upload_queue
-             SET state = 'pending', progress = 0, attempts = 0, last_error = NULL, next_attempt_at = NULL,
-                 server_photo_id = NULL, server_ready_at = NULL, upload_id = NULL, upload_offset = 0,
-                 enqueued_at = ${now}
+    hash == null ? sql`` : sql`AND NOT EXISTS (SELECT 1 FROM remote_photo rp WHERE rp.image_hash = ${hash})`;
+  return sql`DELETE FROM upload_queue
              WHERE asset_id = ${assetId} AND state IN ('done', 'skipped_exists')
                AND EXISTS (SELECT 1 FROM local_asset la WHERE la.id = ${assetId} AND la.hash IS NULL)
-               AND ${selectedForBackup(assetId)}
                ${notOnServer}`;
 }
 
 export async function storeAssetHash(db: AppDatabase, assetId: string, hash: string, now: number): Promise<void> {
   await runBatch(db, [
-    rependEditedBackup(assetId, hash, now),
+    forgetBackupOfOldBytes(assetId, hash),
     sql`UPDATE local_asset SET hash = ${hash}, hashed_at = ${now}, hash_state = NULL WHERE id = ${assetId}`,
   ]);
 }
 
-export async function deferAssetHash(db: AppDatabase, assetId: string, now = Date.now()): Promise<void> {
+export async function deferAssetHash(db: AppDatabase, assetId: string): Promise<void> {
   await runBatch(db, [
-    rependEditedBackup(assetId, null, now),
+    forgetBackupOfOldBytes(assetId, null),
     sql`UPDATE local_asset SET hash_state = ${HASH_STATE_ICLOUD} WHERE id = ${assetId}`,
   ]);
+}
+
+export async function isUploadSelected(db: AppDatabase, assetId: string): Promise<boolean> {
+  const row = await db.get<{ ok: number }>(sql`SELECT ${maySend(sql`${assetId}`)} AS ok`);
+  return row.ok === 1;
+}
+
+export async function beginSelectedUpload(db: AppDatabase, assetId: string): Promise<boolean> {
+  const { changes } = await runWrite(
+    db,
+    sql`UPDATE upload_queue SET state = 'uploading', progress = 0
+        WHERE asset_id = ${assetId} AND ${maySend(sql`${assetId}`)}`
+  );
+  return changes > 0;
+}
+
+export async function withdrawUnselectedUpload(db: AppDatabase, assetId: string): Promise<boolean> {
+  const { changes } = await runWrite(
+    db,
+    sql`DELETE FROM upload_queue
+        WHERE asset_id = ${assetId} AND state NOT IN ('done', 'skipped_exists') AND NOT ${maySend(sql`${assetId}`)}`
+  );
+  return changes > 0;
+}
+
+export async function withdrawUnselectedUploads(db: AppDatabase): Promise<number> {
+  const { changes } = await runWrite(
+    db,
+    sql`DELETE FROM upload_queue
+        WHERE state IN ('pending', 'failed') AND NOT ${maySend(sql`upload_queue.asset_id`)}`
+  );
+  return changes;
+}
+
+export async function excludedAlbumIds(db: AppDatabase): Promise<string[]> {
+  return (await db.all<{ id: string }>(sql`SELECT id FROM local_album WHERE backup_selection = 2 ORDER BY id`)).map(
+    (r) => r.id
+  );
 }
 
 export async function isSharedUpload(db: AppDatabase, assetId: string): Promise<boolean> {

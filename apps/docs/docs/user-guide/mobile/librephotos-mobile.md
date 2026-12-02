@@ -194,10 +194,23 @@ comparison reads the library in small steps and carries on where it stopped if
 the app is closed, also through thousands of photos that share one date or have
 none.
 
-<Since version="1.8.0" /> An iCloud-only photo whose modification date changes
-is downloaded once to check it, also when only its metadata changed (on iOS,
-marking it as a favorite can do that); if the bytes are the same, the Backup
-tab shows it as already on the server.
+<Since version="1.8.0" /> When the modification date of a photo whose original is
+only in iCloud changes, the app downloads the original once to see whether the
+photo itself changed. On iOS a change to its metadata alone, such as marking it
+as a favorite, can cause that too. The download waits for **Wi-Fi only** and
+**Charging only** like an upload. If the photo is the same, it is not uploaded a
+second time, unless the server no longer has it, for example because you deleted
+it there.
+
+<Since version="1.8.0" /> Right before each upload the app checks your album
+choices again, and asks the phone whether the photo is in an album you excluded.
+A photo that is, or that is in no selected album any more, leaves the queue
+without being uploaded, also when it was queued before you changed the choice;
+select its album again and it is queued again. If the phone cannot answer, the
+photo is not uploaded and the app tries again later. Excluding an album does not
+stop a photo that is already being sent, and while the app may only see the
+photos you selected for it on iOS, it cannot see which albums a photo is in, so
+only exclusions it learned about before count.
 
 <Since version="1.8.0" /> **Wi-Fi only** holds for the whole upload: the app
 checks again right before a photo is sent and stops the upload when the phone
