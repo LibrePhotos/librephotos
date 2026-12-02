@@ -18,6 +18,29 @@ pub struct Resumed {
 pub trait Scope: Send + Sync {
     fn create(&self, folder: &str) -> Result<Vec<u8>, String>;
     fn resume(&self, bookmark: &[u8]) -> Result<Resumed, String>;
+    fn volume_mounted(&self, folder: &str) -> bool {
+        volume_of(folder).is_none_or(|volume| is_mount_point(&volume))
+    }
+}
+
+pub fn volume_of(folder: &str) -> Option<PathBuf> {
+    let name = folder.strip_prefix("/Volumes/")?.split('/').next()?;
+    (!name.is_empty()).then(|| Path::new("/Volumes").join(name))
+}
+
+#[cfg(unix)]
+fn is_mount_point(dir: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let device = |p: &Path| std::fs::metadata(p).map(|m| m.dev()).ok();
+    match (device(dir), dir.parent().and_then(device)) {
+        (Some(own), Some(parent)) => own != parent,
+        _ => false,
+    }
+}
+
+#[cfg(not(unix))]
+fn is_mount_point(dir: &Path) -> bool {
+    dir.is_dir()
 }
 
 pub const MAX_FAILED_STARTS: u32 = 10;
@@ -141,6 +164,13 @@ impl FolderAccess {
                     grants.open.insert(r.folder.clone(), encoded);
                     restored.folders.push(r.folder);
                 }
+                Err(_) if !scope.volume_mounted(&folder) => {
+                    grants.unresolved.insert(folder.clone(), encoded);
+                    if let Some(f) = before {
+                        grants.failed.insert(folder.clone(), f);
+                    }
+                    restored.unavailable.push(folder);
+                }
                 Err(_) => {
                     changed = true;
                     let failed = Failed {
@@ -148,7 +178,7 @@ impl FolderAccess {
                         since_ms: before.map_or(now_ms, |f| f.since_ms),
                     };
                     if failed.starts >= MAX_FAILED_STARTS
-                        || now_ms - failed.since_ms >= FORGET_AFTER_MS
+                        && now_ms - failed.since_ms >= FORGET_AFTER_MS
                     {
                         restored.forgotten.push(folder);
                     } else {
@@ -271,6 +301,7 @@ mod tests {
     #[derive(Default)]
     struct Fake {
         gone: Vec<String>,
+        unmounted: Vec<String>,
         moved: Vec<(String, String)>,
         stale: Vec<String>,
         resumed: Arc<Mutex<Vec<String>>>,
@@ -279,6 +310,13 @@ mod tests {
     impl Scope for Fake {
         fn create(&self, folder: &str) -> Result<Vec<u8>, String> {
             Ok(format!("bm:{folder}").into_bytes())
+        }
+
+        fn volume_mounted(&self, folder: &str) -> bool {
+            !self
+                .unmounted
+                .iter()
+                .any(|v| folder.starts_with(v.as_str()))
         }
 
         fn resume(&self, bookmark: &[u8]) -> Result<Resumed, String> {
@@ -403,17 +441,22 @@ mod tests {
         })
     }
 
+    const DAY: i64 = 24 * 60 * 60 * 1000;
+
     #[test]
-    fn forgets_a_folder_after_ten_failed_starts() {
+    fn forgets_a_folder_only_after_ten_failed_starts_over_thirty_days() {
         let s = Scratch::new("ten");
         let (access, _) = FolderAccess::restore(s.file(), Box::new(Fake::default()));
         access.remember("/a").unwrap();
         access.remember("/b").unwrap();
-        for start in 1..MAX_FAILED_STARTS {
-            let (_, restored) = FolderAccess::restore_at(s.file(), gone("/a"), i64::from(start));
+        for start in 0..20 {
+            let (_, restored) = FolderAccess::restore_at(s.file(), gone("/a"), start);
             assert_eq!(restored.unavailable, ["/a"], "start {start}");
         }
-        let (access, restored) = FolderAccess::restore_at(s.file(), gone("/a"), 10);
+        assert_eq!(saved(&s.file())["failed"]["/a"]["starts"], 20);
+        let (_, restored) = FolderAccess::restore_at(s.file(), gone("/a"), 29 * DAY);
+        assert_eq!(restored.unavailable, ["/a"]);
+        let (access, restored) = FolderAccess::restore_at(s.file(), gone("/a"), 30 * DAY);
         assert_eq!(restored.forgotten, ["/a"]);
         assert_eq!(access.folders(), ["/b"]);
         let json = saved(&s.file());
@@ -422,17 +465,75 @@ mod tests {
     }
 
     #[test]
-    fn forgets_a_folder_that_failed_for_thirty_days() {
+    fn thirty_days_of_failures_alone_do_not_forget_a_folder() {
         let s = Scratch::new("thirty");
         let (access, _) = FolderAccess::restore(s.file(), Box::new(Fake::default()));
         access.remember("/a").unwrap();
-        let day = 24 * 60 * 60 * 1000;
         let (_, restored) = FolderAccess::restore_at(s.file(), gone("/a"), 0);
         assert_eq!(restored.unavailable, ["/a"]);
-        let (_, restored) = FolderAccess::restore_at(s.file(), gone("/a"), 29 * day);
+        let (_, restored) = FolderAccess::restore_at(s.file(), gone("/a"), 365 * DAY);
         assert_eq!(restored.unavailable, ["/a"]);
-        let (_, restored) = FolderAccess::restore_at(s.file(), gone("/a"), 30 * day);
-        assert_eq!(restored.forgotten, ["/a"]);
+    }
+
+    #[test]
+    fn a_drive_that_is_not_plugged_in_never_counts() {
+        let s = Scratch::new("unplugged");
+        let (access, _) = FolderAccess::restore(s.file(), Box::new(Fake::default()));
+        access.remember("/Volumes/Card/DCIM").unwrap();
+        let unplugged = || {
+            Box::new(Fake {
+                gone: vec!["/Volumes/Card/DCIM".into()],
+                unmounted: vec!["/Volumes/Card".into()],
+                ..Fake::default()
+            })
+        };
+        for start in 0..40 {
+            let (_, restored) = FolderAccess::restore_at(s.file(), unplugged(), start * DAY);
+            assert_eq!(
+                restored.unavailable,
+                ["/Volumes/Card/DCIM"],
+                "start {start}"
+            );
+        }
+        assert!(saved(&s.file()).get("failed").is_none());
+        let (access, restored) =
+            FolderAccess::restore_at(s.file(), Box::new(Fake::default()), 41 * DAY);
+        assert_eq!(restored.folders, ["/Volumes/Card/DCIM"]);
+        assert_eq!(access.folders(), ["/Volumes/Card/DCIM"]);
+    }
+
+    #[test]
+    fn finds_the_volume_a_folder_is_on() {
+        assert_eq!(
+            volume_of("/Volumes/Card/DCIM/100"),
+            Some(PathBuf::from("/Volumes/Card"))
+        );
+        assert_eq!(
+            volume_of("/Volumes/Card"),
+            Some(PathBuf::from("/Volumes/Card"))
+        );
+        assert_eq!(volume_of("/Users/u/Pictures"), None);
+        assert_eq!(volume_of("/Volumes/"), None);
+        assert!(Fake::default().volume_mounted("/Users/u/Pictures"));
+        struct Real;
+        impl Scope for Real {
+            fn create(&self, _: &str) -> Result<Vec<u8>, String> {
+                Err("no".into())
+            }
+            fn resume(&self, _: &[u8]) -> Result<Resumed, String> {
+                Err("no".into())
+            }
+        }
+        assert!(Real.volume_mounted("/Users/u/Pictures"));
+        assert!(!Real.volume_mounted("/Volumes/lpview-no-such-volume/DCIM"));
+        assert!(!is_mount_point(Path::new("/Volumes/lpview-no-such-volume")));
+        #[cfg(unix)]
+        {
+            let left_behind = Scratch::new("mount-point");
+            assert!(left_behind.0.is_dir());
+            assert!(!is_mount_point(&left_behind.0));
+            assert!(is_mount_point(Path::new("/dev")));
+        }
     }
 
     #[test]
@@ -451,6 +552,7 @@ mod tests {
             let (_, restored) = FolderAccess::restore_at(s.file(), gone("/a"), start);
             assert_eq!(restored.unavailable, ["/a"]);
         }
+        assert_eq!(saved(&s.file())["failed"]["/a"]["since_ms"], 7);
     }
 
     #[test]

@@ -68,20 +68,72 @@ fn upright_exif(data: &[u8]) -> Vec<u8> {
     out
 }
 
+const TIFF_NS: &[u8] = b"http://ns.adobe.com/tiff/1.0/";
+
+fn is_name_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b':') || b >= 0x80
+}
+
+fn tiff_prefixes(text: &[u8]) -> Vec<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut from = 0;
+    while let Some(i) = find(&text[from..], TIFF_NS) {
+        let at = from + i;
+        from = at + TIFF_NS.len();
+        if at == 0 || !matches!(text[at - 1], b'"' | b'\'') {
+            continue;
+        }
+        let mut end = at - 1;
+        while end > 0 && matches!(text[end - 1], b' ' | b'\t' | b'\r' | b'\n') {
+            end -= 1;
+        }
+        if end > 0 && text[end - 1] == b'=' {
+            end -= 1;
+            while end > 0 && matches!(text[end - 1], b' ' | b'\t' | b'\r' | b'\n') {
+                end -= 1;
+            }
+            let mut start = end;
+            while start > 0 && is_name_byte(text[start - 1]) {
+                start -= 1;
+            }
+            if let Some(prefix) = text[start..end].strip_prefix(b"xmlns:")
+                && !prefix.is_empty()
+            {
+                out.push(prefix.to_vec());
+            }
+        }
+    }
+    if out.is_empty() {
+        out.push(b"tiff".to_vec());
+    }
+    out
+}
+
+fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
+    hay.windows(needle.len()).position(|w| w == needle)
+}
+
 fn upright_xmp_text(text: &mut [u8]) -> bool {
     let mut changed = false;
-    for pat in [&b"tiff:Orientation=\""[..], &b"<tiff:Orientation>"[..]] {
-        let mut from = 0;
-        while let Some(i) = text[from..].windows(pat.len()).position(|w| w == pat) {
-            let at = from + i + pat.len();
-            if text.get(at).is_some_and(|c| c.is_ascii_digit())
-                && !text.get(at + 1).is_some_and(|c| c.is_ascii_digit())
-                && text[at] != b'1'
-            {
-                text[at] = b'1';
-                changed = true;
+    for prefix in tiff_prefixes(text) {
+        let attr = [&prefix[..], b":Orientation=\""].concat();
+        let elem = [b"<", &prefix[..], b":Orientation>"].concat();
+        for (pat, bounded) in [(attr, true), (elem, false)] {
+            let mut from = 0;
+            while let Some(i) = find(&text[from..], &pat) {
+                let start = from + i;
+                let at = start + pat.len();
+                let own = !bounded || start == 0 || !is_name_byte(text[start - 1]);
+                if own
+                    && text.get(at).is_some_and(|c| c.is_ascii_digit())
+                    && !text.get(at + 1).is_some_and(|c| c.is_ascii_digit())
+                    && text[at] != b'1'
+                {
+                    text[at] = b'1';
+                    changed = true;
+                }
+                from = at;
             }
-            from = at;
         }
     }
     changed
@@ -89,27 +141,29 @@ fn upright_xmp_text(text: &mut [u8]) -> bool {
 
 fn upright_xmp(data: &[u8]) -> Option<Vec<u8>> {
     let key_end = data.iter().position(|&b| b == 0)?;
-    if &data[..key_end] != XMP_KEYWORD {
+    if data.get(..key_end)? != XMP_KEYWORD {
         return None;
     }
     let compressed = *data.get(key_end + 1)? == 1;
-    let lang_end = key_end + 3 + data[key_end + 3..].iter().position(|&b| b == 0)?;
-    let text_at = lang_end + 1 + data[lang_end + 1..].iter().position(|&b| b == 0)? + 1;
+    let lang_at = key_end + 3;
+    let lang_end = lang_at + data.get(lang_at..)?.iter().position(|&b| b == 0)?;
+    let text_at = lang_end + 1 + data.get(lang_end + 1..)?.iter().position(|&b| b == 0)? + 1;
+    let stored = data.get(text_at..)?;
     let mut text = if compressed {
         let mut plain = Vec::new();
-        flate2::read::ZlibDecoder::new(&data[text_at..])
+        flate2::read::ZlibDecoder::new(stored)
             .read_to_end(&mut plain)
             .ok()?;
         plain
     } else {
-        data[text_at..].to_vec()
+        stored.to_vec()
     };
     if !upright_xmp_text(&mut text) {
         return None;
     }
-    let mut out = data[..key_end + 1].to_vec();
+    let mut out = data.get(..=key_end)?.to_vec();
     out.extend_from_slice(&[0, 0]);
-    out.extend_from_slice(&data[key_end + 3..text_at]);
+    out.extend_from_slice(data.get(lang_at..text_at)?);
     out.extend_from_slice(&text);
     Some(out)
 }
@@ -151,4 +205,67 @@ pub fn carry_metadata(original: &[u8], encoded: &[u8], axes_swapped: bool) -> Op
         out.extend_from_slice(c.raw);
     }
     Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_short_or_malformed_xmp_chunk_is_copied_as_it_is() {
+        for data in [
+            &b"XML:com.adobe.xmp\0"[..],
+            b"XML:com.adobe.xmp\0\0",
+            b"XML:com.adobe.xmp\0\0\0",
+            b"XML:com.adobe.xmp\0\0\0en",
+            b"XML:com.adobe.xmp\0\0\0\0",
+            b"XML:com.adobe.xmp\0\x01\0\0\0not zlib tiff:Orientation=\"6\"",
+            b"XML:com.adobe.xmp",
+            b"",
+        ] {
+            assert_eq!(upright_xmp(data), None, "{data:?}");
+        }
+    }
+
+    fn upright(text: &str) -> String {
+        let mut bytes = text.as_bytes().to_vec();
+        upright_xmp_text(&mut bytes);
+        String::from_utf8(bytes).unwrap()
+    }
+
+    #[test]
+    fn only_the_tiff_namespace_orientation_is_reset() {
+        assert_eq!(
+            upright(
+                r#"<rdf:Description tiff:Orientation="6" mytiff:Orientation="6" x.tiff:Orientation="6"/>"#
+            ),
+            r#"<rdf:Description tiff:Orientation="1" mytiff:Orientation="6" x.tiff:Orientation="6"/>"#
+        );
+        assert_eq!(
+            upright(
+                "<tiff:Orientation>8</tiff:Orientation><mytiff:Orientation>8</mytiff:Orientation>"
+            ),
+            "<tiff:Orientation>1</tiff:Orientation><mytiff:Orientation>8</mytiff:Orientation>"
+        );
+        assert_eq!(
+            upright(
+                r#"<x xmlns:t = "http://ns.adobe.com/tiff/1.0/" xmlns:tiff="urn:other"><d t:Orientation="6" tiff:Orientation="6"/></x>"#
+            ),
+            r#"<x xmlns:t = "http://ns.adobe.com/tiff/1.0/" xmlns:tiff="urn:other"><d t:Orientation="1" tiff:Orientation="6"/></x>"#
+        );
+        assert_eq!(
+            upright(
+                r#"<x xmlns:exifTiff='http://ns.adobe.com/tiff/1.0/' exifTiff:Orientation="3"/>"#
+            ),
+            r#"<x xmlns:exifTiff='http://ns.adobe.com/tiff/1.0/' exifTiff:Orientation="1"/>"#
+        );
+        assert_eq!(
+            upright(r#"tiff:Orientation="6""#),
+            r#"tiff:Orientation="1""#
+        );
+        assert_eq!(
+            upright(r#"<d tiff:Orientation="16"/>"#),
+            r#"<d tiff:Orientation="16"/>"#
+        );
+    }
 }

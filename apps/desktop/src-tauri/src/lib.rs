@@ -299,7 +299,7 @@ fn restore_folder_access() -> folder_access::FolderAccess {
     }
     if !restored.forgotten.is_empty() {
         eprintln!(
-            "folders forgotten after {} failed starts or 30 days: {:?}",
+            "folders forgotten after {} failed starts over 30 days: {:?}",
             folder_access::MAX_FAILED_STARTS,
             restored.forgotten
         );

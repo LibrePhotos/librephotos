@@ -98,7 +98,7 @@ Promise: a refresh token the server still accepts is never deleted from the keyc
 
 ## RotateWrite
 
-A rotation (`ops::rotate_file` -> `jpegmeta::set_file_orientation`) against a save into the same JPEG (`xmp::files::write_jpeg`), with a crash. Confirmed against eff92a4dd with the file-ops fix applied.
+A rotation (`ops::rotate_file` -> `jpegmeta::set_file_orientation`) against a save into the same JPEG (`xmp::files::write_jpeg`), with a crash. Confirmed against 2b0bc57f1 with the file-ops fix applied.
 
 Promise: when nothing runs, the file has every rotation (`KeepsEveryRotation`), its EXIF and XMP orientation agree (`ExifXmpAgree`), and the XMP packet is intact (`XmpIntact`).
 
@@ -121,7 +121,7 @@ Promise: when nothing runs, the file has every rotation (`KeepsEveryRotation`), 
 
 ## MtimeCache
 
-The caches keyed by a file's mtime (Rust memory and disk caches, tiles, the webview's immutable `lpview` URLs) against a rotation. Confirmed against eff92a4dd with the file-ops fix applied.
+The caches keyed by a file's mtime (Rust memory and disk caches, tiles, the webview's immutable `lpview` URLs) against a rotation. Confirmed against 2b0bc57f1 with the file-ops fix applied.
 
 Promise: a picture served after a rotation shows the file as it is now (`NeverStale`).
 
@@ -141,7 +141,7 @@ Promise: a picture served after a rotation shows the file as it is now (`NeverSt
 
 ## ImportPublish
 
-The Microsoft Store build's one-time import of the installer build's library (`packaged/import.rs`), killed at any step. Confirmed against eff92a4dd with the file-ops fix applied.
+The Microsoft Store build's one-time import of the installer build's library (`packaged/import.rs`), killed at any step. Confirmed against 2b0bc57f1 with the file-ops fix applied.
 
 Promise: the import is applied whole, or tried again (`WholeOrRetried`).
 
@@ -149,7 +149,7 @@ Promise: the import is applied whole, or tried again (`WholeOrRetried`).
 |---|---|
 | `Start` | `import_once`: with `Fix`, `finish_publish` when the staging folder holds a marker that `staged_files` reads (any marker file without `CheckMarker`); else `has_data` stops it |
 | `Stage` | `stage`: copy settings and library, settle and sync them, write the marker last; with `AtomicMarker` through `<marker>.tmp` and a rename, else a kill can leave it torn |
-| `Publish` | `publish`: one rename per file (settings, library, marker), then the staging folder is removed |
+| `Publish` | `publish`: one rename per file (settings, library, marker), then the staging folder is removed. The model takes the renames to reach the disk in this order: NTFS, where the MSIX build keeps its package data, journals them in order, while Windows offers no directory sync and `publish` syncs nothing between renames |
 | `FinishTorn` | without `CheckMarker`: `finish_publish` of a torn marker publishes no files, moves the torn marker and removes the staging folder |
 | `Crash` | the app is killed; the next start runs `import_once` again |
 
@@ -161,3 +161,24 @@ Promise: the import is applied whole, or tried again (`WholeOrRetried`).
 | ImportPublishCheckOnly | TRUE | FALSE | TRUE | 2 | the marker check alone | ok |
 | ImportPublishBefore | FALSE | FALSE | FALSE | 2 | mutation (the code before) | WholeOrRetried |
 | ImportPublishTornMarker | TRUE | FALSE | FALSE | 2 | mutation (the marker written in place, any marker trusted) | WholeOrRetried |
+
+## FolderGrant
+
+A security-scoped bookmark of a folder on an external drive in the Mac App Store build (`folder_access.rs` `FolderAccess::restore_at`), over the app's starts and the days between them. Confirmed against 2b0bc57f1 with the file-ops fix applied.
+
+Promise: the app forgets a bookmark only when its access was revoked for good (`ForgetsOnlyRevoked`).
+
+| Action | Code |
+|---|---|
+| `Plug` | the drive is plugged in or out |
+| `Revoke` | the folder is deleted or the bookmark is no longer valid, for good |
+| `Tick` | a day passes |
+| `Start` | `restore_at`: success clears the count; a failure on a mounted volume counts (a passing one at most `MaxFlaky` times); with the volume absent it counts only with `CountUnmounted`; the bookmark is forgotten at `MaxFailedStarts` counted failures and `ForgetDays` days (`Both`), or at either (without `Both`) |
+
+| Config | CountUnmounted | Both | MaxFlaky | Kind | Expected |
+|---|---|---|---|---|---|
+| FolderGrant | FALSE | TRUE | 3 | current code | ok |
+| FolderGrantFixed | FALSE | TRUE | 9 | current code, passing failures up to one below the count | ok |
+| FolderGrantCountsUnplugged | TRUE | TRUE | 0 | mutation | ForgetsOnlyRevoked |
+| FolderGrantEither | FALSE | FALSE | 3 | mutation | ForgetsOnlyRevoked |
+| FolderGrantFirstVersion | TRUE | FALSE | 3 | mutation (the code at 354a9cf4f) | ForgetsOnlyRevoked |

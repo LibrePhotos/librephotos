@@ -2568,6 +2568,43 @@
       "mutation": "refreshToken stores its answer without checking the refresh token, so the old account's token lands in the new account's session"
     },
     {
+      "spec": "desktop-io/FolderGrant.tla",
+      "config": "desktop-io/FolderGrant.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/FolderGrant.tla",
+      "config": "desktop-io/FolderGrantCountsUnplugged.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ForgetsOnlyRevoked"
+      },
+      "mutation": "a failed resolve counts even when the folder's drive is not plugged in, so a user who leaves the drive out loses the folder after enough starts"
+    },
+    {
+      "spec": "desktop-io/FolderGrant.tla",
+      "config": "desktop-io/FolderGrantEither.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ForgetsOnlyRevoked"
+      },
+      "mutation": "either 10 failed starts or 30 days forget a bookmark, so two passing refusals a month apart forget a folder that still works"
+    },
+    {
+      "spec": "desktop-io/FolderGrant.tla",
+      "config": "desktop-io/FolderGrantFirstVersion.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ForgetsOnlyRevoked"
+      },
+      "mutation": "the first version: every failure counts and either limit forgets"
+    },
+    {
+      "spec": "desktop-io/FolderGrant.tla",
+      "config": "desktop-io/FolderGrantFixed.cfg",
+      "expect": "ok"
+    },
+    {
       "spec": "desktop-io/ImportPublish.tla",
       "config": "desktop-io/ImportPublish.cfg",
       "expect": "ok"

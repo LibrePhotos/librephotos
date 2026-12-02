@@ -192,7 +192,7 @@ UI: `src/edits/`.
   picture from before.
 - Rotating a PNG keeps its colour (`iCCP`, `sRGB`, `gAMA`, `cHRM`, `cICP`, `mDCV`, `cLLI`), `eXIf`
   and text (`tEXt`, `zTXt`, `iTXt`) chunks; an EXIF orientation is applied to the pixels before
-  the rotation and then reset to 1, in `eXIf` and in the XMP `tiff:Orientation`, and `pHYs` is
+  the rotation and then reset to 1, in `eXIf` and in the XMP orientation of the TIFF namespace, and `pHYs` is
   swapped only when the stored axes swap. An animated PNG (`acTL`) is not rotated on disk.
   `trash_file` takes the file's lock as well.
 - `target: "file"`: JPEG only (others reject with a message naming the format): the APP1 XMP
