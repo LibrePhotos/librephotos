@@ -70,6 +70,8 @@ Photos you've marked as favorites. To favorite a photo, click the star icon in t
 
 Removing a favorite sets the photo's rating to 0, which also clears a star rating it had (for example a 5-star rating imported from Lightroom or digiKam). If you rate with stars, switch to stars mode instead.
 
+The message after a change (favorites, hiding, archiving, making photos public) has an **Undo** button for 8 seconds. <Since version="1.8.0" /> Undoing a change to the favorites puts back the star ratings the photos had. Up to 1.7.0, a 5-star photo came back with just enough stars to be a favorite.
+
 #### Rating photos with stars
 
 <Since version="1.4.0" /> Set **Rating style** to **Stars** in [Settings](./settings/index.md#metadata-options) to rate photos from 1 to 5 stars instead of marking favorites:
@@ -347,7 +349,7 @@ For more details on how file variants and stacks work, see [Stacks & File Varian
 
 <Since version="1.3.0" />
 
-LibrePhotos detects screenshots while scanning and documents (receipts, letters, forms) from their text, and the **Classify media categories** job (listed on the Jobs page) re-runs both over the library. The category is the badge at the end of the filename row in [File & Camera Info](#file--camera-info). When it is wrong, click the badge and pick **Photo**, **Screenshot** or **Document**. The menu also says whether the category was **Detected automatically** or **Set by you**, and where the item appears with your saved [timeline filter](#filtering-the-timeline). A notification with **Undo** confirms the change; undoing a correction of a detected category hands the item back to the detectors. Videos get the badge only when they were wrongly flagged, and can only be set back to **Photo**.
+LibrePhotos detects screenshots while scanning and documents (receipts, letters, forms) from their text, and the **Classify media categories** job (listed on the Jobs page) re-runs both over the library. The category is the badge at the end of the filename row in [File & Camera Info](#file--camera-info). When it is wrong, click the badge and pick **Photo**, **Screenshot** or **Document**. The menu also says whether the category was **Detected automatically** or **Set by you**, and where the item appears with your saved [timeline filter](#filtering-the-timeline). A notification with **Undo** confirms the change, also when you closed the viewer or went on to another photo meanwhile; undoing a correction of a detected category hands the item back to the detectors. Videos get the badge only when they were wrongly flagged, and can only be set back to **Photo**.
 
 A category you set is kept: rescanning the library or running Classify media categories again never overwrites it. The control is shown on your own photos only.
 

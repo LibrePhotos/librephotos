@@ -21,6 +21,7 @@ async function setArchived(request: SetPhotosArchivedRequest) {
 export const useSetPhotosArchivedMutation = () => {
   const queryClient = useQueryClient();
   return useBulkPhotoToggle({
+    flag: "archived",
     send: setArchived,
     refresh: request => {
       invalidatePhotoLists(queryClient);

@@ -289,7 +289,7 @@ function PhotoListViewComponent({
   const selectable = selectableList && !viewOnly;
 
   const { selection, readSelection, dispatch, handleSelection, handleSelections, pigSelectedItems } =
-    usePhotoListSelection(idx2hash, mediaType, photosetQuery);
+    usePhotoListSelection(idx2hash, mediaType, photosetQuery, !isLoading);
   const dialogs = usePhotoListDialogs({ isPublic, readSelection, hotkeyEnabled: !lightbox.lightboxOpen });
   const setAlbumCover = usePhotoListAlbumCover(albumID, selection.kind === "some" ? selection.items : []);
   const selectMode = usePhotoListSelectMode(selection, dispatch, !lightbox.lightboxOpen);

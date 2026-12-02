@@ -2180,9 +2180,10 @@ export async function restoreFaces(client: ApiClient, faceIds: number[]): Promis
 /** Undo a labelling: give the faces back the people `labelFaces` answered as `previous` (#127). */
 export async function restoreFaceLabels(
   client: ApiClient,
-  faces: readonly S.FaceLabels[]
+  faces: readonly S.FaceLabels[],
+  labelledAs: number | null
 ): Promise<S.RestoreFacesResponse> {
-  const res = await client.post<unknown>("/restore-face-labels/", { faces });
+  const res = await client.post<unknown>("/restore-face-labels/", { faces, labelled_as: labelledAs });
   return parseResponse(S.RestoreFacesResponse, res, "restore face labels");
 }
 

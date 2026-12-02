@@ -142,6 +142,8 @@ A face that was saved twice on the same photo (two overlapping boxes, for exampl
 
 The message that confirms a delete, a label (**Label as…**, the tag button, the check-person buttons) or a wrong match (**Not _name_**, the person-off button) has an **Undo** button. It stays for 8 seconds, longer while you point at it. Undo puts the faces back exactly as they were: deleted faces come back to their person, and labelled faces go back to the tab they came from, with the suggestion they had (a face you confirmed on the Inferred tab is a suggestion on the Inferred tab again). When you act on several faces one after the other, the message adds them up, and its Undo takes back all of them.
 
+<Since version="1.8.0" /> The 8 seconds start again with every face the message adds up, and the message stays while its **Undo** button has the keyboard focus. Undo leaves a face alone that you (or someone in another tab) labelled again since: when you label five faces as Anna, correct one of them to Ben and then undo Anna, Ben keeps his face, and a message says "1 face was labeled again since and stays as it is". When one of the faces cannot be put back, LibrePhotos says so and still puts back the others. Up to 1.7.0, the 8 seconds counted from the first face, Undo replaced newer labels too, and it stopped at the first face that failed.
+
 ### Restore deleted faces
 
 The **Deleted** tab lists every face you deleted, grouped by the person each face had; deleted faces that had no person are under "Unknown - Other". To bring faces back:

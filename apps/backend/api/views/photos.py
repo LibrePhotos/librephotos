@@ -412,12 +412,12 @@ class BulkPhotoMutationView(APIView):
         keys = PhotoKeys(image_hashes)
         owned = Photo.objects.owned_by(user).filter(keys.q())
         found = keys.keys_of(owned.values_list("pk", "image_hash"))
-        changing = keys.keys_of(
-            owned.filter(self.differs(user, value)).values_list("pk", "image_hash")
-        )
+        differing = owned.filter(self.differs(user, value))
+        changing = keys.keys_of(differing.values_list("pk", "image_hash"))
         requested = keys.keys
         updated_hashes = [h for h in requested if h in changing]
         not_updated_hashes = [h for h in requested if h in found - changing]
+        before = self.before_change(keys, differing)
 
         if updated_hashes:
             self.apply(
@@ -448,8 +448,14 @@ class BulkPhotoMutationView(APIView):
                 # Released clients (UhuruPhotos) require the key that held
                 # the changed photos before 1.2.0.
                 "results": [],
+                **before,
             }
         )
+
+    def before_change(
+        self, keys: PhotoKeys, photos: QuerySet[Photo]
+    ) -> dict[str, object]:
+        return {}
 
 
 class SetPhotosDeleted(BulkPhotoMutationView):
@@ -492,6 +498,18 @@ class SetPhotosFavorite(RatingMutationView):
 
     def new_values(self, user: User, value: object) -> dict[str, object]:
         return {"rating": user.favorite_min_rating if value else 0}
+
+    def before_change(
+        self, keys: PhotoKeys, photos: QuerySet[Photo]
+    ) -> dict[str, object]:
+        return {
+            "previous_ratings": {
+                keys.key_of(pk, image_hash): rating
+                for pk, image_hash, rating in photos.values_list(
+                    "pk", "image_hash", "rating"
+                )
+            }
+        }
 
 
 class SetPhotosRating(RatingMutationView):

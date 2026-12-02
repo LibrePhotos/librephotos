@@ -2836,6 +2836,8 @@
     "restorefacelabels_one": "{{count}} face is back as it was",
     "restorefacelabels_other": "{{count}} faces are back as they were",
     "restorefacelabelstitle": "Undone",
+    "keepnewerfacelabels_one": "{{count}} face was labeled again since and stays as it is",
+    "keepnewerfacelabels_other": "{{count}} faces were labeled again since and stay as they are",
     "trainingstarted": "Analysis started",
     "trainingstartedtitle": "Facial recognition",
     "trainingfailed": "Could not start the analysis. Face grouping may be turned off on this server.",

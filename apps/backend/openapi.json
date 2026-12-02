@@ -17733,6 +17733,13 @@
             },
             "description": "The photos that already had the value; for image_hashes, not for select_all or sharing"
           },
+          "previous_ratings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "The star rating each changed photo had, by its key in updated_hashes; for /api/photosedit/favorite/ with image_hashes only"
+          },
           "results": {
             "type": "array",
             "items": {
@@ -29444,6 +29451,11 @@
             "items": {
               "$ref": "#/components/schemas/FaceLabelsRequest"
             }
+          },
+          "labelled_as": {
+            "type": "integer",
+            "nullable": true,
+            "description": "The person the labelling gave the faces, null for no one. A face with another person by now was labelled again and is left alone. Without it every face is put back"
           }
         },
         "required": [
@@ -29459,7 +29471,7 @@
             "items": {
               "type": "integer"
             },
-            "description": "The faces restored; a face the requester does not own is skipped"
+            "description": "The faces restored; a face the requester does not own, or labelled again since, is skipped"
           },
           "write_error": {
             "type": "string",

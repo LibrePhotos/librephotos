@@ -32,6 +32,7 @@ export type SelectionEvent =
   /** Select all on a list without a server-side query: the loaded photos. */
   | Readonly<{ type: "selectLoaded"; items: readonly PigPhoto[] }>
   | Readonly<{ type: "selectAll"; query: BulkPhotoQuery }>
+  | Readonly<{ type: "listChanged"; items: readonly PigPhoto[] }>
   /** Deselect in the selection bar: select mode stays open. */
   | Readonly<{ type: "deselectAll" }>;
 
@@ -76,6 +77,17 @@ function addRange(selection: ListSelection, range: readonly PigPhoto[]): ListSel
   }
 }
 
+function withoutGone(selection: ListSelection, list: readonly PigPhoto[]): ListSelection {
+  if (selection.kind === "off" || list.some(item => item.isTemp)) return selection;
+  const held = selection.kind === "some" ? selection.items : selection.excluded;
+  if (held.length === 0) return selection;
+  const listed = new Set(list.map(item => item.id));
+  const left = held.filter(item => listed.has(item.id));
+  if (left.length === held.length) return selection;
+  if (selection.kind === "all") return { ...selection, excluded: left };
+  return left.length === 0 && !selection.keepOpen ? SELECTION_OFF : { ...selection, items: left };
+}
+
 /** The one place a photo list's selection changes. */
 export function nextSelection(selection: ListSelection, event: SelectionEvent): ListSelection {
   switch (event.type) {
@@ -91,6 +103,8 @@ export function nextSelection(selection: ListSelection, event: SelectionEvent): 
       return { kind: "some", items: realPhotos(event.items), keepOpen: true };
     case "selectAll":
       return { kind: "all", query: event.query, excluded: NO_PHOTOS };
+    case "listChanged":
+      return withoutGone(selection, event.items);
     case "deselectAll":
       return { kind: "some", items: NO_PHOTOS, keepOpen: true };
   }

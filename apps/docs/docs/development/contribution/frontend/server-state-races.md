@@ -44,6 +44,38 @@ clicked. Two PUTs can therefore never reach the server out of order. A PUT that 
 day lists in place. A day list that is being fetched at that moment is fetched again with `cancelRefetch`: React
 Query drops the running fetch's answer, which the server may have read before the trash, and reads the list again.
 
+## Undo toasts
+
+A change the user can take back shows its toast through `successCounted` (`src/service/notifications/toast.ts`) with an
+`undo`. While the toast is up, the next change of the same kind adds up in it:
+
+- **Full time.** Every change the toast adds starts its 8 seconds again. Mantine restarts a toast's timer only when its
+  `autoClose` changes, so `undoAutoClose` alternates between 8000 and 8001 ms. The toast stays while its Undo button
+  has the focus.
+- **Undo takes back what the toast says.** A change without an `undo` (a select-all change: the server names no
+  photos) is counted in a toast of its own.
+- **No click is lost.** The undos belong to the toast's body, so a click while it already fades out still counts, once.
+  They run one after the other, the latest first, and one that fails (the QueryClient reports it) does not stop the
+  rest.
+
+The photo flags (favorite, hidden, archived, public: `useBulkPhotoToggle`) and the category send their changes and
+Undos through `inTurn(line, send)` (`src/api_client/inTurn.ts`): a request of a line goes out once the one before it has
+answered, or after 30 seconds without an answer. The server therefore ends on the last click, also when an Undo is
+followed at once by the same change again. The Undo of a favorite change sends the star ratings from the answer's
+`previous_ratings` to `/api/photosedit/rating/`, since a favorite is a rating and the opposite flag would lose it.
+
+The Undo of a face labelling sends `labelled_as`, the person the labelling gave, to `/api/restore-face-labels/`. The
+server puts back only the faces that still have that person, under the same row locks as a labelling, and the toast says
+how many were labelled again and stay. A toast must not be shown from `mutate()`'s own `onSuccess`: it is lost when the
+component unmounts or sends another request first. Show it from the hook's `onSuccess`, or, as `CategoryBadge` does,
+from the promise of `mutateAsync`.
+
+## A selection while its list changes
+
+`usePhotoListSelection` drops a selected photo, or one left out of **Select all**, once the complete list no longer holds
+it (an Undo, another tab, a job): the selection bar counts, and its actions reach, only photos that are on the list. A
+list with placeholders for pages that are still loading drops nothing, as the photo may be on one of them.
+
 ## Drafts of server values: `useServerDraft`
 
 `hooks/useServerDraft.ts` holds a draft over a value the server stores (site settings, user settings, photo list

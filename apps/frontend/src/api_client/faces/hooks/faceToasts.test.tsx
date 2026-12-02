@@ -21,7 +21,7 @@ import { useSetFacesPersonLabelMutation } from "./useSetFacesPersonLabelMutation
 
 type Toast = (message: ReactNode, options?: ToastOptions & { undo?: () => Promise<unknown> }) => void;
 
-const toasts = vi.hoisted(() => ({ success: vi.fn<Toast>(), error: vi.fn<Toast>() }));
+const toasts = vi.hoisted(() => ({ success: vi.fn<Toast>(), error: vi.fn<Toast>(), info: vi.fn<Toast>() }));
 
 vi.mock("../../../service/notifications/toast", () => ({
   toast: {
@@ -34,6 +34,7 @@ vi.mock("../../../service/notifications/toast", () => ({
       options?: ToastOptions & { undo?: () => Promise<unknown>; extra?: number }
     ) => toasts.success(message(count, options?.extra ?? 0), options),
     error: toasts.error,
+    info: toasts.info,
     warning: () => {},
     hide: () => {},
   },
@@ -84,6 +85,7 @@ beforeAll(async () => {
 beforeEach(() => {
   toasts.success.mockReset();
   toasts.error.mockReset();
+  toasts.info.mockReset();
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -251,7 +253,38 @@ describe("the Undo of a face toast (#127)", () => {
     });
 
     expect(lastRequest().url).toContain("/restore-face-labels/");
-    expect(lastRequest().body).toEqual({ faces: previous });
+    expect(lastRequest().body).toEqual({ faces: previous, labelled_as: 4 });
+    expect(toasts.info).not.toHaveBeenCalled();
+  });
+
+  it("says which faces were labelled again since, as the server leaves those alone", async () => {
+    const previous = [3, 5].map(id => ({ id, person: 8, cluster_person: null, classification_person: null }));
+    answer(200, {
+      status: true,
+      results: [3, 5].map(id => ({ id, person: null, person_name: "Unknown - Other" })),
+      previous,
+    });
+    await run(useSetFacesPersonLabelMutation, mutation =>
+      mutation.mutate({ faceIds: [3, 5], personName: "Unknown - Other" })
+    );
+    const undo = lastUndo();
+
+    answer(200, { restored_ids: [3], write_error: null });
+    await act(async () => {
+      await undo();
+    });
+
+    expect(lastRequest().body).toEqual({ faces: previous, labelled_as: null });
+    expect(messages().at(-1)).toBe("1 face is back as it was");
+    expect(toasts.info.mock.calls[0]?.[0]).toBe("1 face was labeled again since and stays as it is");
+
+    toasts.success.mockReset();
+    answer(200, { restored_ids: [], write_error: null });
+    await act(async () => {
+      await undo();
+    });
+    expect(toasts.success).not.toHaveBeenCalled();
+    expect(toasts.info.mock.calls[1]?.[0]).toBe("2 faces were labeled again since and stay as they are");
   });
 
   it("offers no Undo for a labelling an older server sent no previous people for", async () => {

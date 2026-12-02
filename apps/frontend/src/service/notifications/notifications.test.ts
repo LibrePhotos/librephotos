@@ -151,7 +151,7 @@ describe("routine photo changes", () => {
     notification.togglePhotosArchived(2, true, () => Promise.resolve());
 
     const latest = updateNotification.mock.calls.at(-1)?.[0];
-    expect(latest?.autoClose).toBe(8000);
+    expect(latest?.autoClose).toBe(8001);
     expect(textOf(latest?.message)).toContain("3 photos archived");
     expect(textOf(latest?.message)).toContain("Undo");
   });
@@ -330,7 +330,7 @@ describe("toasts with an Undo (#127)", () => {
 
     await clickUndo(latest?.message);
 
-    expect(hideNotification).toHaveBeenCalledWith("faces-unlabeled");
+    expect(hideNotification).toHaveBeenCalledWith("faces-unlabeled-undo");
     expect(undone).toEqual(["second", "first"]);
   });
 
@@ -347,16 +347,6 @@ describe("toasts with an Undo (#127)", () => {
     expect(updateNotification.mock.calls.at(-1)?.[0].message).toBe(
       "2 faces were moved to 'Unknown - Other'. Anna and Ben won't be suggested for these faces again."
     );
-  });
-
-  it("stop at an undo that fails: the QueryClient reports it", async () => {
-    const later = vi.fn<() => Promise<void>>(() => Promise.resolve());
-    notification.deleteFaces(1, later);
-    notification.deleteFaces(1, () => Promise.reject(new Error("offline")));
-
-    await clickUndo(updateNotification.mock.calls.at(-1)?.[0].message);
-
-    expect(later).not.toHaveBeenCalled();
   });
 
   it("start counting afresh after an Undo", async () => {

@@ -92,6 +92,50 @@ describe("useSetFavoritePhotosMutation", () => {
     expect(stubs.toast).toHaveBeenCalledTimes(1);
   });
 
+  it("puts back the star ratings the photos had, not the favorite threshold", async () => {
+    stubs.post.mockResolvedValue({
+      status: true,
+      count: 3,
+      updated_hashes: ["a", "b", "c"],
+      previous_ratings: { a: 5, b: 4, c: 5 },
+    });
+
+    await withMutation(async mutation => {
+      await mutation.mutateAsync({ image_hashes: ["a", "b", "c"], favorite: false });
+      await defined(defined(stubs.toast.mock.calls[0])[2])();
+    });
+
+    expect(stubs.post.mock.calls.slice(1)).toEqual([
+      ["/photosedit/rating/", { image_hashes: ["a", "c"], rating: 5 }],
+      ["/photosedit/rating/", { image_hashes: ["b"], rating: 4 }],
+    ]);
+  });
+
+  it("sends a change made while an Undo is out only after it, so the server ends on the last one", async () => {
+    const changed = { status: true, count: 1, updated_hashes: ["a"] };
+    stubs.post.mockResolvedValueOnce(changed);
+    const answers: Array<() => void> = [];
+    stubs.post.mockImplementation(() => new Promise(resolve => void answers.push(() => resolve(changed))));
+
+    await withMutation(async mutation => {
+      await mutation.mutateAsync({ image_hashes: ["a"], favorite: true });
+      const undone = defined(defined(stubs.toast.mock.calls[0])[2])();
+      const again = mutation.mutateAsync({ image_hashes: ["a"], favorite: true });
+      await vi.waitFor(() => expect(answers).toHaveLength(1));
+      expect(stubs.post).toHaveBeenCalledTimes(2);
+
+      defined(answers[0])();
+      await undone;
+      await vi.waitFor(() => expect(answers).toHaveLength(2));
+      defined(answers[1])();
+      await again;
+    });
+
+    expect(stubs.post.mock.calls.map(([, body]) => body)).toEqual(
+      [true, false, true].map(favorite => ({ image_hashes: ["a"], favorite }))
+    );
+  });
+
   it("offers no Undo for a select-all change, whose answer names no photos", async () => {
     stubs.post.mockResolvedValue({ status: true, count: 40 });
 

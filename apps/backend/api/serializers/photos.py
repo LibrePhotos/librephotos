@@ -1740,6 +1740,12 @@ class BulkPhotoMutationResponse(serializers.Serializer[None]):
         help_text="The photos that already had the value; for image_hashes, "
         "not for select_all or sharing",
     )
+    previous_ratings = serializers.DictField(
+        child=serializers.IntegerField(),
+        required=False,
+        help_text="The star rating each changed photo had, by its key in "
+        "updated_hashes; for /api/photosedit/favorite/ with image_hashes only",
+    )
     results = serializers.ListField(
         child=serializers.CharField(),
         required=False,
