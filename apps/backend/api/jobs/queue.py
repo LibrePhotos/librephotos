@@ -21,8 +21,11 @@ from api.models.task_queue import (
     TaskSchedule,
 )
 from api.models.user import User
+from api.runtime.db_locks import hold_until_commit
 
 logger = logging.getLogger(__name__)
+
+SCHEDULES_LOCK_KEY = 0x4C505344
 
 TaskFunc = Callable[..., object]
 
@@ -325,12 +328,20 @@ def next_scheduled_run(name: str, func: str) -> datetime | None:
     )
 
 
+def hold_schedules() -> None:
+    hold_until_commit(SCHEDULES_LOCK_KEY)
+
+
 def ensure_schedule(
     func: str, *, schedule_type: str, minutes: int | None = None
 ) -> bool:
-    if TaskSchedule.objects.filter(func=func).exists():
-        return False
-    TaskSchedule.objects.create(func=func, schedule_type=schedule_type, minutes=minutes)
+    with transaction.atomic():
+        hold_schedules()
+        if TaskSchedule.objects.filter(func=func).exists():
+            return False
+        TaskSchedule.objects.create(
+            func=func, schedule_type=schedule_type, minutes=minutes
+        )
     return True
 
 
@@ -342,10 +353,11 @@ def replace_schedule(
     next_run: datetime | None = None,
     intended_date_kwarg: str | None = None,
 ) -> bool:
-    existing = TaskSchedule.objects.filter(func=func)
-    if existing.filter(name=name).exists():
-        return False
     with transaction.atomic():
+        hold_schedules()
+        existing = TaskSchedule.objects.filter(func=func)
+        if existing.filter(name=name).exists():
+            return False
         existing.delete()
         TaskSchedule.objects.filter(name=name).delete()
         TaskSchedule.objects.create(

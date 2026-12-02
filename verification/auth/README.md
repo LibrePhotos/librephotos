@@ -2,7 +2,7 @@
 
 TLA+ models of accounts and sign-in: refresh tokens against password changes and logout, the mobile app's
 session hold during its own password change, writes of a loaded User row against a deletion, SSO linking and
-provisioning by email, and the folders a user's library claims.
+provisioning by email, first-time setup and sign-ups, and the folders a user's library claims.
 
 Run one model from this folder:
 
@@ -126,6 +126,34 @@ when it matched no row), `"fields"` the code, `"fields_insert"` a mutation.
 | UserRowSaveFixed | fields | fixed model, both properties | ok |
 | UserRowSaveBrokenFullSave | full | mutation (the code before this fix) | NoResurrection |
 | UserRowSaveFixedBroken | fields_insert | mutation | NoResurrection |
+
+## SignUp
+
+Promise (`apps/backend/api/serializers/user.py` `SignupUserSerializer`): of any number of sign-ups at once, at most one becomes the admin (`OneAdminBySignUp`); nobody gets an account who may not have one when it is decided, so not after another finished the first-time setup and not after registration was turned off (`OnlyWhileAllowed`); a name taken meanwhile is told, not a 500 (`NameClashIsToldSo`); the setup ends with an admin (`SetupEnds`).
+
+| Action | Backend |
+|---|---|
+| `Permit` | `IsAdminOrFirstTimeSetupOrRegistrationAllowed` (`may_create_account`) and `validate_username`, before the lock |
+| `Hold` | `hold_signups` (`apps/backend/api/accounts/signup_lock.py`): a PostgreSQL advisory lock until the commit, SQLite's `BEGIN IMMEDIATE` |
+| `Decide` | `_account_to_write` asks both again (`Recheck`), then whether there is a superuser |
+| `Insert` | one `INSERT` with the hashed password, and the commit |
+| `CreateAdmin` | `manage.py createadmin`, which takes no lock and makes an admin of its own |
+| `SsoCreate` | `SSOSocialAccountAdapter.save_user`, under the same lock, never a superuser |
+| `Close` | an admin turns `ALLOW_REGISTRATION` off; it is read from the database on every use |
+| `Kill` | the worker process dies before the commit; the person tries again |
+
+Constants: `Signups`, `Names` (they may want the same one), `Open` (registration is open at the start), `Operator`, `Sso`, `MaxKills`; switches `Locked`, `Recheck`, `TwoStep` (the row first, the password hash and the admin flag in a second write).
+
+| Config | Kind | Expected |
+|---|---|---|
+| SignUp | current code, registration closed | ok |
+| SignUpOpen | current code, registration open | ok |
+| SignUpBrokenUnlocked | mutation (the code before #2977) | OneAdminBySignUp |
+| SignUpBrokenNoRecheck | mutation | OnlyWhileAllowed |
+| SignUpBrokenNoRecheckName | mutation | NameClashIsToldSo |
+| SignUpBrokenTwoStep | mutation (the code before #2059) | liveness SetupEnds |
+
+A sign-up's email is trusted only for the first admin (`email_trusted`), and an address is not unique: two accounts may have the same one, and then neither is linked by single sign-on (SsoLink). Last confirmed against 2b0bc57f1.
 
 ## SsoLink
 
