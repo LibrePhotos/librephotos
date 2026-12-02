@@ -2667,6 +2667,15 @@
       "expect": "ok"
     },
     {
+      "spec": "desktop-io/MtimeCache.tla",
+      "config": "desktop-io/MtimeCacheTimesBack.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverStale"
+      },
+      "mutation": "copying the old file's attributes to the rewritten one also puts its old mtime back, after the bump, so every cache keeps serving the picture from before the rotation"
+    },
+    {
       "spec": "desktop-io/RotateWrite.tla",
       "config": "desktop-io/RotateWrite.cfg",
       "expect": "ok"

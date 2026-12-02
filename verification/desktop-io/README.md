@@ -128,16 +128,17 @@ Promise: a picture served after a rotation shows the file as it is now (`NeverSt
 | Action | Code |
 |---|---|
 | `Tick` | wall time moves by one mtime granule |
-| `Rotate` | `rotate_file` writes the file; with `Fix`, `filelock::move_mtime_past` sets an mtime that is not newer to the old one plus `MTIME_STEP` |
+| `Rotate` | `rotate_file` writes the file; with `Fix`, `filelock::move_mtime_past` sets an mtime that is not newer to the old one plus `MTIME_STEP`. `replace_file` copies the old file's attributes first; with `TimesBack` that copy puts the old mtime back at the end |
 | `StartRender`, `FinishRender` | a cache miss: the key is stat'ed, the decoder reads the file later |
 | `Serve` | a cache hit under the mtime the UI holds |
 
-| Config | Coarse | Fix | MaxRot | MaxTick | Kind | Expected |
-|---|---|---|---|---|---|---|
-| MtimeCache | TRUE | TRUE | 2 | 2 | current code, FAT32 or HFS+ | ok |
-| MtimeCacheFixed | TRUE | TRUE | 3 | 3 | current code, more steps | ok |
-| MtimeCacheFineGrain | FALSE | FALSE | 2 | 2 | the code before, on NTFS, APFS or ext4 | ok |
-| MtimeCacheBefore | TRUE | FALSE | 2 | 2 | mutation (the code before) | NeverStale |
+| Config | Coarse | Fix | TimesBack | MaxRot | MaxTick | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| MtimeCache | TRUE | TRUE | FALSE | 2 | 2 | current code, FAT32 or HFS+ | ok |
+| MtimeCacheFixed | TRUE | TRUE | FALSE | 3 | 3 | current code, more steps | ok |
+| MtimeCacheFineGrain | FALSE | FALSE | FALSE | 2 | 2 | the code before, on NTFS, APFS or ext4 | ok |
+| MtimeCacheBefore | TRUE | FALSE | FALSE | 2 | 2 | mutation (the code before) | NeverStale |
+| MtimeCacheTimesBack | TRUE | TRUE | TRUE | 2 | 2 | mutation | NeverStale |
 
 ## ImportPublish
 
@@ -166,7 +167,7 @@ Promise: the import is applied whole, or tried again (`WholeOrRetried`).
 
 A security-scoped bookmark of a folder on an external drive in the Mac App Store build (`folder_access.rs` `FolderAccess::restore_at`), over the app's starts and the days between them. Confirmed against 2b0bc57f1 with the file-ops fix applied.
 
-Promise: the app forgets a bookmark only when its access was revoked for good (`ForgetsOnlyRevoked`).
+Promise: the app forgets a bookmark only when its access was revoked for good (`ForgetsOnlyRevoked`). It holds for folders under `/Volumes` and on the startup disk: the code cannot tell whether a volume mounted elsewhere is there, so a folder on one behaves like `CountUnmounted`.
 
 | Action | Code |
 |---|---|

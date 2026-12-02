@@ -1,4 +1,5 @@
 use crate::filelock;
+use crate::xmp::orientation::orientation_digits;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 use std::path::Path;
@@ -422,15 +423,9 @@ fn xmp_orientation_digits(head: &[u8], segs: &[Segment]) -> Vec<usize> {
     }) else {
         return Vec::new();
     };
-    let p = &head[s.payload.clone()];
-    [&b"tiff:Orientation=\""[..], &b"<tiff:Orientation>"[..]]
-        .iter()
-        .filter_map(|pat| {
-            let at = p.windows(pat.len()).position(|w| w == *pat)? + pat.len();
-            (p.get(at).is_some_and(|c| c.is_ascii_digit())
-                && !p.get(at + 1).is_some_and(|c| c.is_ascii_digit()))
-            .then_some(s.payload.start + at)
-        })
+    orientation_digits(&head[s.payload.clone()])
+        .into_iter()
+        .map(|at| s.payload.start + at)
         .collect()
 }
 
@@ -610,6 +605,42 @@ mod tests {
             .collect();
         assert_eq!(names, ["both.jpg"]);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn with_xmp(jpeg: &[u8], packet: &str) -> Vec<u8> {
+        let payload = [b"http://ns.adobe.com/xap/1.0/\0", packet.as_bytes()].concat();
+        let at = exif_segment(jpeg, &segments(jpeg).unwrap()).unwrap().end();
+        let mut out = jpeg[..at].to_vec();
+        out.extend_from_slice(&[0xFF, 0xE1]);
+        out.extend_from_slice(&((2 + payload.len()) as u16).to_be_bytes());
+        out.extend_from_slice(&payload);
+        out.extend_from_slice(&jpeg[at..]);
+        out
+    }
+
+    #[test]
+    fn updates_only_the_tiff_orientation_of_the_xmp_packet() {
+        let exif = with_exif(&tiny_jpeg(40, 24), &tiff_le(Some(1), &tiny_jpeg(16, 8)));
+        let packet = |o: u8| {
+            format!(
+                "<x xmlns:t='http://ns.adobe.com/tiff/1.0/'><d mytiff:Orientation=\"3\" tiff:Orientation=\"3\" t:Orientation = '{o}'/><t:Orientation> {o} </t:Orientation></x>"
+            )
+        };
+        let p = temp_file("names.jpg", &with_xmp(&exif, &packet(1)));
+        set_file_orientation(&p, 6).unwrap();
+        let want = with_orientation_bytes(with_xmp(&exif, &packet(6)), 6);
+        assert_eq!(std::fs::read(&p).unwrap(), want);
+    }
+
+    fn with_orientation_bytes(mut jpeg: Vec<u8>, o: u16) -> Vec<u8> {
+        let app1 = exif_segment(&jpeg, &segments(&jpeg).unwrap()).unwrap();
+        let base = app1.payload.start + EXIF_ID.len();
+        let (_, at) = Tiff::new(&jpeg[base..app1.payload.end])
+            .unwrap()
+            .orientation()
+            .unwrap();
+        jpeg[base + at..base + at + 2].copy_from_slice(&o.to_le_bytes());
+        jpeg
     }
 
     #[test]

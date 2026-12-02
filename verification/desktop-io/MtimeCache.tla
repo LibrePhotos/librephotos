@@ -12,7 +12,7 @@
    Promise: a picture served after a rotate shows the file as it is now.          *)
 EXTENDS Integers
 
-CONSTANTS Coarse, Fix, MaxRot, MaxTick
+CONSTANTS Coarse, Fix, TimesBack, MaxRot, MaxTick
 
 VARIABLES clock, version, mtime, cache, rendering, served, rots
 
@@ -30,11 +30,14 @@ Tick == clock < MaxTick /\ clock' = clock + 1 /\ UNCHANGED <<version, mtime, cac
 \* rotate_file writes the file; the file system stamps it. With Fix, filelock::move_mtime_past
 \* (after replace_file and rotate_file) sets it to max(now, old mtime + MTIME_STEP) when it is
 \* not newer. A stamp that is not newer means clock <= mtime here, so that is mtime + 1.
+\* replace_file copies the old file's attributes to the new one. TimesBack: that copy brings the
+\* old mtime along after everything else; the code copies no times, and copies before it writes.
 Rotate ==
   /\ rots < MaxRot
   /\ version' = version + 1
   /\ mtime' = LET stamp == IF Coarse THEN clock ELSE mtime + 1
-              IN IF Fix /\ stamp <= mtime THEN mtime + 1 ELSE stamp
+              IN IF TimesBack THEN mtime
+                 ELSE IF Fix /\ stamp <= mtime THEN mtime + 1 ELSE stamp
   /\ rots' = rots + 1
   /\ UNCHANGED <<clock, cache, rendering, served>>
 

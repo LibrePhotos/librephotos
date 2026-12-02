@@ -1,6 +1,7 @@
 use std::io::Read;
 
 use crate::jpegmeta::Tiff;
+use crate::xmp::orientation::orientation_digits;
 
 const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 
@@ -10,6 +11,10 @@ const CARRIED: [&[u8; 4]; 11] = [
 ];
 
 const XMP_KEYWORD: &[u8] = b"XML:com.adobe.xmp";
+
+const MAX_XMP: u64 = 8 << 20;
+
+pub const XMP_TOO_LARGE: &str = "this PNG's XMP metadata is too large to update, so it would be shown turned twice; rotated in view only";
 
 pub struct Chunk<'a> {
     pub kind: [u8; 4],
@@ -68,116 +73,68 @@ fn upright_exif(data: &[u8]) -> Vec<u8> {
     out
 }
 
-const TIFF_NS: &[u8] = b"http://ns.adobe.com/tiff/1.0/";
-
-fn is_name_byte(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b':') || b >= 0x80
+#[derive(Debug, PartialEq, Eq)]
+enum Xmp {
+    Keep,
+    Upright(Vec<u8>),
+    TooLarge,
 }
 
-fn tiff_prefixes(text: &[u8]) -> Vec<Vec<u8>> {
+fn read_capped(source: impl Read) -> std::io::Result<Option<Vec<u8>>> {
     let mut out = Vec::new();
-    let mut from = 0;
-    while let Some(i) = find(&text[from..], TIFF_NS) {
-        let at = from + i;
-        from = at + TIFF_NS.len();
-        if at == 0 || !matches!(text[at - 1], b'"' | b'\'') {
-            continue;
-        }
-        let mut end = at - 1;
-        while end > 0 && matches!(text[end - 1], b' ' | b'\t' | b'\r' | b'\n') {
-            end -= 1;
-        }
-        if end > 0 && text[end - 1] == b'=' {
-            end -= 1;
-            while end > 0 && matches!(text[end - 1], b' ' | b'\t' | b'\r' | b'\n') {
-                end -= 1;
-            }
-            let mut start = end;
-            while start > 0 && is_name_byte(text[start - 1]) {
-                start -= 1;
-            }
-            if let Some(prefix) = text[start..end].strip_prefix(b"xmlns:")
-                && !prefix.is_empty()
-            {
-                out.push(prefix.to_vec());
-            }
-        }
-    }
-    if out.is_empty() {
-        out.push(b"tiff".to_vec());
-    }
-    out
+    source.take(MAX_XMP + 1).read_to_end(&mut out)?;
+    Ok((out.len() as u64 <= MAX_XMP).then_some(out))
 }
 
-fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
-    hay.windows(needle.len()).position(|w| w == needle)
-}
-
-fn upright_xmp_text(text: &mut [u8]) -> bool {
-    let mut changed = false;
-    for prefix in tiff_prefixes(text) {
-        let attr = [&prefix[..], b":Orientation=\""].concat();
-        let elem = [b"<", &prefix[..], b":Orientation>"].concat();
-        for (pat, bounded) in [(attr, true), (elem, false)] {
-            let mut from = 0;
-            while let Some(i) = find(&text[from..], &pat) {
-                let start = from + i;
-                let at = start + pat.len();
-                let own = !bounded || start == 0 || !is_name_byte(text[start - 1]);
-                if own
-                    && text.get(at).is_some_and(|c| c.is_ascii_digit())
-                    && !text.get(at + 1).is_some_and(|c| c.is_ascii_digit())
-                    && text[at] != b'1'
-                {
-                    text[at] = b'1';
-                    changed = true;
-                }
-                from = at;
+fn upright_xmp(data: &[u8]) -> Xmp {
+    xmp_parts(data).map_or(Xmp::Keep, |(head, stored, compressed)| {
+        let mut text = if compressed {
+            match read_capped(flate2::read::ZlibDecoder::new(stored)) {
+                Ok(Some(text)) => text,
+                Ok(None) => return Xmp::TooLarge,
+                Err(_) => return Xmp::Keep,
             }
+        } else {
+            stored.to_vec()
+        };
+        let turned: Vec<usize> = orientation_digits(&text)
+            .into_iter()
+            .filter(|at| text[*at] != b'1')
+            .collect();
+        if turned.is_empty() {
+            return Xmp::Keep;
         }
-    }
-    changed
+        for at in turned {
+            text[at] = b'1';
+        }
+        Xmp::Upright([XMP_KEYWORD, &[0, 0, 0], head, &text].concat())
+    })
 }
 
-fn upright_xmp(data: &[u8]) -> Option<Vec<u8>> {
-    let key_end = data.iter().position(|&b| b == 0)?;
-    if data.get(..key_end)? != XMP_KEYWORD {
-        return None;
-    }
-    let compressed = *data.get(key_end + 1)? == 1;
-    let lang_at = key_end + 3;
-    let lang_end = lang_at + data.get(lang_at..)?.iter().position(|&b| b == 0)?;
-    let text_at = lang_end + 1 + data.get(lang_end + 1..)?.iter().position(|&b| b == 0)? + 1;
-    let stored = data.get(text_at..)?;
-    let mut text = if compressed {
-        let mut plain = Vec::new();
-        flate2::read::ZlibDecoder::new(stored)
-            .read_to_end(&mut plain)
-            .ok()?;
-        plain
-    } else {
-        stored.to_vec()
-    };
-    if !upright_xmp_text(&mut text) {
-        return None;
-    }
-    let mut out = data.get(..=key_end)?.to_vec();
-    out.extend_from_slice(&[0, 0]);
-    out.extend_from_slice(data.get(lang_at..text_at)?);
-    out.extend_from_slice(&text);
-    Some(out)
+fn xmp_parts(data: &[u8]) -> Option<(&[u8], &[u8], bool)> {
+    let rest = data.strip_prefix(XMP_KEYWORD)?.strip_prefix(&[0])?;
+    let compressed = *rest.first()? == 1;
+    let rest = rest.get(2..)?;
+    let lang = rest.iter().position(|&b| b == 0)? + 1;
+    let text = lang + rest.get(lang..)?.iter().position(|&b| b == 0)? + 1;
+    Some((rest.get(..text)?, rest.get(text..)?, compressed))
 }
 
 fn turned_phys(data: &[u8]) -> Option<Vec<u8>> {
     (data.len() == 9).then(|| [&data[4..8], &data[0..4], &data[8..]].concat())
 }
 
-pub fn carry_metadata(original: &[u8], encoded: &[u8], axes_swapped: bool) -> Option<Vec<u8>> {
-    let from = chunks(original)?;
-    let into = chunks(encoded)?;
-    let (ihdr, rest) = into.split_first()?;
+pub fn carry_metadata(
+    original: &[u8],
+    encoded: &[u8],
+    axes_swapped: bool,
+) -> Result<Vec<u8>, String> {
+    const BROKEN: &str = "the PNG could not be re-encoded";
+    let from = chunks(original).ok_or(BROKEN)?;
+    let into = chunks(encoded).ok_or(BROKEN)?;
+    let (ihdr, rest) = into.split_first().ok_or(BROKEN)?;
     if &ihdr.kind != b"IHDR" {
-        return None;
+        return Err(BROKEN.into());
     }
     let mut out = SIGNATURE.to_vec();
     out.extend_from_slice(ihdr.raw);
@@ -188,8 +145,9 @@ pub fn carry_metadata(original: &[u8], encoded: &[u8], axes_swapped: bool) -> Op
         match &c.kind {
             b"eXIf" => out.extend(chunk(b"eXIf", &upright_exif(c.data))),
             b"iTXt" => match upright_xmp(c.data) {
-                Some(d) => out.extend(chunk(b"iTXt", &d)),
-                None => out.extend_from_slice(c.raw),
+                Xmp::Keep => out.extend_from_slice(c.raw),
+                Xmp::Upright(d) => out.extend(chunk(b"iTXt", &d)),
+                Xmp::TooLarge => return Err(XMP_TOO_LARGE.into()),
             },
             b"pHYs" if axes_swapped => {
                 if let Some(d) = turned_phys(c.data) {
@@ -204,7 +162,7 @@ pub fn carry_metadata(original: &[u8], encoded: &[u8], axes_swapped: bool) -> Op
     for c in rest {
         out.extend_from_slice(c.raw);
     }
-    Some(out)
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -223,49 +181,47 @@ mod tests {
             b"XML:com.adobe.xmp",
             b"",
         ] {
-            assert_eq!(upright_xmp(data), None, "{data:?}");
+            assert_eq!(upright_xmp(data), Xmp::Keep, "{data:?}");
         }
     }
 
-    fn upright(text: &str) -> String {
-        let mut bytes = text.as_bytes().to_vec();
-        upright_xmp_text(&mut bytes);
-        String::from_utf8(bytes).unwrap()
+    fn compressed_xmp(len: u64) -> Vec<u8> {
+        let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+        let packet = b"<d tiff:Orientation=\"6\"/>";
+        std::io::Write::write_all(&mut z, packet).unwrap();
+        std::io::copy(
+            &mut std::io::repeat(b' ').take(len - packet.len() as u64),
+            &mut z,
+        )
+        .unwrap();
+        [XMP_KEYWORD, &[0, 1, 0, 0, 0], &z.finish().unwrap()].concat()
     }
 
     #[test]
-    fn only_the_tiff_namespace_orientation_is_reset() {
+    fn stops_reading_one_byte_past_the_limit() {
+        struct Broken;
+        impl Read for Broken {
+            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+                Err(std::io::Error::other("read past the limit"))
+            }
+        }
+        let endless = std::io::repeat(b' ').take(MAX_XMP + 1).chain(Broken);
+        assert_eq!(read_capped(endless).unwrap(), None);
+        let within = std::io::repeat(b' ').take(MAX_XMP);
         assert_eq!(
-            upright(
-                r#"<rdf:Description tiff:Orientation="6" mytiff:Orientation="6" x.tiff:Orientation="6"/>"#
-            ),
-            r#"<rdf:Description tiff:Orientation="1" mytiff:Orientation="6" x.tiff:Orientation="6"/>"#
+            read_capped(within).unwrap().map(|b| b.len() as u64),
+            Some(MAX_XMP)
         );
-        assert_eq!(
-            upright(
-                "<tiff:Orientation>8</tiff:Orientation><mytiff:Orientation>8</mytiff:Orientation>"
-            ),
-            "<tiff:Orientation>1</tiff:Orientation><mytiff:Orientation>8</mytiff:Orientation>"
-        );
-        assert_eq!(
-            upright(
-                r#"<x xmlns:t = "http://ns.adobe.com/tiff/1.0/" xmlns:tiff="urn:other"><d t:Orientation="6" tiff:Orientation="6"/></x>"#
-            ),
-            r#"<x xmlns:t = "http://ns.adobe.com/tiff/1.0/" xmlns:tiff="urn:other"><d t:Orientation="1" tiff:Orientation="6"/></x>"#
-        );
-        assert_eq!(
-            upright(
-                r#"<x xmlns:exifTiff='http://ns.adobe.com/tiff/1.0/' exifTiff:Orientation="3"/>"#
-            ),
-            r#"<x xmlns:exifTiff='http://ns.adobe.com/tiff/1.0/' exifTiff:Orientation="1"/>"#
-        );
-        assert_eq!(
-            upright(r#"tiff:Orientation="6""#),
-            r#"tiff:Orientation="1""#
-        );
-        assert_eq!(
-            upright(r#"<d tiff:Orientation="16"/>"#),
-            r#"<d tiff:Orientation="16"/>"#
-        );
+    }
+
+    #[test]
+    fn inflates_a_compressed_packet_up_to_the_limit_only() {
+        let Xmp::Upright(d) = upright_xmp(&compressed_xmp(MAX_XMP)) else {
+            panic!("a packet at the limit is updated");
+        };
+        assert_eq!(d.len() as u64, MAX_XMP + XMP_KEYWORD.len() as u64 + 5);
+        assert!(d.starts_with(b"XML:com.adobe.xmp\0\0\0\0\0<d tiff:Orientation=\"1\"/>"));
+        assert_eq!(upright_xmp(&compressed_xmp(MAX_XMP + 1)), Xmp::TooLarge);
+        assert_eq!(upright_xmp(&compressed_xmp(MAX_XMP * 8)), Xmp::TooLarge);
     }
 }

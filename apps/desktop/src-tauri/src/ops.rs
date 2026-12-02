@@ -86,8 +86,7 @@ fn rotate_reencode(p: &Path, clockwise: bool) -> Result<(), String> {
     img.write_to(&mut buf, fmt).map_err(|e| e.to_string())?;
     let out = if fmt == image::ImageFormat::Png {
         let axes_swapped = !orient::swaps_axes(u16::from(o.to_exif()));
-        pngmeta::carry_metadata(&data, buf.get_ref(), axes_swapped)
-            .ok_or("the PNG could not be re-encoded")?
+        pngmeta::carry_metadata(&data, buf.get_ref(), axes_swapped)?
     } else {
         buf.into_inner()
     };
@@ -509,6 +508,28 @@ mod tests {
                 "orientation {o}"
             );
         }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_png_whose_xmp_is_too_large_to_update_is_not_rotated_on_disk() {
+        let dir = scratch("png-xmp-bomb");
+        let p = dir.join("b.png");
+        let packet = vec![b' '; 64 << 20];
+        let png = png_with(
+            image::RgbImage::new(4, 2),
+            &[
+                (b"eXIf", exif_with_orientation(6)),
+                (b"iTXt", xmp_itxt(true, &packet)),
+            ],
+        );
+        assert!(png.len() < 100_000);
+        std::fs::write(&p, &png).unwrap();
+        assert_eq!(
+            rotate_file(p.to_str().unwrap(), true),
+            Err(pngmeta::XMP_TOO_LARGE.to_string())
+        );
+        assert_eq!(std::fs::read(&p).unwrap(), png);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

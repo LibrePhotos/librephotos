@@ -16,7 +16,7 @@ All paths are absolute OS paths (`C:\Users\...` on Windows). Errors reject with 
 | `write_metadata` | `{ path, edits: MetadataEdits, target: "sidecar" \| "file" }` | `WriteOutcome`; saves rating, caption, keywords and date taken (see "Edits") |
 | `open_external` | `{ url }` | `null`; opens an `https://` link in the default browser (anything else rejects) |
 | `trash_file` | `{ path }` | `null`; moves the file to the Recycle Bin / Trash |
-| `rotate_file` | `{ path, clockwise }` | `number`: the file's new modified time (ms). Rotates the file on disk losslessly where possible (EXIF orientation for JPEG/HEIC/TIFF, otherwise decode, rotate, re-encode; an animated PNG rejects, "rotated in view only"). The UI busts its cache with the new mtime. |
+| `rotate_file` | `{ path, clockwise }` | `number`: the file's new modified time (ms). Rotates the file on disk losslessly where possible (EXIF orientation for JPEG/HEIC/TIFF, otherwise decode, rotate, re-encode; an animated PNG, or one with more than 8 MB of compressed XMP, rejects, "rotated in view only"). The UI busts its cache with the new mtime. |
 | `reveal_in_folder` | `{ path }` | `null`; opens Explorer/Finder/file manager with the file selected |
 | `copy_image` | `{ path }` | `null`; puts the decoded image (orientation applied) on the clipboard |
 | `prewarm_thumbs` | `{ paths }` | `number` queued. Replaces the pre-warm list: Rust makes the `thumb` of each file (in the given order, nearest first) into the disk cache when no other request is waiting, skipping files already cached. `[]` cancels. |
@@ -185,6 +185,10 @@ UI: `src/edits/`.
   orientation tag is not a rewrite: the tag is patched in place, a few bytes at a fixed offset
   under the same lock, then synced; the file keeps its size. A JPEG whose XMP packet also has a
   `tiff:Orientation` digit gets both changed in one `replace_file` instead, so they never disagree.
+- A rewrite keeps the file's permission bits on Unix, and its extended attributes (Finder tags) and
+  ACL on macOS; they are copied to the temp file before the data is written, and a failure to copy
+  them does not fail the save. On Windows a rewrite drops alternate data streams and ACL entries
+  set on the file itself.
 - After every write (`replace_file`, `rotate_file`), when the file's mtime in milliseconds is not
   newer than the one that was read (FAT32 keeps 2 s steps, HFS+ 1 s), it is set to that mtime plus
   2 s, or to the current time when that is later (`filelock::move_mtime_past`), so `rotate_file`
