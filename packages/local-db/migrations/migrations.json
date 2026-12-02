@@ -105,5 +105,11 @@
     "statements": [
       "ALTER TABLE `local_asset` ADD `sidecar_modified_at` integer;"
     ]
+  },
+  {
+    "tag": "0007_album_asset_seen_round",
+    "statements": [
+      "ALTER TABLE `local_album_asset` ADD `seen_round` integer;"
+    ]
   }
 ]

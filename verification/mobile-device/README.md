@@ -148,7 +148,7 @@ Promise: a diff round never unlinks a photo that is still in the album; it ends 
 | Action | Code |
 |---|---|
 | `Chunk` | one `device_scan` job's share of `fullDiff` (`sync/device/media-sync.ts`). With `UseCursor` it resumes from the provider cursor stored with the round in `app_meta` (`media_scan_pass`), an offset into the album as on Android; with `StaleCheck` only while the album still has the count it had (`totalCount`), otherwise from `createdAfter = last - 1` |
-| `Chunk`, `Mode = "seen"` | each photo read is marked in `local_album_asset.seen_round` (migration `0006_album_asset_seen_round`); a marked photo is skipped and not charged to the budget, at most `FreeCap` of them per chunk (`FREE_READS_PER_BUDGET` times the budget); when the read reaches the end, `albumMembersNotSeen` is unlinked |
+| `Chunk`, `Mode = "seen"` | each photo read is marked in `local_album_asset.seen_round` (migration `0007_album_asset_seen_round`); a marked photo is skipped and not charged to the budget, at most `FreeCap` of them per chunk (`FREE_READS_PER_BUDGET` times the budget); when the read reaches the end, `albumMembersNotSeen` is unlinked |
 | `Chunk`, `Mode = "window"` | the code before the seen marks: every read counts, each page unlinks the members created in `[last, high)` that it did not list, and the ids read at `last` are carried over |
 | `Kill` | the app is killed between chunks; `"seenInMemory"` loses the marks |
 | `OsDelete` | a photo is deleted during the round |
