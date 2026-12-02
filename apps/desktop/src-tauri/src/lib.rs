@@ -18,6 +18,7 @@ pub mod packaged;
 pub mod pipeline;
 pub mod pixels;
 pub mod platform;
+pub mod pngmeta;
 pub mod protocol;
 pub mod request;
 pub mod server;
@@ -290,8 +291,18 @@ fn with_single_instance(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<t
 
 fn restore_folder_access() -> folder_access::FolderAccess {
     let (access, restored) = folder_access::open(appdirs::data_dir());
-    if !restored.dropped.is_empty() {
-        eprintln!("folders no longer accessible: {:?}", restored.dropped);
+    if !restored.unavailable.is_empty() {
+        eprintln!(
+            "folders not accessible now, tried again at the next start: {:?}",
+            restored.unavailable
+        );
+    }
+    if !restored.forgotten.is_empty() {
+        eprintln!(
+            "folders forgotten after {} failed starts over 30 days: {:?}",
+            folder_access::MAX_FAILED_STARTS,
+            restored.forgotten
+        );
     }
     access
 }

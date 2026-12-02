@@ -16,7 +16,7 @@ All paths are absolute OS paths (`C:\Users\...` on Windows). Errors reject with 
 | `write_metadata` | `{ path, edits: MetadataEdits, target: "sidecar" \| "file" }` | `WriteOutcome`; saves rating, caption, keywords and date taken (see "Edits") |
 | `open_external` | `{ url }` | `null`; opens an `https://` link in the default browser (anything else rejects) |
 | `trash_file` | `{ path }` | `null`; moves the file to the Recycle Bin / Trash |
-| `rotate_file` | `{ path, clockwise }` | `number`: the file's new modified time (ms). Rotates the file on disk losslessly where possible (EXIF orientation for JPEG/HEIC/TIFF, otherwise decode, rotate, re-encode). The UI busts its cache with the new mtime. |
+| `rotate_file` | `{ path, clockwise }` | `number`: the file's new modified time (ms). Rotates the file on disk losslessly where possible (EXIF orientation for JPEG/HEIC/TIFF, otherwise decode, rotate, re-encode; an animated PNG, or one with more than 8 MB of compressed XMP, rejects, "rotated in view only"). The UI busts its cache with the new mtime. |
 | `reveal_in_folder` | `{ path }` | `null`; opens Explorer/Finder/file manager with the file selected |
 | `copy_image` | `{ path }` | `null`; puts the decoded image (orientation applied) on the clipboard |
 | `prewarm_thumbs` | `{ paths }` | `number` queued. Replaces the pre-warm list: Rust makes the `thumb` of each file (in the given order, nearest first) into the disk cache when no other request is waiting, skipping files already cached. `[]` cancels. |
@@ -80,7 +80,8 @@ URL shape (built by `src/ipc.ts` `imageUrl()`):
 - macOS/Linux: `lpview://localhost/<kind>?path=...&w=...&h=...&v=...[&p=low]`
 
 `p` is a scheduling hint, not part of the picture's identity: no `p` (the stage, its neighbours) is
-served before `p=low` (the filmstrip), which is served before pre-warming. The filmstrip also hands
+served before `p=low` (the filmstrip), which is served before pre-warming. Pre-warming's own lane
+is never reachable from a URL: `p=idle` is read as `p=low`. The filmstrip also hands
 out its loads a few at a time, visible items centre-out first (`src/lib/thumbQueue.ts`), since the
 webview sends all `<img>` requests at once and in DOM order.
 
@@ -181,8 +182,23 @@ UI: `src/edits/`.
   otherwise the call rejects with "the file was changed by another app while it was being saved"
   and nothing is written. Temp files of this name that another run left behind for 10 minutes or
   more are removed by the next write of that file. Rotating a JPEG or TIFF that already has an
-  orientation tag is not a rewrite: the tag (and the XMP orientation digit) is patched in place,
-  a few bytes at a fixed offset under the same lock, then synced; the file keeps its size.
+  orientation tag is not a rewrite: the tag is patched in place, a few bytes at a fixed offset
+  under the same lock, then synced; the file keeps its size. A JPEG whose XMP packet also has a
+  `tiff:Orientation` digit gets both changed in one `replace_file` instead, so they never disagree.
+- A rewrite keeps the file's permission bits on Unix, and its extended attributes (Finder tags) and
+  ACL on macOS; they are copied to the temp file before the data is written, and a failure to copy
+  them does not fail the save. On Windows a rewrite drops alternate data streams and ACL entries
+  set on the file itself.
+- After every write (`replace_file`, `rotate_file`), when the file's mtime in milliseconds is not
+  newer than the one that was read (FAT32 keeps 2 s steps, HFS+ 1 s), it is set to that mtime plus
+  2 s, or to the current time when that is later (`filelock::move_mtime_past`), so `rotate_file`
+  and `write_metadata` always answer a new `modifiedMs` and no mtime-keyed cache serves the
+  picture from before.
+- Rotating a PNG keeps its colour (`iCCP`, `sRGB`, `gAMA`, `cHRM`, `cICP`, `mDCV`, `cLLI`), `eXIf`
+  and text (`tEXt`, `zTXt`, `iTXt`) chunks; an EXIF orientation is applied to the pixels before
+  the rotation and then reset to 1, in `eXIf` and in the XMP orientation of the TIFF namespace, and `pHYs` is
+  swapped only when the stored axes swap. An animated PNG (`acTL`) is not rotated on disk.
+  `trash_file` takes the file's lock as well.
 - `target: "file"`: JPEG only (others reject with a message naming the format): the APP1 XMP
   segment is updated or inserted after APP0/EXIF, the rest of the file copied unchanged (at most
   64 KB of XMP). An existing sidecar is updated as well, since readers prefer it.
@@ -501,7 +517,8 @@ nothing is lost on a restart or a reloaded UI. Rust only hashes (`fs_md5`) and r
   carries. `server_set_paused` -> `server://status` -> `setUploadsPaused(true)` and a session
   change to another account (`stopJobsOfOtherAccounts`) abort it: the request in flight is
   cancelled (`http_fetch_abort`), no further request goes out, and the row goes back to pending
-  with the offset of the last chunk the server took.
+  with the offset the app last recorded (`setUploadProgress` after each chunk the server
+  answered); a server that holds more answers 400 with its offset, and the upload continues there.
 - The info panel asks about one file directly (`uploadExists`); a "yes" is kept with
   `recordServerHas`.
 - Runs only while the window is open (the app has no tray yet).

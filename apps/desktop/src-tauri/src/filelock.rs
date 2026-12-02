@@ -2,7 +2,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 static HELD: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 static FREED: Condvar = Condvar::new();
@@ -50,6 +50,30 @@ pub struct Stamp {
     modified: Option<SystemTime>,
 }
 
+pub const MTIME_STEP: Duration = Duration::from_secs(2);
+
+fn millis(t: SystemTime) -> u128 {
+    t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis())
+}
+
+pub fn move_mtime_past(path: &Path, before: Stamp) -> Result<(), String> {
+    let Some(old) = before.modified else {
+        return Ok(());
+    };
+    let now = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .map_err(|e| e.to_string())?;
+    if millis(now) > millis(old) {
+        return Ok(());
+    }
+    std::fs::OpenOptions::new()
+        .read(cfg!(unix))
+        .write(!cfg!(unix))
+        .open(path)
+        .and_then(|f| f.set_modified(SystemTime::now().max(old + MTIME_STEP)))
+        .map_err(|e| e.to_string())
+}
+
 pub fn stamp(path: &Path) -> Result<Stamp, String> {
     let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
     Ok(Stamp {
@@ -68,8 +92,45 @@ fn temp_name(path: &Path) -> PathBuf {
     PathBuf::from(tmp)
 }
 
-fn write_synced(tmp: &Path, data: &[u8]) -> std::io::Result<()> {
+#[cfg(target_os = "macos")]
+fn carry_xattrs_and_acl(from: &std::fs::File, to: &std::fs::File) {
+    use std::ffi::{c_int, c_void};
+    use std::os::fd::AsRawFd;
+    const COPYFILE_ACL: u32 = 1;
+    const COPYFILE_XATTR: u32 = 1 << 2;
+    unsafe extern "C" {
+        fn fcopyfile(from: c_int, to: c_int, state: *mut c_void, flags: u32) -> c_int;
+    }
+    for flags in [COPYFILE_XATTR, COPYFILE_ACL] {
+        unsafe {
+            fcopyfile(
+                from.as_raw_fd(),
+                to.as_raw_fd(),
+                std::ptr::null_mut(),
+                flags,
+            );
+        }
+    }
+}
+
+#[cfg(unix)]
+fn carry_attributes(from: &Path, to: &std::fs::File) {
+    let Ok(source) = std::fs::File::open(from) else {
+        return;
+    };
+    #[cfg(target_os = "macos")]
+    carry_xattrs_and_acl(&source, to);
+    if let Ok(meta) = source.metadata() {
+        let _ = to.set_permissions(meta.permissions());
+    }
+}
+
+#[cfg(not(unix))]
+fn carry_attributes(_from: &Path, _to: &std::fs::File) {}
+
+fn write_synced(tmp: &Path, data: &[u8], like: &Path) -> std::io::Result<()> {
     let mut f = std::fs::File::create(tmp)?;
+    carry_attributes(like, &f);
     f.write_all(data)?;
     f.sync_all()
 }
@@ -132,7 +193,7 @@ fn sweep_stale_temps(path: &Path) {
 pub fn replace_file(path: &Path, data: &[u8], read: Option<Stamp>) -> Result<(), String> {
     sweep_stale_temps(path);
     let tmp = temp_name(path);
-    if let Err(e) = write_synced(&tmp, data) {
+    if let Err(e) = write_synced(&tmp, data, path) {
         let _ = std::fs::remove_file(&tmp);
         return Err(e.to_string());
     }
@@ -147,6 +208,9 @@ pub fn replace_file(path: &Path, data: &[u8], read: Option<Stamp>) -> Result<(),
         e.to_string()
     })?;
     sync_dir(path);
+    if let Some(read) = read {
+        let _ = move_mtime_past(path, read);
+    }
     Ok(())
 }
 
@@ -265,6 +329,134 @@ mod tests {
         assert_eq!(std::fs::read(&photo).unwrap(), b"another app's edit");
         let left = std::fs::read_dir(&dir).unwrap().count();
         assert_eq!(left, 1);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn stays_on(path: &Path, t: SystemTime) {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(t)
+            .unwrap();
+    }
+
+    #[test]
+    fn a_write_inside_one_mtime_granule_still_gets_a_newer_mtime() {
+        let dir = temp_dir("granule");
+        let photo = dir.join("a.jpg");
+        std::fs::write(&photo, b"old").unwrap();
+        let ahead = SystemTime::now() + Duration::from_secs(3600);
+        let granule = UNIX_EPOCH
+            + Duration::from_secs(ahead.duration_since(UNIX_EPOCH).unwrap().as_secs() / 2 * 2);
+        stays_on(&photo, granule);
+        let read = stamp(&photo).unwrap();
+        std::fs::write(&photo, b"new").unwrap();
+        stays_on(&photo, granule);
+        move_mtime_past(&photo, read).unwrap();
+        let now = std::fs::metadata(&photo).unwrap().modified().unwrap();
+        assert_eq!(now, granule + MTIME_STEP);
+
+        let read = stamp(&photo).unwrap();
+        std::fs::write(&photo, b"newer").unwrap();
+        stays_on(&photo, granule + MTIME_STEP + Duration::from_millis(400));
+        move_mtime_past(&photo, read).unwrap();
+        let later = std::fs::metadata(&photo).unwrap().modified().unwrap();
+        assert_eq!(later, granule + MTIME_STEP + Duration::from_millis(400));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_bump_never_lags_behind_the_clock() {
+        let dir = temp_dir("clock");
+        let photo = dir.join("a.jpg");
+        std::fs::write(&photo, b"old").unwrap();
+        let long_ago = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        stays_on(&photo, long_ago);
+        let read = stamp(&photo).unwrap();
+        let started = SystemTime::now();
+        std::fs::write(&photo, b"new").unwrap();
+        stays_on(&photo, long_ago);
+        move_mtime_past(&photo, read).unwrap();
+        let now = std::fs::metadata(&photo).unwrap().modified().unwrap();
+        assert!(millis(now) >= millis(started));
+        assert!(now < SystemTime::now() + MTIME_STEP);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_replace_never_keeps_the_mtime_it_read() {
+        let dir = temp_dir("replace-mtime");
+        let photo = dir.join("a.jpg");
+        std::fs::write(&photo, b"old").unwrap();
+        let ahead = SystemTime::now() + Duration::from_secs(3600);
+        stays_on(&photo, ahead);
+        replace_file(&photo, b"new", Some(stamp(&photo).unwrap())).unwrap();
+        let now = std::fs::metadata(&photo).unwrap().modified().unwrap();
+        assert!(millis(now) > millis(ahead));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_first_write_has_nothing_to_carry_over() {
+        let dir = temp_dir("first");
+        let sidecar = dir.join("a.jpg.xmp");
+        replace_file(&sidecar, b"new", None).unwrap();
+        assert_eq!(std::fs::read(&sidecar).unwrap(), b"new");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_rewrite_keeps_the_permissions_and_gets_a_new_mtime() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp_dir("mode");
+        for mode in [0o600, 0o640, 0o444] {
+            let photo = dir.join(format!("{mode:o}.jpg"));
+            std::fs::write(&photo, b"old").unwrap();
+            let ahead = SystemTime::now() + Duration::from_secs(3600);
+            stays_on(&photo, ahead);
+            std::fs::set_permissions(&photo, std::fs::Permissions::from_mode(mode)).unwrap();
+            replace_file(&photo, b"new", Some(stamp(&photo).unwrap())).unwrap();
+            let meta = std::fs::metadata(&photo).unwrap();
+            assert_eq!(std::fs::read(&photo).unwrap(), b"new");
+            assert_eq!(meta.permissions().mode() & 0o777, mode);
+            assert!(millis(meta.modified().unwrap()) > millis(ahead), "{mode:o}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_rewrite_keeps_finder_tags_and_acls_but_not_the_old_mtime() {
+        let run = |program: &str, args: &[&str]| {
+            let out = std::process::Command::new(program)
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{program} {args:?}: {out:?}");
+            String::from_utf8_lossy(&out.stdout).into_owned()
+        };
+        const TAGS: &str = "com.apple.metadata:_kMDItemUserTags";
+        let dir = temp_dir("xattr");
+        let photo = dir.join("a.jpg");
+        let path = photo.to_string_lossy().into_owned();
+        std::fs::write(&photo, b"old").unwrap();
+        run("/usr/bin/xattr", &["-w", TAGS, "Holiday", &path]);
+        run("/bin/chmod", &["+a", "everyone deny execute", &path]);
+        let long_ago = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        for read in [false, true] {
+            stays_on(&photo, long_ago);
+            let read = read.then(|| stamp(&photo).unwrap());
+            replace_file(&photo, b"new", read).unwrap();
+            assert_eq!(
+                run("/usr/bin/xattr", &["-p", TAGS, &path]).trim(),
+                "Holiday"
+            );
+            assert!(run("/bin/ls", &["-le", &path]).contains("deny execute"));
+            let now = std::fs::metadata(&photo).unwrap().modified().unwrap();
+            assert!(millis(now) > millis(long_ago) + 1_000_000);
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
