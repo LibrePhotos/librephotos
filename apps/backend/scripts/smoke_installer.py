@@ -58,6 +58,7 @@ from librephotos.installation import (
     SETUP_SWITCHES,
     UNINSTALL_KEY,
 )
+from librephotos.updater import LOG_NAME
 
 ZIP_NAME = "librephotos-windows-x64.zip"
 CHECKSUMS_NAME = "SHA256SUMS"
@@ -70,6 +71,7 @@ EXIT_TIMEOUT_SECONDS = 120.0
 UNINSTALL_TIMEOUT_SECONDS = 600.0
 FORWARD_TIMEOUT_SECONDS = 120.0
 OFFER_ATTEMPTS = 12
+FINISHER_DONE = "the update is done"
 RUN_KEY = "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 SCENARIOS = ("fresh", "update", "uninstall", "migrate")
 
@@ -429,6 +431,15 @@ def wait_for_release(instance: Instance, version: str, folder: Path) -> None:
     wait_until(running, READY_TIMEOUT_SECONDS, f"{version} running from {folder}")
 
 
+def wait_for_finisher(instance: Instance) -> None:
+    log = instance.layout.logs / LOG_NAME
+
+    def done() -> bool:
+        return log.is_file() and FINISHER_DONE in log.read_text(encoding="utf-8")
+
+    wait_until(done, EXIT_TIMEOUT_SECONDS, "the update's finisher to be done")
+
+
 def root_in(folder: Path) -> list[psutil.Process]:
     roots = []
     for process in processes_in(folder):
@@ -499,6 +510,7 @@ def update_in_place(context: Context) -> None:
     photos = instance.photos()
     restart(instance)
     wait_for_release(instance, context.next_version, installed_program())
+    wait_for_finisher(instance)
     app.close_log()
     check(instance.photos() == photos, "the photos changed with the update")
     check_installed(context.next_version)

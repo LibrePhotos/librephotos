@@ -22,7 +22,8 @@ import requests
 from django.test import SimpleTestCase
 
 from api.runtime import supervisor
-from api.runtime.sidecars import SERVICES
+from api.runtime.replicas import MAX_REPLICAS, replica_port
+from api.runtime.sidecars import HIGHEST_PORT, SERVICES
 from api.tests.infra.deploy_files import repository_present
 from api.tests.stubs import load_backend_file, unique_module_name
 from librephotos.standalone import PROCESS_NAMES
@@ -110,6 +111,9 @@ class EnvironmentTest(SimpleTestCase):
         ports = smoke.free_ports(1 + len(SERVICES))
 
         self.assertEqual(len(ports), len(set(ports)))
+        self.assertLessEqual(
+            replica_port(max(ports), MAX_REPLICAS - 1), HIGHEST_PORT, ports
+        )
         for port in ports:
             with socket.socket() as probe:
                 probe.bind(("127.0.0.1", port))

@@ -80,6 +80,7 @@ EXIT_TIMEOUT_SECONDS = 30.0
 POLL_SECONDS = 2.0
 REQUEST_TIMEOUT_SECONDS = 30.0
 LOG_TAIL_LINES = 200
+HIGHEST_BASE_PORT = 65535 - 700
 
 # Sidecars that need neither a feature switch nor a model choice in the site
 # settings (api.runtime.supervisor), so every build must start them. Checking
@@ -158,12 +159,16 @@ def program_folder(path: Path, work: Path) -> Path:
 def free_ports(count: int) -> list[int]:
     """``count`` distinct ports nothing listens on right now."""
     sockets: list[socket.socket] = []
+    ports: list[int] = []
     try:
-        for _ in range(count):
+        while len(ports) < count:
             probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            probe.bind(("127.0.0.1", 0))
             sockets.append(probe)
-        return [probe.getsockname()[1] for probe in sockets]
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+            if port <= HIGHEST_BASE_PORT:
+                ports.append(port)
+        return ports
     finally:
         for probe in sockets:
             probe.close()
