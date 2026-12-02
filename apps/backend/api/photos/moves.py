@@ -27,6 +27,7 @@ from django.utils import timezone
 
 from api.directory_watcher.utils import is_hidden, should_skip, skip_patterns
 from api.drf.exceptions import JobAlreadyRunning, QueueBusy
+from api.jobs.payload import Queueable
 from api.jobs.queue import enqueue_job, enqueue_task_at
 from api.metadata.file_claim import file_free, file_write_key, retry_time
 from api.models import LongRunningJob, Photo
@@ -203,7 +204,7 @@ class BusyRetry:
     job: Callable[..., None]
 
     def later(
-        self, busy: Mapping[uuid.UUID, datetime], user: User, *args: object
+        self, busy: Mapping[uuid.UUID, datetime], user: User, *args: Queueable
     ) -> None:
         if not busy:
             return
@@ -218,7 +219,7 @@ class BusyRetry:
             dedupe_key=file_write_key(_request_kind(self.kind, args), photo_ids[0], at),
         )
 
-    def start(self, user: User, photo_ids: list[uuid.UUID], *args: object) -> None:
+    def start(self, user: User, photo_ids: list[uuid.UUID], *args: Queueable) -> None:
         try:
             enqueue_job(user, self.job_type, self.job, user, photo_ids, *args)
         except JobAlreadyRunning, QueueBusy:

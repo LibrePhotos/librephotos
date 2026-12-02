@@ -12,6 +12,7 @@ from rest_framework.exceptions import APIException
 from rest_framework.response import Response
 
 from api.drf.exceptions import JobAlreadyRunning, QueueBusy
+from api.jobs.payload import Queueable
 from api.jobs.queue import JobStep, Task, TaskFunc, enqueue_chain, reserve_job
 from api.models import LongRunningJob
 from api.models.user import User
@@ -73,10 +74,10 @@ def start_job(
     user: User,
     job_type: int,
     func: TaskFunc,
-    *args: object,
+    *args: Queueable,
     description: str,
     prerequisites: Sequence[Task] = (),
-    **kwargs: object,
+    **kwargs: Queueable,
 ) -> Response:
     """``start_jobs`` for one job, ``func(*args, job_id=..., **kwargs)``."""
     return start_jobs(

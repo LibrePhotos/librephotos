@@ -49,6 +49,7 @@ from api.faces.photo_faces import (
 )
 from api.faces.similarity import similarity_ranks
 from api.faces.twins import twin_faces
+from api.jobs.payload import Queueable
 from api.jobs.queue import JobStep
 from api.jobs.start import start_job, start_jobs
 from api.models import Face, LongRunningJob, Photo, User
@@ -123,7 +124,7 @@ class ScanFacesView(APIView):
         )
 
 
-def _face_scan_scope(user: User, scope: dict[str, Any]) -> dict[str, object]:
+def _face_scan_scope(user: User, scope: dict[str, Any]) -> dict[str, Queueable]:
     """``scan_faces``' ``path`` or ``photo_ids`` from a checked request body.
 
     A folder outside the user's library is a 400; photos none of which is

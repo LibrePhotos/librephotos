@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 import uuid
 from collections.abc import Mapping, Sequence
+from collections.abc import Set as AbstractSet
 
 from django.apps import apps
 from django.db import models
@@ -15,6 +16,20 @@ DATE = "__date__"
 MARKERS = frozenset({MODEL, TUPLE, UUID, DATETIME, DATE})
 
 type Encoded = None | bool | int | float | str | list[Encoded] | dict[str, Encoded]
+
+type Queueable = (
+    None
+    | bool
+    | int
+    | float
+    | str
+    | uuid.UUID
+    | datetime.date
+    | models.Model
+    | Sequence[Queueable]
+    | AbstractSet[Queueable]
+    | Mapping[str, Queueable]
+)
 
 
 class MissingArgumentError(LookupError):
