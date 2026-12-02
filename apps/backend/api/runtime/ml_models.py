@@ -767,6 +767,15 @@ def captioning_model_exists() -> bool:
     )
 
 
+def ocr_model_exists(name: str) -> bool:
+    model_folder = _models_folder()
+    return any(
+        _model_target_exists(model_folder, model)
+        for model in ML_MODELS
+        if model["type"] == MlTypes.OCR and model["name"] == name
+    )
+
+
 # The features that run on a downloaded model, and that model's type. Face
 # clustering, reverse geocoding and video import need none.
 FEATURE_MODEL_TYPES: dict[Feature, str] = {

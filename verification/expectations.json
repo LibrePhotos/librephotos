@@ -281,6 +281,48 @@
       "mutation": "an embedding that could not be converted is cleared without naming its model: one that Find things stored meanwhile goes with it"
     },
     {
+      "spec": "derived/ThingLocks.tla",
+      "config": "derived/ThingLocks.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/ThingLocks.tla",
+      "config": "derived/ThingLocksTrashFull.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/ThingLocks.tla",
+      "config": "derived/ThingLocksCoversInside.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "covers given inside the transaction: Find things of one photo and the re-key of another in the same album deadlock on PostgreSQL"
+    },
+    {
+      "spec": "derived/ThingLocks.tla",
+      "config": "derived/ThingLocksTwoRekeys.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "covers given inside the transaction (the code before 1.8.0): two re-keys of photos in the same album deadlock on PostgreSQL"
+    },
+    {
+      "spec": "derived/ThingLocks.tla",
+      "config": "derived/ThingLocksTrashCoversInside.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "covers given inside the transaction and the trash job locking its photos FOR UPDATE: it deadlocks with Find things of another photo in the album"
+    },
+    {
+      "spec": "derived/ThingLocks.tla",
+      "config": "derived/ThingLocksUnsorted.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "the album rows taken in the order of each photo's things (the code before 1.8.0 left it to the query plan): two writers deadlock"
+    },
+    {
       "spec": "derived/SimilarityRebuild.tla",
       "config": "derived/SimilarityRebuild.cfg",
       "expect": "ok"

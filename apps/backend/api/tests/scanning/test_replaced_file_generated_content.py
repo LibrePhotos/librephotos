@@ -11,6 +11,7 @@ from unittest.mock import patch
 from constance.test import override_config
 from django.utils import timezone
 
+from api.directory_watcher import file_handlers
 from api.directory_watcher.processing_jobs import (
     OCR_MAX_FAILURES,
     generate_ocr,
@@ -23,8 +24,10 @@ from api.models.long_running_job import LongRunningJob
 from api.models.photo_caption import PhotoCaption
 from api.models.photo_ocr import PhotoOcr
 from api.models.photo_search import PhotoSearch
+from api.photos.media_files import calculate_hash
 from api.search.embedding_jobs import photos_missing_clip_embeddings
 from api.search.semantic import OPENCLIP, TAG_THING_TYPE
+from api.tests.ocr.installed_models import every_ocr_model_installed
 from api.tests.scanning.test_replaced_file_rescan import (
     ReplacedFileTestCase,
     _write_image,
@@ -197,6 +200,7 @@ class ClearedPhotoIsSelectedAgainTest(GeneratedContentFixture):
 
     @override_config(OCR_MODEL=OCR_ENGINE)
     def test_the_ocr_job_selects_it(self):
+        every_ocr_model_installed(self)
         # A finished run before the replacement is the incremental baseline.
         create_test_job(
             self.user,
@@ -219,3 +223,25 @@ class ClearedPhotoIsSelectedAgainTest(GeneratedContentFixture):
             generate_ocr(self.user, None)
 
         self.assertEqual([self.photo.pk], selected)
+
+
+class ThumbnailBetweenRekeyAndRenderTest(ReplacedFileTestCase):
+    def test_no_job_reads_the_old_picture_under_the_new_hash(self):
+        _write_image(self.path, 1)
+        photo = self._index()
+        _write_image(self.path, 2)
+        seen = []
+
+        def before_render(rekeyed):
+            row = Photo.objects.select_related("thumbnail").get(pk=photo.pk)
+            seen.append((row.image_hash, row.thumbnail.thumbnail_big.name))
+            real_render(rekeyed)
+
+        real_render = file_handlers._regenerate_thumbnails
+        with patch.object(file_handlers, "_regenerate_thumbnails", before_render):
+            self._scan()
+
+        new_hash = calculate_hash(self.user, self.path)
+        self.assertEqual([(new_hash, "")], seen)
+        name = Photo.objects.get(pk=photo.pk).thumbnail.thumbnail_big.name
+        self.assertIn(new_hash, name)

@@ -24,6 +24,7 @@ from api.directory_watcher.processing_jobs import (
     ocr_image_source,
 )
 from api.models import LongRunningJob, PhotoOcr
+from api.tests.ocr.installed_models import every_ocr_model_installed
 from api.tests.utils import (
     ONE_PIXEL_PNG,
     create_test_file,
@@ -404,6 +405,7 @@ class GenerateOcrJobTest(TestCase):
     """Parent dispatcher: query selection, idempotency, cancellation."""
 
     def setUp(self):
+        every_ocr_model_installed(self)
         self.user = create_test_user()
 
     def _run(self, job_id=None, full_scan=False):

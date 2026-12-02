@@ -20,6 +20,15 @@ if TYPE_CHECKING:
 
 DEFAULT_REC_BATCH_SIZE = 8
 CTC_BLANK_INDEX = 0
+MAX_LINE_WIDTH = 3200
+LINE_WIDTH_STEP = 32
+
+
+def line_width(crops: Sequence[MatLike], rec_image_shape: tuple[int, ...]) -> int:
+    _, height, least = rec_image_shape
+    widest = max(crop.shape[1] / max(crop.shape[0], 1) for crop in crops)
+    steps = math.ceil(height * widest / LINE_WIDTH_STEP)
+    return min(max(least, steps * LINE_WIDTH_STEP), MAX_LINE_WIDTH)
 
 
 def resize_norm_img(
@@ -123,9 +132,10 @@ class Recognizer:
 
         for start in range(0, n, self.batch_size):
             batch_indices = order[start : start + self.batch_size]
-            batch = np.stack(
-                [resize_norm_img(crops[i], self.rec_image_shape) for i in batch_indices]
-            ).astype(np.float32)
+            lines = [crops[i] for i in batch_indices]
+            channels, height, _ = self.rec_image_shape
+            shape = (channels, height, line_width(lines, self.rec_image_shape))
+            batch = np.stack([resize_norm_img(line, shape) for line in lines])
 
             outputs = self.session.run(None, {self.input_name: batch})[0]
             for j, original_index in enumerate(batch_indices):

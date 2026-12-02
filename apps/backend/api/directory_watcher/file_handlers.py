@@ -298,6 +298,7 @@ def _discard_derived_content(photo: Photo, old_hash: str) -> None:
     _discard_cheap_derived_content(photo, old_hash)
     _discard_faces(photo)
     discard_generated_content(photo)
+    Thumbnail.objects.filter(pk=photo.pk).update(thumbnail_big="", square_thumbnail="")
 
     transaction.on_commit(partial(delete_thumbnail_files, old_hash))
 

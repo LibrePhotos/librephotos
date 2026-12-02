@@ -126,7 +126,31 @@ Promise: the generated caption, the things with their albums, and the search emb
 | GeneratedCaptionsTwoTransactions | 2 | 0 | TRUE | FALSE | mutation (the code before 1.8.0) | AlbumsAreTheThings |
 
 - Reproduced in `api/tests/scanning/test_stale_enrichment.py`, and on two PostgreSQL connections in `test_stale_enrichment_postgres.py`. The row order is Photo, then PhotoCaption, then PhotoSearch and the AlbumThing rows, as in the re-key and the embedding job; a user's caption edit takes no Photo row before the caption commits.
-- The model takes the Thumbnail row to name no file between a re-key and its render. A thumbnail file read in the moment between the re-key's commit and the delete of the old files would describe the old picture.
+- The Thumbnail row names no file between a re-key to a new picture and its render: `_discard_derived_content` empties the names in the same transaction, so a job that loads the new `image_hash` cannot read the old thumbnail in the moment before it is deleted (`ThumbnailBetweenRekeyAndRenderTest` in `api/tests/scanning/test_replaced_file_generated_content.py`).
+
+## ThingLocks
+
+Promise: the writers of things albums that share photos of one user cannot deadlock on PostgreSQL (`EveryoneCommits`). Find things, an upload's follow-ups and the embedding job store the things of one photo, scans re-key others to a new picture, and the job that trashes photos outside the library recounts the albums.
+
+| Transaction | Backend | Locks |
+|---|---|---|
+| `things1`, `things2` | `apps/backend/api/search/semantic.py` `generate_photo_tags`, `api/search/embedding_jobs.py` `_store_results` | the photo `FOR NO KEY UPDATE`, then the album rows |
+| `rekey1`, `rekey2` | `api/directory_watcher/file_handlers.py` -> `discard_generated_content` | the photo `FOR UPDATE`, then the album rows |
+| `trash1` | `api/photos/outside_library.py` `_trash` | the photos (`TrashMode`), then the album rows |
+| covers | `api/models/album_thing.py` `_fill_covers` | the other photo and the album `FOR KEY SHARE` (foreign key checks of the insert) |
+
+`set_photo_album_things` takes the album rows in primary key order (`_lock_albums`, in every `refresh_album_thing_photo_counts`), and gives an album its covers after the commit (`CoversAfter`). A process that dies before that leaves the album with fewer covers until its next change.
+
+| Config | Txns | CoversAfter | Sorted | TrashMode | Kind | Expected |
+|---|---|---|---|---|---|---|
+| ThingLocks | all five | TRUE | TRUE | N | current code | ok |
+| ThingLocksTrashFull | things2, rekey2, trash1 | TRUE | TRUE | U | current code, the trash job with a full lock | ok |
+| ThingLocksCoversInside | things2, rekey1 | FALSE | TRUE | | mutation (first fix) | deadlock |
+| ThingLocksTwoRekeys | rekey1, rekey2 | FALSE | TRUE | | mutation (the code before 1.8.0) | deadlock |
+| ThingLocksTrashCoversInside | things2, trash1 | FALSE | TRUE | U | mutation | deadlock |
+| ThingLocksUnsorted | things1, things2 | TRUE | FALSE | | mutation | deadlock |
+
+- Both deadlocks with a re-key were reproduced on PostgreSQL with the first fix, and the one between two re-keys is in the code before 1.8.0 too: `SharedAlbumPostgresTest` in `api/tests/scanning/test_stale_enrichment_postgres.py`.
 
 ## OcrModelSwitch
 
@@ -147,6 +171,7 @@ Promise: the text of a photo is filed under the model that read it (`LabelIsTheR
 | OcrModelSwitchLate | 1 | TRUE | FALSE | mutation (the code before 1.8.0) | ActiveTextKept |
 
 - `OcrModelSwitchUnnamed` needs no race: the service always loaded PP-OCRv6 Small, whatever the admin picked. With the small model on disk its text was filed under the picked one; without it every photo failed, and after three tries was given up.
+- A picked model that is not on disk fails the job at once (`ocr_model_exists` in `generate_ocr`), so no photo is asked for and none uses up an attempt. A model deleted while a job runs is answered 424 by the service, which does not count either.
 - With two switches inside one store (picked back and away again between the check and the commit, milliseconds) the older model's text can replace the new one's; the next run reads the photo again (`OcrModelSwitchTwice`).
 
 ## EmbeddingConversion

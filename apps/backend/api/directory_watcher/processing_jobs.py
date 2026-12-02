@@ -58,7 +58,7 @@ from api.photos.loaded_picture import still_the_loaded_picture
 from api.photos.paths import folder_path_q
 from api.runtime import sidecars
 from api.runtime.features import feature_enabled
-from api.runtime.ml_models import captioning_model_exists
+from api.runtime.ml_models import captioning_model_exists, ocr_model_exists
 from api.runtime.planner_stats import refresh_planner_stats
 from api.search import semantic
 from api.search.semantic import OPENCLIP, TAG_THING_TYPE
@@ -602,6 +602,10 @@ def generate_ocr(
             # OCR disabled: finish cleanly with nothing to do.
             lrj.update_progress(current=0, target=0)
             lrj.complete()
+            return
+
+        if not ocr_model_exists(ocr_model):
+            lrj.fail(error=f"The text recognition model {ocr_model} is not downloaded.")
             return
 
         existing_photos: QuerySet[Photo]

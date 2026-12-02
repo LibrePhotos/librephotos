@@ -8,8 +8,10 @@ from django.test import TransactionTestCase
 
 from api.directory_watcher import processing_jobs as pj
 from api.directory_watcher.generated_content import discard_generated_content
-from api.models import AlbumThing, Photo, PhotoOcr
+from api.models import AlbumThing, Photo, PhotoOcr, album_thing
+from api.models.album_thing import set_photo_album_things
 from api.models.photo_caption import PhotoCaption
+from api.photos.loaded_picture import still_the_loaded_picture
 from api.search import embedding_jobs, semantic
 from api.search.semantic import OPENCLIP, TAG_THING_TYPE
 from api.tests.derived_race_threads import HOLDER, WAITER, HeldRace
@@ -147,3 +149,81 @@ class ThingsRunsPostgresTest(TransactionTestCase):
             caption.captions_json[OPENCLIP]["tags"],
             list(albums.values_list("title", flat=True)),
         )
+
+
+class SharedAlbumPostgresTest(TransactionTestCase):
+    def setUp(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("two connections; SQLite serializes the two transactions")
+        self.user = create_test_user()
+        self.first = create_test_photo(owner=self.user)
+        self.second = create_test_photo(owner=self.user)
+        set_photo_album_things(self.first, ["dog"], TAG_THING_TYPE)
+        self.album = AlbumThing.objects.get(title="dog")
+        self.album.cover_photos.clear()
+
+    def find_things(self, photo, things):
+        with transaction.atomic():
+            self.assertTrue(still_the_loaded_picture(photo))
+            set_photo_album_things(photo, things, TAG_THING_TYPE)
+
+    def rekey(self, photo):
+        with transaction.atomic():
+            fresh = Photo.objects.select_for_update().get(pk=photo.pk)
+            discard_generated_content(fresh)
+
+    def holding_the_albums(self, race):
+        real_refresh = album_thing.refresh_album_thing_photo_counts
+
+        def refresh_then_hold(album_ids):
+            count = real_refresh(album_ids)
+            race.hold_once()
+            return count
+
+        return mock.patch.object(
+            album_thing, "refresh_album_thing_photo_counts", refresh_then_hold
+        )
+
+    def test_a_rekey_of_another_photo_in_the_album_does_not_deadlock(self):
+        race = HeldRace()
+
+        with self.holding_the_albums(race):
+            race.run(
+                hold=lambda: self.find_things(self.second, ["dog"]),
+                wait=lambda: self.rekey(self.first),
+            )
+
+        self.assertEqual({HOLDER, WAITER}, race.finished)
+        self.assertTrue(race.blocked)
+        self.album.refresh_from_db()
+        self.assertEqual([self.second], list(self.album.photos.all()))
+        self.assertEqual(1, self.album.photo_count)
+        self.assertIn(self.second, self.album.cover_photos.all())
+
+    def test_two_rekeys_of_photos_in_the_album_do_not_deadlock(self):
+        set_photo_album_things(self.second, ["dog"], TAG_THING_TYPE)
+        self.album.cover_photos.clear()
+        race = HeldRace()
+
+        with self.holding_the_albums(race):
+            race.run(
+                hold=lambda: self.rekey(self.second),
+                wait=lambda: self.rekey(self.first),
+            )
+
+        self.assertEqual({HOLDER, WAITER}, race.finished)
+        self.album.refresh_from_db()
+        self.assertEqual(0, self.album.photo_count)
+
+    def test_two_photos_of_one_new_thing_are_both_counted(self):
+        race = HeldRace()
+
+        with self.holding_the_albums(race):
+            race.run(
+                hold=lambda: self.find_things(self.first, ["cat", "dog"]),
+                wait=lambda: self.find_things(self.second, ["dog", "cat"]),
+            )
+
+        self.assertEqual({HOLDER, WAITER}, race.finished)
+        counts = AlbumThing.objects.filter(title__in=["cat", "dog"])
+        self.assertEqual([2, 2], list(counts.values_list("photo_count", flat=True)))
