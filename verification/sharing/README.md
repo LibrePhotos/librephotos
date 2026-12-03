@@ -1,7 +1,8 @@
 # sharing
 
 TLA+ models of what users share and the folders their libraries claim: library folders and scan directories of
-different users, the copies without metadata a library share serves, and the Nextcloud scan.
+different users, albums, people and libraries shared with other users, public links, the copies without metadata
+that recipients get, and the Nextcloud scan.
 
 Run one model from this folder:
 
@@ -52,7 +53,7 @@ also after a scan that downloaded it stopped before processing it; a partly down
 | `Compare` | `_sync_local_copies` -> `compare_local_copy`; a `CURRENT` copy is skipped only when it is indexed and `_read_as_it_is`: the File row's recorded `indexed_mtime_ns` is the copy's `st_mtime_ns` now |
 | `DownloadWrite`, `DownloadMove` | `download`: a `.part` file; with `Reset` the File row's record becomes `UNREAD_DOWNLOAD` (0), then `os.replace` |
 | `Process` | `handle_new_image`, which records the mtime it read (`indexed_mtimes.record`) |
-| `Stop` | a cancel (`stop_if_cancelled`), a kill or a lost lease after the downloads |
+| `Stop` | a cancel (`stop_if_cancelled`, before each download and each import), a kill or a lost lease |
 | `Change`, `StartScan`, `Finish`, `Other` | the server's change, a scan's start and end, and another scan reading the file |
 
 | Config | Skip | Download | Reset | Legacy | Kind | Expected |
@@ -89,8 +90,65 @@ Constants: `Db`, `WithCopy` (a copy request runs), `Fixed`, `WithKill`, `Recheck
 | CopiesForgetBrokenSqliteKill | sqlite | FALSE | FALSE | TRUE | TRUE | mutation (the code before this fix) | NoCopyWithoutShare |
 | CopiesForgetBrokenNoRecheck | pg | TRUE | TRUE | TRUE | FALSE | mutation | NoCopyWithoutShare |
 
-Copies made for an album or a shared person (`allow_new` given) are not checked after the write: their owner may
-have no library share at all.
+Copies made for an album or a shared person (`allow_new` given) are not checked for a share after the write: their
+owner may have no library share at all. That the photo is still there is checked for every copy (CopyFollowsFile).
+
+## CopyFollowsFile
+
+Promise: the copy a recipient gets is of the photo's file as the last scan read it when they asked, or newer, and
+turned as the photo is; each picture is copied once, also after an upgrade from 1.7.0 and on a mount with changing
+file times; a photo keeps one copy, and none once it is purged.
+
+| Action | Backend (`apps/backend/api/sharing/copies.py`) |
+|---|---|
+| `Ask(r)` | `ensure_copy` -> `content_tag`: the plain name while the File row still has the content the photo was indexed from, else with that content's hash; a copy of that name is served |
+| `Enter(r)` | `_copy_lock` of the photo (held: a 503); `_existing_copy`: the copy of the plain name is taken over when it is newer than the file, and served as it is while the original is offline; `_make_counted`: `_source`, then the count |
+| `Read(r)`, `Place(r)` | `_make`: reads the file as it is by then, dates the copy from before the read, `os.replace`; `_remove_copies` of the other names |
+| `Check(r)` | `_source` again: the copy goes when the row went, or has another file or orientation |
+| `Change`, `Scan` | the file is replaced, and `rekey_replaced_file` (`directory_watcher/file_handlers.py`) gives its row the new hash while the photo keeps its `image_hash` |
+| `Turn`, `Adopt`, `Drop` | a rotation written into the file, `_adopt_written_orientation` (`metadata/photo_writer.py`) and its `delete_copies` after the commit; the File row keeps its hash |
+| `Drift`, `Mount` | the mount gives another time for the same file; the drive goes offline and comes back |
+| `Purge`, `DelCopies` | the photo's row goes or is re-keyed and commits, then `delete_copies` (`api/photos/file_cleanup.py`) |
+| `Kill(r)`, `Sweep` | the process dies under the lock; `remove_orphaned_copies` in the daily cleanup (`api/photos/retention.py`) |
+
+It starts with no copy, with one 1.7.0 made of this file, or with one 1.7.0 made of the file before.
+
+| Config | Name | Kind | Expected |
+|---|---|---|---|
+| CopyFollowsFile | hash | current code | ok |
+| CopyFollowsFileTurned | hash | current code, with a rotation written into the file | ok |
+| CopyFollowsFileDrift | hash | current code, with changing file times | ok |
+| CopyFollowsFileKill | hash | current code, a process is killed | ok |
+| CopyFollowsFileBrokenHashName | photo | mutation (the code up to 1.7.0) | ServesTheFile |
+| CopyFollowsFileBrokenTimeName | time | mutation, with changing file times | MadeOnceAPicture |
+| CopyFollowsFileBrokenNoRecheck | hash | mutation, `Recheck` = FALSE (the code up to 1.7.0) | NothingLeftOfAPurgedPhoto |
+| CopyFollowsFileBrokenUntidy | hash | mutation, `Tidy` = FALSE | OneCopyAPhoto |
+| CopyFollowsFileBrokenStampLast | hash | mutation, `StampFirst` = FALSE | ServesTheFile |
+| CopyFollowsFileBrokenTurnKept | hash | mutation, `DropOnTurn` = FALSE | ServesTheFile |
+| CopyFollowsFileBrokenNoCleanUp | hash | mutation, `CleanUp` = FALSE, a process is killed | LeftoversGo |
+
+Left out: between `Place` and `Check`, and for good when a process is killed right there, a copy read before a turn can
+be served although the turn is done; a rescan gives the file another hash and the copy another name. A copy 1.7.0 made
+before a turn of the file is served until the next turn or rescan. The copies of an edited photo are named by the
+version of the edit; the order of an edit and its files is in metadata/EditorVersions and trash/EditFiles.
+
+## CopyBudget
+
+Promise: at most `COPIES_PER_HOUR` new copies of one recipient are counted in an hour, and nobody is refused while
+fewer were made.
+
+| Action | Backend (`apps/backend/api/sharing/copies.py`) |
+|---|---|
+| `Start(r)`, `Tick` | `_hour()` by the request's clock; the next hour begins |
+| `Count(r)`, `Renew(r)`, `Again(r)` | the three conditional `UPDATE`s of `_count_copy`, on the `LibraryShare` row (`_allow_new_copy`) or the `CopyBudget` row (`allow_album_copy`) |
+
+| Config | Mode | Kind | Expected |
+|---|---|---|---|
+| CopyBudget | code | current code | ok |
+| CopyBudgetBrokenTwoSteps | two | mutation (the code before this fix) | NobodyIsTurnedAwayNeedlessly |
+| CopyBudgetBrokenReadFirst | read | mutation | WithinTheBound |
+
+A copy that is counted and then fails to be made stays counted: the bound is on the work.
 
 ## CopyLock
 
@@ -98,7 +156,7 @@ Promise: at most one live request makes a given copy at a time.
 
 | Action | Backend (`apps/backend/api/sharing/copies.py`) |
 |---|---|
-| `Create(w)` | `_copy_lock`: open the copy's stripe, one of 1024 lock files under `MEDIA_ROOT/library_copy_locks/` (`copy_lock_path`: crc32 of `<owner>/<copy name>`), and take an OS lock on it (`try_lock` from `librephotos/instance_lock.py`: `flock`, or `msvcrt.locking` on Windows); 503 at once when it is held |
+| `Create(w)` | `_copy_lock`: open the copy's stripe, one of 1024 lock files under `MEDIA_ROOT/library_copy_locks/` (`copy_lock_path`: crc32 of `<owner>/<image_hash>`), and take an OS lock on it (`try_lock` from `librephotos/instance_lock.py`: `flock`, or `msvcrt.locking` on Windows); 503 at once when it is held |
 | `Make(w)`, `Release(w)` | `os.path.exists(final)` again, `_allow_new_copy`, `_make`; closing the file drops the lock. The lock file stays |
 | `Kill(w)` | the holder dies; the OS drops its lock |
 | `Stale(w)`, `Remove(w)`, `Retake(w)` | `Mode = "file"` only: the code before, which took over a lock file older than `STALE_LOCK_SECONDS` or missing, and removed it by path |
@@ -142,6 +200,74 @@ Every other read of a shared library's photos takes the same one read: `received
 (`api/views/search.py`) and the "Shared with you" photo lists also hand their grants to the serializer
 (`LIBRARY_GRANTS`, `GrantLookup.read_now`).
 
+## LibraryShareSend
+
+Promise: once a phone has pulled the whole feed, it keeps nothing of a photo that a switch of a library share took
+away.
+
+| Action | Backend |
+|---|---|
+| `Write`, `Bump` | the create and the change in `LibraryShareViewSet` (`apps/backend/api/views/library_shares.py`) and the `post_save` receiver `_library_share_saved` (`api/sync_signals.py`), which bumps the photos the owner shared with the person one by one; one transaction with `Atomic` |
+| `Kill` | the web process dies between the two |
+| `Pull` | the phone's next pull (`api/views/sync.py`) |
+
+| Config | Atomic | Kind | Expected |
+|---|---|---|---|
+| LibraryShareSend | TRUE | current code | ok |
+| LibraryShareSendBrokenTwoCommits | FALSE | mutation (the code before this fix) | PhoneForgetsWhatIsOff |
+
+The cursor of the feed and its overlap are in metadata/SyncFeed.
+
+## AlbumSave
+
+Promise: a switch of an album the owner turned off stays off while another request changes the same album, and a
+deleted album stays deleted.
+
+| Action | Backend |
+|---|---|
+| `Load(r)` | `get_object()` of `AlbumUserViewSet` and `AlbumUserEditViewSet`, or the read in `SetUserAlbumShared` (`apps/backend/api/views/{albums,sharing}.py`) |
+| `Save(r)` | `save_album` (`api/albums/members.py`), after the album's photos or members were changed |
+| `Off`, `Delete` | the PATCH of a **What members see** switch, and the delete, from another tab |
+
+| Config | Mode | Kind | Expected |
+|---|---|---|---|
+| AlbumSave | columns | current code | ok |
+| AlbumSaveBrokenFull | full | mutation (the code before this fix) | SwitchedOffStaysOff |
+| AlbumSaveBrokenInsert | columnsForced | mutation (a full save did this too) | DeletedStaysDeleted |
+
+## AlbumMember
+
+Promise: an album shared with the same person twice at once, or shared and unshared, never fails, and is never taken
+off the phone of someone it is shared with.
+
+| Action | Backend (`set_member_role` in `apps/backend/api/albums/members.py`, one transaction) |
+|---|---|
+| `Read(r)` | `_membership(lock=True)` and, with a row, the change of role or the removal under its lock |
+| `Insert(r)`, `Commit(r)` | `_joined`: `shared_to.add` in a savepoint; a conflict reads the row again |
+| `DelNone(r)`, `Tomb(r)` | without `Fixed`: `shared_to.remove` of someone with no row, which deletes nothing and writes a tombstone (`api/sync_signals.py`) |
+
+| Config | Fixed | R | Kind | Expected |
+|---|---|---|---|---|
+| AlbumMember | TRUE | viewer, contributor, unshare | current code | ok |
+| AlbumMemberBrokenSharedTwice | FALSE | viewer, contributor | mutation (the code before this fix) | NobodyFails |
+| AlbumMemberBrokenTombstone | FALSE | viewer, unshare | mutation (the code before this fix) | SharedAlbumStaysOnThePhone |
+
+PostgreSQL only: on SQLite the transactions run one after the other. A contributor's photos against a change of role
+are faces/AlbumMembers.
+
+## PersonRecipients
+
+Promise: a person is shared with exactly the list the owner saved last.
+
+| Action | Backend |
+|---|---|
+| `Read(r)`, `Write(r)` | `set_recipients` (`apps/backend/api/faces/person_shares.py`); one step with `Locked`, under the row lock of the owner's account |
+
+| Config | Locked | Kind | Expected |
+|---|---|---|---|
+| PersonRecipients | TRUE | current code | ok |
+| PersonRecipientsBrokenUnlocked | FALSE | mutation (the code before this fix) | LastListWins |
+
 ## PublicLinkRevoke
 
 Promise: a slug a committed revoke dropped never opens the link again.
@@ -161,6 +287,79 @@ album row (`select_for_update(no_key=True)`) on PostgreSQL and begins IMMEDIATE 
 | PublicLinkRevoke | locked | current code | ok |
 | PublicLinkRevokeBrokenUnlocked | code | mutation (the code before this fix) | RevokedStaysRevoked |
 | PublicLinkRevokeBrokenKeepSlug | lockedKeepSlug | mutation | RevokedStaysRevoked |
+
+## AccountLocks
+
+Promise: deleting an account never deadlocks with a change of what it shares, and neither does either with the start
+of a job for everyone. PostgreSQL; on SQLite the transactions run one after the other.
+
+Every transaction that needs the row of an account and other rows takes the accounts first, all of them in the order of
+their ids (`lock_users` in `apps/backend/api/accounts/user_locks.py`, `FOR NO KEY UPDATE`).
+
+| Transaction | Backend |
+|---|---|
+| `owner`, `recipient` | the delete of an account: `_lock_accounts` in `prepare_user_deletion` (`api/accounts/deletion.py`) locks every account deleted with it, `deleted`, and the owners of the libraries shared with them; then Django's collector and the receivers |
+| `switch`, `end`, `create` | `LibraryShareViewSet` (`api/views/library_shares.py`) with `_resend_redacted_photos` (`api/sync_signals.py`) and `forget_copies_after_last_share` (`api/sharing/copies.py`) |
+| `people` | `set_recipients` (`api/faces/person_shares.py`) |
+| `all` | `lock_all_starts` (`api/jobs/queue.py`) |
+
+`Old` names the transactions that run as before. The lock of a foreign key is taken at the commit.
+
+| Config | Txns | Old | Kind | Expected |
+|---|---|---|---|---|
+| AccountLocks | all seven | none | current code | ok |
+| AccountLocksBrokenSwitch | owner, switch | switch | mutation | deadlock |
+| AccountLocksBrokenEnd | owner, end | end | mutation | deadlock |
+| AccountLocksBrokenDeletionSwitch | owner, switch | both | mutation (the code before this fix) | deadlock |
+| AccountLocksBrokenDeletionPeople | owner, people | owner | mutation | deadlock |
+| AccountLocksBrokenPeopleAll | people, all | people | mutation | deadlock |
+| AccountLocksBrokenCreateAll | create, all | create | mutation (the code before this fix) | deadlock |
+| AccountLocksBrokenDeletionAll | owner, all | owner | mutation (the code before this fix) | deadlock |
+
+Left out: a library share created between the read of the owners and their lock in the delete of its recipient.
+
+## DeletedOwnerLinks
+
+Promise: no public link of a deleted account's photos and albums is left on.
+
+| Action | Backend |
+|---|---|
+| `Prepare`, `HandOver`, `After`, `Commit` | the delete of the account, one transaction: `prepare_user_deletion` (`pre_delete`), Django's collector, `turn_off_public_links` (`post_delete`, `apps/backend/api/accounts/deletion.py`) |
+| `Check`, `TurnOn` | `SetPhotoShare.post` (`api/views/public_photos.py`) and `SetUserAlbumPublic.post` (`api/views/public_albums.py`); one step with `Recheck` |
+| `Kill` | the delete's process dies, and it rolls back |
+
+| Config | Mode | Recheck | Kind | Expected |
+|---|---|---|---|---|
+| DeletedOwnerLinks | post | TRUE | current code | ok |
+| DeletedOwnerLinksBrokenBefore | pre | TRUE | mutation (the code before this fix) | NoLinkWithoutAnOwner |
+| DeletedOwnerLinksBrokenNoRecheck | post | FALSE | mutation | NoLinkWithoutAnOwner |
+
+## Covered by other areas
+
+| What | Where |
+|---|---|
+| A photo shared, unshared, hidden, trashed or deleted: its tombstones on the recipient's phone | organize/ShareTombstone |
+| Scan directories against each other, and a scan whose scan directory, library folders or left-out folders change while it runs | auth/DirOverlap, auth/ScanDirChange |
+| The photos outside a library after its folders changed | trash/OutsideLibrary |
+| The File row: two scans creating a photo of it, its claim, its removal with the last photo, a replaced file | scanning/GroupRace, scanning/GroupLockOrder, metadata/FileClaim, trash/RemoveGroups, derived/RekeyHolders |
+| A contributor's photos against a change of role | faces/AlbumMembers |
+
+## Needs no model
+
+- **A shared photo that is hidden, trashed or removed, a share that ends**: every read asks for the photo and the
+  share as they are (`Photo.visible`, `visible_to`, `received_library_shares`); nothing about it is stored on the
+  share.
+- **A library share while the owner's library is scanned**: a scan writes photos and never a share, and the recipient
+  sees what is there. `api/sharing/{gallery,grants,library_photos,library_search,indirect}.py` only read.
+- **The expiry of a link**: each request compares it with the clock (`active_q`, `is_active`); no job ends a link.
+  Links have no password.
+- **Media of a public link in a browser's cache**: a link's media is `private, no-cache` and asks the server each
+  time; a thumbnail with a version is kept by the browser that was allowed to see it. The versions themselves are
+  derived's and caches' models.
+- **Nextcloud settings changed during a scan**: one run takes the server, the account, the directory and the folder it
+  flags missing files in from the user row its task loaded. A cancel is NextcloudChange's `Stop`.
+- **The review of a shared person's photos** (`review` in `api/faces/person_shares.py`): each decision is one `update_or_create` on a
+  unique row, the last one counts, and only photos labelled with the person are shown whatever was decided.
 
 ## Nextcloud downloads
 

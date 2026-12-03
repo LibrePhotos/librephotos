@@ -33,6 +33,7 @@ from django.db.models import Exists, F, OuterRef, QuerySet
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
+from api.accounts.user_locks import lock_users
 from api.models import Face, Person, PersonShare, PersonSharePhoto, Photo, User
 from api.sharing.grants import LibraryGrant
 
@@ -93,6 +94,17 @@ def _approve_all_labelled(person: Person) -> None:
     PersonSharePhoto.objects.bulk_create(rows, ignore_conflicts=True)
 
 
+def _one_at_a_time(person: Person, wanted: set[int]) -> set[int]:
+    shares = PersonShare.objects.filter(person=person)
+    present = shares.values_list("recipient_id", flat=True)
+    found = lock_users({person.cluster_owner_id, *wanted, *present})
+    try:
+        person.refresh_from_db(fields=["first_shared_at"])
+    except Person.DoesNotExist:
+        raise NotFound("No such person")
+    return found
+
+
 @transaction.atomic
 def set_recipients(
     person: Person, recipient_ids: Iterable[int], settings: dict[str, Any]
@@ -104,10 +116,10 @@ def set_recipients(
     """
     owner_id = person.cluster_owner_id
     wanted = set(recipient_ids)
+    found = _one_at_a_time(person, wanted)
     if owner_id in wanted:
         raise ValidationError({"recipient_ids": "You cannot share with yourself"})
-    found = set(User.objects.filter(pk__in=wanted).values_list("pk", flat=True))
-    if found != wanted:
+    if not wanted <= found:
         raise ValidationError({"recipient_ids": "No such user"})
     shares = PersonShare.objects.filter(person=person)
     if wanted and person.first_shared_at is None:

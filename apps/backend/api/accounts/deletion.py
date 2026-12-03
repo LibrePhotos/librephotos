@@ -12,9 +12,11 @@ Registered from :meth:`api.apps.ApiConfig.ready`.
 
 from typing import Any
 
-from django.db.models.signals import pre_delete
+from django.db.models import Model, Q, QuerySet
+from django.db.models.signals import post_delete, pre_delete
 from django.utils import timezone
 
+from api.accounts.user_locks import lock_users
 from api.jobs.queue import enqueue_task
 from api.models import (
     AlbumAuto,
@@ -23,6 +25,7 @@ from api.models import (
     AlbumUser,
     AlbumUserPhoto,
     AlbumUserShare,
+    LibraryShare,
     LongRunningJob,
     Photo,
     PhotoShare,
@@ -120,17 +123,16 @@ def _hand_over_unique_rows(user: User, deleted_user: User) -> None:
         owned_model.objects.filter(owner=user).update(owner=deleted_user)
 
 
-def _turn_off_public_links(user: User) -> None:
-    """Turn off all of ``user``'s photos and albums that open without an account.
-
-    Nobody can sign in as ``deleted``, so a link left on could never be turned
-    off again. Slugs are dropped as on a revoke (issue #76). Shares with other
-    users of the instance are kept. The account's own flags
-    (``public_sharing``) go with its row.
-    """
+def turn_off_public_links(sender: type[User], instance: User, **kwargs: Any) -> None:
+    if instance.username == "deleted":
+        return
+    user = get_deleted_user()
     photos = Photo.objects.owned_by(user)
-    AlbumUserShare.objects.filter(album__owner=user).update(enabled=False, slug=None)
-    PhotoShare.objects.filter(photo__in=photos).update(
+    opened = Q(enabled=True) | Q(slug__isnull=False)
+    AlbumUserShare.objects.filter(opened, album__owner=user).update(
+        enabled=False, slug=None
+    )
+    PhotoShare.objects.filter(opened, photo__in=photos).update(
         enabled=False, slug=None, expires_at=None
     )
     # last_modified: synced clients show whether a photo is public.
@@ -173,12 +175,26 @@ def _seal_upload_imports(user: User) -> None:
     seal_upload_imports(LongRunningJob.objects.owned_by(user))
 
 
-def prepare_user_deletion(sender: type[User], instance: User, **kwargs: Any) -> None:
+def _lock_accounts(user: User, origin: Model | QuerySet[Any] | None) -> None:
+    going = {user.pk}
+    if isinstance(origin, QuerySet) and origin.model is User:
+        going.update(origin.values_list("pk", flat=True))
+    shared_with_them = LibraryShare.objects.filter(recipient__in=going)
+    owners = shared_with_them.values_list("owner_id", flat=True)
+    lock_users({*going, *owners, get_deleted_user().pk})
+
+
+def prepare_user_deletion(
+    sender: type[User],
+    instance: User,
+    origin: Model | QuerySet[Any] | None = None,
+    **kwargs: Any,
+) -> None:
     # Not the placeholder itself: its rows would be handed to itself.
     if instance.username == "deleted":
         return
+    _lock_accounts(instance, origin)
     _seal_upload_imports(instance)
-    _turn_off_public_links(instance)
     _drop_others_photos_from_albums(instance)
     _hand_over_unique_rows(instance, get_deleted_user())
     enqueue_task(forget_similarity_index, instance.id)
@@ -189,4 +205,9 @@ def register() -> None:
         prepare_user_deletion,
         sender=User,
         dispatch_uid="api.accounts.deletion.prepare_user_deletion",
+    )
+    post_delete.connect(
+        turn_off_public_links,
+        sender=User,
+        dispatch_uid="api.accounts.deletion.turn_off_public_links",
     )

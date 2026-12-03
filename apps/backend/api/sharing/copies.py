@@ -29,19 +29,23 @@ import glob
 import logging
 import os
 import shutil
+import time
 import uuid
 import zlib
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from functools import partial
+from itertools import batched
 
 from django.conf import settings
-from django.db.models import F, Q
+from django.db.models import F, Model, Q, QuerySet
 from django.db.models.signals import post_delete
 from django.utils import timezone
 
 from api.jobs.queue import enqueue_task_at
 from api.mime import JPEG_EXTENSION, MP4_EXTENSION, extension
 from api.models import CopyBudget, LibraryShare, Photo, User
+from api.models.file import content_hash
 from api.runtime import binaries
 from api.video.no_metadata import NO_METADATA
 from librephotos.instance_lock import try_lock
@@ -62,6 +66,8 @@ VIDEO_NO_METADATA = (*NO_METADATA, "-map_metadata:s:v", "-1", "-map_metadata:s:a
 COPIES_PER_HOUR = 300
 LOCK_SUFFIX = ".lock"
 COPY_LOCK_STRIPES = 1024
+ABANDONED_AFTER_SECONDS = 60 * 60
+PHOTOS_A_QUERY = 500
 
 
 class CopyUnavailableError(Exception):
@@ -76,19 +82,17 @@ def owner_copies_dir(owner_id: int | None) -> str:
     return os.path.join(copies_root(), str(owner_id))
 
 
-def copy_lock_path(owner_id: int | None, name: str) -> str:
-    stripe = zlib.crc32(f"{owner_id}/{name}".encode()) % COPY_LOCK_STRIPES
+def copy_lock_path(owner_id: int | None, image_hash: str) -> str:
+    stripe = zlib.crc32(f"{owner_id}/{image_hash}".encode()) % COPY_LOCK_STRIPES
     return os.path.join(settings.MEDIA_ROOT, COPY_LOCKS_DIR, f"{stripe}{LOCK_SUFFIX}")
 
 
-def copy_name(photo: Photo, original: str, tag: str = "") -> str:
-    """The copy's file name: the hash, ``.jpg`` for a still, a video's own
-    extension (its container is kept).
+def content_tag(photo: Photo) -> str:
+    content = content_hash(photo.main_file_id or photo.image_hash)
+    return "" if content == content_hash(photo.image_hash) else content
 
-    ``tag`` names which picture of an edited photo it is a copy of
-    (``api.editing.renditions.EditedPicture``), so a copy made from another
-    version, even one finished after the copies were cleared, is never served.
-    """
+
+def copy_name(photo: Photo, original: str, tag: str) -> str:
     stem = f"{photo.image_hash}.{tag}" if tag else photo.image_hash
     if photo.video:
         return stem + (extension(original) or MP4_EXTENSION)
@@ -145,56 +149,41 @@ def _hour() -> datetime.datetime:
     return timezone.now().replace(minute=0, second=0, microsecond=0)
 
 
+def _count_copy[M: Model](rows: QuerySet[M], hour_column: str, made: str) -> bool:
+    hour = _hour()
+    this_hour = rows.filter(
+        **{f"{hour_column}__gte": hour, f"{made}__lt": COPIES_PER_HOUR}
+    )
+    one_more = {made: F(made) + 1}
+    if this_hour.update(**one_more):
+        return True
+    if COPIES_PER_HOUR < 1:
+        return False
+    before = Q(**{f"{hour_column}__isnull": True}) | Q(**{f"{hour_column}__lt": hour})
+    if rows.filter(before).update(**{hour_column: hour, made: 1}):
+        return True
+    return bool(this_hour.update(**one_more))
+
+
 def _allow_new_copy(owner_id: int | None, requester_id: int) -> bool:
     """Count one new copy of ``owner_id``'s photos for ``requester_id``; False
     past ``COPIES_PER_HOUR`` this hour.
-
-    The count lives on the share row, so every worker process sees the same
-    one. Two conditional updates, no read: one counts within the current
-    hour, the other starts a new hour at one.
     """
     share = LibraryShare.objects.filter(
         owner_id=owner_id,  # owner-scope: the library the copy is of
         recipient_id=requester_id,
     )
-    hour = _hour()
-    counted = share.filter(copies_hour=hour, copies_made__lt=COPIES_PER_HOUR).update(
-        copies_made=F("copies_made") + 1
-    )
-    if counted:
-        return True
-    if COPIES_PER_HOUR < 1:
-        return False
-    started = share.filter(
-        Q(copies_hour__isnull=True) | Q(copies_hour__lt=hour)
-    ).update(copies_hour=hour, copies_made=1)
-    return bool(started)
+    return _count_copy(share, "copies_hour", "copies_made")
 
 
 def allow_album_copy(requester_id: int) -> bool:
     """Count one new copy for a reader through an album or a shared person
     (#464, #668); False past ``COPIES_PER_HOUR`` this hour.
-
-    They have no library share row to count on, so the count is on their
-    ``CopyBudget`` row, with the same two conditional updates as
-    ``_allow_new_copy``: every worker process sees one count.
     """
     CopyBudget.objects.bulk_create(
         [CopyBudget(user_id=requester_id)], ignore_conflicts=True
     )
-    budget = CopyBudget.objects.filter(user_id=requester_id)
-    hour = _hour()
-    counted = budget.filter(hour=hour, made__lt=COPIES_PER_HOUR).update(
-        made=F("made") + 1
-    )
-    if counted:
-        return True
-    if COPIES_PER_HOUR < 1:
-        return False
-    started = budget.filter(Q(hour__isnull=True) | Q(hour__lt=hour)).update(
-        hour=hour, made=1
-    )
-    return bool(started)
+    return _count_copy(CopyBudget.objects.filter(user_id=requester_id), "hour", "made")
 
 
 def _make(photo: Photo, original: str, final: str) -> str | None:
@@ -202,11 +191,13 @@ def _make(photo: Photo, original: str, final: str) -> str | None:
     from PIL import UnidentifiedImageError
 
     part = _part_path(final)
+    began = time.time()
     try:
         if photo.video:
             _write_video(original, part)
         else:
             _write_still(original, part)
+        os.utime(part, (began, began))
         os.replace(part, final)
     except (
         binaries.ToolError,
@@ -238,29 +229,69 @@ def ensure_copy(
     a new copy; by default on the library share of ``photo``'s owner.
     ``tag`` as in ``copy_name``.
     """
-    final = os.path.join(
-        owner_copies_dir(photo.owner_id), copy_name(photo, original, tag)
-    )
+    folder = owner_copies_dir(photo.owner_id)
+    final = os.path.join(folder, copy_name(photo, original, tag or content_tag(photo)))
     if os.path.exists(final):
         return final
-    os.makedirs(os.path.dirname(final), exist_ok=True)
-    with _copy_lock(copy_lock_path(photo.owner_id, os.path.basename(final))) as held:
+    os.makedirs(folder, exist_ok=True)
+    with _copy_lock(copy_lock_path(photo.owner_id, photo.image_hash)) as held:
         if not held:
             raise CopyUnavailableError(photo.image_hash)
-        if os.path.exists(final):
-            return final
-        allowed = (
-            allow_new()
-            if allow_new is not None
-            else _allow_new_copy(photo.owner_id, requester_id)
+        untagged = os.path.join(folder, copy_name(photo, original, tag))
+        existing = _existing_copy(final, untagged, original)
+        if existing is not None or not os.path.exists(original):
+            return existing
+        made = _make_counted(
+            photo,
+            original,
+            final,
+            allow_new or partial(_allow_new_copy, photo.owner_id, requester_id),
         )
-        if not allowed:
-            raise CopyUnavailableError(photo.image_hash)
-        made = _make(photo, original, final)
-    if made is not None and allow_new is None and not _shared(photo.owner):
+        if made is None or allow_new is not None or _shared(photo.owner):
+            return made
         _remove(made)
         return None
-    return made
+
+
+def _make_counted(
+    photo: Photo, original: str, final: str, allow_new: Callable[[], bool]
+) -> str | None:
+    source = _source(photo)
+    if source is None or source[0] != photo.main_file_id or not allow_new():
+        raise CopyUnavailableError(photo.image_hash)
+    made = _make(photo, original, final)
+    if made is None:
+        return None
+    _remove_copies(photo.image_hash, str(photo.owner_id), but=os.path.basename(made))
+    now = _source(photo)
+    if now == source:
+        return made
+    _remove(made)
+    if now is None:
+        return None
+    raise CopyUnavailableError(photo.image_hash)
+
+
+def _source(photo: Photo) -> tuple[str | None, int | None] | None:
+    row = Photo.objects.filter(image_hash=photo.image_hash)
+    return row.values_list("main_file_id", "metadata__orientation").first()
+
+
+def _existing_copy(final: str, untagged: str, original: str) -> str | None:
+    if os.path.exists(final):
+        return final
+    try:
+        made_at = os.stat(untagged).st_mtime
+    except OSError:
+        return None
+    try:
+        info = os.stat(original)
+    except OSError:
+        return untagged
+    if made_at <= max(info.st_mtime, info.st_ctime):
+        return None
+    os.replace(untagged, final)
+    return final
 
 
 def _shared(owner: User | None) -> bool:
@@ -277,11 +308,48 @@ def _remove(path: str) -> None:
 def delete_copies(image_hash: str) -> None:
     """Remove the copies of ``image_hash``, of every tag (when its thumbnails go,
     and when its edit changes)."""
+    _remove_copies(image_hash, "*")
+
+
+def _remove_copies(image_hash: str, owner: str, but: str | None = None) -> None:
     pattern = os.path.join(
-        glob.escape(copies_root()), "*", glob.escape(image_hash) + ".*"
+        glob.escape(copies_root()), owner, glob.escape(image_hash) + ".*"
     )
     for path in glob.glob(pattern):
-        _remove(path)
+        if os.path.basename(path) != but:
+            _remove(path)
+
+
+def remove_orphaned_copies(now: float | None = None) -> None:
+    cutoff = (time.time() if now is None else now) - ABANDONED_AFTER_SECONDS
+    for paths in batched(_copies_older_than(cutoff), PHOTOS_A_QUERY, strict=False):
+        hashes = {_copy_of(path)[1] for path in paths}
+        rows = Photo.objects.filter(image_hash__in=hashes)
+        kept = {
+            (str(owner_id), image_hash)
+            for owner_id, image_hash in rows.values_list("owner_id", "image_hash")
+        }
+        for path in paths:
+            if _copy_of(path) not in kept or _is_part(path):
+                _remove(path)
+
+
+def _copies_older_than(cutoff: float) -> Iterator[str]:
+    for path in glob.iglob(os.path.join(glob.escape(copies_root()), "*", "*")):
+        try:
+            if os.stat(path).st_mtime < cutoff:
+                yield path
+        except OSError:
+            continue
+
+
+def _copy_of(path: str) -> tuple[str, str]:
+    folder, name = os.path.split(path)
+    return os.path.basename(folder), name.split(".", 1)[0]
+
+
+def _is_part(path: str) -> bool:
+    return os.path.splitext(path)[0].endswith(".part")
 
 
 def forget_owner_copies(owner_id: int) -> None:

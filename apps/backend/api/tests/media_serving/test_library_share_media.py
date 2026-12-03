@@ -19,6 +19,10 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from api.metadata import photo_writer
+from api.models import Photo, PhotoMetadata
+from api.photos.media_files import calculate_hash
+from api.photos.retention import cleanup_deleted_photos
 from api.runtime import binaries
 from api.sharing import copies
 from api.sharing.copies import COPIES_DIR, delete_copies
@@ -28,6 +32,7 @@ from api.tests.utils import (
     create_test_library_share,
     create_test_photo,
     create_test_user,
+    library_copy_name,
 )
 from librephotos.instance_lock import try_lock
 
@@ -111,14 +116,14 @@ class LibraryMediaTest(TestCase):
         self.assertEqual(response["Content-Type"], "image/jpeg")
         self.assertEqual(
             response["X-Accel-Redirect"],
-            f"/protected_media/{COPIES_DIR}/{self.owner.pk}/{self.photo.image_hash}.jpg",
+            f"/protected_media/{COPIES_DIR}/{self.owner.pk}/{library_copy_name(self.photo)}",
         )
         self.assertNotIn("Content-Disposition", response)
         copy = os.path.join(
             self.media_root,
             COPIES_DIR,
             str(self.owner.pk),
-            f"{self.photo.image_hash}.jpg",
+            library_copy_name(self.photo),
         )
         tags = _exiftool_json(copy)
         self.assertFalse(_has_gps(tags), tags)
@@ -140,7 +145,7 @@ class LibraryMediaTest(TestCase):
             self.media_root,
             COPIES_DIR,
             str(self.owner.pk),
-            f"{panorama.image_hash}.jpg",
+            library_copy_name(panorama),
         )
         self.assertEqual(pyvips.Image.new_from_file(copy).width, 12000)
 
@@ -173,7 +178,7 @@ class LibraryMediaTest(TestCase):
         self.assertEqual(response.status_code, 404)
 
     def lock_path(self):
-        lock = copies.copy_lock_path(self.owner.pk, f"{self.photo.image_hash}.jpg")
+        lock = copies.copy_lock_path(self.owner.pk, self.photo.image_hash)
         os.makedirs(os.path.dirname(lock), exist_ok=True)
         return lock
 
@@ -300,6 +305,159 @@ class LibraryMediaTest(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual([], os.listdir(copy_dir) if os.path.isdir(copy_dir) else [])
 
+    def copies_on_disk(self):
+        folder = os.path.join(self.media_root, COPIES_DIR, str(self.owner.pk))
+        return os.listdir(folder) if os.path.isdir(folder) else []
+
+    def copy_path(self, name):
+        return os.path.join(self.media_root, COPIES_DIR, str(self.owner.pk), name)
+
+    def get_the_copy(self):
+        return client_for(self.recipient).get(f"/media/photos/{self.photo.image_hash}")
+
+    def replace_the_file(self, width, height):
+        path = self.photo.main_file.path
+        pyvips.Image.black(width, height).write_to_file(path)
+        self.photo.main_file.rekey(
+            calculate_hash(self.owner, path), self.photo.main_file.type
+        )
+        self.photo.refresh_from_db()
+
+    def keep_a_copy_of_1_7_0(self):
+        name = f"{self.photo.image_hash}.jpg"
+        os.makedirs(os.path.dirname(self.copy_path(name)), exist_ok=True)
+        pyvips.Image.black(64, 48).write_to_file(self.copy_path(name))
+        later = time.time() + 60
+        os.utime(self.copy_path(name), (later, later))
+        return name
+
+    def test_a_replaced_file_gets_a_new_copy_and_the_old_one_goes(self):
+        url = f"/media/photos/{self.photo.image_hash}"
+        self.assertEqual(client_for(self.recipient).get(url).status_code, 200)
+        first = self.copies_on_disk()
+        self.replace_the_file(80, 40)
+
+        response = client_for(self.recipient).get(url)
+
+        self.assertEqual(response.status_code, 200)
+        name = library_copy_name(self.photo)
+        self.assertNotEqual([name], first)
+        self.assertEqual([name], self.copies_on_disk())
+        self.assertTrue(response["X-Accel-Redirect"].endswith(name))
+        self.assertEqual(80, pyvips.Image.new_from_file(self.copy_path(name)).width)
+
+    def test_a_copy_of_1_7_0_is_served_without_counting(self):
+        name = self.keep_a_copy_of_1_7_0()
+        with patch.object(copies, "COPIES_PER_HOUR", 0):
+            self.assertEqual(200, self.get_the_copy().status_code)
+        self.assertEqual([name], self.copies_on_disk())
+
+    def test_a_newer_copy_of_1_7_0_is_taken_over_for_a_replaced_file(self):
+        self.replace_the_file(64, 48)
+        self.keep_a_copy_of_1_7_0()
+        with patch.object(copies, "COPIES_PER_HOUR", 0):
+            self.assertEqual(200, self.get_the_copy().status_code)
+        self.assertEqual([library_copy_name(self.photo)], self.copies_on_disk())
+
+    def test_a_copy_begun_before_the_file_changed_is_not_taken_over(self):
+        real_write = copies._write_still
+
+        def write_while_the_file_is_replaced(source, part):
+            real_write(source, part)
+            time.sleep(0.05)
+            pyvips.Image.black(80, 40).write_to_file(source)
+            time.sleep(0.05)
+
+        with patch.object(copies, "_write_still", write_while_the_file_is_replaced):
+            self.assertEqual(200, self.get_the_copy().status_code)
+        self.replace_the_file(80, 40)
+        self.assertEqual(200, self.get_the_copy().status_code)
+
+        (name,) = self.copies_on_disk()
+        self.assertEqual(80, pyvips.Image.new_from_file(self.copy_path(name)).width)
+
+    def test_an_original_that_is_offline_keeps_its_copy(self):
+        name = self.keep_a_copy_of_1_7_0()
+        os.rename(self.photo.main_file.path, self.photo.main_file.path + ".offline")
+        self.assertEqual(200, self.get_the_copy().status_code)
+        self.photo.main_file.rekey("0" * 32, self.photo.main_file.type)
+        self.assertEqual(200, self.get_the_copy().status_code)
+        self.assertEqual([name], self.copies_on_disk())
+
+    def test_a_drive_with_changing_file_times_gets_one_copy(self):
+        self.replace_the_file(80, 40)
+        for seconds in (10, 20, 30):
+            at = time.time() + seconds
+            os.utime(self.photo.main_file.path, (at, at))
+            self.assertEqual(200, self.get_the_copy().status_code)
+        self.share.refresh_from_db()
+        self.assertEqual(1, self.share.copies_made)
+        self.assertEqual([library_copy_name(self.photo)], self.copies_on_disk())
+
+    def turn_in_the_file(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            photo_writer._adopt_written_orientation(self.photo, 1, 6)
+
+    def test_a_turn_written_to_the_file_drops_the_copy(self):
+        self.assertEqual(200, self.get_the_copy().status_code)
+        self.turn_in_the_file()
+        self.assertEqual([], self.copies_on_disk())
+
+    def test_a_copy_of_the_file_before_its_turn_is_not_kept(self):
+        PhotoMetadata.objects.create(photo=self.photo, orientation=1)
+        real_make = copies._make
+
+        def make_while_the_photo_is_turned(*args):
+            made = real_make(*args)
+            self.turn_in_the_file()
+            pyvips.Image.black(64, 48).write_to_file(made)
+            return made
+
+        with patch.object(copies, "_make", side_effect=make_while_the_photo_is_turned):
+            response = self.get_the_copy()
+
+        self.assertEqual(503, response.status_code)
+        self.assertEqual([], self.copies_on_disk())
+
+    def test_the_daily_cleanup_removes_what_belongs_to_no_photo(self):
+        self.assertEqual(200, self.get_the_copy().status_code)
+        kept = library_copy_name(self.photo)
+        orphan = f"{'0' * 32}{self.owner.pk}.jpg"
+        part = f"{self.photo.image_hash}.{'1' * 32}.part.jpg"
+        fresh = f"{self.photo.image_hash}.{'2' * 32}.part.jpg"
+        for name in (orphan, part, fresh):
+            open(self.copy_path(name), "w").close()
+        long_ago = time.time() - 2 * copies.ABANDONED_AFTER_SECONDS
+        for name in (kept, orphan, part):
+            os.utime(self.copy_path(name), (long_ago, long_ago))
+
+        cleanup_deleted_photos()
+
+        self.assertCountEqual([kept, fresh], self.copies_on_disk())
+
+    def test_a_copy_finished_after_the_photo_was_purged_is_removed(self):
+        real_make = copies._make
+
+        def make_while_the_photo_goes(*args):
+            Photo.objects.filter(pk=self.photo.pk).delete()
+            delete_copies(self.photo.image_hash)
+            return real_make(*args)
+
+        with patch.object(copies, "_make", side_effect=make_while_the_photo_goes):
+            response = client_for(self.recipient).get(
+                f"/media/photos/{self.photo.image_hash}"
+            )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual([], self.copies_on_disk())
+
+    def test_a_missing_original_has_no_copy(self):
+        os.remove(self.photo.main_file.path)
+        response = client_for(self.recipient).get(
+            f"/media/photos/{self.photo.image_hash}"
+        )
+        self.assertEqual(response.status_code, 404)
+
     def test_the_forget_job_outlives_the_request_that_queued_it(self):
         self.assertEqual(
             client_for(self.recipient)
@@ -382,7 +540,7 @@ class LibraryVideoCopyTest(TestCase):
             self.media_root,
             COPIES_DIR,
             str(self.owner.pk),
-            f"{self.photo.image_hash}.mp4",
+            library_copy_name(self.photo),
         )
         response = client.get(f"/media/video/{self.photo.image_hash}")
         self.assertEqual(response.status_code, 200)
@@ -411,7 +569,7 @@ class LibraryVideoCopyTest(TestCase):
             self.media_root,
             COPIES_DIR,
             str(self.owner.pk),
-            f"{self.photo.image_hash}.mp4",
+            library_copy_name(self.photo),
         )
         self.assertTrue(os.path.exists(copy))
 
@@ -426,7 +584,7 @@ class LibraryVideoCopyTest(TestCase):
             self.media_root,
             COPIES_DIR,
             str(self.owner.pk),
-            f"{self.photo.image_hash}.mp4",
+            library_copy_name(self.photo),
         )
         self.assertTrue(os.path.exists(copy))
         tags = _exiftool_json(copy)
@@ -436,12 +594,10 @@ class LibraryVideoCopyTest(TestCase):
 class CopyLockStripesTest(SimpleTestCase):
     def test_every_copy_takes_one_of_a_fixed_number_of_lock_files(self):
         locks = {
-            copies.copy_lock_path(owner, f"{number}.jpg")
+            copies.copy_lock_path(owner, str(number))
             for owner in range(4)
             for number in range(2000)
         }
 
         self.assertLessEqual(len(locks), copies.COPY_LOCK_STRIPES)
-        self.assertEqual(
-            copies.copy_lock_path(1, "a.jpg"), copies.copy_lock_path(1, "a.jpg")
-        )
+        self.assertEqual(copies.copy_lock_path(1, "a"), copies.copy_lock_path(1, "a"))
