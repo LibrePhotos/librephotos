@@ -68,6 +68,9 @@ The Undo of a favorite change sends the answer's `previous_ratings` and `new_rat
 Bridge and darktable write -1 for a rejected photo) and that `/api/photosedit/rating/` refuses. A photo whose rating is
 no longer `new_rating` was rated again since: the server leaves it alone, and the toast says how many there are.
 
+Stars and favorites go out one request at a time, so a star given while a rating request hangs waits for it, up to 30
+seconds from when that request was sent.
+
 The Undo of a face labelling sends `labelled_as`, the person the labelling gave, to `/api/restore-face-labels/`. The
 server puts back only the faces that still have that person, under the same row locks as a labelling, and the toast says
 how many were labelled again and stay. A toast must not be shown from `mutate()`'s own `onSuccess`: it is lost when the
@@ -80,9 +83,18 @@ from the promise of `mutateAsync`.
 the selection bar counts, and its actions reach, only photos that are on the list. A list with placeholders for pages
 that are still loading drops nothing, as the photo may be on one of them.
 
-A photo left out of **Select all** stays left out when it leaves the list. A search sorted by size lists at most 1,000
-photos, while the action reaches every match, so the photo can still be one of them. The selection bar only stops counting
-it (`unlisted`).
+A photo left out of **Select all** stays left out when it leaves the list, since it can come back to it before the action
+runs (hidden and shown again in another tab). The selection bar only stops counting it (`unlisted`).
+
+**Select all** reaches what the list shows. A list that loads page by page gives `PhotoListView` a `photosetQuery`, which
+the server turns into the photos when an action runs, so that query has to match exactly the photos the list can show
+(`api/tests/photos/test_select_all_reaches_the_list.py` compares them). The day lists leave out the photos below the top
+of a stack and photos without a main file, so a query without `show_all_stack_photos` does too.
+
+Some answers are cut off: a size sort lists at most 1,000 photos, and a filter without words at most 5,000 with semantic
+search on. Such a page passes the server's `count` as `sortTotal`. While it is larger than the list, `PhotoListView`
+leaves the query out, **Select the loaded photos** picks the listed photos one by one, and the bar says *1,000 of 1,011
+selected*. A selection ends when a refetch cuts the list off or makes it whole again.
 
 ## Drafts of server values: `useServerDraft`
 

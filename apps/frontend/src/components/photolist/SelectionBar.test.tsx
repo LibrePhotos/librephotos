@@ -119,6 +119,13 @@ describe("SelectionBar on a partly loaded page without a query", () => {
   const placeholders = [3, 4, 5].map(n => tempPigPhoto(`temp-${n}`));
   const idx2hash = [...loaded, ...placeholders];
 
+  it("says so too when the list holds a part of the matches", async () => {
+    const button = await render({ idx2hash: loaded, totalCount: 5, selection: picked(loaded) });
+
+    expect(document.body.textContent).toContain("2 of 5 selected");
+    expect(button.getAttribute("aria-label")).toBe("Deselect all");
+  });
+
   it("offers to select the loaded photos and selects only those", async () => {
     const dispatch = vi.fn<SelectionBarProps["dispatch"]>();
     const button = await render({ idx2hash, totalCount: 5, dispatch });

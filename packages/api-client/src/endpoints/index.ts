@@ -970,7 +970,7 @@ export async function searchPhotos(
   }
   if (ranked) {
     const parsed = parseResponse(S.SemanticSearchPhotos, res, "semantic search photos");
-    return { photosFlat: parsed.results, photosGroupedByDate: [] };
+    return { photosFlat: parsed.results, photosGroupedByDate: [], count: parsed.count };
   }
   const parsed = parseResponse(S.SearchPhotos, res, "search photos");
   return {

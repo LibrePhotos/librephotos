@@ -10734,7 +10734,7 @@
     "/api/photos/searchlist/": {
       "get": {
         "operationId": "api_photos_searchlist_list",
-        "description": "Search photos and videos. Pass video=true to return only videos or photo=true to return only photos. The structured filters (camera, lens, exposure ranges, rating, capture days, location, file type, people) narrow the results with or without a search term; a bad value is a 400 naming the parameter. With semantic search on (the user's semantic_search_topk), results is a flat list of photo summaries, the best matches first: a year, month or season, a named person or a place in the words narrows the results, and the rest is matched both as words (weighted by where they appear) and by meaning, fused by rank; sort=newest or sort=oldest orders the same matches by date. sort=largest or sort=smallest answers a flat list by file size, whatever the semantic setting: at most the 1000 largest or smallest matches, with count, the number of all matches; a photo of unknown size comes last.",
+        "description": "Search photos and videos. Pass video=true to return only videos or photo=true to return only photos. The structured filters (camera, lens, exposure ranges, rating, capture days, location, file type, people) narrow the results with or without a search term; a bad value is a 400 naming the parameter. With semantic search on (the user's semantic_search_topk), results is a flat list of photo summaries, the best matches first: a year, month or season, a named person or a place in the words narrows the results, and the rest is matched both as words (weighted by where they appear) and by meaning, fused by rank; sort=newest or sort=oldest orders the same matches by date. sort=largest or sort=smallest answers a flat list by file size, whatever the semantic setting: at most the 1000 largest or smallest matches, with count, the number of all matches; a photo of unknown size comes last. With semantic search on, filters without words answer count too, and at most 5000 photos.",
         "parameters": [
           {
             "in": "query",
@@ -30165,7 +30165,7 @@
           },
           "count": {
             "type": "integer",
-            "description": "sort=largest or sort=smallest only: the number of all matches, of which results holds the first ones"
+            "description": "With sort=largest or sort=smallest, and for filters without words when results is a flat list: the number of all matches, of which results holds the first ones"
           }
         },
         "required": [

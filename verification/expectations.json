@@ -5631,7 +5631,16 @@
         "status": "invariant",
         "name": "LeftOutKept"
       },
-      "mutation": "A photo left out of Select all is forgotten when a list that shows only the first photos of a search no longer holds it: Delete trashes a photo the user unticked"
+      "mutation": "A photo left out of Select all is forgotten when the list no longer holds it: hidden and shown again in another tab, it is trashed by Delete although the user unticked it"
+    },
+    {
+      "spec": "web-ui/ListSelection.tla",
+      "config": "web-ui/ListSelectionAllByQuery.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountsShown"
+      },
+      "mutation": "Select all sends the query of a list that shows only its first photos (the code before 1.8.0): the bar says All 1,000 selected and Delete trashes 1,011"
     },
     {
       "spec": "web-ui/SlideshowStep.tla",

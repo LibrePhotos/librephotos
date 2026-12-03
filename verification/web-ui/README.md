@@ -166,25 +166,28 @@ answer of one Undo does not take another change's toast away (`ToastNotTaken`), 
 
 ## ListSelection
 
-Promises: on a complete list an action on picked photos reaches only photos that are on it (`ActsOnShown`), after Select
-all the number shown is the number of ticked photos on the list (`CountsShown`), a photo left out of Select all stays
-left out, also while a list that shows only the first photos of a search does not hold it (`LeftOutKept`), and a photo
-still on the list is never unticked by a page that is loading (`TicksKept`).
+Promises: on a complete list the number in the selection bar is the number of photos an action reaches (`CountsShown`),
+all of them on the list (`ActsOnShown`), also after Select all on a list that shows only the first photos it matches; a
+photo left out of Select all stays left out, also while the list does not hold it (`LeftOutKept`), and a photo still on
+the list is never unticked by a page that is loading (`TicksKept`).
 
 | Action | Code |
 |---|---|
 | `Change(p)` | an Undo, another tab or a job takes the photo off the list or puts it back |
 | `Refetch`, `Load` | a new `idx2hash`, with placeholders (`isTemp`) for pages not loaded yet, and those pages arriving; `followList` in `usePhotoListSelection.ts` and `listChanged` in `photoListSelection.ts` |
-| `Tick(p)`, `Select(all)` | `nextSelection` |
+| `Tick(p)`, `Deselect` | `nextSelection` |
+| `SelectAll` | `SelectionBar.tsx`: `selectAll` with the list's query, or `selectLoaded` without one; `AllBy` "list": `selectAllScope` in `PhotoListView.tsx` leaves the query out while the list is cut off (`CutOff`), and the changed scope ends a selection (`Ends`, `followList`) |
 
-Bounds: 3 photos, of which a list shows the first 2.
+Bounds: 3 photos, of which a list shows the first 2. An action is compared with the photos the list matched when it was
+fetched: a photo that starts to match later is reached by the query without having been counted.
 
-| Config | Follow | Kind | Expected |
-|---|---|---|---|
-| ListSelection | drop | current code | ok |
-| ListSelectionKeep | keep | mutation (the code before 1.8.0) | ActsOnShown |
-| ListSelectionDropOut | dropout | mutation | LeftOutKept |
-| ListSelectionEager | eager | mutation | TicksKept |
+| Config | Follow | AllBy | Kind | Expected |
+|---|---|---|---|---|
+| ListSelection | drop | list | current code | ok |
+| ListSelectionKeep | keep | list | mutation (the code before 1.8.0) | ActsOnShown |
+| ListSelectionAllByQuery | drop | query | mutation (the code before 1.8.0) | CountsShown |
+| ListSelectionDropOut | dropout | list | mutation | LeftOutKept |
+| ListSelectionEager | eager | list | mutation | TicksKept |
 
 The server has its own check for a permanent delete of everything selected (409 `selection_changed`, `trash/`). A list
 that still has placeholders keeps a photo that left it until every page has loaded.

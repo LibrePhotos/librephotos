@@ -352,8 +352,9 @@ class SearchResultsSerializer(serializers.Serializer[None]):
     results = GroupedPhotosSerializer(many=True)
     count = serializers.IntegerField(
         required=False,
-        help_text="sort=largest or sort=smallest only: the number of all matches, "
-        "of which results holds the first ones",
+        help_text="With sort=largest or sort=smallest, and for filters without words "
+        "when results is a flat list: the number of all matches, of which results "
+        "holds the first ones",
     )
 
 
@@ -1629,6 +1630,11 @@ class RestorePhotoRatingsRequest(serializers.Serializer[None]):
             "rated again and is left alone"
         ),
     )
+
+    def validate_ratings(self, value: dict[str, int]) -> dict[str, int]:
+        for name in value:
+            JsonStringField().run_validation(name)
+        return value
 
 
 class SetPhotosCategoryRequest(PhotoSelectionRequest):

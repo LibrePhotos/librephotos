@@ -110,6 +110,7 @@ class RestorePhotoRatingsTest(TestCase):
             {"ratings": {photo.image_hash: True}, "rated_as": 4},
             {"ratings": {photo.image_hash: 2**31}, "rated_as": 4},
             {"ratings": [photo.image_hash], "rated_as": 4},
+            {"ratings": {f"{photo.image_hash}\x00": 1}, "rated_as": 4},
         ):
             with self.subTest(body=body):
                 response = self.client.post(URL, body, format="json")
