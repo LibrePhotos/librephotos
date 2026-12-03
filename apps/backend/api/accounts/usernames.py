@@ -43,6 +43,10 @@ def accounts_named(username: str) -> list[User]:
     )
 
 
+def active_account_named(username: str) -> User | None:
+    return next((user for user in accounts_named(username) if user.is_active), None)
+
+
 def is_taken(username: str, besides: User | None = None) -> bool:
     return any(user != besides for user in accounts_named(username))
 

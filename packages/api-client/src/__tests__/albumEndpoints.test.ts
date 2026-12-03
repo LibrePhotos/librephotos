@@ -485,7 +485,7 @@ describe("days with the timeline filter", () => {
       media: "photos",
       hide_screenshots: "true",
       person: "3",
-      username: "alice",
+      username: "Alice",
     });
     expect(day.pathname).toBe("/api/days/20240615/photos/");
     expect(Object.fromEntries(day.searchParams)).toEqual({ hide_documents: "true", after });

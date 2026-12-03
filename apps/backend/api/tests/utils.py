@@ -34,6 +34,7 @@ from api.models.album_comment import AlbumComment, AlbumLike
 from api.models.album_place import AlbumPlace
 from api.models.album_thing import AlbumThing
 from api.models.album_user import AlbumUser
+from api.models.album_user_share import AlbumUserShare
 from api.models.duplicate import Duplicate
 from api.models.error_report import ErrorReport
 from api.models.library_folder import LibraryFolder
@@ -310,6 +311,13 @@ def create_test_album_user(
     """A user album for ``owner``. Titles are unique per owner, so the default is random."""
     title = title or f"{fake.catch_phrase()} {uuid.uuid4().hex[:8]}"
     return AlbumUser.objects.create(owner=owner, title=title, **kwargs)
+
+
+def create_test_album_share(album: AlbumUser, **kwargs: Any) -> AlbumUserShare:
+    share = AlbumUserShare(album=album, enabled=True, **kwargs)
+    share.ensure_slug()
+    share.save()
+    return share
 
 
 def create_test_album_comment(

@@ -3982,6 +3982,15 @@
       "mutation": "A rename counts the renamed account itself, so nobody's name can change its case"
     },
     {
+      "spec": "auth/UsernameCase.tla",
+      "config": "auth/UsernameCaseBrokenUpdateLookup.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UpdateKeepsTheTypedAccount"
+      },
+      "mutation": "createuser --update looks up the lower-cased name, so typing Bob sets the password of bob when both accounts exist"
+    },
+    {
       "spec": "auth/TokenRevocation.tla",
       "config": "auth/TokenRevocation.cfg",
       "expect": "ok"
