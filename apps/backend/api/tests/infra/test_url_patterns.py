@@ -275,6 +275,7 @@ CLIENT_PATHS = {
     "/api/photosedit/location/": "api.views.photo_locations.SetPhotosLocationView",
     "/api/photosedit/makepublic/": "api.views.photos.SetPhotosPublic",
     "/api/photosedit/rating/": "api.views.photos.SetPhotosRating",
+    "/api/photosedit/restore-ratings/": "api.views.photos.RestorePhotoRatings",
     "/api/photosedit/rotate/": "api.views.photos.RotatePhotoView",
     "/api/photosedit/savecaption/": "api.views.photos.SavePhotoCaption",
     "/api/photosedit/setdeleted/": "api.views.photos.SetPhotosDeleted",

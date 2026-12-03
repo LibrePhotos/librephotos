@@ -7,7 +7,7 @@ import type { PhotoSelection } from "../photoSelection";
 type Undo = () => Promise<unknown>;
 
 type BulkPhotoToggle<Request extends PhotoSelection> = Readonly<{
-  flag: string;
+  line: string;
   /** Sends the change. */
   send: (request: Request) => Promise<BulkPhotoMutationResponse>;
   /** Marks what the change makes stale; runs after the change and after its Undo. */
@@ -40,14 +40,13 @@ function undoableHashes(data: BulkPhotoMutationResponse, selection: PhotoSelecti
  * change. A change that changed nothing gets no "0 photos" toast.
  */
 export function useBulkPhotoToggle<Request extends PhotoSelection>({
-  flag,
+  line,
   send,
   refresh,
   invert,
   sendBack = send,
   notify,
 }: BulkPhotoToggle<Request>) {
-  const line = `photo-${flag}`;
   const { mutateAsync: setBack } = useMutation({
     mutationFn: ({ inverse, changed }: { inverse: Request; changed: BulkPhotoMutationResponse }) =>
       inTurn(line, () => sendBack(inverse, changed)),

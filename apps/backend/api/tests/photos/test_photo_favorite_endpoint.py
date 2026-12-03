@@ -66,6 +66,7 @@ class FavoritePhotosTest(TestCase):
         self.assertEqual(
             {str(five.pk): 0, three.image_hash: 3}, added["previous_ratings"]
         )
+        self.assertEqual((0, 4), (removed["new_rating"], added["new_rating"]))
 
     def test_tag_photos_of_other_user_as_favorite(self):
         photos = create_test_photos(number_of_photos=2, owner=self.user2)

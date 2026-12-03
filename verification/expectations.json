@@ -5625,6 +5625,15 @@
       "mutation": "A selected photo is dropped as soon as it is not loaded: a list that refills page by page unticks photos that are still on it"
     },
     {
+      "spec": "web-ui/ListSelection.tla",
+      "config": "web-ui/ListSelectionDropOut.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LeftOutKept"
+      },
+      "mutation": "A photo left out of Select all is forgotten when a list that shows only the first photos of a search no longer holds it: Delete trashes a photo the user unticked"
+    },
+    {
       "spec": "web-ui/SlideshowStep.tla",
       "config": "web-ui/SlideshowStep.cfg",
       "expect": "ok"
@@ -5724,6 +5733,41 @@
       "mutation": "The Undo of a favorite change sends the opposite flag (the code before 1.8.0): a photo with five stars comes back with as many as make a favorite"
     },
     {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderStarRow.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastClickWins"
+      },
+      "mutation": "The Undo of a favorite change goes through the star row's endpoint, which takes 0 to 5 stars: a photo its file marks as rejected (-1) stays a favorite"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderOverwrites.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewerKept"
+      },
+      "mutation": "The Undo of a favorite change puts the rating back whatever the photo has by now: it takes away the stars given since"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderWaitQueued.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastClickWins"
+      },
+      "mutation": "The 30 seconds for the request ahead count from when a request is asked for, not from when the one ahead is sent: with slow answers the third request goes out while the second one is out"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderWaitEver.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "A request waits for the one ahead without a limit: behind one that never answers nothing is sent any more"
+    },
+    {
       "spec": "web-ui/UndoToast.tla",
       "config": "web-ui/UndoToast.cfg",
       "expect": "ok"
@@ -5752,6 +5796,14 @@
         "status": "liveness"
       },
       "mutation": "The undos after a failed one are not sent (the code before 1.8.0): those changes stay, and the toast with the Undo is gone"
+    },
+    {
+      "spec": "web-ui/UndoToast.tla",
+      "config": "web-ui/UndoToastWaitEver.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The undos after one that never answers are not sent (the code before 1.8.0), and nothing says so"
     },
     {
       "spec": "web-ui/UndoToast.tla",

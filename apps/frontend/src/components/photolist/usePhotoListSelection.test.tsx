@@ -62,6 +62,18 @@ describe("a photo that left the list while it was selected", () => {
     expect(selectedCount(selected)).toBe(2);
   });
 
+  it("stays left out of select all, as a list that shows only the first of many still has it on the server", async () => {
+    await show([a, b]);
+    await act(async () => defined(latest).dispatch({ type: "selectAll", query: FAVORITES }));
+    await tick(b);
+    await show([c, a]);
+    expect(sent(2)).toEqual({ select_all: true, query: FAVORITES, excluded_hashes: ["h2"] });
+
+    await show([a, b]);
+    expect(defined(latest).pigSelectedItems).toEqual([a]);
+    expect(selectedCount(selectedOf(defined(latest).selection, 2))).toBe(1);
+  });
+
   it("stays selected while pages of the list are loading, as it may be on one of them", async () => {
     await show([a, b, c]);
     await tick(b);

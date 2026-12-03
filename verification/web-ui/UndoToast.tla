@@ -18,11 +18,13 @@
 (*            to the registry that the closing toast already left.         *)
 (* Answer(ok) undoInTurn: the request of the latest change left is taken   *)
 (*            or fails (the QueryClient reports it). GoOn: the ones after  *)
-(*            a failed one are still sent.                                 *)
+(*            a failed one are still sent. An answer may never come.       *)
+(* GiveUp     30 seconds without one: the app says that the undo is not    *)
+(*            confirmed and goes on. Limit: FALSE waits for ever.          *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences
 
-CONSTANTS MaxChange, Stay, Restart, ExitClick, GoOn, CountAll, HoldFocus
+CONSTANTS MaxChange, Stay, Restart, ExitClick, GoOn, CountAll, HoldFocus, Limit
 
 VARIABLES st, phase, left, age, undos, count, focus, queue, short, focusLost
 
@@ -88,17 +90,22 @@ Answer(ok) ==
   /\ queue' = IF ok \/ GoOn THEN Tail(queue) ELSE <<>>
   /\ UNCHANGED <<phase, left, age, undos, count, focus, short, focusLost>>
 
-AnyAnswer == \E ok \in BOOLEAN : Answer(ok)
+GiveUp ==
+  /\ Limit /\ queue # <<>>
+  /\ st' = [st EXCEPT ![Head(queue)] = "unconfirmed"]
+  /\ queue' = Tail(queue)
+  /\ UNCHANGED <<phase, left, age, undos, count, focus, short, focusLost>>
 
 Next ==
   \/ \E u \in BOOLEAN : Change(u)
-  \/ Tick \/ Expire \/ Faded \/ Focus \/ Blur \/ Click \/ AnyAnswer
+  \/ \E ok \in BOOLEAN : Answer(ok)
+  \/ Tick \/ Expire \/ Faded \/ Focus \/ Blur \/ Click \/ GiveUp
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(AnyAnswer)
+Spec == Init /\ [][Next]_vars /\ WF_vars(GiveUp)
 
 TypeOK ==
   /\ phase \in {"gone", "shown", "fading"} /\ left \in 0..Stay /\ focus \in BOOLEAN
-  /\ \A i \in 1..Len(st) : st[i] \in {"made", "clicked", "undone", "reported"}
+  /\ \A i \in 1..Len(st) : st[i] \in {"made", "clicked", "undone", "reported", "unconfirmed"}
 
 \* Every change the toast adds up can still be undone for the toast's full time.
 FullTime == ~short
@@ -109,7 +116,8 @@ FocusStays == ~focusLost
 \* The number on the toast is the number of changes its Undo takes back.
 UndoesWhatItSays == phase = "shown" => count = Len(undos)
 
-\* An Undo that was clicked is done, or reported as failed, for every change.
+\* An Undo that was clicked is done, or reported as failed or not confirmed, for every change.
 ClickSettles ==
-  \A i \in 1..MaxChange : (i <= Len(st) /\ st[i] = "clicked") ~> (i <= Len(st) /\ st[i] \in {"undone", "reported"})
+  \A i \in 1..MaxChange : (i <= Len(st) /\ st[i] = "clicked") ~>
+    (i <= Len(st) /\ st[i] \in {"undone", "reported", "unconfirmed"})
 =============================================================================

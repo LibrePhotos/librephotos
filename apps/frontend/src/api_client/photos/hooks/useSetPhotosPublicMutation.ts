@@ -29,7 +29,7 @@ function refresh(queryClient: QueryClient, request: SetPhotosPublicRequest) {
 export const useSetPhotosPublicMutation = () => {
   const queryClient = useQueryClient();
   return useBulkPhotoToggle({
-    flag: "public",
+    line: "photo-public",
     send: setPublic,
     refresh: request => refresh(queryClient, request),
     invert: (request, image_hashes) => ({ image_hashes, val_public: !request.val_public }),

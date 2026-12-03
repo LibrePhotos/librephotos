@@ -2938,6 +2938,15 @@ export async function setPhotosRating(
   return parseResponse(S.BulkPhotoMutationResponse, res, "set rating");
 }
 
+export async function restorePhotoRatings(
+  client: ApiClient,
+  ratings: Readonly<Record<string, number>>,
+  ratedAs: number
+): Promise<S.BulkPhotoMutationResponse> {
+  const res = await client.post<unknown>("/photosedit/restore-ratings/", { ratings, rated_as: ratedAs });
+  return parseResponse(S.BulkPhotoMutationResponse, res, "restore ratings");
+}
+
 /** Set a 0–5 star rating on one photo (the mobile outbox replays one photo at a time). */
 export async function setPhotoRating(
   client: ApiClient,

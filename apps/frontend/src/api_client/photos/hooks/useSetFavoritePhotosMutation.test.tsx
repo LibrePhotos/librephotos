@@ -18,6 +18,7 @@ type Undo = () => Promise<unknown>;
 
 const stubs = vi.hoisted(() => ({
   post: vi.fn<(endpoint: string, data?: unknown) => Promise<unknown>>(),
+  ratedSince: vi.fn<(count: number) => void>(),
   toast: vi.fn<(count: number, isFavorite: boolean, undo?: Undo) => void>(),
 }));
 
@@ -25,7 +26,9 @@ vi.mock("../../api", async importOriginal => ({
   ...(await importOriginal<typeof import("../../api")>()),
   apiClient: { post: (...args: Parameters<typeof stubs.post>) => stubs.post(...args) },
 }));
-vi.mock("../../../service/notifications", () => ({ notification: { togglePhotosFavorite: stubs.toast } }));
+vi.mock("../../../service/notifications", () => ({
+  notification: { togglePhotosFavorite: stubs.toast, keepNewerRatings: stubs.ratedSince },
+}));
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -35,6 +38,7 @@ afterEach(() => {
   queryClient.clear();
   stubs.post.mockReset();
   stubs.toast.mockReset();
+  stubs.ratedSince.mockReset();
 });
 
 const isStale = (queryKey: readonly unknown[]) => queryClient.getQueryState(queryKey)?.isInvalidated;
@@ -97,7 +101,8 @@ describe("useSetFavoritePhotosMutation", () => {
       status: true,
       count: 3,
       updated_hashes: ["a", "b", "c"],
-      previous_ratings: { a: 5, b: 4, c: 5 },
+      previous_ratings: { a: 5, b: 4, c: -1 },
+      new_rating: 0,
     });
 
     await withMutation(async mutation => {
@@ -106,9 +111,28 @@ describe("useSetFavoritePhotosMutation", () => {
     });
 
     expect(stubs.post.mock.calls.slice(1)).toEqual([
-      ["/photosedit/rating/", { image_hashes: ["a", "c"], rating: 5 }],
-      ["/photosedit/rating/", { image_hashes: ["b"], rating: 4 }],
+      ["/photosedit/restore-ratings/", { ratings: { a: 5, b: 4, c: -1 }, rated_as: 0 }],
     ]);
+    expect(stubs.ratedSince).not.toHaveBeenCalled();
+  });
+
+  it("says how many photos were rated again since and keep that rating", async () => {
+    stubs.post
+      .mockResolvedValueOnce({
+        status: true,
+        count: 2,
+        updated_hashes: ["a", "b"],
+        previous_ratings: { a: 0, b: 1 },
+        new_rating: 4,
+      })
+      .mockResolvedValueOnce({ status: true, count: 1, updated_hashes: ["a"], not_updated_hashes: ["b"] });
+
+    await withMutation(async mutation => {
+      await mutation.mutateAsync({ image_hashes: ["a", "b"], favorite: true });
+      await defined(defined(stubs.toast.mock.calls[0])[2])();
+    });
+
+    expect(stubs.ratedSince).toHaveBeenCalledExactlyOnceWith(1);
   });
 
   it("sends a change made while an Undo is out only after it, so the server ends on the last one", async () => {

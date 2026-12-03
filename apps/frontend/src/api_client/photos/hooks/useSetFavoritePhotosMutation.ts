@@ -4,6 +4,7 @@ import { notification } from "../../../service/notifications";
 import { apiClient } from "../../api";
 import { invalidatePhotoLists } from "../invalidatePhotoLists";
 import { selectionArgs, singlePhotoHash, type PhotoSelection } from "../photoSelection";
+import { RATING_LINE } from "./ratingLine";
 import { useBulkPhotoToggle } from "./useBulkPhotoToggle";
 
 type FavoritePhotosRequest = PhotoSelection & { favorite: boolean };
@@ -13,16 +14,15 @@ async function setFavorite(request: FavoritePhotosRequest) {
   return endpoints.setPhotosFavorite(apiClient, imageHashes, request.favorite, selectAll);
 }
 
-async function restoreRatings(inverse: FavoritePhotosRequest, { previous_ratings }: BulkPhotoMutationResponse) {
-  if (previous_ratings === undefined) {
-    await setFavorite(inverse);
-    return;
-  }
-  const before = Object.entries(previous_ratings);
-  for (const rating of new Set(Object.values(previous_ratings))) {
-    const imageHashes = before.filter(([, previous]) => previous === rating).map(([imageHash]) => imageHash);
-    await endpoints.setPhotosRating(apiClient, imageHashes, rating);
-  }
+async function restoreRatings(
+  inverse: FavoritePhotosRequest,
+  { previous_ratings, new_rating }: BulkPhotoMutationResponse
+) {
+  if (previous_ratings === undefined || new_rating === undefined) return setFavorite(inverse);
+  const restored = await endpoints.restorePhotoRatings(apiClient, previous_ratings, new_rating);
+  const ratedSince = restored.not_updated_hashes?.length ?? 0;
+  if (ratedSince > 0) notification.keepNewerRatings(ratedSince);
+  return restored;
 }
 
 function refresh(queryClient: QueryClient, request: FavoritePhotosRequest) {
@@ -40,7 +40,7 @@ function refresh(queryClient: QueryClient, request: FavoritePhotosRequest) {
 export const useSetFavoritePhotosMutation = () => {
   const queryClient = useQueryClient();
   return useBulkPhotoToggle({
-    flag: "favorite",
+    line: RATING_LINE,
     sendBack: restoreRatings,
     send: setFavorite,
     refresh: request => refresh(queryClient, request),

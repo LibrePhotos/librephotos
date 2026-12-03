@@ -3,7 +3,9 @@ import { IconAlertCircle, IconAlertTriangle, IconCheck, IconInfoCircle } from "@
 import type { Icon } from "@tabler/icons-react";
 import { createElement } from "react";
 import type { ReactNode } from "react";
+import i18n from "../../i18n";
 import classes from "../../theme/notificationsTheme.module.css";
+import { SAVE_TIMEOUT_MS, settleWithin } from "../../util/settleWithin";
 import { ToastWithUndo } from "./ToastWithUndo";
 
 /** The optional parts of a toast. A second toast with the same `id` is ignored while the first one is up. */
@@ -118,7 +120,15 @@ function undoCounted(key: string, counted: CountedToast): void {
 }
 
 async function undoInTurn(undos: ReadonlyArray<() => Promise<unknown>>): Promise<void> {
-  for (const undo of undos) await undo().catch(() => undefined);
+  for (const undo of undos) {
+    const answered = undo().then(
+      () => true,
+      () => true
+    );
+    if (!(await settleWithin(answered, SAVE_TIMEOUT_MS, false))) {
+      show("warning", i18n.t("toasts.undounconfirmed"), { id: "undo-unconfirmed", autoClose: UNDO_TOAST_MS });
+    }
+  }
 }
 
 export const toast = {

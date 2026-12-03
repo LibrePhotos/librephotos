@@ -56,13 +56,17 @@ A change the user can take back shows its toast through `successCounted` (`src/s
   photos) is counted in a toast of its own.
 - **No click is lost.** The undos belong to the toast's body, so a click while it already fades out still counts, once.
   They run one after the other, the latest first, and one that fails (the QueryClient reports it) does not stop the
-  rest.
+  rest. Nor does one that has not answered after 30 seconds: a warning says that it is not confirmed yet.
 
 The photo flags (favorite, hidden, archived, public: `useBulkPhotoToggle`) and the category send their changes and
 Undos through `inTurn(line, send)` (`src/api_client/inTurn.ts`): a request of a line goes out once the one before it has
-answered, or after 30 seconds without an answer. The server therefore ends on the last click, also when an Undo is
-followed at once by the same change again. The Undo of a favorite change sends the star ratings from the answer's
-`previous_ratings` to `/api/photosedit/rating/`, since a favorite is a rating and the opposite flag would lose it.
+answered, or 30 seconds after that one was sent. The server therefore ends on the last click, also when an Undo is
+followed at once by the same change again. Favorites and star ratings share one line, since a favorite is a rating.
+
+The Undo of a favorite change sends the answer's `previous_ratings` and `new_rating` to
+`/api/photosedit/restore-ratings/`. It restores exactly what was stored, also a rating that only a file can give (Adobe
+Bridge and darktable write -1 for a rejected photo) and that `/api/photosedit/rating/` refuses. A photo whose rating is
+no longer `new_rating` was rated again since: the server leaves it alone, and the toast says how many there are.
 
 The Undo of a face labelling sends `labelled_as`, the person the labelling gave, to `/api/restore-face-labels/`. The
 server puts back only the faces that still have that person, under the same row locks as a labelling, and the toast says
@@ -72,9 +76,13 @@ from the promise of `mutateAsync`.
 
 ## A selection while its list changes
 
-`usePhotoListSelection` drops a selected photo, or one left out of **Select all**, once the complete list no longer holds
-it (an Undo, another tab, a job): the selection bar counts, and its actions reach, only photos that are on the list. A
-list with placeholders for pages that are still loading drops nothing, as the photo may be on one of them.
+`usePhotoListSelection` drops a selected photo once the complete list no longer holds it (an Undo, another tab, a job):
+the selection bar counts, and its actions reach, only photos that are on the list. A list with placeholders for pages
+that are still loading drops nothing, as the photo may be on one of them.
+
+A photo left out of **Select all** stays left out when it leaves the list. A search sorted by size lists at most 1,000
+photos, while the action reaches every match, so the photo can still be one of them. The selection bar only stops counting
+it (`unlisted`).
 
 ## Drafts of server values: `useServerDraft`
 

@@ -40,4 +40,21 @@ describe("inTurn", () => {
     await pass(1);
     expect(undo).toHaveBeenCalledOnce();
   });
+
+  it("counts the wait from when the request ahead was sent, so slow answers never overlap", async () => {
+    const answerIn = (ms: number) => vi.fn(() => new Promise<void>(resolve => void setTimeout(resolve, ms)));
+    const [a, b, c] = [answerIn(20_000), answerIn(20_000), answerIn(20_000)];
+    void inTurn("slow answers", a);
+    await pass(1000);
+    void inTurn("slow answers", b);
+    await pass(1000);
+    void inTurn("slow answers", c);
+
+    await pass(18_000);
+    expect(b).toHaveBeenCalledOnce();
+    await pass(19_999);
+    expect(c).not.toHaveBeenCalled();
+    await pass(1);
+    expect(c).toHaveBeenCalledOnce();
+  });
 });

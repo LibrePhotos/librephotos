@@ -18,7 +18,12 @@ export type PhotoRef = Pick<PigPhoto, "id" | "image_hash" | "type">;
 export type ListSelection =
   | Readonly<{ kind: "off" }>
   | Readonly<{ kind: "some"; items: readonly PigPhoto[]; keepOpen: boolean }>
-  | Readonly<{ kind: "all"; query: BulkPhotoQuery; excluded: readonly PigPhoto[] }>;
+  | Readonly<{
+      kind: "all";
+      query: BulkPhotoQuery;
+      excluded: readonly PigPhoto[];
+      unlisted: ReadonlySet<string>;
+    }>;
 
 export type SelectionEvent =
   /** The Select button: select mode with nothing picked yet. */
@@ -39,6 +44,7 @@ export type SelectionEvent =
 export const SELECTION_OFF: ListSelection = { kind: "off" };
 
 const NO_PHOTOS: readonly PigPhoto[] = [];
+const NONE_UNLISTED: ReadonlySet<string> = new Set();
 
 const realPhotos = (items: readonly PigPhoto[]) => items.filter(item => !item.isTemp);
 
@@ -77,14 +83,16 @@ function addRange(selection: ListSelection, range: readonly PigPhoto[]): ListSel
   }
 }
 
-function withoutGone(selection: ListSelection, list: readonly PigPhoto[]): ListSelection {
+function followed(selection: ListSelection, list: readonly PigPhoto[]): ListSelection {
   if (selection.kind === "off" || list.some(item => item.isTemp)) return selection;
   const held = selection.kind === "some" ? selection.items : selection.excluded;
   if (held.length === 0) return selection;
   const listed = new Set(list.map(item => item.id));
+  if (selection.kind === "all") {
+    return { ...selection, unlisted: new Set(held.map(item => item.id).filter(id => !listed.has(id))) };
+  }
   const left = held.filter(item => listed.has(item.id));
   if (left.length === held.length) return selection;
-  if (selection.kind === "all") return { ...selection, excluded: left };
   return left.length === 0 && !selection.keepOpen ? SELECTION_OFF : { ...selection, items: left };
 }
 
@@ -102,9 +110,9 @@ export function nextSelection(selection: ListSelection, event: SelectionEvent): 
     case "selectLoaded":
       return { kind: "some", items: realPhotos(event.items), keepOpen: true };
     case "selectAll":
-      return { kind: "all", query: event.query, excluded: NO_PHOTOS };
+      return { kind: "all", query: event.query, excluded: NO_PHOTOS, unlisted: NONE_UNLISTED };
     case "listChanged":
-      return withoutGone(selection, event.items);
+      return followed(selection, event.items);
     case "deselectAll":
       return { kind: "some", items: NO_PHOTOS, keepOpen: true };
   }
@@ -134,11 +142,15 @@ export function selectedTiles(selection: ListSelection, idx2hash: readonly PigPh
  */
 export type Selected<P extends PhotoRef = PigPhoto> =
   | Readonly<{ kind: "some"; items: readonly P[] }>
-  | Readonly<{ kind: "all"; query: BulkPhotoQuery; excluded: readonly P[]; total: number }>;
+  | Readonly<{ kind: "all"; query: BulkPhotoQuery; excluded: readonly P[]; leftOut: number; total: number }>;
 
 /** The selection as its actions read it; `total` is the list's live count. */
 export function selectedOf(selection: ListSelection, total: number): Selected {
-  if (selection.kind === "all") return { kind: "all", query: selection.query, excluded: selection.excluded, total };
+  if (selection.kind === "all") {
+    const { query, excluded, unlisted } = selection;
+    const leftOut = excluded.filter(item => !unlisted.has(item.id)).length;
+    return { kind: "all", query, excluded, leftOut, total };
+  }
   return { kind: "some", items: selection.kind === "some" ? selection.items : NO_PHOTOS };
 }
 
@@ -148,7 +160,7 @@ export const pickedPhotos = <P extends PhotoRef>(selected: Selected<P>): readonl
 
 /** How many photos the selection holds. After select all, the total less the excluded ones. */
 export const selectedCount = (selected: Selected<PhotoRef>) =>
-  selected.kind === "all" ? Math.max(0, selected.total - selected.excluded.length) : selected.items.length;
+  selected.kind === "all" ? Math.max(0, selected.total - selected.leftOut) : selected.items.length;
 
 /** Whether there is anything to act on. */
 export const hasSelection = (selected: Selected<PhotoRef>) => selected.kind === "all" || selected.items.length > 0;

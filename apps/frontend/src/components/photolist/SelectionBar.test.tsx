@@ -17,7 +17,12 @@ import { SelectionBar } from "./SelectionBar";
 type SelectionBarProps = React.ComponentProps<typeof SelectionBar>;
 
 const picked = (items: PigPhoto[]): ListSelection => ({ kind: "some", items, keepOpen: false });
-const all = (excluded: PigPhoto[]): ListSelection => ({ kind: "all", query: { favorite: true }, excluded });
+const all = (excluded: PigPhoto[]): ListSelection => ({
+  kind: "all",
+  query: { favorite: true },
+  excluded,
+  unlisted: new Set(),
+});
 
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
@@ -87,7 +92,7 @@ describe("SelectionBar select-all button", () => {
 
     const all = await render({
       dispatch,
-      selection: { kind: "all", query: { favorite: true }, excluded: [] },
+      selection: { kind: "all", query: { favorite: true }, excluded: [], unlisted: new Set() },
       totalCount: 40,
     });
     expect(all.getAttribute("aria-label")).toBe("Deselect all");

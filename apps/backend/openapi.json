@@ -11959,6 +11959,54 @@
         }
       }
     },
+    "/api/photosedit/restore-ratings/": {
+      "post": {
+        "operationId": "api_photosedit_restore_ratings_create",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestorePhotoRatingsRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/RestorePhotoRatingsRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/RestorePhotoRatingsRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkPhotoMutationResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/photosedit/rotate/": {
       "post": {
         "operationId": "api_photosedit_rotate_create",
@@ -17739,6 +17787,10 @@
               "type": "integer"
             },
             "description": "The star rating each changed photo had, by its key in updated_hashes; for /api/photosedit/favorite/ with image_hashes only"
+          },
+          "new_rating": {
+            "type": "integer",
+            "description": "The star rating the changed photos got; with previous_ratings"
           },
           "results": {
             "type": "array",
@@ -29482,6 +29534,28 @@
         "required": [
           "restored_ids",
           "write_error"
+        ]
+      },
+      "RestorePhotoRatingsRequestRequest": {
+        "type": "object",
+        "properties": {
+          "ratings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": -2147483648
+            },
+            "description": "The previous_ratings of a change of favorites: the rating each photo had, by its hash or id. A file can hold another one than 0 to 5, such as -1 for a rejected photo"
+          },
+          "rated_as": {
+            "type": "integer",
+            "description": "The new_rating of that change. A photo with another rating by now was rated again and is left alone"
+          }
+        },
+        "required": [
+          "rated_as",
+          "ratings"
         ]
       },
       "RevertDuplicateResponse": {

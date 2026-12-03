@@ -1614,6 +1614,23 @@ class SetPhotosRatingRequest(PhotoSelectionRequest):
     rating = JsonIntegerField(min_value=0, max_value=5, help_text="0 (none) to 5")
 
 
+class RestorePhotoRatingsRequest(serializers.Serializer[None]):
+    ratings = serializers.DictField(
+        child=JsonIntegerField(min_value=-(2**31), max_value=2**31 - 1),
+        help_text=(
+            "The previous_ratings of a change of favorites: the rating each photo "
+            "had, by its hash or id. A file can hold another one than 0 to 5, such "
+            "as -1 for a rejected photo"
+        ),
+    )
+    rated_as = JsonIntegerField(
+        help_text=(
+            "The new_rating of that change. A photo with another rating by now was "
+            "rated again and is left alone"
+        ),
+    )
+
+
 class SetPhotosCategoryRequest(PhotoSelectionRequest):
     category = serializers.ChoiceField(
         choices=["photo", "screenshot", "document", "auto"],
@@ -1745,6 +1762,10 @@ class BulkPhotoMutationResponse(serializers.Serializer[None]):
         required=False,
         help_text="The star rating each changed photo had, by its key in "
         "updated_hashes; for /api/photosedit/favorite/ with image_hashes only",
+    )
+    new_rating = serializers.IntegerField(
+        required=False,
+        help_text="The star rating the changed photos got; with previous_ratings",
     )
     results = serializers.ListField(
         child=serializers.CharField(),

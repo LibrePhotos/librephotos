@@ -32,7 +32,7 @@ function refresh(queryClient: QueryClient, request: SetPhotosHiddenRequest) {
 export const useSetPhotosHiddenMutation = () => {
   const queryClient = useQueryClient();
   return useBulkPhotoToggle({
-    flag: "hidden",
+    line: "photo-hidden",
     send: setHidden,
     refresh: request => refresh(queryClient, request),
     invert: (request, image_hashes) => ({ image_hashes, hidden: !request.hidden }),

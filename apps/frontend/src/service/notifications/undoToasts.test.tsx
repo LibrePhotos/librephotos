@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
+import { SAVE_TIMEOUT_MS } from "../../util/settleWithin";
 import { toast } from "./toast";
 
 type Undo = () => Promise<unknown>;
@@ -42,7 +43,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await act(async () => ["photos-undo", "photos"].forEach(id => toast.hide(id)));
+  await act(async () => ["photos-undo", "photos", "undo-unconfirmed"].forEach(id => toast.hide(id)));
   await pass(1000);
   await act(async () => root.unmount());
   container.remove();
@@ -98,6 +99,21 @@ describe("a toast with an Undo, as Mantine shows it", () => {
 
     expect(last).toHaveBeenCalledOnce();
     expect(first).toHaveBeenCalledOnce();
+  });
+
+  it("goes on after 30 seconds without an answer, and says that the undo is not confirmed", async () => {
+    const first = settled();
+    await change(first);
+    await change(() => new Promise(() => {}));
+
+    await act(async () => undoButton().click());
+    await pass(SAVE_TIMEOUT_MS - 1);
+    expect(first).not.toHaveBeenCalled();
+    expect(shown()).toHaveLength(0);
+
+    await pass(1);
+    expect(first).toHaveBeenCalledOnce();
+    expect(shown()[0]?.textContent).toContain("The server has not confirmed the undo yet.");
   });
 
   it("does not count a change it cannot undo", async () => {

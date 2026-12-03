@@ -70,7 +70,7 @@ Photos you've marked as favorites. To favorite a photo, click the star icon in t
 
 Removing a favorite sets the photo's rating to 0, which also clears a star rating it had (for example a 5-star rating imported from Lightroom or digiKam). If you rate with stars, switch to stars mode instead.
 
-The message after a change (favorites, hiding, archiving, making photos public) has an **Undo** button for 8 seconds. <Since version="1.8.0" /> Undoing a change to the favorites puts back the star ratings the photos had. Up to 1.7.0, a 5-star photo came back with just enough stars to be a favorite.
+The message after a change (favorites, hiding, archiving, making photos public) has an **Undo** button for 8 seconds. <Since version="1.8.0" /> Undoing a change to the favorites puts back the star ratings the photos had, also a rating that only another program gives, such as "rejected" (-1) from Adobe Bridge or darktable. A photo you rated again since keeps its new rating, and a message says so. When the server does not answer an undo within 30 seconds, a message says that it is not confirmed yet. Up to 1.7.0, a 5-star photo came back with just enough stars to be a favorite.
 
 #### Rating photos with stars
 

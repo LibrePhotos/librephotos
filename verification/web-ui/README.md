@@ -73,7 +73,8 @@ Promise: with nothing running and nothing marked stale, a cached day list shows 
 
 Promises: every change a toast adds up can be undone for the toast's full time (`FullTime`), the toast stays while its
 Undo has the keyboard focus (`FocusStays`), its number is the number of changes its Undo takes back
-(`UndoesWhatItSays`), and every change of a clicked Undo is undone or reported as failed (`ClickSettles`).
+(`UndoesWhatItSays`), and every change of a clicked Undo is undone, or reported as failed or not confirmed
+(`ClickSettles`), also when a request never answers.
 
 | Action | Code |
 |---|---|
@@ -81,7 +82,8 @@ Undo has the keyboard focus (`FocusStays`), its number is the number of changes 
 | `Tick`, `Expire`, `Faded` | Mantine's `NotificationContainer`: the auto-close timer, the exit transition, the element gone |
 | `Focus`, `Blur` | `onHold` of `ToastWithUndo`: `autoClose` is false while the button has the focus |
 | `Click` | `undoCounted` |
-| `Answer(ok)` | the next request of `undoInTurn` |
+| `Answer(ok)` | the next request of `undoInTurn`; it may never come |
+| `GiveUp` | `undoInTurn` 30 seconds after an undo was started: the app says it is not confirmed and starts the next one |
 
 Bounds: 3 changes, a toast time of 2 units.
 
@@ -91,6 +93,7 @@ Bounds: 3 changes, a toast time of 2 units.
 | UndoToastNoRestart | Restart = FALSE | mutation (the code before 1.8.0) | FullTime |
 | UndoToastExitClick | ExitClick = FALSE | mutation (the code before 1.8.0) | liveness (ClickSettles) |
 | UndoToastStopAtFailure | GoOn = FALSE | mutation (the code before 1.8.0) | liveness (ClickSettles) |
+| UndoToastWaitEver | Limit = FALSE | mutation (the code before 1.8.0) | liveness (ClickSettles) |
 | UndoToastCountAll | CountAll = TRUE | mutation (the code before 1.8.0) | UndoesWhatItSays |
 | UndoToastNoHold | HoldFocus = FALSE | mutation (the code before 1.8.0) | FocusStays |
 
@@ -99,24 +102,36 @@ The pointer over a toast is not modelled: Mantine stops its timer and starts it 
 ## UndoOrder
 
 Promises: once every request has answered, the photo is as the last click asked for, an Undo included
-(`LastClickWins`), and every request settles, also behind a refused one (`AllSettle`).
+(`LastClickWins`), an Undo leaves stars alone that were given after the change it takes back (`NewerKept`), two requests
+are never out together as long as they answer in time (`OneAtATime`), and every request goes out, also behind one that
+was refused or never answers (`AllSettle`).
 
 | Action | Code |
 |---|---|
 | `Set(v)` | favorite or unfavorite (`useSetFavoritePhotosMutation`); hidden, archived and public are the same with a rating of 0 or 1 |
+| `Rate(r)` | the star row (`useSetPhotosRatingMutation`), in the same line as the favorites |
 | `Undo(i)` | the toast's Undo of change `i`, when its answer named the photo as changed |
-| `Apply(i)`, `Refuse(i)` | `BulkPhotoMutationView`, `SetPhotosFavorite` and `SetPhotosRating` in `views/photos.py`; with `InTurn` (`api_client/inTurn.ts`) only once every earlier request of the flag has answered |
-| `Answer(i)` | the answer reaches the app |
+| `Send(i)` | `inTurn` (`api_client/inTurn.ts`): once the request ahead has answered, or `Limit` (30 seconds) after that one was sent |
+| `Apply(i)`, `Refuse(i)` | `SetPhotosFavorite`, `SetPhotosRating` and `RestorePhotoRatings` (`edits.restore_ratings`) in `views/photos.py` |
+| `Answer(i)`, `Lose(i)` | the answer reaches the app; the request never reaches the server and never answers |
+| `Tick` | a unit of time: an answer takes less than `Limit` from when its request was sent |
 
-| Config | InTurn | Ratings | Kind | Expected |
+Bounds: 4 requests (3 in UndoOrderWaitEver), stored ratings from -1 (rejected) to 1, a limit of 2 units.
+
+| Config | Turn | Restore | Kind | Expected |
 |---|---|---|---|---|
-| UndoOrder | TRUE | TRUE | current code | ok |
-| UndoOrderConcurrent | FALSE | TRUE | mutation (the code before 1.8.0) | LastClickWins |
-| UndoOrderOppositeFlag | TRUE | FALSE | mutation (the code before 1.8.0) | LastClickWins |
+| UndoOrder | sent | guarded | current code | ok |
+| UndoOrderConcurrent | none | guarded | mutation (the code before 1.8.0) | LastClickWins |
+| UndoOrderOppositeFlag | sent | flag | mutation (the code before 1.8.0) | LastClickWins |
+| UndoOrderStarRow | sent | stars | mutation | LastClickWins |
+| UndoOrderOverwrites | sent | always | mutation | NewerKept |
+| UndoOrderWaitQueued | queued | guarded | mutation | LastClickWins |
+| UndoOrderWaitEver | ever | guarded | mutation | liveness (AllSettle) |
 
-A request that has not answered after 30 seconds lets the next one go and can land after it; the model does not take
-that late landing. Nor does it take a change of the same photo in another tab while an Undo is up: the Undo then writes
-the value from before its own change.
+A request that takes longer than 30 seconds and still lands does so after the next one; the model does not take that
+late landing. Nor does it take a change of hidden, archived or public in another tab while an Undo is up: the Undo then
+writes the value from before its own change. For favorites the server compares the rating first, so stars given in
+another tab stay too, unless they are as many as the change gave.
 
 ## UndoLabel
 
@@ -151,20 +166,24 @@ answer of one Undo does not take another change's toast away (`ToastNotTaken`), 
 
 ## ListSelection
 
-Promises: on a complete list an action reaches only photos that are on it (`ActsOnShown`), after Select all the number
-shown is the number the server acts on (`CountsShown`), and a photo still on the list is never unticked by a page that
-is loading (`TicksKept`).
+Promises: on a complete list an action on picked photos reaches only photos that are on it (`ActsOnShown`), after Select
+all the number shown is the number of ticked photos on the list (`CountsShown`), a photo left out of Select all stays
+left out, also while a list that shows only the first photos of a search does not hold it (`LeftOutKept`), and a photo
+still on the list is never unticked by a page that is loading (`TicksKept`).
 
 | Action | Code |
 |---|---|
 | `Change(p)` | an Undo, another tab or a job takes the photo off the list or puts it back |
 | `Refetch`, `Load` | a new `idx2hash`, with placeholders (`isTemp`) for pages not loaded yet, and those pages arriving; `followList` in `usePhotoListSelection.ts` and `listChanged` in `photoListSelection.ts` |
-| `Tick(p)`, `SelectAll`, `Deselect` | `nextSelection` |
+| `Tick(p)`, `Select(all)` | `nextSelection` |
+
+Bounds: 3 photos, of which a list shows the first 2.
 
 | Config | Follow | Kind | Expected |
 |---|---|---|---|
 | ListSelection | drop | current code | ok |
 | ListSelectionKeep | keep | mutation (the code before 1.8.0) | ActsOnShown |
+| ListSelectionDropOut | dropout | mutation | LeftOutKept |
 | ListSelectionEager | eager | mutation | TicksKept |
 
 The server has its own check for a permanent delete of everything selected (409 `selection_changed`, `trash/`). A list

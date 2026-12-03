@@ -90,6 +90,7 @@ from api.serializers.photos import (
     PhotoSummarySerializer,
     PurgePhotosRequest,
     RecentlyAddedPhotosSerializer,
+    RestorePhotoRatingsRequest,
     RotatePhotoRequest,
     RotatePhotoResponse,
     SaveMetadataRequest,
@@ -417,7 +418,7 @@ class BulkPhotoMutationView(APIView):
         requested = keys.keys
         updated_hashes = [h for h in requested if h in changing]
         not_updated_hashes = [h for h in requested if h in found - changing]
-        before = self.before_change(keys, differing)
+        undo = self.undo_fields(user, value, keys, differing)
 
         if updated_hashes:
             self.apply(
@@ -448,12 +449,12 @@ class BulkPhotoMutationView(APIView):
                 # Released clients (UhuruPhotos) require the key that held
                 # the changed photos before 1.2.0.
                 "results": [],
-                **before,
+                **undo,
             }
         )
 
-    def before_change(
-        self, keys: PhotoKeys, photos: QuerySet[Photo]
+    def undo_fields(
+        self, user: User, value: object, keys: PhotoKeys, photos: QuerySet[Photo]
     ) -> dict[str, object]:
         return {}
 
@@ -499,17 +500,51 @@ class SetPhotosFavorite(RatingMutationView):
     def new_values(self, user: User, value: object) -> dict[str, object]:
         return {"rating": user.favorite_min_rating if value else 0}
 
-    def before_change(
-        self, keys: PhotoKeys, photos: QuerySet[Photo]
+    def undo_fields(
+        self, user: User, value: object, keys: PhotoKeys, photos: QuerySet[Photo]
     ) -> dict[str, object]:
         return {
+            "new_rating": self.new_values(user, value)["rating"],
             "previous_ratings": {
                 keys.key_of(pk, image_hash): rating
                 for pk, image_hash, rating in photos.values_list(
                     "pk", "image_hash", "rating"
                 )
-            }
+            },
         }
+
+
+class RestorePhotoRatings(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        request=RestorePhotoRatingsRequest, responses=BulkPhotoMutationResponse
+    )
+    def post(self, request: Request, format: str | None = None) -> Response:
+        user = request_user(request)
+        data = parse_body(request, RestorePhotoRatingsRequest)
+        keys = PhotoKeys(data["ratings"])
+        owned = Photo.objects.owned_by(user)
+        key_of = {
+            pk: keys.key_of(pk, image_hash)
+            for pk, image_hash in owned.filter(keys.q()).values_list("pk", "image_hash")
+        }
+        restored = edits.restore_ratings(
+            owned,
+            {pk: data["ratings"][key] for pk, key in key_of.items()},
+            user,
+            rated_as=data["rated_as"],
+        )
+        return Response(
+            {
+                "status": True,
+                "count": len(restored),
+                "updated_hashes": [key_of[pk] for pk in key_of if pk in restored],
+                "not_updated_hashes": [
+                    key_of[pk] for pk in key_of if pk not in restored
+                ],
+            }
+        )
 
 
 class SetPhotosRating(RatingMutationView):

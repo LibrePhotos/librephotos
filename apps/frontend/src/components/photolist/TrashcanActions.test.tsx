@@ -47,7 +47,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const allOfTwo: Selected = { kind: "all", query: { in_trashcan: true }, excluded: [], total: 2 };
+const allOfTwo: Selected = { kind: "all", query: { in_trashcan: true }, excluded: [], leftOut: 0, total: 2 };
 
 const LISTED = "2026-12-01T10:00:00.000000Z";
 const NOW = "2026-12-01T10:05:00.000000Z";

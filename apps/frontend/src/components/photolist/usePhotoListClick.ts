@@ -34,12 +34,12 @@ export const usePhotoListClick = ({
       // if an image is selectable, then handle shift click
       if (selectable && event.shiftKey) {
         const lastSelectedElement = rangeAnchor(readSelection());
-        if (lastSelectedElement === undefined) {
+        const indexOfCurrentlySelectedItem = idx2hashRef.current.findIndex(image => image.id === item.id);
+        const indexOfLastSelectedItem = idx2hashRef.current.findIndex(image => image.id === lastSelectedElement?.id);
+        if (indexOfLastSelectedItem === -1) {
           handleSelection(item);
           return;
         }
-        const indexOfCurrentlySelectedItem = idx2hashRef.current.findIndex(image => image.id === item.id);
-        const indexOfLastSelectedItem = idx2hashRef.current.findIndex(image => image.id === lastSelectedElement.id);
 
         if (indexOfCurrentlySelectedItem > indexOfLastSelectedItem) {
           handleSelections(idx2hashRef.current.slice(indexOfLastSelectedItem + 1, indexOfCurrentlySelectedItem + 1));
