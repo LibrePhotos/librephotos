@@ -3028,6 +3028,15 @@
     },
     {
       "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerShareKept.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EditsAreBackedUp"
+      },
+      "mutation": "sharing a photo that was deleted on the server keeps the uploaded hash, so it counts as unchanged and is not sent"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
       "config": "mobile-device/DeletedOnServerForgets.cfg",
       "expect": {
         "status": "invariant",

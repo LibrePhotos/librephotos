@@ -41,7 +41,7 @@ export async function enqueueSharedUploads(db: AppDatabase, items: SharedUploadI
                     ${item.createdAt ?? now}, ${item.uri}, NULL, NULL)
             ON CONFLICT(id) DO UPDATE SET
               name = excluded.name, type = excluded.type, uri = excluded.uri, modified_at = ${now},
-              hash = NULL, hashed_at = NULL, hash_state = NULL
+              hash = NULL, hashed_at = NULL, hash_state = NULL, uploaded_hash = NULL
             WHERE NOT EXISTS (SELECT 1 FROM upload_queue uq
                               WHERE uq.asset_id = local_asset.id AND uq.state IN ('pending', 'checking', 'uploading'))
             RETURNING id AS asset_id`

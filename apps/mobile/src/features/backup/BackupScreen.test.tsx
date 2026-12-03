@@ -163,6 +163,22 @@ describe("BackupScreen", () => {
     await waitFor(async () => expect(await heldUploadCount(t.db)).toBe(0));
   });
 
+  it("stops saying that a photo waits once its album is no longer excluded", async () => {
+    await setMediaAccess(t.db, "all");
+    await setBackupConfig(t.db, { enabled: true });
+    await insertLocalAsset(t.db, { id: "a1", hash: "h1" });
+    await insertLocalAlbum(t.db, { id: "cam", backupSelection: 1, assetIds: ["a1"] });
+    await insertLocalAlbum(t.db, { id: "private", backupSelection: 2, assetIds: [] });
+    await enqueueBackups(t.db);
+    await holdUploadForAlbum(t.db, "a1", Date.now());
+    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => expect(getByTestId("backup-album-private")).toBeTruthy());
+
+    fireEvent.press(getByTestId("backup-album-private"));
+
+    await waitFor(async () => expect(await heldUploadCount(t.db)).toBe(0));
+  });
+
   it("compares the photo library again on Back up now, so a photo moved to another album is noticed", async () => {
     await setMediaAccess(t.db, "all");
     await setBackupConfig(t.db, { enabled: true });

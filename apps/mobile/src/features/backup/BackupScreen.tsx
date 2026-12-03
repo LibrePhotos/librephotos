@@ -108,6 +108,7 @@ export function BackupScreen() {
       const next = cycleAlbumSelection(album.backup_selection);
       await setAlbumBackupSelection(db, album.id, next);
       await withdrawUnselectedUploads(db);
+      await releaseHeldUploads(db);
       // Picking an album *is* the user asking for it to be backed up. The
       // master toggle defaults to off, so on the device run selecting an album
       // did precisely nothing and said nothing about why. Turning backup on

@@ -561,6 +561,22 @@ describe("Share to LibrePhotos", () => {
     expect(await row(t, shared.id)).toEqual({ hash: null, modified_at: 5, state: "pending" });
   });
 
+  it("uploads a photo again when it is shared after it was deleted on the server", async () => {
+    const server = new Server();
+    const hasher = new FakeHasher();
+    const share = async (now: number) => {
+      await enqueueSharedUploads(t.db, [shared], now);
+      await runHashPass(t.db, hasher, { userId: USER, now, yield: noYield });
+      return await runUploadItem(t.db, shared.id, { userId: USER, transport: server, now: () => now });
+    };
+    expect((await share(1)).uploaded).toBe(true);
+    server.has.clear();
+
+    expect((await share(5)).uploaded).toBe(true);
+
+    expect(server.uploads).toHaveLength(2);
+  });
+
   it("leaves a shared uri alone while its upload is still running", async () => {
     await enqueueSharedUploads(t.db, [shared], 1);
     await t.db.run(sql`UPDATE local_asset SET hash = 'old7', hashed_at = 1 WHERE id = ${shared.id}`);

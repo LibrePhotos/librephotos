@@ -177,7 +177,7 @@ Left out: hashing; the fast path, which links and marks like `Read`; and a photo
 
 ## DeletedOnServer
 
-Promise: a photo deleted on the server comes back only if it was edited on the phone since, not because its modification date changed, its album was deselected and selected again, or its original had to be fetched from iCloud to look at it; and the latest edit of a selected photo reaches the server.
+Promise: a photo deleted on the server comes back only if it was edited on the phone or shared to LibrePhotos since, not because its modification date changed, its album was deselected and selected again, or its original had to be fetched from iCloud to look at it; and the latest edit of a selected photo reaches the server.
 
 | Action | Code |
 |---|---|
@@ -185,16 +185,18 @@ Promise: a photo deleted on the server comes back only if it was edited on the p
 | `Scan`, `Hash`, `Defer` | the diff clears the hash; `storeAssetHash` and `deferAssetHash` (`packages/local-db`) |
 | `Toggle`, `Enqueue` | the Backup tab (`withdrawUnselectedUploads`); `enqueueBackups` |
 | `Send` | `processItem` (`sync/upload/worker.ts`): settles the row without an upload when the hash is the one that was uploaded (`settleUnchangedUpload`), skips what the server has, uploads the rest; `rememberUploadedHash` stores the hash in `local_asset.uploaded_hash`, which outlives the queue row |
+| `Share` | `enqueueSharedUploads` (`sync/upload/shared.ts`) after the photo was deleted on the server; it clears `uploaded_hash` (`ShareForgets`) |
 | `DeleteThere`, `Pull` | the user deletes the photo on the server; the mirror catches up |
 
 A photo that the phone found in the mirror and never queued has no remembered hash: the model starts with a photo the phone uploads itself.
 
-| Config | Remember | ICloud | Kind | Expected |
-|---|---|---|---|---|
-| DeletedOnServer | TRUE | FALSE | current code | ok |
-| DeletedOnServerICloud | TRUE | TRUE | current code, the original is only in iCloud | ok |
-| DeletedOnServerForgets | FALSE | FALSE | mutation (the code before: only the queue row and the mirror say what was backed up) | StaysDeleted |
-| DeletedOnServerForgetsICloud | FALSE | TRUE | mutation, the original is only in iCloud | StaysDeleted |
+| Config | Remember | ShareForgets | ICloud | Kind | Expected |
+|---|---|---|---|---|---|
+| DeletedOnServer | TRUE | TRUE | FALSE | current code | ok |
+| DeletedOnServerICloud | TRUE | TRUE | TRUE | current code, the original is only in iCloud | ok |
+| DeletedOnServerForgets | FALSE | TRUE | FALSE | mutation (the code before: only the queue row and the mirror say what was backed up) | StaysDeleted |
+| DeletedOnServerShareKept | TRUE | FALSE | FALSE | mutation: sharing keeps the uploaded hash, so the shared photo counts as unchanged and is not sent | EditsAreBackedUp (liveness) |
+| DeletedOnServerForgetsICloud | FALSE | TRUE | TRUE | mutation, the original is only in iCloud | StaysDeleted |
 
 `MaxVer`, `MaxTouches` and `MaxToggles` are 2.
 

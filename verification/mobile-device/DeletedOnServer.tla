@@ -18,13 +18,16 @@
 (*             (Remember), skips what the server has, uploads the rest,    *)
 (*             and stores the hash it sent or found (local_asset.          *)
 (*             uploaded_hash).                                             *)
+(*   Share     the user shares the photo to LibrePhotos after it was       *)
+(*             deleted on the server: enqueueSharedUploads queues it and   *)
+(*             forgets the uploaded hash (ShareForgets).                   *)
 (*                                                                         *)
 (* Remember FALSE is the code before: only the queue row and the mirror    *)
 (* say what was backed up.                                                 *)
 (***************************************************************************)
 EXTENDS Integers
 
-CONSTANTS Remember, ICloud, MaxVer, MaxTouches, MaxToggles
+CONSTANTS Remember, ShareForgets, ICloud, MaxVer, MaxTouches, MaxToggles
 
 NoHash == -1
 
@@ -105,6 +108,14 @@ Send ==
         /\ cameBack' = (cameBack \/ (~unchanged /\ ~found /\ sent \in removed))
   /\ UNCHANGED <<ver, stamp, seenStamp, mirror, removed, selected, toggles>>
 
+\* An explicit request, so the deletion before it no longer counts.
+Share ==
+  /\ queue = "done" /\ server = {} /\ toggles < MaxToggles
+  /\ toggles' = toggles + 1 /\ removed' = {}
+  /\ queue' = "pending" /\ hash' = NoHash /\ deferred' = FALSE
+  /\ uploaded' = IF ShareForgets THEN NoHash ELSE uploaded
+  /\ UNCHANGED <<ver, stamp, seenStamp, server, mirror, selected, cameBack>>
+
 \* The user deletes the photo on the server.
 DeleteThere ==
   /\ server # {}
@@ -116,14 +127,16 @@ Pull ==
   /\ UNCHANGED <<ver, stamp, seenStamp, hash, deferred, queue, uploaded, server, removed, selected, toggles, cameBack>>
 
 Phone == Scan \/ Hash \/ Defer \/ Enqueue \/ Send
-Next == Touch \/ Edit \/ Phone \/ Toggle \/ DeleteThere \/ Pull
+Next == Touch \/ Edit \/ Phone \/ Toggle \/ Share \/ DeleteThere \/ Pull
 
 Spec == Init /\ [][Next]_vars /\ WF_vars(Scan) /\ WF_vars(Hash) /\ WF_vars(Defer)
         /\ WF_vars(Enqueue) /\ WF_vars(Send) /\ WF_vars(Pull)
 
-\* A photo deleted on the server comes back only if it was edited since.
+\* A photo deleted on the server comes back only if it was edited or shared
+\* since.
 StaysDeleted == ~cameBack
 
-\* The latest edit of a selected photo reaches the server, or had.
+\* The latest edit of a selected photo reaches the server, or had, and a
+\* shared photo reaches it again.
 EditsAreBackedUp == <>[]selected => <>[](ver \in server \cup removed)
 ===============================================================================

@@ -204,7 +204,10 @@ second time.
 
 <Since version="1.8.0" /> A photo the app backed up and you then deleted on the
 server stays deleted: the app uploads it again only after you edit the photo
-itself on the phone.
+itself on the phone, or share it to LibrePhotos. If you reinstalled the server or
+restored it from an old backup, log out in the app and log in again, then turn
+backup on and choose your albums again: the phone then checks all its photos
+against the server.
 
 <Since version="1.8.0" /> Right before each upload the app checks your album
 choices again, and asks the phone whether the photo is in an album you excluded.
