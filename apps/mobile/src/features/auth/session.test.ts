@@ -78,6 +78,32 @@ describe("the mobile session against the local data", () => {
     expect(useAuthStore.getState()).toMatchObject({ status: "authenticated", userId: 7 });
   });
 
+  it("stores the server with the tokens it belongs to, not with every address that is tried", async () => {
+    useSettingsStore.getState().setServerUrl("https://typo.example");
+    await Promise.resolve();
+    expect(mockSecure.get("librephotos.serverUrl")).toBe("https://a.example");
+  });
+
+  it("refuses the sign-in, and stores no tokens, when the server's address cannot be stored", async () => {
+    await useAuthStore.getState().logOut(async () => true);
+    mockSecureRefused.add("librephotos.serverUrl");
+    useSettingsStore.getState().setServerUrl("https://b.example");
+
+    await expect(useAuthStore.getState().onLoggedIn(token({ user_id: 8 }), "refresh-8")).rejects.toThrow("keychain locked");
+
+    expect(mockSecure.has("librephotos.refresh")).toBe(false);
+    expect(mockSecure.get("librephotos.serverUrl")).toBe("https://a.example");
+  });
+
+  it("keeps the address in use when the stored one is read late", async () => {
+    useSettingsStore.setState({ serverUrl: null });
+    const hydrating = useSettingsStore.getState().hydrateServerUrl();
+    useSettingsStore.getState().setServerUrl("https://b.example");
+
+    expect(await hydrating).toBe("https://b.example");
+    expect(useSettingsStore.getState().serverUrl).toBe("https://b.example");
+  });
+
   it("logs out on the phone, tokens and data, when the server cannot be told", async () => {
     mockForgotten.length = 0;
 

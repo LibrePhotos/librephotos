@@ -49,7 +49,7 @@ import {
   type JobSpec,
 } from "./types";
 
-export type OutboxReplayResult = { replayed: number; dropped: number; remaining: number };
+export type OutboxReplayResult = { replayed: number; dropped: number; remaining: number; dueAt?: number };
 export type ScanChunkResult = {
   /** False when the per-chunk budget cut the pass short; it resumes next chunk. */
   complete: boolean;
@@ -207,14 +207,16 @@ export function createJobHandlers(seams: JobSeams): JobHandlers {
       if (!seams.replayOutbox) return;
       const result = await seams.replayOutbox(ctx, budgets.outbox ?? OUTBOX_BUDGET);
       seams.onOutbox?.(result);
-      // Only chain when the pass actually moved: a drain that stopped because
-      // the server is unreachable must not spin the worker: the row's own
-      // backoff, plus the next trigger, will bring it back.
       const progressed = result.replayed > 0 || result.dropped > 0;
+      const again: JobSpec[] = progressed && result.remaining > 0 ? [{ kind: "outbox_replay" }] : [];
+      const { dueAt } = result;
+      if (again.length === 0 && dueAt !== undefined) {
+        again.push({ kind: "outbox_replay", dedupeKey: `outbox_replay@${dueAt}`, notBefore: dueAt });
+      }
       return {
         applied: result.replayed,
         note: `replayed ${result.replayed}, dropped ${result.dropped}, remaining ${result.remaining}`,
-        enqueue: progressed && result.remaining > 0 ? [{ kind: "outbox_replay" }] : [],
+        enqueue: again,
       };
     },
 

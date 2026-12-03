@@ -4,7 +4,7 @@
 import { sql } from "drizzle-orm";
 import { ApiError, markNetworkFailure } from "@librephotos/api-client";
 import { createTestDb, rawCount, remotePhoto, seedRemotePhotos, type TestDb } from "@librephotos/local-db/testing";
-import { setMetaNumber, upsertRemotePhotos, META_FAVORITE_MIN_RATING } from "@librephotos/local-db";
+import { getPhotoDetail, putPhotoDetail, setMetaNumber, upsertRemotePhotos, META_FAVORITE_MIN_RATING } from "@librephotos/local-db";
 import {
   favoritePhotos,
   hidePhotos,
@@ -14,6 +14,7 @@ import {
   deleteAlbum,
   setAlbumCover,
   archivePhotos,
+  captionPhoto,
 } from "@/mutations/actions";
 import {
   discardParkedOutbox,
@@ -392,6 +393,16 @@ describe("drainOutbox", () => {
     expect(row.next_attempt_at).toBe(1000 + wait);
   });
 
+  it("keeps a sent caption against photo details that were asked for before it arrived", async () => {
+    await putPhotoDetail(t.db, "p1", JSON.stringify({ captions_json: { user_caption: "Old" } }), 100);
+    await captionPhoto(t.db, { imageHash: "hA", caption: "New" }, 200);
+    await drainOutbox(t.db, makeExecutor(), { now: () => 400 });
+    await putPhotoDetail(t.db, "p1", JSON.stringify({ captions_json: { user_caption: "Old" } }), 300);
+
+    const cached = await getPhotoDetail(t.db, "p1");
+    expect(JSON.parse(cached?.payload ?? "null")).toEqual({ captions_json: { user_caption: "New" } });
+  });
+
   it("drops the temporary album when the server refuses an offline album create", async () => {
     const { tempId } = await createAlbum(t.db, { title: "offline", photoIds: ["p1"] });
     const exec = makeExecutor({
@@ -417,7 +428,7 @@ describe("drainOutbox", () => {
     await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true }, 1_000);
     await drainOutbox(t.db, exec, { now: () => 1_000 });
     await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: false }, 2_000);
-    expect(await drainOutbox(t.db, exec, { now: () => 2_000 })).toEqual({ replayed: 0, dropped: 0, remaining: 2 });
+    expect(await drainOutbox(t.db, exec, { now: () => 2_000 })).toEqual({ replayed: 0, dropped: 0, remaining: 2, dueAt: 16_000 });
     await drainOutbox(t.db, exec, { now: () => 120_000 });
 
     expect(server.get("hA")).toBe(false);

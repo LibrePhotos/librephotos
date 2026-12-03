@@ -1,6 +1,6 @@
 # mobile-sync
 
-TLA+ models of the mobile app's sync: the switch of accounts against a running drain, the delta pull against the server's 410 rule, the local database migrations at boot, the offline outbox replay, and the single-flight sync drain.
+TLA+ models of the mobile app's sync: the switch of accounts against a running drain, the delta pull against the server's 410 rule, the local database migrations at boot, the offline outbox replay and what starts it, album edits and captions against what the server sends, and the single-flight sync drain.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`).
+Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against 0f9880a0a with verify/mobile-actions-settings applied.
 
 The findings are numbered as in the maintainers' mobile-sync verification report. #1 is fixed; #2, #3, #4, #5 and #7 are fixed in 1.8.0 (MigrationBoot, OutboxReplay and SyncDrain last confirmed against the code of those fixes), and every configuration that recorded one of them is now a mutation of the code before it.
 
@@ -40,6 +40,57 @@ Constants: `ResetMode` (`"none"`: the code before the fix, `"wipe"`: a wipe at l
 | AccountSwitchReplay | "none" | TRUE | mutation | NoCrossReplay |
 
 A replay answered 401 with the session ended is modelled in OutboxReplay (`SendSignedOut`).
+
+## AlbumEdits
+
+One album the server has and one made offline, edited on the phone and renamed on the web.
+
+Promises:
+
+- `WaitingEditsShown`: the phone shows every album edit that still waits to be sent, and keeps an album made offline.
+- `NoFalseDrift`: with nothing left to pull, the count check never reads the albums again.
+- `TitleOnlyByRename`: only a rename changes the title on the server.
+- `Settled`: with nothing to send and nothing to pull, the phone shows what the server holds.
+
+| Action | Code |
+|---|---|
+| `PhoneEdit`, `PhoneCreate` | `apps/mobile/src/mutations/actions.ts`: the mirror write and the outbox row in one batch |
+| `WebRename` | an edit on the web |
+| `Send` | `sync/outbox/replay.ts` `drainOutbox` and `executor.ts`; `album_add` sends only the photos |
+| `Fetch`, `Apply` | the `user_album` step of `remote_delta`: `upsertUserAlbumsSql` (`packages/local-db/src/writers.ts`) ends with `reapplyAlbumEditsSql` |
+| `Count` | `integrity_check`: `sync/integrity.ts` with `expectedServerAlbums`; a drift reseeds the albums |
+| `Clear` | Repair or a 410: `clearMirror` and `clearEntity` in `packages/local-db/src/reset.ts` |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| AlbumEdits | | current code | ok |
+| AlbumEditsOverwritten | `Reapply = FALSE` | mutation: the page wins (before 1.8.0) | WaitingEditsShown |
+| AlbumEditsFalseDrift | `CountPending = FALSE` | mutation: plain counts (before 1.8.0) | NoFalseDrift |
+| AlbumEditsClearForgets | `KeepUnsent = FALSE` | mutation: the clear takes the album made offline (before 1.8.0) | WaitingEditsShown |
+| AlbumEditsStaleTitle | `AddSendsTitle = TRUE` | mutation: adding photos sends the title too (before 1.8.0) | TitleOnlyByRename |
+
+The worker runs one job at a time, so a send never falls between the fetch and the apply of a page. A person's name is the same rule with one field (`reapplyPersonEditsSql`) and has no model of its own. The cover is left out: it behaves like the title. Photo flags have their own rule (`photoEditKept`), modelled in SyncDrain and OutboxReplay.
+
+## CaptionDetail
+
+Promise: once a caption is saved on the phone, the viewer never shows an older one (`SavedCaptionStays`).
+
+| Action | Code |
+|---|---|
+| `Ask`, `Receive` | `apps/mobile/src/features/viewer/usePhotoDetail.ts` `fetchIntoCache`, `putPhotoDetail` in `packages/local-db/src/queries/detail.ts` |
+| `Save` | `captionPhoto` in `apps/mobile/src/mutations/actions.ts`: `setCachedCaptionSql` and the outbox row in one batch |
+| `Send` | `deleteOutboxRow` with `captionSentSql` |
+| `WebSave` | a caption saved on the web |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| CaptionDetail | | current code | ok |
+| CaptionDetailAnswerWins | `CacheShown = FALSE` | mutation: the last answer wins over the cached row (before 1.8.0) | SavedCaptionStays |
+| CaptionDetailLateAnswer | `CompareRequest = FALSE` | mutation | SavedCaptionStays |
+| CaptionDetailNoOverlay | `OverlayUnsent = FALSE` | mutation | SavedCaptionStays |
+| CaptionDetailSentRace | `SentCounts = FALSE` | mutation: the first version of the fix, which the model refuted | SavedCaptionStays |
+
+Left out: a caption the server refuses (`forgetPhotoDetailSql` deletes the cached row, so the next answer is taken as it is), and a phone clock that is set back (`putPhotoDetail` takes any answer over a row from the future).
 
 ## DeltaHorizon
 
@@ -148,23 +199,47 @@ The configurations without a column below use the values of OutboxReplayFixed.
 
 The model leaves out the delta pull and the order of rows that do not overlap.
 
+## OutboxWake
+
+One edit made offline, the app open, the network coming and going. Time passes in ticks of 15 seconds.
+
+Promises: the edit arrives without the user doing anything more (`SentByItself`, liveness), and back online the phone waits at most one tick (`SoonOnceOnline`).
+
+| Action | Code |
+|---|---|
+| `GoOnline`, `GoOffline`, `Start` | the connectivity trigger in `apps/mobile/src/sync/triggers.ts` and `runSync` |
+| `Replay` | the `outbox_replay` handler in `sync/jobs/handlers.ts`: `drainOutbox`, then a job due when the waiting row is (`outboxWaitsUntil` in `mutations/outbox.ts`) |
+| `Check`, `Arm`, `Wake` | `runWorker` finds nothing eligible, then `armDrainWake` in `sync/run.ts` and `sync/drain-wake.ts` |
+| `Tick` | the wait after a failed send (`failOutboxRow`) |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| OutboxWake | | current code | ok |
+| OutboxWakeNoJob | `ChainJob = FALSE` | mutation: before 1.8.0 | SentByItself (liveness) |
+| OutboxWakeOverdueDropped | `ArmOverdue = FALSE` | mutation: a job already due gets no timer (before 1.8.0) | SentByItself (liveness) |
+| OutboxWakeLongWait | `FlatWait = FALSE` | mutation: the wait doubles while offline (before 1.8.0) | SoonOnceOnline |
+
+Left out: a closed app (the next start or background pass replays), and gateway errors, whose wait still doubles to spare the server.
+
 ## SyncDrain
 
-Promise: an edit with a live outbox row is never overwritten in the mirror by a pull (`NoClobber`), and no edit is left in the outbox once the drain ends (`NoStranded`).
+Promise: an edit with a live outbox row is never overwritten in the mirror by a pull (`NoClobber`), no edit is left in the outbox once the drain ends (`NoStranded`), and no batch of a backup starts while an edit the run was told about waits (`EditGoesFirst`).
 
 | Action | Code |
 |---|---|
 | `Trigger`, `Notify` | `apps/mobile/src/sync/orchestrator.ts` `startRun`, which returns the running drain and, since 1.8.0, records the request in its `RunState`; `apps/mobile/src/mutations/useMutations.ts` `after()` |
 | `Edit` | `favoritePhotos`: mirror write and outbox row in one batch |
-| `Claim`, `End` | `apps/mobile/src/sync/jobs/worker.ts` `runWorker` (priority order, `hasEligibleJob`, `pruneJobs`); at the end `drain` in `orchestrator.ts` takes the recorded requests and runs again, or closes the run in the same step |
+| `Claim`, `End` | `apps/mobile/src/sync/jobs/worker.ts` `runWorker` (`takeRequests`, then priority order; `hasEligibleJob`, `pruneJobs`); at the end `drain` in `orchestrator.ts` takes the recorded requests and runs again, or closes the run in the same step |
 | `OutboxStep` | `drainOutbox` |
+| `Upload` | one batch of the backup (`hash_batch`, `upload_asset`), which queues the next |
 | `Fetch`, `Apply` | `pullEntityStep` and `applyPhotosPage`; since 1.8.0 `upsertRemotePhotosSql` keeps each column a live outbox row of the photo writes (`photoEditKept`) |
 
-Constants: `MaxEdits`, `MaxPages`, `FixMode` (`"none"`: code; `"enqueue"`: a trigger enqueues `outbox_replay` into the running drain; `"rerun"`: a trigger makes the drain run again), `SkipPending` (fix: the applier leaves photos with a live outbox row alone).
+Constants: `MaxEdits`, `MaxPages`, `MaxUploads`, `FixMode` (`"none"`: code; `"enqueue"`: a trigger enqueues `outbox_replay` into the running drain; `"rerun"`: a trigger makes the drain run again once it is done; `"intake"`: the code, the worker also takes it before its next job), `SkipPending` (fix: the applier leaves photos with a live outbox row alone).
 
 | Config | FixMode | SkipPending | Invariants | Kind | Expected |
 |---|---|---|---|---|---|
 | SyncDrainStranded | "none" | TRUE | NoStranded | mutation: `startRun` before 1.8.0 | NoStranded (#2) |
-| SyncDrainClobber | "rerun" | FALSE | NoClobber | mutation: the upsert before 1.8.0 | NoClobber (#2) |
+| SyncDrainClobber | "intake" | FALSE | NoClobber | mutation: the upsert before 1.8.0 | NoClobber (#2) |
 | SyncDrainEnqueue | "enqueue" | TRUE | NoStranded | mutation: enqueue instead of rerun | NoStranded |
-| SyncDrainFixed | "rerun" | TRUE | NoStranded, NoClobber | current code | ok |
+| SyncDrainBehindBackup | "rerun" | TRUE | NoStranded, NoClobber, EditGoesFirst | mutation: the edit waits for the whole backup | EditGoesFirst |
+| SyncDrainFixed | "intake" | TRUE | NoStranded, NoClobber, EditGoesFirst | current code | ok |

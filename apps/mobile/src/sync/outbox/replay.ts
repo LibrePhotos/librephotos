@@ -42,6 +42,7 @@ import {
   MAX_ATTEMPTS,
   markInflight,
   nextOutboxRow,
+  outboxWaitsUntil,
   pendingOutboxCount,
   reclaimStaleInflight,
   releaseOutboxRow,
@@ -57,7 +58,7 @@ export interface OutboxExecutor {
   archive(p: { imageHashes: string[]; archived: boolean }): Promise<void>;
   rating(p: { imageHash: string; rating: number }): Promise<void>;
   caption(p: { imageHash: string; caption: string }): Promise<void>;
-  albumAdd(p: { albumId: number; title: string; photoIds: string[] }): Promise<void>;
+  albumAdd(p: { albumId: number; photoIds: string[] }): Promise<void>;
   albumRemove(p: { albumId: number; imageHashes: string[] }): Promise<void>;
   /** Returns the server-assigned album id, for temp-id reconciliation. */
   albumCreate(p: { title: string; photoIds: string[] }): Promise<{ id: number }>;
@@ -80,7 +81,7 @@ export type DrainOptions = {
   maxRows?: number;
 };
 
-export type OutboxReplayResult = { replayed: number; dropped: number; remaining: number };
+export type OutboxReplayResult = { replayed: number; dropped: number; remaining: number; dueAt?: number };
 
 function isSignedOut(err: unknown): boolean {
   return err instanceof ApiError && err.status === 401 && err.sessionEnded;
@@ -170,7 +171,7 @@ async function execRow(db: AppDatabase, executor: OutboxExecutor, row: OutboxRow
       return executor.caption(CaptionPayload.parse(raw));
     case "album_add": {
       const p = AlbumAddPayload.parse(raw);
-      return executor.albumAdd({ albumId: p.albumId, title: p.title, photoIds: p.photoIds });
+      return executor.albumAdd({ albumId: p.albumId, photoIds: p.photoIds });
     }
     case "album_remove": {
       const p = AlbumRemovePayload.parse(raw);
@@ -226,7 +227,7 @@ export async function drainOutbox(
     await markInflight(db, row.id, now());
     try {
       await execRow(db, executor, row);
-      await deleteOutboxRow(db, row.id);
+      await deleteOutboxRow(db, row.id, now());
       replayed += 1;
     } catch (err) {
       if (isSignedOut(err)) {
@@ -245,6 +246,7 @@ export async function drainOutbox(
       const attempts = await failOutboxRow(db, row.id, message, {
         now: now(),
         counted: !isOutage(err),
+        unreachable: isNetworkFailure(err),
         retryAfterMs: err instanceof ApiError ? err.retryAfterMs : null,
       });
       opts.log?.(
@@ -257,8 +259,9 @@ export async function drainOutbox(
   }
 
   const remaining = await pendingOutboxCount(db);
+  const dueAt = (await outboxWaitsUntil(db, now())) ?? undefined;
   if (replayed > 0 || dropped > 0) {
     opts.log?.({ op: "replay", level: "info", applied: replayed, message: `replayed ${replayed}, dropped ${dropped}, remaining ${remaining}` });
   }
-  return { replayed, dropped, remaining };
+  return { replayed, dropped, remaining, dueAt };
 }

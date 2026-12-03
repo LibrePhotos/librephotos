@@ -277,6 +277,10 @@ async function drain(
     },
   };
 
+  const takeRequests = async (): Promise<void> => {
+    for (const list of state.requests.splice(0)) await enqueueJobs(db, list(), now);
+  };
+
   let stats: WorkerStats | null = null;
   let pending: JobList[] = [jobs];
   while (pending.length > 0) {
@@ -287,6 +291,7 @@ async function drain(
       handlers: createJobHandlers(seams),
       signal: opts.signal,
       log,
+      takeRequests,
       yield: opts.yield,
       maxJobs: opts.maxJobs === undefined ? undefined : opts.maxJobs - (stats?.processed ?? 0),
       onProgress: opts.onWorkerProgress,
@@ -294,9 +299,7 @@ async function drain(
     stats = stats ? mergeStats(stats, pass) : pass;
     pending = pass.stoppedReason === "drained" ? state.requests.splice(0) : [];
   }
-  while (state.requests.length > 0) {
-    for (const list of state.requests.splice(0)) await enqueueJobs(db, list(), now);
-  }
+  while (state.requests.length > 0) await takeRequests();
   state.closed = true;
   if (!stats) throw new SyncAbortedError();
 

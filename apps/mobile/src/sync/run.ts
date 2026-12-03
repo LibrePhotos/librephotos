@@ -94,8 +94,8 @@ const drainWake = createDrainWake((db) => {
   void runDueJobs(db);
 });
 
-async function armDrainWake(db: AppDatabase): Promise<void> {
-  await drainWake.arm(db).catch(() => null);
+async function armDrainWake(db: AppDatabase, overdue: boolean): Promise<void> {
+  await drainWake.arm(db, { overdue }).catch(() => null);
 }
 
 /** Push the current queue snapshot to the UI store after every job settles. */
@@ -303,7 +303,7 @@ async function runDueJobs(db: AppDatabase): Promise<void> {
   } finally {
     await publishQueue(db);
     useSyncStore.getState().setRunning(false);
-    await armDrainWake(db);
+    await armDrainWake(db, true);
   }
 }
 
@@ -333,7 +333,7 @@ export async function runSync(db: AppDatabase, opts: RunSyncOptions): Promise<Sy
   } finally {
     await publishQueue(db);
     useSyncStore.getState().setRunning(false);
-    await armDrainWake(db);
+    await armDrainWake(db, opts.maxJobs === undefined);
   }
 }
 
@@ -365,7 +365,7 @@ export async function runBackupNow(
   } finally {
     await publishQueue(db);
     useSyncStore.getState().setRunning(false);
-    await armDrainWake(db);
+    await armDrainWake(db, opts.maxJobs === undefined);
   }
   return await queueSummary(db);
 }
@@ -393,6 +393,6 @@ export async function repair(db: AppDatabase, userId?: number | null): Promise<S
   } finally {
     await publishQueue(db);
     useSyncStore.getState().setRunning(false);
-    await armDrainWake(db);
+    await armDrainWake(db, true);
   }
 }

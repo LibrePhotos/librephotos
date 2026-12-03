@@ -26,9 +26,16 @@ const MIRROR_TABLES = [
   "shared_user",
 ] as const;
 
+const UNSENT_ALBUMS: Partial<Record<string, string>> = { user_album: "id < 0", user_album_photo: "album_id < 0" };
+
+function clearTable(table: string): SQL {
+  const kept = UNSENT_ALBUMS[table];
+  return sql.raw(`DELETE FROM ${table} WHERE ${kept ? `NOT (${kept})` : "true"}`);
+}
+
 export async function clearMirror(db: AppDatabase): Promise<void> {
   await runBatch(db, [
-    ...MIRROR_TABLES.map((table) => sql.raw(`DELETE FROM ${table} WHERE true`)),
+    ...MIRROR_TABLES.map(clearTable),
     sql`DELETE FROM sync_state WHERE true`,
     sql`DELETE FROM sync_seen WHERE true`,
   ]);
@@ -53,7 +60,7 @@ const ENTITY_TABLES: Record<SyncEntity, string[]> = {
  */
 export async function clearEntity(db: AppDatabase, entity: SyncEntity): Promise<void> {
   await runBatch(db, [
-    ...ENTITY_TABLES[entity].map((table) => sql.raw(`DELETE FROM ${table} WHERE true`)),
+    ...ENTITY_TABLES[entity].map(clearTable),
     sql`DELETE FROM sync_state WHERE entity = ${entity}`,
     sql`DELETE FROM sync_seen WHERE entity = ${entity}`,
   ]);
@@ -70,7 +77,7 @@ const SWEPT: Partial<Record<SyncEntity, Swept>> = {
     ],
   },
   person: { table: "person", dependents: [] },
-  user_album: { table: "user_album", keep: "id < 0", dependents: [{ table: "user_album_photo", column: "album_id" }] },
+  user_album: { table: "user_album", keep: UNSENT_ALBUMS.user_album, dependents: [{ table: "user_album_photo", column: "album_id" }] },
   auto_album: { table: "auto_album", dependents: [{ table: "auto_album_photo", column: "album_id" }] },
   thing_album: { table: "thing_album", dependents: [] },
   place_album: { table: "place_album", dependents: [] },

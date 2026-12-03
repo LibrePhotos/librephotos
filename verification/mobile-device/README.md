@@ -1,6 +1,6 @@
 # mobile-device
 
-TLA+ models of the mobile app's session (the token refresh and the device backup against a logout and a login as another account) and of the camera-roll backup: the scan, the hash, the upload and the Wi-Fi gate.
+TLA+ models of the mobile app's session (the token refresh and the device backup against a logout and a login as another account, and the stored server address) and of the camera-roll backup: the scan, the hash, the upload and the Wi-Fi gate.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; CameraRollBackup, ScanResume, DeletedOnServer, UploadItem and GateResume against 2b0bc57f1 with fix/race-mobile-device applied.
+Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; CameraRollBackup, ScanResume, DeletedOnServer, UploadItem and GateResume against 2b0bc57f1 with fix/race-mobile-device applied; ServerAddress against 0f9880a0a with verify/mobile-actions-settings applied.
 
 ## ThumbCache
 
@@ -114,6 +114,44 @@ With `WipeFirstWhenUnmarked` a logout whose two marker writes both failed stops 
 | MobileLogoutGateHangs | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | 2 | 1 | 1 | 0 | mutation (the third version of `DatabaseGate`: a throwing migration leaves the spinner) | NeverStuck |
 
 Known limit (`MobileLogoutNoMarkerLeft`): when the keychain refuses the marker and the app is killed before the next keychain call clears the tokens, the next start signs in again; killed after that but before the database marker or the wipe, it keeps the data until the next sign-in and logout. Nothing durable is left to write to. The model has no time: `EndSessionFirst` matters because it moves the token clear in front of the database marker, whose write can wait seconds behind the drain, so the first window is the gap between two keychain calls rather than that wait. With a working keychain (`MaxKeyFailures` 0) every property holds.
+
+## ServerAddress
+
+Promises:
+
+- `TokensWithTheirServer`: stored tokens always lie next to the address of the server that gave them.
+- `PassKnowsServer`: a background pass never sends without an address.
+- `PassAsksOwner`: a background pass never takes one server's tokens to another.
+- `StartSettles` (liveness): an app that stays open ends on the photos or on the login screen.
+
+| Action | Code |
+|---|---|
+| `Launch`, `Open`, `Kill` | the OS runs `sync/background/tasks.ts` in a process without a screen; a tap opens it |
+| `BootRead`, `BootDone` | `features/auth/useSessionBootstrap.ts` and `bootstrap` in `stores/auth.ts`; the keychain refuses while the phone is locked |
+| `Submit`, `Refused`, `Accepted` | `LoginScreen` (`setServerUrl`), then `onLoggedIn` and `startSession`, which stores the address and then the tokens |
+| `Written` | mutation: the address written on its own when the form is sent |
+| `SignOut`, `CheckFails` | a logout (modelled in MobileLogout); `DatabaseGate` signs out on the phone and the tokens stay stored |
+| `PassRead`, `PassRun` | `runBackgroundPass`: `hydrateServerUrl`, then the requests |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| ServerAddress | | current code | ok |
+| ServerAddressStoredApart | `StoreWithTokens = FALSE` | mutation: before 1.8.0 | TokensWithTheirServer |
+| ServerAddressPassMute | `PassHydrates = FALSE`, `PassChecksServer = FALSE` | mutation: before 1.8.0 | PassKnowsServer |
+| ServerAddressLateRead | `KeepMemory = FALSE` | mutation: a late read replaces the address in use | TokensWithTheirServer |
+| ServerAddressPassElsewhere | `PassChecksServer = FALSE` | mutation | PassAsksOwner |
+| ServerAddressNoRetry | `RetryStart = FALSE` | mutation: before 1.8.0 | StartSettles (liveness) |
+
+The model treats the pass's check of the address and its requests as one step, and `startSession`'s two writes too: a kill between them leaves the new address without tokens, which is signed out.
+
+### Stores without a model
+
+These can't go wrong in the ways the models look for:
+
+- **Preferences** (`stores/settings.ts`: theme, language, cache cap, album sort) are read synchronously before the first frame, always written as a whole from memory, and each field is checked on its own when read. They belong to the phone, not to an account.
+- **Grid density, backup and reminder settings** are one key or one row each, written whole.
+- **The timeline filter** lives in memory. It survived a switch of accounts until 1.8.0; now `ForgetSignedOutUser` resets it with the query caches. One reset at one place, covered by a test.
+- **Online actions** (make public, share, rotate, date, location, delete for good, people and album sharing) write nothing on the phone before the server agreed, set a value instead of flipping it, and then start a sync. A second tap sends the same request again. Deleting for good a photo whose trashing still waits in the outbox is refused by the server, and the app says so.
 
 ## CameraRollBackup
 

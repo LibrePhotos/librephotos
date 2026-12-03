@@ -80,7 +80,10 @@ export async function tellServerLoggedOut(
 export async function startSession(serverUrl: string | null, access: string, refresh: string): Promise<boolean> {
   const db = await localDb();
   const account = accountOf(serverUrl, access, refresh);
-  const storeTokens = () => tokenStorage.setTokens(access, refresh);
+  const storeTokens = async () => {
+    if (serverUrl) await serverStorage.set(serverUrl);
+    await tokenStorage.setTokens(access, refresh);
+  };
   if (account) return await enterAccount(db, account, { forgetFiles, pendingFlag: logoutFlag, beforeActive: storeTokens });
   const { finished } = await leaveAccount(db, { forgetFiles, pendingFlag: logoutFlag });
   if (finished !== "done") return false;

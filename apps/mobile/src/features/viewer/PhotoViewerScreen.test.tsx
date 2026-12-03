@@ -12,6 +12,8 @@ import {
   type TestDb,
 } from "@librephotos/local-db/testing";
 import { putPhotoDetail } from "@librephotos/local-db";
+import { useAuthStore } from "@/stores/auth";
+import { runSync } from "@/sync/run";
 import { notifyOutboxWrite } from "@/sync/triggers";
 import { Alert, Dimensions, type AlertButton } from "react-native";
 import * as Sharing from "expo-sharing";
@@ -389,6 +391,41 @@ describe("PhotoViewerScreen", () => {
         });
       });
       expect(notifyOutboxWrite).toHaveBeenCalled();
+    });
+
+    it("shows the caption that was just saved, not the one the server sent before", async () => {
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db, onlineClient());
+      await openSheet(utils);
+      await waitFor(() => expect(utils.getByTestId("viewer-caption-text")).toBeTruthy());
+
+      fireEvent.press(utils.getByTestId("viewer-caption-edit"));
+      await settleDb();
+      fireEvent.changeText(utils.getByTestId("viewer-caption-input"), "Sunset in Berlin");
+      await settleDb();
+      fireEvent.press(utils.getByTestId("viewer-caption-save"));
+      await settleDb();
+      utils.unmount();
+
+      const again = await renderWithDb(<PhotoViewerScreen />, t.db, onlineClient());
+      await openSheet(again);
+      await settleDb();
+      expect(again.getByTestId("viewer-caption-text")).toHaveTextContent("Sunset in Berlin");
+    });
+
+    it("reads a photo again after making it public, so the menu offers to make it private", async () => {
+      useAuthStore.setState({ userId: 1 });
+      jest.mocked(runSync).mockClear();
+      const client = makeMockClient(async (url) => {
+        if (url.includes("/photosedit/makepublic/")) return jsonResponse({ status: true });
+        if (url.includes("/photos/hashA/")) return jsonResponse(PHOTO_DETAIL);
+        return jsonResponse({}, 404);
+      });
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db, client);
+      fireEvent.press(utils.getByTestId("viewer-more"));
+      await settleDb();
+      fireEvent.press(utils.getByTestId("viewer-menu-public"));
+
+      await waitFor(() => expect(jest.mocked(runSync).mock.lastCall?.[1]).toEqual({ userId: 1, reason: "manual" }));
     });
 
     it("offers the model's caption suggestion from the cached payload", async () => {

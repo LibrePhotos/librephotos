@@ -88,6 +88,7 @@ export type WorkerOptions = {
   signal?: AbortSignal;
   now?: () => number;
   log?: (entry: SyncLogEntry) => void;
+  takeRequests?: () => Promise<void>;
   /** Yield hook between jobs (defaults to a macrotask yield). */
   yield?: () => Promise<void>;
   /** Safety valve on jobs processed in one drain. */
@@ -173,6 +174,7 @@ export async function runWorker(db: AppDatabase, opts: WorkerOptions): Promise<W
         stats.stoppedReason = "budget";
         return;
       }
+      await opts.takeRequests?.();
       const job = await claimNextJob(db, now());
       if (!job) {
         // Nothing claimable. Another lane may still be producing work, but a

@@ -117,7 +117,11 @@ change the server fails on eight times in a row stays on the phone:
 starts), and Discard drops them and shows what the server holds. Until then, a
 later change to the same photo, album or person waits behind them; your other
 changes are still sent. A sync that runs while you edit no
-longer undoes the edit on the phone.
+longer undoes the edit on the phone: photos, captions, albums and the names of
+people keep your change until the server has it. When the phone was offline,
+the app sends what waits at most about 15 seconds after the connection is back,
+as long as it stays open. Adding photos to an album sends only the photos, so a
+new title somebody gave the album on the web stays.
 
 :::note[Star ratings <Since version="1.3.0" />]
 Until this fix, a star rating set in the app showed on the phone but never
@@ -254,7 +258,7 @@ mirror.
 <Since version="1.8.0" /> The automatic re-sync after a count mismatch also
 removes the photos, albums and people the server no longer has, so the mismatch
 is not reported again on every sync. A change you make while a sync runs is
-sent before that sync ends. When the server refuses a change to an album or a
+sent before the rest of that sync, so it doesn't wait for a long first backup. When the server refuses a change to an album or a
 person, the app reads the albums or people from the server again, so the phone
 shows what the server holds.
 

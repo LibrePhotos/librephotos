@@ -44,12 +44,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   userId: null,
   notice: null,
   async bootstrap() {
-    // Restore the server URL BEFORE reporting "authenticated". Sync starts as
-    // soon as the router sees that status, and a run with no base URL issues
-    // relative requests that hit the Metro dev server instead of LibrePhotos.
     const serverUrl = await useSettingsStore.getState().hydrateServerUrl();
     const access = await tokenStorage.getAccessToken();
     const refresh = await tokenStorage.getRefreshToken();
+    if (get().status !== "unknown") return;
     // A refresh token is enough to be "authenticated" — the transport will mint
     // a fresh access token on the first request if the current one is expired.
     // Tokens without a server to spend them on are useless, so treat a missing

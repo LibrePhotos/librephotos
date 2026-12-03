@@ -15,6 +15,7 @@
  */
 import { sql, type SQL } from "drizzle-orm";
 import {
+  captionSentSql,
   forgetPhotoDetailSql,
   forgetSettledPhotoEditsSql,
   forgetTempAlbumSql,
@@ -160,7 +161,7 @@ function waiting(row: OutboxRow, now: number): boolean {
   return true;
 }
 
-export async function nextOutboxRow(db: AppDatabase, now = Date.now()): Promise<OutboxRow | null> {
+async function headOfOutbox(db: AppDatabase): Promise<OutboxRow | null> {
   const live = await db.all<OutboxRow>(
     sql`SELECT ${ROW_COLUMNS} FROM outbox WHERE state IN ('pending', 'inflight', 'failed') ORDER BY id ASC`
   );
@@ -171,17 +172,28 @@ export async function nextOutboxRow(db: AppDatabase, now = Date.now()): Promise<
       skipped.push(target);
       continue;
     }
-    return waiting(row, now) ? null : row;
+    return row;
   }
   return null;
+}
+
+export async function nextOutboxRow(db: AppDatabase, now = Date.now()): Promise<OutboxRow | null> {
+  const head = await headOfOutbox(db);
+  return head && !waiting(head, now) ? head : null;
+}
+
+export async function outboxWaitsUntil(db: AppDatabase, now = Date.now()): Promise<number | null> {
+  const head = await headOfOutbox(db);
+  if (!head || !waiting(head, now)) return null;
+  return head.state === "inflight" ? (head.inflight_at ?? now) + INFLIGHT_STALE_MS : head.next_attempt_at;
 }
 
 export async function markInflight(db: AppDatabase, id: number, now = Date.now()): Promise<void> {
   await db.run(sql`UPDATE outbox SET state = 'inflight', inflight_at = ${now} WHERE id = ${id}`);
 }
 
-export async function deleteOutboxRow(db: AppDatabase, id: number): Promise<void> {
-  await runBatch(db, [sql`DELETE FROM outbox WHERE id = ${id}`, forgetSettledPhotoEditsSql()]);
+export async function deleteOutboxRow(db: AppDatabase, id: number, now = Date.now()): Promise<void> {
+  await runBatch(db, [captionSentSql(id, now), sql`DELETE FROM outbox WHERE id = ${id}`, forgetSettledPhotoEditsSql()]);
 }
 
 function editedHashes(row: Pick<OutboxRow, "payload">): string[] {
@@ -236,7 +248,7 @@ export const MAX_BACKOFF_EXPONENT = 6;
 
 export const MAX_BACKOFF_MS = backoffDelay(MAX_BACKOFF_EXPONENT);
 
-export type FailOptions = { now?: number; base?: number; counted?: boolean; retryAfterMs?: number | null };
+export type FailOptions = { now?: number; base?: number; counted?: boolean; unreachable?: boolean; retryAfterMs?: number | null };
 
 function waitFor(retryAfterMs: number | null | undefined, backoff: number, base: number): number {
   if (retryAfterMs == null || !Number.isFinite(retryAfterMs)) return backoff;
@@ -252,7 +264,7 @@ export async function failOutboxRow(db: AppDatabase, id: number, error: string, 
   );
   const attempts = (row?.attempts ?? 0) + (counted ? 1 : 0);
   const retries = (row?.retries ?? 0) + (counted ? 0 : 1);
-  const backoff = backoffDelay(Math.min(attempts + retries, MAX_BACKOFF_EXPONENT), base);
+  const backoff = opts.unreachable ? base : backoffDelay(Math.min(attempts + retries, MAX_BACKOFF_EXPONENT), base);
   const delay = waitFor(opts.retryAfterMs, backoff, base);
   await db.run(
     sql`UPDATE outbox

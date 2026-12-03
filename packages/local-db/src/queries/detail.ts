@@ -4,6 +4,7 @@
  * then refreshes from the network via api-client, writing the fresh payload back.
  */
 import { sql, type SQL } from "drizzle-orm";
+import { runBatch } from "../batch";
 import type { AppDatabase } from "../types";
 
 export type CachedDetail = { payload: string; fetched_at: number };
@@ -16,18 +17,46 @@ export async function getPhotoDetail(db: AppDatabase, photoId: string): Promise<
   return row ?? null;
 }
 
-/** Upsert a photo-detail payload into the cache. */
+const unsentCaption = sql`
+  SELECT json_extract(o.payload, '$.caption') FROM outbox o
+  WHERE o.kind = 'caption' AND o.state IN ('pending', 'inflight', 'failed')
+    AND json_extract(o.payload, '$.imageHash') = (SELECT rp.image_hash FROM remote_photo rp WHERE rp.id = remote_photo_detail.photo_id)
+  ORDER BY o.id DESC LIMIT 1`;
+
+function payloadWithCaption(caption: SQL): SQL {
+  return sql`json_set(payload, '$.captions_json', json_set(
+    CASE json_type(payload, '$.captions_json') WHEN 'object' THEN json_extract(payload, '$.captions_json') ELSE '{}' END,
+    '$.user_caption', ${caption}))`;
+}
+
 export async function putPhotoDetail(
   db: AppDatabase,
   photoId: string,
   payload: string,
-  fetchedAt: number
+  requestedAt: number
 ): Promise<void> {
-  await db.run(
+  await runBatch(db, [
     sql`INSERT INTO remote_photo_detail (photo_id, payload, fetched_at)
-        VALUES (${photoId}, ${payload}, ${fetchedAt})
-        ON CONFLICT(photo_id) DO UPDATE SET payload = excluded.payload, fetched_at = excluded.fetched_at`
-  );
+        VALUES (${photoId}, ${payload}, ${requestedAt})
+        ON CONFLICT(photo_id) DO UPDATE SET payload = excluded.payload, fetched_at = excluded.fetched_at
+          WHERE excluded.fetched_at > remote_photo_detail.fetched_at
+            OR remote_photo_detail.fetched_at > ${Date.now()}`,
+    sql`UPDATE remote_photo_detail SET payload = ${payloadWithCaption(sql`(${unsentCaption})`)}
+        WHERE photo_id = ${photoId} AND json_valid(payload) AND EXISTS (${unsentCaption})`,
+  ]);
+}
+
+export function setCachedCaptionSql(imageHash: string, caption: string, now: number): SQL {
+  return sql`UPDATE remote_photo_detail
+             SET payload = ${payloadWithCaption(sql`${caption}`)}, fetched_at = MAX(fetched_at, ${now})
+             WHERE photo_id IN (SELECT id FROM remote_photo WHERE image_hash = ${imageHash}) AND json_valid(payload)`;
+}
+
+export function captionSentSql(outboxId: number, now: number): SQL {
+  return sql`UPDATE remote_photo_detail SET fetched_at = MAX(fetched_at, ${now})
+             WHERE photo_id IN (
+               SELECT rp.id FROM remote_photo rp JOIN outbox o ON rp.image_hash = json_extract(o.payload, '$.imageHash')
+               WHERE o.id = ${outboxId} AND o.kind = 'caption')`;
 }
 
 /** Look up a single mirror row by image hash (viewer opens by hash from a tile). */
