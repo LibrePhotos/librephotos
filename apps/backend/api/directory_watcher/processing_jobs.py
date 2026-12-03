@@ -35,6 +35,7 @@ from api.geocode.photo_location import (
     geolocate_photo,
     needs_geocoding,
 )
+from api.jobs.payload import Queueable
 from api.jobs.queue import (
     JobStep,
     Task,
@@ -238,7 +239,7 @@ def _queue_per_photo_tasks(
     photo_ids: list[UUID],
     job_id: UUID | str,
     cancelled_message: str,
-    **task_kwargs: object,
+    **task_kwargs: Queueable,
 ) -> None:
     """Queue ``task(photo_id, job_id, **task_kwargs)`` for each listed photo.
 

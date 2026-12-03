@@ -80,6 +80,8 @@ the letters django-q2 used), `minutes`, `next_run`, `intended_date_kwarg`, `last
 the instance again when the task runs, so a task works on the row as it is then, not on a copy from when
 it was queued, and call sites keep passing `user`. Anything else is a `TypeError` at enqueue time, in the
 request that queued it, not in the worker.
+<Since version="1.8.0" /> The `enqueue_*` functions and
+`start_job` take `Queueable` arguments, so mypy refuses such a call before it runs.
 
 ## Claiming
 

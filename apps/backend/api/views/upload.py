@@ -445,7 +445,9 @@ class UploadPhotosChunkedComplete(UploaderScopedMixin, ChunkedUploadCompleteView
                 str(photo.pk),
                 photo_path,
                 job.job_id,
-                device_time=device_time,
+                device_time=(device_time.local_time, device_time.utc_offset)
+                if device_time
+                else None,
                 album_id=album.id if album else None,
             )
         self.import_job_id = job.job_id

@@ -52,6 +52,7 @@ from api.directory_watcher.utils import (
     walk_directory,
     walk_files,
 )
+from api.jobs.payload import Queueable
 from api.jobs.queue import JobStep, enqueue_chain, enqueue_followup, enqueue_task
 from api.metadata import takeout
 from api.metadata.reader import existing_sidecars
@@ -599,7 +600,7 @@ def _queue_scan_work(
     ``force_files``: the groups rebuild their thumbnails too (a rescan of
     chosen photos, #2214).
     """
-    group_options: dict[str, object] = {"library": library} if library else {}
+    group_options: dict[str, Queueable] = {"library": library} if library else {}
     if force_files:
         group_options["rebuild_thumbnails"] = True
     for idx, (_, paths) in enumerate(_videos_first(groups_to_process)):

@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from api.drf.exceptions import JobAlreadyRunning, QueueBusy
 from api.jobs import store
+from api.jobs.payload import Queueable
 from api.models.long_running_job import LongRunningJob
 from api.models.task_queue import (
     DEFAULT_QUEUE,
@@ -29,15 +30,15 @@ TaskFunc = Callable[..., object]
 
 class Task(NamedTuple):
     func: TaskFunc
-    args: tuple[object, ...] = ()
-    kwargs: Mapping[str, object] | None = None
+    args: tuple[Queueable, ...] = ()
+    kwargs: Mapping[str, Queueable] | None = None
 
 
 class JobStep(NamedTuple):
     job_type: int
     func: TaskFunc
-    args: tuple[object, ...] = ()
-    kwargs: Mapping[str, object] | None = None
+    args: tuple[Queueable, ...] = ()
+    kwargs: Mapping[str, Queueable] | None = None
 
 
 def _check_call(step: JobStep) -> None:
@@ -163,10 +164,10 @@ def enqueue_job(
     user: User,
     job_type: int,
     func: TaskFunc,
-    *args: object,
+    *args: Queueable,
     prerequisites: Sequence[Task] = (),
     exclusive: bool = True,
-    **kwargs: object,
+    **kwargs: Queueable,
 ) -> LongRunningJob:
     [job] = enqueue_chain(
         user,
@@ -181,9 +182,9 @@ def enqueue_followup(
     user: User,
     job_type: int,
     func: TaskFunc,
-    *args: object,
+    *args: Queueable,
     prerequisites: Sequence[Task] = (),
-    **kwargs: object,
+    **kwargs: Queueable,
 ) -> LongRunningJob:
     return enqueue_job(
         user,
@@ -264,12 +265,12 @@ def reserve_job(user: User, job_type: int) -> LongRunningJob:
         return LongRunningJob.create_job(user=user, job_type=job_type)
 
 
-def enqueue_task(func: TaskFunc, *args: object, **kwargs: object) -> None:
+def enqueue_task(func: TaskFunc, *args: Queueable, **kwargs: Queueable) -> None:
     store.add(func, args, kwargs)
 
 
 def enqueue_task_at(
-    func: TaskFunc, *args: object, at: datetime, dedupe_key: str = ""
+    func: TaskFunc, *args: Queueable, at: datetime, dedupe_key: str = ""
 ) -> None:
     store.add(
         func, args, placement=store.Placement(run_after=at, dedupe_key=dedupe_key)
