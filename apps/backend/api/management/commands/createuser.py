@@ -3,9 +3,12 @@ from typing import Any
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.core.validators import validate_email
+from django.db import transaction
 from django.utils.crypto import get_random_string
 
 from api.accounts.sessions import save_user_fields, set_new_password
+from api.accounts.signup_lock import hold_signups
+from api.accounts.usernames import accounts_named, folded
 from api.models import User
 from librephotos.env import env_str
 
@@ -49,15 +52,21 @@ class Command(BaseCommand):
     def handle(self, *args: Any, **options: Any) -> None:
         self._validate_email(options["email"])
 
-        username = options["username"].lower()
+        username = folded(options["username"])
         password = self._resolve_password(options)
 
-        if not User.objects.filter(username=username).exists():
-            self._create_user(username, options["email"], password, options["admin"])
-        elif options["update"]:
-            self._update_password(username, options["email"], password)
-        else:
+        with transaction.atomic():
+            hold_signups()
+            existing = next(iter(accounts_named(username)), None)
+            if existing is None:
+                self._create_user(
+                    username, options["email"], password, options["admin"]
+                )
+        if existing is None:
+            return
+        if not options["update"]:
             raise CommandError("Specified user already exists")
+        self._update_password(existing, options["email"], password)
 
     def _validate_email(self, email: str) -> None:
         try:
@@ -80,8 +89,7 @@ class Command(BaseCommand):
         create = User.objects.create_superuser if admin else User.objects.create_user
         create(username, email, password, email_trusted=bool(email))
 
-    def _update_password(self, username: str, email: str, password: str) -> None:
+    def _update_password(self, user: User, email: str, password: str) -> None:
         self.stderr.write("Warning: ignoring provided email " + email)
-        user = User.objects.get(username=username)
         if set_new_password(user, password):
             save_user_fields(user, ["password"])

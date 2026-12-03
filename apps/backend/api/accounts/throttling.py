@@ -27,6 +27,8 @@ from django.contrib.auth import get_user_model
 from rest_framework.request import Request
 from rest_framework.throttling import SimpleRateThrottle, UserRateThrottle
 
+from api.accounts.usernames import folded
+
 if TYPE_CHECKING:
     # Only for annotations: DRF imports the authentication classes, which use
     # this module, while it is still importing rest_framework.views.
@@ -34,13 +36,7 @@ if TYPE_CHECKING:
 
 
 def account_ident(throttle: SimpleRateThrottle, request: Request, username: str) -> str:
-    """The client address plus a digest of ``username``, for a throttle's cache key.
-
-    allauth's backend matches usernames case-insensitively, so "Admin" and
-    "admin" are the same account and share a counter. Hashed so the key stays
-    short and free of characters a shared cache rejects.
-    """
-    account = hashlib.sha256(username.strip().casefold().encode()).hexdigest()
+    account = hashlib.sha256(folded(username.strip()).encode()).hexdigest()
     return f"{throttle.get_ident(request)}:{account[:32]}"
 
 

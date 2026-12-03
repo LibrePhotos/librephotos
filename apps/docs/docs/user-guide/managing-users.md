@@ -25,6 +25,19 @@ To isolate users and their photo collections, create a subfolder for each user i
 
 <Since version="1.5.0" /> You can make such a folder in the user edit dialog: choose the folder it goes in, click **New folder** above the folder list, type its name and press Enter. The new folder is chosen as the scan directory right away. Only admins can make folders, only inside `/data`, and a name cannot hold `/` or `\`, be `.` or `..`, or be a name Windows refuses (such as `CON` or `a:b`). If LibrePhotos may not write to the folder, the dialog says so; then make the folder on the host.
 
+### Usernames
+
+Upper and lower case make no difference in a username: `Anna` and `anna` are the same name. People sign in with their name in any case, on the web, in the mobile and desktop apps, with Basic auth and in the Django admin.
+
+<Since version="1.8.0" /> New names are stored in lower case, however the account is made: first-time setup, self registration, **Create user** in the Admin area, `createadmin`, `createuser` and the first single sign-on login. A name that another account has in a different case is refused as already taken, also when you rename a user. A single sign-on login whose name is taken gets an account with another name and is never connected to the existing account because of its name. Renaming `Anna` to `anna` works. Accounts whose names have capitals keep them until you rename them; saving other changes to such a user does not change the name.
+
+Up to 1.7.0, only the exact name was compared, so two accounts could have names that differ only in case, and the one with capitals could not sign in on the web any more. If your server has two accounts like that, both can sign in again after the upgrade:
+
+- The exact name is looked up first, so each of them gets into their own account by typing their name as it is shown in the Admin area.
+- If the password does not fit that account, it is tried on the other accounts of the same name, the lower-case one first and then the oldest. So both get in with any spelling, as long as their passwords differ.
+
+Nothing is merged or renamed. Rename one of the two to end the confusion.
+
 ### Changing a user's scan directory
 
 <Since version="1.5.0" /> When you point a user at another folder, their photos from the old folder stay theirs: nothing moves to another user. The edit dialog counts the user's photos outside the new folder and asks what to do with them before you save:

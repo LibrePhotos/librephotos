@@ -193,6 +193,19 @@ describe("LoginForm: links under the button", () => {
   });
 });
 
+describe("LoginForm: username", () => {
+  it("sends the name as it was typed", () => {
+    const host = render();
+    const name = defined(host.querySelector<HTMLInputElement>('input[name="username"]'));
+    act(() => {
+      defined(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")).set?.call(name, "Carol");
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    expect(submit(host).username).toBe("Carol");
+  });
+});
+
 describe("LoginForm: view-only demo", () => {
   it("offers one click into the demo account and says its password", () => {
     stubs.settings.current = { demo_site: true, demo_username: "demo", demo_password: "demo1234" };

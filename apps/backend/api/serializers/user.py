@@ -43,6 +43,7 @@ from api.accounts.throttling import (
     reserve_attempt,
 )
 from api.accounts.tokens import SIGNED_IN_CLAIM, sign_in_of
+from api.accounts.usernames import accounts_named, is_taken, new_username, taken_message
 from api.albums.timeline_filter import validate_default_timeline_filter
 from api.drf.exceptions import JobAlreadyRunning
 from api.jobs.queue import enqueue_job
@@ -589,6 +590,9 @@ class UserSerializer(serializers.ModelSerializer):
         except ValueError as error:
             raise ValidationError(f"default_timeline_filter {error}.") from error
 
+    def validate_username(self, value: str) -> str:
+        return new_username(value)
+
     def create(self, validated_data: dict[str, Any]) -> User:
         validated_data.pop("current_password", None)
         spell = ResolvedPaths()
@@ -610,9 +614,6 @@ class UserSerializer(serializers.ModelSerializer):
                 else:
                     validated_data["scan_directory"] = abs_scan_directory
         validated_data["email_trusted"] = bool(validated_data.get("email"))
-        # make sure username is always lowercase
-        if "username" in validated_data.keys():
-            validated_data["username"] = validated_data["username"].lower()
         is_superuser = validated_data.pop("is_superuser", False)
         as_superuser = (
             is_superuser
@@ -620,6 +621,8 @@ class UserSerializer(serializers.ModelSerializer):
             and self.context["request"].user.is_superuser
         )
         with transaction.atomic():
+            hold_signups()
+            refuse_taken(validated_data["username"])
             if "scan_directory" in validated_data:
                 claim_directories(
                     User(scan_directory=validated_data["scan_directory"]),
@@ -752,6 +755,11 @@ class PublicUserSerializer(serializers.ModelSerializer):
             return None
 
 
+def refuse_taken(username: str, besides: User | None = None) -> None:
+    if is_taken(username, besides):
+        raise ValidationError({"username": [taken_message()]})
+
+
 def is_abandoned_signup(user: User) -> bool:
     """Is this account the leftover of a first-time setup that failed halfway?
 
@@ -802,12 +810,10 @@ class SignupUserSerializer(serializers.ModelSerializer):
         )
 
     def validate_username(self, value: str) -> str:
-        existing = User.objects.filter(username=value).first()
-        if existing is not None and not is_abandoned_signup(existing):
-            raise ValidationError(
-                User._meta.get_field("username").error_messages["unique"]
-            )
-        return value
+        username = new_username(value)
+        if not all(map(is_abandoned_signup, accounts_named(username))):
+            raise ValidationError(taken_message())
+        return username
 
     def create(self, validated_data: dict[str, Any]) -> User:
         # One INSERT, with the password already hashed. The row used to be
@@ -848,14 +854,10 @@ class SignupUserSerializer(serializers.ModelSerializer):
             raise PermissionDenied(
                 "This server has been set up already.", code="setup_done"
             )
-        user = User.objects.filter(username=username).first()
-        if user is None:
-            return User()
-        if not is_abandoned_signup(user):
-            raise ValidationError(
-                {"username": User._meta.get_field("username").error_messages["unique"]}
-            )
-        return user
+        existing = accounts_named(username)
+        if not all(map(is_abandoned_signup, existing)):
+            raise ValidationError({"username": [taken_message()]})
+        return existing[0] if existing else User()
 
 
 class DeleteUserSerializer(serializers.ModelSerializer):
@@ -918,6 +920,11 @@ class ManageUserSerializer(serializers.ModelSerializer):
     def get_photo_count(self, obj: User) -> int:
         return loaded_count(obj, "photo_count")
 
+    def validate_username(self, value: str) -> str:
+        if self.instance is not None and value == self.instance.username:
+            return value
+        return new_username(value)
+
     def update(self, instance: User, validated_data: dict[str, Any]) -> User:
         if is_own_account(instance, self.context.get("request")) and changes_sign_in(
             instance, validated_data
@@ -941,17 +948,17 @@ class ManageUserSerializer(serializers.ModelSerializer):
                 instance, validated_data.pop("upload_directory"), spell
             )
 
-        if "username" in validated_data:
-            self.apply_username(instance, validated_data.pop("username"))
-
         if "email" in validated_data:
             assign_email(instance, validated_data.pop("email"), vouched=True)
 
-        assign_fields(instance, validated_data, ("first_name", "last_name"))
+        assign_fields(instance, validated_data, ("username", "first_name", "last_name"))
 
         changed = [f for f in MANAGED_USER_FIELDS if getattr(instance, f) != before[f]]
         directories = [field for field in changed if field in DIRECTORY_LABELS]
         with transaction.atomic():
+            if "username" in changed:
+                hold_signups()
+                refuse_taken(instance.username, besides=instance)
             if directories:
                 claim_directories(instance, directories, spell)
             save_user_fields(instance, changed)
@@ -1005,14 +1012,6 @@ class ManageUserSerializer(serializers.ModelSerializer):
             instance.username,
             abs_upload_directory,
         )
-
-    def apply_username(self, instance: User, username: str) -> None:
-        if username != "":
-            other_user = User.objects.filter(username=username).first()
-            if other_user is not None and other_user != instance:
-                raise ValidationError("User name is already taken")
-
-        instance.username = username
 
 
 class PasswordResetRequest(serializers.Serializer[None]):

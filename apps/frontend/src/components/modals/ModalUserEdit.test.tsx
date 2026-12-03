@@ -300,6 +300,15 @@ describe("ModalUserEdit validation", () => {
     expect(document.body.textContent).toContain(i18n.t("modaluseredit.errorusernameexists"));
   });
 
+  it("saves a user whose name differs from another's only in case", () => {
+    renderModal({ ...alice, username: "Bob" });
+    type(input("first_name"), "Robert");
+
+    submit();
+
+    expect(defined(stubs.updateUser.mock.calls[0])[0]).toMatchObject({ username: "Bob", first_name: "Robert" });
+  });
+
   it("refuses an invalid address but saves without one", () => {
     renderModal(alice);
     type(input("email"), "alice@");
