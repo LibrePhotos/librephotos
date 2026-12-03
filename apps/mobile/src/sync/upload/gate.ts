@@ -17,6 +17,7 @@ export type DeviceState = {
 
 export interface DeviceProbe {
   read(): Promise<DeviceState>;
+  onChange?(listener: () => void): () => void;
 }
 
 export type BackupGates = {
@@ -28,6 +29,7 @@ export type GateDecision = { allowed: true } | { allowed: false; reason: string 
 
 export interface UploadGate {
   check(): Promise<GateDecision>;
+  watch?(onBlocked: (reason: string) => void): () => void;
 }
 
 /** Evaluate the gate settings against a device state (pure). */
@@ -40,10 +42,21 @@ export function evaluateGate(gates: BackupGates, state: DeviceState): GateDecisi
 
 /** Build an UploadGate from settings + a device probe. */
 export function makeUploadGate(gates: BackupGates, probe: DeviceProbe): UploadGate {
+  const check = async (): Promise<GateDecision> => evaluateGate(gates, await probe.read());
   return {
-    async check() {
-      const state = await probe.read();
-      return evaluateGate(gates, state);
+    check,
+    watch(onBlocked) {
+      if (!probe.onChange) return () => undefined;
+      let blocked = false;
+      return probe.onChange(() => {
+        void check()
+          .then((decision) => {
+            if (decision.allowed || blocked) return;
+            blocked = true;
+            onBlocked(decision.reason);
+          })
+          .catch(() => undefined);
+      });
     },
   };
 }

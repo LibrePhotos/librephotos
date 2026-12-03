@@ -128,7 +128,18 @@ export function createExpoUploadTransport(deps: TransportDeps): UploadTransport 
           onProgress?.({ sent: data.totalBytesSent, total: data.totalBytesExpectedToSend });
         }
       );
-      const result = await task.uploadAsync();
+      const cancel = () => {
+        void task.cancelAsync().catch(() => undefined);
+      };
+      if (input.signal?.aborted) throw new Error("upload stopped");
+      input.signal?.addEventListener("abort", cancel, { once: true });
+      let result: Awaited<ReturnType<typeof task.uploadAsync>>;
+      try {
+        result = await task.uploadAsync();
+      } finally {
+        input.signal?.removeEventListener("abort", cancel);
+      }
+      if (input.signal?.aborted) throw new Error("upload stopped");
       if (!result) throw new Error("upload failed: no response");
       if (result.status >= 300) throw httpError("upload", result.status, result.body);
       let uploadId = "";

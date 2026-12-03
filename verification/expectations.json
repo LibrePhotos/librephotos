@@ -2760,6 +2760,125 @@
       "expect": "ok"
     },
     {
+      "spec": "mobile-device/CameraRollBackup.tla",
+      "config": "mobile-device/CameraRollBackup.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/CameraRollBackup.tla",
+      "config": "mobile-device/CameraRollBackupBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/CameraRollBackup.tla",
+      "config": "mobile-device/CameraRollBackupCountDiff.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MirrorIsLibrary"
+      },
+      "mutation": "the code before this fix: the scan diffs an album only when its count changed and a done row blocks a re-backup, so an edit, or a delete plus an older-dated add, is never seen"
+    },
+    {
+      "spec": "mobile-device/CameraRollBackup.tla",
+      "config": "mobile-device/CameraRollBackupCountDiffNoEdits.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MirrorIsLibrary"
+      },
+      "mutation": "the code before this fix without edits: a delete plus an add with an older creation date keeps the count, so neither is seen"
+    },
+    {
+      "spec": "mobile-device/CameraRollBackup.tla",
+      "config": "mobile-device/CameraRollBackupCountDiffUpload.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BackedUpLatest"
+      },
+      "mutation": "the code before this fix: an edited photo is never uploaded again"
+    },
+    {
+      "spec": "mobile-device/CameraRollBackup.tla",
+      "config": "mobile-device/CameraRollBackupNoDiff.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MirrorIsLibrary"
+      },
+      "mutation": "the scan diffs an album only when its count changed"
+    },
+    {
+      "spec": "mobile-device/CameraRollBackup.tla",
+      "config": "mobile-device/CameraRollBackupNoReenqueue.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BackedUpLatest"
+      },
+      "mutation": "a new hash leaves a done or skipped_exists row as it is, so the edit is never uploaded"
+    },
+    {
+      "spec": "mobile-device/CameraRollBackup.tla",
+      "config": "mobile-device/CameraRollBackupRependDoneOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BackedUpLatest"
+      },
+      "mutation": "only done rows are re-pended, so a photo the server already had (skipped_exists) and that was edited is never uploaded again"
+    },
+    {
+      "spec": "mobile-device/GateResume.tla",
+      "config": "mobile-device/GateResume.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/GateResume.tla",
+      "config": "mobile-device/GateResumeBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/GateResume.tla",
+      "config": "mobile-device/GateResumeNoWake.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "UploadsOnceOnWifi"
+      },
+      "mutation": "the code before this fix: nothing starts a drain when a gated upload's notBefore passes, so a move from cellular to Wi-Fi with the app open never uploads"
+    },
+    {
+      "spec": "mobile-device/GateResume.tla",
+      "config": "mobile-device/GateResumeTriggerOnly.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "UploadsOnceOnWifi"
+      },
+      "mutation": "the network listener fires on every change but nothing wakes the queue at notBefore, so a trigger that joins a drain in flight is lost"
+    },
+    {
+      "spec": "mobile-device/GateResume.tla",
+      "config": "mobile-device/GateResumeWakeFullSync.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoScanWithoutChange"
+      },
+      "mutation": "the wake starts a full sync, which scans the camera roll every GATE_RETRY_MS while uploads wait for Wi-Fi"
+    },
+    {
+      "spec": "mobile-device/GateResume.tla",
+      "config": "mobile-device/GateResumeDropDiff.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EveryChangeDiffed"
+      },
+      "mutation": "a change reported within ten minutes of the last diff is dropped, so an edit made then waits for the next start, Backup tab visit or daily diff"
+    },
+    {
+      "spec": "mobile-device/GateResume.tla",
+      "config": "mobile-device/GateResumeStranded.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EveryChangeDiffed"
+      },
+      "mutation": "a diff requested while a pass is under way is deduplicated against its retrying job and nothing starts another pass when that one ends"
+    },
+    {
       "spec": "mobile-device/MobileLogout.tla",
       "config": "mobile-device/MobileLogout.cfg",
       "expect": "ok"
@@ -2953,6 +3072,199 @@
         "name": "NoRequestAsOtherAccount"
       },
       "mutation": "neither the refresh guard nor the wipe: the old account's refreshed token is used inside the new session"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResume.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeIds.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeChurn.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeConfirmOnly.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeSilent.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeNoConfirmLeaks.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverUploadsExcluded"
+      },
+      "mutation": "a photo the diff did not read is unlinked without asking the provider: a delete moves the next photo past the cursor, it loses its link to the excluded album and is uploaded"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeNoConfirm.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "UnlinksOnlyWhatLeft"
+      },
+      "mutation": "a photo the diff did not read is unlinked although it is still in the album"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeNoProviderCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverUploadsExcluded"
+      },
+      "mutation": "the worker trusts the links alone: a photo new in an excluded album is linked to the library first, queued and uploaded before that album is read"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeNoDbCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverUploadsUnselected"
+      },
+      "mutation": "the worker does not check the selection: a queued photo is uploaded after its album was deselected"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeNoCheckAtStart.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverUploadsUnselected"
+      },
+      "mutation": "the selection is checked only when the worker takes the row, so an album deselected while the server is asked about the photo is still uploaded"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeCountRestart.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "RoundEnds"
+      },
+      "mutation": "a resumed read starts over whenever the album's size changed, so a round never ends while photos keep coming and going"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeCursorRejected.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "RoundEnds"
+      },
+      "mutation": "on iOS the provider rejects a cursor whose photo was deleted, and the round retries with the same stored cursor forever"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeHoldBurns.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "HeldIsBackedUp"
+      },
+      "mutation": "a question the phone does not answer counts as a failed upload, so the photo is given up and not uploaded once the phone answers"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServer.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerICloud.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerShareKept.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EditsAreBackedUp"
+      },
+      "mutation": "sharing a photo that was deleted on the server keeps the uploaded hash, so it counts as unchanged and is not sent"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerForgets.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysDeleted"
+      },
+      "mutation": "the uploaded hash is not remembered, so a photo deleted on the server is uploaded again after its modification date changed"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerForgetsICloud.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysDeleted"
+      },
+      "mutation": "the uploaded hash is not remembered, so an iCloud-only photo deleted on the server is uploaded again after it was fetched to look at it"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItem.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItemBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItemAtomicCancel.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItemCrash.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItemCrashBrokenNoExists.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AtMostOnce"
+      },
+      "mutation": "no existence check: a completion that committed but looked failed uploads the photo again"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItemGateOnce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStartOnCellular"
+      },
+      "mutation": "the code before this fix: the gate is read once before the network work, so a move to cellular before the transfer starts it over cellular"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItemNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoAttemptBurnedByGate"
+      },
+      "mutation": "a transfer that fails because the phone left Wi-Fi, before the listener cancels it, counts an attempt, so five moves off Wi-Fi park the photo at the cap"
+    },
+    {
+      "spec": "mobile-device/UploadItem.tla",
+      "config": "mobile-device/UploadItemSplitBytes.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "WifiOnlyHonoured"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Known limit: between the move off Wi-Fi and the listener's cancel the transfer goes on, and on iOS the background URLSession keeps sending while the app is suspended, so some bytes can cross cellular with Wi-Fi only on"
+      }
     },
     {
       "spec": "mobile-sync/AccountSwitch.tla",

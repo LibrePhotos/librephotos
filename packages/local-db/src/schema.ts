@@ -229,6 +229,7 @@ export const localAsset = sqliteTable(
     editedAt: integer("edited_at"),
     appOnlyFields: text("app_only_fields"),
     sidecarModifiedAt: integer("sidecar_modified_at"),
+    uploadedHash: text("uploaded_hash"),
   },
   (t) => [
     index("idx_local_asset_hash").on(t.hash),
@@ -267,6 +268,7 @@ export const localAlbumAsset = sqliteTable(
   {
     albumId: text("album_id").notNull(),
     assetId: text("asset_id").notNull(),
+    seenRound: integer("seen_round"),
   },
   (t) => [
     primaryKey({ columns: [t.albumId, t.assetId] }),

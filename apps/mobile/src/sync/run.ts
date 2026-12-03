@@ -10,7 +10,14 @@
  * chunk, a hash batch, a single upload. The queue decides what runs next.
  */
 import { endpoints, userIdFromAccessToken } from "@librephotos/api-client";
-import { enqueueBackups, getBackupConfig, queueSummary, type AppDatabase } from "@librephotos/local-db";
+import {
+  enqueueBackups,
+  getBackupConfig,
+  isSharedUpload,
+  queueSummary,
+  requestMediaDiff,
+  type AppDatabase,
+} from "@librephotos/local-db";
 import { apiClient } from "@/lib/apiClient";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { useSettingsStore } from "@/stores/settings";
@@ -20,6 +27,7 @@ import {
   repairSync,
   syncAll,
   syncBackupOnly,
+  syncDueJobs,
   type SyncAllOptions,
   type SyncReason,
   type SyncResult,
@@ -32,6 +40,7 @@ import { runHashPass } from "./device/hasher";
 import { createExpoMediaProvider } from "./device/expo-media-provider";
 import { createExpoAssetHasher } from "./device/expo-asset-hasher";
 import type { MediaProvider, AssetHasher, AssetMaterializer } from "./device/types";
+import { createExcludedAlbumCheck } from "./upload/selection";
 import { runUploadItem } from "./upload/worker";
 import { makeUploadGate, type DeviceProbe } from "./upload/gate";
 import { createExpoUploadTransport } from "./upload/expo-transport";
@@ -40,6 +49,8 @@ import { jobQueueSnapshot } from "./jobs/status";
 import { createAdaptiveYield } from "./activity";
 import type { UploadTransport } from "./upload/transport";
 import { accountKey, activeAccount, isActiveAccount, type Account } from "./account";
+import { createDrainWake } from "./drain-wake";
+import { createMediaChangeGate } from "./media-change";
 
 let source: RemoteSyncSource | null = null;
 function getSource(): RemoteSyncSource {
@@ -77,6 +88,14 @@ function getUploadTransport(account: Account): UploadTransport {
 }
 function getDeviceProbe(): DeviceProbe {
   return (deviceProbe ??= createExpoDeviceProbe());
+}
+
+const drainWake = createDrainWake((db) => {
+  void runDueJobs(db);
+});
+
+async function armDrainWake(db: AppDatabase): Promise<void> {
+  await drainWake.arm(db).catch(() => null);
 }
 
 /** Push the current queue snapshot to the UI store after every job settles. */
@@ -121,7 +140,12 @@ function appSeams(account: Account): SyncAllOptions {
           maxAssetsPerRun: budget,
           onProgress: (p) => useSyncStore.getState().setDeviceProgress(p),
         });
-        return { complete: result.complete, added: result.added, scanned: result.scanned };
+        return {
+          complete: result.complete,
+          added: result.added,
+          scanned: result.scanned,
+          diffDue: result.diffDue,
+        };
       } finally {
         useSyncStore.getState().setDeviceProgress(null);
       }
@@ -153,7 +177,7 @@ function appSeams(account: Account): SyncAllOptions {
 
     uploadAsset: async (ctx, assetId) => {
       const config = await getBackupConfig(ctx.db);
-      if (!config.enabled) return { uploaded: false, skipped: true };
+      if (!config.enabled && !(await isSharedUpload(ctx.db, assetId))) return { uploaded: false, skipped: true };
 
       const gate = makeUploadGate(
         { wifiOnly: config.wifiOnly, chargingOnly: config.chargingOnly },
@@ -168,6 +192,8 @@ function appSeams(account: Account): SyncAllOptions {
       const result = await runUploadItem(ctx.db, assetId, {
         userId,
         transport: getUploadTransport(account),
+        gate,
+        inExcludedAlbum: createExcludedAlbumCheck(ctx.db, getMediaProvider()),
         // The single sanctioned iCloud download. It is reached only here, i.e.
         // only with backup on and the gate satisfied, and it returns the md5 of
         // the bytes it fetched so nothing downloads twice.
@@ -189,6 +215,7 @@ function appSeams(account: Account): SyncAllOptions {
         uploaded: result.uploaded,
         skipped: result.skipped,
         gated: result.gated,
+        held: result.held,
         failed: result.failed,
         error: result.error,
       };
@@ -215,18 +242,31 @@ export async function backupQueueSummary(db: AppDatabase) {
   return await queueSummary(db);
 }
 
-/**
- * Subscribe to camera-roll changes; a change nudges a foreground sync while the
- * app is open (doc 03 §4). Returns an unsubscribe handle. App-only.
- */
 export function registerDeviceMediaListener(
   db: AppDatabase,
   getUserId: () => number | null
 ): () => void {
-  const sub = getMediaProvider().addChangeListener(() => {
-    void runSync(db, { userId: getUserId(), reason: "foreground" });
-  });
-  return () => sub.remove();
+  void requestMediaDiff(db).catch(() => undefined);
+  const gate = createMediaChangeGate(
+    {
+      requestDiff: () => {
+        void requestMediaDiff(db).catch(() => undefined);
+      },
+      runScan: () => {
+        void runBackupNow(db, getUserId());
+      },
+    },
+    {
+      now: () => Date.now(),
+      setTimeout: (fire, ms) => setTimeout(fire, ms),
+      clearTimeout: (handle) => clearTimeout(handle),
+    }
+  );
+  const sub = getMediaProvider().addChangeListener(() => gate.onChange());
+  return () => {
+    gate.cancel();
+    sub.remove();
+  };
 }
 
 export type RunSyncOptions = {
@@ -244,6 +284,27 @@ export type RunSyncOptions = {
 function accountFor(userId: number | null | undefined): Account | null {
   const account = activeAccount();
   return account && (userId == null || userId === account.userId) ? account : null;
+}
+
+async function runDueJobs(db: AppDatabase): Promise<void> {
+  const account = accountFor(null);
+  if (!account) return;
+  useSyncStore.getState().setRunning(true, "wake");
+  try {
+    await syncDueJobs(db, getSource(), {
+      ...appSeams(account),
+      reason: "wake",
+      onWorkerProgress: () => {
+        publishQueue(db).catch(() => undefined);
+      },
+    });
+  } catch (err) {
+    useSyncStore.getState().setError(err instanceof Error ? err.message : String(err));
+  } finally {
+    await publishQueue(db);
+    useSyncStore.getState().setRunning(false);
+    await armDrainWake(db);
+  }
 }
 
 /** Run a full sync (single-flight in the orchestrator), updating the UI store. */
@@ -272,6 +333,7 @@ export async function runSync(db: AppDatabase, opts: RunSyncOptions): Promise<Sy
   } finally {
     await publishQueue(db);
     useSyncStore.getState().setRunning(false);
+    await armDrainWake(db);
   }
 }
 
@@ -303,6 +365,7 @@ export async function runBackupNow(
   } finally {
     await publishQueue(db);
     useSyncStore.getState().setRunning(false);
+    await armDrainWake(db);
   }
   return await queueSummary(db);
 }
@@ -330,5 +393,6 @@ export async function repair(db: AppDatabase, userId?: number | null): Promise<S
   } finally {
     await publishQueue(db);
     useSyncStore.getState().setRunning(false);
+    await armDrainWake(db);
   }
 }

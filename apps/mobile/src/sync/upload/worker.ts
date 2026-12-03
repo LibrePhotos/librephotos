@@ -30,12 +30,20 @@
  */
 import {
   BACKOFF_BASE_MS,
+  beginSelectedUpload,
+  holdUploadForAlbum,
+  isUploadSelected,
   markDone,
   markFailed,
   markSkipped,
+  MAX_ATTEMPTS,
   nextEligible,
   QUEUE_ITEM_COLUMNS,
+  rememberUploadedHash,
   setQueueState,
+  settleUnchangedUpload,
+  uploadedHashOf,
+  withdrawUnselectedUpload,
   type AppDatabase,
   type QueueItem,
   type SyncLogEntry,
@@ -44,7 +52,8 @@ import { sql } from "drizzle-orm";
 import { storeHash } from "@/sync/device/hasher";
 import type { AssetMaterializer } from "@/sync/device/types";
 import type { UploadGate } from "./gate";
-import { rawMd5, type UploadTransport } from "./transport";
+import type { ExcludedAlbumCheck } from "./selection";
+import { rawMd5, type UploadResult, type UploadTransport } from "./transport";
 
 export class UploadAbortedError extends Error {
   constructor() {
@@ -53,10 +62,13 @@ export class UploadAbortedError extends Error {
   }
 }
 
+class AlbumUnknownError extends Error {}
+
 export type WorkerOptions = {
   userId: number;
   transport: UploadTransport;
   gate?: UploadGate;
+  inExcludedAlbum?: ExcludedAlbumCheck;
   /**
    * Fetches an iCloud-only original and checksums it in one go. Absent, an
    * unhashed item fails with a message the Backup screen can show rather than
@@ -79,6 +91,8 @@ export type WorkerResult = {
   uploaded: number;
   skipped: number;
   failed: number;
+  gated?: string;
+  held: number;
   /** Set when the run stopped because the gate blocked (not drained). */
   stoppedReason?: "gated" | "aborted" | "drained" | "budget";
   gateReason?: string;
@@ -90,7 +104,7 @@ export async function runUploadQueue(db: AppDatabase, opts: WorkerOptions): Prom
   const now = opts.now ?? Date.now;
   const maxItems = opts.maxItems ?? 50;
   const base = opts.backoffBase ?? BACKOFF_BASE_MS;
-  const res: WorkerResult = { uploaded: 0, skipped: 0, failed: 0 };
+  const res: WorkerResult = { uploaded: 0, skipped: 0, failed: 0, held: 0 };
   let processed = 0;
 
   for (;;) {
@@ -150,6 +164,7 @@ export async function runUploadItem(
   skipped: boolean;
   failed: boolean;
   gated?: string;
+  held?: boolean;
   /** Why it failed — the caller turns this into a *failed job*, not a note. */
   error?: string;
 }> {
@@ -172,15 +187,33 @@ export async function runUploadItem(
   if (item.state === "done" || item.state === "skipped_exists") {
     return { uploaded: false, skipped: true, failed: false };
   }
+  if (item.state === "failed" && item.attempts >= MAX_ATTEMPTS) {
+    return { uploaded: false, skipped: false, failed: false };
+  }
 
-  const res: WorkerResult = { uploaded: 0, skipped: 0, failed: 0 };
+  const res: WorkerResult = { uploaded: 0, skipped: 0, failed: 0, held: 0 };
   await processItem(db, item, opts, now, base, res);
+  if (res.gated) return { uploaded: false, skipped: false, failed: false, gated: res.gated };
+  if (res.held > 0) return { uploaded: false, skipped: false, failed: false, held: true };
   return {
     uploaded: res.uploaded > 0,
     skipped: res.skipped > 0,
     failed: res.failed > 0,
     error: res.lastError,
   };
+}
+
+async function stillSelected(db: AppDatabase, assetId: string, opts: WorkerOptions): Promise<boolean> {
+  if (!(await isUploadSelected(db, assetId))) return false;
+  try {
+    return !(await opts.inExcludedAlbum?.(assetId));
+  } catch (err) {
+    throw new AlbumUnknownError(err instanceof Error ? err.message : String(err));
+  }
+}
+
+async function withdraw(db: AppDatabase, assetId: string): Promise<void> {
+  if (!(await withdrawUnselectedUpload(db, assetId))) await setQueueState(db, assetId, "pending", 0);
 }
 
 async function processItem(
@@ -199,6 +232,8 @@ async function processItem(
     return;
   }
   try {
+    if (!(await stillSelected(db, assetId, opts))) return await withdraw(db, assetId);
+
     // 0. The iCloud case: no hash because the bytes are not here yet. Fetch them
     //    once — this single download feeds the hash, the dedupe check and the
     //    upload below, which all read `hash`/`readableUri`/`fetchedMd5` from here.
@@ -232,44 +267,100 @@ async function processItem(
       await storeHash(db, assetId, fetched.md5, opts.userId, now());
     }
 
+    if ((await uploadedHashOf(db, assetId)) === hash) {
+      await settleUnchangedUpload(db, assetId, now());
+      res.skipped += 1;
+      return;
+    }
+
     // 1. Dedup check — a server row will arrive via delta; the join absorbs it.
     await setQueueState(db, assetId, "checking");
     if (await opts.transport.exists(hash)) {
+      await rememberUploadedHash(db, assetId, hash);
       await markSkipped(db, assetId);
       res.skipped += 1;
       return;
     }
 
-    // 2. Chunked upload of the bytes.
-    await setQueueState(db, assetId, "uploading", 0);
-    const filename = name ?? assetId;
-    const { uploadId, md5: uploadedMd5 } = await opts.transport.uploadFile(
-      { assetId, uri: readableUri, filename, type: item.type, hash, userId: opts.userId, md5: fetchedMd5 },
-      (p) => {
-        if (p.total > 0) setQueueState(db, assetId, "uploading", p.sent / p.total).catch(() => undefined);
-        opts.onProgress?.(assetId, p.sent, p.total);
+    if (opts.gate) {
+      const decision = await opts.gate.check();
+      if (!decision.allowed) {
+        await setQueueState(db, assetId, "pending");
+        res.gated = decision.reason;
+        return;
       }
-    );
+    }
+    if (!(await stillSelected(db, assetId, opts)) || !(await beginSelectedUpload(db, assetId))) {
+      return await withdraw(db, assetId);
+    }
+    const filename = name ?? assetId;
+    const transfer = new AbortController();
+    let blockedBy: string | undefined;
+    const unwatch = opts.gate?.watch?.((reason) => {
+      blockedBy = reason;
+      transfer.abort();
+    });
+    let uploaded: UploadResult | undefined;
+    try {
+      uploaded = await opts.transport.uploadFile(
+        {
+          assetId,
+          uri: readableUri,
+          filename,
+          type: item.type,
+          hash,
+          userId: opts.userId,
+          md5: fetchedMd5,
+          signal: transfer.signal,
+        },
+        (p) => {
+          if (p.total > 0) setQueueState(db, assetId, "uploading", p.sent / p.total).catch(() => undefined);
+          opts.onProgress?.(assetId, p.sent, p.total);
+        }
+      );
+    } catch (err) {
+      if (blockedBy === undefined && opts.gate) {
+        const decision = await opts.gate.check();
+        if (!decision.allowed) blockedBy = decision.reason;
+      }
+      if (blockedBy === undefined) throw err;
+    } finally {
+      unwatch?.();
+    }
+    if (!uploaded) {
+      await setQueueState(db, assetId, "pending", 0);
+      res.gated = blockedBy;
+      return;
+    }
+    const { uploadId, md5: uploadedMd5 } = uploaded;
 
     // 3. Finalize with device-timestamp fallback (issue #614). The checksum is
     // the one the transport measured on the bytes it just sent; the stored hash
     // is only a fallback, because a hash recorded during the hash pass can be
     // stale by the time the bytes go out and the server rejects the mismatch
     // with a permanent 400 (see UploadResult.md5).
+    const sentMd5 = uploadedMd5 ?? fetchedMd5 ?? rawMd5(hash, opts.userId);
     const completed = await opts.transport.complete({
       uploadId,
       filename,
-      md5: uploadedMd5 ?? fetchedMd5 ?? rawMd5(hash, opts.userId),
+      md5: sentMd5,
       userId: opts.userId,
       deviceCreatedAt: item.created_at ?? null,
       deviceModifiedAt: item.modified_at ?? null,
     });
 
+    await rememberUploadedHash(db, assetId, sentMd5 + String(opts.userId));
     await markDone(db, assetId, completed.photoId);
     res.uploaded += 1;
     opts.onUploaded?.(assetId);
   } catch (err) {
     if (opts.signal?.aborted) throw new UploadAbortedError();
+    if (err instanceof AlbumUnknownError) {
+      await holdUploadForAlbum(db, assetId, now());
+      opts.log?.({ op: "upload", level: "warn", message: `held ${assetId}: album unknown (${err.message})` });
+      res.held += 1;
+      return;
+    }
     const message = err instanceof Error ? err.message : String(err);
     await markFailed(db, assetId, message, now(), base);
     res.failed += 1;

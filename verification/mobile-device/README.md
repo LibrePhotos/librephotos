@@ -1,6 +1,6 @@
 # mobile-device
 
-TLA+ models of the mobile app's session: the token refresh and the device backup against a logout and a login as another account.
+TLA+ models of the mobile app's session (the token refresh and the device backup against a logout and a login as another account) and of the camera-roll backup: the scan, the hash, the upload and the Wi-Fi gate.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied.
+Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; CameraRollBackup, ScanResume, DeletedOnServer, UploadItem and GateResume against 2b0bc57f1 with fix/race-mobile-device applied.
 
 ## ThumbCache
 
@@ -114,3 +114,143 @@ With `WipeFirstWhenUnmarked` a logout whose two marker writes both failed stops 
 | MobileLogoutGateHangs | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | 2 | 1 | 1 | 0 | mutation (the third version of `DatabaseGate`: a throwing migration leaves the spinner) | NeverStuck |
 
 Known limit (`MobileLogoutNoMarkerLeft`): when the keychain refuses the marker and the app is killed before the next keychain call clears the tokens, the next start signs in again; killed after that but before the database marker or the wipe, it keeps the data until the next sign-in and logout. Nothing durable is left to write to. The model has no time: `EndSessionFirst` matters because it moves the token clear in front of the database marker, whose write can wait seconds behind the drain, so the first window is the gap between two keychain calls rather than that wait. With a working keychain (`MaxKeyFailures` 0) every property holds.
+
+## CameraRollBackup
+
+Promise: once a scan has run after the last change the mirror is the camera roll, and once every worker is idle the server has the current bytes of every photo. The OS adds (with a creation date older than the newest photo, as AirDrop and restores do), deletes and edits photos; an edit keeps the id and the creation date and bumps modificationTime and the bytes.
+
+| Action | Code |
+|---|---|
+| `OsAdd`, `OsDelete`, `OsEdit` | the photo library; each one sets `scanDue`, which stands for a diff request: the media-library listener (`registerDeviceMediaListener` in `sync/run.ts` through `createMediaChangeGate`, at most one request every ten minutes and one scan a minute), the start of a session, opening the Backup screen, or a day since the last diff |
+| `Scan` | one pass of `syncDeviceMedia` (`sync/device/media-sync.ts`) as one step: the fast path after the album watermark, then, in a pass that a request or the daily interval made a diff pass, the diff of every album (with `FullDiffAlways`; without it only when the album count differs), then `sweepOrphanAssets`. `ScanResume` models the pass page by page |
+| `Hash` | `runHashPass` with `storeAssetHash` or `deferAssetHash` (`packages/local-db`); with `ReenqueueOnChange` the same batch removes a row in `RependStates` (`forgetBackupOfOldBytes`) when the asset's hash had been cleared and the mirror has no photo with the new hash, so `Enqueue` queues the edit, now or when its album is selected again |
+| `Enqueue` | `enqueueBackups`: only an asset with no `upload_queue` row and whose hash the mirror (`remote_photo`) lacks |
+| `Pull` | the photos delta: the mirror catches up with the server |
+| `Check`, `Send` | `processItem` (`sync/upload/worker.ts`): `exists` with the stored hash, then the transport checksums and sends the bytes on disk now |
+
+The existence check uses the stored hash: a photo edited after it was hashed and before the scan saw the edit is skipped as already on the server, and the next diff, which clears its hash, puts it back to `pending`. `ServerHasA1` puts a1 on the server and not in the mirror, so `skipped_exists` is reachable.
+
+| Config | MaxVer | MaxOs | ServerHasA1 | FullDiffAlways | ReenqueueOnChange | RependSkipped | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|
+| CameraRollBackup | 1 | 2 | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| CameraRollBackupBig | 2 | 3 | TRUE | TRUE | TRUE | TRUE | current code, more edits and changes | ok |
+| CameraRollBackupCountDiff | 1 | 2 | FALSE | FALSE | FALSE | TRUE | mutation (the code before this fix) | MirrorIsLibrary |
+| CameraRollBackupCountDiffNoEdits | 0 | 2 | FALSE | FALSE | FALSE | TRUE | mutation (the code before this fix, no edits: a delete plus an older add) | MirrorIsLibrary |
+| CameraRollBackupCountDiffUpload | 1 | 2 | FALSE | FALSE | FALSE | TRUE | mutation (the code before this fix, upload promise only) | BackedUpLatest |
+| CameraRollBackupNoDiff | 1 | 2 | TRUE | FALSE | TRUE | TRUE | mutation (count-only diff) | MirrorIsLibrary |
+| CameraRollBackupNoReenqueue | 1 | 2 | TRUE | TRUE | FALSE | TRUE | mutation (a done row blocks the edit) | BackedUpLatest |
+| CameraRollBackupRependDoneOnly | 1 | 2 | TRUE | TRUE | TRUE | FALSE | mutation (only done rows are re-pended, a skipped_exists row blocks the edit) | BackedUpLatest |
+
+## ScanResume
+
+Promise: a photo in an album the user excluded is never uploaded, and neither is one that is no longer selected; a link goes only when the photo has left the album; every diff round ends, whatever happens to the album meanwhile; and once nothing is left to look at, the links are the library. `CameraRollBackup` treats a scan pass as one step; this model goes page by page through the library and a user album ("priv"), with the queue and the upload worker running between the pages.
+
+| Action | Code |
+|---|---|
+| `Delete`, `Add`, `MoveIn`, `MoveOut`, `Flicker` | the photo library, between any two pages, also of one job: a delete, a new photo at the end or with an old date, a photo moved into or out of the user album, and (with `Churn`) one that comes and goes without end |
+| `StartPass`, `NextAlbum` | `loadScanPass`; an album's round done |
+| `Read` | one page of `readAlbum` (`sync/device/media-sync.ts`): links the photos, marks them in `local_album_asset.seen_round` (migration `0007_device_backup_marks`) and stores the cursor, so a job boundary or a kill changes nothing. `CursorKind` "offset" is Android, a position in the album as it is now; "id" is iOS, rejected when that photo was deleted (`RejectFallback` starts over and skips the marked photos) |
+| `Settle` | `confirmMissing`: a linked photo the round did not read. With `Confirm` the provider is asked where it is (`locate` in `sync/device/expo-media-provider.ts`); only a photo that left the album is unlinked, and an answer that does not come keeps the link. `Silent` photos are never answered for, until `Wake`, which need not come |
+| `Enqueue` | `enqueueBackups`, from the links |
+| `Take`, `Start` | `processItem` (`sync/upload/worker.ts`): `DbCheck` is `isUploadSelected` and, at the start, `beginSelectedUpload`; `AskProvider` is `createExcludedAlbumCheck` (`sync/upload/selection.ts`), which asks whether an excluded album holds the photo now and links it if so; `CheckAtStart` repeats both right before the transfer. A refused photo leaves the queue (`withdrawUnselectedUpload`) and `Enqueue` takes it again once it is selected. When the phone does not answer, the photo is held (`holdUploadForAlbum`): its row waits 15 minutes, no attempt is used up, and the Backup tab says how many photos wait and why |
+| `Toggle` | the Backup tab: the library selected or not, the user album excluded or not |
+
+The liveness promise with a phone that never answers for some photos (`ScanResumeSilent`): every other selected photo is still uploaded; a photo without an answer is never uploaded while an album is excluded, and is uploaded once the phone answers or nothing is excluded any more. Its links stay as they were, so `IdleIsExact` leaves it out.
+
+Left out: hashing; the fast path, which links and marks like `Read`; and a photo moved into an excluded album, or an album excluded, after the last check and before or during the transfer.
+
+| Config | What differs | Kind | Expected |
+|---|---|---|---|
+| ScanResume | `PageSize` 2, offsets, `MaxChanges` 2, `MaxToggles` 1 | current code | ok |
+| ScanResumeIds | one photo per page, ids (iOS) | current code | ok |
+| ScanResumeChurn | `Churn`: a photo comes and goes without end | current code | ok |
+| ScanResumeConfirmOnly | `AskProvider` FALSE, photos only deleted or moved out, one per page | control: without photos entering the album the confirmation alone keeps the promise | ok |
+| ScanResumeSilent | `Silent` {a, b}, `MaxChanges` 1 | current code, a phone that may never answer for two photos | ok |
+| ScanResumeNoConfirmLeaks | as ScanResumeConfirmOnly with `Confirm` FALSE | mutation (the code before: a delete moves the next photo past the cursor, the round unlinks it from the excluded album and it is uploaded) | NeverUploadsExcluded |
+| ScanResumeNoConfirm | `Confirm` FALSE | mutation (unlinks on absence) | UnlinksOnlyWhatLeft |
+| ScanResumeNoProviderCheck | `AskProvider` FALSE | mutation (a photo new in the excluded album is linked to the library first, queued and uploaded before that album is read) | NeverUploadsExcluded |
+| ScanResumeNoDbCheck | `DbCheck` FALSE | mutation (a queued photo is uploaded after its album was deselected) | NeverUploadsUnselected |
+| ScanResumeNoCheckAtStart | `CheckAtStart` FALSE | mutation (deselected while the server is asked whether it has the photo) | NeverUploadsUnselected |
+| ScanResumeHoldBurns | `Silent` {a, b}, `HoldBurns` | mutation (the code before: an unanswered question counted as a failed upload, so the photo is given up and stays so once the phone answers) | HeldIsBackedUp (liveness) |
+| ScanResumeCountRestart | `CountRestart` and `Churn` | mutation (the code before: a resumed read starts over when the album's size changed) | RoundEnds (liveness) |
+| ScanResumeCursorRejected | ids, `RejectFallback` FALSE | mutation (the stored cursor names a deleted photo and every retry is rejected) | RoundEnds (liveness) |
+
+## DeletedOnServer
+
+Promise: a photo deleted on the server comes back only if it was edited on the phone or shared to LibrePhotos since, not because its modification date changed, its album was deselected and selected again, or its original had to be fetched from iCloud to look at it; and the latest edit of a selected photo reaches the server.
+
+| Action | Code |
+|---|---|
+| `Touch`, `Edit` | the phone changes only the modification date, or the photo |
+| `Scan`, `Hash`, `Defer` | the diff clears the hash; `storeAssetHash` and `deferAssetHash` (`packages/local-db`) |
+| `Toggle`, `Enqueue` | the Backup tab (`withdrawUnselectedUploads`); `enqueueBackups` |
+| `Send` | `processItem` (`sync/upload/worker.ts`): settles the row without an upload when the hash is the one that was uploaded (`settleUnchangedUpload`), skips what the server has, uploads the rest; `rememberUploadedHash` stores the hash in `local_asset.uploaded_hash`, which outlives the queue row |
+| `Share` | `enqueueSharedUploads` (`sync/upload/shared.ts`) after the photo was deleted on the server; it clears `uploaded_hash` (`ShareForgets`) |
+| `DeleteThere`, `Pull` | the user deletes the photo on the server; the mirror catches up |
+
+A photo that the phone found in the mirror and never queued has no remembered hash: the model starts with a photo the phone uploads itself.
+
+| Config | Remember | ShareForgets | ICloud | Kind | Expected |
+|---|---|---|---|---|---|
+| DeletedOnServer | TRUE | TRUE | FALSE | current code | ok |
+| DeletedOnServerICloud | TRUE | TRUE | TRUE | current code, the original is only in iCloud | ok |
+| DeletedOnServerForgets | FALSE | TRUE | FALSE | mutation (the code before: only the queue row and the mirror say what was backed up) | StaysDeleted |
+| DeletedOnServerShareKept | TRUE | FALSE | FALSE | mutation: sharing keeps the uploaded hash, so the shared photo counts as unchanged and is not sent | EditsAreBackedUp (liveness) |
+| DeletedOnServerForgetsICloud | FALSE | TRUE | TRUE | mutation, the original is only in iCloud | StaysDeleted |
+
+`MaxVer`, `MaxTouches` and `MaxToggles` are 2.
+
+## UploadItem
+
+Promise: no transfer starts on cellular while the user asked for Wi-Fi only, a transfer broken by the move off Wi-Fi never counts against the attempt cap, each photo becomes at most one server photo across kills and retries, and a job that ended left its row settled.
+
+| Action | Code |
+|---|---|
+| `Flip` | the phone moves between Wi-Fi and cellular; without `SplitAbort` a move that closes the gate during the transfer also cancels it, in the same step |
+| `Abort` | with `SplitAbort`, later: `gate.watch` (`expo-probe.ts` `onChange`) reads the gate, finds it closed and cancels the task (`expo-transport.ts` `cancelAsync`); the row goes back to `pending` |
+| `Claim`, `Restart` | the job queue, `runBootReclaim` |
+| `Gate` | `gate.check()` in the `uploadAsset` seam (`sync/run.ts`) and in `runUploadItem` |
+| `Check` | `GET /api/exists/{hash}` |
+| `Start` | with `GateAtStart` the gate is read again right before the transfer (`processItem`): closed, the row goes back to `pending`; open, the upload task starts |
+| `Finish` | `/api/upload/complete/`, which can commit and still look failed |
+| `Fail` | a call fails; with `RecheckOnError` a transfer that fails while the gate is closed goes back to `pending` without an attempt (the catch in `processItem` reads the gate) |
+| `Kill` | the OS kills the app at any await |
+
+| Config | MaxFlips | GateAtStart | ExistsCheck | SplitAbort | RecheckOnError | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| UploadItem | 2 | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| UploadItemBig | 3 | TRUE | TRUE | TRUE | TRUE | current code, one more network change | ok |
+| UploadItemCrash | 2 | TRUE | TRUE | TRUE | TRUE | current code, crash properties only | ok |
+| UploadItemAtomicCancel | 2 | TRUE | TRUE | FALSE | TRUE | the cancel as one step with the move, adds WifiOnlyHonoured | ok |
+| UploadItemSplitBytes | 2 | TRUE | TRUE | TRUE | TRUE | current code, known limit | WifiOnlyHonoured |
+| UploadItemNoRecheck | 2 | TRUE | TRUE | TRUE | FALSE | mutation (the first version of this fix: the transfer's network error races the listener) | NoAttemptBurnedByGate |
+| UploadItemGateOnce | 2 | FALSE | TRUE | TRUE | TRUE | mutation (the code before this fix: the gate is read once) | NoStartOnCellular |
+| UploadItemCrashBrokenNoExists | 2 | TRUE | FALSE | TRUE | TRUE | mutation (no existence check) | AtMostOnce |
+
+`MaxKills` and `MaxFails` are 2. Known limit (`UploadItemSplitBytes`): between the move off Wi-Fi and the listener's cancel the transfer goes on, so some bytes can cross cellular. On iOS the upload runs in a background URLSession, which keeps sending while the app is suspended and its JavaScript cannot cancel it; expo-file-system has no option to forbid cellular for that session.
+
+## GateResume
+
+Promise (liveness): once the phone stays on Wi-Fi, a photo waiting for Wi-Fi is uploaded while the app is open, and every reported change to the photo library is diffed eventually; (invariant) the wake that brings uploads back never scans the camera roll.
+
+| Action | Code |
+|---|---|
+| `Flip` | the phone moves between cellular and Wi-Fi; with `TriggerOnGateChange` the network listener fires on it (the code fires only on offline to online) |
+| `RunJob` | an `upload_asset` job: gated (re-enqueued with `notBefore = now + GATE_RETRY_MS`) or the upload |
+| `EndDrain` | the worker stops when no job is eligible now |
+| `Tick` | `GATE_RETRY_MS` passes; with `ArmTimer` the wake (`sync/drain-wake.ts`, armed by every run in `sync/run.ts` at `nextJobDueAt`) starts `syncDueJobs`, which enqueues nothing; with `WakeFullSync` it starts a full sync, which scans |
+| `Change` | the media-library listener (`createMediaChangeGate` in `sync/media-change.ts`): outside the ten minutes after the last diff it asks for one; inside them, with `TrailingDiff`, it arms one trailing diff for the end of the window, and without, the request is dropped |
+| `Diff`, `WindowEnds` | `requestMediaDiff` (a count) plus a backup run, whose `device_scan` is dropped when one is live; `MEDIA_CHANGE_MIN_DIFF_GAP_MS` passes and an armed trailing diff fires |
+| `StartPass`, `FinishPass` | a scan pass serves the requests made before it started (`media_diff_served`) and sees the library as it is then; with `ChainDue` a pass that ends with a request left enqueues another `device_scan` (`diffDue` in `jobs/handlers.ts`) |
+
+`ChainDue` is TRUE except in `GateResumeStranded`.
+
+| Config | TriggerOnGateChange | ArmTimer | WakeFullSync | TrailingDiff | MaxFlips | MaxChanges | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|
+| GateResume | FALSE | TRUE | FALSE | TRUE | 2 | 2 | current code | ok |
+| GateResumeBig | FALSE | TRUE | FALSE | TRUE | 3 | 3 | current code, more changes | ok |
+| GateResumeNoWake | FALSE | FALSE | FALSE | TRUE | 2 | 2 | mutation (the code before this fix) | UploadsOnceOnWifi (liveness) |
+| GateResumeTriggerOnly | TRUE | FALSE | FALSE | TRUE | 2 | 2 | mutation (a network trigger without the wake) | UploadsOnceOnWifi (liveness) |
+| GateResumeWakeFullSync | FALSE | TRUE | TRUE | TRUE | 2 | 2 | mutation (the wake ran a full sync every minute while uploads waited for Wi-Fi) | NoScanWithoutChange |
+| GateResumeDropDiff | FALSE | TRUE | FALSE | FALSE | 2 | 2 | mutation (the change gate drops a request inside the window) | EveryChangeDiffed (liveness) |
+| GateResumeStranded | FALSE | TRUE | FALSE | TRUE | 2 | 2 | mutation (a diff requested during a pass waits for some later trigger) | EveryChangeDiffed (liveness) |

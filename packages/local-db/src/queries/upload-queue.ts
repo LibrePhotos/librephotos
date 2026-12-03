@@ -30,6 +30,7 @@ export async function enqueueBackups(db: AppDatabase, now = Date.now()): Promise
                       WHERE laa.asset_id = la.id AND l.backup_selection = 1)
           AND NOT EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
                       WHERE laa.asset_id = la.id AND l.backup_selection = 2)
+          AND (la.hash IS NULL OR la.uploaded_hash IS NOT la.hash)
           AND NOT EXISTS (SELECT 1 FROM remote_photo rp WHERE rp.image_hash = la.hash)
           AND NOT EXISTS (SELECT 1 FROM upload_queue uq WHERE uq.asset_id = la.id)`
   );
@@ -60,9 +61,8 @@ export async function nextEligible(db: AppDatabase, now = Date.now()): Promise<Q
   const row = await db.get<QueueItem | undefined>(
     sql`SELECT ${QUEUE_ITEM_COLUMNS}
         FROM upload_queue uq JOIN local_asset la ON la.id = uq.asset_id
-        WHERE (uq.state = 'pending'
-               OR (uq.state = 'failed' AND uq.attempts < ${MAX_ATTEMPTS}
-                   AND (uq.next_attempt_at IS NULL OR uq.next_attempt_at <= ${now})))
+        WHERE (uq.state = 'pending' OR (uq.state = 'failed' AND uq.attempts < ${MAX_ATTEMPTS}))
+          AND (uq.next_attempt_at IS NULL OR uq.next_attempt_at <= ${now})
         ORDER BY ${LOCAL_FIRST}, uq.enqueued_at ASC, uq.asset_id ASC
         LIMIT 1`
   );
