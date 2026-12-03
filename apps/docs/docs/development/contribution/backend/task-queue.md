@@ -467,7 +467,9 @@ vram_budget = 0.8 × (nvidia-smi free + what our face services hold)
   `broker.py`, encodes function, arguments and the remaining chain as a new task, and deletes the old row
   in the same transaction. A payload that cannot be read is dropped with a warning, and its job, if it
   has one that has not started, is failed with "queued before the upgrade; start it again". So nothing
-  runs twice, and nothing is lost silently.
+  runs twice, and nothing is lost silently. <Since version="1.8.0" /> The device date of a waiting upload,
+  a `CaptureTime` in the pickle, is carried over as its local time and offset. An upgrade to 1.7.0
+  dropped such an upload, and its photo stayed unprocessed.
 - django-q2 leaves `INSTALLED_APPS` and the requirements; its tables stay one release so the step above
   can read them, and a migration in the release after drops them (`DROP TABLE IF EXISTS`).
 
