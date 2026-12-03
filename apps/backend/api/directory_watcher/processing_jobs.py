@@ -953,15 +953,6 @@ def videos_to_probe(user: User) -> QuerySet[Photo]:
 
 
 def _repair_probed_video(photo: Photo, fields: list[str]) -> None:
-    """Rebuild what was made from ``photo`` wrongly, then save its probe.
-
-    ``fields`` are the probed values :func:`api.video.color.apply_probe` set on
-    the photo. They are saved last, so that a worker killed half-way through the
-    rebuild -- a container restart while ffmpeg runs -- leaves the video
-    unprobed and the next scan's backfill tries it again, putting its set-aside
-    thumbnails back first. A rebuild that fails cleanly has put them back
-    already, and trying again would only fail again, so that one is saved.
-    """
     try:
         if color.converted_wrongly_before(photo):
             transcode_cache.discard(photo.image_hash)
@@ -971,7 +962,7 @@ def _repair_probed_video(photo: Photo, fields: list[str]) -> None:
             if thumbnail is not None:
                 # If ffmpeg fails, the old thumbnail stays: washed out or not,
                 # it is the video's picture, and none at all would be worse.
-                render.regenerate_thumbnails(thumbnail, keep_old_on_failure=True)
+                render.regenerate_thumbnails(thumbnail, new_colors=True)
     except Exception:
         photo.save(update_fields=fields)
         raise
