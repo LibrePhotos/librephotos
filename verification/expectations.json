@@ -3582,6 +3582,42 @@
     },
     {
       "spec": "mobile-device/ServerAddress.tla",
+      "config": "mobile-device/ServerAddressAddressFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TokensWithTheirServer"
+      },
+      "mutation": "the address is stored before the old tokens are gone"
+    },
+    {
+      "spec": "mobile-device/ServerAddress.tla",
+      "config": "mobile-device/ServerAddressKilledBetween.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TokensStayHome"
+      },
+      "mutation": "the address is stored before the old tokens are gone, and the app is killed between the two writes: the next start is signed in and takes them to the other server"
+    },
+    {
+      "spec": "mobile-device/ServerAddress.tla",
+      "config": "mobile-device/ServerAddressLoginTakesTokens.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TokensStayHome"
+      },
+      "mutation": "the login request carries the stored access token, or refreshes it first (the code before 1.8.0), so the typed server gets the old server's tokens"
+    },
+    {
+      "spec": "mobile-device/ServerAddress.tla",
+      "config": "mobile-device/ServerAddressMovesOnSubmit.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AppAsksOwner"
+      },
+      "mutation": "the app uses the typed address as soon as the form is sent (the code before 1.8.0), while the old server's tokens are still stored"
+    },
+    {
+      "spec": "mobile-device/ServerAddress.tla",
       "config": "mobile-device/ServerAddressPassMute.cfg",
       "expect": {
         "status": "invariant",
@@ -3594,16 +3630,16 @@
       "config": "mobile-device/ServerAddressLateRead.cfg",
       "expect": {
         "status": "invariant",
-        "name": "TokensWithTheirServer"
+        "name": "AppAsksOwner"
       },
-      "mutation": "reading the stored address replaces the one typed meanwhile, and the new tokens are stored next to the old server"
+      "mutation": "reading the stored address late replaces the one the app signed in to meanwhile, and the new tokens go to the old server"
     },
     {
       "spec": "mobile-device/ServerAddress.tla",
       "config": "mobile-device/ServerAddressPassElsewhere.cfg",
       "expect": {
         "status": "invariant",
-        "name": "PassAsksOwner"
+        "name": "TokensStayHome"
       },
       "mutation": "the background pass runs while the app holds the address of another server"
     },
@@ -3782,6 +3818,15 @@
       "mutation": "adding photos sends the title the phone knew (the code before 1.8.0), which undoes a rename made on the web"
     },
     {
+      "spec": "mobile-sync/AlbumEdits.tla",
+      "config": "mobile-sync/AlbumEditsRefusedStays.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RefusedEditsLeave"
+      },
+      "mutation": "a refused edit only resets the cursor and queues nothing that reads the albums again: a deletion the server refused keeps the album off the screen until the next full sync"
+    },
+    {
       "spec": "mobile-sync/CaptionDetail.tla",
       "config": "mobile-sync/CaptionDetail.cfg",
       "expect": "ok"
@@ -3821,6 +3866,15 @@
         "name": "SavedCaptionStays"
       },
       "mutation": "an answer asked for while the caption waited arrives after it was sent and overwrites it"
+    },
+    {
+      "spec": "mobile-sync/CaptionDetail.tla",
+      "config": "mobile-sync/CaptionDetailStaleRest.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FreshDetailsShown"
+      },
+      "mutation": "an answer ignored because of the caption counts as fresh, so the rest of it (the place) stays old on the screen"
     },
     {
       "spec": "web-core/FollowedJob.tla",
@@ -4262,6 +4316,15 @@
         "name": "SoonOnceOnline"
       },
       "mutation": "network failures double the wait up to 16 minutes (the code before 1.8.0), which the phone sits out after it is back online"
+    },
+    {
+      "spec": "mobile-sync/OutboxWake.tla",
+      "config": "mobile-sync/OutboxWakeOfflineCounts.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SoonOnceOnline"
+      },
+      "mutation": "network failures raise the count behind the wait, so one gateway error after a minute and a half offline waits the longest time"
     },
     {
       "spec": "mobile-sync/SyncDrain.tla",

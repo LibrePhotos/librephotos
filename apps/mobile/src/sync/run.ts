@@ -9,6 +9,7 @@
  * Each seam below is one *job's worth* of work, not one pipeline stage: a scan
  * chunk, a hash batch, a single upload. The queue decides what runs next.
  */
+import { AppState } from "react-native";
 import { endpoints, userIdFromAccessToken } from "@librephotos/api-client";
 import {
   enqueueBackups,
@@ -47,6 +48,7 @@ import { createExpoUploadTransport } from "./upload/expo-transport";
 import { createExpoDeviceProbe } from "./upload/expo-probe";
 import { jobQueueSnapshot } from "./jobs/status";
 import { createAdaptiveYield } from "./activity";
+import { createPause } from "./pause";
 import type { UploadTransport } from "./upload/transport";
 import { accountKey, activeAccount, isActiveAccount, type Account } from "./account";
 import { createDrainWake } from "./drain-wake";
@@ -109,7 +111,14 @@ async function publishQueue(db: AppDatabase): Promise<void> {
  * between "a scan is running" and "the app is unresponsive". One instance, so
  * every run (full sync, backup-only, repair) shares the same policy.
  */
-const adaptiveYield = createAdaptiveYield();
+const pause = createPause({
+  isActive: () => AppState.currentState === "active",
+  onChange: (listener) => {
+    AppState.addEventListener("change", listener);
+  },
+});
+const adaptiveYield = createAdaptiveYield({ sleep: pause });
+const yieldBriefly = () => pause(0);
 
 /** Build the seams shared by every app-side run. */
 function appSeams(account: Account): SyncAllOptions {
@@ -138,6 +147,7 @@ function appSeams(account: Account): SyncAllOptions {
           signal: ctx.signal,
           log: ctx.log,
           maxAssetsPerRun: budget,
+          yield: yieldBriefly,
           onProgress: (p) => useSyncStore.getState().setDeviceProgress(p),
         });
         return {
@@ -160,6 +170,7 @@ function appSeams(account: Account): SyncAllOptions {
         log: ctx.log,
         maxAssets: budget,
         batchSize: budget,
+        yield: yieldBriefly,
       });
       // Materialise upload_queue rows for whatever just became hashable; the
       // handler then opens an upload window over them. iCloud-deferred assets

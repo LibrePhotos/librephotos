@@ -489,6 +489,40 @@ describe("createApiClient 401 and the end of the session", () => {
   });
 });
 
+describe("createApiClient requests that need no session", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const endpoints = [
+    "/auth/token/obtain/",
+    "/auth/password/reset/",
+    "/auth/password/reset/confirm/",
+    "/auth/sso/config/",
+    "/firsttimesetup/",
+  ];
+
+  it.each(endpoints)("sends %s without the stored token", async endpoint => {
+    const { tokens } = makeTokens();
+    const fetchMock = mockFetch(async () => jsonResponse({}));
+    const client = createApiClient({ baseUrl: "https://b.example", tokens, fetch: fetchMock });
+
+    await client.post(endpoint, {});
+
+    expect(new Headers(defined(fetchMock.mock.lastCall)[1]?.headers).has("Authorization")).toBe(false);
+  });
+
+  it.each(endpoints)("does not refresh a stored session for %s, before it or after its 401", async endpoint => {
+    const { tokens, store } = makeTokens();
+    store.access = EXPIRED_JWT;
+    const fetchMock = mockFetch(async () => jsonResponse({}, 401));
+    const client = createApiClient({ baseUrl: "https://b.example", tokens, fetch: fetchMock });
+
+    await expect(client.post(endpoint, {})).rejects.toMatchObject({ status: 401, sessionEnded: false });
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([`https://b.example/api${endpoint}`]);
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+  });
+});
+
 describe("createApiClient 401 after another request's refresh", () => {
   beforeEach(() => vi.clearAllMocks());
 

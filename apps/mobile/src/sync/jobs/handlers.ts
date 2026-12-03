@@ -31,6 +31,7 @@ import {
   SYNC_ENTITIES,
   uploadWindowCandidates,
   type AppDatabase,
+  type SyncEntity,
   type UploadScope,
 } from "@librephotos/local-db";
 import { checkIntegrity, type IntegrityReport } from "@/sync/integrity";
@@ -49,7 +50,13 @@ import {
   type JobSpec,
 } from "./types";
 
-export type OutboxReplayResult = { replayed: number; dropped: number; remaining: number; dueAt?: number };
+export type OutboxReplayResult = {
+  replayed: number;
+  dropped: number;
+  remaining: number;
+  dueAt?: number;
+  reread?: SyncEntity[];
+};
 export type ScanChunkResult = {
   /** False when the per-chunk budget cut the pass short; it resumes next chunk. */
   complete: boolean;
@@ -213,8 +220,10 @@ export function createJobHandlers(seams: JobSeams): JobHandlers {
       if (again.length === 0 && dueAt !== undefined) {
         again.push({ kind: "outbox_replay", dedupeKey: `outbox_replay@${dueAt}`, notBefore: dueAt });
       }
+      for (const entity of result.reread ?? []) again.push({ kind: "remote_delta", payload: { entity, page: 0 } });
       return {
         applied: result.replayed,
+        quiet: !progressed && dueAt !== undefined,
         note: `replayed ${result.replayed}, dropped ${result.dropped}, remaining ${result.remaining}`,
         enqueue: again,
       };

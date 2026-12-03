@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against 0f9880a0a with verify/mobile-actions-settings applied.
+Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against e0729769b with verify/mobile-actions-settings applied.
 
 The findings are numbered as in the maintainers' mobile-sync verification report. #1 is fixed; #2, #3, #4, #5 and #7 are fixed in 1.8.0 (MigrationBoot, OutboxReplay and SyncDrain last confirmed against the code of those fixes), and every configuration that recorded one of them is now a mutation of the code before it.
 
@@ -50,6 +50,7 @@ Promises:
 - `WaitingEditsShown`: the phone shows every album edit that still waits to be sent, and keeps an album made offline.
 - `NoFalseDrift`: with nothing left to pull, the count check never reads the albums again.
 - `TitleOnlyByRename`: only a rename changes the title on the server.
+- `RefusedEditsLeave`: an edit the server refused leaves the screen with the same run; the job that reads the album again is queued or running.
 - `Settled`: with nothing to send and nothing to pull, the phone shows what the server holds.
 
 | Action | Code |
@@ -57,6 +58,8 @@ Promises:
 | `PhoneEdit`, `PhoneCreate` | `apps/mobile/src/mutations/actions.ts`: the mirror write and the outbox row in one batch |
 | `WebRename` | an edit on the web |
 | `Send` | `sync/outbox/replay.ts` `drainOutbox` and `executor.ts`; `album_add` sends only the photos |
+| `Refuse` | a 4xx: `dropOutboxRow` in `mutations/outbox.ts` deletes the row and resets the cursor, and the `outbox_replay` handler in `sync/jobs/handlers.ts` queues a `remote_delta` for the albums (or the people) |
+| `FullSync` | the next full sync, whenever it comes |
 | `Fetch`, `Apply` | the `user_album` step of `remote_delta`: `upsertUserAlbumsSql` (`packages/local-db/src/writers.ts`) ends with `reapplyAlbumEditsSql` |
 | `Count` | `integrity_check`: `sync/integrity.ts` with `expectedServerAlbums`; a drift reseeds the albums |
 | `Clear` | Repair or a 410: `clearMirror` and `clearEntity` in `packages/local-db/src/reset.ts` |
@@ -68,19 +71,21 @@ Promises:
 | AlbumEditsFalseDrift | `CountPending = FALSE` | mutation: plain counts (before 1.8.0) | NoFalseDrift |
 | AlbumEditsClearForgets | `KeepUnsent = FALSE` | mutation: the clear takes the album made offline (before 1.8.0) | WaitingEditsShown |
 | AlbumEditsStaleTitle | `AddSendsTitle = TRUE` | mutation: adding photos sends the title too (before 1.8.0) | TitleOnlyByRename |
+| AlbumEditsRefusedStays | `ChainReread = FALSE` | mutation: a refused edit waits for the next full sync | RefusedEditsLeave |
 
 The worker runs one job at a time, so a send never falls between the fetch and the apply of a page. A person's name is the same rule with one field (`reapplyPersonEditsSql`) and has no model of its own. The cover is left out: it behaves like the title. Photo flags have their own rule (`photoEditKept`), modelled in SyncDrain and OutboxReplay.
 
 ## CaptionDetail
 
-Promise: once a caption is saved on the phone, the viewer never shows an older one (`SavedCaptionStays`).
+Promises: once a caption is saved on the phone, the viewer never shows an older one (`SavedCaptionStays`), and an answer the app takes for fresh is also the one it shows (`FreshDetailsShown`). `details` stands for everything else in the answer, such as the place.
 
 | Action | Code |
 |---|---|
 | `Ask`, `Receive` | `apps/mobile/src/features/viewer/usePhotoDetail.ts` `fetchIntoCache`, `putPhotoDetail` in `packages/local-db/src/queries/detail.ts` |
+| `ReceiveAskAgain` | `fetchIntoCache` when `putPhotoDetail` ignored the answer |
 | `Save` | `captionPhoto` in `apps/mobile/src/mutations/actions.ts`: `setCachedCaptionSql` and the outbox row in one batch |
 | `Send` | `deleteOutboxRow` with `captionSentSql` |
-| `WebSave` | a caption saved on the web |
+| `WebSave`, `PlaceMoved` | a caption saved, or the place changed, on the web |
 
 | Config | Differs from the code | Kind | Expected |
 |---|---|---|---|
@@ -89,6 +94,7 @@ Promise: once a caption is saved on the phone, the viewer never shows an older o
 | CaptionDetailLateAnswer | `CompareRequest = FALSE` | mutation | SavedCaptionStays |
 | CaptionDetailNoOverlay | `OverlayUnsent = FALSE` | mutation | SavedCaptionStays |
 | CaptionDetailSentRace | `SentCounts = FALSE` | mutation: the first version of the fix, which the model refuted | SavedCaptionStays |
+| CaptionDetailStaleRest | `AskAgain = FALSE` | mutation: an ignored answer counts as fresh for five minutes, with the old place on the screen | FreshDetailsShown |
 
 Left out: a caption the server refuses (`forgetPhotoDetailSql` deletes the cached row, so the next answer is taken as it is), and a phone clock that is set back (`putPhotoDetail` takes any answer over a row from the future).
 
@@ -201,25 +207,26 @@ The model leaves out the delta pull and the order of rows that do not overlap.
 
 ## OutboxWake
 
-One edit made offline, the app open, the network coming and going. Time passes in ticks of 15 seconds.
+One edit made offline, the app open, the network coming and going, and a proxy or tunnel that answers while the server is down. Time passes in ticks of 15 seconds.
 
-Promises: the edit arrives without the user doing anything more (`SentByItself`, liveness), and back online the phone waits at most one tick (`SoonOnceOnline`).
+Promises: the edit arrives without the user doing anything more (`SentByItself`, liveness), and once the server answers again the edit waits at most one tick, doubled for each gateway error it got (`SoonOnceOnline`): being offline never makes that wait longer.
 
 | Action | Code |
 |---|---|
-| `GoOnline`, `GoOffline`, `Start` | the connectivity trigger in `apps/mobile/src/sync/triggers.ts` and `runSync` |
+| `GoOnline`, `GoOffline`, `ServerDown`, `Start` | the connectivity trigger in `apps/mobile/src/sync/triggers.ts` and `runSync` |
 | `Replay` | the `outbox_replay` handler in `sync/jobs/handlers.ts`: `drainOutbox`, then a job due when the waiting row is (`outboxWaitsUntil` in `mutations/outbox.ts`) |
 | `Check`, `Arm`, `Wake` | `runWorker` finds nothing eligible, then `armDrainWake` in `sync/run.ts` and `sync/drain-wake.ts` |
-| `Tick` | the wait after a failed send (`failOutboxRow`) |
+| `Failed`, `Tick` | the wait after a failed send (`failOutboxRow`); `fails` is `outbox.retries`, and `bad` counts the gateway errors |
 
 | Config | Differs from the code | Kind | Expected |
 |---|---|---|---|
 | OutboxWake | | current code | ok |
 | OutboxWakeNoJob | `ChainJob = FALSE` | mutation: before 1.8.0 | SentByItself (liveness) |
 | OutboxWakeOverdueDropped | `ArmOverdue = FALSE` | mutation: a job already due gets no timer (before 1.8.0) | SentByItself (liveness) |
-| OutboxWakeLongWait | `FlatWait = FALSE` | mutation: the wait doubles while offline (before 1.8.0) | SoonOnceOnline |
+| OutboxWakeLongWait | `FlatWait = FALSE`, `OfflineCounts = TRUE` | mutation: the wait doubles while offline (before 1.8.0) | SoonOnceOnline |
+| OutboxWakeOfflineCounts | `OfflineCounts = TRUE` | mutation: network failures count, so one gateway error after 90 seconds offline waits 16 minutes | SoonOnceOnline |
 
-Left out: a closed app (the next start or background pass replays), and gateway errors, whose wait still doubles to spare the server.
+Left out: a closed app (the next start or background pass replays), and server errors (500), which count an attempt and park the edit after eight (OutboxReplay).
 
 ## SyncDrain
 

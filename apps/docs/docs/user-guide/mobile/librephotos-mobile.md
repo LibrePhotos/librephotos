@@ -258,9 +258,10 @@ mirror.
 <Since version="1.8.0" /> The automatic re-sync after a count mismatch also
 removes the photos, albums and people the server no longer has, so the mismatch
 is not reported again on every sync. A change you make while a sync runs is
-sent before the rest of that sync, so it doesn't wait for a long first backup. When the server refuses a change to an album or a
-person, the app reads the albums or people from the server again, so the phone
-shows what the server holds.
+sent before the rest of that sync, so it doesn't wait for a long first backup.
+When the server refuses a change to an album or a person, the app reads the
+albums or people from the server again right away, so the phone shows what the
+server holds.
 
 ## Memories reminder
 

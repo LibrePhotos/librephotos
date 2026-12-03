@@ -33,6 +33,7 @@
     "apps/frontend/src/util/storage.ts",
     "packages/api-client/src/{transport/**,polling.ts}",
     "packages/local-db/src/**/*.ts",
+    "apps/mobile/index.js",
     "apps/mobile/src/{sync,mutations,stores,db}/**/*.{ts,tsx}",
     "apps/mobile/src/lib/{tokenStorage,apiClient,preferencesStorage}.ts",
     "apps/mobile/src/hooks/{use-access-token,use-online-status}.ts",

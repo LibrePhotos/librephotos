@@ -243,7 +243,8 @@ async function drain(
     appendSyncLog(db, entry, Date.now()).catch(() => undefined);
   };
 
-  log({ op: "run", level: "info", message: `start:${reason}` });
+  const wake = reason === "wake";
+  if (!wake) log({ op: "run", level: "info", message: `start:${reason}` });
 
   // Results the handlers report back out of band — they belong to the *run*,
   // not to any single job. Held in one object rather than three `let`s so
@@ -318,6 +319,7 @@ async function drain(
     durationMs: Date.now() - wallStart,
     jobs: stats,
   };
+  if (wake && stats.applied === 0 && stats.deleted === 0 && stats.failed === 0) return result;
   log({
     op: "run",
     level: stats.failed > 0 ? "warn" : "info",

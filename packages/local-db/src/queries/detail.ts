@@ -4,7 +4,6 @@
  * then refreshes from the network via api-client, writing the fresh payload back.
  */
 import { sql, type SQL } from "drizzle-orm";
-import { runBatch } from "../batch";
 import type { AppDatabase } from "../types";
 
 export type CachedDetail = { payload: string; fetched_at: number };
@@ -34,16 +33,22 @@ export async function putPhotoDetail(
   photoId: string,
   payload: string,
   requestedAt: number
-): Promise<void> {
-  await runBatch(db, [
-    sql`INSERT INTO remote_photo_detail (photo_id, payload, fetched_at)
-        VALUES (${photoId}, ${payload}, ${requestedAt})
-        ON CONFLICT(photo_id) DO UPDATE SET payload = excluded.payload, fetched_at = excluded.fetched_at
-          WHERE excluded.fetched_at > remote_photo_detail.fetched_at
-            OR remote_photo_detail.fetched_at > ${Date.now()}`,
-    sql`UPDATE remote_photo_detail SET payload = ${payloadWithCaption(sql`(${unsentCaption})`)}
-        WHERE photo_id = ${photoId} AND json_valid(payload) AND EXISTS (${unsentCaption})`,
+): Promise<boolean> {
+  const [stored] = await db.batch([
+    db.all<{ photo_id: string }>(
+      sql`INSERT INTO remote_photo_detail (photo_id, payload, fetched_at)
+          VALUES (${photoId}, ${payload}, ${requestedAt})
+          ON CONFLICT(photo_id) DO UPDATE SET payload = excluded.payload, fetched_at = excluded.fetched_at
+            WHERE excluded.fetched_at > remote_photo_detail.fetched_at
+              OR remote_photo_detail.fetched_at > ${Date.now()}
+          RETURNING photo_id`
+    ),
+    db.run(
+      sql`UPDATE remote_photo_detail SET payload = ${payloadWithCaption(sql`(${unsentCaption})`)}
+          WHERE photo_id = ${photoId} AND json_valid(payload) AND EXISTS (${unsentCaption})`
+    ),
   ]);
+  return stored.length > 0;
 }
 
 export function setCachedCaptionSql(imageHash: string, caption: string, now: number): SQL {

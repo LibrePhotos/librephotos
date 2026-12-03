@@ -256,7 +256,7 @@ describe("drainOutbox", () => {
   it("never parks an edit during a gateway outage, and waits as long as Retry-After asks", async () => {
     await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
     let outage = true;
-    const statuses = [502, 503, 504, 429];
+    const statuses = [408, 429, 502, 503, 504, 520, 521, 522, 523, 524, 530];
     let call = 0;
     const exec = makeExecutor({
       favorite: async () => {
@@ -278,6 +278,25 @@ describe("drainOutbox", () => {
     outage = false;
     expect(await drainOutbox(t.db, exec, { now: () => now })).toEqual({ replayed: 1, dropped: 0, remaining: 0 });
     expect(await mirror(t, "hA")).toMatchObject({ is_favorite: 1 });
+  });
+
+  it("waits no longer after a gateway error because the phone was offline before it", async () => {
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
+    let online = false;
+    const exec = makeExecutor({
+      favorite: async () => {
+        throw online
+          ? new ApiError(502, "/photosedit/favorite/", "gateway")
+          : markNetworkFailure(new TypeError("Network request failed"));
+      },
+    });
+    let now = 1000;
+    for (let i = 0; i < 10; i += 1) {
+      expect((await drainOutbox(t.db, exec, { now: () => now })).dueAt).toBe(now + BACKOFF_BASE_MS);
+      now += BACKOFF_BASE_MS;
+    }
+    online = true;
+    expect((await drainOutbox(t.db, exec, { now: () => now })).dueAt).toBe(now + 2 * BACKOFF_BASE_MS);
   });
 
   it("parks an edit after MAX_ATTEMPTS server errors and keeps the phone's value, and Discard puts the server value back", async () => {

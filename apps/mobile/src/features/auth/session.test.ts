@@ -10,14 +10,21 @@ const mockSecureRefused = new Set<string>();
 const mockForgotten: string[] = [];
 const mockFiles = { fail: false };
 const mockDb: { current: TestDb | null } = { current: null };
+const mockStates: (string | undefined)[][] = [];
+const mockNoteState = () =>
+  void mockStates.push(["serverUrl", "access", "refresh"].map((key) => mockSecure.get(`librephotos.${key}`)));
 
 jest.mock("expo-secure-store", () => ({
   getItemAsync: async (key: string) => mockSecure.get(key) ?? null,
   setItemAsync: async (key: string, value: string) => {
     if (mockSecureRefused.has(key)) throw new Error("keychain locked");
     mockSecure.set(key, value);
+    mockNoteState();
   },
-  deleteItemAsync: async (key: string) => void mockSecure.delete(key),
+  deleteItemAsync: async (key: string) => {
+    mockSecure.delete(key);
+    mockNoteState();
+  },
 }));
 jest.mock("expo-image", () => ({
   Image: {
@@ -78,22 +85,38 @@ describe("the mobile session against the local data", () => {
     expect(useAuthStore.getState()).toMatchObject({ status: "authenticated", userId: 7 });
   });
 
-  it("stores the server with the tokens it belongs to, not with every address that is tried", async () => {
-    useSettingsStore.getState().setServerUrl("https://typo.example");
-    await Promise.resolve();
-    expect(mockSecure.get("librephotos.serverUrl")).toBe("https://a.example");
+  it("never stores one server's tokens next to another's address, whenever the sign-in is cut off", async () => {
+    const old = token({ user_id: 7 });
+    const next = token({ user_id: 8 });
+    mockStates.length = 0;
+
+    await useAuthStore.getState().onLoggedIn(next, "refresh-8", "https://b.example");
+
+    const owners: Record<string, string> = {
+      [old]: "https://a.example",
+      "refresh-7": "https://a.example",
+      [next]: "https://b.example",
+      "refresh-8": "https://b.example",
+    };
+    const mixed = mockStates.filter(([url, ...tokens]) => tokens.some((stored) => stored !== undefined && owners[stored] !== url));
+    expect(mixed).toEqual([]);
+    expect(mockStates.at(-1)).toEqual(["https://b.example", next, "refresh-8"]);
+    expect(useSettingsStore.getState().serverUrl).toBe("https://b.example");
   });
 
-  it("refuses the sign-in, and stores no tokens, when the server's address cannot be stored", async () => {
-    await useAuthStore.getState().logOut(async () => true);
-    mockSecureRefused.add("librephotos.serverUrl");
-    useSettingsStore.getState().setServerUrl("https://b.example");
+  it.each(["serverUrl", "access", "refresh"])(
+    "leaves no session behind when a sign-in on another server cannot store its %s",
+    async (key) => {
+      mockSecureRefused.add(`librephotos.${key}`);
 
-    await expect(useAuthStore.getState().onLoggedIn(token({ user_id: 8 }), "refresh-8")).rejects.toThrow("keychain locked");
+      await expect(
+        useAuthStore.getState().onLoggedIn(token({ user_id: 8 }), "refresh-8", "https://b.example")
+      ).rejects.toThrow("keychain locked");
 
-    expect(mockSecure.has("librephotos.refresh")).toBe(false);
-    expect(mockSecure.get("librephotos.serverUrl")).toBe("https://a.example");
-  });
+      expect(mockSecure.has("librephotos.refresh")).toBe(false);
+      expect(await resumeStoredSession(t.db)).toBe("signedOut");
+    }
+  );
 
   it("keeps the address in use when the stored one is read late", async () => {
     useSettingsStore.setState({ serverUrl: null });

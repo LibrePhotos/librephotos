@@ -14,6 +14,7 @@ import {
   type Resumed,
 } from "@/sync/account";
 import { deleteThumbFiles } from "@/sync/thumb-prefetch";
+import { useSettingsStore } from "@/stores/settings";
 
 export const TELL_SERVER_TIMEOUT_MS = 10_000;
 
@@ -80,10 +81,12 @@ export async function tellServerLoggedOut(
 export async function startSession(serverUrl: string | null, access: string, refresh: string): Promise<boolean> {
   const db = await localDb();
   const account = accountOf(serverUrl, access, refresh);
-  const storeTokens = async () => {
-    if (serverUrl) await serverStorage.set(serverUrl);
-    await tokenStorage.setTokens(access, refresh);
+  const moveToServer = async () => {
+    if (!serverUrl) return;
+    await serverStorage.set(serverUrl);
+    useSettingsStore.getState().setServerUrl(serverUrl);
   };
+  const storeTokens = () => tokenStorage.setTokens(access, refresh, moveToServer);
   if (account) return await enterAccount(db, account, { forgetFiles, pendingFlag: logoutFlag, beforeActive: storeTokens });
   const { finished } = await leaveAccount(db, { forgetFiles, pendingFlag: logoutFlag });
   if (finished !== "done") return false;

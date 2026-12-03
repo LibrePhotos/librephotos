@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import { markNetworkFailure } from "@librephotos/api-client";
-import type { AppDatabase } from "@librephotos/local-db";
+import { ApiError, markNetworkFailure } from "@librephotos/api-client";
+import { recentSyncLog, type AppDatabase } from "@librephotos/local-db";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
 import { createAlbum, deleteAlbum, favoritePhotos, renamePerson } from "@/mutations/actions";
 import { BACKOFF_BASE_MS, failOutboxRow, pendingOutboxCount } from "@/mutations/outbox";
@@ -10,11 +10,12 @@ import { syncAll, syncDueJobs, type SyncAllOptions } from "../orchestrator";
 import { drainOutbox, type OutboxExecutor } from "../outbox/replay";
 import { FakeSource, emptyStore, personItem, photoItem, userAlbumItem } from "./fake-source";
 
-type Wire = { online: boolean; sent: string[] };
+type Wire = { online: boolean; refuses?: boolean; sent: string[] };
 
 function executorOver(wire: Wire): OutboxExecutor {
   const send = (kind: string) => async (): Promise<void> => {
     if (!wire.online) throw markNetworkFailure(new TypeError("Network request failed"));
+    if (wire.refuses) throw new ApiError(403, `/${kind}/`, "refused");
     wire.sent.push(kind);
   };
   return {
@@ -51,7 +52,7 @@ describe("edits that wait for the server", () => {
     const executor = executorOver(wire);
     return {
       yield: () => Promise.resolve(),
-      replayOutbox: (ctx, budget) => drainOutbox(ctx.db, executor, { maxRows: budget }),
+      replayOutbox: (ctx, budget) => drainOutbox(ctx.db, executor, { maxRows: budget, log: ctx.log }),
     };
   };
 
@@ -166,6 +167,57 @@ describe("edits that wait for the server", () => {
     await syncDueJobs(t.db, source, seams());
     expect(wire.sent).toEqual(["favorite"]);
     expect(await pendingOutboxCount(t.db)).toBe(0);
+  });
+
+  const wakeNow = async (source: FakeSource) => {
+    await t.db.run(sql`UPDATE outbox SET next_attempt_at = 0 WHERE true`);
+    await t.db.run(sql`UPDATE job_queue SET next_attempt_at = 0 WHERE state = 'pending'`);
+    await syncDueJobs(t.db, source, { ...seams(), reason: "wake" });
+  };
+
+  it.each([
+    { edit: "a deleted album", table: sql`user_album`, make: () => deleteAlbum(t.db, { albumId: 1 }) },
+    { edit: "a person's name", table: sql`person`, make: () => renamePerson(t.db, { personId: 1, name: "Ada" }) },
+  ])("shows what the server has again as soon as it refuses $edit", async ({ table, make }) => {
+    const store = emptyStore();
+    store.user_album = [userAlbumItem(1)];
+    store.person = [personItem(1, { name: "Unknown" })];
+    const source = new FakeSource(store);
+    await syncAll(t.db, source, seams());
+    const before = await t.db.all(sql`SELECT * FROM ${table}`);
+    wire.online = false;
+    await make();
+    await syncAll(t.db, source, seams());
+    expect(await t.db.all(sql`SELECT * FROM ${table}`)).not.toEqual(before);
+
+    wire.online = true;
+    wire.refuses = true;
+    await wakeNow(source);
+
+    expect(await pendingOutboxCount(t.db)).toBe(0);
+    expect(await t.db.all(sql`SELECT * FROM ${table}`)).toEqual(before);
+  });
+
+  it("writes one log row for a whole outage, however many tries it takes", async () => {
+    const store = emptyStore();
+    store.photo = [photoItem("p1", { image_hash: "h1" })];
+    const source = new FakeSource(store);
+    await syncAll(t.db, source, seams());
+    wire.online = false;
+    await favoritePhotos(t.db, { imageHashes: ["h1"], favorite: true });
+    await syncAll(t.db, source, seams());
+    const rows = (await recentSyncLog(t.db, 500)).length;
+
+    for (let i = 0; i < 20; i += 1) await wakeNow(source);
+
+    const logged = await recentSyncLog(t.db, 500);
+    expect(logged.filter((entry) => entry.message?.startsWith("retry: "))).toHaveLength(1);
+    expect(logged).toHaveLength(rows);
+
+    wire.online = true;
+    await wakeNow(source);
+    expect((await recentSyncLog(t.db, 500)).length).toBeGreaterThan(rows);
+    expect(wire.sent).toEqual(["favorite"]);
   });
 
   it("starts soon when a job became due between the end of the run and arming the wake", async () => {

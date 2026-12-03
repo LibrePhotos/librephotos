@@ -148,10 +148,10 @@ describe("the cached photo details against a caption on its way", () => {
     await putPhotoDetail(t.db, "p1", answer("Old"), 100);
     await saveCaption("New", 200);
     await t.db.run(sql`DELETE FROM outbox WHERE true`);
-    await putPhotoDetail(t.db, "p1", answer("Old"), 150);
+    expect(await putPhotoDetail(t.db, "p1", answer("Old"), 150)).toBe(false);
     expect(await cached()).toMatchObject({ captions_json: { user_caption: "New" } });
 
-    await putPhotoDetail(t.db, "p1", answer("Changed on the web"), 300);
+    expect(await putPhotoDetail(t.db, "p1", answer("Changed on the web"), 300)).toBe(true);
     expect(await cached()).toMatchObject({ captions_json: { user_caption: "Changed on the web" } });
   });
 

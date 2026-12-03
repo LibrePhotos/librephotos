@@ -236,8 +236,12 @@ function revertSql(row: Pick<OutboxRow, "kind" | "payload">): SQL[] {
   return [...(tempId === null ? [] : forgetTempAlbumSql(tempId)), ...(reseeded ? scheduleReseedSql(reseeded) : [])];
 }
 
-export async function dropOutboxRow(db: AppDatabase, row: Pick<OutboxRow, "id" | "kind" | "payload">): Promise<void> {
+export async function dropOutboxRow(
+  db: AppDatabase,
+  row: Pick<OutboxRow, "id" | "kind" | "payload">
+): Promise<SyncEntity | null> {
   await runBatch(db, [sql`DELETE FROM outbox WHERE id = ${row.id}`, ...revertSql(row), forgetSettledPhotoEditsSql()]);
+  return RESEEDED_ON_DROP[row.kind] ?? null;
 }
 
 export async function releaseOutboxRow(db: AppDatabase, row: Pick<OutboxRow, "id" | "state">): Promise<void> {
@@ -263,7 +267,7 @@ export async function failOutboxRow(db: AppDatabase, id: number, error: string, 
     sql`SELECT attempts, retries FROM outbox WHERE id = ${id}`
   );
   const attempts = (row?.attempts ?? 0) + (counted ? 1 : 0);
-  const retries = (row?.retries ?? 0) + (counted ? 0 : 1);
+  const retries = (row?.retries ?? 0) + (counted || opts.unreachable ? 0 : 1);
   const backoff = opts.unreachable ? base : backoffDelay(Math.min(attempts + retries, MAX_BACKOFF_EXPONENT), base);
   const delay = waitFor(opts.retryAfterMs, backoff, base);
   await db.run(

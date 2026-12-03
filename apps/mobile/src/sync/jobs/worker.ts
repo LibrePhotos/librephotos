@@ -77,6 +77,7 @@ export type JobOutcome = {
   deleted?: number;
   /** Short note for the sync log; omitted means "nothing worth saying". */
   note?: string;
+  quiet?: boolean;
 } | void;
 
 export type JobHandler = (ctx: JobContext) => Promise<JobOutcome>;
@@ -279,7 +280,7 @@ async function runOne(
     // rows of durations — that is how the 400-asset scan chunk and the 50-photo
     // hash batch stayed invisible until a device report.
     const slow = durationMs >= JOB_SLOW_MS;
-    if (outcome?.note || slow) {
+    if (!outcome?.quiet && (outcome?.note || slow)) {
       const note = outcome?.note ?? "done";
       log({
         op: "job",

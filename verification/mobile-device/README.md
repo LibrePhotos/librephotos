@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; CameraRollBackup, ScanResume, DeletedOnServer, UploadItem and GateResume against 2b0bc57f1 with fix/race-mobile-device applied; ServerAddress against 0f9880a0a with verify/mobile-actions-settings applied.
+Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; CameraRollBackup, ScanResume, DeletedOnServer, UploadItem and GateResume against 2b0bc57f1 with fix/race-mobile-device applied; ServerAddress against e0729769b with verify/mobile-actions-settings applied.
 
 ## ThumbCache
 
@@ -121,14 +121,16 @@ Promises:
 
 - `TokensWithTheirServer`: stored tokens always lie next to the address of the server that gave them.
 - `PassKnowsServer`: a background pass never sends without an address.
-- `PassAsksOwner`: a background pass never takes one server's tokens to another.
+- `TokensStayHome`: no login and no background pass takes one server's tokens to another.
+- `AppAsksOwner`: the address the app holds in memory is always the one of the stored tokens, so any other request it sends at any moment goes to their server too.
 - `StartSettles` (liveness): an app that stays open ends on the photos or on the login screen.
 
 | Action | Code |
 |---|---|
 | `Launch`, `Open`, `Kill` | the OS runs `sync/background/tasks.ts` in a process without a screen; a tap opens it |
 | `BootRead`, `BootDone` | `features/auth/useSessionBootstrap.ts` and `bootstrap` in `stores/auth.ts`; the keychain refuses while the phone is locked |
-| `Submit`, `Refused`, `Accepted` | `LoginScreen` (`setServerUrl`), then `onLoggedIn` and `startSession`, which stores the address and then the tokens |
+| `Submit`, `Refused` | `LoginScreen` sends the credentials to the typed address through `signInClient` (`lib/apiClient.ts`), which has no tokens; the shared transport (`packages/api-client/src/transport/client.ts`, `needsNoSession`) sends none with a login either. `Refused` is also a keychain write that fails during the steps below |
+| `Forget`, `Move`, `Accepted` | `onLoggedIn` and `startSession`: `setTokens` (`lib/tokenStorage.ts`) deletes the old tokens, `moveToServer` stores the address and moves the app to it, then the new tokens are stored. `Kill` can fall between any two |
 | `Written` | mutation: the address written on its own when the form is sent |
 | `SignOut`, `CheckFails` | a logout (modelled in MobileLogout); `DatabaseGate` signs out on the phone and the tokens stay stored |
 | `PassRead`, `PassRun` | `runBackgroundPass`: `hydrateServerUrl`, then the requests |
@@ -136,13 +138,19 @@ Promises:
 | Config | Differs from the code | Kind | Expected |
 |---|---|---|---|
 | ServerAddress | | current code | ok |
-| ServerAddressStoredApart | `StoreWithTokens = FALSE` | mutation: before 1.8.0 | TokensWithTheirServer |
+| ServerAddressStoredApart | `StoreWithTokens`, `ForgetFirst`, `MoveOnAccept` and `BareLogin` = `FALSE` | mutation: before 1.8.0 | TokensWithTheirServer |
+| ServerAddressAddressFirst | `ForgetFirst = FALSE` | mutation: the address is stored while the old tokens are still there | TokensWithTheirServer |
+| ServerAddressKilledBetween | `ForgetFirst = FALSE` | the same mutation, for what a kill at that moment leads to | TokensStayHome |
+| ServerAddressLoginTakesTokens | `BareLogin = FALSE` | mutation: the login request carries the stored token (before 1.8.0) | TokensStayHome |
+| ServerAddressMovesOnSubmit | `MoveOnAccept = FALSE` | mutation: the app uses the typed address before its server accepted (before 1.8.0) | AppAsksOwner |
 | ServerAddressPassMute | `PassHydrates = FALSE`, `PassChecksServer = FALSE` | mutation: before 1.8.0 | PassKnowsServer |
-| ServerAddressLateRead | `KeepMemory = FALSE` | mutation: a late read replaces the address in use | TokensWithTheirServer |
-| ServerAddressPassElsewhere | `PassChecksServer = FALSE` | mutation | PassAsksOwner |
+| ServerAddressLateRead | `KeepMemory = FALSE` | mutation: a late read replaces the address in use | AppAsksOwner |
+| ServerAddressPassElsewhere | `PassChecksServer = FALSE`, `MoveOnAccept = FALSE` | mutation | TokensStayHome |
 | ServerAddressNoRetry | `RetryStart = FALSE` | mutation: before 1.8.0 | StartSettles (liveness) |
 
-The model treats the pass's check of the address and its requests as one step, and `startSession`'s two writes too: a kill between them leaves the new address without tokens, which is signed out.
+Every keychain write of a sign-in is its own step. A kill or a refused write between them leaves an address without tokens, which is signed out; never one server's tokens next to another's address. The model treats the pass's check of the address and its requests as one step: a request takes the token and then, without waiting for anything, the address.
+
+The model starts a pass whenever it likes and lets it finish. On Android that rests on two things no model checks: `apps/mobile/index.js` defines the task in a process without a screen (`sync/background/entry.test.ts`), and the pauses of a run don't wait for timers, which don't fire there (`sync/pause.ts`, `sync/__tests__/pause.test.ts`).
 
 ### Stores without a model
 
@@ -151,7 +159,7 @@ These can't go wrong in the ways the models look for:
 - **Preferences** (`stores/settings.ts`: theme, language, cache cap, album sort) are read synchronously before the first frame, always written as a whole from memory, and each field is checked on its own when read. They belong to the phone, not to an account.
 - **Grid density, backup and reminder settings** are one key or one row each, written whole.
 - **The timeline filter** lives in memory. It survived a switch of accounts until 1.8.0; now `ForgetSignedOutUser` resets it with the query caches. One reset at one place, covered by a test.
-- **Online actions** (make public, share, rotate, date, location, delete for good, people and album sharing) write nothing on the phone before the server agreed, set a value instead of flipping it, and then start a sync. A second tap sends the same request again. Deleting for good a photo whose trashing still waits in the outbox is refused by the server, and the app says so.
+- **Online actions** (make public, share, rotate, date, location, delete for good, people and album sharing) write nothing on the phone before the server agreed, and then start a sync. All but rotate set a value instead of changing it, so a second tap sends the same request again. Rotate sends a turn of 90 degrees, so a second tap after an answer that got lost turns the photo twice; a turn that can be repeated safely needs a change to the server's `photosedit/rotate/`. Deleting for good a photo whose trashing still waits in the outbox is refused by the server, and the app says so.
 
 ## CameraRollBackup
 

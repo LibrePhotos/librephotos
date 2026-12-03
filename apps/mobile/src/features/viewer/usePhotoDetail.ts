@@ -12,16 +12,20 @@ export type PhotoDetailState = {
   fromCache: boolean;
 };
 
-async function keepDetail(db: AppDatabase, imageHash: string, photo: Photo, requestedAt: number): Promise<void> {
+const OVERTAKEN_ANSWERS = 3;
+
+async function keepDetail(db: AppDatabase, imageHash: string, photo: Photo, requestedAt: number): Promise<boolean> {
   const photoId = await remotePhotoIdByHash(db, imageHash);
-  if (photoId) await putPhotoDetail(db, photoId, JSON.stringify(photo), requestedAt);
+  return photoId === null || (await putPhotoDetail(db, photoId, JSON.stringify(photo), requestedAt));
 }
 
-async function fetchIntoCache(client: ApiClient, db: AppDatabase, imageHash: string): Promise<Photo> {
-  const requestedAt = Date.now();
-  const photo = await endpoints.fetchPhotoDetails(client, imageHash);
-  await keepDetail(db, imageHash, photo, requestedAt).catch(() => undefined);
-  return photo;
+export async function fetchIntoCache(client: ApiClient, db: AppDatabase, imageHash: string): Promise<Photo> {
+  for (let overtaken = 0; overtaken < OVERTAKEN_ANSWERS; overtaken += 1) {
+    const requestedAt = Date.now();
+    const photo = await endpoints.fetchPhotoDetails(client, imageHash);
+    if (await keepDetail(db, imageHash, photo, requestedAt).catch(() => true)) return photo;
+  }
+  throw new Error("the photo kept changing while its details were loaded");
 }
 
 export function usePhotoDetail(imageHash: string | undefined): PhotoDetailState {

@@ -33,7 +33,7 @@ type AuthState = {
   userId: number | null;
   notice: SignOutNotice | null;
   bootstrap: () => Promise<void>;
-  onLoggedIn: (access: string, refresh: string) => Promise<void>;
+  onLoggedIn: (access: string, refresh: string, serverUrl?: string | null) => Promise<void>;
   onLoggedOut: () => void;
   onLoggedOutLocally: (notice?: SignOutNotice | null) => void;
   logOut: (tellServer: TellServer) => Promise<LogoutResult>;
@@ -58,8 +58,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ status: "unauthenticated", userId: null });
     }
   },
-  async onLoggedIn(access, refresh) {
-    const { serverUrl } = useSettingsStore.getState();
+  async onLoggedIn(access, refresh, serverUrl = useSettingsStore.getState().serverUrl) {
     if (!(await startSession(serverUrl, access, refresh))) {
       set({ status: "unauthenticated", userId: null });
       throw new SignInOvertakenError();

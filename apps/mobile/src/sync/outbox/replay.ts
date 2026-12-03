@@ -16,7 +16,7 @@
 import { sql } from "drizzle-orm";
 import { ZodError } from "zod";
 import { ApiError, isNetworkFailure } from "@librephotos/api-client";
-import type { AppDatabase, SyncLogEntry } from "@librephotos/local-db";
+import type { AppDatabase, SyncEntity, SyncLogEntry } from "@librephotos/local-db";
 import { isRecord, parseJson } from "@/lib/guards";
 import {
   AlbumAddPayload,
@@ -81,13 +81,19 @@ export type DrainOptions = {
   maxRows?: number;
 };
 
-export type OutboxReplayResult = { replayed: number; dropped: number; remaining: number; dueAt?: number };
+export type OutboxReplayResult = {
+  replayed: number;
+  dropped: number;
+  remaining: number;
+  dueAt?: number;
+  reread?: SyncEntity[];
+};
 
 function isSignedOut(err: unknown): boolean {
   return err instanceof ApiError && err.status === 401 && err.sessionEnded;
 }
 
-const OUTAGE_STATUSES: ReadonlySet<number> = new Set([408, 429, 502, 503, 504]);
+const OUTAGE_STATUSES: ReadonlySet<number> = new Set([408, 429, 502, 503, 504, 520, 521, 522, 523, 524, 530]);
 
 function isOutage(err: unknown): boolean {
   return err instanceof ApiError ? OUTAGE_STATUSES.has(err.status) : isNetworkFailure(err);
@@ -214,6 +220,7 @@ export async function drainOutbox(
   const maxRows = opts.maxRows ?? Infinity;
   let replayed = 0;
   let dropped = 0;
+  const reread = new Set<SyncEntity>();
 
   await reclaimStaleInflight(db, now());
 
@@ -237,7 +244,8 @@ export async function drainOutbox(
       }
       const message = err instanceof Error ? err.message : String(err);
       if (isPermanent(err)) {
-        await dropOutboxRow(db, row);
+        const entity = await dropOutboxRow(db, row);
+        if (entity) reread.add(entity);
         dropped += 1;
         opts.log?.({ op: "replay", entity: row.kind, level: "error", message: `dropped: ${message}` });
         opts.onToast?.({ level: "error", kind: row.kind as OutboxKind, message });
@@ -249,11 +257,11 @@ export async function drainOutbox(
         unreachable: isNetworkFailure(err),
         retryAfterMs: err instanceof ApiError ? err.retryAfterMs : null,
       });
-      opts.log?.(
-        attempts >= MAX_ATTEMPTS
-          ? { op: "replay", entity: row.kind, level: "error", message: `kept until Retry or Discard: ${message}` }
-          : { op: "replay", entity: row.kind, level: "warn", message: `retry: ${message}` }
-      );
+      if (attempts >= MAX_ATTEMPTS) {
+        opts.log?.({ op: "replay", entity: row.kind, level: "error", message: `kept until Retry or Discard: ${message}` });
+      } else if (row.last_error !== message) {
+        opts.log?.({ op: "replay", entity: row.kind, level: "warn", message: `retry: ${message}` });
+      }
       break;
     }
   }
@@ -263,5 +271,5 @@ export async function drainOutbox(
   if (replayed > 0 || dropped > 0) {
     opts.log?.({ op: "replay", level: "info", applied: replayed, message: `replayed ${replayed}, dropped ${dropped}, remaining ${remaining}` });
   }
-  return { replayed, dropped, remaining, dueAt };
+  return { replayed, dropped, remaining, dueAt, ...(reread.size > 0 ? { reread: [...reread] } : {}) };
 }
