@@ -7,7 +7,8 @@ ratio for throughput), run through the ONNX recognizer, and CTC-decoded.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+import time
+from collections.abc import Iterator, Sequence
 from typing import TYPE_CHECKING
 
 import cv2
@@ -22,6 +23,8 @@ DEFAULT_REC_BATCH_SIZE = 8
 CTC_BLANK_INDEX = 0
 MAX_LINE_WIDTH = 3200
 LINE_WIDTH_STEP = 32
+MAX_BATCH_WIDTH = 2560
+READ_SECONDS = 30.0
 
 
 def line_width(crops: Sequence[MatLike], rec_image_shape: tuple[int, ...]) -> int:
@@ -29,6 +32,24 @@ def line_width(crops: Sequence[MatLike], rec_image_shape: tuple[int, ...]) -> in
     widest = max(crop.shape[1] / max(crop.shape[0], 1) for crop in crops)
     steps = math.ceil(height * widest / LINE_WIDTH_STEP)
     return min(max(least, steps * LINE_WIDTH_STEP), MAX_LINE_WIDTH)
+
+
+def batches(
+    order: Sequence[int],
+    crops: Sequence[MatLike],
+    rec_image_shape: tuple[int, ...],
+    batch_size: int,
+) -> Iterator[list[int]]:
+    batch: list[int] = []
+    for i in order:
+        width = line_width([crops[i]], rec_image_shape)
+        full = len(batch) == batch_size
+        if batch and (full or (len(batch) + 1) * width > MAX_BATCH_WIDTH):
+            yield batch
+            batch = []
+        batch.append(i)
+    if batch:
+        yield batch
 
 
 def resize_norm_img(
@@ -113,33 +134,30 @@ class Recognizer:
         self.rec_image_shape = rec_image_shape
         self.batch_size = batch_size
 
-    def recognize(self, crops: Sequence[MatLike]) -> list[tuple[str, float]]:
+    def recognize(self, crops: Sequence[MatLike]) -> list[tuple[str, float] | None]:
         """Recognize a list of BGR crops, returning [(text, confidence), ...].
 
         Results are aligned with the input order.  Crops are processed sorted by
         aspect ratio so each batch pads to a similar width - that ordering is
         where the batched throughput comes from.
         """
-        n = len(crops)
-        results: list[tuple[str, float]] = [("", 0.0)] * n
-        if n == 0:
-            return results
-
+        results: list[tuple[str, float] | None] = [None] * len(crops)
         order = sorted(
-            range(n),
+            range(len(crops)),
             key=lambda i: crops[i].shape[1] / float(max(crops[i].shape[0], 1)),
         )
 
-        for start in range(0, n, self.batch_size):
-            batch_indices = order[start : start + self.batch_size]
-            lines = [crops[i] for i in batch_indices]
-            channels, height, _ = self.rec_image_shape
-            shape = (channels, height, line_width(lines, self.rec_image_shape))
-            batch = np.stack([resize_norm_img(line, shape) for line in lines])
-
-            outputs = self.session.run(None, {self.input_name: batch})[0]
-            for j, original_index in enumerate(batch_indices):
-                results[original_index] = ctc_greedy_decode(
-                    outputs[j], self.decode_charset
-                )
+        started = time.monotonic()
+        for batch in batches(order, crops, self.rec_image_shape, self.batch_size):
+            for i, result in zip(batch, self._read([crops[i] for i in batch])):
+                results[i] = result
+            if time.monotonic() - started >= READ_SECONDS:
+                break
         return results
+
+    def _read(self, lines: Sequence[MatLike]) -> list[tuple[str, float]]:
+        channels, height, _ = self.rec_image_shape
+        shape = (channels, height, line_width(lines, self.rec_image_shape))
+        batch = np.stack([resize_norm_img(line, shape) for line in lines])
+        outputs = self.session.run(None, {self.input_name: batch})[0]
+        return [ctc_greedy_decode(output, self.decode_charset) for output in outputs]

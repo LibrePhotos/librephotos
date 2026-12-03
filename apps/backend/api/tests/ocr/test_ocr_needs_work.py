@@ -129,6 +129,27 @@ class OcrFailureCountTest(TestCase):
         self.assertEqual(0, self._work())
 
     @patch("api.runtime.sidecars.http.post")
+    def test_a_call_that_takes_too_long_is_counted(self, mock_post):
+        mock_post.side_effect = requests.ReadTimeout("too slow")
+
+        self.assertEqual(1, self._work())
+
+    @patch("api.runtime.sidecars.http.post")
+    def test_a_long_page_is_read_in_as_many_calls_as_it_needs(self, mock_post):
+        unfinished = [{"unread": [1, 2]}, {"unread": [2]}]
+        answers = [MagicMock(), MagicMock(), _ok_response(text="the whole page")]
+        for answer, rest in zip(answers, unfinished):
+            answer.json.return_value = {"resume": rest}
+        mock_post.side_effect = answers
+
+        self.assertEqual(0, self._work())
+
+        self.assertEqual("the whole page", self.photo.ocr.text)
+        asked = [call.kwargs["json"] for call in mock_post.call_args_list]
+        self.assertEqual([None, *unfinished], [json.get("resume") for json in asked])
+        self.assertEqual({ACTIVE_MODEL}, {json["model"] for json in asked})
+
+    @patch("api.runtime.sidecars.http.post")
     def test_a_success_clears_the_count(self, mock_post):
         Photo.objects.filter(pk=self.photo.pk).update(ocr_failures=2)
         mock_post.return_value = _ok_response()

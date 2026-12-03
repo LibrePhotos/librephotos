@@ -1,7 +1,15 @@
+from unittest import mock
+
 import numpy as np
 from django.test import SimpleTestCase
 
-from service.ocr.ppocr.recognize import MAX_LINE_WIDTH, Recognizer, line_width
+from service.ocr.ppocr.recognize import (
+    MAX_BATCH_WIDTH,
+    MAX_LINE_WIDTH,
+    READ_SECONDS,
+    Recognizer,
+    line_width,
+)
 
 SHAPE = (3, 48, 320)
 
@@ -38,3 +46,40 @@ class LineWidthTest(SimpleTestCase):
         recognizer.recognize([line(1200), line(100), line(640), line(50)])
 
         self.assertEqual([(2, 3, 48, 320), (2, 3, 48, 1216)], session.shapes)
+
+
+class BatchTest(SimpleTestCase):
+    def setUp(self):
+        self.session = FakeSession()
+        self.recognizer = Recognizer(self.session, "x", list("-abcd"), SHAPE)
+
+    def test_a_batch_of_short_lines_is_full(self):
+        self.recognizer.recognize([line(100)] * 20)
+
+        self.assertEqual([8, 8, 4], [shape[0] for shape in self.session.shapes])
+
+    def test_wide_lines_go_in_smaller_batches(self):
+        self.recognizer.recognize([line(3200)] * 2 + [line(1200)] * 4 + [line(100)] * 3)
+
+        self.assertEqual(
+            [(3, 320), (2, 1216), (2, 1216), (1, 3200), (1, 3200)],
+            [(shape[0], shape[3]) for shape in self.session.shapes],
+        )
+        for count, _, _, width in self.session.shapes:
+            self.assertTrue(count == 1 or count * width <= MAX_BATCH_WIDTH)
+
+    def test_reading_stops_after_a_batch_when_the_time_is_over(self):
+        lines = [line(3200), line(100), line(3200)]
+        ticks = [0.0, READ_SECONDS / 2, READ_SECONDS]
+        with mock.patch(
+            "service.ocr.ppocr.recognize.time.monotonic", side_effect=ticks
+        ):
+            results = self.recognizer.recognize(lines)
+
+        self.assertEqual([("", 0.0), ("", 0.0), None], results)
+
+    def test_at_least_one_batch_is_read(self):
+        with mock.patch("service.ocr.ppocr.recognize.READ_SECONDS", 0):
+            results = self.recognizer.recognize([line(3200), line(3200)])
+
+        self.assertEqual([("", 0.0), None], results)

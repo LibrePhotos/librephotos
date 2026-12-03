@@ -66,12 +66,13 @@ def _get_engine(model_dir: str) -> PPOCREngine:
 
 @app.route("/ocr", methods=["POST"])
 def ocr() -> ResponseReturnValue:
-    image_path, min_confidence, max_side, det_only, model = json_fields(
+    image_path, min_confidence, max_side, det_only, model, resume = json_fields(
         "image_path",
         min_confidence=DEFAULT_MIN_CONFIDENCE,
         max_side=None,
         det_only=False,
         model=DEFAULT_MODEL,
+        resume=None,
     )
     try:
         min_confidence = float(min_confidence)
@@ -98,6 +99,7 @@ def ocr() -> ResponseReturnValue:
             min_confidence=min_confidence,
             max_side=max_side,
             det_only=det_only,
+            resume=resume,
         )
         return result, 200
     except ModelMissingError as e:

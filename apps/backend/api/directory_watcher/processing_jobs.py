@@ -9,6 +9,7 @@ import logging
 import traceback
 from collections.abc import Callable, Iterator, Sequence
 from http import HTTPStatus
+from typing import Any
 from uuid import UUID
 
 import requests
@@ -749,14 +750,28 @@ def _set_unless_user_category(photos: QuerySet[Photo], **flags: bool) -> int:
     return photos.exclude(category_source=CategorySource.USER).update(**flags)
 
 
+def _read_text(image_path: str, ocr_model: str) -> dict[str, Any]:
+    from api.runtime.http_timeouts import OCR
+
+    request: dict[str, Any] = {
+        "image_path": image_path,
+        "min_confidence": OCR_MIN_CONFIDENCE,
+        "model": ocr_model,
+    }
+    while True:
+        response = sidecars.post("ocr", "/ocr", json=request, timeout=OCR)
+        answer: dict[str, Any] = response.json()
+        if answer.get("resume") is None:
+            return answer
+        request = {**request, "resume": answer["resume"]}
+
+
 def _run_ocr_for_photo(photo: Photo) -> None:
     """Call the OCR sidecar for ``photo`` and persist the result.
 
     Raises on a non-OK service response so the caller records a per-photo
     failure (the job continues with the remaining photos).
     """
-    from api.runtime.http_timeouts import OCR
-
     ocr_model = active_ocr_model()
     if ocr_model is None:
         return
@@ -767,16 +782,7 @@ def _run_ocr_for_photo(photo: Photo) -> None:
         return
 
     try:
-        response = sidecars.post(
-            "ocr",
-            "/ocr",
-            json={
-                "image_path": image_path,
-                "min_confidence": OCR_MIN_CONFIDENCE,
-                "model": ocr_model,
-            },
-            timeout=OCR,
-        )
+        data = _read_text(image_path, ocr_model)
     except requests.HTTPError as error:
         # sidecars.post raises through raise_for_status(), which always attaches
         # the response to the error.
@@ -787,7 +793,6 @@ def _run_ocr_for_photo(photo: Photo) -> None:
             f"for {image_path}: {sidecars.error_detail(error)}"
         ) from error
 
-    data = response.json()
     ocr_text = data.get("text", "") or ""
     text_area_fraction = data.get("text_area_fraction")
 

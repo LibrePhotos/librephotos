@@ -10,6 +10,7 @@ tiny stand-in exposing only ``det_max_side``.
 Everything asserted here is the CURRENT observed behaviour.
 """
 
+import json
 from unittest import mock
 
 import numpy as np
@@ -224,6 +225,39 @@ class PredictFullPipelineTests(PredictHarness):
         engine.predict("/img.jpg")
         self.assertEqual(self.crop_mock.call_count, 2)
         self.assertEqual(len(engine.recognizer.calls[0]), 2)
+
+
+class PredictResumeTests(PredictHarness):
+    def test_a_page_read_in_two_requests_is_as_one_read_in_one(self):
+        boxes = [quad(0, 0, 10, 10), quad(0, 20, 10, 30), quad(0, 40, 10, 50)]
+        boxes = [box.astype(np.int32) for box in boxes]
+        lines = [("first", 0.9), ("second", 0.8), ("third", 0.7)]
+        whole = self.make_engine(boxes, lines).predict("/img.jpg")
+
+        engine = self.make_engine(boxes, [lines[0], None, lines[2]])
+        first = engine.predict("/img.jpg")
+        self.assertEqual(["resume"], list(first))
+        self.assertEqual([boxes[1].tolist()], first["resume"]["unread"])
+
+        self.detect_mock.reset_mock()
+        engine.recognizer.results = [lines[1]]
+        second = engine.predict(
+            "/img.jpg", resume=json.loads(json.dumps(first))["resume"]
+        )
+
+        self.assertEqual(whole, second)
+        self.detect_mock.assert_not_called()
+
+    def test_the_rest_may_take_several_requests(self):
+        boxes = [quad(0, y, 10, y + 10) for y in (0, 20, 40)]
+        engine = self.make_engine(boxes, [None, ("bb", 0.9), None])
+        answer = engine.predict("/img.jpg")
+        engine.recognizer.results = [("aa", 0.9), None]
+        answer = engine.predict("/img.jpg", resume=answer["resume"])
+        engine.recognizer.results = [("cc", 0.9)]
+        answer = engine.predict("/img.jpg", resume=answer["resume"])
+
+        self.assertEqual("aa\nbb\ncc", answer["text"])
 
 
 class PredictWiringTests(PredictHarness):

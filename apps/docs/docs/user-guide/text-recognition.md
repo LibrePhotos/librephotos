@@ -58,9 +58,17 @@ If the administrator changes the model later, **Extract** also reads again the p
 
 <Since version="1.8.0" /> Your photos are read with the model the administrator picked. Up to 1.7.0, PP-OCRv6 Small read them whichever model was picked, and when only another model was on the server, every photo failed. After the update, a server set to **PP-OCRv6 Tiny** or **PP-OCRv6 Medium** therefore reads its photos again with that model, after the next scan or upload or when you click **Extract**; photos that had failed three times are tried again, too. A job whose model is not on the server fails with "The text recognition model ... is not downloaded." instead of trying every photo.
 
-<Since version="1.8.0" /> Long lines of text are read in full. Up to 1.7.0, letters went missing in lines longer than about 20 characters, and more of them with the larger models. Photos already read keep their text; to read them again, open the arrow next to **Extract** and choose **Extract text again for all photos**.
+<Since version="1.8.0" /> Long lines of text are read in full. Up to 1.7.0, letters went missing in lines longer than about 20 characters, and more of them with the larger models.
 
-How long it takes depends on the machine and on how much text a photo holds. On a desktop processor with four threads, a photo with a few lines took about half a second with Tiny, one second with Small and five seconds with Medium, and a full page of text about one, three and twelve seconds. The `ocr` service used up to about 400 MB, 500 MB and 900 MB of memory.
+:::tip Text read by 1.7.0 or earlier
+
+Photos that were read before the update keep the text they have, also when its long lines are garbled. If you use text recognition since 1.7.0 or earlier with **PP-OCRv6 Small**, open the arrow next to **Extract** and choose **Extract text again for all photos** once after the update. With Tiny or Medium selected, the photos are read again by themselves, as described above.
+
+:::
+
+How long it takes depends on the machine and on how much text a photo holds. On a desktop processor with four threads, a photo with a few lines took about half a second with Tiny, one second with Small and five seconds with Medium, and a full page of text about one, three and twelve seconds. A page of small print, 32 lines across its whole width, took about 3, 7 and 30 seconds. The `ocr` service used up to about 400 MB, 550 MB and 950 MB of memory, also for that page.
+
+<Since version="1.8.0" /> A page with more text than the service reads in half a minute is read in several steps, so a dense page does not run into the time limit of a photo (three minutes) on a slow server.
 
 When no model is selected, the buttons are disabled. Administrators then see "Choose a text recognition model in the admin area to enable this.", and other users see "Text recognition is turned off on this server. Ask your administrator to choose a text recognition model."
 

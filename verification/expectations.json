@@ -258,6 +258,24 @@
       "mutation": "an OCR answer stored without asking which model is selected now (the code before 1.8.0): a late answer replaces the new model's text, or is stored after OCR was turned off"
     },
     {
+      "spec": "derived/OcrModelSwitch.tla",
+      "config": "derived/OcrModelSwitchMixed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LabelIsTheReader"
+      },
+      "mutation": "the rest of a page is asked of whichever model is selected then: after a switch the text is read by two models and filed under the first"
+    },
+    {
+      "spec": "derived/OcrModelSwitch.tla",
+      "config": "derived/OcrModelSwitchOneRequest.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EventuallyActive"
+      },
+      "mutation": "a page is wanted in one request: one with more text than the service reads before the caller stops waiting fails three times and is given up"
+    },
+    {
       "spec": "derived/EmbeddingConversion.tla",
       "config": "derived/EmbeddingConversion.cfg",
       "expect": "ok"

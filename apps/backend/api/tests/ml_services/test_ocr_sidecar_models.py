@@ -23,7 +23,12 @@ sidecar = load_backend_file(
 
 def fake_engine(model_dir):
     name = os.path.basename(model_dir)
-    return SimpleNamespace(predict=lambda *args, **kwargs: {"text": f"read by {name}"})
+    return SimpleNamespace(
+        predict=lambda *args, **kwargs: {
+            "text": f"read by {name}",
+            "resumed": kwargs["resume"],
+        }
+    )
 
 
 class OcrSidecarModelsTest(SimpleTestCase):
@@ -58,6 +63,13 @@ class OcrSidecarModelsTest(SimpleTestCase):
     def test_it_knows_every_model_an_admin_can_pick(self):
         offered = [m["name"] for m in ML_MODELS if m["type"] == MlTypes.OCR]
         self.assertEqual(sorted(offered), sorted(config.MODELS))
+
+    def test_the_rest_of_a_page_is_handed_to_the_engine(self):
+        self.install("ppocrv6_small")
+        rest = {"blocks": [], "unread": [[[0, 0]]], "text_area_fraction": 0.5}
+
+        self.assertEqual(rest, self.read(resume=rest).get_json()["resumed"])
+        self.assertIsNone(self.read().get_json()["resumed"])
 
     def test_the_text_is_read_by_the_model_asked_for(self):
         for model in config.MODELS:
