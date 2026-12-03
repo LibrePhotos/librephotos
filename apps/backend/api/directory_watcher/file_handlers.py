@@ -43,6 +43,7 @@ from api.duplicates.perceptual_hash import (
 )
 from api.editing import renditions
 from api.editing.thumbnail_source import shows_edit
+from api.faces.people import lock_people_and_faces
 from api.metadata import edits, photo_reader, takeout
 from api.metadata.datetime_rules import CaptureTime
 from api.metadata.photo_datetime import extract_date_time
@@ -52,6 +53,7 @@ from api.models.file import (
     hash_for_owner,
     hash_owner_part,
 )
+from api.models.person import recount_people
 from api.models.photo import CategorySource, PhotoQuerySet
 from api.models.photo_search import PhotoSearch
 from api.photos import indexed_mtimes
@@ -254,27 +256,14 @@ def _discard_faces(photo: Photo) -> None:
     exist, so both are recomputed here. The new picture's faces are found by
     the next incremental Scan Faces, which covers photos not scanned (#2199).
     """
-    persons = set(
-        Person.objects.filter(
-            Q(faces__photo=photo)
-            | Q(classification_faces__photo=photo)
-            | Q(cluster_faces__photo=photo)
-            | Q(cover_photo=photo)
-        ).distinct()
-    )
-
+    people, _ = lock_people_and_faces([photo.pk])
+    covered = Person.objects.filter(pk__in=people, cover_photo=photo)
+    lost_covers = set(covered.values_list("pk", flat=True))
     photo.faces.all().delete()
     photo.faces_scanned_at = None
     Photo.objects.filter(pk=photo.pk).update(faces_scanned_at=None)
 
-    for person in persons:
-        if person.cover_photo_id == photo.pk:
-            person.cover_photo = None
-            person.cover_face = None
-            person.save(update_fields=["cover_photo", "cover_face"])
-        if person.cluster_owner_id:
-            person._calculate_face_count()
-        person._set_default_cover_photo()
+    recount_people(people, lost_covers)
 
 
 def _discard_cheap_derived_content(photo: Photo, old_hash: str) -> None:
@@ -489,7 +478,7 @@ def _rekey_holders(
 def _become_new_picture(photo: Photo, hash_value: str) -> None:
     old_hash = photo.image_hash
     _discard_derived_content(photo, old_hash)
-    renditions.forget_edit(photo, old_hash)
+    renditions.forget_edit(photo)
     photo.image_hash = hash_for_owner(hash_value, photo.owner_id)
     photo.added_on = timezone.now()
     photo.save(update_fields=["image_hash", "added_on", "last_modified"])

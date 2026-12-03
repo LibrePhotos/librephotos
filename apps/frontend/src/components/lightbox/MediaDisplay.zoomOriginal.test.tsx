@@ -220,6 +220,14 @@ describe("MediaDisplay loads the original when zoomed", () => {
     expect(chipText()).toBe("lightbox.original.edited.shownsize");
   });
 
+  it("loads the picture again once the details say it was turned or rebuilt elsewhere", async () => {
+    await render({ scale: 1, photoDetails: { ...JPEG, thumbnail_revision: 0 } });
+    expect(photo().getAttribute("src")).toBe(THUMBNAIL);
+
+    await render({ scale: 1, photoDetails: { ...JPEG, thumbnail_revision: 2 } });
+    expect(photo().getAttribute("src")).toBe(`${THUMBNAIL}?v=r2`);
+  });
+
   it("keeps the preview after a rotation, before the details say so", async () => {
     await render({ scale: 2, imageCacheKey: 42 });
 

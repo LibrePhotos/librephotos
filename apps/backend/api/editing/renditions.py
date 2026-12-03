@@ -38,7 +38,7 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from api.editing import files
-from api.editing.faces import Placement, geometry_frame, place_face_boxes
+from api.editing.faces import Placement, geometry_frame, place_on_new_thumbnail
 from api.editing.geometry import (
     Frame,
     default_crop_scale,
@@ -65,6 +65,7 @@ from api.jobs.queue import enqueue_task_at, has_open_tasks, open_dedupe_keys
 from api.models import Photo, PhotoEdit
 from api.models.photo_edit import default_recipe_json
 from api.models.thumbnail import thumbnail_file_paths
+from api.photos.file_removal import lock_shown_edits, remove_files_named_after
 from api.sharing.copies import delete_copies
 from api.thumbnails import render as thumbnails
 
@@ -273,11 +274,10 @@ def _show(
     # The placeholder colour is kept once set; an edit changes the colours.
     thumbnails.refresh_dominant_color(thumbnail)
     size_after = thumbnails.big_thumbnail_size(photo.image_hash)
-    if size_before is None or size_after is None:
-        return
-    place_face_boxes(
-        photo, edit, Placement(before, size_before), Placement(after, size_after)
-    )
+    if size_after is not None:
+        place_on_new_thumbnail(
+            photo, edit, before, size_before, Placement(after, size_after)
+        )
 
 
 def _touch(photo: Photo) -> None:
@@ -313,10 +313,9 @@ class _Replaced(NamedTuple):
 
 def _after_store(replaced: _Replaced) -> None:
     with transaction.atomic():
-        edit = (
-            PhotoEdit.objects.select_for_update().filter(pk=replaced.photo_id).first()
-        )
-        if edit is not None:
+        shown = lock_shown_edits(replaced.image_hash)
+        edit = PhotoEdit.objects.filter(pk=replaced.photo_id).first()
+        if edit is not None and not shown.exclude(pk=edit.pk).exists():
             if replaced.rendition and edit.rendition != PhotoEdit.Rendition.READY:
                 files.remove(files.rendition_path(replaced.image_hash))
             if replaced.preview and edit.version == replaced.version:
@@ -504,15 +503,7 @@ def _mark_unrenderable(photo: Photo, base_version: int) -> bool:
     return True
 
 
-def forget_edit(photo: Photo, old_hash: str) -> None:
-    """Reset the edit of a photo whose file is now another picture.
-
-    In the caller's transaction, before the photo takes the new picture's
-    hash: a crop made for the old picture must not be applied to the new one.
-    The files under ``old_hash`` go once it commits; the caller makes the
-    thumbnails again (from the original, the edit changing nothing now) and
-    drops the faces.
-    """
+def forget_edit(photo: Photo) -> None:
     edit = PhotoEdit.objects.select_for_update().filter(pk=photo.pk).first()
     if edit is None:
         return
@@ -523,7 +514,6 @@ def forget_edit(photo: Photo, old_hash: str) -> None:
     edit.source_width = edit.source_height = None
     edit.face_boxes = {}
     edit.save()
-    transaction.on_commit(partial(files.remove_edit_files, old_hash))
 
 
 def follow_main_file(photo: Photo) -> None:
@@ -535,7 +525,8 @@ def follow_main_file(photo: Photo) -> None:
             return
     else:
         with transaction.atomic():
-            forget_edit(photo, photo.image_hash)
+            forget_edit(photo)
+            remove_files_named_after(photo.image_hash)
         if not edit.shown:
             return
     thumbnail = getattr(photo, "thumbnail", None)

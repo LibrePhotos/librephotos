@@ -2088,6 +2088,308 @@
       "mutation": "A cluster rebuild that locks the suggested faces in delete_clustered_people and the clustered faces only in delete_clusters deadlocks with a merge locking both in pk order (the code before 1.8.0)"
     },
     {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanReplaced.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanTurned.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanModel.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanRenderFails.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanThumbnailLost.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanCutOff.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanReplacedUnchecked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FacesOfThePicture"
+      },
+      "mutation": "A scan that saves what it found without checking the picture puts the old picture's faces on a replaced one"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanCutOffRead.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BoxesOnThePicture"
+      },
+      "mutation": "A scan that does not wait while thumbnails are made reads the files of a render killed before its commit, and the repair turns the boxes it found a second time"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanWaitsForever.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EventuallyItsFaces"
+      },
+      "mutation": "A scan that waits for a newer thumbnail also after the last try to make it failed never finds the faces of a photo that cannot be rendered"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanNotAskedAgain.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EventuallyItsFaces"
+      },
+      "mutation": "A scan that drops its stale answer and leaves the photo marked as scanned never finds the faces of the new picture"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanDrawnUnchecked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FacesOfThePicture"
+      },
+      "mutation": "A box drawn on the picture before and saved without a check puts the user's label on the new picture"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanDrawnEarlier.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BoxesOnThePicture"
+      },
+      "mutation": "A drawn box checked only from the moment the request arrives is saved on a picture turned since the user drew it"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanDrawnBeforeFirstBuild.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BoxesOnThePicture"
+      },
+      "mutation": "A lost thumbnail made again after a turn without a revision of its own lets a box drawn before the turn pass the check"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanTurnedUnchecked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BoxesOnThePicture"
+      },
+      "mutation": "Boxes found before a rotation and saved after it lie beside the faces"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanCroppedUnchecked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BoxesOnThePicture"
+      },
+      "mutation": "Boxes found before a crop and saved after it lie beside the faces"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanBoxesNotTurned.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BoxesOnThePicture"
+      },
+      "mutation": "A rotation that does not turn the boxes found before it leaves them where the faces were"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanTurnKept.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BoxesOnThePicture"
+      },
+      "mutation": "New thumbnails that do not turn the boxes when the old one is gone leave the turn recorded, and the next ones turn boxes that are right already"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanTurnedBySquare.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BoxesOnThePicture"
+      },
+      "mutation": "Making only the missing small thumbnail uses the recorded turn while the big one still shows the picture before it"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanModelUnchecked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CurrentModel"
+      },
+      "mutation": "Encodings of the face model before a switch are kept as the new model's"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanBoxesReadBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneFacePerPerson"
+      },
+      "mutation": "Two scans that compare with the boxes read before detection both save the same face"
+    },
+    {
+      "spec": "faces/FaceRegions.tla",
+      "config": "faces/FaceRegions.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/FaceRegions.tla",
+      "config": "faces/FaceRegionsClaimUnchecked.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "RegionOnTheFace"
+      },
+      "mutation": "A face region read between the file taking a rotation and LibrePhotos giving it up is saved a turn off"
+    },
+    {
+      "spec": "faces/FaceLabels.tla",
+      "config": "faces/FaceLabels.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/FaceLabels.tla",
+      "config": "faces/FaceLabelsCleanFirstChoice.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LabelledFaceStays"
+      },
+      "mutation": "A clean-up that deletes the face it chose before locking deletes the one the user labelled meanwhile"
+    },
+    {
+      "spec": "faces/FaceLabels.tla",
+      "config": "faces/FaceLabelsTrainFirstRead.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LabelledNotSuggested"
+      },
+      "mutation": "A training page that writes to the faces it read before writes a suggestion on a face labelled meanwhile"
+    },
+    {
+      "spec": "faces/FaceLabels.tla",
+      "config": "faces/FaceLabelsTrainRejected.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RejectedNotSuggested"
+      },
+      "mutation": "A training page that does not read the rejections again suggests the person the user just rejected"
+    },
+    {
+      "spec": "faces/FaceCrops.tla",
+      "config": "faces/FaceCrops.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/FaceCrops.tla",
+      "config": "faces/FaceCropsKeptAfterRollback.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoCropWithoutFace"
+      },
+      "mutation": "A crop written for a face whose transaction rolls back stays on disk for good"
+    },
+    {
+      "spec": "faces/FaceCrops.tla",
+      "config": "faces/FaceCropsCutUnchecked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "JobGoesOn"
+      },
+      "mutation": "A crop saved on a face deleted meanwhile fails the whole Scan Faces job"
+    },
+    {
+      "spec": "faces/FaceLockOrder.tla",
+      "config": "faces/FaceLockOrderLabels.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/FaceLockOrder.tla",
+      "config": "faces/FaceLockOrderTraining.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/FaceLockOrder.tla",
+      "config": "faces/FaceLockOrderCovers.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/FaceLockOrder.tla",
+      "config": "faces/FaceLockOrderCoverPhotos.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/FaceLockOrder.tla",
+      "config": "faces/FaceLockOrderRekeyFacesFirst.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A re-key that deletes the faces before it takes their people deadlocks with a label or a training page of those people"
+    },
+    {
+      "spec": "faces/FaceLockOrder.tla",
+      "config": "faces/FaceLockOrderKeepsLocks.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A clean-up that takes a person labelled meanwhile on top of the faces it holds deadlocks with the next label as that person"
+    },
+    {
+      "spec": "faces/FaceLockOrder.tla",
+      "config": "faces/FaceLockOrderCoverWaits.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A default cover that waits for its photo while holding the person deadlocks with a re-key of the photo"
+    },
+    {
+      "spec": "faces/FaceLockOrder.tla",
+      "config": "faces/FaceLockOrderChosenPersonFirst.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A picked cover that takes the person before its photo deadlocks with a re-key of the photo"
+    },
+    {
+      "spec": "faces/FaceLockOrder.tla",
+      "config": "faces/FaceLockOrderNamedTwice.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A scan that counts a person again for each of two face regions naming them checks their cover photo while holding them, and deadlocks with a re-key of that photo"
+    },
+    {
+      "spec": "faces/FaceLockOrder.tla",
+      "config": "faces/FaceLockOrderMergeCountsTwice.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A merge that counts the person it keeps twice deadlocks with a re-key of their cover photo in the same way"
+    },
+    {
+      "spec": "faces/FaceLockOrder.tla",
+      "config": "faces/FaceLockOrderNoCover.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "HasACover"
+      },
+      "mutation": "A default cover that skips the only photo of a person because somebody has it locked leaves the person without a cover"
+    },
+    {
       "spec": "trash/DeleteMissing.tla",
       "config": "trash/DeleteMissing.cfg",
       "expect": "ok"
@@ -2505,6 +2807,29 @@
         "name": "EditKeepsItsFiles"
       },
       "mutation": "another photo's edit looked for inside the purge's transaction (the code before 1.8.0): an edit saved before the commit loses its rendition"
+    },
+    {
+      "spec": "trash/EditFiles.tla",
+      "config": "trash/EditFilesForgotten.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/EditFiles.tla",
+      "config": "trash/EditFilesForgottenUnchecked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EditKeepsItsFiles"
+      },
+      "mutation": "A replaced picture whose edit files go without a check takes those of another edited photo with the same hash"
+    },
+    {
+      "spec": "trash/EditFiles.tla",
+      "config": "trash/EditFilesForgottenCountsEmpty.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "OldFilesGo"
+      },
+      "mutation": "A check that counts edits showing nothing keeps the files of a forgotten edit for good"
     },
     {
       "spec": "desktop-data/EditOutbox.tla",

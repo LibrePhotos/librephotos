@@ -55,7 +55,9 @@ export function mediaVersion(imageCacheKey: number, details: OriginalZoomDetails
   const edit = details?.edit;
   // Joined, not a template: a template starting "e" would read as a translation key pattern.
   const editKey = edit ? ["e", edit.version, "-", edit.rendition].join("") : "";
-  const version = [editKey, imageCacheKey ? String(imageCacheKey) : ""].filter(Boolean).join("-");
+  const revision = details?.thumbnail_revision;
+  const revisionKey = revision ? ["r", revision].join("") : "";
+  const version = [editKey, revisionKey, imageCacheKey ? String(imageCacheKey) : ""].filter(Boolean).join("-");
   return version ? `?v=${version}` : "";
 }
 

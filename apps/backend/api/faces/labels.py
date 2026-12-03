@@ -36,7 +36,7 @@ from api.jobs.queue import enqueue_task
 from api.metadata.photo_writer import FIELD_WRITERS, write_target
 from api.metadata.writer import MetadataWriteError, one_exiftool_process
 from api.models.face import Face, FaceQuerySet
-from api.models.person import Person
+from api.models.person import Person, recount_people
 from api.models.photo import Photo
 from api.models.photo_search import PhotoSearch
 from api.models.user import User
@@ -108,6 +108,7 @@ def relabel_faces(
     person: Person | None,
     *,
     queue_write: bool = False,
+    recount: bool = True,
 ) -> RelabelResult:
     """Give ``faces`` the person ``person``, or send them back to unknown.
 
@@ -145,7 +146,8 @@ def relabel_faces(
     if person is not None:
         affected_person_ids.add(person.id)
     person_id = person.pk if person is not None else None
-    _refresh_people(affected_person_ids, {face.pk: person_id for face in loaded})
+    if recount:
+        _refresh_people(affected_person_ids, {face.pk: person_id for face in loaded})
 
     result = _finish(user, loaded, queue_write=queue_write, previous=previous)
     return replace(result, rejected=rejected)
@@ -372,28 +374,18 @@ def _person(people: dict[int, Person], person_id: int | None) -> Person | None:
 def _refresh_people(
     person_ids: Iterable[int], new_person_of: dict[int, int | None]
 ) -> None:
-    """Recount the people who lost or gained faces, and fix their covers.
-
-    ``new_person_of`` maps each relabelled face to its new person's id.
-    ``_set_default_cover_photo`` keeps an existing cover, so a person whose
-    cover face was relabelled away would keep a cover they are no longer on:
-    that cover is cleared first and a new default picked. A legacy person
-    without an owner cannot be counted and is left as it is.
-    """
     with transaction.atomic():
-        locked = Person.objects.filter(pk__in=set(person_ids)).lock_for_update()
-        for affected in Person.objects.filter(
-            id__in=locked, cluster_owner__isnull=False
-        ).order_by("pk"):
-            cover_id = affected.cover_face_id
-            if cover_id in new_person_of and new_person_of[cover_id] != affected.pk:
-                affected.cover_face = None
-                affected.cover_photo = None
-                affected.save(
-                    update_fields=["cover_face", "cover_photo", "last_modified"]
-                )
-            affected._calculate_face_count()
-            affected._set_default_cover_photo()
+        people = Person.objects.filter(
+            pk__in=set(person_ids), cluster_owner__isnull=False
+        )
+        locked = people.lock_for_update()
+        covers = people.filter(cover_face__in=new_person_of)
+        lost_covers = {
+            person_id
+            for person_id, face_id in covers.values_list("pk", "cover_face")
+            if new_person_of[face_id] != person_id
+        }
+        recount_people(locked, lost_covers)
 
 
 def _photos_of(faces: list[Face]) -> list[Photo]:

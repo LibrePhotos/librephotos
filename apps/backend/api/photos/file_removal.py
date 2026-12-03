@@ -94,16 +94,20 @@ def _remove_named_after(image_hash: str) -> bool:
     return _remove_unused_thumbnails(image_hash) and edits_gone
 
 
+def lock_shown_edits(image_hash: str) -> models.QuerySet[PhotoEdit]:
+    edits = PhotoEdit.objects.filter(photo__image_hash=image_hash)
+    list(edits.select_for_update(of=("self",)).order_by("pk"))
+    photos = Photo.objects.select_for_update().filter(image_hash=image_hash)
+    list(photos.order_by("pk").values_list("pk", flat=True))
+    return edits.exclude(rendition=PhotoEdit.Rendition.NONE)
+
+
 def _remove_unless_edited(image_hash: str) -> bool:
     files = (rendition_path(image_hash), preview_path(image_hash))
     if not any(os.path.exists(path) for path in files):
         return True
-    edits = PhotoEdit.objects.filter(photo__image_hash=image_hash)
     with transaction.atomic():
-        list(edits.select_for_update(of=("self",)).order_by("pk"))
-        photos = Photo.objects.select_for_update().filter(image_hash=image_hash)
-        list(photos.order_by("pk").values_list("pk", flat=True))
-        if edits.exists():
+        if lock_shown_edits(image_hash).exists():
             return True
         remove_edit_files(image_hash)
     return not any(os.path.exists(path) for path in files)

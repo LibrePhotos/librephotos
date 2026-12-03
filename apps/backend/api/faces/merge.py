@@ -14,7 +14,7 @@ from api.faces.labels import PersonGoneError, relabel_faces
 from api.faces.people import lock_faces_of
 from api.models.cluster import Cluster
 from api.models.face import Face
-from api.models.person import Person
+from api.models.person import Person, recount_people
 from api.models.user import User
 
 
@@ -49,6 +49,7 @@ def merge_people(user: User, source: Person, target: Person) -> MergeResult:
             Face.objects.owned_by(user).filter(person=source),
             target,
             queue_write=True,
+            recount=False,
         )
         Person.objects.filter(pk=source.pk).lock_for_delete()
         lock_faces_of([source.pk])
@@ -57,6 +58,7 @@ def merge_people(user: User, source: Person, target: Person) -> MergeResult:
             Face.objects.owned_by(user).filter(person=source),
             target,
             queue_write=True,
+            recount=False,
         )
         owned_faces = Face.objects.owned_by(user)
         owned_faces.filter(cluster_person=source).update(cluster_person=target)
@@ -64,6 +66,7 @@ def merge_people(user: User, source: Person, target: Person) -> MergeResult:
             classification_person=target
         )
         move_rejections(user, source, target)
+        recount_people([target.pk])
         Cluster.objects.owned_by(user).filter(person=source).update(person=target)
         # The merged person's groups too (#1126): both are the user's people,
         # so the groups are the user's.

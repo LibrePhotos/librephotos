@@ -29,6 +29,11 @@ from api.editing.geometry import Box, Frame, box_to_output, box_to_source, make_
 from api.editing.recipe import changes_geometry, recipe_from_json
 from api.models import Face, Photo, PhotoEdit
 from api.thumbnails import face_boxes
+from api.thumbnails.face_turns import (
+    thumbnail_size,
+    turn_face_boxes,
+    unedited_thumbnail_size,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -170,7 +175,7 @@ def place_face_boxes(
         return
     kept: dict[str, Entry] = {}
     changed: list[Face] = []
-    for face in Face.objects.filter(photo=photo):
+    for face in face_boxes.locked_faces(photo):
         shown = _face_box(face)
         entry = _tracked(stored.get(str(face.pk)), shown) or _first_seen(shown, before)
         new = _shown_box(entry, after)
@@ -192,6 +197,28 @@ def _store(edit: PhotoEdit, entries: dict[str, Entry]) -> None:
     PhotoEdit.objects.filter(pk=edit.pk).update(face_boxes=entries)
 
 
+def place_on_new_thumbnail(
+    photo: Photo,
+    edit: PhotoEdit | None,
+    frame_before: Frame | None,
+    size_before: Size | None,
+    after: Placement,
+) -> None:
+    unedited = after.size
+    if after.frame is not None:
+        unedited = after.frame.source_width, after.frame.source_height
+    size_before = turn_face_boxes(photo, unedited) or size_before
+    if size_before is None:
+        size_before = _lost_size(photo, frame_before, unedited)
+    place_face_boxes(photo, edit, Placement(frame_before, size_before), after)
+
+
+def _lost_size(photo: Photo, frame: Frame | None, unedited: Size) -> Size:
+    if frame is None:
+        return unedited_thumbnail_size(photo, unedited)
+    return thumbnail_size((frame.width, frame.height))
+
+
 def place_after_regeneration(
     photo: Photo, size_before: Size | None, size_after: Size | None
 ) -> None:
@@ -200,12 +227,12 @@ def place_after_regeneration(
     The size may change (BIG_THUMBNAIL_HEIGHT, the rendition replacing a
     smaller first render); the framing stays the edit's.
     """
-    if size_before is None or size_after is None:
+    if size_after is None:
         return
     edit = PhotoEdit.objects.filter(pk=photo.pk).first()
     frame = geometry_frame(edit)
-    place_face_boxes(
-        photo, edit, Placement(frame, size_before), Placement(frame, size_after)
+    place_on_new_thumbnail(
+        photo, edit, frame, size_before, Placement(frame, size_after)
     )
 
 

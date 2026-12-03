@@ -211,6 +211,10 @@ class GenerateTagsCharacterizationTest(TestCase):
         self.assertIsNotNone(existing.started_at)
 
 
+def _read_faces(photo):
+    Photo.objects.filter(pk=photo.pk).update(faces_scanned_at=timezone.now())
+
+
 class ScanFacesCharacterizationTest(TestCase):
     """Pin current behaviour of ``scan_faces``."""
 
@@ -232,7 +236,9 @@ class ScanFacesCharacterizationTest(TestCase):
         with (
             embed as mock_embed,
             cluster as mock_cluster,
-            patch.object(processing_jobs, "extract_faces") as extract,
+            patch.object(
+                processing_jobs, "extract_faces", side_effect=_read_faces
+            ) as extract,
         ):
             scan_faces(self.user, self.job_id)
             run_queued()
