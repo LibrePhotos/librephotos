@@ -16,7 +16,12 @@ from unittest import mock
 import numpy as np
 from django.test import SimpleTestCase
 
-from service.ocr.ppocr.engine import MIN_BLOCK_CHARS, PPOCREngine
+from service.ocr.ppocr.engine import (
+    MAX_RESTARTS,
+    MIN_BLOCK_CHARS,
+    PictureChangedError,
+    PPOCREngine,
+)
 
 ENGINE = "service.ocr.ppocr.engine"
 
@@ -62,11 +67,13 @@ class PredictHarness(SimpleTestCase):
             image = np.zeros((40, 100, 3), dtype=np.uint8)
 
         self.detect_mock = mock.Mock(return_value=(boxes, mock.sentinel.scores))
+        self.stamp_mock = mock.Mock(return_value=[1, 1])
         self.read_image_mock = mock.Mock(return_value=image)
         self.crop_mock = mock.Mock(side_effect=lambda img, box: ("crop", tuple(box[0])))
 
         patchers = [
             mock.patch(f"{ENGINE}.read_image", self.read_image_mock),
+            mock.patch(f"{ENGINE}.picture_stamp", self.stamp_mock),
             mock.patch(f"{ENGINE}.detect", self.detect_mock),
             mock.patch(f"{ENGINE}.get_rotate_crop_image", self.crop_mock),
         ]
@@ -258,6 +265,48 @@ class PredictResumeTests(PredictHarness):
         answer = engine.predict("/img.jpg", resume=answer["resume"])
 
         self.assertEqual("aa\nbb\ncc", answer["text"])
+
+
+class PictureChangedWhileReadTests(PredictHarness):
+    def setUp(self):
+        self.turned = [quad(0, 0, 10, 30)]
+        boxes = [quad(0, 0, 10, 10), quad(0, 20, 10, 30)]
+        self.engine = self.make_engine(boxes, [("old", 0.9), None])
+
+    def read_on(self, resume):
+        return self.engine.predict("/img.jpg", resume=resume)
+
+    def test_the_page_is_started_over(self):
+        first = self.read_on(None)
+        self.stamp_mock.return_value = [1, 2]
+        self.detect_mock.return_value = (self.turned, None)
+        self.engine.recognizer.results = [("turned", 0.9)]
+
+        self.assertEqual("turned", self.read_on(first["resume"])["text"])
+
+    def test_a_picture_replaced_while_it_is_opened_is_noticed(self):
+        first = self.read_on(None)
+        self.stamp_mock.side_effect = [[1, 1], [1, 2]]
+        self.detect_mock.return_value = (self.turned, None)
+        self.engine.recognizer.results = [("turned", 0.9)]
+
+        self.assertEqual("turned", self.read_on(first["resume"])["text"])
+
+    def test_one_replaced_after_the_first_part_was_opened_is_noticed_next(self):
+        self.stamp_mock.side_effect = [[1, 1]]
+        first = self.read_on(None)
+
+        self.assertEqual([1, 1], first["resume"]["picture"])
+
+    def test_a_picture_that_keeps_changing_is_given_up(self):
+        resume = self.read_on(None)["resume"]
+        for change in range(MAX_RESTARTS):
+            self.stamp_mock.return_value = [1, 2 + change]
+            resume = self.read_on(resume)["resume"]
+        self.stamp_mock.return_value = [1, 99]
+
+        with self.assertRaises(PictureChangedError):
+            self.read_on(resume)
 
 
 class PredictWiringTests(PredictHarness):

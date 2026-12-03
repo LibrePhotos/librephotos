@@ -227,13 +227,18 @@ GPU = "gpu"
 UNKNOWN = "unknown"
 
 WEB_MB = 300
+OCR_MB = {
+    "ppocrv6_tiny": 400,
+    "ppocrv6_small": 550,
+    "ppocrv6_medium": 950,
+}
 SIDECAR_MB = {
     "image_similarity": 120,
     "thumbnail": 150,
     "exif": 150,
     "tags": 700,
     "image_captioning": 1100,
-    "ocr": 600,
+    "ocr": OCR_MB["ppocrv6_small"],
 }
 CORE_SIDECARS = ("image_similarity", "thumbnail", "exif", "tags")
 

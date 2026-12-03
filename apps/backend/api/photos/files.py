@@ -36,7 +36,6 @@ from api.models.staged_deletion import StagedDeletion
 from api.photos import indexed_mtimes, pending_moves
 from api.photos.no_replace import NotHeldError, move_without_replacing
 from api.photos.paths import STAGED_FOR_DELETION_SUFFIX
-from api.video import transcode_cache
 
 if TYPE_CHECKING:
     from api.models.duplicate import Duplicate
@@ -181,6 +180,8 @@ def remove_photo(photo: Photo, trashed_before: datetime | None = None) -> bool:
     so the photo stays in the trash whole. The renamed files are deleted
     once the removal is committed.
     """
+    from api.photos.file_removal import remove_files_named_after
+
     token = uuid.uuid4()
     journal = _journal_staging(photo, token)
     staged: list[tuple[str, str]] = []
@@ -192,8 +193,8 @@ def remove_photo(photo: Photo, trashed_before: datetime | None = None) -> bool:
                 return False
             _dissolve_groups(photo)
             staged = _stage_for_deletion(_unlink_files(photo), journal)
-            image_hash = photo.image_hash
-            transaction.on_commit(lambda: _delete_staged(staged, image_hash, token))
+            remove_files_named_after(photo.image_hash)
+            transaction.on_commit(lambda: _delete_staged(staged, token))
     except Exception:
         _put_back(staged)
         _forget_settled(token)
@@ -302,15 +303,7 @@ def _put_back(staged: list[tuple[str, str]]) -> None:
             logger.exception("Could not put back the file renamed to %s", aside)
 
 
-def _delete_staged(
-    staged: list[tuple[str, str]], image_hash: str, token: uuid.UUID
-) -> None:
-    """After the commit: delete the renamed files and the cached transcode.
-
-    A cached transcode is named after the image hash, which no longer belongs
-    to anything, so nothing would ever serve it or reclaim it.
-    """
-    transcode_cache.discard(image_hash)
+def _delete_staged(staged: list[tuple[str, str]], token: uuid.UUID) -> None:
     for _path, aside in staged:
         try:
             os.remove(aside)
@@ -731,15 +724,11 @@ def _move_on_disk(journal: pending_moves.Journal, moved: dict[str, str]) -> None
 def record_new_paths(
     photo: Photo, moved: Mapping[str, str], indexed: Collection[str]
 ) -> None:
-    """Point the rows of the moved files at their new paths.
+    from api.photos.row_locks import lock_photos
 
-    A media file whose record matched the disk before the move (``indexed``,
-    #2296) gets the times seen at its new path, so the next incremental scan
-    does not read it again: a move is not an outside edit. Its sidecars'
-    keys follow a rename too. One whose record did not match keeps it, and
-    the scan reads it as it would have.
-    """
-    for file in File.objects.filter(path__in=list(moved)):
+    lock_photos([photo.pk], no_key=True)
+    files = File.objects.select_for_update(no_key=True)
+    for file in files.filter(path__in=list(moved)).order_by("pk"):
         source = file.path
         file.path = moved[source]
         fields = ["path"]

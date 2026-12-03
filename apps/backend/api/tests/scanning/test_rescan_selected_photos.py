@@ -153,7 +153,7 @@ class RenderThumbnailsTest(TestCase):
 
         file_handlers._render_thumbnails(photo, photo.thumbnail, True)
 
-        regenerate.assert_called_once_with(photo.thumbnail, keep_old_on_failure=True)
+        regenerate.assert_called_once_with(photo.thumbnail, new_colors=True)
         discard.assert_not_called()
 
     @patch.object(file_handlers.transcode_cache, "discard")

@@ -60,7 +60,7 @@ class OcrAgainstReplacedPictureTest(TestCase):
                 pj, "ocr_image_source", return_value=photo.main_file.path
             ),
         ):
-            pj._run_ocr_for_photo(photo)
+            pj._run_ocr_for_photo(photo, uuid.uuid4())
 
     def test_text_read_from_a_replaced_picture_is_not_stored(self):
         photo = create_test_photo(owner=self.user)

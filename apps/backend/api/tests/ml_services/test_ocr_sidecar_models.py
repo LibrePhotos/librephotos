@@ -71,6 +71,16 @@ class OcrSidecarModelsTest(SimpleTestCase):
         self.assertEqual(rest, self.read(resume=rest).get_json()["resumed"])
         self.assertIsNone(self.read().get_json()["resumed"])
 
+    def test_a_picture_that_keeps_changing_is_an_answer_of_its_own(self):
+        self.install("ppocrv6_small")
+        changed = mock.Mock(side_effect=engine.PictureChangedError("changed"))
+        self.engine.side_effect = lambda model_dir: SimpleNamespace(predict=changed)
+
+        answer = self.read()
+
+        self.assertEqual(409, answer.status_code)
+        self.assertEqual({"error": "changed"}, answer.get_json())
+
     def test_the_text_is_read_by_the_model_asked_for(self):
         for model in config.MODELS:
             self.install(model)

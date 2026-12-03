@@ -17,9 +17,13 @@ does leaving a folder out of the library (#791).
 
 import copy
 import logging
+from uuid import UUID
 
+from django.db import transaction
 from django.db.models import Q, QuerySet
 
+from api.accounts.library_lock import share_library_folders
+from api.metadata.file_claim import file_free
 from api.models import LongRunningJob, Photo, User
 from api.models.album_thing import (
     album_thing_ids_for_photos,
@@ -35,6 +39,7 @@ from api.photos.paths import (
     library_roots,
     nextcloud_media_root,
 )
+from api.photos.row_locks import lock_photos
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +96,24 @@ def _trash(photos: QuerySet[Photo]) -> int:
     return count
 
 
+def _trash_still_outside(user: User, pks: list[UUID]) -> int:
+    with transaction.atomic():
+        share_library_folders()
+        owner = User.objects.filter(pk=user.pk).first()
+        if owner is None:
+            return 0
+        locked = lock_photos(pks, no_key=True)
+        settled = Photo.objects.filter(file_free(), pk__in=locked, pending_move=None)
+        outside = photos_outside_library(owner).filter(pk__in=settled)
+        still_outside = list(outside.values_list("pk", flat=True))
+        return _trash(Photo.objects.owned_by(owner).filter(pk__in=still_outside))
+
+
+def _count_still_outside(user: User) -> int:
+    owner = User.objects.filter(pk=user.pk).first()
+    return photos_outside_library(owner).count() if owner else 0
+
+
 def trash_photos_outside_library_job(user: User, job_id: str | None = None) -> None:
     """Move ``user``'s photos outside their current library to their trash (#2036).
 
@@ -106,16 +129,29 @@ def trash_photos_outside_library_job(user: User, job_id: str | None = None) -> N
     ids = list(photos_outside_library(user).values_list("pk", flat=True))
     job.update_progress(0, len(ids))
     moved = 0
+    steps = [
+        ids[start : start + BATCH_SIZE] for start in range(0, len(ids), BATCH_SIZE)
+    ]
     try:
-        for start in range(0, len(ids), BATCH_SIZE):
-            batch = Photo.objects.owned_by(user).filter(
-                pk__in=ids[start : start + BATCH_SIZE]
-            )
-            moved += _trash(batch)
-            job.update_progress(min(start + BATCH_SIZE, len(ids)))
+        for number, step in enumerate([*steps, *steps], start=1):
+            moved += _trash_still_outside(user, step)
+            if number <= len(steps):
+                job.update_progress(min(number * BATCH_SIZE, len(ids)))
             job.stop_if_cancelled()
     except JobCancelledError:
         logger.info("job %s was cancelled after %s photos", job.job_id, moved)
         return
-    logger.info("job %s moved %s photos to the trash", job.job_id, moved)
-    job.complete(result={"status": "completed", "trashed_count": moved})
+    left = _count_still_outside(user)
+    logger.info(
+        "job %s moved %s photos to the trash, %s are still outside the library",
+        job.job_id,
+        moved,
+        left,
+    )
+    job.complete(
+        result={
+            "status": "completed",
+            "trashed_count": moved,
+            "still_outside_count": left,
+        }
+    )

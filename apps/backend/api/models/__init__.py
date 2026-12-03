@@ -14,6 +14,7 @@ from api.models.cluster import Cluster
 from api.models.copy_budget import CopyBudget
 from api.models.counted_job_item import CountedJobItem
 from api.models.deletion_log import DeletionLog
+from api.models.derived_file_removal import DerivedFileRemoval
 from api.models.duplicate import Duplicate
 from api.models.email_config import EmailConfig
 from api.models.error_report import ErrorReport
@@ -67,6 +68,7 @@ __all__ = [
     "CopyBudget",
     "CountedJobItem",
     "DeletionLog",
+    "DerivedFileRemoval",
     "Duplicate",
     "EmailConfig",
     "ErrorReport",

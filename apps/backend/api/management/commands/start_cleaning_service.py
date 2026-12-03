@@ -6,6 +6,7 @@ from django.core.management.base import BaseCommand
 from api.directory_watcher.scan_schedule import sync_scan_schedule
 from api.jobs.queue import ensure_schedule
 from api.models.task_queue import TaskSchedule
+from api.photos.file_removal import REPLAY_FUNC
 from api.photos.files import STAGED_SWEEP_FUNC
 from api.updates.check import SCHEDULED_CHECK
 
@@ -37,6 +38,7 @@ class Command(BaseCommand):
         ensure_schedule(
             STAGED_SWEEP_FUNC, schedule_type=TaskSchedule.MINUTES, minutes=10
         )
+        ensure_schedule(REPLAY_FUNC, schedule_type=TaskSchedule.MINUTES, minutes=10)
         # The automatic library scan (#235) follows its site setting; saving the
         # setting does the same. This puts back a schedule deleted by hand, or
         # one a setting changed in the Django admin left behind.

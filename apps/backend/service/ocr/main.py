@@ -15,7 +15,7 @@ from ppocr.config import (
     selected_model_dir,
 )
 from ppocr.detect import OCRDecodeError
-from ppocr.engine import PPOCREngine
+from ppocr.engine import PictureChangedError, PPOCREngine
 
 from service._common import (
     MalformedRequest,
@@ -102,9 +102,9 @@ def ocr() -> ResponseReturnValue:
             resume=resume,
         )
         return result, 200
-    except ModelMissingError as e:
-        log.warning("%s", e)
-        return {"error": str(e)}, 424
+    except (ModelMissingError, PictureChangedError) as e:
+        log.warning("%s: %s", image_path, e)
+        return {"error": str(e)}, 424 if isinstance(e, ModelMissingError) else 409
     except OCRDecodeError as e:
         # Bad/undecodable input image -> client error, mirroring how the other
         # services treat unusable input.

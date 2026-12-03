@@ -107,6 +107,8 @@ A file whose bytes changed while its picture stayed the same is only re-keyed in
 
 For a video, and for a photo you have rotated inside LibrePhotos, the two cannot be told apart. The scan takes the careful path there: the thumbnails are rebuilt once and the cached video conversion is dropped, but the faces you have named are kept and the photo stays where it is in the timeline.
 
+<Since version="1.8.0" /> A video keeps its old thumbnails until the new ones are ready, also when its file is moved or another job rebuilds it at the same time. Up to 1.7.0, a video whose thumbnails were rebuilt twice at once, or that was moved meanwhile, could be left with the thumbnail of the replaced video or with none. The photos of every user who shares a folder now follow a replaced file, and a picture you edit in another program is picked up after its metadata was changed, too. Up to 1.7.0, one rating or keyword written to the file was enough for LibrePhotos to keep showing the old picture after a later edit.
+
 :::note
 The first scan after upgrading may re-key files LibrePhotos had previously written metadata into. That is bookkeeping with no visible change to your library, and it happens only once per file.
 :::

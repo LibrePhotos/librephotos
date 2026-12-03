@@ -25,6 +25,7 @@ from api.models import DeletionLog, LongRunningJob, Photo, User
 from api.models.long_running_job import JobCancelledError
 from api.photos.file_cleanup import remove_abandoned_staged_thumbnails
 from api.photos.files import Removal, remove_photos
+from api.photos.row_locks import lock_edits_and_photos
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +55,7 @@ def cleanup_deleted_photos() -> None:
 
 def _delete_locked(photo: Photo) -> None:
     with transaction.atomic():
-        Photo.objects.select_for_update().filter(pk=photo.pk).first()
+        lock_edits_and_photos([photo.pk])
         photo.delete()
 
 
