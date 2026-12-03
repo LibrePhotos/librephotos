@@ -816,4 +816,7 @@ class RestoreFaceLabels(APIView):
     def post(self, request: Request, format: str | None = None) -> Response:
         user = request_user(request)
         data = parse_body(request, RestoreFaceLabelsRequest)
-        return _restored(restore_labels(user, data["faces"]))
+        still_labelled = {data["labelled_as"]} if "labelled_as" in data else None
+        return _restored(
+            restore_labels(user, data["faces"], still_labelled=still_labelled)
+        )

@@ -44,6 +44,58 @@ clicked. Two PUTs can therefore never reach the server out of order. A PUT that 
 day lists in place. A day list that is being fetched at that moment is fetched again with `cancelRefetch`: React
 Query drops the running fetch's answer, which the server may have read before the trash, and reads the list again.
 
+## Undo toasts
+
+A change the user can take back shows its toast through `successCounted` (`src/service/notifications/toast.ts`) with an
+`undo`. While the toast is up, the next change of the same kind adds up in it:
+
+- **Full time.** Every change the toast adds starts its 8 seconds again. Mantine restarts a toast's timer only when its
+  `autoClose` changes, so `undoAutoClose` alternates between 8000 and 8001 ms. The toast stays while its Undo button
+  has the focus.
+- **Undo takes back what the toast says.** A change without an `undo` (a select-all change: the server names no
+  photos) is counted in a toast of its own.
+- **No click is lost.** The undos belong to the toast's body, so a click while it already fades out still counts, once.
+  They run one after the other, the latest first, and one that fails (the QueryClient reports it) does not stop the
+  rest. Nor does one that has not answered after 30 seconds: a warning says that it is not confirmed yet.
+
+The photo flags (favorite, hidden, archived, public: `useBulkPhotoToggle`) and the category send their changes and
+Undos through `inTurn(line, send)` (`src/api_client/inTurn.ts`): a request of a line goes out once the one before it has
+answered, or 30 seconds after that one was sent. The server therefore ends on the last click, also when an Undo is
+followed at once by the same change again. Favorites and star ratings share one line, since a favorite is a rating.
+
+The Undo of a favorite change sends the answer's `previous_ratings` and `new_rating` to
+`/api/photosedit/restore-ratings/`. It restores exactly what was stored, also a rating that only a file can give (Adobe
+Bridge and darktable write -1 for a rejected photo) and that `/api/photosedit/rating/` refuses. A photo whose rating is
+no longer `new_rating` was rated again since: the server leaves it alone, and the toast says how many there are.
+
+Stars and favorites go out one request at a time, so a star given while a rating request hangs waits for it, up to 30
+seconds from when that request was sent.
+
+The Undo of a face labelling sends `labelled_as`, the person the labelling gave, to `/api/restore-face-labels/`. The
+server puts back only the faces that still have that person, under the same row locks as a labelling, and the toast says
+how many were labelled again and stay. A toast must not be shown from `mutate()`'s own `onSuccess`: it is lost when the
+component unmounts or sends another request first. Show it from the hook's `onSuccess`, or, as `CategoryBadge` does,
+from the promise of `mutateAsync`.
+
+## A selection while its list changes
+
+`usePhotoListSelection` drops a selected photo once the complete list no longer holds it (an Undo, another tab, a job):
+the selection bar counts, and its actions reach, only photos that are on the list. A list with placeholders for pages
+that are still loading drops nothing, as the photo may be on one of them.
+
+A photo left out of **Select all** stays left out when it leaves the list, since it can come back to it before the action
+runs (hidden and shown again in another tab). The selection bar only stops counting it (`unlisted`).
+
+**Select all** reaches what the list shows. A list that loads page by page gives `PhotoListView` a `photosetQuery`, which
+the server turns into the photos when an action runs, so that query has to match exactly the photos the list can show
+(`api/tests/photos/test_select_all_reaches_the_list.py` compares them). The day lists leave out the photos below the top
+of a stack and photos without a main file, so a query without `show_all_stack_photos` does too.
+
+Some answers are cut off: a size sort lists at most 1,000 photos, and a filter without words at most 5,000 with semantic
+search on. Such a page passes the server's `count` as `sortTotal`. While it is larger than the list, `PhotoListView`
+leaves the query out, **Select the loaded photos** picks the listed photos one by one, and the bar says *1,000 of 1,011
+selected*. A selection ends when a refetch cuts the list off or makes it whole again.
+
 ## Drafts of server values: `useServerDraft`
 
 `hooks/useServerDraft.ts` holds a draft over a value the server stores (site settings, user settings, photo list

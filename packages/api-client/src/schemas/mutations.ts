@@ -19,6 +19,8 @@ export const BulkPhotoMutationResponse = z.looseObject({
   count: z.number().optional(),
   updated_hashes: z.array(z.string()).optional(),
   not_updated_hashes: z.array(z.string()).optional(),
+  previous_ratings: z.record(z.string(), z.number()).optional(),
+  new_rating: z.number().optional(),
 });
 export type BulkPhotoMutationResponse = z.infer<typeof BulkPhotoMutationResponse>;
 

@@ -10734,7 +10734,7 @@
     "/api/photos/searchlist/": {
       "get": {
         "operationId": "api_photos_searchlist_list",
-        "description": "Search photos and videos. Pass video=true to return only videos or photo=true to return only photos. The structured filters (camera, lens, exposure ranges, rating, capture days, location, file type, people) narrow the results with or without a search term; a bad value is a 400 naming the parameter. With semantic search on (the user's semantic_search_topk), results is a flat list of photo summaries, the best matches first: a year, month or season, a named person or a place in the words narrows the results, and the rest is matched both as words (weighted by where they appear) and by meaning, fused by rank; sort=newest or sort=oldest orders the same matches by date. sort=largest or sort=smallest answers a flat list by file size, whatever the semantic setting: at most the 1000 largest or smallest matches, with count, the number of all matches; a photo of unknown size comes last.",
+        "description": "Search photos and videos. Pass video=true to return only videos or photo=true to return only photos. The structured filters (camera, lens, exposure ranges, rating, capture days, location, file type, people) narrow the results with or without a search term; a bad value is a 400 naming the parameter. With semantic search on (the user's semantic_search_topk), results is a flat list of photo summaries, the best matches first: a year, month or season, a named person or a place in the words narrows the results, and the rest is matched both as words (weighted by where they appear) and by meaning, fused by rank; sort=newest or sort=oldest orders the same matches by date. sort=largest or sort=smallest answers a flat list by file size, whatever the semantic setting: at most the 1000 largest or smallest matches, with count, the number of all matches; a photo of unknown size comes last. With semantic search on, filters without words answer count too, and at most 5000 photos.",
         "parameters": [
           {
             "in": "query",
@@ -11932,6 +11932,54 @@
             "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/SetPhotosRatingRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkPhotoMutationResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/photosedit/restore-ratings/": {
+      "post": {
+        "operationId": "api_photosedit_restore_ratings_create",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestorePhotoRatingsRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/RestorePhotoRatingsRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/RestorePhotoRatingsRequestRequest"
               }
             }
           },
@@ -17732,6 +17780,17 @@
               "type": "string"
             },
             "description": "The photos that already had the value; for image_hashes, not for select_all or sharing"
+          },
+          "previous_ratings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "The star rating each changed photo had, by its key in updated_hashes; for /api/photosedit/favorite/ with image_hashes only"
+          },
+          "new_rating": {
+            "type": "integer",
+            "description": "The star rating the changed photos got; with previous_ratings"
           },
           "results": {
             "type": "array",
@@ -29444,6 +29503,11 @@
             "items": {
               "$ref": "#/components/schemas/FaceLabelsRequest"
             }
+          },
+          "labelled_as": {
+            "type": "integer",
+            "nullable": true,
+            "description": "The person the labelling gave the faces, null for no one. A face with another person by now was labelled again and is left alone. Without it every face is put back"
           }
         },
         "required": [
@@ -29459,7 +29523,7 @@
             "items": {
               "type": "integer"
             },
-            "description": "The faces restored; a face the requester does not own is skipped"
+            "description": "The faces restored; a face the requester does not own, or labelled again since, is skipped"
           },
           "write_error": {
             "type": "string",
@@ -29470,6 +29534,28 @@
         "required": [
           "restored_ids",
           "write_error"
+        ]
+      },
+      "RestorePhotoRatingsRequestRequest": {
+        "type": "object",
+        "properties": {
+          "ratings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": -2147483648
+            },
+            "description": "The previous_ratings of a change of favorites: the rating each photo had, by its hash or id. A file can hold another one than 0 to 5, such as -1 for a rejected photo"
+          },
+          "rated_as": {
+            "type": "integer",
+            "description": "The new_rating of that change. A photo with another rating by now was rated again and is left alone"
+          }
+        },
+        "required": [
+          "rated_as",
+          "ratings"
         ]
       },
       "RevertDuplicateResponse": {
@@ -30079,7 +30165,7 @@
           },
           "count": {
             "type": "integer",
-            "description": "sort=largest or sort=smallest only: the number of all matches, of which results holds the first ones"
+            "description": "With sort=largest or sort=smallest, and for filters without words when results is a flat list: the number of all matches, of which results holds the first ones"
           }
         },
         "required": [

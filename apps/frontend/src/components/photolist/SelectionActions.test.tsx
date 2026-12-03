@@ -147,7 +147,9 @@ describe("SelectionActions Mark as", () => {
 
   it("sends the select-all query and its exclusions", async () => {
     await markAs(
-      { selected: { kind: "all", query: { hide_screenshots: true }, excluded: [photo(1, "aaa")], total: 9 } },
+      {
+        selected: { kind: "all", query: { hide_screenshots: true }, excluded: [photo(1, "aaa")], leftOut: 1, total: 9 },
+      },
       "Photo"
     );
     expect(stubs.setCategory).toHaveBeenCalledWith({
@@ -186,7 +188,9 @@ describe("SelectionActions rating", () => {
 
   it("disables Set rating after Select all, which the server refuses to rate", async () => {
     stubs.ratingMode = "stars";
-    await openPhotoActions({ selected: { kind: "all", query: { favorite: true }, excluded: [], total: 3 } });
+    await openPhotoActions({
+      selected: { kind: "all", query: { favorite: true }, excluded: [], leftOut: 0, total: 3 },
+    });
 
     const item = menuItem("Set rating");
     expect(item.getAttribute("aria-disabled")).toBe("true");

@@ -90,6 +90,10 @@ function setPhotosRating(numberOfPhotos: number, rating: number) {
   toast.success(message);
 }
 
+function keepNewerRatings(count: number) {
+  toast.info(i18n.t("toasts.keepnewerratings", { count }));
+}
+
 // One toast for a bulk date change (#2278): how many photos moved, and how many a shift skipped
 // because they have no date.
 function photosDateChanged(changed: number, skippedWithoutDate: number, skippedOtherZone: number) {
@@ -320,6 +324,7 @@ export const photos = {
   savePhotoCaptions,
   scanDirectoryRequired,
   setPhotosCategory,
+  keepNewerRatings,
   setPhotosRating,
   startCaptionsJob,
   startFullOcrScan,

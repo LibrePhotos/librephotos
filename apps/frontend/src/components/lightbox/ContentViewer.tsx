@@ -101,6 +101,7 @@ export function ContentViewer({
   // rectangle is its bounding box, so the fractions would not line up.
   const addFaceBlockedReason = rotationAngle % 360 !== 0 ? t("lightbox.addface.rotated") : undefined;
   const editorClosed = useEditorJustClosed();
+  const neighbour = { type, faceLocation, handleDragStart, playing: false };
 
   // Copy to clipboard: the toolbar menu and Ctrl/Cmd+C, for still photos on
   // pages that have an image clipboard at all (secure contexts only).
@@ -250,14 +251,7 @@ export function ContentViewer({
                   zoomable={mainType === "photo" && !faceDrawing.isDrawing}
                   quarterTurned={rotationAngle % 180 !== 0}
                   previous={
-                    <MediaDisplay
-                      id={prevSrc ?? undefined}
-                      image_hash={prevSrcHash ?? undefined}
-                      type={type}
-                      faceLocation={faceLocation}
-                      handleDragStart={handleDragStart}
-                      playing={false}
-                    />
+                    <MediaDisplay {...neighbour} id={prevSrc ?? undefined} image_hash={prevSrcHash ?? undefined} />
                   }
                   main={
                     <MediaDisplay
@@ -285,16 +279,7 @@ export function ContentViewer({
                       {...(photoDetails ? { photoDetails } : {})}
                     />
                   }
-                  next={
-                    <MediaDisplay
-                      id={nextSrc ?? undefined}
-                      image_hash={nextSrcHash ?? undefined}
-                      type={type}
-                      faceLocation={faceLocation}
-                      handleDragStart={handleDragStart}
-                      playing={false}
-                    />
-                  }
+                  next={<MediaDisplay {...neighbour} id={nextSrc ?? undefined} image_hash={nextSrcHash ?? undefined} />}
                 />
 
                 {/* Bottom preview thumbnails */}

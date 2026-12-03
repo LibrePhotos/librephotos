@@ -5450,6 +5450,29 @@
       "expect": "ok"
     },
     {
+      "spec": "web-ui/CategoryUndo.tla",
+      "config": "web-ui/CategoryUndo.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/CategoryUndo.tla",
+      "config": "web-ui/CategoryUndoPerCall.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ChangeOffersUndo"
+      },
+      "mutation": "The toast is shown from mutate()'s own onSuccess (the code before 1.8.0): a change answered after the viewer closed, or after another photo's Undo was clicked, is never confirmed and cannot be undone"
+    },
+    {
+      "spec": "web-ui/CategoryUndo.tla",
+      "config": "web-ui/CategoryUndoHideFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ToastNotTaken"
+      },
+      "mutation": "The answer of an Undo hides the category toast that is up, which by then can be another change's"
+    },
+    {
       "spec": "web-ui/ChecklistSave.tla",
       "config": "web-ui/ChecklistSave.cfg",
       "expect": "ok"
@@ -5579,6 +5602,47 @@
       "mutation": "The settle callbacks passed to mutate() (the code before 1.8.0): React Query runs them only for the newest call, so an earlier face stays pending"
     },
     {
+      "spec": "web-ui/ListSelection.tla",
+      "config": "web-ui/ListSelection.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/ListSelection.tla",
+      "config": "web-ui/ListSelectionKeep.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ActsOnShown"
+      },
+      "mutation": "A selected photo that left the list stays selected (the code before 1.8.0): the bar counts it and Delete trashes a photo that is no longer shown"
+    },
+    {
+      "spec": "web-ui/ListSelection.tla",
+      "config": "web-ui/ListSelectionEager.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TicksKept"
+      },
+      "mutation": "A selected photo is dropped as soon as it is not loaded: a list that refills page by page unticks photos that are still on it"
+    },
+    {
+      "spec": "web-ui/ListSelection.tla",
+      "config": "web-ui/ListSelectionDropOut.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LeftOutKept"
+      },
+      "mutation": "A photo left out of Select all is forgotten when the list no longer holds it: hidden and shown again in another tab, it is trashed by Delete although the user unticked it"
+    },
+    {
+      "spec": "web-ui/ListSelection.tla",
+      "config": "web-ui/ListSelectionAllByQuery.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountsShown"
+      },
+      "mutation": "Select all sends the query of a list that shows only its first photos (the code before 1.8.0): the bar says All 1,000 selected and Delete trashes 1,011"
+    },
+    {
       "spec": "web-ui/SlideshowStep.tla",
       "config": "web-ui/SlideshowStep.cfg",
       "expect": "ok"
@@ -5639,6 +5703,134 @@
         "name": "ListMatchesServer"
       },
       "mutation": "The trash edits a day list in place and leaves a running fetch of it alone (the code before 1.8.0): the older answer puts the photo back"
+    },
+    {
+      "spec": "web-ui/UndoLabel.tla",
+      "config": "web-ui/UndoLabel.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/UndoLabel.tla",
+      "config": "web-ui/UndoLabelUnchecked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewerLabelKept"
+      },
+      "mutation": "The Undo puts every face back whatever it is labelled as by now (the code before 1.8.0): undoing Anna for five faces also takes Ben off the one corrected since"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrder.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderConcurrent.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastClickWins"
+      },
+      "mutation": "An Undo and a change made right after it are out together (the code before 1.8.0): the server takes them the other way round and keeps the Undo"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderOppositeFlag.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastClickWins"
+      },
+      "mutation": "The Undo of a favorite change sends the opposite flag (the code before 1.8.0): a photo with five stars comes back with as many as make a favorite"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderStarRow.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastClickWins"
+      },
+      "mutation": "The Undo of a favorite change goes through the star row's endpoint, which takes 0 to 5 stars: a photo its file marks as rejected (-1) stays a favorite"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderOverwrites.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewerKept"
+      },
+      "mutation": "The Undo of a favorite change puts the rating back whatever the photo has by now: it takes away the stars given since"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderWaitQueued.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastClickWins"
+      },
+      "mutation": "The 30 seconds for the request ahead count from when a request is asked for, not from when the one ahead is sent: with slow answers the third request goes out while the second one is out"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderWaitEver.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "A request waits for the one ahead without a limit: behind one that never answers nothing is sent any more"
+    },
+    {
+      "spec": "web-ui/UndoToast.tla",
+      "config": "web-ui/UndoToast.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/UndoToast.tla",
+      "config": "web-ui/UndoToastNoRestart.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FullTime"
+      },
+      "mutation": "The toast's timer is not restarted by a change it adds up (the code before 1.8.0): a change made just before the toast closes has no time left to be undone"
+    },
+    {
+      "spec": "web-ui/UndoToast.tla",
+      "config": "web-ui/UndoToastExitClick.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The undos are looked up in the registry of toasts on screen, which a closing toast has already left (the code before 1.8.0): a click while it fades out does nothing and says nothing"
+    },
+    {
+      "spec": "web-ui/UndoToast.tla",
+      "config": "web-ui/UndoToastStopAtFailure.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The undos after a failed one are not sent (the code before 1.8.0): those changes stay, and the toast with the Undo is gone"
+    },
+    {
+      "spec": "web-ui/UndoToast.tla",
+      "config": "web-ui/UndoToastWaitEver.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The undos after one that never answers are not sent (the code before 1.8.0), and nothing says so"
+    },
+    {
+      "spec": "web-ui/UndoToast.tla",
+      "config": "web-ui/UndoToastCountAll.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UndoesWhatItSays"
+      },
+      "mutation": "A change without an Undo is counted in the toast that has one (the code before 1.8.0): it says 502 photos and its Undo takes back 2"
+    },
+    {
+      "spec": "web-ui/UndoToast.tla",
+      "config": "web-ui/UndoToastNoHold.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FocusStays"
+      },
+      "mutation": "The toast closes while its Undo button has the keyboard focus (the code before 1.8.0)"
     },
     {
       "spec": "web-ui/ViewerSteps.tla",

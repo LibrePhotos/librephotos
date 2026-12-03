@@ -288,7 +288,12 @@ def restore_faces(user: User, face_ids: Iterable[int]) -> RelabelResult:
     return _finish(user, loaded)
 
 
-def restore_labels(user: User, labels: list[FaceLabels]) -> RelabelResult:
+def restore_labels(
+    user: User,
+    labels: list[FaceLabels],
+    *,
+    still_labelled: Collection[int | None] | None = None,
+) -> RelabelResult:
     """Give the user's faces back the people in ``labels`` (an undo).
 
     ``labels`` is the ``previous`` of a labelling. A person id the user does
@@ -301,7 +306,11 @@ def restore_labels(user: User, labels: list[FaceLabels]) -> RelabelResult:
             user, {pk for item in wanted.values() for pk in _people_of(item)}
         )
         people = Person.objects.in_bulk(locked)
-        loaded = _locked_faces(Face.objects.owned_by(user).filter(pk__in=wanted))
+        loaded = [
+            face
+            for face in _locked_faces(Face.objects.owned_by(user).filter(pk__in=wanted))
+            if still_labelled is None or face.person_id in still_labelled
+        ]
         forget_rejections(
             {
                 face.pk: {pk for pk in _people_of(wanted[face.pk]) if pk in people}

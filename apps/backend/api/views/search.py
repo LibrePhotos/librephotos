@@ -145,7 +145,8 @@ class SearchListViewSet(ListViewSet):
             "sort=smallest answers a flat list by file size, whatever the "
             f"semantic setting: at most the {SIZE_SORT_LIMIT} largest or smallest matches, "
             "with count, the number of all matches; a photo of unknown size "
-            "comes last."
+            "comes last. With semantic search on, filters without words answer "
+            f"count too, and at most {MAX_RESULTS} photos."
         ),
         responses=SearchResultsSerializer,
     )
@@ -184,7 +185,11 @@ class SearchListViewSet(ListViewSet):
         else:
             ordered = _in_rank_order(matches, ranked)
         serializer = PhotoSummarySerializer(ordered, many=True, context=context)
-        return Response({"results": serializer.data})
+        answer: dict[str, object] = {"results": serializer.data}
+        if not (text or similar):
+            capped = len(ordered) == MAX_RESULTS
+            answer["count"] = matches.count() if capped else len(ordered)
+        return Response(answer)
 
     def _grouped(
         self,
