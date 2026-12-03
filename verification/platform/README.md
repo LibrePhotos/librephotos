@@ -109,6 +109,59 @@ Promise (`apps/backend/librephotos/secret_key.py` `load_or_create_secret_key`): 
 | SecretKeyFresh, SecretKeyLegacy | code | ok | |
 | SecretKeyReplaceBroken | mutation: `os.replace` instead of `os.link` | OneKey | |
 
+## SettingsSync
+
+Promises: after two saves of the automatic scan at once, the schedule is the one the setting names (`ScheduleFollowsSetting`); servers starting at once make one schedule per function (`OneSchedule`); a failed check for updates never hides a release another check found (`ReleaseKept`); nobody waits for ever (`AllEnd`).
+
+| Action | Code |
+|---|---|
+| `Write` | `SiteSettingsView.post` (`apps/backend/api/views/site_settings.py`): each setting is its own commit |
+| `Hold`, `Read`, `Apply` | `sync_scan_schedule` (`apps/backend/api/directory_watcher/scan_schedule.py`), `ensure_schedule` (`apps/backend/api/jobs/queue.py`) and `_keep_result` (`apps/backend/api/updates/check.py`): one transaction under a PostgreSQL advisory lock (`api/runtime/db_locks.py`); SQLite's `BEGIN IMMEDIATE` |
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| SettingsSync | code | ok | |
+| SettingsSyncBrokenScan | the code before 1.8.0 | ScheduleFollowsSetting | 16 |
+| SettingsSyncBrokenStart | the code before 1.8.0 | OneSchedule | 17 |
+| SettingsSyncBrokenRelease | the code before 1.8.0 | ReleaseKept | 18 |
+
+- 16: of two saves of the automatic scan at once, the slower one could remove the schedule the faster one had just made (or the other way round), so the setting said `Every day` and nothing was scheduled.
+- 17: two servers starting at once each created the same schedule, and its task then ran twice, every time.
+- 18: a failed check for updates wrote back the release it had read before another check stored a newer one.
+
+## SettingDefault
+
+Promise (`apps/backend/api/runtime/site_settings_backend.py`): what an admin saved in the site settings stays until the next save (`SavedStays`), also when it is the first save of that setting and other processes read it at that moment; every read answers (`ReadsAnswer`).
+
+| Action | Code |
+|---|---|
+| `Look`, `Fill` | `SiteSettingsBackend.get`: no row for the setting yet, so its default is inserted unless a row came meanwhile (`Keeps`: `bulk_create(ignore_conflicts=True)`), and the value is read again |
+| `Save` | `POST /api/sitesettings/` |
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| SettingDefault | code | ok | |
+| SettingDefaultBroken | the code before 1.8.0: constance's own backend writes the default over the row | SavedStays | 20 |
+
+- 20: the first read of a setting writes its default; when an admin's first save of it came between the two, the default replaced what was saved (an update check turned off was on again).
+
+## SwitchCache
+
+Promise (`apps/backend/api/runtime/features.py` `_SiteSwitches`): once a switch was saved in a process, its threads answer with it (`OwnSaveSeen`); a save in another process is seen when the copy runs out (`NewestSeen`).
+
+| Action | Code |
+|---|---|
+| `Read`, `Keep` | `_site_switches`: `fresh`, `_read_site_switches`, `keep`, which drops what it read when a change was counted since `fresh` (`Counted`) |
+| `Save`, `Drop` | constance commits the row, then `config_updated` -> `forget_site_switches` -> `drop` |
+| `Elsewhere`, `Expire` | another process saves; `CACHE_SECONDS` |
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| SwitchCache | code | ok | |
+| SwitchCacheBroken | the code before 1.8.0 | OwnSaveSeen | 19 |
+
+- 19: a request that read the switches while another one saved them kept the old values for a minute in the process that had just saved.
+
 ## UpgradeStart
 
 Promise (`apps/backend/api/jobs/upgrade_tasks.py` `_start_once`, `_start_locked`): an upgrade task's job is queued once (`QueuedOnce`), and a startup and the admin's Start never wait for each other (`NoWaitCycle`; PostgreSQL would abort one).
@@ -133,4 +186,4 @@ Promise (`apps/backend/api/jobs/upgrade_tasks.py` `_start_once`, `_start_locked`
 - 5: a kill between the two folder renames leaves no program folder. Open: the fix needs a launcher outside the swapped folder.
 - 6: a startup and the admin's Start took the task row and the User rows in opposite order and deadlocked on PostgreSQL.
 
-The email settings are not modelled: since 1.8.0 the card sends only the fields the admin changed (`changedSettings` in `apps/frontend/src/components/settings/EmailSettings.tsx`, rebased on the server's values when they change), and the server writes only the fields it was sent (`save(update_fields=...)` in `api/serializers/email_config.py`), so two admins saving different fields keep both.
+Email settings are not modelled: each save is one `UPDATE` of the columns it was sent (`save(update_fields=...)` in `api/serializers/email_config.py`), and since 1.8.0 the card sends only the fields the admin changed (`changedSettings` in `apps/frontend/src/components/settings/EmailSettings.tsx`, rebased on the server's values when they change), so two admins saving different fields keep both. Every email reads the row when it is sent (`DynamicEmailBackend`). The other site settings are one row each, written by one `UPDATE` and read from the database on every use; only the feature switches have a copy per process (SwitchCache), and only a setting's first read writes (SettingDefault).

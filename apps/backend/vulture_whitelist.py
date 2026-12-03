@@ -20,6 +20,7 @@ _ = _Used()
 _.NoLocalSignupAccountAdapter  # class in api/accounts/adapters.py (ACCOUNT_ADAPTER)
 _.SSOSocialAccountAdapter  # class in api/accounts/adapters.py (SOCIALACCOUNT_ADAPTER)
 _.DynamicEmailBackend  # class in api/accounts/mail.py (EMAIL_BACKEND)
+_.SiteSettingsBackend
 _.DemoSiteReadOnlyMiddleware
 _.OneReadOfLibrarySharesMiddleware
 _.custom_exception_handler  # function in api/views/exception_handler.py (REST_FRAMEWORK)

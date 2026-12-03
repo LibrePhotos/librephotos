@@ -317,6 +317,10 @@ off: the next run is the first one after now, so a minutely schedule missed for 
 (today's `"catch_up": False`, #2848). `ONCE` rows are deleted when they fire. With `intended_date_kwarg`
 the task gets the run's due time in ISO format, as django-q2 passed it. The `start_*` management
 commands still create the schedules at boot, through the same `ensure_schedule`/`replace_schedule`.
+<Since version="1.8.0" /> Both look and write in one transaction that holds `hold_schedules` (a PostgreSQL advisory lock until the
+commit; on SQLite the `IMMEDIATE` transaction is enough), so two servers starting at once make one schedule.
+`sync_scan_schedule` reads the automatic scan's setting under the same lock, after the setting was committed,
+so of two saves at once the last one is scheduled.
 
 ## Throttle
 

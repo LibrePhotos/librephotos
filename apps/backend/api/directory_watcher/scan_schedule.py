@@ -31,6 +31,7 @@ from typing import TypedDict
 
 from constance import config as site_config
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -39,11 +40,13 @@ from api.jobs.queue import (
     JobStep,
     Task,
     enqueue_chain,
+    hold_schedules,
     remove_schedule,
     replace_schedule,
 )
 from api.models import LongRunningJob, User
 from api.models.task_queue import TaskSchedule
+from api.runtime.features import site_config_values
 from api.runtime.ml_models import missing_models_prerequisites
 from nextcloud.directory_watcher import scan_photos as scan_nextcloud_photos
 from nextcloud.server_address import (
@@ -165,29 +168,23 @@ class ScanSchedule:
 
 
 def current_schedule() -> ScanSchedule:
-    """The schedule the site settings hold now."""
-    return ScanSchedule.from_config(
-        {key: getattr(site_config, key) for key in SCHEDULE_KEYS}
-    )
+    return ScanSchedule.from_config(site_config_values(SCHEDULE_KEYS))
 
 
 def sync_scan_schedule(schedule: ScanSchedule | None = None) -> bool:
-    """Make the django-q schedule match the setting; whether it changed.
-
-    An unchanged setting keeps its schedule, so a restart does not move the
-    next run. Off (or custom without a day) removes it.
-    """
-    schedule = schedule or current_schedule()
-    next_run = schedule.next_run(timezone.now())
-    if next_run is None:
-        return remove_schedule(SCHEDULED_SCANS)
-    return replace_schedule(
-        SCHEDULED_SCANS,
-        schedule_type=schedule.schedule_type,
-        name=schedule.name,
-        next_run=next_run,
-        intended_date_kwarg=INTENDED_AT,
-    )
+    with transaction.atomic():
+        hold_schedules()
+        schedule = schedule or current_schedule()
+        next_run = schedule.next_run(timezone.now())
+        if next_run is None:
+            return remove_schedule(SCHEDULED_SCANS)
+        return replace_schedule(
+            SCHEDULED_SCANS,
+            schedule_type=schedule.schedule_type,
+            name=schedule.name,
+            next_run=next_run,
+            intended_date_kwarg=INTENDED_AT,
+        )
 
 
 @dataclass

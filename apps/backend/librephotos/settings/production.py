@@ -263,7 +263,7 @@ ONNX_INTRA_OP_THREADS = env_str("ONNX_INTRA_OP_THREADS", "")
 # (api.jobs.cleanup), so a long silent step does not need a higher value.
 STUCK_JOB_HOURS = max(1, env_int("STUCK_JOB_HOURS", 24))
 
-CONSTANCE_BACKEND = "constance.backends.database.DatabaseBackend"
+CONSTANCE_BACKEND = "api.runtime.site_settings_backend.SiteSettingsBackend"
 CONSTANCE_ADDITIONAL_FIELDS = {
     "map_api_provider": [
         "django.forms.fields.ChoiceField",

@@ -4346,6 +4346,52 @@
       "mutation": "A locked check that never imports: a group whose library never moved is skipped"
     },
     {
+      "spec": "auth/SignUp.tla",
+      "config": "auth/SignUp.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/SignUp.tla",
+      "config": "auth/SignUpOpen.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/SignUp.tla",
+      "config": "auth/SignUpBrokenNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyWhileAllowed"
+      },
+      "mutation": "The permission is asked only before the lock, so a sign-up that waited for the first admin's, or while registration was turned off, still gets an account"
+    },
+    {
+      "spec": "auth/SignUp.tla",
+      "config": "auth/SignUpBrokenNoRecheckName.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NameClashIsToldSo"
+      },
+      "mutation": "The name is checked only before the lock, so the second of two sign-ups for one name breaks the unique constraint and answers 500"
+    },
+    {
+      "spec": "auth/SignUp.tla",
+      "config": "auth/SignUpBrokenTwoStep.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "SetupEnds"
+      },
+      "mutation": "The row is written before its password and admin flag, so a kill in between leaves a name nobody can use and no admin"
+    },
+    {
+      "spec": "auth/SignUp.tla",
+      "config": "auth/SignUpBrokenUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneAdminBySignUp"
+      },
+      "mutation": "Sign-ups take no lock (the code before #2977), so two first ones both see no admin and both become one"
+    },
+    {
       "spec": "sharing/LibraryFolderOverlap.tla",
       "config": "sharing/LibraryFolderOverlapPg.cfg",
       "expect": "ok"
@@ -4947,6 +4993,66 @@
         "name": "NeverInTheWay"
       },
       "mutation": "On macOS the marker is written after the rename (the code before 1.8.0): a kill between the two leaves a folder every later try calls folder_in_the_way"
+    },
+    {
+      "spec": "platform/SettingDefault.tla",
+      "config": "platform/SettingDefault.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/SettingDefault.tla",
+      "config": "platform/SettingDefaultBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SavedStays"
+      },
+      "mutation": "The first read of a setting writes its default over a row an admin saved meanwhile (constance's own backend, the code before 1.8.0)"
+    },
+    {
+      "spec": "platform/SettingsSync.tla",
+      "config": "platform/SettingsSync.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/SettingsSync.tla",
+      "config": "platform/SettingsSyncBrokenRelease.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ReleaseKept"
+      },
+      "mutation": "A failed update check writes back the release it read without a lock (the code before 1.8.0), over a newer one another check stored"
+    },
+    {
+      "spec": "platform/SettingsSync.tla",
+      "config": "platform/SettingsSyncBrokenScan.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ScheduleFollowsSetting"
+      },
+      "mutation": "sync_scan_schedule reads the setting and writes the schedule without a lock (the code before 1.8.0), so the slower of two saves leaves its older schedule"
+    },
+    {
+      "spec": "platform/SettingsSync.tla",
+      "config": "platform/SettingsSyncBrokenStart.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneSchedule"
+      },
+      "mutation": "ensure_schedule looks and creates without a lock (the code before 1.8.0), so two servers starting at once make two schedules"
+    },
+    {
+      "spec": "platform/SwitchCache.tla",
+      "config": "platform/SwitchCache.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/SwitchCache.tla",
+      "config": "platform/SwitchCacheBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OwnSaveSeen"
+      },
+      "mutation": "A read that began before a save in the same process stores its old values after it (the code before 1.8.0)"
     },
     {
       "spec": "platform/UpgradeStart.tla",
