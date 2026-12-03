@@ -1,5 +1,5 @@
 import type { NormalizedFaceBox, Photo, PhotoOcrBlock } from "@librephotos/api-client";
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { mediaUrl } from "../../api_client/media/mediaUrl";
 import { generatedCaptionOf, userCaptionOf } from "../../api_client/photos/captions";
@@ -58,6 +58,8 @@ export type MediaDisplayProps = {
   photoDetails?: MediaDisplayDetails | null;
   /** A public page: the server never converts for an anonymous visitor. */
   isPublic?: boolean;
+  onSettled?: () => void;
+  onPlaying?: () => void;
   onEnded?: () => void;
   /** The main video turned out not to play at all. */
   onUnplayable?: () => void;
@@ -99,6 +101,7 @@ function VideoMedia({
   playing = false,
   photoDetails,
   isPublic = false,
+  onPlaying,
   onEnded,
   onUnplayable,
 }: ResolvedProps & { embedded: boolean }) {
@@ -132,6 +135,7 @@ function VideoMedia({
       maxHeight={fullHeight ? PAGE_MEDIA_MAX_HEIGHT : undefined}
       controls={isMainContent}
       playing={isMainContent && playing}
+      onPlaying={isMainContent ? onPlaying : undefined}
       onEnded={isMainContent ? onEnded : undefined}
       onUnplayable={isMainContent ? onUnplayable : undefined}
       // A motion photo's clip is served as it is, never converted.
@@ -179,6 +183,11 @@ function imageStyle(
 function PhotoMedia(props: ResolvedProps) {
   const { mediaHash, isMainContent = false, scale = 1, imageCacheKey = 0, photoDetails } = props;
   const { t } = useTranslation();
+  const image = useRef<HTMLImageElement>(null);
+  const onSettled = isMainContent ? props.onSettled : undefined;
+  useEffect(() => {
+    if (image.current?.complete) onSettled?.();
+  }, [onSettled]);
   // Natural pixel size of the loaded thumbnail: the face boxes are in its
   // pixels, it shapes the OCR overlay, and the original is loaded only when it
   // is bigger. Reset while a different image is loading; a swapped-in original
@@ -212,6 +221,7 @@ function PhotoMedia(props: ResolvedProps) {
     const { naturalWidth, naturalHeight } = event.currentTarget;
     if (!zoom.swapped) setNaturalSize({ width: naturalWidth, height: naturalHeight });
     if (isMainContent) props.onImageLoad?.();
+    onSettled?.();
   };
 
   const motion = mainMotion(props);
@@ -229,12 +239,14 @@ function PhotoMedia(props: ResolvedProps) {
     >
       <div style={{ position: "relative" }}>
         <img
+          ref={image}
           src={zoom.src}
           // The neighbouring slides get no details, so they are just "Photo".
           alt={name}
           loading="eager"
           onDragStart={props.handleDragStart}
           onLoad={handleLoad}
+          onError={onSettled}
           style={imageStyle(isMainContent, !props.fullHeight, motion)}
         />
         {isMainContent && <PhotoOverlays {...props} motion={motion} naturalSize={naturalSize} />}

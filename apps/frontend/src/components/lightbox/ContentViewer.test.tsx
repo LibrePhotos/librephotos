@@ -603,6 +603,7 @@ describe("ContentViewer slideshow", () => {
   async function slideshow(drafts?: UnsavedDrafts) {
     vi.useFakeTimers();
     const viewer = await renderViewer({ startSlideshow: true }, drafts);
+    await act(async () => defined(defined(stubs.media.at(-1)).onSettled)());
     const wait = (ms: number) => act(async () => vi.advanceTimersByTime(ms));
     return { ...viewer, wait };
   }
