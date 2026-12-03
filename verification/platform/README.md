@@ -1,6 +1,6 @@
 # platform
 
-TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, and starting an upgrade task.
+TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, starting an upgrade task, model downloads, the sidecar watchdog, quitting the standalone app, two releases on one queue, and what follows from the site settings.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`).
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them.
 
 ## BackupPrune
 
@@ -179,11 +179,140 @@ Promise (`apps/backend/api/jobs/upgrade_tasks.py` `_start_once`, `_start_locked`
 | UpgradeStartPgBrokenOrder | the code before 1.8.0 | NoWaitCycle | 6 |
 | UpgradeStartNoBusyCheck | mutation: the admin's Start skips the busy checks | QueuedOnce | |
 
+## ModelInstall
+
+Promise (`apps/backend/api/runtime/ml_models.py`): what counts as an installed model is whole (`NothingPartialCounts`), whatever is killed and however many workers fetch it; the model gets there (`EndsWhole`); nothing a killed download left stays for good (`LeftoversGo`), and the sweep never deletes what a download that holds the model's lock wrote, however long the computer slept (`NoLiveSwept`).
+
+| Action | Code |
+|---|---|
+| `Take` | `_model_download_lock`: an OS file lock in `data_models/.locks`, dropped with its holder; the second disjunct is a waiter that goes ahead after `_LOCK_WAIT_SECONDS` |
+| `Check` | `_install_model`: `_flatten_wrapper_dir`, `_model_target_exists` |
+| `Unwrap` | `_flatten_wrapper_dir`, one rename per step (zips unpacked before the wrapper folder was flattened) |
+| `Fetch` | `_download_file` into a `.part` file of its own, which a cut connection resumes (`_fetch_attempt`) after comparing its size on disk with what was received, as `_check_size` does again at the end; `_unpack_archive` in a staging folder |
+| `Aside`, `Publish` | `_replace_dir`: two renames, since a folder cannot replace a non-empty one; a model that is one plain file (`Zipped = FALSE`) is one `os.replace` |
+| `Kill`, `Retry` | SIGKILL, OOM, a stopped container; `store.requeue_worker` or the next job |
+| `Sleep` | the computer sleeps for more than a day during a download, so its files look abandoned until it writes again |
+| `Sweep` | `remove_abandoned_downloads` (daily, and overdue after a sleep): `.part` files, staging and `.old` folders nobody wrote to for `ABANDONED_AFTER_SECONDS`, while it can take the model's lock (`SweepLock`) |
+
+Constants: `Downloads` (two), `MaxKills`, `MaxSleeps`, `Old` (the folder at the start: `"none"` or the old `"wrapped"` layout), `Zipped`, `InPlace`, `ResumeUnwrap`, `SweepByAge`, `SweepLock`, `SizeCheck`, `Sweeps`.
+
+A download that waited `_LOCK_WAIT_SECONDS` for the lock goes on without it, so a sweep after a day's sleep can still delete its file. It then starts again or fails, and `NothingPartialCounts` holds because of the size check.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| ModelInstall, ModelInstallPlain, ModelInstallWrapped | code | ok | |
+| ModelInstallBrokenHalfUnwrapped | the code before 1.8.0 | NothingPartialCounts | 7 |
+| ModelInstallBrokenNoSweep | the code before 1.8.0 | LeftoversGo | 8 |
+| ModelInstallBrokenInPlace | mutation: unpack into the target itself | NothingPartialCounts | |
+| ModelInstallBrokenSweepAll | mutation: the sweep looks at neither the age nor the lock | NoLiveSwept | |
+| ModelInstallBrokenSweepAsleep | mutation: the sweep looks at the age only | NoLiveSwept | |
+| ModelInstallBrokenNoSizeCheck | mutation: the size on disk is not compared | NothingPartialCounts | |
+
+Left out: power loss (a rename the disk had, whose data it had not), and a pinned checksum that changes for the same file name (the registry gives a new model a new name).
+
+## ModelPick
+
+Promise (`apps/backend/api/runtime/ml_models.py` `download_models`, `start_model_download`): the model an admin picked last is fetched without another save or a scan (`PickArrives`), and Download Models ends (`JobEnds`).
+
+| Action | Code |
+|---|---|
+| `Save`, `Ask` | `POST /api/sitesettings/`: the setting's commit, then `start_model_download`, which queues nothing while a Download Models job is queued or running |
+| `Refresh` | the worker's copy of the feature switches (`api/runtime/features.py`) runs out after `CACHE_SECONDS` |
+| `Begin`, `LoopPass`, `Finish`, `Recheck` | `download_models`: `_next_selected` until every selected model was tried, `complete` or `fail`, then `_next_selected` once more and `start_model_download` |
+| `FirstPass`, `SecondPass` | the code before 1.8.0: one pass over `ML_MODELS` and one over what it passed over |
+| `Kill` | the worker dies and the task runs again; `OwnRow`: its job row was written with it (`enqueue_chain`'s prerequisites) |
+
+The save writes and then looks for a job, the job ends and then reads the setting, so one of the two sees the other. Constants: `N` models, `MaxPicks`, `MaxKills`, `Design`, `FreshRead`, `RecheckAfter`, `OwnRow`.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| ModelPick | code | ok | |
+| ModelPickBroken | the code before 1.8.0 | liveness PickArrives | 9 |
+| ModelPickBrokenNoRow | the code before 1.8.0: a chained download without its own row | liveness PickArrives | 10 |
+| ModelPickBrokenNoRecheck | mutation: nothing after the job ended | liveness PickArrives | |
+| ModelPickBrokenCachedSwitch | mutation: the worker answers from its copy of the switches | liveness PickArrives | |
+
+A model that cannot be fetched counts as tried: the job fails, and the next save or scan tries again. The model's own check inside `download_model` is part of the pass that picked it.
+
+## RollingDeploy
+
+Promise (`apps/backend/api/jobs/worker.py`, `release_guard.py`, `store.py`): while two releases share one queue, old code runs no task of a release that migrated the database (`NoOldCodeOnNewTasks`), a task the new release queued is not lost to an old worker (`NewTaskNotLost`), and the job ends (`JobEnds`).
+
+| Action | Code |
+|---|---|
+| `Migrate`, `Enqueue` | `deploy/docker/backend/entrypoint.sh`: `migrate`, then `start_upgrade_tasks`, the server and `run_workers` |
+| `Guard`, `OldClaim` | `Worker.run_one`: `ReleaseGuard.database_is_newer`, then `Worker._claim` -> `store.claim`, and the guard again (`PostCheck`), which puts the task back with `store.release` |
+| `OldRun`, `NewRun` | `run_task`; a function this release lacks, or whose arguments it does not take or cannot read, goes through `store.leave_to_another_release` (`PutBack`): queued again in `UNKNOWN_FUNCTION_DELAY`, failed after `max_attempts` |
+| `Tick`, `OldStops` | time while both run; the host stops the old container |
+
+Constants: `Kind` (`"new"`: a function or a parameter only the new release has, `"shared"`, `"gone"`: one no running release has), `Migrates`, `PostCheck`, `PutBack`, `SettleJob`, `Bounded`, `MaxAttempts`, `Delay` (2 ticks for 2 minutes), `Overlap` (how long both run).
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| RollingDeployMigrated, RollingDeployMigratedShared | code, a release with a migration | ok | |
+| RollingDeployNoMigration | code, a release without one, both running for less than 4 minutes | ok | |
+| RollingDeployGone | code, a function no release has | ok | |
+| RollingDeployNoMigrationLong | limit: both run for 4 minutes or more | NewTaskNotLost | |
+| RollingDeployBrokenNoPostCheck | the code before 1.8.0 | NoOldCodeOnNewTasks | 11 |
+| RollingDeployBrokenNoPutBack | the code before 1.8.0 | NewTaskNotLost | 12 |
+| RollingDeployBrokenJobLeft | the code before 1.8.0 | liveness JobEnds | 13 |
+| RollingDeployBrokenForever | mutation: an unknown function is put back without counting | liveness JobEnds | |
+
+A task already claimed when the migration runs finishes on the old code, as documented. The queue itself (leases, retries) is in `../jobs`.
+
+## SidecarSupervisor
+
+Promise (`apps/backend/api/runtime/supervisor.py`): one process serves a sidecar's port however many were started (`OneServes`), and once nobody switches, clicks or crashes any more, the sidecar runs when its feature is on and no process of it is left when it is off (`FollowsSwitch`).
+
+| Action | Code |
+|---|---|
+| `Boot` | `start_service all` in the entrypoint and the standalone app |
+| `WCheck`, `WStop`, `WStart` | `check_services` in the workers' supervisor: `check_service`, `WATCHDOG_ACTIONS`, `stop_service`, `start_service` (which asks `is_service_enabled` again). One run at a time: `SidecarLease` in `../scanning` |
+| `AStart`, `AStop` | `ServiceViewSet.start`, `stop` in the web process, without the lease |
+| `Toggle`, `Refresh` | a feature switch or a model choice saved; the watchdog's copy of it runs out |
+| `Bind` | the process listens on the port or exits because another one does (`service/_wsgi_server.py`) |
+| `Fault` | a crash, or a process that never answers again |
+
+| Config | Kind | Expected |
+|---|---|---|
+| SidecarSupervisor | code | ok |
+| SidecarSupervisorBrokenPortShared | mutation: two processes may listen on one port | OneServes |
+| SidecarSupervisorBrokenOffIgnored | mutation: the watchdog leaves a switched-off sidecar alone | liveness FollowsSwitch |
+| SidecarSupervisorBrokenHungIsHealthy | mutation: a running process counts as healthy | liveness FollowsSwitch |
+
+A restart has no growing backoff: the watchdog's minute is the pause, and a sidecar that exits at once is started again every minute. The replicas of the face service (`sidecar_scaler.py`) take the same steps, each with a port and a lease of its own, and two hosts have ports of their own.
+
+## AppQuit
+
+Promise (`apps/backend/librephotos/standalone.py` `_shutdown`): quitting the standalone app fails no photo of a running job (`NoPhotoFailedByQuit`), the workers stop by themselves (`StoppedNotKilled`), and nothing is left running (`QuitEnds`).
+
+| Action | Code |
+|---|---|
+| `Boot`, `Ready` | `run_server` starts the sidecars and `run_workers`; `Pool.stop_when_file_appears` |
+| `Item`, `Watch` | a worker asks a sidecar about a photo; the watchdog restarts a sidecar that is down |
+| `Quit`, `StopFile`, `WorkersEnd`, `KillWorkers` | the tray or menu bar; `_stop_workers`: the stop file, up to `WORKERS_STOP_SECONDS`, `kill_tree` |
+| `StopSidecars`, `RootExit` | `stop_service` for this instance's processes; the Windows job object or `root_watch.exit_with_root` ends what started meanwhile |
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| AppQuit | code | ok | |
+| AppQuitBrokenSidecarsFirst | the code before 1.8.0 | NoPhotoFailedByQuit | 14 |
+| AppQuitBrokenStopLost | the code before 1.8.0 | StoppedNotKilled | 15 |
+
 - 1: retrying a failed `migrate` backed up the half-migrated database each time and pruned, so the copy the docs say to restore was the half-migrated one, and after three retries none from before the update was left.
 - 2: one error raised in two processes made two new reports, and both were shared.
 - 3: a relaunch right after a hard kill of the root process migrated while the old instance's children still wrote (Linux and macOS).
 - 4: on macOS a kill between the rename and the marker blocked every later update with `folder_in_the_way`.
 - 5: a kill between the two folder renames leaves no program folder. Open: the fix needs a launcher outside the swapped folder.
 - 6: a startup and the admin's Start took the task row and the User rows in opposite order and deadlocked on PostgreSQL.
+- 7: a kill in the middle of the repair of an old face model folder left half of its files in place and the rest in a hidden folder; the half counted as installed and was never completed.
+- 8: each killed download left its `.part` file or staging folder for good, several hundred megabytes at a time.
+- 9: a model picked while Download Models was in its second pass, or just before it ended, was not fetched: the save saw a running job and queued nothing, and the job never looked again.
+- 10: Download Models in front of a scan wrote its job row when it ran. After a kill the retry wrote a second one, and the first said running for a day; a model picked meanwhile was not fetched.
+- 11: a worker of the old release that passed the release guard just before the new one migrated took a task and ran it on the new database.
+- 12: without a migration between two releases, an old worker that took a task whose function only the new one has removed it.
+- 13: a task that failed before it started its job (an unknown function, a missing argument, an exception) left the job running for a day, and a new start was refused with `job_already_running`. `JobRetryRaiseUnsettled` in `../jobs` is the same for a head that raises.
+- 14: quitting the standalone app stopped the sidecars first, while the workers still sent them photos: twenty in a row failed Scan Faces with "Face service unreachable".
+- 15: a quit within the seconds `run_workers` needs to start was lost, because the new process deleted the stop file it found: the app waited 35 seconds and killed the workers.
 
 Email settings are not modelled: each save is one `UPDATE` of the columns it was sent (`save(update_fields=...)` in `api/serializers/email_config.py`), and since 1.8.0 the card sends only the fields the admin changed (`changedSettings` in `apps/frontend/src/components/settings/EmailSettings.tsx`, rebased on the server's values when they change), so two admins saving different fields keep both. Every email reads the row when it is sent (`DynamicEmailBackend`). The other site settings are one row each, written by one `UPDATE` and read from the database on every use; only the feature switches have a copy per process (SwitchCache), and only a setting's first read writes (SettingDefault).

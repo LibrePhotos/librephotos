@@ -135,6 +135,12 @@ learning processes are children of `librephotos.exe` and go down with it, also w
 from Task Manager. If it cannot start, a message box usually says why: for example that another
 program already uses port 8000 (see [Using another port](#using-another-port)).
 
+<Since version="1.8.0" /> Quitting lets the workers finish the photo they are on before it stops the machine learning
+processes, which can take up to half a minute while a job runs. The job goes on at the next start.
+In a terminal, a second Ctrl-C skips that wait.
+Up to 1.7.0 the machine learning processes stopped first, so quitting during **Scan Faces** could
+fail the job with "Face service unreachable".
+
 <Since version="1.4.0" /> The icon appears right after the double-click. While LibrePhotos starts, the
 first, greyed line of its menu and its tooltip say what it is doing: **Starting...**, **Updating
 the database (3 of 7)** after an update with database changes, **Starting services...**, and

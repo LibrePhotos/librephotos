@@ -172,8 +172,10 @@ class ScanPhotosViewHappyPathTest(ScanViewTestBase):
         first_args, first_kwargs = chain.appended[0]
         self.assertIs(first_args[0], download_models)
         self.assertEqual(first_args[1], self.user)
-        # The download writes its own row when it runs.
-        self.assertEqual(first_kwargs, {})
+        download = LongRunningJob.objects.get(
+            job_type=LongRunningJob.JOB_DOWNLOAD_MODELS
+        )
+        self.assertEqual(first_kwargs, {"job_id": download.job_id})
         self.assertIs(chain.appended[1][0][0], self.scan_photos_mock)
 
     def _media_root_with_only_openclip(self):

@@ -685,6 +685,15 @@
       "mutation": "The reaper renews a lapsed lease whenever the holder's process is alive (round 3 of #3171): a worker that abandoned the head after a DatabaseError keeps its row running forever, so the chained step never runs"
     },
     {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryRaiseUnsettled.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStuckJob"
+      },
+      "mutation": "store.fail ends a task that raised and leaves the job it heads running (the code before 1.8.0)"
+    },
+    {
       "spec": "jobs/QueueLease.tla",
       "config": "jobs/QueueLease.cfg",
       "expect": "ok"
@@ -5915,6 +5924,236 @@
         "name": "NoWaitCycle"
       },
       "mutation": "_start_once takes the task row before the User rows (the code before 1.8.0), the other order from _start_locked, so a startup and the admin's Start deadlock on PostgreSQL"
+    },
+    {
+      "spec": "platform/AppQuit.tla",
+      "config": "platform/AppQuit.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/AppQuit.tla",
+      "config": "platform/AppQuitBrokenSidecarsFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoPhotoFailedByQuit"
+      },
+      "mutation": "_shutdown stops the sidecars before the workers (the code before 1.8.0), so the photos the workers still send fail"
+    },
+    {
+      "spec": "platform/AppQuit.tla",
+      "config": "platform/AppQuitBrokenStopLost.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StoppedNotKilled"
+      },
+      "mutation": "run_workers deletes the stop file it finds when it starts (the code before 1.8.0), so a quit during its start is lost and the workers are killed"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstall.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstallPlain.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstallBrokenSweepAsleep.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLiveSwept"
+      },
+      "mutation": "The sweep goes by age alone: after the computer slept for a day, it deletes the file a running download goes on writing"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstallBrokenNoSizeCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingPartialCounts"
+      },
+      "mutation": "Only the bytes received are counted, so a download whose partial file went away while it waited installs the tail it fetched last"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstallWrapped.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstallBrokenHalfUnwrapped.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingPartialCounts"
+      },
+      "mutation": "A kill in the middle of _flatten_wrapper_dir leaves half of the model's files, which count as installed and are never completed (the code before 1.8.0)"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstallBrokenInPlace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingPartialCounts"
+      },
+      "mutation": "The archive is unpacked into the model's folder itself, so a half unpacked one counts as installed"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstallBrokenNoSweep.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "LeftoversGo"
+      },
+      "mutation": "Nothing deletes the temporary files of a killed download (the code before 1.8.0)"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstallBrokenSweepAll.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLiveSwept"
+      },
+      "mutation": "The sweep deletes every temporary path whatever its age, also a running download's"
+    },
+    {
+      "spec": "platform/ModelPick.tla",
+      "config": "platform/ModelPick.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/ModelPick.tla",
+      "config": "platform/ModelPickBroken.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "PickArrives"
+      },
+      "mutation": "download_models makes one pass and a second over what it passed over (the code before 1.8.0): a model picked during the second, or before the job ends, is never fetched"
+    },
+    {
+      "spec": "platform/ModelPick.tla",
+      "config": "platform/ModelPickBrokenCachedSwitch.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "PickArrives"
+      },
+      "mutation": "The worker reads the feature switches from its copy, up to a minute old, so it ends the job without the model of a feature just turned on"
+    },
+    {
+      "spec": "platform/ModelPick.tla",
+      "config": "platform/ModelPickBrokenNoRecheck.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "PickArrives"
+      },
+      "mutation": "Nothing looks at the setting after the job ended, so a pick that still saw the job running is not fetched"
+    },
+    {
+      "spec": "platform/ModelPick.tla",
+      "config": "platform/ModelPickBrokenNoRow.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "PickArrives"
+      },
+      "mutation": "A download chained in front of a scan writes a job row per attempt (the code before 1.8.0): the killed attempt's says running for a day and a model picked meanwhile is not fetched"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployMigrated.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployMigratedShared.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployNoMigration.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployGone.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployNoMigrationLong.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewTaskNotLost"
+      },
+      "mutation": "Limit: when both releases run for four minutes or more without a migration between them, an old worker can use up a new task's three attempts"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployBrokenForever.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "JobEnds"
+      },
+      "mutation": "A function this release lacks is put back without counting the attempt, so one no release has goes round for ever"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployBrokenJobLeft.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "JobEnds"
+      },
+      "mutation": "A task that fails before it starts its job leaves the job running (the code before 1.8.0)"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployBrokenNoPostCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoOldCodeOnNewTasks"
+      },
+      "mutation": "The release guard is asked only before the claim (the code before 1.8.0), so a migration between the two lets old code run a task of the new release"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployBrokenNoPutBack.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewTaskNotLost"
+      },
+      "mutation": "A worker removes a task whose function it lacks (the code before 1.8.0), also one only the new release has"
+    },
+    {
+      "spec": "platform/SidecarSupervisor.tla",
+      "config": "platform/SidecarSupervisor.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/SidecarSupervisor.tla",
+      "config": "platform/SidecarSupervisorBrokenHungIsHealthy.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "FollowsSwitch"
+      },
+      "mutation": "The watchdog takes a running process for a healthy one, so a hung sidecar is never restarted"
+    },
+    {
+      "spec": "platform/SidecarSupervisor.tla",
+      "config": "platform/SidecarSupervisorBrokenOffIgnored.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "FollowsSwitch"
+      },
+      "mutation": "The watchdog does not look at a switched-off sidecar, so it keeps running after its feature was turned off"
+    },
+    {
+      "spec": "platform/SidecarSupervisor.tla",
+      "config": "platform/SidecarSupervisorBrokenPortShared.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneServes"
+      },
+      "mutation": "Two processes may listen on one port (SO_REUSEPORT), so an admin's Start and the watchdog leave two sidecars serving"
     }
   ]
 }

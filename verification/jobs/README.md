@@ -65,6 +65,7 @@ Promise: when the queue runs a job's head task (`scan_photos`, `cluster_all_face
 | `Enqueue` | one step of a fan-out, each its own commit: `update_progress(current=0, target=N)` before the first item (refused once the job ended, as `set_result` is), then `enqueue_task` of the next item (`scan_jobs.scan_photos` / `_queue_scan_work`, `processing_jobs._queue_per_photo_tasks`, `date_rules_job.reapply_date_rules`, `library_write.write_photos`) |
 | `Return` | the fan-out head returns |
 | `Piece` | `apps/backend/api/directory_watcher/utils.py` `update_scan_counter(job_id, item=...)`: counts once per `CountedJobItem`, finishes the job at its target; the piece's row is then deleted |
+| `Raise` | the head raises (`MaxRaises`): `run_task` -> `store.fail`, which ends the head row and the chained step and, with `SettleRaise` (the code since 1.8.0), settles the job the head holds |
 | `LetGo`, `Succeed` | `store.succeed`: first commit `_let_go_of_job` (`claimed_by_task = NULL`), then the fenced end of the head row (#3170) and `_job_went_through` |
 | `Crash`, `Lost(TRUE, a)` | a hard kill, then `apps/backend/api/jobs/pool.py` `Pool.replace` (also after the memory watchdog's `EXIT_MEMORY`) or `Pool.shutdown` (also for a worker that exited during its grace) -> `store.requeue_worker` -> `store._lost(..., worker_gone=True)` -> `_settle_job` |
 | `Vanish`, `Expire` | the host goes away with the attempt (a Docker kill: `Pool.shutdown` never runs) and nobody renews the lease |
@@ -90,9 +91,10 @@ The code (`_settle_job`, in `_lost`'s transaction) acts only on a job its head s
 | JobRetryTraced | traced | | | TRUE | FALSE | FALSE | mutation (second version of #3171) | SucceededMeansWorked | |
 | JobRetryNoTraceCheck | fixed | FALSE | TRUE | TRUE | FALSE | FALSE | mutation | NoStuckJob | |
 | JobRetryNoExpiryFail | fixed | TRUE | FALSE | FALSE | TRUE | FALSE | mutation | SucceededMeansWorked | |
+| JobRetryRaiseUnsettled | fixed (`SettleRaise = FALSE`) | TRUE | TRUE | FALSE | TRUE | FALSE | mutation (the code before 1.8.0), checks only `TypeOK` and `NoStuckJob` | NoStuckJob | 13 in `../platform` |
 | JobRetryVouchByProcess | fixed (`VouchByTask = FALSE`) | TRUE | TRUE | TRUE | FALSE | FALSE | mutation (round 3 of #3171), checks only `TypeOK` and `ChainEnds` | liveness ChainEnds | |
 
-All run with `MaxAttempts = 3`, `MaxCrashes = 2` (kills and vanished hosts together), at most one lapsed lease and one abandoned head, and check `JobEnds` and `ChainEnds` (the chained step is eventually queued or cancelled) besides the invariants.
+All run with `MaxAttempts = 3`, `MaxCrashes = 2` (kills and vanished hosts together), at most one lapsed lease and one abandoned head (JobRetry and JobRetryFanOut also one head that raises), and check `JobEnds` and `ChainEnds` (the chained step is eventually queued or cancelled) besides the invariants.
 
 JobRetry last confirmed against the head of `fix/race-job-retry-takeover` (#3171), including `Worker._register` clearing `task_id` and `Worker._renew` writing it under the running lock, which `NoIdleVouch` relies on. Not modelled: a stalled head on another host whose job was failed still does its domain work and may queue pieces, which count nothing into the ended job; the cap on the reaper's renewals (`Pool.VOUCH_LIMIT`, three leases without the worker's own heartbeat moving) for a process that is alive but hung. A head killed or abandoned after its fan-out's last commit and before its let-go is treated as cut short: Scan Faces queues its chunks in one `enqueue_group` transaction, so a kill in that window fails a job whose work was all queued.
 

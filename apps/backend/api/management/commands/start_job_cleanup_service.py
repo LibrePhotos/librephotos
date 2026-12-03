@@ -10,6 +10,7 @@ from api.jobs.upload_import import SWEEP_FUNC
 from api.metadata.jobs import PENDING_KEYWORDS_FUNC, PENDING_RATINGS_FUNC
 from api.models.task_queue import TaskSchedule
 from api.photos.move_sweep import PENDING_MOVES_FUNC
+from api.runtime.ml_models import ABANDONED_SWEEP_FUNC
 
 logger = logging.getLogger(__name__)
 
@@ -59,5 +60,8 @@ class Command(BaseCommand):
 
         if ensure_schedule(LOST_RENDITIONS_FUNC, schedule_type=TaskSchedule.HOURLY):
             logger.info("Scheduled the hourly lost rendition sweep")
+
+        if ensure_schedule(ABANDONED_SWEEP_FUNC, schedule_type=TaskSchedule.DAILY):
+            logger.info("Scheduled the daily sweep of abandoned model downloads")
 
         logger.info("Job cleanup service started")

@@ -19,7 +19,7 @@ from api.directory_watcher.processing_jobs import (
     photos_to_tag,
 )
 from api.directory_watcher.utils import item_key
-from api.jobs.queue import Task
+from api.jobs.queue import JobStep
 from api.models import LongRunningJob
 from api.runtime.ml_models import download_models
 from api.search.semantic import OPENCLIP
@@ -131,7 +131,9 @@ class FindThingsViewTest(TestCase):
         self.assertEqual(async_task.call_args.kwargs["full_scan"], True)
 
     def test_missing_models_are_downloaded_first(self, prerequisites):
-        prerequisites.side_effect = lambda user: [Task(download_models, (user,))]
+        prerequisites.side_effect = lambda user: [
+            JobStep(LongRunningJob.JOB_DOWNLOAD_MODELS, download_models, (user,))
+        ]
 
         response, async_task, chain = self._post()
 

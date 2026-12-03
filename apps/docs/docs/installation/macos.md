@@ -69,7 +69,8 @@ reloads once LibrePhotos is ready. Then:
 The menu bar icon (the LibrePhotos logo, top right) has everything else: the status (greyed out),
 **Open LibrePhotos**, **Check for updates** and the update items, **Open data folder**, **Open
 logs**, **Open at Login** and **Quit LibrePhotos**. Quitting stops the server, the workers and every
-service; so does logging out.
+service; so does logging out. <Since version="1.8.0" /> The workers finish the photo they are on first, which can take up
+to half a minute while a job runs; the job goes on at the next start.
 
 The services that need no model choice run from the start, as on Windows: metadata (ExifTool),
 thumbnails, similar photos and the tags, search and similarity model. Faces, captions and text
