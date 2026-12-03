@@ -7,8 +7,10 @@ failed call is counted, and scans and uploads queue the job while a model is
 selected. The OCR sidecar is never contacted: its client is mocked.
 """
 
+import tempfile
 import uuid
 from datetime import timedelta
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import requests
@@ -33,6 +35,8 @@ from api.jobs.upload_followups import (
 )
 from api.models import LongRunningJob, Photo
 from api.models.task_queue import TaskSchedule as Schedule
+from api.runtime import ml_models
+from api.tests.ocr.installed_models import every_ocr_model_installed
 from api.tests.ocr.test_ocr_job_and_model import (
     ACTIVE_MODEL,
     _error_response,
@@ -97,6 +101,7 @@ class PhotosNeedingOcrTest(TestCase):
 @override_config(OCR_MODEL=ACTIVE_MODEL)
 class OcrFailureCountTest(TestCase):
     def setUp(self):
+        every_ocr_model_installed(self)
         self.user = create_test_user()
         self.photo = create_test_photo(owner=self.user)
 
@@ -122,6 +127,27 @@ class OcrFailureCountTest(TestCase):
         mock_post.side_effect = requests.ConnectionError("refused")
 
         self.assertEqual(0, self._work())
+
+    @patch("api.runtime.sidecars.http.post")
+    def test_a_call_that_takes_too_long_is_counted(self, mock_post):
+        mock_post.side_effect = requests.ReadTimeout("too slow")
+
+        self.assertEqual(1, self._work())
+
+    @patch("api.runtime.sidecars.http.post")
+    def test_a_long_page_is_read_in_as_many_calls_as_it_needs(self, mock_post):
+        unfinished = [{"unread": [1, 2]}, {"unread": [2]}]
+        answers = [MagicMock(), MagicMock(), _ok_response(text="the whole page")]
+        for answer, rest in zip(answers, unfinished):
+            answer.json.return_value = {"resume": rest}
+        mock_post.side_effect = answers
+
+        self.assertEqual(0, self._work())
+
+        self.assertEqual("the whole page", self.photo.ocr.text)
+        asked = [call.kwargs["json"] for call in mock_post.call_args_list]
+        self.assertEqual([None, *unfinished], [json.get("resume") for json in asked])
+        self.assertEqual({ACTIVE_MODEL}, {json["model"] for json in asked})
 
     @patch("api.runtime.sidecars.http.post")
     def test_a_success_clears_the_count(self, mock_post):
@@ -208,3 +234,36 @@ class OcrFollowupTriggerTest(TestCase):
         self.assertEqual(1, _ocr_jobs(self.user).count())
         [schedule] = Schedule.objects.filter(name=f"upload-followups-{self.user.id}")
         self.assertGreater(schedule.next_run, before + timedelta(minutes=5))
+
+
+@override_config(OCR_MODEL="ppocrv6_medium")
+class OcrModelNotDownloadedTest(TestCase):
+    def test_the_job_fails_at_once_and_asks_the_service_nothing(self):
+        user = create_test_user()
+        create_test_photo(owner=user)
+        job = create_test_job(user, LongRunningJob.JOB_GENERATE_OCR)
+
+        with (
+            patch.object(processing_jobs, "ocr_model_exists", return_value=False),
+            patch.object(processing_jobs, "enqueue_task") as enqueue,
+        ):
+            generate_ocr(user, job.job_id)
+
+        enqueue.assert_not_called()
+        job.refresh_from_db()
+        self.assertTrue(job.failed)
+        self.assertIn("ppocrv6_medium is not downloaded", str(job.result))
+        self.assertEqual(0, Photo.objects.get(owner=user).ocr_failures)
+
+    def test_only_the_whole_bundle_of_that_model_counts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(ml_models, "_models_folder", return_value=Path(folder)):
+                self.assertFalse(ml_models.ocr_model_exists("ppocrv6_medium"))
+                bundle = Path(folder) / "ocr" / "ppocrv6_medium"
+                bundle.mkdir(parents=True)
+                for name in ("det.onnx", "rec.onnx", "charset.txt"):
+                    (bundle / name).write_bytes(b"x")
+                self.assertFalse(ml_models.ocr_model_exists("ppocrv6_medium"))
+                (bundle / "config.json").write_bytes(b"x")
+                self.assertTrue(ml_models.ocr_model_exists("ppocrv6_medium"))
+                self.assertFalse(ml_models.ocr_model_exists("ppocrv6_small"))

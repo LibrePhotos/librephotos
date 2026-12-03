@@ -41,6 +41,12 @@ class TextBlock(TypedDict):
     confidence: float
 
 
+class Unfinished(TypedDict):
+    blocks: list[TextBlock]
+    unread: list[list[list[int]]]
+    text_area_fraction: float
+
+
 class _Placed(TypedDict):
     """A block placed on the page for reading-order sorting."""
 
@@ -217,6 +223,7 @@ class PPOCREngine:
         min_confidence: float = 0.6,
         max_side: int | None = None,
         det_only: bool = False,
+        resume: Unfinished | None = None,
     ) -> dict[str, object]:
         """Run the pipeline on one image.
 
@@ -239,10 +246,16 @@ class PPOCREngine:
         image = read_image(image_path)
         height, width = image.shape[:2]
 
-        boxes, _ = detect(
-            self.det_session, self.det_input_name, image, self.config, max_side
-        )
-        area_fraction = text_area_fraction(boxes, height, width)
+        blocks: list[TextBlock] = []
+        if resume is not None:
+            boxes = [np.array(box, dtype=np.int32) for box in resume["unread"]]
+            blocks = resume["blocks"]
+            area_fraction = resume["text_area_fraction"]
+        else:
+            boxes, _ = detect(
+                self.det_session, self.det_input_name, image, self.config, max_side
+            )
+            area_fraction = text_area_fraction(boxes, height, width)
 
         if det_only:
             return {
@@ -253,9 +266,21 @@ class PPOCREngine:
             }
 
         crops = [get_rotate_crop_image(image, box) for box in boxes]
-        recognized = self.recognizer.recognize(crops)
+        recognized = list(zip(boxes, self.recognizer.recognize(crops)))
+        read = [(box, result) for box, result in recognized if result is not None]
+        blocks = blocks + build_blocks(
+            [box for box, _ in read], [result for _, result in read], min_confidence
+        )
+        unread = [box.tolist() for box, result in recognized if result is None]
+        if unread:
+            unfinished: Unfinished = {
+                "blocks": blocks,
+                "unread": unread,
+                "text_area_fraction": area_fraction,
+            }
+            return {"resume": unfinished}
 
-        ordered = reading_order_sort(build_blocks(boxes, recognized, min_confidence))
+        ordered = reading_order_sort(blocks)
 
         return {
             "text": "\n".join(block["text"] for block in ordered),

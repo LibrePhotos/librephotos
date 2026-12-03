@@ -8,6 +8,8 @@ metadata like location information, image tags, and face detection.
 import logging
 import traceback
 from collections.abc import Callable, Iterator, Sequence
+from http import HTTPStatus
+from typing import Any
 from uuid import UUID
 
 import requests
@@ -53,10 +55,11 @@ from api.models.photo import CategorySource
 from api.models.photo_caption import PhotoCaption
 from api.models.photo_ocr import PhotoOcr
 from api.models.task_queue import HEAVY_QUEUE
+from api.photos.loaded_picture import still_the_loaded_picture
 from api.photos.paths import folder_path_q
 from api.runtime import sidecars
 from api.runtime.features import feature_enabled
-from api.runtime.ml_models import captioning_model_exists
+from api.runtime.ml_models import captioning_model_exists, ocr_model_exists
 from api.runtime.planner_stats import refresh_planner_stats
 from api.search import semantic
 from api.search.semantic import OPENCLIP, TAG_THING_TYPE
@@ -602,6 +605,10 @@ def generate_ocr(
             lrj.complete()
             return
 
+        if not ocr_model_exists(ocr_model):
+            lrj.fail(error=f"The text recognition model {ocr_model} is not downloaded.")
+            return
+
         existing_photos: QuerySet[Photo]
         if full_scan:
             existing_photos = Photo.objects.owned_by(user).filter(video=False)
@@ -622,6 +629,10 @@ def generate_ocr(
 
 
 class OcrServiceError(RuntimeError):
+    pass
+
+
+class OcrModelMissingError(OcrServiceError):
     pass
 
 
@@ -659,7 +670,7 @@ def _count_ocr_failure(photo: Photo, err: Exception) -> None:
     An unreachable service says nothing about the photo, so that is not
     counted: a stopped sidecar must not use up every photo's attempts.
     """
-    if isinstance(err, requests.ConnectionError):
+    if isinstance(err, requests.ConnectionError | OcrModelMissingError):
         return
     Photo.objects.filter(pk=photo.pk).update(ocr_failures=F("ocr_failures") + 1)
 
@@ -739,14 +750,28 @@ def _set_unless_user_category(photos: QuerySet[Photo], **flags: bool) -> int:
     return photos.exclude(category_source=CategorySource.USER).update(**flags)
 
 
+def _read_text(image_path: str, ocr_model: str) -> dict[str, Any]:
+    from api.runtime.http_timeouts import OCR
+
+    request: dict[str, Any] = {
+        "image_path": image_path,
+        "min_confidence": OCR_MIN_CONFIDENCE,
+        "model": ocr_model,
+    }
+    while True:
+        response = sidecars.post("ocr", "/ocr", json=request, timeout=OCR)
+        answer: dict[str, Any] = response.json()
+        if answer.get("resume") is None:
+            return answer
+        request = {**request, "resume": answer["resume"]}
+
+
 def _run_ocr_for_photo(photo: Photo) -> None:
     """Call the OCR sidecar for ``photo`` and persist the result.
 
     Raises on a non-OK service response so the caller records a per-photo
     failure (the job continues with the remaining photos).
     """
-    from api.runtime.http_timeouts import OCR
-
     ocr_model = active_ocr_model()
     if ocr_model is None:
         return
@@ -757,30 +782,32 @@ def _run_ocr_for_photo(photo: Photo) -> None:
         return
 
     try:
-        response = sidecars.post(
-            "ocr",
-            "/ocr",
-            json={"image_path": image_path, "min_confidence": OCR_MIN_CONFIDENCE},
-            timeout=OCR,
-        )
+        data = _read_text(image_path, ocr_model)
     except requests.HTTPError as error:
         # sidecars.post raises through raise_for_status(), which always attaches
         # the response to the error.
         assert error.response is not None
-        raise OcrServiceError(
+        missing = error.response.status_code == HTTPStatus.FAILED_DEPENDENCY
+        raise (OcrModelMissingError if missing else OcrServiceError)(
             f"OCR service returned status {error.response.status_code} "
             f"for {image_path}: {sidecars.error_detail(error)}"
         ) from error
 
-    data = response.json()
     ocr_text = data.get("text", "") or ""
     text_area_fraction = data.get("text_area_fraction")
 
     with transaction.atomic():
-        if not _still_the_loaded_picture(photo):
+        if not still_the_loaded_picture(photo):
             logger.info(
                 "OCR of photo %s dropped: its picture was replaced meanwhile",
                 photo.image_hash,
+            )
+            return
+        if active_ocr_model() != ocr_model:
+            logger.info(
+                "OCR of photo %s dropped: %s is not the selected model anymore",
+                photo.image_hash,
+                ocr_model,
             )
             return
         PhotoOcr.objects.update_or_create(
@@ -806,16 +833,6 @@ def _run_ocr_for_photo(photo: Photo) -> None:
         ocr_model,
         image_path,
         len(data.get("text", "") or ""),
-    )
-
-
-def _still_the_loaded_picture(photo: Photo) -> bool:
-    return (
-        Photo.objects.select_for_update()
-        .filter(pk=photo.pk, image_hash=photo.image_hash)
-        .values_list("pk", flat=True)
-        .first()
-        is not None
     )
 
 

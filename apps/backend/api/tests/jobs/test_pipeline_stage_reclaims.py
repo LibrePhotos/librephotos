@@ -34,6 +34,7 @@ from api.directory_watcher.processing_jobs import (
 )
 from api.directory_watcher.scan_jobs import _known_paths
 from api.models import Face, LongRunningJob, Photo, Thumbnail
+from api.tests.ocr.installed_models import every_ocr_model_installed
 from api.tests.ocr.test_ocr_job_and_model import ACTIVE_MODEL, _error_response
 from api.tests.ocr.test_ocr_job_and_model import _run_now as run_now
 from api.tests.queue_recorder import run_queued
@@ -89,6 +90,7 @@ class ThumbnailNotReadyTest(TestCase):
 @override_config(OCR_MODEL=ACTIVE_MODEL)
 class OcrGivenUpRetryTest(TestCase):
     def setUp(self):
+        every_ocr_model_installed(self)
         self.user = create_test_user()
         self.photo = create_test_photo(owner=self.user)
         Photo.objects.filter(pk=self.photo.pk).update(ocr_failures=OCR_MAX_FAILURES)

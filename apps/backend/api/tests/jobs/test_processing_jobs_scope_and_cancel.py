@@ -25,6 +25,7 @@ from api.directory_watcher.processing_jobs import (
 )
 from api.models import Face, LongRunningJob, Photo
 from api.models.photo_caption import PhotoCaption
+from api.tests.ocr.installed_models import every_ocr_model_installed
 from api.tests.utils import create_test_face, create_test_photo, create_test_user
 
 
@@ -101,6 +102,7 @@ class QueuedTasksCarryPrimaryKeysTest(TestCase):
         self.assertEqual(payload, self.photo.pk)
 
     def test_generate_ocr_queues_the_photo_id(self):
+        every_ocr_model_installed(self)
         payload = self._queued_payload(generate_ocr)
         self.assertNotIsInstance(payload, Photo)
         self.assertEqual(payload, self.photo.pk)
