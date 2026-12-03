@@ -423,6 +423,29 @@
       "mutation": "a page is wanted in one request: one with more text than the service reads before the caller stops waiting fails three times and is given up"
     },
     {
+      "spec": "derived/OcrModelSwitch.tla",
+      "config": "derived/OcrModelSwitchTurned.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/OcrModelSwitch.tla",
+      "config": "derived/OcrModelSwitchReadOn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnePicture"
+      },
+      "mutation": "the rest of a page is read from the file as it is then: after a rotation the lines are cut from the turned picture at the places they had before"
+    },
+    {
+      "spec": "derived/OcrModelSwitch.tla",
+      "config": "derived/OcrModelSwitchForever.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "PageEnds"
+      },
+      "mutation": "a page whose file changed is started over without a limit: a file that keeps changing holds the task and the OCR service for good"
+    },
+    {
       "spec": "derived/EmbeddingConversion.tla",
       "config": "derived/EmbeddingConversion.cfg",
       "expect": "ok"

@@ -42,7 +42,7 @@ class OcrAgainstRekeyPostgresTest(TransactionTestCase):
                 pj, "ocr_image_source", return_value=loaded.main_file.path
             ),
         ):
-            pj._run_ocr_for_photo(loaded)
+            pj._run_ocr_for_photo(loaded, uuid.uuid4())
 
     def test_text_of_the_old_picture_waits_for_the_rekey_and_is_dropped(self):
         loaded = Photo.objects.select_related("main_file").get(pk=self.photo.pk)

@@ -222,28 +222,34 @@ Promise: the writers of things albums that share photos of one user cannot deadl
 
 ## OcrModelSwitch
 
-Promise: the text of a photo is filed under the model that read it (`LabelIsTheReader`); once another model is selected, an answer of the old one neither replaces the new one's text nor is stored after OCR was turned off (`ActiveTextKept`); and while a model is selected the photo ends up read by it (`EventuallyActive`).
+Promise: the text of a photo is filed under the model that read it (`LabelIsTheReader`); once another model is selected, an answer of the old one neither replaces the new one's text nor is stored after OCR was turned off (`ActiveTextKept`); and while a model is selected the photo ends up read by it (`EventuallyActive`). The text of a page comes from one picture (`OnePicture`), and reading one ends even when its file keeps changing (`PageEnds`).
 
 | Action | Backend |
 |---|---|
 | `Start`, `Answer` | `apps/backend/api/directory_watcher/processing_jobs.py` `_run_ocr_for_photo`: `active_ocr_model()`, then requests that name it (`RequestNamesModel`), as many as the page has parts (`Parts`, `Asks`: `_read_text` sends back the `resume` of an unfinished answer); `service/ocr/main.py` loads that model, `service/ocr/ppocr/recognize.py` stops after `READ_SECONDS` and at least one batch |
 | `StoreCheck`, `StoreCommit` | one transaction that holds the Photo row: the setting is read again (`ActiveCheck`), then `PhotoOcr.update_or_create` |
+| `Turn` | the file is written while the photo keeps its `image_hash`: a rotation, a metadata write. `Unfinished.picture` (`service/ocr/ppocr/engine.py`) carries the size and the modification time of the file; another one starts the page over, `MAX_RESTARTS` times (`Changes`) |
 | `Switch` | the admin saves another **Text recognition (OCR) model** |
 | `Requeue` | `needs_ocr`: no text filed under the selected model, and fewer than `OCR_MAX_FAILURES` failed calls |
 
-| Config | MaxSwitch | RequestNamesModel | ActiveCheck | Asks | Kind | Expected |
-|---|---|---|---|---|---|---|
-| OcrModelSwitch | 1 | TRUE | TRUE | resume | current code | ok |
-| OcrModelSwitchTwice | 3 | TRUE | TRUE | resume | current code, without ActiveTextKept | ok |
-| OcrModelSwitchUnnamed | 1 | FALSE | TRUE | resume | mutation (the code before 1.8.0) | LabelIsTheReader |
-| OcrModelSwitchLate | 1 | TRUE | FALSE | resume | mutation (the code before 1.8.0) | ActiveTextKept |
-| OcrModelSwitchMixed | 2 | TRUE | TRUE | active | mutation | LabelIsTheReader |
-| OcrModelSwitchOneRequest | 1 | TRUE | TRUE | once | mutation | EventuallyActive |
+| Config | MaxSwitch | RequestNamesModel | ActiveCheck | Asks | Changes | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| OcrModelSwitch | 1 | TRUE | TRUE | resume | none | current code | ok |
+| OcrModelSwitchTwice | 3 | TRUE | TRUE | resume | none | current code, without ActiveTextKept | ok |
+| OcrModelSwitchUnnamed | 1 | FALSE | TRUE | resume | none | mutation (the code before 1.8.0) | LabelIsTheReader |
+| OcrModelSwitchLate | 1 | TRUE | FALSE | resume | none | mutation (the code before 1.8.0) | ActiveTextKept |
+| OcrModelSwitchMixed | 2 | TRUE | TRUE | active | none | mutation | LabelIsTheReader |
+| OcrModelSwitchOneRequest | 1 | TRUE | TRUE | once | none | mutation | EventuallyActive |
+| OcrModelSwitchTurned | 1 | TRUE | TRUE | resume | checked | current code | ok |
+| OcrModelSwitchReadOn | 1 | TRUE | TRUE | resume | ignored | mutation | OnePicture |
+| OcrModelSwitchForever | 1 | TRUE | TRUE | resume | forever | mutation | PageEnds |
 
 - `OcrModelSwitchUnnamed` needs no race: the service always loaded PP-OCRv6 Small, whatever the admin picked. With the small model on disk its text was filed under the picked one; without it every photo failed, and after three tries was given up.
 - A picked model that is not on disk fails the job at once (`ocr_model_exists` in `generate_ocr`), so no photo is asked for and none uses up an attempt. A model deleted while a job runs is answered 424 by the service, which does not count either.
 - A page of two parts in one request times out three times and is then given up (`OcrModelSwitchOneRequest`): 32 lines across the whole page took Medium 30 to 60 s on a desktop, so a slow server passed the 180 s of `http_timeouts.OCR`. In parts every request is short, which also keeps the watchdog's patient probe from taking a long page for a hung service. A request that times out all the same (a service that hangs) still uses up an attempt.
 - The caller names the model of its first request in every other one. With the model that is selected at that moment a page could be read by two, and a switch back in time would store it (`OcrModelSwitchMixed`).
+- The places of the lines that are left belong to the picture the first part was read from. After a rotation that leaves the `image_hash` alone, the guard on the loaded picture does not notice, and the rest was cut from the wrong places (`OcrModelSwitchReadOn`); with the real models a page shifted between two parts lost its first lines. The file is asked for its time before it is opened for the first part and after it is opened for the others, so a write at any moment in between is noticed by the next request. A page that changed four times is answered 409, which uses up an attempt. Tests: `api/tests/ocr/test_ppocr_engine_predict.py`.
+- A cancelled job stops between two parts (`_read_text`) and stores nothing; not modelled, the next run reads the photo.
 - With two switches inside one store (picked back and away again between the check and the commit, milliseconds) the older model's text can replace the new one's; the next run reads the photo again (`OcrModelSwitchTwice`).
 
 ## EmbeddingConversion

@@ -50,7 +50,7 @@ from api.jobs.worker import checkpoint
 from api.mime import CV2_DECODABLE_EXTENSIONS, extension
 from api.models import CountedJobItem, Face, LongRunningJob, Photo, User
 from api.models.album_thing import AlbumThing
-from api.models.long_running_job import JobSupersededError
+from api.models.long_running_job import JobCancelledError, JobSupersededError
 from api.models.photo import CategorySource
 from api.models.photo_caption import PhotoCaption
 from api.models.photo_ocr import PhotoOcr
@@ -649,7 +649,10 @@ def generate_ocr_job(photo_id: UUID | Photo, job_id: str) -> None:
         return
     error = None
     try:
-        _run_ocr_for_photo(photo)
+        _run_ocr_for_photo(photo, job_id)
+    except JobCancelledError:
+        logger.info("OCR of photo %s stopped: its job was cancelled", photo.pk)
+        return
     except OcrServiceError as err:
         logger.warning("OCR of photo %s failed: %s", photo.image_hash, err)
         error = _ocr_failure(photo, err)
@@ -750,7 +753,7 @@ def _set_unless_user_category(photos: QuerySet[Photo], **flags: bool) -> int:
     return photos.exclude(category_source=CategorySource.USER).update(**flags)
 
 
-def _read_text(image_path: str, ocr_model: str) -> dict[str, Any]:
+def _read_text(image_path: str, ocr_model: str, job_id: UUID | str) -> dict[str, Any]:
     from api.runtime.http_timeouts import OCR
 
     request: dict[str, Any] = {
@@ -763,10 +766,12 @@ def _read_text(image_path: str, ocr_model: str) -> dict[str, Any]:
         answer: dict[str, Any] = response.json()
         if answer.get("resume") is None:
             return answer
+        if is_job_cancelled(job_id):
+            raise JobCancelledError(str(job_id))
         request = {**request, "resume": answer["resume"]}
 
 
-def _run_ocr_for_photo(photo: Photo) -> None:
+def _run_ocr_for_photo(photo: Photo, job_id: UUID | str) -> None:
     """Call the OCR sidecar for ``photo`` and persist the result.
 
     Raises on a non-OK service response so the caller records a per-photo
@@ -782,7 +787,7 @@ def _run_ocr_for_photo(photo: Photo) -> None:
         return
 
     try:
-        data = _read_text(image_path, ocr_model)
+        data = _read_text(image_path, ocr_model, job_id)
     except requests.HTTPError as error:
         # sidecars.post raises through raise_for_status(), which always attaches
         # the response to the error.
