@@ -151,6 +151,32 @@ class RatingRoundTripTest(RealExifToolTestCase):
                 photo.refresh_from_db()
                 self.assertEqual(-1, photo.rating)
 
+    def test_reverting_a_rating_edit_writes_a_foreign_rating_back(self):
+        for stored in (-1, 99):
+            for mode in MODES:
+                with self.subTest(stored=stored, mode=mode):
+                    path = self.make_image(name=f"revert-{stored}-{mode}")
+                    self.tag(path, f"-XMP-xmp:Rating={stored}")
+                    photo = self._rated_photo(path, mode, rating=stored)
+                    client = APIClient()
+                    client.force_authenticate(user=photo.owner)
+                    with patch("api.metadata.jobs.enqueue_task", side_effect=run_now):
+                        client.patch(
+                            f"/api/photos/{photo.pk}/metadata/",
+                            {"rating": 3},
+                            format="json",
+                        )
+                        rated = self._read_rating(path)
+                        edit = photo.metadata_edits.filter(field_name="rating").first()
+                        response = client.post(
+                            f"/api/photos/{photo.pk}/metadata/revert/{edit.id}/"
+                        )
+
+                    self.assertEqual(200, response.status_code, response.content)
+                    self.assertEqual((3, stored), (rated, self._read_rating(path)))
+                    photo.refresh_from_db()
+                    self.assertEqual(stored, photo.rating)
+
     def test_video(self):
         for mode in MODES:
             with self.subTest(mode=mode):

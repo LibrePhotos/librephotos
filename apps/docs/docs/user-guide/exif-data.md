@@ -382,6 +382,11 @@ its sidecars again and sets every field (date, location, rating, caption, tags, 
 creator) to what they say, or empties it where they say nothing. Nothing is written. In sidecar
 mode the sidecar holds the edits LibrePhotos wrote, so those come back as they are there.
 
+<Since version="1.8.0" /> Reverting a rating change in a photo's edit history puts back the rating the scan stored,
+also when another app set it outside 0 to 5 (`-1` for rejected in Lightroom, digiKam and darktable, or `99` from
+Windows' scale), and writes it to the file or sidecar when **Write edits to files** is on. Up to 1.7.0 the revert was
+refused as an invalid value. A new star rating is still limited to 0 to 5.
+
 ## Undoing write-back
 
 Turning **Write edits to files** back to `Off` stops further writes; it does not change back what
