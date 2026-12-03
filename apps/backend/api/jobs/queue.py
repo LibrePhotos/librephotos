@@ -105,17 +105,19 @@ def _refuse_running(user: User, job_types: Sequence[int]) -> None:
 
 
 def _add_in_order(
-    prerequisites: Sequence[Task],
+    user: User,
+    prerequisites: Sequence[JobStep],
     steps: Sequence[JobStep],
     jobs: Sequence[LongRunningJob],
     continue_on_error: bool,
 ) -> None:
     previous: QueuedTask | None = None
     for prerequisite in prerequisites:
+        job = LongRunningJob.create_job(user=user, job_type=prerequisite.job_type)
         previous = store.add(
             prerequisite.func,
             prerequisite.args,
-            prerequisite.kwargs,
+            {**(prerequisite.kwargs or {}), "job_id": job.job_id},
             store.Placement(
                 status=WAITING if previous else QUEUED,
                 after=previous,
@@ -141,13 +143,13 @@ def enqueue_chain(
     user: User,
     steps: Sequence[JobStep],
     *,
-    prerequisites: Sequence[Task] = (),
+    prerequisites: Sequence[JobStep] = (),
     exclusive: bool = True,
     continue_on_error: bool = False,
 ) -> list[LongRunningJob]:
     if not steps:
         raise ValueError("enqueue_chain needs at least one step")
-    for step in steps:
+    for step in (*prerequisites, *steps):
         _check_call(step)
 
     with transaction.atomic():
@@ -159,7 +161,7 @@ def enqueue_chain(
             LongRunningJob.create_job(user=user, job_type=step.job_type)
             for step in steps
         ]
-        _add_in_order(prerequisites, steps, jobs, continue_on_error)
+        _add_in_order(user, prerequisites, steps, jobs, continue_on_error)
     return jobs
 
 
@@ -168,7 +170,7 @@ def enqueue_job(
     job_type: int,
     func: TaskFunc,
     *args: Queueable,
-    prerequisites: Sequence[Task] = (),
+    prerequisites: Sequence[JobStep] = (),
     exclusive: bool = True,
     **kwargs: Queueable,
 ) -> LongRunningJob:
@@ -186,7 +188,7 @@ def enqueue_followup(
     job_type: int,
     func: TaskFunc,
     *args: Queueable,
-    prerequisites: Sequence[Task] = (),
+    prerequisites: Sequence[JobStep] = (),
     **kwargs: Queueable,
 ) -> LongRunningJob:
     return enqueue_job(
@@ -338,7 +340,12 @@ def ensure_schedule(
 ) -> bool:
     with transaction.atomic():
         hold_schedules()
-        if TaskSchedule.objects.filter(func=func).exists():
+        existing = TaskSchedule.objects.filter(func=func)
+        if existing.exists():
+            same = existing.filter(schedule_type=schedule_type)
+            kept = same.order_by("next_run", "pk").first()
+            if kept is not None:
+                same.exclude(pk=kept.pk).delete()
             return False
         TaskSchedule.objects.create(
             func=func, schedule_type=schedule_type, minutes=minutes

@@ -1165,6 +1165,7 @@ def run_server(
             workers=1,
         )
     )
+    Path(workers_stop_file()).unlink(missing_ok=True)
     cluster = subprocess.Popen(
         child_command(
             "manage", "run_workers", "--stop-file", workers_stop_file(), role="jobs"
@@ -1397,28 +1398,31 @@ def workers_stop_file() -> str:
     return os.path.join(os.environ["BASE_DATA"], f"workers-{os.getpid()}.stop")
 
 
-def _shutdown(cluster: subprocess.Popen[bytes] | None) -> None:
-    """Stop this instance's sidecars and job cluster, and nobody else's.
+def _stop_workers(cluster: subprocess.Popen[bytes]) -> None:
+    from api.jobs.pool import kill_tree
 
-    stop_service alone stops every process running a sidecar, whichever
-    LibrePhotos started it (#2316): a second instance on its way out took the
-    first one's sidecars down with it.
-    """
+    try:
+        Path(workers_stop_file()).touch()
+        cluster.wait(timeout=WORKERS_STOP_SECONDS)
+    except subprocess.TimeoutExpired:
+        logger.warning("The background workers did not stop in time")
+    finally:
+        if cluster.poll() is None:
+            kill_tree(cluster.pid)
+
+
+def _shutdown(cluster: subprocess.Popen[bytes] | None) -> None:
     from api.runtime.supervisor import SERVICES, stop_extra_replicas, stop_service
 
     own = own_process_ids()
-    for service in SERVICES:
-        stop_service(service, only=own)
-        stop_extra_replicas(service, only=own)
-
-    if cluster is not None and cluster.poll() is None:
-        Path(workers_stop_file()).touch()
-        try:
-            cluster.wait(timeout=WORKERS_STOP_SECONDS)
-        except subprocess.TimeoutExpired:
-            from api.jobs.pool import kill_tree
-
-            kill_tree(cluster.pid)
+    try:
+        if cluster is not None and cluster.poll() is None:
+            _stop_workers(cluster)
+    finally:
+        own |= own_process_ids()
+        for service in SERVICES:
+            stop_service(service, only=own)
+            stop_extra_replicas(service, only=own)
 
 
 def own_process_ids() -> set[int]:

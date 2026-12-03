@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import logging
 import os
 import pydoc
@@ -7,7 +8,7 @@ import socket
 import threading
 import time
 import traceback
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from multiprocessing.sharedctypes import SynchronizedArray
 from typing import Protocol
@@ -49,6 +50,10 @@ class GoneFunctionError(LookupError):
     pass
 
 
+class OtherArgumentsError(TypeError):
+    pass
+
+
 @dataclass
 class _Running:
     task: QueuedTask | None = None
@@ -78,11 +83,21 @@ def resolve(path: str) -> Callable[..., object]:
     except pydoc.ErrorDuringImport as error:
         raise GoneFunctionError(f"{path} could not be imported: {error}") from error
     if not callable(found):
-        raise GoneFunctionError(
-            f"{path} no longer exists, so the task was removed from the queue. "
-            "An older release queued it."
-        )
+        raise GoneFunctionError(f"{path} does not exist in this release")
     return found
+
+
+def _check_arguments(
+    func: Callable[..., object], args: Sequence[object], kwargs: Mapping[str, object]
+) -> None:
+    try:
+        inspect.signature(func).bind(*args, **kwargs)
+    except ValueError:
+        return
+    except TypeError as error:
+        raise OtherArgumentsError(
+            f"it takes other arguments in this release: {error}"
+        ) from error
 
 
 def run_task(task: QueuedTask) -> None:
@@ -90,7 +105,16 @@ def run_task(task: QueuedTask) -> None:
         func = resolve(task.func)
         args = payload.decode_args(task.args)
         kwargs = payload.decode_kwargs(task.kwargs)
-    except (GoneFunctionError, payload.MissingArgumentError) as error:
+        _check_arguments(func, args, kwargs)
+    except (
+        GoneFunctionError,
+        OtherArgumentsError,
+        payload.UnknownPayloadError,
+    ) as error:
+        logger.warning("Cannot run task %s (%s): %s", task.pk, task.func, error)
+        store.leave_to_another_release(task, str(error))
+        return
+    except payload.MissingArgumentError as error:
         logger.warning("Removed queued task %s: %s", task.pk, error)
         store.fail(task, str(error))
         return
@@ -222,6 +246,9 @@ class Worker:
                 self.settings.queues or QUEUES,
                 {**store.CAPS, HEAVY_QUEUE: self.limits[1], **self.settings.caps},
             )
+            if task is not None and self.guard.database_is_newer():
+                store.release(task, count_attempt=False)
+                task = None
         except DatabaseError as error:
             self._database_failed("take a task", error)
             return None

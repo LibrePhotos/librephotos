@@ -185,7 +185,6 @@ class Pool:
 
     def stop_when_file_appears(self, path: str) -> None:
         stop_file = Path(path)
-        stop_file.unlink(missing_ok=True)
 
         def check() -> None:
             if stop_file.exists():

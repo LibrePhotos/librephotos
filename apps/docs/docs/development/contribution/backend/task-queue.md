@@ -139,10 +139,26 @@ error and were started again ("reincarnated pusher ... after sudden death").
 **Release guard.** Before each claim a worker checks, with one `count(*)` of `django_migrations`, whether
 anything was applied since its last look, and only then compares names (`unknown_applied_migrations`).
 When the database has a migration this code lacks, the worker stops claiming and the old container's
-tasks finish under their leases (#2848).
+tasks finish under their leases (#2848). <Since version="1.8.0" /> It asks again right after a claim and puts the task back
+(`release`, the attempt not counted) when the migration came in between, so old code never runs a task the
+new release queued.
 
-**A task whose function is gone** fails at claim time with "`<path>` no longer exists, an older release
-queued it", without retries (#2945).
+**A task this release cannot run**, because it does not have the function, the function takes other arguments, or
+an argument names a model or an encoding it does not know, <Since version="1.8.0" /> is queued again in two minutes
+(`store.leave_to_another_release`, `UNKNOWN_FUNCTION_DELAY`): while two releases without a migration between
+them share the queue, the one that can run it gets it. Each claim counts as an attempt, so a task
+no release can run ends as `failed` after `max_attempts`, four minutes later, with its job. Up to 1.7.0 the
+first worker to claim it removed it (#2945).
+
+**A task that raises takes its job with it.** <Since version="1.8.0" /> `store.fail` settles the job the task still heads in the
+same transaction: an exception the job's own code did not turn into `job.fail()` (a user deleted while the task waited, a
+database error) fails the job with the exception's last line. Up to
+1.7.0 the task failed and its job stayed running until the stuck-job cleanup, refusing a new start.
+
+**A download in front of a scan has a job row from the start.** <Since version="1.8.0" /> `enqueue_chain(prerequisites=...)` takes
+`JobStep`s and writes their rows with the chain, in its transaction, so a killed Download Models is taken
+over like any job task (next paragraph). Up to 1.7.0 the task wrote a row when it ran and another one when
+it was retried, and the first stayed running.
 
 **A job task retried after a kill takes over its job.** <Since version="1.8.0" /> The first claim of a
 task with a `job_id` hands it the job's unstarted row (`claimed_by_task`), which makes it the job's head.
@@ -319,6 +335,8 @@ the task gets the run's due time in ISO format, as django-q2 passed it. The `sta
 commands still create the schedules at boot, through the same `ensure_schedule`/`replace_schedule`.
 <Since version="1.8.0" /> Both look and write in one transaction that holds `hold_schedules` (a PostgreSQL advisory lock until the
 commit; on SQLite the `IMMEDIATE` transaction is enough), so two servers starting at once make one schedule.
+`ensure_schedule` also deletes the extra rows of the same function and type that two servers made before that, and
+keeps the one due first.
 `sync_scan_schedule` reads the automatic scan's setting under the same lock, after the setting was committed,
 so of two saves at once the last one is scheduled.
 

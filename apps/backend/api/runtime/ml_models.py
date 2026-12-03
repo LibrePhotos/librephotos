@@ -14,17 +14,17 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypedDict
+from typing import IO, TypedDict
 
 import requests
 from constance import config as site_config
 from django.conf import settings
 
 from api.drf.exceptions import JobAlreadyRunning, QueueBusy
-from api.jobs.queue import Task, enqueue_job
+from api.jobs.queue import JobStep, enqueue_job
 from api.models.long_running_job import LongRunningJob
 from api.models.user import User
-from api.runtime.features import Feature, feature_enabled
+from api.runtime.features import Feature, feature_enabled, forget_site_switches
 from api.runtime.http_timeouts import MODEL_DOWNLOAD
 from librephotos.env import data_models_root
 from librephotos.instance_lock import try_lock
@@ -53,6 +53,10 @@ _LOCK_POLL_SECONDS = 0.2
 # without locks); the download then goes ahead, which its own temporary file
 # keeps safe.
 _LOCK_WAIT_SECONDS = 30 * 60
+
+ABANDONED_AFTER_SECONDS = 24 * 60 * 60
+ABANDONED_SWEEP_FUNC = "api.runtime.ml_models.remove_abandoned_downloads"
+_UNWRAP_PATTERN = ".*.unwrap"
 
 
 class ModelChecksumError(Exception):
@@ -316,7 +320,9 @@ def _model_target_exists(model_folder: Path, model: MlModel) -> bool:
     if not target_dir.exists():
         return False
 
-    if model["type"] == MlTypes.FACE_RECOGNITION and not any(target_dir.glob("*.onnx")):
+    if model["type"] == MlTypes.FACE_RECOGNITION and (
+        not any(target_dir.glob("*.onnx")) or any(target_dir.glob(_UNWRAP_PATTERN))
+    ):
         return False
 
     # A tar bundle is unpacked file-by-file, so a crash mid-extraction can leave
@@ -415,12 +421,13 @@ def _flatten_wrapper_dir(target_dir: Path | str) -> None:
     target_dir = Path(target_dir)
     if not target_dir.is_dir():
         return
-    entries = list(target_dir.iterdir())
-    if len(entries) != 1 or not entries[0].is_dir():
-        return
-    # Move the wrapper aside first so a member sharing its name cannot collide.
-    wrapper = entries[0].rename(target_dir / f".{entries[0].name}.unwrap")
-    for child in wrapper.iterdir():
+    wrapper = next(target_dir.glob(_UNWRAP_PATTERN), None)
+    if wrapper is None:
+        entries = list(target_dir.iterdir())
+        if len(entries) != 1 or not entries[0].is_dir():
+            return
+        wrapper = entries[0].rename(target_dir / f".{entries[0].name}.unwrap")
+    for child in list(wrapper.iterdir()):
         child.rename(target_dir / child.name)
     wrapper.rmdir()
 
@@ -445,6 +452,12 @@ def download_model(model: MlModel) -> None:
         _install_model(model_folder, model)
 
 
+def _open_download_lock(model_folder: Path, model_name: str) -> IO[bytes]:
+    lock_dir = model_folder / ".locks"
+    lock_dir.mkdir(parents=True, exist_ok=True)
+    return open(lock_dir / f"{model_name}.lock", "a+b")
+
+
 @contextmanager
 def _model_download_lock(model_folder: Path, model_name: str) -> Iterator[None]:
     """Hold the model's download lock, waiting while another download holds it.
@@ -453,10 +466,8 @@ def _model_download_lock(model_folder: Path, model_name: str) -> Iterator[None]:
     fetch one model at once. The second now waits for the first and then
     finds the model installed. An OS file lock, so a holder that dies drops it.
     """
-    lock_dir = model_folder / ".locks"
-    lock_dir.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + _LOCK_WAIT_SECONDS
-    with open(lock_dir / f"{model_name}.lock", "a+b") as handle:
+    with _open_download_lock(model_folder, model_name) as handle:
         while not try_lock(handle) and time.monotonic() < deadline:
             time.sleep(_LOCK_POLL_SECONDS)
         yield
@@ -526,6 +537,12 @@ class _Transfer:
     total_size: int = 0
     is_decoded: bool = False
 
+    def size_on_disk(self) -> int:
+        try:
+            return self.partial_path.stat().st_size
+        except FileNotFoundError:
+            return 0
+
     def restart(self) -> None:
         self.received = 0
         if self.hasher is not None:
@@ -564,6 +581,8 @@ def _resume_headers(transfer: _Transfer) -> dict[str, str]:
 
 def _fetch_attempt(url: str, transfer: _Transfer, model_name: str) -> None:
     """Stream ``url`` into the partial file, from where the last attempt stopped."""
+    if transfer.received != transfer.size_on_disk():
+        transfer.restart()
     with requests.get(
         url,
         stream=True,
@@ -608,6 +627,11 @@ def _fetch(url: str, transfer: _Transfer, model_name: str) -> None:
 
 
 def _check_size(transfer: _Transfer, model_name: str, url: str) -> None:
+    if transfer.size_on_disk() != transfer.received:
+        raise OSError(
+            f"Incomplete download for {model_name}: {transfer.size_on_disk()} of "
+            f"{transfer.received} bytes from {url} are on disk"
+        )
     if transfer.total_size == 0:
         logger.info(
             "Downloaded %s: %s bytes (size unknown during transfer)",
@@ -696,12 +720,77 @@ def _download_file(
     target_path.with_name(target_path.name + ".part").unlink(missing_ok=True)
 
 
-def download_models(user: User, job_id: str | None = None) -> None:
-    """Download the selected models, reporting on the job ``job_id``.
+def _temporary_paths(model_folder: Path, model: MlModel) -> set[Path]:
+    target = model_folder / model["target-dir"]
+    additional = model.get("additional_files") or []
+    return {
+        *model_folder.glob(f".{model['name']}.*"),
+        *target.parent.glob(f".{target.name}.*.old"),
+        *(
+            part
+            for file in (
+                target,
+                *(model_folder / each["target"] for each in additional),
+            )
+            for part in file.parent.glob(f".{file.name}.*.part")
+        ),
+    }
 
-    Without ``job_id`` (chained in front of a scan or another job, see
-    ``missing_models_prerequisites``) it writes its own row as it starts.
-    """
+
+def _last_written(path: Path) -> float:
+    inside = path.rglob("*") if path.is_dir() else ()
+    return max(entry.lstat().st_mtime for entry in (path, *inside))
+
+
+def remove_abandoned_downloads() -> int:
+    model_folder = _models_folder()
+    removed = 0
+    for model in ML_MODELS:
+        if not _temporary_paths(model_folder, model):
+            continue
+        with _open_download_lock(model_folder, model["name"]) as handle:
+            if try_lock(handle):
+                removed += _remove_old(_temporary_paths(model_folder, model))
+    if removed:
+        logger.info("Removed %s abandoned model downloads", removed)
+    return removed
+
+
+def _remove_old(paths: set[Path]) -> int:
+    cutoff = time.time() - ABANDONED_AFTER_SECONDS
+    removed = 0
+    for path in paths:
+        try:
+            if _last_written(path) > cutoff:
+                continue
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+        except OSError as error:
+            logger.warning("Could not remove an abandoned model download: %s", error)
+            continue
+        removed += 1
+    return removed
+
+
+def _next_selected(tried: set[str]) -> MlModel | None:
+    forget_site_switches()
+    for model in ML_MODELS:
+        if model["name"] not in tried and _is_model_selected(model):
+            return model
+    return None
+
+
+def _try_download(model: MlModel, failures: list[str]) -> None:
+    try:
+        download_model(model)
+    except Exception as error:
+        logger.exception("Failed to download model %s", model["name"])
+        failures.append(f"{model['name']}: {error}")
+
+
+def download_models(user: User, job_id: str | None = None) -> None:
     lrj = LongRunningJob.claim(user, LongRunningJob.JOB_DOWNLOAD_MODELS, job_id)
     if lrj is None:
         return
@@ -711,38 +800,21 @@ def download_models(user: User, job_id: str | None = None) -> None:
     model_folder.mkdir(parents=True, exist_ok=True)
 
     failures: list[str] = []
-    passed_over: list[MlModel] = []
-    for idx, model in enumerate(ML_MODELS):
-        if not _is_model_selected(model):
-            passed_over.append(model)
-        else:
-            try:
-                download_model(model)
-            except Exception as error:
-                # download_models is chained ahead of scans and setup steps, so
-                # a single unavailable model must not take the rest of the
-                # chain - or the job status - down with it.
-                logger.exception("Failed to download model %s", model["name"])
-                failures.append(f"{model['name']}: {error}")
-        lrj.update_progress(current=idx + 1)
-
-    # A model picked in Site Settings while this ran, after the loop had passed
-    # its entry, was skipped above. No second job is queued while this one runs
-    # (start_model_download), so this one fetches it.
-    for model in passed_over:
-        if not _is_model_selected(model):
-            continue
-        try:
-            download_model(model)
-        except Exception as error:
-            logger.exception("Failed to download model %s", model["name"])
-            failures.append(f"{model['name']}: {error}")
+    tried: set[str] = set()
+    passed = 0
+    while (model := _next_selected(tried)) is not None:
+        tried.add(model["name"])
+        _try_download(model, failures)
+        passed = max(passed, ML_MODELS.index(model) + 1)
+        lrj.update_progress(current=passed)
+    lrj.update_progress(current=len(ML_MODELS))
 
     if failures:
-        lrj.fail("Failed to download " + ", ".join(failures))
-        return
-
-    lrj.complete()
+        ended = lrj.fail("Failed to download " + ", ".join(failures))
+    else:
+        ended = lrj.complete()
+    if ended and _next_selected(tried) is not None:
+        start_model_download(user)
 
 
 def do_all_models_exist() -> bool:
@@ -820,22 +892,21 @@ def latest_model_download() -> LongRunningJob | None:
     )
 
 
-def missing_models_prerequisites(user: User) -> list[Task]:
-    """The model download to chain in front of a job, when models are missing."""
-    if do_all_models_exist():
-        return []
-    return [Task(download_models, (user,))]
+def _download_step(user: User) -> JobStep:
+    return JobStep(LongRunningJob.JOB_DOWNLOAD_MODELS, download_models, (user,))
 
 
-def captioning_model_prerequisites(user: User) -> list[Task]:
+def missing_models_prerequisites(user: User) -> list[JobStep]:
+    return [] if do_all_models_exist() else [_download_step(user)]
+
+
+def captioning_model_prerequisites(user: User) -> list[JobStep]:
     """The model download to chain in front of a caption job, when it is needed.
 
     A fresh install, or captioning turned on again after #2218 skipped the
     files, has no captioner on disk yet.
     """
-    if captioning_model_exists():
-        return []
-    return [Task(download_models, (user,))]
+    return [] if captioning_model_exists() else [_download_step(user)]
 
 
 def model_download_running() -> bool:

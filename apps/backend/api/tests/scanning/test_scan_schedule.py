@@ -33,9 +33,10 @@ from api.directory_watcher.scan_schedule import (
     scheduled_library_scans,
     sync_scan_schedule,
 )
-from api.jobs.queue import Task, remove_schedule, replace_schedule
+from api.jobs.queue import JobStep, remove_schedule, replace_schedule
 from api.models import LongRunningJob
 from api.models.task_queue import TaskSchedule as Schedule
+from api.runtime.ml_models import download_models
 from api.tests.queue_recorder import QueueRecorder
 from api.tests.utils import (
     api_error,
@@ -306,7 +307,9 @@ class ScheduledScansTest(TestCase):
 
     @override_config(AUTO_SCAN=DAILY)
     def test_missing_models_download_once(self, async_task, models):
-        models.return_value = [Task(print)]
+        models.side_effect = lambda user: [
+            JobStep(LongRunningJob.JOB_DOWNLOAD_MODELS, download_models, (user,))
+        ]
         create_test_user(scan_directory=self._library())
         create_test_user(scan_directory=self._library())
 
@@ -314,7 +317,7 @@ class ScheduledScansTest(TestCase):
 
         models.assert_called_once()
         funcs = [call.args[0] for call in async_task.call_args_list]
-        self.assertEqual(1, funcs.count(print))
+        self.assertEqual(1, funcs.count(download_models))
         self.assertEqual(3, len(funcs))
 
     @override_config(AUTO_SCAN=CUSTOM, AUTO_SCAN_DAYS="0")

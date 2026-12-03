@@ -62,6 +62,8 @@ All the machine learning models live here: the LFM2.5-VL captioning model, OpenC
 
 Deleting it is safe: the models are simply downloaded again the next time they are needed. If your server has no Internet access, see [Offline Usage](./offline-setup.md) for how to place the files by hand.
 
+<Since version="1.8.0" /> A download that is cut off by a restart or a crash leaves an unfinished file or folder whose name starts with a dot. A daily task deletes the ones nothing has written to for a day, except those of a model that is being downloaded right then. If the computer sleeps in the middle of a download and the file is not complete afterwards, the download starts over, so a half-finished model is never installed. Up to 1.7.0 they stayed, several hundred megabytes each; you can delete them by hand too.
+
 ### /embedded_media
 
 Some phones store a short video inside the JPEG of a motion photo (Google and Samsung both do this). When such a file is scanned, LibrePhotos extracts that video and saves it here as `<hash>_motion.mp4` — this is what plays when you view the motion photo, while the original JPEG still keeps its embedded copy. This is controlled by the `FEATURE_PROCESS_EMBEDDED_MEDIA` setting, which is on by default.

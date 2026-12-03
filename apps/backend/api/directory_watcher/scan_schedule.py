@@ -38,7 +38,6 @@ from django.utils import timezone
 from api.drf.exceptions import JobAlreadyRunning
 from api.jobs.queue import (
     JobStep,
-    Task,
     enqueue_chain,
     hold_schedules,
     remove_schedule,
@@ -276,7 +275,7 @@ def scan_steps(user: User, nextcloud: bool) -> tuple[list[JobStep], str | None]:
 
 
 def _queue_scans(
-    user: User, steps: list[JobStep], prerequisites: Sequence[Task], run: LastRun
+    user: User, steps: list[JobStep], prerequisites: Sequence[JobStep], run: LastRun
 ) -> bool:
     """Queue one user's scans into ``run``; whether they were queued."""
     try:
