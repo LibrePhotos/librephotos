@@ -17,6 +17,7 @@ class _Used:
 _ = _Used()
 
 # Dotted paths in librephotos/settings/production.py.
+_.AnyCaseUsernameBackend
 _.NoLocalSignupAccountAdapter  # class in api/accounts/adapters.py (ACCOUNT_ADAPTER)
 _.SSOSocialAccountAdapter  # class in api/accounts/adapters.py (SOCIALACCOUNT_ADAPTER)
 _.DynamicEmailBackend  # class in api/accounts/mail.py (EMAIL_BACKEND)

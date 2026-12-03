@@ -42,7 +42,7 @@ export function LoginForm({ redirect }: LoginFormProps): React.JSX.Element {
   function onSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     login({
-      username: form.values.username.toLowerCase(),
+      username: form.values.username,
       password: form.values.password,
       // Only where the server offers it, so the body stays as it was elsewhere.
       ...(rememberMeDays > 0 ? { remember_me: form.values.rememberMe } : {}),

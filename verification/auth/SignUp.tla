@@ -10,8 +10,8 @@
 (*            Recheck), then: is there a superuser yet?                      *)
 (*  Insert  : one INSERT and the commit; a name taken meanwhile breaks the   *)
 (*            unique constraint (a 500, counted in clash).                   *)
-(*  CreateAdmin : manage.py createadmin, an operator's command that takes no *)
-(*            lock and always makes a superuser of its own.                  *)
+(*  CreateAdmin : manage.py createadmin, an operator's command: under the    *)
+(*            same lock, always a superuser of its own.                      *)
 (*  SsoCreate : SSOSocialAccountAdapter.save_user: a verified SSO login's    *)
 (*            account, under the same lock, never a superuser.               *)
 (*  Close   : an admin turns ALLOW_REGISTRATION off; read from the database  *)
@@ -89,7 +89,7 @@ Kill(p) == /\ pc[p] \in {"hold", "decide", "insert", "finish"} /\ kills < MaxKil
            /\ UNCHANGED <<name, taken, admins, plain, open, first, badInsert,
                           clash, operator, sso>>
 
-CreateAdmin == /\ operator /\ operator' = FALSE
+CreateAdmin == /\ operator /\ lock = None /\ operator' = FALSE
                /\ admins' = admins \cup {"op"} /\ taken' = taken \cup {"op"}
                /\ UNCHANGED <<pc, name, lock, plain, open, first, badInsert,
                               clash, sso, kills>>

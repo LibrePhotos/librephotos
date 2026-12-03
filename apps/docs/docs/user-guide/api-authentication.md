@@ -48,6 +48,14 @@ Access tokens are short-lived and expire after 5 minutes; refresh tokens are val
 
 <Since version="1.5.0" /> Add `"remember_me": true` to the obtain request for a refresh token that lasts `REMEMBER_ME_DAYS` (30 by default) instead, as the **Remember me** checkbox on the login page does. Its tokens carry a `remember_until` claim with the refresh token's expiry, the obtain and refresh responses give the `jwt` cookie a matching `Max-Age`, and the web app does the same for its `access` and `refresh` cookies. With `REMEMBER_ME_DAYS=0` the flag is ignored. See [Sign-in sessions](../installation/environment-variables.md#sign-in-sessions).
 
+### Usernames ignore case
+
+Every way to sign in finds an account whatever the case of the username: the token endpoint, Basic auth and the Django admin. The account with the exact name is tried first, then every other account of that name, the lower-case one before the oldest, until the password fits (`AnyCaseUsernameBackend`). Two names are the same when they are equal after Unicode NFKC normalisation and lower-casing, so `Jürgen` and `JÜRGEN` are one name too, on PostgreSQL and on SQLite. Failed attempts with different spellings of one name count against the same limit.
+
+<Since version="1.8.0" /> `POST /api/user/` (sign-up, first-time setup and an admin adding a user) and a new `username` in `PATCH /api/manage/user/<id>/` store the name in lower case, so the `username` in the answer can differ from the one you sent. A name that another account has in any case answers 400 with the error on `username`. Sending a user's current name back unchanged keeps it as it is. Up to 1.7.0, sign-up and renaming compared the exact name and stored it as sent.
+
+Code that makes or renames an account calls `hold_signups()` in its transaction, then `is_taken()` and `new_username()` from `api/accounts/usernames.py`; the model is `verification/auth/UsernameCase.tla`.
+
 ### Revoke a refresh token (logout)
 
 To invalidate a refresh token — on logout, or to revoke one you think has leaked — blacklist it:

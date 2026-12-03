@@ -73,6 +73,7 @@ export function ModalUserEdit(props: Props) {
     initialValues: EMPTY_VALUES,
     validate: schemaResolver(
       makeUserEditSchema(t, {
+        savedUsername: userToEdit.username,
         otherUsernames: userList.filter(user => user.id !== userToEdit.id).map(user => user.username),
         createNew,
         firstTimeSetup: !!firstTimeSetup,

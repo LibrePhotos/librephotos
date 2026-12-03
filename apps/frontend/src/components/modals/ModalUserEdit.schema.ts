@@ -5,6 +5,7 @@ import { passwordMessages } from "../settings/PasswordEntry.schema";
 import type { PhotosOutsideChoice } from "./ScanDirectoryChangeNotice";
 
 type UserEditContext = Readonly<{
+  savedUsername: string | undefined;
   /** The names of the other users; the edited user keeps their own. */
   otherUsernames: readonly string[];
   /** "Create user": a password is required, and there is no lock in front of it. */
@@ -32,13 +33,16 @@ export type UserEditValues = {
 
 /** The admin's "Create user" / "Edit user" dialog. */
 export function makeUserEditSchema(t: TFunction, context: UserEditContext) {
-  const { otherUsernames, createNew, firstTimeSetup, isPathValid, isUploadPathValid } = context;
+  const { savedUsername, otherUsernames, createNew, firstTimeSetup, isPathValid, isUploadPathValid } = context;
   const missingPath = t("modalscandirectoryedit.pathdoesnotexist");
+  const freeUsername = uniqueName(otherUsernames, "");
   const fields = z.object({
     username: z
       .string()
       .min(1, { error: t("modaluseredit.errorusernamecannotbeblank") })
-      .pipe(uniqueName(otherUsernames, t("modaluseredit.errorusernameexists"))),
+      .refine(name => name === savedUsername || freeUsername.safeParse(name).success, {
+        error: t("modaluseredit.errorusernameexists"),
+      }),
     email: optionalEmail(t("modaluseredit.errorinvalidemail")),
     first_name: z.string(),
     last_name: z.string(),

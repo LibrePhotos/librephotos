@@ -171,7 +171,7 @@ describe("issue #924 - browsers cannot offer to remember the login credentials",
       form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
 
-    expect(stubs.login).toHaveBeenCalledWith({ username: "alice", password: "hunter2" });
+    expect(stubs.login).toHaveBeenCalledWith({ username: "Alice", password: "hunter2" });
 
     await cleanup();
   });

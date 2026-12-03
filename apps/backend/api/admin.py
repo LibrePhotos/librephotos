@@ -28,12 +28,14 @@ from rest_framework_simplejwt.token_blacklist.models import (
 
 from api.accounts.permissions import outranks_or_equals
 from api.accounts.sessions import save_user_fields, set_new_password
+from api.accounts.signup_lock import hold_signups
 from api.accounts.throttling import (
     BasicAuthFailureThrottle,
     current_password_throttles,
     release_attempt,
     reserve_attempt,
 )
+from api.accounts.usernames import is_taken, new_username, taken_message
 from api.faces.deduplicate import (
     DEDUPLICATE_FACES_CHUNK_SIZE,
     deduplicate_faces_of_photos,
@@ -136,8 +138,20 @@ admin.site.register(File)
 PRIVILEGE_FIELDS = ("is_superuser", "is_staff", "groups", "user_permissions")
 
 
+class UserForm(ModelForm):
+    def clean_username(self) -> str:
+        typed = str(self.cleaned_data["username"])
+        if typed == self.instance.username:
+            return typed
+        hold_signups()
+        if is_taken(typed, besides=self.instance):
+            raise ValidationError(taken_message(), code="unique")
+        return new_username(typed)
+
+
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
+    form = UserForm
     readonly_fields = ("password", "email_trusted")
 
     def has_add_permission(self, request: HttpRequest) -> bool:

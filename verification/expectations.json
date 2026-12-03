@@ -3788,6 +3788,61 @@
       "mutation": "Linking without locking and re-checking the account links one an admin deactivated after the lookup"
     },
     {
+      "spec": "auth/UsernameCase.tla",
+      "config": "auth/UsernameCase.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/UsernameCase.tla",
+      "config": "auth/UsernameCasePair.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/UsernameCase.tla",
+      "config": "auth/UsernameCaseBroken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OwnerCanSignIn"
+      },
+      "mutation": "Names are compared exactly and sign-in wants a single match (the code before 1.8.0): a sign-up in another case keeps the older account out"
+    },
+    {
+      "spec": "auth/UsernameCase.tla",
+      "config": "auth/UsernameCaseBrokenExactCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoNewPair"
+      },
+      "mutation": "New names are compared exactly, so a second account of the same name in another case is made"
+    },
+    {
+      "spec": "auth/UsernameCase.tla",
+      "config": "auth/UsernameCaseBrokenOneMatch.cfg",
+      "expect": {
+        "status": "invariant-init",
+        "name": "OwnerCanSignIn"
+      },
+      "mutation": "Sign-in gives up when two accounts of one name exist (allauth's backend), so accounts from before stay locked out"
+    },
+    {
+      "spec": "auth/UsernameCase.tla",
+      "config": "auth/UsernameCaseBrokenUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NameClashIsToldSo"
+      },
+      "mutation": "The name is checked without the sign-up lock, so the second of two requests for one name breaks the unique constraint and answers 500"
+    },
+    {
+      "spec": "auth/UsernameCase.tla",
+      "config": "auth/UsernameCaseBrokenOwnName.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OwnNameInAnotherCase"
+      },
+      "mutation": "A rename counts the renamed account itself, so nobody's name can change its case"
+    },
+    {
       "spec": "auth/TokenRevocation.tla",
       "config": "auth/TokenRevocation.cfg",
       "expect": "ok"
