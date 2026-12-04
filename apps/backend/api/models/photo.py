@@ -369,6 +369,8 @@ class Photo(SyncedModel):
         null=True,
     )
 
+    shares_main_file = models.BooleanField(default=False, db_default=False)
+
     added_on = models.DateTimeField(null=False, blank=False, db_index=True)
     # When a scan or upload last read the file's metadata (EXIF and date) in
     # full. None while a read failed, so the next incremental scan reads the
@@ -542,7 +544,7 @@ class Photo(SyncedModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["owner", "main_file"],
-                condition=Q(main_file__isnull=False),
+                condition=Q(main_file__isnull=False, shares_main_file=False),
                 name="one_photo_per_main_file",
             ),
         ]

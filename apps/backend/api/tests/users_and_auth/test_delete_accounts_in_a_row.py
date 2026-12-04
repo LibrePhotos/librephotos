@@ -28,6 +28,7 @@ from api.models import (
 )
 from api.models.cluster import UNKNOWN_CLUSTER_ID, get_unknown_cluster
 from api.models.user import get_deleted_user
+from api.photos.files import remove_photo
 from api.tests.utils import (
     create_test_album_auto,
     create_test_album_place,
@@ -159,9 +160,9 @@ class AccountsDeletedInARowTest(TestCase):
         self.delete(*accounts)
 
         self.assert_handed_over(3)
-        shown_from_it = Photo.objects.get(main_file=self.shared_file)
-        others = Photo.objects.filter(files=self.shared_file, main_file=None)
-        self.assertEqual(2, others.exclude(pk=shown_from_it.pk).count())
+        of_the_file = Photo.objects.filter(main_file=self.shared_file)
+        self.assertEqual(3, of_the_file.count())
+        self.assertEqual(2, of_the_file.filter(shares_main_file=True).count())
         self.assertEqual(3, self.viewer.photo_shared_to.count())
 
     def test_accounts_are_deleted_together_in_the_django_admin(self) -> None:
@@ -197,7 +198,9 @@ class AccountsDeletedInARowTest(TestCase):
         unknown = Cluster.objects.get(cluster_id=UNKNOWN_CLUSTER_ID)
         self.assertEqual(named.pk, unknown.pk)
         self.assertEqual(2, Face.objects.filter(cluster=unknown).count())
-        self.assertEqual(left.pk, Photo.objects.get(main_file=self.shared_file).pk)
+        of_the_file = Photo.objects.filter(main_file=self.shared_file)
+        self.assertEqual(2, of_the_file.count())
+        self.assertEqual(left.pk, of_the_file.get(shares_main_file=False).pk)
 
     def test_an_account_that_was_never_scanned_for_faces_is_deleted(self) -> None:
         self.delete(self.account(), create_test_user(), self.account())
@@ -223,28 +226,70 @@ class SharedFileOfDeletedAccountsTest(TestCase):
         override.enable()
         self.addCleanup(override.disable)
         self.viewer = create_test_user()
-        self.path = os.path.join(folder.name, "first.jpg")
         accounts = [create_test_user(), create_test_user()]
-        self.file = create_test_file(self.path, accounts[0], b"the picture")
+        self.file, self.sibling, self.clip = (
+            create_test_file(os.path.join(folder.name, name), accounts[0], content)
+            for name, content in (
+                ("IMG_1.jpg", b"the picture"),
+                ("IMG_1.gif", b"another picture"),
+                ("IMG_1_motion.mp4", b"the clip"),
+            )
+        )
+        self.file.embedded_media.add(self.clip)
         self.photos = []
         for account in accounts:
             photo = create_test_photo(owner=account, main_file=self.file)
+            photo.files.set([self.file, self.sibling, self.clip])
             Photo.objects.filter(pk=photo.pk).update(image_hash=f"{account.pk}" * 8)
             photo.shared_to.add(self.viewer)
             self.photos.append(photo)
         for account in accounts:
             account.delete()
+        for photo in self.photos:
+            photo.refresh_from_db()
 
-    def original(self, photo: Photo) -> bytes:
-        photo.refresh_from_db()
+    def served(self, kind: str, photo: Photo) -> bytes:
         client = APIClient()
         client.cookies["jwt"] = str(RefreshToken.for_user(self.viewer).access_token)
         with override_settings(SERVE_FRONTEND=True):
-            response = client.get(f"/media/photos/{photo.image_hash}")
+            response = client.get(f"/media/{kind}/{photo.image_hash}")
         self.assertEqual(200, response.status_code)
         return b"".join(response.streaming_content)
 
-    def test_the_people_it_is_shared_with_still_open_both(self) -> None:
+    def delete_for_good(self, photo: Photo) -> None:
+        Photo.objects.filter(pk=photo.pk).update(in_trashcan=True)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertTrue(remove_photo(photo))
+
+    def test_both_still_show_the_file_that_was_shared(self) -> None:
         for photo in self.photos:
             with self.subTest(photo=photo.pk):
-                self.assertEqual(b"the picture", self.original(photo))
+                self.assertEqual(b"the picture", self.served("photos", photo))
+
+    def test_both_still_have_their_motion_clip(self) -> None:
+        for photo in self.photos:
+            with self.subTest(photo=photo.pk):
+                self.assertEqual(b"the clip", self.served("embedded_media", photo))
+
+    def test_the_phones_of_the_people_it_is_shared_with_hear_of_the_clip(self) -> None:
+        client = APIClient()
+        client.force_authenticate(user=self.viewer)
+
+        page = client.get("/api/sync/photos/").json()
+
+        kinds = {row["id"]: row["type"] for row in page["items"]}
+        self.assertEqual({str(photo.pk): "motion" for photo in self.photos}, kinds)
+
+    def test_both_can_be_deleted_for_good(self) -> None:
+        first, second = self.photos
+
+        self.delete_for_good(second)
+        self.assertEqual(b"the picture", self.served("photos", first))
+
+        self.delete_for_good(first)
+        self.assertFalse(os.path.exists(self.file.path))
+
+    def test_each_file_is_linked_once(self) -> None:
+        for photo in self.photos:
+            links = Photo.files.through.objects.filter(photo=photo)
+            self.assertEqual(3, links.count())

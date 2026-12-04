@@ -63,11 +63,13 @@ Every owner key is `SET(get_deleted_user)`, so what must be unique per owner is 
 | A title, a day or a name (`AlbumUser`, `AlbumAuto`, `AlbumPlace`, `AlbumThing`, `Tag`) | `_hand_over_unique_rows`: renamed, dropped or merged |
 | One unfinished import of uploads (`LongRunningJob`) | `_seal_upload_imports` ends it |
 | One unknown cluster (`Cluster`) | `_hand_over_unknown_cluster`: its faces move to the unknown cluster `deleted` has, and it is deleted. The first one is handed over as it is |
-| One photo per main file (`Photo`) | `_share_main_files`: the photo gives up its `main_file` and keeps the file in `files`, so `_original_file` in `views/media.py` still serves it. The two photos are never merged, because each has its own shares, captions and people |
+| One photo per main file (`Photo`) | `_share_main_files`: the photo keeps its main file and is marked `shares_main_file`, which takes it out of the constraint. The two photos are never merged, because each has its own shares, captions and people |
 
 Accounts deleted together (**Delete selected** in the Django admin) are all prepared before the first row changes hands, so the photos are also compared with those of the other accounts.
 
-A new model, or a new constraint with an owner whose rows go to `deleted`, needs a line here and code for the second row. `test_everything_unique_per_owner_is_known` finds it and fails until then. Up to 1.7.0 the last two rows of the table were missing, and the second deletion failed with an `IntegrityError`.
+Giving up the main file instead would make the photo show another file: without one, a motion clip, the timeline filters and the sync feed have nothing to go by, and the other files of the photo may be pictures that were never shared. Only photos of `deleted` are ever marked; scans and **Set as main file** keep to one photo per main file.
+
+A new model, or a new constraint with an owner whose rows go to `deleted`, needs a line here and code for the second row. `test_everything_unique_per_owner_is_known` finds it and fails until then. In 1.7.0 the row of the unknown cluster was missing, and the second deletion failed with an `IntegrityError`. The constraint on the main file is new in 1.8.0.
 
 ## The links of a deleted account
 

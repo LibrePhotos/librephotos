@@ -1,10 +1,12 @@
 ---- MODULE DeletedLibraries ----
 \* "An account can always be deleted, whatever accounts were deleted before it,
-\*  and the faces and files of its photos stay."
-\* Two accounts, "a" and "b", each with one photo that shows the same file and a
-\* face on it. They are deleted one after the other or together, while a face
-\* scan reads the photo of "a". Everything goes to the account "deleted", which
-\* may hold one unknown cluster and one photo per main file, as any account.
+\*  its faces stay, and its photos go on showing the file they were shared with."
+\* Two accounts, "a" and "b", each with one photo that shows the same file, the
+\* JPEG, and a face on it. Both photos also hold a GIF of the same name, another
+\* picture, as a variant. They are deleted one after the other or together, while
+\* a face scan reads the photo of "a". Everything goes to the account "deleted",
+\* which may hold one unknown cluster and, as long as no photo is marked to share
+\* its main file, one photo per main file.
 \*   Lock, Prepare  prepare_user_deletion (pre_delete) for each account: the
 \*                  photos are locked, _hand_over_unknown_cluster, then
 \*                  _share_main_files.
@@ -16,9 +18,13 @@
 \*                  photo. A cluster or an owner that is gone: from the start.
 \* db is what is committed, work what the delete sees. The scan commits each
 \* step, so its rows are in both.
+\* Second: what happens to a photo whose main file a photo of "deleted" has.
+\*   "mark"     Photo.shares_main_file: both keep it.
+\*   "give up"  it has no main file then, and its first variant is served.
+\*   "keep"     nothing: the constraint refuses the second one.
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS Together, Steps
+CONSTANTS Together, Steps, Second
 
 VARIABLES db, work, going, ready, tries, refused, scan
 vars == <<db, work, going, ready, tries, refused, scan>>
@@ -40,8 +46,8 @@ Init ==
                 face |-> [f \in Faces |->
                             IF f \in scanned THEN number(f) ELSE NoFace],
                 owner |-> [x \in Accounts |-> x],
-                shown |-> [x \in Accounts |-> TRUE],
-                linked |-> [x \in Accounts |-> FALSE]]
+                main |-> [x \in Accounts |-> "jpg"],
+                marked |-> [x \in Accounts |-> FALSE]]
   /\ work = db
   /\ going = {} /\ ready = {} /\ tries = 0 /\ refused = FALSE
   /\ scan = [at |-> "load", owner |-> "a", cluster |-> None]
@@ -70,9 +76,11 @@ HandOverCluster(d, x) ==
 
 ShareFile(d, x) ==
   LET others == {"deleted"} \cup (IF "together" \in Steps THEN going \ {x} ELSE {})
-      held == \E y \in Accounts \ {x} : d.owner[y] \in others /\ d.shown[y]
-  IN IF "file" \notin Steps \/ ~held THEN d
-     ELSE [d EXCEPT !.shown[x] = FALSE, !.linked[x] = ("link" \in Steps)]
+      held == \E y \in Accounts \ {x} :
+                 d.owner[y] \in others /\ d.main[y] = "jpg" /\ ~d.marked[y]
+  IN CASE ~held \/ Second = "keep" -> d
+       [] held /\ Second = "mark" -> [d EXCEPT !.marked[x] = TRUE]
+       [] held /\ Second = "give up" -> [d EXCEPT !.main[x] = "none"]
 
 Prepare(x) ==
   /\ x \in going \ ready
@@ -87,7 +95,8 @@ HandedOver ==
 Unique(d) ==
   /\ \A o \in Owners : Cardinality(OwnedBy(d, o)) <= 1
   /\ \A x, y \in Accounts :
-       x # y /\ d.owner[x] = d.owner[y] => ~(d.shown[x] /\ d.shown[y])
+       x # y /\ d.owner[x] = d.owner[y] /\ d.main[x] = d.main[y] /\ d.main[x] # "none"
+         => d.marked[x] \/ d.marked[y]
 
 Commit ==
   /\ Deleting /\ ready = going
@@ -139,5 +148,6 @@ NoDeletionIsRefused == ~refused
 EveryFaceHasItsCluster ==
   /\ \A f \in Faces : db.face[f] \in DOMAIN db.cluster \cup {NoFace}
   /\ scan.at = "done" => db.face["new"] # NoFace
-EveryPhotoHasItsFile == \A x \in Accounts : db.shown[x] \/ db.linked[x]
+Served(x) == IF db.main[x] # "none" THEN db.main[x] ELSE "gif"
+ThePhotosShowWhatWasShared == \A x \in Accounts : Served(x) = "jpg"
 ====

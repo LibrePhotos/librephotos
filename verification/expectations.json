@@ -6371,7 +6371,7 @@
         "status": "invariant",
         "name": "NoDeletionIsRefused"
       },
-      "mutation": "The code before this fix: a photo of the same file as one of the account deleted is handed over with its main file"
+      "mutation": "Both photos of a file keep it as their main file and neither is marked"
     },
     {
       "spec": "sharing/DeletedLibraries.tla",
@@ -6393,12 +6393,12 @@
     },
     {
       "spec": "sharing/DeletedLibraries.tla",
-      "config": "sharing/DeletedLibrariesBrokenLink.cfg",
+      "config": "sharing/DeletedLibrariesBrokenGivenUp.cfg",
       "expect": {
         "status": "invariant",
-        "name": "EveryPhotoHasItsFile"
+        "name": "ThePhotosShowWhatWasShared"
       },
-      "mutation": "A photo gives up its main file without keeping it in its files"
+      "mutation": "The second photo of a file gives up its main file and its first variant is served, a picture that was never shared"
     },
     {
       "spec": "sharing/PersonRecipients.tla",

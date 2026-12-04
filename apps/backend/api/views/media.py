@@ -36,7 +36,7 @@ from api.drf.params import parse_query
 from api.editing.files import EDITS_DIR
 from api.editing.renditions import NoEditedFileError, edited_picture
 from api.mime import mime_type, still_content_type
-from api.models import AlbumUser, AlbumUserPhoto, File, Photo
+from api.models import AlbumUser, AlbumUserPhoto, Photo
 from api.models.album_user_share import AlbumUserShare
 from api.models.photo import HEAVY_PHOTO_COLUMNS
 from api.models.thumbnail import ANIMATED_THUMBNAIL_DIRS, LEGACY_SQUARE_DIR
@@ -102,13 +102,6 @@ def _url_segment_traverses(*segments: str) -> bool:
     return False
 
 
-def _original_file(photo: Photo) -> File | None:
-    if photo.main_file is not None:
-        return photo.main_file
-    media = photo.files.exclude(type=File.METADATA_FILE)
-    return media.order_by("type", "path").first()
-
-
 def _original_path(photo: Photo) -> str:
     """Filesystem path of the photo's original file.
 
@@ -116,9 +109,8 @@ def _original_path(photo: Photo) -> str:
     no path, and no serving route ever asked for one, so this is an assertion
     rather than a branch: it fails exactly where the bare attribute access did.
     """
-    original = _original_file(photo)
-    assert original is not None
-    return original.path
+    assert photo.main_file is not None
+    return photo.main_file.path
 
 
 def _stored_name(field: FieldFile) -> str:
@@ -1237,7 +1229,7 @@ class MediaServingView(APIView):
             public = self._public_grant(photo)
             if public is None or not public.originals:
                 return self._refuse(user)
-        main_file = _original_file(photo)
+        main_file = photo.main_file
         embedded_media_file = (
             main_file.embedded_media.first() if main_file is not None else None
         )

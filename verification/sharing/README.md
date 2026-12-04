@@ -351,10 +351,11 @@ Promise: no public link of a deleted account's photos and albums is left on.
 
 ## DeletedLibraries
 
-Promise: an account can always be deleted, whatever accounts were deleted before it (`NoDeletionIsRefused`), and the faces
-and files of its photos stay (`EveryFaceHasItsCluster`, `EveryPhotoHasItsFile`). Two accounts, each with a photo that shows
-the same file and, when its faces were scanned, an unknown cluster with a face; `deleted` may already have an unknown
-cluster. A face scan reads the photo of one of them meanwhile.
+Promise: an account can always be deleted, whatever accounts were deleted before it (`NoDeletionIsRefused`), its
+faces stay (`EveryFaceHasItsCluster`), and its photos go on showing the file they were shared with
+(`ThePhotosShowWhatWasShared`). Two accounts, each with a photo that shows the same file, holds another picture of the same
+name as a variant and, when its faces were scanned, has an unknown cluster with a face; `deleted` may already have an
+unknown cluster. A face scan reads the photo of one of them meanwhile.
 
 | Action | Backend |
 |---|---|
@@ -364,17 +365,18 @@ cluster. A face scan reads the photo of one of them meanwhile.
 | `Load`, `Find`, `Save` | `extract_faces` (`api/faces/photo_faces.py`): the photo, `get_unknown_cluster`, the face under the photo's row lock; from the start when the cluster or the owner is gone |
 
 Constants: `Together` (both accounts in one transaction: "Delete selected" in the Django admin), `Steps` (what the
-preparation does; a mutation leaves one out).
+preparation does; a mutation leaves one out), `Second` (what happens to the second photo of a file: `mark` is
+`Photo.shares_main_file`).
 
-| Config | Together | Left out of `Steps` | Kind | Expected |
-|---|---|---|---|---|
-| DeletedLibraries | FALSE | | current code | ok |
-| DeletedLibrariesTogether | TRUE | | current code | ok |
-| DeletedLibrariesBrokenCluster | FALSE | cluster: it is handed over as it is | mutation (the code before this fix) | NoDeletionIsRefused |
-| DeletedLibrariesBrokenFile | FALSE | file: the photo keeps its main file | mutation (the code before this fix) | NoDeletionIsRefused |
-| DeletedLibrariesBrokenTogether | TRUE | together: only the photos of `deleted` are looked at | mutation | NoDeletionIsRefused |
-| DeletedLibrariesBrokenFaces | FALSE | faces: the cluster is deleted with its faces still in it | mutation | EveryFaceHasItsCluster |
-| DeletedLibrariesBrokenLink | FALSE | link: the file is not kept in the photo's files | mutation | EveryPhotoHasItsFile |
+| Config | Together | Left out of `Steps` | Second | Kind | Expected |
+|---|---|---|---|---|---|
+| DeletedLibraries | FALSE | | mark | current code | ok |
+| DeletedLibrariesTogether | TRUE | | mark | current code | ok |
+| DeletedLibrariesBrokenCluster | FALSE | cluster: it is handed over as it is | mark | mutation (the code before this fix) | NoDeletionIsRefused |
+| DeletedLibrariesBrokenFile | FALSE | | keep: both photos have it, neither is marked | mutation (the code before this fix) | NoDeletionIsRefused |
+| DeletedLibrariesBrokenGivenUp | FALSE | | give up: the second photo has no main file, its first variant is served | mutation | ThePhotosShowWhatWasShared |
+| DeletedLibrariesBrokenTogether | TRUE | together: only the photos of `deleted` are looked at | mark | mutation | NoDeletionIsRefused |
+| DeletedLibrariesBrokenFaces | FALSE | faces: the cluster is deleted with its faces still in it | mark | mutation | EveryFaceHasItsCluster |
 
 Left out: the albums, tags and the import of uploads, which have rules of their own for the second row.
 

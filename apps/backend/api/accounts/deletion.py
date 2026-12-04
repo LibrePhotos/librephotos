@@ -151,18 +151,10 @@ def _hand_over_unknown_cluster(user: User, deleted_user: User) -> None:
 
 
 def _share_main_files(user: User, other: User) -> None:
-    held = Photo.objects.owned_by(other).filter(main_file=OuterRef("main_file"))
-    photos = Photo.objects.owned_by(user).filter(Exists(held))
-    link = Photo.files.through
-    link.objects.bulk_create(
-        [
-            link(photo_id=photo_id, file_id=file_id)
-            for photo_id, file_id in photos.values_list("pk", "main_file")
-        ],
-        batch_size=MERGE_BATCH_SIZE,
-        ignore_conflicts=True,
+    held = Photo.objects.owned_by(other).filter(
+        main_file=OuterRef("main_file"), shares_main_file=False
     )
-    photos.update(main_file=None, last_modified=timezone.now())
+    Photo.objects.owned_by(user).filter(Exists(held)).update(shares_main_file=True)
 
 
 def turn_off_public_links(sender: type[User], instance: User, **kwargs: Any) -> None:
