@@ -36,10 +36,13 @@ A transaction that needs the row of an account and other rows locks the accounts
 | Changing or ending a library share | the owner |
 | Starting a library share | the owner and the recipient |
 | `set_recipients` | the owner, the people on the list before and on the new one |
+| A report of removed files (`ScanFilesView`) | the account whose files they are |
 | A place (`places/membership.py`) | the owner |
 | A job for everyone (`lock_all_starts`) | every account |
 
-`lock_users` takes `FOR NO KEY UPDATE`, so other requests can still write rows that point at the account, whose foreign key takes a key lock, while a large deletion runs. A job start waits for it. Without this order PostgreSQL ended one of the two with a deadlock: a deletion met a switch of a library share, or a person shared with an account of a lower id met the start of a job for everyone.
+`lock_users` takes `FOR NO KEY UPDATE`, so other requests can still write rows that point at the account, whose foreign key takes a key lock, while a large deletion runs. A job start waits for it. Without this order PostgreSQL ended one of the two with a deadlock: a deletion met a switch of a library share, a report of removed files met a change of a library share, or a person shared with an account of a lower id met the start of a job for everyone.
+
+What a delete removes is read before its transaction begins. A library share or a job that another request commits in between points at the account, and the delete fails on the foreign key with everything as it was. `DeleteUserViewSet` then runs it once more, with the new row.
 
 ## The links of a deleted account
 

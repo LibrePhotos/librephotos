@@ -88,12 +88,11 @@ def copy_lock_path(owner_id: int | None, image_hash: str) -> str:
 
 
 def content_tag(photo: Photo) -> str:
-    content = content_hash(photo.main_file_id or photo.image_hash)
-    return "" if content == content_hash(photo.image_hash) else content
+    return content_hash(photo.main_file_id or photo.image_hash)
 
 
 def copy_name(photo: Photo, original: str, tag: str) -> str:
-    stem = f"{photo.image_hash}.{tag}" if tag else photo.image_hash
+    stem = f"{photo.image_hash}.{tag}"
     if photo.video:
         return stem + (extension(original) or MP4_EXTENSION)
     return stem + JPEG_EXTENSION
@@ -191,13 +190,11 @@ def _make(photo: Photo, original: str, final: str) -> str | None:
     from PIL import UnidentifiedImageError
 
     part = _part_path(final)
-    began = time.time()
     try:
         if photo.video:
             _write_video(original, part)
         else:
             _write_still(original, part)
-        os.utime(part, (began, began))
         os.replace(part, final)
     except (
         binaries.ToolError,
@@ -237,10 +234,10 @@ def ensure_copy(
     with _copy_lock(copy_lock_path(photo.owner_id, photo.image_hash)) as held:
         if not held:
             raise CopyUnavailableError(photo.image_hash)
-        untagged = os.path.join(folder, copy_name(photo, original, tag))
-        existing = _existing_copy(final, untagged, original)
-        if existing is not None or not os.path.exists(original):
-            return existing
+        if os.path.exists(final):
+            return final
+        if not os.path.exists(original):
+            return None
         made = _make_counted(
             photo,
             original,
@@ -273,25 +270,8 @@ def _make_counted(
 
 
 def _source(photo: Photo) -> tuple[str | None, int | None] | None:
-    row = Photo.objects.filter(image_hash=photo.image_hash)
+    row = Photo.objects.filter(pk=photo.pk, image_hash=photo.image_hash)
     return row.values_list("main_file_id", "metadata__orientation").first()
-
-
-def _existing_copy(final: str, untagged: str, original: str) -> str | None:
-    if os.path.exists(final):
-        return final
-    try:
-        made_at = os.stat(untagged).st_mtime
-    except OSError:
-        return None
-    try:
-        info = os.stat(original)
-    except OSError:
-        return untagged
-    if made_at <= max(info.st_mtime, info.st_ctime):
-        return None
-    os.replace(untagged, final)
-    return final
 
 
 def _shared(owner: User | None) -> bool:
@@ -330,7 +310,7 @@ def remove_orphaned_copies(now: float | None = None) -> None:
             for owner_id, image_hash in rows.values_list("owner_id", "image_hash")
         }
         for path in paths:
-            if _copy_of(path) not in kept or _is_part(path):
+            if _copy_of(path) not in kept or _is_part(path) or _is_untagged(path):
                 _remove(path)
 
 
@@ -350,6 +330,10 @@ def _copy_of(path: str) -> tuple[str, str]:
 
 def _is_part(path: str) -> bool:
     return os.path.splitext(path)[0].endswith(".part")
+
+
+def _is_untagged(path: str) -> bool:
+    return os.path.basename(path).count(".") == 1
 
 
 def forget_owner_copies(owner_id: int) -> None:

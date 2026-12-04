@@ -170,6 +170,8 @@ Every person you share your library with is listed under **Your library**, with 
 
 <Since version="1.8.0" /> When you stop sharing your library with the last person, the copies without metadata LibrePhotos made for them are deleted by a background job, also when two shares end at once, the server restarts right after, or someone was still downloading a copy. Up to 1.7.0, such copies could stay on the server's disk.
 
+<Since version="1.8.0" /> The copy follows the photo: after its file was replaced and scanned, or you chose another of its files as the main file, people get a copy of that picture. Up to 1.7.0 they kept getting the first one. Copies made before the update are made once more when someone asks for them, which can take a moment, and only while the original file can be read.
+
 <Since version="1.8.0" /> When you replace a photo's or video's file on the server, their next download after the scan that reads it is a copy of the new file. Up to 1.7.0, they kept getting a copy of the file before, until you stopped sharing with everyone.
 
 ### A library shared with you

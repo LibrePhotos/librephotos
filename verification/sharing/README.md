@@ -95,23 +95,24 @@ owner may have no library share at all. That the photo is still there is checked
 
 ## CopyFollowsFile
 
-Promise: the copy a recipient gets is of the photo's file as the last scan read it when they asked, or newer, and
-turned as the photo is; each picture is copied once, also after an upgrade from 1.7.0 and on a mount with changing
-file times; a photo keeps one copy, and none once it is purged.
+Promise: the copy a recipient gets is of the photo's main file as the last scan read it when they asked, or newer, and
+turned as the photo is, also after another of its files became the main file; each picture is copied once, also on a
+mount with changing file times; a photo keeps one copy, and none once it is purged.
 
 | Action | Backend (`apps/backend/api/sharing/copies.py`) |
 |---|---|
-| `Ask(r)` | `ensure_copy` -> `content_tag`: the plain name while the File row still has the content the photo was indexed from, else with that content's hash; a copy of that name is served |
-| `Enter(r)` | `_copy_lock` of the photo (held: a 503); `_existing_copy`: the copy of the plain name is taken over when it is newer than the file, and served as it is while the original is offline; `_make_counted`: `_source`, then the count |
-| `Read(r)`, `Place(r)` | `_make`: reads the file as it is by then, dates the copy from before the read, `os.replace`; `_remove_copies` of the other names |
+| `Ask(r)` | `ensure_copy` -> `content_tag`: the name has the content hash of the main File row; a copy of that name is served |
+| `Enter(r)` | `_copy_lock` of the photo (held: a 503); a copy of that name made meanwhile is served, an offline original has no new one (404); `_make_counted`: `_source`, then the count |
+| `Read(r)`, `Place(r)` | `_make`: reads the file as it is by then, `os.replace`; `_remove_copies` of the other names |
 | `Check(r)` | `_source` again: the copy goes when the row went, or has another file or orientation |
 | `Change`, `Scan` | the file is replaced, and `rekey_replaced_file` (`directory_watcher/file_handlers.py`) gives its row the new hash while the photo keeps its `image_hash` |
+| `Switch` | another file of the photo becomes its main file: `SetMainFileView` (`views/photos.py`), `stand_in_for_main_file` (`photos/files.py`), an image that takes the place of its RAW |
 | `Turn`, `Adopt`, `Drop` | a rotation written into the file, `_adopt_written_orientation` (`metadata/photo_writer.py`) and its `delete_copies` after the commit; the File row keeps its hash |
 | `Drift`, `Mount` | the mount gives another time for the same file; the drive goes offline and comes back |
 | `Purge`, `DelCopies` | the photo's row goes or is re-keyed and commits, then `delete_copies` (`api/photos/file_cleanup.py`) |
 | `Kill(r)`, `Sweep` | the process dies under the lock; `remove_orphaned_copies` in the daily cleanup (`api/photos/retention.py`) |
 
-It starts with no copy, with one 1.7.0 made of this file, or with one 1.7.0 made of the file before.
+It starts with no copy, or with one 1.7.0 made of either file.
 
 | Config | Name | Kind | Expected |
 |---|---|---|---|
@@ -120,16 +121,15 @@ It starts with no copy, with one 1.7.0 made of this file, or with one 1.7.0 made
 | CopyFollowsFileDrift | hash | current code, with changing file times | ok |
 | CopyFollowsFileKill | hash | current code, a process is killed | ok |
 | CopyFollowsFileBrokenHashName | photo | mutation (the code up to 1.7.0) | ServesTheFile |
+| CopyFollowsFileBrokenTakeOver | hash | mutation, `TakeOver` = TRUE: a copy of 1.7.0 newer than the main file is renamed | ServesTheFile |
 | CopyFollowsFileBrokenTimeName | time | mutation, with changing file times | MadeOnceAPicture |
 | CopyFollowsFileBrokenNoRecheck | hash | mutation, `Recheck` = FALSE (the code up to 1.7.0) | NothingLeftOfAPurgedPhoto |
 | CopyFollowsFileBrokenUntidy | hash | mutation, `Tidy` = FALSE | OneCopyAPhoto |
-| CopyFollowsFileBrokenStampLast | hash | mutation, `StampFirst` = FALSE | ServesTheFile |
 | CopyFollowsFileBrokenTurnKept | hash | mutation, `DropOnTurn` = FALSE | ServesTheFile |
 | CopyFollowsFileBrokenNoCleanUp | hash | mutation, `CleanUp` = FALSE, a process is killed | LeftoversGo |
 
 Left out: between `Place` and `Check`, and for good when a process is killed right there, a copy read before a turn can
-be served although the turn is done; a rescan gives the file another hash and the copy another name. A copy 1.7.0 made
-before a turn of the file is served until the next turn or rescan. The copies of an edited photo are named by the
+be served although the turn is done; a rescan gives the file another hash and the copy another name. The copies of an edited photo are named by the
 version of the edit; the order of an edit and its files is in metadata/EditorVersions and trash/EditFiles.
 
 ## CopyBudget
@@ -290,8 +290,8 @@ album row (`select_for_update(no_key=True)`) on PostgreSQL and begins IMMEDIATE 
 
 ## AccountLocks
 
-Promise: deleting an account never deadlocks with a change of what it shares, and neither does either with the start
-of a job for everyone. PostgreSQL; on SQLite the transactions run one after the other.
+Promise: deleting an account, a change of what it shares, a report of removed files and the start of a job for everyone
+never deadlock with each other. PostgreSQL; on SQLite the transactions run one after the other.
 
 Every transaction that needs the row of an account and other rows takes the accounts first, all of them in the order of
 their ids (`lock_users` in `apps/backend/api/accounts/user_locks.py`, `FOR NO KEY UPDATE`).
@@ -301,13 +301,14 @@ their ids (`lock_users` in `apps/backend/api/accounts/user_locks.py`, `FOR NO KE
 | `owner`, `recipient` | the delete of an account: `_lock_accounts` in `prepare_user_deletion` (`api/accounts/deletion.py`) locks every account deleted with it, `deleted`, and the owners of the libraries shared with them; then Django's collector and the receivers |
 | `switch`, `end`, `create` | `LibraryShareViewSet` (`api/views/library_shares.py`) with `_resend_redacted_photos` (`api/sync_signals.py`) and `forget_copies_after_last_share` (`api/sharing/copies.py`) |
 | `people` | `set_recipients` (`api/faces/person_shares.py`) |
+| `report` | `ScanFilesView` (`api/views/scan_triggers.py`): `detach_removed`, then the start of the scan of the other files (`_lock_starts`, `FOR UPDATE`) |
 | `all` | `lock_all_starts` (`api/jobs/queue.py`) |
 
 `Old` names the transactions that run as before. The lock of a foreign key is taken at the commit.
 
 | Config | Txns | Old | Kind | Expected |
 |---|---|---|---|---|
-| AccountLocks | all seven | none | current code | ok |
+| AccountLocks | all eight | none | current code | ok |
 | AccountLocksBrokenSwitch | owner, switch | switch | mutation | deadlock |
 | AccountLocksBrokenEnd | owner, end | end | mutation | deadlock |
 | AccountLocksBrokenDeletionSwitch | owner, switch | both | mutation (the code before this fix) | deadlock |
@@ -315,8 +316,11 @@ their ids (`lock_users` in `apps/backend/api/accounts/user_locks.py`, `FOR NO KE
 | AccountLocksBrokenPeopleAll | people, all | people | mutation | deadlock |
 | AccountLocksBrokenCreateAll | create, all | create | mutation (the code before this fix) | deadlock |
 | AccountLocksBrokenDeletionAll | owner, all | owner | mutation (the code before this fix) | deadlock |
+| AccountLocksBrokenReportSwitch | switch, report | report | mutation (the code before this fix) | deadlock |
+| AccountLocksBrokenReportDeletion | owner, report | report | mutation (the code before this fix) | deadlock |
 
-Left out: a library share created between the read of the owners and their lock in the delete of its recipient.
+Left out: a library share committed between the read of the owners and their lock in the delete of its recipient. The
+delete then fails on the foreign key, and `DeleteUserViewSet` runs it once more.
 
 ## DeletedOwnerLinks
 

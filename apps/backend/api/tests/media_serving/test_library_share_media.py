@@ -21,6 +21,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from api.metadata import photo_writer
 from api.models import Photo, PhotoMetadata
+from api.photos.files import detach_missing_files
 from api.photos.media_files import calculate_hash
 from api.photos.retention import cleanup_deleted_photos
 from api.runtime import binaries
@@ -346,18 +347,69 @@ class LibraryMediaTest(TestCase):
         self.assertTrue(response["X-Accel-Redirect"].endswith(name))
         self.assertEqual(80, pyvips.Image.new_from_file(self.copy_path(name)).width)
 
-    def test_a_copy_of_1_7_0_is_served_without_counting(self):
-        name = self.keep_a_copy_of_1_7_0()
-        with patch.object(copies, "COPIES_PER_HOUR", 0):
-            self.assertEqual(200, self.get_the_copy().status_code)
-        self.assertEqual([name], self.copies_on_disk())
-
-    def test_a_newer_copy_of_1_7_0_is_taken_over_for_a_replaced_file(self):
-        self.replace_the_file(64, 48)
+    def test_a_copy_of_1_7_0_is_made_again(self):
         self.keep_a_copy_of_1_7_0()
-        with patch.object(copies, "COPIES_PER_HOUR", 0):
-            self.assertEqual(200, self.get_the_copy().status_code)
-        self.assertEqual([library_copy_name(self.photo)], self.copies_on_disk())
+        self.assert_copy_is_of_width(64)
+        self.share.refresh_from_db()
+        self.assertEqual(1, self.share.copies_made)
+
+    def assert_copy_is_of_width(self, width):
+        self.assertEqual(200, self.get_the_copy().status_code)
+        (name,) = self.copies_on_disk()
+        self.assertEqual(library_copy_name(self.photo), name)
+        self.assertEqual(width, pyvips.Image.new_from_file(self.copy_path(name)).width)
+
+    def add_an_older_variant(self, width):
+        path = os.path.join(self.media_root, "originals", f"{width}.jpg")
+        pyvips.Image.black(width, 40).write_to_file(path)
+        with open(path, "rb") as handle:
+            variant = create_test_file(path, self.owner, handle.read())
+        long_ago = time.time() - 86400
+        os.utime(path, (long_ago, long_ago))
+        self.photo.files.add(self.photo.main_file, variant)
+        return variant
+
+    def make_main(self, file):
+        client = APIClient()
+        client.force_authenticate(user=self.owner)
+        response = client.post(
+            f"/api/photos/{self.photo.image_hash}/main-file/",
+            {"file_hash": file.hash},
+            format="json",
+        )
+        self.assertEqual(200, response.status_code, response.content)
+        self.photo.refresh_from_db()
+
+    def test_another_main_file_gets_its_own_copy(self):
+        first = self.photo.main_file
+        variant = self.add_an_older_variant(80)
+        self.assert_copy_is_of_width(64)
+        self.make_main(variant)
+        self.assert_copy_is_of_width(80)
+        self.make_main(first)
+        self.assert_copy_is_of_width(64)
+
+    def test_a_file_standing_in_for_a_missing_one_gets_its_own_copy(self):
+        variant = self.add_an_older_variant(80)
+        self.assert_copy_is_of_width(64)
+        os.remove(self.photo.main_file.path)
+        detach_missing_files(self.photo, [self.photo.main_file])
+        self.photo.refresh_from_db()
+        self.assertEqual(variant, self.photo.main_file)
+        self.assert_copy_is_of_width(80)
+
+    def test_photos_of_two_owners_with_one_hash_each_get_a_copy(self):
+        for _ in range(2):
+            other = create_test_user()
+            path = os.path.join(self.media_root, "originals", f"{other.pk}.jpg")
+            pyvips.Image.black(64, 48).write_to_file(path)
+            file = create_test_file(path, other)
+            photo = create_test_photo(owner=other, main_file=file)
+            Photo.objects.filter(pk=photo.pk).update(image_hash="a" * 32)
+            photo.refresh_from_db()
+            with self.subTest(owner=other.pk):
+                made = copies.ensure_copy(photo, path, 0, lambda: True)
+                self.assertEqual(library_copy_name(photo), os.path.basename(made))
 
     def test_a_copy_begun_before_the_file_changed_is_not_taken_over(self):
         real_write = copies._write_still
@@ -377,12 +429,20 @@ class LibraryMediaTest(TestCase):
         self.assertEqual(80, pyvips.Image.new_from_file(self.copy_path(name)).width)
 
     def test_an_original_that_is_offline_keeps_its_copy(self):
-        name = self.keep_a_copy_of_1_7_0()
+        self.assertEqual(200, self.get_the_copy().status_code)
         os.rename(self.photo.main_file.path, self.photo.main_file.path + ".offline")
         self.assertEqual(200, self.get_the_copy().status_code)
-        self.photo.main_file.rekey("0" * 32, self.photo.main_file.type)
+
+    def test_an_offline_original_never_shows_the_picture_it_replaced(self):
         self.assertEqual(200, self.get_the_copy().status_code)
-        self.assertEqual([name], self.copies_on_disk())
+        self.replace_the_file(80, 40)
+        os.rename(self.photo.main_file.path, self.photo.main_file.path + ".offline")
+        self.assertEqual(404, self.get_the_copy().status_code)
+
+    def test_an_offline_original_has_no_copy_of_1_7_0(self):
+        self.keep_a_copy_of_1_7_0()
+        os.rename(self.photo.main_file.path, self.photo.main_file.path + ".offline")
+        self.assertEqual(404, self.get_the_copy().status_code)
 
     def test_a_drive_with_changing_file_times_gets_one_copy(self):
         self.replace_the_file(80, 40)
@@ -425,10 +485,11 @@ class LibraryMediaTest(TestCase):
         orphan = f"{'0' * 32}{self.owner.pk}.jpg"
         part = f"{self.photo.image_hash}.{'1' * 32}.part.jpg"
         fresh = f"{self.photo.image_hash}.{'2' * 32}.part.jpg"
-        for name in (orphan, part, fresh):
+        of_1_7_0 = f"{self.photo.image_hash}.jpg"
+        for name in (orphan, part, fresh, of_1_7_0):
             open(self.copy_path(name), "w").close()
         long_ago = time.time() - 2 * copies.ABANDONED_AFTER_SECONDS
-        for name in (kept, orphan, part):
+        for name in (kept, orphan, part, of_1_7_0):
             os.utime(self.copy_path(name), (long_ago, long_ago))
 
         cleanup_deleted_photos()

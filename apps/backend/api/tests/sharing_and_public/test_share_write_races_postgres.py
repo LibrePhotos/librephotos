@@ -1,4 +1,7 @@
 import datetime
+import os
+import shutil
+import tempfile
 from unittest import mock
 
 from django.db import connection, transaction
@@ -14,6 +17,7 @@ from api.models import (
     AlbumRole,
     AlbumUserMember,
     LibraryShare,
+    LongRunningJob,
     PersonShare,
     PhotoShare,
     User,
@@ -22,11 +26,13 @@ from api.sharing import copies
 from api.tests.derived_race_threads import HeldRace
 from api.tests.utils import (
     create_test_album_user,
+    create_test_file,
     create_test_library_share,
     create_test_person,
     create_test_photo,
     create_test_user,
 )
+from api.views import scan_triggers
 
 
 class ShareWriteRacesPostgresTest(TransactionTestCase):
@@ -146,6 +152,54 @@ class ShareWriteRacesPostgresTest(TransactionTestCase):
 
         self.assert_both_finished()
         self.assertFalse(LibraryShare.objects.exists())
+
+    def scan_files_request(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        User.objects.filter(pk=self.owner.pk).update(scan_directory=folder)
+        paths = [os.path.join(folder, name) for name in ("kept.jpg", "gone.jpg")]
+        for path in paths:
+            file = create_test_file(path, self.owner, path.encode())
+            photo = create_test_photo(owner=self.owner, main_file=file)
+            photo.files.add(file)
+            photo.shared_to.add(self.friend)
+        os.remove(paths[1])
+
+        def send():
+            client = APIClient()
+            client.force_authenticate(user=User.objects.get(pk=self.owner.pk))
+            body = {"paths": paths[:1], "removed_paths": paths[1:]}
+            return client.post("/api/scan-files/", body, format="json").status_code
+
+        return send
+
+    def test_a_share_is_changed_while_files_are_reported_removed(self):
+        for method, body in (("patch", [{"share_location": False}]), ("delete", [])):
+            with self.subTest(method=method):
+                LongRunningJob.objects.all().delete()
+                self.race = HeldRace()
+                report = self.scan_files_request()
+
+                self.race.run(self.share_request(method, *body), report)
+
+                self.assert_both_finished()
+                self.assertEqual(200, self.race.answers["waiter"])
+                LibraryShare.objects.all().delete()
+
+    def test_files_are_reported_removed_while_the_owner_is_deleted(self):
+        report = self.scan_files_request()
+        self.pause_before(scan_triggers, "_scan_kept_files")
+        admin = create_test_user(is_admin=True)
+
+        def delete_the_owner():
+            client = APIClient()
+            client.force_authenticate(user=admin)
+            return client.delete(f"/api/delete/user/{self.owner.pk}/").status_code
+
+        self.race.run(report, delete_the_owner)
+
+        self.assertTrue(self.race.blocked)
+        self.assertEqual({"holder": 200, "waiter": 204}, self.race.answers)
 
     def test_a_person_shared_while_the_owner_is_deleted(self):
         person = create_test_person(cluster_owner=self.owner)

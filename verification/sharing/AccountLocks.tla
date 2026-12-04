@@ -19,6 +19,9 @@
 \*              sharing/copies.py forget_copies_after_last_share.
 \*   create     the same view's create.
 \*   people     faces/person_shares.py set_recipients.
+\*   report     views/scan_triggers.py ScanFilesView: files reported removed are
+\*              detached from the photos, then the job for the others starts
+\*              (_lock_starts).
 \*   all        jobs/queue.py lock_all_starts.
 \* Old: the transactions that take the order they had before accounts/user_locks.py.
 EXTENDS Naturals, Sequences, FiniteSets
@@ -46,12 +49,13 @@ Work(t) ==
     [] t = "end" -> <<<<"share", "x">>, <<"photo", "n">>, <<"owner", "n">>>>
     [] t = "create" -> <<<<"photo", "n">>, <<"owner", "k">>, <<"recipient", "k">>>>
     [] t = "people" -> <<<<"person", "n">>, <<"recipient", "k">>>>
+    [] t = "report" -> <<<<"photo", "n">>, <<"owner", "x">>>>
     [] t = "all" -> <<>>
 
 First(t) ==
   CASE t = "owner" -> Lock({"owner", "deleted"}, "n")
     [] t = "recipient" -> Lock(Accounts, "n")
-    [] t \in {"switch", "end"} -> Lock({"owner"}, "n")
+    [] t \in {"switch", "end", "report"} -> Lock({"owner"}, "n")
     [] t \in {"create", "people"} -> Lock({"owner", "recipient"}, "n")
     [] t = "all" -> Lock(Accounts, "x")
 

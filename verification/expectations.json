@@ -5745,6 +5745,15 @@
     },
     {
       "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileBrokenTakeOver.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ServesTheFile"
+      },
+      "mutation": "Taking over a copy of 1.7.0 that is newer than the main file: it can be of the file that was the main file before"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
       "config": "sharing/CopyFollowsFileBrokenTimeName.cfg",
       "expect": {
         "status": "invariant",
@@ -5769,15 +5778,6 @@
         "name": "OneCopyAPhoto"
       },
       "mutation": "Naming the copy by its file without removing the copies of the files before"
-    },
-    {
-      "spec": "sharing/CopyFollowsFile.tla",
-      "config": "sharing/CopyFollowsFileBrokenStampLast.cfg",
-      "expect": {
-        "status": "invariant",
-        "name": "ServesTheFile"
-      },
-      "mutation": "A copy dated from when it was finished: one that was read before the file changed counts as newer than it and is taken over"
     },
     {
       "spec": "sharing/CopyFollowsFile.tla",
@@ -5857,6 +5857,22 @@
         "status": "deadlock"
       },
       "mutation": "The deletion locks the account first at its end and then the account deleted at the commit"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksBrokenReportSwitch.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The code before this fix: a report of removed files detaches them before it locks the account, a change of a library share the other way round"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksBrokenReportDeletion.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The code before this fix: a report of removed files detaches them before it locks the account, the deletion of the account the other way round"
     },
     {
       "spec": "sharing/PersonRecipients.tla",
