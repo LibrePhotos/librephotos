@@ -162,6 +162,13 @@ describe("the sign-in page on the own computer", () => {
   });
 });
 
+it("names the command where the program cannot open a window that is safe", () => {
+  stubs.own = { here: false, entry: "password" };
+  render();
+
+  expect(container.textContent).toContain("with the command manage.py changepassword");
+});
+
 describe("the sign-in page of a server", () => {
   it("asks for the password at once and says who can help", () => {
     stubs.installation = "server";

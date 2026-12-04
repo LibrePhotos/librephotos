@@ -1,4 +1,5 @@
 import os
+import socket
 import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -7,9 +8,10 @@ from urllib.parse import urlsplit
 from django.test import SimpleTestCase
 
 from api.runtime import own_computer
-from librephotos import open_key, standalone
+from librephotos import open_key, standalone, web_port
 
-URL = "http://localhost:8123/"
+OTHER_ADDRESS = "127.0.0.2"
+HOSTS = ("127.0.0.1", "localhost", "0.0.0.0", "::", "192.168.1.20", "photos.example")
 
 
 class OwnComputerStartTest(SimpleTestCase):
@@ -23,13 +25,27 @@ class OwnComputerStartTest(SimpleTestCase):
         self.browser = browser.start()
         self.addCleanup(browser.stop)
 
+        self.hold(web_port.OWN_ADDRESS)
+
+    def hold(self, address):
+        [held] = web_port.listen(address, 0)
+        claim = web_port.Claim(held.getsockname()[1], [held])
+        self.addCleanup(claim.close)
+        self.startup.claim = claim
+        self.own_url = web_port.own_url(claim.port)
+
     def start(self, host="localhost", platform="win32"):
+        self.url = standalone.web_address(host, self.startup.claim.port)
         with patch.object(standalone.sys, "platform", platform):
-            standalone.listen_to_this_computer(host, 8123, self.data, self.startup)
-            standalone.offer_own_computer(URL, self.startup)
+            standalone.listen_to_this_computer(
+                host, self.startup.claim, self.data, self.startup
+            )
+        standalone.offer_own_computer(self.url, self.startup)
 
     def opened_key(self):
-        name, _, key = urlsplit(self.browser.call_args.args[0]).fragment.partition("=")
+        opened = self.browser.call_args.args[0]
+        name, _, key = urlsplit(opened).fragment.partition("=")
+        self.assertTrue(opened.startswith(f"{self.own_url}#"), opened)
         return key if name == "open" else None
 
     def secret_exists(self):
@@ -38,7 +54,7 @@ class OwnComputerStartTest(SimpleTestCase):
     def test_the_window_of_the_start_has_a_key_that_works_once(self):
         self.start()
 
-        self.startup.arrive(URL, open_browser=True)
+        self.startup.arrive(self.url, open_browser=True)
 
         key = self.opened_key()
         own = own_computer.current()
@@ -50,7 +66,7 @@ class OwnComputerStartTest(SimpleTestCase):
 
         with (
             patch.object(standalone.instance_lock, "acquire", return_value=None),
-            patch.object(standalone.instance_lock, "holder_url", return_value=URL),
+            patch.object(standalone.instance_lock, "holder_url", return_value=self.url),
             patch.object(standalone, "_already_running", return_value=True),
         ):
             standalone._wait_for_other_instance(
@@ -63,17 +79,18 @@ class OwnComputerStartTest(SimpleTestCase):
         self.start()
         self.startup.home_network = MagicMock(is_open=True)
 
-        self.startup.arrive(URL, open_browser=True)
+        self.startup.arrive(self.url, open_browser=True)
 
-        self.browser.assert_called_once_with(URL)
+        self.browser.assert_called_once_with(self.url)
 
     def test_an_address_of_its_own_has_no_keys_and_removes_the_old_secret(self):
         self.start()
         self.assertTrue(self.secret_exists())
-        self.startup = standalone.Startup()
 
         for host in ("0.0.0.0", "192.168.1.20", "photos.example"):
             with self.subTest(host=host):
+                self.startup = standalone.Startup()
+                self.hold(OTHER_ADDRESS)
                 self.start(host=host)
 
                 own = own_computer.current()
@@ -81,8 +98,8 @@ class OwnComputerStartTest(SimpleTestCase):
                 self.assertIsNone(own.other_devices)
                 self.assertFalse(own.is_closed_to_others)
                 self.assertFalse(self.secret_exists())
-                self.startup.arrive(URL, open_browser=True)
-                self.browser.assert_called_with(URL)
+                self.startup.arrive(self.url, open_browser=True)
+                self.browser.assert_called_with(self.url)
 
     def test_linux_has_neither_keys_nor_the_switch(self):
         self.start(platform="linux")
@@ -90,12 +107,40 @@ class OwnComputerStartTest(SimpleTestCase):
         self.assertIsNone(own_computer.current())
         self.assertFalse(self.secret_exists())
 
-    def test_a_forgotten_password_opens_its_own_window(self):
-        self.start()
+    def test_a_key_or_a_token_only_goes_to_an_address_the_program_holds(self):
+        for host in HOSTS:
+            with self.subTest(host=host):
+                self.startup = standalone.Startup()
+                own = web_port.is_loopback(host)
+                self.hold(web_port.OWN_ADDRESS if own else OTHER_ADDRESS)
+                self.start(host=host)
 
-        own_computer.current().open_password_window("MQ.token")
+                own_computer.current().open_password_window("MQ.token")
+                self.startup.arrive(self.url, open_browser=True)
 
-        self.browser.assert_called_once_with(f"{URL}#password=MQ.token")
+                password, photos = (
+                    call.args[0] for call in self.browser.call_args_list[-2:]
+                )
+                self.assertEqual(f"{self.own_url}#password=MQ.token", password)
+                self.assertTrue(
+                    not own or photos.startswith(f"{self.own_url}#open="), photos
+                )
+                self.assertEqual(own, "#" in photos)
+                held = [each.getsockname() for each in self.startup.claim.sockets]
+                port = self.startup.claim.port
+                self.assertIn((web_port.OWN_ADDRESS, port), held)
+
+    def test_nothing_is_offered_where_somebody_else_has_this_address(self):
+        self.hold(OTHER_ADDRESS)
+        with socket.socket() as other:
+            other.bind((web_port.OWN_ADDRESS, self.startup.claim.port))
+            other.listen()
+            with self.assertLogs("librephotos.web_port", "WARNING"):
+                self.start(host="0.0.0.0")
+
+        self.assertIsNone(own_computer.current())
+        self.startup.arrive(self.url, open_browser=True)
+        self.browser.assert_called_once_with(self.url)
 
     def test_a_folder_that_takes_no_key_still_starts(self):
         with (
@@ -104,9 +149,9 @@ class OwnComputerStartTest(SimpleTestCase):
         ):
             self.start()
 
-        self.startup.arrive(URL, open_browser=True)
+        self.startup.arrive(self.url, open_browser=True)
 
-        self.browser.assert_called_once_with(URL)
+        self.browser.assert_called_once_with(self.url)
 
     def test_the_stored_choice_never_stops_the_start(self):
         self.start()

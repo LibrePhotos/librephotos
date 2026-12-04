@@ -18,6 +18,6 @@ export function SignIn({ redirect }: Props) {
   if (isEntering || isLoading) return null;
   if (own?.entry === "window") return <OwnWindowCard page="photos" />;
   if (own?.entry === "password_first") return <OwnWindowCard page="password" />;
-  const elsewhere = kind === "server" ? "server" : "other_device";
+  const elsewhere = kind === "server" || isThisComputer ? "server" : "other_device";
   return <LoginForm redirect={redirect} forgotten={own?.here ? "here" : elsewhere} />;
 }

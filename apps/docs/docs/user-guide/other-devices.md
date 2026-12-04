@@ -66,7 +66,11 @@ On the computer where LibrePhotos runs, open LibrePhotos. Under **Forgot your pa
 
 Nobody asks for the old password, so anyone who uses your account on this computer can do this. A password keeps out other devices, not the people who use your account in Windows or on your Mac. Give them their own account there.
 
+If the sign-in page names a command instead, another program is in the way. Restart the computer, or use [the command](./managing-users.md#change-admin-password).
+
 This is for the person who set up LibrePhotos. That person can set a new password for everyone else in **Admin area > Users**. On a phone or another computer the sign-in page only says where to do this.
+
+If the page names a command instead, another program is in the way of a safe window. Restart the computer and try again, or use the command.
 
 For Docker, see [How to change the admin password](./managing-users.md#change-admin-password).
 

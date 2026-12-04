@@ -704,6 +704,7 @@ class Startup:
         self.phase = startup_page.PhaseHolder()
         self.lock: instance_lock.InstanceLock | None = None
         self.claim: web_port.Claim | None = None
+        self.holds_own_address = False
         self.url: str | None = None
         self.keys: open_key.OpenKeys | None = None
         self.home_network: home_network.HomeNetwork | None = None
@@ -1280,19 +1281,20 @@ def _take_address(host: str, port: int | None, data_dir: str, startup: Startup) 
     startup.set_waiting_phase(startup_page.STARTING)
     startup.claim = claim_port(host, port, data_dir)
     url = web_address(host, startup.claim.port)
-    listen_to_this_computer(host, startup.claim.port, data_dir, startup)
+    listen_to_this_computer(host, startup.claim, data_dir, startup)
     if startup.lock is not None:
         startup.lock.publish(url)
     return url
 
 
 def listen_to_this_computer(
-    host: str, port: int, data_dir: str, startup: Startup
+    host: str, claim: web_port.Claim, data_dir: str, startup: Startup
 ) -> None:
-    if not is_desktop_program() or not web_port.is_loopback(host):
+    startup.holds_own_address = is_desktop_program() and claim.hold_own_address()
+    if not startup.holds_own_address or not web_port.is_loopback(host):
         open_key.forget_secret(data_dir)
         return
-    startup.home_network = home_network.HomeNetwork(port)
+    startup.home_network = home_network.HomeNetwork(claim.port)
     startup.keys = open_key.OpenKeys.begin(data_dir)
 
 
@@ -1301,8 +1303,10 @@ def is_desktop_program() -> bool:
 
 
 def offer_own_computer(url: str, startup: Startup) -> None:
-    if not is_desktop_program():
+    claim = startup.claim
+    if claim is None or not startup.holds_own_address:
         return
+    own_url = web_port.own_url(claim.port)
     from api.runtime import own_computer
 
     own_computer.register(
@@ -1311,7 +1315,7 @@ def offer_own_computer(url: str, startup: Startup) -> None:
             other_devices=startup.home_network,
             open_window=lambda: startup.open_window(url),
             open_password_window=lambda token: webbrowser.open(
-                f"{url}#{PASSWORD_FRAGMENT}={token}"
+                f"{own_url}#{PASSWORD_FRAGMENT}={token}"
             ),
             home_address=lambda: home_network.address_for_others(url),
         )

@@ -8,6 +8,9 @@ import secrets
 import threading
 import time
 from collections.abc import Callable
+from urllib.parse import urlsplit
+
+from librephotos import web_port
 
 SECRET_NAME = "open.key"
 SECRET_BYTES = 32
@@ -31,7 +34,10 @@ def make_key(secret: bytes, now: float) -> str:
 
 
 def window_url(url: str, key: str | None) -> str:
-    return url if key is None else f"{url}#{FRAGMENT}={key}"
+    if key is None:
+        return url
+    port = urlsplit(url).port or web_port.DEFAULT_PORT
+    return f"{web_port.own_url(port)}#{FRAGMENT}={key}"
 
 
 def _write_secret(data_dir: str, secret: bytes) -> None:
