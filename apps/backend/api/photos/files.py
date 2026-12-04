@@ -216,13 +216,8 @@ def remove_photo(
             if not _mark_removed(photo, trashed_before):
                 StagedDeletion.objects.filter(token=token).delete()
                 return False
-<<<<<<< HEAD
-            _dissolve_groups(photo)
-            staged = _stage_for_deletion(_unlink_files(photo), journal, look)
-=======
             dissolve_groups(photo)
-            staged = _stage_for_deletion(_unlink_files(photo), journal)
->>>>>>> origin/dev
+            staged = _stage_for_deletion(_unlink_files(photo), journal, look)
             remove_files_named_after(photo.image_hash)
             transaction.on_commit(lambda: _delete_staged(staged, token))
     except Exception:
