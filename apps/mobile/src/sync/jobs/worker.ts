@@ -77,6 +77,7 @@ export type JobOutcome = {
   deleted?: number;
   /** Short note for the sync log; omitted means "nothing worth saying". */
   note?: string;
+  quiet?: boolean;
 } | void;
 
 export type JobHandler = (ctx: JobContext) => Promise<JobOutcome>;
@@ -88,6 +89,7 @@ export type WorkerOptions = {
   signal?: AbortSignal;
   now?: () => number;
   log?: (entry: SyncLogEntry) => void;
+  takeRequests?: () => Promise<void>;
   /** Yield hook between jobs (defaults to a macrotask yield). */
   yield?: () => Promise<void>;
   /** Safety valve on jobs processed in one drain. */
@@ -173,6 +175,7 @@ export async function runWorker(db: AppDatabase, opts: WorkerOptions): Promise<W
         stats.stoppedReason = "budget";
         return;
       }
+      await opts.takeRequests?.();
       const job = await claimNextJob(db, now());
       if (!job) {
         // Nothing claimable. Another lane may still be producing work, but a
@@ -277,7 +280,7 @@ async function runOne(
     // rows of durations — that is how the 400-asset scan chunk and the 50-photo
     // hash batch stayed invisible until a device report.
     const slow = durationMs >= JOB_SLOW_MS;
-    if (outcome?.note || slow) {
+    if (!outcome?.quiet && (outcome?.note || slow)) {
       const note = outcome?.note ?? "done";
       log({
         op: "job",

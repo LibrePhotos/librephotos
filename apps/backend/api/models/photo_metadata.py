@@ -57,12 +57,12 @@ def _assign_number(target: object, field: str, value: object) -> None:
         setattr(target, field, value)
 
 
-_INTEGER_COLUMN = range(-(2**31), 2**31)
+INTEGER_COLUMN = range(-(2**31), 2**31)
 
 
 def _fits_integer_column(value: object) -> bool:
     return isinstance(value, int | float) and (
-        _INTEGER_COLUMN.start <= value < _INTEGER_COLUMN.stop
+        INTEGER_COLUMN.start <= value < INTEGER_COLUMN.stop
     )
 
 

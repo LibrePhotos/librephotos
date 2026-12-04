@@ -24,6 +24,7 @@ from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from api.accounts.usernames import active_account_named
 from api.drf.params import parse_query
 from api.drf.request_user import request_user
 from api.models import Photo, User
@@ -85,11 +86,7 @@ def public_view_owner(request: Request, username: str) -> User:
     (``public_sharing``) is off is a 404, except to that user themselves (the
     Public Links page lists their own public photos).
     """
-    owner = (
-        User.objects.filter(username=username, is_active=True).first()
-        if username
-        else None
-    )
+    owner = active_account_named(username) if username else None
     if owner is None:
         raise NotFound()
     requester = request.user

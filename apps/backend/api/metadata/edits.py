@@ -91,6 +91,7 @@ from api.models.photo import LocationSource, Photo, photo_town
 from api.models.photo_caption import PhotoCaption
 from api.models.photo_metadata import (
     IMPORTED_DESCRIPTION_KEY,
+    INTEGER_COLUMN,
     REVERT_ALL,
     MetadataEdit,
     PhotoMetadata,
@@ -1009,9 +1010,9 @@ def _as_rating(value: object) -> int:
     if value is None:
         return 0
     if isinstance(value, int) and not isinstance(value, bool):
-        if 0 <= value <= MAX_RATING:
+        if value in INTEGER_COLUMN:
             return value
-    raise InvalidEditValueError("not a rating from 0 to 5")
+    raise InvalidEditValueError("not a rating")
 
 
 def _as_text(value: object) -> str | None:

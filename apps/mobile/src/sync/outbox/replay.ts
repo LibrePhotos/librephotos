@@ -16,7 +16,7 @@
 import { sql } from "drizzle-orm";
 import { ZodError } from "zod";
 import { ApiError, isNetworkFailure } from "@librephotos/api-client";
-import type { AppDatabase, SyncLogEntry } from "@librephotos/local-db";
+import type { AppDatabase, SyncEntity, SyncLogEntry } from "@librephotos/local-db";
 import { isRecord, parseJson } from "@/lib/guards";
 import {
   AlbumAddPayload,
@@ -42,6 +42,7 @@ import {
   MAX_ATTEMPTS,
   markInflight,
   nextOutboxRow,
+  outboxWaitsUntil,
   pendingOutboxCount,
   reclaimStaleInflight,
   releaseOutboxRow,
@@ -57,7 +58,7 @@ export interface OutboxExecutor {
   archive(p: { imageHashes: string[]; archived: boolean }): Promise<void>;
   rating(p: { imageHash: string; rating: number }): Promise<void>;
   caption(p: { imageHash: string; caption: string }): Promise<void>;
-  albumAdd(p: { albumId: number; title: string; photoIds: string[] }): Promise<void>;
+  albumAdd(p: { albumId: number; photoIds: string[] }): Promise<void>;
   albumRemove(p: { albumId: number; imageHashes: string[] }): Promise<void>;
   /** Returns the server-assigned album id, for temp-id reconciliation. */
   albumCreate(p: { title: string; photoIds: string[] }): Promise<{ id: number }>;
@@ -80,13 +81,19 @@ export type DrainOptions = {
   maxRows?: number;
 };
 
-export type OutboxReplayResult = { replayed: number; dropped: number; remaining: number };
+export type OutboxReplayResult = {
+  replayed: number;
+  dropped: number;
+  remaining: number;
+  dueAt?: number;
+  reread?: SyncEntity[];
+};
 
 function isSignedOut(err: unknown): boolean {
   return err instanceof ApiError && err.status === 401 && err.sessionEnded;
 }
 
-const OUTAGE_STATUSES: ReadonlySet<number> = new Set([408, 429, 502, 503, 504]);
+const OUTAGE_STATUSES: ReadonlySet<number> = new Set([408, 429, 502, 503, 504, 520, 521, 522, 523, 524, 530]);
 
 function isOutage(err: unknown): boolean {
   return err instanceof ApiError ? OUTAGE_STATUSES.has(err.status) : isNetworkFailure(err);
@@ -170,7 +177,7 @@ async function execRow(db: AppDatabase, executor: OutboxExecutor, row: OutboxRow
       return executor.caption(CaptionPayload.parse(raw));
     case "album_add": {
       const p = AlbumAddPayload.parse(raw);
-      return executor.albumAdd({ albumId: p.albumId, title: p.title, photoIds: p.photoIds });
+      return executor.albumAdd({ albumId: p.albumId, photoIds: p.photoIds });
     }
     case "album_remove": {
       const p = AlbumRemovePayload.parse(raw);
@@ -213,6 +220,7 @@ export async function drainOutbox(
   const maxRows = opts.maxRows ?? Infinity;
   let replayed = 0;
   let dropped = 0;
+  const reread = new Set<SyncEntity>();
 
   await reclaimStaleInflight(db, now());
 
@@ -226,7 +234,7 @@ export async function drainOutbox(
     await markInflight(db, row.id, now());
     try {
       await execRow(db, executor, row);
-      await deleteOutboxRow(db, row.id);
+      await deleteOutboxRow(db, row.id, now());
       replayed += 1;
     } catch (err) {
       if (isSignedOut(err)) {
@@ -236,7 +244,8 @@ export async function drainOutbox(
       }
       const message = err instanceof Error ? err.message : String(err);
       if (isPermanent(err)) {
-        await dropOutboxRow(db, row);
+        const entity = await dropOutboxRow(db, row);
+        if (entity) reread.add(entity);
         dropped += 1;
         opts.log?.({ op: "replay", entity: row.kind, level: "error", message: `dropped: ${message}` });
         opts.onToast?.({ level: "error", kind: row.kind as OutboxKind, message });
@@ -245,20 +254,22 @@ export async function drainOutbox(
       const attempts = await failOutboxRow(db, row.id, message, {
         now: now(),
         counted: !isOutage(err),
+        unreachable: isNetworkFailure(err),
         retryAfterMs: err instanceof ApiError ? err.retryAfterMs : null,
       });
-      opts.log?.(
-        attempts >= MAX_ATTEMPTS
-          ? { op: "replay", entity: row.kind, level: "error", message: `kept until Retry or Discard: ${message}` }
-          : { op: "replay", entity: row.kind, level: "warn", message: `retry: ${message}` }
-      );
+      if (attempts >= MAX_ATTEMPTS) {
+        opts.log?.({ op: "replay", entity: row.kind, level: "error", message: `kept until Retry or Discard: ${message}` });
+      } else if (row.last_error !== message) {
+        opts.log?.({ op: "replay", entity: row.kind, level: "warn", message: `retry: ${message}` });
+      }
       break;
     }
   }
 
   const remaining = await pendingOutboxCount(db);
+  const dueAt = (await outboxWaitsUntil(db, now())) ?? undefined;
   if (replayed > 0 || dropped > 0) {
     opts.log?.({ op: "replay", level: "info", applied: replayed, message: `replayed ${replayed}, dropped ${dropped}, remaining ${remaining}` });
   }
-  return { replayed, dropped, remaining };
+  return { replayed, dropped, remaining, dueAt, ...(reread.size > 0 ? { reread: [...reread] } : {}) };
 }

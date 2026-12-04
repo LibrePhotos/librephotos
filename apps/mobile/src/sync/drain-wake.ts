@@ -8,9 +8,11 @@ export type WakeClock<H> = {
 };
 
 export type DrainWake = {
-  arm(db: AppDatabase): Promise<number | null>;
+  arm(db: AppDatabase, opts?: { overdue?: boolean }): Promise<number | null>;
   cancel(): void;
 };
+
+export const OVERDUE_WAKE_MS = 1_000;
 
 const systemClock: WakeClock<ReturnType<typeof setTimeout>> = {
   now: () => Date.now(),
@@ -34,9 +36,10 @@ function wakeWith<H>(start: (db: AppDatabase) => void, clock: WakeClock<H>): Dra
     armed = null;
   };
   return {
-    async arm(db) {
-      const at = await nextJobDueAt(db);
+    async arm(db, { overdue = false } = {}) {
+      const due = await nextJobDueAt(db);
       const now = clock.now();
+      const at = due !== null && due <= now && overdue ? now + OVERDUE_WAKE_MS : due;
       if (at == null || at <= now) {
         cancel();
         return null;

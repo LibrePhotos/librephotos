@@ -11,7 +11,11 @@ import {
   seedRemotePhotos,
   type TestDb,
 } from "@librephotos/local-db/testing";
-import { putPhotoDetail } from "@librephotos/local-db";
+import { getPhotoDetail, putPhotoDetail } from "@librephotos/local-db";
+import { captionPhoto } from "@/mutations/actions";
+import { deleteOutboxRow } from "@/mutations/outbox";
+import { useAuthStore } from "@/stores/auth";
+import { runSync } from "@/sync/run";
 import { notifyOutboxWrite } from "@/sync/triggers";
 import { Alert, Dimensions, type AlertButton } from "react-native";
 import * as Sharing from "expo-sharing";
@@ -315,6 +319,29 @@ describe("PhotoViewerScreen", () => {
       expect(utils.getByText("Pixel 8")).toBeTruthy();
     });
 
+    it("loads the details again when a caption was sent while they were on their way", async () => {
+      const kept = (place: string, caption: string) => ({
+        ...PHOTO_DETAIL,
+        search_location: place,
+        captions_json: { user_caption: caption },
+      });
+      await putPhotoDetail(t.db, PHOTO_ID, JSON.stringify(kept("Hamburg", "Old")), 1);
+      let asked = 0;
+      const client = makeMockClient(async (url) => {
+        if (!url.includes("/photos/hashA/")) return jsonResponse({}, 404);
+        asked += 1;
+        if (asked > 1) return jsonResponse(kept("Potsdam", "New"));
+        const { outboxId } = await captionPhoto(t.db, { imageHash: "hashA", caption: "New" }, Date.now() + 1);
+        await deleteOutboxRow(t.db, outboxId, Date.now() + 1);
+        return jsonResponse(kept("Berlin", "Old"));
+      });
+
+      await renderWithDb(<PhotoViewerScreen />, t.db, client);
+
+      const cached = async (): Promise<unknown> => JSON.parse((await getPhotoDetail(t.db, PHOTO_ID))?.payload ?? "null");
+      await waitFor(async () => expect(await cached()).toMatchObject(kept("Potsdam", "New")));
+    });
+
     it("highlights a face on the photo when its person chip is tapped", async () => {
       const utils = await renderWithDb(<PhotoViewerScreen />, t.db, onlineClient());
       await openSheet(utils);
@@ -389,6 +416,41 @@ describe("PhotoViewerScreen", () => {
         });
       });
       expect(notifyOutboxWrite).toHaveBeenCalled();
+    });
+
+    it("shows the caption that was just saved, not the one the server sent before", async () => {
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db, onlineClient());
+      await openSheet(utils);
+      await waitFor(() => expect(utils.getByTestId("viewer-caption-text")).toBeTruthy());
+
+      fireEvent.press(utils.getByTestId("viewer-caption-edit"));
+      await settleDb();
+      fireEvent.changeText(utils.getByTestId("viewer-caption-input"), "Sunset in Berlin");
+      await settleDb();
+      fireEvent.press(utils.getByTestId("viewer-caption-save"));
+      await settleDb();
+      utils.unmount();
+
+      const again = await renderWithDb(<PhotoViewerScreen />, t.db, onlineClient());
+      await openSheet(again);
+      await settleDb();
+      expect(again.getByTestId("viewer-caption-text")).toHaveTextContent("Sunset in Berlin");
+    });
+
+    it("reads a photo again after making it public, so the menu offers to make it private", async () => {
+      useAuthStore.setState({ userId: 1 });
+      jest.mocked(runSync).mockClear();
+      const client = makeMockClient(async (url) => {
+        if (url.includes("/photosedit/makepublic/")) return jsonResponse({ status: true });
+        if (url.includes("/photos/hashA/")) return jsonResponse(PHOTO_DETAIL);
+        return jsonResponse({}, 404);
+      });
+      const utils = await renderWithDb(<PhotoViewerScreen />, t.db, client);
+      fireEvent.press(utils.getByTestId("viewer-more"));
+      await settleDb();
+      fireEvent.press(utils.getByTestId("viewer-menu-public"));
+
+      await waitFor(() => expect(jest.mocked(runSync).mock.lastCall?.[1]).toEqual({ userId: 1, reason: "manual" }));
     });
 
     it("offers the model's caption suggestion from the cached payload", async () => {

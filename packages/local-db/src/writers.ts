@@ -1,5 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { runBatch } from "./batch";
+import { reapplyAlbumEditsSql, reapplyPersonEditsSql } from "./queries/album-edits";
 import { photoEditKept, refreshPhotoEditBaseSql } from "./queries/photo-edits";
 import type { AppDatabase } from "./types";
 
@@ -130,14 +131,18 @@ export type PersonInput = {
 };
 
 export function upsertPersonsSql(rows: readonly PersonInput[]): SQL[] {
-  return rows.map(
-    (r) =>
-      sql`INSERT INTO person (id, name, kind, face_count, cover_photo_hash, last_modified)
-          VALUES (${r.id}, ${r.name}, ${r.kind}, ${r.faceCount}, ${r.coverPhotoHash}, ${r.lastModified})
-          ON CONFLICT(id) DO UPDATE SET
-            name = excluded.name, kind = excluded.kind, face_count = excluded.face_count,
-            cover_photo_hash = excluded.cover_photo_hash, last_modified = excluded.last_modified`
-  );
+  if (rows.length === 0) return [];
+  return [
+    ...rows.map(
+      (r) =>
+        sql`INSERT INTO person (id, name, kind, face_count, cover_photo_hash, last_modified)
+            VALUES (${r.id}, ${r.name}, ${r.kind}, ${r.faceCount}, ${r.coverPhotoHash}, ${r.lastModified})
+            ON CONFLICT(id) DO UPDATE SET
+              name = excluded.name, kind = excluded.kind, face_count = excluded.face_count,
+              cover_photo_hash = excluded.cover_photo_hash, last_modified = excluded.last_modified`
+    ),
+    reapplyPersonEditsSql(),
+  ];
 }
 
 export function deletePersonsSql(ids: readonly number[]): SQL[] {
@@ -178,18 +183,22 @@ function membershipSql(table: "user_album_photo" | "auto_album_photo", albumId: 
 }
 
 export function upsertUserAlbumsSql(rows: readonly UserAlbumInput[]): SQL[] {
-  return rows.flatMap((r) => [
-    sql`INSERT INTO user_album
-        (id, title, owner_id, shared, favorited, cover_hash, photo_count, created_on, last_modified)
-        VALUES (${r.id}, ${r.title}, ${r.ownerId}, ${b(r.shared)}, ${b(r.favorited)}, ${r.coverHash},
-          ${r.photoCount}, ${r.createdOn}, ${r.lastModified})
-        ON CONFLICT(id) DO UPDATE SET
-          title = excluded.title, owner_id = excluded.owner_id, shared = excluded.shared,
-          favorited = excluded.favorited, cover_hash = excluded.cover_hash,
-          photo_count = excluded.photo_count, created_on = excluded.created_on,
-          last_modified = excluded.last_modified`,
-    ...(r.photoIds ? membershipSql("user_album_photo", r.id, r.photoIds) : []),
-  ]);
+  if (rows.length === 0) return [];
+  return [
+    ...rows.flatMap((r) => [
+      sql`INSERT INTO user_album
+          (id, title, owner_id, shared, favorited, cover_hash, photo_count, created_on, last_modified)
+          VALUES (${r.id}, ${r.title}, ${r.ownerId}, ${b(r.shared)}, ${b(r.favorited)}, ${r.coverHash},
+            ${r.photoCount}, ${r.createdOn}, ${r.lastModified})
+          ON CONFLICT(id) DO UPDATE SET
+            title = excluded.title, owner_id = excluded.owner_id, shared = excluded.shared,
+            favorited = excluded.favorited, cover_hash = excluded.cover_hash,
+            photo_count = excluded.photo_count, created_on = excluded.created_on,
+            last_modified = excluded.last_modified`,
+      ...(r.photoIds ? membershipSql("user_album_photo", r.id, r.photoIds) : []),
+    ]),
+    ...reapplyAlbumEditsSql(),
+  ];
 }
 
 export function deleteUserAlbumsSql(ids: readonly number[]): SQL[] {

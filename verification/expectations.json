@@ -1520,6 +1520,11 @@
     },
     {
       "spec": "metadata/RatingWriteBack.tla",
+      "config": "metadata/RatingWriteBackCodeForeign.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/RatingWriteBack.tla",
       "config": "metadata/RatingWriteBackCodeLiveness.cfg",
       "expect": "ok"
     },
@@ -3892,6 +3897,92 @@
       "mutation": "a question the phone does not answer counts as a failed upload, so the photo is given up and not uploaded once the phone answers"
     },
     {
+      "spec": "mobile-device/ServerAddress.tla",
+      "config": "mobile-device/ServerAddress.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ServerAddress.tla",
+      "config": "mobile-device/ServerAddressStoredApart.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TokensWithTheirServer"
+      },
+      "mutation": "the address is stored by a write nobody waits for when the form is sent (the code before 1.8.0): a refused write or a kill leaves the tokens next to another server"
+    },
+    {
+      "spec": "mobile-device/ServerAddress.tla",
+      "config": "mobile-device/ServerAddressAddressFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TokensWithTheirServer"
+      },
+      "mutation": "the address is stored before the old tokens are gone"
+    },
+    {
+      "spec": "mobile-device/ServerAddress.tla",
+      "config": "mobile-device/ServerAddressKilledBetween.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TokensStayHome"
+      },
+      "mutation": "the address is stored before the old tokens are gone, and the app is killed between the two writes: the next start is signed in and takes them to the other server"
+    },
+    {
+      "spec": "mobile-device/ServerAddress.tla",
+      "config": "mobile-device/ServerAddressLoginTakesTokens.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TokensStayHome"
+      },
+      "mutation": "the login request carries the stored access token, or refreshes it first (the code before 1.8.0), so the typed server gets the old server's tokens"
+    },
+    {
+      "spec": "mobile-device/ServerAddress.tla",
+      "config": "mobile-device/ServerAddressMovesOnSubmit.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AppAsksOwner"
+      },
+      "mutation": "the app uses the typed address as soon as the form is sent (the code before 1.8.0), while the old server's tokens are still stored"
+    },
+    {
+      "spec": "mobile-device/ServerAddress.tla",
+      "config": "mobile-device/ServerAddressPassMute.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PassKnowsServer"
+      },
+      "mutation": "the background pass does not read the stored address (the code before 1.8.0): in a process without a screen it can send nothing"
+    },
+    {
+      "spec": "mobile-device/ServerAddress.tla",
+      "config": "mobile-device/ServerAddressLateRead.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AppAsksOwner"
+      },
+      "mutation": "reading the stored address late replaces the one the app signed in to meanwhile, and the new tokens go to the old server"
+    },
+    {
+      "spec": "mobile-device/ServerAddress.tla",
+      "config": "mobile-device/ServerAddressPassElsewhere.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TokensStayHome"
+      },
+      "mutation": "the background pass runs while the app holds the address of another server"
+    },
+    {
+      "spec": "mobile-device/ServerAddress.tla",
+      "config": "mobile-device/ServerAddressNoRetry.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "StartSettles"
+      },
+      "mutation": "a start that could not read the keychain is never tried again (the code before 1.8.0): the app shows its spinner forever"
+    },
+    {
       "spec": "mobile-device/DeletedOnServer.tla",
       "config": "mobile-device/DeletedOnServer.cfg",
       "expect": "ok"
@@ -4014,6 +4105,106 @@
         "name": "NoCrossReplay"
       },
       "mutation": "logout keeps the outbox, so the next account replays the old account's edits"
+    },
+    {
+      "spec": "mobile-sync/AlbumEdits.tla",
+      "config": "mobile-sync/AlbumEdits.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/AlbumEdits.tla",
+      "config": "mobile-sync/AlbumEditsOverwritten.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "WaitingEditsShown"
+      },
+      "mutation": "a page overwrites the title, the photos or the deletion that still waits in the outbox (the code before 1.8.0)"
+    },
+    {
+      "spec": "mobile-sync/AlbumEdits.tla",
+      "config": "mobile-sync/AlbumEditsFalseDrift.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseDrift"
+      },
+      "mutation": "the count check counts albums made offline and not those deleted offline (the code before 1.8.0), so it reads all albums again on every sync and brings the deleted one back"
+    },
+    {
+      "spec": "mobile-sync/AlbumEdits.tla",
+      "config": "mobile-sync/AlbumEditsClearForgets.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "WaitingEditsShown"
+      },
+      "mutation": "Repair or a 410 deletes the album made offline while its create still waits (the code before 1.8.0)"
+    },
+    {
+      "spec": "mobile-sync/AlbumEdits.tla",
+      "config": "mobile-sync/AlbumEditsStaleTitle.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TitleOnlyByRename"
+      },
+      "mutation": "adding photos sends the title the phone knew (the code before 1.8.0), which undoes a rename made on the web"
+    },
+    {
+      "spec": "mobile-sync/AlbumEdits.tla",
+      "config": "mobile-sync/AlbumEditsRefusedStays.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RefusedEditsLeave"
+      },
+      "mutation": "a refused edit only resets the cursor and queues nothing that reads the albums again: a deletion the server refused keeps the album off the screen until the next full sync"
+    },
+    {
+      "spec": "mobile-sync/CaptionDetail.tla",
+      "config": "mobile-sync/CaptionDetail.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/CaptionDetail.tla",
+      "config": "mobile-sync/CaptionDetailAnswerWins.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SavedCaptionStays"
+      },
+      "mutation": "the screen prefers the last answer of the server over the cached row (the code before 1.8.0): the saved caption is gone until the next fetch"
+    },
+    {
+      "spec": "mobile-sync/CaptionDetail.tla",
+      "config": "mobile-sync/CaptionDetailLateAnswer.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SavedCaptionStays"
+      },
+      "mutation": "an answer asked for before the caption was saved overwrites it"
+    },
+    {
+      "spec": "mobile-sync/CaptionDetail.tla",
+      "config": "mobile-sync/CaptionDetailNoOverlay.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SavedCaptionStays"
+      },
+      "mutation": "a fetch while the caption waits in the outbox shows the old one"
+    },
+    {
+      "spec": "mobile-sync/CaptionDetail.tla",
+      "config": "mobile-sync/CaptionDetailSentRace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SavedCaptionStays"
+      },
+      "mutation": "an answer asked for while the caption waited arrives after it was sent and overwrites it"
+    },
+    {
+      "spec": "mobile-sync/CaptionDetail.tla",
+      "config": "mobile-sync/CaptionDetailStaleRest.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FreshDetailsShown"
+      },
+      "mutation": "an answer ignored because of the caption counts as fresh, so the rest of it (the place) stays old on the screen"
     },
     {
       "spec": "web-core/FollowedJob.tla",
@@ -4425,6 +4616,47 @@
       "mutation": "network failures count toward MAX_ATTEMPTS (the code before 1.8.0): an edit made offline is parked for good"
     },
     {
+      "spec": "mobile-sync/OutboxWake.tla",
+      "config": "mobile-sync/OutboxWake.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/OutboxWake.tla",
+      "config": "mobile-sync/OutboxWakeNoJob.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "SentByItself"
+      },
+      "mutation": "nothing is queued for the end of the backoff (the code before 1.8.0): back online, the connectivity trigger finds the edit still waiting and nothing sends it later"
+    },
+    {
+      "spec": "mobile-sync/OutboxWake.tla",
+      "config": "mobile-sync/OutboxWakeOverdueDropped.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "SentByItself"
+      },
+      "mutation": "a job that became due between the last check of the queue and arming the wake gets no timer"
+    },
+    {
+      "spec": "mobile-sync/OutboxWake.tla",
+      "config": "mobile-sync/OutboxWakeLongWait.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SoonOnceOnline"
+      },
+      "mutation": "network failures double the wait up to 16 minutes (the code before 1.8.0), which the phone sits out after it is back online"
+    },
+    {
+      "spec": "mobile-sync/OutboxWake.tla",
+      "config": "mobile-sync/OutboxWakeOfflineCounts.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SoonOnceOnline"
+      },
+      "mutation": "network failures raise the count behind the wait, so one gateway error after a minute and a half offline waits the longest time"
+    },
+    {
       "spec": "mobile-sync/SyncDrain.tla",
       "config": "mobile-sync/SyncDrainClobber.cfg",
       "expect": {
@@ -4455,6 +4687,15 @@
         "name": "NoStranded"
       },
       "mutation": "startRun hands a trigger the running drain and nothing more (the code before 1.8.0): an edit made during a drain is never replayed by that drain"
+    },
+    {
+      "spec": "mobile-sync/SyncDrain.tla",
+      "config": "mobile-sync/SyncDrainBehindBackup.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EditGoesFirst"
+      },
+      "mutation": "requests are taken only once the worker is done: an edit made during a first backup waits for the whole backup"
     },
     {
       "spec": "auth/SsoLink.tla",
@@ -4562,6 +4803,15 @@
         "name": "OwnNameInAnotherCase"
       },
       "mutation": "A rename counts the renamed account itself, so nobody's name can change its case"
+    },
+    {
+      "spec": "auth/UsernameCase.tla",
+      "config": "auth/UsernameCaseBrokenUpdateLookup.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UpdateKeepsTheTypedAccount"
+      },
+      "mutation": "createuser --update looks up the lower-cased name, so typing Bob sets the password of bob when both accounts exist"
     },
     {
       "spec": "auth/TokenRevocation.tla",

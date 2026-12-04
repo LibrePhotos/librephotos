@@ -348,6 +348,35 @@ class CommandTest(TestCase):
         self.assertEqual(User.objects.count(), 1)
         self.assertEqual(token_sign_in("carol", "new"), carol.pk)
 
+    def test_createuser_update_with_both_accounts_changes_the_typed_one(self):
+        upper = create_test_user(username="Carol", password=PASSWORD)
+        lower = create_test_user(username="carol", password=PASSWORD)
+
+        call_command(
+            "createuser", "Carol", "c@example.com", "--password", "new", "--update"
+        )
+
+        upper.refresh_from_db()
+        lower.refresh_from_db()
+        self.assertTrue(upper.check_password("new"))
+        self.assertTrue(lower.check_password(PASSWORD))
+
+        call_command(
+            "createuser", "carol", "c@example.com", "--password", "newer", "--update"
+        )
+
+        upper.refresh_from_db()
+        lower.refresh_from_db()
+        self.assertTrue(lower.check_password("newer"))
+        self.assertTrue(upper.check_password("new"))
+
+    def test_createuser_still_stores_a_new_name_in_lower_case(self):
+        call_command("createuser", "Erin", "e@example.com", "--password", "pw")
+
+        self.assertEqual(
+            list(User.objects.values_list("username", flat=True)), ["erin"]
+        )
+
     def test_a_name_taken_while_the_command_waits(self):
         for command in ("createadmin", "createuser"):
             with (

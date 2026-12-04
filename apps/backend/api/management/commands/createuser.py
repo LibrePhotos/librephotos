@@ -52,15 +52,15 @@ class Command(BaseCommand):
     def handle(self, *args: Any, **options: Any) -> None:
         self._validate_email(options["email"])
 
-        username = folded(options["username"])
+        typed = options["username"]
         password = self._resolve_password(options)
 
         with transaction.atomic():
             hold_signups()
-            existing = next(iter(accounts_named(username)), None)
+            existing = next(iter(accounts_named(typed)), None)
             if existing is None:
                 self._create_user(
-                    username, options["email"], password, options["admin"]
+                    folded(typed), options["email"], password, options["admin"]
                 )
         if existing is None:
             return

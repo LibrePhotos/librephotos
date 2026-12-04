@@ -38,6 +38,10 @@ Up to 1.7.0, only the exact name was compared, so two accounts could have names 
 
 Nothing is merged or renamed. Rename one of the two to end the confusion.
 
+<Since version="1.8.0" /> A public page (`/public/Anna`) opens under the name in any case, so a link that was copied with capitals or in lower case shows the same photos. When two accounts have such names, `/public/Anna` shows the photos of the account named exactly `Anna`, and `/public/anna` those of `anna`; a name with no exact match opens the lower-case account, then the oldest. Deactivated accounts are skipped, and only public photos are shown. Up to 1.7.0, the web app changed the name to lower case before asking for the page, so the public page of an account with capitals in its name was empty.
+
+<Since version="1.8.0" /> `manage.py createuser <name> <email> --update` sets the password of the account named exactly as you typed, and only then of another account of that name in a different case. Up to 1.7.0 it looked up the lower-case name, so it could change the password of a different account than the one you named.
+
 ### Changing a user's scan directory
 
 <Since version="1.5.0" /> When you point a user at another folder, their photos from the old folder stay theirs: nothing moves to another user. The edit dialog counts the user's photos outside the new folder and asks what to do with them before you save:

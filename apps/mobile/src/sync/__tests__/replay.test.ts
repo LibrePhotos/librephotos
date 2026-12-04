@@ -4,7 +4,7 @@
 import { sql } from "drizzle-orm";
 import { ApiError, markNetworkFailure } from "@librephotos/api-client";
 import { createTestDb, rawCount, remotePhoto, seedRemotePhotos, type TestDb } from "@librephotos/local-db/testing";
-import { setMetaNumber, upsertRemotePhotos, META_FAVORITE_MIN_RATING } from "@librephotos/local-db";
+import { getPhotoDetail, putPhotoDetail, setMetaNumber, upsertRemotePhotos, META_FAVORITE_MIN_RATING } from "@librephotos/local-db";
 import {
   favoritePhotos,
   hidePhotos,
@@ -14,6 +14,7 @@ import {
   deleteAlbum,
   setAlbumCover,
   archivePhotos,
+  captionPhoto,
 } from "@/mutations/actions";
 import {
   discardParkedOutbox,
@@ -255,7 +256,7 @@ describe("drainOutbox", () => {
   it("never parks an edit during a gateway outage, and waits as long as Retry-After asks", async () => {
     await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
     let outage = true;
-    const statuses = [502, 503, 504, 429];
+    const statuses = [408, 429, 502, 503, 504, 520, 521, 522, 523, 524, 530];
     let call = 0;
     const exec = makeExecutor({
       favorite: async () => {
@@ -277,6 +278,25 @@ describe("drainOutbox", () => {
     outage = false;
     expect(await drainOutbox(t.db, exec, { now: () => now })).toEqual({ replayed: 1, dropped: 0, remaining: 0 });
     expect(await mirror(t, "hA")).toMatchObject({ is_favorite: 1 });
+  });
+
+  it("waits no longer after a gateway error because the phone was offline before it", async () => {
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
+    let online = false;
+    const exec = makeExecutor({
+      favorite: async () => {
+        throw online
+          ? new ApiError(502, "/photosedit/favorite/", "gateway")
+          : markNetworkFailure(new TypeError("Network request failed"));
+      },
+    });
+    let now = 1000;
+    for (let i = 0; i < 10; i += 1) {
+      expect((await drainOutbox(t.db, exec, { now: () => now })).dueAt).toBe(now + BACKOFF_BASE_MS);
+      now += BACKOFF_BASE_MS;
+    }
+    online = true;
+    expect((await drainOutbox(t.db, exec, { now: () => now })).dueAt).toBe(now + 2 * BACKOFF_BASE_MS);
   });
 
   it("parks an edit after MAX_ATTEMPTS server errors and keeps the phone's value, and Discard puts the server value back", async () => {
@@ -392,6 +412,16 @@ describe("drainOutbox", () => {
     expect(row.next_attempt_at).toBe(1000 + wait);
   });
 
+  it("keeps a sent caption against photo details that were asked for before it arrived", async () => {
+    await putPhotoDetail(t.db, "p1", JSON.stringify({ captions_json: { user_caption: "Old" } }), 100);
+    await captionPhoto(t.db, { imageHash: "hA", caption: "New" }, 200);
+    await drainOutbox(t.db, makeExecutor(), { now: () => 400 });
+    await putPhotoDetail(t.db, "p1", JSON.stringify({ captions_json: { user_caption: "Old" } }), 300);
+
+    const cached = await getPhotoDetail(t.db, "p1");
+    expect(JSON.parse(cached?.payload ?? "null")).toEqual({ captions_json: { user_caption: "New" } });
+  });
+
   it("drops the temporary album when the server refuses an offline album create", async () => {
     const { tempId } = await createAlbum(t.db, { title: "offline", photoIds: ["p1"] });
     const exec = makeExecutor({
@@ -417,7 +447,7 @@ describe("drainOutbox", () => {
     await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true }, 1_000);
     await drainOutbox(t.db, exec, { now: () => 1_000 });
     await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: false }, 2_000);
-    expect(await drainOutbox(t.db, exec, { now: () => 2_000 })).toEqual({ replayed: 0, dropped: 0, remaining: 2 });
+    expect(await drainOutbox(t.db, exec, { now: () => 2_000 })).toEqual({ replayed: 0, dropped: 0, remaining: 2, dueAt: 16_000 });
     await drainOutbox(t.db, exec, { now: () => 120_000 });
 
     expect(server.get("hA")).toBe(false);

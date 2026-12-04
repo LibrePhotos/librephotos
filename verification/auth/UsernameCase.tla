@@ -12,6 +12,11 @@
 (* createadmin, createuser, and an SSO login's first account (which takes    *)
 (* another name instead of being refused). Requests that rename: an admin    *)
 (* (ManageUserSerializer) and the Django admin (UserForm).                   *)
+(* Update : createuser --update. The account whose password it sets is the  *)
+(* first of accounts_named(typed name): the exact name first, then the       *)
+(* lower-case one, then the oldest. ExactFirst = FALSE looks up the folded   *)
+(* name instead (the code of 1.7.0), which hands the password of "Bob" to    *)
+(* "bob" whenever both exist.                                                *)
 (*                                                                           *)
 (* SignIn is the two AUTHENTICATION_BACKENDS that the token endpoint, Basic  *)
 (* auth and the Django admin's login share: ModelBackend looks for the exact *)
@@ -24,8 +29,9 @@
 (* has the smaller id. Names with capitals come from createadmin of the old  *)
 (* single-container image, the Django admin and API sign-ups.                *)
 EXTENDS Naturals, FiniteSets
-CONSTANTS Creators, Renamers, Pair, Fold, ExceptSelf, Locked, TryAll
+CONSTANTS Creators, Renamers, Pair, Fold, ExceptSelf, Locked, TryAll, ExactFirst
 Requests == Creators \cup Renamers
+Updaters == {"u1"}
 None == "none"
 BobNames == {"Bob", "BOB", "bob"}
 Wanted == BobNames \cup {"Zoe", "zoe"}
@@ -36,8 +42,9 @@ Alike(m, n) == Lower(m) = Lower(n)
 Passwords == {"bobs", "eves", "shared"}
 Account(i, n, p) == [id |-> i, name |-> n, pw |-> p]
 
-VARIABLES accounts, pc, want, target, lock, clash, refusedFree
-vars == <<accounts, pc, want, target, lock, clash, refusedFree>>
+VARIABLES accounts, pc, want, target, lock, clash, refusedFree, typed, updated, missed
+vars == <<accounts, pc, want, target, lock, clash, refusedFree, typed, updated, missed>>
+updateVars == <<typed, updated, missed>>
 
 Old == {Account(1, "Bob", "bobs"), Account(2, "Eve", "eves")}
        \cup IF Pair THEN {Account(3, "bob", "shared"), Account(4, "BOB", "shared")}
@@ -51,10 +58,14 @@ TypeOK == /\ \A a \in accounts : a.id \in 1..(4 + Cardinality(Creators))
           /\ target \in [Renamers -> OldIds]
           /\ lock \in Requests \cup {None}
           /\ clash \in BOOLEAN /\ refusedFree \in BOOLEAN
+          /\ typed \in [Updaters -> Wanted]
+          /\ updated \in [Updaters -> BOOLEAN] /\ missed \in BOOLEAN
 
 Init == /\ accounts = Old /\ pc = [r \in Requests |-> "hold"]
         /\ want \in [Requests -> Wanted] /\ target \in [Renamers -> OldIds]
         /\ lock = None /\ clash = FALSE /\ refusedFree = FALSE
+        /\ typed \in [Updaters -> Wanted]
+        /\ updated = [u \in Updaters |-> FALSE] /\ missed = FALSE
 
 Stored(r) == IF Fold THEN Lower(want[r]) ELSE want[r]
 Self(r) == IF r \in Renamers THEN {a \in accounts : a.id = target[r]} ELSE {}
@@ -66,7 +77,7 @@ Release(r) == lock' = IF lock = r THEN None ELSE lock
 
 Hold(r) == /\ pc[r] = "hold" /\ (Locked => lock = None)
            /\ lock' = (IF Locked THEN r ELSE lock) /\ Go(r, "check")
-           /\ UNCHANGED <<accounts, want, target, clash, refusedFree>>
+           /\ UNCHANGED <<accounts, want, target, clash, refusedFree, updateVars>>
 Check(r) ==
   /\ pc[r] = "check"
   /\ IF Taken(r)
@@ -74,7 +85,7 @@ Check(r) ==
           /\ refusedFree' = (refusedFree \/
                ~\E a \in accounts \ Self(r) : Alike(a.name, want[r]))
      ELSE Go(r, "write") /\ UNCHANGED <<lock, refusedFree>>
-  /\ UNCHANGED <<accounts, want, target, clash>>
+  /\ UNCHANGED <<accounts, want, target, clash, updateVars>>
 NextId == 1 + (CHOOSE m \in {a.id : a \in accounts} :
                  \A a \in accounts : a.id <= m)
 Write(r) ==
@@ -87,11 +98,25 @@ Write(r) ==
                                                    ELSE a : a \in accounts}
              ELSE \E p \in {"eves", "shared"} :
                     accounts' = accounts \cup {Account(NextId, Stored(r), p)}
-  /\ UNCHANGED <<want, target, refusedFree>>
+  /\ UNCHANGED <<want, target, refusedFree, updateVars>>
 
 Step(r) == Hold(r) \/ Check(r) \/ Write(r)
-Next == \E r \in Requests : Step(r)
-Spec == Init /\ [][Next]_vars /\ \A r \in Requests : WF_vars(Step(r))
+
+Looked(u) == IF ExactFirst THEN typed[u] ELSE Lower(typed[u])
+Rank(a, u) == (IF a.name # Looked(u) THEN 100 ELSE 0)
+              + (IF a.name # Lower(Looked(u)) THEN 10 ELSE 0) + a.id
+Matches(u) == {a \in accounts : Alike(a.name, typed[u])}
+Chosen(u) == CHOOSE a \in Matches(u) : \A b \in Matches(u) : Rank(a, u) <= Rank(b, u)
+Update(u) ==
+  /\ ~updated[u]
+  /\ updated' = [updated EXCEPT ![u] = TRUE]
+  /\ missed' = (missed \/ (Matches(u) # {} /\
+                 (\E a \in accounts : a.name = typed[u]) /\ Chosen(u).name # typed[u]))
+  /\ UNCHANGED <<accounts, pc, want, target, lock, clash, refusedFree, typed>>
+
+Next == (\E r \in Requests : Step(r)) \/ (\E u \in Updaters : Update(u))
+Spec == Init /\ [][Next]_vars /\ (\A r \in Requests : WF_vars(Step(r)))
+        /\ \A u \in Updaters : WF_vars(Update(u))
 
 SignIn(typed, pw) ==
   LET exact == {a \in accounts : a.name = typed /\ a.pw = pw}
@@ -120,5 +145,8 @@ NoNewPair == \A a, b \in accounts :
 NameClashIsToldSo == ~clash
 (* Nobody is refused a name no other account has, their own included.        *)
 OwnNameInAnotherCase == ~refusedFree
+(* createuser --update sets the password of the account whose name was      *)
+(* typed whenever there is one.                                              *)
+UpdateKeepsTheTypedAccount == ~missed
 EveryRequestEnds == \A r \in Requests : <>(pc[r] \in {"done", "refused"})
 =============================================================================
