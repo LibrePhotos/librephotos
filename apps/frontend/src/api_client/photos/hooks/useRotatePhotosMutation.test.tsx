@@ -107,4 +107,14 @@ describe("useRotatePhotosMutation", () => {
 
     expect(toasts.success).not.toHaveBeenCalled();
   });
+
+  it("refreshes the grids after a failure too: the server may have turned the photo before its answer was lost", async () => {
+    const key = photoGridKeys.recentlyAdded();
+    queryClient.setQueryData(key, { photos: [] });
+    fetchMock.mockImplementation(() => Promise.reject(new TypeError("Failed to fetch")));
+
+    await expect(rotate(90)).rejects.toThrow();
+
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+  });
 });

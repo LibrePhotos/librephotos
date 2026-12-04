@@ -382,6 +382,40 @@ class OpenCLIPTaggerTest(SimpleTestCase):
         with open(self.cache_hash, encoding="utf-8") as f:
             self.assertEqual(f.read(), _hash("beach", "dog", "kitten"))
 
+    def _write_scenes(self, *names):
+        with open(openclip_module.TAGS_FILE, "w", encoding="utf-8") as f:
+            f.write("## scene max=3 min=0" + "".join(f"{chr(10)}{n}" for n in names))
+
+    def test_a_build_killed_before_its_hash_is_not_taken_for_the_earlier_list(self):
+        first = OpenCLIP()
+        first.load()
+        self._write_scenes("dog", "cat", "beach")
+        with (
+            patch.object(openclip_module, "_write_text", self._no_cache_hash),
+            self.assertRaises(SystemExit),
+        ):
+            OpenCLIP().build_tag_embeddings()
+        self._write_scenes("beach", "dog", "cat")
+
+        tagger = OpenCLIP()
+        tagger.load()
+
+        np.testing.assert_allclose(tagger.tag_embeddings, first.tag_embeddings)
+
+    def _no_cache_hash(self, path, text):
+        if path == self.cache_hash:
+            raise SystemExit("killed")
+
+    def test_a_damaged_cache_is_rebuilt(self):
+        OpenCLIP().load()
+        with open(self.cache, "r+b") as f:
+            f.truncate(40)
+        self.text_session.calls.clear()
+
+        OpenCLIP().load()
+
+        self.assertEqual(len(self.text_session.calls), 1)
+
     def test_an_old_cache_without_a_hash_is_rebuilt_once(self):
         self._write_cache(np.eye(3, DIM), None)
 
@@ -460,6 +494,19 @@ class OpenCLIPTaggerTest(SimpleTestCase):
         np.testing.assert_allclose(tagger.tag_embeddings, expected, atol=1e-6)
         self.assertFalse(os.path.exists(partial))
         self.assertTrue(tagger.load_cached())
+
+    def test_an_empty_checkpoint_starts_the_build_again(self):
+        self._small_batches()
+        self._fail_text_tower_after(3)
+        with self.assertRaises(RuntimeError):
+            OpenCLIP().build_tag_embeddings()
+        partial = os.path.join(self.tmp.name, "cache", "tag_embeddings.partial.npy")
+        open(partial, "wb").close()
+        self._restore_text_tower()
+
+        OpenCLIP().build_tag_embeddings()
+
+        self.assertTrue(OpenCLIP().load_cached())
 
     def test_a_checkpoint_of_another_tag_list_is_not_resumed(self):
         self._small_batches()

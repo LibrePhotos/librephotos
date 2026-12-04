@@ -303,6 +303,7 @@ Rotation in LibrePhotos is **non-destructive**:
 - The change applies to the photo for every viewer, not just your own session.
 - Rotation is only available for still images. Videos cannot be rotated from the lightbox.
 - <Since version="1.7.0" /> On a photo you [edited](./editing-photos.md), the rotation turns the edit, crop included, and is added to the edit's history.
+- <Since version="1.8.0" /> Quick clicks add up, and the viewer keeps showing the photo turned when you step to another one and back. Up to 1.7.0 one of two quick turns could disappear from the screen, and a photo you came back to was shown as it was before the turn until you reloaded the page. Only the screen was wrong: the server had made every turn.
 
 Your **Write edits to files** setting (Settings → Metadata) controls whether the rotation also reaches the filesystem. This is a three-way choice, not an on/off toggle:
 
@@ -403,6 +404,8 @@ Tags also come from the photo file: a scan turns each keyword stored in it (XMP 
 These are not the same as the **Things** list under the caption: those come from OpenCLIP and are not editable here.
 
 To tag many photos in one go, select them in the grid and press **`t`** instead — see [Tagging photos](./albums.md#tagging-photos).
+
+<Since version="1.8.0" /> Saving changes only the tags you added or removed. Up to 1.7.0 a tag that a scan or another device added while the editor was open was removed again by the save.
 
 Tags are not shown on public or shared album pages.
 

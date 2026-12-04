@@ -15,8 +15,6 @@ import { usePhotoRotation } from "./usePhotoRotation";
 
 type AddFaceVariables = { photo: string; personName: string; box: NormalizedFaceBox; fit?: boolean };
 
-type MutateOptions = { onSuccess?: () => void; onError?: () => void };
-
 const stubs = vi.hoisted(() => ({
   favorite: vi.fn<(variables: { image_hashes: string[]; favorite: boolean }) => void>(),
   rating: vi.fn<(variables: { image_hashes: string[]; rating: number }) => void>(),
@@ -24,11 +22,12 @@ const stubs = vi.hoisted(() => ({
   hidden: vi.fn<(variables: { image_hashes: string[]; hidden: boolean }) => void>(),
   archived: vi.fn<(variables: { image_hashes: string[]; archived: boolean }) => void>(),
   deleted: vi.fn<(variables: { image_hashes: string[]; deleted: boolean }) => Promise<void>>(async () => undefined),
-  rotate: vi.fn<(variables: { image_hash: string; clockwiseDegrees: number }, options: MutateOptions) => void>(),
+  rotate: vi.fn<(variables: { image_hash: string; clockwiseDegrees: number }) => Promise<void>>(async () => undefined),
   addFace: vi.fn<(variables: AddFaceVariables) => void>(),
   shares: [{ photo_id: "p1" }],
 }));
 
+vi.mock("../../api_client/photos/turnedPhoto", () => import("./turnedPhoto.test-utils"));
 vi.mock("../../api_client/photos/hooks", () => ({
   useFetchPhotoSharesQuery: (enabled: boolean) => ({ data: enabled ? stubs.shares : undefined }),
   useMarkPhotosDeletedMutation: () => ({ mutateAsync: stubs.deleted }),
@@ -38,7 +37,7 @@ vi.mock("../../api_client/photos/hooks", () => ({
   useSetPhotosRatingMutation: () => ({ mutate: stubs.rating, isPending: false, variables: undefined }),
 }));
 vi.mock("../../api_client/photos/hooks/useRotatePhotosMutation", () => ({
-  useRotatePhotosMutation: () => ({ mutate: stubs.rotate }),
+  useRotatePhotosMutation: () => ({ mutateAsync: stubs.rotate }),
 }));
 vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
   useCurrentUserSelfDetailsQuery: () => ({ data: stubs.user }),
@@ -187,18 +186,17 @@ describe("usePhotoActions rating (#2202)", () => {
   });
 });
 
-type RotationArgs = { hash: string | undefined; resetKey: string | undefined };
-const useRotation = ({ hash, resetKey }: RotationArgs) => usePhotoRotation(hash, resetKey);
+type RotationArgs = { hash: string | undefined };
+const useRotation = ({ hash }: RotationArgs) => usePhotoRotation(hash);
 
 describe("usePhotoRotation", () => {
   it("turns at once, asks the server for the same turn, and snaps back once the new image is in", async () => {
-    const hook = await renderHook(useRotation, { hash: "h1", resetKey: "h1" });
+    const hook = await renderHook(useRotation, { hash: "h1" });
     act(() => hook.current().rotate(90));
     expect(hook.current().rotationAngle).toBe(90);
-    const [variables, options] = defined(stubs.rotate.mock.calls[0]);
-    expect(variables).toEqual({ image_hash: "h1", clockwiseDegrees: 90 });
+    expect(defined(stubs.rotate.mock.calls[0])[0]).toEqual({ image_hash: "h1", clockwiseDegrees: 90 });
 
-    act(() => options.onSuccess?.());
+    await act(async () => undefined);
     expect(hook.current().imageCacheKey).toBeGreaterThan(0);
     act(() => hook.current().onImageLoad());
     expect(hook.current().rotationAngle).toBe(0);
@@ -208,22 +206,17 @@ describe("usePhotoRotation", () => {
     expect(hook.current().rotationAngle).toBe(0);
   });
 
-  it("turns back when the server refuses, and does nothing without a photo", async () => {
-    const hook = await renderHook(useRotation, { hash: "h1", resetKey: "h1" });
-    act(() => hook.current().rotate(-90));
-    act(() => defined(stubs.rotate.mock.calls[0])[1].onError?.());
-    expect(hook.current().rotationAngle).toBe(0);
-
-    const none = await renderHook(useRotation, { hash: undefined, resetKey: "x" });
+  it("does nothing without a photo", async () => {
+    const none = await renderHook(useRotation, { hash: undefined });
     act(() => none.current().rotate(90));
     expect(none.current().rotationAngle).toBe(0);
-    expect(stubs.rotate).toHaveBeenCalledTimes(1);
+    expect(stubs.rotate).not.toHaveBeenCalled();
   });
 
   it("starts the next photo upright", async () => {
-    const hook = await renderHook(useRotation, { hash: "h1", resetKey: "h1" });
+    const hook = await renderHook(useRotation, { hash: "h3" });
     act(() => hook.current().rotate(90));
-    await hook.rerender({ hash: "h2", resetKey: "h2" });
+    await hook.rerender({ hash: "h2" });
     expect(hook.current().rotationAngle).toBe(0);
     expect(hook.current().imageCacheKey).toBe(0);
   });

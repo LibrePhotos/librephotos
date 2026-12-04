@@ -108,7 +108,7 @@ class GroupFilesLockPostgresTest(TransactionTestCase):
         trash_photos(Photo.objects.filter(pk=trashed.pk))
         others = create_test_photo(owner=create_test_user(), main_file=jpeg)
         others.files.add(raw, jpeg)
-        real_dissolve = files._dissolve_groups
+        real_dissolve = files.dissolve_groups
         reached = threading.Event()
         release = threading.Event()
 
@@ -118,7 +118,7 @@ class GroupFilesLockPostgresTest(TransactionTestCase):
                 raise TimeoutError("the test never let the removal go")
             real_dissolve(photo)
 
-        with patch.object(files, "_dissolve_groups", hold_after_marking_removed):
+        with patch.object(files, "dissolve_groups", hold_after_marking_removed):
             remover, removed = in_thread(
                 lambda: files.remove_photo(Photo.objects.get(pk=trashed.pk))
             )

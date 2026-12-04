@@ -54,6 +54,7 @@ function last<Props>(rendered: Props[]): Props {
   return props;
 }
 
+vi.mock("../../api_client/photos/turnedPhoto", () => import("../lightbox/turnedPhoto.test-utils"));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children?: React.ReactNode }) => <a href="/">{children}</a>,
   // Leaving with an unsaved edit (#2284): PhotoPageDraftsGuard.test.tsx covers it.

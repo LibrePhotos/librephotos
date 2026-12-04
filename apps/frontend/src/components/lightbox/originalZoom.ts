@@ -64,8 +64,7 @@ export type OriginalZoomInput = {
   isPublic: boolean;
   /** The big thumbnail's natural size, once it has loaded. */
   thumbnailSize: PixelSize | null;
-  /** Turned in this lightbox session: the details may not say so yet. */
-  rotatedHere: boolean;
+  turnedSinceDetails: boolean;
 };
 
 /**
@@ -76,7 +75,7 @@ export type OriginalZoomInput = {
 function editedPlan(details: OriginalZoomDetails, input: OriginalZoomInput): OriginalZoomPlan | null {
   const edit = details.edit;
   if (!edit || edit.rendition === "none") return null;
-  if (input.rotatedHere) return { kind: "preview", reason: "rotated" };
+  if (input.turnedSinceDetails) return { kind: "preview", reason: "rotated" };
   switch (edit.rendition) {
     case "pending":
       return { kind: "preview", reason: "rendering" };
@@ -99,7 +98,7 @@ export function originalZoomPlan(input: OriginalZoomInput): OriginalZoomPlan {
   if (edited) return edited;
   if (!DRAWABLE_TYPES.has(mime)) return { kind: "preview", reason: PREVIEW_REASONS[mime] ?? "other" };
   // The browser draws the file as it is, without the turn the user gave it in LibrePhotos.
-  if (input.rotatedHere || (details.local_orientation ?? 1) !== 1) return { kind: "preview", reason: "rotated" };
+  if (input.turnedSinceDetails || (details.local_orientation ?? 1) !== 1) return { kind: "preview", reason: "rotated" };
   const size = knownSize(details);
   return biggerThan(size, input.thumbnailSize) ? { kind: "load" } : { kind: "original", size };
 }

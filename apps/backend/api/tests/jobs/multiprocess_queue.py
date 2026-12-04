@@ -6,6 +6,7 @@ from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 
+LOCK_WAIT_SECONDS = 60
 SQLITE_MODELS = ("QueuedTask", "TaskGroup", "WorkerProcess")
 
 
@@ -58,6 +59,7 @@ def record_run(index: int, out_dir: str) -> None:
     run = {
         "index": index,
         "worker": task.worker,
+        "pid": os.getpid(),
         "attempt": task.attempts,
         "claimed_at": str(task.started_at),
         "lease_until": str(task.lease_until),
@@ -103,7 +105,7 @@ def write_leases_behind_a_lock(
         holding = threading.Event()
         holder = threading.Thread(target=hold_the_lock, args=(holding,))
         holder.start()
-        holding.wait()
+        assert holding.wait(LOCK_WAIT_SECONDS), "nobody got the lock"
         write()
         holder.join()
         lease_until = QueuedTask.objects.get().lease_until

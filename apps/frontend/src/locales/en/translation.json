@@ -813,6 +813,7 @@
     "changeExpiry": "Change expiry",
     "neverExpires": "Never expires",
     "expirySaveFailed": "Could not save the expiry. Try again.",
+    "linkRevokedElsewhere": "Nothing was changed: this link was turned off in another window or on another device.",
     "qrCodeExpired": "Expired: scanning shows an expiry notice.",
     "days7": "7 days",
     "days30": "30 days",
