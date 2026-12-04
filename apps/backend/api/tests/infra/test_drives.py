@@ -3,6 +3,7 @@ import plistlib
 import subprocess
 import sys
 import tempfile
+import uuid
 from unittest import TestCase, mock, skipUnless
 
 from api.runtime.drives import (
@@ -13,6 +14,7 @@ from api.runtime.drives import (
     drive_of,
     linux_drives,
     mac_drives,
+    made_up,
     names_a_drive,
     same_drive,
     windows_drives,
@@ -127,7 +129,7 @@ class MacIdentityTest(TestCase):
         )
 
     def test_a_drive_is_known_again_after_it_was_unplugged(self):
-        for file_system in ("ExFAT", "MS-DOS", "HFS+", "APFS"):
+        for file_system in ("ExFAT", "HFS+", "APFS"):
             with self.subTest(file_system=file_system):
                 mine = self.image(f"mine-{file_system[:2]}", file_system)
                 other = self.image(f"other-{file_system[:2]}", file_system)
@@ -143,6 +145,28 @@ class MacIdentityTest(TestCase):
                 self.assertIsNotNone(first)
                 self.assertIs(same_drive(first, drive_identity(again)), True)
                 self.assertIs(same_drive(first, drive_identity(in_the_way)), False)
+
+    def test_a_fat_drive_is_never_taken_for_another_one(self):
+        mine = self.image("mine", "MS-DOS")
+        volume = self.attach(mine)
+        first = drive_identity(volume)
+        self.assertIsNotNone(first)
+        for _ in range(3):
+            self.detach(volume)
+            volume = self.attach(mine)
+            self.assertIsNot(same_drive(first, drive_identity(volume)), False)
+        self.detach(volume)
+
+
+class MadeUpIdentityTest(TestCase):
+    def test_a_random_one_counts_only_where_the_drive_stores_it(self):
+        random = uuid.UUID("35756a9b-43fd-47d0-b916-66947d78a786")
+        from_the_serial = uuid.UUID("1ae65432-4359-3f26-b153-c80face333bf")
+
+        self.assertTrue(made_up(random, "msdos"))
+        self.assertTrue(made_up(random, "smbfs"))
+        self.assertFalse(made_up(random, "apfs"))
+        self.assertFalse(made_up(from_the_serial, "msdos"))
 
 
 class MacDrivesTest(TestCase):

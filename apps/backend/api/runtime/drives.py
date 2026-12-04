@@ -19,6 +19,7 @@ REMOTE_NAME_LENGTH = 1024
 ATTR_BIT_MAP_COUNT = 5
 ATTR_VOL_INFO = 0x80000000
 ATTR_VOL_UUID = 0x00040000
+RANDOM_UUID = 4
 
 
 class Drive(NamedTuple):
@@ -135,6 +136,26 @@ class _VolumeUuid(ctypes.Structure):
     _fields_ = [("length", ctypes.c_uint32), ("uuid", ctypes.c_ubyte * 16)]
 
 
+class _FileSystem(ctypes.Structure):
+    _fields_ = [
+        ("counts", ctypes.c_ubyte * 72),
+        ("name", ctypes.c_char * 16),
+        ("rest", ctypes.c_ubyte * 2080),
+    ]
+
+
+def _mac_file_system(volume: str) -> str:
+    answer = _FileSystem()
+    name = "statfs$INODE64" if os.uname().machine == "x86_64" else "statfs"
+    statfs = getattr(ctypes.CDLL(None), name)
+    failed = statfs(ctypes.c_char_p(os.fsencode(volume)), ctypes.byref(answer))
+    return "" if failed else answer.name.decode()
+
+
+def made_up(volume: uuid.UUID, file_system: str) -> bool:
+    return volume.version == RANDOM_UUID and file_system != "apfs"
+
+
 def mac_identity(volume: str) -> DriveIdentity | None:
     wanted = _AttributeList(
         bitmapcount=ATTR_BIT_MAP_COUNT, volattr=ATTR_VOL_INFO | ATTR_VOL_UUID
@@ -148,7 +169,10 @@ def mac_identity(volume: str) -> DriveIdentity | None:
     found = bytes(answer.uuid)
     if failed or answer.length < ctypes.sizeof(answer) or not any(found):
         return None
-    return DriveIdentity(str(uuid.UUID(bytes=found)))
+    volume_uuid = uuid.UUID(bytes=found)
+    if made_up(volume_uuid, _mac_file_system(volume)):
+        return None
+    return DriveIdentity(str(volume_uuid))
 
 
 def drive_identity(drive: str) -> DriveIdentity | None:
