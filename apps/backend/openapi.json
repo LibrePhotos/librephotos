@@ -2344,7 +2344,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PasswordResetResponse"
+                  "$ref": "#/components/schemas/PasswordResetDone"
                 }
               }
             },
@@ -7408,6 +7408,227 @@
         }
       }
     },
+    "/api/own-computer/": {
+      "get": {
+        "operationId": "api_own_computer_retrieve",
+        "description": "What the sign-in page offers on the computer that runs the Windows or Mac program.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnComputer"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/own-computer/asking/": {
+      "post": {
+        "operationId": "api_own_computer_asking_create",
+        "description": "Whether Windows or the Mac asks who it is each time LibrePhotos opens, for the only account while it has no password (409 has_password). It asks once before either change: 409 not_confirmed, cannot_ask or already_asking change nothing.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskingRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AskingRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AskingRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/own-computer/devices/": {
+      "get": {
+        "operationId": "api_own_computer_devices_retrieve",
+        "description": "Whether other devices in the home network can connect to the Windows or Mac program.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Devices"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "api_own_computer_devices_create",
+        "description": "Let other devices connect, or only this computer again. Only on the computer that runs LibrePhotos (403 not_this_computer). The password is stored before the address opens; 409 password_first without one, 409 address_given when the program was started with --host. When the address is not free, the state stays this_computer.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevicesRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/DevicesRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/DevicesRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Devices"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/own-computer/enter/": {
+      "post": {
+        "operationId": "api_own_computer_enter_create",
+        "description": "A sign-in for the window the program opened: only with its key, once, on the same computer, while no other device can connect and the only account has no password. 403 key_refused otherwise. With ask_each_time, Windows or the Mac asks who it is first (409 not_confirmed, cannot_ask or already_asking), and the sign-in ends after 15 minutes without a request and with the program.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionTokens"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/own-computer/open/": {
+      "post": {
+        "operationId": "api_own_computer_open_create",
+        "description": "The program opens a window in the browser of the person whose desktop it runs on. The answer holds nothing to sign in with. Before the window for a new password, Windows or the Mac asks that person who they are, and the answer comes after that. 403 not_this_computer for every other device, proxy or website.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenWindowRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenWindowRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenWindowRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenedWindow"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/parallel-workers/": {
       "get": {
         "operationId": "api_parallel_workers_retrieve",
@@ -8275,6 +8496,99 @@
               }
             },
             "description": ""
+          }
+        }
+      }
+    },
+    "/api/photo-drive/": {
+      "get": {
+        "operationId": "api_photo_drive_retrieve",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoDrive"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "api_photo_drive_create",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseDriveRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/UseDriveRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UseDriveRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoDrive"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "delete": {
+        "operationId": "api_photo_drive_destroy",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
           }
         }
       }
@@ -17774,6 +18088,17 @@
           "title"
         ]
       },
+      "AnswerEnum": {
+        "enum": [
+          "opened",
+          "not_opened",
+          "cancelled",
+          "unavailable",
+          "busy"
+        ],
+        "type": "string",
+        "description": "* `opened` - opened\n* `not_opened` - not_opened\n* `cancelled` - cancelled\n* `unavailable` - unavailable\n* `busy` - busy"
+      },
       "ApiHelp": {
         "type": "object",
         "description": "``GET /api/help``: how to sign in to the API, with absolute URLs.",
@@ -17932,6 +18257,18 @@
             "description": "What the change leaves alone: 'any' value a photo has (only empty fields are filled), the values its 'file' gives, or 'none'\n\n* `any` - any\n* `file` - file\n* `none` - none"
           }
         }
+      },
+      "AskingRequestRequest": {
+        "type": "object",
+        "properties": {
+          "ask": {
+            "type": "boolean",
+            "description": "Let Windows or the Mac ask who it is each time LibrePhotos opens."
+          }
+        },
+        "required": [
+          "ask"
+        ]
       },
       "AutoScanEnum": {
         "enum": [
@@ -19807,6 +20144,74 @@
             "description": "Detect burst sequences using the user's configured rules"
           }
         }
+      },
+      "Devices": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DevicesStateEnum"
+              }
+            ],
+            "description": "Who can connect. this_computer and home_network can be changed here; given: the program was started with --host; server: not the Windows or Mac program.\n\n* `this_computer` - this_computer\n* `home_network` - home_network\n* `given` - given\n* `server` - server"
+          },
+          "can_change": {
+            "type": "boolean",
+            "description": "This request comes from the computer that runs LibrePhotos."
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "description": "What other devices open in a browser; null when it is not known or nobody else can connect."
+          },
+          "needs_password": {
+            "type": "boolean",
+            "description": "Letting other devices in needs a new password for your account."
+          }
+        },
+        "required": [
+          "address",
+          "can_change",
+          "needs_password",
+          "state"
+        ]
+      },
+      "DevicesRequestRequest": {
+        "type": "object",
+        "properties": {
+          "allow": {
+            "type": "boolean",
+            "description": "Let other devices in the home network connect."
+          },
+          "password": {
+            "description": "Needed once, when your account has none. Ignored otherwise.",
+            "oneOf": [
+              {
+                "type": "string",
+                "default": "",
+                "minLength": 3
+              },
+              {
+                "type": "string",
+                "maxLength": 0
+              }
+            ]
+          }
+        },
+        "required": [
+          "allow"
+        ]
+      },
+      "DevicesStateEnum": {
+        "enum": [
+          "this_computer",
+          "home_network",
+          "given",
+          "server"
+        ],
+        "type": "string",
+        "description": "* `this_computer` - this_computer\n* `home_network` - home_network\n* `given` - given\n* `server` - server"
       },
       "DirTree": {
         "type": "object",
@@ -21727,6 +22132,29 @@
           "message",
           "status"
         ]
+      },
+      "EnterRequestRequest": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "From the address of the window the program opened.",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "key"
+        ]
+      },
+      "EntryEnum": {
+        "enum": [
+          "password",
+          "window",
+          "password_first"
+        ],
+        "type": "string",
+        "description": "* `password` - password\n* `window` - window\n* `password_first` - password_first"
       },
       "ErrorReport": {
         "type": "object",
@@ -24462,6 +24890,64 @@
           null
         ]
       },
+      "OfferedDrive": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "The drive letter or the name of the drive"
+          },
+          "another_drive": {
+            "type": "boolean",
+            "description": "Whether this is another drive with a copy of the photos"
+          },
+          "photos_not_there": {
+            "type": "integer",
+            "description": "How many of the known photos are not on it"
+          }
+        },
+        "required": [
+          "another_drive",
+          "name",
+          "path",
+          "photos_not_there"
+        ]
+      },
+      "OpenWindowRequestRequest": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PageEnum"
+              }
+            ],
+            "description": "photos: a window that is signed in if the only account has no password. password: a window where the first admin chooses a new one.\n\n* `photos` - photos\n* `password` - password"
+          }
+        },
+        "required": [
+          "page"
+        ]
+      },
+      "OpenedWindow": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnswerEnum"
+              }
+            ],
+            "description": "not_opened: the program found no browser to open. cancelled: the person did not confirm who they are. unavailable: the computer cannot check that, for example because the account has no password in Windows. busy: it already asks.\n\n* `opened` - opened\n* `not_opened` - not_opened\n* `cancelled` - cancelled\n* `unavailable` - unavailable\n* `busy` - busy"
+          }
+        },
+        "required": [
+          "answer"
+        ]
+      },
       "OutcomeEnum": {
         "enum": [
           "applies",
@@ -24470,6 +24956,40 @@
         ],
         "type": "string",
         "description": "* `applies` - applies\n* `not_applicable` - not_applicable\n* `error` - error"
+      },
+      "OwnComputer": {
+        "type": "object",
+        "properties": {
+          "here": {
+            "type": "boolean",
+            "description": "LibrePhotos runs as the Windows or Mac program, and this request comes from a browser on the same computer."
+          },
+          "entry": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EntryEnum"
+              }
+            ],
+            "description": "How to get in: with a name and a password; with a window the program opens, because the only account has no password; or only after a password was chosen. Always password for another device.\n\n* `password` - password\n* `window` - window\n* `password_first` - password_first"
+          },
+          "asks": {
+            "type": "boolean",
+            "description": "Windows or the Mac asks who it is before the window shows the photos."
+          }
+        },
+        "required": [
+          "asks",
+          "entry",
+          "here"
+        ]
+      },
+      "PageEnum": {
+        "enum": [
+          "photos",
+          "password"
+        ],
+        "type": "string",
+        "description": "* `photos` - photos\n* `password` - password"
       },
       "PaginatedAlbumAutoListList": {
         "type": "object",
@@ -25644,6 +26164,28 @@
             "description": "The new password, as typed"
           }
         }
+      },
+      "PasswordResetDone": {
+        "type": "object",
+        "description": "Both password-reset steps; a failure is an error, not this.",
+        "properties": {
+          "status": {
+            "type": "boolean",
+            "description": "Always true"
+          },
+          "message": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string",
+            "description": "The name to sign in with"
+          }
+        },
+        "required": [
+          "message",
+          "status",
+          "username"
+        ]
       },
       "PasswordResetRequestRequest": {
         "type": "object",
@@ -27279,6 +27821,30 @@
           "day_id",
           "photo_summary",
           "processing"
+        ]
+      },
+      "PhotoDrive": {
+        "type": "object",
+        "properties": {
+          "watching": {
+            "type": "boolean",
+            "description": "Whether the program looks for the drive with the photos"
+          },
+          "switched_to": {
+            "type": "string",
+            "description": "The drive the library was switched to; empty when it was not"
+          },
+          "offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferedDrive"
+            }
+          }
+        },
+        "required": [
+          "offers",
+          "switched_to",
+          "watching"
         ]
       },
       "PhotoEdit": {
@@ -30887,6 +31453,21 @@
           "services"
         ]
       },
+      "SessionTokens": {
+        "type": "object",
+        "properties": {
+          "refresh": {
+            "type": "string"
+          },
+          "access": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "access",
+          "refresh"
+        ]
+      },
       "SetFacePersonLabelRequestRequest": {
         "type": "object",
         "properties": {
@@ -32025,6 +32606,7 @@
             "type": "string",
             "writeOnly": true,
             "minLength": 3,
+            "description": "Left out: an account without a password, only for the first account of the Windows or Mac program and with open_key",
             "maxLength": 128
           },
           "email": {
@@ -32054,11 +32636,22 @@
             "writeOnly": true,
             "title": "Superuser status",
             "description": "Designates that this user has all permissions without explicitly assigning them."
+          },
+          "open_key": {
+            "type": "string",
+            "writeOnly": true,
+            "minLength": 1,
+            "description": "From the address of the window the Windows or Mac program opened",
+            "maxLength": 200
+          },
+          "ask_each_time": {
+            "type": "boolean",
+            "writeOnly": true,
+            "description": "Without a password: Windows or the Mac asks who it is now, and each time LibrePhotos is opened. 409 not_confirmed, cannot_ask or already_asking make no account"
           }
         },
         "required": [
-          "first_name",
-          "password"
+          "first_name"
         ]
       },
       "SimpleUser": {
@@ -34274,6 +34867,19 @@
           "followups",
           "imports",
           "ready_photo_ids"
+        ]
+      },
+      "UseDriveRequestRequest": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The path of an offered drive"
+          }
+        },
+        "required": [
+          "path"
         ]
       },
       "User": {

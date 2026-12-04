@@ -579,6 +579,9 @@ ANONYMOUS_VIEWS: dict[str, str] = {
     "api.views.health.HealthzPostgresqlView": "health probe",
     "api.views.health.HealthzQueueView": "health probe",
     "api.views.health.HealthzReadyView": "health probe",
+    "api.views.own_computer.OwnComputerView": "read before sign-in",
+    "api.views.own_computer.OpenWindowView": "opens a window on this computer",
+    "api.views.own_computer.EnterView": "the key of that window is the credential",
     "api.views.password_reset.PasswordResetView": "requests a reset mail",
     "api.views.password_reset.PasswordResetConfirmView": "sets the new password",
     "api.views.public_albums.PublicAlbumBySlug": "public album links",
@@ -628,6 +631,8 @@ STAFF_ONLY_VIEWS = {
     "api.views.error_reports.ErrorReportSendView",
     "api.views.library_folders.ManageLibraryFolderView",
     "api.views.library_folders.ManageLibraryFoldersView",
+    "api.views.own_computer.AskingView",
+    "api.views.photo_drive.PhotoDriveView",
     "api.views.scan_triggers.DeduplicateFacesView",
     "api.views.scan_triggers.CheckFileContentsView",
     "api.views.scan_triggers.LookUpPlacesView",
@@ -1291,7 +1296,7 @@ class AccessByRoleTest(TestCase):
         ]
         self.assertEqual(
             [qualname(view) for view, _ in superuser_only],
-            ["api.views.user.DeleteUserViewSet"],
+            ["api.views.user.DeleteUserViewSet", "api.views.own_computer.AskingView"],
         )
         for _view, route in superuser_only:
             for method in sorted(route.methods):

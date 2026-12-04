@@ -21,11 +21,12 @@ from types import SimpleNamespace
 from unittest import skipUnless
 from unittest.mock import MagicMock, patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from api.runtime import supervisor
 from api.tests.infra.deploy_files import BACKEND_ROOT, REPO_ROOT
 from api.tests.ml_services.sidecar_starts import fake_sidecar_starts
+from api.tests.utils import create_test_user
 from librephotos import app_texts, standalone, tray, web_port
 
 FAKE_COMPILED = SimpleNamespace(
@@ -672,6 +673,38 @@ class NamedExecutableTest(SimpleTestCase):
         ):
             standalone.run_manage(["migrate"])
         set_executable.assert_not_called()
+
+
+class ChangePasswordTest(TestCase):
+    def run_command(self, *argv):
+        with patch("django.core.management.execute_from_command_line") as execute:
+            standalone.run_manage(["changepassword", *argv])
+        (command,), _ = execute.call_args
+        return command[2:]
+
+    def test_the_only_account_needs_no_name(self):
+        create_test_user(username="heinz-mueller")
+        create_test_user(username="gone", is_active=False)
+
+        self.assertEqual(["heinz-mueller"], self.run_command())
+
+    def test_several_accounts_are_listed(self):
+        create_test_user(username="heinz")
+        create_test_user(username="anna")
+
+        with self.assertRaisesRegex(
+            SystemExit, "(?s)changepassword heinz.*heinz.*anna"
+        ):
+            self.run_command()
+
+    def test_a_given_name_counts(self):
+        create_test_user(username="heinz")
+
+        self.assertEqual(["anna"], self.run_command("anna"))
+
+    def test_nobody_has_an_account_yet(self):
+        with self.assertRaisesRegex(SystemExit, "There is no account yet"):
+            self.run_command()
 
 
 class SidecarHostTest(SimpleTestCase):

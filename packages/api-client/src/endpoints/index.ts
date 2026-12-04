@@ -81,9 +81,38 @@ export async function requestPasswordReset(client: ApiClient, email: string): Pr
 export async function confirmPasswordReset(
   client: ApiClient,
   data: S.PasswordResetConfirmRequest
-): Promise<S.PasswordResetResponse> {
+): Promise<S.PasswordResetDone> {
   const res = await client.post<unknown>("/auth/password/reset/confirm/", data);
-  return parseResponse(S.PasswordResetResponse, res, "password reset confirm response");
+  return parseResponse(S.PasswordResetDone, res, "password reset confirm response");
+}
+
+export async function fetchOwnComputer(client: ApiClient): Promise<S.OwnComputer> {
+  const res = await client.get<unknown>("/own-computer/");
+  return parseResponse(S.OwnComputer, res, "own computer");
+}
+
+export async function openOwnWindow(client: ApiClient, page: S.OwnWindowPage): Promise<S.OpenedWindow> {
+  const res = await client.post<unknown>("/own-computer/open/", { page });
+  return parseResponse(S.OpenedWindow, res, "opened window");
+}
+
+export async function saveAskEachTime(client: ApiClient, ask: boolean): Promise<void> {
+  await client.post("/own-computer/asking/", { ask });
+}
+
+export async function enterOwnComputer(client: ApiClient, key: string): Promise<S.LoginResponse> {
+  const res = await client.post<unknown>("/own-computer/enter/", { key });
+  return parseResponse(S.LoginResponse, res, "own computer sign-in");
+}
+
+export async function fetchOtherDevices(client: ApiClient): Promise<S.OtherDevices> {
+  const res = await client.get<unknown>("/own-computer/devices/");
+  return parseResponse(S.OtherDevices, res, "other devices");
+}
+
+export async function saveOtherDevices(client: ApiClient, data: S.OtherDevicesRequest): Promise<S.OtherDevices> {
+  const res = await client.post<unknown>("/own-computer/devices/", data);
+  return parseResponse(S.OtherDevices, res, "other devices");
 }
 
 /* ---- user -------------------------------------------------------------- */
@@ -2375,6 +2404,21 @@ export async function startWithComputer(client: ApiClient, on: boolean | null): 
 export async function fetchStorageStats(client: ApiClient): Promise<S.StorageStats> {
   const res = await client.get<unknown>("/storagestats/");
   return parseResponse(S.StorageStats, res, "storage stats");
+}
+
+export async function fetchPhotoDrive(client: ApiClient): Promise<S.PhotoDrive> {
+  const res = await client.get<unknown>("/photo-drive/");
+  return parseResponse(S.PhotoDrive, res, "photo drive");
+}
+
+export async function acceptPhotoDrive(client: ApiClient, path: string): Promise<S.PhotoDrive> {
+  const res = await client.post<unknown>("/photo-drive/", { path });
+  return parseResponse(S.PhotoDrive, res, "use the photos on a drive");
+}
+
+export async function dismissPhotoDriveNotice(client: ApiClient): Promise<S.PhotoDrive> {
+  const res = await client.delete<unknown>("/photo-drive/");
+  return parseResponse(S.PhotoDrive, res, "dismiss the photo drive notice");
 }
 
 /** Admin: the machine and every user's library. */

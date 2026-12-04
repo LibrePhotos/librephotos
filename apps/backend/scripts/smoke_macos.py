@@ -603,8 +603,11 @@ class OpenedUrls:
 
     def wait_for(self, expected: Sequence[str], what: str) -> None:
         wait_until(lambda: len(self.read()) >= len(expected), 60, what)
-        check(self.read() == list(expected), f"{what}: opened {self.read()}")
-        step(f"{what}: the browser was sent to {self.read()[-1]}")
+        pages = [url.partition("#")[0] for url in self.read()]
+        keys = [url.partition("#open=")[2] for url in self.read()]
+        check(pages == list(expected), f"{what}: opened {pages}")
+        check(all(keys) and len(set(keys)) == len(keys), f"{what}: no key of its own")
+        step(f"{what}: the browser was sent to {pages[-1]} with a key")
 
 
 def click_again() -> None:

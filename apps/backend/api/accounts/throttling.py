@@ -52,6 +52,11 @@ class AuthRateThrottle(SimpleRateThrottle):
         }
 
 
+class OwnWindowRateThrottle(AuthRateThrottle):
+    scope = "own_window"
+    rate = "5/minute"
+
+
 class SignInRateThrottle(AuthRateThrottle):
     """The ``auth`` scope, counted per client address and username.
 

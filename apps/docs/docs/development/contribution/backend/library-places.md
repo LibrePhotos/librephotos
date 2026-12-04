@@ -35,7 +35,7 @@ With the mode on, `DATA_ROOT` is the home folder. It stays the place for what ha
 4. Without a remembered drive, or when its label changed, `same_drive` answers `None` and the drive is undecided (`LibraryDrives.undecided`). Then a file that is there is not away. A file that is not there is away unless at least one witness is found: a photo LibrePhotos knows from that place. This holds for the current library folder too.
 5. The place is the library folder that holds the path. Outside the library it is the top folder on that drive. Its witnesses are at most 200 files, photos that are not in the trash first. Photos added after `LibraryDrive.seen_at` are none, so pictures that a scan imported from a foreign stick do not vouch for it. When the same stick was formatted, or every photo of the place was deleted, this says "away", and the photos stay. Setting the limit to 100% removes them.
 
-An accepted gap of rule 4: an undecided drive that holds a file with the name of a known photo at the same place counts as the photo drive. The **Missing photos limit** is the guard then.
+An accepted gap of rule 4: an undecided drive that holds a file with the name of a known photo at the same place counts as the photo drive. This only concerns folders that are not in the library any more. A library folder is [looked at more closely](#a-scan-reads-only-the-drive-with-the-photos) before the check. The **Missing photos limit** is the guard then.
 
 The witnesses are read from the database once for a `LibraryDrives`. `refresh()` looks at the connected drives, their identities and the witnesses' files again, and keeps the list. `forget(paths)` takes files out of it that were deleted on purpose. An "away" that came from the witnesses stays for the life of the object, so a job never changes its mind to the unsafe side.
 
@@ -44,7 +44,7 @@ The witnesses are read from the database once for a `LibraryDrives`. `refresh()`
 The missing-file check learns the identity at the end of its tally (`remember`), when the drive was the same before and after:
 
 - The same volume with another label is confirmed when more than half of the known files of the folder were found.
-- Any other volume, and the first one, is confirmed only when no file of the folder is gone. A backup with most of the photos never becomes the photo drive, because the next check would mark the rest missing. When a photo was really deleted from a drive that is not remembered yet, this check marks it missing and the next one learns the drive.
+- Any other volume, and the first one, is confirmed only when no file of the folder is gone and one has the known content. A backup with most of the photos never becomes the photo drive, because the next check would mark the rest missing. When a photo was really deleted from a drive that is not remembered yet, this check marks it missing and the next one learns the drive. A file that exists but cannot be read counts as neither found nor gone.
 - With the limit at 100% the drive that is there is accepted.
 
 An identity that is known is never replaced by an unreadable one. `before_import()` runs at the start of a scan, before files are looked for. It writes `seen_at` for a folder that has no row or no known photo yet, so the check at the end can tell the photos from before the scan from the ones it added.
@@ -55,9 +55,66 @@ On an undecided drive `remove_photos` reads the files before it deletes them (`_
 
 Right before the rename, the device, the size and the time of the file have to be the ones that were read (`_refuse_unrecognised`), and a file that was read and is not there any more is not taken for a deleted one (`_refuse_vanished`). An accepted gap: the exact same file at the same path on another undecided drive is deleted.
 
-After the commit `_delete_staged` removes the files that were renamed aside, with their journal rows. A row whose file is not there is only dropped when its drive is (`_drive_is_here`). With another stick under the letter it waits, so no `*.librephotos-deleting` file is left behind for good.
+After the commit `_delete_staged` removes the files that were renamed aside, with their journal rows. A row whose file is not there is only dropped when its drive is (`_drive_is_here`). With another stick under the letter it waits, so no `*.librephotos-deleting` file is left behind for good. The whole job, and the whole sweep, share one `LibraryDrives` per owner, because looking up the witnesses takes about 0.4 seconds with 100,000 photos. `refresh()` makes it look at the drives again without that.
 
 `verification/scanning/ScanMissing.tla` (`DriveRule`, `LearnDrive`) and `verification/trash/TrashDriveAway.tla` are the models.
+
+## A scan reads only the drive with the photos
+
+A scan of a foreign stick under the letter of the library would import its pictures. For a file with the name of a known photo, `rekey_replaced_file` would even move the photo onto the stranger's content and drop its faces, thumbnails, things and text. So `scan_photos` asks `OtherDrives` (`api/directory_watcher/other_drives.py`) first. A library folder on a drive that is not confirmed is left out completely, with the notice "... looks like another drive, not the one with your photos; nothing was scanned there. Plug in the drive with your photos and scan again." This is so for the whole library, one folder and chosen files. The other library folders are scanned. Such a scan is not the baseline of the next one. The missing-file check and the check of the files' contents leave the folder out too, and the scan buttons and uploads answer with `drive_not_connected` (`api/photos/missing_library.py`).
+
+`LibraryDrives.confirmed(folder)` decides:
+
+| Drive that is there now | Confirmed when |
+| --- | --- |
+| the remembered one | always |
+| nothing remembered, or the label changed | at least one known file is there and has the known content |
+| another one | all known files are there, and at least one has the known content |
+| any, and the folder has no known photo | always |
+
+`photos_found` (`api/photos/known_photos.py`) takes at most 200 known files and reads at most the 20 smallest that are there. It stops at the first one with the known content. A file that is older than the photo in the library and has another content is a stranger's, and then the answer is no. When every file that was read is newer than its photo, another program may have changed all of them. Then more than half of the names are enough.
+
+So no library is stuck:
+
+- **A first import**: the folder has no known photo, so it is always confirmed. Its drive is remembered before the first file is read.
+- **A library from before 1.8.0**: nothing is remembered. One known file with the known content confirms it at each scan. A file that cannot be read is passed over. The first scan remembers the drive when all known files are there. When some were deleted, the missing check marks them missing and the next scan or check remembers it.
+- **A drive without a lasting identity**, such as a FAT drive on macOS 15: the known content confirms it at each scan.
+- **Every other case**: an admin sets the **Missing photos limit** to 100%, scans once, and sets it back.
+
+With the **Missing photos limit** at 100% every drive is confirmed. `remember_drives` remembers the confirmed drive before anything is read, so each group of files can ask again (`swapped_meanwhile` in `handle_file_group`). When another drive was plugged in since, the group counts as failed and the next scan reads it again. An accepted gap: drives without a lasting identity that are swapped while a scan runs.
+
+`verification/scanning/ScanOtherDrive.tla` is the model.
+
+## When the drive comes back
+
+`api/directory_watcher/drive_watch.py` is one thread in the web server of the desktop program (`standalone.py`, `_say_when_running`). It never starts in Docker or with `--photos`.
+
+`run` asks every 5 seconds which volumes are mounted where (`drive_places`): the letters with `GetVolumeNameForVolumeMountPointW` on Windows, `getfsstat` without waiting on macOS. The system answers this from memory, so no disk wakes up and no server is asked. It only looks further when the answer changed and stayed the same for one round. `DriveWatch.look` then reads the identity of the connected drives and looks at the libraries (`places_by_drive`).
+
+It does so again once a minute only while a switch has to wait for a job, a scan could not start, or the last look failed, for example because the drive was not ready. While a library drive is away, the minute question goes only to drives that have a letter but did not answer (`silent_drives`): one that BitLocker still locks, or an empty card reader. A card that is changed in a reader that keeps its letter is not noticed until the next change of drives, or a scan.
+
+Network drives (`Drive.remote`) are never asked, neither for their identity nor for files, so a server that is off cannot block the thread and its lock. A library on one is not followed to another letter. The scheduled scan and the scan button read it as before.
+
+For each drive with a library:
+
+- **The library is at its place** (`places_here`): the drive is the remembered one, or nothing is remembered and it is confirmed as [below](#a-scan-reads-only-the-drive-with-the-photos). Another drive with a copy of all photos is not enough here, so the real one is found under another letter. The identity is remembered when there was none (`learn_drives`). When the drive just came back, `_start_scans` starts the normal scan of each user whose folder is confirmed, unless a photo scan ended well in the last 5 minutes. A running scan is waited for.
+- **It is not**: `find_drive` looks at the other connected drives. Every library folder of every user on the old drive has to be there and readable, and one of its known files has to have the known content. How many known files have to be at their place depends on the drive (`ENOUGH`): one on the remembered drive, so it is found after the person tidied up elsewhere; more than half when the label changed or nothing is remembered; all of them on a drive with another identity. A folder without photos, such as an upload folder nobody used yet, may be missing and need not be remembered.
+
+| Found drive | What happens |
+| --- | --- |
+| one with the remembered identity | `switch_drive` at once |
+| the label changed | offered |
+| nothing remembered, all photos there | offered |
+| nothing remembered, more than half of the photos there | offered as a copy, with the number of photos that are not there; when it is taken, its identity is not remembered until no file is gone |
+| another identity, with all photos | offered as another drive; it does not stand in the way of the remembered one |
+| two with the remembered identity (a cloned disk) | both offered |
+| none | nothing; the photos count as away |
+
+`switch_drive` (`api/photos/drive_switch.py`) is one transaction. It takes the lock that every job start takes (`lock_all_starts`), so no job starts meanwhile, and refuses while a job is queued or running. It takes the library folder lock, reads the folders again and refuses when they changed, or when the new place is already in a library. Then it replaces the drive in `File.path`, `FileCopy.path`, `StagedDeletion`, `PendingMove` and `PendingMoveFile`, the user's scan, upload and excluded folders, `LibraryFolder.path` and `LibraryDrive`, for the files below the moved folders only. `LibraryMount` rows are dropped, the next scan writes them. A new column that holds a path below a library folder has to be added there. A former library folder moves along when `LibraryDrive` says that it was on the same drive; other paths on the old letter stay as they are. `PhotoSearch.search_captions` keeps the old letter until it is written again.
+
+`GET /api/photo-drive/` (admins) answers what to show, `POST` with the `path` of an offer takes it after looking again and refuses when the drive there is not the offered one any more, and `DELETE` closes the message. The offers and the message are only in memory. The answers hold the letter or name of a drive, never its identity. `PhotoDriveNotice` asks every `POLL_PHOTO_DRIVE_MS`, and only once where nothing is watched.
+
+`verification/scanning/DriveSwitch.tla` is the model.
 
 ## Where the places come from
 

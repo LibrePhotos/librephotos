@@ -309,6 +309,7 @@ CLIENT_PATHS = {
     "/api/stacks/merge/": "api.views.stacks.MergeStacksView",
     "/api/stacks/stats/": "api.views.stacks.PhotoStackStatsView",
     "/api/stats/": "api.views.dataviz.StatsView",
+    "/api/photo-drive/": "api.views.photo_drive.PhotoDriveView",
     "/api/storagestats/": "api.views.server_info.StorageStatsView",
     "/api/sync/counts/": "api.views.sync.SyncCountsView",
     "/api/tags/": "api.views.tags.TagViewSet get=list,post=create",

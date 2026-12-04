@@ -956,6 +956,172 @@
       "mutation": "Reading then writing next_at grants two callers in one window"
     },
     {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitch.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchClone.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchUnknown.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchPart.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchTidied.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchContentOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyTheKnownDrive"
+      },
+      "mutation": "A drive with the photos is taken without asking: with the photo drive unplugged the library moves to its backup"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchUnknownContentOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyTheKnownDrive"
+      },
+      "mutation": "The same for a library that never learned its drive"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchFirstOfTwo.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyTheKnownDrive"
+      },
+      "mutation": "Of two connected drives with the same serial number one is taken"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchDuringScan.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PathsFollow"
+      },
+      "mutation": "The switch does not wait for jobs: a scan that started before it writes the old paths, and the next one takes the photos for new ones"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ChoiceKept"
+      },
+      "mutation": "The folders are not read again in the transaction: the switch overwrites the folder the user chose meanwhile"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchUserByUser.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TogetherOrNone"
+      },
+      "mutation": "One transaction for each user: quitting in between leaves the libraries of one drive at two places"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchNoRetry.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Noticed"
+      },
+      "mutation": "A switch refused because of a running job is not tried again: the drive stays unused until it is plugged in once more"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchPartAsYours.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyAllPhotos"
+      },
+      "mutation": "A backup with most of the photos is offered like the photo drive, with the promise that everything stays, and its identity is remembered"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchTidiedNeedsMost.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Noticed"
+      },
+      "mutation": "The known drive has to have most photos in their old folders: after the person tidied up on another computer it is neither used nor offered"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchNoRetryAfterError.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Noticed"
+      },
+      "mutation": "A look that failed, because the drive was not ready, is not done again"
+    },
+    {
+      "spec": "scanning/ScanOtherDrive.tla",
+      "config": "scanning/ScanOtherDrive.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanOtherDrive.tla",
+      "config": "scanning/ScanOtherDriveFirstTime.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanOtherDrive.tla",
+      "config": "scanning/ScanOtherDriveUnread.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanOtherDrive.tla",
+      "config": "scanning/ScanOtherDriveBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingForeign"
+      },
+      "mutation": "The scan reads whatever is connected under the letter: the pictures of another drive come into the library, and a photo with the same name takes over the stranger's file"
+    },
+    {
+      "spec": "scanning/ScanOtherDrive.tla",
+      "config": "scanning/ScanOtherDriveNamesOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingForeign"
+      },
+      "mutation": "Without a remembered identity a file with the name of a known photo is enough: a camera card with the same IMG_0001.JPG is scanned"
+    },
+    {
+      "spec": "scanning/ScanOtherDrive.tla",
+      "config": "scanning/ScanOtherDriveNoGroupCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingForeign"
+      },
+      "mutation": "The identity is only asked when the scan starts: a drive plugged in during the scan is read"
+    },
+    {
+      "spec": "scanning/ScanOtherDrive.tla",
+      "config": "scanning/ScanOtherDriveUnreadSwapped.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingForeign"
+      },
+      "mutation": "Accepted gap: the drives have no identity that lasts and one is swapped for another while the scan runs"
+    },
+    {
       "spec": "scanning/FolderAnswer.tla",
       "config": "scanning/FolderAnswer.cfg",
       "expect": "ok"
@@ -8315,6 +8481,82 @@
         "name": "ReadFirst"
       },
       "mutation": "The setup is finished before the scan is started: a tab closed in between leaves a saved folder that nothing reads"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputer.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenAutoSignIn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyElse"
+      },
+      "mutation": "Everybody who reaches the address of this computer is signed in, also its other accounts and a tunnel"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenKeyTwice.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyElse"
+      },
+      "mutation": "A key works more than once: whoever finds it in the history of the browser gets in"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenAddressFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PasswordFirst"
+      },
+      "mutation": "The address opens before the password is stored"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenChoiceAlone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PasswordFirst"
+      },
+      "mutation": "The choice is stored before the password, and the next start trusts it alone"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenNotStored.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The choice is an option of one start (the code before 1.8.0): the start at login ignores it"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenUnasked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyElse"
+      },
+      "mutation": "A reset token is made without a confirmation by Windows or the Mac: whoever sits down at the computer chooses a new password"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenOldSignIn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyAsked"
+      },
+      "mutation": "Windows or the Mac asks at a new window only: a sign-in from before goes on after a pause and a new start"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenKeyAlone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyAsked"
+      },
+      "mutation": "The key of a window signs in alone although the computer should ask each time"
     },
     {
       "spec": "platform/PortChoice.tla",

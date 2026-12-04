@@ -36,9 +36,16 @@ def _names_this_computer(netloc: str) -> bool:
     return name == LOCALHOST or _is_loopback(name)
 
 
+def _netloc(origin: str) -> str | None:
+    try:
+        return urlsplit(origin).netloc
+    except ValueError:
+        return None
+
+
 def _from_our_own_page(request: Request, host: str) -> bool:
     origin = request.META.get("HTTP_ORIGIN")
-    if origin is not None and urlsplit(origin).netloc != host:
+    if origin is not None and _netloc(origin) != host:
         return False
     return request.META.get("HTTP_SEC_FETCH_SITE", SAME_ORIGIN) == SAME_ORIGIN
 

@@ -256,6 +256,42 @@ Two tabs, because the second one may sign up or save a folder in between. Left o
 | SetupResumeBrokenOldStep | mutation: the old steps are unknown values | NotLost |
 | SetupResumeBrokenScanLast | mutation: the setup ends before the scan starts | action-property ReadFirst |
 
+## OwnComputer
+
+Promise (`apps/backend/api/accounts/own_computer.py`, `librephotos/open_key.py`, `librephotos/home_network.py`, `librephotos/owner_check.py`): the address for other devices is never open while there is no password (`PasswordFirst`). Without a password nobody but the browser the program opened gets in, and nobody chooses a new password without the confirmation of Windows or the Mac (`NobodyElse`), and its owner always does (`OwnerGetsIn`). Where the computer asks each time, nobody else sees the photos after a pause or a new start (`OnlyAsked`). The last choice holds, also after a crash and at the next start (`ChoiceHolds`).
+
+| Action | Code |
+|---|---|
+| `Start` | `standalone.main`: the server for this computer, and a new secret for the keys (`OpenKeys.begin`) |
+| `GiveKey` | the address the program opens (`OpenKeys.issue`), at a start or for `POST /api/own-computer/open/` |
+| `SignUp` | `SignupUserSerializer`: the first account without a password needs a key |
+| `Enter` | `POST /api/own-computer/enter/`: the key is redeemed once, only while nothing but this computer can connect |
+| `Type` | `POST /api/auth/token/obtain/` |
+| `Other`, `OtherUsed` | another account of the computer, another website, a tunnel or a proxy; they never get a key, at most one that was used |
+| `On`, `OnNext` | `POST /api/own-computer/devices/`: password and `OTHER_DEVICES` in one transaction, then `HomeNetwork.open` |
+| `Off`, `OffNext` | the same request the other way: the choice, then `HomeNetwork.close` |
+| `Reopen` | after a start: `HomeNetwork` opens again when the choice is stored and there is a password |
+| `AskNew`, `Confirm`, `Cancel` | `open_password_window`: `owner_check.confirm_owner` asks, one prompt at a time, and the token is made after "confirmed" only |
+| `NewPassword` | `POST /api/auth/password/reset/confirm/` with that token |
+| `TurnOn`, `TurnOff` | `POST /api/own-computer/asking/`, or `ask_each_time` of the first account: `ASK_EACH_TIME` |
+| `Pause` | `Presence` forgets a sign-in 15 minutes after its last request, and `is_still_here` refuses its tokens. Only a window that is closed or hidden pauses: a visible one asks for the running jobs every 15 seconds |
+| `SitDown` | somebody else at the desktop, without the PIN or password of the computer |
+| `Crash` | the program ends, also inside a request |
+
+Left out: an explicit `--host` and a second account (keys do not work then, and the sign-in page asks for a password), and that a key ends after an hour. Constants: `MaxCrashes`, `MaxSwitches`, `AutoSignIn`, `KeyTwice`, `Order`, `AsksPassword`, `Stores`, `Confirms`, `Asks`.
+
+| Config | Kind | Expected |
+|---|---|---|
+| OwnComputer | code | ok |
+| OwnComputerBrokenAutoSignIn | mutation: everybody on this computer is signed in | NobodyElse |
+| OwnComputerBrokenKeyTwice | mutation: a used key works again | NobodyElse |
+| OwnComputerBrokenAddressFirst | mutation: the address opens before the password is stored | PasswordFirst |
+| OwnComputerBrokenChoiceAlone | mutation: the choice is stored first, and a start trusts it alone | PasswordFirst |
+| OwnComputerBrokenNotStored | the code before 1.8.0: the choice is an option of one start | liveness ChoiceHolds |
+| OwnComputerBrokenUnasked | mutation: the reset token is made without asking who it is | NobodyElse |
+| OwnComputerBrokenOldSignIn | mutation: only a new window asks, an old sign-in goes on | OnlyAsked |
+| OwnComputerBrokenKeyAlone | mutation: the key signs in without asking | OnlyAsked |
+
 ## RollingDeploy
 
 Promise (`apps/backend/api/jobs/worker.py`, `release_guard.py`, `store.py`): while two releases share one queue, old code runs no task of a release that migrated the database (`NoOldCodeOnNewTasks`), a task the new release queued is not lost to an old worker (`NewTaskNotLost`), and the job ends (`JobEnds`).

@@ -7,7 +7,7 @@ sidebar_position: 7
 <Since version="1.8.0" />
 
 The web app has its texts in `apps/frontend/src/locales`. The Windows and Mac apps also show texts before the web
-app runs, or without a browser: the tray menu and menu bar, notifications, message boxes, and the pages that say
+app runs, or without a browser: the tray menu and menu bar, notifications, message boxes, the question [whether it is you](./backend/without-password.md#confirmation), and the pages that say
 that LibrePhotos is starting, could not start or is closed. So does the Windows installer. They are in `apps/backend/app_texts/<language>.json`,
 one file for each language, `en.json` first.
 
@@ -17,6 +17,8 @@ one file for each language, `en.json` first.
 - A translation has the same keys. A missing one is shown in English, so a half-finished file is fine.
 - `{version}` and other words in braces are filled in. Keep all of them, in any order.
 - Plain words, short sentences, and no path, port or file name where the reader does not need one. German says "du".
+- `owner_check.reason.*` ends two sentences: `owner_check.windows`, and the one a Mac starts itself ("LibrePhotos Server
+  is trying to ..."). So it has no capital letter and no full stop.
 - A menu is narrow: keep `menu.*` and `status.*` to a few words.
 
 - `installer.*` is for the Windows installer. `installer.page.*` replaces a message of Inno Setup with the same name, and

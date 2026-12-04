@@ -293,7 +293,7 @@ class UnknownDriveInTheTrashTest(TrashCase):
             self.computer.unplug()
             raise OSError("the device is not ready")
 
-        with mock.patch("api.photos.known_files.calculate_hash", pulled_out):
+        with mock.patch("api.photos.known_photos.calculate_hash", pulled_out):
             job = self.empty_trash()
 
         self.assertEqual(1, job.result["drive_away_count"])
@@ -305,7 +305,7 @@ class UnknownDriveInTheTrashTest(TrashCase):
         with open(self.path, "ab") as picture:
             picture.write(b"changed")
 
-        with mock.patch("api.photos.known_files.calculate_hash") as read:
+        with mock.patch("api.photos.known_photos.calculate_hash") as read:
             job = self.empty_trash()
 
         read.assert_not_called()
@@ -317,12 +317,15 @@ class UnknownDriveInTheTrashTest(TrashCase):
             photo = self.add_photo(f"{number}.jpg", in_trashcan=True)
             os.remove(photo.main_file.path)
 
-        with mock.patch.object(
-            LibraryDrives,
-            "_witnesses_in",
-            autospec=True,
-            side_effect=LibraryDrives._witnesses_in,
-        ) as look_up:
+        with (
+            mock.patch.object(
+                LibraryDrives,
+                "_witnesses_in",
+                autospec=True,
+                side_effect=LibraryDrives._witnesses_in,
+            ) as look_up,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             job = self.empty_trash()
 
         self.assertEqual(7, job.result["deleted"])

@@ -3,8 +3,13 @@ import i18n from "../i18n";
 import { notification } from "../service/notifications";
 import { folderProblemText } from "./folderProblem";
 
-export const savingProblem = (error: ApiError): string | null =>
-  folderProblemText(i18n.t, error.serverCode) ?? error.serverMessage;
+export function savingProblem(error: ApiError): string | null {
+  if (error.serverCode === "password_first") return i18n.t("devices.password_first");
+  if (error.serverCode === "not_confirmed") return i18n.t("ownwindow.cancelled");
+  if (error.serverCode === "cannot_ask") return i18n.t("ownwindow.unavailable");
+  if (error.serverCode === "already_asking") return i18n.t("ownwindow.busy");
+  return folderProblemText(i18n.t, error.serverCode) ?? error.serverMessage;
+}
 
 /**
  * Report a failed user save.

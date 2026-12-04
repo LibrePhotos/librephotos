@@ -6,7 +6,14 @@ import { createContext, useContext, useEffect, useSyncExternalStore } from "reac
  * Rewind or What's new opened from the account menu.
  */
 export type PromptId =
-  "thankYou" | "startWithComputer" | "errorReporting" | "rewind" | "whatsNewCard" | "rewindOpened" | "whatsNewDialog";
+  | "thankYou"
+  | "startWithComputer"
+  | "errorReporting"
+  | "rewind"
+  | "whatsNewCard"
+  | "photoDriveCard"
+  | "rewindOpened"
+  | "whatsNewDialog";
 
 /** The dialogs, first come first: of those waiting at once, the earliest here opens. */
 const DIALOG_ORDER: readonly PromptId[] = [
@@ -73,7 +80,11 @@ export function createPromptQueue(initiallyQuiet: boolean): PromptQueue {
       quiet = value;
       settle();
     },
-    turn: id => (id === "whatsNewCard" ? quiet && showing === null && waiting.has(id) : showing === id),
+    turn: id => {
+      if (id === "photoDriveCard") return showing === null && waiting.has(id);
+      if (id !== "whatsNewCard") return showing === id;
+      return quiet && showing === null && waiting.has(id) && !waiting.has("photoDriveCard");
+    },
     subscribe: listener => {
       listeners.add(listener);
       return () => {

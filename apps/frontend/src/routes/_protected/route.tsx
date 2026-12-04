@@ -5,6 +5,7 @@ import { useIsAuthenticatedQuery, usePendingSetup } from "../../api_client/auth"
 import { DesktopAppExtras } from "../../components/desktopapp/DesktopAppExtras";
 import { ErrorReportingPrompt } from "../../components/errorReports/ErrorReportingPrompt";
 import { LoggedOutHome } from "../../components/gallery/LoggedOutHome";
+import { PhotoDriveNotice } from "../../components/libraryfolders/PhotoDriveNotice";
 import shellClasses from "../../components/menubars/AppShellChrome.module.css";
 import { FooterMenu } from "../../components/menubars/FooterMenu";
 import { SideMenuNarrow } from "../../components/menubars/SideMenuNarrow";
@@ -49,6 +50,7 @@ function AppShellProtected() {
         <DesktopAppExtras />
         {/* Asks an admin once about error reporting (#2938). */}
         <ErrorReportingPrompt />
+        <PhotoDriveNotice />
         {/* The What's new card after an update, and the dialog the account menu opens (#2305). */}
         <WhatsNewProvider>
           {/* The thank-you dialog once the first library is processed, and Rewind around Christmas. */}

@@ -23,6 +23,7 @@ import { useFetchUserSelfDetailsQuery, useUpdateUserMutation, type UserUpdate } 
 import { reportUserSaveError } from "../../util/apiErrors";
 import { PageHeader } from "../PageHeader";
 import { SettingsPageFrame } from "../SettingsPageFrame";
+import { AskEachTimeCard } from "./AskEachTimeCard";
 import { LANGUAGE_OPTIONS } from "./languageOptions";
 import { PasswordEntry } from "./PasswordEntry";
 import { makeProfileSchema, type ProfileValues } from "./Profile.schema";
@@ -183,6 +184,8 @@ export function Profile() {
             </Alert>
           ) : null}
         </SettingsCard>
+
+        <AskEachTimeCard user={userSelfDetails} />
 
         <SettingsCard>
           <Title order={4} mb={10}>

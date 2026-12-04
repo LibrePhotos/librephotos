@@ -1,4 +1,5 @@
 import { userIdFromAccessToken } from "@librephotos/api-client";
+import { forgetOpenKey } from "../util/storage";
 import { clearAuthCookies, getAuthCookie } from "./authCookies";
 import { loadPage, reloadPage } from "./pageLoad";
 
@@ -55,6 +56,7 @@ export function currentUser(): number | null {
 export function sessionChangedElsewhere(user: number | null): void {
   if (user === shownUser) return;
   shownUser = user;
+  if (user === null) forgetOpenKey();
   crossSessionBoundary();
   reloadPage();
 }

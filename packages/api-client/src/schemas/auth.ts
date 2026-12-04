@@ -80,7 +80,9 @@ export type LogoutResponse = z.infer<typeof LogoutResponse>;
 /** POST /api/user/ body: sign up (the first user becomes the admin, see IsFirstTimeSetupResponse). */
 export type SignupRequest = {
   username?: string;
-  password: string;
+  password?: string;
+  open_key?: string;
+  ask_each_time?: boolean;
   email?: string;
   first_name: string;
   last_name?: string;
@@ -101,6 +103,9 @@ export const PasswordResetResponse = z.object({
   message: z.string(),
 });
 export type PasswordResetResponse = z.infer<typeof PasswordResetResponse>;
+
+export const PasswordResetDone = PasswordResetResponse.extend({ username: z.string().optional() });
+export type PasswordResetDone = z.infer<typeof PasswordResetDone>;
 
 /** POST /api/auth/password/reset/confirm/ body: the emailed link's uid and token plus the new password. */
 export type PasswordResetConfirmRequest = { uid: string; token: string; new_password: string };
