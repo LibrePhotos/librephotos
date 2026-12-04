@@ -1,11 +1,15 @@
 import React, { type ReactNode } from "react";
 import clsx from "clsx";
 import Link from "@docusaurus/Link";
+import Translate, { translate } from "@docusaurus/Translate";
 import useBaseUrl from "@docusaurus/useBaseUrl";
 import Layout from "@theme/Layout";
 import ThemedImage from "@theme/ThemedImage";
 import { shotInfo } from "@site/src/components/Screenshot/manifest";
 import { shotPath } from "@site/src/data/shots";
+import GoalLinks from "@site/src/components/WhichProgram/GoalLinks";
+import { DOCKER_GUIDE } from "@site/src/components/WhichProgram/results";
+import { CHOOSER_PATH } from "@site/src/data/whichProgram";
 import Tour from "@site/src/components/landing/Tour";
 import WhatsNew from "@site/src/components/landing/WhatsNew";
 import { Sponsor, SPONSORS_URL } from "@site/src/components/landing/Sponsor";
@@ -19,7 +23,7 @@ const DESCRIPTION =
 // Who took the sample photos in the screenshots, kept next to them.
 const CREDITS_URL = "https://github.com/LibrePhotos/librephotos/blob/dev/apps/docs/static/img/shots/CREDITS.md";
 const DEMO_URL = "https://demo.librephotos.app/";
-const RELEASE_DOWNLOAD = "https://github.com/LibrePhotos/librephotos/releases/latest/download";
+const GOALS_LABEL = "goals";
 
 /**
  * The timeline as the app shows it, in the theme the page is read in. Lazy on purpose: the server
@@ -45,69 +49,6 @@ function HeroShot() {
   );
 }
 
-function WindowsIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-      <path d="M3 5.5 10.5 4.5v7H3zM11.5 4.4 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.4z" />
-    </svg>
-  );
-}
-
-function AppleIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M8.286 7.008c-3.216 0-4.286 3.23-4.286 5.92 0 3.229 2.143 8.072 4.286 8.072 1.165-.05 1.799-.538 3.214-.538 1.406 0 1.607.538 3.214.538s4.286-3.229 4.286-5.381c-.03-.011-2.649-.434-2.679-3.23-.02-2.336 2.589-3.165 2.679-3.23-1.096-1.61-2.788-2.13-3.214-2.151-1.113-.087-2.201.538-2.679.538-.504 0-1.607-.538-2.678-.538z" />
-      <path d="M12 4a2 2 0 0 0 2-2a2 2 0 0 0-2 2" />
-    </svg>
-  );
-}
-
-type ServerDownload = { id: string; title: string; sub: string; href: string; icon: ReactNode };
-
-const SERVER_DOWNLOADS: ServerDownload[] = [
-  {
-    id: "windows",
-    title: "Download for Windows",
-    sub: "Installer, no Docker or admin rights",
-    href: `${RELEASE_DOWNLOAD}/LibrePhotos-Setup.exe`,
-    icon: <WindowsIcon />,
-  },
-  {
-    id: "mac",
-    title: "Download for Mac",
-    sub: "Apple silicon, macOS 14 or newer",
-    href: `${RELEASE_DOWNLOAD}/LibrePhotos-Server-macos-arm64.dmg`,
-    icon: <AppleIcon />,
-  },
-];
-
-function ServerDownloads() {
-  return (
-    <ul className={styles.downloads}>
-      {SERVER_DOWNLOADS.map((d) => (
-        <li key={d.id}>
-          <a className={styles.downloadLink} href={d.href}>
-            <span className={styles.downloadIcon}>{d.icon}</span>
-            <span>
-              <strong>{d.title}</strong>
-              <span className={styles.downloadSub}>{d.sub}</span>
-            </span>
-          </a>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function Hero() {
   return (
     <header className={styles.hero}>
@@ -121,25 +62,35 @@ function Hero() {
             not a byte of metadata.
           </p>
           <div className={styles.actions}>
-            <Link className={clsx(styles.button, styles.buttonFilled)} to="/docs/installation">
-              Install LibrePhotos
+            <Link className={clsx(styles.button, styles.buttonFilled)} to={CHOOSER_PATH}>
+              <Translate id="home.hero.get">Get LibrePhotos</Translate>
             </Link>
             <a className={clsx(styles.button, styles.buttonDefault)} href={DEMO_URL}>
-              Try the demo
+              <Translate id="home.hero.demo">Try the demo</Translate>
             </a>
           </div>
-          <ServerDownloads />
-          <p className={styles.heroNote}>
-            Runs with Docker, Kubernetes or Unraid, or as an app on{" "}
-            <Link to="/docs/installation/windows-standalone">Windows</Link> and{" "}
-            <Link to="/docs/installation/macos">Mac</Link>. The official phone app is not released yet; see{" "}
-            <Link to="/docs/user-guide/mobile">mobile apps</Link> for what works today.
-            Independent and funded by the people who use it: <Link href={SPONSORS_URL}>sponsoring</Link> keeps
-            it that way.
+          <p id={GOALS_LABEL} className={styles.goalsLabel}>
+            <Translate id="home.hero.goals">Or start with what you want to do:</Translate>
           </p>
+          <GoalLinks labelledBy={GOALS_LABEL} />
           <p className={styles.heroNote}>
-            Just want a picture viewer for your PC or Mac, with no server? Try{" "}
-            <Link to="/viewer">LibrePhotos Viewer</Link>.
+            <Translate
+              id="home.hero.note"
+              values={{
+                docker: (
+                  <Link to={DOCKER_GUIDE}>
+                    <Translate id="home.hero.docker">Docker, Unraid and Kubernetes</Translate>
+                  </Link>
+                ),
+                sponsoring: (
+                  <Link href={SPONSORS_URL}>
+                    <Translate id="home.hero.sponsoring">sponsoring</Translate>
+                  </Link>
+                ),
+              }}
+            >
+              {"For Windows, Mac, and servers with {docker}. Independent and funded by the people who use it: {sponsoring} keeps it that way."}
+            </Translate>
           </p>
         </div>
         <HeroShot />
@@ -199,10 +150,13 @@ function Icon({ children }: { children: ReactNode }) {
 
 const PATHS: Path[] = [
   {
-    title: "Install",
-    body: "Pick a deployment: a single container, Docker Compose, Kubernetes, Unraid, or the Windows and Mac apps. Most people are done in ten minutes.",
-    to: "/docs/installation",
-    cta: "Installation guides",
+    title: translate({ id: "home.start.install", message: "Install" }),
+    body: translate({
+      id: "home.start.install.body",
+      message: "Two or three short questions, and you have the right program for your computer.",
+    }),
+    to: CHOOSER_PATH,
+    cta: translate({ id: "home.start.install.cta", message: "Which program do I need?" }),
     icon: (
       <Icon>
         <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 11l5 5 5-5M12 4v12" />

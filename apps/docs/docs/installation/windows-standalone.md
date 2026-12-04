@@ -361,6 +361,32 @@ start "" "%~dp0librephotos.exe"
 <Since version="1.4.0" /> Up to 1.3.0, LibrePhotos started anyway, and the service failed for every photo
 of the next scan with the reason only in `console.log`.
 
+### Other devices {#other-devices}
+
+LibrePhotos only answers on this PC unless you start it with another address. A phone, a tablet or
+another computer in your home network needs that:
+
+1. Finish the first-time setup in the browser on this PC first. Until there is an admin account,
+   whoever opens LibrePhotos first creates it.
+2. Right-click the tray icon and choose **Quit LibrePhotos**.
+3. Make a shortcut to `librephotos.exe` as in [Using another port](#using-another-port), with
+   ` run --host 0.0.0.0` at the end of **Target**. With the installer that is:
+
+   ```
+   "C:\Users\<you>\AppData\Local\Programs\LibrePhotos\librephotos\librephotos.exe" run --host 0.0.0.0
+   ```
+
+4. Start LibrePhotos with that shortcut from now on. When Windows asks whether LibrePhotos may use
+   your network, allow private networks.
+5. On the other device, open `http://<address of this PC>:8000/` in the browser. The address is in
+   **Settings > Network & internet**, in the properties of your connection, next to **IPv4 address**.
+
+The start when you sign in to Windows does not use the shortcut. If it is on, turn it off in
+**Settings > Apps > Startup**.
+
+This is for your home network. LibrePhotos answers over plain HTTP, so do not open the port to the
+internet.
+
 ## Updating {#updating}
 
 An update replaces the program folder and keeps the data folder: your photos, albums, people, users
