@@ -1,8 +1,10 @@
+import errno
 import os
 import plistlib
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 from unittest import TestCase, mock, skipUnless
 
@@ -21,6 +23,8 @@ from api.runtime.drives import (
 )
 
 REMOVABLE, FIXED, REMOTE, CDROM = 2, 3, 4, 5
+SECONDS_BETWEEN_SERIALS = 2
+DETACH_TRIES = 20
 
 
 class FakeVolumes:
@@ -124,14 +128,20 @@ class MacIdentityTest(TestCase):
         return mounted[0]["mount-point"]
 
     def detach(self, volume):
-        subprocess.run(
-            ["hdiutil", "detach", "-force", volume], check=True, capture_output=True
-        )
+        for _ in range(DETACH_TRIES):
+            answer = subprocess.run(
+                ["hdiutil", "detach", "-force", volume], capture_output=True
+            )
+            if answer.returncode != errno.EBUSY:
+                break
+            time.sleep(1)
+        self.assertEqual(answer.returncode, 0, answer.stderr)
 
     def test_a_drive_is_known_again_after_it_was_unplugged(self):
         for file_system in ("ExFAT", "HFS+", "APFS"):
             with self.subTest(file_system=file_system):
                 mine = self.image(f"mine-{file_system[:2]}", file_system)
+                time.sleep(SECONDS_BETWEEN_SERIALS)
                 other = self.image(f"other-{file_system[:2]}", file_system)
                 volume = self.attach(mine)
                 first = drive_identity(volume)
