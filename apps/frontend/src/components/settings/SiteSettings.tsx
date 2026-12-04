@@ -9,6 +9,7 @@ import { ErrorState } from "../common/ErrorState";
 import { PageLoader } from "../common/PageLoader";
 import { useListFailure } from "../common/useListFailure";
 import { AutoScanSetting } from "./AutoScanSetting";
+import { LibraryWatchSetting } from "./LibraryWatchSetting";
 import { NoticeSiteSettings } from "./NoticeSiteSettings";
 import { ParallelWorkersSetting } from "./ParallelWorkersSetting";
 import { PlaceNameLanguageSetting } from "./PlaceNameLanguageSetting";
@@ -224,6 +225,7 @@ function SiteSettingsForm({ settings }: Readonly<{ settings: SiteSettingsValues 
             onChange={event => void autoCreateUserDirectory.commit(event.currentTarget.checked)}
             checked={autoCreateUserDirectory.value}
           />
+          <LibraryWatchSetting />
           <UpdateCheckSetting />
           <ParallelWorkersSetting />
           <NoticeSiteSettings />

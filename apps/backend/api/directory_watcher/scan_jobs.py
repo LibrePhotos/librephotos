@@ -10,7 +10,7 @@ import itertools
 import logging
 import os
 from collections import defaultdict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from typing import Any, NamedTuple
 from uuid import UUID
 
@@ -46,6 +46,7 @@ from api.directory_watcher.repair_jobs import repair_ungrouped_file_variants
 from api.directory_watcher.utils import (
     CANCELLATION_CHECK_INTERVAL,
     SkippedDirectory,
+    arrived_at,
     finish_job_if_complete,
     is_job_cancelled,
     record_held_back,
@@ -115,6 +116,7 @@ class KnownFile(NamedTuple):
 
     hash: str | None = None
     indexed: indexed_mtimes.Observed | None = None
+    read_at: datetime.datetime | None = None
 
 
 # The known paths among a batch of scanned paths.
@@ -143,7 +145,22 @@ def _file_was_modified_after(filepath: str, time: datetime.datetime | None) -> b
     return _modified_after(modified, time)
 
 
-def _changed_since_read(path: str, known: KnownFile, last_scan: LongRunningJob) -> bool:
+def _takeout_json_changed(
+    path: str, read_at: datetime.datetime | None, last_scan: LongRunningJob | None
+) -> bool:
+    if read_at is None:
+        return last_scan is not None and _file_was_modified_after(
+            path, last_scan.started_at
+        )
+    try:
+        return _modified_after(arrived_at(os.stat(path)), read_at)
+    except OSError:
+        return False
+
+
+def _changed_since_read(
+    path: str, known: KnownFile, last_scan: LongRunningJob | None
+) -> bool:
     """Whether the known file ``path`` or one of its sidecars changed since it was read.
 
     With a record (#2296), what is on disk now is compared with it: another
@@ -156,6 +173,8 @@ def _changed_since_read(path: str, known: KnownFile, last_scan: LongRunningJob) 
     if known.indexed is not None:
         seen = indexed_mtimes.observe(path)
         return seen.mtime_ns is not None and seen != known.indexed
+    if last_scan is None:
+        return False
     files_to_check = [path, *existing_sidecars(path)]
     return any(
         _file_was_modified_after(p, last_scan.started_at) for p in files_to_check
@@ -203,6 +222,12 @@ def _group_needs_processing(
     """
     if full_scan or not last_scan:
         return bool(paths)
+    return _group_changed(paths, known, last_scan)
+
+
+def _group_changed(
+    paths: list[str], known: KnownPaths, last_scan: LongRunningJob | None
+) -> bool:
     recorded_sidecars = _recorded_sidecars(paths, known)
     takeout_json = [path for path in paths if takeout.is_takeout_candidate(path)]
     for path in paths:
@@ -214,9 +239,9 @@ def _group_needs_processing(
             return True
         if _changed_since_read(path, known[path], last_scan):
             return True
-    return any(
-        _file_was_modified_after(path, last_scan.started_at) for path in takeout_json
-    )
+    entries = [known[path] for path in paths if path in known]
+    read_at = min((entry.read_at for entry in entries if entry.read_at), default=None)
+    return any(_takeout_json_changed(path, read_at, last_scan) for path in takeout_json)
 
 
 def _unrecorded_and_unchanged(
@@ -302,6 +327,22 @@ def _select_groups_to_process(
                 unrecorded += _unrecorded_and_unchanged(paths, known_paths, last_scan)
         _record_unchanged(unrecorded)
     return groups_to_process
+
+
+def changed_groups(
+    paths: list[str],
+    last_scan: LongRunningJob | None,
+    looks_unchanged: Callable[[list[str], KnownPaths], bool],
+) -> Iterator[list[str]]:
+    groups = list(_partition_scan_paths(paths)[0].values())
+    for start in range(0, len(groups), _PATH_PREFETCH_BATCH):
+        batch = groups[start : start + _PATH_PREFETCH_BATCH]
+        known = _known_paths([path for group in batch for path in group])
+        for group in batch:
+            if not looks_unchanged(group, known) and _group_changed(
+                group, known, last_scan
+            ):
+                yield group
 
 
 def _sidecar_needs_reading(
@@ -438,9 +479,13 @@ def _discover_scan_paths(
         return photo_list, walk_files(scan_files, photo_list, excluded=excluded)
     skipped: list[SkippedDirectory] = []
     for root in roots:
-        left_out = [*excluded, *_other_downloads(root), *_own_data_in(root)]
+        left_out = [*excluded, *left_out_folders(root)]
         skipped += walk_directory(root, photo_list, excluded=left_out)
     return photo_list, skipped
+
+
+def left_out_folders(root: str) -> list[str]:
+    return [*_other_downloads(root), *_own_data_in(root)]
 
 
 def _own_data_in(root: str) -> list[str]:
@@ -557,8 +602,8 @@ def _known_paths(batch_paths: list[str]) -> dict[str, KnownFile]:
     one is gone, the scan reads the copy again and it takes the file over.
     """
     known = {
-        path: KnownFile(file_hash, indexed_mtimes.recorded(mtime_ns, sidecars))
-        for path, file_hash, mtime_ns, sidecars in Photo.objects.filter(
+        path: KnownFile(file_hash, indexed_mtimes.recorded(mtime_ns, sidecars), read_at)
+        for path, file_hash, mtime_ns, sidecars, read_at in Photo.objects.filter(
             files__path__in=batch_paths, metadata_read_at__isnull=False
         )
         .exclude(THUMBNAIL_NOT_READY)
@@ -567,6 +612,7 @@ def _known_paths(batch_paths: list[str]) -> dict[str, KnownFile]:
             "files__hash",
             "files__indexed_mtime_ns",
             "files__indexed_sidecar_mtimes",
+            "metadata_read_at",
         )
     }
     copies = (

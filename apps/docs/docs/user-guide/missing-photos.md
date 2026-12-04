@@ -223,5 +223,5 @@ This real-time monitoring will use file system watchers (inotify on Linux, FSEve
 
 - [Trash Management](./trash.md) - Learn about LibrePhotos' trash system
 - [Job System](./job-system.md) - Understanding long-running jobs such as "Delete missing photos", and how to monitor them in the Admin area
-- [Auto Scan](./auto-scan.md) - Configure automatic photo scanning
+- [New photos by themselves](./auto-scan.md) - What LibrePhotos notices in your folders, and scanning on a schedule
 

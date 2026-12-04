@@ -1,0 +1,101 @@
+---
+title: "Watching the library folders"
+description: "How LibrePhotos notices new, changed and moved files by itself: file events as hints, the check that compares a folder with the library, and where there are no events"
+sidebar_position: 19
+---
+
+<Since version="1.8.0" />
+
+New photos appear without a scan by hand ([user guide](../../../user-guide/auto-scan.md#by-themselves)). The idea in one sentence: **a file event is only a hint that names a folder; a task then compares that folder with the library and starts the normal scan with exactly the files that differ.**
+
+So nothing depends on the order, the number or the kind of events. A repeated event costs a compare, a lost one is made good by the next look at the whole folder, and an event for a file LibrePhotos wrote itself finds nothing to do. There is no second way to import: the scan, its groups (RAW and JPEG, Live Photo, XMP, Takeout JSON), its moves and its drive rules are the ones of the button.
+
+## The parts
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Events | `api/runtime/folder_events.py` | One recursive watch per library folder: `ReadDirectoryChangesW`, FSEvents or inotify, through `watchdog`. Calls `changed(path)`, `came_or_went(path)` or `lost()` |
+| Batch | `api/directory_watcher/event_batch.py` | Turns paths into folders (`folders`: their files; `trees`: everything below) and waits for quiet |
+| Watch | `api/directory_watcher/folder_watch.py` | One thread. Follows the users, their folders and the drives, starts dead watches again, plans the looks, hands a batch over |
+| Places | `api/directory_watcher/event_places.py` | Whether events can be trusted where a folder is |
+| Check | `api/directory_watcher/library_check.py` | The task `check_library(user, folders, trees)`: compare, then queue `scan_photos(scan_files=...)` |
+| Survey | `api/directory_watcher/library_survey.py` | What is on the disk, from one directory listing per folder, with the rules of the scan's walk |
+
+### One watch per installation
+
+The thread runs in the pool process of `manage.py run_workers`. `Pool.watch_folders` starts it, and starts it again within 10 seconds when it ended. There is one pool per installation, in Docker and in the Windows and Mac program, and it is the process that does not serve requests. There is no database lock for it on purpose: PgBouncer breaks session locks, and a second watch would only queue the same compare twice.
+
+`folder_watch` is imported when the thread starts, so an installation with the switch off pays nothing for it.
+
+### From events to a check
+
+A batch is handed over when nothing happened for 10 seconds, or after 5 minutes of steady work, so a copy of thousands of photos becomes a few scans. It holds at most 1,000 places; after that it is the whole library folder. It is not handed over while a check of that user waits or while a scan, a folder change, a content check or the emptying of the trash runs. It keeps collecting then.
+
+Events that cannot matter are dropped at once: hidden files, files with other extensions, the program's own data.
+
+### The check
+
+`check_library` lists the folders with `os.scandir`, which gives name, size and time without opening a file, and compares them with the record of the last read (`File.indexed_mtime_ns` and `indexed_sidecar_mtimes`, see [Scan grouping](./scan-grouping.md)). The groups that differ go into one job **Scan photos**, at most 10,000 files, and a second check is queued in the same transaction to run after it. That check finds the rest, and what changed while the scan ran.
+
+- **Still being copied.** A file that changed in the last 10 seconds, or that another program has open for writing (Windows), is left for a later check: after 15 seconds, then 30, up to 10 minutes.
+- **Our own writes.** `record_own_write` updates the record in the same step as the write, so a rating written into a file compares as unchanged.
+- **Broken files.** A file that a scan has tried and that still differs is put into `LibraryLook.given_up` by its name, size and time, and is tried again when one of them changes. So is a scan the user cancelled. Without this, one broken picture would start scans for ever.
+- **A drive that was away.** A scan that ran while a drive was unplugged proves nothing about its files. `LibraryLook.back_at` is the last return of a drive; what was tried before it does not count, and the list is cleared.
+- **A folder that is not there.** Each library folder is judged for itself, with `OtherDrives` and `library_root_problem`. One that is unplugged, unmounted or on another drive is left out; a new photo in a folder that is there comes in all the same.
+- **Only in the cloud.** Files with `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`, `RECALL_ON_OPEN` or `OFFLINE` (Windows) or `SF_DATALESS` (macOS) are passed by. A scan by hand reads them, and the cloud program then downloads them.
+- **Left out.** Hidden folders, the skip patterns, the subfolders a user left out, the program's own data, and in the desktop program `~/Library` and `AppData`.
+
+A deleted file is not marked missing here. That is done by the scan of the whole library.
+
+### Looks at a whole folder
+
+Events say nothing about the time LibrePhotos was closed. So 60 seconds after a watch started, the whole folder is compared once. It waits for a computer that is less than half busy, but no longer than 10 minutes. Then:
+
+| Place | How it is known | Events | Look |
+| --- | --- | --- | --- |
+| `local` | a fixed or removable disk; on Linux a known local file system | yes | once a day, for an external drive only when it comes back |
+| `virtual` | anything else, such as `fuse.*`, `9p` or `virtiofs` of Docker Desktop, or a share mounted inside a local library | yes, not trusted | every hour |
+| `network` | a remote drive or UNC path, `cifs`, `nfs`, ... | no | every 6 hours |
+| `limited` | inotify refused (`ENOSPC`, `EMFILE`) | no | every hour, and the watch is tried again; `library_watch_limited` shows the notice in Site settings |
+| `away` | the folder is not there | no | none; tried again every minute |
+
+A library with linked folders gets a look every hour, because events do not follow links. A network share is not asked between two looks, so a NAS can sleep.
+
+### Ejecting a drive on Windows
+
+An open directory handle blocks "Safely remove hardware". `api/runtime/windows_eject.py` asks Windows for the notice (`CM_Register_Notification` on the handle) and ends the watch when the drive is to be removed or its volume is to be locked. When the notice cannot be had, the drive is not watched but looked at every hour. The watch tries again after a minute, so a removal that failed does no harm. macOS and Linux need nothing: FSEvents holds no file open, and a removed inotify watch does not keep a file system busy.
+
+## Which library
+
+Compared in December 2026, both for Python 3.14:
+
+| | watchdog 7.1.1 | watchfiles 1.3.0 |
+| --- | --- | --- |
+| Licence | Apache-2.0 | MIT |
+| Wheels | Windows x64 and arm64, macOS arm64 and x64, manylinux x64 and arm64; about 130 KB | the same; 260 to 450 KB |
+| Lost events | reported on all three systems | not passed on |
+| A name that is not valid Unicode | works | ends the watch |
+| A removed library folder | reported | depends on the system |
+| Types | included | included |
+
+Lost events decided it. Neither was installed before. `watchdog` is used without its observer and dispatcher threads: the three emitter classes are subclassed, so each watch is one thread (two on Windows) that calls the hints directly. Nuitka follows the import, and the Wolfi image takes the manylinux wheel.
+
+## What it costs
+
+Measured on a developer machine (Windows 11, NVMe disk) and in Ubuntu 26.04 on WSL:
+
+| What | Result |
+| --- | --- |
+| 10,000 folders on Linux | watches set in 0.9 s, 7 MB of memory, no measurable CPU while idle |
+| One library folder on Windows, any number of folders | watch set in 0.01 s, 0.3 MB, no measurable CPU in 20 idle seconds |
+| The pool process with the watch and what it imports | 11 MB more |
+| 5,000 files of 200 KB copied in 9 s on Windows | 15,000 events, none lost, 2 s of CPU |
+| Look at 100,000 unchanged files in 1,000 folders on Windows, database included | 12 s of one CPU, up to 80 MB while it runs |
+
+Up to 1.7.0 the walk of a scan asked Windows three times about every file; it now uses what the listing already said. That made the walk of these 100,000 files four times as fast (27 s before, 7 s now) for every scan.
+
+## Tests and the model
+
+`verification/scanning/LibraryWatch.tla` checks that every change is in the library in the end and that it comes to rest, with writes at any moment, lost events, an unplugged drive and a kill at any step. Seven configurations break one rule each and fail.
+
+`api/tests/infra/test_folder_events.py` makes, renames and deletes real files. `.github/workflows/folder-events.yml` runs it on Windows, macOS and Linux, on x64 and arm64, and on Windows also ejects a virtual disk that is being watched.

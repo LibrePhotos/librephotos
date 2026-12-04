@@ -28,7 +28,7 @@ New here? Begin with [First steps](first-steps.md).
 ## Managing your library
 
 - [Library management](library.md) — scanning, Nextcloud integration, and server management.
-- [Auto scan all folders](auto-scan.md) — scanning every folder automatically.
+- [New photos by themselves](auto-scan.md): what LibrePhotos notices in your folders, and scanning on a schedule.
 - [Missing photos](missing-photos.md) — understanding and clearing missing photos.
 - [Duplicate detection](duplicate-detection.md) — finding and managing duplicate photos.
 - [Trash](trash.md) — how the trash works.

@@ -63,7 +63,7 @@ A [scan](#scan) that reads every photo again, not only the new and changed ones.
 
 ## Scan {#scan}
 
-LibrePhotos looking through your photo folders for new and changed files, and adding them to your library with thumbnails, dates, places, faces and things. Start it with **Account menu > Library** > **Scan**. Many installs also scan by themselves on a schedule, see [Auto Scan](./auto-scan.md).
+LibrePhotos looking through your photo folders for new and changed files, and adding them to your library with thumbnails, dates, places, faces and things. Start it with **Account menu > Library** > **Scan**. New photos mostly appear without it, see [New photos by themselves](./auto-scan.md).
 
 ## Semantic search {#semantic-search}
 

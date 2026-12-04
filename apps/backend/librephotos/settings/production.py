@@ -427,6 +427,12 @@ CONSTANCE_CONFIG = {
         " has: gentle, balanced, or fast until the first import is done.",
         "parallel_workers",
     ),
+    "LIBRARY_WATCH": (
+        False,
+        "New photos appear by themselves: LibrePhotos notices photos that are"
+        " added, changed or moved in the library folders.",
+        bool,
+    ),
     "AUTO_SCAN": (
         "off",
         "Scan every user's library for new and changed files automatically:"

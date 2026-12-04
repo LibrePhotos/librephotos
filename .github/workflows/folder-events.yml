@@ -1,0 +1,38 @@
+name: folder-events
+
+on:
+  pull_request:
+    paths:
+      - 'apps/backend/api/runtime/folder_events.py'
+      - 'apps/backend/api/runtime/windows_eject.py'
+      - 'apps/backend/api/runtime/being_written.py'
+      - 'apps/backend/api/tests/infra/test_folder_events*.py'
+      - 'apps/backend/api/tests/infra/test_being_written.py'
+      - 'apps/backend/requirements.txt'
+      - '.github/workflows/folder-events.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  notice:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm, macos-15, macos-15-intel, ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install the version the app ships
+        shell: bash
+        working-directory: apps/backend
+        run: python -m pip install "$(grep '^watchdog==' requirements.txt)"
+      - name: Notice a created, renamed and deleted file, and let a drive go
+        working-directory: apps/backend
+        run: python -m unittest -v api.tests.infra.test_folder_events api.tests.infra.test_folder_events_drive api.tests.infra.test_being_written

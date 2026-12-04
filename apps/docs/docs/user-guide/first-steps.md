@@ -99,7 +99,7 @@ Open **Account menu > Admin area**. On this page, it will show a list of users. 
 
 ### How to Start a Scan
 
-Open **Account menu > Library**. Under **Scan library**, click the **Scan** button. The chevron next to it opens a menu with **Rescan**, which reprocesses your entire library. See the [auto scan page](./auto-scan.md) if you would like to set up automated scanning for new photos. For more details on the Library page and all available actions, see [Library Management](./library.md).
+Open **Account menu > Library**. Under **Scan library**, click the **Scan** button. The chevron next to it opens a menu with **Rescan**, which reprocesses your entire library. <Since version="1.8.0" /> After the first scan, new photos [appear by themselves](./auto-scan.md#by-themselves). For more details on the Library page and all available actions, see [Library Management](./library.md).
 
 ### How to Import Photos from an External Nextcloud Instance
 
