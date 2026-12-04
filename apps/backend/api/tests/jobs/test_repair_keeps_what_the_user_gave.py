@@ -180,6 +180,7 @@ SAME_FOR_BOTH_OR_MADE_BY_A_JOB = {
     "primary_in_stack",
     "projection_type",
     "search_instance",
+    "shares_main_file",
     "size",
     "thumbnail",
     "town",
