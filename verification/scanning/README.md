@@ -43,7 +43,7 @@ Constants: `Workers`, `MaxPhotos`, `MaxCrashes`; switches `Locked` (the lookup a
 
 `MaxPhotos` is 3 in each.
 
-- #9 (fixed): two tasks for exact copies made two Photos on one File; nothing in the schema forbade it. Migration `0263_one_photo_per_main_file` merges the Photos a race already made, then adds the constraint.
+- #9 (fixed): two tasks for exact copies made two Photos on one File; nothing in the schema forbade it. Migration `0263_one_photo_per_main_file` merges the Photos a race already made, and `0272_photo_shares_main_file` adds the constraint (which leaves out marked photos of the account `deleted`, see sharing/DeletedLibraries).
 - #18 (fixed): a kill between the Photo insert and the main-file save left a Photo without a main file, invisible forever; the retry adopted it and did not set the main file.
 - Not modelled: the constraint itself. Every insert takes the File-row lock, so it only matters for the writers that change `main_file` without it (stand-in, repair, the set-main-file view), which skip or refuse a file that is another Photo's main file. Two Files for the same bytes (a path another user scanned first) are two rows, so their lookups by image hash are not serialized by one lock.
 
