@@ -1082,6 +1082,26 @@
     },
     {
       "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingBackup.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingBackupWithAll.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingForeignStick.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingForeignStickNeverLearned.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
       "config": "scanning/ScanMissingAnotherDriveConnectedOnly.cfg",
       "expect": {
         "status": "invariant",
@@ -1097,6 +1117,33 @@
         "name": "NoFalseMissing"
       },
       "mutation": "Accepted gap: the identity of the old drive was never read and the other drive holds copies of some of its photos at the same place, so the rest counts as deleted"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingBackupHalfIsLearned.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "A backup with more than half of the photos becomes the photo drive: the next check marks the photos it does not hold as missing"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingForeignStickNotChecked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "The identity of the drive with the library folder was never read and another stick with a folder of that name is there: looking only at the connected drives flags the photos missing"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingForeignStickAnyPhoto.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "A photo a scan imported from the other stick vouches for that stick: the photos of the library are flagged missing"
     },
     {
       "spec": "scanning/ScanMissing.tla",
@@ -2980,6 +3027,43 @@
         "name": "DeletedWithItsFiles"
       },
       "mutation": "The drive is looked at only before the first file: pulling it out halfway removes a photo whose other files stay on the drive"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAwayUnread.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAwayUnreadChanged.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAwayUnreadNoContents.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OtherDriveUntouched"
+      },
+      "mutation": "The identity of the drive was never read and a file at the same path is taken for the photo's: the picture of a stranger with the same name is deleted"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAwayUnreadNoStates.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OtherDriveUntouched"
+      },
+      "mutation": "The files are compared only before the first one is renamed: another drive that takes the place of the one that was read loses its file"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAwayUnreadExactCopy.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OtherDriveUntouched"
+      },
+      "mutation": "Accepted gap: the identity was never read and the other drive holds the very same file at the same path, so that copy is deleted and the photo goes"
     },
     {
       "spec": "trash/TrashRetention.tla",

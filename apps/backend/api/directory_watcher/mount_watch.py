@@ -298,7 +298,8 @@ class MountWatch:
             return f"{away.place} is not connected; nothing was {outcome} there"
         return (
             f"{away.place} looks like another drive, not the one with your photos;"
-            f" nothing was {outcome} there"
+            f" nothing was {outcome} there. Plug in the drive with your photos and"
+            " scan again."
         )
 
     def _held_notice(self, key: str, folder: str, outcome: str) -> str:

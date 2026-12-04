@@ -32,14 +32,32 @@ With the mode on, `DATA_ROOT` is the home folder. It stays the place for what ha
 1. A path on the system drive is never away.
 2. A drive that is not connected is away.
 3. A library folder with a remembered drive is away when another drive is there now, and not when it is the same one. Then a file that cannot be found was deleted.
-4. Without a remembered drive, or when its label changed, a file in the current library folder is not away: the mount checks and the **Missing photos limit** decide, as before.
-5. Outside the current library, at least one known photo has to be found in the same top folder of that drive. Otherwise it counts as another drive. At most 200 files are asked for. When the same stick was formatted, or every photo of an old folder was deleted, this says "away", and the photos stay. Setting the limit to 100% removes them.
+4. Without a remembered drive, or when its label changed, `same_drive` answers `None` and the drive is undecided (`LibraryDrives.undecided`). Then a file that is there is not away. A file that is not there is away unless at least one witness is found: a photo LibrePhotos knows from that place. This holds for the current library folder too.
+5. The place is the library folder that holds the path. Outside the library it is the top folder on that drive. Its witnesses are at most 200 files, photos that are not in the trash first. Photos added after `LibraryDrive.seen_at` are none, so pictures that a scan imported from a foreign stick do not vouch for it. When the same stick was formatted, or every photo of the place was deleted, this says "away", and the photos stay. Setting the limit to 100% removes them.
 
-`LibraryDrive` (migration 0274) holds the volume and the label of the drive of each library folder a user has or had. `drive_identity(drive)` in `api/runtime/drives.py` reads them: the volume serial number and the label on Windows (`GetVolumeInformationW`), the volume UUID on macOS (`getattrlist`). macOS 15 makes up a random UUID for a FAT drive each time it is mounted again, so a random UUID (version 4) only counts on APFS, which stores it on the drive; other drives then count as not remembered. The serial number of an ExFAT drive that was formatted on a Mac is the second it was formatted in, so the Mac test makes its two disk images two seconds apart. `st_dev` is not stable on macOS. On Linux it answers `None`. No marker file is written to the drive, reading the identity makes macOS ask nothing, and the values are not in logs, job results, error reports or API answers.
+An accepted gap of rule 4: an undecided drive that holds a file with the name of a known photo at the same place counts as the photo drive. The **Missing photos limit** is the guard then.
 
-The missing-file check learns the identity at the end of its tally (`remember`), when more than half of the known files of the folder were found and the drive was the same before and after. Files that were added after the last time do not count, so a scan of a foreign drive does not make it the photo drive. A check with the limit at 100% accepts the drive that is there.
+The witnesses are read from the database once for a `LibraryDrives`. `refresh()` looks at the connected drives, their identities and the witnesses' files again, and keeps the list. `forget(paths)` takes files out of it that were deleted on purpose. An "away" that came from the witnesses stays for the life of the object, so a job never changes its mind to the unsafe side.
 
-`verification/scanning/ScanMissing.tla` (`DriveRule`) and `verification/trash/TrashDriveAway.tla` are the models.
+`LibraryDrive` (migration 0274) holds the volume and the label of the drive of each library folder a user has or had. An empty `volume` means that the identity could not be read or was not confirmed yet. `seen_at` is the moment until which added photos are known to be from the right drive. `drive_identity(drive)` in `api/runtime/drives.py` reads them: the volume serial number and the label on Windows (`GetVolumeInformationW`), the volume UUID on macOS (`getattrlist`). macOS 15 makes up a random UUID for a FAT drive each time it is mounted again, so a random UUID (version 4) only counts on APFS, which stores it on the drive; other drives then count as not remembered. The serial number of an ExFAT drive that was formatted on a Mac is the second it was formatted in, so the Mac test makes its two disk images two seconds apart. `st_dev` is not stable on macOS. On Linux it answers `None`. No marker file is written to the drive, reading the identity makes macOS ask nothing, and the values are not in logs, job results, error reports or API answers.
+
+The missing-file check learns the identity at the end of its tally (`remember`), when the drive was the same before and after:
+
+- The same volume with another label is confirmed when more than half of the known files of the folder were found.
+- Any other volume, and the first one, is confirmed only when no file of the folder is gone. A backup with most of the photos never becomes the photo drive, because the next check would mark the rest missing. When a photo was really deleted from a drive that is not remembered yet, this check marks it missing and the next one learns the drive.
+- With the limit at 100% the drive that is there is accepted.
+
+An identity that is known is never replaced by an unreadable one. `before_import()` runs at the start of a scan, before files are looked for. It writes `seen_at` for a folder that has no row or no known photo yet, so the check at the end can tell the photos from before the scan from the ones it added.
+
+## Deleting on a drive that is not certain
+
+On an undecided drive `remove_photos` reads the files before it deletes them (`_first_look`, `api/photos/known_files.py`). `recognise` compares each media file with the content hash in `File.hash`. A file also counts when LibrePhotos itself wrote it last: its time is `File.indexed_mtime_ns` and later than `Photo.added_on`. A sidecar counts when it lies next to a recognised media file, because other programs change sidecars all the time. A file that is not recognised raises `UnknownFileError`, a `DriveAwayError`: the photo stays in the trash and counts in `Removal.unrecognised` (`unrecognised_count` in the job result and in the answer of `DELETE /api/photosedit/delete/`). A file another program changed stays until a scan has read it again.
+
+Right before the rename, the device, the size and the time of the file have to be the ones that were read (`_refuse_unrecognised`), and a file that was read and is not there any more is not taken for a deleted one (`_refuse_vanished`). An accepted gap: the exact same file at the same path on another undecided drive is deleted.
+
+After the commit `_delete_staged` removes the files that were renamed aside, with their journal rows. A row whose file is not there is only dropped when its drive is (`_drive_is_here`). With another stick under the letter it waits, so no `*.librephotos-deleting` file is left behind for good.
+
+`verification/scanning/ScanMissing.tla` (`DriveRule`, `LearnDrive`) and `verification/trash/TrashDriveAway.tla` are the models.
 
 ## Where the places come from
 

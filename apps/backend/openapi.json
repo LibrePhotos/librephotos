@@ -19502,11 +19502,16 @@
           "drive_away_count": {
             "type": "integer",
             "description": "The photos kept in the trash because the drive with their files is not connected"
+          },
+          "unrecognised_count": {
+            "type": "integer",
+            "description": "The photos kept in the trash because the files at their paths are not the ones LibrePhotos knows"
           }
         },
         "required": [
           "drive_away_count",
-          "status"
+          "status",
+          "unrecognised_count"
         ]
       },
       "DetectDuplicatesQueued": {

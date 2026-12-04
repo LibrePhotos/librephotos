@@ -42,6 +42,13 @@ function trashKeptDriveAway(count: number) {
   });
 }
 
+function trashKeptUnrecognised(count: number) {
+  toast.warning(i18n.t("toasts.trashkeptunrecognised", { count }), {
+    title: i18n.t("toasts.trashkeptdriveawaytitle"),
+    autoClose: false,
+  });
+}
+
 /** The Empty trash job failed before it could say how many photos it deleted. */
 function trashEmptyFailed() {
   toast.error(i18n.t("toasts.trashemptyfailed"), { title: i18n.t("toasts.trashemptiedwitherrorstitle") });
@@ -372,6 +379,7 @@ export const photos = {
   trashEmptiedWithErrors,
   trashEmptyFailed,
   trashKeptDriveAway,
+  trashKeptUnrecognised,
   updatePhoto,
   writeMetadataDone,
   writeMetadataFailed,

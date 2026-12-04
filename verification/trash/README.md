@@ -85,14 +85,15 @@ Promise (user guide `trash.md`): a photo is deleted for good only with its files
 
 | Action | Backend |
 |---|---|
-| `PreCheck` | `apps/backend/api/photos/files.py` `remove_photos` -> `_refuse_if_away` |
-| `Stage` | `_stage_for_deletion`: one rename, or a file that is not there |
+| `PreCheck` | `apps/backend/api/photos/files.py` `remove_photos` -> `_first_look`: `_refuse_any_away`, then `known_files.recognise` for the files on an undecided drive |
+| `Stage` | `_stage_for_deletion`: one rename after `_refuse_unrecognised`, or a file that is not there (`_refuse_vanished`) |
 | `Recheck` | `_refuse_away` after a file that is not there |
 | `PutBack` | `_put_back`; when the drive is out, `sweep_staged_deletions` later, whose journal row waits for the drive |
 | `Commit` | the transaction's commit; then the renamed files are deleted |
 | `Pull`, `PlugIn` | the drive pulled out and plugged in |
+| `Swap`, `TakeOut` | another drive plugged in at its place, and taken out again |
 
-Constants: `Files`, `Gone` (deleted by the user), `Copies` (files the other drive holds at the same paths), `Rule` (`library_drives.away`: `"known"`, the code; `"connected"`, only a drive that is not connected; `"none"`, the code up to 1.7.0), `PreChecks`, `Rechecks`, `MaxPulls`. Assumptions: a drive that went away after a file was not found stays away until it is looked at again, and no other drive takes its place between the first look and the end of the transaction.
+Constants: `Files`, `Gone` (deleted by the user), `Copies` (files the other drive holds at the same paths), `Same` (those of them with the very same content), `Changed` (files another program changed on the right drive), `Rule` (`library_drives.away`: `"known"`, the code for a remembered drive; `"unread"`, the code for a drive whose identity was never read; `"connected"`, only a drive that is not connected; `"none"`, the code up to 1.7.0), `PreChecks`, `Rechecks`, `Contents` (a file on an undecided drive is compared with the known content first), `States` (only the file that was read is renamed, and one that was read and is gone now is not taken as deleted), `MaxPulls`, `MaxSwaps`. Assumptions: a drive that went away after a file was not found stays away until it is looked at again; a remembered drive is not swapped for another one between the first look and the end of the transaction (with `"unread"`, where files are read in between, it may be); the right drive comes back some day.
 
 | Config | Kind | Expected |
 |---|---|---|
@@ -100,6 +101,11 @@ Constants: `Files`, `Gone` (deleted by the user), `Copies` (files the other driv
 | TrashDriveAwayBefore | mutation: the code up to 1.7.0 | DeletedWithItsFiles |
 | TrashDriveAwayConnectedOnly | mutation: another drive is not told apart | OtherDriveUntouched |
 | TrashDriveAwayNoRecheck | mutation: only the look before the first file | DeletedWithItsFiles |
+| TrashDriveAwayUnread | current code, the identity never read, the drive pulled out or swapped at any step | ok |
+| TrashDriveAwayUnreadChanged | current code, another program changed a file: the photo stays | ok |
+| TrashDriveAwayUnreadNoContents | mutation: a file at the path is deleted whatever it holds (the first version) | OtherDriveUntouched |
+| TrashDriveAwayUnreadNoStates | mutation: the file is not looked at again before the rename | OtherDriveUntouched |
+| TrashDriveAwayUnreadExactCopy | accepted gap: the other drive holds the very same file at the same path | OtherDriveUntouched |
 
 ## TrashRetention
 

@@ -1820,6 +1820,10 @@ class DeletePhotosResponse(serializers.Serializer[None]):
         help_text="The photos kept in the trash because the drive with their files"
         " is not connected",
     )
+    unrecognised_count = serializers.IntegerField(
+        help_text="The photos kept in the trash because the files at their paths are"
+        " not the ones LibrePhotos knows",
+    )
 
 
 class SetMainFileResponse(serializers.Serializer[None]):

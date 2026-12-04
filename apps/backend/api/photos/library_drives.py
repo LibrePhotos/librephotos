@@ -1,10 +1,12 @@
 import os
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Container, Iterable
 from datetime import datetime
+from itertools import islice
 from typing import NamedTuple
 
 from django.conf import settings
+from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 
 from api.models.file import File
@@ -24,6 +26,10 @@ from api.runtime.drives import (
 WITNESSES = 200
 
 
+class DriveAwayError(Exception):
+    pass
+
+
 class AwayPlace(NamedTuple):
     place: str
     connected: bool
@@ -31,17 +37,12 @@ class AwayPlace(NamedTuple):
 
 class _Remembered(NamedTuple):
     folder: str
-    identity: DriveIdentity
+    identity: DriveIdentity | None
     seen_at: datetime
 
 
 def _key(path: str) -> str:
     return os.path.normcase(os.path.normpath(path))
-
-
-def _spread(paths: list[str], most: int) -> list[str]:
-    step = max(1, -(-len(paths) // most))
-    return paths[::step]
 
 
 def top_folder(path: str) -> str:
@@ -58,13 +59,17 @@ class LibraryDrives:
         rows = LibraryDrive.objects.owned_by(user)
         self._remembered = {
             _key(row.folder): _Remembered(
-                row.folder, DriveIdentity(row.volume, row.label), row.seen_at
+                row.folder,
+                DriveIdentity(row.volume, row.label) if row.volume else None,
+                row.seen_at,
             )
             for row in rows
         }
         self._witnesses: dict[str, list[str]] = {}
+        self._has_known_photos: dict[str, bool] = {}
         self._known: Counter[str] = Counter()
         self._found: Counter[str] = Counter()
+        self._gone: Counter[str] = Counter()
         self._counted_on: dict[str, DriveIdentity | None] = {}
         self._places: dict[str, tuple[str, bool] | None] = {}
         self.refresh()
@@ -72,7 +77,9 @@ class LibraryDrives:
     def refresh(self) -> None:
         self._unplugged: UnpluggedDrives | None = None
         self._identities: dict[str, DriveIdentity | None] = {}
-        self._has_known_photos: dict[str, bool] = {}
+        self._has_known_photos = {
+            place: found for place, found in self._has_known_photos.items() if not found
+        }
 
     def away(self, path: str) -> AwayPlace | None:
         if not on_another_drive(path):
@@ -82,63 +89,89 @@ class LibraryDrives:
         if unplugged is not None:
             return AwayPlace(unplugged, False)
         known = self._folder_holding(path)
-        if known is not None:
-            same = same_drive(known.identity, self._identity(drive_of(path)))
-            if same is not None:
-                return None if same else AwayPlace(known.folder, True)
-        if self._root_holding(path) is not None or os.path.lexists(path):
+        same = self._same(known, path)
+        if known is not None and same is False:
+            return AwayPlace(known.folder, True)
+        if same or os.path.lexists(path):
             return None
-        place = top_folder(path)
+        place = self._root_holding(path) or top_folder(path)
         return None if self._known_photos_in(place) else AwayPlace(place, True)
+
+    def undecided(self, path: str) -> bool:
+        return (
+            on_another_drive(path)
+            and self._same(self._folder_holding(path), path) is None
+        )
+
+    def forget(self, paths: Container[str]) -> None:
+        for place, witnesses in list(self._witnesses.items()):
+            left = [path for path in witnesses if path not in paths]
+            if left or not witnesses:
+                self._witnesses[place] = left
+            else:
+                del self._witnesses[place]
+
+    def before_import(self) -> None:
+        for root in self.roots:
+            if not on_another_drive(root):
+                continue
+            known = self._remembered.get(_key(root))
+            if known is None:
+                self._save(root, None)
+            elif not self._files_in(root, known.seen_at).exists():
+                self._save(root, known.identity)
 
     def counted(self, path: str, found: bool, added_on: datetime) -> None:
         place = self._place_of(path)
         if place is None:
             return
         folder, in_library = place
-        if not in_library:
-            witnesses = self._witnesses.setdefault(_key(folder), [])
-            if found and len(witnesses) < WITNESSES:
-                witnesses.append(path)
-            return
         key = _key(folder)
+        remembered = self._remembered.get(key)
+        known = remembered is None or added_on <= remembered.seen_at
+        if found and known:
+            witnesses = self._witnesses.setdefault(key, [])
+            if len(witnesses) < WITNESSES:
+                witnesses.append(path)
+        if not in_library:
+            return
         if key not in self._counted_on:
             self._counted_on[key] = drive_identity(drive_of(folder))
-        known = self._remembered.get(key)
-        if known is None or added_on <= known.seen_at:
-            self._known[key] += 1
-            self._found[key] += found
+        self._known[key] += known
+        self._found[key] += found and known
+        self._gone[key] += not found
 
     def remember(self, accept: bool) -> None:
         for root in self.roots:
             if not on_another_drive(root):
                 continue
             now = drive_identity(drive_of(root))
-            if now is None or now != self._counted_on.get(_key(root)):
+            if now != self._counted_on.get(_key(root)):
                 continue
-            if accept or self._confirmed(_key(root), now):
-                LibraryDrive.objects.owned_by(self.user).update_or_create(
-                    folder=root,
-                    defaults={
-                        "volume": now.volume,
-                        "label": now.label,
-                        "seen_at": timezone.now(),
-                    },
-                    create_defaults={
-                        "owner": self.user,
-                        "volume": now.volume,
-                        "label": now.label,
-                        "seen_at": timezone.now(),
-                    },
-                )
+            remembered = self._remembered.get(_key(root))
+            known = None if remembered is None else remembered.identity
+            if now is None and known is not None:
+                continue
+            if accept or self._confirmed(_key(root), known, now):
+                self._save(root, now)
 
-    def _confirmed(self, key: str, now: DriveIdentity) -> bool:
-        known = self._remembered.get(key)
-        if known is not None and same_drive(known.identity, now):
+    def _confirmed(
+        self, key: str, known: DriveIdentity | None, now: DriveIdentity | None
+    ) -> bool:
+        if same_drive(known, now):
             return True
-        if not self._known[key]:
-            return known is not None
-        return 2 * self._found[key] > self._known[key]
+        if known is not None and now is not None and known.volume == now.volume:
+            return not self._known[key] or 2 * self._found[key] > self._known[key]
+        return not self._gone[key]
+
+    def _save(self, folder: str, identity: DriveIdentity | None) -> None:
+        volume, label = identity or ("", "")
+        values = {"volume": volume, "label": label, "seen_at": timezone.now()}
+        LibraryDrive.objects.owned_by(self.user).update_or_create(
+            folder=folder,
+            defaults=values,
+            create_defaults={"owner": self.user, **values},
+        )
 
     def _place_of(self, path: str) -> tuple[str, bool] | None:
         folder = os.path.dirname(path)
@@ -164,6 +197,11 @@ class LibraryDrives:
         ]
         return max(holding, key=lambda known: len(known.folder), default=None)
 
+    def _same(self, known: _Remembered | None, path: str) -> bool | None:
+        if known is None or known.identity is None:
+            return None
+        return same_drive(known.identity, self._identity(drive_of(path)))
+
     def _identity(self, drive: str) -> DriveIdentity | None:
         if drive not in self._identities:
             self._identities[drive] = drive_identity(drive)
@@ -172,21 +210,32 @@ class LibraryDrives:
     def _known_photos_in(self, place: str) -> bool:
         key = _key(place)
         if key not in self._has_known_photos:
-            witnesses = self._witnesses.get(key) or _spread(
-                sorted(self._recorded_in(place)), WITNESSES
-            )
-            self._has_known_photos[key] = any(map(os.path.isfile, witnesses))
+            if key not in self._witnesses:
+                self._witnesses[key] = self._witnesses_in(place)
+            self._has_known_photos[key] = any(map(os.path.isfile, self._witnesses[key]))
         return self._has_known_photos[key]
 
-    def _recorded_in(self, place: str) -> Iterator[str]:
-        files = File.objects.filter(
-            folder_path_q("path", place), photo__in=Photo.objects.owned_by(self.user)
+    def _witnesses_in(self, place: str) -> list[str]:
+        remembered = self._remembered.get(_key(place))
+        files = self._files_in(place, remembered.seen_at if remembered else None)
+        kept = Photo.objects.owned_by(self.user).filter(
+            files=OuterRef("pk"), in_trashcan=False
         )
-        for path in files.values_list("path", flat=True).distinct():
-            if self._root_holding(path) is None and _key(top_folder(path)) == _key(
-                place
-            ):
-                yield path
+        found: list[str] = []
+        for part in (files.filter(Exists(kept)), files.exclude(Exists(kept))):
+            paths = part.order_by("pk").values_list("path", flat=True)
+            here = (path for path in paths.iterator() if self._in_place(path, place))
+            found.extend(islice(here, WITNESSES - len(found)))
+        return found
+
+    def _files_in(self, place: str, until: datetime | None) -> QuerySet[File]:
+        photos = Photo.objects.owned_by(self.user).filter(files=OuterRef("pk"))
+        if until is not None:
+            photos = photos.filter(added_on__lte=until)
+        return File.objects.filter(folder_path_q("path", place)).filter(Exists(photos))
+
+    def _in_place(self, path: str, place: str) -> bool:
+        return _key(self._root_holding(path) or top_folder(path)) == _key(place)
 
 
 def drive_is_away(photo: Photo) -> bool:

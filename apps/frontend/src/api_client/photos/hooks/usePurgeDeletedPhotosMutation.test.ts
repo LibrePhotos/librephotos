@@ -6,6 +6,7 @@ import { reportPurge, trashNowOf } from "./usePurgeDeletedPhotosMutation";
 const stubs = vi.hoisted(() => ({
   removePhotos: vi.fn<(count: number) => void>(),
   trashKeptDriveAway: vi.fn<(count: number) => void>(),
+  trashKeptUnrecognised: vi.fn<(count: number) => void>(),
 }));
 
 vi.mock("../../../service/notifications", () => ({ notification: stubs }));
@@ -28,6 +29,12 @@ describe("reportPurge", () => {
     reportPurge({ status: false, deleted: [], not_deleted: ["a", "b", "c"], drive_away_count: 3 }, chosen);
     expect(stubs.removePhotos).not.toHaveBeenCalled();
     expect(stubs.trashKeptDriveAway).toHaveBeenCalledWith(3);
+  });
+
+  it("claims nothing deleted when no file was recognised", () => {
+    reportPurge({ status: true, deleted: [], not_deleted: ["a"], drive_away_count: 0, unrecognised_count: 1 }, chosen);
+    expect(stubs.removePhotos).not.toHaveBeenCalled();
+    expect(stubs.trashKeptUnrecognised).toHaveBeenCalledWith(1);
   });
 
   it("says both when the drive of some photos is away", () => {

@@ -80,11 +80,19 @@ What you can do:
 
 <Since version="1.8.0" /> In the [Windows](../installation/windows-standalone.md) and [Mac](../installation/macos.md) program your photos can be on an external drive. While that drive is unplugged, its photos are not marked missing and **Remove missing photos** keeps them. This is also so for photos from a folder you used before: when you choose another folder and keep the photos of the old one, the drive with the old folder can stay in the drawer. The job ends with a warning such as "X:\ is not connected; nothing was marked missing there", and the **Folders** page says that the drive is not connected. The photos on your other drives are checked as usual.
 
-Another drive can get the letter or the name of your photo drive, for example a USB stick that you plug in first. LibrePhotos notices this and marks nothing as missing. The job then says, for example, "E:\Photos looks like another drive, not the one with your photos; nothing was marked missing there". LibrePhotos knows a drive by the number that Windows or macOS gave it when it was formatted, and by its name. It remembers them when a scan finds your photos on the drive. They stay in LibrePhotos on your computer, and nothing is written to the drive. For a drive it has never scanned that way, LibrePhotos looks for your photos: if none of them are there, it counts as another drive. So do a scan with the drive plugged in once after you update.
+Another drive can get the letter or the name of your photo drive, for example a USB stick that you plug in first. LibrePhotos notices this and marks nothing as missing. The job then says, for example, "E:\Photos looks like another drive, not the one with your photos; nothing was marked missing there. Plug in the drive with your photos and scan again." LibrePhotos knows a drive by the number that Windows or macOS gave it when it was formatted, and by its name. It remembers them when a scan finds your photos on the drive. They stay in LibrePhotos on your computer, and nothing is written to the drive. So do a scan with the drive plugged in once after you update.
 
-You copied your photos to a new drive and it has the letter of the old one? Run a scan. The new drive is accepted when more than half of your photos are found on it.
+Some drives have no number that LibrePhotos can read, for example a USB stick with the FAT format on macOS 15. For such a drive, and for one it has not remembered yet, LibrePhotos looks for your photos. If it finds none of the photos it knows there, the drive counts as another one. Photos that a scan added from that drive do not count. So when you delete every photo of such a drive yourself, they are only marked missing after a scan with the **Missing photos limit** at 100%.
 
-If the drive is gone for good and you want its photos gone too, set the **Missing photos limit** to 100%, run a scan, use **Remove missing photos**, and then set the limit back.
+You copied your photos to a new drive and it has the letter of the old one? Run a scan. The new drive is accepted when all your photos are found on it. If some are not there, for example because the copy is older, nothing is marked missing and LibrePhotos keeps waiting for the old drive. To use the new drive without them, set the **Missing photos limit** to 100%, run a scan, and set the limit back. The photos that are not on the new drive are then marked missing.
+
+Is the drive gone for good, and you want its photos gone too?
+
+1. Plug in your other drives with photos. The next steps also remove the photos of every drive that is not there.
+2. If your photo folder was on the lost drive, choose another folder first: **Admin area > Users**. Keep the photos when you are asked. Without a folder that is there, a scan does not start.
+3. In **Admin area > Site settings**, set the **Missing photos limit** to 100%.
+4. Run a scan, then use **Remove missing photos**.
+5. Set the limit back to 50%.
 
 Deleting photos on purpose works as before: files deleted from a folder that is still there, even every file of a folder or of the whole library while other files (such as a `notes.txt`) are left, are marked missing, up to the **Missing photos limit**. Up to 1.7.0 the scan directory was only checked when the job started, so a share that dropped during the check, or a share mounted below the scan directory, got its photos marked missing, and **Remove missing photos** then deleted them.
 

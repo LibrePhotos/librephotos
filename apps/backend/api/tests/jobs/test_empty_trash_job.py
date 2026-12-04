@@ -58,6 +58,7 @@ class EmptyTrashJobTest(TestCase):
                 "failed_count": 0,
                 "failed": [],
                 "drive_away_count": 0,
+                "unrecognised_count": 0,
             },
         )
 

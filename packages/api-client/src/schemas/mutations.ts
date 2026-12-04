@@ -86,6 +86,7 @@ export const DeletePhotosResponse = z.looseObject({
   count: z.number().optional(),
   failed_count: z.number().optional(),
   drive_away_count: z.number().optional(),
+  unrecognised_count: z.number().optional(),
 });
 export type DeletePhotosResponse = z.infer<typeof DeletePhotosResponse>;
 

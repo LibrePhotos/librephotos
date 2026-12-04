@@ -43,8 +43,10 @@ function reportedByTransport(error: unknown): boolean {
 export function reportPurge(data: DeletePhotosResponse, selection: PhotoSelection) {
   const deleted = selection.select_all ? (data.count ?? 0) : (data.deleted?.length ?? selection.image_hashes.length);
   const driveAway = data.drive_away_count ?? 0;
-  if (deleted || !driveAway) notification.removePhotos(deleted);
+  const unrecognised = data.unrecognised_count ?? 0;
+  if (deleted || !(driveAway || unrecognised)) notification.removePhotos(deleted);
   if (driveAway) notification.trashKeptDriveAway(driveAway);
+  if (unrecognised) notification.trashKeptUnrecognised(unrecognised);
 }
 
 export const usePurgeDeletedPhotosMutation = ({ onSelectionChanged }: PurgeOptions = {}) =>

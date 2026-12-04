@@ -3008,6 +3008,8 @@
     "trashkeptdriveaway_one": "{{count}} photo stays in the trash. The drive with its file is not connected. Plug it in and try again.",
     "trashkeptdriveaway_other": "{{count}} photos stay in the trash. The drive with their files is not connected. Plug it in and try again.",
     "trashkeptdriveawaytitle": "Not everything was deleted",
+    "trashkeptunrecognised_one": "{{count}} photo stays in the trash. LibrePhotos does not recognise its file. Plug in the drive with your photos, scan your photos and try again.",
+    "trashkeptunrecognised_other": "{{count}} photos stay in the trash. LibrePhotos does not recognise their files. Plug in the drive with your photos, scan your photos and try again.",
     "trashemptyfailed": "The trash could not be emptied. The job list has the details.",
     "daterulesstarted": "Reading the date of your photos again with your current date rules. Follow it in the job list.",
     "daterulesstartedtitle": "Applying date rules",
