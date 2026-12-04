@@ -12,7 +12,11 @@ import { defined } from "../../util/defined.test-utils";
 import { HeaderButtons } from "./HeaderButtons";
 import type { FaceSelection } from "./hooks/useVirtualizedGrid";
 
-const stubs = vi.hoisted(() => ({ tab: "labeled" as string, train: vi.fn<() => void>() }));
+const stubs = vi.hoisted(() => ({
+  tab: "labeled" as string,
+  train: vi.fn<() => void>(),
+  showGuide: vi.fn<() => void>(),
+}));
 
 vi.mock("@tanstack/react-router", () => ({
   getRouteApi: () => ({
@@ -61,6 +65,7 @@ beforeAll(async () => {
 beforeEach(() => {
   stubs.tab = "labeled";
   stubs.train.mockReset();
+  stubs.showGuide.mockReset();
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -92,6 +97,7 @@ async function renderToolbar(selectedFaces: FaceSelection[], deleteFaces = () =>
           canCollapse
           personGroups={[]}
           groupId={undefined}
+          showGuide={stubs.showGuide}
         />
       </MantineProvider>
     )
@@ -110,6 +116,16 @@ describe("the faces toolbar", () => {
 
     await renderToolbar(faces(1234));
     expect(buttonWithText("1,234 selected")).toBeDefined();
+  });
+
+  it("finds more photos of the people who have a name, and explains how naming works", async () => {
+    await renderToolbar([]);
+    await act(async () => buttonLabelled("Find more photos of these people").click());
+    expect(stubs.train).toHaveBeenCalledOnce();
+
+    await act(async () => buttonLabelled(i18n.t("moreactions")).click());
+    await act(async () => buttonWithText("How naming people works").click());
+    expect(stubs.showGuide).toHaveBeenCalledOnce();
   });
 
   it("offers the analysis method and the confidence only on the Inferred tab", async () => {

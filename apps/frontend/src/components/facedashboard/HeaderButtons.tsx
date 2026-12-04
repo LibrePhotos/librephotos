@@ -6,6 +6,7 @@ import {
   IconChevronsUp as ChevronsUp,
   IconDots as Dots,
   IconFaceId as FaceId,
+  IconHelp as Help,
   IconRestore as Restore,
   IconTag as Tag,
   IconTrash as Trash,
@@ -44,6 +45,7 @@ type Props = Readonly<{
   groupId: number | undefined;
   /** The name of the one person the page shows (a person page's "Review faces"), if any. */
   personFilter?: string;
+  showGuide: () => void;
 }>;
 
 const routeApi = getRouteApi("/_protected/faces");
@@ -89,6 +91,7 @@ export function HeaderButtons({
   personGroups,
   groupId,
   personFilter,
+  showGuide,
 }: Props) {
   const [deleteDialogOpen, { open: openDeleteDialog, close: closeDeleteDialog }] = useDisclosure(false);
   const navigate = useNavigate();
@@ -129,7 +132,10 @@ export function HeaderButtons({
           <ToolbarAction label={t("facesdashboard.explanationadding")} onClick={addFaces}>
             <Tag size={ICON_SIZE.toolbar} />
           </ToolbarAction>
-          <ToolbarAction label={t("facesdashboard.notthisperson")} onClick={notThisPerson}>
+          <ToolbarAction
+            label={t("facesdashboard.rejectselected", { group: t("settings.unknown") })}
+            onClick={notThisPerson}
+          >
             <UserOff size={ICON_SIZE.toolbar} />
           </ToolbarAction>
           <ToolbarAction label={t("facesdashboard.explanationdeleting")} onClick={openDeleteDialog} color="red">
@@ -171,8 +177,8 @@ export function HeaderButtons({
         compact={compact}
       />
       {/* The page's one action: tonal, labelled where there is room */}
-      <Tooltip label={t("facesdashboard.explanationtraining")}>
-        {compact ? (
+      <Tooltip label={t("facesdashboard.findmorehint", { tab: t("settings.inferred") })}>
+        {compact && personFilter !== undefined ? (
           <ActionIcon
             variant="light"
             radius="xl"
@@ -190,9 +196,10 @@ export function HeaderButtons({
             h={TOOLBAR_CONTROL_HEIGHT}
             leftSection={<FaceId size={ICON_SIZE.toolbar} />}
             loading={trainFacesMutation.isPending}
+            aria-label={t("facesdashboard.train")}
             onClick={() => trainFacesMutation.mutate()}
           >
-            {t("facesdashboard.train")}
+            {compact ? t("facesdashboard.trainshort") : t("facesdashboard.train")}
           </Button>
         )}
       </Tooltip>
@@ -215,6 +222,9 @@ export function HeaderButtons({
               {collapseLabel}
             </Menu.Item>
           </DisabledReason>
+          <Menu.Item leftSection={<Help size={ICON_SIZE.menu} />} onClick={showGuide}>
+            {t("facesdashboard.guide.title")}
+          </Menu.Item>
           {/* How sure a suggestion is only means something for a suggestion */}
           {activeTab === "inferred" && (
             <>

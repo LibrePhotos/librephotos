@@ -11,7 +11,7 @@ The **Library** page is your central hub for managing your photo library. Open i
 At the top of the Library page, you'll see quick stats about your library:
 
 - **Photos** — Total number of photos and the number of distinct days they were taken on (undated photos are grouped into a single extra bucket)
-- **People** — Number of recognized people and of all faces detected; hover for a breakdown of inferred, labeled, and unknown faces
+- **People** — Number of recognized people and of all faces detected; hover for a breakdown of suggestions, named faces and faces not recognised yet
 - **Events** — Number of events (photos grouped by when they were taken)
 - **Places** — Number of places your photos were taken in
 
@@ -293,7 +293,7 @@ The Library page provides quick access to common maintenance actions:
 | **Scan library** (dropdown) | **Rescan** | Re-process all existing photos |
 | **Generate event albums** | **Generate** | Group photos into events by when they were taken |
 | **Regenerate event titles** | **Generate** | Regenerate the titles of existing events |
-| **Train faces** | **Train** | Run face clustering and classification |
+| **Find more photos of these people** | **Find** | Look for the people you named in all photos, and group the other faces that look alike |
 | **Rescan faces** | **Rescan** | Re-detect faces in all photos; for some photos or one folder see [Detect faces again](./face-recognition.md#detect-faces-again-in-some-photos-or-a-folder) |
 | **Nextcloud** | **Scan** | Scan photos from a connected Nextcloud instance |
 | **Extract Text** | **Extract** | Read the text on photos that have not been read yet (see [Text Recognition](./text-recognition.md#extracting-text)) |

@@ -28,10 +28,10 @@ A person's page has a **⋮** button (**Person actions**) at the right of its he
 - **Add birth date…** (**Birth date…** once there is one) sets, changes or removes the person's birth date (see below).
 - **Groups…** puts the person in your groups of people (see below).
 - **Merge into…** merges this person into another one you pick from your people, then shows that person's page.
-- **Review faces** opens the [face dashboard](./face-recognition.md#open-the-face-dashboard) on the **Labeled** tab, showing only this person's faces. Remove the person's chip in its toolbar to see everyone's faces again.
+- **Check the faces** opens the [Faces page](./face-recognition.md#open-the-face-dashboard) on the **Named** tab, showing only this person's faces. Remove the person's chip in its toolbar to see everyone's faces again.
 - **Delete person** removes the person from People and takes you back there. The photos stay in your library; the faces labelled with that person go back to the unknown faces, where you can label them again.
 
-A photo that shows up under the wrong person can be taken off them from the person's page: select it (or several), open the selection's **⋮** menu and choose **Remove from this person** under **Album actions**. After you confirm, the person's faces on those photos go back to the unknown faces of the [face dashboard](./face-recognition.md), and the photos leave the person's page; they stay in your library and in any albums. This works on photos you selected one by one, not after **Select all**. If you write face tags to your files, the files are updated too.
+A photo that shows up under the wrong person can be taken off them from the person's page: select it (or several), open the selection's **⋮** menu and choose **Remove from this person** under **Album actions**. After you confirm, the person's faces on those photos go back to the unknown faces of the [Faces page](./face-recognition.md), and the photos leave the person's page; they stay in your library and in any albums. This works on photos you selected one by one, not after **Select all**. If you write face tags to your files, the files are updated too.
 
 #### Birth date and age
 
@@ -49,13 +49,13 @@ Groups gather people, for example "Family", "Work" or "Climbing club", so you ca
 - To show only one group, use the group button in the People header (it says **All people** until you pick one). On a phone it is in the header's **⋮**, under **Groups**. The list shows each group with how many people are in it. The page keeps the choice in its address, so **Back** from a person returns to the same group.
 - **Manage groups…** at the bottom of that list renames and deletes groups and adds new ones. Deleting a group keeps its people.
 
-When you merge two people, the person you merge into joins every group the merged person was in. The [face dashboard](./face-recognition.md#browse-people) has the same choice under **Groups** in its **Filter**, to label one group at a time.
+When you merge two people, the person you merge into joins every group the merged person was in. The [Faces page](./face-recognition.md#browse-people) has the same choice under **Groups** in its **Filter**, to label one group at a time.
 
 <Since version="1.4.0" /> Up to 1.3.0, people could not be grouped.
 
 #### Merging two people
 
-The same person can end up under two names: a typo, a nickname, or two face groups you labelled separately. Two people cannot share a name, so giving a person a name that someone else already has means they are the same person: the rename dialog (on the People page, the person's page or the face dashboard) shows **Merge into** followed by that name instead of **Rename**. On a person's page, **Merge into…** in the **⋮** menu does the same with a person you pick from a list.
+The same person can end up under two names: a typo, a nickname, or two face groups you labelled separately. Two people cannot share a name, so giving a person a name that someone else already has means they are the same person: the rename dialog (on the People page, the person's page or the Faces page) shows **Merge into** followed by that name instead of **Rename**. On a person's page, **Merge into…** in the **⋮** menu does the same with a person you pick from a list.
 
 Before anything changes you confirm the merge. Then:
 
@@ -63,11 +63,11 @@ Before anything changes you confirm the merge. Then:
 - the merged person disappears from People;
 - the person you merge into keeps their name and cover photo.
 
-A merge cannot be undone. If you write face tags to your files, the files of the moved photos are updated in the background. The face classifier picks up the merged labels the next time you run [Train faces](./face-recognition.md#train-faces).
+A merge cannot be undone. If you write face tags to your files, the files of the moved photos are updated in the background. The face classifier picks up the merged labels the next time you run [Find more photos of these people](./face-recognition.md#train-faces).
 
 <Since version="1.8.0" /> The server holds to one person per name too: a rename to a name another of your people already has is refused, and two face labels or scans that name a new person at the same moment make one person, not two. Updating to 1.8.0 merges the people that already share a name, as **Merge into** would: the one shared with someone stays, else the one with the most faces, else the oldest. It keeps its name, cover, birth date and shares, and takes the faces and groups of the others. As with **Merge into**, the others' shares go with them: if you shared only one of the others with someone, share the kept person with them again.
 
-<Since version="1.4.0" /> Up to 1.3.0, two people could not be merged, a person's page had no menu, a photo could only be taken off a person in the face dashboard, and a deleted or unknown person's page said "Loading" for good instead of "Person not found".
+<Since version="1.4.0" /> Up to 1.3.0, two people could not be merged, a person's page had no menu, a photo could only be taken off a person on the Faces page, and a deleted or unknown person's page said "Loading" for good instead of "Person not found".
 
 ### Events
 

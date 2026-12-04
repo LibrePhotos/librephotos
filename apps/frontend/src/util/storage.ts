@@ -20,6 +20,7 @@ export const STORAGE_KEYS = {
   // The photo editor's mode the user last chose: Simple or Advanced
   editorMode: "lp:editor.mode.v1",
   facesCollapsedPersons: "lp:faces.collapsedPersons.v1",
+  facesGuideRead: "lp:faces.guideRead.v1",
   facesTabScrollPositions: "lp:faces.tabScrollPositions.v1",
   lightboxWallDisplay: "lp:lightbox.wallDisplay.v1",
   // How tall the user made the Places map (#343)

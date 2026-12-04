@@ -142,7 +142,7 @@ describe("issue 599 - per-face actions", () => {
   it("confirms an inferred face as its group's person in one click", async () => {
     await renderFace();
 
-    await click(buttonLabelled("Confirm as Anna"));
+    await click(buttonLabelled("Yes, this is Anna"));
 
     expect(actions.confirm).toHaveBeenCalledWith(FACE, "Anna");
   });
@@ -151,14 +151,14 @@ describe("issue 599 - per-face actions", () => {
     await renderFace();
     await openMenu();
 
-    expect(menuItems()).toEqual(["Not Anna", "Label as…", "Show photo", "Delete face"]);
+    expect(menuItems()).toEqual(["Not Anna", "Say who this is…", "Show photo", "Delete face"]);
 
     await click(menuItem("Not Anna"));
     expect(actions.rejectMatch).toHaveBeenCalledWith(FACE);
   });
 
   it.each([
-    ["Label as…", "labelAs"],
+    ["Say who this is…", "labelAs"],
     ["Delete face", "remove"],
   ] as const)("%s acts on this one face", async (item, action) => {
     await renderFace();
@@ -181,23 +181,23 @@ describe("issue 599 - per-face actions", () => {
   it("has no Confirm for a cluster, and moves its face to Unknown - Other instead of naming anyone", async () => {
     await renderFace({ of: group("Unknown 001", "CLUSTER") });
 
-    expect(buttonLabelled("Confirm as Unknown 001")).toBeNull();
-    await openMenu("Unknown 001");
-    expect(menuItems()).toEqual(["Move to Unknown - Other", "Label as…", "Show photo", "Delete face"]);
+    expect(buttonLabelled("Yes, this is Unnamed person 1")).toBeNull();
+    await openMenu("Unnamed person 1");
+    expect(menuItems()).toEqual(['Move to "Not recognised yet"', "Say who this is…", "Show photo", "Delete face"]);
   });
 
   it("has neither Confirm nor a wrong match for a face already in Unknown - Other", async () => {
     await renderFace({ of: group("Unknown - Other", "Unknown - Other") });
 
     expect(container.querySelector("button[aria-label^='Confirm']")).toBeNull();
-    await openMenu("Unknown - Other");
-    expect(menuItems()).toEqual(["Label as…", "Show photo", "Delete face"]);
+    await openMenu("Not recognised yet");
+    expect(menuItems()).toEqual(["Say who this is…", "Show photo", "Delete face"]);
   });
 
   it("has no Confirm on the Labeled tab, but can still undo a label", async () => {
     await renderFace({ tab: "labeled" });
 
-    expect(buttonLabelled("Confirm as Anna")).toBeNull();
+    expect(buttonLabelled("Yes, this is Anna")).toBeNull();
     await openMenu();
     expect(menuItems()).toContain("Not Anna");
   });
@@ -205,14 +205,14 @@ describe("issue 599 - per-face actions", () => {
   it("leaves only Show photo while faces are selected: the toolbar acts on the selection", async () => {
     await renderFace({ selectMode: true });
 
-    expect(buttonLabelled("Confirm as Anna")).toBeNull();
+    expect(buttonLabelled("Yes, this is Anna")).toBeNull();
     await openMenu();
     expect(menuItems()).toEqual(["Show photo"]);
   });
 
   it("disables the buttons of a face an action was already sent for, without dropping focus", async () => {
     await renderFace({ pending: true });
-    const confirm = buttonLabelled("Confirm as Anna");
+    const confirm = buttonLabelled("Yes, this is Anna");
 
     // aria-disabled, not disabled: a disabled button would lose keyboard focus to the page
     expect(confirm?.getAttribute("aria-disabled")).toBe("true");

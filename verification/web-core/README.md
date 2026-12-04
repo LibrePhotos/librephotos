@@ -130,6 +130,8 @@ Constants: `Tabs`, `SharedView` (every tab sees every write at once), `ReadOnlyM
 | StorageMigrationSharedView | TRUE | TRUE | current code, shared view | ok | |
 | StorageMigrationMoveOnRead | FALSE | FALSE | mutation (the code before 1.8.0) | MigrationNeverOverwritesAnEdit | #6, fixed |
 
+The key `lp:faces.guideRead.v1` (whether this browser closed the guide on the Faces page) needs no model of its own: it has no legacy key, and one boolean is written by a click and read when the page opens. Two tabs can only differ in whether the guide is shown once more.
+
 ## NewBuildReload
 
 Promise: a page that outlived its new-build reload (the user stayed on "Leave site?") reports errors again once the guard time passed, and a failed load of the Sentry client does not drop every later report.

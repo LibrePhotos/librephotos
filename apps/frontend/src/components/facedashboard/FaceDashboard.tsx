@@ -1,4 +1,4 @@
-import { Group, RemoveScroll, Stack } from "@mantine/core";
+import { Box, Group, RemoveScroll, Stack } from "@mantine/core";
 import { useCallbackRef, useDebouncedCallback, useDisclosure } from "@mantine/hooks";
 import { getRouteApi } from "@tanstack/react-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -28,6 +28,7 @@ import { useTabScrollPositions } from "./hooks/useTabScrollPositions";
 import { useTabScrollRequest } from "./hooks/useTabScrollRequest";
 import { useVirtualizedGrid } from "./hooks/useVirtualizedGrid";
 import type { FaceCell, FaceSelection, GridCell } from "./hooks/useVirtualizedGrid";
+import { NamingGuide, useNamingGuide } from "./NamingGuide";
 import { TabComponent } from "./TabComponent";
 import { VirtualizedGridComponent } from "./VirtualizedGridComponent";
 
@@ -54,6 +55,8 @@ export function FaceDashboard() {
 
   // Folded person groups from localStorage
   const { collapsedPersons, toggleCollapsed, setCollapsedForTab } = useCollapsedPersons();
+
+  const guide = useNamingGuide();
 
   // State
   const [modalPersonEditOpen, { open: openModalPersonEdit, close: closeModalPersonEdit }] = useDisclosure(false);
@@ -274,8 +277,14 @@ export function FaceDashboard() {
             personGroups={personGroups}
             groupId={groupId}
             personFilter={personFilterName(lists, search.person)}
+            showGuide={guide.show}
           />
         </Group>
+        {guide.shown && Object.values(lists).some(list => list.length > 0) && (
+          <Box px={PAGE_GUTTER_PX}>
+            <NamingGuide onClose={guide.hide} />
+          </Box>
+        )}
         {!isFetching && !hasFaces ? (
           <FacesEmptyState
             activeTab={activeTab}

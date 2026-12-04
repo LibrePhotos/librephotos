@@ -15,6 +15,7 @@ import { canConfirmFace, wrongMatchFor } from "./faceActionRules";
 import type { FaceActionHandlers } from "./faceActionRules";
 import classes from "./FaceComponent.module.css";
 import type { FacesTab } from "./facesTab";
+import { groupName } from "./groupName";
 import type { FaceCell } from "./hooks/useVirtualizedGrid";
 
 type Props = Readonly<{
@@ -41,7 +42,7 @@ function WrongMatchItem({ face, group, actions }: Pick<Props, "face" | "group" |
     <Menu.Item leftSection={<UserOff size={14} />} onClick={() => actions.rejectMatch(face)}>
       {wrongMatch === "person"
         ? t("facesdashboard.notperson", { name: group.name })
-        : t("facesdashboard.movetounknown")}
+        : t("facesdashboard.movetogroup", { group: t("settings.unknown") })}
     </Menu.Item>
   );
 }
@@ -119,7 +120,7 @@ export function FaceActions({
             {...inert}
             // The grid puts focus back on this control of the next face (VirtualGrid keepFocusedRowMounted)
             data-focus-key="menu"
-            aria-label={t("facesdashboard.faceactions", { name: group.name })}
+            aria-label={t("facesdashboard.faceactions", { name: groupName(t, group) })}
           >
             <DotsVertical size={16} />
           </ActionIcon>

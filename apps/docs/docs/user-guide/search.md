@@ -51,7 +51,7 @@ Quickly jump to any page in LibrePhotos:
 - Photos, Albums, My albums, People, Places, Things, Tags, Events, Folders
 - Memories, Favorites, Hidden, Archive, Videos, Screenshots, Documents, Trash, Recently added, Photos without timestamps, Photos without location, photos not in an album
 - <Since version="1.4.0" /> Filter photos: the search page with [filters](#search-filters) and no words
-- Sharing, Review faces (the face dashboard), Statistics, and its sub-pages Place tree, Word clouds, Timeline, Social graph and Face clusters
+- Sharing, Name people (the Faces page), Statistics, and its sub-pages Place tree, Word clouds, Timeline, Social graph and Similar faces
 - Settings, Profile, Library, Admin area
 
 Settings and Profile also expose keyword shortcuts: typing something like `password`, `language`, `clustering`, `metadata` or `llm` surfaces entries such as Change password, Change language, Face recognition settings, Metadata settings and Caption context settings, each of which opens the matching Settings or Profile page.
