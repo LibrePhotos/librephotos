@@ -72,7 +72,8 @@ What the installer does:
 | Data folder | Unchanged: `%LOCALAPPDATA%\LibrePhotos`, the same one the zip uses |
 
 Running the installer of a newer release over an installed LibrePhotos updates it; quit LibrePhotos
-first (the installer says so if it still runs). The release you had stays in
+first (the installer says so if it still runs). <Since version="1.8.0" /> The LibrePhotos Viewer may
+stay open; up to 1.7.0 the installer asked you to close it too. The release you had stays in
 `%LOCALAPPDATA%\Programs\LibrePhotos\librephotos-old`, as after an [update from
 LibrePhotos](#update-from-the-app). Usually you do not need to: the installed LibrePhotos [updates
 itself](#update-from-the-app) the same way the zip does.
@@ -115,7 +116,8 @@ keeps the data folder.
    then **Run anyway**.
 5. No window opens: LibrePhotos runs in the background with an icon in the notification area (the
    tray, bottom right), and your browser opens `http://localhost:8000/`. While the first start sets
-   up the database, the page says "LibrePhotos is updating" and turns into LibrePhotos by itself.
+   up the database, the page says "LibrePhotos is getting ready" and turns into LibrePhotos by itself
+   (<Since version="1.8.0" /> up to 1.7.0 it said "LibrePhotos is updating").
    <Since version="1.4.0" /> Up to 1.3.0 the browser only opened after the first migrations.
    Windows 11 may put a new icon behind the **^** arrow (**Show hidden icons**) next to the clock;
    drag it from there onto the taskbar to keep it in view.
@@ -132,8 +134,8 @@ Right-click the tray icon for **Open LibrePhotos** (also a plain click), **Check
 (see [Knowing when there is an update](#update-notifications)), **Open data folder**,
 **Open logs** and **Quit LibrePhotos**. Quitting stops everything: the workers and the machine
 learning processes are children of `librephotos.exe` and go down with it, also when it is ended
-from Task Manager. If it cannot start, a message box usually says why: for example that another
-program already uses port 8000 (see [Using another port](#using-another-port)).
+from Task Manager. If it cannot start, the page in your browser or a message box says what happened;
+see [If it does not start](#if-it-does-not-start).
 
 <Since version="1.8.0" /> Quitting lets the workers finish the photo they are on before it stops the machine learning
 processes, which can take up to half a minute while a job runs. The job goes on at the next start.
@@ -152,7 +154,8 @@ Only one LibrePhotos runs per data folder. Starting it again while it runs just 
 on the running one. <Since version="1.4.0" /> A start while the first one is still starting shows the
 notification "LibrePhotos is already starting", waits for it and then opens the browser; nothing
 else happens. Once the first one shows its start-up page, a second start opens the browser on that
-page at once. Up to 1.3.0 a second start during the first one's database update started a second
+page at once. <Since version="1.8.0" /> A start that failed no longer blocks the next one while its message box is
+open; up to 1.7.0 the next start waited for that box, for up to ten minutes. Up to 1.3.0 a second start during the first one's database update started a second
 copy, which could show an error and stop the first copy's background services.
 
 <Since version="1.8.0" /> On macOS and Linux every background process of LibrePhotos holds the data folder too, not
@@ -235,6 +238,34 @@ they take no additional disk space. If the folder is read-only they cannot be cr
 process simply shows up as `librephotos.exe`. The machine learning processes only listen on
 `127.0.0.1`.
 
+### If it does not start {#if-it-does-not-start}
+
+<Since version="1.8.0" /> The page in your browser says what happened. Your photos are safe in all of
+these cases.
+
+| The page says | What to do |
+|---|---|
+| **LibrePhotos could not start** | Open LibrePhotos again, the way you opened it before. The same page then goes on by itself. If it says this again, restart the computer and try once more. |
+| **LibrePhotos is not open any more** | It was closed, or it stopped by itself. Open LibrePhotos again. |
+| **There is not enough free space on this computer** | Delete things you no longer need, empty the Recycle Bin, and open LibrePhotos again. |
+| **Another program is in the way** | Restart the computer and open LibrePhotos before other programs. If it stays, see [Using another port](#using-another-port). |
+
+If no page is open, a message box says the same. You can open LibrePhotos again without closing the
+box first.
+
+If it still does not start, the reason is in a file named `console.log`:
+
+1. Press **Windows key + R**.
+2. Paste `%LOCALAPPDATA%\LibrePhotos\logs` and press Enter. A folder opens.
+3. Open `console.log`. The reason is near the end. If you have opened LibrePhotos again since then,
+   it is in `console.previous.log`.
+
+To ask for help, send the end of that file with your question. Read it first: it can hold names of
+your photos and folders.
+
+Up to 1.7.0, a page that was already open kept saying "LibrePhotos is starting" when the start
+failed or LibrePhotos was closed.
+
 ### Where things go {#where-things-go}
 
 | What | Where |
@@ -244,6 +275,7 @@ process simply shows up as `librephotos.exe`. The machine learning processes onl
 | Secret key | `%LOCALAPPDATA%\LibrePhotos\protected_media\secret.key` (1.3.0 and older: `logs\secret.key`, see below) |
 | Thumbnails, profile pictures, machine learning models | `%LOCALAPPDATA%\LibrePhotos\protected_media` |
 | Logs | `%LOCALAPPDATA%\LibrePhotos\logs` (tray: **Open logs**) |
+| <Since version="1.8.0" /> The port it uses when 8000 is taken | `%LOCALAPPDATA%\LibrePhotos\web-port.json` (see [Using another port](#using-another-port)) |
 | Photos | Stay where they are; scan directories may be anywhere under your home directory (`--photos` to allow another top directory, e.g. `--photos D:\`) |
 
 To open the data folder, choose **Open data folder** in the tray menu, or type
@@ -305,11 +337,24 @@ Piping works as well: `librephotos.exe manage strip_thumbnail_metadata | more`.
 
 ### Using another port {#using-another-port}
 
-LibrePhotos shows its pages on port 8000. If another program already uses that port (a development
-server, another self-hosted tool), LibrePhotos does not start, and a message box names that program
-and its process ID. <Since version="1.4.0" /> Up to 1.3.0, LibrePhotos started its background processes,
-showed the tray icon for a moment and quit without a message. Either close the other program, or
-start LibrePhotos on another port:
+LibrePhotos shows its pages on port 8000, so its address is `http://localhost:8000/`.
+<Since version="1.8.0" /> If another program already uses that port (a development server, another
+self-hosted tool), LibrePhotos takes a free port by itself:
+
+- It tries 8020 to 8039 first, then 18020 to 18039 and 28020 to 28039. The browser, the tray icon's
+  **Open LibrePhotos** and a second start all open the right address.
+- The first time, a notification says "LibrePhotos has a new address". A bookmark with port 8000 opens
+  the other program while that one runs; save a new bookmark.
+- The port is written to `web-port.json` in the data folder, and LibrePhotos uses it again whenever 8000
+  is taken. Once 8000 is free again, LibrePhotos answers on 8000 and on that port, so both bookmarks work.
+  Delete the file while LibrePhotos is closed to forget the port.
+
+Up to 1.7.0, LibrePhotos did not start while another program used port 8000.
+
+If you want one fixed port, choose it yourself. LibrePhotos never replaces a port you gave: when it is
+taken, LibrePhotos does not start, and the message names the program that uses it and its process ID.
+With `--host 0.0.0.0` and no `--port` it always uses 8000, because other devices, such as the phone app,
+have that address.
 
 1. Right-click `librephotos.exe` and choose **Show more options** → **Create shortcut** (on Windows
    10: **Create shortcut** directly).
@@ -324,12 +369,12 @@ start LibrePhotos on another port:
    then use port 8080.
 
 Any free port above 1024 works. Windows keeps some port ranges for Hyper-V, WSL or Docker; if the
-message box says LibrePhotos cannot use the port, pick another one (`netsh interface ipv4 show
+message says LibrePhotos cannot use the port, pick another one (`netsh interface ipv4 show
 excludedportrange protocol=tcp` lists the reserved ranges).
 
 The background services use ports 8002 to 8012 on `127.0.0.1`. If another program holds one of
-them, LibrePhotos does not start either, and the message box lists each blocked port with the
-program holding it, for example `Port 8010 (exif): python.exe, process ID 4321`. Close that
+them, LibrePhotos does not start: the page says "Another program is in the way", and `console.log` in
+the [logs folder](#if-it-does-not-start) lists each blocked port with the program holding it, for example `Port 8010 (exif): python.exe, process ID 4321`. Close that
 program, or move the service with its `SIDECAR_PORT_<NAME>` variable (the name in brackets, see
 [Environment variables](environment-variables.md#internal-service-address)). Environment
 variables do not fit in a shortcut, so start LibrePhotos from a small `.cmd` file next to it

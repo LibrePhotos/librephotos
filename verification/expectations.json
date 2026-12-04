@@ -440,8 +440,7 @@
       "spec": "derived/OcrModelSwitch.tla",
       "config": "derived/OcrModelSwitchForever.cfg",
       "expect": {
-        "status": "liveness",
-        "name": "PageEnds"
+        "status": "liveness"
       },
       "mutation": "a page whose file changed is started over without a limit: a file that keeps changing holds the task and the OCR service for good"
     },
@@ -6885,6 +6884,84 @@
         "name": "OneServes"
       },
       "mutation": "Two processes may listen on one port (SO_REUSEPORT), so an admin's Start and the watchdog leave two sidecars serving"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoice.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoiceGiven.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoiceBrokenUsualOnly.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "FailsOnlyWithoutPort"
+      },
+      "mutation": "The app only knows port 8000 (the code before 1.8.0): any program on it stops the start although every other port is free"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoiceBrokenAnyAnswer.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OpensLibrePhotos"
+      },
+      "mutation": "Any program that answers 200 counts as LibrePhotos, and a second start before the address is known looks at the usual port (the code before 1.8.0): the browser is sent to the other program"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoiceBrokenReadOnce.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "A second start reads the address once, before the first one has written it, and waits for ever at the usual port"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoiceBrokenFinisherOldAddress.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The update's finisher only asks the address the old release had: when another program took that port meanwhile, it reports a failed update although the new release runs"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailure.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailureMac.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailureBrokenPageWaits.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "A late failure is not on the page and the page waits for ever for an answer (the code before 1.8.0)"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailureBrokenBoxHoldsLock.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The failed start keeps the data folder while its message box is open (the code before 1.8.0): the next start waits for the box"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailureMacBrokenNoReopen.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The Mac app has no handler for a click on the running app (the code before 1.8.0): nothing opens"
     }
   ]
 }

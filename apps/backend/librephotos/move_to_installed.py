@@ -31,6 +31,7 @@ from librephotos.updater import (
     Log,
     Notify,
     Started,
+    anyone_ready,
     launch_release,
     spawn_outside_job,
     stop_leftovers,
@@ -79,6 +80,9 @@ class MoveRequest:
     log: Path
     cwd: str
     relaunch: tuple[str, ...]
+
+    def ready(self) -> bool:
+        return anyone_ready(self.url, self.data_dir)
 
     @classmethod
     def from_arguments(cls, args: argparse.Namespace) -> MoveRequest:
@@ -234,7 +238,7 @@ def _move(request: MoveRequest, notify: Notify, log: Log, tools: MoveTools) -> i
         return 1
     process = launch_release(target, request)
     log(f"started {target / EXECUTABLE} (process {process.pid})")
-    if not wait_ready(request.url, process, READY_TIMEOUT_SECONDS):
+    if not wait_ready(request.ready, process, READY_TIMEOUT_SECONDS):
         log("the installed version did not become ready")
         _stop(process, target, log)
         _start_old(request, log)

@@ -26,7 +26,7 @@ from django.test import SimpleTestCase
 from api.runtime import supervisor
 from api.tests.infra.deploy_files import BACKEND_ROOT, REPO_ROOT
 from api.tests.ml_services.sidecar_starts import fake_sidecar_starts
-from librephotos import standalone
+from librephotos import standalone, web_port
 
 FAKE_COMPILED = SimpleNamespace(
     standalone=True, original_argv0=r"C:\LibrePhotos\librephotos.exe"
@@ -325,7 +325,7 @@ class ArgumentsTest(SimpleTestCase):
     def test_bare_invocation_means_run(self):
         args = standalone.parse_args([])
         self.assertEqual(args.command, "run")
-        self.assertEqual(args.port, standalone.DEFAULT_PORT)
+        self.assertIsNone(args.port)
 
     def test_global_options_alone_still_mean_run(self):
         args = standalone.parse_args(["--data-dir", "D:\\lp"])
@@ -740,8 +740,9 @@ class StartupStepTest(SimpleTestCase):
         with (
             patch.object(standalone, "_already_running", return_value=False),
             patch.object(standalone, "_take_children_down_with_us"),
-            patch.object(standalone, "check_port"),
-            patch.object(standalone.Startup, "show_page"),
+            patch.object(
+                standalone, "claim_port", return_value=web_port.Claim(8000, [])
+            ),
             patch.object(standalone.instance_lock, "acquire", return_value=MagicMock()),
             patch.object(standalone, "run_teed", side_effect=list(results)) as teed,
             patch("django.setup") as setup,
@@ -770,7 +771,7 @@ class StartupStepTest(SimpleTestCase):
         self.assertIn(
             "Free some disk space on drive C: and start LibrePhotos again.", message
         )
-        self.assertEqual(self.reason_code, "unknown")
+        self.assertEqual(self.reason_code, "disk_full")
 
     def test_a_refused_migration_names_the_check(self):
         message, commands = self.start(
@@ -806,15 +807,11 @@ class StartupStepTest(SimpleTestCase):
 
 class ServeTest(SimpleTestCase):
     def serve(self, started):
-        server = SimpleNamespace(
-            run=lambda: None,
-            started=started,
-            config=SimpleNamespace(host="127.0.0.1", port=8000),
-        )
+        server = SimpleNamespace(started=started)
         cluster = object()
         startup = standalone.Startup()
         order = []
-        server.run = lambda: order.append("server")
+        server.run = lambda sockets: order.append("server")
         with (
             patch.object(standalone, "_set_console_title"),
             patch.object(
@@ -827,7 +824,6 @@ class ServeTest(SimpleTestCase):
                 standalone._serve(server, cluster, "http://x/", startup)
             finally:
                 shutdown.assert_called_once_with(cluster)
-        # The start-up page holds the port until the server takes it (#2310).
         self.assertEqual(order, ["page closed", "server"])
         return status
 
@@ -835,7 +831,7 @@ class ServeTest(SimpleTestCase):
         self.serve(started=True)
 
     def test_a_server_that_never_started_is_an_error(self):
-        with self.assertRaisesMessage(RuntimeError, "127.0.0.1:8000"):
+        with self.assertRaisesMessage(standalone.StartupError, "could not start"):
             self.serve(started=False)
 
 

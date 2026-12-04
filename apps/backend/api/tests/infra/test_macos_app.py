@@ -12,7 +12,7 @@ import yaml
 from django.test import SimpleTestCase
 
 from api.tests.infra.deploy_files import BACKEND_ROOT, REPO_ROOT
-from api.tests.stubs import load_backend_file
+from api.tests.stubs import load_backend_file, stub_modules
 from librephotos import login_item, macos_app, release_layout, root_watch, standalone
 from librephotos.release_layout import MACOS_ARM64
 from librephotos.updater import Launch
@@ -148,6 +148,55 @@ class MainThreadTest(SimpleTestCase):
         with patch.object(macos_app, "_call_after") as call_after:
             termination.reply_when_finished(reply)
         call_after.assert_called_once_with(reply)
+
+
+class FakeObjCMeta(type):
+    pass
+
+
+class FakeNSObject(metaclass=FakeObjCMeta):
+    @classmethod
+    def alloc(cls):
+        return cls()
+
+    def init(self):
+        return self
+
+
+class AppHandlersTest(SimpleTestCase):
+    def delegate(self, on_quit, on_reopen):
+        appkit = MagicMock(NSTerminateNow=1, NSTerminateLater=2)
+        finished = threading.Event()
+        finished.set()
+        termination = macos_app.Termination(on_quit, finished)
+        with (
+            stub_modules(
+                {"AppKit": appkit, "Foundation": MagicMock(NSObject=FakeNSObject)}
+            ),
+            patch.object(macos_app, "_delegates", []),
+            patch.object(macos_app, "_call_after"),
+        ):
+            macos_app.install_app_handlers(termination, on_reopen)
+            application = appkit.NSApplication.sharedApplication.return_value
+            yield application.setDelegate_.call_args.args[0]
+
+    def test_a_click_on_the_running_app_asks_for_it_to_open(self):
+        opened, quitted = MagicMock(), MagicMock()
+        for delegate in self.delegate(quitted, opened):
+            answer = delegate.applicationShouldHandleReopen_hasVisibleWindows_(
+                None, False
+            )
+        self.assertIs(answer, False)
+        opened.assert_called_once_with()
+        quitted.assert_not_called()
+
+    def test_quit_still_waits_for_librephotos(self):
+        opened, quitted = MagicMock(), MagicMock()
+        for delegate in self.delegate(quitted, opened):
+            self.assertEqual(delegate.applicationShouldTerminate_(None), 2)
+            self.assertEqual(delegate.applicationShouldTerminate_(None), 1)
+        quitted.assert_called_once_with()
+        opened.assert_not_called()
 
 
 class LoginItemTest(SimpleTestCase):
@@ -338,7 +387,7 @@ class StandaloneOnMacTest(SimpleTestCase):
     def test_no_menu_bar_without_the_main_thread_loop(self):
         startup = standalone.Startup()
         with patch.dict(os.environ, {"BASE_DATA": "d", "BASE_LOGS": "l"}):
-            startup.show_tray("http://localhost:8000/")
+            startup.show_tray()
         self.assertIsNone(startup.tray)
 
 

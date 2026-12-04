@@ -1,6 +1,6 @@
 # platform
 
-TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, starting an upgrade task, model downloads, the sidecar watchdog, quitting the standalone app, two releases on one queue, and what follows from the site settings.
+TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, starting an upgrade task, model downloads, the sidecar watchdog, quitting the standalone app, its port, what a failed start leaves behind, two releases on one queue, and what follows from the site settings.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice and StartFailure at d01d7ec55 plus the fixes of the PR that added them.
 
 ## BackupPrune
 
@@ -59,7 +59,7 @@ Promise (`apps/backend/librephotos/instance_lock.py`, `root_watch.py`, `standalo
 |---|---|
 | `KillRoot` | Task Manager, Force Quit or a crash of the root; on Windows the job object ends every child with it |
 | `ChildrenExit` | `root_watch.exit_with_root` in each child notices and exits |
-| `Launch` | `instance_lock.acquire`, from `run_server` and again on each poll of `_wait_for_other_instance`: the exclusive lock on `librephotos.lock` (`flock`, `msvcrt.locking`), held for the root's life |
+| `Launch` | `instance_lock.acquire`, from `run_server` and again on each poll of `_wait_for_other_instance`: the exclusive lock on `librephotos.lock` (`flock`, `msvcrt.locking`), held for the root's life; a failed start lets go of it once its children are stopped (`end_failed_start`, StartFailure) |
 | `CheckMembers` | `Design = "members"`: `no_members_left`, an exclusive try-lock of `librephotos.members.lock` released at once; it fails while a child holds its shared lock there (`watch_root` calls `hold_shared`), and then `acquire` lets go of the main lock too |
 | `DropEx`, `Share` | `Design = "downgrade"`: a `flock` conversion of the main lock to a shared one that releases before it relocks |
 | `Migrate`, `Serve`, `DieLaunch` | `prepare_database`, the sidecars and server, a launch that dies |
@@ -298,6 +298,45 @@ Promise (`apps/backend/librephotos/standalone.py` `_shutdown`): quitting the sta
 | AppQuit | code | ok | |
 | AppQuitBrokenSidecarsFirst | the code before 1.8.0 | NoPhotoFailedByQuit | 14 |
 | AppQuitBrokenStopLost | the code before 1.8.0 | StoppedNotKilled | 15 |
+
+## PortChoice
+
+Promises (`apps/backend/librephotos/web_port.py`, `standalone.py` `run_server`): without `--port` the app only fails for want of a port when every candidate is taken (`FailsOnlyWithoutPort`); it never takes a port another program has (`NobodyPushedAside`); a port from `--port` is never replaced (`GivenPortKept`); the address it moved to keeps working once the usual port is free again (`BothAddresses`); the browser is only ever sent to LibrePhotos (`OpensLibrePhotos`); a second start and an update's finisher find it wherever it is (`SecondEnds`, `FinisherEnds`).
+
+| Action | Code |
+|---|---|
+| `OtherTakes`, `OtherFrees` | another program starts or stops listening |
+| `Start`, `Claim` | `instance_lock.acquire`, which writes an empty address; `claim_free` binds port 8000, else the one in `web-port.json`, else the first free one, and keeps the sockets until the server has started; `claim_given` with `--port` |
+| `Publish` | `InstanceLock.publish`, the start-up page, the browser |
+| `SecondStart`, `SecondAsks`, `SecondTakesOver` | `_wait_for_other_instance` reads `holder_url` on every poll; `_already_running` wants LibrePhotos' own answer |
+| `Update`, `FinisherAsks` | `restart_to_update`; `anyone_ready` asks the old address and the one in the lock file |
+
+| Config | Kind | Expected |
+|---|---|---|
+| PortChoice, PortChoiceGiven | code | ok |
+| PortChoiceBrokenUsualOnly | the code before 1.8.0 | FailsOnlyWithoutPort |
+| PortChoiceBrokenAnyAnswer | the code before 1.8.0 | OpensLibrePhotos |
+| PortChoiceBrokenReadOnce | mutation: the address is read once | liveness SecondEnds |
+| PortChoiceBrokenFinisherOldAddress | mutation: the finisher asks the old address only | liveness FinisherEnds |
+
+## StartFailure
+
+Promises (`apps/backend/librephotos/standalone.py` `end_failed_start`, `Startup`; `startup_page.py`): an open start-up page ends in the app or in a clear state, also when the process dies (`PageEnds`); a click on LibrePhotos shows it or starts it, whatever the last start did (`ClickEnds`), and never two at a time (`OneAtATime`); the page does not say that LibrePhotos is closed while it runs (`NoFalseAlarm`).
+
+| Action | Code |
+|---|---|
+| `Succeed`, `Fail`, `Stopped` | the server has started; `Startup.fail` puts the failure on the page before `_shutdown` stops the rest |
+| `Read`, `NotRead`, `CloseBox` | `failure_was_read`: a page in front fetched the failure, so the process ends; else the page, the port, `console.log` and the data folder are let go of, then a message box opens |
+| `Poll` | the page's script; after `Patience` requests without an answer it says so |
+| `Quit`, `Quitted`, `Crash` | the tray or menu bar; Task Manager, Force Quit, a crash |
+| `Click`, `Answered`, `StartsAgain`, `Lost` | macOS sends `applicationShouldHandleReopen` to the app that runs: `Startup.open`, and `start_again_if_asked` when it quits; elsewhere a second process in `_wait_for_other_instance` |
+
+| Config | Kind | Expected |
+|---|---|---|
+| StartFailure, StartFailureMac | code | ok |
+| StartFailureBrokenPageWaits | the code before 1.8.0 | liveness PageEnds |
+| StartFailureBrokenBoxHoldsLock | the code before 1.8.0 | liveness ClickEnds |
+| StartFailureMacBrokenNoReopen | the code before 1.8.0 | liveness ClickEnds |
 
 - 1: retrying a failed `migrate` backed up the half-migrated database each time and pruned, so the copy the docs say to restore was the half-migrated one, and after three retries none from before the update was left.
 - 2: one error raised in two processes made two new reports, and both were shared.

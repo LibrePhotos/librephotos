@@ -25,6 +25,7 @@ CANCEL_BUTTON = "Cancel"
 SERVE_POLL_SECONDS = 0.2
 TERMINATE_WAIT_SECONDS = 60.0
 APPLICATION_SHOULD_TERMINATE = "applicationShouldTerminate_"
+APPLICATION_SHOULD_HANDLE_REOPEN = "applicationShouldHandleReopen_hasVisibleWindows_"
 
 Task = Callable[[], None]
 
@@ -184,7 +185,7 @@ class Termination:
         _call_after(reply)
 
 
-def install_quit_handlers(termination: Termination) -> None:
+def install_app_handlers(termination: Termination, on_reopen: Task) -> None:
     import AppKit
     import Foundation
 
@@ -200,10 +201,19 @@ def install_quit_handlers(termination: Termination) -> None:
         ).start()
         return int(AppKit.NSTerminateLater)
 
+    def should_handle_reopen(
+        delegate: object, sender: object, has_visible_windows: bool
+    ) -> bool:
+        on_reopen()
+        return False
+
     delegate_class = type(Foundation.NSObject)(
         "LibrePhotosAppDelegate",
         (Foundation.NSObject,),
-        {APPLICATION_SHOULD_TERMINATE: should_terminate},
+        {
+            APPLICATION_SHOULD_TERMINATE: should_terminate,
+            APPLICATION_SHOULD_HANDLE_REOPEN: should_handle_reopen,
+        },
     )
     delegate = delegate_class.alloc().init()
     application = AppKit.NSApplication.sharedApplication()

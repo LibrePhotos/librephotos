@@ -19,7 +19,7 @@ from unittest.mock import MagicMock, call, patch
 import psutil
 from django.test import SimpleTestCase
 
-from librephotos import standalone, updater
+from librephotos import instance_lock, standalone, updater
 from librephotos.updater import (
     FinishRequest,
     Launch,
@@ -267,23 +267,28 @@ class WaitReadyTest(SimpleTestCase):
         process.poll.side_effect = exits or (lambda: None)
         clock = iter(range(1000))
         with (
-            patch.object(updater, "_answers_ready", side_effect=answers),
             patch.object(updater.time, "monotonic", lambda: next(clock)),
         ):
-            return updater.wait_ready(URL, process, timeout, sleep=lambda s: None)
+            return updater.wait_ready(
+                MagicMock(side_effect=answers), process, timeout, sleep=lambda s: None
+            )
 
     def test_ready_once_it_answers(self):
         self.assertTrue(self.wait([False, False, True]))
 
     def test_not_ready_when_it_exits_or_times_out(self):
-        self.assertFalse(self.wait(lambda url: False, exits=[None, 1]))
-        self.assertFalse(self.wait(lambda url: False, timeout=3))
+        self.assertFalse(self.wait(lambda: False, exits=[None, 1]))
+        self.assertFalse(self.wait(lambda: False, timeout=3))
 
     def test_the_ready_probe(self):
         response = MagicMock(status_code=200)
+        response.json.return_value = {"status": "ok"}
         with patch.object(updater.requests, "get", return_value=response) as get:
             self.assertTrue(updater._answers_ready(URL))
         get.assert_called_once_with(f"{URL}api/healthz/ready", timeout=5)
+        response.json.return_value = ["another program"]
+        with patch.object(updater.requests, "get", return_value=response):
+            self.assertFalse(updater._answers_ready(URL))
         response.status_code = 503
         with patch.object(updater.requests, "get", return_value=response):
             self.assertFalse(updater._answers_ready(URL))
@@ -291,6 +296,19 @@ class WaitReadyTest(SimpleTestCase):
             updater.requests, "get", side_effect=updater.requests.ConnectionError
         ):
             self.assertFalse(updater._answers_ready(URL))
+
+    def test_a_release_that_moved_to_another_port_is_found(self):
+        moved = "http://127.0.0.1:8020/"
+        with tempfile.TemporaryDirectory() as data:
+            lock = instance_lock.acquire(data)
+            assert lock is not None
+            lock.publish(moved)
+            lock.release()
+            with patch.object(
+                updater, "_answers_ready", side_effect=lambda url: url == moved
+            ):
+                self.assertTrue(updater.anyone_ready(URL, Path(data)))
+                self.assertFalse(updater.anyone_ready(URL, None))
 
 
 class RemoveSupersededTest(SimpleTestCase):
@@ -430,6 +448,8 @@ class StandaloneHookTest(SimpleTestCase):
             URL,
             "--log",
             "l",
+            "--relaunch",
+            '["--data-dir", "elsewhere"]',
         ]
         with (
             patch.object(standalone, "prepare_environment") as prepare,
@@ -442,7 +462,8 @@ class StandaloneHookTest(SimpleTestCase):
         request, notify = finish.call_args.args
         self.assertIs(notify, standalone._tell)
         self.assertEqual(request.staged, Path(standalone.install_root()))
-        self.assertEqual(request.relaunch, ())
+        self.assertEqual(request.relaunch, ("--data-dir", "elsewhere"))
+        self.assertEqual(request.data_dir, Path("elsewhere"))
 
     def test_main_remembers_how_it_was_started(self):
         with (
@@ -501,9 +522,7 @@ class StandaloneHookTest(SimpleTestCase):
     def test_the_job_is_released_after_the_shutdown_when_asked(self):
         startup = standalone.Startup()
         startup.release_job_on_exit = True
-        server = SimpleNamespace(
-            run=lambda: None, started=True, config=SimpleNamespace(host="h", port=1)
-        )
+        server = SimpleNamespace(run=lambda sockets: None, started=True)
         with (
             patch.object(standalone, "_shutdown") as shutdown,
             patch.object(standalone, "_release_job") as release,

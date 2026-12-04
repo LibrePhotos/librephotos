@@ -18,7 +18,8 @@ your download](#checking-your-download).
 server, the web frontend, the job workers, every machine learning service, ExifTool and ffmpeg,
 compiled with [Nuitka](https://nuitka.net/), so no Python, Docker or database server has to be
 installed. The database is SQLite, as in the [single container deployment](unified-deployment.md).
-You use LibrePhotos in your browser at `http://localhost:8000/`; the app itself is an icon in the
+You use LibrePhotos in your browser at `http://localhost:8000/` (or at [another
+address](#using-another-port) when another program uses that one); the app itself is an icon in the
 menu bar and has no window and no Dock icon.
 
 It is a server: other devices on your network, such as the [mobile app](../user-guide/index.md), can
@@ -58,8 +59,10 @@ alone.
 ## Running it {#running-it}
 
 Opening **LibrePhotos Server** starts the server and opens `http://localhost:8000/` in your
-browser. The first start sets up the database, which takes a minute or two; the page says so and
-reloads once LibrePhotos is ready. Then:
+browser. The first start sets up the database, which takes a minute or two. The page says
+"LibrePhotos is getting ready" and turns into LibrePhotos by itself (<Since version="1.8.0" /> up to
+1.7.0 it said "LibrePhotos is updating"). If it says something else, see [If it does not
+start](#if-it-does-not-start). Then:
 
 1. Create the admin account on the first-time setup screen.
 2. Set the scan directory of your user (**Admin area > Users**) to the folder with your photos, for
@@ -72,9 +75,39 @@ logs**, **Open at Login** and **Quit LibrePhotos**. Quitting stops the server, t
 service; so does logging out. <Since version="1.8.0" /> The workers finish the photo they are on first, which can take up
 to half a minute while a job runs; the job goes on at the next start.
 
+<Since version="1.8.0" /> Opening **LibrePhotos Server** again while it runs, from Applications,
+Launchpad or Spotlight, opens LibrePhotos in your browser. That also works while it starts, and when
+[Open at Login](#open-at-login) started it without a browser. When you open it while it quits, it
+finishes quitting and then starts again. Up to 1.7.0 nothing happened when you opened the running
+app again.
+
 The services that need no model choice run from the start, as on Windows: metadata (ExifTool),
 thumbnails, similar photos and the tags, search and similarity model. Faces, captions and text
 recognition start once you switch them on in the **Admin area**.
+
+### If it does not start {#if-it-does-not-start}
+
+<Since version="1.8.0" /> The page in your browser says what happened. Your photos are safe in all of
+these cases.
+
+| The page says | What to do |
+| --- | --- |
+| **LibrePhotos could not start** | Open **LibrePhotos Server** again. The same page then goes on by itself. If it says this again, restart the Mac and try once more. |
+| **LibrePhotos is not open any more** | It was closed, or it stopped by itself. Open **LibrePhotos Server** again. |
+| **There is not enough free space on this computer** | Delete things you no longer need, empty the Trash, and open **LibrePhotos Server** again. |
+| **Another program is in the way** | Restart the Mac and open **LibrePhotos Server** before other programs. If it stays, see [Using another port](#using-another-port). |
+
+If no page is open, a message says the same.
+
+If it still does not start, the reason is in a file named `console.log`:
+
+1. In the Finder, choose **Go > Go to Folder...** in the menu bar at the top.
+2. Paste `~/Library/Application Support/LibrePhotos/logs` and press Return.
+3. Open `console.log`. The reason is near the end. If you have opened LibrePhotos again since then,
+   it is in `console.previous.log`.
+
+To ask for help, send the end of that file with your question. Read it first: it can hold names of
+your photos and folders.
 
 ### Privacy prompts {#privacy-prompts}
 
@@ -103,6 +136,7 @@ devices reach it at `http://<your-mac-name>.local:8000/`.
 | The app | `/Applications/LibrePhotos Server.app` |
 | The database, thumbnails, models, secret key | `~/Library/Application Support/LibrePhotos` |
 | Logs (`console.log`, `update.log`, ...) | `~/Library/Application Support/LibrePhotos/logs` |
+| <Since version="1.8.0" /> The port it uses when 8000 is taken | `web-port.json` in the data folder (see [Using another port](#using-another-port)) |
 | Open at Login | `~/Library/LaunchAgents/com.librephotos.server.plist` |
 | Your photos | where they are; LibrePhotos only reads them |
 
@@ -118,7 +152,7 @@ Off unless you turn it on: choose **Open at Login** in the menu bar menu, or run
 ```
 
 (`off` turns it off, `status` says which). LibrePhotos then starts without opening the browser when
-you log in. It is a launch agent, `~/Library/LaunchAgents/com.librephotos.server.plist`, which macOS
+you log in; open **LibrePhotos Server** when you want to see your photos. It is a launch agent, `~/Library/LaunchAgents/com.librephotos.server.plist`, which macOS
 lists under **System Settings > General > Login Items & Extensions** as **LibrePhotos Server**; it
 starts the app with the data folder it runs with.
 
@@ -139,12 +173,21 @@ Quit the app from the menu bar first when you start it by hand, or use another d
 
 ### Using another port {#using-another-port}
 
-When another program uses port 8000, LibrePhotos says so and does not start. Start it on another
-port:
+LibrePhotos shows its pages on port 8000. <Since version="1.8.0" /> When another program uses that
+port, LibrePhotos takes a free one by itself, opens the right address, and keeps that port for the
+next time. Once port 8000 is free again, LibrePhotos answers on both, so every bookmark you saved
+works. [How the port is chosen](windows-standalone.md#using-another-port) is the same as on Windows. Up to 1.7.0
+LibrePhotos did not start while another program used port 8000.
+
+To choose the port yourself, for example for a bookmark that must never change:
 
 ```bash
 "/Applications/LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server" run --port 8080
 ```
+
+LibrePhotos never replaces a port you gave: when it is taken, LibrePhotos says so and does not start.
+With `--host 0.0.0.0` (for the [phone app](#other-devices)) and no `--port`, it always uses 8000, because
+the other devices have that address.
 
 The services have ports of their own on this Mac, from 8001 up; the `SIDECAR_PORT_*` variables in
 [Environment variables](environment-variables.md) move them.
