@@ -2,30 +2,44 @@ import datetime
 import os
 import shutil
 import tempfile
+import time
 from unittest import mock
 
 from django.db import connection, transaction
-from django.db.models.signals import pre_delete
+from django.db.models.query import QuerySet
 from django.test import TransactionTestCase
 from rest_framework.test import APIClient
 
 from api import sync_signals
+from api.accounts import deletion
 from api.albums import members
-from api.faces import person_shares
+from api.faces import people, person_shares
+from api.faces.merge import merge_people
 from api.jobs.queue import lock_all_starts
 from api.models import (
     AlbumRole,
     AlbumUserMember,
     LibraryShare,
     LongRunningJob,
+    Person,
     PersonShare,
+    PersonSharePhoto,
     PhotoShare,
     User,
 )
+from api.photos.row_locks import lock_photos
 from api.sharing import copies
-from api.tests.derived_race_threads import HeldRace
+from api.tests.derived_race_threads import (
+    HOLDER,
+    WAIT_SECONDS,
+    WAITER,
+    HeldRace,
+    backend_pid,
+    blockers_of,
+)
 from api.tests.utils import (
     create_test_album_user,
+    create_test_face,
     create_test_file,
     create_test_library_share,
     create_test_person,
@@ -213,6 +227,117 @@ class ShareWriteRacesPostgresTest(TransactionTestCase):
         self.assert_both_finished()
         self.assertFalse(User.objects.filter(pk=self.owner.pk).exists())
 
+    def shared_person(self):
+        person = create_test_person(name="Sam", cluster_owner=self.owner)
+        create_test_face(photo=create_test_photo(owner=self.owner), person=person)
+        person_shares.set_recipients(person, [self.friend.pk], {})
+        return person
+
+    def share_with_someone_else(self, person):
+        recipient = create_test_user()
+
+        def share():
+            client = APIClient()
+            client.force_authenticate(user=self.owner)
+            body = {"recipient_ids": [recipient.pk], "share_location": True}
+            path = f"/api/persons/{person.pk}/sharing/"
+            return client.put(path, body, format="json").status_code
+
+        return share
+
+    def pause_before_the_new_recipients(self):
+        real = QuerySet.bulk_create
+
+        def pause(queryset, *args, **kwargs):
+            if queryset.model is PersonShare:
+                self.race.hold_once()
+            return real(queryset, *args, **kwargs)
+
+        paused = mock.patch.object(QuerySet, "bulk_create", pause)
+        paused.start()
+        self.addCleanup(paused.stop)
+
+    def removals_of(self, person):
+        other = create_test_person(name="Samuel", cluster_owner=self.owner)
+        return {
+            "delete": lambda: people.delete_people(Person.objects.filter(pk=person.pk)),
+            "merge": lambda: merge_people(self.owner, person, other),
+        }
+
+    def test_a_person_is_shared_while_they_are_deleted_or_merged(self):
+        self.pause_before_the_new_recipients()
+        for name in ("delete", "merge"):
+            with self.subTest(name):
+                self.race = HeldRace()
+                person = self.shared_person()
+
+                self.race.run(
+                    self.share_with_someone_else(person),
+                    self.removals_of(person)[name],
+                )
+
+                self.assert_both_finished()
+                self.assertEqual(200, self.race.answers["holder"])
+                self.assertFalse(Person.objects.filter(pk=person.pk).exists())
+                Person.objects.all().delete()
+
+    def test_a_person_deleted_or_merged_meanwhile_cannot_be_shared(self):
+        self.pause_before(people, "lock_faces")
+        for name in ("delete", "merge"):
+            with self.subTest(name):
+                self.race = HeldRace()
+                person = self.shared_person()
+
+                self.race.run(
+                    self.removals_of(person)[name],
+                    self.share_with_someone_else(person),
+                )
+
+                self.assert_both_finished()
+                self.assertEqual(404, self.race.answers["waiter"])
+                Person.objects.all().delete()
+
+    def test_a_person_is_shared_while_a_photo_of_them_is_replaced(self):
+        person = create_test_person(cluster_owner=self.owner)
+        photo = create_test_photo(owner=self.owner)
+        create_test_face(photo=photo, person=person)
+
+        def rekey():
+            with transaction.atomic():
+                lock_photos([photo.pk])
+                self.race.hold_once()
+                people.lock_people_and_faces([photo.pk])
+
+        self.race.run(rekey, self.share_with_someone_else(person))
+
+        self.assert_both_finished()
+        approved = PersonSharePhoto.objects.filter(person=person)
+        self.assertEqual([photo.pk], list(approved.values_list("photo_id", flat=True)))
+
+    def wait_until(self, done):
+        deadline = time.monotonic() + WAIT_SECONDS
+        while not done() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertTrue(done())
+
+    def test_people_are_deleted_while_the_owner_is_deleted(self):
+        first, second = (create_test_person(cluster_owner=self.owner) for _ in range(2))
+        Person.objects.filter(pk=first.pk).update(face_count=1)
+        race = self.race
+        with transaction.atomic():
+            Person.objects.filter(pk=second.pk).lock_for_update()
+            here = backend_pid()
+            threads = [race._start(HOLDER, self.delete_the_owner)]
+            self.wait_until(lambda: here in blockers_of(race.pids[HOLDER]))
+            both = Person.objects.filter(pk__in=[first.pk, second.pk])
+            threads.append(race._start(WAITER, lambda: people.delete_people(both)))
+            self.wait_until(lambda: blockers_of(race.pids[WAITER]))
+        for thread in threads:
+            thread.join(WAIT_SECONDS)
+
+        self.assertEqual({"holder", "waiter"}, race.finished)
+        self.assertFalse(Person.objects.exists())
+
     def test_a_person_shared_with_an_older_account_while_jobs_start(self):
         older, owner = self.owner, self.friend
         self.assertLess(older.pk, owner.pk)
@@ -263,12 +388,7 @@ class ShareWriteRacesPostgresTest(TransactionTestCase):
 
     def test_a_link_turned_on_while_the_account_is_deleted_goes_off_too(self):
         photo = create_test_photo(owner=self.owner)
-
-        def pause(sender, instance, **kwargs):
-            self.race.hold_once()
-
-        pre_delete.connect(pause, sender=User, weak=False, dispatch_uid="pause")
-        self.addCleanup(pre_delete.disconnect, sender=User, dispatch_uid="pause")
+        self.pause_before(deletion, "_lock_library")
 
         def turn_on():
             client = APIClient()
