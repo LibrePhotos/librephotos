@@ -365,7 +365,7 @@ def check_refused_while_running(setup: Path, log: Path) -> None:
 def viewer_open(folder: Path) -> Iterator[None]:
     folder.mkdir(parents=True, exist_ok=True)
     viewer = folder / VIEWER_EXECUTABLE
-    shutil.copy2(Path(os.environ["SystemRoot"], "System32", "PING.EXE"), viewer)
+    shutil.copy2(shutil.which("ping.exe") or "ping.exe", viewer)
     step(f"a program named {VIEWER_EXECUTABLE} is open the whole time")
     process = subprocess.Popen(
         [str(viewer), "-n", "86400", "127.0.0.1"], stdout=subprocess.DEVNULL

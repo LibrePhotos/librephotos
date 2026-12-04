@@ -290,19 +290,17 @@ class CrossDriveTest(SimpleTestCase):
         rollback = root / "librephotos-old"
         rollback.mkdir()
         (rollback / "librephotos.exe").write_bytes(b"MZ")
-        request = SimpleNamespace(url="http://x/", old_dir=root / "librephotos")
+        ready = MagicMock(return_value=False)
+        request = SimpleNamespace(
+            url="http://x/", old_dir=root / "librephotos", ready=ready
+        )
         log = MagicMock()
-        with (
-            patch.object(updater, "_answers_ready", return_value=False),
-            patch.object(updater, "launch_release", side_effect=[None]) as launch,
-        ):
+        with patch.object(updater, "launch_release", side_effect=[None]) as launch:
             updater.recover(request, log)
         launch.assert_called_once_with(rollback, request)
-        with patch.object(updater, "_answers_ready", return_value=True):
-            updater.recover(request, log)
-        with (
-            patch.object(updater, "_answers_ready", return_value=False),
-            patch.object(updater, "launch_release", side_effect=OSError("x")),
-        ):
+        ready.return_value = True
+        updater.recover(request, log)
+        ready.return_value = False
+        with patch.object(updater, "launch_release", side_effect=OSError("x")):
             updater.recover(request, log)
         self.assertIn("found no LibrePhotos", log.call_args.args[0])
