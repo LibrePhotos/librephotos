@@ -291,24 +291,35 @@ album row (`select_for_update(no_key=True)`) on PostgreSQL and begins IMMEDIATE 
 ## AccountLocks
 
 Promise: deleting an account, a change of what it shares, a report of removed files and the start of a job for everyone
-never deadlock with each other. PostgreSQL; on SQLite the transactions run one after the other.
+never deadlock with each other, and neither do the deletion of an account and a person shared with someone with a change
+of people and faces. PostgreSQL; on SQLite the transactions run one after the other.
 
 Every transaction that needs the row of an account and other rows takes the accounts first, all of them in the order of
 their ids (`lock_users` in `apps/backend/api/accounts/user_locks.py`, `FOR NO KEY UPDATE`).
 
 | Transaction | Backend |
 |---|---|
-| `owner`, `recipient` | the delete of an account: `_lock_accounts` in `prepare_user_deletion` (`api/accounts/deletion.py`) locks every account deleted with it, `deleted`, and the owners of the libraries shared with them; then Django's collector and the receivers |
+| `owner`, `recipient` | the delete of an account: `_lock_accounts` in `prepare_user_deletion` (`api/accounts/deletion.py`) locks every account deleted with it, `deleted`, and the owners of the libraries shared with them; `_lock_library` the photos, the clustering lock and the people; then Django's collector and the receivers |
 | `switch`, `end`, `create` | `LibraryShareViewSet` (`api/views/library_shares.py`) with `_resend_redacted_photos` (`api/sync_signals.py`) and `forget_copies_after_last_share` (`api/sharing/copies.py`) |
-| `people` | `set_recipients` (`api/faces/person_shares.py`) |
+| `people` | `set_recipients` (`api/faces/person_shares.py`): on the first share the photos, then the person, then the rows of the share |
+| `remove` | `delete_people` (`api/faces/people.py`) of both people, and the part of `merge_people` (`api/faces/merge.py`) that deletes one: the people `FOR UPDATE`, their faces, and the rows of the share with the cascade |
+| `rekey` | `rekey_replaced_file` (`api/directory_watcher/file_handlers.py`): the photo `FOR UPDATE`, its people, its faces |
+| `cluster` | `create_all_clusters` (`api/faces/classify.py`): the clustering lock, the people, the faces |
 | `report` | `ScanFilesView` (`api/views/scan_triggers.py`): `detach_removed`, then the start of the scan of the other files (`_lock_starts`, `FOR UPDATE`) |
 | `all` | `lock_all_starts` (`api/jobs/queue.py`) |
 
-`Old` names the transactions that run as before. The lock of a foreign key is taken at the commit.
+`Old` names the transactions that take the accounts as before, `Late` those that take the rows of the library as before:
+the deletion writes the people as they lie in the table, and `set_recipients` writes the person last. The lock of a foreign
+key is taken at the commit. The order of the transactions that change people and faces among themselves is
+faces/PersonLocks and faces/FaceLockOrder.
 
 | Config | Txns | Old | Kind | Expected |
 |---|---|---|---|---|
-| AccountLocks | all eight | none | current code | ok |
+| AccountLocks | owner, recipient, switch, end, create, people, report, all | none | current code | ok |
+| AccountLocksLibrary | owner, people, remove, rekey, cluster | none | current code | ok |
+| AccountLocksBrokenDeletionOrder | owner, remove | none (`Late`: owner) | mutation (the code before this fix) | deadlock |
+| AccountLocksBrokenPersonLast | people, remove | none (`Late`: people) | mutation (the code before this fix) | deadlock |
+| AccountLocksBrokenPhotoLast | people, rekey | none (`Late`: people) | mutation (the code before this fix) | deadlock |
 | AccountLocksBrokenSwitch | owner, switch | switch | mutation | deadlock |
 | AccountLocksBrokenEnd | owner, end | end | mutation | deadlock |
 | AccountLocksBrokenDeletionSwitch | owner, switch | both | mutation (the code before this fix) | deadlock |
@@ -337,6 +348,35 @@ Promise: no public link of a deleted account's photos and albums is left on.
 | DeletedOwnerLinks | post | TRUE | current code | ok |
 | DeletedOwnerLinksBrokenBefore | pre | TRUE | mutation (the code before this fix) | NoLinkWithoutAnOwner |
 | DeletedOwnerLinksBrokenNoRecheck | post | FALSE | mutation | NoLinkWithoutAnOwner |
+
+## DeletedLibraries
+
+Promise: an account can always be deleted, whatever accounts were deleted before it (`NoDeletionIsRefused`), and the faces
+and files of its photos stay (`EveryFaceHasItsCluster`, `EveryPhotoHasItsFile`). Two accounts, each with a photo that shows
+the same file and, when its faces were scanned, an unknown cluster with a face; `deleted` may already have an unknown
+cluster. A face scan reads the photo of one of them meanwhile.
+
+| Action | Backend |
+|---|---|
+| `Lock` | the photos of the account are locked (`_lock_library` in `apps/backend/api/accounts/deletion.py`); two deletions run one after the other, both lock `deleted` |
+| `Prepare(x)` | `_hand_over_unknown_cluster`, then `_share_main_files`, for each account deleted |
+| `Commit` | Django's collector writes the owners; a broken unique constraint rolls everything back, and `DeleteUserViewSet` runs it once more |
+| `Load`, `Find`, `Save` | `extract_faces` (`api/faces/photo_faces.py`): the photo, `get_unknown_cluster`, the face under the photo's row lock; from the start when the cluster or the owner is gone |
+
+Constants: `Together` (both accounts in one transaction: "Delete selected" in the Django admin), `Steps` (what the
+preparation does; a mutation leaves one out).
+
+| Config | Together | Left out of `Steps` | Kind | Expected |
+|---|---|---|---|---|
+| DeletedLibraries | FALSE | | current code | ok |
+| DeletedLibrariesTogether | TRUE | | current code | ok |
+| DeletedLibrariesBrokenCluster | FALSE | cluster: it is handed over as it is | mutation (the code before this fix) | NoDeletionIsRefused |
+| DeletedLibrariesBrokenFile | FALSE | file: the photo keeps its main file | mutation (the code before this fix) | NoDeletionIsRefused |
+| DeletedLibrariesBrokenTogether | TRUE | together: only the photos of `deleted` are looked at | mutation | NoDeletionIsRefused |
+| DeletedLibrariesBrokenFaces | FALSE | faces: the cluster is deleted with its faces still in it | mutation | EveryFaceHasItsCluster |
+| DeletedLibrariesBrokenLink | FALSE | link: the file is not kept in the photo's files | mutation | EveryPhotoHasItsFile |
+
+Left out: the albums, tags and the import of uploads, which have rules of their own for the second row.
 
 ## Covered by other areas
 

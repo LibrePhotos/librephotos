@@ -23,7 +23,7 @@ names of the other people on them) is the person's ``share_location`` and
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from typing import Any
 from uuid import UUID
 
@@ -35,6 +35,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from api.accounts.user_locks import lock_users
 from api.models import Face, Person, PersonShare, PersonSharePhoto, Photo, User
+from api.photos.row_locks import lock_photos
 from api.sharing.grants import LibraryGrant
 
 logger = logging.getLogger(__name__)
@@ -86,10 +87,11 @@ def pending_photos(person: Person) -> QuerySet[Photo]:
     )
 
 
-def _approve_all_labelled(person: Person) -> None:
+def _approve_all_labelled(person: Person, photo_ids: Collection[UUID]) -> None:
+    labelled_now = pending_photos(person).filter(pk__in=photo_ids)
     rows = [
         PersonSharePhoto(person=person, photo_id=pk, status=PersonSharePhoto.APPROVED)
-        for pk in pending_photos(person).values_list("pk", flat=True)
+        for pk in labelled_now.values_list("pk", flat=True)
     ]
     PersonSharePhoto.objects.bulk_create(rows, ignore_conflicts=True)
 
@@ -121,11 +123,17 @@ def set_recipients(
         raise ValidationError({"recipient_ids": "You cannot share with yourself"})
     if not wanted <= found:
         raise ValidationError({"recipient_ids": "No such user"})
+    first = bool(wanted) and person.first_shared_at is None
+    labelled = labelled_photos(person).values_list("pk", flat=True)
+    photo_ids = lock_photos(labelled, no_key=True) if first else []
+    owned = Person.objects.filter(pk=person.pk, cluster_owner__isnull=False)
+    if not owned.lock_for_update():
+        raise NotFound("No such person")
     shares = PersonShare.objects.filter(person=person)
-    if wanted and person.first_shared_at is None:
+    if first:
         # Only the very first share approves what is labelled: later photos
         # wait for review even after unsharing and sharing again.
-        _approve_all_labelled(person)
+        _approve_all_labelled(person, photo_ids)
         person.first_shared_at = timezone.now()
     shares.exclude(recipient_id__in=wanted).delete()
     present = set(shares.values_list("recipient_id", flat=True))
