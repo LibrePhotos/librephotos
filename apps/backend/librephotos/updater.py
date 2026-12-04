@@ -48,6 +48,7 @@ import psutil
 import requests
 
 from librephotos import instance_lock, release_layout
+from librephotos.app_texts import Text
 
 EXECUTABLE = "librephotos.exe"
 LAYOUT = release_layout.current()
@@ -68,27 +69,12 @@ LEFTOVER_TIMEOUT_SECONDS = 60.0
 READY_TIMEOUT_SECONDS = 30 * 60.0
 READY_POLL_SECONDS = 2.0
 
-MESSAGE_OLD_RUNNING = (
-    "LibrePhotos did not stop within five minutes, so the update was not "
-    "installed. The new release is ready in {staged}; choose Restart to update "
-    "again later."
-)
-MESSAGE_SWAP_FAILED = (
-    "LibrePhotos could not replace its program folder ({error}), so the update "
-    "was not installed and the release you had was started again. The new "
-    "release is ready in {staged}."
-)
-MESSAGE_FAILED = (
-    "Updating LibrePhotos failed ({error}). LibrePhotos was started again. If "
-    "it does not work, the release you had is in {rollback}; to go back to it, "
-    "see {url}"
-)
-MESSAGE_NOT_READY = (
-    "The new release of LibrePhotos did not start. The release you had is in "
-    "{rollback}. To go back to it, see {url}"
-)
+MESSAGE_OLD_RUNNING = Text("update.message.old_running")
+MESSAGE_SWAP_FAILED = Text("update.message.swap_failed")
+MESSAGE_FAILED = Text("update.message.failed")
+MESSAGE_NOT_READY = Text("update.message.not_ready")
 
-Notify = Callable[[str], None]
+Notify = Callable[[Text], None]
 
 
 class Relaunch(Protocol):

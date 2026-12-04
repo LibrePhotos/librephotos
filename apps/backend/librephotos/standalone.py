@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from librephotos import (
+    app_texts,
     first_start,
     home_network,
     installation,
@@ -50,6 +51,7 @@ from librephotos import (
     startup_page,
     web_port,
 )
+from librephotos.app_texts import Text
 
 if TYPE_CHECKING:
     # Only for annotations: the GUI and the server modules are imported lazily
@@ -57,6 +59,8 @@ if TYPE_CHECKING:
     import uvicorn
     from PIL import Image
 
+    from api.runtime.ports import PortOwner
+    from librephotos.autostart import Autostart
     from librephotos.macos_app import MainThread
     from librephotos.tray import MenuBar, Tray
     from librephotos.updater import Launch
@@ -602,6 +606,7 @@ def _already_running(url: str) -> bool:
         isinstance(health, dict)
         and health.get("status") == "ok"
         and not health.get("failed")
+        and not health.get("closing")
     )
 
 
@@ -621,40 +626,21 @@ def _tray_image() -> Image.Image:
     )
 
 
-# What the tray icon says while LibrePhotos starts (#2316): its tooltip and the
-# first, greyed line of its menu.
-STATUS_STARTING = "Starting..."
-STATUS_DATABASE_UPDATE = "Updating the database ({done} of {total})"
-STATUS_DATABASE_UPDATING = "Updating the database"
-STATUS_DATABASE_SETUP = "Setting up the database ({done} steps done)"
-STATUS_SERVICES = "Starting services..."
-STATUS_RUNNING = "Running at {url}"
-STATUS_WAITING = "Waiting for LibrePhotos to finish starting..."
-STATUS_FAILED = "Could not start"
-# Notifications, once each: (title, text).
-NOTICE_UPDATE = (
-    "Updating the database",
-    "LibrePhotos is updating its database after the update. "
-    "This can take a few minutes.",
-)
-NOTICE_SETUP = (
-    "Setting up the database",
-    "LibrePhotos is setting up its database. The first start takes a minute or two.",
-)
-NOTICE_ALREADY_STARTING = (
-    "LibrePhotos is already starting",
-    "It opens in your browser when it is ready.",
-)
-NOTICE_NEW_ADDRESS = (
-    "LibrePhotos has a new address",
-    "Another program uses the usual one. LibrePhotos is now at {url}. "
-    "If you saved LibrePhotos as a bookmark, save it again.",
-)
-NOTICE_MOVED = (
-    "LibrePhotos now runs from the installed version",
-    "The folder you unzipped it into, {old}, is no longer used. Delete it once "
-    "everything works.",
-)
+STATUS_STARTING = Text("status.starting")
+STATUS_DATABASE_UPDATE = Text("status.database_update")
+STATUS_DATABASE_UPDATING = Text("status.database_updating")
+STATUS_DATABASE_SETUP = Text("status.database_setup")
+STATUS_SERVICES = Text("status.services")
+STATUS_RUNNING = Text("status.running")
+STATUS_WAITING = Text("status.waiting")
+STATUS_FAILED = Text("status.failed")
+STATUS_CLOSING = Text("status.closing")
+STATUS_RESTARTING = Text("status.restarting")
+NOTICE_UPDATE = app_texts.notice("notice.update")
+NOTICE_SETUP = app_texts.notice("notice.setup")
+NOTICE_OPENS_SOON = app_texts.notice("notice.opens_soon")
+NOTICE_NEW_ADDRESS = app_texts.notice("notice.new_address")
+NOTICE_MOVED = app_texts.notice("notice.moved")
 # Restart to update: how long the server keeps answering before it quits.
 RESTART_DELAY_SECONDS = 1.0
 # How long a second start waits for the first one to answer, and how often it asks.
@@ -665,21 +651,14 @@ PAGE_OPEN_SECONDS = 75.0
 _FAILURE_READ_POLL_SECONDS = 0.2
 
 
-MESSAGE_NO_FREE_PORT = (
-    "LibrePhotos found no free address on this computer to show its pages. "
-    "Your photos are safe.\n\n"
-    "Restart the computer, then open LibrePhotos again."
-)
-MESSAGE_OTHER_SILENT = (
-    "LibrePhotos is already open, but it does not answer. Your photos are safe."
-    "\n\nRestart the computer, then open LibrePhotos again."
-)
-MESSAGE_STEP_FAILED = (
-    "LibrePhotos could not start. Your photos are safe.\n\n"
-    "Open LibrePhotos again. If the same thing happens again, restart the "
-    "computer and try once more."
-)
-MESSAGE_UNEXPECTED = MESSAGE_STEP_FAILED + "\n\nWhat went wrong: {error}"
+MESSAGE_NO_FREE_PORT = Text("message.no_free_port")
+MESSAGE_OTHER_SILENT = Text("message.other_silent")
+MESSAGE_STEP_FAILED = Text("message.step_failed")
+MESSAGE_UNEXPECTED = Text("message.unexpected").format(message=MESSAGE_STEP_FAILED)
+MESSAGE_BACKUP_FAILED = Text("message.backup_failed")
+UNKNOWN_PROGRAM = Text("message.unknown_program")
+MESSAGE_MIGRATE_FAILED = Text("message.migrate_failed")
+CLOSING_PATIENCE_SECONDS = 10
 
 
 class StartupCancelledError(Exception):
@@ -727,7 +706,13 @@ class Startup:
     def cancelled(self) -> bool:
         return self._cancelled.is_set()
 
-    def show_tray(self, status: str = STATUS_STARTING) -> None:
+    @property
+    def closing(self) -> bool:
+        with self._lock:
+            stopping = self.server is not None and self.server.should_exit
+        return self.cancelled or stopping
+
+    def show_tray(self, status: Text = STATUS_STARTING) -> None:
         if self.tray is not None:
             self.tray.set_status(status)
             return
@@ -743,9 +728,13 @@ class Startup:
                     status,
                     self.quit,
                     (os.environ["BASE_DATA"], os.environ["BASE_LOGS"]),
+                    startup_page.App(sys.platform).docs_page,
+                    autostart(self.launch),
                     self._menu_bar(),
                 )
             )
+            if self.cancelled:
+                self.show_closing()
         except Exception as error:
             # pystray missing, no desktop session: LibrePhotos runs anyway.
             print(f"No notification area icon: {error!r}", flush=True)
@@ -759,8 +748,6 @@ class Startup:
         return MenuBar(
             self.main_thread,
             Termination(self.quit, self.main_thread.finished),
-            login_item_enabled,
-            lambda: toggle_login_item(self.launch),
         )
 
     def show_page(self) -> None:
@@ -861,12 +848,17 @@ class Startup:
     def set_waiting_phase(self, status: str) -> None:
         self.set_phase(startup_page.SETUP if self.fresh else status)
 
-    def status(self, text: str) -> None:
+    def status(self, text: Text) -> None:
         print(f"LibrePhotos: {text}", flush=True)
         if self.tray is not None:
             self.tray.set_status(text)
 
-    def notify(self, title: str, message: str) -> None:
+    def show_closing(self) -> None:
+        tray = self.tray
+        if tray is not None:
+            tray.close_down(STATUS_RESTARTING if self.handed_over else STATUS_CLOSING)
+
+    def notify(self, title: Text, message: Text) -> None:
         if self.tray is not None:
             self.tray.notify(title, message)
 
@@ -941,6 +933,7 @@ class Startup:
                 self._child.terminate()
             if self.server is not None:
                 self.server.should_exit = True
+        self.show_closing()
 
     def use_server(self, server: uvicorn.Server) -> None:
         with self._lock:
@@ -981,7 +974,7 @@ class MigrationProgress:
             )
         self.startup.status(self._status())
 
-    def _status(self) -> str:
+    def _status(self) -> Text:
         if self.startup.fresh:
             return STATUS_DATABASE_SETUP.format(done=self.done)
         if not self.total:
@@ -990,7 +983,7 @@ class MigrationProgress:
         return STATUS_DATABASE_UPDATE.format(done=done, total=self.total)
 
 
-def _report_failure(message: str) -> None:
+def _report_failure(message: Text) -> None:
     if sys.platform == "darwin":
         _alert_without_terminal(message)
         return
@@ -998,13 +991,13 @@ def _report_failure(message: str) -> None:
         import ctypes
 
         logs = os.environ.get("BASE_LOGS", "")
-        log = os.path.join(logs, CONSOLE_LOG_NAME)
-        previous = os.path.join(logs, PREVIOUS_CONSOLE_LOG_NAME)
+        detailed = Text("message.details").format(
+            message=message,
+            log=os.path.join(logs, CONSOLE_LOG_NAME),
+            previous=os.path.join(logs, PREVIOUS_CONSOLE_LOG_NAME),
+        )
         ctypes.windll.user32.MessageBoxW(
-            None,
-            f"{message}\n\nDetails: {log}\nThe start before this one: {previous}",
-            "LibrePhotos",
-            0x10 | 0x40000,
+            None, detailed.shown, "LibrePhotos", 0x10 | 0x40000
         )
 
 
@@ -1017,7 +1010,7 @@ def _let_go_of_console_log() -> None:
     stream.close()
 
 
-def end_failed_start(startup: Startup, error: BaseException, message: str) -> None:
+def end_failed_start(startup: Startup, error: BaseException, message: Text) -> None:
     print(message, flush=True)
     startup.fail(error)
     if startup.failure_was_read():
@@ -1029,9 +1022,7 @@ def end_failed_start(startup: Startup, error: BaseException, message: str) -> No
     _report_failure(message)
 
 
-def _tell(message: str) -> None:
-    """A message for the user: printed, and in a message box when there is
-    no console window to read it in (the update's finisher, #2788)."""
+def _tell(message: Text) -> None:
     print(message, flush=True)
     if sys.platform == "darwin":
         _alert_without_terminal(message)
@@ -1039,14 +1030,14 @@ def _tell(message: str) -> None:
     if sys.platform == "win32" and not _has_console_window():
         import ctypes
 
-        ctypes.windll.user32.MessageBoxW(None, message, "LibrePhotos", 0x10)
+        ctypes.windll.user32.MessageBoxW(None, message.shown, "LibrePhotos", 0x10)
 
 
-def _alert_without_terminal(message: str) -> None:
+def _alert_without_terminal(message: Text) -> None:
     from librephotos import macos_app
 
     if macos_app.launched_by_launch_services():
-        macos_app.alert(message)
+        macos_app.alert(message.shown)
 
 
 # A line of Django's system check output naming one of LibrePhotos' own errors
@@ -1059,11 +1050,9 @@ _FAILURE_TAIL_LINES = 200
 
 
 class StartupError(Exception):
-    """A start-up step failed. The message is the whole text for the user;
-    ``reason_code`` is what the start-up page may say about it (#2310)."""
-
-    def __init__(self, message: str, reason_code: str = startup_page.UNKNOWN) -> None:
+    def __init__(self, message: Text, reason_code: str = startup_page.UNKNOWN) -> None:
         super().__init__(message)
+        self.message = message
         self.reason_code = reason_code
 
 
@@ -1123,55 +1112,54 @@ def run_teed(
     return process.returncode, list(tail)
 
 
+def failure_message(failure: Text, lines: Sequence[str]) -> Text:
+    code = startup_page.reason_code(lines)
+    known = code in startup_page.KNOWN_REASON_CODES
+    reason = Text(f"page.{code}.text") if known else failure_detail(lines)
+    if reason is None:
+        return failure
+    return Text("message.because").format(message=failure, reason=reason)
+
+
 def run_startup_step(
     argv: list[str],
-    failure: str,
+    failure: Text,
     startup: Startup | None = None,
     on_line: Callable[[str], None] | None = None,
 ) -> list[str]:
-    """Run ``manage <argv>`` in a child and return its last lines; raise
-    StartupError saying why when it fails, StartupCancelledError after a Quit."""
     returncode, lines = run_teed(child_command("manage", *argv), startup, on_line)
     if startup is not None:
         startup.check()
     if returncode == 0:
         return lines
-    detail = failure_detail(lines)
     raise StartupError(
-        f"{failure}\n\n{detail}" if detail else failure,
-        startup_page.app_reason_code(lines),
+        failure_message(failure, lines), startup_page.app_reason_code(lines)
     )
 
 
-def port_unavailable_message(port: int, error: OSError | None) -> str:
-    """The message box text for a web server port LibrePhotos cannot listen on.
-
-    Names the program holding it when the OS says (#2323): "port in use" alone
-    leaves the user to find out which of their programs that is.
-    """
+def port_unavailable_message(port: int, error: OSError | None) -> Text:
     from api.runtime.ports import port_owner
 
     example = ALTERNATIVE_PORT if port != ALTERNATIVE_PORT else ALTERNATIVE_PORT + 1
     command, system = run_command_hint()
-    another_port = (
-        "start LibrePhotos on another port, for example with "
-        f'"{command} run --port {example}" (see "Using another port" in '
-        f"the LibrePhotos documentation for {system})."
+    another_port = Text("message.another_port").format(
+        command=command, port=example, system=system
     )
     owner = port_owner(port)
-    if owner is not None or error is None or error.errno == errno.EADDRINUSE:
-        program = ""
-        if owner is not None:
-            name = owner.name or "unknown name"
-            program = f" ({name}, process ID {owner.pid})"
-        return (
-            f"Port {port} is already used by another program{program}. "
-            "LibrePhotos needs it to show its pages.\n\n"
-            f"Close that program and start LibrePhotos again, or {another_port}"
+    if owner is not None:
+        return Text("message.port_used_by").format(
+            port=port,
+            name=owner.name or UNKNOWN_PROGRAM,
+            pid=owner.pid,
+            another_port=another_port,
         )
-    return (
-        f"LibrePhotos cannot use port {port}: {error.strerror or error}.\n\n"
-        f"{system} keeps some ports for itself or for other programs; {another_port}"
+    if error is None or error.errno == errno.EADDRINUSE:
+        return Text("message.port_used").format(port=port, another_port=another_port)
+    return Text("message.port_refused").format(
+        port=port,
+        error=error.strerror or error,
+        system=system,
+        another_port=another_port,
     )
 
 
@@ -1209,28 +1197,30 @@ def check_sidecar_ports() -> None:
     from api.runtime.sidecars import port_variable
     from api.runtime.supervisor import LOOPBACK, SERVICES, is_service_enabled
 
-    blocked: list[str] = []
+    blocked: list[Text] = []
     first_variable = ""
     for service, port in SERVICES.items():
         if not is_service_enabled(service) or bind_error(LOOPBACK, port) is None:
             continue
-        owner = port_owner(port)
-        holder = "another program"
-        if owner is not None:
-            holder = f"{owner.name or 'unknown name'}, process ID {owner.pid}"
-        blocked.append(f"Port {port} ({service}): {holder}")
+        blocked.append(_blocked_port(service, port, port_owner(port)))
         first_variable = first_variable or f"{port_variable(service)}={port + 10000}"
     if not blocked:
         return
-    listing = "\n".join(blocked)
     raise StartupError(
-        "Ports LibrePhotos needs for its background services are already used "
-        f"by other programs:\n\n{listing}\n\n"
-        "Close those programs and start LibrePhotos again, or move the services "
-        f"to free ports, for example with {first_variable} (see "
-        '"Using another port" in the LibrePhotos documentation for '
-        f"{run_command_hint()[1]}).",
+        Text("message.service_ports").format(
+            listing=tuple(blocked),
+            example=first_variable,
+            system=run_command_hint()[1],
+        ),
         startup_page.PORTS,
+    )
+
+
+def _blocked_port(service: str, port: int, owner: PortOwner | None) -> Text:
+    if owner is None:
+        return Text("message.service_port").format(service=service, port=port)
+    return Text("message.service_port_by").format(
+        service=service, port=port, name=owner.name or UNKNOWN_PROGRAM, pid=owner.pid
     )
 
 
@@ -1369,10 +1359,16 @@ def _start_server(url: str, startup: Startup) -> None:
     import uvicorn
 
     server = uvicorn.Server(
-        uvicorn.Config("librephotos.asgi:application", log_level="info", workers=1)
+        uvicorn.Config(
+            "librephotos.asgi:application",
+            log_level="info",
+            workers=1,
+            timeout_graceful_shutdown=CLOSING_PATIENCE_SECONDS,
+        )
     )
     startup.use_server(server)
     offer_own_computer(url, startup)
+    offer_desktop_app(startup)
     Path(workers_stop_file()).unlink(missing_ok=True)
     cluster = subprocess.Popen(
         child_command(
@@ -1400,7 +1396,7 @@ def _wait_for_other_instance(
             told = True
             if tray:
                 startup.show_tray(STATUS_WAITING)
-            startup.notify(*NOTICE_ALREADY_STARTING)
+            startup.notify(*NOTICE_OPENS_SOON)
         freed = instance_lock.acquire(data_dir)
         if freed is not None:
             return freed
@@ -1461,8 +1457,7 @@ def prepare_database(startup: Startup | None = None) -> None:
     startup = startup or Startup()
     lines = run_startup_step(
         ["backup_database", "--if-pending-migrations"],
-        "LibrePhotos could not back up your database before updating it, "
-        "so it did not start.",
+        MESSAGE_BACKUP_FAILED,
         startup,
     )
     total = pending_migration_count(lines)
@@ -1471,7 +1466,7 @@ def prepare_database(startup: Startup | None = None) -> None:
         startup.status(STATUS_DATABASE_UPDATE.format(done=0, total=total))
     run_startup_step(
         ["migrate", "--noinput"],
-        "LibrePhotos could not update its database, so it did not start.",
+        MESSAGE_MIGRATE_FAILED,
         startup,
         MigrationProgress(startup, total),
     )
@@ -1508,6 +1503,7 @@ def _serve(
         raise
     finally:
         stopped.set()
+        startup.show_closing()
         if startup.home_network is not None:
             startup.home_network.stop()
         _shutdown(cluster)
@@ -1552,7 +1548,7 @@ def _say_when_running(
             return
     startup.free_port()
     first_start.finish(os.environ["BASE_DATA"])
-    startup.status(STATUS_RUNNING.format(url=url))
+    startup.status(STATUS_RUNNING)
     reopen_for_others()
     startup.announce_move()
     from api.directory_watcher import drive_watch
@@ -1757,7 +1753,7 @@ def run_app(args: argparse.Namespace, startup: Startup) -> None:
     except StartupCancelledError:
         print("LibrePhotos was quit while it was starting", flush=True)
     except StartupError as error:
-        end_failed_start(startup, error, str(error))
+        end_failed_start(startup, error, error.message)
         raise SystemExit(1) from error
     except Exception as error:
         import traceback
@@ -1808,12 +1804,6 @@ def login_item_home() -> Path:
     return Path(os.path.expanduser("~"))
 
 
-def login_item_enabled() -> bool:
-    from librephotos import login_item
-
-    return login_item.is_enabled(login_item_home())
-
-
 def login_item_where(launch: Launch | None) -> list[str]:
     if launch is None:
         return []
@@ -1826,14 +1816,32 @@ def login_item_where(launch: Launch | None) -> list[str]:
     return found
 
 
-def toggle_login_item(launch: Launch | None) -> None:
-    from librephotos import login_item
+def autostart(launch: Launch | None) -> Autostart | None:
+    from librephotos.autostart import MacAutostart, WindowsAutostart
 
-    home = login_item_home()
-    if login_item.is_enabled(home):
-        login_item.disable(home)
-    else:
-        login_item.enable(program_folder(), home, login_item_where(launch))
+    executable = standalone_executable()
+    if executable is None:
+        return None
+    where = tuple(login_item_where(launch))
+    if release_layout.current().is_bundle:
+        return MacAutostart(program_folder(), login_item_home(), where)
+    return WindowsAutostart(Path(executable), where)
+
+
+def offer_desktop_app(startup: Startup) -> None:
+    from api.runtime import desktop_app
+    from librephotos import ways_to_open
+
+    desktop_app.register(
+        desktop_app.DesktopApp(
+            platform="macos" if sys.platform == "darwin" else "windows",
+            quit=startup.quit,
+            is_closing=lambda: startup.closing,
+            opens_with=lambda: ways_to_open.best(
+                program_folder() if standalone_executable() is not None else None
+            ),
+        )
+    )
 
 
 def start_at_login(state: str, launch: Launch) -> int:

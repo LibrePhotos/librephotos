@@ -22,7 +22,7 @@ from api.models import LongRunningJob, Photo
 from api.models.photo_caption import PhotoCaption
 from api.search.semantic import OPENCLIP
 from api.tests.queue_recorder import run_queued
-from api.tests.utils import create_test_photo, create_test_user
+from api.tests.utils import create_test_photo, create_test_user, queued_pieces
 from api.video import color, transcode_cache
 
 
@@ -56,7 +56,7 @@ class QueuedFanOutTest(TestCase):
     def run_generate_tags(self, writer: Callable[[], None]) -> list[object]:
         with (
             meanwhile(writer),
-            patch.object(processing_jobs, "enqueue_task") as enqueue,
+            queued_pieces() as enqueue,
         ):
             processing_jobs.generate_tags(self.user, self.job_id)
         return [call.args[1] for call in enqueue.call_args_list]

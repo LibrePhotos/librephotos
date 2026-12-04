@@ -237,6 +237,7 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   ServerLogs: { schema: S.ServerLogs, components: ["ServerLogs"] },
   ServerStats: { schema: S.ServerStats, components: ["ServerStats"] },
   UpdateStatus: { schema: S.UpdateStatus, components: ["UpdateStatus"] },
+  DesktopApp: { schema: S.DesktopApp, components: ["DesktopApp"] },
   InstallState: { schema: S.InstallState, components: ["InstallState"] },
   ParallelWorkers: { schema: S.ParallelWorkers, components: ["ParallelWorkers"] },
   MachineCapacity: { schema: S.MachineCapacity, components: ["Capacity"] },

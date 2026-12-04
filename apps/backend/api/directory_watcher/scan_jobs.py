@@ -6,6 +6,7 @@ two-phase scan architecture to avoid race conditions with RAW+JPEG grouping.
 """
 
 import datetime
+import itertools
 import logging
 import os
 from collections import defaultdict
@@ -55,7 +56,14 @@ from api.directory_watcher.utils import (
     walk_files,
 )
 from api.jobs.payload import Queueable
-from api.jobs.queue import JobStep, enqueue_chain, enqueue_followup, enqueue_task
+from api.jobs.queue import (
+    JobStep,
+    Task,
+    enqueue_chain,
+    enqueue_followup,
+    enqueue_pieces,
+)
+from api.jobs.worker import checkpoint
 from api.metadata import takeout
 from api.metadata.reader import existing_sidecars
 from api.mime import IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, extension
@@ -296,35 +304,35 @@ def _select_groups_to_process(
     return groups_to_process
 
 
-def photo_scanner(
-    user: User,
-    last_scan: LongRunningJob | None,
-    full_scan: bool,
-    path: str,
-    job_id: UUID | str,
-) -> None:
-    """
-    Check if a single file needs processing and queue it.
-
-    Used primarily for metadata files after the main scan.
-    """
-    if is_job_cancelled(job_id):
-        return
-    files_to_check = [path]
-    files_to_check.extend(existing_sidecars(path))
-    if (
-        not Photo.objects.filter(files__path=path).exists()
-        or full_scan
-        or not last_scan
-        or any(
-            [_file_was_modified_after(p, last_scan.started_at) for p in files_to_check]
+def _sidecar_needs_reading(
+    path: str, full_scan: bool, last_scan: LongRunningJob | None
+) -> bool:
+    if full_scan or last_scan is None:
+        return True
+    return (
+        any(
+            _file_was_modified_after(p, last_scan.started_at)
+            for p in [path, *existing_sidecars(path)]
         )
-    ):
-        # Queue processing for this file. Metadata is queued here without grouping on purpose,
-        # because grouping is managed at the higher-level scan phase to ensure images complete first.
-        enqueue_task(handle_new_image, user, path, job_id)
-    else:
-        update_scan_counter(job_id)
+        or not Photo.objects.filter(files__path=path).exists()
+    )
+
+
+def _sidecars_to_read(
+    paths: list[str],
+    full_scan: bool,
+    last_scan: LongRunningJob | None,
+    job_id: UUID | str,
+) -> list[str]:
+    found: list[str] = []
+    for index, path in enumerate(paths):
+        if index % CANCELLATION_CHECK_INTERVAL == 0:
+            checkpoint()
+            if is_job_cancelled(job_id):
+                return []
+        if _sidecar_needs_reading(path, full_scan, last_scan):
+            found.append(path)
+    return found
 
 
 def backfill_missing_aspect_ratios(user: User) -> int:
@@ -595,8 +603,6 @@ def _queue_scan_work(
     user: User,
     groups_to_process: list[_FileGroup],
     metadata_paths: list[str],
-    full_scan: bool,
-    last_scan: LongRunningJob | None,
     job_id: UUID | str,
     force_files: bool = False,
     library: str = "",
@@ -611,34 +617,17 @@ def _queue_scan_work(
     group_options: dict[str, Queueable] = {"library": library} if library else {}
     if force_files:
         group_options["rebuild_thumbnails"] = True
-    for idx, (_, paths) in enumerate(_videos_first(groups_to_process)):
-        if _queuing_cancelled(idx, job_id):
-            return
-        enqueue_task(
-            handle_file_group,
-            user,
-            paths,
-            job_id,
-            **group_options,
-        )
-
+    groups = (
+        Task(handle_file_group, (user, paths, job_id), group_options)
+        for _, paths in _videos_first(groups_to_process)
+    )
     if metadata_paths:
         logger.info(
             "Processing %s metadata files for photos outside this scan",
             len(metadata_paths),
         )
-    for idx, path in enumerate(metadata_paths):
-        if _queuing_cancelled(idx, job_id):
-            return
-        photo_scanner(user, last_scan, full_scan or force_files, path, job_id)
-
-
-def _queuing_cancelled(idx: int, job_id: UUID | str) -> bool:
-    """Whether the scan was cancelled, checked every so many queued items."""
-    if idx % CANCELLATION_CHECK_INTERVAL == 0 and is_job_cancelled(job_id):
-        logger.info("job %s was cancelled, not queuing the rest of the scan", job_id)
-        return True
-    return False
+    sidecars = (Task(handle_new_image, (user, path, job_id)) for path in metadata_paths)
+    enqueue_pieces(job_id, itertools.chain(groups, sidecars))
 
 
 # Key in the scan job's ``result`` holding what its follow-ups need. The scan
@@ -919,6 +908,10 @@ def scan_photos(
             list(file_groups.items()), _known_paths, full_scan or force_files, last_scan
         )
 
+        metadata_paths = _sidecars_to_read(
+            metadata_paths, full_scan or force_files, last_scan, job_id
+        )
+
         # Progress target is number of groups (not individual files)
         # Each group = one Photo with potentially multiple file variants
         total_groups = len(groups_to_process) + len(metadata_paths)
@@ -954,8 +947,6 @@ def scan_photos(
             user,
             groups_to_process,
             metadata_paths,
-            full_scan,
-            last_scan,
             job_id,
             force_files,
             library,

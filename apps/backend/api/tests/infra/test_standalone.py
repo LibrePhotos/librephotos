@@ -26,7 +26,7 @@ from django.test import SimpleTestCase
 from api.runtime import supervisor
 from api.tests.infra.deploy_files import BACKEND_ROOT, REPO_ROOT
 from api.tests.ml_services.sidecar_starts import fake_sidecar_starts
-from librephotos import standalone, web_port
+from librephotos import app_texts, standalone, tray, web_port
 
 FAKE_COMPILED = SimpleNamespace(
     standalone=True, original_argv0=r"C:\LibrePhotos\librephotos.exe"
@@ -68,13 +68,9 @@ class StartHereTextTest(SimpleTestCase):
 
     def test_it_names_the_data_folder_and_the_tray_menu_items_that_exist(self):
         self.assertIn(r"%LOCALAPPDATA%\LibrePhotos", self.text)
-        tray_source = (BACKEND_ROOT / "librephotos" / "tray.py").read_text(
-            encoding="utf-8"
-        )
-        for item in ("Open data folder", "Quit LibrePhotos"):
+        for item in (tray.MENU_MORE, tray.MENU_DATA_FOLDER, tray.MENU_QUIT):
             with self.subTest(item=item):
-                self.assertIn(item, self.text)
-                self.assertIn(f'"{item}"', tray_source)
+                self.assertIn(str(item), self.text)
 
     def test_it_links_updating_backing_up_and_uninstalling(self):
         anchors = set(
@@ -174,6 +170,17 @@ class NuitkaCommandTest(SimpleTestCase):
         command = build.nuitka_command(Path("out"), None, "0.0.0")
 
         self.assertEqual(command[-1], str(build.ENTRY))
+
+    def test_the_texts_are_where_the_program_looks_for_them(self):
+        build = load_build_script()
+
+        command = build.nuitka_command(Path("out"), None, "0.0.0")
+
+        self.assertIn(f"--include-data-dir={app_texts.FOLDER}=app_texts", command)
+        beside_the_package = app_texts.FOLDER.relative_to(
+            Path(app_texts.__file__).parents[1]
+        )
+        self.assertEqual(beside_the_package.as_posix(), "app_texts")
 
     def test_the_pure_python_frameworks_ship_as_bytecode(self):
         # The C compile is most of a two-hour CI build; these do not need it.
@@ -719,7 +726,7 @@ class BackgroundModeTest(SimpleTestCase):
         ):
             standalone.main(["run"])
         self.assertEqual(raised.exception.code, 1)
-        self.assertIn("port", report.call_args.args[0])
+        self.assertIn("port", str(report.call_args.args[0]))
 
 
 DISK_FULL = (
@@ -787,8 +794,8 @@ class StartupStepTest(SimpleTestCase):
 
         self.assertEqual(commands[1][-3:], ["manage", "migrate", "--noinput"])
         self.assertIn("could not update its database", message)
-        self.assertIn("was last used by a newer LibrePhotos release", message)
-        self.assertIn("Start the newer release again", message)
+        self.assertIn("already updated by a newer release", message)
+        self.assertIn("Install that release or a newer one again", message)
         self.assertNotIn("HINT", message)
         # What the start-up page in the browser says about it (#2310).
         self.assertEqual(self.reason_code, "E002")
@@ -800,7 +807,7 @@ class StartupStepTest(SimpleTestCase):
         )
 
     def test_the_message_box_gets_the_plain_reason(self):
-        error = standalone.StartupError("LibrePhotos could not back up your database.")
+        error = standalone.StartupError(standalone.MESSAGE_BACKUP_FAILED)
         with (
             patch.object(standalone, "prepare_environment"),
             patch.object(standalone, "run_server", side_effect=error),
@@ -809,7 +816,7 @@ class StartupStepTest(SimpleTestCase):
         ):
             standalone.main(["run"])
         self.assertEqual(raised.exception.code, 1)
-        report.assert_called_once_with("LibrePhotos could not back up your database.")
+        report.assert_called_once_with(standalone.MESSAGE_BACKUP_FAILED)
 
 
 class ServeTest(SimpleTestCase):

@@ -619,6 +619,8 @@ STAFF_ONLY_VIEWS = {
     "api.views.dataviz.ServerLogsView",
     "api.views.dataviz.ServerLogsViewerView",
     "api.views.dataviz.ServerStatsView",
+    "api.views.desktop_app.DesktopAppView",
+    "api.views.desktop_app.QuitDesktopAppView",
     "api.views.email_config.EmailConfigView",
     "api.views.email_config.EmailTestView",
     "api.views.error_reports.ErrorReportDetailView",

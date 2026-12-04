@@ -133,12 +133,24 @@ Your photos show up while the download runs. Up to 1.7.0 the first scan waited f
 To start LibrePhotos from the desktop next time, right-click `librephotos.exe` and choose **Show
 more options** → **Send to** → **Desktop (create shortcut)** (on Windows 10: **Send to** directly).
 
-Right-click the tray icon for **Open LibrePhotos** (also a plain click), **Check for updates**
-(see [Knowing when there is an update](#update-notifications)), **Open data folder**,
-**Open logs** and **Quit LibrePhotos**. Quitting stops everything: the workers and the machine
-learning processes are children of `librephotos.exe` and go down with it, also when it is ended
-from Task Manager. If it cannot start, the page in your browser or a message box says what happened;
-see [If it does not start](#if-it-does-not-start).
+If it cannot start, the page in your browser or a message box says what happened; see [If it does
+not start](#if-it-does-not-start).
+
+### Quitting it {#quitting}
+
+<Since version="1.8.0" /> Click your picture at the top right of LibrePhotos and choose **Quit LibrePhotos**. The page then
+says **LibrePhotos is closed** and how to open it again. Leave it open if you like: it goes on by itself as soon
+as LibrePhotos runs again. LibrePhotos asks first when it is still working on your photos or when photos are
+still being uploaded.
+
+Only an admin sees **Quit LibrePhotos** there, and only in a browser on the PC LibrePhotos runs on. A phone or
+another computer cannot close it, and neither can a page that reaches LibrePhotos through a reverse proxy.
+
+**Quit LibrePhotos** in the [menu of the tray icon](#tray) does the same. Up to 1.7.0 that was the only way.
+Closing the browser does not quit LibrePhotos.
+
+Quitting stops everything: the workers and the machine learning processes are children of
+`librephotos.exe` and go down with it, also when it is ended from Task Manager.
 
 <Since version="1.8.0" /> Quitting lets the workers finish the photo they are on before it stops the machine learning
 processes, which can take up to half a minute while a job runs. The job goes on at the next start.
@@ -146,17 +158,48 @@ In a terminal, a second Ctrl-C skips that wait.
 Up to 1.7.0 the machine learning processes stopped first, so quitting during **Scan Faces** could
 fail the job with "Face service unreachable".
 
+### The tray icon {#tray}
+
+Right-click the LibrePhotos icon in the tray for
+
+| Menu item | What it does |
+|---|---|
+| The greyed first line | What LibrePhotos is doing |
+| **Open my photos** (also a plain click) | Opens LibrePhotos in your browser |
+| An update, when there is one | [Updates from LibrePhotos](#update-from-the-app) |
+| **Start when the computer starts** | Ticked when LibrePhotos starts by itself after you sign in to Windows |
+| **Help** | Opens this page |
+| **More** | **Check for updates** (see [Knowing when there is an update](#update-notifications)), **Open data folder** and **Open logs** |
+| **Quit LibrePhotos** | See [Quitting it](#quitting) |
+
+<Since version="1.8.0" /> Up to 1.7.0 the menu had no **Start when the computer starts** and no **Help**, **Open my photos**
+was called **Open LibrePhotos**, and the items of **More** were in the menu itself.
+
 <Since version="1.4.0" /> The icon appears right after the double-click. While LibrePhotos starts, the
 first, greyed line of its menu and its tooltip say what it is doing: **Starting...**, **Updating
 the database (3 of 7)** after an update with database changes, **Starting services...**, and
-finally **Running at http://127.0.0.1:8000/**. The first start after such an update also shows a
+finally **LibrePhotos is running**. The first start after such an update also shows a
 notification, because updating the database can take a few minutes. **Quit LibrePhotos** works
 during the start too.
 
+<Since version="1.8.0" /> After **Quit LibrePhotos** the line says **Closing...**, and the icon disappears when the last process of
+LibrePhotos has ended. Up to 1.7.0 the icon disappeared at once, while LibrePhotos was still closing. Opening
+LibrePhotos again while it closes waits for that and then starts it.
+
+### Its language {#language}
+
+<Since version="1.8.0" /> The tray menu, the notifications, the message boxes and the pages LibrePhotos shows while it starts or
+after a failed start use the display language of Windows, in English or German so far; any other language gets
+English. `LIBREPHOTOS_LANGUAGE=en` or `=de` overrides it. The language of LibrePhotos itself is in **Settings**.
+The logs stay in English. Up to 1.7.0 all of these were only in English. How to add a language:
+[Texts outside the web app](../development/contribution/app-texts.md).
+
+### Starting it again {#starting-again}
+
 Only one LibrePhotos runs per data folder. Starting it again while it runs just opens the browser
 on the running one. <Since version="1.4.0" /> A start while the first one is still starting shows the
-notification "LibrePhotos is already starting", waits for it and then opens the browser; nothing
-else happens. Once the first one shows its start-up page, a second start opens the browser on that
+notification "One moment, please", waits for it and then opens the browser; nothing
+else happens (up to 1.7.0 it said "LibrePhotos is already starting"). Once the first one shows its start-up page, a second start opens the browser on that
 page at once. <Since version="1.8.0" /> A start that failed no longer blocks the next one while its message box is
 open; up to 1.7.0 the next start waited for that box, for up to ten minutes. Up to 1.3.0 a second start during the first one's database update started a second
 copy, which could show an error and stop the first copy's background services.
@@ -294,12 +337,12 @@ only it and what is in it can be chosen.
 | Database backups made before an update | <Since version="1.4.0" /> `%LOCALAPPDATA%\LibrePhotos\db\backups` (see [Upgrading](upgrading.md#sqlite-backups)) |
 | Secret key | `%LOCALAPPDATA%\LibrePhotos\protected_media\secret.key` (1.3.0 and older: `logs\secret.key`, see below) |
 | Thumbnails, profile pictures, machine learning models | `%LOCALAPPDATA%\LibrePhotos\protected_media` |
-| Logs | `%LOCALAPPDATA%\LibrePhotos\logs` (tray: **Open logs**) |
+| Logs | `%LOCALAPPDATA%\LibrePhotos\logs` (tray: **More** > **Open logs**) |
 | <Since version="1.8.0" /> The port it uses when 8000 is taken | `%LOCALAPPDATA%\LibrePhotos\web-port.json` (see [Using another port](#using-another-port)) |
 | <Since version="1.8.0" /> What opens LibrePhotos in your browser without a password; new at every start | `%LOCALAPPDATA%\LibrePhotos\open.key` (see [Without a password](../user-guide/other-devices.md#without-a-password)) |
 | Photos | Stay where they are, see [Choosing your photo folder](#photo-folder) (`--photos D:\Pictures` allows only that folder) |
 
-To open the data folder, choose **Open data folder** in the tray menu, or type
+To open the data folder, choose **More** > **Open data folder** in the tray menu, or type
 `%LOCALAPPDATA%\LibrePhotos` into the address bar of File Explorer and press Enter.
 
 ### Options
@@ -363,7 +406,7 @@ LibrePhotos shows its pages on port 8000, so its address is `http://localhost:80
 self-hosted tool), LibrePhotos takes a free port by itself:
 
 - It tries 8020 to 8039 first, then 18020 to 18039 and 28020 to 28039. The browser, the tray icon's
-  **Open LibrePhotos** and a second start all open the right address.
+  **Open my photos** and a second start all open the right address.
 - The first time, a notification says "LibrePhotos has a new address". A bookmark with port 8000 opens
   the other program while that one runs; save a new bookmark.
 - The port is written to `web-port.json` in the data folder, and LibrePhotos uses it again whenever 8000
@@ -386,7 +429,7 @@ have that address.
    "C:\Users\<you>\LibrePhotos-app\librephotos\librephotos.exe" run --port 8080
    ```
 
-3. Start LibrePhotos with that shortcut from now on. The browser and the tray icon's **Open LibrePhotos**
+3. Start LibrePhotos with that shortcut from now on. The browser and the tray icon's **Open my photos**
    then use port 8080.
 
 Any free port above 1024 works. Windows keeps some port ranges for Hyper-V, WSL or Docker; if the
@@ -451,8 +494,9 @@ once.
    continues where it stopped when you try again.
 4. When the card says the update is downloaded and checked (and a notification says "LibrePhotos 1.5.0
    is ready"), click **Restart to update** on the card, or choose **Restart to update to 1.5.0** in
-   the tray menu. If a job such as a scan is running, LibrePhotos asks first: the restart stops the
-   job, and you can start it again afterwards.
+   the tray menu. If a job such as a scan is running, LibrePhotos asks first; the job goes on
+   after the restart. <Since version="1.8.0" /> Up to 1.7.0 a long job could fail when LibrePhotos was closed for
+   the third time while it ran.
 5. LibrePhotos quits, puts the new release in place and starts it. After a minute or two (longer
    when the release updates the database) the browser page reloads by itself on the new release.
 
@@ -467,7 +511,7 @@ What happens on your disk, next to the program folder (for example in `C:\Users\
 - `librephotos-old` stays: it is the way [back to the previous release](#going-back). The
   `librephotos-old` of the update before is deleted, but only once the new release has started and
   answers, and only if it holds nothing but that release: anything you put into it yourself keeps
-  it there. A log of each update is in `update.log` in the logs folder (tray: **Open logs**).
+  it there. A log of each update is in `update.log` in the logs folder (tray: **More** > **Open logs**).
 
 If the new release does not start, nothing is deleted and a message box says where the old release
 is; [Going back](#going-back) has the steps.
@@ -554,8 +598,8 @@ folder if it is somewhere else.
 1. [Back up](#backing-up) the database. <Since version="1.4.0" /> The new release also makes a copy of the database itself
    before it changes it (see below), but a copy on another drive is the safe way
    back.
-2. Quit LibrePhotos: right-click its icon in the tray (behind the **^** arrow if you do not see it)
-   and choose **Quit LibrePhotos**. Wait until the icon disappears, which takes a few seconds.
+2. [Quit LibrePhotos](#quitting) and wait until its icon in the tray disappears, which takes a few
+   seconds.
 3. Download the new `librephotos-windows-x64.zip` from the [releases
    page](https://github.com/LibrePhotos/librephotos/releases), and read that release's notes: some
    ask you to do something once after the update.
@@ -591,7 +635,7 @@ database, and nothing showed until the browser opened):
   `protected_media\secret.key`.
 
 If the new release does not start, the message box says why, and `console.log` in the logs folder
-(tray: **Open logs**) has the details. You can always [go back](#going-back) to the old release.
+(tray: **More** > **Open logs**) has the details. You can always [go back](#going-back) to the old release.
 
 ### Knowing when there is an update {#update-notifications}
 
@@ -605,7 +649,7 @@ is, and its `librephotos-windows-x64.zip` can be downloaded:
 - admins see an **Update available** card at the top of the Admin area, with **Download update**
   (or **How to update the Windows app**), **Release notes** and **Skip this release**.
 
-**Check for updates** in the tray menu asks at once and answers with a notification, also when
+**More** > **Check for updates** in the tray menu asks at once and answers with a notification, also when
 LibrePhotos is up to date. A release skipped on the Admin page is not announced again; the next
 one is. To turn the check off, switch off **Check for new releases** in **Admin area > Site
 Settings**.
@@ -638,7 +682,7 @@ under People) and `avatars` (profile pictures).
 
 ### Making a backup
 
-1. Right-click the LibrePhotos icon in the tray and choose **Open data folder**. (Without the icon:
+1. Right-click the LibrePhotos icon in the tray and choose **More** > **Open data folder**. (Without the icon:
    type `%LOCALAPPDATA%\LibrePhotos` into the address bar of File Explorer and press Enter.)
 2. Right-click the icon again and choose **Quit LibrePhotos**. Wait until it disappears: a copy of
    the database made while LibrePhotos runs can be incomplete.
@@ -742,6 +786,7 @@ With `--zip`, the zip and `SHA256SUMS` are next to that folder.
 To check a build the way the release workflow does, run the zip on a fresh data folder: the script
 starts it on free ports, creates an admin, checks every background service that needs no model,
 scans three sample photos, then ends `librephotos.exe` and fails if any of its processes is left.
+<Since version="1.8.0" /> It then starts it a second time in German and quits it the way the account menu does.
 
 ```powershell
 .\.venv\Scripts\python scripts\smoke_standalone.py build\standalone\librephotos-windows-x64.zip

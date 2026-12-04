@@ -2381,6 +2381,16 @@ export async function moveToInstalled(client: ApiClient): Promise<S.UpdateStatus
   return parseResponse(S.UpdateStatus, res, "move to the installed version");
 }
 
+export async function fetchDesktopApp(client: ApiClient): Promise<S.DesktopApp> {
+  const res = await client.get<unknown>("/desktop-app/");
+  return parseResponse(S.DesktopApp, res, "desktop app");
+}
+
+export async function quitDesktopApp(client: ApiClient, force: boolean): Promise<S.DesktopApp> {
+  const res = await client.post<unknown>("/desktop-app/quit/", { force });
+  return parseResponse(S.DesktopApp, res, "quit desktop app");
+}
+
 /** Disk space where the server keeps its data (bytes). */
 export async function fetchStorageStats(client: ApiClient): Promise<S.StorageStats> {
   const res = await client.get<unknown>("/storagestats/");

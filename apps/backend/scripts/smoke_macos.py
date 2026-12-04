@@ -756,6 +756,26 @@ def wait_all_gone(timeout: float, what: str) -> None:
     wait_until(lambda: not app_processes(), timeout, what)
 
 
+def quit_from_the_web_app(context: Context) -> None:
+    step("quitting from the account menu of the web app")
+    context.app.open()
+    wait_ready(context)
+    context.instance.log_in()
+    api = context.instance.api
+    offered = api.json("GET", "/api/desktop-app/")
+    step(f"the web app knows {offered}")
+    check(
+        offered
+        == {"available": True, "platform": "macos", "opens_with": "applications"},
+        "Quit LibrePhotos is not offered, or says the wrong place to open it again",
+    )
+    response = api.request("POST", "/api/desktop-app/quit/", json={"force": True})
+    check(response.status_code == 202, f"quit answered {response.status_code}")
+    wait_all_gone(
+        EXIT_TIMEOUT_SECONDS, "every process of the app to exit after the web's quit"
+    )
+
+
 def quit_scenario(context: Context) -> None:
     step("quitting with SIGTERM, as launchctl and the uninstaller do")
     root = check_root_started_by_launch_services()
@@ -773,6 +793,7 @@ def quit_scenario(context: Context) -> None:
         "Shutting down" in console or "Finished server process" in console,
         "uvicorn did not shut down cleanly",
     )
+    quit_from_the_web_app(context)
     step("quitting through Apple Events, as the menu bar's Quit and a logout do")
     context.app.open()
     wait_ready(context)

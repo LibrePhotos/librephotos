@@ -8,8 +8,14 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.drf.exceptions import ServiceUnavailable
 from api.jobs.queue import tasks_are_waiting
-from api.serializers.health import HealthCheckSerializer, HealthReadySerializer
+from api.runtime import desktop_app
+from api.serializers.health import (
+    HealthCheckSerializer,
+    HealthReadySerializer,
+    HealthzSerializer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -57,8 +63,10 @@ class HealthzView(HealthCheckView):
     """Liveness. 200 as long as the process can serve a request. Deliberately does
     not touch the database: a database outage must not get the pod killed."""
 
-    @extend_schema(responses=HealthCheckSerializer)
+    @extend_schema(responses=HealthzSerializer)
     def get(self, request: Request, format: str | None = None) -> Response:
+        if desktop_app.is_closing():
+            return Response({"status": "ok", "closing": True})
         return Response({"status": "ok"})
 
 
@@ -81,6 +89,8 @@ class HealthzReadyView(HealthCheckView):
 
     @extend_schema(responses={200: HealthReadySerializer, 503: HealthReadySerializer})
     def get(self, request: Request, format: str | None = None) -> Response:
+        if desktop_app.is_closing():
+            raise ServiceUnavailable("LibrePhotos is closing.", code="closing")
         checks = {
             "postgresql": _check_postgresql(),
             "queue": _check_queue(),

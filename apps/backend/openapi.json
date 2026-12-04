@@ -3796,6 +3796,80 @@
         }
       }
     },
+    "/api/desktop-app/": {
+      "get": {
+        "operationId": "api_desktop_app_retrieve",
+        "description": "Whether LibrePhotos runs as the desktop program on the computer this request comes from, and where its user opens it again. Admins only; never available through a proxy or from another device.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopApp"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/desktop-app/quit/": {
+      "post": {
+        "operationId": "api_desktop_app_quit_create",
+        "description": "**Quit LibrePhotos** in the account menu of the desktop program. Only for an admin, only with a bearer token, and only from a browser on the same computer (403 otherwise). 409 job_running while a job runs, unless force; 409 not_supported outside the desktop program.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuitDesktopAppRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/QuitDesktopAppRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/QuitDesktopAppRequestRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopApp"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/dirtree/": {
       "get": {
         "operationId": "api_dirtree_list",
@@ -5751,7 +5825,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthCheck"
+                  "$ref": "#/components/schemas/Healthz"
                 }
               }
             },
@@ -19789,6 +19863,30 @@
           "unrecognised_count"
         ]
       },
+      "DesktopApp": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "LibrePhotos runs as the desktop program, and this request comes from a browser on the same computer."
+          },
+          "platform": {
+            "type": "string",
+            "nullable": true,
+            "description": "windows or macos; null when not available."
+          },
+          "opens_with": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where the user finds LibrePhotos to open it again: desktop_icon, start_menu, dock, applications or same_way (none of them is known); null when not available."
+          }
+        },
+        "required": [
+          "available",
+          "opens_with",
+          "platform"
+        ]
+      },
       "DetectDuplicatesQueued": {
         "type": "object",
         "description": "``POST /api/duplicates/detect/`` (202): the detection job was queued.",
@@ -22939,6 +23037,28 @@
         ],
         "type": "string",
         "description": "* `ok` - ok\n* `error` - error"
+      },
+      "Healthz": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/HealthzStatusEnum"
+          },
+          "closing": {
+            "type": "boolean",
+            "description": "The desktop program was asked to quit and is about to stop."
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "HealthzStatusEnum": {
+        "enum": [
+          "ok"
+        ],
+        "type": "string",
+        "description": "* `ok` - ok"
       },
       "ImageTag": {
         "type": "object",
@@ -29760,6 +29880,16 @@
           "queue_can_accept_job",
           "status"
         ]
+      },
+      "QuitDesktopAppRequestRequest": {
+        "type": "object",
+        "properties": {
+          "force": {
+            "type": "boolean",
+            "default": false,
+            "description": "Quit although photos are being read right now."
+          }
+        }
       },
       "RangeBucket": {
         "type": "object",

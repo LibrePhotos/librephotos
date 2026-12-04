@@ -805,6 +805,34 @@
     },
     {
       "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryQuit.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryQuitCounts.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitKeepsJob"
+      },
+      "mutation": "A worker killed because LibrePhotos is closed uses up an attempt (the code up to 1.7.0): closed three times during a long job, the job fails"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryQuitFanOut.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryQuitOneByOne.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitKeepsJob"
+      },
+      "mutation": "The pieces are queued one commit at a time (the code up to 1.7.0): closed while a scan queues its files, the job fails and the files that were not queued yet are never imported"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
       "config": "jobs/JobRetryRaiseUnsettled.cfg",
       "expect": {
         "status": "invariant",
@@ -8546,6 +8574,78 @@
         "status": "liveness"
       },
       "mutation": "The update's finisher only asks the address the old release had: when another program took that port meanwhile, it reports a failed update although the new release runs"
+    },
+    {
+      "spec": "platform/QuitFromPage.tla",
+      "config": "platform/QuitFromPage.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/QuitFromPage.tla",
+      "config": "platform/QuitFromPageBrokenReady.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "GoesOnForGood"
+      },
+      "mutation": "/api/healthz/ready/ answers 200 while LibrePhotos closes: the closed page goes back to a program that is about to end"
+    },
+    {
+      "spec": "platform/QuitFromPage.tla",
+      "config": "platform/QuitFromPageBrokenSecondStart.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "NeverOpensClosing"
+      },
+      "mutation": "A double-click while LibrePhotos closes opens its address (the code before 1.8.0): the browser shows a page that dies a moment later"
+    },
+    {
+      "spec": "platform/QuitFromPage.tla",
+      "config": "platform/QuitFromPageBrokenLateStatus.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TrayTells"
+      },
+      "mutation": "The last status of the start arrives after the quit and the tray says LibrePhotos runs"
+    },
+    {
+      "spec": "platform/QuitFromPage.tla",
+      "config": "platform/QuitFromPageBrokenTrayFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TrayTells"
+      },
+      "mutation": "The tray icon goes as soon as Quit is chosen (the code before 1.8.0), up to half a minute before the last process"
+    },
+    {
+      "spec": "platform/QuitFromPage.tla",
+      "config": "platform/QuitFromPageBrokenLostAnswer.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The page only says that LibrePhotos is closed when the answer to the quit arrived"
+    },
+    {
+      "spec": "platform/QuitFromPage.tla",
+      "config": "platform/QuitFromPageBrokenNoQuestion.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "StopsWorkOnlyAfterYes"
+      },
+      "mutation": "Quit does not ask while a job runs"
+    },
+    {
+      "spec": "platform/UpdateNotice.tla",
+      "config": "platform/UpdateNotice.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/UpdateNotice.tla",
+      "config": "platform/UpdateNoticeBrokenThreadFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EndIsLast"
+      },
+      "mutation": "The download's thread starts before Downloading is shown (the code before 1.8.0): a download that fails at once says could not be installed first and Downloading last"
     },
     {
       "spec": "platform/StartFailure.tla",

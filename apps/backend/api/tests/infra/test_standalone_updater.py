@@ -363,7 +363,9 @@ class FinishUpdateTest(SimpleTestCase):
         for patcher in patches:
             patcher.start()
             self.addCleanup(patcher.stop)
-        return finish_update(folders.request(), self.notified.append)
+        return finish_update(
+            folders.request(), lambda message: self.notified.append(str(message))
+        )
 
     def test_the_new_release_replaces_the_old_one(self):
         folders = Folders(self, with_rollback=True)
@@ -418,13 +420,15 @@ class FinishUpdateTest(SimpleTestCase):
     def test_the_log_never_raises(self):
         updater.Log(Path(tempfile.gettempdir()) / "missing" / "dir" / "u.log")("x")
 
+    message = updater.MESSAGE_OLD_RUNNING.format(staged="C:\\new")
+
     def test_the_finisher_tells_without_a_console_in_a_message_box(self):
         with (
             patch.object(standalone, "_has_console_window", return_value=True),
             patch("builtins.print") as printed,
         ):
-            standalone._tell("x")
-        printed.assert_called_once_with("x", flush=True)
+            standalone._tell(self.message)
+        printed.assert_called_once_with(self.message, flush=True)
         if sys.platform != "win32":
             return
         with (
@@ -432,8 +436,8 @@ class FinishUpdateTest(SimpleTestCase):
             patch("builtins.print"),
             patch("ctypes.windll.user32.MessageBoxW") as box,
         ):
-            standalone._tell("x")
-        box.assert_called_once_with(None, "x", "LibrePhotos", 0x10)
+            standalone._tell(self.message)
+        box.assert_called_once_with(None, self.message.shown, "LibrePhotos", 0x10)
 
 
 class StandaloneHookTest(SimpleTestCase):

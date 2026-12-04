@@ -7,6 +7,7 @@ import {
   IconBook,
   IconListDetails,
   IconLogout,
+  IconPower,
   IconSettings,
   IconTrash,
   IconUser,
@@ -32,13 +33,14 @@ type Props = Readonly<{
   user: User | undefined;
   imports: ImportJob[];
   onLogout: () => void;
+  onQuit: (() => void) | undefined;
 }>;
 
 /**
  * The phone's account menu as a bottom sheet over a dimmed page, as Google Photos opens it: who is
  * signed in, the colour scheme as Light / Dark / Auto, then the account pages in finger-sized rows.
  */
-export function AccountSheet({ opened, onClose, user, imports, onLogout }: Props) {
+export function AccountSheet({ opened, onClose, user, imports, onLogout, onQuit }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { colorScheme, setColorScheme } = useMantineColorScheme();
@@ -104,6 +106,19 @@ export function AccountSheet({ opened, onClose, user, imports, onLogout }: Props
           <IconLogout size={20} stroke={1.75} aria-hidden />
           {t("topmenu.logout")}
         </UnstyledButton>
+        {onQuit && (
+          <UnstyledButton
+            role="menuitem"
+            className={classes.row}
+            onClick={() => {
+              onClose();
+              onQuit();
+            }}
+          >
+            <IconPower size={20} stroke={1.75} aria-hidden />
+            {t("desktopapp.quit")}
+          </UnstyledButton>
+        )}
       </div>
       <DemoLegalLinks />
     </BottomSheet>

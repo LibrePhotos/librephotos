@@ -12,12 +12,21 @@ const stubs = vi.hoisted(() => ({
   logout: vi.fn<() => void>(),
   queue: { items: [], run: "idle" } as QueueState,
   openImports: [] as ImportJob[],
+  canQuit: false,
+  requestQuit: vi.fn<() => void>(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a href="/">{children}</a>,
   useLocation: () => ({ pathname: "/" }),
   useNavigate: () => vi.fn<(options: { to: string }) => void>(),
+}));
+vi.mock("../desktopapp/useQuitDesktopApp", () => ({
+  useQuitDesktopApp: () => ({
+    canQuit: stubs.canQuit,
+    requestQuit: stubs.requestQuit,
+    modalProps: { opened: false, onClose: () => {}, onConfirm: () => {}, quitting: false, reason: "working" },
+  }),
 }));
 vi.mock("../../api_client/auth", () => ({ useLogoutMutation: () => ({ mutate: stubs.logout }) }));
 vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
@@ -56,12 +65,12 @@ const openMenu = async () => {
   );
 };
 
+const menuItem = (label: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent?.includes(label));
+
 const logOutFromMenu = async () => {
   await openMenu();
-  const logout = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(el =>
-    el.textContent?.includes("Log out")
-  );
-  await act(async () => defined(logout).click());
+  await act(async () => defined(menuItem("Log out")).click());
 };
 
 beforeAll(async () => {
@@ -110,6 +119,19 @@ describe("FooterMenu log out", () => {
     await logOutFromMenu();
     expect(stubs.logout).not.toHaveBeenCalled();
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Log out while uploading?");
+  });
+});
+
+describe("FooterMenu in the desktop program", () => {
+  it.each([true, false])("offers Quit LibrePhotos only there (%s)", async canQuit => {
+    stubs.queue = queue(false);
+    stubs.canQuit = canQuit;
+    await openMenu();
+    const quit = menuItem("Quit LibrePhotos");
+    expect(quit !== undefined).toBe(canQuit);
+    await act(async () => quit?.click());
+    expect(stubs.requestQuit).toHaveBeenCalledTimes(canQuit ? 1 : 0);
+    stubs.canQuit = false;
   });
 });
 
