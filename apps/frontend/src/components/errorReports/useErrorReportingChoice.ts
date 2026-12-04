@@ -5,19 +5,10 @@ import { useSaveSiteSettings } from "../settings/useSaveSiteSettings";
 import type { ErrorReportingMode, SendingMode } from "./errorReportingMode";
 import { useSendAllToast } from "./useSendAllToast";
 
-/**
- * Choosing where error reports go (#2938), the same in the Admin card, the first-time setup and the
- * one-time question: turning sharing on while reports are saved first asks, in
- * ErrorReportingOptInModal (spread `optIn` on it), whether they go too. `onSaved` runs once the
- * choice is saved; Cancel in that dialog saves nothing. The dialog stays open, busy, until its
- * answer is saved, and after a refused save (toasted by the QueryClient) to try again.
- * `enabled: false` (an older backend) reads no saved reports.
- */
 export function useErrorReportingChoice({
   current,
-  onSaved,
   enabled = true,
-}: Readonly<{ current: ErrorReportingMode; onSaved?: () => void; enabled?: boolean }>) {
+}: Readonly<{ current: ErrorReportingMode; enabled?: boolean }>) {
   const { data: reports = [] } = useErrorReportsQuery({ enabled });
   const save = useSaveSiteSettings();
   const sendAll = useSendAllErrorReportsMutation();
@@ -29,7 +20,7 @@ export function useErrorReportingChoice({
 
   const choose = (next: ErrorReportingMode) => {
     if (next === "off" || current !== "off" || unsent.length === 0) {
-      save({ error_reporting: next }, onSaved);
+      save({ error_reporting: next });
       return;
     }
     setPending(next);
@@ -43,7 +34,6 @@ export function useErrorReportingChoice({
       () => {
         setSaving(false);
         if (sendSaved) sendAll.mutate(undefined, sendAllToast);
-        onSaved?.();
         close();
       },
       () => setSaving(false)

@@ -97,14 +97,13 @@ const bob = {
 
 let root: Root;
 
-function renderModal(userToEdit: Partial<User>, createNew = false, firstTimeSetup = false) {
+function renderModal(userToEdit: Partial<User>, createNew = false) {
   act(() => {
     root.render(
       <MantineProvider>
         <ModalUserEdit
           isOpen
           createNew={createNew}
-          firstTimeSetup={firstTimeSetup}
           userToEdit={userToEdit}
           userList={[bob]}
           onRequestClose={() => {}}
@@ -341,20 +340,6 @@ describe("ModalUserEdit validation", () => {
     submit();
 
     expect(stubs.updateUser).not.toHaveBeenCalled();
-  });
-
-  // The picker's input is `required` there, so the browser asks for it before the form does.
-  it("refuses to save without a scan directory during the first-run setup", () => {
-    renderModal({ ...alice, scan_directory: "" }, false, true);
-
-    submit();
-
-    expect(stubs.updateUser).not.toHaveBeenCalled();
-
-    renderModal({ ...alice, scan_directory: "" }, false, false);
-    submit();
-
-    expect(sentUser()).toMatchObject({ id: 3 });
   });
 
   // #695: the hand-written pattern refused these (upper-case TLD, one-letter label, two hyphens).

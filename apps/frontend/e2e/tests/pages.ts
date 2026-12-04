@@ -9,7 +9,7 @@ export class LoginPage {
   readonly submit: Locator;
 
   constructor(readonly page: Page) {
-    this.username = page.getByRole("textbox", { name: "Username", exact: true });
+    this.username = page.getByRole("textbox", { name: "Name or username", exact: true });
     this.password = page.getByRole("textbox", { name: "Password", exact: true });
     this.submit = page.getByRole("button", { name: "Sign in", exact: true });
   }
@@ -17,7 +17,7 @@ export class LoginPage {
   async goto() {
     await this.page.goto("/login");
     await expect(this.page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
-    await expect(this.username, "the sign-in form has no Username field").toBeVisible();
+    await expect(this.username, "the sign-in form has no name field").toBeVisible();
     await expect(this.password, "the sign-in form has no Password field").toBeVisible();
   }
 

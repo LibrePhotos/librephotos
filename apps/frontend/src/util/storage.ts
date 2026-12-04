@@ -28,6 +28,7 @@ export const STORAGE_KEYS = {
   photoSortSearch: "lp:photoSort.search.v1",
   photoSortVideos: "lp:photoSort.videos.v1",
   recentlyTaggedPeople: "lp:people.recentlyTagged.v1",
+  setupGoal: "lp:setup.goal.v1",
   // The pages the user pinned to the sidebar (components/menubars/pinnedDestinations.ts)
   sidebarPinned: "lp:sidebar.pinned.v1",
   // Whether the sidebar lists the recent albums

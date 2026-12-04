@@ -5009,7 +5009,7 @@
       },
       "patch": {
         "operationId": "api_firsttimesetup_step_partial_update",
-        "description": "Save that the setup goes on at next_step; null finishes it. It only moves forward and stays finished, so the answer is the step that counts, also when another tab is further.",
+        "description": "Null finishes the first-time setup. It stays finished, so the answer is what counts, also when another tab is further.",
         "tags": [
           "api"
         ],
@@ -22003,12 +22003,21 @@
         "type": "object",
         "description": "``GET /api/firsttimesetup/``: whether the instance still has no admin\n(the login page then offers to create one).",
         "properties": {
+          "installation": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstallationEnum"
+              }
+            ],
+            "description": "What runs here: the installed Windows program, the unzipped one, the Mac app, or a server (Docker and source)\n\n* `windows_installed` - windows_installed\n* `windows_zip` - windows_zip\n* `macos` - macos\n* `server` - server"
+          },
           "isFirstTimeSetup": {
             "type": "boolean",
             "description": "True while no superuser exists"
           }
         },
         "required": [
+          "installation",
           "isFirstTimeSetup"
         ]
       },
@@ -22702,6 +22711,16 @@
         "required": [
           "version"
         ]
+      },
+      "InstallationEnum": {
+        "enum": [
+          "windows_installed",
+          "windows_zip",
+          "macos",
+          "server"
+        ],
+        "type": "string",
+        "description": "* `windows_installed` - windows_installed\n* `windows_zip` - windows_zip\n* `macos` - macos\n* `server` - server"
       },
       "IntentionEnum": {
         "enum": [
@@ -24257,13 +24276,10 @@
       },
       "NextStepEnum": {
         "enum": [
-          "settings",
-          "errors",
-          "library",
-          "workers"
+          "library"
         ],
         "type": "string",
-        "description": "* `settings` - settings\n* `errors` - errors\n* `library` - library\n* `workers` - workers"
+        "description": "* `library` - library"
       },
       "NullEnum": {
         "enum": [
@@ -25956,7 +25972,7 @@
         "properties": {
           "next_step": {
             "nullable": true,
-            "description": "The step of the first-time setup the first admin continues with; null once it is finished, for every other admin, and on an installation set up without it\n\n* `settings` - settings\n* `errors` - errors\n* `library` - library\n* `workers` - workers",
+            "description": "The question of the first-time setup that the first admin still has to answer; null once it is finished, for every other admin, and on an installation set up without it\n\n* `library` - library",
             "oneOf": [
               {
                 "$ref": "#/components/schemas/NextStepEnum"
@@ -31482,7 +31498,7 @@
         "properties": {
           "next_step": {
             "nullable": true,
-            "description": "The step of the first-time setup the first admin continues with; null once it is finished, for every other admin, and on an installation set up without it\n\n* `settings` - settings\n* `errors` - errors\n* `library` - library\n* `workers` - workers",
+            "description": "The question of the first-time setup that the first admin still has to answer; null once it is finished, for every other admin, and on an installation set up without it\n\n* `library` - library",
             "oneOf": [
               {
                 "$ref": "#/components/schemas/NextStepEnum"
@@ -31775,7 +31791,7 @@
         "properties": {
           "username": {
             "type": "string",
-            "description": "Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.",
+            "description": "Left out: made from first_name and last_name and sent back, so Heinz Müller gets heinz",
             "pattern": "^[\\w.@+-]+$",
             "maxLength": 150
           },
@@ -31815,7 +31831,7 @@
           "username": {
             "type": "string",
             "minLength": 1,
-            "description": "Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.",
+            "description": "Left out: made from first_name and last_name and sent back, so Heinz Müller gets heinz",
             "pattern": "^[\\w.@+-]+$",
             "maxLength": 150
           },
@@ -31855,11 +31871,8 @@
           }
         },
         "required": [
-          "email",
           "first_name",
-          "last_name",
-          "password",
-          "username"
+          "password"
         ]
       },
       "SimpleUser": {

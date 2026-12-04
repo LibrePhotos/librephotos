@@ -12,7 +12,6 @@ import type { ScanDirectoryChange } from "./useScanDirectoryChange";
 
 type Props = Readonly<{
   form: UseFormReturnType<UserEditValues>;
-  firstTimeSetup: boolean;
   /** The upload folder only matters while uploads are allowed on this server. */
   uploadsAllowed: boolean;
   scanDirectoryPlaceholder: string;
@@ -30,7 +29,7 @@ type Props = Readonly<{
 
 /** The user dialog's library folders: the scan directory, what a change does (#2036), the upload folder. */
 export function UserFoldersSection(props: Props) {
-  const { form, firstTimeSetup, uploadsAllowed, scanDirectoryPlaceholder, change } = props;
+  const { form, uploadsAllowed, scanDirectoryPlaceholder, change } = props;
   const { t } = useTranslation();
   const username = form.values.username || "…";
   // Null without a scan directory: the backend refuses uploads then.
@@ -49,7 +48,6 @@ export function UserFoldersSection(props: Props) {
         onChange={next => form.setFieldValue("scan_directory", next)}
         onValidityChange={props.onPathValidity}
         savedValue={props.savedScanDirectory}
-        required={firstTimeSetup}
         placeholder={scanDirectoryPlaceholder}
         label={
           <Text fw="bold" span>

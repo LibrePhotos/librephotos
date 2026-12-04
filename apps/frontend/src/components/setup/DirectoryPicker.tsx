@@ -16,7 +16,6 @@ type DirectoryPickerProps = Readonly<{
   onChange: (path: string) => void;
   onValidityChange?: (isValid: boolean) => void;
   savedValue?: string;
-  required?: boolean;
   placeholder?: string;
   label?: React.ReactNode;
   /** Shown right under the input, above the folder tree. */
@@ -51,7 +50,6 @@ export function DirectoryPicker(props: DirectoryPickerProps) {
     onChange,
     onValidityChange,
     savedValue,
-    required,
     placeholder,
     label,
     hint,
@@ -97,7 +95,6 @@ export function DirectoryPicker(props: DirectoryPickerProps) {
         <Grid.Col span={9}>
           <TextInput
             label={label}
-            required={required}
             placeholder={placeholder}
             name={name}
             value={value}

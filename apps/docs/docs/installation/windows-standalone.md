@@ -59,7 +59,7 @@ rights, no UAC prompt, and nothing for the other users of the PC.
    **Start LibrePhotos when I sign in to Windows**. Click **Next**, then **Install**.
 4. Leave **Start LibrePhotos now** ticked and click **Finish**. LibrePhotos starts in the
    background and opens `http://localhost:8000/` in your browser. Continue with step 5 of [Running
-   it from the zip](#running-it): the first start, the tray icon and the admin account are the same.
+   it from the zip](#running-it): the first start, the tray icon and the first questions are the same.
 
 What the installer does:
 
@@ -121,9 +121,10 @@ keeps the data folder.
    <Since version="1.4.0" /> Up to 1.3.0 the browser only opened after the first migrations.
    Windows 11 may put a new icon behind the **^** arrow (**Show hidden icons**) next to the clock;
    drag it from there onto the taskbar to keep it in view.
-6. Create the admin account on the first-time setup screen. Choose the folder with your photos in the
-   same setup, see [Choosing your photo folder](#photo-folder). The first scan starts at the end of
-   the setup.
+6. Say what you would like to do, type your name and choose a password, see
+   [The first questions](../user-guide/first-steps.md#first-time-setup-wizard). Then choose the folder
+   with your photos, see [Choosing your photo folder](#photo-folder). LibrePhotos starts to read it
+   right away.
 
 The models for face recognition, tagging, captions and semantic search are downloaded once during
 the first-time setup, into the data folder; that needs an internet connection. <Since version="1.8.0" />

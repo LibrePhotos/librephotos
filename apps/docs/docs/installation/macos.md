@@ -65,10 +65,10 @@ browser. The first start sets up the database, which takes a minute or two. The 
 1.7.0 it said "LibrePhotos is updating"). If it says something else, see [If it does not
 start](#if-it-does-not-start). Then:
 
-1. Create the admin account on the first-time setup screen.
-2. Choose the folder with your photos in the same setup, for example **Pictures** or a folder on an
-   external drive, see [Choosing your photo folder](#photo-folder). The first scan starts at the end
-   of the setup. The machine learning models are downloaded once, into the data folder.
+1. Say what you would like to do, type your name and choose a password, see
+   [The first questions](../user-guide/first-steps.md#first-time-setup-wizard).
+2. Choose the folder with your photos, for example **Pictures** or a folder on an external drive, see
+   [Choosing your photo folder](#photo-folder). LibrePhotos starts to read it right away. The machine learning models are downloaded once, into the data folder.
    <Since version="1.8.0" /> Your photos show up while the download runs.
 
 The menu bar icon (the LibrePhotos logo, top right) has everything else: the status (greyed out),
@@ -172,7 +172,7 @@ LibrePhotos answers over plain HTTP, so do not open the port to the internet.
 | Logs (`console.log`, `update.log`, ...) | `~/Library/Application Support/LibrePhotos/logs` |
 | <Since version="1.8.0" /> The port it uses when 8000 is taken | `web-port.json` in the data folder (see [Using another port](#using-another-port)) |
 | Open at Login | `~/Library/LaunchAgents/com.librephotos.server.plist` |
-| Your photos | where they are; LibrePhotos only reads them |
+| Your photos | where they are; LibrePhotos does not move or copy them |
 
 The app never writes into its own bundle, so its code signature stays valid. `--data-dir` chooses
 another data folder, for example on an external drive (see [Running a command](#running-a-command)).

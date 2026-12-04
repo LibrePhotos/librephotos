@@ -128,4 +128,4 @@ After upload, you can scan the uploaded photos in two ways:
 
 #### Upload button not visible
 **Cause**: Upload feature is disabled.
-**Solution**: Toggle `Allow uploads` on in the admin area. Note that the `allowUpload` environment variable only supplies the *default* value: once the setting has been saved from the admin area or the first-run setup wizard, the value lives in the database and changing the env var has no effect.
+**Solution**: Toggle `Allow uploads` on in the admin area. Note that the `allowUpload` environment variable only supplies the *default* value: once the setting has been saved from the admin area (or, up to 1.7.0, the first-time setup), the value lives in the database and changing the env var has no effect.

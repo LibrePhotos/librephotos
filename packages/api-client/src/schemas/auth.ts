@@ -52,13 +52,17 @@ export const AuthError = z.object({
 });
 export type AuthError = z.infer<typeof AuthError>;
 
+export const INSTALLATIONS = ["windows_installed", "windows_zip", "macos", "server"] as const;
+export type Installation = (typeof INSTALLATIONS)[number];
+
 /** GET /api/firsttimesetup/: true while the instance has no admin (the login page offers sign-up). */
 export const IsFirstTimeSetupResponse = z.object({
   isFirstTimeSetup: z.boolean(),
+  installation: z.enum(INSTALLATIONS),
 });
 export type IsFirstTimeSetupResponse = z.infer<typeof IsFirstTimeSetupResponse>;
 
-export const SETUP_STEPS = ["settings", "errors", "library", "workers"] as const;
+export const SETUP_STEPS = ["library"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
 
 export const SetupStepResponse = z.object({
@@ -75,11 +79,11 @@ export type LogoutResponse = z.infer<typeof LogoutResponse>;
 
 /** POST /api/user/ body: sign up (the first user becomes the admin, see IsFirstTimeSetupResponse). */
 export type SignupRequest = {
-  username: string;
+  username?: string;
   password: string;
-  email: string;
+  email?: string;
   first_name: string;
-  last_name: string;
+  last_name?: string;
 };
 
 /** POST /api/user/ response (SignupUserSerializer). */
