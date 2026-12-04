@@ -567,6 +567,61 @@
       "mutation": "A sweep without the day-old rule removes an archive while it is downloaded"
     },
     {
+      "spec": "derived/ThumbnailCleanup.tla",
+      "config": "derived/ThumbnailCleanup.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/ThumbnailCleanup.tla",
+      "config": "derived/ThumbnailCleanupBlind.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewestPictureStays"
+      },
+      "mutation": "The code before 1.8.0: the clean copy goes over the thumbnail without a lock or a look at the file, so a turn published meanwhile is undone"
+    },
+    {
+      "spec": "derived/ThumbnailCleanup.tla",
+      "config": "derived/ThumbnailCleanupUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewestPictureStays"
+      },
+      "mutation": "The file is compared without the photo row lock, so a turn can be published between the comparison and the rename"
+    },
+    {
+      "spec": "derived/ThumbnailCleanup.tla",
+      "config": "derived/ThumbnailCleanupLockOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewestPictureStays"
+      },
+      "mutation": "The photo row is locked but the file is not compared with the one that was read"
+    },
+    {
+      "spec": "derived/ThumbnailCleanup.tla",
+      "config": "derived/ThumbnailCleanupOverwrites.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PlaceholderIsThePictures"
+      },
+      "mutation": "The code before 1.8.0: the placeholder job stores what it sampled over the placeholder of a newer picture"
+    },
+    {
+      "spec": "derived/TagCache.tla",
+      "config": "derived/TagCache.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/TagCache.tla",
+      "config": "derived/TagCacheHashStays.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EmbeddingsOfItsList"
+      },
+      "mutation": "The code before 1.8.0: the old hash stays while the new array is published, so after a kill and the old list coming back it vouches for the wrong array"
+    },
+    {
       "spec": "derived/DownloadOutcome.tla",
       "config": "derived/DownloadOutcome.cfg",
       "expect": "ok"
@@ -1081,6 +1136,86 @@
     },
     {
       "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingAnotherDrive.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingAnotherDriveKnown.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingAnotherDriveEmptied.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingBackup.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingBackupWithAll.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingForeignStick.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingForeignStickNeverLearned.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingAnotherDriveConnectedOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "Another drive is connected under the letter of the one with the old folder: looking only at the connected drives, as before, flags the photos missing and removes them"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingAnotherDriveWithCopies.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "Accepted gap: the identity of the old drive was never read and the other drive holds copies of some of its photos at the same place, so the rest counts as deleted"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingBackupHalfIsLearned.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "A backup with more than half of the photos becomes the photo drive: the next check marks the photos it does not hold as missing"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingForeignStickNotChecked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "The identity of the drive with the library folder was never read and another stick with a folder of that name is there: looking only at the connected drives flags the photos missing"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingForeignStickAnyPhoto.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "A photo a scan imported from the other stick vouches for that stick: the photos of the library are flagged missing"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
       "config": "scanning/ScanMissingFolderChangedNoDriveCheck.cfg",
       "expect": {
         "status": "invariant",
@@ -1222,6 +1357,52 @@
         "name": "OneWatcher"
       },
       "mutation": "A lease shorter than probe, stop and start lets two runs watch one sidecar"
+    },
+    {
+      "spec": "scanning/RawMerge.tla",
+      "config": "scanning/RawMerge.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/RawMerge.tla",
+      "config": "scanning/RawMergeLooked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingLost"
+      },
+      "mutation": "The pair is judged as it was when it was picked, without a lock"
+    },
+    {
+      "spec": "scanning/RawMerge.tla",
+      "config": "scanning/RawMergeAlways.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingLost"
+      },
+      "mutation": "The code before 1.8.0: every RAW and JPEG pair is merged, whatever the RAW photo holds"
+    },
+    {
+      "spec": "scanning/RawMerge.tla",
+      "config": "scanning/RawMergeForgets.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingLost"
+      },
+      "mutation": "The job does not look for one of the things a user can give a photo, as with a corrected category or an album cover"
+    },
+    {
+      "spec": "scanning/ContentCheck.tla",
+      "config": "scanning/ContentCheck.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ContentCheck.tla",
+      "config": "scanning/ContentCheckUnmarked.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "ReadAgain"
+      },
+      "mutation": "The code before 1.8.0: only the job's memory knows which photos to read again, so a kill leaves a replaced file unread for good"
     },
     {
       "spec": "scanning/PhotosBeforeModels.tla",
@@ -2929,6 +3110,75 @@
         "name": "StackShown"
       },
       "mutation": "auto_select_primary picks among every member, so a member in the trash becomes the primary and the live rest of the stack leaves the timeline"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAway.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAwayBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DeletedWithItsFiles"
+      },
+      "mutation": "The code up to 1.7.0: a file that is not there counts as deleted, so emptying the trash with the drive unplugged removes the photos and leaves their files on the drive"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAwayConnectedOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OtherDriveUntouched"
+      },
+      "mutation": "Only a drive that is not connected keeps its photos: with another drive under its name the copy of a photo on it is deleted"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAwayNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DeletedWithItsFiles"
+      },
+      "mutation": "The drive is looked at only before the first file: pulling it out halfway removes a photo whose other files stay on the drive"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAwayUnread.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAwayUnreadChanged.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAwayUnreadNoContents.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OtherDriveUntouched"
+      },
+      "mutation": "The identity of the drive was never read and a file at the same path is taken for the photo's: the picture of a stranger with the same name is deleted"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAwayUnreadNoStates.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OtherDriveUntouched"
+      },
+      "mutation": "The files are compared only before the first one is renamed: another drive that takes the place of the one that was read loses its file"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAwayUnreadExactCopy.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OtherDriveUntouched"
+      },
+      "mutation": "Accepted gap: the identity was never read and the other drive holds the very same file at the same path, so that copy is deleted and the photo goes"
     },
     {
       "spec": "trash/TrashRetention.tla",
@@ -5990,6 +6240,99 @@
       "mutation": "Only the share takes the photo lock"
     },
     {
+      "spec": "organize/StackChanges.tla",
+      "config": "organize/StackChanges.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/StackChanges.tla",
+      "config": "organize/StackChangesUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoPhotoDropped"
+      },
+      "mutation": "The code before 1.8.0: no request locks anything"
+    },
+    {
+      "spec": "organize/StackChanges.tla",
+      "config": "organize/StackChangesStacksOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoPhotoDropped"
+      },
+      "mutation": "Adding, taking out and merging lock their stacks, deleting a stack locks nothing"
+    },
+    {
+      "spec": "organize/StackChanges.tla",
+      "config": "organize/StackChangesTwoStacks.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneStackEach"
+      },
+      "mutation": "Making a stack of photos that are in two stacks adds them to the first one and leaves them in the second"
+    },
+    {
+      "spec": "organize/StackLocks.tla",
+      "config": "organize/StackLocks.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/StackLocks.tla",
+      "config": "organize/StackLocksDelete.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Deleting a stack takes the photos out before it has the stack"
+    },
+    {
+      "spec": "organize/StackLocks.tla",
+      "config": "organize/StackLocksRemove.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Taking a photo out locks the stack alone, and waits for the new cover's photo at its commit"
+    },
+    {
+      "spec": "organize/StackLocks.tla",
+      "config": "organize/StackLocksMerge.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A merge locks the stacks alone, and waits for the photos it moves at its commit"
+    },
+    {
+      "spec": "organize/StackLocks.tla",
+      "config": "organize/StackLocksCreate.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Making a stack locks the rows that put the photos into their stacks together with the stacks (FOR UPDATE without OF)"
+    },
+    {
+      "spec": "organize/StackLocks.tla",
+      "config": "organize/StackLocksTrash.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Moving photos to the trash locks them in no order"
+    },
+    {
+      "spec": "organize/StackLocks.tla",
+      "config": "organize/StackLocksRestore.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Restoring photos locks them in no order"
+    },
+    {
+      "spec": "organize/StackLocks.tla",
+      "config": "organize/StackLocksResolve.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Resolving a duplicate group locks its photos and the group, and asks for the other photos of their stacks when it restores"
+    },
+    {
       "spec": "auth/DirOverlap.tla",
       "config": "auth/DirOverlapConcurrent.cfg",
       "expect": "ok"
@@ -6412,6 +6755,50 @@
         "name": "RevokedStaysRevoked"
       },
       "mutation": "The lock, with a revoke that keeps its slug"
+    },
+    {
+      "spec": "sharing/LinkWrites.tla",
+      "config": "sharing/LinkWrites.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/LinkWrites.tla",
+      "config": "sharing/LinkWritesGoesOn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RevokedIsClosed"
+      },
+      "mutation": "The code before 1.8.0: a save that waits or is on its way when the user revokes the link is still made, and opens it again"
+    },
+    {
+      "spec": "sharing/LinkWrites.tla",
+      "config": "sharing/LinkWritesOnce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RevokedIsClosed"
+      },
+      "mutation": "What waits is dropped, but the link is closed only once, so a save already on its way opens it again"
+    },
+    {
+      "spec": "sharing/LinkWrites.tla",
+      "config": "sharing/LinkWritesUnchecked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RevokedIsClosed"
+      },
+      "mutation": "The code before 1.8.0: a change of the expiry is sent without asking whether the link is still open, and opens one that was revoked in another window"
+    },
+    {
+      "spec": "sharing/LinkWrites.tla",
+      "config": "sharing/LinkWritesRace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RevokedIsClosed"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Known residual: the link is revoked in another window between the question whether it is open and the change. Only the server can refuse that change"
+      }
     },
     {
       "spec": "sharing/AlbumSave.tla",
@@ -7062,6 +7449,20 @@
       "mutation": "Select all sends the query of a list that shows only its first photos (the code before 1.8.0): the bar says All 1,000 selected and Delete trashes 1,011"
     },
     {
+      "spec": "web-ui/OriginalLoad.tla",
+      "config": "web-ui/OriginalLoad.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/OriginalLoad.tla",
+      "config": "web-ui/OriginalLoadAnyAnswer.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LabelOfTheLastTry"
+      },
+      "mutation": "Every answer about a failed load counts: the late one about the photo before replaces the state of the photo on screen"
+    },
+    {
       "spec": "web-ui/SlideshowStep.tla",
       "config": "web-ui/SlideshowStep.cfg",
       "expect": "ok"
@@ -7282,6 +7683,96 @@
         "name": "NeverJumpsBack"
       },
       "mutation": "The router reaches every address, also one a newer navigation replaced: fast stepping jumps back to a photo already left"
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreview.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreviewThree.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreviewNoAsk.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsEveryTurn"
+      },
+      "mutation": "A turn whose request failed just ends on screen, also when the server had made it"
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreviewAskOnce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsEveryTurn"
+      },
+      "mutation": "The app asks for the photo once after a lost answer, and loads the picture whatever it hears: too early, or with the server still away, it shows the old picture"
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreviewEndsAll.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "TurnsLast"
+      },
+      "mutation": "A picture that arrives ends every turn on screen, also one the server has not made yet"
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreviewLatestOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsEveryTurn"
+      },
+      "mutation": "Only the newest request's answer counts, as with the callbacks of mutate"
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreviewForgets.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsEveryTurn"
+      },
+      "mutation": "The turns and the version end when the viewer leaves the photo, so coming back shows the picture from before the turn"
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreviewTooLate.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsEveryTurn"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Known residual: the answer to a turn is lost, and the server makes the turn, or can be reached again, only after the minute in which the app asks for it. The viewer then shows the photo as it was until it is loaded again"
+      }
+    },
+    {
+      "spec": "web-ui/TagDraft.tla",
+      "config": "web-ui/TagDraft.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/TagDraft.tla",
+      "config": "web-ui/TagDraftLive.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyTheUsersChanges"
+      },
+      "mutation": "The code before 1.8.0: the draft is compared with the tags as they are at the save, so a tag added elsewhere is removed"
+    },
+    {
+      "spec": "web-ui/TagDraft.tla",
+      "config": "web-ui/TagDraftOpening.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyTheUsersChanges"
+      },
+      "mutation": "The draft is compared with the tags at the opening also after a save of which a part failed"
     },
     {
       "spec": "platform/BackupPrune.tla",
@@ -7781,12 +8272,8 @@
     },
     {
       "spec": "platform/SetupResume.tla",
-      "config": "platform/SetupResumeBrokenBackwards.cfg",
-      "expect": {
-        "status": "action-property",
-        "name": "OnlyForward"
-      },
-      "mutation": "advance_setup stores whatever step it is sent, so a tab left open sends the setup back, or starts it again after it was finished"
+      "config": "platform/SetupResumeUpdate.cfg",
+      "expect": "ok"
     },
     {
       "spec": "platform/SetupResume.tla",
@@ -7796,6 +8283,24 @@
         "name": "NotLost"
       },
       "mutation": "The step lives only in the tab (the code before 1.8.0): a page opened once the account exists shows the app and the rest of the setup is lost"
+    },
+    {
+      "spec": "platform/SetupResume.tla",
+      "config": "platform/SetupResumeBrokenOldStep.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NotLost"
+      },
+      "mutation": "A step of the old wizard counts as an unknown value: who updates in the middle of it is never asked for the folder"
+    },
+    {
+      "spec": "platform/SetupResume.tla",
+      "config": "platform/SetupResumeBrokenScanLast.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "ReadFirst"
+      },
+      "mutation": "The setup is finished before the scan is started: a tab closed in between leaves a saved folder that nothing reads"
     },
     {
       "spec": "platform/PortChoice.tla",

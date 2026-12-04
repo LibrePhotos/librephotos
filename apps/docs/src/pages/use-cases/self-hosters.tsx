@@ -168,8 +168,8 @@ const USE_CASE: UseCase = {
       body: (
         <p>
           You add the single-container service to your Compose file, mount the photo share as <code>/data</code> and
-          start it. The first-time setup asks for the admin account, the site settings, where error reports go and the
-          scan directory.
+          start it. The first-time setup asks what you would like to do, your name and a password, and the folder with
+          your photos.
         </p>
       ),
     },

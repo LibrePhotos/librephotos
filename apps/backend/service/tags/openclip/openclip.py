@@ -43,6 +43,7 @@ with 0 (the text tower pools at the end token, so the padding is never read).
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import html
 import json
@@ -378,6 +379,11 @@ def _read_cache_hash() -> str | None:
     return _read_text(_cache_hash_path())
 
 
+def _forget_cache_hash() -> None:
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(_cache_hash_path())
+
+
 def _read_text(path: str) -> str | None:
     try:
         with open(path, encoding="utf-8") as f:
@@ -418,7 +424,7 @@ def _resumed_prompt_embeddings(
     if _read_text(hash_path) == tags_hash:
         try:
             done = np.load(array_path)
-        except OSError, ValueError:
+        except OSError, ValueError, EOFError:
             done = None
         if (
             done is not None
@@ -437,10 +443,14 @@ def _cached_tag_embeddings(
 ) -> npt.NDArray[np.floating] | None:
     if not os.path.exists(EMBEDDINGS_CACHE):
         return None
-    cache = np.load(EMBEDDINGS_CACHE)
-    reason = _stale_cache_reason(
-        cache, len(entries), _read_cache_hash(), tag_list_hash(entries)
-    )
+    try:
+        cache = np.load(EMBEDDINGS_CACHE)
+    except (OSError, ValueError, EOFError) as error:
+        reason: str | None = f"cache could not be read ({error})"
+    else:
+        reason = _stale_cache_reason(
+            cache, len(entries), _read_cache_hash(), tag_list_hash(entries)
+        )
     if reason is not None:
         logger.info("%s: %s, rebuilding...", MODEL_NAME, reason)
         os.remove(EMBEDDINGS_CACHE)
@@ -618,6 +628,7 @@ class OpenCLIP:
         sums = np.zeros((len(entries), prompt_embeddings.shape[1]), np.float32)
         np.add.at(sums, owners, prompt_embeddings)
         self.tag_embeddings = _l2_normalize(sums)
+        _forget_cache_hash()
         _save_array(EMBEDDINGS_CACHE, self.tag_embeddings)
         _write_text(_cache_hash_path(), tags_hash)
         _remove_partial()

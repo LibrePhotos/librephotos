@@ -66,6 +66,7 @@ from api.photos.files import (
     missing_files,
     stand_in_for_gone_main_files,
 )
+from api.photos.library_drives import library_drives
 from api.photos.media_files import is_metadata
 from api.photos.paths import (
     excluded_folders,
@@ -885,6 +886,9 @@ def scan_photos(
             )
             lrj.fail(error=scan_roots.problem)
             return
+        drives = library_drives(user)
+        if drives is not None:
+            drives.before_import()
         photo_list, skipped = _discover_scan_paths(
             scan_roots.roots, scan_files, excluded_folders(user)
         )
@@ -993,6 +997,9 @@ class _MissingTally:
         unreadable: list[File] = []
         gone = missing_files(photo, unreadable=unreadable)
         for file in files:
+            self.watch.counted(
+                file.path, file not in [*gone, *unreadable], photo.added_on
+            )
             if file in unreadable:
                 self.watch.saw_unreadable(file.path)
             elif file not in gone:

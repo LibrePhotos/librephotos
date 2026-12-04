@@ -166,6 +166,8 @@ def _unmounted(
     held = next((folder for path in paths if (folder := watch.holder(path))), None)
     if held is None:
         return None
+    if watch.away:
+        return watch.notices("marked missing")[0]
     return (
         f"{held} looks unmounted; nothing was marked missing. Is the library mounted?"
     )

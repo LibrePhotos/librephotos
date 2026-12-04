@@ -51,7 +51,7 @@ export function useViewerMode({ mainSrc, mainSrcHash, still, sphere, thumbnailRe
     exitPanorama();
   }, [onStartFace, exitPanorama]);
   const faceDrawing = useFaceDrawing(mainSrcHash, thumbnailRevision, startFace);
-  const rotation = usePhotoRotation(mainSrcHash, mainSrc);
+  const rotation = usePhotoRotation(mainSrcHash);
   const [playing, updatePlaying] = useKeyedState(mainSrc, () => true);
   const setPlaying = useCallback(
     (next: SetStateAction<boolean>) => updatePlaying(current => (typeof next === "boolean" ? next : next(current))),

@@ -41,6 +41,7 @@ from rest_framework_simplejwt.tokens import Token
 
 from api.accounts.throttling import BasicAuthFailureThrottle
 from api.accounts.tokens import fingerprint_matches
+from api.accounts.usernames import is_only_one_called
 
 JWT_COOKIE_NAME = "jwt"
 
@@ -187,5 +188,6 @@ class ThrottledBasicAuthentication(BasicAuthentication):
         if not throttle.reserve():
             raise Throttled(wait=throttle.wait())
         authenticated = super().authenticate_credentials(userid, password, request)
-        throttle.release()
+        if is_only_one_called(userid, authenticated[0]):
+            throttle.release()
         return authenticated

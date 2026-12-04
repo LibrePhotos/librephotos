@@ -1,18 +1,29 @@
 import os
+import plistlib
+import subprocess
 import sys
+import tempfile
+import time
+import uuid
 from unittest import TestCase, mock, skipUnless
 
 from api.runtime.drives import (
     Drive,
+    DriveIdentity,
     connected_drives,
+    drive_identity,
     drive_of,
     linux_drives,
     mac_drives,
+    made_up,
     names_a_drive,
+    same_drive,
     windows_drives,
 )
 
 REMOVABLE, FIXED, REMOTE, CDROM = 2, 3, 4, 5
+SECONDS_BETWEEN_SERIALS = 2
+DETACH_TRIES = 20
 
 
 class FakeVolumes:
@@ -61,10 +72,115 @@ class WindowsDrivesTest(TestCase):
         system = os.environ["SYSTEMDRIVE"] + "\\"
         self.assertNotIn(system, [drive.path for drive in connected_drives()])
 
+    @skipUnless(sys.platform == "win32", "asks Windows")
+    def test_windows_identifies_the_drive(self):
+        system = os.environ["SYSTEMDRIVE"] + "\\"
+
+        self.assertRegex(drive_identity(system).volume, r"^[0-9A-F]{8}$")
+        self.assertEqual(drive_identity(system), drive_identity(system))
+        self.assertIsNone(drive_identity("?:\\"))
+
     def test_a_path_names_a_drive_by_its_letter(self):
         self.assertTrue(names_a_drive("e:\\Fotos", "win32", "C"))
         self.assertFalse(names_a_drive("C:\\Fotos", "win32", "C"))
         self.assertFalse(names_a_drive(r"\\nas\photo", "win32", "C"))
+
+
+class SameDriveTest(TestCase):
+    KNOWN = DriveIdentity("1234ABCD", "Fotos")
+
+    def test_the_volume_and_its_name_make_the_drive(self):
+        self.assertIs(same_drive(self.KNOWN, DriveIdentity("1234ABCD", "Fotos")), True)
+        self.assertIs(same_drive(self.KNOWN, DriveIdentity("99990000", "Fotos")), False)
+
+    def test_a_renamed_or_unreadable_drive_is_undecided(self):
+        self.assertIsNone(same_drive(self.KNOWN, DriveIdentity("1234ABCD", "Neu")))
+        self.assertIsNone(same_drive(self.KNOWN, None))
+        self.assertIsNone(same_drive(None, self.KNOWN))
+
+
+@skipUnless(sys.platform == "darwin", "attaches disk images")
+class MacIdentityTest(TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = folder.name
+        self.disks = {}
+
+    def image(self, name, file_system):
+        path = os.path.join(self.folder, f"{name}.dmg")
+        subprocess.run(
+            ["hdiutil", "create", "-size", "40m", "-fs", file_system]
+            + ["-volname", "OBDFOTOS", path],
+            check=True,
+            capture_output=True,
+        )
+        return path
+
+    def attach(self, image):
+        answer = subprocess.run(
+            ["hdiutil", "attach", "-plist", "-nobrowse", image],
+            check=True,
+            capture_output=True,
+        )
+        entities = plistlib.loads(answer.stdout)["system-entities"]
+        mounted = [entity for entity in entities if "mount-point" in entity]
+        volume = mounted[0]["mount-point"]
+        names = [entity["dev-entry"] for entity in entities]
+        self.disks[volume] = min(names, key=lambda name: (len(name), name))
+        return volume
+
+    def detach(self, volume):
+        disk = self.disks[volume]
+        for _ in range(DETACH_TRIES):
+            answer = subprocess.run(
+                ["hdiutil", "detach", "-force", disk], capture_output=True, check=False
+            )
+            if not os.path.exists(disk):
+                return
+            time.sleep(1)
+        self.fail(answer.stderr)
+
+    def test_a_drive_is_known_again_after_it_was_unplugged(self):
+        for file_system in ("ExFAT", "HFS+", "APFS"):
+            with self.subTest(file_system=file_system):
+                mine = self.image(f"mine-{file_system[:2]}", file_system)
+                time.sleep(SECONDS_BETWEEN_SERIALS)
+                other = self.image(f"other-{file_system[:2]}", file_system)
+                volume = self.attach(mine)
+                first = drive_identity(volume)
+                self.detach(volume)
+                in_the_way = self.attach(other)
+                self.addCleanup(self.detach, in_the_way)
+                again = self.attach(mine)
+                self.addCleanup(self.detach, again)
+
+                self.assertNotEqual(again, volume)
+                self.assertIsNotNone(first)
+                self.assertIs(same_drive(first, drive_identity(again)), True)
+                self.assertIs(same_drive(first, drive_identity(in_the_way)), False)
+
+    def test_a_fat_drive_is_never_taken_for_another_one(self):
+        mine = self.image("mine", "MS-DOS")
+        volume = self.attach(mine)
+        first = drive_identity(volume)
+        self.assertIsNotNone(first)
+        for _ in range(3):
+            self.detach(volume)
+            volume = self.attach(mine)
+            self.assertIsNot(same_drive(first, drive_identity(volume)), False)
+        self.detach(volume)
+
+
+class MadeUpIdentityTest(TestCase):
+    def test_a_random_one_counts_only_where_the_drive_stores_it(self):
+        random = uuid.UUID("35756a9b-43fd-47d0-b916-66947d78a786")
+        from_the_serial = uuid.UUID("1ae65432-4359-3f26-b153-c80face333bf")
+
+        self.assertTrue(made_up(random, "msdos"))
+        self.assertTrue(made_up(random, "smbfs"))
+        self.assertFalse(made_up(random, "apfs"))
+        self.assertFalse(made_up(from_the_serial, "msdos"))
 
 
 class MacDrivesTest(TestCase):

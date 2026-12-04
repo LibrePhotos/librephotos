@@ -41,6 +41,7 @@ from api.models.album_user_share import AlbumUserShare
 from api.models.photo import HEAVY_PHOTO_COLUMNS
 from api.models.thumbnail import ANIMATED_THUMBNAIL_DIRS, LEGACY_SQUARE_DIR
 from api.models.user import User
+from api.photos.library_drives import drive_is_away
 from api.photos.zip_downloads import zip_file_name
 from api.runtime import binaries
 from api.serializers.media import MediaQuery
@@ -378,6 +379,25 @@ MEDIA_FILE_RESPONSES = {
 }
 
 
+DRIVE_NOT_CONNECTED = "drive_not_connected"
+DRIVE_NOT_CONNECTED_TEXT = (
+    "The drive with this file is not connected. Plug it in and try again."
+)
+
+
+def _drive_away_response(photo: Photo) -> HttpResponse | None:
+    if not drive_is_away(photo):
+        return None
+    response = HttpResponse(
+        DRIVE_NOT_CONNECTED_TEXT,
+        content_type="text/plain; charset=utf-8",
+        status=status.HTTP_404_NOT_FOUND,
+    )
+    response["X-Media-Error"] = DRIVE_NOT_CONNECTED
+    response["Cache-Control"] = "no-store"
+    return response
+
+
 class MediaServingView(APIView):
     """Response builders for ``/media/`` and for the public photo-link route.
 
@@ -484,6 +504,13 @@ class MediaServingView(APIView):
         except Exception:
             return HttpResponse(status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+    def _serve_original_file(
+        self, photo: Photo, content_type: str | None = None
+    ) -> HttpResponseBase:
+        return _drive_away_response(photo) or self._serve_file_direct(
+            _original_path(photo), content_type
+        )
+
     def _transcoded_video_response(
         self, photo: Photo, use_proxy: bool
     ) -> HttpResponseBase:
@@ -515,6 +542,10 @@ class MediaServingView(APIView):
                 )
                 return response
             return self._serve_file_direct(cached, "video/mp4")
+
+        drive_away = _drive_away_response(photo)
+        if drive_away is not None:
+            return drive_away
 
         # The lightbox sends a HEAD to learn why a video failed, and only the
         # status matters to it. Django answers HEAD by running the GET and
@@ -754,7 +785,7 @@ class MediaServingView(APIView):
         if photo.video:
             if transcode_videos:
                 return self._transcoded_video_response(photo, use_proxy=False)
-            return self._serve_file_direct(_original_path(photo))
+            return self._serve_original_file(photo)
 
         file_path = self._safe_media_join(path, fname)
         if file_path is None:
@@ -832,7 +863,7 @@ class MediaServingView(APIView):
                 response["Content-Disposition"] = disposition
             response["X-Accel-Redirect"] = _original_url(photo)
             return response
-        return self._serve_file_direct(_original_path(photo), content_type)
+        return self._serve_original_file(photo, content_type)
 
     def _in_public_album(self, photo: Photo) -> bool:
         """Whether an active public link of one of its owner's albums vouches.
@@ -1046,7 +1077,9 @@ class MediaServingView(APIView):
             response["Retry-After"] = "30"
             return response
         if copy is None:
-            return HttpResponse(status=status.HTTP_404_NOT_FOUND)
+            return _drive_away_response(photo) or HttpResponse(
+                status=status.HTTP_404_NOT_FOUND
+            )
         content_type = (
             self._file_content_type(original) if photo.video else "image/jpeg"
         )

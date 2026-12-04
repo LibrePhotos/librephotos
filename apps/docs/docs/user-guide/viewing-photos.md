@@ -270,6 +270,7 @@ A small label in the photo's lower-left corner says what you are looking at whil
 - **Original · 6000 × 4000** once the original is shown, which shrinks to **Original** after two seconds. The viewer keeps the original until you move to another photo.
 - **Preview** with the reason when the browser cannot show the original: RAW, HEIC, TIFF and JPEG XL files, and photos you turned with the rotate buttons (the file itself is not turned). The **Original** link next to it downloads the file.
 - **The original did not load** with **Try again** when loading it failed.
+- <Since version="1.8.0" /> **The drive with this photo is not connected** with **Try again** when the photo is on an external drive that is not plugged in. Plug it in and click **Try again**.
 
 <Since version="1.7.0" /> On a photo you [edited](./editing-photos.md), zooming in loads the edited picture at full size, and the label says so: **Loading the edited photo**, then **Edited · 3000 × 2000**, which shrinks to **Edited**. While the server is still making it, the label says **Preview** with *The edited photo is still being prepared at full size*, without an **Original** link: the original file is **Download original** in the viewer's ⋮.
 
@@ -302,6 +303,7 @@ Rotation in LibrePhotos is **non-destructive**:
 - The change applies to the photo for every viewer, not just your own session.
 - Rotation is only available for still images. Videos cannot be rotated from the lightbox.
 - <Since version="1.7.0" /> On a photo you [edited](./editing-photos.md), the rotation turns the edit, crop included, and is added to the edit's history.
+- <Since version="1.8.0" /> Quick clicks add up, and the viewer keeps showing the photo turned when you step to another one and back. Up to 1.7.0 one of two quick turns could disappear from the screen, and a photo you came back to was shown as it was before the turn until you reloaded the page. Only the screen was wrong: the server had made every turn.
 
 Your **Write edits to files** setting (Settings → Metadata) controls whether the rotation also reaches the filesystem. This is a three-way choice, not an on/off toggle:
 
@@ -402,6 +404,8 @@ Tags also come from the photo file: a scan turns each keyword stored in it (XMP 
 These are not the same as the **Things** list under the caption: those come from OpenCLIP and are not editable here.
 
 To tag many photos in one go, select them in the grid and press **`t`** instead — see [Tagging photos](./albums.md#tagging-photos).
+
+<Since version="1.8.0" /> Saving changes only the tags you added or removed. Up to 1.7.0 a tag that a scan or another device added while the editor was open was removed again by the save.
 
 Tags are not shown on public or shared album pages.
 
@@ -523,6 +527,10 @@ This applies to you and to anyone you share a video with who signs in. Visitors 
 :::note
 <Since version="1.3.0" /> On 1.2.1 and older, a video your browser could not play needed **Always transcode videos**.
 :::
+
+### The drive with your photos is not connected {#drive-not-connected}
+
+<Since version="1.8.0" /> LibrePhotos keeps smaller copies of your photos on your computer. So you can look through them and search them while your external drive is unplugged. The original files are only on the drive. Without the drive you cannot play a video, zoom into the original, edit a photo or see all its metadata. LibrePhotos then says that the drive is not connected. Plug it in and click **Try again** or **Retry**. Nothing was deleted.
 
 ### HDR Videos
 

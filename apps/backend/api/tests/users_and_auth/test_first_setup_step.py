@@ -1,10 +1,15 @@
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
 from constance import config as site_config
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 
 from api.accounts import first_setup
 from api.models import User
 from api.tests.utils import create_test_user
+from librephotos import installation
 
 URL = "/api/firsttimesetup/step/"
 SIGNUP = {
@@ -42,17 +47,17 @@ class FirstSetupStepTest(TestCase):
         return response.json()["next_step"]
 
     def test_the_setup_goes_on_after_the_account(self):
-        self.assertEqual("settings", self.step())
-
-    def test_it_resumes_at_the_first_unfinished_step(self):
-        self.assertEqual("library", self.save("library"))
         self.assertEqual("library", self.step())
 
-    def test_another_tab_that_is_behind_does_not_move_it_back(self):
-        self.save("workers")
+    def test_every_step_of_the_old_wizard_goes_on_at_the_folder(self):
+        for step in ("settings", "errors", "library", "workers"):
+            with self.subTest(step):
+                site_config.FIRST_SETUP_STEP = step
 
-        self.assertEqual("workers", self.save("errors"))
-        self.assertEqual("workers", self.step())
+                self.assertEqual("library", self.step())
+                self.assertEqual("library", self.save("library"))
+                self.assertIsNone(self.save(None))
+                self.assertIsNone(self.step())
 
     def test_it_ends_for_good(self):
         self.assertIsNone(self.save(None))
@@ -64,7 +69,7 @@ class FirstSetupStepTest(TestCase):
 
         self.assertIsNone(self.step(second))
         self.assertIsNone(self.save(None, second))
-        self.assertEqual("settings", self.step())
+        self.assertEqual("library", self.step())
 
     def test_a_later_account_does_not_start_it_again(self):
         self.save(None)
@@ -83,7 +88,7 @@ class FirstSetupStepTest(TestCase):
         response = self.client.patch(URL, {"next_step": "account"}, format="json")
 
         self.assertEqual(400, response.status_code)
-        self.assertEqual("settings", self.step())
+        self.assertEqual("library", self.step())
 
     def test_a_stored_value_of_another_version_ends_it(self):
         site_config.FIRST_SETUP_STEP = "passkeys"
@@ -101,3 +106,29 @@ class InstalledBeforeTest(TestCase):
 
         self.assertIsNone(first_setup.pending_setup_step(admin))
         self.assertIsNone(client_of(admin).get(URL).json()["next_step"])
+
+
+class InstallationKindTest(SimpleTestCase):
+    def kind(self, install_type: str, installed_to: Path | None = None) -> str:
+        location = str(installed_to) if installed_to else None
+        with (
+            override_settings(
+                INSTALL_TYPE=install_type,
+                BASE_DIR=str(self.folder / "librephotos" / "librephotos"),
+            ),
+            patch.object(installation.UninstallEntry, "read", return_value=location),
+        ):
+            return first_setup.installation_kind()
+
+    def setUp(self):
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def test_the_desktop_programs_are_told_apart_from_a_server(self):
+        self.assertEqual("macos", self.kind("macos"))
+        self.assertEqual("server", self.kind("docker"))
+        self.assertEqual("server", self.kind("source"))
+
+    def test_only_the_installed_program_is_in_the_start_menu(self):
+        self.assertEqual("windows_installed", self.kind("windows", self.folder))
+        self.assertEqual("windows_zip", self.kind("windows"))
+        self.assertEqual("windows_zip", self.kind("windows", self.folder / "other"))

@@ -180,6 +180,9 @@ class GenerateResponseDirectDispatchTest(SimpleTestCase):
         overrider = override_settings(MEDIA_ROOT=self.media_root)
         overrider.enable()
         self.addCleanup(overrider.disable)
+        connected = patch("api.views.media.drive_is_away", return_value=False)
+        connected.start()
+        self.addCleanup(connected.stop)
 
     def touch(self, *parts):
         full = os.path.join(self.media_root, *parts)
@@ -321,7 +324,7 @@ class GenerateResponseDirectDispatchTest(SimpleTestCase):
     def test_video_without_transcode_serves_the_original_main_file(self):
         photo = FakePhoto(video=True, main_file_path="/library/clip.mov")
         self.call(photo, "photos", "clip.mov", transcode_videos=False)
-        self.assertEqual(self.served_with(), ("/library/clip.mov",))
+        self.assertEqual(self.served_with(), ("/library/clip.mov", None))
 
     def test_video_with_transcode_delegates_to_transcoder_with_proxy_off(self):
         photo = FakePhoto(video=True)

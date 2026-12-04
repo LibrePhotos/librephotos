@@ -32,6 +32,7 @@ import type { LightboxControlsProps } from "./lightbox.types";
 import type { ThumbnailNavigationProps } from "./ThumbnailNavigation";
 import { useRegisterDraft } from "./unsavedDrafts";
 
+vi.mock("../../api_client/photos/turnedPhoto", () => import("./turnedPhoto.test-utils"));
 vi.mock("./MediaDisplay", () => ({
   MediaDisplay: () => null,
 }));

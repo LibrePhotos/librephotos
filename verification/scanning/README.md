@@ -1,6 +1,6 @@
 # scanning
 
-TLA+ models of the scan: grouping exact copies into Photos, the lock order of grouping against a permanent delete, the missing-files check, and the sidecar watchdog lease.
+TLA+ models of the scan: grouping exact copies into Photos, the lock order of grouping against a permanent delete, the missing-files check, the sidecar watchdog lease, the repair that merges a RAW photo into its JPEG, and the check of the files' contents.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a03479725 (GroupRace: #3198; ScanMissing: #3276; PhotoLinks: migration 0273).
+Last confirmed against the code at a03479725 (GroupRace: #3198; ScanMissing: #3276; PhotoLinks: migration 0273); RawMerge and ContentCheck at 05d4bca5f (#3281).
 
 ## GroupRace
 
@@ -110,7 +110,7 @@ One library root holds the photos in `Nas`, a share mounted below the root, and 
 
 Constants: `N` (photos), `Nas`, `Deliberate` (photos whose files were deleted on purpose), `Floor`, `FracNum`/`FracDen` (the `too_many_missing` threshold), `MaxFlaps`, `MaxRestores`, `DropsTo` (what a drop turns the share into), `InitMount` (the share when the job starts), `Remembered` (the `LibraryMount` identity when the job starts; `"none"` is the first scan after the update), `Fresh`, `Strays`; switches `Guard` (`"identity"`: `MountWatch`; `"path"`: the second version of this fix, mount point paths only; `"sentinel"`: the first version, one known file per root, a root without one fails the job; `"none"`), `Learn` (when a changed identity is accepted: `"known"`, the code, none known, or more than half of the known files found on the new device; `"any"`, the third version, any file found below the mount point; `"source"`, the same source, or the known-files rule), `SameSourcePlaceholder` (the placeholder shows the share's source: a NAS exporting its empty folder), `CountNested` (the known files include the nested share's, the fourth version), `HalfIsEnough` (exactly half is enough, the fourth version), `ErrnoAware` (a failing stat is unknown, never gone), `CheckAfterStat` (the mount check after the file checks of a batch), `LockRecheck` (the delete asks the database again under the lock) and `DeleteStats` (the delete asks the disk itself).
 
-`FolderChanged` is the desktop program after another folder was chosen and the photos of the old one were kept: the share is then an external drive that no library root holds, so `MountWatch` neither reads nor remembers its mount, and a drop is the drive unplugged (`DropsTo` none). `DriveCheck` is the lookup of the connected drives in `MountWatch.check` (`allowed_folders.UnpluggedDrives`), whose result `MountWatch.holder` asks for each file. Not modelled: another drive that gets the same letter.
+`FolderChanged` is the desktop program after another folder was chosen and the photos of the old one were kept: the share is then an external drive that no library root holds, so `MountWatch` neither reads nor remembers its mount, and a drop is the drive unplugged (`DropsTo` none) or another drive connected under the same letter or name (`other`), which may hold copies of some known photos (`Strays`). `DriveRule` is what `MountWatch.holder` asks `library_drives.LibraryDrives.away` for each file: `"connected"`, the version before, only the lookup of the connected drives (`allowed_folders.UnpluggedDrives`); `"content"`, the code for a drive whose identity was never read, also a drive where no known photo is found; `"anyphoto"`, the same with any photo as a witness, also one imported from that drive (`Fresh`); `"identity"`, the code for a remembered drive, also a drive with another identity, and `"content"` while none is remembered; `"none"`, nothing. The same rules hold for the drive with the library folder itself, where the system has no mount table for it (Windows). `LearnDrive` is when `LibraryDrives.remember` takes the connected drive for the photo drive at the end of the tally: `"all"`, the code, when no file of the folder is gone; `"half"`, the first version, when more than half of the known ones were found; `"never"`. `countedOn` leaves out a check during which the drive was swapped; out and back again within one check is not modelled, so the configs that learn have `MaxFlaps` 1. Accepted gap: without a remembered identity, a drive that holds a copy of one known photo at the same place counts as the old drive (ScanMissingAnotherDriveWithCopies); `too_many_missing` is the guard then.
 
 Model assumption: a share that leaves the mount table, or turns into the placeholder, stays so until the next mount check after a file check that found a file gone below it (`Return` waits for it). The file checks of one batch and the mount check after them are a few system calls apart; a share that drops and comes back in between is not seen, and nothing in user space can see it. A failing stat (`stale`) needs no such assumption: its file is unknown, never gone. The disk checks run before the delete's transaction; `LockRecheck` is what keeps that safe.
 
@@ -129,6 +129,13 @@ Accepted gap: the first scan after the update with a share already down behind a
 | ScanMissingNoKnownFiles | current code, a mount point with no known photo below it takes its new identity | ok |
 | ScanMissingFirstScanBigShare | current code, first scan (`Remembered` none), the share down and more than the limit | ok |
 | ScanMissingFolderChanged | current code, another folder chosen, the drive with the old one unplugged and plugged in again at any step | ok |
+| ScanMissingAnotherDrive | current code, the identity never read; the drive is unplugged or another one takes its place at any step | ok |
+| ScanMissingAnotherDriveKnown | current code, the identity remembered; the other drive holds a copy of photo 3 | ok |
+| ScanMissingAnotherDriveEmptied | current code, the identity remembered, every photo deleted from the drive on purpose: they are removed | ok |
+| ScanMissingBackup | current code, a drive is remembered and a backup with two of its three photos is at its place: nothing is marked and the backup is not learned | ok |
+| ScanMissingBackupWithAll | current code, the same with every photo on the new drive: it is learned | ok |
+| ScanMissingForeignStick | current code, the identity never read; the other drive holds only a photo a scan imported from it | ok |
+| ScanMissingForeignStickNeverLearned | current code, the identity can be read but nothing is remembered, and the other drive is there when the job starts | ok |
 | ScanMissingFirstScanSmallShare | accepted gap (first scan, a small share down) | NoFalseMissing |
 | ScanMissingBefore | mutation (the code before the fix, #8: no guard, `os.path.exists`, the delete trusts the flag) | NoFalseMissing |
 | ScanMissingOneSentinel | mutation (one known file per root) | NoFalseMissing |
@@ -142,9 +149,14 @@ Accepted gap: the first scan after the update with a share already down behind a
 | ScanMissingCheckBeforeStat | mutation (mount check before the file checks) | NoFalseMissing |
 | ScanMissingNoLockRecheck | mutation (disk checks before the lock, no database check under it) | NoDeleteOfLinked |
 | ScanMissingFolderChangedNoDriveCheck | mutation (the same without the lookup of the connected drives) | NoFalseMissing |
+| ScanMissingAnotherDriveConnectedOnly | mutation (ScanMissingAnotherDrive with only the lookup of the connected drives, the code before) | NoFalseMissing |
+| ScanMissingAnotherDriveWithCopies | accepted gap (ScanMissingAnotherDrive, the other drive holds a copy of photo 3) | NoFalseMissing |
+| ScanMissingBackupHalfIsLearned | mutation (`LearnDrive` half, on ScanMissingBackup) | NoFalseMissing |
+| ScanMissingForeignStickNotChecked | mutation (ScanMissingForeignStick with only the lookup of the connected drives, the first version for the library folder) | NoFalseMissing |
+| ScanMissingForeignStickAnyPhoto | mutation (`DriveRule` anyphoto, on ScanMissingForeignStick) | NoFalseMissing |
 | ScanMissingDeleteUnchecked | mutation (the delete trusts the flag) | NoDeleteOfRestored |
 
-`N` is 5, `Nas` {3, 4, 5}, `Floor` 5, `FracNum`/`FracDen` 1/2, `MaxFlaps` 4, `MaxRestores` 2, `DropsTo` {none, placeholder, stale}, `InitMount` and `Remembered` real, `Guard` identity, `Learn` known, `FolderChanged` and `DriveCheck` FALSE and every other switch TRUE unless the row says otherwise. The placeholder configs (ScanMissingPlaceholder, ScanMissingPlaceholderSameSource and both Learn mutations) have `N` 6, `Nas` {3, 4, 5, 6}, `Strays` {3}, `Fresh` {6}, `MaxFlaps` 3 and `MaxRestores` 1; ScanMissingPlaceholderHalfStrays and ScanMissingHalfIsEnough `Nas` {3, 4, 5}, `Strays` {3}, `Fresh` {5}; ScanMissingNestedRemount and ScanMissingNestedCounted `N` 6, `Nas` {2, 3, 4, 5, 6}, `Nested` {4, 5, 6}, `MaxFlaps` 2; ScanMissingNoKnownFiles `Nas` and `Fresh` {5}; the FirstScan configs and ScanMissingOneSentinelWholeFolder have `MaxFlaps` 0. Every config checks `TypeOK`, `NoFalseMissing`, `NoDeleteOfLinked`, `NoDeleteOfRestored`, `DeliberateDeleteFlagged` and `RemountLearned`.
+`N` is 5, `Nas` {3, 4, 5}, `Floor` 5, `FracNum`/`FracDen` 1/2, `MaxFlaps` 4, `MaxRestores` 2, `DropsTo` {none, placeholder, stale}, `InitMount` and `Remembered` real, `Guard` identity, `Learn` known, `FolderChanged` FALSE, `DriveRule` none, `LearnDrive` never and every other switch TRUE unless the row says otherwise. The placeholder configs (ScanMissingPlaceholder, ScanMissingPlaceholderSameSource and both Learn mutations) have `N` 6, `Nas` {3, 4, 5, 6}, `Strays` {3}, `Fresh` {6}, `MaxFlaps` 3 and `MaxRestores` 1; ScanMissingPlaceholderHalfStrays and ScanMissingHalfIsEnough `Nas` {3, 4, 5}, `Strays` {3}, `Fresh` {5}; ScanMissingNestedRemount and ScanMissingNestedCounted `N` 6, `Nas` {2, 3, 4, 5, 6}, `Nested` {4, 5, 6}, `MaxFlaps` 2; ScanMissingNoKnownFiles `Nas` and `Fresh` {5}; the FirstScan configs and ScanMissingOneSentinelWholeFolder have `MaxFlaps` 0. Every config checks `TypeOK`, `NoFalseMissing`, `NoDeleteOfLinked`, `NoDeleteOfRestored`, `DeliberateDeleteFlagged` and `RemountLearned`.
 
 - #8 (fixed): the root was checked once, so a share that dropped mid-tally got real files flagged missing, and **Remove missing photos** then deleted the rows.
 
@@ -218,3 +230,53 @@ Promise: the empty timeline says that the drive with the photo folder is gone, a
 | FolderAnswerBrokenWaits | waits | mutation: the request looks itself | liveness Told |
 | FolderAnswerBrokenForgets | forgets | mutation: the last answer is not kept | liveness Told |
 | FolderAnswerBrokenCrowd | crowd | mutation: a thread for each request | OneLook |
+
+## RawMerge
+
+Promise: the repair of file variants never takes away what the user gave a photo (`NothingLost`). It makes a photo that is only a RAW file part of the photo of the JPEG beside it and deletes the RAW photo's row, and with the row its albums, tags, ratings, comments, shares and edits.
+
+| Action | Backend |
+|---|---|
+| `Give(p, g)` | any request that gives photo `p` something of its own |
+| `Trash(p)` | `trash_photos`, `restore_photos` (hidden, archived and public count the same) |
+| `Look` | `apps/backend/api/directory_watcher/repair_jobs.py` `_merge_raw_into_jpeg_photo`: `find_matching_jpeg_photo` |
+| `Merge` | the same function: `lock_stacks` of both photos and of the stacks the RAW photo is in (`FOR UPDATE`), both read again, `_has_what_the_jpeg_lacks`, then `files.add`, `dissolve_groups` and `raw.delete()`, in one transaction |
+
+| Config | Check | Known | Kind | Expected |
+|---|---|---|---|---|
+| RawMerge | "locked" | all gifts | current code | ok |
+| RawMergeLooked | "looked" | all gifts | mutation (the pair judged without a lock) | NothingLost |
+| RawMergeAlways | "none" | all gifts | mutation (the code before 1.8.0) | NothingLost |
+| RawMergeForgets | "locked" | one of two | mutation (a gift the job does not look for) | NothingLost |
+
+`Known` is what `_has_what_the_jpeg_lacks` looks for: states, rating, corrected category and position, caption, keywords, turn, albums and their covers, event covers, people's covers, tags, named faces, shares, links, comments, hearts, edits, manual stacks, reviewed duplicates and pending moves. `test_every_field_and_relation_of_a_photo_is_known_here` (`api/tests/jobs/test_repair_keeps_what_the_user_gave.py`) lists every field and relation of `Photo` as a gift, or as one that the file or a job gives again, and fails for a new one.
+
+- Fixed in 1.8.0: the repair runs after every scan, and merged every pair. A RAW photo the user had put into an album, tagged, rated or edited lost all of it, and one in the trash came back as part of the JPEG's photo.
+- An insert that points at the RAW photo (an album, a tag) takes a `KEY SHARE` lock on its row, which waits for the repair's `FOR UPDATE` and then fails on the deleted row, so `Give` and `Merge` are one step each.
+
+## ContentCheck
+
+Promise: a file that another program gave new contents under its old modification time is read again in the end, also when the worker that found it dies (`ReadAgain`).
+
+| Action | Backend |
+|---|---|
+| `Replace` | another program |
+| `Rekey` | `apps/backend/api/directory_watcher/content_check.py` -> `file_handlers.rekey_replaced_file` -> `_rekey_holders`; with `Marked` it also calls `indexed_mtimes.forget_read` |
+| `Queue` | `queue_rescans`, at the end of the job and, since 1.8.0, after an unexpected error |
+| `Kill` | a worker that dies; the task lease hands the job out again, and it then finds the file's hash right |
+| `Rescan` | `scan_photos` with `force_files` |
+| `Scan` | a scan of new and changed files: `_changed_since_read` in `scan_jobs.py`, against the times `indexed_mtimes` recorded |
+
+| Config | MaxReplaced | MaxKills | Marked | Kind | Expected |
+|---|---|---|---|---|---|
+| ContentCheck | 2 | 2 | TRUE | current code | ok |
+| ContentCheckUnmarked | 2 | 2 | FALSE | mutation (the code before 1.8.0) | liveness (ReadAgain) |
+
+- Fixed in 1.8.0: between the new hash and the queued rescan only the job's memory knew which photos to read again. After a kill the hash was right, so neither the next check nor a scan looked at the file, and the photo kept the date, the place and the size of the old picture.
+- A cancelled check queues the rescans of what it found (`JobCancelledError`), so it is `Queue`.
+
+## Needs no model
+
+- **The date rules job** and **refreshing exposure times** write one column of a photo from what the photo has at that moment, and a second run writes the same.
+- **The import of the old task list** (`legacy_import`) moves each task in one transaction that also deletes its old row, so two of them carry a task over once.
+- **Renaming the log files of an old release** is a rename per file, and a second start finds nothing to do.

@@ -54,7 +54,7 @@ vi.mock("../../api_client/stats/hooks/useFetchCountStatsQuery", () => ({
   }),
 }));
 vi.mock("../../api_client/errorReports", () => ({
-  useErrorReportsQuery: () => ({ data: [] }),
+  useErrorReportsQuery: () => ({ data: [{ id: 1, sent_at: null }] }),
   useSendAllErrorReportsMutation: () => ({ mutate: () => undefined }),
 }));
 vi.mock("../settings/useSaveSiteSettings", () => ({

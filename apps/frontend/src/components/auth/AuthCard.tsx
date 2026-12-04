@@ -1,5 +1,5 @@
 import { Group, Stack, Text, Title } from "@mantine/core";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Logo } from "../common/Logo";
 import { FloatingCard } from "../common/surfaces/FloatingCard";
@@ -16,9 +16,11 @@ type Props = Readonly<{
   links?: ReactNode;
   /** Above the heading, inside the card (first-time setup's steps). */
   top?: ReactNode;
+  wide?: boolean;
+  titleRef?: Ref<HTMLHeadingElement>;
 }>;
 
-export function AuthCard({ title, description, children, links, top }: Props) {
+export function AuthCard({ title, description, children, links, top, wide = false, titleRef }: Props) {
   const { t } = useTranslation();
   return (
     <Stack align="center" justify="center" gap="lg" className={classes.page}>
@@ -29,11 +31,11 @@ export function AuthCard({ title, description, children, links, top }: Props) {
           {t("login.name")}
         </Text>
       </Group>
-      <FloatingCard className={classes.card}>
+      <FloatingCard className={classes.card} data-wide={wide || undefined}>
         <Stack gap="lg">
           {top}
           <Stack gap={6} align="center">
-            <Title order={2} className={classes.title}>
+            <Title ref={titleRef} tabIndex={titleRef ? -1 : undefined} order={2} className={classes.title}>
               {title}
             </Title>
             {description ? <Text className={classes.description}>{description}</Text> : null}

@@ -19,7 +19,11 @@ from rest_framework.response import Response
 from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
 
-from api.accounts.first_setup import advance_setup, pending_setup_step
+from api.accounts.first_setup import (
+    advance_setup,
+    installation_kind,
+    pending_setup_step,
+)
 from api.accounts.permissions import (
     IsAdminOrFirstTimeSetupOrRegistrationAllowed,
     IsAdminOrSelf,
@@ -224,7 +228,10 @@ class IsFirstTimeSetupView(APIView):
     @extend_schema(responses=FirstTimeSetupSerializer)
     def get(self, request: Request) -> Response:
         return Response(
-            {"isFirstTimeSetup": not User.objects.filter(is_superuser=True).exists()}
+            {
+                "isFirstTimeSetup": not User.objects.filter(is_superuser=True).exists(),
+                "installation": installation_kind(),
+            }
         )
 
 
@@ -236,9 +243,8 @@ class SetupStepView(APIView):
         return Response({"next_step": pending_setup_step(request_user(request))})
 
     @extend_schema(
-        description="Save that the setup goes on at next_step; null finishes it. It "
-        "only moves forward and stays finished, so the answer is the step that "
-        "counts, also when another tab is further.",
+        description="Null finishes the first-time setup. It stays finished, so the "
+        "answer is what counts, also when another tab is further.",
         request=SetupStepSerializer,
         responses=SetupStepSerializer,
     )

@@ -29,7 +29,6 @@
   "src/components/settings/SortableTableRows.tsx": { "inlineStyles": 1 },
   "src/components/settings/UnreadableSavedEntries.tsx": { "inlineStyles": 1 },
   "src/components/setup/DirectoryPicker.tsx": { "inlineStyles": 1 },
-  "src/components/setup/FirstTimeSetup.tsx": { "inlineStyles": 1 },
   "src/components/sharing/AlbumSlugSection.tsx": { "inlineStyles": 1 },
   "src/components/sharing/PhotoShareLinkModal.tsx": { "inlineStyles": 1 },
   "src/components/stacks-duplicates/StacksPageContent.tsx": { "inlineStyles": 3 },

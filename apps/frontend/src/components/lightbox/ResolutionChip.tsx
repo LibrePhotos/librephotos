@@ -11,7 +11,7 @@ import type { OriginalImageStatus } from "./useOriginalImage";
 export type ChipState =
   | { kind: "loading" }
   | { kind: "original"; size: PixelSize | null }
-  | { kind: "failed" }
+  | { kind: "failed" | "driveaway" }
   | { kind: "preview"; reason: PreviewReason };
 
 export function chipState(
@@ -26,7 +26,9 @@ export function chipState(
       return plan;
     case "load":
       if (original.status === "loaded") return { kind: "original", size: original.size };
-      return original.status === "failed" ? { kind: "failed" } : { kind: "loading" };
+      return original.status === "failed" || original.status === "driveaway"
+        ? { kind: original.status }
+        : { kind: "loading" };
   }
 }
 
@@ -78,6 +80,7 @@ function ChipContent({
 }: Readonly<Omit<Props, "visible"> & { compact: boolean }>) {
   const { t } = useTranslation();
   const shown = edited ? t("lightbox.original.edited.shown") : t("lightbox.original.shown");
+  const failed = edited ? t("lightbox.original.edited.failed") : t("lightbox.original.failed");
   const sizeLabel = (size: PixelSize) =>
     edited
       ? t("lightbox.original.edited.shownsize", { width: size.width, height: size.height })
@@ -98,10 +101,11 @@ function ChipContent({
         </Group>
       );
     case "failed":
+    case "driveaway":
       return (
         <Group gap={6} wrap="nowrap">
           <IconAlertTriangle size={14} className={classes.warning} aria-hidden />
-          <Text size="xs">{edited ? t("lightbox.original.edited.failed") : t("lightbox.original.failed")}</Text>
+          <Text size="xs">{state.kind === "driveaway" ? t("lightbox.original.driveaway") : failed}</Text>
           <UnstyledButton className={classes.action} onClick={onRetry}>
             {t("lightbox.original.retry")}
           </UnstyledButton>

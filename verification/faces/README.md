@@ -45,7 +45,7 @@ Promise: every resolve keeps a photo, so the photos two groups share keep at lea
 |---|---|
 | `View` | `POST /api/duplicates/<id>/resolve` -> `apps/backend/api/views/duplicates.py` `DuplicateResolveView` -> `_photo_to_keep`: by `keep_photo_id` that photo, in the trash or not; by `keep_photo_hash` the lowest-pk member with that hash out of the trash, else one in the trash (`p` and `q` share a hash) |
 | `Begin` | `transaction.atomic()` (SQLite: BEGIN IMMEDIATE takes the write lock) |
-| `Lock` | `apps/backend/api/models/duplicate.py` `Duplicate.resolve` -> `_lock`: with `Fix`, `select_for_update(no_key=True)` (FOR NO KEY UPDATE) of the group's photo rows in pk order, then of the group row; without it, the group row only |
+| `Lock` | `apps/backend/api/models/duplicate.py` `Duplicate.resolve` -> `_lock`: with `Fix`, `select_for_update(no_key=True)` (FOR NO KEY UPDATE) of the group's photos and the other photos of their stacks in pk order, then of those stacks (`lock_stacks`, see `organize/StackLocks`), then of the group row; without it, the group row only |
 | `Trash` | `Duplicate.resolve`: with `Fix`, `_is_live` refuses a kept photo in the trash (`KeptPhotoInTrashError`, 409 `kept_photo_in_trash`); then `_trash`: the group's other photos not in the trash yet -> `apps/backend/api/models/photo.py` `trash_photos` |
 | `Commit`, `Crash` | the commit, or a kill that rolls back |
 

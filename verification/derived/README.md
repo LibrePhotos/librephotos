@@ -1,6 +1,6 @@
 # derived
 
-TLA+ models of data the backend derives from a photo and keeps beside it: the thumbnails a rotation makes again, the text and search embedding the ML jobs store, the per-user similarity index and the download archives, with what a download tells the user. The transcode cache and the editor's thumbnails against the HTTP cache are modelled in `caches/`.
+TLA+ models of data the backend derives from a photo and keeps beside it: the thumbnails a rotation makes again, the text and search embedding the ML jobs store, the per-user similarity index, the download archives with what a download tells the user, the upgrade jobs over all thumbnails and the tag embeddings the tags service keeps on disk. The transcode cache and the editor's thumbnails against the HTTP cache are modelled in `caches/`.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 2b0bc57f1 with the staged video rebuilds and the re-key of every photo of a file.
+Last confirmed against the code at 2b0bc57f1 with the staged video rebuilds and the re-key of every photo of a file; ThumbnailCleanup and TagCache at 4e8b6ee96 with their fixes applied.
 
 ## RotateRegen
 
@@ -347,6 +347,55 @@ Constants: `ReportMissing` (the job stores the counts), `FailEmpty` (a job witho
 
 Up to 1.7.0 a file that was not there was left out of the archive, the job succeeded and the web app said "Download completed", also for an archive without any file. `DownloadOutcome` was confirmed against the code of the change that added it (2f7c862e4 plus the counts).
 
+## ThumbnailCleanup
+
+Promises: a thumbnail is the newest picture published (`NewestPictureStays`), and its blurred placeholder is of that picture (`PlaceholderIsThePictures`), while two upgrade jobs go over the thumbnails of the whole library.
+
+| Action | Backend |
+|---|---|
+| `Lock`, `Replace`, `Commit` | `publish_thumbnails` in `apps/backend/api/thumbnails/render.py`, for a turn, an edit or a repair |
+| `Read` | `strip_webp_metadata` and `_strip_mp4_batch` in `apps/backend/api/thumbnails/metadata.py`: the file is read, a clean copy written next to it |
+| `Look`, `PutBack` | `_replace_if_unchanged`: the photo's row is locked, `_still_as_read` compares inode, size and modification time, and `os.replace` moves the copy over the file |
+| `Sample`, `Store` | `make_thumbhashes` in `apps/backend/api/thumbnails/placeholders.py`; `thumbnails_without_thumbhash().bulk_update` stores only where there is none |
+
+| Config | Locked | Compared | OnlyMissing | Kind | Expected |
+|---|---|---|---|---|---|
+| ThumbnailCleanup | TRUE | TRUE | TRUE | current code | ok |
+| ThumbnailCleanupBlind | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | NewestPictureStays |
+| ThumbnailCleanupUnlocked | FALSE | TRUE | TRUE | mutation | NewestPictureStays |
+| ThumbnailCleanupLockOnly | TRUE | FALSE | TRUE | mutation | NewestPictureStays |
+| ThumbnailCleanupOverwrites | TRUE | TRUE | FALSE | mutation (the code before 1.8.0) | PlaceholderIsThePictures |
+
+- Fixed in 1.8.0: a photo turned or edited while the upgrade removed the metadata of its thumbnail could keep the thumbnail from before the change, and a new thumbnail could keep the placeholder of the old one.
+- A video thumbnail that cannot be copied or replaced is reported and left as it is, and the others of its batch go on. The copies of a killed run may still have the metadata: they are in a folder named `strip-metadata-…`, which the next run and the daily cleanup remove once it is 20 minutes old (`remove_abandoned_copies`).
+- The file name is the photo's image hash, and a photo whose hash changes while the job has its file open is published under the new name, so the old file is nobody's.
+
+## TagCache
+
+Promise: the tags service only uses embeddings made for its tag list (`EmbeddingsOfItsList`).
+
+| Action | Backend |
+|---|---|
+| `Edit(l)` | the admin edits `custom_tags.txt` |
+| `Start` | `_cached_tag_embeddings` in `apps/backend/service/tags/openclip/openclip.py`: the array counts only with the hash of the list beside it, and one that cannot be read is made again. The hash covers the prompts and their order, not the model: each model has a folder of its own, and other model files put into the same folder keep the old embeddings until `tag_embeddings.npy` is deleted |
+| `Forget` | `_forget_cache_hash` |
+| `SaveArray`, `SaveHash` | the array, written aside and renamed, then the hash, written directly. A hash cut short fits no list, so the array is made again |
+| `Kill` | the service dies, or the watchdog ends it because it does not answer while it builds |
+
+| Config | ForgetFirst | Kind | Expected |
+|---|---|---|---|
+| TagCache | TRUE | current code | ok |
+| TagCacheHashStays | FALSE | mutation (the code before 1.8.0) | EmbeddingsOfItsList |
+
+- Fixed in 1.8.0: after a kill between the two files, and the old tag list put back, the old hash vouched for the new array, and every photo got the tags of another list with as many tags. An array cut short kept the service from tagging until someone deleted it.
+
 ## Not modelled
+
+- The memory-mapped copies of the ONNX models (`_write_mapped` in `apps/backend/service/onnx_session.py`) are staged in a folder named after the process id and put in place by two renames, the weights and then the model. Two processes write the same bytes; two containers on one data folder can have the same process id and then share the staging folder, which is not covered.
+- Two tags services with different tag lists on one data folder would replace each other's embeddings; one service per data folder is what the images run. Not covered.
+- The sidecars that read faces, text, tags and captions answer one request at a time and keep nothing of it.
+- The files of the similarity index are written as a new generation and named by a manifest that is replaced last (`apps/backend/image_similarity/retrieval_index.py`); the order of two rebuilds is `SimilarityRebuild`.
+- Posters and the square thumbnails of old releases are made from the file when they are missing, and the colours of a video are a column written together with the thumbnail.
+- The migrations that rename thumbnail files (0120, 0175) have shipped. One killed while it copied could leave a file cut short, which **Regenerate thumbnails** makes again.
 
 - Deleting a user now queues `forget_similarity_index`, which sends `DELETE /build/` to the similarity sidecar; before 1.8.0 the deleted user's vectors stayed on disk. One request, no interleaving to model.

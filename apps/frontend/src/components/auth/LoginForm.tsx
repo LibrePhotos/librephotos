@@ -77,7 +77,7 @@ export function LoginForm({ redirect }: LoginFormProps): React.JSX.Element {
                     browser is left guessing at a form the SPA mounted after load. */}
           <TextInput
             required
-            label={t("login.usernameplaceholder")}
+            label={t("login.nameorusername")}
             name="username"
             autoComplete="username"
             {...form.getInputProps("username")}

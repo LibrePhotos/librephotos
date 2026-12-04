@@ -187,7 +187,8 @@ be hundreds of tags.
 The tags are read from the files when the dialog opens and are never stored; the file system
 details (the server's folder, file permissions) are left out, and the file is named by its path
 below your library folder. If the file is no longer on disk, the dialog says so: rescan its folder
-or put the file back. This is the quickest way to find out why a date rule picked a tag, why a
+or put the file back. <Since version="1.8.0" /> If the drive with the file is not connected, it asks
+you to plug the drive in. This is the quickest way to find out why a date rule picked a tag, why a
 sidecar value was or was not used, or which tag a camera writes a setting to.
 
 For API clients: the photo detail response no longer carries the `exif_json` field, which was

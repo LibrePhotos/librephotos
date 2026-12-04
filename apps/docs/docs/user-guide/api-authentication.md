@@ -54,6 +54,12 @@ Every way to sign in finds an account whatever the case of the username: the tok
 
 <Since version="1.8.0" /> `POST /api/user/` (sign-up, first-time setup and an admin adding a user) and a new `username` in `PATCH /api/manage/user/<id>/` store the name in lower case, so the `username` in the answer can differ from the one you sent. A name that another account has in any case answers 400 with the error on `username`. Sending a user's current name back unchanged keeps it as it is. Up to 1.7.0, sign-up and renaming compared the exact name and stored it as sent.
 
+<Since version="1.8.0" /> `POST /api/user/` needs `password` and `first_name` only. Without a `username` the server makes one from the name (`username_for` in `api/accounts/usernames.py`, under the same lock as every sign-up) and sends it back in the answer, so `{"first_name": "Heinz", "last_name": "Müller", "password": "..."}` answers with `"username": "heinz"`. `email` and `last_name` may be left out. Up to 1.7.0 all five were required.
+
+<Since version="1.8.0" /> The `username` field of a sign-in also takes the full name of an account (`first_name` and `last_name`, one space between them, any case) when no username matches. When two active accounts have that name, the one whose password was sent signs in; when both have it, or more than two accounts have the name, nobody does. Failed attempts are limited per client address and the first name that was typed (`sign_in_identity` in `api/accounts/usernames.py`), so `heinz` and `Heinz Müller` share a limit whether or not there is such an account. With Basic auth, a successful sign-in with a name two accounts share counts as an attempt too.
+
+<Since version="1.8.0" /> `GET /api/firsttimesetup/` also says what runs there: `installation` is `windows_installed`, `windows_zip`, `macos` or `server` (Docker and source).
+
 Code that makes or renames an account calls `hold_signups()` in its transaction, then `is_taken()` and `new_username()` from `api/accounts/usernames.py`; the model is `verification/auth/UsernameCase.tla`.
 
 ### Revoke a refresh token (logout)
@@ -189,7 +195,7 @@ Development builds append an extra entry with `field` `auth` (code `authenticati
 
 - Ensure you are including `Authorization: Bearer <access_token>` or using Basic auth.
 - Verify the access token is current; refresh if needed.
-- A 403 from `/media/...` carrying an `X-Media-Error: authentication` header means the request had no usable credential: send a current bearer token or `jwt` cookie (see [Endpoints that also accept the `jwt` cookie](#endpoints-that-also-accept-the-jwt-cookie)). A 404 there means you are signed in but may not see that photo.
+- A 403 from `/media/...` carrying an `X-Media-Error: authentication` header means the request had no usable credential: send a current bearer token or `jwt` cookie (see [Endpoints that also accept the `jwt` cookie](#endpoints-that-also-accept-the-jwt-cookie)). A 404 there means you are signed in but may not see that photo. <Since version="1.8.0" /> A 404 with `X-Media-Error: drive_not_connected` means the drive with the file is not connected: try again when it is.
 - If testing cross-origin from a separate frontend, ensure CORS and credentials are configured properly and that cookies are allowed if relying on the `jwt` cookie.
 
 

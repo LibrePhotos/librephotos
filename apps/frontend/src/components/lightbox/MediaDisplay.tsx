@@ -65,6 +65,7 @@ export type MediaDisplayProps = {
   onUnplayable?: () => void;
   rotationAngle?: number;
   imageCacheKey?: number;
+  turnedSinceDetails?: boolean;
   suppressRotationTransition?: boolean;
   onImageLoad?: () => void;
   ocrBlocks?: PhotoOcrBlock[];
@@ -201,6 +202,7 @@ function PhotoMedia(props: ResolvedProps) {
   const zoom = useZoomOriginal({
     mediaHash,
     imageCacheKey,
+    turnedSinceDetails: props.turnedSinceDetails ?? false,
     details: photoDetails,
     isMainContent,
     isPublic: props.isPublic ?? false,

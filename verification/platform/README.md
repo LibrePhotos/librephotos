@@ -236,22 +236,25 @@ A model that cannot be fetched counts as tried: the job fails, and the next save
 
 ## SetupResume
 
-Promise (`apps/backend/api/accounts/first_setup.py`, `apps/frontend/src/components/setup/`): the first-time setup survives a reload, a closed tab and a restart of LibrePhotos (`NotLost`), goes on where it was, and once it is finished or skipped it never comes back (`OnlyForward`, `Ends`).
+Promise (`apps/backend/api/accounts/first_setup.py`, `apps/frontend/src/components/setup/`): the questions of the first-time setup survive a reload, a closed tab, a restart of LibrePhotos and an update in the middle of the old wizard (`NotLost`). A folder that was saved is read before the setup ends (`ReadFirst`). Once answered, the questions never come back (`OnlyForward`, `Ends`).
 
 | Action | Code |
 |---|---|
-| `Open` | `/login` and the app read `GET /api/firsttimesetup/step/` (`usePendingSetup`, `pending_setup_step`): the wizard starts at that step, or the app opens |
-| `Next`, `Finish` | `useSetupSteps` `goTo` and `finish`: `PATCH` with the next step or `null`; `advance_setup` compares it with the stored one under `hold_signups` |
-| `Back` | a click on an earlier step, in the tab only |
+| `Open` | `/login` and the app read `GET /api/firsttimesetup/` and `GET /api/firsttimesetup/step/` (`usePendingSetup`, `pending_setup_step`) |
+| `SignUp` | `SetupNameStep`, `SignupUserSerializer.create`: the first account and `begin_setup` in one transaction; the next one gets `setup_done` and the sign-in page |
+| `SaveFolder`, `StartScan`, `Finish` | `usePhotoFolder`, then `useSetupSteps` `finish`: `PATCH` with `null`, stored by `advance_setup` under `hold_signups` |
+| `Without` | `SetupFolderStep`: "Continue without a folder", after it asked again whether one is saved |
 | `Reload` | the tab, the browser or LibrePhotos closes |
 
-Two tabs, because the second one is where a step could be sent back. Who is asked is left out: only the first admin gets a step, and only an installation whose first account was created by the sign-up form has one. Constants: `Tabs`, `MaxDetours` (reloads and steps back), `Design`, `Forward` (only a later step is stored).
+Two tabs, because the second one may sign up or save a folder in between. Left out: who is asked (only the first admin gets a step), the answer to the first question (it stays in the browser and only changes texts), and the moment between the two requests of `Without`. Constants: `Tabs`, `MaxDetours` (reloads and steps back), `Start`, `Design`, `MapOld`, `ScanFirst`.
 
 | Config | Kind | Expected |
 |---|---|---|
 | SetupResume | code | ok |
+| SetupResumeUpdate | code, updated while the old wizard of five steps was open | ok |
 | SetupResumeBrokenMemory | the code before 1.8.0: the step lives in the tab | NotLost |
-| SetupResumeBrokenBackwards | mutation: an earlier step is stored too | action-property OnlyForward |
+| SetupResumeBrokenOldStep | mutation: the old steps are unknown values | NotLost |
+| SetupResumeBrokenScanLast | mutation: the setup ends before the scan starts | action-property ReadFirst |
 
 ## RollingDeploy
 
@@ -429,3 +432,5 @@ Promises (`apps/backend/librephotos/macos_app.py` `quit_on_signal`, `standalone.
 - 15: a quit within the seconds `run_workers` needs to start was lost, because the new process deleted the stop file it found: the app waited 35 seconds and killed the workers.
 
 Email settings are not modelled: each save is one `UPDATE` of the columns it was sent (`save(update_fields=...)` in `api/serializers/email_config.py`), and since 1.8.0 the card sends only the fields the admin changed (`changedSettings` in `apps/frontend/src/components/settings/EmailSettings.tsx`, rebased on the server's values when they change), so two admins saving different fields keep both. Every email reads the row when it is sent (`DynamicEmailBackend`). The other site settings are one row each, written by one `UPDATE` and read from the database on every use; only the feature switches have a copy per process (SwitchCache), and only a setting's first read writes (SettingDefault).
+
+The commands `clear_cache`, `createadmin` and `createuser` are one statement each on data nobody else writes at that moment. The record of a moved standalone install is written once, whole, and read at the next start.

@@ -125,6 +125,7 @@ Things to know:
 - Only photos labelled from then on get your words. To label the photos you already have with them, run **Find things again for all photos** (see above).
 - Every photo gets the words that fit it best out of the whole list. A specific word ("tortoise") works well; a very generic one ("thing", "photo", "outdoors") competes with the built-in words and can push them out of photos where they fit better.
 - <Since version="1.6.0" /> A photo gets at most two of your words, and only those the model is fairly sure of. A photo gets at most five things in all, and fewer when the model is unsure, so a word that never shows up may just be hard to see: describe it instead. Write `word = description`, for example `sourdough = a loaf of sourdough bread with a dark crust`. The album is still called by the word before `=`. Several descriptions separated by `|` are averaged: `tortoise = a tortoise | a tortoise shell on grass`. Up to 1.5.x, every line was a plain word, and a photo got up to ten things, many of them wrong.
+- <Since version="1.8.0" /> A restart while the `tags` service prepares a changed list is safe: it starts over. Up to 1.7.0 it could keep the numbers of another list, and photos got wrong things.
 - The file stays when you update LibrePhotos, as it lives in your data volume next to the downloaded model.
 
 ---
