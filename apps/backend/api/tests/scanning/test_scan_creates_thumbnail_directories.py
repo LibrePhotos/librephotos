@@ -26,7 +26,6 @@ class ScanPhotosDirectoryCreationTest(TestCase):
                         return_value=[],
                     ),
                     patch("api.directory_watcher.scan_jobs.walk_files"),
-                    patch("api.directory_watcher.scan_jobs.photo_scanner"),
                     patch("api.jobs.store.add"),
                     patch("api.directory_watcher.scan_jobs.db.connections.close_all"),
                 ):

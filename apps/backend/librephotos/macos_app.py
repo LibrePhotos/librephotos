@@ -11,6 +11,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from librephotos import release_layout
+from librephotos.app_texts import Text
 
 if TYPE_CHECKING:
     from types import FrameType
@@ -20,8 +21,8 @@ logger = logging.getLogger(__name__)
 OSASCRIPT = "/usr/bin/osascript"
 OPEN = "/usr/bin/open"
 APP_TITLE = "LibrePhotos"
-CONFIRM_BUTTON = "Restart"
-CANCEL_BUTTON = "Cancel"
+CONFIRM_BUTTON = Text("button.restart")
+CANCEL_BUTTON = Text("button.cancel")
 SERVE_POLL_SECONDS = 0.2
 TERMINATE_WAIT_SECONDS = 60.0
 APPLICATION_SHOULD_TERMINATE = "applicationShouldTerminate_"
@@ -43,14 +44,13 @@ def alert_script(message: str, title: str = APP_TITLE) -> str:
 
 
 def confirm_script(title: str, text: str) -> str:
-    buttons = (
-        f"{{{applescript_text(CANCEL_BUTTON)}, {applescript_text(CONFIRM_BUTTON)}}}"
-    )
+    confirm_button = applescript_text(CONFIRM_BUTTON.shown)
+    cancel_button = applescript_text(CANCEL_BUTTON.shown)
     return (
         f"display dialog {applescript_text(text)} "
-        f"with title {applescript_text(title)} buttons {buttons} "
-        f"default button {applescript_text(CONFIRM_BUTTON)} "
-        f"cancel button {applescript_text(CANCEL_BUTTON)}"
+        f"with title {applescript_text(title)} "
+        f"buttons {{{cancel_button}, {confirm_button}}} "
+        f"default button {confirm_button} cancel button {cancel_button}"
     )
 
 

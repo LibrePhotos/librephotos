@@ -26,7 +26,8 @@ from django.test import SimpleTestCase
 
 from api.runtime.ports import bind_error
 from api.tests.infra.deploy_files import REPO_ROOT
-from librephotos import startup_page
+from librephotos import app_texts, startup_page
+from librephotos.app_texts import Text
 from librephotos.startup_page import (
     FAILED,
     STARTING,
@@ -287,28 +288,37 @@ class PageTest(SimpleTestCase):
             startup_page.page_texts(None),
         )
 
+    def test_the_programs_page_speaks_the_computers_language(self):
+        with patch.object(app_texts._chosen, "language", "de"):
+            page = startup_page.render_page(phase("setup"), App("win32"))
+            docker = startup_page.render_page(phase(STARTING))
+        self.assertIn('<html lang="de">', page)
+        self.assertIn("LibrePhotos wird vorbereitet", page)
+        self.assertNotIn("Waiting for", page)
+        self.assertIn('<html lang="en">', docker)
+        self.assertIn("LibrePhotos is starting", docker)
+
     @skipUnless(TRANSLATIONS.is_file(), "needs the repository checkout (apps/frontend)")
     def test_the_texts_are_the_web_apps(self):
         """The gate and this page say the same (backendStatus.* in en)."""
         web = json.loads(TRANSLATIONS.read_text(encoding="utf-8"))["backendStatus"]
+        texts = startup_page.page_texts(None)
         for key in (UPDATING, STARTING):
             with self.subTest(key=key):
                 for field in ("title", "text", "tab"):
-                    self.assertEqual(startup_page.TEXTS[key][field], web[key][field])
+                    self.assertEqual(texts[key][field], web[key][field])
         for code in ("E001", "E002", "unknown"):
             with self.subTest(code=code):
                 for field in ("title", "text", "details"):
-                    self.assertEqual(
-                        startup_page.TEXTS[code][field], web["failed"][code][field]
-                    )
-                self.assertEqual(startup_page.TEXTS[code]["tab"], web["failed"]["tab"])
-        self.assertEqual(startup_page.SLOW_TEXT, web["slow"])
+                    self.assertEqual(texts[code][field], web["failed"][code][field])
+                self.assertEqual(texts[code]["tab"], web["failed"]["tab"])
+        self.assertEqual(str(Text("page.slow")), web["slow"])
 
     @skipUnless(UPGRADING_PAGE.is_file(), "needs the repository checkout (apps/docs)")
     def test_every_linked_section_exists(self):
         # Docusaurus checks links but not anchors.
         page = UPGRADING_PAGE.read_text(encoding="utf-8")
-        for texts in startup_page.TEXTS.values():
+        for texts in startup_page.page_texts(None).values():
             if "docs" in texts:
                 anchor = texts["docs"].split("#", 1)[1]
                 with self.subTest(anchor=anchor):

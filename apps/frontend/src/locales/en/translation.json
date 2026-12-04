@@ -3873,7 +3873,28 @@
     "readfailedtitle": "ExifTool could not read the file",
     "retry": "Try again"
   },
+  "desktopapp": {
+    "quit": "Quit LibrePhotos",
+    "ask": {
+      "title": "Quit LibrePhotos now?",
+      "working": "LibrePhotos is still working on your photos. If you quit now, it goes on the next time you open it.",
+      "uploading": "Some photos are not uploaded yet. If you quit now, the upload stops and you have to choose these photos again. Photos that are already uploaded stay in your library.",
+      "keep": "Keep it open"
+    },
+    "failed": "LibrePhotos could not be closed. Try again in a moment."
+  },
   "backendStatus": {
+    "closed": {
+      "title": "LibrePhotos is closed",
+      "text": {
+        "desktop_icon": "Double-click the LibrePhotos icon on your desktop to open it again. This page then goes on by itself.",
+        "start_menu": "Open the Start menu, type LibrePhotos and press Enter to open it again. This page then goes on by itself.",
+        "dock": "Click LibrePhotos in the Dock to open it again. This page then goes on by itself.",
+        "applications": "Open LibrePhotos in your Applications folder again. This page then goes on by itself.",
+        "same_way": "Open LibrePhotos again, the same way you opened it before. This page then goes on by itself."
+      },
+      "tab": "Closed · LibrePhotos"
+    },
     "updating": {
       "title": "LibrePhotos is updating",
       "text": "Your photos are safe. This can take a few minutes on large libraries. This page reloads by itself.",

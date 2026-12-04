@@ -430,6 +430,7 @@ export const serverKeys = {
   /** The update check's result (admins, #2311). */
   updates: () => [...serverRoot, "updates"] as const,
   parallelWorkers: () => [...serverRoot, "parallelWorkers"] as const,
+  desktopApp: () => [...serverRoot, "desktopApp"] as const,
 };
 
 const errorReportRoot = ["errorReports"] as const;

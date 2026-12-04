@@ -77,6 +77,9 @@ READY_TIMEOUT_SECONDS = 600.0
 SERVICE_TIMEOUT_SECONDS = 120.0
 THUMBNAIL_TIMEOUT_SECONDS = 300.0
 EXIT_TIMEOUT_SECONDS = 30.0
+QUIT_TIMEOUT_SECONDS = 90.0
+START_PAGE_TIMEOUT_SECONDS = 90.0
+GERMAN_START = "LibrePhotos startet"
 POLL_SECONDS = 2.0
 REQUEST_TIMEOUT_SECONDS = 30.0
 LOG_TAIL_LINES = 200
@@ -645,6 +648,43 @@ def check_shutdown(app: App, program: Path | None) -> None:
         )
 
 
+def check_german_start(app: App, api: Api) -> None:
+    def said() -> bool:
+        try:
+            page = api.request("GET", "/", timeout=5)
+        except requests.RequestException:
+            return False
+        page.encoding = "utf-8"
+        return GERMAN_START in page.text
+
+    wait_until(
+        said,
+        START_PAGE_TIMEOUT_SECONDS,
+        f"a page that says {GERMAN_START!r}",
+        app.running,
+    )
+
+
+def check_quit(app: App, api: Api, port: int) -> None:
+    step("starting again in German, and quitting as the account menu does")
+    app.close_log()
+    app.environment["LIBREPHOTOS_LANGUAGE"] = "de"
+    app.start(port)
+    check_german_start(app, api)
+    wait_ready(app, api)
+    offered = api.json("GET", "/api/desktop-app/")
+    if not isinstance(offered, dict) or offered.get("available") is not True:
+        raise SmokeError(f"Quit LibrePhotos is not offered: {offered!r}")
+    if app.process is None:
+        raise SmokeError("the program is not running")
+    tracked = descendants(psutil.Process(app.process.pid))
+    api.json("POST", "/api/desktop-app/quit/", json={"force": True})
+    app.process.wait(timeout=QUIT_TIMEOUT_SECONDS)
+    wait_until(
+        lambda: not alive(tracked), EXIT_TIMEOUT_SECONDS, "the other processes to exit"
+    )
+
+
 def tail(path: Path, lines: int = LOG_TAIL_LINES) -> str:
     try:
         content = path.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -691,6 +731,7 @@ def run_checks(app: App, program: Path | None, tag: str | None) -> None:
         check_process_names(program, services)
     scan_samples(app, api, user_id)
     check_shutdown(app, program)
+    check_quit(app, api, web_port)
 
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:

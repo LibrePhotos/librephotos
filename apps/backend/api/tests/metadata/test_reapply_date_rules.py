@@ -23,16 +23,18 @@ from api.metadata.datetime_rules import RuleTypes
 from api.metadata.photo_datetime import reapply_date_rules
 from api.metadata.reader import MetadataReadError
 from api.metadata.tags import Tags
-from api.models import LongRunningJob, Photo
+from api.models import LongRunningJob, Photo, QueuedTask
 from api.tests.queue_recorder import QueueRecorder
 from api.tests.utils import (
     api_error,
+    cancelled_while_queuing,
     create_test_file,
     create_test_job,
     create_test_photo,
     create_test_user,
     day_photo_ids,
     list_days,
+    queued_pieces,
 )
 from api.timeline.days import day_id
 
@@ -89,7 +91,7 @@ class ReapplyDateRulesJobTest(TestCase):
         user = user or self.user
         job = create_test_job(user, LongRunningJob.JOB_REAPPLY_DATE_RULES)
         with (
-            mock.patch.object(date_rules_job, "enqueue_task", side_effect=_run_now),
+            queued_pieces(_run_now),
             mock.patch(
                 "api.metadata.photo_datetime.get_metadata", side_effect=metadata
             ) as get_metadata,
@@ -227,28 +229,18 @@ class ReapplyDateRulesJobTest(TestCase):
         self.assertEqual(job.progress_target, 0)
         self.assertEqual(job.result, {"moved": 0, "unchanged": 0, "kept_hand_set": 0})
 
-    def test_a_cancelled_job_queues_no_more_batches(self):
+    def test_a_job_cancelled_while_it_queues_leaves_no_batch(self):
         for _ in range(3):
             self.photo(exif_timestamp=OLD_DATE)
         job = create_test_job(self.user, LongRunningJob.JOB_REAPPLY_DATE_RULES)
 
-        def cancel_after_first(func, *args, **kwargs):
-            func(*args, **kwargs)
-            LongRunningJob.objects.get(pk=job.pk).cancel()
-
         with (
             mock.patch.object(date_rules_job, "BATCH_SIZE", 1),
-            mock.patch.object(
-                date_rules_job, "enqueue_task", side_effect=cancel_after_first
-            ) as enqueue,
-            mock.patch(
-                "api.metadata.photo_datetime.get_metadata",
-                side_effect=_camera_metadata,
-            ),
+            cancelled_while_queuing(job),
         ):
             reapply_date_rules_job(self.user, job_id=job.job_id)
 
-        self.assertEqual(enqueue.call_count, 1)
+        self.assertFalse(QueuedTask.objects.exists())
         job.refresh_from_db()
         self.assertTrue(job.cancelled)
         self.assertEqual(job.result["status"], "cancelled")
@@ -271,7 +263,7 @@ class ReapplyDateRulesJobTest(TestCase):
         job = create_test_job(self.user, LongRunningJob.JOB_REAPPLY_DATE_RULES)
         job.cancel()
 
-        with mock.patch.object(date_rules_job, "enqueue_task") as enqueue:
+        with queued_pieces() as enqueue:
             reapply_date_rules_job(self.user, job_id=job.job_id)
 
         enqueue.assert_not_called()
@@ -281,9 +273,7 @@ class ReapplyDateRulesJobTest(TestCase):
         self.photo(exif_timestamp=OLD_DATE)
         job = create_test_job(self.user, LongRunningJob.JOB_REAPPLY_DATE_RULES)
 
-        with mock.patch.object(
-            date_rules_job, "enqueue_task", side_effect=RuntimeError("broker down")
-        ):
+        with queued_pieces(RuntimeError("broker down")):
             reapply_date_rules_job(self.user, job_id=job.job_id)
 
         job.refresh_from_db()

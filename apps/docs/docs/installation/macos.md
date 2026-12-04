@@ -72,14 +72,31 @@ start](#if-it-does-not-start). Then:
    <Since version="1.8.0" /> Your photos show up while the download runs.
 
 The menu bar icon (the LibrePhotos logo, top right) has everything else: the status (greyed out),
-**Open LibrePhotos**, **Check for updates** and the update items, **Open data folder**, **Open
-logs**, **Open at Login** and **Quit LibrePhotos**. Quitting stops the server, the workers and every
+**Open my photos**, the update items, **Start when the computer starts**, **Help**, **More** with **Check for
+updates**, **Open data folder** and **Open logs**, and **Quit LibrePhotos**. <Since version="1.8.0" /> Up to 1.7.0 **Open my
+photos** was called **Open LibrePhotos**, **Start when the computer starts** was called **Open at Login**, there
+was no **Help**, and the items of **More** were in the menu itself.
+
+<Since version="1.8.0" /> You can also quit it in the browser: click your picture at the top right of LibrePhotos and choose
+**Quit LibrePhotos**. The page then says **LibrePhotos is closed** and how to open it again, and goes on by itself
+as soon as LibrePhotos runs again. LibrePhotos asks first when it is still working on your photos or when photos
+are still being uploaded. Only an admin sees the item, and only in a browser on this Mac. Closing the browser does
+not quit LibrePhotos.
+
+Quitting stops the server, the workers and every
 service; so does logging out. <Since version="1.8.0" /> The workers finish the photo they are on first, which can take up
-to half a minute while a job runs; the job goes on at the next start.
+to half a minute while a job runs; the job goes on at the next start. The menu bar icon says **Closing...** until
+the last process has ended; up to 1.7.0 it disappeared at once.
+
+<Since version="1.8.0" /> The menu bar, the notifications, the message boxes and the pages LibrePhotos shows while it starts
+or after a failed start use the language of the Mac, in English or German so far; any other language gets English.
+`LIBREPHOTOS_LANGUAGE=en` or `=de` overrides it. The language of LibrePhotos itself is in **Settings**, and the logs
+stay in English. Up to 1.7.0 all of these were only in English. How to add a language:
+[Texts outside the web app](../development/contribution/app-texts.md).
 
 <Since version="1.8.0" /> Opening **LibrePhotos Server** again while it runs, from Applications,
 Launchpad or Spotlight, opens LibrePhotos in your browser. That also works while it starts, and when
-[Open at Login](#open-at-login) started it without a browser. When you open it while it quits, it
+[it started by itself](#open-at-login) without a browser. When you open it while it quits, it
 finishes quitting and then starts again. Up to 1.7.0 nothing happened when you opened the running
 app again.
 
@@ -145,7 +162,7 @@ another computer in your home network needs that:
 
 1. Finish the first-time setup in the browser on this Mac first. Until there is an admin account,
    whoever opens LibrePhotos first creates it.
-2. In the menu bar menu, turn off **Open at Login** if it is on: that start does not use the new
+2. In the menu bar menu, turn off **Start when the computer starts** if it is on: that start does not use the new
    address. Then choose **Quit LibrePhotos**. While LibrePhotos runs, the next step does nothing.
 3. Open **Terminal**, paste this line, press Return and leave the window open:
 
@@ -172,15 +189,16 @@ LibrePhotos answers over plain HTTP, so do not open the port to the internet.
 | The database, thumbnails, models, secret key | `~/Library/Application Support/LibrePhotos` |
 | Logs (`console.log`, `update.log`, ...) | `~/Library/Application Support/LibrePhotos/logs` |
 | <Since version="1.8.0" /> The port it uses when 8000 is taken | `web-port.json` in the data folder (see [Using another port](#using-another-port)) |
-| Open at Login | `~/Library/LaunchAgents/com.librephotos.server.plist` |
+| Start when the computer starts | `~/Library/LaunchAgents/com.librephotos.server.plist` |
 | Your photos | where they are; LibrePhotos does not move or copy them |
 
 The app never writes into its own bundle, so its code signature stays valid. `--data-dir` chooses
 another data folder, for example on an external drive (see [Running a command](#running-a-command)).
 
-### Open at Login {#open-at-login}
+### Start when the computer starts {#open-at-login}
 
-Off unless you turn it on: choose **Open at Login** in the menu bar menu, or run
+Off unless you turn it on: choose **Start when the computer starts** in the menu bar menu (<Since version="1.8.0" /> up to
+1.7.0 it was called **Open at Login**), or run
 
 ```bash
 "/Applications/LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server" start-at-login on
@@ -242,7 +260,7 @@ menu an update item.
    menu. LibrePhotos downloads the release from GitHub while it keeps running and checks it against
    the release's `SHA256SUMS-macos-arm64`.
 2. When it is ready, click **Restart to update** (or choose it in the menu). If a job such as a scan
-   runs, LibrePhotos asks first.
+   runs, LibrePhotos asks first; the job goes on after the restart.
 3. LibrePhotos quits, puts the new app in place and opens it again. The browser page reloads by
    itself once the new release answers.
 
@@ -302,7 +320,7 @@ Add `--delete-data` to delete the library in `~/Library/Application Support/Libr
 hand:
 
 1. Quit LibrePhotos (menu bar: **Quit LibrePhotos**).
-2. Turn off **Open at Login** if it is on, or delete
+2. Turn off **Start when the computer starts** if it is on, or delete
    `~/Library/LaunchAgents/com.librephotos.server.plist`.
 3. Move `LibrePhotos Server.app` and `LibrePhotos Server.app-old` from Applications to the Trash.
 4. Only if you do not want to keep your library: move `~/Library/Application Support/LibrePhotos`
