@@ -17,7 +17,6 @@ from __future__ import annotations
 import os
 import sys
 import threading
-import webbrowser
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -29,6 +28,7 @@ if TYPE_CHECKING:
     from librephotos.macos_app import MainThread, Termination
 
 APP_NAME = "LibrePhotos"
+STATUS_QUITTING = "Quitting..."
 # Windows cuts a notification-area tooltip at 127 characters.
 _TOOLTIP_LIMIT = 127
 # How long a notification waits for the icon to be shown at all.
@@ -64,7 +64,7 @@ def _open_folder(path: str) -> None:
 
 @dataclass(frozen=True)
 class TraySetup:
-    url: str
+    on_open: Callable[[], None]
     image: Image.Image
     status: str
     on_quit: Callable[[], None]
@@ -84,14 +84,14 @@ class Tray:
     def __init__(self, setup: TraySetup) -> None:
         import pystray
 
-        url, image, on_quit, menu_bar = (
-            setup.url,
+        on_open, image, on_quit, menu_bar = (
+            setup.on_open,
             setup.image,
             setup.on_quit,
             setup.menu_bar,
         )
         self.menu_bar = menu_bar
-        self.url = url
+        self._on_open = on_open
         self._status = setup.status
         self._update_label: str | None = None
         self._update_action: Callable[[], None] | None = None
@@ -107,7 +107,10 @@ class Tray:
 
         def quit_app(icon: pystray.Icon, item: pystray.MenuItem) -> None:
             on_quit()
-            icon.stop()
+            if menu_bar is None:
+                icon.stop()
+            else:
+                self.set_status(STATUS_QUITTING)
 
         def make_icon() -> pystray.Icon:
             return pystray.Icon(
@@ -119,7 +122,7 @@ class Tray:
                     pystray.Menu.SEPARATOR,
                     pystray.MenuItem(
                         "Open LibrePhotos",
-                        lambda icon, item: webbrowser.open(url),
+                        lambda icon, item: on_open(),
                         default=True,
                     ),
                     pystray.MenuItem(
@@ -157,13 +160,13 @@ class Tray:
         self.icon.run(setup=self._setup)
 
     def _run_menu_bar(self) -> None:
-        from librephotos.macos_app import install_quit_handlers
+        from librephotos.macos_app import install_app_handlers
 
         if self.menu_bar is None:
             return
         self.menu_bar.main_thread.enter_appkit()
         try:
-            install_quit_handlers(self.menu_bar.termination)
+            install_app_handlers(self.menu_bar.termination, self._on_open)
             self.icon.run(setup=self._setup)
         finally:
             self.menu_bar.main_thread.leave_appkit()

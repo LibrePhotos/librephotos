@@ -14,6 +14,7 @@ import { makeAlbumLinkSchema } from "./AlbumSlugSection.schema";
 import { LinkExpirySetting } from "./LinkExpirySetting";
 import { publicAlbumLink, publicSlideshowLink } from "./publicAlbum";
 import { ShareLinkRow } from "./ShareLinkRow";
+import { ShareReachNote } from "./ShareReachNote";
 
 /**
  * Whether another album already holds `slug`, asked of the public endpoint while `enabled` (the
@@ -214,6 +215,7 @@ export function AlbumSlugSection({ albumID, album, isPublic, showSettings, refet
           openLabel={t("sharing.openSlideshowLink")}
           openIcon={IconPlayerPlay}
         />
+        <ShareReachNote link={slugLink} subject="photos" />
       </Stack>
 
       <Text size="xs" c="dimmed" mt={4}>

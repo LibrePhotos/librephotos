@@ -6,7 +6,7 @@ from pathlib import Path
 from django.test import SimpleTestCase
 
 from api.tests.infra.deploy_files import BACKEND_ROOT
-from librephotos import installation
+from librephotos import installation, standalone
 from librephotos.installation import (
     INSTALLED,
     PORTABLE,
@@ -207,6 +207,13 @@ class InnoScriptTest(SimpleTestCase):
             'Type: filesandordirs; Name: "{app}\\librephotos-*"',
         ):
             self.assertIn(line, script)
+
+    def test_only_the_server_program_blocks_setup(self):
+        script = INNO_SCRIPT.read_text(encoding="utf-8")
+        blocking = set(re.findall(r"Name = ''([^']+)''", script))
+        server = {"librephotos", *standalone.PROCESS_NAMES.values()}
+        self.assertEqual(blocking, {f"{name}.exe" for name in server})
+        self.assertNotIn("Name LIKE", script)
 
     def test_autostart_and_the_desktop_shortcut_are_off_unless_chosen(self):
         script = INNO_SCRIPT.read_text(encoding="utf-8")

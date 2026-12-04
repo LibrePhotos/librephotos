@@ -227,6 +227,22 @@ On your public profile, `https://your-instance/public/<username>?album={slug}` s
 
 The dialog shows it as the **Album link**, with buttons to copy it and to open it in a new tab.
 
+### Who can open your links {#who-can-open-your-links}
+
+<Since version="1.8.0" /> A link starts with the address you opened LibrePhotos at. Not every address works for other people, and the dialog says so:
+
+| You opened LibrePhotos at | Who can open the link | What the dialog says |
+|---|---|---|
+| `localhost`, `127.0.0.1` or `::1`, for example in the Windows app | Only this computer | *Only this computer can open this link.* |
+| An address in your home network: `192.168.…`, `10.…`, `172.16.…` to `172.31.…`, or a name like `photos.local` | Everyone in the same home network | *This link only works in your home network.* |
+| Any other address, for example `https://photos.example.com` | Whoever can reach that address | Nothing |
+
+You can still make and copy such a link. To give a photo to someone who cannot open it, [download the photo](./viewing-photos.md#downloading-photos) and send it, for example by email. The **Share link** dialog of an open photo has a **Download photo** button for that. For an [edited](./editing-photos.md#downloads-and-sharing) photo it saves the edited picture, never the original. While the edited picture is not ready, the button is grey and says why.
+
+The note is in the album's sharing dialog, in the **Share link** dialog of a photo, above your photo links under [Public Links](#public-links) and in the QR code panel. **Make public** says it when it copies the links.
+
+If LibrePhotos runs on your own server with an internet address, open it at that address before you make a link (see [Behind a reverse proxy](../installation/unified-deployment.md#behind-a-reverse-proxy)).
+
 ### Slideshow Link
 
 Under the album link, the dialog also shows a **Slideshow link**: the same address with `?slideshow=1` added (`https://your-instance/public/s/{slug}?slideshow=1`), with its own copy and open buttons. Whoever opens it sees the album start as a slideshow from its first photo, in the [lightbox](./viewing-photos.md), instead of the photo grid. It is handy for a photo frame, a TV or a party screen.

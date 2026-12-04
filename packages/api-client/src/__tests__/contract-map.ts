@@ -323,8 +323,10 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   RewindPlace: { schema: S.RewindPlace, components: ["RewindPlace"] },
   BulkMetadataUpdateResponse: { schema: S.BulkMetadataUpdateResponse, components: ["BulkMetadataUpdateResponse"] },
   // downloads, uploads
+  PhotoDownloadFile: { schema: S.PhotoDownloadFile, components: ["ZipDownloadSingleFile"] },
   PhotoDownloadStart: { schema: S.PhotoDownloadStart, components: ["ZipDownloadStarted"] },
-  PhotoDownloadStatus: { schema: S.PhotoDownloadStatus, components: ["ZipDownloadFinished", "ZipDownloadPending"] },
+  PhotoDownloadPending: { schema: S.PhotoDownloadPending, components: ["ZipDownloadPending"] },
+  PhotoDownloadStatus: { schema: S.PhotoDownloadStatus, components: ["ZipDownloadFinished"] },
   UploadExistsResponse: { schema: S.UploadExistsResponse, components: ["UploadExists"] },
   UploadSealResponse: { schema: S.UploadSealResponse, components: ["UploadSealResponse"] },
   UploadStatus: { schema: S.UploadStatus, components: ["UploadStatus"] },

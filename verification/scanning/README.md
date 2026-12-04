@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a03479725 (GroupRace: #3198; ScanMissing: #3276); RawMerge and ContentCheck at 4e8b6ee96 with their fixes applied.
+Last confirmed against the code at a03479725 (GroupRace: #3198; ScanMissing: #3276; PhotoLinks: migration 0273); RawMerge and ContentCheck at 05d4bca5f (#3281).
 
 ## GroupRace
 
@@ -69,6 +69,28 @@ Constants: `PhotoFirst` (the scan takes the photo row first), `Recheck` (it look
 | GroupLockOrder | TRUE | TRUE | 2 | current code | ok |
 | GroupLockOrderFileFirst | FALSE | TRUE | 2 | mutation (the File row first, the first version of this fix) | deadlock |
 | GroupLockOrderNoRecheck | TRUE | FALSE | 2 | mutation (no second lookup) | NeverIntoRemoved |
+
+## PhotoLinks
+
+Promise: a photo has one link to each of its files and one share per account, also when two tasks add the same link at once and while a worker of the old version still writes during the upgrade, and the migration that adds the unique indexes never fails. `files.add` inserts without a look first (nothing listens to `m2m_changed` of `Photo.files`) and relies on the unique index; PostgreSQL databases up to 1.7.0 had none.
+
+| Action | Backend |
+|---|---|
+| `Insert`, `Commit` | `photo.files.add` in `file_handlers._attach_metadata_sidecar`, `_attach_embedded_motion_video` and `_adopt_files_into_photo` (`INSERT ... ON CONFLICT DO NOTHING`), then the commit |
+| `Lock` | `_lock` in `apps/backend/api/migrations/0273_photo_link_unique_indexes.py` (`ACCESS EXCLUSIVE`) |
+| `Delete` | `_delete_repeated_links` |
+| `Create` | `CREATE UNIQUE INDEX` in `add_unique_indexes`, then the commit |
+
+Constants: `Writers`, `Seed` (how many links the pair starts with), `Migrate` (the migration runs) and `LockFirst` (it locks the table before it deletes).
+
+| Config | Seed | Migrate | LockFirst | Kind | Expected |
+|---|---|---|---|---|---|
+| PhotoLinks | 0 | TRUE | TRUE | current code | ok |
+| PhotoLinksRepeated | 2 | TRUE | TRUE | current code, a pair linked twice before | ok |
+| PhotoLinksNoIndex | 0 | FALSE | TRUE | mutation (PostgreSQL up to 1.7.0) | OneLink |
+| PhotoLinksLockLater | 2 | TRUE | FALSE | mutation (the delete before the lock) | MigrationSucceeds |
+
+- Not modelled: `_share_photos_with` (`apps/backend/api/views/photos.py`), which reads the shares and then inserts the missing ones. Its caller holds the row locks of the photos, so a second request of the same owner reads after the first committed (`test_photo_links_postgres.py`). SQLite, where the index was always there and one writer holds the database.
 
 ## ScanMissing
 

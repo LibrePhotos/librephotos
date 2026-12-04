@@ -16293,7 +16293,7 @@
               "type": "boolean",
               "default": false
             },
-            "description": "1 asks for an edited photo's original file instead of its edit; only its owner gets it, anyone else gets the edit"
+            "description": "1 asks for the original file instead of an edited photo's edit or a video's conversion; only its owner gets it, anyone else gets those"
           },
           {
             "in": "path",
@@ -34540,6 +34540,20 @@
           "result": {
             "nullable": true,
             "description": "With FAILURE: the job's result, which says what went wrong"
+          },
+          "files_not_found": {
+            "type": "boolean",
+            "description": "With FAILURE: none of the files is where it was, for example because its drive is not connected"
+          },
+          "files_included": {
+            "type": "integer",
+            "nullable": true,
+            "description": "With SUCCESS: how many files are in the archive"
+          },
+          "files_total": {
+            "type": "integer",
+            "nullable": true,
+            "description": "With SUCCESS: files_included and the files that could not be found"
           }
         },
         "required": [
@@ -34601,8 +34615,35 @@
             "nullable": true,
             "default": false,
             "description": "Also archive the other photos of their stacks"
+          },
+          "allow_single_file": {
+            "type": "boolean",
+            "nullable": true,
+            "default": false,
+            "description": "Answer `file` and start no job when there is nothing to archive: the selection is one photo that has one file"
           }
         }
+      },
+      "ZipDownloadSingleFile": {
+        "type": "object",
+        "properties": {
+          "image_hash": {
+            "type": "string",
+            "description": "The photo, for /media/photos/<image_hash>?original=1"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of its file"
+          },
+          "video": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "image_hash",
+          "name",
+          "video"
+        ]
       },
       "ZipDownloadStarted": {
         "type": "object",
@@ -34610,15 +34651,27 @@
         "properties": {
           "job_id": {
             "type": "string",
-            "description": "The job to poll"
+            "nullable": true,
+            "description": "The job to poll; null with `file`"
           },
           "url": {
             "type": "string",
             "format": "uuid",
-            "description": "The archive's name, for /media/zip/ and /api/delete/zip/"
+            "nullable": true,
+            "description": "The archive's name, for /media/zip/ and /api/delete/zip/; null with `file`"
+          },
+          "file": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ZipDownloadSingleFile"
+              }
+            ],
+            "nullable": true,
+            "description": "The only file of the only photo, with allow_single_file; else null"
           }
         },
         "required": [
+          "file",
           "job_id",
           "url"
         ]
