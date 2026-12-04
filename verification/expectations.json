@@ -4489,6 +4489,15 @@
       "mutation": "createuser --update looks up the lower-cased name, so typing Bob sets the password of bob when both accounts exist"
     },
     {
+      "spec": "auth/UsernameCase.tla",
+      "config": "auth/UsernameCaseBrokenAdminLookup.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AdminUpdateKeepsTheTypedAccount"
+      },
+      "mutation": "createadmin --update looks up the lower-cased name, so typing Bob sets the password of bob when both are superusers"
+    },
+    {
       "spec": "auth/TokenRevocation.tla",
       "config": "auth/TokenRevocation.cfg",
       "expect": "ok"
