@@ -135,7 +135,7 @@ and [Store Policies](https://learn.microsoft.com/windows/apps/publish/store-poli
 | Clean uninstall (10.2.7), shown in **Installed apps** | Done |
 | Installer and **every PE file** signed with a certificate from the Microsoft Trusted Root Program | Waits on #2317: the hook is in place, no certificate yet |
 | Self-updating | Allowed: 10.2.5 (install and update only through the Store) covers games and Xbox products, and says it does not apply to 10.2.9 products. 10.2.2 (no code that changes the described functionality) is met by updating only to LibrePhotos' own releases, checked against `SHA256SUMS`. The Store does not update an EXE app; the next version is a new versioned URL in Partner Center |
-| Reasonable download time and install success rate (10.4.4) | About 450 MB |
+| Reasonable download time and install success rate (10.4.4) | About 110 MB |
 
 The signing hook: with the repository secrets `WINDOWS_SIGNING_CERTIFICATE` (a base64 PFX) and
 `WINDOWS_SIGNING_PASSWORD`, the workflow sets `WINDOWS_SIGN_ARGS` (the `signtool` arguments; `WINDOWS_SIGNTOOL`

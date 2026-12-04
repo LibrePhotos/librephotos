@@ -62,7 +62,7 @@ Pick the deployment that fits your setup. Step-by-step guides are in the [docume
   - Semantic search ("dog on a beach") and search by metadata
   - RAW+JPEG pairs kept as one photo, burst and bracket stacks, and duplicate detection
   - Single sign-on through OpenID Connect
-  - Expo mobile app for Android and iOS
+  - Expo mobile app for Android and iOS (not released yet)
 
 ## Tech Stack
 

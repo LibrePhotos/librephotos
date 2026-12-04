@@ -5,7 +5,7 @@ sidebar_position: 6
 ---
 
 :::note Preview
-The [desktop app](../user-guide/desktop/index.md) is not released yet. This page describes `apps/desktop` on `dev`.
+The [desktop app](../user-guide/desktop/index.md) is a preview. This page describes `apps/desktop` on `dev`, which can be ahead of the latest release.
 :::
 
 The desktop app is a [Tauri 2](https://tauri.app/) app: a Rust core in `apps/desktop/src-tauri` and a React UI in `apps/desktop/src`, shown in the system webview (WebView2 on Windows, WKWebView on macOS). Every command, event and URL the two sides exchange is listed in [`apps/desktop/CONTRACT.md`](https://github.com/LibrePhotos/librephotos/blob/dev/apps/desktop/CONTRACT.md), which `src/ipc.ts`, `src/db/` and `src/server/` mirror in TypeScript; change both sides and the contract together. This page explains how the parts work and why they are built the way they are.

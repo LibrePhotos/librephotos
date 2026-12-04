@@ -6,8 +6,8 @@ sidebar_position: 8
 
 <Since version="1.7.0" />
 
-:::note Signed ad hoc until a maintainer has an Apple Developer account
-Both macOS builds are made and tested on every desktop CI run. Until the Apple certificates below are set up they are signed ad hoc: the disk image on a release opens only after the user allows it in System Settings, and nothing is uploaded to App Store Connect.
+:::note The disk image is signed and notarized, the App Store build is not published yet
+Both macOS builds are made and tested on every desktop CI run. The disk image on a release is signed with a Developer ID and notarized, from 1.7.0 on. The App Store settings below are not complete yet, so nothing is uploaded to App Store Connect.
 :::
 
 The [desktop app](./desktop.md) ships two ways on macOS, both from the same universal (`arm64` and `x86_64`) build:
@@ -62,11 +62,10 @@ In the sandbox `HOME` is the container, `~/Library/Containers/com.librephotos.vi
 
 ### No import between the two builds
 
-The Microsoft Store build imports the installer build's library once ([Desktop app: Microsoft Store package](./desktop-store.md#importing-the-installer-builds-library)); the Mac App Store build does not, for three reasons:
+The Microsoft Store build imports the installer build's library once ([Desktop app: Microsoft Store package](./desktop-store.md#importing-the-installer-builds-library)); the Mac App Store build does not, for two reasons:
 
 1. The sandbox cannot read the direct download's folder. The only ways in are Apple's container migration (`container-migration.plist`), which moves the files instead of copying them, so trying the App Store build once would empty the direct download's library, and a `temporary-exception` entitlement, which App Review asks to justify and usually refuses.
 2. The library would not work if it were copied: its folders were added without a security-scoped bookmark, so the sandboxed app could not read them, and the user has to pick each folder again anyway.
-3. Nothing has shipped for macOS yet, so there is no library to carry over.
 
 So the two builds have separate libraries, and the user guide says so. The direct download reads the container only if a user points it there; it never looks on its own.
 
@@ -148,4 +147,4 @@ The `macos` job signs, notarizes and staples the disk image when the certificate
 
 ### Homebrew
 
-The cask for each release is the `librephotos-viewer-cask` artifact of the `macos-release` job: it installs `LibrePhotos Viewer.app` from the release's disk image, checks the SHA-256, follows new GitHub releases (`livecheck`) and zaps the app's folders. Homebrew's main tap only takes apps that pass Gatekeeper, so submit it to [homebrew/homebrew-cask](https://github.com/Homebrew/homebrew-cask) (`brew bump-cask-pr` after the first) only once the disk image is notarized. A tap of our own (`LibrePhotos/homebrew-tap`) could carry it earlier, but its users would still get the Gatekeeper prompt.
+The cask for each release is the `librephotos-viewer-cask` artifact of the `macos-release` job: it installs `LibrePhotos Viewer.app` from the release's disk image, checks the SHA-256, follows new GitHub releases (`livecheck`) and zaps the app's folders. Homebrew's main tap only takes apps that pass Gatekeeper, so submit it to [homebrew/homebrew-cask](https://github.com/Homebrew/homebrew-cask) (`brew bump-cask-pr` after the first). The disk image is notarized since 1.7.0; the cask is not submitted yet.

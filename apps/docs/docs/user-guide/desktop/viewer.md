@@ -4,10 +4,6 @@ description: "The desktop app's viewer: opening pictures, moving through a folde
 sidebar_position: 1
 ---
 
-:::note Preview
-The [desktop app](./index.md) is not released yet.
-:::
-
 The viewer shows one picture at a time, with the other pictures of its folder in a strip at the bottom (the filmstrip). Its top bar is laid out like the web app's photo viewer: **Library** and **Open** on the left, the file name, date taken and position in the middle, and the actions on the right.
 
 ## Opening pictures
