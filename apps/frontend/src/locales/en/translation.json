@@ -323,7 +323,7 @@
     "danish": "Danish",
     "nextcloudaddressfirst": "Enter the Nextcloud server address first",
     "sharepeoplenames": "Show the names of people on photos you share",
-    "changescandirectories": "Change scan directories in the Admin area",
+    "changephotofolders": "Change photo folders in the Admin area",
     "galleryTitle": "Public gallery",
     "galleryDescription": "Anyone who opens this server's address sees the public photos of everyone who takes part, without signing in.",
     "galleryMembersDescription": "Every signed-in user of this server sees the public photos of everyone who takes part. The admin may open it to visitors without an account later.",
@@ -1738,7 +1738,7 @@
     "errorport": "Enter a port number greater than 0.",
     "missing": {
       "title": "Add your own email address",
-      "text": "LibrePhotos can send emails now, but your own account has no address. Without one, \"{{link}}\" cannot send you an email.",
+      "text": "Your own account has no email address. Without one, \"{{link}}\" cannot send you an email. Add it, then send a test email.",
       "save": "Save address",
       "erroraddress": "Enter an email address, for example anna@example.org.",
       "signinagain": "To add an address, you have to sign in again first. You can do that in your profile.",
@@ -2040,7 +2040,7 @@
     "errorinvalidemail": "Enter a valid email address",
     "saveandtrash_one": "Save and move {{count}} photo to the trash",
     "saveandtrash_other": "Save and move {{count}} photos to the trash",
-    "errorfurtherfolders": "This library has further folders. Remove those first, then the photo folder."
+    "errorfurtherfolders": "This library has further folders. Remove those first, in the Admin area: Users > Modify > Library folders."
   },
   "libraryfolders": {
     "title": "Library folders",
@@ -4348,7 +4348,7 @@
     "peryear": "{{price}} / year",
     "thankyou": {
       "title": "Your library is ready",
-      "read": "LibrePhotos has read all your photos.",
+      "read": "LibrePhotos has read your photos.",
       "lookedfor": "It also looked for {{list}} in them.",
       "found": {
         "people": "people",
@@ -5055,9 +5055,10 @@
       "nofolder": "No folder chosen yet",
       "choosefolder": "Choose a folder",
       "otherfolder": "Choose another folder",
+      "otherfolderkeeps": "The photos LibrePhotos already shows stay.",
       "removefolder": "Stop using this folder",
       "removetitle": "Stop using this folder?",
-      "removemessage": "LibrePhotos no longer looks for new photos there. The photos it already shows stay, and nothing in the folder is deleted.",
+      "removemessage": "LibrePhotos no longer looks for new photos there. You also cannot add photos from the browser or the phone app until you choose another folder. The photos LibrePhotos already shows stay, and nothing in the folder is deleted.",
       "removeconfirm": "Stop using it",
       "folderremoved": "LibrePhotos no longer uses the folder.",
       "folderfromadmin": "Whoever looks after this LibrePhotos has chosen a folder for you.",

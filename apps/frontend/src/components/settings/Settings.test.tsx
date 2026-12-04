@@ -6,16 +6,25 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import i18n from "../../i18n";
 import { Settings } from "./Settings";
 
+type Follow = (event: { toLocation: { hash: string } }) => void;
+
 const mocks = vi.hoisted(() => ({
   user: {} as Record<string, unknown>,
   defaults: undefined as Record<string, unknown> | undefined,
   hash: "",
+  followers: new Set<Follow>(),
   save: vi.fn<(user: unknown) => Promise<unknown>>(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => async () => {},
-  useLocation: ({ select }: { select: (location: { hash: string }) => string }) => select({ hash: mocks.hash }),
+  useRouter: () => ({
+    latestLocation: { hash: mocks.hash },
+    subscribe: (_event: string, follow: Follow) => {
+      mocks.followers.add(follow);
+      return () => mocks.followers.delete(follow);
+    },
+  }),
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
 }));
 vi.mock("../../api_client/auth", () => ({
@@ -40,6 +49,7 @@ vi.mock("./SaveChangesDialog", () => ({ SaveChangesDialog: () => null }));
 
 beforeAll(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  HTMLElement.prototype.scrollIntoView = () => {};
   // The assertions read the English labels.
   await i18n.changeLanguage("en");
   window.matchMedia = (query: string): MediaQueryList => ({
@@ -125,6 +135,11 @@ const reopenPage = async (hash: string) => {
   await renderPage();
 };
 
+const followLink = (hash: string) =>
+  act(async () => {
+    for (const follow of mocks.followers) follow({ toLocation: { hash } });
+  });
+
 const AREAS = ["settings-interface", "settings-account", "settings-photos", "settings-recognition", "settings-sharing"];
 const ADVANCED: Record<string, string[]> = {
   "settings-photos": [
@@ -145,6 +160,18 @@ describe("Settings areas", () => {
     expect([...(toc?.querySelectorAll("a") ?? [])].map(link => link.getAttribute("href"))).toEqual(
       AREAS.map(id => `#${id}`)
     );
+  });
+
+  it("opens the advanced part again when the same link is followed again", async () => {
+    await followLink("settings-duplicates");
+    expect(part("settings-photos").getAttribute("aria-expanded")).toBe("true");
+    expect(part("settings-sharing").getAttribute("aria-expanded")).toBe("false");
+
+    await open("settings-photos");
+    expect(part("settings-photos").getAttribute("aria-expanded")).toBe("false");
+
+    await followLink("settings-duplicates");
+    expect(part("settings-photos").getAttribute("aria-expanded")).toBe("true");
   });
 
   it("starts with the everyday options and keeps the rest behind Advanced", async () => {

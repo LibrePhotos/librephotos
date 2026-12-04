@@ -64,6 +64,7 @@ describe("MissingEmailCard", () => {
     const { container } = await renderInMantine(<MissingEmailCard />);
     expect(container.textContent).toContain("Add your own email address");
     expect(container.textContent).toContain(`Without one, "${i18n.t("passwordreset.forgotpassword")}" cannot`);
+    expect(container.textContent).toContain("Add it, then send a test email.");
     expect(container.textContent).not.toContain("other account");
 
     await fillAndSave(container, "ada@example.org", "sample-pass");

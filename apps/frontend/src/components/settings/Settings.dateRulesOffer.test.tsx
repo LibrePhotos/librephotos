@@ -22,8 +22,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
   useNavigate: () => async () => {},
-  useLocation: ({ select }: { select: (location: { hash: string }) => string }) =>
-    select({ hash: "settings-datetime" }),
+  useRouter: () => ({ latestLocation: { hash: "settings-datetime" }, subscribe: () => () => {} }),
 }));
 vi.mock("../../api_client/auth", () => ({
   useAccessToken: () => ({ data: { access: { user_id: 1 } } }),

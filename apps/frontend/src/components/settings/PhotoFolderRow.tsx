@@ -53,7 +53,7 @@ export function PhotoFolderRow({ user }: Props) {
           </Button>
         ) : null}
       </Group>
-      <PhotoFolderModal opened={choosing} onClose={closeChoice} />
+      <PhotoFolderModal opened={choosing} onClose={closeChoice} isReplacing={folder !== ""} />
       <ConfirmModal
         opened={removing}
         onClose={closeRemoval}

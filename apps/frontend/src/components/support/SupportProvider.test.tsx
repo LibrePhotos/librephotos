@@ -222,7 +222,7 @@ describe("the thank-you dialog", () => {
   it("shows no count from before the library was ready", async () => {
     stubs.countsAreFresh = false;
     await render(admin());
-    expect(dialog()?.textContent).toContain("LibrePhotos has read all your photos.");
+    expect(dialog()?.textContent).toContain("LibrePhotos has read your photos.");
     expect(dialog()?.textContent).not.toContain("52,340");
   });
 

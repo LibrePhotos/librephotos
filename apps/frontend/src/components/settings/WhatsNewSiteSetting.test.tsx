@@ -16,7 +16,7 @@ const stubs = vi.hoisted(() => ({
 
 vi.mock("../../api_client/settings/hooks", () => ({ useGetSettingsQuery: () => ({ data: stubs.settings }) }));
 vi.mock("@tanstack/react-router", () => ({
-  useLocation: ({ select }: { select: (location: { hash: string }) => string }) => select({ hash: "" }),
+  useRouter: () => ({ latestLocation: { hash: "" }, subscribe: () => () => {} }),
 }));
 vi.mock("./useSaveSiteSettings", () => ({ useSaveSiteSettings: () => stubs.save }));
 

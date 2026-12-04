@@ -50,8 +50,8 @@ You can also search: press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type what you want t
 
 `Photo folder` is the folder whose photos LibrePhotos shows, with the folders inside it. An admin sees it here and can change it:
 
-- **Choose another folder** opens the folder list.
-- <Since version="1.8.0" /> **Stop using this folder** asks first. After that, LibrePhotos no longer looks for new photos there, also not in a scan that is running. The photos it already shows stay, and nothing in the folder is deleted. A library with [further folders](../library.md#library-folders) keeps its main folder until those are removed.
+- **Choose another folder** opens the folder list. The photos LibrePhotos already shows stay.
+- <Since version="1.8.0" /> **Stop using this folder** asks first. After that, LibrePhotos no longer looks for new photos there, also not in a scan that is running. You also cannot add photos from the browser or the phone app until you choose another folder. The photos LibrePhotos already shows stay, and nothing in the folder is deleted. A library with [further folders](../library.md#library-folders) keeps its main folder until those are removed, under **Admin area > Users > Modify > Library folders**.
 
 Only an admin can choose folders. Other users read here whether a folder was chosen for them. See [Changing a user's photo folder](../managing-users.md#changing-a-users-scan-directory).
 
@@ -235,7 +235,7 @@ Below the Features card is an **Email (SMTP)** card that configures outgoing e-m
 - `From address` is the address mail is sent from.
 - `Username` is the login for the provider. For SendGrid, leave this blank — it uses the literal username `apikey`.
 - `Password / API key` is write-only: it is encrypted before it is stored and never returned by the API. Leaving the field blank keeps the existing credential unchanged; use **Remove the stored credential** to delete it (it asks first, since most providers refuse to send mail, password reset links included, until a credential is entered again).
-- <Since version="1.8.0" /> **Add your own email address**: once mail can be sent and your own account has no address, a card below asks for it, with your current password. Without an address, **Forgot password?** cannot send you an email. The card also says how many other accounts have no address. You can add one for them under Users.
+- <Since version="1.8.0" /> **Add your own email address**: once the email settings are saved and your own account has no address, a card below asks for it, with your current password. Then send yourself a test email. Without an address, **Forgot password?** cannot send you an email. The card also says how many other accounts have no address. You can add one for them under Users.
 - **Send test email** sends a test message to your own account's e-mail address to check the configuration end to end. It stays disabled until the configuration is valid.
 - <Since version="1.8.0" /> **Save** sends only the fields you changed, and the server writes only those. When the settings change on the server while the card is open (another admin saved), the fields you have not touched show the new values and yours stay as you typed them. So two admins changing different fields both keep their change. Up to 1.7.0 every save sent the whole card as it was when it loaded, and undid the other admin's change.
 

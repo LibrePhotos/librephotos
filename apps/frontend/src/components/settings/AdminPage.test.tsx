@@ -50,7 +50,7 @@ const mocks = vi.hoisted(() => {
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => async () => {},
-  useLocation: ({ select }: { select: (location: { hash: string }) => string }) => select({ hash: "" }),
+  useRouter: () => ({ latestLocation: { hash: "" }, subscribe: () => () => {} }),
 }));
 vi.mock("../../api_client/albums/hooks", () => ({
   useDeleteAllAutoAlbumsMutation: () => ({ mutate: mocks.deleteAll, isPending: false }),
