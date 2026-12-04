@@ -101,6 +101,7 @@ class Manifest(TypedDict):
     repaired_jobs: list[str]
     removed_photo: str
     trashed_photo: str
+    linked_photo: str
     schedules: dict[str, str]
 
 
