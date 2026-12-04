@@ -117,6 +117,7 @@ const config = {
           srcDark: "brand/logo-white.png",
         },
         items: [
+          { to: "/download", label: "Download", position: "left" },
           // Plain links with their own patterns: as `doc` items both would be marked current on
           // every page, since the docs are one sidebar.
           {
@@ -144,8 +145,8 @@ const config = {
               { href: "pathname:///viewer", html: "LibrePhotos Viewer (desktop app)", target: "_self" },
             ],
           },
-          { to: "/roadmap", label: "Roadmap", position: "left" },
-          { to: "/blog", label: "Blog", position: "left" },
+          { to: "/roadmap", label: "Roadmap", position: "left", className: "navbar__wide" },
+          { to: "/blog", label: "Blog", position: "left", className: "navbar__wide" },
           // The local search (themes above), a pill like the app's header search
           { type: "search", position: "right" },
           {
@@ -172,6 +173,10 @@ const config = {
           {
             title: "Docs",
             items: [
+              {
+                label: "Which program do I need?",
+                to: "/download",
+              },
               {
                 label: "Docs",
                 to: "/docs/intro",

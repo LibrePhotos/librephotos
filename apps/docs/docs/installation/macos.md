@@ -83,8 +83,8 @@ finishes quitting and then starts again. Up to 1.7.0 nothing happened when you o
 app again.
 
 The services that need no model choice run from the start, as on Windows: metadata (ExifTool),
-thumbnails, similar photos and the tags, search and similarity model. Faces, captions and text
-recognition start once you switch them on in the **Admin area**.
+thumbnails, similar photos and the tags, search and similarity model. Faces and captions are on by
+default too. Text recognition starts once you choose a model for it in the **Admin area**.
 
 ### If it does not start {#if-it-does-not-start}
 
@@ -138,15 +138,29 @@ Settings > Privacy & Security > Files and Folders** and turn the folder on for *
 
 ### Other devices {#other-devices}
 
-LibrePhotos only answers on this Mac (`127.0.0.1`) unless you start it with another address, which
-is what the phone app needs:
+LibrePhotos only answers on this Mac unless you start it with another address. A phone, a tablet or
+another computer in your home network needs that:
 
-```bash
-"/Applications/LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server" run --host 0.0.0.0
-```
+1. Finish the first-time setup in the browser on this Mac first. Until there is an admin account,
+   whoever opens LibrePhotos first creates it.
+2. In the menu bar menu, turn off **Open at Login** if it is on: that start does not use the new
+   address. Then choose **Quit LibrePhotos**. While LibrePhotos runs, the next step does nothing.
+3. Open **Terminal**, paste this line, press Return and leave the window open:
 
-macOS then asks whether **LibrePhotos Server** may accept incoming network connections. Other
-devices reach it at `http://<your-mac-name>.local:8000/`.
+   ```bash
+   "/Applications/LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server" run --host 0.0.0.0
+   ```
+
+   If macOS asks whether **LibrePhotos Server** may accept incoming network connections, click
+   **Allow**. Start LibrePhotos this way from now on.
+4. On the phone, open `http://<IP address>:8000/` in the browser and sign in with your name and
+   password. The IP address is in **System Settings > Network**, in the **Details** of your connection.
+   If it stops working later, look the address up again: it can change. `http://<your-mac-name>.local:8000/`
+   works on many devices too.
+
+Give every family member [an account](../user-guide/managing-users.md) and [share your photos with
+them](../user-guide/sharing.md#sharing-photos-in-a-family). This is for your home network only:
+LibrePhotos answers over plain HTTP, so do not open the port to the internet.
 
 ### Where things go {#where-things-go}
 
