@@ -250,7 +250,7 @@ To put a single photo on the clipboard, open it and press the **Copy to clipboar
 
 A download is the way to give a photo to someone: save it, then send it, for example by email.
 
-- **One photo, open**: choose **Download** in the ⋮. You get the photo's main file, unchanged: the same file LibrePhotos shows, with its own name. On a photo you [edited](./editing-photos.md#downloads-and-sharing), the ⋮ has **Download edited** and **Download original** instead. The [photo page](#photo-page) has the same **Download**.
+- **One photo, open**: choose **Download** in the ⋮. You get the photo's main file, unchanged: the same file LibrePhotos shows, with its own name. On a photo you [edited](./editing-photos.md#downloads-and-sharing), the ⋮ has **Download edited** and **Download original** instead. The [photo page](#photo-page) has the same **Download**. The original still has everything the camera wrote into it, also the place where the photo was taken.
 - **From a selection**: select photos in the grid and choose **Download** in the ⋮ there. The dialog can also include the other photos from each selected photo's stack.
   - One photo with one file comes as that file.
   - One photo with several files (a RAW next to its JPEG, the video of a Live Photo, an XMP sidecar) comes as a ZIP file with all of them.

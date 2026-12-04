@@ -6,17 +6,14 @@ import { useTranslation } from "react-i18next";
 import { ICON_SIZE } from "../../uiConstants";
 import { DisabledReason } from "../common/DisabledReason";
 import { downloadPhotoFile } from "./downloadPhotoFile";
-import { editedDownloads } from "./editedDownloads";
+import { editedDownloads, WAITING_REASONS } from "./editedDownloads";
 
 export function EditedDownloadItems({ photo }: Readonly<{ photo: Photo }>) {
   const { t } = useTranslation();
   const downloads = editedDownloads(photo);
   if (!downloads) return null;
   const { edited, original } = downloads;
-  const editedReason =
-    edited.kind === "pending"
-      ? t("lightbox.original.reason.rendering")
-      : edited.kind === "failed" && t("lightbox.download.editedFailed");
+  const editedReason = edited.kind !== "ready" && t(WAITING_REASONS[edited.kind]);
   const editedItem = (
     <Menu.Item
       leftSection={<IconDownload size={ICON_SIZE.menu} />}

@@ -1,5 +1,5 @@
-import { Alert, Button, Stack, Text } from "@mantine/core";
-import { IconAlertTriangle, IconDownload } from "@tabler/icons-react";
+import { Alert, Stack, Text } from "@mantine/core";
+import { IconAlertTriangle } from "@tabler/icons-react";
 import type { ParseKeys } from "i18next";
 import React from "react";
 import { useTranslation } from "react-i18next";
@@ -20,10 +20,10 @@ const NOTES: Record<Exclude<ShareReach, "anywhere">, Record<Subject, ParseKeys>>
 type Props = Readonly<{
   link: string;
   subject: Subject;
-  onDownload?: () => void;
+  children?: React.ReactNode;
 }>;
 
-export function ShareReachNote({ link, subject, onDownload }: Props) {
+export function ShareReachNote({ link, subject, children }: Props) {
   const { t } = useTranslation();
   const reach = shareReach(link);
   if (reach === "anywhere") return null;
@@ -31,11 +31,7 @@ export function ShareReachNote({ link, subject, onDownload }: Props) {
     <Alert variant="light" color="orange" icon={<IconAlertTriangle size={ICON_SIZE.inline} />}>
       <Stack gap="xs" align="flex-start">
         <Text size="sm">{t(NOTES[reach][subject])}</Text>
-        {onDownload && (
-          <Button size="xs" variant="default" leftSection={<IconDownload size={14} />} onClick={onDownload}>
-            {t("sharing.reach.download")}
-          </Button>
-        )}
+        {children}
       </Stack>
     </Alert>
   );

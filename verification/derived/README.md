@@ -321,27 +321,29 @@ Constants: `MaxDeliveries`, `Sweep` (the code since 1.8.0), `SweepSparesDownload
 
 ## DownloadOutcome
 
-Promise: a download is called complete only when the user has every file of the selection. An archive with some of the files says how many of how many it has, and a download that found no file says so and leaves no archive. `here` are the files that are where they were recorded: a drive can be unplugged or plugged in again at any step.
+Promise: a download is called complete only when the user has every file of the selection. An archive with some of the files says how many of how many it has, and a download that found no file says so and leaves no archive. It is called failed only when a copy broke off. `here` are the files that are where they were recorded: a drive can be unplugged or plugged in again at any step.
 
 | Action | Code |
 |---|---|
 | `Ask` | `apps/backend/api/views/zip_downloads.py` `ZipListPhotosView_V2.post`: with `allow_single_file`, one photo whose only file is there (`only_file`) is answered as `file`, without a job; everything else starts `zip_photos_task` |
-| `FetchFile` | `apps/frontend/src/api_client/media/savePhotoFile.ts` `savePhotoFile`: fetches `/media/photos/<hash>?original=1` (a video: asks for its headers first); a 404 is told as "not found". Also the Download of the open photo and of the photo page |
+| `FetchFile` | `apps/frontend/src/api_client/media/savePhotoFile.ts` `savePhotoFile`: fetches `/media/photos/<hash>?original=1` (a video: asks for its headers first); an error answer starts the download once again without `allow_single_file` (`useDownloadPhotosMutation.ts`), so the job decides whether the file is gone. `served` can be false for a file that is there: the proxy may not read it. The Download of the open photo and of the photo page has no archive to fall back on and tells the answer directly, a 404 as "not found" |
 | `Pack` | `apps/backend/api/photos/zip_downloads.py` `_add_photo_files_to_zip`: a file that is there goes in, another one into `ArchiveContents.missing_paths` |
 | `BreakOff` | the drive goes while its file is copied: the job fails with the error, the partial archive is removed |
-| `Finish` | `zip_photos_task`: no file at all is `lrj.fail` with `reason: files_not_found`, else `lrj.complete(result=contents.report())`, one UPDATE for the end and the counts |
+| `Finish` | `zip_photos_task`: no file at all is `lrj.fail` with `reason: files_not_found` in one transaction, else `lrj.complete(result=contents.report())`, one UPDATE for the end and the counts |
 | `Poll` | `useDownloadPhotosMutation.ts` `downloadArchive`: the counts come with the SUCCESS that starts the fetch of the archive |
 
-Constants: `ReportMissing` (the job stores the counts), `FailEmpty` (a job without a file fails), `CountsWithStatus` (FALSE: the counts are stored after the end of the job), `ReadsAnswer` (FALSE: a plain download link, which saves whatever the server answers).
+Constants: `ReportMissing` (the job stores the counts), `FailEmpty` (a job without a file fails), `CountsWithStatus` (FALSE: the counts are stored after the end of the job), `ReasonWithStatus` (FALSE: the reason is stored after the job ended as failed), `ReadsAnswer` (FALSE: a plain download link, which saves whatever the server answers), `FallsBack` (FALSE: an error answer for the single file ends the download).
 
-| Config | NumFiles | ReportMissing | FailEmpty | CountsWithStatus | ReadsAnswer | Kind | Expected |
-|---|---|---|---|---|---|---|---|
-| DownloadOutcome | 3 | TRUE | TRUE | TRUE | TRUE | current code | ok |
-| DownloadOutcomeOneFile | 1 | TRUE | TRUE | TRUE | TRUE | current code | ok |
-| DownloadOutcomeBefore | 3 | FALSE | FALSE | TRUE | TRUE | mutation (the code before 1.8.0) | CompleteMeansAll |
-| DownloadOutcomeEmptyArchive | 1 | TRUE | FALSE | TRUE | TRUE | mutation | PartialSaysHowMany |
-| DownloadOutcomeCountsLater | 3 | TRUE | TRUE | FALSE | TRUE | mutation | CompleteMeansAll |
-| DownloadOutcomePlainLink | 1 | TRUE | TRUE | TRUE | FALSE | mutation (the photo page's Download before 1.8.0) | CompleteMeansAll |
+| Config | NumFiles | ReportMissing | FailEmpty | CountsWithStatus | ReasonWithStatus | ReadsAnswer | FallsBack | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|---|
+| DownloadOutcome | 3 | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| DownloadOutcomeOneFile | 1 | TRUE | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| DownloadOutcomeBefore | 3 | FALSE | FALSE | TRUE | TRUE | TRUE | TRUE | mutation (the code before 1.8.0) | CompleteMeansAll |
+| DownloadOutcomeEmptyArchive | 1 | TRUE | FALSE | TRUE | TRUE | TRUE | TRUE | mutation | PartialSaysHowMany |
+| DownloadOutcomeCountsLater | 3 | TRUE | TRUE | FALSE | TRUE | TRUE | TRUE | mutation | CompleteMeansAll |
+| DownloadOutcomePlainLink | 1 | TRUE | TRUE | TRUE | TRUE | FALSE | TRUE | mutation (the photo page's Download before 1.8.0) | CompleteMeansAll |
+| DownloadOutcomeReasonLater | 3 | TRUE | TRUE | TRUE | FALSE | TRUE | TRUE | mutation | FailedMeansBrokenOff |
+| DownloadOutcomeNoFallback | 1 | TRUE | TRUE | TRUE | TRUE | TRUE | FALSE | mutation | FailedMeansBrokenOff |
 
 Up to 1.7.0 a file that was not there was left out of the archive, the job succeeded and the web app said "Download completed", also for an archive without any file. `DownloadOutcome` was confirmed against the code of the change that added it (2f7c862e4 plus the counts).
 

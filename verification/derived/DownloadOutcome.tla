@@ -1,7 +1,8 @@
 -------------------------- MODULE DownloadOutcome --------------------------
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS NumFiles, MaxMoves, ReportMissing, FailEmpty, CountsWithStatus, ReadsAnswer
+CONSTANTS NumFiles, MaxMoves, ReportMissing, FailEmpty, CountsWithStatus, ReasonWithStatus,
+  ReadsAnswer, FallsBack
 
 Files == 1..NumFiles
 NoCounts == <<0, 0>>
@@ -12,7 +13,7 @@ vars == <<here, moves, pc, next, archive, missing, status, counts, saved, told, 
 
 TypeOK ==
   /\ here \subseteq Files /\ moves \in 0..MaxMoves
-  /\ pc \in {"asked", "fetching", "packing", "packed", "counting", "over"}
+  /\ pc \in {"asked", "fetching", "packing", "packed", "counting", "reason", "over"}
   /\ next \in 1..(NumFiles + 1)
   /\ archive \subseteq Files /\ missing \subseteq Files
   /\ status \in {"pending", "success", "failure", "notfound"}
@@ -37,9 +38,15 @@ Ask ==
   /\ UNCHANGED <<here, moves, next, archive, missing, status, counts, saved, told, shown>>
 
 FetchFile ==
-  /\ pc = "fetching" /\ pc' = "over"
-  /\ saved' = here
-  /\ told' = IF here = Files \/ ~ReadsAnswer THEN "complete" ELSE "notfound"
+  /\ pc = "fetching"
+  /\ \E served \in {here = Files, FALSE} :
+       IF served \/ ~ReadsAnswer
+         THEN /\ pc' = "over" /\ told' = "complete"
+              /\ saved' = IF served THEN here ELSE {}
+         ELSE IF FallsBack
+           THEN pc' = "packing" /\ UNCHANGED <<saved, told>>
+           ELSE /\ pc' = "over" /\ UNCHANGED saved
+                /\ told' = IF here = Files THEN "failed" ELSE "notfound"
   /\ UNCHANGED <<here, moves, next, archive, missing, status, counts, shown>>
 
 Pack ==
@@ -66,7 +73,10 @@ Result == IF ReportMissing THEN <<Cardinality(archive), Cardinality(archive \cup
 Finish ==
   /\ pc = "packed"
   /\ IF archive = {} /\ FailEmpty
-       THEN status' = "notfound" /\ pc' = "over" /\ UNCHANGED counts
+       THEN /\ UNCHANGED counts
+            /\ IF ReasonWithStatus
+                 THEN status' = "notfound" /\ pc' = "over"
+                 ELSE status' = "failure" /\ pc' = "reason"
        ELSE /\ status' = "success"
             /\ IF CountsWithStatus
                  THEN counts' = Result /\ pc' = "over"
@@ -77,6 +87,10 @@ StoreCounts ==
   /\ pc = "counting" /\ counts' = Result /\ pc' = "over"
   /\ UNCHANGED <<here, moves, next, archive, missing, status, saved, told, shown>>
 
+StoreReason ==
+  /\ pc = "reason" /\ status' = "notfound" /\ pc' = "over"
+  /\ UNCHANGED <<here, moves, next, archive, missing, counts, saved, told, shown>>
+
 Poll ==
   /\ told = "" /\ status # "pending"
   /\ IF status = "success"
@@ -86,7 +100,7 @@ Poll ==
             /\ UNCHANGED <<saved, shown>>
   /\ UNCHANGED <<here, moves, pc, next, archive, missing, status, counts>>
 
-Work == Ask \/ FetchFile \/ Pack \/ Packed \/ Finish \/ StoreCounts \/ Poll
+Work == Ask \/ FetchFile \/ Pack \/ Packed \/ Finish \/ StoreCounts \/ StoreReason \/ Poll
 
 Next == Work \/ Move \/ BreakOff
 
@@ -99,6 +113,9 @@ PartialSaysHowMany ==
 
 NotFoundMeansNone ==
   told = "notfound" => saved = {} /\ (pc = "over" /\ status = "notfound" => missing = Files)
+
+FailedMeansBrokenOff ==
+  told = "failed" => status = "failure" /\ missing # Files
 
 EventuallyTold == <>(told # "")
 =============================================================================

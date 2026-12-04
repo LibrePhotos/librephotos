@@ -237,7 +237,7 @@ The dialog shows it as the **Album link**, with buttons to copy it and to open i
 | An address in your home network: `192.168.…`, `10.…`, `172.16.…` to `172.31.…`, or a name like `photos.local` | Everyone in the same home network | *This link only works in your home network.* |
 | Any other address, for example `https://photos.example.com` | Whoever can reach that address | Nothing |
 
-You can still make and copy such a link. To give a photo to someone who cannot open it, [download the photo](./viewing-photos.md#downloading-photos) and send it, for example by email. The **Share link** dialog of an open photo has a **Download photo** button for that.
+You can still make and copy such a link. To give a photo to someone who cannot open it, [download the photo](./viewing-photos.md#downloading-photos) and send it, for example by email. The **Share link** dialog of an open photo has a **Download photo** button for that. For an [edited](./editing-photos.md#downloads-and-sharing) photo it saves the edited picture, never the original. While the edited picture is not ready, the button is grey and says why.
 
 The note is in the album's sharing dialog, in the **Share link** dialog of a photo, above your photo links under [Public Links](#public-links) and in the QR code panel. **Make public** says it when it copies the links.
 

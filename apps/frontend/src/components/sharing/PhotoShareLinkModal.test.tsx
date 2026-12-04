@@ -134,6 +134,31 @@ describe("PhotoShareLinkModal", () => {
       expect(download).toHaveBeenCalledWith(expect.objectContaining({ name: "Beach.jpg" }));
     });
 
+    it.each([
+      ["pending", "lightbox.original.reason.rendering"],
+      ["failed", "lightbox.download.editedFailed"],
+    ] as const)("without giving the original away while the edited picture is %s", async (rendition, reason) => {
+      address.share = "http://localhost:3000";
+      const edit = { version: 2, rendition, width: 1, height: 1 };
+      await renderModal("photo-1", undefined, { ...photo, edit });
+
+      const button = buttonNamed(i18n.t("sharing.reach.download"));
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      const reasonId = button.getAttribute("aria-describedby") ?? "";
+      expect(document.getElementById(reasonId)?.textContent).toBe(i18n.t(reason));
+      await act(async () => button.click());
+      expect(download).not.toHaveBeenCalled();
+    });
+
+    it("and downloads the edited picture once it is ready", async () => {
+      address.share = "http://localhost:3000";
+      const edit = { version: 2, rendition: "ready" as const, width: 1, height: 1 };
+      await renderModal("photo-1", undefined, { ...photo, edit });
+
+      await act(async () => buttonNamed(i18n.t("sharing.reach.download")).click());
+      expect(download).toHaveBeenCalledWith(expect.objectContaining({ name: "Beach-edited.jpg" }));
+    });
+
     it("in the home network only", async () => {
       address.share = "http://photos.local:3000";
       await renderModal("photo-1");

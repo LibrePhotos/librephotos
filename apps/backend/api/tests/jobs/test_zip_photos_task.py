@@ -401,6 +401,25 @@ class ZipPhotosTaskSkipTest(ZipPhotosTaskTestBase):
         self.assertEqual(os.listdir(os.path.join(self.media_root, "zip")), [])
         self.mock_schedule.assert_not_called()
 
+    def test_the_end_is_not_stored_without_its_reason(self):
+        gone = FakePhoto(main_file=FakeFile(os.path.join(self.source_dir, "a.jpg")))
+        store = LongRunningJob._merge_result
+        ended = []
+
+        def break_off_once(job, update):
+            ended.append(update)
+            if len(ended) == 1:
+                raise OperationalError("connection lost")
+            store(job, update)
+
+        with patch.object(LongRunningJob, "_merge_result", break_off_once):
+            _, job = self.run_task([gone])
+
+        self.assertEqual(ended[0]["reason"], FILES_NOT_FOUND)
+        self.assertTrue(job.failed)
+        self.assertEqual(job.result["status"], "failed")
+        self.assertEqual(job.result["error"], "connection lost")
+
     def test_a_sidecar_without_its_photo_is_not_a_download(self):
         sidecar = FakeFile(self.write_source("a.xmp"), type=File.METADATA_FILE)
         gone = FakeFile(os.path.join(self.source_dir, "a.jpg"))

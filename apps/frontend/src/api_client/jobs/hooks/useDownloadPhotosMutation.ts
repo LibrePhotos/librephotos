@@ -3,6 +3,7 @@ import type { BulkPhotoQuery, PhotoDownloadFile } from "@librephotos/api-client"
 import { useMutation } from "@tanstack/react-query";
 import { notification } from "../../../service/notifications";
 import { apiClient } from "../../api";
+import { ApiError } from "../../apiError";
 import { mediaUrl } from "../../media/mediaUrl";
 import { saveMediaFile } from "../../media/saveMedia";
 import { FilesNotFoundError, savePhotoFile } from "../../media/savePhotoFile";
@@ -68,6 +69,16 @@ async function downloadSingleFile(file: PhotoDownloadFile, signal: AbortSignal) 
   if (!video) notification.downloadCompleted();
 }
 
+type Start = Awaited<ReturnType<typeof endpoints.startPhotoDownload>>;
+
+async function followDownload(start: Start, signal: AbortSignal) {
+  if (start.file) await downloadSingleFile(start.file, signal);
+  else if (start.job_id && start.url) await downloadArchive(start.job_id, start.url, signal);
+  else throw new Error("The download has neither a file nor an archive job");
+}
+
+const isRefusedFile = (error: unknown) => error instanceof FilesNotFoundError || error instanceof ApiError;
+
 // Download photos. The mutation is pending until the archive is saved, so isPending covers the
 // whole download. A cancelled download rejects without a failure toast.
 export const useDownloadPhotosMutation = () =>
@@ -88,14 +99,19 @@ export const useDownloadPhotosMutation = () =>
       const controller = new AbortController();
       activeDownloads.add(controller);
       try {
-        const start = await endpoints.startPhotoDownload(apiClient, selection.imageHashes, {
-          selectAll: selection.selectAll,
-          includeStackedPhotos,
-          allowSingleFile: true,
-        });
-        if (start.file) await downloadSingleFile(start.file, controller.signal);
-        else if (start.job_id && start.url) await downloadArchive(start.job_id, start.url, controller.signal);
-        else throw new Error("The download has neither a file nor an archive job");
+        const startDownload = (allowSingleFile: boolean) =>
+          endpoints.startPhotoDownload(apiClient, selection.imageHashes, {
+            selectAll: selection.selectAll,
+            includeStackedPhotos,
+            allowSingleFile,
+          });
+        const start = await startDownload(true);
+        try {
+          await followDownload(start, controller.signal);
+        } catch (error) {
+          if (!start.file || controller.signal.aborted || !isRefusedFile(error)) throw error;
+          await followDownload(await startDownload(false), controller.signal);
+        }
         return { success: true };
       } catch (err) {
         if (!controller.signal.aborted) {

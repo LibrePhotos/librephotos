@@ -4,6 +4,7 @@
  * gets both, each under a name of its own. A photo without an edit downloads as it always did.
  */
 import type { Photo } from "@librephotos/api-client";
+import type { ParseKeys } from "i18next";
 import { mediaUrl } from "../../api_client/media/mediaUrl";
 import type { PhotoFile } from "../../api_client/media/savePhotoFile";
 
@@ -65,7 +66,14 @@ export function editedDownloads(photo: NamedPhoto & Pick<Photo, "edit" | "video"
   }
 }
 
-export function photoToGiveAway(photo: Photo): PhotoFile {
+export function photoToGiveAway(photo: Photo): EditedDownloads["edited"] {
   const downloads = editedDownloads(photo);
-  return downloads?.edited.kind === "ready" ? downloads.edited.file : originalFile(photo);
+  if (downloads) return downloads.edited;
+  const original = originalFile(photo);
+  return { kind: "ready", file: photo.video ? original : { ...original, url: mediaUrl.photo(photo.image_hash) } };
 }
+
+export const WAITING_REASONS = {
+  pending: "lightbox.original.reason.rendering",
+  failed: "lightbox.download.editedFailed",
+} as const satisfies Record<"pending" | "failed", ParseKeys>;

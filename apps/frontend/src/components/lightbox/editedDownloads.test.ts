@@ -62,14 +62,24 @@ describe("originalFile", () => {
 });
 
 describe("photoToGiveAway", () => {
-  it("is the edited picture when it is ready, and the original otherwise", () => {
-    const edited = (rendition: "ready" | "pending") =>
-      photoToGiveAway(makePhoto({ image_path: ["/p/a.jpg"], edit: { version: 2, rendition, width: 1, height: 1 } }));
-    expect(edited("ready").name).toBe("a-edited.jpg");
-    expect(edited("pending").name).toBe("a.jpg");
-    expect(photoToGiveAway(makePhoto({ image_path: ["/p/film.mov"], video: true }))).toMatchObject({
-      name: "film.mov",
-      video: true,
-    });
+  const edited = (rendition: "ready" | "pending" | "failed") =>
+    photoToGiveAway(makePhoto({ image_path: ["/p/a.jpg"], edit: { version: 2, rendition, width: 1, height: 1 } }));
+
+  it("is the edited picture of an edited photo, never its original", () => {
+    expect(edited("ready")).toMatchObject({ kind: "ready", file: { name: "a-edited.jpg" } });
+    expect(edited("pending")).toEqual({ kind: "pending" });
+    expect(edited("failed")).toEqual({ kind: "failed" });
+  });
+
+  it("asks for a photo without an edit at the address that answers an edit made elsewhere", () => {
+    const given = photoToGiveAway(makePhoto({ image_hash: "abc123", image_path: ["/p/a.jpg"] }));
+    expect(given).toMatchObject({ kind: "ready", file: { name: "a.jpg" } });
+    expect(given.kind === "ready" && given.file.url).toMatch(/\/media\/photos\/abc123$/);
+  });
+
+  it("is the original file of a video", () => {
+    const given = photoToGiveAway(makePhoto({ image_path: ["/p/film.mov"], video: true }));
+    expect(given).toMatchObject({ kind: "ready", file: { name: "film.mov", video: true } });
+    expect(given.kind === "ready" && given.file.url).toMatch(/\?original=1$/);
   });
 });

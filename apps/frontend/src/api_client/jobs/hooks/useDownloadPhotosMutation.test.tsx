@@ -258,15 +258,66 @@ describe("useDownloadPhotosMutation", () => {
       expect(stubs.downloadCompleted).toHaveBeenCalledOnce();
     });
 
-    it("says that the file could not be found when its drive went away in between", async () => {
-      stubs.post.mockResolvedValue(SINGLE);
-      fetchMock.mockResolvedValue(MISSING);
+    const JOB = { job_id: "job-1", url: UUID };
+    const REFUSED = { ...MISSING, status: 403 };
+    function expectStarts(...allowSingleFile: boolean[]) {
+      expect(stubs.post).toHaveBeenCalledTimes(allowSingleFile.length);
+      allowSingleFile.forEach((allowed, index) =>
+        expect(stubs.post.mock.calls[index]?.[1]).toMatchObject({ allow_single_file: allowed })
+      );
+    }
+
+    it("packs a file the proxy may not read, which the job can", async () => {
+      stubs.post.mockResolvedValueOnce(SINGLE).mockResolvedValueOnce(JOB);
+      stubs.get.mockResolvedValue({ status: "SUCCESS", files_included: 1, files_total: 1 });
+      fetchMock.mockResolvedValueOnce(REFUSED);
       const { promise, outcome } = startDownload();
+      await advance(POLL_ARCHIVE_MS);
+      await promise;
+
+      expect(outcome.error).toBeUndefined();
+      expectStarts(true, false);
+      expect(stubs.downloadCompleted).toHaveBeenCalledOnce();
+      expect(stubs.downloadFailed).not.toHaveBeenCalled();
+    });
+
+    it("says that the file could not be found when the job does not find it either", async () => {
+      stubs.post.mockResolvedValueOnce(SINGLE).mockResolvedValueOnce(JOB);
+      stubs.get.mockResolvedValue({ status: "FAILURE", files_included: 0, files_total: 1, files_not_found: true });
+      fetchMock.mockResolvedValueOnce(MISSING);
+      const { promise, outcome } = startDownload();
+      await advance(POLL_ARCHIVE_MS);
       await promise;
 
       expect(outcome.error).toBeInstanceOf(Error);
+      expectStarts(true, false);
       expect(stubs.downloadNotFound).toHaveBeenCalledWith(1);
       expect(stubs.downloadCompleted).not.toHaveBeenCalled();
+      expect(stubs.downloadFailed).not.toHaveBeenCalled();
+    });
+
+    it("tries the archive once only, and not after a broken connection", async () => {
+      stubs.post.mockResolvedValue(SINGLE);
+      fetchMock.mockResolvedValue(REFUSED);
+      await startDownload().promise;
+      expectStarts(true, false);
+      expect(stubs.downloadFailed).toHaveBeenCalledOnce();
+
+      stubs.post.mockClear();
+      fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+      await startDownload().promise;
+      expectStarts(true);
+    });
+
+    it("does not start again when the download was cancelled", async () => {
+      stubs.post.mockResolvedValue(SINGLE);
+      fetchMock.mockImplementation(async () => {
+        cancelPhotoDownloads();
+        return REFUSED;
+      });
+      await startDownload().promise;
+
+      expectStarts(true);
       expect(stubs.downloadFailed).not.toHaveBeenCalled();
     });
   });

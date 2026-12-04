@@ -605,6 +605,24 @@
     },
     {
       "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcomeReasonLater.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FailedMeansBrokenOff"
+      },
+      "mutation": "The reason is stored after the job ended as failed: a poll in between says that the download failed, not that no file could be found"
+    },
+    {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcomeNoFallback.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FailedMeansBrokenOff"
+      },
+      "mutation": "The web app gives up when the single file is refused: a file the proxy cannot read, but the job can, is told as failed"
+    },
+    {
+      "spec": "derived/DownloadOutcome.tla",
       "config": "derived/DownloadOutcomePlainLink.cfg",
       "expect": {
         "status": "invariant",

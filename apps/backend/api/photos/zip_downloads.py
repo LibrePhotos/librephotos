@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import DatabaseError
+from django.db import DatabaseError, transaction
 from django.utils import timezone
 
 from api.jobs.queue import enqueue_job, schedule_once
@@ -327,10 +327,11 @@ def zip_photos_task(
         if not contents.media_files:
             logger.warning("Download job %s found none of its files", job_id)
             _remove_partial_zip(partial_path)
-            lrj.fail(
-                error="None of the files could be found.",
-                details={"reason": FILES_NOT_FOUND, **contents.report()},
-            )
+            with transaction.atomic():
+                lrj.fail(
+                    error="None of the files could be found.",
+                    details={"reason": FILES_NOT_FOUND, **contents.report()},
+                )
             return None
         os.replace(partial_path, output_path)
 
