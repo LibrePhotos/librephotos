@@ -1426,6 +1426,11 @@ export async function emptyTrash(client: ApiClient): Promise<S.JobStartedRespons
   return triggerJob(client, "/photosedit/empty-trash/", S.JobStartedResponse, "empty trash");
 }
 
+export async function fetchTrashCount(client: ApiClient): Promise<S.TrashCountResponse> {
+  const res = await client.get<unknown>("/photosedit/empty-trash/");
+  return parseResponse(S.TrashCountResponse, res, "trash count");
+}
+
 /**
  * Read the date of the signed-in user's photos again with their current date rules (#437). A date
  * set by hand stays and nothing is written to the files. Returns the queued (or already running) job.
