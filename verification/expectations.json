@@ -1676,6 +1676,56 @@
       "mutation": "The own writes after a scan are not recorded: each one is a change, and starts the next scan and the next write"
     },
     {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGone.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGoneBlind.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "InTheEnd"
+      },
+      "mutation": "A file that is gone from its folder is never looked for: the deleted photo is never marked missing"
+    },
+    {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGoneHurried.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverWhileMoved"
+      },
+      "mutation": "What is gone is marked before what is new is scanned: a moved photo is marked missing although its file is at the new place"
+    },
+    {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGoneListless.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverWhileMoved"
+      },
+      "mutation": "What is gone is asked for although a folder could not be listed: the drive leaves during the listing, so the new place of a moved photo is not seen and the photo is marked missing"
+    },
+    {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGoneTrusting.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverWhileThere"
+      },
+      "mutation": "Nobody asks for the drive: another drive under the same letter lists empty, and photos whose files are on the unplugged drive are marked missing"
+    },
+    {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGoneUnsure.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverWhileMoved"
+      },
+      "mutation": "Nobody asks after the listing whether the folder is still there on its own drive: another drive was listed, the own one is back before the photo is asked for, and a moved photo is marked missing"
+    },
+    {
       "spec": "scanning/PhotosBeforeModels.tla",
       "config": "scanning/PhotosBeforeModels.cfg",
       "expect": "ok"

@@ -19,9 +19,9 @@ from api.directory_watcher.event_places import Place, place_of
 from api.directory_watcher.library_check import (
     Places,
     check_waiting,
-    library_busy,
     request_check,
 )
+from api.directory_watcher.library_gone import library_busy
 from api.directory_watcher.library_survey import never_watched
 from api.models import LibraryLook, User
 from api.photos.paths import excluded_folders, library_roots

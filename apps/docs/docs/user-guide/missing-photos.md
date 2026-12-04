@@ -21,7 +21,9 @@ LibrePhotos deliberately keeps missing photos in the database instead of immedia
 
 ## When Photos Get Marked as Missing
 
-LibrePhotos only marks photos as missing during its missing-file check. This check runs automatically as one of the final steps of a photo scan, but only when:
+<Since version="1.8.0" /> When [new photos appear by themselves](./auto-scan.md#by-themselves), photos whose files you delete are marked missing by themselves too, folder by folder, with the same checks as below. Up to 1.7.0 only a scan did that.
+
+Otherwise LibrePhotos only marks photos as missing during its missing-file check. This check runs automatically as one of the final steps of a photo scan, but only when:
 
 - the scan is a **full scan** (a rescan of your whole library), or
 - the scan covers your configured scan directory without targeting a specific list of files.

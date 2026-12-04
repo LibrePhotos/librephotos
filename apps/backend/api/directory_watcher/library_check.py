@@ -14,6 +14,11 @@ from constance import config as site_config
 from django.db import transaction
 from django.utils import timezone
 
+from api.directory_watcher.library_gone import (
+    gone_files,
+    library_busy,
+    mark_missing,
+)
 from api.directory_watcher.library_survey import LibrarySurvey, holds_a_photo
 from api.directory_watcher.missing_guard import library_root_problem
 from api.directory_watcher.other_drives import OtherDrives
@@ -41,13 +46,6 @@ QUIET_SECONDS = 10.0
 BUSY_PAUSE = timedelta(seconds=30)
 UNSETTLED_PAUSES = tuple(timedelta(seconds=s) for s in (15, 30, 60))
 TRY_GIVEN_UP_AGAIN = timedelta(hours=20)
-
-HOLDS_A_CHECK = (
-    *LongRunningJob.SCAN_JOB_TYPES,
-    *LongRunningJob.PATH_CHANGE_JOB_TYPES,
-    LongRunningJob.JOB_CHECK_FILE_CONTENTS,
-    LongRunningJob.JOB_EMPTY_TRASH,
-)
 
 
 def check_key(user_id: int) -> str:
@@ -109,6 +107,7 @@ class Found:
     trying: list[str] = field(default_factory=list)
     wanted: set[str] = field(default_factory=set)
     unsettled: set[str] = field(default_factory=set)
+    gone: list[str] = field(default_factory=list)
     has_links: bool = False
     complete: bool = True
 
@@ -131,7 +130,9 @@ def check_library(
     look, _ = LibraryLook.objects.get_or_create(owner=user)
     retry = whole and _retry_due(look.retried_at)
     tried = _tried(look, after_job, retry)
-    found = _compare(user, _surveys(user, roots, places), tried)
+    found = _compare(user, _surveys(user, roots, places), tried, places)
+    if found.gone:
+        found.gone = _on_roots_still_there(user, found.gone, places)
     forget = whole and found.complete
     given_up = tried.given_up & found.wanted if forget else tried.given_up
     given_up |= tried.finished & found.wanted
@@ -140,14 +141,20 @@ def check_library(
         return
     if found.unsettled and not found.paths:
         pause = UNSETTLED_PAUSES[min(attempt, len(UNSETTLED_PAUSES) - 1)]
-        _check_again(user, Places(sorted(found.unsettled), []), attempt + 1, pause)
+        waiting = found.unsettled | set(map(os.path.dirname, found.gone))
+        _check_again(user, Places(sorted(waiting), []), attempt + 1, pause)
+    elif found.gone and not found.paths and not mark_missing(user, found.gone):
+        _request_again(user, places, "", attempt, BUSY_PAUSE)
+        return
     if whole and not found.paths:
         LibraryLook.objects.owned_by(user).update(
             looked_at=timezone.now(), has_links=found.has_links
         )
 
 
-def _compare(user: User, surveys: Iterable[LibrarySurvey], tried: Tried) -> Found:
+def _compare(
+    user: User, surveys: Iterable[LibrarySurvey], tried: Tried, places: Places
+) -> Found:
     found = Found()
     for survey in surveys:
         for paths in _changed_groups(user, survey):
@@ -164,12 +171,13 @@ def _compare(user: User, surveys: Iterable[LibrarySurvey], tried: Tried) -> Foun
                 found.paths += paths
                 found.trying.append(fingerprint)
         found.has_links |= survey.follows_links
+        found.gone += gone_files(user, survey, places.folders, places.trees)
     return found
 
 
-def library_busy(user: User) -> bool:
-    jobs = LongRunningJob.objects
-    return jobs.running().owned_by(user).filter(job_type__in=HOLDS_A_CHECK).exists()
+def _on_roots_still_there(user: User, paths: list[str], places: Places) -> list[str]:
+    roots = _readable_roots(user, places)
+    return [path for path in paths if any(is_valid_path(path, r) for r in roots)]
 
 
 def _readable_roots(user: User, places: Places) -> list[str]:
