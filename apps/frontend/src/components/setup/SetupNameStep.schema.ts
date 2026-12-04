@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import { z } from "zod";
 
-export const MIN_PASSWORD_LENGTH = 3;
+const MIN_PASSWORD_LENGTH = 3;
 
 export function makeSetupNameSchema(t: TFunction) {
   return z.object({
