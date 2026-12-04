@@ -4,27 +4,35 @@ import re
 import string
 import sys
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Container, Iterable
 from typing import NamedTuple, Protocol
 
 MAC_VOLUMES = "/Volumes"
 LINUX_MOUNT_FOLDERS = ("/media", "/run/media", "/mnt")
 LINUX_MOUNT_TABLE = "/proc/self/mounts"
 
+NETWORK_FILE_SYSTEMS = frozenset({"cifs", "smb3", "nfs", "nfs4", "fuse.sshfs"})
+
 DRIVE_NOT_USABLE = frozenset({0, 1})
+DRIVES_FOR_PHOTOS = frozenset({2, 3})
 DRIVE_REMOTE = 4
 SEM_FAILCRITICALERRORS = 0x0001
 LABEL_LENGTH = 261
 REMOTE_NAME_LENGTH = 1024
+VOLUME_NAME_LENGTH = 50
 ATTR_BIT_MAP_COUNT = 5
 ATTR_VOL_INFO = 0x80000000
 ATTR_VOL_UUID = 0x00040000
 RANDOM_UUID = 4
+MNT_NOWAIT = 2
+MNT_LOCAL = 0x00001000
+SPARE_MOUNTS = 8
 
 
 class Drive(NamedTuple):
     path: str
     name: str
+    remote: bool = False
 
 
 class DriveIdentity(NamedTuple):
@@ -50,6 +58,8 @@ class WindowsVolumes(Protocol):
     def identity(self, root: str) -> DriveIdentity | None: ...
 
     def share(self, letter: str) -> str: ...
+
+    def mounted(self, root: str) -> str: ...
 
 
 class SystemWindowsVolumes:
@@ -98,6 +108,13 @@ class SystemWindowsVolumes:
         )
         return "" if failed else name.value
 
+    def mounted(self, root: str) -> str:
+        name = ctypes.create_unicode_buffer(VOLUME_NAME_LENGTH)
+        found = self._kernel.GetVolumeNameForVolumeMountPointW(
+            ctypes.c_wchar_p(root), name, VOLUME_NAME_LENGTH
+        )
+        return name.value if found else ""
+
 
 def _windows_name(volumes: WindowsVolumes, letter: str, root: str) -> str | None:
     kind = volumes.kind(root)
@@ -116,8 +133,24 @@ def windows_drives(volumes: WindowsVolumes, system_letter: str) -> list[Drive]:
         root = f"{letter}:\\"
         name = _windows_name(volumes, letter, root)
         if name is not None:
-            drives.append(Drive(root, f"{name} ({letter}:)" if name else f"{letter}:"))
+            shown = f"{name} ({letter}:)" if name else f"{letter}:"
+            drives.append(Drive(root, shown, volumes.kind(root) == DRIVE_REMOTE))
     return drives
+
+
+def windows_places(volumes: WindowsVolumes) -> tuple[str, ...]:
+    return tuple(
+        f"{letter} {volumes.mounted(f'{letter}:\\')}" for letter in volumes.letters()
+    )
+
+
+def silent_windows_drives(volumes: WindowsVolumes, system_letter: str) -> list[str]:
+    roots = [f"{letter}:\\" for letter in volumes.letters() if letter != system_letter]
+    return [
+        root
+        for root in roots
+        if volumes.kind(root) in DRIVES_FOR_PHOTOS and volumes.identity(root) is None
+    ]
 
 
 class _AttributeList(ctypes.Structure):
@@ -138,17 +171,48 @@ class _VolumeUuid(ctypes.Structure):
 
 class _FileSystem(ctypes.Structure):
     _fields_ = [
-        ("counts", ctypes.c_ubyte * 72),
+        ("counts", ctypes.c_ubyte * 64),
+        ("flags", ctypes.c_uint32),
+        ("subtype", ctypes.c_uint32),
         ("name", ctypes.c_char * 16),
-        ("rest", ctypes.c_ubyte * 2080),
+        ("mounted_on", ctypes.c_char * 1024),
+        ("mounted_from", ctypes.c_char * 1024),
+        ("rest", ctypes.c_ubyte * 32),
+    ]
+
+
+class MacMount(NamedTuple):
+    path: str
+    source: str
+    local: bool
+
+
+def _mac_call(name: str) -> Callable[..., int]:
+    suffix = "$INODE64" if os.uname().machine == "x86_64" else ""
+    call: Callable[..., int] = getattr(ctypes.CDLL(None), name + suffix)
+    return call
+
+
+def mac_mounts() -> list[MacMount]:
+    getfsstat = _mac_call("getfsstat")
+    size = max(getfsstat(None, 0, MNT_NOWAIT), 0) + SPARE_MOUNTS
+    table = (_FileSystem * size)()
+    found = getfsstat(table, ctypes.sizeof(table), MNT_NOWAIT)
+    return [
+        MacMount(
+            os.fsdecode(mount.mounted_on),
+            os.fsdecode(mount.mounted_from),
+            bool(mount.flags & MNT_LOCAL),
+        )
+        for mount in table[: max(found, 0)]
     ]
 
 
 def _mac_file_system(volume: str) -> str:
     answer = _FileSystem()
-    name = "statfs$INODE64" if os.uname().machine == "x86_64" else "statfs"
-    statfs = getattr(ctypes.CDLL(None), name)
-    failed = statfs(ctypes.c_char_p(os.fsencode(volume)), ctypes.byref(answer))
+    failed = _mac_call("statfs")(
+        ctypes.c_char_p(os.fsencode(volume)), ctypes.byref(answer)
+    )
     return "" if failed else answer.name.decode()
 
 
@@ -184,17 +248,19 @@ def drive_identity(drive: str) -> DriveIdentity | None:
 
 
 def mac_drives(
-    volumes: str = MAC_VOLUMES, is_mount: Callable[[str], bool] = os.path.ismount
+    volumes: str = MAC_VOLUMES,
+    is_mount: Callable[[str], bool] = os.path.ismount,
+    remote: Container[str] = (),
 ) -> list[Drive]:
     try:
         names = sorted(os.listdir(volumes), key=str.lower)
     except OSError:
         return []
-    found = [Drive(os.path.join(volumes, name), name) for name in names]
+    paths = [os.path.join(volumes, name) for name in names if not name.startswith(".")]
     return [
-        drive
-        for drive in found
-        if not drive.name.startswith(".") and is_mount(drive.path)
+        Drive(path, os.path.basename(path), path in remote)
+        for path in paths
+        if path in remote or is_mount(path)
     ]
 
 
@@ -216,7 +282,8 @@ def linux_drives(mount_table: Iterable[bytes]) -> list[Drive]:
             continue
         path = _decoded(fields[1])
         if path == "/mnt" or _below_any(path, LINUX_MOUNT_FOLDERS):
-            found[path] = Drive(path, path.rpartition("/")[2])
+            remote = fields[2] in NETWORK_FILE_SYSTEMS
+            found[path] = Drive(path, path.rpartition("/")[2], remote)
     return sorted(found.values(), key=lambda drive: drive.name.lower())
 
 
@@ -232,12 +299,33 @@ def connected_drives() -> list[Drive]:
     if sys.platform == "win32":
         return windows_drives(SystemWindowsVolumes(), system_drive_letter())
     if sys.platform == "darwin":
-        return mac_drives()
+        remote = {mount.path for mount in mac_mounts() if not mount.local}
+        return mac_drives(remote=remote)
     try:
         with open(LINUX_MOUNT_TABLE, "rb") as table:
             return linux_drives(table)
     except OSError:
         return []
+
+
+def drive_places() -> tuple[str, ...]:
+    if sys.platform == "win32":
+        return windows_places(SystemWindowsVolumes())
+    if sys.platform == "darwin":
+        below = MAC_VOLUMES + "/"
+        mounts = [mount for mount in mac_mounts() if mount.path.startswith(below)]
+        return tuple(sorted(f"{mount.path} {mount.source}" for mount in mounts))
+    return tuple(drive.path for drive in connected_drives())
+
+
+def silent_drives() -> list[str]:
+    if sys.platform != "win32":
+        return []
+    return silent_windows_drives(SystemWindowsVolumes(), system_drive_letter())
+
+
+def short_name(drive: str) -> str:
+    return drive.rstrip("\\") if sys.platform == "win32" else os.path.basename(drive)
 
 
 def names_a_drive(path: str, platform: str, system_letter: str = "") -> bool:

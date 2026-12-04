@@ -3,6 +3,7 @@ import os
 import shutil
 import sys
 import tempfile
+from collections.abc import Callable
 from unittest import mock
 
 from django.test import SimpleTestCase, override_settings
@@ -36,16 +37,20 @@ class AnyDriveComputer:
         for target, replacement in (
             ("api.photos.allowed_folders.connected_drives", self._drives),
             ("api.photos.allowed_folders.on_another_drive", self._on_a_drive),
-            ("api.photos.allowed_folders.drive_of", lambda path: self.usb),
+            ("api.photos.allowed_folders.drive_of", self._drive_of),
             ("api.photos.library_drives.on_another_drive", self._on_a_drive),
-            ("api.photos.library_drives.drive_of", lambda path: self.usb),
-            ("api.photos.library_drives.drive_identity", lambda drive: self.identity),
+            ("api.photos.library_drives.drive_of", self._drive_of),
+            ("api.photos.library_drives.drive_identity", self._identity_of),
             ("api.runtime.user_folders._locations", lambda home: {}),
             ("os.scandir", self._scandir),
+            *self._more_doubles(),
         ):
             patcher = mock.patch(target, replacement)
             patcher.start()
             test.addCleanup(patcher.stop)
+
+    def _more_doubles(self) -> list[tuple[str, Callable[..., object]]]:
+        return []
 
     def folder(self, *parts: str) -> str:
         path = os.path.join(self.root, *parts)
@@ -84,6 +89,12 @@ class AnyDriveComputer:
     def _drives(self) -> list[Drive]:
         return [Drive(self.usb, "FOTOS")] if self.plugged_in else []
 
+    def _drive_of(self, path: str) -> str:
+        return self.usb
+
+    def _identity_of(self, drive: str) -> DriveIdentity | None:
+        return self.identity
+
     def _on_a_drive(self, path: str) -> bool:
         return path.startswith(self.mounts + os.sep)
 
@@ -95,3 +106,66 @@ class AnyDriveComputer:
         if spelled in self.denied:
             raise PermissionError(errno.EACCES, "Permission denied", spelled)
         return REAL_SCANDIR(path)
+
+
+class SeveralDrivesComputer(AnyDriveComputer):
+    def __init__(self, test: SimpleTestCase) -> None:
+        self.identities: dict[str, DriveIdentity] = {}
+        self.remote: set[str] = set()
+        self.locked: set[str] = set()
+        self.asked: list[str] = []
+        super().__init__(test)
+        self.identities[self.usb] = DriveIdentity("1A2B3C4D", "FOTOS")
+
+    def _more_doubles(self) -> list[tuple[str, Callable[..., object]]]:
+        doubles: list[tuple[str, Callable[..., object]]] = []
+        for module in ("api.photos.drive_switch", "api.directory_watcher.drive_watch"):
+            doubles.append((f"{module}.connected_drives", self._drives))
+        return [
+            *doubles,
+            ("api.photos.drive_switch.on_another_drive", self._on_a_drive),
+            ("api.photos.drive_switch.drive_of", self._drive_of),
+            ("api.photos.drive_switch.drive_identity", self._identity_of),
+            ("api.directory_watcher.drive_watch.drive_identity", self._identity_of),
+            ("api.directory_watcher.drive_watch.drive_places", self._places_of_drives),
+            ("api.directory_watcher.drive_watch.silent_drives", lambda: [*self.locked]),
+        ]
+
+    def drive(self, name: str) -> str:
+        return os.path.join(self.mounts, name)
+
+    def comes_back_as(self, name: str) -> str:
+        back = self.drive(name)
+        os.rename(self.usb, back)
+        self.identities[back] = self.identities.pop(self.usb)
+        return back
+
+    def add_copy(self, source: str, name: str, identity: DriveIdentity | None) -> str:
+        copy = self.drive(name)
+        shutil.copytree(source, copy)
+        if identity is not None:
+            self.identities[copy] = identity
+        return copy
+
+    def _drives(self) -> list[Drive]:
+        names = sorted(os.listdir(self.mounts))
+        drives = [Drive(self.drive(name), name) for name in names]
+        return [
+            drive._replace(remote=drive.path in self.remote)
+            for drive in drives
+            if drive.path not in self.locked
+        ]
+
+    def _places_of_drives(self) -> tuple[str, ...]:
+        names = sorted(os.listdir(self.mounts))
+        return tuple(
+            f"{name} {self.identities.get(self.drive(name))}" for name in names
+        )
+
+    def _drive_of(self, path: str) -> str:
+        name = os.path.relpath(path, self.mounts).split(os.sep)[0]
+        return self.drive(name)
+
+    def _identity_of(self, drive: str) -> DriveIdentity | None:
+        self.asked.append(drive)
+        return None if drive in self.locked else self.identities.get(drive)

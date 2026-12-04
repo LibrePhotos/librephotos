@@ -139,6 +139,21 @@ export const StorageStats = z.object({
 });
 export type StorageStats = z.infer<typeof StorageStats>;
 
+export const OfferedDrive = z.object({
+  path: z.string(),
+  name: z.string(),
+  another_drive: z.boolean(),
+  photos_not_there: z.number(),
+});
+export type OfferedDrive = z.infer<typeof OfferedDrive>;
+
+export const PhotoDrive = z.object({
+  watching: z.boolean(),
+  switched_to: z.string(),
+  offers: z.array(OfferedDrive),
+});
+export type PhotoDrive = z.infer<typeof PhotoDrive>;
+
 /** `GET /serverlogs/view?lines=`: the last lines of the server log (admin). */
 export const ServerLogs = z.object({
   logs: z.string(),

@@ -1485,6 +1485,9 @@ def _say_when_running(
     first_start.finish(os.environ["BASE_DATA"])
     startup.status(STATUS_RUNNING.format(url=url))
     startup.announce_move()
+    from api.directory_watcher import drive_watch
+
+    drive_watch.start(stopped)
     startup.watch_updates(stopped)
 
 

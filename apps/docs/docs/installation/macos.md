@@ -116,7 +116,8 @@ your photos and folders.
 <Since version="1.8.0" /> The list shows your Pictures folder, every connected drive with its name, your Desktop,
 Documents and Downloads folders, and below them the other folders of your home folder. Click the
 folder with your photos; the folders inside it are included. A drive you plug in appears in the list
-after a few seconds.
+after a few seconds. When the drive with your photos gets another name later, LibrePhotos finds it
+again, see [Photos on an external drive](../user-guide/library.md#external-drive).
 
 You can choose another folder later in **Admin area > Users**. That also works while the drive with
 the old folder is not connected. Up to 1.7.0 only folders in your home folder could be chosen, unless

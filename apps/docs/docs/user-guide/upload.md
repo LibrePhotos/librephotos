@@ -79,7 +79,7 @@ Uploads are blocked and nothing is written to disk.
 
 - If your account has no scan directory set, the upload button is disabled and shows the tooltip *"Scan directory not configured - contact administrator"*. Files dragged onto the app are not uploaded; the overlay says *Uploading is not set up yet*.
 - If a scan directory is set but the path does not exist on the server, the button stays active, but the upload is rejected once the final chunk is submitted.
-- In both cases the API responds with HTTP 400 — `"Upload failed: No scan directory configured…"` or `"Upload failed: Scan directory '<path>' does not exist…"` — and no file is saved.
+- In both cases the API responds with HTTP 400 and says what to do. No file is saved. When the folder is on a drive that is not connected, the message is *"The drive with your photos is not connected. Plug it in and try again."* <Since version="1.8.0" />
 
 ### Prerequisites for upload
 
