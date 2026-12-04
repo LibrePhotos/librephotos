@@ -1,3 +1,4 @@
+import type { Photo } from "@librephotos/api-client";
 import {
   ActionIcon,
   Button,
@@ -16,15 +17,19 @@ import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePhotoShareMutation } from "../../api_client/photos/hooks";
 import { shareAddress } from "../../api_client/urls";
+import { downloadPhotoFile } from "../lightbox/downloadPhotoFile";
+import { photoToGiveAway } from "../lightbox/editedDownloads";
 import { DIALOG_SIZE } from "../modals/dialogSize";
 import { ConfirmPopover } from "./ConfirmPopover";
 import { isLinkExpired, linkExpiryCaption } from "./linkExpiry";
 import { LinkExpirySetting } from "./LinkExpirySetting";
 import { QrLinkButton } from "./QrLinkButton";
+import { ShareReachNote } from "./ShareReachNote";
 
 type Props = {
   /** The photo to share; the dialog is open while this is set. */
   photoId: string | null;
+  photo?: Photo | null;
   onClose: () => void;
 };
 
@@ -44,14 +49,21 @@ type LinkState =
  * after an awaited request has lost the user's click, and Safari refuses it.
  * The copy button below writes during its own click, so it works everywhere.
  */
-export function PhotoShareLinkModal({ photoId, onClose }: Readonly<Props>) {
+export function PhotoShareLinkModal({ photoId, photo, onClose }: Readonly<Props>) {
   const { t } = useTranslation();
   return (
     <Modal size={DIALOG_SIZE.sm} opened={!!photoId} onClose={onClose} title={t("sharing.photoLink")}>
       {/* No focus ring at open: nothing is focused until Tab */}
       <FocusTrap.InitialFocus />
       {/* One body per opening, so its link state starts over for every photo. */}
-      {photoId && <ShareLinkBody key={photoId} photoId={photoId} onClose={onClose} />}
+      {photoId && (
+        <ShareLinkBody
+          key={photoId}
+          photoId={photoId}
+          onDownload={photo?.id === photoId ? () => downloadPhotoFile(photoToGiveAway(photo)) : undefined}
+          onClose={onClose}
+        />
+      )}
     </Modal>
   );
 }
@@ -77,7 +89,9 @@ function useLatestExpirySave(save: (expiresAt: string) => Promise<unknown>) {
   return { request, failed };
 }
 
-function ShareLinkBody({ photoId, onClose }: Readonly<{ photoId: string; onClose: () => void }>) {
+type BodyProps = Readonly<{ photoId: string; onDownload?: () => void; onClose: () => void }>;
+
+function ShareLinkBody({ photoId, onDownload, onClose }: BodyProps) {
   const { t } = useTranslation();
   const { mutate, mutateAsync } = usePhotoShareMutation();
   const [link, setLink] = useState<LinkState>({ status: "creating" });
@@ -143,6 +157,7 @@ function ShareLinkBody({ photoId, onClose }: Readonly<{ photoId: string; onClose
           expiresAt={link.expiresAt}
           replace={link.replace}
           expirySaveFailed={expirySave.failed}
+          onDownload={onDownload}
           onReplace={() => void replace(link.url, link.expiresAt)}
           onExpiryChange={expiresAt => setExpiry(link, expiresAt)}
           onRevoke={() => mutate({ photoId, action: "disable" }, { onSuccess: onClose })}
@@ -157,12 +172,14 @@ type ShownLinkProps = Readonly<{
   expiresAt: string;
   replace: "idle" | "running" | "failed";
   expirySaveFailed: boolean;
+  onDownload?: () => void;
   onReplace: () => void;
   onExpiryChange: (expiresAt: string) => void;
   onRevoke: () => void;
 }>;
 
-function ShownLink({ url, expiresAt, replace, expirySaveFailed, onReplace, onExpiryChange, onRevoke }: ShownLinkProps) {
+function ShownLink(props: ShownLinkProps) {
+  const { url, expiresAt, replace, expirySaveFailed, onDownload, onReplace, onExpiryChange, onRevoke } = props;
   const { t } = useTranslation();
   const expired = isLinkExpired(expiresAt);
   return (
@@ -185,6 +202,7 @@ function ShownLink({ url, expiresAt, replace, expirySaveFailed, onReplace, onExp
         </CopyButton>
         <QrLinkButton url={url} position="right-start" warning={expired ? t("sharing.qrCodeExpired") : null} />
       </Group>
+      <ShareReachNote link={url} subject="photo" onDownload={onDownload} />
       {expired && (
         <Text size="sm" c="orange">
           {t("sharing.linkExpiredHint", { expired: linkExpiryCaption(t, expiresAt) })}

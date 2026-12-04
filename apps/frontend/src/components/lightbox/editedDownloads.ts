@@ -5,11 +5,7 @@
  */
 import type { Photo } from "@librephotos/api-client";
 import { mediaUrl } from "../../api_client/media/mediaUrl";
-
-/** The original file itself, for an edited photo (the server honours it for the photo's owner only). */
-export function originalFileUrl(imageHash: string): string {
-  return `${mediaUrl.photo(imageHash)}?original=1`;
-}
+import type { PhotoFile } from "../../api_client/media/savePhotoFile";
 
 /**
  * Where a link labelled with the photo's file name points: the original file itself. For an edited
@@ -18,16 +14,22 @@ export function originalFileUrl(imageHash: string): string {
  */
 export function originalHref(photo: Pick<Photo, "image_hash" | "edit">): string {
   const edited = photo.edit !== null && photo.edit !== undefined && photo.edit.rendition !== "none";
-  return edited ? originalFileUrl(photo.image_hash) : mediaUrl.photo(photo.image_hash);
+  return edited ? mediaUrl.originalPhoto(photo.image_hash) : mediaUrl.photo(photo.image_hash);
 }
 
-/** The original's file name: the last part of its first path; the hash when there is none. */
-export function originalFileName(photo: Pick<Photo, "image_path" | "image_hash">): string {
-  return photo.image_path[0]?.split(/[\\/]/).pop() || photo.image_hash;
+type NamedPhoto = Pick<Photo, "image_path" | "image_hash" | "file_variants">;
+
+export function originalFileName(photo: NamedPhoto): string {
+  const path = photo.file_variants?.find(variant => variant.is_main)?.path ?? photo.image_path[0];
+  return path?.split(/[\\/]/).pop() || photo.image_hash;
+}
+
+export function originalFile(photo: NamedPhoto & Pick<Photo, "video">): PhotoFile {
+  return { url: mediaUrl.originalPhoto(photo.image_hash), name: originalFileName(photo), video: photo.video };
 }
 
 /** The edited picture's file name: the original's name without its extension, "-edited.jpg" after it. */
-export function editedFileName(photo: Pick<Photo, "image_path" | "image_hash">): string {
+export function editedFileName(photo: NamedPhoto): string {
   const name = originalFileName(photo);
   const dot = name.lastIndexOf(".");
   return `${dot > 0 ? name.slice(0, dot) : name}-edited.jpg`;
@@ -35,27 +37,35 @@ export function editedFileName(photo: Pick<Photo, "image_path" | "image_hash">):
 
 /** What the lightbox offers to download of an edited photo; null for a photo without an edit. */
 export type EditedDownloads = Readonly<{
-  original: Readonly<{ url: string; name: string }>;
+  original: PhotoFile;
   /** The edited JPEG, or why it is not there yet (rendering) or at all (failed). */
-  edited: Readonly<{ kind: "ready"; url: string; name: string }> | Readonly<{ kind: "pending" | "failed" }>;
+  edited: Readonly<{ kind: "ready"; file: PhotoFile }> | Readonly<{ kind: "pending" | "failed" }>;
 }>;
 
-export function editedDownloads(photo: Pick<Photo, "image_path" | "image_hash" | "edit">): EditedDownloads | null {
+export function editedDownloads(photo: NamedPhoto & Pick<Photo, "edit" | "video">): EditedDownloads | null {
   const edit = photo.edit;
   if (!edit || edit.rendition === "none") return null;
-  const original = { url: originalFileUrl(photo.image_hash), name: originalFileName(photo) };
+  const original = originalFile(photo);
   switch (edit.rendition) {
     case "ready":
       return {
         original,
         edited: {
           kind: "ready",
-          url: `${mediaUrl.photo(photo.image_hash)}?v=${edit.version}`,
-          name: editedFileName(photo),
+          file: {
+            url: `${mediaUrl.photo(photo.image_hash)}?v=${edit.version}`,
+            name: editedFileName(photo),
+            video: false,
+          },
         },
       };
     case "pending":
     case "failed":
       return { original, edited: { kind: edit.rendition } };
   }
+}
+
+export function photoToGiveAway(photo: Photo): PhotoFile {
+  const downloads = editedDownloads(photo);
+  return downloads?.edited.kind === "ready" ? downloads.edited.file : originalFile(photo);
 }

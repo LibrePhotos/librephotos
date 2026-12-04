@@ -220,6 +220,7 @@ The toolbar at the top starts with the back arrow (**Close**), which returns to 
 - **Show info panel** / **Hide info panel** - Show or hide the photo details sidebar.
 - **Delete photo** (trash icon) - Move the photo to trash. On a photo in the trash it is **Restore photo**.
 - **More actions** (⋮) - A menu with the rest:
+  - **Download** - <Since version="1.8.0" /> Save the photo's file to your computer, under its own name. Your own photos only. See [Downloading photos](#downloading-photos).
   - **Zoom in** / **Zoom out** - Magnify the image. Still photos only, not videos. See [Zooming into the original](#zooming-into-the-original).
   - **Slideshow** / **Stop slideshow** - Start or stop an automatic slideshow. While it runs, the toolbar shows its controls, with a dropdown to choose the interval (3, 5, 10, 15 or 30 seconds). Photos are shown for that long, videos and Live Photos to their end, and it stops after the last one. <Since version="1.8.0" /> A photo's time starts when it is on screen (after 15 seconds at the latest), a long timeline goes on while its next photos are loading, and a video that the browser does not start by itself, as browsers do for a page opened from a link, is shown for as long as a photo unless you press play. Opening the photo editor ends the slideshow. Up to 1.7.0, a slow photo could be skipped before you saw it, and the slideshow could stop in the middle of a timeline or stand still at a video.
   - **Wall display** - <Since version="1.7.0" /> Settings for a screen that runs the slideshow for a long time, like a wall display or a tablet. They apply only while the slideshow plays, and they are saved in the browser, so every display keeps its own:
@@ -241,9 +242,23 @@ Each item in the menu shows its keyboard shortcut (see [Keyboard Shortcuts](#key
 
 The share link, favorite, delete, hide, archive and rotate controls are only shown when you are signed in. On a public or shared album page the toolbar shows just the zoom, slideshow, wall display, copy and fullscreen items in the ⋮, the info panel button and the back arrow.
 
-There is no download button in the lightbox itself (only the **Original** link on the zoom label of a RAW or other preview). To download photos, select them in the gallery grid and choose **Download** from the selection actions menu; the download dialog can also include the other photos from each selected photo's stack. To share photos with other users, select them in the grid and choose **Sharing** from the same menu. <Since version="1.7.0" /> On a photo you [edited](./editing-photos.md#downloads-and-sharing), the ⋮ also has **Download edited** and **Download original**.
+To share photos with other users, select them in the grid and choose **Sharing** from the ⋮ (**Photo actions**) there.
 
 To put a single photo on the clipboard, open it and press the **Copy to clipboard** button or `Ctrl` + `c` (`⌘` + `c` on macOS). The browser's own right-click menu on the picture offers **Copy image** as well.
+
+### Downloading photos
+
+A download is the way to give a photo to someone: save it, then send it, for example by email.
+
+- **One photo, open**: choose **Download** in the ⋮. You get the photo's main file, unchanged: the same file LibrePhotos shows, with its own name. On a photo you [edited](./editing-photos.md#downloads-and-sharing), the ⋮ has **Download edited** and **Download original** instead. The [photo page](#photo-page) has the same **Download**.
+- **From a selection**: select photos in the grid and choose **Download** in the ⋮ there. The dialog can also include the other photos from each selected photo's stack.
+  - One photo with one file comes as that file.
+  - One photo with several files (a RAW next to its JPEG, the video of a Live Photo, an XMP sidecar) comes as a ZIP file with all of them.
+  - More than one photo always comes as a ZIP file.
+
+<Since version="1.8.0" /> LibrePhotos tells you when a file is missing, for example because the drive with your photos is not connected. When some files are missing, it says how many files the ZIP file has: *The ZIP file has 18 of 20 files.* When none can be found, nothing is downloaded, and it asks whether the drive is connected. The job list names the files.
+
+Up to 1.7.0, the open photo had no **Download** unless you had edited it, one selected photo came as a ZIP file too, and missing files were left out without a word.
 
 ### Zooming into the original
 
@@ -341,7 +356,7 @@ A row the photo has nothing for is left out; without a lens name, the aperture a
 
 ### File Variants
 
-If a photo has multiple file variants (e.g., RAW+JPEG pairs, Live Photos with embedded video, or edited copies), the file info row shows a **+N formats** toggle that lists them with type badges (JPG, RAW, VIDEO, META). Downloading a photo always includes every one of its file variants in the zip — there is no separate option for that. The download dialog's only checkbox, **"Include all photos from stacks"**, controls whether the other photos from the same *stack* (bursts, brackets, manual stacks) are added as well. A RAW badge overlay is shown on photos that have RAW file variants.
+If a photo has multiple file variants (e.g., RAW+JPEG pairs, Live Photos with embedded video, or edited copies), the file info row shows a **+N formats** toggle that lists them with type badges (JPG, RAW, VIDEO, META). A download from the grid always includes every one of its file variants, in a ZIP file. There is no separate option for that (see [Downloading photos](#downloading-photos)). The download dialog's only checkbox, **"Include all photos from stacks"**, controls whether the other photos from the same *stack* (bursts, brackets, manual stacks) are added as well. A RAW badge overlay is shown on photos that have RAW file variants.
 
 For more details on how file variants and stacks work, see [Stacks & File Variants](./stacks-and-file-variants.md).
 

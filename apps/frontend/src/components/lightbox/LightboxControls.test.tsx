@@ -39,8 +39,9 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => stubs.navigate }))
 vi.mock("../photolist/FileActionItems", () => ({
   FileActionItems: ({ photoIds }: { photoIds: string[] }) => <span data-file-actions={photoIds.join(",")} />,
 }));
-// So are an edited photo's downloads (EditedDownloadItems.test.tsx), whose toasts load the app's i18n.
-vi.mock("./EditedDownloadItems", () => ({ EditedDownloadItems: () => null }));
+vi.mock("./DownloadItems", () => ({
+  DownloadItems: ({ photo }: { photo: Photo }) => <span data-download={photo.id} />,
+}));
 vi.mock("../../api_client/photos/hooks", () => ({
   useFetchPhotoSharesQuery: () => ({ data: [] }),
   useMarkPhotosDeletedMutation: () => ({ mutateAsync: stubs.markDeleted }),
@@ -357,6 +358,14 @@ describe("LightboxControls", () => {
     expect(container.querySelector("[data-file-actions]")?.getAttribute("data-file-actions")).toBe("p1");
   });
 
+  it("starts the owner's ⋮ with the download", async () => {
+    const container = await renderControls();
+    await openMenu(container);
+
+    const menu = defined(container.querySelector('[role="menu"]'));
+    expect(defined(menu.querySelector("[data-download], [role='menuitem']")).getAttribute("data-download")).toBe("p1");
+  });
+
   it("opens the search for the photos like this one from the ⋮", async () => {
     const container = await renderControls();
     await openMenu(container);
@@ -371,10 +380,12 @@ describe("LightboxControls", () => {
     await openMenu(container);
 
     expect(container.querySelector("[data-file-actions]")).toBeNull();
+    expect(container.querySelector("[data-download]")).toBeNull();
   });
 
   it("gives a public page only the view items, and no trash or rating", async () => {
     const container = await renderControls({ isPublic: true });
+    expect(container.querySelector("[data-download]")).toBeNull();
 
     expect(labels(container)).not.toContain("lightbox.toolbar.deletePhoto");
     expect(labels(container)).not.toContain("lightbox.toolbar.addToFavorites");

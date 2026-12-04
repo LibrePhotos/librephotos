@@ -1,10 +1,11 @@
 import { endpoints, POLL_ARCHIVE_MS, pollUntil } from "@librephotos/api-client";
-import type { BulkPhotoQuery } from "@librephotos/api-client";
+import type { BulkPhotoQuery, PhotoDownloadFile } from "@librephotos/api-client";
 import { useMutation } from "@tanstack/react-query";
 import { notification } from "../../../service/notifications";
 import { apiClient } from "../../api";
 import { mediaUrl } from "../../media/mediaUrl";
 import { saveMediaFile } from "../../media/saveMedia";
+import { FilesNotFoundError, savePhotoFile } from "../../media/savePhotoFile";
 
 // Downloads still waiting on their archive job or on the file; cancelPhotoDownloads() aborts them.
 const activeDownloads = new Set<AbortController>();
@@ -41,6 +42,32 @@ type SelectAllMutationArgs = {
 
 type DownloadMutationArgs = IndividualMutationArgs | SelectAllMutationArgs;
 
+const MANY_PHOTOS = 2;
+
+async function downloadArchive(jobId: string, fileName: string, signal: AbortSignal) {
+  const archive = await pollUntil(() => endpoints.fetchPhotoDownloadStatus(apiClient, jobId), {
+    isDone: ({ status }) => status === "SUCCESS" || status === "FAILURE",
+    intervalMs: POLL_ARCHIVE_MS,
+    signal,
+  });
+  if (archive.status === "FAILURE") {
+    if (archive.files_not_found) throw new FilesNotFoundError(`Archive job ${jobId} found no file`);
+    throw new Error(`Archive job ${jobId} failed`);
+  }
+  await downloadFile(fileName, signal);
+  await endpoints.deletePhotoDownload(apiClient, fileName);
+  const included = archive.files_included ?? 0;
+  const total = archive.files_total ?? 0;
+  if (included < total) notification.downloadIncomplete(included, total);
+  else notification.downloadCompleted();
+}
+
+async function downloadSingleFile(file: PhotoDownloadFile, signal: AbortSignal) {
+  const { image_hash: imageHash, name, video } = file;
+  await savePhotoFile({ url: mediaUrl.originalPhoto(imageHash), name, video }, { signal });
+  if (!video) notification.downloadCompleted();
+}
+
 // Download photos. The mutation is pending until the archive is saved, so isPending covers the
 // whole download. A cancelled download rejects without a failure toast.
 export const useDownloadPhotosMutation = () =>
@@ -61,27 +88,22 @@ export const useDownloadPhotosMutation = () =>
       const controller = new AbortController();
       activeDownloads.add(controller);
       try {
-        const { job_id: jobId, url: filename } = await endpoints.startPhotoDownload(apiClient, selection.imageHashes, {
+        const start = await endpoints.startPhotoDownload(apiClient, selection.imageHashes, {
           selectAll: selection.selectAll,
           includeStackedPhotos,
+          allowSingleFile: true,
         });
-
-        const archive = await pollUntil(() => endpoints.fetchPhotoDownloadStatus(apiClient, jobId), {
-          isDone: ({ status }) => status === "SUCCESS" || status === "FAILURE",
-          intervalMs: POLL_ARCHIVE_MS,
-          signal: controller.signal,
-        });
-        if (archive.status === "FAILURE") {
-          throw new Error(`Archive job ${jobId} failed`);
-        }
-
-        await downloadFile(filename, controller.signal);
-        await endpoints.deletePhotoDownload(apiClient, filename);
-        notification.downloadCompleted();
+        if (start.file) await downloadSingleFile(start.file, controller.signal);
+        else if (start.job_id && start.url) await downloadArchive(start.job_id, start.url, controller.signal);
+        else throw new Error("The download has neither a file nor an archive job");
         return { success: true };
       } catch (err) {
         if (!controller.signal.aborted) {
-          notification.downloadFailed();
+          if (err instanceof FilesNotFoundError) {
+            notification.downloadNotFound(args.select_all ? MANY_PHOTOS : args.image_hashes.length);
+          } else {
+            notification.downloadFailed();
+          }
         }
         throw err;
       } finally {

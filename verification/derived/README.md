@@ -1,6 +1,6 @@
 # derived
 
-TLA+ models of data the backend derives from a photo and keeps beside it: the thumbnails a rotation makes again, the text and search embedding the ML jobs store, the per-user similarity index and the download archives. The transcode cache and the editor's thumbnails against the HTTP cache are modelled in `caches/`.
+TLA+ models of data the backend derives from a photo and keeps beside it: the thumbnails a rotation makes again, the text and search embedding the ML jobs store, the per-user similarity index and the download archives, with what a download tells the user. The transcode cache and the editor's thumbnails against the HTTP cache are modelled in `caches/`.
 
 Run one model from this folder:
 
@@ -318,6 +318,32 @@ Constants: `MaxDeliveries`, `Sweep` (the code since 1.8.0), `SweepSparesDownload
 | ZipArchiveSweepAny | 2 | TRUE | FALSE | mutation | NotDeletedWhileDownloading | |
 
 - #6 (fixed): a worker killed between publishing an archive and scheduling its delete left the archive on disk for good.
+
+## DownloadOutcome
+
+Promise: a download is called complete only when the user has every file of the selection. An archive with some of the files says how many of how many it has, and a download that found no file says so and leaves no archive. `here` are the files that are where they were recorded: a drive can be unplugged or plugged in again at any step.
+
+| Action | Code |
+|---|---|
+| `Ask` | `apps/backend/api/views/zip_downloads.py` `ZipListPhotosView_V2.post`: with `allow_single_file`, one photo whose only file is there (`only_file`) is answered as `file`, without a job; everything else starts `zip_photos_task` |
+| `FetchFile` | `apps/frontend/src/api_client/media/savePhotoFile.ts` `savePhotoFile`: fetches `/media/photos/<hash>?original=1` (a video: asks for its headers first); a 404 is told as "not found". Also the Download of the open photo and of the photo page |
+| `Pack` | `apps/backend/api/photos/zip_downloads.py` `_add_photo_files_to_zip`: a file that is there goes in, another one into `ArchiveContents.missing_paths` |
+| `BreakOff` | the drive goes while its file is copied: the job fails with the error, the partial archive is removed |
+| `Finish` | `zip_photos_task`: no file at all is `lrj.fail` with `reason: files_not_found`, else `lrj.complete(result=contents.report())`, one UPDATE for the end and the counts |
+| `Poll` | `useDownloadPhotosMutation.ts` `downloadArchive`: the counts come with the SUCCESS that starts the fetch of the archive |
+
+Constants: `ReportMissing` (the job stores the counts), `FailEmpty` (a job without a file fails), `CountsWithStatus` (FALSE: the counts are stored after the end of the job), `ReadsAnswer` (FALSE: a plain download link, which saves whatever the server answers).
+
+| Config | NumFiles | ReportMissing | FailEmpty | CountsWithStatus | ReadsAnswer | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| DownloadOutcome | 3 | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| DownloadOutcomeOneFile | 1 | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| DownloadOutcomeBefore | 3 | FALSE | FALSE | TRUE | TRUE | mutation (the code before 1.8.0) | CompleteMeansAll |
+| DownloadOutcomeEmptyArchive | 1 | TRUE | FALSE | TRUE | TRUE | mutation | PartialSaysHowMany |
+| DownloadOutcomeCountsLater | 3 | TRUE | TRUE | FALSE | TRUE | mutation | CompleteMeansAll |
+| DownloadOutcomePlainLink | 1 | TRUE | TRUE | TRUE | FALSE | mutation (the photo page's Download before 1.8.0) | CompleteMeansAll |
+
+Up to 1.7.0 a file that was not there was left out of the archive, the job succeeded and the web app said "Download completed", also for an archive without any file. `DownloadOutcome` was confirmed against the code of the change that added it (2f7c862e4 plus the counts).
 
 ## Not modelled
 

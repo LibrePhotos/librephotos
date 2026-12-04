@@ -765,6 +765,14 @@ class MediaServingView(APIView):
         )
         return response
 
+    def _asks_for_original(self, photo: Photo) -> bool:
+        requester = self._requester(self.request)
+        return (
+            requester is not None
+            and requester.id == photo.owner_id
+            and parse_query(self.request, MediaQuery)["original"]
+        )
+
     def _edited_response(
         self, photo: Photo, use_proxy: bool
     ) -> HttpResponseBase | None:
@@ -777,12 +785,7 @@ class MediaServingView(APIView):
         the save's render (``api.editing.renditions.edited_picture``). A
         photo whose recipe changes nothing has nothing to hide: None.
         """
-        requester = self._requester(self.request)
-        if (
-            requester is not None
-            and requester.id == photo.owner_id
-            and parse_query(self.request, MediaQuery)["original"]
-        ):
+        if self._asks_for_original(photo):
             return None
         try:
             picture = edited_picture(photo)
@@ -803,10 +806,8 @@ class MediaServingView(APIView):
 
         An edited photo's edited picture (``_edited_response``); the untouched
         original otherwise.
-        Videos go through ffmpeg first when the requester enabled "Always
-        transcode videos", exactly like the thumbnail/video paths do.
         """
-        if photo.video and transcode_videos:
+        if photo.video and transcode_videos and not self._asks_for_original(photo):
             return self._transcoded_video_response(photo, use_proxy=use_proxy)
         edited = self._edited_response(photo, use_proxy)
         if edited is not None:

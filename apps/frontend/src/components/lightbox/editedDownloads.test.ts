@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { editedDownloads, editedFileName, originalFileName, originalFileUrl } from "./editedDownloads";
+import { editedDownloads, editedFileName, originalFile, originalFileName, photoToGiveAway } from "./editedDownloads";
+import { makePhoto } from "./photoFixture.test-utils";
 
 const photo = (path: string, edit: Parameters<typeof editedDownloads>[0]["edit"] = null) => ({
   image_path: [path],
   image_hash: "abc123",
+  video: false,
   edit,
 });
 
@@ -22,13 +24,14 @@ describe("editedDownloads", () => {
 
   it("offers both files of a photo whose rendition is ready", () => {
     const downloads = editedDownloads(photo("/p/a.png", { version: 4, rendition: "ready", width: 10, height: 10 }));
-    expect(downloads?.original).toEqual({ url: originalFileUrl("abc123"), name: "a.png" });
+    expect(downloads?.original).toEqual(originalFile(photo("/p/a.png")));
+    expect(downloads?.original.name).toBe("a.png");
     expect(downloads?.original.url).toMatch(/\/media\/photos\/abc123\?original=1$/);
     const edited = downloads?.edited;
     expect(edited?.kind).toBe("ready");
     if (edited?.kind !== "ready") return;
-    expect(edited.url).toMatch(/\/media\/photos\/abc123\?v=4$/);
-    expect(edited.name).toBe("a-edited.jpg");
+    expect(edited.file.url).toMatch(/\/media\/photos\/abc123\?v=4$/);
+    expect(edited.file.name).toBe("a-edited.jpg");
   });
 
   it("holds the edited download back while the rendition is pending or failed", () => {
@@ -41,6 +44,32 @@ describe("editedDownloads", () => {
       editedDownloads(photo("/p/a.jpg", { version: 1, rendition: "failed", width: 1, height: 1 }))?.edited
     ).toEqual({
       kind: "failed",
+    });
+  });
+});
+
+describe("originalFile", () => {
+  it("is named after the main file, not after whichever path comes first", () => {
+    const pair = makePhoto({
+      image_path: ["/p/IMG_1.CR2", "/p/IMG_1.JPG"],
+      file_variants: [
+        { hash: "raw", path: "/p/IMG_1.CR2", type: "raw", type_id: 4, is_main: false, filename: "IMG_1.CR2" },
+        { hash: "jpg", path: "/p/IMG_1.JPG", type: "image", type_id: 1, is_main: true, filename: "IMG_1.JPG" },
+      ],
+    });
+    expect(originalFile(pair).name).toBe("IMG_1.JPG");
+  });
+});
+
+describe("photoToGiveAway", () => {
+  it("is the edited picture when it is ready, and the original otherwise", () => {
+    const edited = (rendition: "ready" | "pending") =>
+      photoToGiveAway(makePhoto({ image_path: ["/p/a.jpg"], edit: { version: 2, rendition, width: 1, height: 1 } }));
+    expect(edited("ready").name).toBe("a-edited.jpg");
+    expect(edited("pending").name).toBe("a.jpg");
+    expect(photoToGiveAway(makePhoto({ image_path: ["/p/film.mov"], video: true }))).toMatchObject({
+      name: "film.mov",
+      video: true,
     });
   });
 });
