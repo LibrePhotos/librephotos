@@ -3796,6 +3796,80 @@
         }
       }
     },
+    "/api/desktop-app/": {
+      "get": {
+        "operationId": "api_desktop_app_retrieve",
+        "description": "Whether LibrePhotos runs as the desktop program on the computer this request comes from, and where its user opens it again. Admins only; never available through a proxy or from another device.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopApp"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/desktop-app/quit/": {
+      "post": {
+        "operationId": "api_desktop_app_quit_create",
+        "description": "**Quit LibrePhotos** in the account menu of the desktop program. Only for an admin, only with a bearer token, and only from a browser on the same computer (403 otherwise). 409 job_running while a job runs, unless force; 409 not_supported outside the desktop program.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuitDesktopAppRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/QuitDesktopAppRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/QuitDesktopAppRequestRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopApp"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/dirtree/": {
       "get": {
         "operationId": "api_dirtree_list",
@@ -5751,7 +5825,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthCheck"
+                  "$ref": "#/components/schemas/Healthz"
                 }
               }
             },
@@ -8338,6 +8412,99 @@
               }
             },
             "description": ""
+          }
+        }
+      }
+    },
+    "/api/photo-drive/": {
+      "get": {
+        "operationId": "api_photo_drive_retrieve",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoDrive"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "api_photo_drive_create",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseDriveRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/UseDriveRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UseDriveRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoDrive"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "delete": {
+        "operationId": "api_photo_drive_destroy",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
           }
         }
       }
@@ -19707,6 +19874,30 @@
           "unrecognised_count"
         ]
       },
+      "DesktopApp": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "LibrePhotos runs as the desktop program, and this request comes from a browser on the same computer."
+          },
+          "platform": {
+            "type": "string",
+            "nullable": true,
+            "description": "windows or macos; null when not available."
+          },
+          "opens_with": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where the user finds LibrePhotos to open it again: desktop_icon, start_menu, dock, applications or same_way (none of them is known); null when not available."
+          }
+        },
+        "required": [
+          "available",
+          "opens_with",
+          "platform"
+        ]
+      },
       "DetectDuplicatesQueued": {
         "type": "object",
         "description": "``POST /api/duplicates/detect/`` (202): the detection job was queued.",
@@ -22858,6 +23049,28 @@
         "type": "string",
         "description": "* `ok` - ok\n* `error` - error"
       },
+      "Healthz": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/HealthzStatusEnum"
+          },
+          "closing": {
+            "type": "boolean",
+            "description": "The desktop program was asked to quit and is about to stop."
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "HealthzStatusEnum": {
+        "enum": [
+          "ok"
+        ],
+        "type": "string",
+        "description": "* `ok` - ok"
+      },
       "ImageTag": {
         "type": "object",
         "description": "``GET /api/imagetag/``: the build the server runs.",
@@ -24568,6 +24781,32 @@
       "NullEnum": {
         "enum": [
           null
+        ]
+      },
+      "OfferedDrive": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "The drive letter or the name of the drive"
+          },
+          "another_drive": {
+            "type": "boolean",
+            "description": "Whether this is another drive with a copy of the photos"
+          },
+          "photos_not_there": {
+            "type": "integer",
+            "description": "How many of the known photos are not on it"
+          }
+        },
+        "required": [
+          "another_drive",
+          "name",
+          "path",
+          "photos_not_there"
         ]
       },
       "OpenWindowRequestRequest": {
@@ -27472,6 +27711,30 @@
           "processing"
         ]
       },
+      "PhotoDrive": {
+        "type": "object",
+        "properties": {
+          "watching": {
+            "type": "boolean",
+            "description": "Whether the program looks for the drive with the photos"
+          },
+          "switched_to": {
+            "type": "string",
+            "description": "The drive the library was switched to; empty when it was not"
+          },
+          "offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferedDrive"
+            }
+          }
+        },
+        "required": [
+          "offers",
+          "switched_to",
+          "watching"
+        ]
+      },
       "PhotoEdit": {
         "type": "object",
         "properties": {
@@ -29632,6 +29895,16 @@
           "queue_can_accept_job",
           "status"
         ]
+      },
+      "QuitDesktopAppRequestRequest": {
+        "type": "object",
+        "properties": {
+          "force": {
+            "type": "boolean",
+            "default": false,
+            "description": "Quit although photos are being read right now."
+          }
+        }
       },
       "RangeBucket": {
         "type": "object",
@@ -34467,6 +34740,19 @@
           "followups",
           "imports",
           "ready_photo_ids"
+        ]
+      },
+      "UseDriveRequestRequest": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The path of an offered drive"
+          }
+        },
+        "required": [
+          "path"
         ]
       },
       "User": {

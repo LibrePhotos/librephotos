@@ -428,9 +428,11 @@ export const serverKeys = {
   logs: (lines: number) => [...serverRoot, "logs", lines] as const,
   stats: () => [...serverRoot, "stats"] as const,
   storageStats: () => [...serverRoot, "storageStats"] as const,
+  photoDrive: () => [...serverRoot, "photoDrive"] as const,
   /** The update check's result (admins, #2311). */
   updates: () => [...serverRoot, "updates"] as const,
   parallelWorkers: () => [...serverRoot, "parallelWorkers"] as const,
+  desktopApp: () => [...serverRoot, "desktopApp"] as const,
 };
 
 const errorReportRoot = ["errorReports"] as const;

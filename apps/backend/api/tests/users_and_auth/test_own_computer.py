@@ -1,6 +1,6 @@
 from base64 import b64encode
 from datetime import datetime, timedelta
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from allauth.socialaccount.models import SocialAccount
 from constance import config as site_config
@@ -12,7 +12,7 @@ from api.accounts import own_computer as own_rules
 from api.accounts.first_setup import pending_setup_step
 from api.accounts.window_reset import WindowResetTokens
 from api.models import User
-from api.runtime import own_computer
+from api.runtime import desktop_app, own_computer
 from api.runtime.own_computer import OwnComputer
 from api.tests.utils import create_test_user
 from librephotos.open_key import OpenKeys
@@ -113,6 +113,36 @@ class OwnComputerTestCase(TestCase):
     def assertRefused(self, answer, status: int, code: str) -> None:
         self.assertEqual(status, answer.status_code, answer.content)
         self.assertEqual(code, answer.json()["errors"][0]["code"])
+
+
+class QuitTest(OwnComputerTestCase):
+    def setUp(self):
+        super().setUp()
+        self.quit = MagicMock()
+        desktop_app.register(
+            desktop_app.DesktopApp(
+                platform="windows",
+                quit=self.quit,
+                is_closing=lambda: False,
+                opens_with=lambda: "start_menu",
+            )
+        )
+        self.addCleanup(desktop_app.register, None)
+
+    def test_the_person_without_a_password_can_quit(self):
+        self.make_owner()
+        mine = self.signed_in(self.enter())
+
+        self.assertTrue(mine.get("/api/desktop-app/").json()["available"])
+        self.assertEqual(202, mine.post("/api/desktop-app/quit/").status_code)
+        self.quit.assert_called_once_with()
+
+    def test_nobody_else_on_the_computer_can(self):
+        self.make_owner()
+
+        self.assertEqual(401, self.client.get("/api/desktop-app/").status_code)
+        self.assertEqual(401, self.client.post("/api/desktop-app/quit/").status_code)
+        self.quit.assert_not_called()
 
 
 class FirstAccountTest(OwnComputerTestCase):

@@ -2381,10 +2381,35 @@ export async function moveToInstalled(client: ApiClient): Promise<S.UpdateStatus
   return parseResponse(S.UpdateStatus, res, "move to the installed version");
 }
 
+export async function fetchDesktopApp(client: ApiClient): Promise<S.DesktopApp> {
+  const res = await client.get<unknown>("/desktop-app/");
+  return parseResponse(S.DesktopApp, res, "desktop app");
+}
+
+export async function quitDesktopApp(client: ApiClient, force: boolean): Promise<S.DesktopApp> {
+  const res = await client.post<unknown>("/desktop-app/quit/", { force });
+  return parseResponse(S.DesktopApp, res, "quit desktop app");
+}
+
 /** Disk space where the server keeps its data (bytes). */
 export async function fetchStorageStats(client: ApiClient): Promise<S.StorageStats> {
   const res = await client.get<unknown>("/storagestats/");
   return parseResponse(S.StorageStats, res, "storage stats");
+}
+
+export async function fetchPhotoDrive(client: ApiClient): Promise<S.PhotoDrive> {
+  const res = await client.get<unknown>("/photo-drive/");
+  return parseResponse(S.PhotoDrive, res, "photo drive");
+}
+
+export async function acceptPhotoDrive(client: ApiClient, path: string): Promise<S.PhotoDrive> {
+  const res = await client.post<unknown>("/photo-drive/", { path });
+  return parseResponse(S.PhotoDrive, res, "use the photos on a drive");
+}
+
+export async function dismissPhotoDriveNotice(client: ApiClient): Promise<S.PhotoDrive> {
+  const res = await client.delete<unknown>("/photo-drive/");
+  return parseResponse(S.PhotoDrive, res, "dismiss the photo drive notice");
 }
 
 /** Admin: the machine and every user's library. */

@@ -58,7 +58,7 @@ Not a passkey: a browser gives those out for a domain or `https` only, not for `
 
 If the program ends in between, the next start finds both or neither. If the address cannot be opened, the choice is taken back and the password stays. The answer is then still `200`, with `state: "this_computer"` and a renewed session, because the new password ended the old one; the page says that other devices cannot connect. **Only this computer** stores the choice first and closes the listener then.
 
-At every start the choice is read after the server runs. With the choice and an admin who has a password, the address opens again. So Windows' start with the computer, **Open at Login** on a Mac and a double-click all do the same. An explicit `--host` is left alone: the page only says that LibrePhotos was started that way.
+At every start the choice is read after the server runs. With the choice and an admin who has a password, the address opens again. So **Start when the computer starts** and a double-click do the same. An explicit `--host` is left alone: the page only says that LibrePhotos was started that way.
 
 ## What can happen {#threats}
 

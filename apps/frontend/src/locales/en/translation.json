@@ -1024,6 +1024,26 @@
     "allexcluded_one": "All {{total, number}} selected ({{count, number}} excluded)",
     "allexcluded_other": "All {{total, number}} selected ({{count, number}} excluded)"
   },
+  "photodrive": {
+    "switched": "Your photo drive is now {{name}}",
+    "switchedtext": "LibrePhotos switched to it.",
+    "change": "Change folder",
+    "found": "Your photos are now on {{name}}",
+    "foundtext": "Your albums, people and ratings stay.",
+    "copy": "Your photos are also on {{name}}",
+    "copytext": "{{name}} is another drive with a copy of your photos. The drive you used before is not connected.",
+    "part": "Some of your photos are also on {{name}}",
+    "parttext_one": "{{name}} looks like a copy of your photos, but {{count, number}} photo is not there. To keep all of them, plug in the drive you used before.",
+    "parttext_other": "{{name}} looks like a copy of your photos, but {{count, number}} photos are not there. To keep all of them, plug in the drive you used before.",
+    "several": "Your photos are on more than one drive",
+    "severaltext": "Choose the one LibrePhotos should use.",
+    "use": "Use this folder",
+    "usedrive": "Use {{name}}",
+    "usecopy": "Use the copy on {{name}}",
+    "usepart_one": "Use the copy on {{name}} without {{count, number}} photo",
+    "usepart_other": "Use the copy on {{name}} without {{count, number}} photos",
+    "close": "Close"
+  },
   "defaultheader": {
     "welcome": "Welcome to LibrePhotos",
     "setup": "Choose the folder with your photos. They stay where they are.",
@@ -3853,7 +3873,28 @@
     "readfailedtitle": "ExifTool could not read the file",
     "retry": "Try again"
   },
+  "desktopapp": {
+    "quit": "Quit LibrePhotos",
+    "ask": {
+      "title": "Quit LibrePhotos now?",
+      "working": "LibrePhotos is still working on your photos. If you quit now, it goes on the next time you open it.",
+      "uploading": "Some photos are not uploaded yet. If you quit now, the upload stops and you have to choose these photos again. Photos that are already uploaded stay in your library.",
+      "keep": "Keep it open"
+    },
+    "failed": "LibrePhotos could not be closed. Try again in a moment."
+  },
   "backendStatus": {
+    "closed": {
+      "title": "LibrePhotos is closed",
+      "text": {
+        "desktop_icon": "Double-click the LibrePhotos icon on your desktop to open it again. This page then goes on by itself.",
+        "start_menu": "Open the Start menu, type LibrePhotos and press Enter to open it again. This page then goes on by itself.",
+        "dock": "Click LibrePhotos in the Dock to open it again. This page then goes on by itself.",
+        "applications": "Open LibrePhotos in your Applications folder again. This page then goes on by itself.",
+        "same_way": "Open LibrePhotos again, the same way you opened it before. This page then goes on by itself."
+      },
+      "tab": "Closed · LibrePhotos"
+    },
     "updating": {
       "title": "LibrePhotos is updating",
       "text": "Your photos are safe. This can take a few minutes on large libraries. This page reloads by itself.",

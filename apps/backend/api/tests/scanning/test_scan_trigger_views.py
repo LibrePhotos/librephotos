@@ -16,8 +16,7 @@ from api.views.scan_triggers import ScanPhotosView
 MODULE = "api.views.scan_triggers"
 
 NO_DIR_MESSAGE = (
-    "Scan failed: No scan directory configured. Please contact your "
-    "administrator to set up a scan directory for your account."
+    "No folder with your photos is set up yet. Ask your administrator to choose one."
 )
 
 
@@ -111,7 +110,7 @@ class ScanPhotosViewValidationTest(ScanViewTestBase):
         self.assertEqual(api_error(response)["message"], NO_DIR_MESSAGE)
         self.assertEqual(RecordingChain.instances, [])
 
-    def test_nonexistent_scan_directory_returns_400_with_path_in_message(self):
+    def test_nonexistent_scan_directory_returns_400(self):
         missing = os.path.join(self.scan_directory, "definitely-not-here")
         user = create_test_user(scan_directory=missing)
         response = self.call_view(ScanPhotosView, user=user)
@@ -119,8 +118,8 @@ class ScanPhotosViewValidationTest(ScanViewTestBase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
             api_error(response)["message"],
-            f"Scan failed: Scan directory '{missing}' does not exist. "
-            "Please contact your administrator.",
+            "The folder with your photos was not found. Ask your administrator to"
+            " look at it.",
         )
         self.assertEqual(RecordingChain.instances, [])
 

@@ -231,10 +231,13 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   LocationTimelineSpan: { schema: S.LocationTimelineSpan, components: ["LocationTimelineSpan"] },
   // server
   ImageTag: { schema: S.ImageTag, components: ["ImageTag"] },
+  OfferedDrive: { schema: S.OfferedDrive, components: ["OfferedDrive"] },
+  PhotoDrive: { schema: S.PhotoDrive, components: ["PhotoDrive"] },
   StorageStats: { schema: S.StorageStats, components: ["StorageStats"] },
   ServerLogs: { schema: S.ServerLogs, components: ["ServerLogs"] },
   ServerStats: { schema: S.ServerStats, components: ["ServerStats"] },
   UpdateStatus: { schema: S.UpdateStatus, components: ["UpdateStatus"] },
+  DesktopApp: { schema: S.DesktopApp, components: ["DesktopApp"] },
   InstallState: { schema: S.InstallState, components: ["InstallState"] },
   ParallelWorkers: { schema: S.ParallelWorkers, components: ["ParallelWorkers"] },
   MachineCapacity: { schema: S.MachineCapacity, components: ["Capacity"] },

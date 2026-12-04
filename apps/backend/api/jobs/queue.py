@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import inspect
 import logging
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import NamedTuple
+from uuid import UUID
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -207,7 +208,11 @@ def enqueue_followup(
 
 
 def enqueue_group(
-    tasks: Sequence[Task], *, then: Task, queue: str = DEFAULT_QUEUE
+    job_id: UUID | str,
+    tasks: Sequence[Task],
+    *,
+    then: Task,
+    queue: str = DEFAULT_QUEUE,
 ) -> None:
     with transaction.atomic():
         group = store.new_group(len(tasks))
@@ -224,6 +229,7 @@ def enqueue_group(
             then.kwargs,
             store.Placement(status=WAITING, group=group, is_group_followup=True),
         )
+        store.leave_to_pieces(str(job_id))
 
 
 def followup_key(user: User, job_type: int) -> str:
@@ -276,6 +282,12 @@ def reserve_job(user: User, job_type: int) -> LongRunningJob:
 
 def enqueue_task(func: TaskFunc, *args: Queueable, **kwargs: Queueable) -> None:
     store.add(func, args, kwargs)
+
+
+def enqueue_pieces(job_id: UUID | str, pieces: Iterable[Task]) -> int:
+    return store.add_pieces(
+        str(job_id), ((piece.func, piece.args, piece.kwargs or {}) for piece in pieces)
+    )
 
 
 def enqueue_task_at(

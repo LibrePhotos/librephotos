@@ -1,4 +1,5 @@
 import type { BackendNotReady } from "@librephotos/api-client";
+import type { BackendStatus } from "../../api_client/server";
 import { DOCUMENTATION_LINK } from "../../uiConstants";
 
 /** Failures with a text of their own; any other reason code reads as `unknown`. */
@@ -6,7 +7,7 @@ const KNOWN_FAILURES = ["E001", "E002"] as const;
 type FailureKind = (typeof KNOWN_FAILURES)[number] | "unknown";
 
 /** Which text BackendStatusGate shows: one per startup phase, one per known failure. */
-export type StatusScreen = "updating" | "starting" | "unreachable" | FailedScreen;
+export type StatusScreen = "updating" | "starting" | "unreachable" | "closed" | FailedScreen;
 export type FailedScreen = `failed.${FailureKind}`;
 
 export function isFailedScreen(screen: StatusScreen): screen is FailedScreen {
@@ -17,7 +18,28 @@ function failureKind(reasonCode: string | null): FailureKind {
   return KNOWN_FAILURES.find(code => code === reasonCode) ?? "unknown";
 }
 
-export function statusScreen({ state, reasonCode }: BackendNotReady): StatusScreen {
+type Down = Pick<Extract<BackendStatus, { kind: "down" }>, "readiness" | "desktopApp" | "since">;
+
+const CLOSED_AFTER_MS = 30 * 1000;
+
+function isClosed({ readiness, desktopApp, since }: Down, now: number): boolean {
+  if (readiness.state !== "unreachable" || desktopApp === null) {
+    return false;
+  }
+  return desktopApp.closedByUser || now - since >= CLOSED_AFTER_MS;
+}
+
+const WAYS_TO_OPEN = ["desktop_icon", "start_menu", "dock", "applications"] as const;
+
+export function wayToOpen(opensWith: string | null): (typeof WAYS_TO_OPEN)[number] | "same_way" {
+  return WAYS_TO_OPEN.find(way => way === opensWith) ?? "same_way";
+}
+
+export function statusScreen(status: Down, now: number): StatusScreen {
+  return isClosed(status, now) ? "closed" : phaseScreen(status.readiness);
+}
+
+function phaseScreen({ state, reasonCode }: BackendNotReady): StatusScreen {
   switch (state) {
     case "updating":
     case "starting":

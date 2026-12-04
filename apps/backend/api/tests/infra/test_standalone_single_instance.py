@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import types
 from pathlib import Path
 from types import SimpleNamespace
@@ -24,12 +25,14 @@ from api.jobs.pool import Pool, PoolSettings
 from api.runtime import supervisor
 from api.tests.stubs import stub_modules
 from librephotos import (
+    app_texts,
     first_start,
     instance_lock,
     root_watch,
     standalone,
     web_port,
 )
+from librephotos import tray as tray_module
 
 
 def temporary_data_dir(test: SimpleTestCase) -> str:
@@ -214,7 +217,7 @@ class SecondStartTest(SimpleTestCase):
         browser, show_tray, notify = self.second_start([False, False, True], True)
         browser.assert_called_once_with("http://127.0.0.1:8080/")
         show_tray.assert_called_once_with(standalone.STATUS_WAITING)
-        notify.assert_called_once_with(*standalone.NOTICE_ALREADY_STARTING)
+        notify.assert_called_once_with(*standalone.NOTICE_OPENS_SOON)
 
     def test_a_running_first_instance_opens_at_once_without_a_notification(self):
         browser, show_tray, notify = self.second_start([True], True)
@@ -537,7 +540,7 @@ class StartupStatusTest(SimpleTestCase):
                 self.assertEqual(phases, {("setup",)})
                 notify.assert_called_once_with(*standalone.NOTICE_SETUP)
                 self.assertIn(
-                    call("Setting up the database (1 steps done)"),
+                    call(standalone.STATUS_DATABASE_SETUP.format(done=1)),
                     status.call_args_list,
                 )
                 self.database.touch()
@@ -559,10 +562,10 @@ class StartupStatusTest(SimpleTestCase):
         applying = [f"  Applying api.016{n}_x... OK\n" for n in range(3)]
         _, notify, status, _ = self.start(BACKUP_BEFORE_UPDATE, applying)
         notify.assert_called_once_with(*standalone.NOTICE_UPDATE)
-        statuses = [c.args[0] for c in status.call_args_list]
+        statuses = [str(c.args[0]) for c in status.call_args_list]
         self.assertEqual(statuses[0], "Updating the database (0 of 7)")
         self.assertIn("Updating the database (3 of 7)", statuses)
-        self.assertEqual(statuses[-1], standalone.STATUS_SERVICES)
+        self.assertEqual(statuses[-1], str(standalone.STATUS_SERVICES))
 
     def test_nothing_to_migrate_means_no_notification(self):
         _, notify, _, _ = self.start(
@@ -671,10 +674,12 @@ class FakeIcon:
         self.menu = menu
         self.updates = 0
         self.notified = []
+        self.stopped = threading.Event()
 
     def run(self, setup=None):
         if setup is not None:
             setup(self)
+        self.stopped.wait(30)
 
     def update_menu(self):
         self.updates += 1
@@ -683,7 +688,7 @@ class FakeIcon:
         self.notified.append((title, message))
 
     def stop(self):
-        pass
+        self.stopped.set()
 
 
 def fake_pystray():
@@ -698,50 +703,164 @@ def fake_pystray():
     return module
 
 
+def make_tray(test, **setup):
+    from librephotos.tray import Tray, TraySetup
+
+    given = {
+        "on_open": lambda: None,
+        "image": MagicMock(),
+        "status": standalone.STATUS_STARTING,
+        "on_quit": lambda: None,
+        "folders": ("d", "l"),
+        "help_url": "https://docs.librephotos.com/",
+        **setup,
+    }
+    with stub_modules({"pystray": fake_pystray()}):
+        tray = Tray(TraySetup(**given))
+    test.addCleanup(tray.stop)
+    tray._shown.wait(1)
+    return tray
+
+
+def menu_items(menu):
+    for item in menu:
+        if item is None:
+            continue
+        yield item
+        if isinstance(item.action, list):
+            yield from menu_items(item.action)
+
+
+def menu_item(tray, text):
+    return next(item for item in menu_items(tray.icon.menu) if item.text == text.shown)
+
+
 class TrayTest(SimpleTestCase):
-    def setUp(self):
-        self.opened = MagicMock()
-
-    def tray(self, on_quit=lambda: None):
-        from librephotos.tray import Tray, TraySetup
-
-        with stub_modules({"pystray": fake_pystray()}):
-            tray = Tray(
-                TraySetup(self.opened, MagicMock(), "Starting...", on_quit, ("d", "l"))
-            )
-        tray._shown.wait(1)
-        return tray
-
     def test_the_first_menu_line_is_the_greyed_status(self):
-        tray = self.tray()
+        tray = make_tray(self)
         status_item = tray.icon.menu[0]
         self.assertFalse(status_item.enabled)
         self.assertEqual(status_item.text(status_item), "Starting...")
         self.assertEqual(tray.icon.title, "LibrePhotos: Starting...")
 
     def test_a_new_status_reaches_tooltip_and_menu(self):
-        tray = self.tray()
-        tray.set_status("Updating the database (3 of 7)")
+        tray = make_tray(self)
+        tray.set_status(standalone.STATUS_DATABASE_UPDATE.format(done=3, total=7))
         self.assertEqual(tray.icon.title, "LibrePhotos: Updating the database (3 of 7)")
         self.assertEqual(tray.icon.menu[0].text(None), "Updating the database (3 of 7)")
         self.assertEqual(tray.icon.updates, 1)
 
-    def test_open_calls_back(self):
-        tray = self.tray()
-        item = next(i for i in tray.icon.menu if i and i.text == "Open LibrePhotos")
-        item.action(tray.icon, None)
-        self.opened.assert_called_once_with()
+    def test_the_name_is_not_said_twice(self):
+        tray = make_tray(self, status=standalone.STATUS_RUNNING)
+        self.assertEqual(tray.icon.title, "LibrePhotos is running")
 
-    def test_quit_calls_back(self):
-        quit_app = MagicMock()
-        tray = self.tray(quit_app)
-        tray.icon.menu[-1].action(tray.icon, None)
-        quit_app.assert_called_once_with()
+    def test_open_calls_back(self):
+        opened = MagicMock()
+        item = menu_item(make_tray(self, on_open=opened), tray_module.MENU_OPEN)
+        self.assertTrue(item.default)
+        item.action(None, None)
+        opened.assert_called_once_with()
+
+    def test_help_opens_the_documentation(self):
+        opened = threading.Event()
+        tray = make_tray(self, help_url="https://docs.librephotos.com/x")
+        with patch(
+            "librephotos.tray.webbrowser.open", side_effect=lambda url: opened.set()
+        ) as browser:
+            menu_item(tray, tray_module.MENU_HELP).action(None, None)
+            self.assertTrue(opened.wait(5))
+        browser.assert_called_once_with("https://docs.librephotos.com/x")
+
+    def test_the_technical_items_are_one_level_down(self):
+        tray = make_tray(self)
+        top = [
+            item.text for item in tray.icon.menu if item and isinstance(item.text, str)
+        ]
+        self.assertEqual(
+            top,
+            [
+                "Open my photos",
+                "Start when the computer starts",
+                "Help",
+                "More",
+                "Quit LibrePhotos",
+            ],
+        )
+        more = menu_item(tray, tray_module.MENU_MORE).action
+        self.assertEqual(
+            [item.text for item in more],
+            ["Check for updates", "Open data folder", "Open logs"],
+        )
+
+    def test_start_with_the_computer_is_a_tick(self):
+        autostart = MagicMock()
+        autostart.is_on.return_value = False
+        tray = make_tray(self, autostart=autostart)
+        item = menu_item(tray, tray_module.MENU_AUTOSTART)
+        self.assertTrue(item.visible)
+        self.assertFalse(item.checked(item))
+        item.action(None, item)
+        autostart.set.assert_called_once_with(True)
+        self.assertFalse(menu_item(make_tray(self), tray_module.MENU_AUTOSTART).visible)
+
+    def test_quit_leaves_the_icon_until_everything_has_ended(self):
+        startup = standalone.Startup()
+        tray = make_tray(self, on_quit=startup.quit, status=standalone.STATUS_RUNNING)
+        startup.tray = tray
+        quit_item = menu_item(tray, tray_module.MENU_QUIT)
+        self.assertTrue(quit_item.enabled(quit_item))
+        quit_item.action(tray.icon, quit_item)
+        self.assertTrue(startup.cancelled)
+        self.assertFalse(tray.icon.stopped.is_set())
+        self.assertEqual(tray.icon.title, "LibrePhotos: Closing...")
+        self.assertFalse(quit_item.enabled(quit_item))
+        startup.close()
+        self.assertTrue(tray.icon.stopped.is_set())
+        self.assertFalse(tray._thread.is_alive())
+
+    def test_nothing_replaces_closing(self):
+        tray = make_tray(self)
+        tray.close_down(standalone.STATUS_CLOSING)
+        tray.set_status(standalone.STATUS_RUNNING)
+        tray.set_update(standalone.STATUS_WAITING, MagicMock())
+        self.assertEqual(tray.status, standalone.STATUS_CLOSING)
+        self.assertEqual(tray.icon.title, "LibrePhotos: Closing...")
+        self.assertFalse(tray._update_enabled(None))
+
+    def test_an_update_says_it_restarts(self):
+        startup = standalone.Startup()
+        startup.tray = make_tray(self)
+        startup.handed_over = True
+        startup.quit()
+        self.assertEqual(startup.tray.status, standalone.STATUS_RESTARTING)
+
+    def test_a_server_that_stops_by_itself_shows_closing_too(self):
+        startup = standalone.Startup()
+        startup.server = MagicMock(should_exit=False)
+        self.assertFalse(startup.closing)
+        startup.server.should_exit = True
+        self.assertTrue(startup.closing)
+
+    def test_a_tray_made_after_quit_says_closing(self):
+        startup = standalone.Startup()
+        temporary_data_dir(self)
+        startup._cancelled.set()
+        startup.main_thread = MagicMock()
+        with patch("librephotos.tray.Tray") as made:
+            startup.show_tray()
+        made.return_value.close_down.assert_called_once_with(standalone.STATUS_CLOSING)
 
     def test_notify(self):
-        tray = self.tray()
+        tray = make_tray(self)
         tray.notify(*standalone.NOTICE_UPDATE)
-        self.assertEqual(tray.icon.notified, [standalone.NOTICE_UPDATE])
+        title, text = standalone.NOTICE_UPDATE
+        self.assertEqual(tray.icon.notified, [(title.shown, text.shown)])
+
+    def test_the_menu_speaks_the_computers_language(self):
+        with patch.object(app_texts._chosen, "language", "de"):
+            tray = make_tray(self, status=standalone.STATUS_RUNNING)
+            self.assertEqual(tray.icon.title, "LibrePhotos läuft")
+            self.assertEqual(tray.icon.menu[-1].text, "LibrePhotos beenden")
 
     def test_show_tray_is_windows_only_and_survives_a_missing_pystray(self):
         startup = standalone.Startup()

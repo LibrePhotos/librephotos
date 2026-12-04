@@ -98,6 +98,7 @@ NOT_PHOTO_SCOPED = {
     "api/services/(?P<pk>[^/.]+)/start/": "admin-only service control",
     "api/services/(?P<pk>[^/.]+)/stop/": "admin-only service control",
     "api/sitesettings/": "admin-only site config",
+    "api/photo-drive/": "admin-only, moves whole library folders to their drive",
     "api/email-config/": "admin-only mail config",
     "api/email-config/test/": "admin-only mail config",
     "api/upload/": "chunked upload into the requester's library",
@@ -139,6 +140,7 @@ NOT_PHOTO_SCOPED = {
         "saves the requester's browser error, scrubbed, in the admins' list; "
         "reads no rows and takes no ids"
     ),
+    "api/desktop-app/quit/": "admin-only, stops the desktop program",
     "api/updates/skip/": "admin-only, instance-wide update check state",
     "api/updates/snooze/": "admin-only, instance-wide update check state",
     "api/updates/install/": "admin-only, downloads the newest release (#2788)",

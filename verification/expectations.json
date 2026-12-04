@@ -805,6 +805,34 @@
     },
     {
       "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryQuit.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryQuitCounts.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitKeepsJob"
+      },
+      "mutation": "A worker killed because LibrePhotos is closed uses up an attempt (the code up to 1.7.0): closed three times during a long job, the job fails"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryQuitFanOut.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryQuitOneByOne.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitKeepsJob"
+      },
+      "mutation": "The pieces are queued one commit at a time (the code up to 1.7.0): closed while a scan queues its files, the job fails and the files that were not queued yet are never imported"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
       "config": "jobs/JobRetryRaiseUnsettled.cfg",
       "expect": {
         "status": "invariant",
@@ -926,6 +954,172 @@
         "name": "AtMostOnePerWindow"
       },
       "mutation": "Reading then writing next_at grants two callers in one window"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitch.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchClone.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchUnknown.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchPart.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchTidied.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchContentOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyTheKnownDrive"
+      },
+      "mutation": "A drive with the photos is taken without asking: with the photo drive unplugged the library moves to its backup"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchUnknownContentOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyTheKnownDrive"
+      },
+      "mutation": "The same for a library that never learned its drive"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchFirstOfTwo.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyTheKnownDrive"
+      },
+      "mutation": "Of two connected drives with the same serial number one is taken"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchDuringScan.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PathsFollow"
+      },
+      "mutation": "The switch does not wait for jobs: a scan that started before it writes the old paths, and the next one takes the photos for new ones"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ChoiceKept"
+      },
+      "mutation": "The folders are not read again in the transaction: the switch overwrites the folder the user chose meanwhile"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchUserByUser.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TogetherOrNone"
+      },
+      "mutation": "One transaction for each user: quitting in between leaves the libraries of one drive at two places"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchNoRetry.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Noticed"
+      },
+      "mutation": "A switch refused because of a running job is not tried again: the drive stays unused until it is plugged in once more"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchPartAsYours.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyAllPhotos"
+      },
+      "mutation": "A backup with most of the photos is offered like the photo drive, with the promise that everything stays, and its identity is remembered"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchTidiedNeedsMost.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Noticed"
+      },
+      "mutation": "The known drive has to have most photos in their old folders: after the person tidied up on another computer it is neither used nor offered"
+    },
+    {
+      "spec": "scanning/DriveSwitch.tla",
+      "config": "scanning/DriveSwitchNoRetryAfterError.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Noticed"
+      },
+      "mutation": "A look that failed, because the drive was not ready, is not done again"
+    },
+    {
+      "spec": "scanning/ScanOtherDrive.tla",
+      "config": "scanning/ScanOtherDrive.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanOtherDrive.tla",
+      "config": "scanning/ScanOtherDriveFirstTime.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanOtherDrive.tla",
+      "config": "scanning/ScanOtherDriveUnread.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanOtherDrive.tla",
+      "config": "scanning/ScanOtherDriveBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingForeign"
+      },
+      "mutation": "The scan reads whatever is connected under the letter: the pictures of another drive come into the library, and a photo with the same name takes over the stranger's file"
+    },
+    {
+      "spec": "scanning/ScanOtherDrive.tla",
+      "config": "scanning/ScanOtherDriveNamesOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingForeign"
+      },
+      "mutation": "Without a remembered identity a file with the name of a known photo is enough: a camera card with the same IMG_0001.JPG is scanned"
+    },
+    {
+      "spec": "scanning/ScanOtherDrive.tla",
+      "config": "scanning/ScanOtherDriveNoGroupCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingForeign"
+      },
+      "mutation": "The identity is only asked when the scan starts: a drive plugged in during the scan is read"
+    },
+    {
+      "spec": "scanning/ScanOtherDrive.tla",
+      "config": "scanning/ScanOtherDriveUnreadSwapped.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingForeign"
+      },
+      "mutation": "Accepted gap: the drives have no identity that lasts and one is swapped for another while the scan runs"
     },
     {
       "spec": "scanning/FolderAnswer.tla",
@@ -8389,6 +8583,78 @@
         "status": "liveness"
       },
       "mutation": "The update's finisher only asks the address the old release had: when another program took that port meanwhile, it reports a failed update although the new release runs"
+    },
+    {
+      "spec": "platform/QuitFromPage.tla",
+      "config": "platform/QuitFromPage.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/QuitFromPage.tla",
+      "config": "platform/QuitFromPageBrokenReady.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "GoesOnForGood"
+      },
+      "mutation": "/api/healthz/ready/ answers 200 while LibrePhotos closes: the closed page goes back to a program that is about to end"
+    },
+    {
+      "spec": "platform/QuitFromPage.tla",
+      "config": "platform/QuitFromPageBrokenSecondStart.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "NeverOpensClosing"
+      },
+      "mutation": "A double-click while LibrePhotos closes opens its address (the code before 1.8.0): the browser shows a page that dies a moment later"
+    },
+    {
+      "spec": "platform/QuitFromPage.tla",
+      "config": "platform/QuitFromPageBrokenLateStatus.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TrayTells"
+      },
+      "mutation": "The last status of the start arrives after the quit and the tray says LibrePhotos runs"
+    },
+    {
+      "spec": "platform/QuitFromPage.tla",
+      "config": "platform/QuitFromPageBrokenTrayFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TrayTells"
+      },
+      "mutation": "The tray icon goes as soon as Quit is chosen (the code before 1.8.0), up to half a minute before the last process"
+    },
+    {
+      "spec": "platform/QuitFromPage.tla",
+      "config": "platform/QuitFromPageBrokenLostAnswer.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The page only says that LibrePhotos is closed when the answer to the quit arrived"
+    },
+    {
+      "spec": "platform/QuitFromPage.tla",
+      "config": "platform/QuitFromPageBrokenNoQuestion.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "StopsWorkOnlyAfterYes"
+      },
+      "mutation": "Quit does not ask while a job runs"
+    },
+    {
+      "spec": "platform/UpdateNotice.tla",
+      "config": "platform/UpdateNotice.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/UpdateNotice.tla",
+      "config": "platform/UpdateNoticeBrokenThreadFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EndIsLast"
+      },
+      "mutation": "The download's thread starts before Downloading is shown (the code before 1.8.0): a download that fails at once says could not be installed first and Downloading last"
     },
     {
       "spec": "platform/StartFailure.tla",

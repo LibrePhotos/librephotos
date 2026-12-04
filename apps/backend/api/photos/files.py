@@ -24,6 +24,7 @@ from collections.abc import (
 from datetime import datetime
 from typing import TYPE_CHECKING, Literal, NamedTuple
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
@@ -36,12 +37,8 @@ from api.models.staged_deletion import StagedDeletion
 from api.models.user import User
 from api.photos import indexed_mtimes, pending_moves
 from api.photos.allowed_folders import UnpluggedDrives
-from api.photos.known_files import (
-    FileState,
-    UnknownFileError,
-    recognise,
-    state_of,
-)
+from api.photos.known_files import UnknownFileError, recognise
+from api.photos.known_photos import FileState, state_of
 from api.photos.library_drives import DriveAwayError, LibraryDrives, library_drives
 from api.photos.no_replace import NotHeldError, move_without_replacing
 from api.photos.paths import STAGED_FOR_DELETION_SUFFIX
@@ -181,6 +178,26 @@ class FirstLook(NamedTuple):
     recognised: Mapping[str, FileState]
 
 
+class _DrivesOfOwners:
+    def __init__(self) -> None:
+        self._drives: dict[int | None, LibraryDrives | None] = {}
+
+    def of(self, photo: Photo) -> LibraryDrives | None:
+        return self._of_user(photo.owner)
+
+    def of_entry(self, entry: StagedDeletion) -> LibraryDrives | None:
+        if not settings.LIBRARY_ON_ANY_DRIVE:
+            return None
+        return self._of_user(_owner_of(entry))
+
+    def _of_user(self, owner: User | None) -> LibraryDrives | None:
+        if owner is None:
+            return None
+        if owner.pk not in self._drives:
+            self._drives[owner.pk] = library_drives(owner)
+        return self._drives[owner.pk]
+
+
 def remove_photo(
     photo: Photo,
     trashed_before: datetime | None = None,
@@ -219,10 +236,10 @@ def remove_photo(
             dissolve_groups(photo)
             staged = _stage_for_deletion(_unlink_files(photo), journal, look)
             remove_files_named_after(photo.image_hash)
-            transaction.on_commit(lambda: _delete_staged(staged, token))
+            transaction.on_commit(lambda: _delete_staged(staged, token, look))
     except Exception:
         _put_back(staged)
-        _forget_settled(token)
+        _forget_settled(token, look)
         raise
     return True
 
@@ -252,20 +269,21 @@ def _claim_journal(token: uuid.UUID, rows: int) -> None:
         raise StagingNotJournaledError("a sweep settled the removal's journal rows")
 
 
-def _forget_settled(token: uuid.UUID) -> None:
+def _forget_settled(token: uuid.UUID, look: FirstLook | None = None) -> None:
+    owners = _DrivesOfOwners()
     settled = [
         entry.pk
         for entry in StagedDeletion.objects.filter(token=token)
-        if not os.path.lexists(entry.staged_path) and _drive_is_here(entry)
+        if not os.path.lexists(entry.staged_path)
+        and _drive_is_here(entry, look.drives if look else owners.of_entry(entry))
     ]
     StagedDeletion.objects.filter(pk__in=settled).delete()
 
 
-def _drive_is_here(entry: StagedDeletion) -> bool:
-    owner = _owner_of(entry)
-    drives = None if owner is None else library_drives(owner)
+def _drive_is_here(entry: StagedDeletion, drives: LibraryDrives | None) -> bool:
     if drives is None:
         return UnpluggedDrives().holding(entry.staged_path) is None
+    drives.refresh()
     return drives.away(entry.staged_path) is None
 
 
@@ -368,7 +386,9 @@ def _put_back(staged: list[tuple[str, str]]) -> None:
             logger.exception("Could not put back the file renamed to %s", aside)
 
 
-def _delete_staged(staged: list[tuple[str, str]], token: uuid.UUID) -> None:
+def _delete_staged(
+    staged: list[tuple[str, str]], token: uuid.UUID, look: FirstLook | None = None
+) -> None:
     deleted = []
     for _path, aside in staged:
         try:
@@ -378,7 +398,7 @@ def _delete_staged(staged: list[tuple[str, str]], token: uuid.UUID) -> None:
         else:
             deleted.append(aside)
     StagedDeletion.objects.filter(token=token, staged_path__in=deleted).delete()
-    _forget_settled(token)
+    _forget_settled(token, look)
 
 
 def dissolve_groups(photo: Photo) -> None:
@@ -421,7 +441,10 @@ SweepOutcome = Literal["restored", "deleted", "kept", "failed", "settled", "busy
 
 def sweep_staged_deletions() -> StagedSweep:
     expired = StagedDeletion.objects.lease_expired().order_by("pk")
-    outcomes = [_settle_staged(pk) for pk in expired.values_list("pk", flat=True)]
+    owners = _DrivesOfOwners()
+    outcomes = [
+        _settle_staged(pk, owners) for pk in expired.values_list("pk", flat=True)
+    ]
     sweep = StagedSweep(
         outcomes.count("restored"),
         outcomes.count("deleted"),
@@ -436,14 +459,14 @@ def sweep_staged_deletions() -> StagedSweep:
     return sweep
 
 
-def _settle_staged(pk: int) -> SweepOutcome:
+def _settle_staged(pk: int, owners: _DrivesOfOwners) -> SweepOutcome:
     with transaction.atomic():
         entry = (
             StagedDeletion.objects.select_for_update(skip_locked=True)
             .filter(pk=pk)
             .first()
         )
-        if entry is None or not _drive_is_here(entry):
+        if entry is None or not _drive_is_here(entry, owners.of_entry(entry)):
             return "busy"
         outcome = _settle_by_references(entry, _referenced_paths(entry))
         if outcome != "failed":
@@ -526,16 +549,6 @@ class Removal(NamedTuple):
     skipped: list[Photo]
     drive_away: list[Photo]
     unrecognised: list[Photo]
-
-
-class _DrivesOfOwners:
-    def __init__(self) -> None:
-        self._drives: dict[int | None, LibraryDrives | None] = {}
-
-    def of(self, photo: Photo) -> LibraryDrives | None:
-        if photo.owner_id not in self._drives:
-            self._drives[photo.owner_id] = library_drives(photo.owner)
-        return self._drives[photo.owner_id]
 
 
 def _first_look(photo: Photo, drives: LibraryDrives | None) -> FirstLook | None:
