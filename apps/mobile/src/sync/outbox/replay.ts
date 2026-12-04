@@ -3,8 +3,6 @@
  * executor. Drains the `outbox` FIFO through an injected {@link OutboxExecutor}:
  *
  *   - success            → delete the row (next delta pull restores server truth)
- *   - 4xx (client error) → drop the row + log + push a toast (mutation invalid)
- *   - network / 5xx      → keep + backoff, and STOP the pass (server unreachable)
  *
  * Crash-safety: a pass first reclaims rows stuck `inflight` past the stale
  * threshold. The orchestrator sequences this step BEFORE the delta pull, so a
@@ -15,7 +13,7 @@
  */
 import { sql } from "drizzle-orm";
 import { ZodError } from "zod";
-import { ApiError, isNetworkFailure } from "@librephotos/api-client";
+import { ApiError, isNetworkFailure, judgeFailure, type Failure } from "@librephotos/api-client";
 import type { AppDatabase, SyncEntity, SyncLogEntry } from "@librephotos/local-db";
 import { isRecord, parseJson } from "@/lib/guards";
 import {
@@ -67,6 +65,7 @@ export interface OutboxExecutor {
   /** `photoId` null resets the album to its automatic cover. */
   albumCover(p: { albumId: number; photoId: string | null }): Promise<void>;
   personRename(p: { personId: number; name: string }): Promise<void>;
+  serverAnswers(): Promise<boolean>;
 }
 
 export type ReplayToast = { level: "error"; kind: OutboxKind; message: string };
@@ -93,19 +92,9 @@ function isSignedOut(err: unknown): boolean {
   return err instanceof ApiError && err.status === 401 && err.sessionEnded;
 }
 
-const OUTAGE_STATUSES: ReadonlySet<number> = new Set([408, 429, 502, 503, 504, 520, 521, 522, 523, 524, 530]);
-
-function isOutage(err: unknown): boolean {
-  return err instanceof ApiError ? OUTAGE_STATUSES.has(err.status) : isNetworkFailure(err);
-}
-
-/** True for a hard client error we should NOT retry (drop the row). */
-function isPermanent(err: unknown): boolean {
-  if (err instanceof ZodError || err instanceof SyntaxError) return true;
-  if (!(err instanceof ApiError)) return false;
-  // 408/429 are retryable despite being 4xx; everything else 4xx is permanent.
-  if (err.status === 401 || err.status === 408 || err.status === 429) return false;
-  return err.status >= 400 && err.status < 500;
+async function judge(err: unknown, executor: OutboxExecutor): Promise<Failure> {
+  if (err instanceof ZodError || err instanceof SyntaxError) return "refused";
+  return await judgeFailure(err, () => executor.serverAnswers());
 }
 
 /**
@@ -243,7 +232,12 @@ export async function drainOutbox(
         break;
       }
       const message = err instanceof Error ? err.message : String(err);
-      if (isPermanent(err)) {
+      const failure = await judge(err, executor);
+      if (opts.signal?.aborted) {
+        await releaseOutboxRow(db, row);
+        break;
+      }
+      if (failure === "refused") {
         const entity = await dropOutboxRow(db, row);
         if (entity) reread.add(entity);
         dropped += 1;
@@ -253,7 +247,7 @@ export async function drainOutbox(
       }
       const attempts = await failOutboxRow(db, row.id, message, {
         now: now(),
-        counted: !isOutage(err),
+        counted: failure === "counted",
         unreachable: isNetworkFailure(err),
         retryAfterMs: err instanceof ApiError ? err.retryAfterMs : null,
       });

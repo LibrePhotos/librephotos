@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ForeignAnswerError } from "../util/parse";
 import { decodeJwtExp, isExpiryClose, userIdFromAccessToken } from "./jwt";
 import type { ApiClient, ApiClientConfig, RequestOptions, ResponseType, TokenSupplier } from "./types";
 
@@ -125,13 +126,13 @@ export function serverFieldErrors(error: unknown): ServerFieldError[] {
  * A successful response's body, read the way `responseType` asks: "auto" picks
  * by Content-Type (JSON, a file as a Blob, else text).
  */
-async function readBody(response: Response, responseType: ResponseType): Promise<unknown> {
+async function readBody(response: Response, responseType: ResponseType, endpoint: string): Promise<unknown> {
   if (responseType === "blob") return response.blob();
   if (responseType === "text") return response.text();
 
   const contentType = response.headers.get("content-type") ?? "";
   if (contentType.includes("application/json")) {
-    return response.json();
+    return parsedJson(await response.text(), endpoint);
   }
   if (
     contentType.includes("application/octet-stream") ||
@@ -140,7 +141,17 @@ async function readBody(response: Response, responseType: ResponseType): Promise
   ) {
     return response.blob();
   }
-  return response.text();
+  const text = await response.text();
+  if (text.trim() !== "") throw new ForeignAnswerError(endpoint, `answered with ${contentType || "no content type"}`);
+  return text;
+}
+
+function parsedJson(text: string, endpoint: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ForeignAnswerError(endpoint, "answered with JSON that does not parse");
+  }
 }
 
 function isFormData(value: unknown): value is FormData {
@@ -220,8 +231,10 @@ function userMoved(endpoint: string): ApiError {
 }
 
 export function forUser(client: ApiClient, userId: number): ApiClient {
-  const request = <T>(endpoint: string, options: RequestOptions = {}) =>
-    client.request<T>(endpoint, { ...options, onlyForUser: userId });
+  return withRequest(client, (endpoint, options) => client.request(endpoint, { ...options, onlyForUser: userId }));
+}
+
+export function withRequest(client: ApiClient, request: ApiClient["request"]): ApiClient {
   return {
     ...client,
     request,
@@ -459,7 +472,9 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     // validate with the endpoint's schema (see util/parse.ts). Leave T out (it
     // is then unknown) unless the caller deliberately trusts the endpoint.
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the one unchecked boundary, see above
-    return (await readBody(response, responseType)) as T;
+    return (await readBody(response, responseType, endpoint).catch((error: unknown) => {
+      throw error instanceof ForeignAnswerError ? error : markNetworkFailure(error);
+    })) as T;
   };
 
   return {

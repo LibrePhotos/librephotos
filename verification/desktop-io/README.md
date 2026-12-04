@@ -84,6 +84,8 @@ Promise: the JS session and Rust never hold an access token of anyone but the si
 | DesktopSessionSharedFlight | alice, bob | TRUE | FALSE | TRUE | 2 | mutation | NeverSignsOutAnotherSession |
 | DesktopSessionMediaApart | alice, bob | TRUE | TRUE | FALSE | 2 | mutation (the code before 1.8.0) | ThumbTokenStaysHome |
 
+Left out: that `Server::signed_in` forgets the old tokens itself. The window offers a sign-in only when nobody is signed in, so in the model they are gone before `SignInAddress`. The test `a_new_address_is_never_seen_with_the_former_tokens` in `apps/desktop/src-tauri/src/server/mod.rs` checks it.
+
 ## SessionTransient
 
 Promise: a refresh token the server still accepts is never deleted from the keychain.
