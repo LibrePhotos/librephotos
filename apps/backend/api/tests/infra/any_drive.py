@@ -88,6 +88,8 @@ class AnyDriveComputer:
         return path.startswith(self.mounts + os.sep)
 
     def _scandir(self, path="."):
+        if isinstance(path, int):
+            return REAL_SCANDIR(path)
         spelled = os.path.abspath(os.fspath(path))
         self.listed.append(spelled)
         if spelled in self.denied:
