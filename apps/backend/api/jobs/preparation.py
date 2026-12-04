@@ -5,13 +5,14 @@ from typing import Literal, TypedDict
 from django.db.models import F
 from rest_framework.response import Response
 
-from api.directory_watcher.missing_guard import library_root_problem
 from api.directory_watcher.processing_jobs import MISSING_BIG_THUMBNAIL
 from api.directory_watcher.scan_jobs import recognition_steps, tag_steps
 from api.jobs.queue import enqueue_chain
 from api.jobs.start import start_jobs
 from api.models import LongRunningJob, Photo, User
 from api.models.long_running_job import LongRunningJobQuerySet
+from api.photos.allowed_folders import FolderProblem
+from api.photos.folder_answer import problem_without_waiting
 from api.runtime.ml_models import (
     SEARCH_MODEL_MISSING,
     do_all_models_exist,
@@ -54,7 +55,7 @@ class ModelDownload(TypedDict):
 
 class LibraryPreparation(TypedDict):
     scan: ScanPreparation
-    folder_missing: bool
+    folder_problem: FolderProblem | None
     recognition: RecognitionPreparation
     download: ModelDownload | None
 
@@ -119,10 +120,10 @@ def _recognition(user: User, downloading: bool) -> RecognitionPreparation:
     return {"state": state, "current": 0, "target": 0}
 
 
-def _folder_missing(user: User) -> bool:
+def _folder_problem(user: User) -> FolderProblem | None:
     if not user.scan_directory or Photo.objects.owned_by(user).exists():
-        return False
-    return library_root_problem(user, user.scan_directory) is not None
+        return None
+    return problem_without_waiting(user.scan_directory)
 
 
 def _download() -> ModelDownload:
@@ -137,7 +138,7 @@ def library_preparation(user: User) -> LibraryPreparation:
     downloading = not do_all_models_exist() and model_download_running()
     return {
         "scan": _scan(user),
-        "folder_missing": _folder_missing(user),
+        "folder_problem": _folder_problem(user),
         "recognition": _recognition(user, downloading),
         "download": _download() if downloading else None,
     }

@@ -4977,6 +4977,13 @@
       "more_one": "{{current, number}} of {{count, number}} photo is read. The others appear here by themselves.",
       "more_other": "{{current, number}} of {{count, number}} photos are read. The others appear here by themselves."
     },
+    "folderproblem": "{{problem}} Your photo folder is {{folder}}.",
+    "folderclosed": {
+      "title": "Your photo folder cannot be opened"
+    },
+    "driveunplugged": {
+      "title": "The drive with your photos is not connected"
+    },
     "foldermissing": {
       "title": "Your photo folder was not found",
       "description": "LibrePhotos cannot open {{folder}}. If the folder is on an external drive, connect the drive to the computer LibrePhotos runs on. Then try again."

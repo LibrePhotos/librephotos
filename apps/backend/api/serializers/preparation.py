@@ -10,6 +10,7 @@ from api.jobs.preparation import (
     ScanPreparation,
     ScanState,
 )
+from api.photos.allowed_folders import FolderProblem
 
 
 class ScanPreparationSerializer(serializers.Serializer[ScanPreparation]):
@@ -48,9 +49,12 @@ class ModelDownloadSerializer(serializers.Serializer[ModelDownload]):
 
 class LibraryPreparationSerializer(serializers.Serializer[LibraryPreparation]):
     scan = ScanPreparationSerializer()
-    folder_missing = serializers.BooleanField(
-        help_text="The scan directory is gone or cannot be read; only checked while "
-        "the caller has no photos"
+    folder_problem = serializers.ChoiceField(
+        choices=list(get_args(FolderProblem)),
+        allow_null=True,
+        help_text="Why the scan directory cannot be read; only looked for while the "
+        "caller has no photos. A folder that does not answer, such as one on a "
+        "network drive that is off, counts as drive_not_connected after a while",
     )
     recognition = RecognitionPreparationSerializer()
     download = ModelDownloadSerializer(

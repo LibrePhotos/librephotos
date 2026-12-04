@@ -21,7 +21,7 @@ vi.mock("../../hooks/useJobQueue", () => ({ useJobQueue: () => ({ busy: stubs.jo
 function preparation(scan: Partial<LibraryPreparation["scan"]>): LibraryPreparation {
   return {
     scan: { state: "idle", current: 0, target: 0, last_finished_job: null, ...scan },
-    folder_missing: false,
+    folder_problem: null,
     recognition: { state: "ready", current: 0, target: 0 },
     download: null,
   };

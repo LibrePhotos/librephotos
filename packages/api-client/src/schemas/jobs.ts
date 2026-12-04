@@ -225,7 +225,16 @@ export const LibraryPreparation = z.object({
     target: z.number(),
     last_finished_job: z.string().nullable(),
   }),
-  folder_missing: z.boolean(),
+  folder_problem: z
+    .enum([
+      "folder_missing",
+      "folder_not_allowed",
+      "folder_unreadable",
+      "folder_blocked_by_macos",
+      "drive_not_connected",
+      "not_a_folder",
+    ])
+    .nullable(),
   recognition: z.object({
     state: z.enum(["ready", "waiting", "running", "models_missing", "download_failed"]),
     current: z.number(),

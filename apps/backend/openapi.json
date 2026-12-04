@@ -22040,6 +22040,18 @@
           "photo_count"
         ]
       },
+      "FolderProblemEnum": {
+        "enum": [
+          "folder_missing",
+          "folder_not_allowed",
+          "folder_unreadable",
+          "folder_blocked_by_macos",
+          "drive_not_connected",
+          "not_a_folder"
+        ],
+        "type": "string",
+        "description": "* `folder_missing` - folder_missing\n* `folder_not_allowed` - folder_not_allowed\n* `folder_unreadable` - folder_unreadable\n* `folder_blocked_by_macos` - folder_blocked_by_macos\n* `drive_not_connected` - drive_not_connected\n* `not_a_folder` - not_a_folder"
+      },
       "FolderSubfoldersPage": {
         "type": "object",
         "description": "``GET /api/folders/subfolders/``: one page of a folder's subfolders.\n\nThe page envelope (``api/drf/pagination.py``), with the folder's own paths.\nA page holds 100 directory entries, and those without photos are dropped\nafter paging, so a page can hold fewer, or none, while ``next`` says more\nfollow.",
@@ -23032,9 +23044,17 @@
           "scan": {
             "$ref": "#/components/schemas/ScanPreparation"
           },
-          "folder_missing": {
-            "type": "boolean",
-            "description": "The scan directory is gone or cannot be read; only checked while the caller has no photos"
+          "folder_problem": {
+            "nullable": true,
+            "description": "Why the scan directory cannot be read; only looked for while the caller has no photos. A folder that does not answer, such as one on a network drive that is off, counts as drive_not_connected after a while\n\n* `folder_missing` - folder_missing\n* `folder_not_allowed` - folder_not_allowed\n* `folder_unreadable` - folder_unreadable\n* `folder_blocked_by_macos` - folder_blocked_by_macos\n* `drive_not_connected` - drive_not_connected\n* `not_a_folder` - not_a_folder",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FolderProblemEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
           },
           "recognition": {
             "$ref": "#/components/schemas/RecognitionPreparation"
@@ -23051,7 +23071,7 @@
         },
         "required": [
           "download",
-          "folder_missing",
+          "folder_problem",
           "recognition",
           "scan"
         ]

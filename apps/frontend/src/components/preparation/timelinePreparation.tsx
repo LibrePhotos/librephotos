@@ -1,8 +1,9 @@
 import type { LibraryPreparation } from "@librephotos/api-client";
 import { IconAlertTriangle, IconFolderOff, IconPhoto } from "@tabler/icons-react";
-import type { TFunction } from "i18next";
+import type { ParseKeys, TFunction } from "i18next";
 import React from "react";
 import { formatFileSize } from "../../util/fileSize";
+import { folderProblemText } from "../../util/folderProblem";
 import type { EmptyStateConfig } from "../photolist/PhotoListView";
 
 export type DownloadedBytes = NonNullable<LibraryPreparation["download"]>;
@@ -60,6 +61,29 @@ function lookingState(t: TFunction): EmptyStateConfig {
   };
 }
 
+type FolderProblem = NonNullable<LibraryPreparation["folder_problem"]>;
+
+const FOLDER_TITLES = {
+  folder_missing: "preparation.foldermissing.title",
+  not_a_folder: "preparation.foldermissing.title",
+  folder_not_allowed: "preparation.folderclosed.title",
+  folder_unreadable: "preparation.folderclosed.title",
+  folder_blocked_by_macos: "preparation.folderclosed.title",
+  drive_not_connected: "preparation.driveunplugged.title",
+} as const satisfies Record<FolderProblem, ParseKeys>;
+
+function folderState(code: FolderProblem, folder: string, t: TFunction): EmptyStateConfig {
+  const problem = code === "folder_missing" ? null : folderProblemText(t, code);
+  return {
+    icon: <IconFolderOff size={40} />,
+    title: t(FOLDER_TITLES[code]),
+    description:
+      problem === null
+        ? t("preparation.foldermissing.description", { folder })
+        : t("preparation.folderproblem", { problem, folder }),
+  };
+}
+
 export function timelinePreparation(input: Input, t: TFunction): EmptyStateConfig | undefined {
   const { preparation, folder, isRefreshing, isStarting, scanAgain, locale } = input;
   const { scan, download } = preparation;
@@ -79,13 +103,8 @@ export function timelinePreparation(input: Input, t: TFunction): EmptyStateConfi
       },
     };
   }
-  if (preparation.folder_missing) {
-    return {
-      icon: <IconFolderOff size={40} />,
-      title: t("preparation.foldermissing.title"),
-      description: t("preparation.foldermissing.description", { folder }),
-      ...tryAgain,
-    };
+  if (preparation.folder_problem !== null) {
+    return { ...folderState(preparation.folder_problem, folder, t), ...tryAgain };
   }
   if (scan.last_finished_job !== null && isRefreshing) return lookingState(t);
   if (scan.state === "failed") {

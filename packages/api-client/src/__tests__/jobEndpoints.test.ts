@@ -420,7 +420,7 @@ describe("library processing status (#2741)", () => {
   it("reads what the library still waits for", async () => {
     const preparation = {
       scan: { state: "running", current: 3, target: 12, last_finished_job: null },
-      folder_missing: false,
+      folder_problem: null,
       recognition: { state: "waiting", current: 0, target: 0 },
       download: { received_bytes: 10, total_bytes: 20 },
     };

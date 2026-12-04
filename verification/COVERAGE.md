@@ -7,7 +7,7 @@ Status values: covered (models in verification/<area>/, results in expectations.
 |---|---|---|---|
 | W1 jobs | task-queue, clustering-gate, geocode throttle | api/jobs, models/{task_queue,long_running_job,counted_job_item}, faces/clustering_gate | covered |
 | W1 uploads | uploads server | chunked_upload, views/upload.py, jobs/upload_* | covered |
-| W1 scanning | scanning + watcher + sidecar lease | directory_watcher, photos/indexed_mtimes, models/sidecar_watch_lease | covered, with the first scan beside the model download |
+| W1 scanning | scanning + watcher + sidecar lease | directory_watcher, photos/indexed_mtimes, models/sidecar_watch_lease | covered, with the first scan beside the model download and a photo folder that does not answer |
 | W1 metadata | metadata edits/write-back, editor renditions, sync feed | metadata, editing, views/sync.py, sync_signals, models/{synced,deletion_log} | covered |
 | W1 faces | faces/people, face detection, encodings, crops and training against a photo, its thumbnails (also ones that fail or are lost), its labels and its people changing meanwhile, album members, duplicates, person shares | faces, thumbnails/{face_boxes,face_turns}, albums/members, duplicates | covered |
 | V1 trash | trash/deletion/retention, stacks | photos/{retention,file_cleanup,file_removal,outside_library,files}, albums/auto_albums (delete missing), stacks | covered (RemoveGroups, TrashRetention, DeleteMissing, PurgeSelectAll, DerivedFiles, OutsideLibrary, EditFiles) |

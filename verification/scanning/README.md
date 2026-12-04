@@ -178,3 +178,21 @@ Left out: the moment between the recognition finding no model and its row saying
 | PhotosBeforeModelsBrokenParked | 2 | parked | FALSE | mutation: the recognition brings its own download | NotParked |
 | PhotosBeforeModelsBrokenUnlocked | 2 | unlocked | FALSE | mutation: the open download is found without a lock | liveness Searchable |
 | PhotosBeforeModelsBrokenForgotten | 2 | forgotten | FALSE | mutation: models by another route queue nothing | liveness Searchable |
+
+## FolderAnswer
+
+Promise: the empty timeline says that the drive with the photo folder is gone, and keeps saying so, also when a look into the folder never ends (`Told`); however often the page asks, one thread looks (`OneLook`).
+
+| Action | Code |
+|---|---|
+| `Poll` | `GET /api/library/preparation/`: `problem_without_waiting` in `apps/backend/api/photos/folder_answer.py` |
+| `Found`, `Failed` | the thread of `_ask` ends and stores what it found; `Failed` has no fairness, a look may hang for ever |
+| `Age` | `NOT_ANSWERING_AFTER` |
+| `Change` | the drive goes off or comes back, at most `Changes` times |
+
+| Config | Design | Kind | Expected |
+|---|---|---|---|
+| FolderAnswer | code | code | ok |
+| FolderAnswerBrokenWaits | waits | mutation: the request looks itself | liveness Told |
+| FolderAnswerBrokenForgets | forgets | mutation: the last answer is not kept | liveness Told |
+| FolderAnswerBrokenCrowd | crowd | mutation: a thread for each request | OneLook |

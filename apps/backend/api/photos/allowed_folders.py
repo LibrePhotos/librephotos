@@ -207,7 +207,7 @@ class UnpluggedDrives:
         return drive_of(path)
 
 
-def _reading_problem(path: str) -> FolderProblem | None:
+def reading_problem(path: str) -> FolderProblem | None:
     try:
         with os.scandir(path) as entries:
             next(entries, None)
@@ -230,7 +230,7 @@ def _reading_problem(path: str) -> FolderProblem | None:
 
 
 def folder_problem(path: str) -> FolderProblem | None:
-    return place_problem(path) or _reading_problem(library_path(path))
+    return place_problem(path) or reading_problem(library_path(path))
 
 
 def problem_detail(problem: FolderProblem, label: str) -> ErrorDetail:

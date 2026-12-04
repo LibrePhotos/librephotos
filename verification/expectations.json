@@ -800,6 +800,38 @@
       "mutation": "Reading then writing next_at grants two callers in one window"
     },
     {
+      "spec": "scanning/FolderAnswer.tla",
+      "config": "scanning/FolderAnswer.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/FolderAnswer.tla",
+      "config": "scanning/FolderAnswerBrokenCrowd.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneLook"
+      },
+      "mutation": "Every request looks into the folder in its own thread: a page left open on a dead network drive piles up threads that never end"
+    },
+    {
+      "spec": "scanning/FolderAnswer.tla",
+      "config": "scanning/FolderAnswerBrokenForgets.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Told"
+      },
+      "mutation": "The last answer is not kept while the drive is asked again: the page changes between the missing drive and no problem for as long as it is off"
+    },
+    {
+      "spec": "scanning/FolderAnswer.tla",
+      "config": "scanning/FolderAnswerBrokenWaits.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Told"
+      },
+      "mutation": "The request looks into the folder itself: on a dead network drive it never answers and the page says nothing"
+    },
+    {
       "spec": "scanning/GroupLockOrder.tla",
       "config": "scanning/GroupLockOrder.cfg",
       "expect": "ok"

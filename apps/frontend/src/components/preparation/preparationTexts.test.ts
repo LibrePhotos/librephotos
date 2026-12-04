@@ -6,7 +6,7 @@ import { firstScanText, timelinePreparation } from "./timelinePreparation";
 
 const READY: LibraryPreparation = {
   scan: { state: "idle", current: 0, target: 0, last_finished_job: null },
-  folder_missing: false,
+  folder_problem: null,
   recognition: { state: "ready", current: 0, target: 0 },
   download: null,
 };
@@ -86,8 +86,24 @@ describe("the empty timeline", () => {
     expect(text({ scan }, false)).toBeUndefined();
   });
 
+  it.each([
+    ["drive_not_connected", "The drive with your photos is not connected", "Plug it in"],
+    ["folder_blocked_by_macos", "Your photo folder cannot be opened", "Files and Folders"],
+    ["folder_unreadable", "Your photo folder cannot be opened", "Check its permissions."],
+    ["not_a_folder", "Your photo folder was not found", "This is a file, not a folder."],
+  ] as const)("says why the folder cannot be read: %s", (folder_problem, title, reason) => {
+    const state = text({ folder_problem });
+    expect(state?.title).toBe(title);
+    expect(state?.description).toContain(reason);
+    expect(state?.description).toContain("Your photo folder is E:\\Fotos.");
+    expect(state?.actionLabel).toBe("Try again");
+  });
+
   it("names the folder that is gone and tries again", () => {
-    const state = text({ folder_missing: true, scan: { ...READY.scan, state: "failed", last_finished_job: "a" } });
+    const state = text({
+      folder_problem: "folder_missing",
+      scan: { ...READY.scan, state: "failed", last_finished_job: "a" },
+    });
     expect(state?.description).toContain("E:\\Fotos");
     state?.onAction?.();
     expect(scanAgain).toHaveBeenCalledTimes(1);

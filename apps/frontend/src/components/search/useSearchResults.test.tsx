@@ -201,7 +201,7 @@ describe("SearchResultsView", () => {
   it("says the photos are still being prepared instead of that there are none", async () => {
     stubs.preparation = {
       scan: { state: "idle", current: 0, target: 0, last_finished_job: "a" },
-      folder_missing: false,
+      folder_problem: null,
       recognition: { state: "running", current: 40, target: 200 },
       download: null,
     };
@@ -217,7 +217,7 @@ describe("SearchResultsView", () => {
     stubs.search = { camera: "X-T5" };
     stubs.preparation = {
       scan: { state: "idle", current: 0, target: 0, last_finished_job: "a" },
-      folder_missing: false,
+      folder_problem: null,
       recognition: { state: "running", current: 40, target: 200 },
       download: null,
     };
@@ -236,7 +236,7 @@ describe("SearchResultsView", () => {
   it("asks again once the photos are prepared", async () => {
     const ready: LibraryPreparation = {
       scan: { state: "idle", current: 0, target: 0, last_finished_job: "a" },
-      folder_missing: false,
+      folder_problem: null,
       recognition: { state: "ready", current: 0, target: 0 },
       download: null,
     };
@@ -260,7 +260,7 @@ describe("SearchResultsView", () => {
   it("downloads and recognises again when that failed", async () => {
     stubs.preparation = {
       scan: { state: "idle", current: 0, target: 0, last_finished_job: "a" },
-      folder_missing: false,
+      folder_problem: null,
       recognition: { state: "download_failed", current: 0, target: 0 },
       download: null,
     };

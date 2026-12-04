@@ -21,6 +21,7 @@ from api.runtime.ml_models import (
     start_model_download,
 )
 from api.search.semantic import OPENCLIP
+from api.tests.infra.any_drive import AnyDriveComputer
 from api.tests.queue_recorder import queued_calls
 from api.tests.utils import create_test_job, create_test_photo, create_test_user
 
@@ -62,7 +63,7 @@ class PreparationTest(TestCase):
                     "target": 0,
                     "last_finished_job": None,
                 },
-                "folder_missing": False,
+                "folder_problem": None,
                 "recognition": {"state": "ready", "current": 0, "target": 0},
                 "download": None,
             },
@@ -105,15 +106,37 @@ class PreparationTest(TestCase):
 
         self.assertEqual("idle", self.status()["scan"]["state"])
 
-    def test_a_missing_folder_is_only_looked_for_without_photos(self):
-        User.objects.filter(pk=self.user.pk).update(
-            scan_directory=str(Path(self.library.name) / "unplugged")
-        )
+    def library_is(self, folder):
+        User.objects.filter(pk=self.user.pk).update(scan_directory=str(folder))
         self.client.force_authenticate(user=User.objects.get(pk=self.user.pk))
-        self.assertTrue(self.status()["folder_missing"])
+
+    def test_a_missing_folder_is_only_looked_for_without_photos(self):
+        self.library_is(Path(self.library.name) / "gone")
+        self.assertEqual("folder_missing", self.status()["folder_problem"])
 
         create_test_photo(owner=self.user)
-        self.assertFalse(self.status()["folder_missing"])
+        self.assertIsNone(self.status()["folder_problem"])
+
+    def test_a_folder_the_picker_would_not_offer_but_can_be_read_is_no_problem(self):
+        with override_settings(DATA_ROOT=str(Path(self.library.name) / "data")):
+            self.assertIsNone(self.status()["folder_problem"])
+
+    def test_each_reason_a_folder_cannot_be_read_is_told_apart(self):
+        computer = AnyDriveComputer(self)
+        self.library_is(computer.on_usb("Fotos"))
+        self.assertIsNone(self.status()["folder_problem"])
+        computer.unplug()
+        self.assertEqual("drive_not_connected", self.status()["folder_problem"])
+
+        locked = computer.in_home("Desktop")
+        computer.denied.add(locked)
+        self.library_is(locked)
+        for platform, problem in (
+            ("linux", "folder_unreadable"),
+            ("darwin", "folder_blocked_by_macos"),
+        ):
+            with patch("api.photos.allowed_folders.sys.platform", platform):
+                self.assertEqual(problem, self.status()["folder_problem"])
 
     def test_the_models_are_downloaded_by_any_admins_job(self):
         admin = create_test_user(is_admin=True)
