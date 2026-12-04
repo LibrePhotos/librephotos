@@ -105,12 +105,15 @@ def _parent_path(user: User, base_path: str, is_admin: bool) -> str | None:
 
 
 def _root_entries(user: User) -> list[tuple[str, str, float]]:
-    """The user's library folders that exist, as the entries of a listing."""
-    return [
-        (os.path.basename(root) or root, root, os.path.getmtime(root))
-        for root in library_roots(user)
-        if os.path.isdir(root)
-    ]
+    unplugged = UnpluggedDrives()
+    entries = []
+    for root in library_roots(user):
+        name = os.path.basename(root) or root
+        if os.path.isdir(root):
+            entries.append((name, root, os.path.getmtime(root)))
+        elif unplugged.holding(root) is not None:
+            entries.append((name, root, 0.0))
+    return entries
 
 
 def _folder_entry(item: os.DirEntry[str]) -> tuple[str, str, float] | None:

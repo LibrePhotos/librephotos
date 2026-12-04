@@ -1171,6 +1171,7 @@ class DeletePhotos(APIView):
                     "status": True,
                     "count": removal.removed,
                     "failed_count": len(removal.failed),
+                    "drive_away_count": len(removal.drive_away),
                 }
             )
 
@@ -1186,7 +1187,7 @@ class DeletePhotos(APIView):
         removal = remove_photos(photos)
         failed = {
             keys.key_of(photo.pk, photo.image_hash)
-            for photo in [*removal.failed, *removal.skipped]
+            for photo in [*removal.failed, *removal.skipped, *removal.drive_away]
         }
         deleted = [h for h in image_hashes if h in found and h not in failed]
         not_deleted = [h for h in image_hashes if h not in found or h in failed]
@@ -1197,6 +1198,7 @@ class DeletePhotos(APIView):
                 "results": deleted,
                 "not_deleted": not_deleted,
                 "deleted": deleted,
+                "drive_away_count": len(removal.drive_away),
             }
         )
 

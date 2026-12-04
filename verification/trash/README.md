@@ -79,6 +79,28 @@ Constants: `Backend` (`"pg"`: READ COMMITTED, each statement sees committed rows
 - 8: the second fix let a scan index a staged file: after a kill the photo's `File` row took the staged file over, and the sweep, which looked for the row at its original path only, deleted the photo's only copy; a staged file left after a commit came back as a new photo and the sweep deleted its file. Scans now skip staged files, and the sweep deletes only a file nothing references (`ScannedFileKept`: a file a scan indexed at its staged path stays).
 - 9: the third fix restored a staged file on any reference to its hash, so a committed permanent delete whose staged file survived (a kill, a failed `os.remove`) came back once an exact copy in another folder was indexed. Only a row at the original path restores now; same-hash rows elsewhere whose file is on disk let it be deleted.
 
+## TrashDriveAway
+
+Promise (user guide `trash.md`): a photo is deleted for good only with its files. While the drive with them is unplugged, or another drive has its letter or name, the photo stays in the trash with its files where they were (`DeletedWithItsFiles`, `KeptWithItsFiles`), and the other drive is left alone (`OtherDriveUntouched`).
+
+| Action | Backend |
+|---|---|
+| `PreCheck` | `apps/backend/api/photos/files.py` `remove_photos` -> `_refuse_if_away` |
+| `Stage` | `_stage_for_deletion`: one rename, or a file that is not there |
+| `Recheck` | `_refuse_away` after a file that is not there |
+| `PutBack` | `_put_back`; when the drive is out, `sweep_staged_deletions` later, whose journal row waits for the drive |
+| `Commit` | the transaction's commit; then the renamed files are deleted |
+| `Pull`, `PlugIn` | the drive pulled out and plugged in |
+
+Constants: `Files`, `Gone` (deleted by the user), `Copies` (files the other drive holds at the same paths), `Rule` (`library_drives.away`: `"known"`, the code; `"connected"`, only a drive that is not connected; `"none"`, the code up to 1.7.0), `PreChecks`, `Rechecks`, `MaxPulls`. Assumptions: a drive that went away after a file was not found stays away until it is looked at again, and no other drive takes its place between the first look and the end of the transaction.
+
+| Config | Kind | Expected |
+|---|---|---|
+| TrashDriveAway | current code | ok |
+| TrashDriveAwayBefore | mutation: the code up to 1.7.0 | DeletedWithItsFiles |
+| TrashDriveAwayConnectedOnly | mutation: another drive is not told apart | OtherDriveUntouched |
+| TrashDriveAwayNoRecheck | mutation: only the look before the first file | DeletedWithItsFiles |
+
 ## TrashRetention
 
 Promise (`apps/backend/api/photos/retention.py` `empty_expired_trash`; user guide `trash.md`): the daily cleanup deletes a photo only when it has been in the trash longer than `TRASH_RETENTION_DAYS`, never one out of the trash. The owner restores (`restore_photos`, `trashed_at := NULL`) and trashes again (`trash_photos`, `trashed_at := now`) while the cleanup runs.

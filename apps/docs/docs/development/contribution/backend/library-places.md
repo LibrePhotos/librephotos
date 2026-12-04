@@ -21,7 +21,25 @@ With the mode on, `DATA_ROOT` is the home folder. It stays the place for what ha
 - `place_problem(path)`: whether the folder's place is allowed. It never reads the folder.
 - `folder_problem(path)`: the same, and then whether the folder is there and can be read.
 - `problem_detail(problem, label)`: the API error, with the problem as its `code`: `folder_missing`, `folder_not_allowed`, `folder_unreadable`, `folder_blocked_by_macos`, `drive_not_connected` or `not_a_folder`. The web app shows its own text for each code.
-- `UnpluggedDrives().holding(path)`: the drive a path is on when that drive is not connected, otherwise `None`. It looks up the drives once, when it is made, so make one for each batch of paths, after their files were looked for. It answers `None` for every path with the mode off. Ask it before a file that cannot be found is taken for a deleted one: the missing-file check and **Remove missing photos** do (`MountWatch` in `api/directory_watcher/mount_watch.py`).
+- `UnpluggedDrives().holding(path)`: the drive a path is on when that drive is not connected, otherwise `None`. It looks up the drives once, when it is made, so make one for each batch of paths, after their files were looked for. It answers `None` for every path with the mode off. Ask it before a file that cannot be found is taken for a deleted one, or ask `LibraryDrives`, which also knows another drive under the same letter or name.
+
+## Which drive it is
+
+`api/photos/library_drives.py` answers whether a path that cannot be found is away with its drive. `library_drives(user)` is `None` with the mode off. `LibraryDrives.away(path)` answers `None` when the file was really deleted, otherwise the place and whether a drive is connected there. The missing-file check, **Remove missing photos** and `removed_paths` (`MountWatch`), the permanent delete (`remove_photos`) and the answers for an original that cannot be opened use it.
+
+1. A path on the system drive is never away.
+2. A drive that is not connected is away.
+3. A library folder with a remembered drive is away when another drive is there now, and not when it is the same one. Then a file that cannot be found was deleted.
+4. Without a remembered drive, or when its label changed, a file in the current library folder is not away: the mount checks and the **Missing photos limit** decide, as before.
+5. Outside the current library, at least one known photo has to be found in the same top folder of that drive. Otherwise it counts as another drive. At most 200 files are asked for. When the same stick was formatted, or every photo of an old folder was deleted, this says "away", and the photos stay. Setting the limit to 100% removes them.
+
+`LibraryDrive` (migration 0273) holds the volume and the label of the drive of each library folder a user has or had. `drive_identity(drive)` in `api/runtime/drives.py` reads them: the volume serial number and the label on Windows (`GetVolumeInformationW`), the volume UUID on macOS (`getattrlist`). `st_dev` is not stable on macOS. On Linux it answers `None`. No marker file is written to the drive, reading the identity makes macOS ask nothing, and the values are not in logs, job results, error reports or API answers.
+
+The missing-file check learns the identity at the end of its tally (`remember`), when more than half of the known files of the folder were found and the drive was the same before and after. Files that were added after the last time do not count, so a scan of a foreign drive does not make it the photo drive. A check with the limit at 100% accepts the drive that is there.
+
+`verification/scanning/ScanMissing.tla` (`DriveRule`) and `verification/trash/TrashDriveAway.tla` are the models.
+
+## Where the places come from
 
 The drives (`api/runtime/drives.py`) and the user's folders (`api/runtime/user_folders.py`) are looked up for every request. A drive that was plugged in a second ago can be chosen, and one that was pulled out is refused.
 
@@ -54,4 +72,4 @@ Choosing a library lets LibrePhotos read the folder, show its photos to its owne
 
 ## Tests
 
-`api/tests/photos/test_allowed_folders.py`, `api/tests/infra/test_dirtree_any_drive.py`, `test_drives.py`, `test_user_folders.py`, `test_standalone_library_places.py` and `api/tests/scanning/test_missing_on_unplugged_drive.py` in the backend, with a made-up computer (`api/tests/infra/any_drive.py`); `src/components/setup/DirectoryPicker.test.tsx` in the web app.
+`api/tests/photos/test_allowed_folders.py`, `test_drive_away.py`, `api/tests/scanning/test_missing_on_another_drive.py`, `api/tests/infra/test_dirtree_any_drive.py`, `test_drives.py`, `test_user_folders.py`, `test_standalone_library_places.py` and `api/tests/scanning/test_missing_on_unplugged_drive.py` in the backend, with a made-up computer (`api/tests/infra/any_drive.py`); `src/components/setup/DirectoryPicker.test.tsx` in the web app.

@@ -34,6 +34,8 @@ from api.models.file import File, FileCopy
 from api.models.photo_search import PhotoSearch
 from api.models.staged_deletion import StagedDeletion
 from api.photos import indexed_mtimes, pending_moves
+from api.photos.allowed_folders import UnpluggedDrives
+from api.photos.library_drives import LibraryDrives, library_drives
 from api.photos.no_replace import NotHeldError, move_without_replacing
 from api.photos.paths import STAGED_FOR_DELETION_SUFFIX
 
@@ -167,7 +169,15 @@ def stand_in_for_gone_main_files(photos: QuerySet[Photo]) -> int:
     return sum(stand_in_for_main_file(photo) for photo in flagged.iterator())
 
 
-def remove_photo(photo: Photo, trashed_before: datetime | None = None) -> bool:
+class DriveAwayError(Exception):
+    pass
+
+
+def remove_photo(
+    photo: Photo,
+    trashed_before: datetime | None = None,
+    drives: LibraryDrives | None = None,
+) -> bool:
     """Delete the photo's unshared files from disk and mark it removed.
 
     Only a photo still in the trash and not removed yet: the row is re-read,
@@ -192,7 +202,7 @@ def remove_photo(photo: Photo, trashed_before: datetime | None = None) -> bool:
                 StagedDeletion.objects.filter(token=token).delete()
                 return False
             _dissolve_groups(photo)
-            staged = _stage_for_deletion(_unlink_files(photo), journal)
+            staged = _stage_for_deletion(_unlink_files(photo), journal, drives)
             remove_files_named_after(photo.image_hash)
             transaction.on_commit(lambda: _delete_staged(staged, token))
     except Exception:
@@ -228,10 +238,12 @@ def _claim_journal(token: uuid.UUID, rows: int) -> None:
 
 
 def _forget_settled(token: uuid.UUID) -> None:
+    unplugged = UnpluggedDrives()
     settled = [
         entry.pk
         for entry in StagedDeletion.objects.filter(token=token)
         if not os.path.lexists(entry.staged_path)
+        and unplugged.holding(entry.staged_path) is None
     ]
     StagedDeletion.objects.filter(pk__in=settled).delete()
 
@@ -272,7 +284,9 @@ def _unlink_files(photo: Photo) -> list[str]:
 
 
 def _stage_for_deletion(
-    paths: Iterable[str], journal: Mapping[str, str]
+    paths: Iterable[str],
+    journal: Mapping[str, str],
+    drives: LibraryDrives | None = None,
 ) -> list[tuple[str, str]]:
     """Rename each file on disk aside; on a failure put the renamed ones back."""
     paths = list(paths)
@@ -286,10 +300,18 @@ def _stage_for_deletion(
             if os.path.isfile(path):
                 os.replace(path, journal[path])
                 staged.append((path, journal[path]))
-    except OSError:
+            elif drives is not None:
+                _refuse_away(path, drives)
+    except OSError, DriveAwayError:
         _put_back(staged)
         raise
     return staged
+
+
+def _refuse_away(path: str, drives: LibraryDrives) -> None:
+    drives.refresh()
+    if drives.away(path) is not None:
+        raise DriveAwayError("the drive with the photo's file is not connected")
 
 
 def _put_back(staged: list[tuple[str, str]]) -> None:
@@ -374,7 +396,7 @@ def _settle_staged(pk: int) -> SweepOutcome:
             .filter(pk=pk)
             .first()
         )
-        if entry is None:
+        if entry is None or UnpluggedDrives().holding(entry.staged_path) is not None:
             return "busy"
         outcome = _settle_by_references(entry, _referenced_paths(entry))
         if outcome != "failed":
@@ -452,12 +474,29 @@ def _discard_staged(entry: StagedDeletion) -> SweepOutcome:
 
 
 class Removal(NamedTuple):
-    """What ``remove_photos`` did: how many photos went, which ones failed,
-    and which were no longer in the trash (restored meanwhile)."""
-
     removed: int
     failed: list[Photo]
     skipped: list[Photo]
+    drive_away: list[Photo]
+
+
+class _DrivesOfOwners:
+    def __init__(self) -> None:
+        self._drives: dict[int | None, LibraryDrives | None] = {}
+
+    def of(self, photo: Photo) -> LibraryDrives | None:
+        if photo.owner_id not in self._drives:
+            self._drives[photo.owner_id] = library_drives(photo.owner)
+        return self._drives[photo.owner_id]
+
+
+def _refuse_if_away(photo: Photo, drives: LibraryDrives | None) -> None:
+    if drives is None:
+        return
+    drives.refresh()
+    for path in photo.files.values_list("path", flat=True):
+        if drives.away(path) is not None:
+            raise DriveAwayError("the drive with the photo's file is not connected")
 
 
 def remove_photos(
@@ -475,12 +514,18 @@ def remove_photos(
     removed = 0
     failed: list[Photo] = []
     skipped: list[Photo] = []
+    drive_away: list[Photo] = []
+    owners = _DrivesOfOwners()
     for done, photo in enumerate(photos, start=1):
         try:
-            if remove_photo(photo, trashed_before):
+            drives = owners.of(photo)
+            _refuse_if_away(photo, drives)
+            if remove_photo(photo, trashed_before, drives):
                 removed += 1
             else:
                 skipped.append(photo)
+        except DriveAwayError:
+            drive_away.append(photo)
         except Exception:
             logger.exception(
                 "Could not delete photo %s, skipping it.", photo.image_hash
@@ -488,7 +533,7 @@ def remove_photos(
             failed.append(photo)
         if progress is not None:
             progress(done)
-    return Removal(removed, failed, skipped)
+    return Removal(removed, failed, skipped, drive_away)
 
 
 # ------------------------------------------------------------------ moving

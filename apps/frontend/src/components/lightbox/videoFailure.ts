@@ -1,4 +1,5 @@
 import type { ParseKeys } from "i18next";
+import { DRIVE_NOT_CONNECTED } from "../../api_client/media/mediaUrl";
 
 /**
  * Why a video did not play, and the seek shortcuts' steps: the parts of the player that are plain
@@ -24,7 +25,17 @@ export function formatSeekDistance(seconds: number): string {
  * stream and nothing more -- so these are recovered by re-requesting the same
  * URL and reading the HTTP status, which is the only place the difference lives.
  */
-export type VideoErrorKind = "permission" | "missing" | "format" | "server" | "session" | "unknown";
+export type VideoErrorKind = "permission" | "driveaway" | "missing" | "format" | "server" | "session" | "unknown";
+
+export const VIDEO_ERROR_TITLES: Record<VideoErrorKind, ParseKeys> = {
+  permission: "lightbox.videoerror.permissiontitle",
+  driveaway: "lightbox.videoerror.driveawaytitle",
+  missing: "lightbox.videoerror.missingtitle",
+  format: "lightbox.videoerror.formattitle",
+  server: "lightbox.videoerror.servertitle",
+  session: "lightbox.videoerror.sessiontitle",
+  unknown: "lightbox.videoerror.unknowntitle",
+};
 
 /**
  * Turn the probe's HTTP response into a cause.
@@ -42,7 +53,7 @@ export function classifyVideoFailure(status: number, mediaError: string | null):
   if (status >= 200 && status < 300) return "format";
   if (status === 401) return "session";
   if (status === 403) return mediaError === "authentication" ? "session" : "permission";
-  if (status === 404) return "missing";
+  if (status === 404) return mediaError === DRIVE_NOT_CONNECTED ? "driveaway" : "missing";
   return "server";
 }
 

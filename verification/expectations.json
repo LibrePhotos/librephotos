@@ -934,6 +934,39 @@
     },
     {
       "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingAnotherDrive.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingAnotherDriveKnown.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingAnotherDriveEmptied.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingAnotherDriveConnectedOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "Another drive is connected under the letter of the one with the old folder: looking only at the connected drives, as before, flags the photos missing and removes them"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingAnotherDriveWithCopies.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "Accepted gap: the identity of the old drive was never read and the other drive holds copies of some of its photos at the same place, so the rest counts as deleted"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
       "config": "scanning/ScanMissingFolderChangedNoDriveCheck.cfg",
       "expect": {
         "status": "invariant",
@@ -2390,6 +2423,38 @@
         "name": "StackShown"
       },
       "mutation": "auto_select_primary picks among every member, so a member in the trash becomes the primary and the live rest of the stack leaves the timeline"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAway.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAwayBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DeletedWithItsFiles"
+      },
+      "mutation": "The code up to 1.7.0: a file that is not there counts as deleted, so emptying the trash with the drive unplugged removes the photos and leaves their files on the drive"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAwayConnectedOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OtherDriveUntouched"
+      },
+      "mutation": "Only a drive that is not connected keeps its photos: with another drive under its name the copy of a photo on it is deleted"
+    },
+    {
+      "spec": "trash/TrashDriveAway.tla",
+      "config": "trash/TrashDriveAwayNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DeletedWithItsFiles"
+      },
+      "mutation": "The drive is looked at only before the first file: pulling it out halfway removes a photo whose other files stay on the drive"
     },
     {
       "spec": "trash/TrashRetention.tla",
@@ -6194,6 +6259,20 @@
         "name": "CountsShown"
       },
       "mutation": "Select all sends the query of a list that shows only its first photos (the code before 1.8.0): the bar says All 1,000 selected and Delete trashes 1,011"
+    },
+    {
+      "spec": "web-ui/OriginalLoad.tla",
+      "config": "web-ui/OriginalLoad.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/OriginalLoad.tla",
+      "config": "web-ui/OriginalLoadAnyAnswer.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LabelOfTheLastTry"
+      },
+      "mutation": "Every answer about a failed load counts: the late one about the photo before replaces the state of the photo on screen"
     },
     {
       "spec": "web-ui/SlideshowStep.tla",

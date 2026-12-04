@@ -7,7 +7,7 @@ from unittest import mock
 
 from django.test import SimpleTestCase, override_settings
 
-from api.runtime.drives import Drive
+from api.runtime.drives import Drive, DriveIdentity
 
 REAL_SCANDIR = os.scandir
 
@@ -21,6 +21,7 @@ class AnyDriveComputer:
         self.usb = self.folder("mounts", "FOTOS")
         self.data = self.folder("home", "heinz", "librephotos")
         self.plugged_in = True
+        self.identity: DriveIdentity | None = None
         self.listed: list[str] = []
         self.denied: set[str] = set()
         settings = override_settings(
@@ -36,6 +37,9 @@ class AnyDriveComputer:
             ("api.photos.allowed_folders.connected_drives", self._drives),
             ("api.photos.allowed_folders.on_another_drive", self._on_a_drive),
             ("api.photos.allowed_folders.drive_of", lambda path: self.usb),
+            ("api.photos.library_drives.on_another_drive", self._on_a_drive),
+            ("api.photos.library_drives.drive_of", lambda path: self.usb),
+            ("api.photos.library_drives.drive_identity", lambda drive: self.identity),
             ("api.runtime.user_folders._locations", lambda home: {}),
             ("os.scandir", self._scandir),
         ):
@@ -64,9 +68,18 @@ class AnyDriveComputer:
             os.symlink(target, link)
         return link
 
-    def unplug(self) -> None:
-        os.rename(self.usb, os.path.join(self.root, "drawer"))
+    def unplug(self, drawer: str = "drawer") -> None:
+        os.rename(self.usb, os.path.join(self.root, drawer))
         self.plugged_in = False
+
+    def plug_in(self, drawer: str = "drawer") -> None:
+        os.rename(os.path.join(self.root, drawer), self.usb)
+        self.plugged_in = True
+
+    def plug_in_another(self, *folders: str) -> None:
+        for folder in folders or ("",):
+            self.on_usb(folder)
+        self.plugged_in = True
 
     def _drives(self) -> list[Drive]:
         return [Drive(self.usb, "FOTOS")] if self.plugged_in else []

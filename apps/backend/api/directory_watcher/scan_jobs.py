@@ -975,6 +975,9 @@ class _MissingTally:
         unreadable: list[File] = []
         gone = missing_files(photo, unreadable=unreadable)
         for file in files:
+            self.watch.counted(
+                file.path, file not in [*gone, *unreadable], photo.added_on
+            )
             if file in unreadable:
                 self.watch.saw_unreadable(file.path)
             elif file not in gone:

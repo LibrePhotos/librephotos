@@ -103,10 +103,12 @@ def empty_expired_trash() -> int:
     cutoff = timezone.now() - timedelta(days=days)
     removal = remove_photos(_trashed_before(cutoff), trashed_before=cutoff)
     logger.info(
-        "Trash retention (%s days): deleted %s photos, %s failed.",
+        "Trash retention (%s days): deleted %s photos, %s failed, %s kept because"
+        " their drive is not connected.",
         days,
         removal.removed,
         len(removal.failed),
+        len(removal.drive_away),
     )
     return removal.removed
 
@@ -117,6 +119,7 @@ def _job_details(removal: Removal) -> dict[str, object]:
         "deleted": removal.removed,
         "failed_count": len(removal.failed),
         "failed": [photo.image_hash for photo in removal.failed[:MAX_JOB_ERRORS]],
+        "drive_away_count": len(removal.drive_away),
     }
 
 

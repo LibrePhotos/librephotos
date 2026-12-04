@@ -301,6 +301,7 @@ describe("classifyVideoFailure", () => {
 
   it("distinguishes a genuinely absent file", () => {
     expect(classifyVideoFailure(404, null)).toBe("missing");
+    expect(classifyVideoFailure(404, "drive_not_connected")).toBe("driveaway");
   });
 
   it("treats anything else as a server failure", () => {
@@ -394,6 +395,17 @@ describe("VideoPlayer error reporting", () => {
     await fail();
 
     expect(container.textContent).toContain("lightbox.videoerror.missingtitle");
+    await unmount();
+  });
+
+  it("asks for the drive instead of calling the file gone when the drive is not connected", async () => {
+    stubProbe(404, "drive_not_connected");
+    const { container, fail, unmount } = await renderPlayer();
+
+    await fail();
+
+    expect(container.textContent).toContain("lightbox.videoerror.driveawaytitle");
+    expect(container.textContent).not.toContain("lightbox.videoerror.missing");
     await unmount();
   });
 

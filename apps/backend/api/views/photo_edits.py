@@ -13,7 +13,7 @@ from django.http.response import HttpResponseBase
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
@@ -28,9 +28,9 @@ from api.editing.source import FILE_VERSION
 from api.models import Photo, PhotoEdit
 from api.serializers.photo_edits import PhotoEditStateSerializer, PhotoEditUpdateRequest
 from api.serving.caching import not_modified
+from api.views.missing_file import missing_file
 
 NOT_EDITABLE = "Videos cannot be edited."
-FILE_MISSING = "The photo's file is not on disk. Rescan its folder or restore the file."
 NOT_DECODABLE = "The photo's file cannot be read as a picture."
 EDITED_ELSEWHERE = "The photo's edit was saved somewhere else since you opened it."
 # The source changes with the file and its rotation, which the ETag carries:
@@ -82,7 +82,8 @@ class PhotoEditView(APIView):
             "Save the photo's recipe and history. The thumbnails show the edit when "
             "this answers; the full-size rendition is rendered afterwards (rendition "
             "pending). 400 not_editable for a video, not_decodable for a file that "
-            "is not a picture; 404 file_missing when the file is not on disk; 409 "
+            "is not a picture; 404 file_missing when the file is not on disk, "
+            "drive_not_connected when its drive is not connected; 409 "
             "edit_moved_on when base_version is not the stored version."
         ),
         request=PhotoEditUpdateRequest,
@@ -108,7 +109,7 @@ class PhotoEditView(APIView):
         except renditions.NotEditableError as error:
             raise ValidationError(NOT_EDITABLE, code="not_editable") from error
         except renditions.FileMissingError as error:
-            raise NotFound(FILE_MISSING, code="file_missing") from error
+            raise missing_file(photo) from error
         except renditions.RenderError as error:
             raise ValidationError(NOT_DECODABLE, code="not_decodable") from error
         except renditions.EditMovedOnError as error:
@@ -141,7 +142,8 @@ class PhotoEditSourceView(APIView):
             "The photo's edit source file (LPES, see the photo editing docs): the "
             "upright picture reduced for the editor's preview. Revalidated by ETag. "
             "400 not_editable for a video, not_decodable for a file that is not a "
-            "picture; 404 file_missing when the file is not on disk."
+            "picture; 404 file_missing when the file is not on disk, "
+            "drive_not_connected when its drive is not connected."
         ),
         responses={
             (200, "application/octet-stream"): OpenApiResponse(
@@ -165,7 +167,7 @@ class PhotoEditSourceView(APIView):
         except renditions.NotEditableError as error:
             raise ValidationError(NOT_EDITABLE, code="not_editable") from error
         except renditions.FileMissingError as error:
-            raise NotFound(FILE_MISSING, code="file_missing") from error
+            raise missing_file(photo) from error
         except renditions.RenderError as error:
             raise ValidationError(NOT_DECODABLE, code="not_decodable") from error
         response = HttpResponse(data, content_type="application/octet-stream")

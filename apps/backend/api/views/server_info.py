@@ -25,6 +25,8 @@ def _measured_folder(user: User) -> str:
     library = user.scan_directory
     if settings.LIBRARY_ON_ANY_DRIVE and library and os.path.isdir(library):
         return library
+    if not os.path.isdir(settings.DATA_ROOT):
+        return settings.BASE_DATA
     return settings.DATA_ROOT
 
 

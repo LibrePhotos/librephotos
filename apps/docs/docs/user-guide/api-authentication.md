@@ -189,7 +189,7 @@ Development builds append an extra entry with `field` `auth` (code `authenticati
 
 - Ensure you are including `Authorization: Bearer <access_token>` or using Basic auth.
 - Verify the access token is current; refresh if needed.
-- A 403 from `/media/...` carrying an `X-Media-Error: authentication` header means the request had no usable credential: send a current bearer token or `jwt` cookie (see [Endpoints that also accept the `jwt` cookie](#endpoints-that-also-accept-the-jwt-cookie)). A 404 there means you are signed in but may not see that photo.
+- A 403 from `/media/...` carrying an `X-Media-Error: authentication` header means the request had no usable credential: send a current bearer token or `jwt` cookie (see [Endpoints that also accept the `jwt` cookie](#endpoints-that-also-accept-the-jwt-cookie)). A 404 there means you are signed in but may not see that photo. <Since version="1.8.0" /> A 404 with `X-Media-Error: drive_not_connected` means the drive with the file is not connected: try again when it is.
 - If testing cross-origin from a separate frontend, ensure CORS and credentials are configured properly and that cookies are allowed if relying on the `jwt` cookie.
 
 

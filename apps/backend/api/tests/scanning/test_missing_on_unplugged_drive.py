@@ -79,9 +79,9 @@ class MissingOnAnUnpluggedDriveTest(TestCase):
         )
 
     def test_photos_marked_missing_before_are_not_removed_while_it_is_unplugged(self):
-        photos = self.add_photos(self.fotos, 4)
+        photos = self.add_photos(self.fotos, 5)
         self.choose(self.pictures)
-        for photo in photos:
+        for photo in photos[:4]:
             os.rename(photo.main_file.path, photo.main_file.path + ".away")
         self.run_job(scan_missing_photos)
         self.assertEqual(4, self.missing())
@@ -89,7 +89,7 @@ class MissingOnAnUnpluggedDriveTest(TestCase):
 
         removal = self.run_job(delete_missing_photos)
 
-        self.assertEqual(4, Photo.objects.filter(rating=5).count())
+        self.assertEqual(5, Photo.objects.filter(rating=5).count())
         self.assertEqual(
             [f"{self.computer.usb} is not connected; nothing was removed there"],
             removal.result["errors"],

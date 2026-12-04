@@ -11,7 +11,7 @@ import { useSeekShortcut } from "./useSeekShortcut";
 import { useVideoPlayback } from "./useVideoPlayback";
 import { useVideoStart } from "./useVideoStart";
 import type { DiagnosticFact, VideoErrorKind } from "./videoFailure";
-import { classifyVideoFailure, factToText, formatSeekDistance, REMEDY_KEYS } from "./videoFailure";
+import { classifyVideoFailure, factToText, formatSeekDistance, REMEDY_KEYS, VIDEO_ERROR_TITLES } from "./videoFailure";
 import { shownError } from "./videoPlayback";
 import classes from "./VideoPlayer.module.css";
 import type { VideoStart } from "./videoStart";
@@ -146,28 +146,14 @@ export const VideoPlayer = memo(function VideoPlayer({
   const handleError = useCallback(() => dispatch({ type: "error", hasConversion }), [dispatch, hasConversion]);
   const handleRetry = useCallback(() => dispatch({ type: "retry" }), [dispatch]);
 
-  const errorTitle = () => {
-    switch (errorKind) {
-      case "permission":
-        return t("lightbox.videoerror.permissiontitle");
-      case "missing":
-        return t("lightbox.videoerror.missingtitle");
-      case "format":
-        return t("lightbox.videoerror.formattitle");
-      case "server":
-        return t("lightbox.videoerror.servertitle");
-      case "session":
-        return t("lightbox.videoerror.sessiontitle");
-      case "unknown":
-      case null:
-        return t("lightbox.videoerror.unknowntitle");
-    }
-  };
+  const errorTitle = () => t(VIDEO_ERROR_TITLES[errorKind ?? "unknown"]);
 
   const errorBody = () => {
     switch (errorKind) {
       case "permission":
         return isAdmin ? t("lightbox.videoerror.permissionadmin") : t("lightbox.videoerror.permissionuser");
+      case "driveaway":
+        return t("lightbox.videoerror.driveaway");
       case "missing":
         return t("lightbox.videoerror.missing");
       case "format":
@@ -268,6 +254,7 @@ export const VideoPlayer = memo(function VideoPlayer({
   };
 
   if (hasError) {
+    const color = errorKind === "driveaway" ? "orange" : "red";
     return (
       <div
         style={{
@@ -284,14 +271,14 @@ export const VideoPlayer = memo(function VideoPlayer({
         }}
       >
         <Alert
-          color="red"
+          color={color}
           title={errorTitle()}
           style={{ maxWidth: 560, backdropFilter: "blur(8px)", background: "var(--app-scrim-black-75)" }}
           // The box is dark in both colour schemes, but the light scheme colours
           // the message black.
           styles={{
             message: { color: "var(--mantine-color-white)" },
-            title: { color: "var(--mantine-color-red-4)" },
+            title: { color: `var(--mantine-color-${color}-4)` },
           }}
         >
           {probing ? (
@@ -306,7 +293,7 @@ export const VideoPlayer = memo(function VideoPlayer({
             </>
           )}
           <Group gap="xs" mt="sm">
-            <Button variant="light" color="red" size="xs" onClick={handleRetry}>
+            <Button variant="light" color={color} size="xs" onClick={handleRetry}>
               {t("lightbox.videoerror.retry")}
             </Button>
             {!probing && (
@@ -316,7 +303,7 @@ export const VideoPlayer = memo(function VideoPlayer({
               >
                 <ActionIcon
                   variant="light"
-                  color="red"
+                  color={color}
                   size="sm"
                   aria-label={t("lightbox.videoerror.copy")}
                   onClick={handleCopy}

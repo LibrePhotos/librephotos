@@ -232,6 +232,21 @@ value for a field it edited, and the last write elsewhere for every other field.
 | DraftRebase | TRUE | current code | ok |
 | DraftRebaseWholeCopy | FALSE | mutation (the code before 1.8.0) | LatestWriteKept |
 
+## OriginalLoad
+
+Promise (user guide `viewing-photos.md`, "Zooming into the original"): the label on a zoomed photo is about the photo on screen and the last try (`LabelOfTheLastTry`), and it does not stay at "Loading" (`Settles`).
+
+| Action | Code |
+|---|---|
+| `Next1` | `useOriginalImage.ts`: another `url`, or `retry` |
+| `Load`, `Fail` | `image.onload`, `image.onerror`, which asks the server why (`probeMedia`) |
+| `Answer` | the probe's answer: `driveaway` or `failed` |
+
+| Config | OnlyLatest | Kind | Expected |
+|---|---|---|---|
+| OriginalLoad | TRUE | code | ok |
+| OriginalLoadAnyAnswer | FALSE | mutation: an answer about a try that is over counts | LabelOfTheLastTry |
+
 ## SlideshowStep
 
 Promises: a photo's time does not run while it is still loading, up to the longest wait (`PhotosAreSeen`), the

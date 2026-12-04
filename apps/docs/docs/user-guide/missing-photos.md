@@ -80,7 +80,9 @@ What you can do:
 
 <Since version="1.8.0" /> In the [Windows](../installation/windows-standalone.md) and [Mac](../installation/macos.md) program your photos can be on an external drive. While that drive is unplugged, its photos are not marked missing and **Remove missing photos** keeps them. This is also so for photos from a folder you used before: when you choose another folder and keep the photos of the old one, the drive with the old folder can stay in the drawer. The job ends with a warning such as "X:\ is not connected; nothing was marked missing there", and the **Folders** page says that the drive is not connected. The photos on your other drives are checked as usual.
 
-LibrePhotos only looks at whether a drive is connected at that place. When you have changed to another folder and another USB stick gets the letter of the old drive, the photos of the old one look deleted: read the number in the **Remove missing photos** dialog before you confirm.
+Another drive can get the letter or the name of your photo drive, for example a USB stick that you plug in first. LibrePhotos notices this and marks nothing as missing. The job then says, for example, "E:\Photos looks like another drive, not the one with your photos; nothing was marked missing there". LibrePhotos knows a drive by the number that Windows or macOS gave it when it was formatted, and by its name. It remembers them when a scan finds your photos on the drive. They stay in LibrePhotos on your computer, and nothing is written to the drive. For a drive it has never scanned that way, LibrePhotos looks for your photos: if none of them are there, it counts as another drive. So do a scan with the drive plugged in once after you update.
+
+You copied your photos to a new drive and it has the letter of the old one? Run a scan. The new drive is accepted when more than half of your photos are found on it.
 
 If the drive is gone for good and you want its photos gone too, set the **Missing photos limit** to 100%, run a scan, use **Remove missing photos**, and then set the limit back.
 

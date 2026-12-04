@@ -13,7 +13,7 @@ from api.directory_watcher.missing_guard import (
     missing_photos_limit_off,
 )
 from api.models import File, LibraryMount, Photo, User
-from api.photos.allowed_folders import UnpluggedDrives
+from api.photos.library_drives import AwayPlace, library_drives
 from api.photos.paths import folder_path_q, is_valid_path
 
 MOUNTINFO = "/proc/self/mountinfo"
@@ -130,8 +130,9 @@ class MountWatch:
         self.moved: dict[str, str] = {}
         self.held: dict[str, str] = {}
         self.unreadable: dict[str, str] = {}
-        self.drives: UnpluggedDrives | None = None
-        self.unplugged: dict[str, None] = {}
+        self.drives = library_drives(user, [root for root, _ in self.roots])
+        self.holds_drives = True
+        self.away: dict[AwayPlace, None] = {}
 
     def _in_library(self, path: str) -> bool:
         return any(is_valid_path(path, root) for root, _ in self.roots)
@@ -185,6 +186,10 @@ class MountWatch:
             is_valid_path(path, nested) for nested in self.nested[key]
         )
 
+    def counted(self, path: str, found: bool, added_on: datetime) -> None:
+        if self.drives is not None:
+            self.drives.counted(path, found, added_on)
+
     def saw_unreadable(self, path: str) -> None:
         folders = [mount.path for mount in self.known.values()]
         folders += [root for root, _ in self.roots]
@@ -195,7 +200,9 @@ class MountWatch:
     def check(self, gone: Iterable[str]) -> None:
         self.current = self._read()
         limit_off = missing_photos_limit_off()
-        self.drives = None if limit_off else UnpluggedDrives()
+        self.holds_drives = not limit_off
+        if self.drives is not None:
+            self.drives.refresh()
         self.down = {}
         for key, now in self.current.items():
             known = self.known.setdefault(key, now)
@@ -262,10 +269,10 @@ class MountWatch:
         return devices[key]
 
     def holder(self, path: str) -> str | None:
-        drive = self.drives.holding(path) if self.drives else None
-        if drive is not None:
-            self.unplugged[drive] = None
-            return drive
+        away = self.drives.away(path) if self.drives and self.holds_drives else None
+        if away is not None:
+            self.away[away] = None
+            return away.place
         for key, folder in (*self.down.items(), *self.moved.items()):
             if is_valid_path(path, folder):
                 self.held[key] = folder
@@ -274,10 +281,7 @@ class MountWatch:
 
     def notices(self, outcome: str) -> list[str]:
         return [
-            *(
-                f"{drive} is not connected; nothing was {outcome} there"
-                for drive in self.unplugged
-            ),
+            *(self._away_notice(away, outcome) for away in self.away),
             *(
                 self._held_notice(key, folder, outcome)
                 for key, folder in self.held.items()
@@ -288,9 +292,20 @@ class MountWatch:
             ),
         ]
 
+    @staticmethod
+    def _away_notice(away: AwayPlace, outcome: str) -> str:
+        if not away.connected:
+            return f"{away.place} is not connected; nothing was {outcome} there"
+        return (
+            f"{away.place} looks like another drive, not the one with your photos;"
+            f" nothing was {outcome} there"
+        )
+
     def _held_notice(self, key: str, folder: str, outcome: str) -> str:
         if key not in self.changed:
             return f"{folder} looks unmounted; nothing was {outcome} there"
+        if self.drives is not None:
+            return self._away_notice(AwayPlace(folder, True), outcome)
         known, now = self.changed[key]
         return (
             f"{folder} is mounted from {_described(now)} now, not from"
@@ -302,6 +317,8 @@ class MountWatch:
 
     def remember(self) -> None:
         limit_off = missing_photos_limit_off()
+        if self.drives is not None:
+            self.drives.remember(accept=limit_off)
         seen_at = timezone.now()
         keep: dict[str, tuple[Mount, datetime]] = {}
         for key, known in self.known.items():

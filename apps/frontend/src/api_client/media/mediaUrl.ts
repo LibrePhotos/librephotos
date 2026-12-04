@@ -58,6 +58,8 @@ export async function fetchMedia(url: string, init: RequestInit = {}): Promise<R
   return response;
 }
 
+export const DRIVE_NOT_CONNECTED = "drive_not_connected";
+
 /** What a HEAD request for a media file answered: its status and the server's `X-Media-Error` reason. */
 export type MediaProbe = { status: number; mediaError: string | null };
 

@@ -47,6 +47,10 @@ The red **Empty trash** button in the header of the Trash page (a red icon on a 
 
 Like **Delete permanently**, it deletes the original files from disk, and it cannot be undone. It runs as a background job, so a large trash no longer runs into a timeout the way selecting everything and deleting it does. While it runs the button says **Emptying the trash**; the job shows up in the [job list](./job-system.md#empty-trash) with how far it got. When it is done, a message says how many photos were deleted. A photo that cannot be deleted (for example on a read-only library) is skipped and stays in the trash; the job then ends as failed, and the message says how many photos are left.
 
+### When the drive with the photos is not connected
+
+<Since version="1.8.0" /> In the [Windows](../installation/windows-standalone.md) and [Mac](../installation/macos.md) program a photo is only deleted for good together with its file. When the drive with the file is not connected, or another drive has its letter or name, **Empty trash** and **Delete permanently** keep the photo in the trash. A message says how many photos stay, for example "3 photos stay in the trash. The drive with their files is not connected. Plug it in and try again." Photos on your other drives are deleted as usual. When you pull the drive out while the trash is being emptied, the photos that are left stay in the trash too. Up to 1.7.0 these photos left the trash while their files stayed on the drive, and the next scan added them again.
+
 ### Deleting photos from the trash automatically
 
 An administrator can have LibrePhotos empty the trash on its own: in **Admin area > Site settings**, **Delete photos from the trash after** takes a number of days. A daily task then permanently deletes every photo that has been in the trash for longer than that, for all users.

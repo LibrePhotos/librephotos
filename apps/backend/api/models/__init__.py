@@ -20,6 +20,7 @@ from api.models.email_config import EmailConfig
 from api.models.error_report import ErrorReport
 from api.models.face import Face
 from api.models.file import File, FileCopy
+from api.models.library_drive import LibraryDrive
 from api.models.library_folder import LibraryFolder
 from api.models.library_mount import LibraryMount
 from api.models.library_share import LibraryShare
@@ -73,6 +74,7 @@ __all__ = [
     "EmailConfig",
     "ErrorReport",
     "Face",
+    "LibraryDrive",
     "LibraryFolder",
     "LibraryMount",
     "LibraryShare",

@@ -1,0 +1,26 @@
+name: macos-drives
+
+on:
+  pull_request:
+    paths:
+      - 'apps/backend/api/runtime/drives.py'
+      - 'apps/backend/api/tests/infra/test_drives.py'
+      - '.github/workflows/macos-drives.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  identity:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Attach disk images and recognise them
+        working-directory: apps/backend
+        run: python -m unittest -v api.tests.infra.test_drives

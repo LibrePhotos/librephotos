@@ -60,8 +60,14 @@
 \*   photos of the old one kept. The share is then an external drive that no
 \*   library root holds: MountWatch neither reads nor remembers its mount, and
 \*   too_many_missing is the only other guard. A drop is the drive unplugged
-\*   ("none"). DriveCheck: MountWatch.check looks up the connected drives
-\*   (allowed_folders.UnpluggedDrives) and holds back what lies on another one.
+\*   ("none"), or another drive connected under the same letter or name
+\*   ("other"); Strays are the known photos a copy on that drive holds.
+\*   DriveRule says what MountWatch.check holds back (library_drives.away):
+\*   "connected" what lies on a drive that is not connected
+\*   (allowed_folders.UnpluggedDrives); "content" also what lies on a drive
+\*   where no known photo is found, the rule when the drive's identity was
+\*   never read; "identity" also what lies on a drive with another identity
+\*   than the one remembered for it; "none" nothing.
 \*
 \* Model assumption: a share that leaves the mount table, or turns into the
 \* placeholder, stays so until the next mount check after a stat that found a
@@ -71,7 +77,7 @@ EXTENDS Naturals, FiniteSets
 CONSTANTS N, Nas, Nested, Fresh, Strays, CountNested, HalfIsEnough, Deliberate, Floor, FracNum, FracDen, MaxFlaps,
           MaxRestores, DropsTo, InitMount, Remembered, Guard, Learn,
           SameSourcePlaceholder, ErrnoAware, CheckAfterStat, LockRecheck,
-          DeleteStats, FolderChanged, DriveCheck
+          DeleteStats, FolderChanged, DriveRule
 
 VARIABLES mount, known, seenUnder, onDisk, pass, step, todo, gone, evidence,
           down, sentinel, flagged, deleted, flaps, restores, pending,
@@ -82,7 +88,7 @@ vars == <<mount, known, seenUnder, onDisk, pass, step, todo, gone, evidence,
           backAtStart, bad, badLinked, badRestored>>
 
 Photos == 1..N
-States == {"real", "remount", "stale", "placeholder", "none"}
+States == {"real", "remount", "stale", "placeholder", "other", "none"}
 Identities == {"real", "real2", "placeholder", "none"}
 Passes == {"tally", "detach", "watch", "delete", "done", "failed"}
 Steps == {"stat", "check", "write"}
@@ -185,7 +191,7 @@ Stat ==
           THEN /\ gone' = gone \cup {p}
                /\ evidence' = [evidence EXCEPT ![p] = IF OnShare(p) THEN "false" ELSE "gone"]
                /\ pending' = (pending \/ (p \in Nas /\ StatOf(p) = "gone"
-                                          /\ mount \in {"placeholder", "none"}))
+                                          /\ mount \in {"placeholder", "other", "none"}))
                /\ UNCHANGED <<sentinel, seenUnder>>
           ELSE UNCHANGED <<gone, evidence, sentinel, pending, seenUnder>>
   /\ UNCHANGED <<mount, known, onDisk, pass, step, down, flagged, deleted, flaps,
@@ -216,13 +222,20 @@ Relearned ==
     [] OTHER -> Source(Current) = Source(known) \/ KnownRule
 Changed == Current # "none" /\ known # "none" /\ Current # known
 
+KnownPhotosThere == \E p \in KnownNas : Exists(p)
+DriveAway ==
+  CASE DriveRule = "connected" -> mount = "none"
+    [] DriveRule = "content" -> mount = "none" \/ ~KnownPhotosThere
+    [] DriveRule = "identity" -> mount \in {"none", "other"}
+    [] OTHER -> FALSE
+
 \* MountWatch.check (Guard "identity"), the paths-only check of the second
 \* version, or the sentinel check of the first. After a change of folder only
-\* the lookup of the connected drives sees the drive.
+\* the rule for drives sees the drive.
 Check ==
   /\ Active
   /\ step = "check"
-  /\ down' = CASE FolderChanged -> DriveCheck /\ mount = "none"
+  /\ down' = CASE FolderChanged -> DriveAway
                [] Guard = "identity" ->
                     \/ (Current = "none" /\ known # "none")
                     \/ (Changed /\ ~Relearned)

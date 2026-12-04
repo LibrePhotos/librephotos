@@ -37,6 +37,7 @@ from api.models.album_user import AlbumUser
 from api.models.album_user_share import AlbumUserShare
 from api.models.duplicate import Duplicate
 from api.models.error_report import ErrorReport
+from api.models.library_drive import LibraryDrive
 from api.models.library_folder import LibraryFolder
 from api.models.library_mount import LibraryMount
 from api.models.library_share import LibraryShare
@@ -176,6 +177,18 @@ def create_test_library_mount(
         device=device,
         fstype=fstype,
         source=source,
+        seen_at=timezone.now(),
+    )
+
+
+def create_test_library_drive(
+    owner: User, folder: str, volume: str, label: str = ""
+) -> LibraryDrive:
+    return LibraryDrive.objects.create(
+        owner=owner,
+        folder=os.path.normpath(folder),
+        volume=volume,
+        label=label,
         seen_at=timezone.now(),
     )
 

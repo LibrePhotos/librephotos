@@ -19,15 +19,17 @@ export function reportEmptyTrash(job: Pick<Job, "cancelled" | "failed" | "result
   }
   const deleted = countIn(job.result, "deleted");
   const failed = countIn(job.result, "failed_count");
+  const driveAway = countIn(job.result, "drive_away_count") ?? 0;
   if (deleted === null) {
     notification.trashEmptyFailed();
   } else if (failed) {
     notification.trashEmptiedWithErrors(deleted, failed);
   } else if (job.failed) {
     notification.trashEmptyFailed();
-  } else {
+  } else if (deleted || !driveAway) {
     notification.trashEmptied(deleted);
   }
+  if (driveAway) notification.trashKeptDriveAway(driveAway);
 }
 
 /**

@@ -3,6 +3,7 @@ import os
 import re
 import string
 import sys
+import uuid
 from collections.abc import Callable, Iterable
 from typing import NamedTuple, Protocol
 
@@ -15,11 +16,27 @@ DRIVE_REMOTE = 4
 SEM_FAILCRITICALERRORS = 0x0001
 LABEL_LENGTH = 261
 REMOTE_NAME_LENGTH = 1024
+ATTR_BIT_MAP_COUNT = 5
+ATTR_VOL_INFO = 0x80000000
+ATTR_VOL_UUID = 0x00040000
 
 
 class Drive(NamedTuple):
     path: str
     name: str
+
+
+class DriveIdentity(NamedTuple):
+    volume: str
+    label: str = ""
+
+
+def same_drive(known: DriveIdentity | None, now: DriveIdentity | None) -> bool | None:
+    if known is None or now is None:
+        return None
+    if known.volume != now.volume:
+        return False
+    return True if known.label == now.label else None
 
 
 class WindowsVolumes(Protocol):
@@ -28,6 +45,8 @@ class WindowsVolumes(Protocol):
     def kind(self, root: str) -> int: ...
 
     def label(self, root: str) -> str | None: ...
+
+    def identity(self, root: str) -> DriveIdentity | None: ...
 
     def share(self, letter: str) -> str: ...
 
@@ -49,16 +68,26 @@ class SystemWindowsVolumes:
         return int(self._kernel.GetDriveTypeW(ctypes.c_wchar_p(root)))
 
     def label(self, root: str) -> str | None:
+        volume = self._volume(root)
+        return None if volume is None else volume[1]
+
+    def identity(self, root: str) -> DriveIdentity | None:
+        serial, label = self._volume(root) or (0, "")
+        return DriveIdentity(f"{serial:08X}", label) if serial else None
+
+    def _volume(self, root: str) -> tuple[int, str] | None:
         name = ctypes.create_unicode_buffer(LABEL_LENGTH)
+        serial = ctypes.c_uint32()
         previous = ctypes.c_uint32()
         self._kernel.SetThreadErrorMode(SEM_FAILCRITICALERRORS, ctypes.byref(previous))
         try:
             found = self._kernel.GetVolumeInformationW(
-                ctypes.c_wchar_p(root), name, LABEL_LENGTH, None, None, None, None, 0
+                *(ctypes.c_wchar_p(root), name, LABEL_LENGTH, ctypes.byref(serial)),
+                *(None, None, None, 0),
             )
         finally:
             self._kernel.SetThreadErrorMode(previous, None)
-        return name.value if found else None
+        return (serial.value, name.value) if found else None
 
     def share(self, letter: str) -> str:
         name = ctypes.create_unicode_buffer(REMOTE_NAME_LENGTH)
@@ -88,6 +117,46 @@ def windows_drives(volumes: WindowsVolumes, system_letter: str) -> list[Drive]:
         if name is not None:
             drives.append(Drive(root, f"{name} ({letter}:)" if name else f"{letter}:"))
     return drives
+
+
+class _AttributeList(ctypes.Structure):
+    _fields_ = [
+        ("bitmapcount", ctypes.c_uint16),
+        ("reserved", ctypes.c_uint16),
+        ("commonattr", ctypes.c_uint32),
+        ("volattr", ctypes.c_uint32),
+        ("dirattr", ctypes.c_uint32),
+        ("fileattr", ctypes.c_uint32),
+        ("forkattr", ctypes.c_uint32),
+    ]
+
+
+class _VolumeUuid(ctypes.Structure):
+    _fields_ = [("length", ctypes.c_uint32), ("uuid", ctypes.c_ubyte * 16)]
+
+
+def mac_identity(volume: str) -> DriveIdentity | None:
+    wanted = _AttributeList(
+        bitmapcount=ATTR_BIT_MAP_COUNT, volattr=ATTR_VOL_INFO | ATTR_VOL_UUID
+    )
+    answer = _VolumeUuid()
+    failed = ctypes.CDLL(None).getattrlist(
+        *(ctypes.c_char_p(os.fsencode(volume)), ctypes.byref(wanted)),
+        *(ctypes.byref(answer), ctypes.c_size_t(ctypes.sizeof(answer))),
+        ctypes.c_uint32(0),
+    )
+    found = bytes(answer.uuid)
+    if failed or answer.length < ctypes.sizeof(answer) or not any(found):
+        return None
+    return DriveIdentity(str(uuid.UUID(bytes=found)))
+
+
+def drive_identity(drive: str) -> DriveIdentity | None:
+    if sys.platform == "win32":
+        return SystemWindowsVolumes().identity(drive)
+    if sys.platform == "darwin":
+        return mac_identity(drive)
+    return None
 
 
 def mac_drives(
