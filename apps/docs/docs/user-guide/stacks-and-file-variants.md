@@ -42,6 +42,8 @@ When viewing a photo that has file variants:
 - In the lightbox sidebar, next to the filename (beside the dimensions and file size), a photo with extra formats shows a **+N format(s)** link. Expanding it lists the non-primary variants, each with a format badge (**JPG**, **RAW**, **VIDEO**, **META**, or **FILE**).
 - When you download photos from the grid, all file variants of each photo are included automatically, in a ZIP file. <Since version="1.8.0" /> A single photo that has only one file comes as that file. See [Downloading photos](./viewing-photos.md#downloading-photos). <Since version="1.4.0" /> So are their XMP sidecars, see [Sidecars in a download](./exif-data.md#sidecars-in-a-download).
 
+<Since version="1.8.0" /> Each file is listed once. On a PostgreSQL database, up to 1.7.0, two scans or uploads that met the same sidecar or motion clip could attach it twice, and the list showed it twice. The update removes what is there twice; no photo, share or file on disk is lost.
+
 ## Stacks
 
 Stacks group different but related captures together. Unlike file variants (same shot, different format), stacks contain separate photos that belong together logically.

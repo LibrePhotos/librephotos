@@ -937,6 +937,34 @@
       "mutation": "The code before the fix: a kill between the Photo insert and the main_file save leaves a Photo the retry adopts without a main file"
     },
     {
+      "spec": "scanning/PhotoLinks.tla",
+      "config": "scanning/PhotoLinks.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/PhotoLinks.tla",
+      "config": "scanning/PhotoLinksLockLater.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MigrationSucceeds"
+      },
+      "mutation": "The migration deletes the repeated links before it locks the table: an old worker adds one again and the index cannot be created"
+    },
+    {
+      "spec": "scanning/PhotoLinks.tla",
+      "config": "scanning/PhotoLinksNoIndex.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneLink"
+      },
+      "mutation": "Without the unique index (PostgreSQL up to 1.7.0) two tasks adding the same file leave two links"
+    },
+    {
+      "spec": "scanning/PhotoLinks.tla",
+      "config": "scanning/PhotoLinksRepeated.cfg",
+      "expect": "ok"
+    },
+    {
       "spec": "scanning/ScanMissing.tla",
       "config": "scanning/ScanMissing.cfg",
       "expect": "ok"
