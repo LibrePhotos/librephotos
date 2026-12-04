@@ -19,7 +19,8 @@ one file for each language, `en.json` first.
 - Plain words, short sentences, and no path, port or file name where the reader does not need one. German says "du".
 - A menu is narrow: keep `menu.*` and `status.*` to a few words.
 
-To add a language, copy `en.json` to the language's code (`fr.json`, `pt-BR.json`) and translate the values. Nothing
+To add a language, copy `en.json` to the language's code (`fr.json`, `pt-BR.json`, `zh-Hans.json`; `pt_BR.json` works too)
+and translate the values. Nothing
 else needs to change: `librephotos/app_texts.py` finds the file, and the build takes the whole folder.
 `api/tests/infra/test_app_texts.py` fails on an unknown key, on a placeholder that differs from the English text, on
 a key no code uses and on an incomplete German file.
@@ -60,6 +61,9 @@ request
 - whose `Origin`, if any, is that host, and whose `Sec-Fetch-Site`, if any, is `same-origin`,
 - with an admin's access token in the `Authorization` header, which a form or an image of another page cannot send;
   the cookies alone are not enough.
+
+A proxy that adds no header looks like this computer to the program. So the web app only asks for it when the address in
+the browser is `localhost`, `127.x.x.x` or `[::1]` (`useDesktopAppQuery`).
 
 While the program closes, `/api/healthz` answers `{"status": "ok", "closing": true}` and `/api/healthz/ready/`
 answers 503 `closing`. So the open page waits for the next LibrePhotos instead of going back to the one that ends, and

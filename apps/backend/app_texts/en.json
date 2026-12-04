@@ -104,7 +104,7 @@
       },
       "confirm_restart": {
         "title": "Restart to update?",
-        "text": "A job is running ({job}). Restarting stops it; you can start it again afterwards. Restart now?"
+        "text": "LibrePhotos is still working on your photos ({job}). If you restart now, it goes on afterwards. Restart now?"
       }
     },
     "failed": {

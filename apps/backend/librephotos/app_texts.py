@@ -65,16 +65,28 @@ def _filled(value: object, language: str) -> object:
 
 
 Notice = tuple[Text, Text]
+CHINESE_SCRIPTS = {
+    "zh_cn": "zh_hans",
+    "zh_sg": "zh_hans",
+    "zh_hk": "zh_hant",
+    "zh_mo": "zh_hant",
+    "zh_tw": "zh_hant",
+}
 
 
 def notice(key: str) -> Notice:
     return Text(f"{key}.title"), Text(f"{key}.text")
 
 
+def _plain(tag: str) -> str:
+    return tag.partition(".")[0].replace("-", "_").lower()
+
+
 def best_match(wanted: Sequence[str]) -> str:
-    known = {name.lower(): name for name in languages()}
+    known = {_plain(name): name for name in languages()}
     for tag in wanted:
-        parts = tag.split(".")[0].replace("-", "_").lower().split("_")
+        plain = _plain(tag)
+        parts = CHINESE_SCRIPTS.get(plain, plain).split("_")
         while parts:
             found = known.get("_".join(parts))
             if found is not None:

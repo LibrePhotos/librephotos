@@ -459,6 +459,20 @@ def demand(host: str, caps: Mapping[str, int]) -> int:
     return claimable + running.count()
 
 
+def put_back(task: QueuedTask, reason: str) -> bool:
+    with transaction.atomic():
+        _held(task).update(attempts=F("attempts") - 1)
+        task.attempts -= 1
+        return _lost(
+            task, reason, _held(task), worker_gone=True, delay=timedelta(seconds=0)
+        )
+
+
+def put_back_of_worker(worker: str, reason: str) -> None:
+    for task in QueuedTask.objects.filter(status=RUNNING, worker=worker):
+        put_back(task, reason)
+
+
 def requeue_worker(worker: str, reason: str) -> list[QueuedTask]:
     tasks = list(QueuedTask.objects.filter(status=RUNNING, worker=worker))
     return [

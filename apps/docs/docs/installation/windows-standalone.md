@@ -501,8 +501,9 @@ once.
    continues where it stopped when you try again.
 4. When the card says the update is downloaded and checked (and a notification says "LibrePhotos 1.5.0
    is ready"), click **Restart to update** on the card, or choose **Restart to update to 1.5.0** in
-   the tray menu. If a job such as a scan is running, LibrePhotos asks first: the restart stops the
-   job, and you can start it again afterwards.
+   the tray menu. If a job such as a scan is running, LibrePhotos asks first; the job goes on
+   after the restart. <Since version="1.8.0" /> Up to 1.7.0 a long job could fail when LibrePhotos was closed for
+   the third time while it ran.
 5. LibrePhotos quits, puts the new release in place and starts it. After a minute or two (longer
    when the release updates the database) the browser page reloads by itself on the new release.
 

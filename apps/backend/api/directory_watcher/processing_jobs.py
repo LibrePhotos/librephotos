@@ -46,7 +46,7 @@ from api.jobs.queue import (
     enqueue_task,
     enqueue_unique_followups,
 )
-from api.jobs.worker import checkpoint
+from api.jobs.worker import LeaseLostError, WorkerStoppingError, checkpoint
 from api.mime import CV2_DECODABLE_EXTENSIONS, extension
 from api.models import CountedJobItem, Face, LongRunningJob, Photo, User
 from api.models.album_thing import AlbumThing
@@ -142,6 +142,7 @@ def generate_face_embeddings(
     )
     if lrj is None:
         return
+    queued = job_id is not None
     job_id = lrj.job_id
 
     try:
@@ -159,11 +160,17 @@ def generate_face_embeddings(
             _encode_face(face, job_id)
             if heartbeat is not None:
                 heartbeat()
+            if idx + 1 < len(face_ids):
+                checkpoint()
 
         lrj.complete()
 
     except JobSupersededError:
         lrj.cancel()
+        raise
+    except WorkerStoppingError, LeaseLostError:
+        if not queued:
+            lrj.cancel()
         raise
     except Exception as err:
         logger.exception("An error occurred: ")

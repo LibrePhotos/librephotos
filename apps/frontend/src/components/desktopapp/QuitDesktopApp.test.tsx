@@ -143,7 +143,21 @@ describe("Quit LibrePhotos", () => {
   });
 
   it.each([
-    ["desktop_icon", "Click the LibrePhotos icon on your desktop"],
+    ["http://localhost:8000/", true],
+    ["http://127.0.0.1:8000/", true],
+    ["http://[::1]:8000/", true],
+    ["https://photos.example.com/", false],
+    ["http://192.168.1.20:8000/", false],
+  ])("is only there in a browser on the same computer (%s)", async (address, there) => {
+    vi.stubGlobal("location", new URL(address));
+    await render();
+    expect(button("Quit") !== undefined).toBe(there);
+    expect(stubs.get.mock.calls.length > 0).toBe(there);
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ["desktop_icon", "Double-click the LibrePhotos icon on your desktop"],
     ["start_menu", "Open the Start menu, type LibrePhotos"],
     ["dock", "Click LibrePhotos in the Dock"],
     ["applications", "Open LibrePhotos in your Applications folder"],

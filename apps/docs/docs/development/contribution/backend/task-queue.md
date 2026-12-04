@@ -113,6 +113,14 @@ run, `geocode` while none runs. The count and the claim share the transaction; o
 requeues the task of a worker it saw die at once; any supervisor requeues a `running` row whose lease
 ran out (a host that went away) within a minute. A requeued task with `attempts >= max_attempts` becomes
 `failed`, so a photo that kills its worker every time stops after three tries instead of looping.
+
+**Quitting costs no attempt.** <Since version="1.8.0" /> When the workers are asked to stop, a task ends at its next
+`checkpoint()` (between two photos, or two pieces of a download) and is put back as if it had not been tried
+(`store.put_back`); its job starts again with the next worker and goes on with what is left. A worker that reaches no
+checkpoint within `STOP_GRACE_SECONDS` is killed, and that does not count either (`store.put_back_of_worker`). A worker that
+crashes by itself meanwhile does count. Up to 1.7.0 a killed worker's attempt counted, so a long job failed when LibrePhotos
+was closed for the third time while it ran.
+
 The supervisor's warning about a worker that died (killed for memory by the system, say) names the task
 it was running, and is a warning, not an error report.
 

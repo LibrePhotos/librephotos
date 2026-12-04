@@ -3871,7 +3871,7 @@
     "closed": {
       "title": "LibrePhotos is closed",
       "text": {
-        "desktop_icon": "Click the LibrePhotos icon on your desktop to open it again. This page then goes on by itself.",
+        "desktop_icon": "Double-click the LibrePhotos icon on your desktop to open it again. This page then goes on by itself.",
         "start_menu": "Open the Start menu, type LibrePhotos and press Enter to open it again. This page then goes on by itself.",
         "dock": "Click LibrePhotos in the Dock to open it again. This page then goes on by itself.",
         "applications": "Open LibrePhotos in your Applications folder again. This page then goes on by itself.",

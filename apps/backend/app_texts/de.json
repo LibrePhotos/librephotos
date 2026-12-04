@@ -104,7 +104,7 @@
       },
       "confirm_restart": {
         "title": "Für das Update neu starten?",
-        "text": "Gerade läuft eine Aufgabe ({job}). Der Neustart bricht sie ab; du kannst sie danach wieder starten. Jetzt neu starten?"
+        "text": "LibrePhotos arbeitet noch an deinen Fotos ({job}). Wenn du jetzt neu startest, macht es danach weiter. Jetzt neu starten?"
       }
     },
     "failed": {

@@ -9,6 +9,7 @@ from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from api.jobs.queue import enqueue_followup
+from api.jobs.worker import LeaseLostError, WorkerStoppingError, checkpoint
 from api.models.long_running_job import (
     JobCancelledError,
     JobSupersededError,
@@ -244,6 +245,10 @@ def batch_calculate_clip_embedding(
     except JobSupersededError:
         lrj.cancel()
         raise
+    except WorkerStoppingError, LeaseLostError:
+        if job_id is None:
+            lrj.cancel()
+        raise
     except Exception as error:
         lrj.fail(error)
         raise
@@ -304,6 +309,8 @@ def _embed_batches(
         lrj.update_progress(current=done_count, target=count)
         if options.heartbeat is not None:
             options.heartbeat()
+        if done_count < count:
+            checkpoint()
         since_rebuild += len(objs)
         if options.converting and since_rebuild >= rebuild_after and done_count < count:
             _rebuild_index_while_converting(user, options.heartbeat)

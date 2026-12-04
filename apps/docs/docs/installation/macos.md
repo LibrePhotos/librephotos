@@ -259,7 +259,7 @@ menu an update item.
    menu. LibrePhotos downloads the release from GitHub while it keeps running and checks it against
    the release's `SHA256SUMS-macos-arm64`.
 2. When it is ready, click **Restart to update** (or choose it in the menu). If a job such as a scan
-   runs, LibrePhotos asks first.
+   runs, LibrePhotos asks first; the job goes on after the restart.
 3. LibrePhotos quits, puts the new app in place and opens it again. The browser page reloads by
    itself once the new release answers.
 

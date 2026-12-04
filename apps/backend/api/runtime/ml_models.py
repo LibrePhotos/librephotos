@@ -22,6 +22,7 @@ from django.conf import settings
 
 from api.drf.exceptions import JobAlreadyRunning, QueueBusy
 from api.jobs.queue import JobStep, enqueue_job
+from api.jobs.worker import checkpoint
 from api.models.long_running_job import LongRunningJob
 from api.models.user import User
 from api.runtime.features import Feature, feature_enabled, forget_site_switches
@@ -581,6 +582,7 @@ def _stream_to_partial(
         for chunk in response.iter_content(chunk_size=block_size):
             if not chunk:
                 continue
+            checkpoint()
             target.write(chunk)
             if transfer.hasher is not None:
                 transfer.hasher.update(chunk)

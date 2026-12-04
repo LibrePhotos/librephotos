@@ -135,6 +135,23 @@ class LanguageTest(SimpleTestCase):
             with self.subTest(wanted=wanted):
                 self.assertEqual(best_match(wanted), found)
 
+    def test_a_language_with_a_region_or_a_script_is_found(self):
+        for names in (("en", "pt-BR", "zh-Hans"), ("en", "pt_BR", "zh_Hans")):
+            portuguese, chinese = names[1:]
+            for wanted, found in (
+                ("pt-BR", portuguese),
+                ("pt_BR", portuguese),
+                ("pt-PT", "en"),
+                ("zh-Hans-DE", chinese),
+                ("zh_CN", chinese),
+                ("zh_TW", "en"),
+            ):
+                with (
+                    self.subTest(names=names, wanted=wanted),
+                    patch.object(app_texts, "languages", return_value=names),
+                ):
+                    self.assertEqual(best_match([wanted]), found)
+
     def test_a_program_that_never_asks_speaks_english(self):
         self.assertEqual(app_texts.language(), ENGLISH)
 

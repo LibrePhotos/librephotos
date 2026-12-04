@@ -750,6 +750,20 @@
     },
     {
       "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryQuit.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryQuitCounts.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitKeepsJob"
+      },
+      "mutation": "A worker killed because LibrePhotos is closed uses up an attempt (the code up to 1.7.0): closed three times during a long job, the job fails"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
       "config": "jobs/JobRetryRaiseUnsettled.cfg",
       "expect": {
         "status": "invariant",
