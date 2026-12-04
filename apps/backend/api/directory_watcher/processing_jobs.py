@@ -43,7 +43,7 @@ from api.jobs.queue import (
     Task,
     enqueue_group,
     enqueue_job,
-    enqueue_task,
+    enqueue_pieces,
     enqueue_unique_followups,
 )
 from api.jobs.worker import LeaseLostError, WorkerStoppingError, checkpoint
@@ -261,10 +261,12 @@ def _queue_per_photo_tasks(
     The queue gets primary keys, not pickled ``Photo`` instances: the payload
     stays small and the worker works on the row as it is when the task runs.
     """
-    for idx, photo_id in enumerate(photo_ids):
-        if _scan_cancelled(idx, job_id, cancelled_message):
-            return
-        enqueue_task(task, photo_id, job_id, **task_kwargs)
+    queued = enqueue_pieces(
+        job_id,
+        (Task(task, (photo_id, job_id), task_kwargs) for photo_id in photo_ids),
+    )
+    if not queued:
+        logger.info(cancelled_message)
 
 
 def _photo_for_task(photo_id: UUID | Photo, job_id: UUID | str) -> Photo | None:
@@ -1213,6 +1215,7 @@ def scan_faces(
             for start in range(0, len(listed), FACE_SCAN_CHUNK)
         ]
         enqueue_group(
+            lrj.job_id,
             [
                 Task(scan_faces_chunk, (lrj.job_id, chunk, index, full_scan))
                 for index, chunk in enumerate(chunks)

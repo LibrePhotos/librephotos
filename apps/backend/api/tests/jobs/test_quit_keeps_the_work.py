@@ -1,14 +1,19 @@
 import os
+import tempfile
 from collections.abc import Callable
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.db.backends.utils import CursorWrapper
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from api.directory_watcher import scan_photos
+from api.directory_watcher.file_handlers import handle_file_group, handle_new_image
 from api.jobs import pool as pool_module
 from api.jobs import store
 from api.jobs import worker as worker_module
 from api.jobs.pool import Pool, PoolSettings
+from api.jobs.queue import Task, enqueue_pieces, enqueue_task
 from api.jobs.worker import Worker
 from api.jobs.worker_settings import WorkerSettings
 from api.models import LongRunningJob, Photo, QueuedTask
@@ -110,6 +115,148 @@ class QuitTest(TestCase):
         self.assertEqual(FAILED, QueuedTask.objects.get().status)
         self.job.refresh_from_db()
         self.assertTrue(self.job.failed)
+
+
+class KilledError(BaseException):
+    pass
+
+
+queue_staged = store._queue_staged
+
+
+def killed_in_the_middle(cursor: CursorWrapper, job_id: str) -> None:
+    queue_staged(cursor, job_id)
+    raise KilledError
+
+
+class ScanQuitWhileItQueuesTest(TestCase):
+    PHOTOS = 7
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        library = os.path.join(folder.name, "photos")
+        os.makedirs(library)
+        names = [f"{number}.jpg" for number in range(self.PHOTOS)] + ["alone.xmp"]
+        for name in names:
+            with open(os.path.join(library, name), "wb") as file:
+                file.write(name.encode())
+        self.user = create_test_user()
+        self.user.scan_directory = library
+        self.user.save(update_fields=["scan_directory"])
+        self.job = create_test_job(self.user, LongRunningJob.JOB_SCAN_PHOTOS)
+        self.head = store.add(scan_photos, (self.user, False, self.job.job_id))
+        for context in (
+            override_settings(MEDIA_ROOT=os.path.join(folder.name, "media")),
+            patch.object(store, "ROWS_PER_INSERT", 3),
+            patch.object(pool_module, "STOP_GRACE_SECONDS", 0.0),
+            patch("api.directory_watcher.scan_jobs.db.connections.close_all"),
+        ):
+            self.enterContext(context)
+
+    def start_of_the_scan(self) -> None:
+        QueuedTask.objects.filter(pk=self.head.pk).update(run_after=timezone.now())
+        self.pool = Pool(PoolSettings(workers=1))
+        self.process = BusyUntilKilled()
+        self.pool.processes[0] = self.process
+        claimed = store.claim(self.pool.worker_name(0, self.process.pid), ["default"])
+        assert claimed is not None
+        self.assertEqual(self.head.pk, claimed.pk)
+        worker_module.run_task(claimed)
+
+    def quit(self) -> None:
+        with patch.object(pool_module, "kill_tree", side_effect=self.process.kill):
+            self.pool.shutdown()
+        self.job.refresh_from_db()
+
+    def queued(self) -> list[str]:
+        pieces = QueuedTask.objects.exclude(pk=self.head.pk).order_by("pk")
+        return [task.func for task in pieces]
+
+    def test_a_stop_in_the_middle_queues_nothing_and_the_scan_starts_again(
+        self,
+    ) -> None:
+        for _ in range(EVENINGS):
+            with (
+                patch.object(store, "_queue_staged", killed_in_the_middle),
+                self.assertRaises(KilledError),
+            ):
+                self.start_of_the_scan()
+            self.assertEqual([], self.queued())
+            self.quit()
+            self.assertEqual((False, None), (self.job.finished, self.job.started_at))
+
+        self.start_of_the_scan()
+
+        self.job.refresh_from_db()
+        self.assertEqual(
+            [store.func_path(handle_file_group)] * self.PHOTOS
+            + [store.func_path(handle_new_image)],
+            self.queued(),
+        )
+        self.assertEqual(
+            (False, self.PHOTOS + 1), (self.job.finished, self.job.progress_target)
+        )
+
+    def test_a_stop_right_after_it_queued_everything_keeps_it(self) -> None:
+        with (
+            patch(
+                "api.directory_watcher.scan_jobs.finish_job_if_complete",
+                side_effect=KilledError,
+            ),
+            self.assertRaises(KilledError),
+        ):
+            self.start_of_the_scan()
+        self.quit()
+        everything = self.queued()
+
+        self.start_of_the_scan()
+
+        self.job.refresh_from_db()
+        self.assertEqual(self.PHOTOS + 1, len(everything))
+        self.assertEqual(everything, self.queued())
+        self.assertFalse(self.job.finished)
+
+
+class PiecesTest(TestCase):
+    def setUp(self) -> None:
+        self.user = create_test_user()
+        self.job = create_test_job(self.user, LongRunningJob.JOB_SCAN_PHOTOS)
+
+    def rows(self) -> list[dict[str, object]]:
+        rows = list(QueuedTask.objects.order_by("pk").values())
+        for row in rows:
+            for column in ("id", "created_at", "run_after"):
+                self.assertIsNotNone(row.pop(column))
+        return rows
+
+    def test_the_pieces_are_the_same_rows_as_single_tasks(self) -> None:
+        pieces = [
+            Task(
+                handle_file_group,
+                (self.user, [f"C:\\ü '{number}'.jpg"], self.job.job_id),
+                {"rebuild_thumbnails": True},
+            )
+            for number in range(5)
+        ]
+        pieces.append(Task(handle_new_image, (self.user, "a.xmp", self.job.job_id)))
+        for piece in pieces:
+            enqueue_task(piece.func, *piece.args, **(piece.kwargs or {}))
+        one_by_one = self.rows()
+        QueuedTask.objects.all().delete()
+
+        with patch.object(store, "ROWS_PER_INSERT", 2):
+            self.assertEqual(6, enqueue_pieces(self.job.job_id, iter(pieces)))
+
+        self.assertEqual(one_by_one, self.rows())
+
+    def test_a_job_that_has_ended_gets_no_pieces(self) -> None:
+        self.job.cancel()
+
+        queued = enqueue_pieces(self.job.job_id, [Task(work, (self.job.job_id,))])
+
+        self.assertEqual(0, queued)
+        self.assertFalse(QueuedTask.objects.exists())
 
 
 class SearchEmbeddingsQuitTest(TestCase):

@@ -48,6 +48,7 @@ from api.tests.utils import (
     create_test_photo,
     create_test_photo_ocr,
     create_test_user,
+    queued_pieces,
 )
 
 
@@ -174,7 +175,7 @@ class OcrFailureCountTest(TestCase):
     @patch("api.runtime.sidecars.http.post")
     def test_a_photo_that_failed_three_times_is_not_retried(self, mock_post):
         mock_post.return_value = _error_response(500)
-        with patch.object(processing_jobs, "enqueue_task", side_effect=_run_now):
+        with queued_pieces(_run_now):
             for _ in range(OCR_MAX_FAILURES):
                 generate_ocr(self.user, uuid.uuid4())
             last_run = uuid.uuid4()
@@ -185,7 +186,7 @@ class OcrFailureCountTest(TestCase):
         self.assertEqual(0, job.progress_target)
 
         # Extract text again for all photos still tries it.
-        with patch.object(processing_jobs, "enqueue_task", side_effect=_run_now):
+        with queued_pieces(_run_now):
             generate_ocr(self.user, uuid.uuid4(), full_scan=True)
         self.assertEqual(OCR_MAX_FAILURES + 1, mock_post.call_count)
 
@@ -260,7 +261,7 @@ class OcrModelNotDownloadedTest(TestCase):
 
         with (
             patch.object(processing_jobs, "ocr_model_exists", return_value=False),
-            patch.object(processing_jobs, "enqueue_task") as enqueue,
+            queued_pieces() as enqueue,
         ):
             generate_ocr(user, job.job_id)
 
