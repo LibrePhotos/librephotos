@@ -659,6 +659,7 @@ RESTART_DELAY_SECONDS = 1.0
 OTHER_INSTANCE_TIMEOUT_SECONDS = 600.0
 _OTHER_INSTANCE_POLL_SECONDS = 2.0
 FAILURE_READ_SECONDS = 20.0
+PAGE_OPEN_SECONDS = 75.0
 _FAILURE_READ_POLL_SECONDS = 0.2
 
 
@@ -705,7 +706,7 @@ class Startup:
         self.fresh = False
         self.failed = False
         self.start_again = False
-        self.browser_opened = False
+        self._page_asked_at: float | None = None
         self._open_wanted = False
         self._failure_read = threading.Event()
         self._child: subprocess.Popen[str] | None = None
@@ -770,6 +771,7 @@ class Startup:
                 ),
             ),
             on_failure_read=self._failure_read.set,
+            on_page_asked=self.page_asked,
         )
         self.pages = [
             startup_page.serve_in_thread(duplicate, self.phase, options)
@@ -793,8 +795,15 @@ class Startup:
             self._open_browser(url)
 
     def _open_browser(self, url: str) -> None:
-        self.browser_opened = True
+        self.page_asked()
         webbrowser.open(url)
+
+    def page_asked(self) -> None:
+        self._page_asked_at = time.monotonic()
+
+    def a_page_is_open(self) -> bool:
+        asked = self._page_asked_at
+        return asked is not None and time.monotonic() - asked < PAGE_OPEN_SECONDS
 
     def open(self) -> None:
         with self._lock:
@@ -825,7 +834,7 @@ class Startup:
         self.show_page()
 
     def failure_was_read(self) -> bool:
-        if not self.pages or not self.browser_opened:
+        if not self.pages or not self.a_page_is_open():
             return False
         deadline = time.monotonic() + FAILURE_READ_SECONDS
         while time.monotonic() < deadline:
@@ -921,6 +930,12 @@ class Startup:
                 self._child.terminate()
             if self.server is not None:
                 self.server.should_exit = True
+
+    def use_server(self, server: uvicorn.Server) -> None:
+        with self._lock:
+            self.server = server
+            if self.cancelled:
+                server.should_exit = True
 
     def wait(self, seconds: float) -> bool:
         """Sleep up to ``seconds``; True when Quit was chosen meanwhile."""
@@ -1292,13 +1307,13 @@ def _start_server(url: str, startup: Startup) -> None:
     server = uvicorn.Server(
         uvicorn.Config("librephotos.asgi:application", log_level="info", workers=1)
     )
+    startup.use_server(server)
     Path(workers_stop_file()).unlink(missing_ok=True)
     cluster = subprocess.Popen(
         child_command(
             "manage", "run_workers", "--stop-file", workers_stop_file(), role="jobs"
         )
     )
-    startup.server = server
     enable_updater(startup, url)
     _serve(server, cluster, url, startup)
 

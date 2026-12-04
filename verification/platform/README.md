@@ -288,7 +288,7 @@ Promise (`apps/backend/librephotos/standalone.py` `_shutdown`): quitting the sta
 
 | Action | Code |
 |---|---|
-| `Boot`, `Ready` | `run_server` starts the sidecars and `run_workers`; `Pool.stop_when_file_appears` |
+| `Boot`, `Serve`, `Ready` | `run_server` starts the sidecars, `Startup.use_server`, then `run_workers`; the server runs and looks at `should_exit`; `Pool.stop_when_file_appears` |
 | `Item`, `Watch` | a worker asks a sidecar about a photo; the watchdog restarts a sidecar that is down |
 | `Quit`, `StopFile`, `WorkersEnd`, `KillWorkers` | the tray or menu bar; `_stop_workers`: the stop file, up to `WORKERS_STOP_SECONDS`, `kill_tree` |
 | `StopSidecars`, `RootExit` | `stop_service` for this instance's processes; the Windows job object or `root_watch.exit_with_root` ends what started meanwhile |
@@ -298,6 +298,7 @@ Promise (`apps/backend/librephotos/standalone.py` `_shutdown`): quitting the sta
 | AppQuit | code | ok | |
 | AppQuitBrokenSidecarsFirst | the code before 1.8.0 | NoPhotoFailedByQuit | 14 |
 | AppQuitBrokenStopLost | the code before 1.8.0 | StoppedNotKilled | 15 |
+| AppQuitBrokenServerUnknown | the code before 1.8.0: a quit while the workers' process starts reaches no server | liveness QuitEnds | |
 
 ## PortChoice
 
@@ -321,12 +322,13 @@ Promises (`apps/backend/librephotos/web_port.py`, `standalone.py` `run_server`):
 
 ## StartFailure
 
-Promises (`apps/backend/librephotos/standalone.py` `end_failed_start`, `Startup`; `startup_page.py`): an open start-up page ends in the app or in a clear state, also when the process dies (`PageEnds`); a click on LibrePhotos shows it or starts it, whatever the last start did (`ClickEnds`), and never two at a time (`OneAtATime`); the page does not say that LibrePhotos is closed while it runs (`NoFalseAlarm`).
+Promises (`apps/backend/librephotos/standalone.py` `end_failed_start`, `Startup`; `startup_page.py`): an open start-up page ends in the app or in a clear state, also when the process dies (`PageEnds`); a click on LibrePhotos shows it or starts it, whatever the last start did (`ClickEnds`), and never two at a time (`OneAtATime`); the page does not say that LibrePhotos is closed while it runs (`NoFalseAlarm`), and a page in front says why a start failed (`SaysWhy`).
 
 | Action | Code |
 |---|---|
 | `Succeed`, `Fail`, `Stopped` | the server has started; `Startup.fail` puts the failure on the page before `_shutdown` stops the rest |
-| `Read`, `NotRead`, `CloseBox` | `failure_was_read`: a page in front fetched the failure, so the process ends; else the page, the port, `console.log` and the data folder are let go of, then a message box opens |
+| `OpenOther` | started at login without a browser; a second start opens the page of the first (`_wait_for_other_instance`) |
+| `Read`, `NotRead`, `CloseBox` | `failure_was_read` waits while a page asked within `PAGE_OPEN_SECONDS`, whoever opened it: a page in front fetched the failure, so the process ends; else the page, the port, `console.log` and the data folder are let go of, then a message box opens |
 | `Poll` | the page's script; after `Patience` requests without an answer it says so |
 | `Quit`, `Quitted`, `Crash` | the tray or menu bar; Task Manager, Force Quit, a crash |
 | `Click`, `Answered`, `StartsAgain`, `Lost` | macOS sends `applicationShouldHandleReopen` to the app that runs: `Startup.open`, and `start_again_if_asked` when it quits; elsewhere a second process in `_wait_for_other_instance` |
@@ -337,6 +339,7 @@ Promises (`apps/backend/librephotos/standalone.py` `end_failed_start`, `Startup`
 | StartFailureBrokenPageWaits | the code before 1.8.0 | liveness PageEnds |
 | StartFailureBrokenBoxHoldsLock | the code before 1.8.0 | liveness ClickEnds |
 | StartFailureMacBrokenNoReopen | the code before 1.8.0 | liveness ClickEnds |
+| StartFailureBrokenOwnPageOnly | mutation: it only waits for a page it opened itself | SaysWhy |
 
 ## QuitSignal
 

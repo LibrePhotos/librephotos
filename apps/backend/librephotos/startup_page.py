@@ -79,6 +79,7 @@ _CHECK_ID = re.compile(r"\blibrephotos\.(E\d{3})\b")
 _VERSION = re.compile(r"^[A-Za-z0-9._+-]{1,64}$")
 _API_PREFIXES = ("/api/", "/media/")
 _LIVENESS = "/api/healthz"
+HTML = "text/html"
 
 Phase = dict[str, str]
 
@@ -564,6 +565,7 @@ class PageOptions:
     version: str | None = None
     app: App | None = None
     on_failure_read: Callable[[], None] | None = None
+    on_page_asked: Callable[[], None] | None = None
 
 
 def answer(path: str, current: Phase, options: PageOptions) -> Answer:
@@ -582,7 +584,7 @@ def answer(path: str, current: Phase, options: PageOptions) -> Answer:
             "X-Frame-Options": "DENY",
             "Referrer-Policy": "no-referrer",
         }
-        return Answer(503, "text/html; charset=utf-8", page, headers)
+        return Answer(503, f"{HTML}; charset=utf-8", page, headers)
     body: dict[str, object] = dict(current)
     version = clean_version(options.version)
     if version:
@@ -710,6 +712,9 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         if send_body:
             self.wfile.write(result.body)
+        from_page = "page=" in asked.query or result.content_type.startswith(HTML)
+        if from_page and server.options.on_page_asked is not None:
+            server.options.on_page_asked()
         read = current["status"] == FAILED and "page=visible" in asked.query
         if read and server.options.on_failure_read is not None:
             self.wfile.flush()

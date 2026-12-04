@@ -338,6 +338,68 @@ class StartupTest(SimpleTestCase):
             standalone.end_failed_start(self.startup, RuntimeError("boom"), "boom")
         report.assert_not_called()
 
+    def test_a_page_another_start_opened_gets_to_read_the_failure(self) -> None:
+        import requests
+
+        url = self.claim()
+        self.startup.show_page()
+        self.startup.arrive(url, open_browser=False)
+        self.assertFalse(self.startup.a_page_is_open())
+        requests.get(url, timeout=5)
+
+        def read_later() -> None:
+            requests.get(f"{url}api/healthz/ready/?page=visible", timeout=5)
+
+        later = threading.Timer(0.5, read_later)
+        with patch.object(standalone, "_report_failure") as report:
+            self.startup.fail(RuntimeError("boom"))
+            later.start()
+            standalone.end_failed_start(self.startup, RuntimeError("boom"), "boom")
+        later.join()
+        report.assert_not_called()
+
+    def test_a_page_closed_long_ago_does_not_delay_the_box(self) -> None:
+        url = self.claim()
+        self.startup.show_page()
+        with (
+            patch("webbrowser.open"),
+            patch.object(standalone, "PAGE_OPEN_SECONDS", 0.0),
+            patch.object(standalone, "_report_failure") as report,
+        ):
+            self.startup.arrive(url, open_browser=True)
+            standalone.end_failed_start(self.startup, RuntimeError("boom"), "boom")
+        report.assert_called_once_with("boom")
+
+    def test_a_quit_just_before_the_server_is_known_still_stops_it(self) -> None:
+        early, late = MagicMock(should_exit=False), MagicMock(should_exit=False)
+        self.startup.use_server(early)
+        self.assertFalse(early.should_exit)
+        self.startup.quit()
+        self.assertTrue(early.should_exit)
+        self.startup.use_server(late)
+        self.assertTrue(late.should_exit)
+
+    def test_the_server_is_known_before_the_workers_start(self) -> None:
+        known: list[bool] = []
+
+        def popen(command: list[str]) -> MagicMock:
+            known.append(self.startup.server is not None)
+            self.startup.quit()
+            return MagicMock()
+
+        with (
+            patch.object(standalone.subprocess, "Popen", side_effect=popen),
+            patch.object(standalone, "child_command", return_value=[]),
+            patch.object(
+                standalone, "workers_stop_file", return_value=f"{self.data}/stop"
+            ),
+            patch.object(standalone, "enable_updater"),
+            patch.object(standalone, "_serve") as serve,
+        ):
+            standalone._start_server("http://x:8000/", self.startup)
+        self.assertEqual(known, [True])
+        self.assertTrue(serve.call_args.args[0].should_exit)
+
     def test_an_unread_failure_lets_go_of_everything_before_the_box(self) -> None:
         url = self.claim()
         self.startup.lock = standalone.instance_lock.acquire(self.data)

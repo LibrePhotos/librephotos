@@ -152,7 +152,8 @@ Off unless you turn it on: choose **Open at Login** in the menu bar menu, or run
 ```
 
 (`off` turns it off, `status` says which). LibrePhotos then starts without opening the browser when
-you log in; open **LibrePhotos Server** when you want to see your photos. It is a launch agent, `~/Library/LaunchAgents/com.librephotos.server.plist`, which macOS
+you log in; open **LibrePhotos Server** when you want to see your photos. If LibrePhotos is already open when the login
+item runs, macOS counts that as opening it again, so the browser may open. It is a launch agent, `~/Library/LaunchAgents/com.librephotos.server.plist`, which macOS
 lists under **System Settings > General > Login Items & Extensions** as **LibrePhotos Server**; it
 starts the app with the data folder it runs with.
 

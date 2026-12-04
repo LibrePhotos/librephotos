@@ -330,11 +330,17 @@ class ServerTest(SimpleTestCase):
 
     def setUp(self):
         self.read = threading.Event()
+        self.asked = threading.Event()
         self.holder = startup_page.PhaseHolder()
         self.server = startup_page.serve_in_thread(
             ("127.0.0.1", 0),
             self.holder,
-            PageOptions(True, "1.4.0", on_failure_read=self.read.set),
+            PageOptions(
+                True,
+                "1.4.0",
+                on_failure_read=self.read.set,
+                on_page_asked=self.asked.set,
+            ),
         )
         self.addCleanup(self.stop_server)
         self.port = self.server.server_address[1]
@@ -369,6 +375,16 @@ class ServerTest(SimpleTestCase):
         self.assertFalse(self.read.is_set())
         request(self.port, "GET", "/api/healthz/ready/?page=visible")
         self.assertTrue(self.read.wait(5))
+
+    def test_only_a_page_counts_as_an_open_page(self) -> None:
+        request(self.port, "GET", "/api/healthz")
+        request(self.port, "GET", "/api/healthz/ready/")
+        self.assertFalse(self.asked.is_set())
+        for path in ("/", "/api/healthz/ready/?page=hidden"):
+            with self.subTest(path=path):
+                self.asked.clear()
+                request(self.port, "GET", path)
+                self.assertTrue(self.asked.wait(5))
 
     def test_a_failed_start_says_so_to_the_next_one(self):
         self.assertNotIn(b"failed", request(self.port, "GET", "/api/healthz")[2])
