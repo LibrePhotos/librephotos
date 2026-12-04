@@ -2,7 +2,7 @@ import type { Photo } from "@librephotos/api-client";
 
 /** What the zoom decision reads from the photo's details. */
 export type OriginalZoomDetails = Partial<
-  Pick<Photo, "original_mime_type" | "width" | "height" | "local_orientation" | "video" | "edit">
+  Pick<Photo, "original_mime_type" | "width" | "height" | "local_orientation" | "video" | "edit" | "thumbnail_revision">
 >;
 
 export type PixelSize = { width: number; height: number };

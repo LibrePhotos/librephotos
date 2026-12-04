@@ -15,6 +15,7 @@ from api.faces.labels import write_face_tags_later
 from api.faces.merge import merge_people
 from api.models import Cluster, Face, Person
 from api.models.deletion_log import DeletionLog
+from api.models.person import refresh_person_face_counts
 from api.models.photo_search import PhotoSearch
 from api.models.user import User
 from api.tests.utils import (
@@ -54,7 +55,7 @@ class PersonMergeTest(TestCase):
             photo=self.photo1, classification_person=self.bob, cluster_person=self.bob
         )
         for person in (self.robert, self.bob):
-            person._calculate_face_count()
+            refresh_person_face_counts([person.pk])
         Person.objects.filter(pk=self.robert.pk).update(
             cover_face=self.robert_face, cover_photo=self.photo1
         )

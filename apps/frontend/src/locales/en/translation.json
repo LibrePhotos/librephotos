@@ -3018,6 +3018,7 @@
     "addfacefailedtitle": "Face not added",
     "addfacefailed": "The face could not be added. Please try again.",
     "addfaceoverlap": "There is already a face here. Label that face instead of drawing a new box.",
+    "addfacepicturechanged": "The picture changed after you drew the box. It is shown as it is now; draw the box again.",
     "addfacenotowner": "Faces can only be added to your own photos.",
     "scan_directory_setup": "Set a scan directory first. Click Scan on this page to choose one.",
     "canceljobfailedtitle": "Could not cancel job",

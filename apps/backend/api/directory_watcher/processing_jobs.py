@@ -1268,8 +1268,19 @@ def finish_face_scan(user: User, job_id: str) -> None:
     if job.failed and not reached:
         return
     job.complete()
-    _queue_face_followups(user)
+    if _faces_read_by(job):
+        _queue_face_followups(user)
     refresh_planner_stats()
+
+
+def _faces_read_by(job: LongRunningJob) -> bool:
+    if job.started_at is None:
+        return False
+    photos = Photo.objects.owned_by(job.started_by)
+    return (
+        photos.filter(faces_scanned_at__gte=job.started_at).exists()
+        or faces_missing_encoding(job.started_by).exists()
+    )
 
 
 def _face_detection_turned_off(idx: int, lrj: LongRunningJob) -> bool:

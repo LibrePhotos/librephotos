@@ -696,6 +696,10 @@ class PhotoSerializer(serializers.ModelSerializer):
     square_thumbnail_url = serializers.SerializerMethodField()
     big_thumbnail_url = serializers.SerializerMethodField()
     small_square_thumbnail_url = serializers.SerializerMethodField()
+    thumbnail_revision = serializers.SerializerMethodField(
+        help_text="How often the thumbnails were made again (a rotation, an edit, a "
+        "rebuild): what the big thumbnail shows changed when it did"
+    )
     similar_photos = serializers.SerializerMethodField()
     captions_json = serializers.SerializerMethodField()
     search_captions = serializers.SerializerMethodField()
@@ -773,6 +777,7 @@ class PhotoSerializer(serializers.ModelSerializer):
             "search_captions",
             "search_location",
             "big_thumbnail_url",
+            "thumbnail_revision",
             "square_thumbnail_url",
             "small_square_thumbnail_url",
             "geolocation_json",
@@ -1123,6 +1128,10 @@ class PhotoSerializer(serializers.ModelSerializer):
 
     def get_big_thumbnail_url(self, obj: Photo) -> str:
         return obj.thumbnail.thumbnail_big.url if obj.thumbnail.thumbnail_big else ""
+
+    def get_thumbnail_revision(self, obj: Photo) -> int:
+        thumbnail = thumbnail_of(obj)
+        return thumbnail.revision if thumbnail else 0
 
     def get_people(self, obj: Photo) -> list:
         """The faces on the photo the requester may see (``faces_shown_to``).

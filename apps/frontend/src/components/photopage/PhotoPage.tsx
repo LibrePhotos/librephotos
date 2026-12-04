@@ -37,7 +37,7 @@ function PhotoPageContent({ photo }: Readonly<{ photo: Photo }>) {
   const actions = usePhotoActions({ photoDetail: photo, isPublic: !isOwner });
   const rotation = usePhotoRotation(isOwner ? photo.image_hash : undefined, photo.image_hash);
   const clearFaceLocation = useCallback(() => setFaceLocation(null), []);
-  const faceDrawing = useFaceDrawing(photo.image_hash, clearFaceLocation);
+  const faceDrawing = useFaceDrawing(photo.image_hash, photo.thumbnail_revision, clearFaceLocation);
   const clipboard = useCopyPhotoToClipboard();
   // The People card's time buttons tell the video on the mat where to play from (#2762).
   const [commands] = useState(createLightboxCommands);
