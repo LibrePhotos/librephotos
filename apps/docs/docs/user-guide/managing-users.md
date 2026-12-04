@@ -48,6 +48,10 @@ Nothing is merged or renamed. Rename one of the two to end the confusion.
 
 <Since version="1.8.0" /> `manage.py createuser <name> <email> --update` sets the password of the account named exactly as you typed, and only then of another account of that name in a different case. Up to 1.7.0 it looked up the lower-case name, so it could change the password of a different account than the one you named.
 
+<Since version="1.8.0" /> `manage.py createadmin <name> <email> --update` does the same for a superuser, and still chooses a superuser ahead of an account that is not one. Up to 1.7.0 it looked up the lower-case name, so with two superusers it could change the password of a different account than the one you named.
+
+<Since version="1.8.0" /> An album link on a public page (`/public/Anna?album=...`) opens that album for the name in any case. When two accounts have such names, the album opens only on the page of the account that owns it. The heading says **My public photos** when you are signed in as the account the address names, in any case. Up to 1.7.0 the page compared the name exactly, so a link copied in another case showed the public photos instead of the album, and your own page in another case was headed **Public photos of**.
+
 ### Changing a user's scan directory
 
 <Since version="1.8.0" /> The folder list in the edit dialog opens down to the user's current folder and still offers every other folder you may choose, also when the current one is gone, for example because its drive is not connected. The dialog can be saved while the folder is gone, as long as you do not change it. Up to 1.7.0 the list only showed the current folder and the folders in it; another folder had to be typed.

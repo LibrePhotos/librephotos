@@ -117,7 +117,8 @@ export const photoGridKeys = {
   userAlbum: (id: string) => [...gridKind("userAlbum"), id] as const,
   userAlbumView: (id: string, isPublic: boolean, username: string, mediaType: MediaType) =>
     [...photoGridKeys.userAlbum(id), isPublic, username, mediaType] as const,
-  publicAlbum: (slug: string) => [...gridKind("publicAlbum"), slug] as const,
+  publicAlbum: (slug: string, username?: string) =>
+    [...gridKind("publicAlbum"), slug, ...(username === undefined ? [] : [username])] as const,
   autoAlbum: (id: string) => [...gridKind("autoAlbum"), id] as const,
   placeAlbum: (id: string, mediaType: MediaType) => [...gridKind("placeAlbum"), id, mediaType] as const,
   thingsAlbum: (id: string, mediaType: MediaType) => [...gridKind("thingsAlbum"), id, mediaType] as const,
