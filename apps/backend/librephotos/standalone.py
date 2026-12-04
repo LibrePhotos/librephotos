@@ -1321,9 +1321,7 @@ def offer_own_computer(url: str, startup: Startup) -> None:
             open_password_window=lambda token: webbrowser.open(
                 f"{own_url}#{PASSWORD_FRAGMENT}={token}"
             ),
-            confirm_owner=lambda reason: owner_check.confirm_owner(
-                reason, startup.is_ending
-            ),
+            confirm_owner=owner_check.OwnerCheck(startup.is_ending).confirm,
             home_address=lambda: home_network.address_for_others(url),
         )
     )

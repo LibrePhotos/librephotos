@@ -154,9 +154,13 @@ describe("the sign-in page on the own computer", () => {
 
   it("says that nothing changed without a confirmation", () => {
     stubs.answer = { isIdle: false, isPending: false, data: { answer: "cancelled" } };
-    expect(status()).toBe("You did not confirm that it is you. Nothing has changed.");
+    expect(status()).toBe(
+      "You did not confirm that it is you. Nothing has changed. If you cannot confirm it, use a command. Show how"
+    );
     stubs.answer = { isIdle: false, isPending: false, data: { answer: "busy" } };
-    expect(status()).toBe("There is already a window that asks if it is you. Use that one.");
+    expect(status()).toBe(
+      "There is already a window that asks if it is you. Use that one. If you do not see it, quit LibrePhotos and open it again."
+    );
   });
 
   it("names the command where the computer cannot ask", () => {

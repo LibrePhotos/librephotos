@@ -71,9 +71,9 @@ A new window opens after that. Type a new password there within an hour. All oth
 
 Windows or the Mac does this check itself. LibrePhotos only hears yes or no, except for the password of Windows: LibrePhotos shows the window of Windows for it, passes it on to Windows and forgets it.
 
-If such a window appears and you did not ask for it, click **Cancel**. It says that LibrePhotos asks, and why. Nothing changes without your confirmation.
+If such a window appears and you did not ask for it, click **Cancel**. It says that LibrePhotos asks, and why. Nothing changes without your confirmation. A window that nobody answers counts as cancelled after five minutes; if it is still open then, close it before you try again.
 
-If your account in Windows or on your Mac has no password, there is nothing to check. LibrePhotos says so and changes nothing. Use [the command](./managing-users.md#change-admin-password) then.
+If your account in Windows has no password, there is nothing to check. LibrePhotos says so and changes nothing. Use [the command](./managing-users.md#change-admin-password) then, also when you cannot confirm it for another reason.
 
 This is for the person who set up LibrePhotos. That person can set a new password for everyone else in **Admin area > Users**. On a phone or another computer the sign-in page only says where to do this.
 

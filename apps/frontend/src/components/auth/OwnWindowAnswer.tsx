@@ -34,7 +34,7 @@ export function OwnWindowAnswer({ open }: Props) {
       {isAsking
         ? t(isMac ? "ownwindow.asking_macos" : "ownwindow.asking_windows")
         : textFor(t, open.data?.answer ?? "not_opened", isMac)}
-      {open.data?.answer === "unavailable" && (
+      {(open.data?.answer === "unavailable" || open.data?.answer === "cancelled") && (
         <>
           {" "}
           <ChangePasswordLink />

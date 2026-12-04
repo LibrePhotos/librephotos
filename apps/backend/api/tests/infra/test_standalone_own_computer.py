@@ -1,6 +1,7 @@
 import os
 import socket
 import tempfile
+import threading
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 from urllib.parse import urlsplit
@@ -133,17 +134,15 @@ class OwnComputerStartTest(SimpleTestCase):
     def test_the_computer_asks_who_it_is_until_the_program_ends(self):
         self.start()
         self.startup.server = MagicMock(should_exit=False)
-        with patch.object(
-            standalone.owner_check, "confirm_owner", return_value="confirmed"
-        ) as asked:
+
+        def quit_meanwhile(reason):
+            self.startup.quit()
+            threading.Event().wait()
+
+        with patch.object(standalone.owner_check, "_ask", side_effect=quit_meanwhile):
             answer = own_computer.current().confirm_owner("choose a new password")
 
-        self.assertEqual("confirmed", answer)
-        reason, is_ending = asked.call_args.args
-        self.assertEqual("choose a new password", reason)
-        self.assertFalse(is_ending())
-        self.startup.quit()
-        self.assertTrue(is_ending())
+        self.assertEqual("cancelled", answer)
 
     def test_nothing_is_offered_where_somebody_else_has_this_address(self):
         self.hold(OTHER_ADDRESS)

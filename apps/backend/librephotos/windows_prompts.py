@@ -78,6 +78,10 @@ user32.GetForegroundWindow.argtypes = []
 user32.GetForegroundWindow.restype = wintypes.HWND
 user32.GetShellWindow.argtypes = []
 user32.GetShellWindow.restype = wintypes.HWND
+user32.IsWindowEnabled.argtypes = [wintypes.HWND]
+user32.IsWindowEnabled.restype = wintypes.BOOL
+user32.EnableWindow.argtypes = [wintypes.HWND, wintypes.BOOL]
+user32.EnableWindow.restype = wintypes.BOOL
 credui.CredUIPromptForWindowsCredentialsW.argtypes = [
     ctypes.POINTER(CredentialPromptInfo),
     wintypes.DWORD,
@@ -246,8 +250,18 @@ def _apartment() -> Iterator[None]:
         combase.RoUninitialize()
 
 
+_lent: list[wintypes.HWND] = []
+
+
 def _window() -> wintypes.HWND:
-    return user32.GetForegroundWindow() or user32.GetShellWindow()
+    window = user32.GetForegroundWindow() or user32.GetShellWindow()
+    _lent[:] = [window] if user32.IsWindowEnabled(window) else []
+    return window
+
+
+def give_window_back() -> None:
+    for window in _lent:
+        user32.EnableWindow(window, True)
 
 
 def _check_availability() -> int:
@@ -296,11 +310,12 @@ def _request_anywhere(message: str) -> Pointer:
     return operation
 
 
-def _request_verification(message: str, window: wintypes.HWND) -> Pointer:
-    if sys.getwindowsversion().build >= FIRST_BUILD_WITH_A_WINDOW:
-        with suppress(OSError):
-            return _request_in_front_of(message, window)
-    return _request_anywhere(message)
+def _answer_of(operation: Pointer) -> int:
+    try:
+        answer = _finish(operation, ANSWER_SECONDS)
+    finally:
+        _release(operation)
+    return CANCELED if answer is None else answer
 
 
 def _own_name() -> str:
@@ -405,12 +420,10 @@ class Prompts:
 
     def ask_hello(self, message: str) -> int:
         with _apartment():
-            operation = _request_verification(message, _window())
-            try:
-                answer = _finish(operation, ANSWER_SECONDS)
-            finally:
-                _release(operation)
-        return CANCELED if answer is None else answer
+            if sys.getwindowsversion().build >= FIRST_BUILD_WITH_A_WINDOW:
+                with suppress(OSError):
+                    return _answer_of(_request_in_front_of(message, _window()))
+            return _answer_of(_request_anywhere(message))
 
     def ask_password(self, message: str, last_error: int) -> TypedPassword | None:
         prefilled = _pack(_own_name())

@@ -26,8 +26,6 @@ REFUSED_BY_HELLO = (CANCELED, RETRIES_EXHAUSTED)
 
 ERROR_SUCCESS = 0
 ERROR_LOGON_FAILURE = 1326
-ERROR_ACCOUNT_RESTRICTION = 1327
-BLANK_PASSWORD_WORKS = (ERROR_SUCCESS, ERROR_ACCOUNT_RESTRICTION)
 
 PASSWORD_ATTEMPTS = 3
 
@@ -74,9 +72,9 @@ def _confirm_with_password(prompts: Prompts, message: str) -> Confirmation:
             error = typed.check()
         finally:
             typed.wipe()
-        if typed.is_blank and error in BLANK_PASSWORD_WORKS:
-            logger.info("This Windows account has no password, so nothing was checked")
-            return "unavailable"
-        if error == ERROR_SUCCESS:
+        if error == ERROR_SUCCESS and not typed.is_blank:
             return "confirmed"
+        if error != ERROR_LOGON_FAILURE:
+            logger.info("Windows cannot check this account (error %s)", error)
+            return "unavailable"
     return "cancelled"

@@ -326,28 +326,12 @@ class WindowTest(OwnComputerTestCase):
 
     def test_no_password_window_without_a_confirmation(self):
         create_test_user(is_admin=True, password=PASSWORD)
-        for answer in ("cancelled", "unavailable"):
+        for answer in ("cancelled", "unavailable", "busy"):
             with self.subTest(answer):
                 self.confirmation = answer
                 self.assertEqual({"answer": answer}, self.ask("password").json())
         self.assertEqual([], self.windows)
-        self.assertEqual(["choose a new password"] * 2, self.asked)
-
-    def test_one_question_at_a_time(self):
-        create_test_user(is_admin=True, password=PASSWORD)
-        meanwhile = []
-
-        def ask_again(reason: str) -> str:
-            meanwhile.append(self.ask("password").json())
-            return "confirmed"
-
-        with patch.object(self, "confirm_owner", ask_again):
-            self.start()
-            answer = self.ask("password").json()
-
-        self.assertEqual([{"answer": "busy"}], meanwhile)
-        self.assertEqual({"answer": "opened"}, answer)
-        self.assertEqual(1, len(self.windows))
+        self.assertEqual(["choose a new password"] * 3, self.asked)
 
     def reset(self, window: str, **headers: str):
         uid, token = window.split(".")

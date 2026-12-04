@@ -13,7 +13,6 @@ from librephotos.windows_owner import (
     CANCELED,
     DEVICE_BUSY,
     DISABLED_BY_POLICY,
-    ERROR_ACCOUNT_RESTRICTION,
     ERROR_LOGON_FAILURE,
     ERROR_SUCCESS,
     NOT_CONFIGURED_FOR_USER,
@@ -22,7 +21,8 @@ from librephotos.windows_owner import (
 )
 
 REASON = "choose a new password"
-ACCOUNT_LOCKED = 1909
+BLANK_IS_LIMITED = 1327
+CANNOT_CHECK = (1330, 1385, 1907, 1909)
 
 
 class Typed:
@@ -97,14 +97,15 @@ class WindowsTest(SimpleTestCase):
         self.assertEqual([ERROR_SUCCESS] + [ERROR_LOGON_FAILURE] * 2, prompts.errors)
         self.assertEqual([True] * 3 + [False], [each.wiped for each in wrong])
 
-    def test_a_locked_account_confirms_nobody(self):
-        answer, prompts = self.password(Typed(ACCOUNT_LOCKED), None)
-
-        self.assertEqual("cancelled", answer)
-        self.assertEqual([ERROR_SUCCESS, ACCOUNT_LOCKED], prompts.errors)
+    def test_only_a_wrong_password_is_asked_again(self):
+        for code in CANNOT_CHECK:
+            with self.subTest(code):
+                answer, prompts = self.password(Typed(code), Typed(ERROR_SUCCESS))
+                self.assertEqual("unavailable", answer)
+                self.assertEqual([ERROR_SUCCESS], prompts.errors)
 
     def test_an_account_without_a_password_confirms_nobody(self):
-        for code in (ERROR_SUCCESS, ERROR_ACCOUNT_RESTRICTION):
+        for code in (ERROR_SUCCESS, BLANK_IS_LIMITED):
             with self.subTest(code):
                 answer, _ = self.password(Typed(code, is_blank=True))
                 self.assertEqual("unavailable", answer)
@@ -145,6 +146,28 @@ class RealWindowsTest(SimpleTestCase):
         self.assertEqual(ERROR_LOGON_FAILURE, typed.check())
         typed.wipe()
         self.assertEqual({0}, set(bytes(typed._password)))
+
+
+@skipUnless(sys.platform == "win32", "Windows Hello with stand-ins")
+class HelloWindowTest(SimpleTestCase):
+    def ask(self, in_front, anywhere=VERIFIED):
+        from librephotos import windows_prompts as prompts
+
+        finish = MagicMock(side_effect=[in_front, anywhere])
+        with (
+            patch.object(prompts, "FIRST_BUILD_WITH_A_WINDOW", 0),
+            patch.object(prompts, "_request_in_front_of", return_value=None),
+            patch.object(prompts, "_request_anywhere", return_value=None),
+            patch.object(prompts, "_finish", finish),
+        ):
+            return prompts.Prompts().ask_hello(REASON), finish.call_count
+
+    def test_an_error_in_front_of_the_browser_asks_once_more(self):
+        self.assertEqual((VERIFIED, 2), self.ask(OSError("not our window")))
+
+    def test_an_answer_or_a_pause_does_not(self):
+        self.assertEqual((CANCELED, 1), self.ask(CANCELED))
+        self.assertEqual((CANCELED, 1), self.ask(None))
 
 
 class MacTest(SimpleTestCase):
@@ -194,7 +217,7 @@ class MacTest(SimpleTestCase):
 class OwnerCheckTest(SimpleTestCase):
     def ask(self, platform):
         with patch.object(owner_check.sys, "platform", platform):
-            return owner_check.confirm_owner(REASON, lambda: False)
+            return owner_check.OwnerCheck(lambda: False).confirm(REASON)
 
     def test_a_failure_confirms_nobody(self):
         with (
@@ -212,20 +235,34 @@ class OwnerCheckTest(SimpleTestCase):
 
         asked.assert_called_once_with(REASON)
 
-    def test_an_open_prompt_does_not_keep_the_program_from_ending(self):
+    def open_prompt(self):
         answered = threading.Event()
         self.addCleanup(answered.set)
 
-        def never_answered(reason):
+        def ask(reason):
             answered.wait()
             return "confirmed"
 
-        with (
-            patch.object(owner_check.sys, "platform", "darwin"),
-            patch.object(macos_owner, "confirm", side_effect=never_answered),
-        ):
-            quits = iter([False, True])
-            self.assertEqual(
-                "cancelled",
-                owner_check.confirm_owner(REASON, lambda: next(quits)),
-            )
+        asking = patch.object(owner_check, "_ask", side_effect=ask)
+        asking.start()
+        self.addCleanup(asking.stop)
+        return answered
+
+    def test_an_open_prompt_does_not_keep_the_program_from_ending(self):
+        self.open_prompt()
+        ends = iter([False, True])
+
+        check = owner_check.OwnerCheck(lambda: next(ends))
+
+        self.assertEqual("cancelled", check.confirm(REASON))
+
+    def test_a_forgotten_prompt_is_given_up_and_blocks_the_next_until_it_ends(self):
+        answered = self.open_prompt()
+        check = owner_check.OwnerCheck(lambda: False)
+        with patch.object(owner_check, "PATIENCE_SECONDS", 0):
+            self.assertEqual("cancelled", check.confirm(REASON))
+
+        self.assertEqual("busy", check.confirm(REASON))
+        answered.set()
+        check._asking.join()
+        self.assertEqual("confirmed", check.confirm(REASON))

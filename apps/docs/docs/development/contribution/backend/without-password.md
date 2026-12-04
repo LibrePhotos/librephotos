@@ -37,12 +37,12 @@ A forgotten password works the same way, with one step before it: Windows or the
 
 ## Is it the owner? {#confirmation}
 
-`confirm_owner(reason)` in `librephotos/owner_check.py` lets the operating system ask the person at the desktop, and answers `confirmed`, `cancelled` or `unavailable`. Every error is `unavailable`. `open_password_window` calls it before it makes a reset token, so a program or a person that only reaches the address gets nothing from it. The request waits for the answer, but not when LibrePhotos ends meanwhile; there is one prompt at a time (`busy` for a second one), five requests a minute, and the text names LibrePhotos and the reason, so a prompt nobody asked for can be recognised.
+`OwnerCheck.confirm(reason)` in `librephotos/owner_check.py` lets the operating system ask the person at the desktop, and answers `confirmed`, `cancelled`, `unavailable` or `busy`. Every error is `unavailable`. `open_password_window` calls it before it makes a reset token, so a program or a person that only reaches the address gets nothing from it. The request waits for the answer, but five minutes at most, and not when LibrePhotos ends meanwhile. A late answer counts for nothing. There is one prompt at a time (`busy` for a second one, until the first is closed), five requests a minute, and the text names LibrePhotos and the reason, so a prompt nobody asked for can be recognised.
 
 **Windows** (`windows_owner.py` decides, `windows_prompts.py` calls Windows with `ctypes`):
 
-1. If Windows Hello is set up, `UserConsentVerifier` asks for the PIN, the face or the fingerprint. From Windows 11 on it gets the window in front as its owner (`IUserConsentVerifierInterop`), so that it does not open behind the browser.
-2. Otherwise Windows' own password window opens (`CredUIPromptForWindowsCredentials`), for the account LibrePhotos runs in. `LogonUser` checks what was typed, and the account it belongs to must be our own. The password stays in one buffer, which is overwritten right after, and in no log.
+1. If Windows Hello is set up, `UserConsentVerifier` asks for the PIN, the face or the fingerprint. From Windows 11 on it gets the window in front as its owner (`IUserConsentVerifierInterop`), so that it does not open behind the browser. If Windows ends that with an error, it is asked once more without a window.
+2. Otherwise Windows' own password window opens (`CredUIPromptForWindowsCredentials`), for the account LibrePhotos runs in. `LogonUser` checks what was typed, and the account it belongs to must be our own. Only a wrong password may be typed again, three times in all; every other error of `LogonUser` is `unavailable`. The password stays in one buffer, which is overwritten right after, and in no log.
 3. An account without a password has nothing to check. The answer is `unavailable`, and the page names `librephotos.exe manage changepassword`.
 
 **Mac** (`macos_owner.py`): `LAContext` with `deviceOwnerAuthentication` asks for Touch ID, the Apple Watch or the password of the Mac. LibrePhotos never sees any of them.
@@ -69,8 +69,8 @@ At every start the choice is read after the server runs. With the choice and an 
 | Another account on the same computer | It reaches `127.0.0.1`, but has no key: it sees the sign-in page. It can make a window open on the owner's desktop, at most five times a minute, and make Windows or the Mac ask the owner. Cancelled, nothing happens. Confirmed, the new window opens on the owner's desktop and not for the other account. |
 | A program of another account that listens on `localhost` or `127.0.0.1` at the same port | Gets no key and no token: they only go to `127.0.0.1`, and only while LibrePhotos holds it. |
 | Someone at the same desktop, in the owner's account | Sees the photos while somebody is signed in or there is no password, as with every other program and folder of that account. After **Log out** they need the password. They cannot choose a new one without the PIN or password of the computer. The photo files and the data folder are still readable in that account, and `manage changepassword` still works there. The setup and the user guide say to give other people their own account of the computer. |
-| Someone who knows the PIN or password of the computer, or an account that has none | Is the owner for the computer, and so for LibrePhotos. Where there is nothing to check, no new password can be chosen from the sign-in page at all. |
-| A prompt nobody asked for | Names LibrePhotos and the reason, and says to cancel it. |
+| Someone who knows the PIN or password of the computer, or an account that has none | Is the owner for the computer, and so for LibrePhotos. In a Windows account without a password no new password can be chosen from the sign-in page at all. |
+| A prompt nobody asked for | Names LibrePhotos and the reason. On Windows it also says to cancel it. |
 | The password of Windows typed into our prompt | Goes to `LogonUser` and is overwritten. It is never stored, logged or sent. |
 | A program of the owner's own account | Can read the data folder, and with it the database and the secret key. A password does not change that. |
 | A data folder that others may read (`--data-dir` on a shared drive) | They can read `open.key`, but also the database. Keep the folder private, or use a password. |

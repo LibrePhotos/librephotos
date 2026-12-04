@@ -18,7 +18,7 @@ from api.accounts.window_reset import window_reset_tokens
 from api.drf.exceptions import Conflict
 from api.models import User
 from api.runtime import own_computer
-from api.runtime.own_computer import Confirmation, OtherDevices, OwnComputer
+from api.runtime.own_computer import OtherDevices, OwnComputer
 
 Entry = Literal["password", "window", "password_first"]
 WindowAnswer = Literal["opened", "not_opened", "cancelled", "unavailable", "busy"]
@@ -88,15 +88,6 @@ def enter(request: Request, key: str) -> User | None:
         return owner if own.keys.redeem(key) else None
 
 
-def _confirm_owner(own: OwnComputer, reason: str) -> Confirmation | Literal["busy"]:
-    if not own.prompt.acquire(blocking=False):
-        return "busy"
-    try:
-        return own.confirm_owner(reason)
-    finally:
-        own.prompt.release()
-
-
 def open_window(own: OwnComputer) -> WindowAnswer:
     return "opened" if own.open_window() else "not_opened"
 
@@ -104,7 +95,7 @@ def open_window(own: OwnComputer) -> WindowAnswer:
 def open_password_window(own: OwnComputer) -> WindowAnswer:
     if _first_admin() is None:
         return open_window(own)
-    confirmation = _confirm_owner(own, NEW_PASSWORD_REASON)
+    confirmation = own.confirm_owner(NEW_PASSWORD_REASON)
     if confirmation != "confirmed":
         return confirmation
     admin = _first_admin()
