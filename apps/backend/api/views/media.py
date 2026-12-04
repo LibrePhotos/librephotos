@@ -103,8 +103,10 @@ def _url_segment_traverses(*segments: str) -> bool:
 
 
 def _original_file(photo: Photo) -> File | None:
-    media = photo.files.exclude(type=File.METADATA_FILE).order_by("type", "path")
-    return photo.main_file or media.first()
+    if photo.main_file is not None:
+        return photo.main_file
+    media = photo.files.exclude(type=File.METADATA_FILE)
+    return media.order_by("type", "path").first()
 
 
 def _original_path(photo: Photo) -> str:
