@@ -2943,6 +2943,15 @@
     },
     {
       "spec": "desktop-io/DesktopSession.tla",
+      "config": "desktop-io/DesktopSessionMediaApart.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ThumbTokenStaysHome"
+      },
+      "mutation": "a thumbnail request checks the address and takes the token after the cache read (the code before 1.8.0), so a sign-in that finishes in between sends the new token to the former server"
+    },
+    {
+      "spec": "desktop-io/DesktopSession.tla",
       "config": "desktop-io/DesktopSessionSharedFlight.cfg",
       "expect": {
         "status": "invariant",
