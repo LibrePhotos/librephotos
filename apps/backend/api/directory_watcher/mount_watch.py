@@ -13,6 +13,7 @@ from api.directory_watcher.missing_guard import (
     missing_photos_limit_off,
 )
 from api.models import File, LibraryMount, Photo, User
+from api.photos.allowed_folders import UnpluggedDrives
 from api.photos.paths import folder_path_q, is_valid_path
 
 MOUNTINFO = "/proc/self/mountinfo"
@@ -129,6 +130,8 @@ class MountWatch:
         self.moved: dict[str, str] = {}
         self.held: dict[str, str] = {}
         self.unreadable: dict[str, str] = {}
+        self.drives: UnpluggedDrives | None = None
+        self.unplugged: dict[str, None] = {}
 
     def _in_library(self, path: str) -> bool:
         return any(is_valid_path(path, root) for root, _ in self.roots)
@@ -192,6 +195,7 @@ class MountWatch:
     def check(self, gone: Iterable[str]) -> None:
         self.current = self._read()
         limit_off = missing_photos_limit_off()
+        self.drives = None if limit_off else UnpluggedDrives()
         self.down = {}
         for key, now in self.current.items():
             known = self.known.setdefault(key, now)
@@ -258,6 +262,10 @@ class MountWatch:
         return devices[key]
 
     def holder(self, path: str) -> str | None:
+        drive = self.drives.holding(path) if self.drives else None
+        if drive is not None:
+            self.unplugged[drive] = None
+            return drive
         for key, folder in (*self.down.items(), *self.moved.items()):
             if is_valid_path(path, folder):
                 self.held[key] = folder
@@ -266,6 +274,10 @@ class MountWatch:
 
     def notices(self, outcome: str) -> list[str]:
         return [
+            *(
+                f"{drive} is not connected; nothing was {outcome} there"
+                for drive in self.unplugged
+            ),
             *(
                 self._held_notice(key, folder, outcome)
                 for key, folder in self.held.items()

@@ -92,7 +92,7 @@ LibrePhotos-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
 | `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-` | No window, no message box, no restart |
 | `/TASKS="desktopicon,autostart"` | Also the desktop shortcut and the start at sign-in (both off without it) |
 | `/DATADIR="D:\LibrePhotos"` | The shortcuts and the start at sign-in use this data folder (`--data-dir`); kept for later installs |
-| `/PHOTOS="D:\"` | The same for the topmost photo folder (`--photos`) |
+| `/PHOTOS="D:\"` | The same for the only folder photos may come from (`--photos`) |
 | `/LOG="C:\Temp\setup.log"` | Writes a log of the installation |
 
 It exits with 0 when LibrePhotos is installed. 7 means it did not install because LibrePhotos is
@@ -119,8 +119,9 @@ keeps the data folder.
    <Since version="1.4.0" /> Up to 1.3.0 the browser only opened after the first migrations.
    Windows 11 may put a new icon behind the **^** arrow (**Show hidden icons**) next to the clock;
    drag it from there onto the taskbar to keep it in view.
-6. Create the admin account on the first-time setup screen, then set the scan directory of your user
-   (Admin area → Users) to the folder with your photos and start a scan.
+6. Create the admin account on the first-time setup screen. Choose the folder with your photos in the
+   same setup, see [Choosing your photo folder](#photo-folder). The first scan starts at the end of
+   the setup.
 
 The models for face recognition, tagging, captions and semantic search are downloaded on the first
 scan, into the data folder; that needs an internet connection once.
@@ -235,6 +236,22 @@ they take no additional disk space. If the folder is read-only they cannot be cr
 process simply shows up as `librephotos.exe`. The machine learning processes only listen on
 `127.0.0.1`.
 
+### Choosing your photo folder {#photo-folder}
+
+<Since version="1.8.0" /> The list shows your Pictures folder, every connected drive with its name, such as
+**Fotos (E:)**, your Desktop, Documents and Downloads folders, and below them the other folders of your
+user folder. Click the folder with your photos; the folders inside it are included. A drive you plug in
+appears in the list after a few seconds. A network drive appears once it has a drive letter (File
+Explorer → **This PC** → **Map network drive**).
+
+You can choose another folder later in **Admin area → Users**. That also works while the drive with
+the old folder is not connected. Up to 1.7.0 only folders in your user folder could be chosen, unless
+you started LibrePhotos with `--photos`.
+
+Not offered are folders on the system drive outside your user folder (`C:\Photos`), the folders of
+Windows, `AppData` and the data folder of LibrePhotos itself. Use `--photos` to allow such a folder; then
+only it and what is in it can be chosen.
+
 ### Where things go {#where-things-go}
 
 | What | Where |
@@ -244,7 +261,7 @@ process simply shows up as `librephotos.exe`. The machine learning processes onl
 | Secret key | `%LOCALAPPDATA%\LibrePhotos\protected_media\secret.key` (1.3.0 and older: `logs\secret.key`, see below) |
 | Thumbnails, profile pictures, machine learning models | `%LOCALAPPDATA%\LibrePhotos\protected_media` |
 | Logs | `%LOCALAPPDATA%\LibrePhotos\logs` (tray: **Open logs**) |
-| Photos | Stay where they are; scan directories may be anywhere under your home directory (`--photos` to allow another top directory, e.g. `--photos D:\`) |
+| Photos | Stay where they are, see [Choosing your photo folder](#photo-folder) (`--photos D:\Pictures` allows only that folder) |
 
 To open the data folder, choose **Open data folder** in the tray menu, or type
 `%LOCALAPPDATA%\LibrePhotos` into the address bar of File Explorer and press Enter.
@@ -270,7 +287,7 @@ the backend, a few hundred MB of RAM).
 
 The [environment variables](environment-variables.md) of the Docker images work too, set in the
 console before starting `librephotos.exe`; the data directory options above only fill in `BASE_DATA`,
-`BASE_LOGS` and `PHOTOS` when they are not set. A default `SECRET_KEY` is generated and kept in
+`BASE_LOGS` when they are not set. `PHOTOS` is the same as `--photos`. A default `SECRET_KEY` is generated and kept in
 `protected_media\secret.key` in the data directory (releases after 1.3.0; 1.3.0 and older kept it in
 the logs directory, and a newer release moves it on its first start).
 

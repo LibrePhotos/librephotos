@@ -3,7 +3,7 @@
 TLA+ models of the web app's UI state over server data: the photo editor's session and leave guard, the drafts of
 values the server stores (`hooks/useServerDraft.ts`), the face dashboard's pending faces, the checklists saved on
 every tick, a trashed photo taken out of a cached day list, the toasts with an Undo, the selection of a photo list
-while the list changes, and the photo viewer's slideshow and steps.
+while the list changes, the photo viewer's slideshow and steps, and the folder picker while drives come and go.
 
 Run one model from this folder:
 
@@ -14,7 +14,8 @@ everystate -config <X>.cfg <Spec>.tla
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
 Last confirmed against the code at aacc2621d with the web UI race fixes (fix/race-web-ui) applied; UndoToast,
-UndoOrder, UndoLabel, CategoryUndo, ListSelection, SlideshowStep and ViewerSteps at ab639ef8a with their fixes applied.
+UndoOrder, UndoLabel, CategoryUndo, ListSelection, SlideshowStep and ViewerSteps at ab639ef8a with their fixes applied;
+FolderPicker at d01d7ec55 with the fix of the PR that added it.
 
 ## FacePending
 
@@ -301,3 +302,30 @@ Not modelled: the caption draft (`Description.tsx`, which keeps a typed draft an
 elsewhere), the viewer's rotation preview, and the timers that only hide something on screen: the thumbnail
 strip, the pointer and the sleep hint of the wall display, the seek and video start notes, the leaving slide. Each of
 those restarts its one timer on every event and clears it on unmount.
+
+## FolderPicker
+
+Promises: every connected drive ends up among the rows of the folder picker, and no unplugged one stays there, whatever
+folder is saved (`EveryConnectedDriveIsOffered`); a folder that is there is not refused for good (`NoLastingRefusal`);
+only a folder that was there is saved (`SavedWasThere`).
+
+| Action | Code |
+|---|---|
+| `PlugOrUnplug(d)` | a drive comes or goes while the server runs and the dialog is open |
+| `AskTops`, `TopsArrive` | `useTopFoldersQuery`, every `POLL_DRIVES_MS`; `top_folders()` in `api/photos/allowed_folders.py` looks the drives up for each request; other places than before ask for every folder again |
+| `AskListing`, `ListingArrives` | `useFolderListings` for the chosen folder; a refused one is asked for again every `POLL_DRIVES_MS` |
+| `Choose(f)` | a click on a row of `DirectoryPicker` |
+| `Save` | `normalize_scan_directory`, `normalize_library_folder`: `folder_problem` looks again |
+
+Bounds: the home folder, 2 drives that change 3 times (2 in the mutations), any saved folder.
+
+| Config | Differs in | Kind | Expected |
+|---|---|---|---|
+| FolderPicker | | current code | ok |
+| FolderPickerFrozenDrives | TopsAre = "frozen" | mutation | liveness (EveryConnectedDriveIsOffered) |
+| FolderPickerSavedFolderOnly | TreeStartsAt = "saved" | mutation (the code before 1.8.0) | liveness (EveryConnectedDriveIsOffered) |
+| FolderPickerRefusedOnce | AsksAgain = FALSE | mutation | liveness (NoLastingRefusal) |
+| FolderPickerTrustsPicker | ChecksAtSave = FALSE | mutation | SavedWasThere |
+
+A folder that was listed on a drive that came and went between two looks at the places is still shown as usable; saving
+it says that the drive is not connected. A drive that goes after the save is the scan's business (`library_root_problem`).

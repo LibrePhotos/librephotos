@@ -269,6 +269,8 @@ export function ModalUserEdit(props: Props) {
             firstTimeSetup={!!firstTimeSetup}
             uploadsAllowed={uploadsAllowed}
             scanDirectoryPlaceholder={scanDirectoryPlaceholder}
+            savedScanDirectory={userToEdit.scan_directory ?? undefined}
+            savedUploadDirectory={userToEdit.upload_directory ?? undefined}
             isPathValid={isPathValid}
             isUploadPathValid={isUploadPathValid}
             onPathValidity={setIsPathValid}

@@ -1,16 +1,19 @@
 import { useMemo } from "react";
+import { ApiError } from "../../api_client/apiError";
 
 /** What a failed list hands `ErrorState` (and `PhotoListView`'s `error` prop). */
 export type ListFailure = Readonly<{
   onRetry: () => void;
   /** The retry is out: the button shows a spinner instead of taking more clicks. */
   retrying: boolean;
+  code?: string | null;
 }>;
 
 type FailableQuery = Readonly<{
   isError: boolean;
   isFetching: boolean;
   data: unknown;
+  error?: unknown;
   refetch: () => Promise<unknown>;
 }>;
 
@@ -21,10 +24,11 @@ type FailableQuery = Readonly<{
  * album pages), so that is not a failure to show. Memoised, so a memoised list
  * such as `PhotoListView` does not re-render for it.
  */
-export function useListFailure({ isError, isFetching, data, refetch }: FailableQuery): ListFailure | undefined {
+export function useListFailure({ isError, isFetching, data, error, refetch }: FailableQuery): ListFailure | undefined {
   const failed = isError && data === undefined;
+  const code = error instanceof ApiError ? error.serverCode : null;
   return useMemo(
-    () => (failed ? { onRetry: () => void refetch(), retrying: isFetching } : undefined),
-    [failed, isFetching, refetch]
+    () => (failed ? { onRetry: () => void refetch(), retrying: isFetching, code } : undefined),
+    [failed, isFetching, code, refetch]
   );
 }

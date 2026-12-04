@@ -38,11 +38,13 @@ These settings can always be changed later in the Admin area. Click **Continue**
 
 This is where you tell LibrePhotos where your photos are stored:
 
-1. **Scan directory** – Select or type the path to your photos folder. If you haven't modified the default `docker-compose.yml`, your photos are under `/data`, which corresponds to the folder you configured as `scanDirectory` in your `.env` file.
+1. **Photo folder** – Select or type the path to your photos folder. If you haven't modified the default `docker-compose.yml`, your photos are under `/data`, which corresponds to the folder you configured as `scanDirectory` in your `.env` file.
 
    If you will be the only user, `/data` itself is fine. If you plan to add more users later, pick a subfolder for yourself instead, for example `/data/admin` (create it on the host first). Scan directories of different users cannot overlap, so once your account scans `/data` itself, no other user can be given a folder under it. See [Managing users](./managing-users.md).
 
-   The directory picker shows a visual tree of available folders that you can click to select, or you can type the path directly.
+   The list shows the folders LibrePhotos may use. Click one to choose it and to see the folders in it, or type the path. <Since version="1.8.0" /> In the Windows and Mac apps the list starts with your Pictures folder and every connected drive, see [Windows](../installation/windows-standalone.md#photo-folder) and [Mac](../installation/macos.md#photo-folder).
+
+   <Since version="1.8.0" /> When a folder cannot be used, the line under the field says why: it does not exist, its drive is not connected, LibrePhotos may not read it, or it is not one of the folders LibrePhotos may use. A folder LibrePhotos may not read is no longer shown as an empty one.
 
 2. Click **Save** to save the folder and go on to the last step, or click **Skip** if you want to configure this later.
 

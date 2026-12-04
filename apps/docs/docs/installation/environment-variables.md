@@ -467,7 +467,7 @@ This is for working on LibrePhotos, not for a server other people use.
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `BASE_DATA` | `/` | The root of the data LibrePhotos keeps: `protected_media/` (thumbnails, converted videos and the machine learning models) and, with SQLite, `db/`. The containers use `/`; the Windows standalone app points it at its data folder. |
-| `PHOTOS` | `$BASE_DATA/data` | The top folder a library may be scanned from: scan directories must be inside it. The Windows standalone app uses your home folder unless you pass `--photos`. |
+| `PHOTOS` | `$BASE_DATA/data` | The top folder a library may be scanned from: scan directories must be inside it. <Since version="1.8.0" /> The Windows and Mac apps set none: there, folders in your home folder and on every other drive can be chosen (see [Windows](windows-standalone.md#photo-folder) and [Mac](macos.md#photo-folder)) unless you set it or pass `--photos`. Up to 1.7.0 they used your home folder. |
 
 ### Secret key
 

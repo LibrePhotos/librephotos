@@ -63,9 +63,9 @@ browser. The first start sets up the database, which takes a minute or two; the 
 reloads once LibrePhotos is ready. Then:
 
 1. Create the admin account on the first-time setup screen.
-2. Set the scan directory of your user (**Admin area > Users**) to the folder with your photos, for
-   example `/Users/<you>/Pictures`, and start a scan. The machine learning models are downloaded on
-   the first scan, into the data folder.
+2. Choose the folder with your photos in the same setup, for example **Pictures** or a folder on an
+   external drive, see [Choosing your photo folder](#photo-folder). The first scan starts at the end
+   of the setup. It also downloads the machine learning models, into the data folder.
 
 The menu bar icon (the LibrePhotos logo, top right) has everything else: the status (greyed out),
 **Open LibrePhotos**, **Check for updates** and the update items, **Open data folder**, **Open
@@ -77,13 +77,31 @@ The services that need no model choice run from the start, as on Windows: metada
 thumbnails, similar photos and the tags, search and similarity model. Faces, captions and text
 recognition start once you switch them on in the **Admin area**.
 
+### Choosing your photo folder {#photo-folder}
+
+<Since version="1.8.0" /> The list shows your Pictures folder, every connected drive with its name, your Desktop,
+Documents and Downloads folders, and below them the other folders of your home folder. Click the
+folder with your photos; the folders inside it are included. A drive you plug in appears in the list
+after a few seconds.
+
+You can choose another folder later in **Admin area > Users**. That also works while the drive with
+the old folder is not connected. Up to 1.7.0 only folders in your home folder could be chosen, unless
+you started the app with `--photos`.
+
+Not offered are the folders of macOS, `~/Library` and the data folder of LibrePhotos itself. A folder
+in `~/Library` can still be typed, for example a cloud drive in `~/Library/CloudStorage`. To allow only one folder and what is in it, start
+the app with `--photos` (see [Running a command](#running-a-command)), for example
+`--photos "/Volumes/Photos"`.
+
 ### Privacy prompts {#privacy-prompts}
 
 macOS asks before an app reads your Desktop, Documents and Downloads folders, external drives or
-network drives. When a scan directory is in one of them, the first scan makes macOS ask whether
-**LibrePhotos Server** may access it; click **Allow**. You can change it later in **System Settings >
-Privacy & Security > Files and Folders**. A scan directory elsewhere, such as `~/Pictures`, needs no
-prompt.
+network drives. <Since version="1.8.0" /> It asks when you open or choose such a folder in the list, not when the list
+appears; up to 1.7.0 the first scan made it ask. Click **Allow**. Another folder, such as
+**Pictures**, needs no prompt.
+
+If you did not allow it, LibrePhotos says that macOS does not let it read the folder. Open **System
+Settings > Privacy & Security > Files and Folders** and turn the folder on for **LibrePhotos Server**.
 
 ### Other devices {#other-devices}
 

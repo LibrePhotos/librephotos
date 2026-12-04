@@ -929,6 +929,20 @@
     },
     {
       "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingFolderChanged.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingFolderChangedNoDriveCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "Another folder was chosen and the drive with the old one is unplugged: without the lookup of the connected drives its photos are flagged missing and removed"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
       "config": "scanning/ScanMissingHalfIsEnough.cfg",
       "expect": {
         "status": "invariant",
@@ -7432,6 +7446,47 @@
         "name": "OneServes"
       },
       "mutation": "Two processes may listen on one port (SO_REUSEPORT), so an admin's Start and the watchdog leave two sidecars serving"
+    },
+    {
+      "spec": "web-ui/FolderPicker.tla",
+      "config": "web-ui/FolderPicker.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/FolderPicker.tla",
+      "config": "web-ui/FolderPickerFrozenDrives.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EveryConnectedDriveIsOffered"
+      },
+      "mutation": "The server keeps the list of drives it made when it started: a drive plugged in later is never offered"
+    },
+    {
+      "spec": "web-ui/FolderPicker.tla",
+      "config": "web-ui/FolderPickerSavedFolderOnly.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EveryConnectedDriveIsOffered"
+      },
+      "mutation": "The tree starts at the saved folder (the code before 1.8.0): no other folder can be chosen"
+    },
+    {
+      "spec": "web-ui/FolderPicker.tla",
+      "config": "web-ui/FolderPickerRefusedOnce.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "NoLastingRefusal"
+      },
+      "mutation": "A refused folder is not asked for again: a drive unplugged and plugged in again between two looks at the places stays refused"
+    },
+    {
+      "spec": "web-ui/FolderPicker.tla",
+      "config": "web-ui/FolderPickerTrustsPicker.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SavedWasThere"
+      },
+      "mutation": "The server saves what the picker sends without looking for the folder: a drive unplugged a moment ago is saved"
     }
   ]
 }

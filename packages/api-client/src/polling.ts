@@ -8,6 +8,7 @@
 export const POLL_ACTIVE_MS = 2000;
 /** A long archive build. Checked less often than a progress bar: each check is a request. */
 export const POLL_ARCHIVE_MS = 3000;
+export const POLL_DRIVES_MS = 4000;
 /** The server is down or still starting (#2310): ask whether it serves again. */
 export const POLL_BACKEND_STATUS_MS = 5000;
 /** Nothing is running: only notice that something started (another tab, a scheduled job). */
