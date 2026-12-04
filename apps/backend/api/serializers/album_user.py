@@ -19,7 +19,7 @@ from rest_framework import serializers
 from rest_framework.request import Request
 
 from api.albums.member_grants import NOTHING, album_grants
-from api.albums.members import MEMBER_SWITCHES, take_out
+from api.albums.members import MEMBER_SWITCHES, link_photos, save_album, take_out
 from api.drf.params import JsonBooleanField
 from api.drf.request_user import request_user
 from api.models import (
@@ -206,6 +206,12 @@ class AlbumUserSerializer(serializers.ModelSerializer):
             "members_share_originals",
             "comments_enabled",
         )
+
+    def update(self, instance: AlbumUser, validated_data: dict[str, Any]) -> AlbumUser:
+        for name, value in validated_data.items():
+            setattr(instance, name, value)
+        save_album(instance, validated_data)
+        return instance
 
     def _members(self, obj: AlbumUser) -> list[AlbumUserMember]:
         cache = self.__dict__.setdefault("_member_cache", {})
@@ -411,10 +417,10 @@ class AlbumUserEditSerializer(serializers.ModelSerializer):
 
         photo_pks = self._resolve_new_photo_pks(validated_data)
         if photo_pks:
-            instance.photos.add(*photo_pks)
+            link_photos(instance, photo_pks)
         if "locked" in validated_data:
             instance.locked = validated_data["locked"]
-        instance.save()
+        save_album(instance, {"locked"} & validated_data.keys())
         logger.info("Created user album %s with %s photos", instance.id, len(photo_pks))
         return instance
 
@@ -473,11 +479,12 @@ class AlbumUserEditSerializer(serializers.ModelSerializer):
             already_in_album = set(instance.photos.values_list("id", flat=True))
             new_pks = [pk for pk in photo_pks if pk not in already_in_album]
             if new_pks:
-                instance.photos.add(*new_pks)
+                link_photos(instance, new_pks)
 
             logger.info("Added %s photos to user album %s", len(new_pks), instance.id)
 
-        instance.save()
+        edited = {"title", "locked", "cover_photo"} & validated_data.keys()
+        save_album(instance, edited)
         return instance
 
 

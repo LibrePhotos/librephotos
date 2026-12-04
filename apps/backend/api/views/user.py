@@ -3,6 +3,7 @@ import os
 from typing import Any
 
 from django.conf import settings
+from django.db import IntegrityError
 from django.db.models import QuerySet
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -323,6 +324,12 @@ class DeleteUserViewSet(mixins.DestroyModelMixin, viewsets.GenericViewSet):
         # api.accounts.deletion turns off the user's public links and makes room
         # for their albums and tags in ``deleted``, in the delete's transaction.
         return super().destroy(request, *args, **kwargs)
+
+    def perform_destroy(self, instance: User) -> None:
+        try:
+            instance.delete()
+        except IntegrityError:
+            instance.delete()
 
 
 # PATCH only: the admin user editor (scan directory, quotas, roles). Users are

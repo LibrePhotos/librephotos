@@ -20,8 +20,9 @@
 \*               download: the photo takes the file's content, and the File
 \*               row records the mtime it read (indexed_mtimes.record).
 \*   Stop      : the worker is killed, the lease is lost, or the user cancels
-\*               (stop_if_cancelled): every download of the pass is done, the
-\*               processing of the rest is not.
+\*               (stop_if_cancelled, before each download and each import):
+\*               what was downloaded stays, the processing of the rest is not
+\*               done.
 \*   Other     : another scan that walks the same folder reads the file.
 \* Skip = "record" is the code; "path" the code before this fix (skip a
 \* CURRENT copy whose path is indexed). Legacy: the photo was imported before

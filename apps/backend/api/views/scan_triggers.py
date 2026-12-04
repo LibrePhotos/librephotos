@@ -10,6 +10,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.accounts.user_locks import lock_users
 from api.albums.auto_albums import delete_missing_photos
 from api.classification.captioning import captioning_available
 from api.directory_watcher import scan_photos
@@ -268,6 +269,7 @@ class ScanFilesView(APIView):
                 code="no_files_to_scan",
             )
         with transaction.atomic():
+            lock_users([user.pk])
             removed_count = detach_removed(removal)
             response = _scan_kept_files(user, kept)
         response.data["file_count"] = len(kept)

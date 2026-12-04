@@ -14,6 +14,7 @@ import os
 import uuid
 from collections.abc import Callable, Collection, Sequence
 from datetime import datetime
+from functools import partial
 from typing import TYPE_CHECKING, NamedTuple
 
 from django.db import transaction
@@ -1113,11 +1114,13 @@ def _adopt_written_orientation(photo: Photo, folded: int, combined: int) -> None
     goes back to 1 so the renderer does not apply it twice, and
     ``PhotoMetadata.orientation`` records what the file says.
     """
+    from api.sharing.copies import delete_copies
     from api.thumbnails import render
 
     thumbnail = getattr(photo, "thumbnail", None)
     revision = None
     with transaction.atomic():
+        transaction.on_commit(partial(delete_copies, photo.image_hash))
         current = (
             type(photo)
             .objects.select_for_update()
