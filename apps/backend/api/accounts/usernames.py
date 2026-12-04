@@ -7,6 +7,7 @@ from itertools import count
 from typing import TYPE_CHECKING
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.db.models import Q
 
 if TYPE_CHECKING:
@@ -16,6 +17,7 @@ if TYPE_CHECKING:
 MAX_LENGTH = 150
 PLACEHOLDER_ACCOUNT = "deleted"
 NAMELESS = "user"
+MAX_NAMESAKES = 2
 SPELLED_OUT = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 
 
@@ -49,26 +51,41 @@ def accounts_named(username: str) -> list[User]:
     )
 
 
+def _one_line(name: str) -> str:
+    return folded(" ".join(name.split()))
+
+
 def _accounts_called(name: str) -> list[User]:
-    wanted = folded(" ".join(name.split()))
+    wanted = _one_line(name)
     if not wanted:
         return []
     users = get_user_model().objects.filter(is_active=True)
     called = [
         pk
         for pk, first, last in users.values_list("pk", "first_name", "last_name")
-        if folded(" ".join(f"{first} {last}".split())) == wanted
+        if _one_line(f"{first} {last}") == wanted
     ]
-    return list(users.filter(pk__in=called)) if len(called) == 1 else []
+    return list(users.filter(pk__in=called)) if len(called) <= MAX_NAMESAKES else []
 
 
-def accounts_to_sign_in(typed: str) -> list[User]:
-    return accounts_named(typed) or _accounts_called(typed)
+def account_to_sign_in(typed: str, is_theirs: Callable[[User], bool]) -> User | None:
+    if "\0" in typed:
+        return None
+    named = accounts_named(typed)
+    if named:
+        return next((user for user in named if is_theirs(user)), None)
+    matching = [user for user in _accounts_called(typed) if is_theirs(user)]
+    return matching[0] if len(matching) == 1 else None
+
+
+def is_only_one_called(typed: str, user: AbstractBaseUser) -> bool:
+    return folded(typed) == folded(user.get_username()) or _accounts_called(typed) == [
+        user
+    ]
 
 
 def sign_in_identity(typed: str) -> str:
-    accounts = accounts_to_sign_in(typed.strip())
-    return folded(accounts[0].username if accounts else typed.strip())
+    return next(_usernames_for(_one_line(typed)))
 
 
 def active_account_named(username: str) -> User | None:

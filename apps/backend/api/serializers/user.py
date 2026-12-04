@@ -836,12 +836,14 @@ class SignupUserSerializer(serializers.ModelSerializer):
         # first-time setup then answered every attempt with "already exists".
         with transaction.atomic():
             hold_signups()
-            name = (
-                f"{validated_data['first_name']} {validated_data.get('last_name', '')}"
-            )
-            validated_data.setdefault(
-                "username", username_for(name, is_free_for_signup)
-            )
+            if "username" not in validated_data:
+                first, last = (
+                    validated_data.get(field, "")
+                    for field in ("first_name", "last_name")
+                )
+                validated_data["username"] = username_for(
+                    f"{first} {last}", is_free_for_signup
+                )
             user = self._account_to_write(validated_data["username"])
             # The first account is the admin. Asked under the lock: two first
             # sign-ups at once both saw no admin and both became one.

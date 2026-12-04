@@ -2,7 +2,7 @@ import type { SetupStep } from "@librephotos/api-client";
 import { Text } from "@mantine/core";
 import { useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks";
 import { AuthCard } from "../auth/AuthCard";
@@ -10,7 +10,7 @@ import { SetupEnd } from "./SetupEnd";
 import { SetupFolderStep } from "./SetupFolderStep";
 import { useSetupGoal } from "./setupGoal";
 import { SetupGoalStep } from "./SetupGoalStep";
-import { SetupNameStep } from "./SetupNameStep";
+import { NOTHING_TYPED, SetupNameStep } from "./SetupNameStep";
 import { useInstallation } from "./useInstallation";
 import { SETUP_QUESTIONS, useSetupSteps, type SetupScreen } from "./useSetupSteps";
 
@@ -41,7 +41,16 @@ export function FirstTimeSetup({ resumeAt, onComplete }: Props): React.JSX.Eleme
   const { screen, setScreen, finish, isSaving } = useSetupSteps(resumeAt);
   const [goal, setGoal] = useSetupGoal();
   const [isReading, setIsReading] = useState(false);
+  const [typed, setTyped] = useState(NOTHING_TYPED);
+  const title = useRef<HTMLHeadingElement>(null);
+  const announced = useRef(screen);
   const question = SETUP_QUESTIONS.findIndex(each => each === screen);
+
+  useEffect(() => {
+    if (announced.current === screen) return;
+    announced.current = screen;
+    title.current?.focus();
+  }, [screen]);
 
   const readPhotos = () => {
     setIsReading(true);
@@ -55,6 +64,7 @@ export function FirstTimeSetup({ resumeAt, onComplete }: Props): React.JSX.Eleme
   return (
     <AuthCard
       wide
+      titleRef={title}
       {...heading(t, screen, isThisComputer, isReading)}
       top={
         <Text size="sm" c="dimmed" ta="center">
@@ -68,7 +78,11 @@ export function FirstTimeSetup({ resumeAt, onComplete }: Props): React.JSX.Eleme
       {screen === "name" && (
         <SetupNameStep
           goal={goal}
-          onBack={() => setScreen("goal")}
+          typed={typed}
+          onBack={values => {
+            setTyped(values);
+            setScreen("goal");
+          }}
           onSignedIn={() => setScreen("folder")}
           onAlreadySetUp={onComplete}
         />

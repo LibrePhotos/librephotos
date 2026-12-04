@@ -9,20 +9,25 @@ import type { SetupGoal } from "./setupGoal";
 import { splitName } from "./setupName";
 import { makeSetupNameSchema } from "./SetupNameStep.schema";
 
+type TypedName = Readonly<{ name: string; password: string }>;
+
+export const NOTHING_TYPED: TypedName = { name: "", password: "" };
+
 type Props = Readonly<{
   goal: SetupGoal;
-  onBack: () => void;
+  typed: TypedName;
+  onBack: (typed: TypedName) => void;
   onSignedIn: () => void;
   onAlreadySetUp: () => void;
 }>;
 
-export function SetupNameStep({ goal, onBack, onSignedIn, onAlreadySetUp }: Props) {
+export function SetupNameStep({ goal, typed, onBack, onSignedIn, onAlreadySetUp }: Props) {
   const { t } = useTranslation();
   const { mutate: signUp, isPending: isSigningUp } = useSignUpMutation({ reportsErrors: true });
   const { mutate: signIn, isPending: isSigningIn } = useLoginMutation({ navigateOnSuccess: false });
   const [createdUsername, setCreatedUsername] = useState<string | null>(null);
   const form = useForm({
-    initialValues: { name: "", password: "" },
+    initialValues: { ...typed },
     validate: schemaResolver(makeSetupNameSchema(t), { sync: true }),
   });
 
@@ -71,7 +76,7 @@ export function SetupNameStep({ goal, onBack, onSignedIn, onAlreadySetUp }: Prop
         )}
         <Group grow>
           {createdUsername === null ? (
-            <Button variant="default" onClick={onBack}>
+            <Button variant="default" onClick={() => onBack(form.getValues())}>
               {t("setup.back")}
             </Button>
           ) : null}

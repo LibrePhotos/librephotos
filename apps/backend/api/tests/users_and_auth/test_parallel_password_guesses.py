@@ -12,7 +12,6 @@ from rest_framework.test import APIRequestFactory
 from rest_framework.throttling import SimpleRateThrottle
 
 import api.serializers.user as user_serializers
-from api.accounts import throttling
 from api.accounts.authentication import ThrottledBasicAuthentication
 from api.models import User
 
@@ -112,11 +111,8 @@ class ParallelPasswordGuessesTest(SimpleTestCase):
                 "parallel", "guess", request
             )
 
-        with (
-            mock.patch.object(
-                BasicAuthentication, "authenticate_credentials", wrong_credentials
-            ),
-            mock.patch.object(throttling, "sign_in_identity", str),
+        with mock.patch.object(
+            BasicAuthentication, "authenticate_credentials", wrong_credentials
         ):
             outcomes = held.run(guess)
 

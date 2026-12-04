@@ -1,8 +1,15 @@
+from base64 import b64encode
+from unittest.mock import patch
+
 from constance.test import override_config
-from django.test import SimpleTestCase, TestCase
+from django.contrib.auth.hashers import MD5PasswordHasher
+from django.core.cache import cache
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient, APIRequestFactory
+from rest_framework.throttling import SimpleRateThrottle
 from rest_framework_simplejwt.tokens import AccessToken
 
+from api.accounts.sign_in_backend import AnyCaseUsernameBackend
 from api.accounts.throttling import AuthRateThrottle, account_ident
 from api.accounts.usernames import new_username, username_for
 from api.models import User
@@ -102,13 +109,18 @@ class SignUpByNameTest(TestCase):
         self.assertFalse(User.objects.exists())
 
     def test_a_chosen_username_still_counts(self):
-        response = sign_up(username="opa", first_name="Heinz", last_name="Müller")
+        with patch("api.serializers.user.username_for") as made:
+            response = sign_up(username="opa", first_name="Heinz", last_name="Müller")
+
+        made.assert_not_called()
 
         self.assertEqual("opa", response.json()["username"])
 
 
 class SignInWithTheNameTest(TestCase):
     def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
         sign_up(first_name="Heinz", last_name="Müller")
 
     def test_the_typed_name_and_the_username_both_work(self):
@@ -129,14 +141,48 @@ class SignInWithTheNameTest(TestCase):
         self.assertIsNone(signed_in_as("Müller"))
         self.assertIsNone(signed_in_as(" "))
 
-    def test_a_name_two_people_have_signs_in_nobody(self):
+    def test_the_password_decides_between_two_people_of_one_name(self):
         create_test_user(
             username="opa", first_name="Heinz", last_name="Müller", password="other"
         )
 
+        self.assertEqual("heinz", signed_in_as("Heinz Müller"))
+        self.assertEqual("opa", signed_in_as("Heinz Müller", "other"))
+        self.assertIsNone(signed_in_as("Heinz Müller", "wrong"))
+
+    def test_the_same_name_and_password_sign_in_nobody(self):
+        create_test_user(
+            username="opa", first_name="Heinz", last_name="Müller", password=PASSWORD
+        )
+
         self.assertIsNone(signed_in_as("Heinz Müller"))
-        self.assertIsNone(signed_in_as("Heinz Müller", "other"))
         self.assertEqual("heinz", signed_in_as("heinz"))
+        self.assertEqual("opa", signed_in_as("opa"))
+
+    def test_more_than_two_people_of_one_name_use_the_username(self):
+        for username in ("opa", "onkel"):
+            create_test_user(
+                username=username, first_name="Heinz", last_name="Müller", password="x"
+            )
+
+        self.assertIsNone(signed_in_as("Heinz Müller"))
+        self.assertEqual("heinz", signed_in_as("heinz"))
+
+    @override_settings(
+        PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"]
+    )
+    def test_a_refused_sign_in_always_checks_as_many_passwords(self):
+        create_test_user(username="mara", first_name="Mara", last_name="B")
+        create_test_user(username="opa", first_name="Anna", last_name="A", password="x")
+        create_test_user(username="oma", first_name="Anna", last_name="A", password="y")
+        for typed in ("mara", "Mara B", "Anna A", "nobody", "No Body"):
+            with (
+                self.subTest(typed),
+                patch.object(MD5PasswordHasher, "encode", autospec=True) as encode,
+            ):
+                encode.return_value = "md5$salt$wrong"
+                AnyCaseUsernameBackend().authenticate(None, typed, "wrong")
+                self.assertEqual(2, encode.call_count)
 
     def test_a_username_wins_over_the_name_of_somebody_else(self):
         create_test_user(username="mara", first_name="Anna", password="other")
@@ -150,12 +196,85 @@ class SignInWithTheNameTest(TestCase):
 
         self.assertIsNone(signed_in_as("Heinz Müller"))
 
-    def test_both_spellings_share_the_attempts(self):
-        throttle, request = AuthRateThrottle(), APIRequestFactory().get("/")
-        heinz, typed, mara = (
-            account_ident(throttle, request, name)
-            for name in ("heinz", " Heinz Müller ", "mara")
-        )
+    def test_a_character_no_name_can_have_is_refused(self):
+        with self.assertNumQueries(0):
+            answer = APIClient().post(
+                "/api/auth/token/obtain/",
+                {"username": "a\0b", "password": PASSWORD},
+                format="json",
+            )
+            self.assertEqual(400, answer.status_code)
+            self.assertIsNone(
+                AnyCaseUsernameBackend().authenticate(None, "a\0b", PASSWORD)
+            )
 
-        self.assertEqual(heinz, typed)
-        self.assertNotEqual(heinz, mara)
+
+class SignInAttemptsTest(SimpleTestCase):
+    def counted_as(self, *typed: str) -> set[str]:
+        throttle, request = AuthRateThrottle(), APIRequestFactory().get("/")
+        return {account_ident(throttle, request, name) for name in typed}
+
+    def test_the_name_and_the_username_share_the_attempts_without_an_account(self):
+        self.assertEqual(1, len(self.counted_as("heinz", "Heinz Müller")))
+        self.assertEqual(1, len(self.counted_as("anna", "Anna Schmidt")))
+        self.assertEqual(2, len(self.counted_as("anna", "mara")))
+
+    def test_other_spellings_give_no_more_attempts(self):
+        spellings = [
+            "heinz.mueller",
+            "HEINZ.mueller",
+            " heinz.mueller ",
+            "ｈｅｉｎｚ.mueller",
+            "Heinz Müller",
+            "heinz müller",
+            "HEINZ  MÜLLER",
+            "Heinz\u00a0Müller",
+            "\tHeinz\u2003Müller\n",
+            "Heinz Mu\u0308ller",
+            "ℋeinz Müller",
+            "Ⓗeinz" + " " * 200 + "Müller",
+        ]
+
+        self.assertEqual(2, len(self.counted_as(*spellings)))
+
+
+class SharedNameAttemptsTest(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        rates = patch.dict(SimpleRateThrottle.THROTTLE_RATES, {"auth": "3/minute"})
+        rates.start()
+        self.addCleanup(rates.stop)
+        for username, password in (("heinz", "one"), ("opa", "two")):
+            create_test_user(
+                username=username, first_name="Heinz", last_name="M", password=password
+            )
+
+    def attempts_until_refused(self, typed: str, password: str) -> int:
+        credentials = b64encode(f"{typed}:{password}".encode()).decode()
+        client = APIClient(HTTP_AUTHORIZATION=f"Basic {credentials}")
+        for attempt in range(5):
+            answer = client.get("/api/photos/")
+            if answer.status_code == 429:
+                return attempt
+            self.assertEqual(200, answer.status_code)
+        return 5
+
+    def test_a_shared_name_is_no_way_to_try_the_other_password_without_end(self):
+        self.assertEqual(3, self.attempts_until_refused("Heinz M", "two"))
+
+    def test_the_username_is_not_limited(self):
+        self.assertEqual(5, self.attempts_until_refused("opa", "two"))
+
+    def test_the_django_admin_counts_a_shared_name_too(self):
+        User.objects.update(is_staff=True)
+        answers = [
+            Client().post(
+                "/api/django-admin/login/",
+                {"username": "Heinz M", "password": password},
+            )
+            for password in ("two", "", "two", "two", "two")
+        ]
+
+        self.assertEqual([302, 200, 302, 302, 200], [a.status_code for a in answers])
+        self.assertContains(answers[-1], "Too many failed sign-ins")

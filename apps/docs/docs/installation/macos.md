@@ -172,7 +172,7 @@ LibrePhotos answers over plain HTTP, so do not open the port to the internet.
 | Logs (`console.log`, `update.log`, ...) | `~/Library/Application Support/LibrePhotos/logs` |
 | <Since version="1.8.0" /> The port it uses when 8000 is taken | `web-port.json` in the data folder (see [Using another port](#using-another-port)) |
 | Open at Login | `~/Library/LaunchAgents/com.librephotos.server.plist` |
-| Your photos | where they are; LibrePhotos only reads them |
+| Your photos | where they are; LibrePhotos does not move or copy them |
 
 The app never writes into its own bundle, so its code signature stays valid. `--data-dir` chooses
 another data folder, for example on an external drive (see [Running a command](#running-a-command)).

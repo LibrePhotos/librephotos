@@ -33,7 +33,7 @@ Upper and lower case make no difference in a username: `Anna` and `anna` are the
 
 #### Signing in with your name {#sign-in-name}
 
-<Since version="1.8.0" /> The first-time setup only asks for a name and makes the username from it, see [What is your name?](./first-steps.md#name). On the sign-in page you can type either of them: `heinz` or `Heinz Müller`, in any case. This works for every account with a first or last name, also in the apps and with Basic auth. A username always goes first. When two accounts have the same name, the name signs in nobody, and each of them uses the username. The full name counts, not parts of it. An admin sees every username in the Admin area under **Users**.
+<Since version="1.8.0" /> The first-time setup only asks for a name and makes the username from it, see [What is your name?](./first-steps.md#name). On the sign-in page you can type either of them: `heinz` or `Heinz Müller`, in any case. This works for every account with a first or last name, also in the apps and with Basic auth. A username always goes first. When two accounts have the same name, for example father and son, the password decides. If their passwords are the same too, or if more than two accounts have the name, the name signs in nobody, and each of them uses the username. The full name counts, not parts of it. An admin sees every username in the Admin area under **Users**.
 
 #### Names that differ only in case
 

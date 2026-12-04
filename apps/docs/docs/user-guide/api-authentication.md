@@ -56,7 +56,7 @@ Every way to sign in finds an account whatever the case of the username: the tok
 
 <Since version="1.8.0" /> `POST /api/user/` needs `password` and `first_name` only. Without a `username` the server makes one from the name (`username_for` in `api/accounts/usernames.py`, under the same lock as every sign-up) and sends it back in the answer, so `{"first_name": "Heinz", "last_name": "Müller", "password": "..."}` answers with `"username": "heinz"`. `email` and `last_name` may be left out. Up to 1.7.0 all five were required.
 
-<Since version="1.8.0" /> The `username` field of a sign-in also takes the full name of an account (`first_name` and `last_name`, one space between them, any case) when no username matches and exactly one active account has that name. Failed attempts with the name and with the username count against the same limit.
+<Since version="1.8.0" /> The `username` field of a sign-in also takes the full name of an account (`first_name` and `last_name`, one space between them, any case) when no username matches. When two active accounts have that name, the one whose password was sent signs in; when both have it, or more than two accounts have the name, nobody does. Failed attempts are limited per client address and the first name that was typed (`sign_in_identity` in `api/accounts/usernames.py`), so `heinz` and `Heinz Müller` share a limit whether or not there is such an account. With Basic auth, a successful sign-in with a name two accounts share counts as an attempt too.
 
 <Since version="1.8.0" /> `GET /api/firsttimesetup/` also says what runs there: `installation` is `windows_installed`, `windows_zip`, `macos` or `server` (Docker and source).
 

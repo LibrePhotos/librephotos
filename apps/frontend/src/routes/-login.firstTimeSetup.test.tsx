@@ -212,6 +212,28 @@ describe("the questions", () => {
     expect(container.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toContain("my family");
   });
 
+  it("keep the name and the password on the way back", async () => {
+    await renderSetup();
+    await press("Continue");
+    await type({ name: "Heinz Müller", password: "strandhund" });
+    await press("Back");
+    await press("Continue");
+
+    expect([...container.querySelectorAll("input")].map(input => input.value)).toEqual(["Heinz Müller", "strandhund"]);
+  });
+
+  it("move the focus to the new question, and to none when the page opens", async () => {
+    await renderSetup();
+    expect(document.activeElement).toBe(document.body);
+    const focused = () => document.activeElement?.textContent;
+    await press("Continue");
+    expect(focused()).toBe("What is your name?");
+    await answerName();
+    expect(focused()).toBe("Where are your photos?");
+    await press("Continue without a folder");
+    expect(focused()).toBe("LibrePhotos is ready");
+  });
+
   it("speak of this computer only in the desktop program on that computer", async () => {
     await renderSetup();
     showsNot("this computer");
