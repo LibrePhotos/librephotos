@@ -3,13 +3,12 @@ from collections import Counter
 from collections.abc import Container, Iterable
 from datetime import datetime
 from itertools import islice
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from django.conf import settings
-from django.db.models import Exists, OuterRef, QuerySet
+from django.db.models import QuerySet
 from django.utils import timezone
 
-from api.models.file import File
 from api.models.library_drive import LibraryDrive
 from api.models.photo import Photo
 from api.models.user import User
@@ -118,7 +117,7 @@ class LibraryDrives:
             known = self._remembered.get(_key(root))
             if known is None:
                 self._save(root, None)
-            elif not self._files_in(root, known.seen_at).exists():
+            elif not self._known_paths(root, known.seen_at).exists():
                 self._save(root, known.identity)
 
     def counted(self, path: str, found: bool, added_on: datetime) -> None:
@@ -217,22 +216,19 @@ class LibraryDrives:
 
     def _witnesses_in(self, place: str) -> list[str]:
         remembered = self._remembered.get(_key(place))
-        files = self._files_in(place, remembered.seen_at if remembered else None)
-        kept = Photo.objects.owned_by(self.user).filter(
-            files=OuterRef("pk"), in_trashcan=False
-        )
-        found: list[str] = []
-        for part in (files.filter(Exists(kept)), files.exclude(Exists(kept))):
-            paths = part.order_by("pk").values_list("path", flat=True)
-            here = (path for path in paths.iterator() if self._in_place(path, place))
-            found.extend(islice(here, WITNESSES - len(found)))
-        return found
+        known = self._known_paths(place, remembered.seen_at if remembered else None)
+        here = (path for path in known.iterator() if self._in_place(path, place))
+        return list(islice(here, WITNESSES))
 
-    def _files_in(self, place: str, until: datetime | None) -> QuerySet[File]:
-        photos = Photo.objects.owned_by(self.user).filter(files=OuterRef("pk"))
+    def _known_paths(self, place: str, until: datetime | None) -> QuerySet[Any, str]:
+        photos = Photo.objects.owned_by(self.user)
         if until is not None:
             photos = photos.filter(added_on__lte=until)
-        return File.objects.filter(folder_path_q("path", place)).filter(Exists(photos))
+        return (
+            photos.filter(folder_path_q("files__path", place))
+            .order_by("in_trashcan", "image_hash")
+            .values_list("files__path", flat=True)
+        )
 
     def _in_place(self, path: str, place: str) -> bool:
         return _key(self._root_holding(path) or top_folder(path)) == _key(place)
