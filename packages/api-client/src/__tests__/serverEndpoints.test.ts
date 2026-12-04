@@ -395,6 +395,30 @@ describe("fetchBackendReadiness", () => {
   });
 });
 
+describe("the desktop program", () => {
+  const onWindows = { available: true, platform: "windows", opens_with: "desktop_icon" };
+
+  it("asks whether this is the desktop program on this computer", async () => {
+    const { client, requests } = fakeServer(onWindows);
+    expect(await endpoints.fetchDesktopApp(client)).toEqual(onWindows);
+    expect(defined(requests[0]).url).toBe(`${API}/desktop-app/`);
+  });
+
+  it("reads an installation that is not the desktop program", async () => {
+    const nothing = { available: false, platform: null, opens_with: null };
+    expect(await endpoints.fetchDesktopApp(fakeServer(nothing).client)).toEqual(nothing);
+  });
+
+  it.each([false, true])("quits it (force: %s)", async force => {
+    const { client, requests } = fakeServer(onWindows, 202);
+    expect(await endpoints.quitDesktopApp(client, force)).toEqual(onWindows);
+    const request = defined(requests[0]);
+    expect(request.url).toBe(`${API}/desktop-app/quit/`);
+    expect(request.method).toBe("POST");
+    expect(request.body).toEqual({ force });
+  });
+});
+
 describe("parallel workers (#3073)", () => {
   const parallelWorkers = {
     capacity: {

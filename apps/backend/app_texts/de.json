@@ -1,0 +1,235 @@
+{
+  "status": {
+    "starting": "Startet...",
+    "database_update": "Datenbank wird aktualisiert ({done} von {total})",
+    "database_updating": "Datenbank wird aktualisiert",
+    "database_setup": "Datenbank wird eingerichtet ({done} Schritte fertig)",
+    "services": "Dienste werden gestartet...",
+    "running": "LibrePhotos läuft",
+    "waiting": "Öffnet sich gleich...",
+    "failed": "Konnte nicht starten",
+    "closing": "Wird beendet...",
+    "restarting": "Startet neu..."
+  },
+  "menu": {
+    "open": "Meine Fotos öffnen",
+    "start_with_computer": "Beim Start des Computers öffnen",
+    "help": "Hilfe",
+    "more": "Mehr",
+    "check_updates": "Nach Updates suchen",
+    "data_folder": "Datenordner öffnen",
+    "logs": "Protokolle öffnen",
+    "quit": "LibrePhotos beenden"
+  },
+  "button": {
+    "restart": "Neu starten",
+    "cancel": "Abbrechen"
+  },
+  "notice": {
+    "update": {
+      "title": "Die Datenbank wird aktualisiert",
+      "text": "LibrePhotos passt seine Datenbank an die neue Version an. Das kann ein paar Minuten dauern."
+    },
+    "setup": {
+      "title": "Die Datenbank wird eingerichtet",
+      "text": "LibrePhotos richtet seine Datenbank ein. Der erste Start dauert ein bis zwei Minuten."
+    },
+    "opens_soon": {
+      "title": "Einen Moment bitte",
+      "text": "LibrePhotos öffnet sich in deinem Browser, sobald es bereit ist."
+    },
+    "new_address": {
+      "title": "LibrePhotos hat eine neue Adresse",
+      "text": "Ein anderes Programm benutzt die bisherige. LibrePhotos hat jetzt die Adresse {url}. Wenn du LibrePhotos als Lesezeichen gespeichert hast, speichere es neu."
+    },
+    "moved": {
+      "title": "LibrePhotos läuft jetzt als installiertes Programm",
+      "text": "Der Ordner, in den du es entpackt hattest, {old}, wird nicht mehr benutzt. Lösche ihn, sobald alles funktioniert."
+    }
+  },
+  "message": {
+    "details": "{message}\n\nEinzelheiten: {log}\nDer Start davor: {previous}",
+    "because": "{message}\n\n{reason}",
+    "no_free_port": "LibrePhotos hat auf diesem Computer keine freie Adresse gefunden, um seine Seiten zu zeigen. Deine Fotos sind sicher.\n\nStarte den Computer neu und öffne LibrePhotos dann noch einmal.",
+    "other_silent": "LibrePhotos ist schon geöffnet, antwortet aber nicht. Deine Fotos sind sicher.\n\nStarte den Computer neu und öffne LibrePhotos dann noch einmal.",
+    "step_failed": "LibrePhotos konnte nicht starten. Deine Fotos sind sicher.\n\nÖffne LibrePhotos noch einmal. Wenn das Gleiche wieder passiert, starte den Computer neu und versuche es erneut.",
+    "unexpected": "{message}\n\nWas schiefgegangen ist: {error}",
+    "backup_failed": "LibrePhotos konnte deine Datenbank vor dem Aktualisieren nicht sichern und ist deshalb nicht gestartet.",
+    "migrate_failed": "LibrePhotos konnte seine Datenbank nicht aktualisieren und ist deshalb nicht gestartet.",
+    "port_used": "Port {port} wird schon von einem anderen Programm benutzt. LibrePhotos braucht ihn, um seine Seiten zu zeigen.\n\nBeende das andere Programm und starte LibrePhotos noch einmal, oder {another_port}",
+    "port_used_by": "Port {port} wird schon von einem anderen Programm benutzt ({name}, Prozess-ID {pid}). LibrePhotos braucht ihn, um seine Seiten zu zeigen.\n\nBeende das andere Programm und starte LibrePhotos noch einmal, oder {another_port}",
+    "port_refused": "LibrePhotos kann Port {port} nicht benutzen: {error}.\n\n{system} behält manche Ports für sich oder für andere Programme; {another_port}",
+    "another_port": "starte LibrePhotos auf einem anderen Port, zum Beispiel mit \"{command} run --port {port}\" (siehe \"Using another port\" in der LibrePhotos-Dokumentation für {system}).",
+    "unknown_program": "Name unbekannt",
+    "service_port": "Port {port} ({service}): ein anderes Programm",
+    "service_port_by": "Port {port} ({service}): {name}, Prozess-ID {pid}",
+    "service_ports": "Andere Programme benutzen schon Ports, die LibrePhotos für seine Dienste im Hintergrund braucht:\n\n{listing}\n\nBeende diese Programme und starte LibrePhotos noch einmal, oder lege die Dienste auf freie Ports, zum Beispiel mit {example} (siehe \"Using another port\" in der LibrePhotos-Dokumentation für {system})."
+  },
+  "update": {
+    "menu": {
+      "available": "Update auf {version} verfügbar...",
+      "download": "LibrePhotos {version} herunterladen",
+      "downloading": "{version} wird heruntergeladen ({percent} %)",
+      "downloading_unsized": "{version} wird heruntergeladen...",
+      "preparing": "{version} wird vorbereitet...",
+      "restart": "Neu starten und auf {version} aktualisieren",
+      "restarting": "Startet für das Update neu...",
+      "move": "Zum installierten Programm wechseln",
+      "move_downloading": "Installationsprogramm wird heruntergeladen ({percent} %)",
+      "move_downloading_unsized": "Installationsprogramm wird heruntergeladen...",
+      "move_preparing": "Installationsprogramm wird geprüft...",
+      "move_restart": "Neu starten und Wechsel abschließen",
+      "moving": "Wechselt zum installierten Programm..."
+    },
+    "notice": {
+      "available": {
+        "title": "LibrePhotos {version} ist verfügbar",
+        "text": "Klicke zum Aktualisieren mit der rechten Maustaste auf das LibrePhotos-Symbol."
+      },
+      "downloading": {
+        "title": "LibrePhotos {version} wird heruntergeladen",
+        "text": "LibrePhotos läuft währenddessen weiter. Du bekommst Bescheid, wenn das Update bereit ist."
+      },
+      "ready": {
+        "title": "LibrePhotos {version} ist bereit",
+        "text": "Klicke mit der rechten Maustaste auf das LibrePhotos-Symbol und wähle \"Neu starten und auf {version} aktualisieren\"."
+      },
+      "move_ready": {
+        "title": "Das installierte Programm ist bereit",
+        "text": "Klicke mit der rechten Maustaste auf das LibrePhotos-Symbol und wähle \"Neu starten und Wechsel abschließen\"."
+      },
+      "moving": {
+        "title": "Das Installationsprogramm wird heruntergeladen",
+        "text": "LibrePhotos läuft währenddessen weiter. Du bekommst Bescheid, wenn es bereit ist."
+      },
+      "confirm_restart": {
+        "title": "Für das Update neu starten?",
+        "text": "Gerade läuft eine Aufgabe ({job}). Der Neustart bricht sie ab; du kannst sie danach wieder starten. Jetzt neu starten?"
+      }
+    },
+    "failed": {
+      "move": "LibrePhotos konnte nicht zum installierten Programm wechseln",
+      "version": "LibrePhotos {version} konnte nicht installiert werden",
+      "unnamed": "Das Update konnte nicht installiert werden"
+    },
+    "failure": {
+      "checksum_mismatch": "Die heruntergeladene Datei war beschädigt und wurde gelöscht. Versuche es noch einmal.",
+      "missing_sha256sums": "Für diese Version gibt es keine Prüfsummen, mit denen sich die Datei prüfen lässt. Aktualisiere stattdessen von Hand.",
+      "no_checksum": "Für die Windows-Datei dieser Version gibt es keine Prüfsumme. Aktualisiere stattdessen von Hand.",
+      "bad_signature": "Die heruntergeladene Datei ist nicht von LibrePhotos signiert und wurde deshalb nicht installiert.",
+      "disk_full": "Neben dem Programmordner ist nicht genug Speicherplatz frei: LibrePhotos braucht 3 GB.",
+      "disk_error": "LibrePhotos konnte neben seinem Programmordner nichts speichern.",
+      "folder_in_the_way": "Neben dem Programmordner liegt schon ein Ordner mit dem Namen der neuen Version. Verschiebe ihn und versuche es noch einmal.",
+      "restart_failed": "LibrePhotos konnte die neue Version nicht starten. Versuche es noch einmal oder aktualisiere von Hand.",
+      "already_installed": "LibrePhotos läuft schon als installiertes Programm.",
+      "not_a_release": "Nur eine veröffentlichte Version von LibrePhotos kann zum installierten Programm wechseln.",
+      "other": "Versuche es später noch einmal oder aktualisiere von Hand (siehe Dokumentation)."
+    },
+    "check": {
+      "up_to_date": {
+        "title": "LibrePhotos ist aktuell",
+        "text": "Du hast {current}, die neueste Version."
+      },
+      "failed": {
+        "title": "Die Suche nach Updates hat nicht geklappt",
+        "text": "github.com hat nicht geantwortet. LibrePhotos versucht es morgen wieder."
+      },
+      "off": {
+        "title": "Die Suche nach Updates ist ausgeschaltet",
+        "text": "Schalte die Suche nach neuen Versionen in den Einstellungen der Administration ein."
+      },
+      "locked": {
+        "title": "Die Suche nach Updates ist ausgeschaltet",
+        "text": "UPDATE_CHECK ist in der Umgebung ausgeschaltet, in der LibrePhotos läuft."
+      },
+      "development": {
+        "title": "Die Suche nach Updates ist ausgeschaltet",
+        "text": "Das ist eine Entwicklungsversion, für die es keine Updates gibt."
+      }
+    },
+    "message": {
+      "old_running": "LibrePhotos hat sich nicht innerhalb von fünf Minuten beendet, deshalb wurde das Update nicht installiert. Die neue Version liegt bereit in {staged}; starte das Update später noch einmal.",
+      "swap_failed": "LibrePhotos konnte seinen Programmordner nicht ersetzen ({error}). Das Update wurde deshalb nicht installiert, und die bisherige Version wurde wieder gestartet. Die neue Version liegt bereit in {staged}.",
+      "failed": "Das Update von LibrePhotos ist fehlgeschlagen ({error}). LibrePhotos wurde wieder gestartet. Wenn es nicht funktioniert, findest du die bisherige Version in {rollback}; wie du zu ihr zurückkehrst, steht unter {url}",
+      "not_ready": "Die neue Version von LibrePhotos ist nicht gestartet. Die bisherige Version liegt in {rollback}. Wie du zu ihr zurückkehrst, steht unter {url}"
+    }
+  },
+  "move": {
+    "old_running": "LibrePhotos hat sich nicht innerhalb von fünf Minuten beendet und ist deshalb nicht zum installierten Programm gewechselt. Versuche es später noch einmal.",
+    "setup_failed": "Das Installationsprogramm von LibrePhotos wurde nicht fertig ({reason}), deshalb wurde LibrePhotos wieder aus {old} gestartet. Das Protokoll ist {log}; siehe {url}",
+    "not_ready": "Das installierte LibrePhotos ist nicht gestartet, deshalb wurde LibrePhotos wieder aus {old} gestartet. Siehe {url}",
+    "failed": "Der Wechsel zum installierten Programm ist fehlgeschlagen ({error}). LibrePhotos wurde wieder aus {old} gestartet. Siehe {url}"
+  },
+  "page": {
+    "updating": {
+      "title": "LibrePhotos wird aktualisiert",
+      "text": "Deine Fotos sind sicher. Bei großen Bibliotheken kann das ein paar Minuten dauern. Diese Seite lädt sich von selbst neu.",
+      "tab": "Wird aktualisiert · LibrePhotos"
+    },
+    "starting": {
+      "title": "LibrePhotos startet",
+      "text": "LibrePhotos startet seine Dienste. Das dauert meist nur ein paar Sekunden, und diese Seite lädt sich von selbst neu.",
+      "tab": "Startet · LibrePhotos"
+    },
+    "setup": {
+      "title": "LibrePhotos wird vorbereitet",
+      "text": "Das ist der erste Start. Er dauert ein bis zwei Minuten. Danach öffnet sich LibrePhotos hier von selbst.",
+      "tab": "Wird vorbereitet · LibrePhotos"
+    },
+    "E001": {
+      "title": "Dieses LibrePhotos ist zu alt für ein Update in einem Schritt",
+      "text": "Deine Fotos und Einstellungen sind unverändert. Installiere zuerst Version 1.1.0, starte sie einmal und führe dann das Update erneut aus.",
+      "details": "Die Datenbank ist älter als LibrePhotos 2026w10, die älteste Version, von der diese Version aktualisieren kann (Fehlercode E001)."
+    },
+    "E002": {
+      "title": "Diese Datenbank gehört zu einer neueren LibrePhotos-Version",
+      "text": "Deine Fotos und Einstellungen sind unverändert. Die Datenbank wurde bereits von einer neueren Version aktualisiert. Installiere diese Version oder eine neuere erneut.",
+      "details": "Eine neuere LibrePhotos-Version hat diese Datenbank bereits aktualisiert, und diese ältere Version kann nicht damit laufen (Fehlercode E002)."
+    },
+    "unknown": {
+      "title": "Das Update konnte nicht abgeschlossen werden",
+      "text": "LibrePhotos ist nicht gestartet. Deine Fotos sind unverändert. Den Grund findest du im Ordner logs: command_migrate.log (Docker) oder console.log (Windows-App).",
+      "details": "Das Datenbank-Update wurde mit einem Fehler abgebrochen. Das oben genannte Protokoll zeigt, welcher Schritt fehlgeschlagen ist und warum."
+    },
+    "update_failed_tab": "Update fehlgeschlagen · LibrePhotos",
+    "gone": {
+      "title": "LibrePhotos antwortet nicht",
+      "text": "Vielleicht startet es gerade neu. Diese Seite geht von selbst weiter, sobald LibrePhotos wieder antwortet. Wenn sich ein paar Minuten lang nichts ändert, bitte die Person, die LibrePhotos eingerichtet hat, nachzusehen.",
+      "tab": "Keine Antwort · LibrePhotos"
+    },
+    "slow": "Dauert es noch? Große Bibliotheken brauchen länger. Wenn sich eine Stunde lang nichts ändert, bitte die Person, die LibrePhotos eingerichtet hat, ins Protokoll zu schauen.",
+    "app_unknown": {
+      "title": "LibrePhotos konnte nicht starten",
+      "text": "Deine Fotos sind sicher. {open_again} Wenn das Gleiche wieder passiert, starte den Computer neu und versuche es erneut."
+    },
+    "app_disk_full": {
+      "title": "Auf diesem Computer ist nicht genug Platz frei",
+      "text": "Deine Fotos sind sicher. LibrePhotos braucht zum Starten mehr freien Platz. Lösche, was du nicht mehr brauchst, und leere den {bin}. {open_again}"
+    },
+    "app_ports": {
+      "title": "Ein anderes Programm ist im Weg",
+      "text": "Deine Fotos sind sicher. Ein anderes Programm auf diesem Computer benutzt etwas, das LibrePhotos braucht. Starte den Computer neu. Öffne dann LibrePhotos, bevor du andere Programme öffnest."
+    },
+    "app_gone": {
+      "title": "LibrePhotos ist nicht mehr geöffnet",
+      "text": "Es wurde beendet oder hat von selbst aufgehört. Deine Fotos sind sicher. {open_again} Wenn es wieder von selbst aufhört, starte den Computer neu und versuche es erneut.",
+      "tab": "Nicht geöffnet · LibrePhotos"
+    },
+    "app_failed_tab": "Nicht gestartet · LibrePhotos",
+    "open_again": "Öffne LibrePhotos noch einmal, so wie beim letzten Mal. Diese Seite geht dann von selbst weiter.",
+    "bin_windows": "Papierkorb",
+    "bin_macos": "Papierkorb",
+    "log_hint": "Was schiefgegangen ist, steht in der Datei console.log, {folder}. Wenn du LibrePhotos seitdem noch einmal geöffnet hast, sieh in console.previous.log im selben Ordner nach.",
+    "log_usual": "in diesem Ordner: {path}",
+    "log_moved": "im Ordner logs in deinem LibrePhotos-Datenordner",
+    "upgrade_guide": "Anleitung zum Aktualisieren öffnen",
+    "get_help": "Hilfe holen",
+    "server_details": "Für die Person, die diesen Server betreibt",
+    "app_details": "Mehr Einzelheiten",
+    "reason_code": "Fehlercode:",
+    "updating_for": "Update läuft seit {time}",
+    "waiting_for": "Wartet seit {time}",
+    "under_a_minute": "weniger als einer Minute",
+    "minutes": "{count} Min."
+  }
+}

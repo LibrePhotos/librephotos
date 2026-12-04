@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them.
 
 ## BackupPrune
 
@@ -359,6 +359,43 @@ Promises (`apps/backend/librephotos/standalone.py` `end_failed_start`, `Startup`
 | StartFailureBrokenBoxHoldsLock | the code before 1.8.0 | liveness ClickEnds |
 | StartFailureMacBrokenNoReopen | the code before 1.8.0 | liveness ClickEnds |
 | StartFailureBrokenOwnPageOnly | mutation: it only waits for a page it opened itself | SaysWhy |
+
+## QuitFromPage
+
+Promises (`apps/backend/api/views/desktop_app.py`, `librephotos/standalone.py` `Startup`, `librephotos/tray.py`; `apps/frontend/src/api_client/server`, `components/desktopapp`): after **Quit LibrePhotos** in the account menu the open page says that LibrePhotos is closed (`SaysClosed`), goes on by itself once it runs again (`GoesOn`) and never goes back to the program that is closing (`GoesOnForGood`); a double-click never opens a program that is closing (`NeverOpensClosing`); the tray icon stays and says so until the last process has ended (`TrayTells`); photos that are being read are only interrupted after the question (`StopsWorkOnlyAfterYes`).
+
+| Action | Code |
+|---|---|
+| `AskToQuit`, `Confirm` | `useQuitDesktopApp`; `QuitDesktopAppView`: 409 `job_running` without `force`, else `Startup.quit`, which sets `closing` and the tray's last status before the answer is sent |
+| `Answer`, `LostAnswer` | `reportClosedByUser`; `reportRequestFailure` when the connection broke first |
+| `ServerEnds`, `ProcessEnds` | uvicorn ends (open requests get `CLOSING_PATIENCE_SECONDS`); `_shutdown`, then `Startup.close` takes the icon away |
+| `LateStatus` | `Startup.status` from the thread that starts the services; `Tray.set_status` ignores it after `close_down` |
+| `Poll` | `useBackendStatus`: `/api/healthz/ready/` answers 503 while it closes; `statusScreen` says closed at once after a quit from this page, after `CLOSED_AFTER_MS` otherwise |
+| `Click`, `OpensOther`, `TakesOver` | `_wait_for_other_instance`: `_already_running` reads `closing` from `/api/healthz` and goes on waiting for the lock |
+
+| Config | Kind | Expected |
+|---|---|---|
+| QuitFromPage | code | ok |
+| QuitFromPageBrokenSecondStart | the code before 1.8.0 | NeverOpensClosing |
+| QuitFromPageBrokenTrayFirst | the code before 1.8.0 | TrayTells |
+| QuitFromPageBrokenReady | mutation: ready while it closes | GoesOnForGood |
+| QuitFromPageBrokenLateStatus | mutation: a late status replaces Closing... | TrayTells |
+| QuitFromPageBrokenLostAnswer | mutation: only the answer to the quit counts | liveness SaysClosed |
+| QuitFromPageBrokenNoQuestion | mutation: a running job is not asked about | StopsWorkOnlyAfterYes |
+
+## UpdateNotice
+
+Promise (`apps/backend/api/updates/install.py` `Installer._begin`, `api/updates/tray.py` `download`, `move`): the last notification of a download is how it ended (`EndIsLast`, `HearsTheEnd`).
+
+| Action | Code |
+|---|---|
+| `Begin`, `Say`, `StartThread` | `_begin`: the state is `downloading`, `on_started` shows **Downloading**, then the thread starts, also when the notification fails |
+| `End` | the listener `_install_changed` says that the update is ready or could not be installed |
+
+| Config | Kind | Expected |
+|---|---|---|
+| UpdateNotice | code | ok |
+| UpdateNoticeBrokenThreadFirst | the code before 1.8.0 | EndIsLast |
 
 ## QuitSignal
 

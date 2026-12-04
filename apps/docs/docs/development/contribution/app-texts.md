@@ -1,0 +1,67 @@
+---
+title: "Texts outside the web app"
+description: "How the tray menu, the message boxes and the start-up pages of the Windows and Mac apps are translated, and how Quit LibrePhotos works in the web app."
+sidebar_position: 7
+---
+
+<Since version="1.8.0" />
+
+The web app has its texts in `apps/frontend/src/locales`. The Windows and Mac apps also show texts before the web
+app runs, or without a browser: the tray menu and menu bar, notifications, message boxes, and the pages that say
+that LibrePhotos is starting, could not start or is closed. They are in `apps/backend/app_texts/<language>.json`,
+one file for each language, `en.json` first.
+
+## Change or translate a text
+
+- `en.json` has every text. A key is the path to it, such as `menu.quit`.
+- A translation has the same keys. A missing one is shown in English, so a half-finished file is fine.
+- `{version}` and other words in braces are filled in. Keep all of them, in any order.
+- Plain words, short sentences, and no path, port or file name where the reader does not need one. German says "du".
+- A menu is narrow: keep `menu.*` and `status.*` to a few words.
+
+To add a language, copy `en.json` to the language's code (`fr.json`, `pt-BR.json`) and translate the values. Nothing
+else needs to change: `librephotos/app_texts.py` finds the file, and the build takes the whole folder.
+`api/tests/infra/test_app_texts.py` fails on an unknown key, on a placeholder that differs from the English text, on
+a key no code uses and on an incomplete German file.
+
+These files are not on Weblate yet, so a translation comes as a pull request. They are plain nested JSON with English
+as the source, which Weblate reads as a *JSON file* component with the mask `apps/backend/app_texts/*.json` and
+`en.json` as the monolingual base file.
+
+## In the code
+
+```python
+from librephotos.app_texts import Text
+
+Text("status.database_update").format(done=3, total=7).shown
+```
+
+- `.shown` is the text in the computer's language, for a menu, a notification or a page. `str(text)` is the English
+  one, for the log, so a log in a question for help is always readable.
+- A text can be filled into another one; both come out in the same language.
+- `follow_computer()` asks the computer for its language once (`GetUserDefaultUILanguage` on Windows, the preferred
+  languages on a Mac). Only the desktop program calls it. The start-up page of a Docker
+  installation stays in English, because the computer it runs on is not the one that shows it.
+- `LIBREPHOTOS_LANGUAGE=de` overrides the language, to see a text without changing the computer.
+
+## Quit LibrePhotos
+
+**Quit LibrePhotos** in the web app's account menu calls `POST /api/desktop-app/quit/`. `GET /api/desktop-app/` says
+whether the item is shown, and how the closed page tells its reader to open LibrePhotos again: the icon on the desktop
+or the Start menu entry if it is there, the Dock or the Applications folder on a Mac
+(`librephotos/ways_to_open.py`).
+
+A page from somewhere else must not be able to close the program, so `api/accounts/this_computer.py` only accepts a
+request
+
+- from a loopback connection: the address of the connection, not a header,
+- without a header a proxy adds (`X-Forwarded-For`, `Forwarded`, ...),
+- whose `Host` names this computer, so a name that points to `127.0.0.1` (DNS rebinding) does not count,
+- whose `Origin`, if any, is that host, and whose `Sec-Fetch-Site`, if any, is `same-origin`,
+- with an admin's access token in the `Authorization` header, which a form or an image of another page cannot send;
+  the cookies alone are not enough.
+
+While the program closes, `/api/healthz` answers `{"status": "ok", "closing": true}` and `/api/healthz/ready/`
+answers 503 `closing`. So the open page waits for the next LibrePhotos instead of going back to the one that ends, and
+a second start waits for the data folder instead of opening a page that is about to disappear. Model:
+`verification/platform/QuitFromPage.tla`.

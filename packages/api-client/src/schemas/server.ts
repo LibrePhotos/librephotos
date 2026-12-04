@@ -281,6 +281,13 @@ export const StartupStatus = z.object({
 });
 export type StartupStatus = z.infer<typeof StartupStatus>;
 
+export const DesktopApp = z.object({
+  available: z.boolean(),
+  platform: z.string().nullable(),
+  opens_with: z.string().nullable(),
+});
+export type DesktopApp = z.infer<typeof DesktopApp>;
+
 /** Why the server is not serving yet; `unreachable` when nothing answered for it. */
 export type BackendNotReady = {
   state: StartupStatus["status"] | "unreachable";
