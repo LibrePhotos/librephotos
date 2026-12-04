@@ -25,6 +25,7 @@ CANCEL_BUTTON = "Cancel"
 SERVE_POLL_SECONDS = 0.2
 TERMINATE_WAIT_SECONDS = 60.0
 APPLICATION_SHOULD_TERMINATE = "applicationShouldTerminate_"
+APPLICATION_SHOULD_HANDLE_REOPEN = "applicationShouldHandleReopen_hasVisibleWindows_"
 
 Task = Callable[[], None]
 
@@ -184,7 +185,7 @@ class Termination:
         _call_after(reply)
 
 
-def install_quit_handlers(termination: Termination) -> None:
+def install_app_handlers(termination: Termination, on_reopen: Task) -> None:
     import AppKit
     import Foundation
 
@@ -200,10 +201,19 @@ def install_quit_handlers(termination: Termination) -> None:
         ).start()
         return int(AppKit.NSTerminateLater)
 
+    def should_handle_reopen(
+        delegate: object, sender: object, has_visible_windows: bool
+    ) -> bool:
+        on_reopen()
+        return False
+
     delegate_class = type(Foundation.NSObject)(
         "LibrePhotosAppDelegate",
         (Foundation.NSObject,),
-        {APPLICATION_SHOULD_TERMINATE: should_terminate},
+        {
+            APPLICATION_SHOULD_TERMINATE: should_terminate,
+            APPLICATION_SHOULD_HANDLE_REOPEN: should_handle_reopen,
+        },
     )
     delegate = delegate_class.alloc().init()
     application = AppKit.NSApplication.sharedApplication()
@@ -228,12 +238,11 @@ def end_process(code: int) -> None:
 QUIT_SIGNALS = (signal.SIGTERM, signal.SIGINT)
 
 
-def quit_on_signal(on_quit: Task) -> threading.Thread:
-    def handler(signum: int, frame: FrameType | None) -> None:
-        on_quit()
+def leave_to_the_relay(signum: int, frame: FrameType | None) -> None:
+    return
 
-    for number in QUIT_SIGNALS:
-        signal.signal(number, handler)
+
+def quit_on_signal(on_quit: Task) -> threading.Thread:
     read_end, write_end = os.pipe()
     os.set_blocking(write_end, False)
     signal.set_wakeup_fd(write_end, warn_on_full_buffer=False)
@@ -241,6 +250,8 @@ def quit_on_signal(on_quit: Task) -> threading.Thread:
         target=relay_signals, args=(read_end, on_quit), daemon=True, name="signals"
     )
     relay.start()
+    for number in QUIT_SIGNALS:
+        signal.signal(number, leave_to_the_relay)
     return relay
 
 

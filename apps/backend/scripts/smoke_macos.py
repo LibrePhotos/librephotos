@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import contextlib
 import functools
-import http.server
 import json
 import os
 import plistlib
@@ -38,10 +37,14 @@ from macos_bundle import (
 from smoke_installer import (
     Feed,
     Instance,
+    OtherProgram,
     QuietHandler,
     check,
     install_state,
+    log_text,
     offer_release,
+    port_taken,
+    ready_at,
     restart,
     wait_prepared,
 )
@@ -65,6 +68,8 @@ from smoke_standalone import (
 
 from api.runtime.sidecars import SERVICES
 from librephotos import login_item, release_layout
+from librephotos.standalone import CONSOLE_LOG_NAME, PREVIOUS_CONSOLE_LOG_NAME
+from librephotos.web_port import OTHER_PORTS
 
 LAYOUT = release_layout.MACOS_ARM64
 APPLICATIONS = Path("/Applications")
@@ -80,7 +85,18 @@ ORPHAN_TIMEOUT_SECONDS = 90.0
 FINISH_TIMEOUT_SECONDS = 600.0
 UPDATE_TIMEOUT_SECONDS = 600.0
 SERVICE_TIMEOUT_SECONDS = 180.0
-SCENARIOS = ("fresh", "update", "autostart", "quit", "uninstall", "cask")
+SCENARIOS = (
+    "fresh",
+    "update",
+    "autostart",
+    "reopen",
+    "port",
+    "failure",
+    "quit",
+    "uninstall",
+    "cask",
+)
+OPENED_AGAIN = "LibrePhotos was opened again while it stopped"
 CASK_TEMPLATE = SCRIPTS.parents[2] / "deploy" / "homebrew" / "librephotos-server.rb"
 TAP = "librephotos/smoke"
 
@@ -238,18 +254,10 @@ class Context:
         return self.work / "logs"
 
 
-class LoopbackServer(http.server.ThreadingHTTPServer):
-    def server_bind(self) -> None:
-        self.socket.bind(self.server_address)
-        self.server_address = self.socket.getsockname()
-        self.server_name = "localhost"
-        self.server_port = self.server_address[1]
-
-
 @contextlib.contextmanager
 def serve(feed: Feed) -> Iterator[str]:
     handler = functools.partial(QuietHandler, directory=str(feed.root))
-    server = LoopbackServer(("127.0.0.1", 0), handler)
+    server = OtherProgram(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         yield f"http://127.0.0.1:{server.server_address[1]}/releases/download"
@@ -574,6 +582,173 @@ def autostart(context: Context) -> None:
     check(start_at_login("status").endswith("off"), "status does not say off")
 
 
+class OpenedUrls:
+    def __init__(self, context: Context) -> None:
+        self.log = context.work / "opened-urls.txt"
+        self.script = context.work / "record-url.sh"
+        self.script.write_text(
+            f"#!/bin/sh\nprintf '%s\\n' \"$1\" >> '{self.log}'\n", encoding="utf-8"
+        )
+        self.script.chmod(0o755)
+
+    @property
+    def environment(self) -> dict[str, str]:
+        return {"BROWSER": f"{self.script} %s"}
+
+    def read(self) -> list[str]:
+        if not self.log.is_file():
+            return []
+        return self.log.read_text(encoding="utf-8").split()
+
+    def wait_for(self, expected: Sequence[str], what: str) -> None:
+        wait_until(lambda: len(self.read()) >= len(expected), 60, what)
+        check(self.read() == list(expected), f"{what}: opened {self.read()}")
+        step(f"{what}: the browser was sent to {self.read()[-1]}")
+
+
+def click_again() -> None:
+    run_tool(["/usr/bin/open", "-a", APP], timeout=60)
+
+
+def start_page(port: int = PORT) -> dict[str, object]:
+    try:
+        response = requests.get(
+            f"http://127.0.0.1:{port}/api/healthz/ready/", timeout=5
+        )
+        body = response.json()
+    except requests.RequestException:
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+def stop_instance() -> None:
+    for process in roots():
+        os.kill(process.pid, signal.SIGTERM)
+    wait_all_gone(EXIT_TIMEOUT_SECONDS, "every process of the app to exit")
+
+
+def page_loads() -> int:
+    return log_text(InstalledLayout(home()), CONSOLE_LOG_NAME).count('"GET / HTTP')
+
+
+def click_while_it_starts_runs_and_quits(context: Context) -> None:
+    stop_instance()
+    opened = OpenedUrls(context)
+    context.app.open(opened.environment)
+    opened.wait_for([URL], "the first click")
+    click_again()
+    opened.wait_for([URL] * 2, "a click on the app while it starts")
+    state = start_page().get("status")
+    step(f"LibrePhotos was still {state} at that click")
+    check(state in {"starting", "updating"}, "it was no longer starting")
+    wait_ready(context)
+    (root,) = roots()
+    click_again()
+    opened.wait_for([URL] * 3, "a click on the running app")
+    check(roots() == [root], f"the click started another copy: {describe(roots())}")
+    step("a click on the app while it quits")
+    os.kill(root.pid, signal.SIGTERM)
+    click_again()
+    wait_until(
+        lambda: roots() and root.pid not in {each.pid for each in roots()},
+        EXIT_TIMEOUT_SECONDS,
+        "a new LibrePhotos after the old one quit",
+    )
+    wait_ready(context)
+    previous = log_text(context.layout, PREVIOUS_CONSOLE_LOG_NAME)
+    check(OPENED_AGAIN in previous, "the click did not reach the app that quit")
+    check(len(roots()) == 1, f"more than one copy runs: {describe(roots())}")
+    step("it stopped, then opened again by itself")
+
+
+def browsers() -> list[str]:
+    names = ("Safari", "Google Chrome", "firefox", "Microsoft Edge")
+    found = []
+    for process in psutil.process_iter(["name"]):
+        if process.info.get("name") in names:
+            found.append(str(process.info["name"]))
+    return sorted(found)
+
+
+def click_after_the_login_item(context: Context) -> None:
+    stop_instance()
+    step("started at login: no browser opens by itself, a click opens a real one")
+    start_at_login("on")
+    domain = f"gui/{os.getuid()}"
+    run_tool(["launchctl", "bootstrap", domain, agent_path()])
+    wait_until(roots, 60, "the login item to start LibrePhotos")
+    wait_ready(context)
+    time.sleep(10)
+    check(page_loads() == 0, "a browser opened although nobody clicked")
+    step(f"browsers before the click: {browsers()}")
+    click_again()
+    wait_until(lambda: page_loads() > 0, 120, "a real browser to load LibrePhotos")
+    step(f"browsers after the click: {browsers()}; page loads: {page_loads()}")
+    screenshot(context, "opened-by-a-click")
+    loads = page_loads()
+    run_tool(["launchctl", "kickstart", f"{domain}/{release_layout.BUNDLE_ID}"])
+    time.sleep(15)
+    step(f"the login item ran again: {page_loads() - loads} more page loads")
+    start_at_login("off")
+
+
+def reopen(context: Context) -> None:
+    click_while_it_starts_runs_and_quits(context)
+    click_after_the_login_item(context)
+
+
+def port(context: Context) -> None:
+    stop_instance()
+    opened = OpenedUrls(context)
+    opened.log.unlink(missing_ok=True)
+    other = OTHER_PORTS[0]
+    other_url = f"http://127.0.0.1:{other}/"
+    with port_taken(PORT):
+        context.app.open(opened.environment)
+        opened.wait_for([other_url], f"port {PORT} is taken")
+        wait_until(
+            lambda: ready_at(other),
+            READY_TIMEOUT_SECONDS,
+            f"LibrePhotos on port {other}",
+            context.app.running,
+        )
+        click_again()
+        opened.wait_for([other_url] * 2, "a click on the running app")
+        stop_instance()
+    context.app.open(opened.environment)
+    opened.wait_for([other_url, other_url, URL], f"port {PORT} is free again")
+    wait_ready(context)
+    check(ready_at(other), f"{other_url} no longer works")
+    step("both addresses work")
+
+
+def failure(context: Context) -> None:
+    stop_instance()
+    opened = OpenedUrls(context)
+    opened.log.unlink(missing_ok=True)
+    context.app.open({**opened.environment, "DB_BACKEND": "broken"})
+    opened.wait_for([URL], "a start that fails")
+    wait_until(
+        lambda: start_page().get("status") == "failed", 120, "the page to say it failed"
+    )
+    page = requests.get(URL, timeout=5).text
+    check("LibrePhotos could not start" in page, "the page does not say what happened")
+    requests.get(f"{URL}api/healthz/ready/?page=visible", timeout=5)
+    wait_all_gone(15, "the failed start to end once its page was read")
+    reason = log_text(context.layout, CONSOLE_LOG_NAME)
+    check("so it did not start" in reason, "console.log does not say why")
+    step("the page said that LibrePhotos could not start; the next start works")
+    context.app.open()
+    wait_ready(context)
+
+
+def sample_roots(context: Context) -> None:
+    for process in roots():
+        sampled = run_tool(["/usr/bin/sample", str(process.pid), "1"], timeout=60)
+        path = context.logs / f"sample-{process.pid}.txt"
+        path.write_text(sampled, encoding="utf-8")
+
+
 def wait_all_gone(timeout: float, what: str) -> None:
     wait_until(lambda: not app_processes(), timeout, what)
 
@@ -713,6 +888,9 @@ RUNNERS: dict[str, Callable[[Context], None]] = {
     "fresh": fresh_install,
     "update": update_in_place,
     "autostart": autostart,
+    "reopen": reopen,
+    "port": port,
+    "failure": failure,
     "quit": quit_scenario,
     "uninstall": uninstall,
     "cask": cask,
@@ -764,6 +942,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ) as error:
             with contextlib.suppress(SmokeError, OSError, subprocess.SubprocessError):
                 screenshot(context, "failure")
+                sample_roots(context)
             dump_logs(data_folder() / "logs")
             dump_logs(context.logs)
             print(f"macOS smoke: FAILED: {error}", file=sys.stderr, flush=True)

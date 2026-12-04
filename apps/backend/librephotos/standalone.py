@@ -22,6 +22,7 @@ is how it is tested; only the paths differ.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import errno
 import importlib
 import json
@@ -39,11 +40,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from librephotos import (
+    first_start,
     installation,
     instance_lock,
     release_layout,
     root_watch,
     startup_page,
+    web_port,
 )
 
 if TYPE_CHECKING:
@@ -59,7 +62,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 APP_DIR_NAME = "LibrePhotos"
-DEFAULT_PORT = 8000
 # The port the message about a taken one suggests instead (#2323).
 ALTERNATIVE_PORT = 8080
 # Set by the root process when it runs without a console: where its own output
@@ -590,9 +592,19 @@ def _already_running(url: str) -> bool:
     import requests
 
     try:
-        return requests.get(f"{url}api/healthz", timeout=2).ok
+        health = requests.get(f"{url}api/healthz", timeout=2).json()
     except requests.RequestException:
         return False
+    return (
+        isinstance(health, dict)
+        and health.get("status") == "ok"
+        and not health.get("failed")
+    )
+
+
+def web_address(host: str, port: int) -> str:
+    shown = "localhost" if host in ("0.0.0.0", "::") else host
+    return f"http://{shown}:{port}/"
 
 
 def _tray_image() -> Image.Image:
@@ -610,10 +622,12 @@ def _tray_image() -> Image.Image:
 # first, greyed line of its menu.
 STATUS_STARTING = "Starting..."
 STATUS_DATABASE_UPDATE = "Updating the database ({done} of {total})"
+STATUS_DATABASE_UPDATING = "Updating the database"
 STATUS_DATABASE_SETUP = "Setting up the database ({done} steps done)"
 STATUS_SERVICES = "Starting services..."
 STATUS_RUNNING = "Running at {url}"
 STATUS_WAITING = "Waiting for LibrePhotos to finish starting..."
+STATUS_FAILED = "Could not start"
 # Notifications, once each: (title, text).
 NOTICE_UPDATE = (
     "Updating the database",
@@ -628,6 +642,11 @@ NOTICE_ALREADY_STARTING = (
     "LibrePhotos is already starting",
     "It opens in your browser when it is ready.",
 )
+NOTICE_NEW_ADDRESS = (
+    "LibrePhotos has a new address",
+    "Another program uses the usual one. LibrePhotos is now at {url}. "
+    "If you saved LibrePhotos as a bookmark, save it again.",
+)
 NOTICE_MOVED = (
     "LibrePhotos now runs from the installed version",
     "The folder you unzipped it into, {old}, is no longer used. Delete it once "
@@ -638,6 +657,26 @@ RESTART_DELAY_SECONDS = 1.0
 # How long a second start waits for the first one to answer, and how often it asks.
 OTHER_INSTANCE_TIMEOUT_SECONDS = 600.0
 _OTHER_INSTANCE_POLL_SECONDS = 2.0
+FAILURE_READ_SECONDS = 20.0
+PAGE_OPEN_SECONDS = 75.0
+_FAILURE_READ_POLL_SECONDS = 0.2
+
+
+MESSAGE_NO_FREE_PORT = (
+    "LibrePhotos found no free address on this computer to show its pages. "
+    "Your photos are safe.\n\n"
+    "Restart the computer, then open LibrePhotos again."
+)
+MESSAGE_OTHER_SILENT = (
+    "LibrePhotos is already open, but it does not answer. Your photos are safe."
+    "\n\nRestart the computer, then open LibrePhotos again."
+)
+MESSAGE_STEP_FAILED = (
+    "LibrePhotos could not start. Your photos are safe.\n\n"
+    "Open LibrePhotos again. If the same thing happens again, restart the "
+    "computer and try once more."
+)
+MESSAGE_UNEXPECTED = MESSAGE_STEP_FAILED + "\n\nWhat went wrong: {error}"
 
 
 class StartupCancelledError(Exception):
@@ -658,8 +697,17 @@ class Startup:
         self.main_thread: MainThread | None = None
         self.tray: Tray | None = None
         self.server: uvicorn.Server | None = None
-        self.page: startup_page.StartupPage | None = None
+        self.pages: list[startup_page.StartupPage] = []
         self.phase = startup_page.PhaseHolder()
+        self.lock: instance_lock.InstanceLock | None = None
+        self.claim: web_port.Claim | None = None
+        self.url: str | None = None
+        self.fresh = False
+        self.failed = False
+        self.start_again = False
+        self._page_asked_at: float | None = None
+        self._open_wanted = False
+        self._failure_read = threading.Event()
         self._child: subprocess.Popen[str] | None = None
         self._cancelled = threading.Event()
         self._lock = threading.Lock()
@@ -667,13 +715,15 @@ class Startup:
         self.launch: Launch | None = None
         # The update's finisher stayed in this instance's job (_release_job).
         self.release_job_on_exit = False
+        self.handed_over = False
 
     @property
     def cancelled(self) -> bool:
         return self._cancelled.is_set()
 
-    def show_tray(self, url: str, status: str = STATUS_STARTING) -> None:
+    def show_tray(self, status: str = STATUS_STARTING) -> None:
         if self.tray is not None:
+            self.tray.set_status(status)
             return
         if sys.platform != "win32" and self.main_thread is None:
             return
@@ -682,7 +732,7 @@ class Startup:
 
             self.tray = Tray(
                 TraySetup(
-                    url,
+                    self.open,
                     _tray_image(),
                     status,
                     self.quit,
@@ -707,30 +757,97 @@ class Startup:
             lambda: toggle_login_item(self.launch),
         )
 
-    def show_page(self, host: str, port: int) -> None:
-        """Answer on the server's port with the start-up page (#2310) until
-        the server takes it over, so the browser can open on it at once."""
-        try:
-            self.page = startup_page.serve_in_thread(
-                host,
-                port,
-                self.phase,
-                serve_frontend=True,
-                version=os.environ.get("IMAGE_TAG"),
-            )
-        except OSError as error:
-            # Taken between check_port and here.
-            raise StartupError(port_unavailable_message(port, error)) from error
+    def show_page(self) -> None:
+        if self.claim is None or self.pages:
+            return
+        options = startup_page.PageOptions(
+            serve_frontend=True,
+            version=os.environ.get("IMAGE_TAG"),
+            app=startup_page.App(
+                sys.platform,
+                usual_logs=installation.same_folder(
+                    os.environ["BASE_LOGS"], os.path.join(default_data_dir(), "logs")
+                ),
+            ),
+            on_failure_read=self._failure_read.set,
+            on_page_asked=self.page_asked,
+        )
+        self.pages = [
+            startup_page.serve_in_thread(duplicate, self.phase, options)
+            for duplicate in self.claim.duplicates()
+        ]
 
     def close_page(self) -> None:
-        """Free the port for the server."""
-        if self.page is not None:
-            self.page.stop()
-            self.page = None
+        for page in self.pages:
+            page.stop()
+        self.pages = []
+
+    def free_port(self) -> None:
+        if self.claim is not None:
+            self.claim.close()
+
+    def arrive(self, url: str, open_browser: bool) -> None:
+        with self._lock:
+            self.url = url
+            wanted = open_browser or self._open_wanted
+        if wanted:
+            self._open_browser(url)
+
+    def _open_browser(self, url: str) -> None:
+        self.page_asked()
+        webbrowser.open(url)
+
+    def page_asked(self) -> None:
+        self._page_asked_at = time.monotonic()
+
+    def a_page_is_open(self) -> bool:
+        asked = self._page_asked_at
+        return asked is not None and time.monotonic() - asked < PAGE_OPEN_SECONDS
+
+    def open(self) -> None:
+        with self._lock:
+            if self.cancelled or self.failed:
+                self.start_again = True
+                return
+            url = self.url
+            if url is None:
+                self._open_wanted = True
+                return
+        threading.Thread(
+            target=self._open_browser, args=(url,), daemon=True, name="open"
+        ).start()
+
+    @property
+    def open_wanted(self) -> bool:
+        with self._lock:
+            return self._open_wanted
+
+    def fail(self, error: BaseException) -> None:
+        with self._lock:
+            if self.failed or self.cancelled:
+                return
+            self.failed = True
+        reason = getattr(error, "reason_code", startup_page.UNKNOWN)
+        self.set_phase(startup_page.FAILED, reason)
+        self.status(STATUS_FAILED)
+        self.show_page()
+
+    def failure_was_read(self) -> bool:
+        if not self.pages or not self.a_page_is_open():
+            return False
+        deadline = time.monotonic() + FAILURE_READ_SECONDS
+        while time.monotonic() < deadline:
+            if self._failure_read.wait(_FAILURE_READ_POLL_SECONDS):
+                return True
+            if self.start_again or self.cancelled:
+                return True
+        return False
 
     def set_phase(self, status: str, reason_code: str | None = None) -> None:
-        """What the start-up page says (startup_page.STATUSES)."""
         self.phase.set(status, reason_code)
+
+    def set_waiting_phase(self, status: str) -> None:
+        self.set_phase(startup_page.SETUP if self.fresh else status)
 
     def status(self, text: str) -> None:
         print(f"LibrePhotos: {text}", flush=True)
@@ -767,6 +884,7 @@ class Startup:
         )
         left_job = move_to_installed.start_move_finisher(start, self.launch)
         self.release_job_on_exit = not left_job
+        self.handed_over = True
         threading.Timer(RESTART_DELAY_SECONDS, self.quit).start()
 
     def announce_move(self) -> None:
@@ -794,7 +912,7 @@ class Startup:
             self.launch,
         )
         self.release_job_on_exit = not left_job
-        # A moment for the API to answer the request that asked for it.
+        self.handed_over = True
         threading.Timer(RESTART_DELAY_SECONDS, self.quit).start()
 
     def track(self, child: subprocess.Popen[str] | None) -> None:
@@ -812,6 +930,12 @@ class Startup:
             if self.server is not None:
                 self.server.should_exit = True
 
+    def use_server(self, server: uvicorn.Server) -> None:
+        with self._lock:
+            self.server = server
+            if self.cancelled:
+                server.should_exit = True
+
     def wait(self, seconds: float) -> bool:
         """Sleep up to ``seconds``; True when Quit was chosen meanwhile."""
         return self._cancelled.wait(seconds)
@@ -822,18 +946,13 @@ class Startup:
 
     def close(self) -> None:
         self.close_page()
+        self.free_port()
         if self.tray is not None:
             self.tray.stop()
             self.tray = None
 
 
 class MigrationProgress:
-    """Turns migrate's "Applying ..." lines into the tray status (#2316).
-
-    ``total`` is the number of pending migrations the backup step reported, or
-    None on a first start, which has no database to back up.
-    """
-
     def __init__(self, startup: Startup, total: int | None) -> None:
         self.startup = startup
         self.total = total
@@ -844,21 +963,22 @@ class MigrationProgress:
             return
         self.done += 1
         if self.done == 1:
-            self.startup.set_phase(startup_page.UPDATING)
-            self.startup.notify(*(NOTICE_UPDATE if self.total else NOTICE_SETUP))
-        if self.total:
-            done = min(self.done, self.total)
-            self.startup.status(
-                STATUS_DATABASE_UPDATE.format(done=done, total=self.total)
+            self.startup.set_waiting_phase(startup_page.UPDATING)
+            self.startup.notify(
+                *(NOTICE_SETUP if self.startup.fresh else NOTICE_UPDATE)
             )
-        else:
-            self.startup.status(STATUS_DATABASE_SETUP.format(done=self.done))
+        self.startup.status(self._status())
+
+    def _status(self) -> str:
+        if self.startup.fresh:
+            return STATUS_DATABASE_SETUP.format(done=self.done)
+        if not self.total:
+            return STATUS_DATABASE_UPDATING
+        done = min(self.done, self.total)
+        return STATUS_DATABASE_UPDATE.format(done=done, total=self.total)
 
 
 def _report_failure(message: str) -> None:
-    """Say why the start failed. Without a console there is nowhere to read
-    it, and an application that silently does nothing is the worst outcome."""
-    print(message, flush=True)
     if sys.platform == "darwin":
         _alert_without_terminal(message)
         return
@@ -872,8 +992,29 @@ def _report_failure(message: str) -> None:
             None,
             f"{message}\n\nDetails: {log}\nThe start before this one: {previous}",
             "LibrePhotos",
-            0x10,
+            0x10 | 0x40000,
         )
+
+
+def _let_go_of_console_log() -> None:
+    stream = sys.stdout
+    name = getattr(stream, "name", None)
+    if not isinstance(name, str) or os.path.basename(name) != CONSOLE_LOG_NAME:
+        return
+    _redirect_output(os.devnull, "w")
+    stream.close()
+
+
+def end_failed_start(startup: Startup, error: BaseException, message: str) -> None:
+    print(message, flush=True)
+    startup.fail(error)
+    if startup.failure_was_read():
+        return
+    startup.close()
+    _let_go_of_console_log()
+    if startup.lock is not None:
+        startup.lock.release()
+    _report_failure(message)
 
 
 def _tell(message: str) -> None:
@@ -986,7 +1127,7 @@ def run_startup_step(
     detail = failure_detail(lines)
     raise StartupError(
         f"{failure}\n\n{detail}" if detail else failure,
-        startup_page.reason_code(lines),
+        startup_page.app_reason_code(lines),
     )
 
 
@@ -1030,17 +1171,16 @@ def run_command_hint() -> tuple[str, str]:
     return f"'{layout.launcher(program)}'", "macOS"
 
 
-def check_port(host: str, port: int) -> None:
-    """Raise StartupError when the web server could not listen on its port.
-
-    Runs before anything else starts: uvicorn only finds out after the
-    migrations, the sidecars and the job cluster, and then exits.
-    """
-    from api.runtime.ports import bind_error
-
-    error = bind_error(host, port)
-    if error is not None:
-        raise StartupError(port_unavailable_message(port, error))
+def claim_port(host: str, port: int | None, data_dir: str) -> web_port.Claim:
+    try:
+        if port is None and web_port.is_loopback(host):
+            return web_port.claim_free(host, data_dir)
+        return web_port.claim_given(host, port or web_port.DEFAULT_PORT)
+    except web_port.NoFreePortError as error:
+        raise StartupError(MESSAGE_NO_FREE_PORT, startup_page.PORTS) from error
+    except OSError as error:
+        given = port or web_port.DEFAULT_PORT
+        raise StartupError(port_unavailable_message(given, error)) from error
 
 
 def check_sidecar_ports() -> None:
@@ -1077,7 +1217,8 @@ def check_sidecar_ports() -> None:
         "Close those programs and start LibrePhotos again, or move the services "
         f"to free ports, for example with {first_variable} (see "
         '"Using another port" in the LibrePhotos documentation for '
-        f"{run_command_hint()[1]})."
+        f"{run_command_hint()[1]}).",
+        startup_page.PORTS,
     )
 
 
@@ -1090,54 +1231,53 @@ def _set_console_title(title: str) -> None:
 
 def run_server(
     host: str,
-    port: int,
+    port: int | None,
     open_browser: bool,
     tray: bool = True,
     startup: Startup | None = None,
 ) -> None:
-    """migrate, start the sidecars, the job cluster and the API server.
-
-    The data folder's lock comes first (#2316): a second start from the same
-    folder touches neither console.log, nor the database, nor any process,
-    and only waits for the first one to answer.
-
-    From the port check on, the start-up page answers on the port (#2310),
-    so the browser opens at once and says "LibrePhotos is updating" (or why
-    it failed) instead of waiting for the server.
-    """
-    import django
-
     startup = startup or Startup()
-    shown_host = "localhost" if host in ("0.0.0.0", "::") else host
-    url = f"http://{shown_host}:{port}/"
     data_dir = os.environ["BASE_DATA"]
-    # Held until this process ends; the OS drops it then, however it ends.
-    lock = instance_lock.acquire(data_dir, url) or _wait_for_other_instance(
-        data_dir, url, open_browser, tray, startup
+    startup.lock = instance_lock.acquire(data_dir) or _wait_for_other_instance(
+        data_dir, open_browser, tray, startup
     )
-    if lock is None:
+    if startup.lock is None:
         return
-    if _already_running(url):
-        # LibrePhotos from another data folder on this port: show it instead
-        # of failing on its port where nobody would see it.
-        print(f"LibrePhotos is already running at {url}", flush=True)
+    usual_url = web_address(host, port or web_port.DEFAULT_PORT)
+    if _already_running(usual_url):
+        print(f"LibrePhotos is already running at {usual_url}", flush=True)
         if open_browser:
-            webbrowser.open(url)
+            webbrowser.open(usual_url)
         return
-
-    _capture_console_output()
-    sync_installed_version()
-    # Something else answers on the port, or nothing does but the port is
-    # still not ours to take (#2323): say so before doing any work.
-    check_port(host, port)
+    url = _take_address(host, port, data_dir, startup)
     if tray:
-        startup.show_tray(url)
-    startup.show_page(host, port)
-    if open_browser:
-        webbrowser.open(url)
+        startup.show_tray()
+    startup.show_page()
+    startup.arrive(url, open_browser)
+    if startup.claim is not None and startup.claim.new_address and not startup.fresh:
+        startup.notify(NOTICE_NEW_ADDRESS[0], NOTICE_NEW_ADDRESS[1].format(url=url))
     _take_children_down_with_us()
     prepare_database(startup)
-    startup.set_phase(startup_page.STARTING)
+    _start_services(startup)
+    _start_server(url, startup)
+
+
+def _take_address(host: str, port: int | None, data_dir: str, startup: Startup) -> str:
+    _capture_console_output()
+    sync_installed_version()
+    startup.fresh = first_start.begin(data_dir)
+    startup.set_waiting_phase(startup_page.STARTING)
+    startup.claim = claim_port(host, port, data_dir)
+    url = web_address(host, startup.claim.port)
+    if startup.lock is not None:
+        startup.lock.publish(url)
+    return url
+
+
+def _start_services(startup: Startup) -> None:
+    import django
+
+    startup.set_waiting_phase(startup_page.STARTING)
     startup.status(STATUS_SERVICES)
     django.setup()
     try:
@@ -1146,60 +1286,61 @@ def run_server(
             startup.check()
             run_manage(command)
         startup.check()
+    except SystemExit as error:
+        failure = StartupError(MESSAGE_STEP_FAILED)
+        startup.fail(failure)
+        _shutdown(None)
+        raise failure from error
+    except Exception as error:
+        startup.fail(error)
+        _shutdown(None)
+        raise
     except BaseException:
-        # Sidecars a Quit or a failure left behind; the job object would
-        # also take them down, but without letting them finish a request.
         _shutdown(None)
         raise
 
+
+def _start_server(url: str, startup: Startup) -> None:
     import uvicorn
 
-    # A Server rather than uvicorn.run(), so the tray's Quit can stop it.
     server = uvicorn.Server(
-        uvicorn.Config(
-            "librephotos.asgi:application",
-            host=host,
-            port=port,
-            log_level="info",
-            workers=1,
-        )
+        uvicorn.Config("librephotos.asgi:application", log_level="info", workers=1)
     )
+    startup.use_server(server)
     Path(workers_stop_file()).unlink(missing_ok=True)
     cluster = subprocess.Popen(
         child_command(
             "manage", "run_workers", "--stop-file", workers_stop_file(), role="jobs"
         )
     )
-    startup.server = server
     enable_updater(startup, url)
     _serve(server, cluster, url, startup)
 
 
 def _wait_for_other_instance(
-    data_dir: str, url: str, open_browser: bool, tray: bool, startup: Startup
+    data_dir: str, open_browser: bool, tray: bool, startup: Startup
 ) -> instance_lock.InstanceLock | None:
-    other = instance_lock.holder_url(data_dir) or url
-    print(f"LibrePhotos is already starting from {data_dir} at {other}", flush=True)
-    if not _already_running(other):
-        if tray:
-            startup.show_tray(other, STATUS_WAITING)
-        startup.notify(*NOTICE_ALREADY_STARTING)
-        deadline = time.monotonic() + OTHER_INSTANCE_TIMEOUT_SECONDS
-        while not _already_running(other):
-            freed = instance_lock.acquire(data_dir, url)
-            if freed is not None:
-                return freed
-            if time.monotonic() >= deadline:
-                raise StartupError(
-                    "LibrePhotos is already starting from this data folder, "
-                    f"but it has not answered at {other} for "
-                    f"{OTHER_INSTANCE_TIMEOUT_SECONDS / 60:.0f} minutes."
-                )
-            if startup.wait(_OTHER_INSTANCE_POLL_SECONDS):
-                return None
-    if open_browser:
-        webbrowser.open(other)
-    return None
+    print(f"LibrePhotos is already starting from {data_dir}", flush=True)
+    deadline = time.monotonic() + OTHER_INSTANCE_TIMEOUT_SECONDS
+    told = False
+    while True:
+        other = instance_lock.holder_url(data_dir)
+        if other is not None and _already_running(other):
+            if open_browser or startup.open_wanted:
+                webbrowser.open(other)
+            return None
+        if not told:
+            told = True
+            if tray:
+                startup.show_tray(STATUS_WAITING)
+            startup.notify(*NOTICE_ALREADY_STARTING)
+        freed = instance_lock.acquire(data_dir)
+        if freed is not None:
+            return freed
+        if time.monotonic() >= deadline:
+            raise StartupError(MESSAGE_OTHER_SILENT)
+        if startup.wait(_OTHER_INSTANCE_POLL_SECONDS):
+            return None
 
 
 def _capture_console_output() -> None:
@@ -1258,7 +1399,7 @@ def prepare_database(startup: Startup | None = None) -> None:
         startup,
     )
     total = pending_migration_count(lines)
-    if total:
+    if total and not startup.fresh:
         startup.set_phase(startup_page.UPDATING)
         startup.status(STATUS_DATABASE_UPDATE.format(done=0, total=total))
     run_startup_step(
@@ -1275,10 +1416,6 @@ def _serve(
     url: str,
     startup: Startup,
 ) -> None:
-    """Run the API server until it stops; then stop the rest.
-
-    The start-up page gives the port up only now; the browser that opened on
-    it reloads into the app once the server answers."""
     stopped = threading.Event()
     try:
         _set_console_title(f"LibrePhotos - {url} - close this window to stop")
@@ -1289,16 +1426,19 @@ def _serve(
             daemon=True,
         ).start()
         startup.close_page()
+        sockets = startup.claim.duplicates() if startup.claim is not None else []
         try:
-            server.run()
+            server.run(sockets=sockets)
         except SystemExit:
-            # uvicorn's answer to a port it cannot bind (#2323): sys.exit(3),
-            # which main()'s "except Exception" would let through without
-            # the message box. Only a start that never happened is ours.
             if server.started:
                 raise
         if not server.started:
-            raise _server_start_failure(server.config.host, server.config.port)
+            startup.check()
+            raise StartupError(MESSAGE_STEP_FAILED)
+    except Exception as error:
+        if not server.started:
+            startup.fail(error)
+        raise
     finally:
         stopped.set()
         _shutdown(cluster)
@@ -1338,25 +1478,14 @@ def enable_updater(startup: Startup, url: str) -> None:
 def _say_when_running(
     server: uvicorn.Server, url: str, startup: Startup, stopped: threading.Event
 ) -> None:
-    """Set the tray status to "Running" once uvicorn has started, then keep
-    its update item current."""
     while not server.started:
         if stopped.wait(0.5) or startup.cancelled:
             return
+    startup.free_port()
+    first_start.finish(os.environ["BASE_DATA"])
     startup.status(STATUS_RUNNING.format(url=url))
     startup.announce_move()
     startup.watch_updates(stopped)
-
-
-def _server_start_failure(host: str, port: int) -> Exception:
-    """Why the server did not start: its port, taken after check_port ran,
-    or an error uvicorn has already logged."""
-    from api.runtime.ports import bind_error
-
-    error = bind_error(host, port)
-    if error is not None:
-        return StartupError(port_unavailable_message(port, error))
-    return RuntimeError(f"The server could not start on {host}:{port}")
 
 
 def program_folder() -> Path:
@@ -1452,7 +1581,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     run = sub.add_parser("run", help="start everything (the default)")
     run.add_argument("--host", default="127.0.0.1")
-    run.add_argument("--port", type=int, default=DEFAULT_PORT)
+    run.add_argument(
+        "--port",
+        type=int,
+        help=f"always use this port (default: {web_port.DEFAULT_PORT}, or a free "
+        "one when another program uses it)",
+    )
     run.add_argument("--no-browser", action="store_true")
     run.add_argument(
         "--no-tray", action="store_true", help="no icon in the notification area"
@@ -1495,6 +1629,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return build_parser().parse_args(argv)
 
 
+def relaunched_data_dir(relaunch: Sequence[str], cwd: str) -> str:
+    where = installation.where_options(relaunch, cwd, SUBCOMMANDS)
+    return where.data_dir or os.environ.get("BASE_DATA") or default_data_dir()
+
+
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
     args = parse_args(argv)
@@ -1504,6 +1643,8 @@ def main(argv: list[str] | None = None) -> None:
         from librephotos import updater
 
         request = updater.FinishRequest.from_arguments(args, program_folder())
+        data_dir = relaunched_data_dir(request.relaunch, request.cwd)
+        request = dataclasses.replace(request, data_dir=Path(data_dir))
         raise SystemExit(updater.finish_update(request, _tell))
     if args.command == "finish-move":
         from librephotos import move_to_installed
@@ -1531,7 +1672,10 @@ def main(argv: list[str] | None = None) -> None:
         startup.launch = launch
         if sys.platform == "darwin" and not args.no_tray:
             raise SystemExit(run_with_menu_bar(args, startup))
-        run_app(args, startup)
+        try:
+            run_app(args, startup)
+        finally:
+            start_again_if_asked(startup)
 
 
 def run_app(args: argparse.Namespace, startup: Startup) -> None:
@@ -1540,15 +1684,13 @@ def run_app(args: argparse.Namespace, startup: Startup) -> None:
     except StartupCancelledError:
         print("LibrePhotos was quit while it was starting", flush=True)
     except StartupError as error:
-        startup.set_phase(startup_page.FAILED, error.reason_code)
-        _report_failure(str(error))
+        end_failed_start(startup, error, str(error))
         raise SystemExit(1) from error
     except Exception as error:
         import traceback
 
         traceback.print_exc()
-        startup.set_phase(startup_page.FAILED)
-        _report_failure(f"LibrePhotos could not start: {error}")
+        end_failed_start(startup, error, MESSAGE_UNEXPECTED.format(error=error))
         raise SystemExit(1) from error
     finally:
         startup.close()
@@ -1567,6 +1709,7 @@ def run_with_menu_bar(args: argparse.Namespace, startup: Startup) -> int:
         except SystemExit as stop:
             exit_code[0] = stop.code if isinstance(stop.code, int) else 1
         finally:
+            start_again_if_asked(startup)
             main_thread.finish()
 
     quit_on_signal(startup.quit)
@@ -1574,6 +1717,18 @@ def run_with_menu_bar(args: argparse.Namespace, startup: Startup) -> int:
     main_thread.serve()
     end_process(exit_code[0])
     return exit_code[0]
+
+
+def start_again_if_asked(startup: Startup) -> None:
+    if not startup.start_again or startup.handed_over or startup.launch is None:
+        return
+    if standalone_executable() is None:
+        return
+    from librephotos import updater
+
+    print("LibrePhotos was opened again while it stopped; starting it", flush=True)
+    if not updater.start_again(program_folder(), startup.launch):
+        _release_job()
 
 
 def login_item_home() -> Path:
