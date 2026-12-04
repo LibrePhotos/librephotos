@@ -13,6 +13,7 @@ from api.accounts.own_computer import (
     keep_to_this_computer,
     let_others_in,
     open_password_window,
+    open_window,
     program_here,
 )
 from api.accounts.permissions import IsSuperUser
@@ -71,16 +72,18 @@ class OpenWindowView(APIView):
 
     @extend_schema(
         description="The program opens a window in the browser of the person whose"
-        " desktop it runs on. The answer holds nothing to sign in with. 403"
-        " not_this_computer for every other device, proxy or website.",
+        " desktop it runs on. The answer holds nothing to sign in with. Before the"
+        " window for a new password, Windows or the Mac asks that person who they"
+        " are, and the answer comes after that. 403 not_this_computer for every"
+        " other device, proxy or website.",
         request=OpenWindowRequest,
         responses=OpenedWindowSerializer,
     )
     def post(self, request: Request) -> Response:
         own = _program_or_refuse(request)
         page = parse_body(request, OpenWindowRequest)["page"]
-        opened = open_password_window(own) if page == "password" else own.open_window()
-        return Response({"opened": opened})
+        answer = open_password_window(own) if page == "password" else open_window(own)
+        return Response({"answer": answer})
 
 
 class EnterView(APIView):

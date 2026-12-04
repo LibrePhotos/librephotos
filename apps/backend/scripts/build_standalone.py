@@ -131,6 +131,8 @@ MACOS_BYTECODE_MODULES = [
     "AppKit",
     "Foundation",
     "CoreFoundation",
+    "LocalAuthentication",
+    "Security",
     "objc",
     "PyObjCTools",
 ]

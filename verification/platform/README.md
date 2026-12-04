@@ -258,7 +258,7 @@ Two tabs, because the second one may sign up or save a folder in between. Left o
 
 ## OwnComputer
 
-Promise (`apps/backend/api/accounts/own_computer.py`, `librephotos/open_key.py`, `librephotos/home_network.py`): the address for other devices is never open while there is no password (`PasswordFirst`). Without a password nobody but the browser the program opened gets in (`NobodyElse`), and its owner always does (`OwnerGetsIn`). The last choice holds, also after a crash and at the next start (`ChoiceHolds`).
+Promise (`apps/backend/api/accounts/own_computer.py`, `librephotos/open_key.py`, `librephotos/home_network.py`, `librephotos/owner_check.py`): the address for other devices is never open while there is no password (`PasswordFirst`). Without a password nobody but the browser the program opened gets in, and nobody chooses a new password without the confirmation of Windows or the Mac (`NobodyElse`), and its owner always does (`OwnerGetsIn`). The last choice holds, also after a crash and at the next start (`ChoiceHolds`).
 
 | Action | Code |
 |---|---|
@@ -271,9 +271,11 @@ Promise (`apps/backend/api/accounts/own_computer.py`, `librephotos/open_key.py`,
 | `On`, `OnNext` | `POST /api/own-computer/devices/`: password and `OTHER_DEVICES` in one transaction, then `HomeNetwork.open` |
 | `Off`, `OffNext` | the same request the other way: the choice, then `HomeNetwork.close` |
 | `Reopen` | after a start: `HomeNetwork` opens again when the choice is stored and there is a password |
+| `AskNew`, `Confirm`, `Cancel` | `open_password_window`: `owner_check.confirm_owner` asks, one prompt at a time, and the token is made after "confirmed" only |
+| `NewPassword` | `POST /api/auth/password/reset/confirm/` with that token |
 | `Crash` | the program ends, also inside a request |
 
-Left out: an explicit `--host` and a second account (keys do not work then, and the sign-in page asks for a password), and that a key ends after an hour. Constants: `MaxCrashes`, `MaxSwitches`, `AutoSignIn`, `KeyTwice`, `Order`, `AsksPassword`, `Stores`.
+Left out: an explicit `--host` and a second account (keys do not work then, and the sign-in page asks for a password), and that a key ends after an hour. Constants: `MaxCrashes`, `MaxSwitches`, `AutoSignIn`, `KeyTwice`, `Order`, `AsksPassword`, `Stores`, `Confirms`.
 
 | Config | Kind | Expected |
 |---|---|---|
@@ -283,6 +285,7 @@ Left out: an explicit `--host` and a second account (keys do not work then, and 
 | OwnComputerBrokenAddressFirst | mutation: the address opens before the password is stored | PasswordFirst |
 | OwnComputerBrokenChoiceAlone | mutation: the choice is stored first, and a start trusts it alone | PasswordFirst |
 | OwnComputerBrokenNotStored | the code before 1.8.0: the choice is an option of one start | liveness ChoiceHolds |
+| OwnComputerBrokenUnasked | mutation: the reset token is made without asking who it is | NobodyElse |
 
 ## RollingDeploy
 

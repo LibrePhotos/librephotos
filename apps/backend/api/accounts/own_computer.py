@@ -18,9 +18,12 @@ from api.accounts.window_reset import window_reset_tokens
 from api.drf.exceptions import Conflict
 from api.models import User
 from api.runtime import own_computer
-from api.runtime.own_computer import OtherDevices, OwnComputer
+from api.runtime.own_computer import Confirmation, OtherDevices, OwnComputer
 
 Entry = Literal["password", "window", "password_first"]
+WindowAnswer = Literal["opened", "not_opened", "cancelled", "unavailable", "busy"]
+
+NEW_PASSWORD_REASON = "choose a new password"
 
 logger = logging.getLogger(__name__)
 
@@ -85,16 +88,31 @@ def enter(request: Request, key: str) -> User | None:
         return owner if own.keys.redeem(key) else None
 
 
-def open_window(own: OwnComputer) -> bool:
-    return own.open_window()
+def _confirm_owner(own: OwnComputer, reason: str) -> Confirmation | Literal["busy"]:
+    if not own.prompt.acquire(blocking=False):
+        return "busy"
+    try:
+        return own.confirm_owner(reason)
+    finally:
+        own.prompt.release()
 
 
-def open_password_window(own: OwnComputer) -> bool:
+def open_window(own: OwnComputer) -> WindowAnswer:
+    return "opened" if own.open_window() else "not_opened"
+
+
+def open_password_window(own: OwnComputer) -> WindowAnswer:
+    if _first_admin() is None:
+        return open_window(own)
+    confirmation = _confirm_owner(own, NEW_PASSWORD_REASON)
+    if confirmation != "confirmed":
+        return confirmation
     admin = _first_admin()
     if admin is None:
-        return own.open_window()
+        return "not_opened"
     uid = urlsafe_base64_encode(force_bytes(admin.pk))
-    return own.open_password_window(f"{uid}.{window_reset_tokens.make_token(admin)}")
+    token = window_reset_tokens.make_token(admin)
+    return "opened" if own.open_password_window(f"{uid}.{token}") else "not_opened"
 
 
 def resets_in_window(request: Request, user: User, token: str) -> bool:

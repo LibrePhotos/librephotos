@@ -1,0 +1,231 @@
+import ctypes
+import sys
+import threading
+from unittest import skipUnless
+from unittest.mock import MagicMock, patch
+
+from django.test import SimpleTestCase
+
+from api.tests.stubs import stub_modules
+from librephotos import macos_owner, owner_check, windows_owner
+from librephotos.windows_owner import (
+    AVAILABLE,
+    CANCELED,
+    DEVICE_BUSY,
+    DISABLED_BY_POLICY,
+    ERROR_ACCOUNT_RESTRICTION,
+    ERROR_LOGON_FAILURE,
+    ERROR_SUCCESS,
+    NOT_CONFIGURED_FOR_USER,
+    RETRIES_EXHAUSTED,
+    VERIFIED,
+)
+
+REASON = "choose a new password"
+ACCOUNT_LOCKED = 1909
+
+
+class Typed:
+    def __init__(self, code, is_blank=False):
+        self.code = code
+        self.is_blank = is_blank
+        self.wiped = False
+
+    def check(self):
+        assert not self.wiped
+        return self.code
+
+    def wipe(self):
+        self.wiped = True
+
+
+class FakePrompts:
+    def __init__(self, availability=AVAILABLE, hello=VERIFIED, typed=()):
+        self.availability = availability
+        self.hello = hello
+        self.typed = list(typed)
+        self.messages = []
+        self.errors = []
+
+    def hello_availability(self):
+        return self.availability
+
+    def ask_hello(self, message):
+        self.messages.append(message)
+        return self.hello
+
+    def ask_password(self, message, last_error):
+        self.messages.append(message)
+        self.errors.append(last_error)
+        return self.typed[len(self.errors) - 1]
+
+
+class WindowsTest(SimpleTestCase):
+    def test_windows_hello_decides_where_it_is_set_up(self):
+        for hello, answer in (
+            (VERIFIED, "confirmed"),
+            (CANCELED, "cancelled"),
+            (RETRIES_EXHAUSTED, "cancelled"),
+            (99, "unavailable"),
+        ):
+            with self.subTest(hello):
+                prompts = FakePrompts(hello=hello, typed=[Typed(ERROR_SUCCESS)])
+                self.assertEqual(answer, windows_owner.confirm(prompts, REASON))
+                self.assertEqual([], prompts.errors)
+
+    def test_the_password_of_windows_is_asked_without_it(self):
+        for how in (
+            {"availability": NOT_CONFIGURED_FOR_USER},
+            {"availability": DISABLED_BY_POLICY},
+            {"hello": DEVICE_BUSY},
+        ):
+            with self.subTest(how):
+                typed = Typed(ERROR_SUCCESS)
+                prompts = FakePrompts(**how, typed=[typed])
+                self.assertEqual("confirmed", windows_owner.confirm(prompts, REASON))
+                self.assertTrue(typed.wiped)
+
+    def password(self, *typed):
+        prompts = FakePrompts(NOT_CONFIGURED_FOR_USER, typed=typed)
+        return windows_owner.confirm(prompts, REASON), prompts
+
+    def test_a_wrong_password_is_asked_again_three_times(self):
+        wrong = [Typed(ERROR_LOGON_FAILURE) for _ in range(4)]
+        answer, prompts = self.password(*wrong)
+
+        self.assertEqual("cancelled", answer)
+        self.assertEqual([ERROR_SUCCESS] + [ERROR_LOGON_FAILURE] * 2, prompts.errors)
+        self.assertEqual([True] * 3 + [False], [each.wiped for each in wrong])
+
+    def test_a_locked_account_confirms_nobody(self):
+        answer, prompts = self.password(Typed(ACCOUNT_LOCKED), None)
+
+        self.assertEqual("cancelled", answer)
+        self.assertEqual([ERROR_SUCCESS, ACCOUNT_LOCKED], prompts.errors)
+
+    def test_an_account_without_a_password_confirms_nobody(self):
+        for code in (ERROR_SUCCESS, ERROR_ACCOUNT_RESTRICTION):
+            with self.subTest(code):
+                answer, _ = self.password(Typed(code, is_blank=True))
+                self.assertEqual("unavailable", answer)
+
+    def test_the_prompt_says_who_asks_and_why(self):
+        prompts = FakePrompts()
+        windows_owner.confirm(prompts, REASON)
+
+        self.assertEqual(
+            [
+                "LibrePhotos: choose a new password."
+                " Cancel this if you did not ask for it."
+            ],
+            prompts.messages,
+        )
+
+
+@skipUnless(sys.platform == "win32", "asks Windows itself, without a prompt")
+class RealWindowsTest(SimpleTestCase):
+    def test_hello_says_whether_it_is_ready(self):
+        from librephotos import windows_prompts
+
+        self.assertIn(windows_prompts.Prompts().hello_availability(), range(5))
+
+    def test_a_password_is_unpacked_checked_and_wiped(self):
+        from librephotos import windows_prompts
+
+        size = ctypes.c_uint32()
+        pack = windows_prompts.credui.CredPackAuthenticationBufferW
+        arguments = 1, ".\\librephotos-nobody", "geheim"
+        pack(*arguments, None, ctypes.byref(size))
+        packed = ctypes.create_string_buffer(size.value)
+        self.assertTrue(pack(*arguments, packed, ctypes.byref(size)))
+
+        typed = windows_prompts.TypedPassword(packed, size.value)
+
+        self.assertFalse(typed.is_blank)
+        self.assertEqual(ERROR_LOGON_FAILURE, typed.check())
+        typed.wipe()
+        self.assertEqual({0}, set(bytes(typed._password)))
+
+
+class MacTest(SimpleTestCase):
+    def confirm(self, possible=True, reply=None, code=None):
+        context = MagicMock()
+        context.canEvaluatePolicy_error_.return_value = (possible, None)
+        error = None if code is None else MagicMock(**{"code.return_value": code})
+
+        def evaluate(policy, reason, answer):
+            if reply is not None:
+                threading.Thread(target=answer, args=(reply, error)).start()
+
+        context.evaluatePolicy_localizedReason_reply_.side_effect = evaluate
+        framework = MagicMock(LAPolicyDeviceOwnerAuthentication=2)
+        framework.LAContext.alloc.return_value.init.return_value = context
+        with (
+            stub_modules({"LocalAuthentication": framework}),
+            patch.object(macos_owner, "ANSWER_SECONDS", 5 if reply is not None else 0),
+        ):
+            return macos_owner.confirm(REASON), context
+
+    def test_touch_id_or_the_password_of_the_mac_decides(self):
+        answer, context = self.confirm(reply=True)
+
+        self.assertEqual("confirmed", answer)
+        asked = context.evaluatePolicy_localizedReason_reply_.call_args.args
+        self.assertEqual((2, REASON), asked[:2])
+
+    def test_everything_else_confirms_nobody(self):
+        for how, expected in (
+            ({"reply": False, "code": macos_owner.USER_CANCEL}, "cancelled"),
+            ({"reply": False, "code": macos_owner.AUTHENTICATION_FAILED}, "cancelled"),
+            ({"reply": False, "code": -1004}, "unavailable"),
+            ({"reply": False}, "unavailable"),
+            ({"possible": False, "reply": True}, "unavailable"),
+        ):
+            with self.subTest(how):
+                self.assertEqual(expected, self.confirm(**how)[0])
+
+    def test_nobody_answers(self):
+        answer, context = self.confirm()
+
+        self.assertEqual("cancelled", answer)
+        context.invalidate.assert_called_once_with()
+
+
+class OwnerCheckTest(SimpleTestCase):
+    def ask(self, platform):
+        with patch.object(owner_check.sys, "platform", platform):
+            return owner_check.confirm_owner(REASON, lambda: False)
+
+    def test_a_failure_confirms_nobody(self):
+        with (
+            patch.object(macos_owner, "confirm", side_effect=OSError("no bridge")),
+            self.assertLogs(owner_check.logger, "ERROR"),
+        ):
+            self.assertEqual("unavailable", self.ask("darwin"))
+
+    def test_other_systems_have_nobody_to_ask(self):
+        self.assertEqual("unavailable", self.ask("linux"))
+
+    def test_the_answer_of_the_mac_counts(self):
+        with patch.object(macos_owner, "confirm", return_value="confirmed") as asked:
+            self.assertEqual("confirmed", self.ask("darwin"))
+
+        asked.assert_called_once_with(REASON)
+
+    def test_an_open_prompt_does_not_keep_the_program_from_ending(self):
+        answered = threading.Event()
+        self.addCleanup(answered.set)
+
+        def never_answered(reason):
+            answered.wait()
+            return "confirmed"
+
+        with (
+            patch.object(owner_check.sys, "platform", "darwin"),
+            patch.object(macos_owner, "confirm", side_effect=never_answered),
+        ):
+            quits = iter([False, True])
+            self.assertEqual(
+                "cancelled",
+                owner_check.confirm_owner(REASON, lambda: next(quits)),
+            )

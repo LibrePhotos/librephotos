@@ -3,7 +3,9 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Literal, Protocol
+
+Confirmation = Literal["confirmed", "cancelled", "unavailable"]
 
 
 class Keys(Protocol):
@@ -26,7 +28,9 @@ class OwnComputer:
     other_devices: OtherDevices | None
     open_window: Callable[[], bool]
     open_password_window: Callable[[str], bool]
+    confirm_owner: Callable[[str], Confirmation]
     home_address: Callable[[], str | None]
+    prompt: threading.Lock = field(default_factory=threading.Lock)
     lock: threading.Lock = field(default_factory=threading.Lock)
 
     @property

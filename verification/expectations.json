@@ -8338,6 +8338,15 @@
       "mutation": "The choice is an option of one start (the code before 1.8.0): the start at login ignores it"
     },
     {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenUnasked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyElse"
+      },
+      "mutation": "A reset token is made without a confirmation by Windows or the Mac: whoever sits down at the computer chooses a new password"
+    },
+    {
       "spec": "platform/PortChoice.tla",
       "config": "platform/PortChoice.cfg",
       "expect": "ok"

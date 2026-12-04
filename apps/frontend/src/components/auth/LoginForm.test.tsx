@@ -30,6 +30,7 @@ const stubs = vi.hoisted(() => {
 });
 
 vi.mock("../../api_client/auth", () => ({
+  useInstallationQuery: () => ({ data: "windows_installed" }),
   useOpenOwnWindowMutation: () => ({ mutate: () => {}, isIdle: true, isPending: false }),
   useLoginMutation: () => ({ mutate: stubs.login, isPending: false }),
   useSsoConfigQuery: () => ({ data: stubs.sso.current }),

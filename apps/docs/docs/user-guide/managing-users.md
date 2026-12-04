@@ -146,7 +146,23 @@ Unless [Create a folder for each new user](#giving-each-user-their-own-folder-au
 
 ## How to change the admin password, when you can't log in {#change-admin-password}
 
-<Since version="1.8.0" /> In the Windows and Mac apps, click **Choose a new one on this computer** on the sign-in page of the computer where LibrePhotos runs, see [If you forgot your password](./other-devices.md#forgotten-password).
+<Since version="1.8.0" /> In the Windows and Mac apps, click **Choose a new one on this computer** on the sign-in page of the computer where LibrePhotos runs, see [If you forgot your password](./other-devices.md#forgotten-password). Windows or your Mac asks if it is you.
+
+If that does not work there, use a command. LibrePhotos can keep running. `[username]` is the name you sign in with.
+
+- **Windows**: press **Windows key + R**, type `cmd` and press Enter. Go to [the folder of LibrePhotos](../installation/windows-standalone.md#running-a-command) and run:
+
+  ```bat
+  start /wait librephotos.exe manage changepassword [username]
+  ```
+
+- **Mac**: open **Terminal** and run:
+
+  ```bash
+  "/Applications/LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server" manage changepassword [username]
+  ```
+
+The command asks for the new password twice. You do not see it while you type.
 
 On every other installation the person who runs LibrePhotos can set a new password for any account with the command `manage.py changepassword`. <Since version="1.8.0" /> The sign-in page says so when no e-mail is set up. In Docker:
 

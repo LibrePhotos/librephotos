@@ -45,6 +45,7 @@ from librephotos import (
     installation,
     instance_lock,
     open_key,
+    owner_check,
     release_layout,
     root_watch,
     startup_page,
@@ -948,6 +949,9 @@ class Startup:
             if self.cancelled:
                 server.should_exit = True
 
+    def is_ending(self) -> bool:
+        return self.server is None or self.server.should_exit
+
     def wait(self, seconds: float) -> bool:
         """Sleep up to ``seconds``; True when Quit was chosen meanwhile."""
         return self._cancelled.wait(seconds)
@@ -1316,6 +1320,9 @@ def offer_own_computer(url: str, startup: Startup) -> None:
             open_window=lambda: startup.open_window(url),
             open_password_window=lambda token: webbrowser.open(
                 f"{own_url}#{PASSWORD_FRAGMENT}={token}"
+            ),
+            confirm_owner=lambda reason: owner_check.confirm_owner(
+                reason, startup.is_ending
             ),
             home_address=lambda: home_network.address_for_others(url),
         )
