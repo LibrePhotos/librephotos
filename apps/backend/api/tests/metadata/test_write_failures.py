@@ -18,7 +18,6 @@ import PIL.Image
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from api.metadata import library_write
 from api.metadata.jobs import write_photo_ratings
 from api.metadata.library_write import write_library_metadata
 from api.metadata.tags import Tags
@@ -42,6 +41,7 @@ from api.tests.utils import (
     create_test_person,
     create_test_photo,
     create_test_user,
+    queued_pieces,
 )
 
 SIDECAR = User.SaveMetadata.SIDECAR_FILE
@@ -224,9 +224,7 @@ class FailedWritesReachTheCallerTest(RealExifToolTestCase):
         photo, _, path = self._face_photo(MEDIA_FILE, damaged=True)
         job = create_test_job(photo.owner, LongRunningJob.JOB_WRITE_METADATA)
 
-        with patch.object(
-            library_write, "enqueue_task", side_effect=lambda f, *a: f(*a)
-        ):
+        with queued_pieces(lambda f, *a: f(*a)):
             write_library_metadata(photo.owner, ["face_tags"], job_id=job.job_id)
 
         job.refresh_from_db()

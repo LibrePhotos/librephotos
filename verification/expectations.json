@@ -819,6 +819,20 @@
     },
     {
       "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryQuitFanOut.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryQuitOneByOne.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitKeepsJob"
+      },
+      "mutation": "The pieces are queued one commit at a time (the code up to 1.7.0): closed while a scan queues its files, the job fails and the files that were not queued yet are never imported"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
       "config": "jobs/JobRetryRaiseUnsettled.cfg",
       "expect": {
         "status": "invariant",

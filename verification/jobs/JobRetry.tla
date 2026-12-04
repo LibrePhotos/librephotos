@@ -8,9 +8,12 @@
 (* LongRunningJob.claim (UPDATE where finished=False and started_at IS     *)
 (* NULL; None makes it return), then works inline and completes the job    *)
 (* (FanOut = FALSE: cluster_all_faces, train_faces), or resets the         *)
-(* progress to 0 of 2 and queues one piece per item, one commit each       *)
-(* (FanOut = TRUE: scan_photos, _begin_photo_scan, reapply_date_rules,     *)
-(* write_photos). A piece counts its item once (CountedJobItem,            *)
+(* progress to 0 of 2 and then queues all its pieces and lets go of the    *)
+(* job in one commit (FanOut = TRUE: queue.enqueue_pieces, enqueue_group:  *)
+(* scan_photos, _queue_per_photo_tasks, reapply_date_rules_job,            *)
+(* write_library_metadata, scan_faces). Atomic = FALSE is the code up to   *)
+(* 1.7.0, one commit per piece. A piece counts its item once               *)
+(* (CountedJobItem,                                                        *)
 (* update_scan_counter) and the count that reaches the target finishes the *)
 (* job. When the head returns, store.succeed first lets go of the job      *)
 (* (_let_go_of_job: claimed_by_task = NULL, its own commit), then ends the *)
@@ -50,7 +53,7 @@ EXTENDS Naturals, FiniteSets
 
 CONSTANTS MaxAttempts, MaxCrashes, FanOut, AllowStall, CrossPool, Design,
           TraceCheck, FailOnExpiry, VouchByTask, MaxRaises, SettleRaise,
-          MaxStops, StopCounts
+          MaxStops, StopCounts, Atomic
 
 Attempts == 1..(MaxAttempts + MaxStops)
 Items == {1, 2}
@@ -172,11 +175,46 @@ Work(a) ==
                  jobFailed, progress, target, queued, counted, successor,
                  crashes, stalls, liveFailed, abandoned, idleVouched, raises, stops>>
 
-(* One step of a fan-out: before the first item update_progress(0, 2)     *)
+(* store.add_pieces: first update_progress(0, 2), its own commit; then, in *)
+(* one commit, every piece is queued and the job left to them, unless the  *)
+(* job has ended.                                                          *)
+Target(a) ==
+  /\ FanOut
+  /\ Atomic
+  /\ pc[a] = "working"
+  /\ fan[a] = 0
+  /\ fan' = [fan EXCEPT ![a] = 1]
+  /\ IF ~jobFinished
+     THEN /\ progress' = 0
+          /\ target' = 2
+          /\ staleWrite' = (staleWrite \/ owner /= a)
+     ELSE UNCHANGED <<progress, target, staleWrite>>
+  /\ UNCHANGED <<task, attempts, holder, lease, pc, held, jobStarted, owner,
+                 jobFinished, jobFailed, workDone, queued, counted, successor,
+                 crashes, stalls, liveFailed, abandoned, idleVouched, raises, stops>>
+
+QueueAll(a) ==
+  /\ FanOut
+  /\ Atomic
+  /\ pc[a] = "working"
+  /\ fan[a] = 1
+  /\ fan' = [fan EXCEPT ![a] = 2]
+  /\ IF ~jobFinished
+     THEN /\ queued' = [i \in Items |-> queued[i] + 1]
+          /\ workDone' = TRUE
+          /\ held' = FALSE
+     ELSE UNCHANGED <<queued, workDone, held>>
+  /\ UNCHANGED <<task, attempts, holder, lease, pc, jobStarted, owner,
+                 jobFinished, jobFailed, progress, target, counted, successor,
+                 crashes, stalls, staleWrite, liveFailed, abandoned, idleVouched,
+                 raises, stops>>
+
+(* One step of the old fan-out: before the first item update_progress(0, 2)     *)
 (* (refused once the job ended), then enqueue_task of the next item, each *)
 (* its own commit.                                                         *)
 Enqueue(a) ==
   /\ FanOut
+  /\ ~Atomic
   /\ pc[a] = "working"
   /\ fan[a] < 2
   /\ IF fan[a] = 0 /\ ~jobFinished
@@ -418,6 +456,7 @@ FailStuck ==
 Next ==
   \/ ClaimTask \/ OwnReaper \/ Reaper \/ Expire \/ FailStuck
   \/ \E a \in Attempts : ClaimJob(a) \/ Work(a) \/ Enqueue(a) \/ Return(a)
+                         \/ Target(a) \/ QueueAll(a)
                          \/ LetGo(a) \/ Succeed(a) \/ Crash(a) \/ Vanish(a)
                          \/ Abandon(a) \/ Stall(a) \/ Renew(a) \/ Raise(a)
                          \/ Stop(a)
@@ -428,6 +467,7 @@ Spec == Init /\ [][Next]_vars
         /\ WF_vars(Expire) /\ WF_vars(FailStuck)
         /\ \A a \in Attempts : WF_vars(ClaimJob(a)) /\ WF_vars(Work(a))
                                /\ WF_vars(Enqueue(a)) /\ WF_vars(Return(a))
+                               /\ WF_vars(Target(a)) /\ WF_vars(QueueAll(a))
                                /\ WF_vars(LetGo(a)) /\ WF_vars(Succeed(a))
         /\ \A i \in Items : WF_vars(Piece(i))
 
@@ -442,11 +482,12 @@ NoIdleVouch == ~idleVouched
 NoLiveHeadFailed == ~liveFailed
 (* The head row is gone only once the work ran or the job failed. *)
 SucceededMeansWorked == task = "gone" => (workDone \/ jobFailed)
-(* Closing LibrePhotos, however often, does not fail a job that works     *)
-(* inline.                                                                *)
+(* Closing LibrePhotos, however often, does not fail a job.               *)
 QuitKeepsJob ==
-  jobFailed /\ ~FanOut =>
+  jobFailed =>
     crashes + raises + stalls > 0 \/ \E a \in Attempts : abandoned[a]
+(* Once all pieces are queued, losing the head does not fail the job.      *)
+QueuedWorkGoesOn == Atomic /\ FanOut /\ workDone => ~jobFailed
 (* The chained step starts only after the work it waits for. *)
 SuccessorAfterWork == successor = "queued" => workDone
 (* A job completed without failing did its work and reached its target. *)
