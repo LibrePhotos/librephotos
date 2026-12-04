@@ -1,4 +1,4 @@
-import { userKeys } from "@librephotos/api-client";
+import { userKeys, type SetupStep } from "@librephotos/api-client";
 import { Button, Group, Stack, Stepper, Switch, Text } from "@mantine/core";
 import { schemaResolver, useForm } from "@mantine/form";
 import type { UseFormReturnType } from "@mantine/form";
@@ -24,13 +24,10 @@ import classes from "./FirstTimeSetup.module.css";
 import { SetupErrorReportingStep } from "./SetupErrorReportingStep";
 import { SetupWorkersStep } from "./SetupWorkersStep";
 import { uploadLocation } from "./uploadLocation";
-
-// The steps after the account (0) and the site settings (1).
-const STEP_ERRORS = 2;
-const STEP_LIBRARY = 3;
-const STEP_WORKERS = 4;
+import { STEP_ACCOUNT, STEP_INDEX, useSetupSteps } from "./useSetupSteps";
 
 type FirstTimeSetupProps = {
+  resumeAt?: SetupStep;
   onComplete?: () => void;
 };
 
@@ -67,7 +64,7 @@ function SetupAccountForm({ form, onSubmit, disabled, stage }: SetupAccountFormP
   );
 }
 
-export function FirstTimeSetup({ onComplete }: FirstTimeSetupProps): React.JSX.Element {
+export function FirstTimeSetup({ resumeAt, onComplete }: FirstTimeSetupProps): React.JSX.Element {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { mutate: signup, isPending: isSignupPending } = useSignUpMutation({ reportsErrors: true });
@@ -98,9 +95,14 @@ export function FirstTimeSetup({ onComplete }: FirstTimeSetupProps): React.JSX.E
   const scanPhotos = useScanPhotosMutation();
   const queryClient = useQueryClient();
   const { data: currentUser } = useCurrentUserSelfDetailsQuery();
-  const [activeStep, setActiveStep] = useState(0);
+  const openApp = () => {
+    onComplete?.();
+    void navigate({ to: "/" });
+  };
+  const { activeStep, setActiveStep, goTo, finish, isSaving } = useSetupSteps({ resumeAt, onDone: openApp });
   const [account, setAccount] = useState<AccountStage>("new");
-  const [scanDirectory, setScanDirectory] = useState("");
+  const [chosenDirectory, setChosenDirectory] = useState<string | null>(null);
+  const scanDirectory = chosenDirectory ?? currentUser?.scan_directory ?? "";
   const [isPathValid, setIsPathValid] = useState(true);
   // Null without a scan directory: the backend refuses uploads then.
   const webUploadLocation = uploadLocation(scanDirectory);
@@ -124,7 +126,7 @@ export function FirstTimeSetup({ onComplete }: FirstTimeSetupProps): React.JSX.E
   function onSignUp(values: typeof form.values): void {
     const { email, first_name: firstName, last_name: lastName, password } = values;
     const username = values.username.toLowerCase();
-    const signIn = () => login({ username, password }, { onSuccess: () => setActiveStep(1) });
+    const signIn = () => login({ username, password }, { onSuccess: () => setActiveStep(STEP_INDEX.settings) });
     if (account === "created") {
       signIn();
       return;
@@ -155,35 +157,24 @@ export function FirstTimeSetup({ onComplete }: FirstTimeSetupProps): React.JSX.E
   // instead of skipping it without a word (#2224).
   const handleSiteSettingsNext = () =>
     void toggles.commit().then(saved => {
-      if (saved) setActiveStep(STEP_ERRORS);
+      if (saved) goTo("errors");
     });
 
   const flip = (field: "allow_upload" | "allow_registration", checked: boolean) =>
     toggles.update(values => values && { ...values, [field]: checked });
 
-  // Finish and Skip both end the setup here, then open the app.
-  const finish = () => {
-    onComplete?.();
-    void navigate({ to: "/" });
-  };
-
-  const handleFinish = () => {
-    if (!canSaveDirectory) {
+  const handleLibraryNext = () => {
+    if (!scanDirectory) {
+      finish();
       return;
     }
-    if (currentUser) {
-      updateScanDirectory(
-        { id: currentUser.id, scan_directory: scanDirectory || null },
-        {
-          onSuccess: () => setActiveStep(STEP_WORKERS),
-          // Without this the wizard just does nothing when the backend rejects
-          // the directory, leaving the admin stuck. See issue #492.
-          onError: reportUserSaveError,
-        }
-      );
+    if (!canSaveDirectory || !currentUser) {
       return;
     }
-    finish();
+    updateScanDirectory(
+      { id: currentUser.id, scan_directory: scanDirectory },
+      { onSuccess: () => goTo("workers"), onError: reportUserSaveError }
+    );
   };
 
   // Each step's label under its dot and the line under the heading.
@@ -197,7 +188,8 @@ export function FirstTimeSetup({ onComplete }: FirstTimeSetupProps): React.JSX.E
 
   const handleWorkersDone = () => {
     if (scanDirectory) {
-      scanPhotos.mutate();
+      scanPhotos.mutate(undefined, { onSettled: finish });
+      return;
     }
     finish();
   };
@@ -219,15 +211,13 @@ export function FirstTimeSetup({ onComplete }: FirstTimeSetupProps): React.JSX.E
             separator: classes.separator,
           }}
         >
-          {/* The account exists once this step is done: going back to it
-              only led to a second sign-up that failed with "user exists". */}
           {steps.map(({ label }, index) => (
-            <Stepper.Step key={label} label={label} allowStepSelect={index === 0 ? false : undefined} />
+            <Stepper.Step key={label} label={label} allowStepSelect={index === STEP_ACCOUNT ? false : undefined} />
           ))}
         </Stepper>
       }
     >
-      {activeStep === 0 && (
+      {activeStep === STEP_ACCOUNT && (
         <SetupAccountForm
           form={form}
           onSubmit={form.onSubmit(onSignUp)}
@@ -235,7 +225,7 @@ export function FirstTimeSetup({ onComplete }: FirstTimeSetupProps): React.JSX.E
           stage={account}
         />
       )}
-      {activeStep === 1 && (
+      {activeStep === STEP_INDEX.settings && (
         <Stack gap="md">
           <Switch
             label={t("sitesettings.headerupload")}
@@ -250,20 +240,22 @@ export function FirstTimeSetup({ onComplete }: FirstTimeSetupProps): React.JSX.E
           <Group grow>
             <Button
               onClick={handleSiteSettingsNext}
-              disabled={isSavingSettings || allowUpload === null || allowRegistration === null}
+              disabled={isSavingSettings || isSaving || allowUpload === null || allowRegistration === null}
             >
               {t("continue")}
             </Button>
           </Group>
         </Stack>
       )}
-      {activeStep === STEP_ERRORS && <SetupErrorReportingStep onDone={() => setActiveStep(STEP_LIBRARY)} />}
-      {activeStep === STEP_WORKERS && <SetupWorkersStep onDone={handleWorkersDone} busy={scanPhotos.isPending} />}
-      {activeStep === STEP_LIBRARY && (
+      {activeStep === STEP_INDEX.errors && <SetupErrorReportingStep onDone={() => goTo("library")} />}
+      {activeStep === STEP_INDEX.workers && (
+        <SetupWorkersStep onDone={handleWorkersDone} busy={scanPhotos.isPending || isSaving} />
+      )}
+      {activeStep === STEP_INDEX.library && (
         <Stack gap="md">
           <DirectoryPicker
             value={scanDirectory}
-            onChange={setScanDirectory}
+            onChange={setChosenDirectory}
             onValidityChange={setIsPathValid}
             placeholder="/data"
             label={t("modalscandirectoryedit.currentdirectory")}
@@ -285,23 +277,19 @@ export function FirstTimeSetup({ onComplete }: FirstTimeSetupProps): React.JSX.E
               ) : undefined
             }
           />
-          <Group grow>
-            <Button variant="light" onClick={finish}>
-              {t("skip")}
-            </Button>
-            <Button
-              onClick={handleFinish}
-              disabled={
-                isSavingDirectory ||
-                !canSaveDirectory ||
-                !currentUser ||
-                allowUpload === null ||
-                allowRegistration === null
-              }
-            >
-              {scanDirectory ? t("save") : t("continue")}
-            </Button>
-          </Group>
+          {scanDirectory ? null : (
+            <Text size="sm" c="dimmed">
+              {t("login.setupfolderlater")}
+            </Text>
+          )}
+          <Button
+            fullWidth
+            variant={scanDirectory ? "filled" : "light"}
+            onClick={handleLibraryNext}
+            disabled={isSaving || isSavingDirectory || !canSaveDirectory || !currentUser}
+          >
+            {scanDirectory ? t("save") : t("login.setupwithoutfolder")}
+          </Button>
         </Stack>
       )}
     </AuthCard>

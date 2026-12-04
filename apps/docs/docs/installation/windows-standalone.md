@@ -119,11 +119,12 @@ keeps the data folder.
    <Since version="1.4.0" /> Up to 1.3.0 the browser only opened after the first migrations.
    Windows 11 may put a new icon behind the **^** arrow (**Show hidden icons**) next to the clock;
    drag it from there onto the taskbar to keep it in view.
-6. Create the admin account on the first-time setup screen, then set the scan directory of your user
-   (Admin area → Users) to the folder with your photos and start a scan.
+6. Create the admin account on the first-time setup screen and choose the folder with your photos in
+   its **Library** step. The first scan starts when the setup is done.
 
-The models for face recognition, tagging, captions and semantic search are downloaded on the first
-scan, into the data folder; that needs an internet connection once.
+The models for face recognition, tagging, captions and semantic search are downloaded once during
+the first-time setup, into the data folder; that needs an internet connection. <Since version="1.8.0" />
+Your photos show up while the download runs. Up to 1.7.0 the first scan waited for it.
 
 To start LibrePhotos from the desktop next time, right-click `librephotos.exe` and choose **Show
 more options** → **Send to** → **Desktop (create shortcut)** (on Windows 10: **Send to** directly).

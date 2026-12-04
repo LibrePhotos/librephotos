@@ -34,6 +34,7 @@ from api.accounts.directories import (
     claim_directories,
     normalize_scan_directory,
 )
+from api.accounts.first_setup import SETUP_STEPS, begin_setup
 from api.accounts.permissions import may_create_account
 from api.accounts.sessions import save_user_fields, set_new_password
 from api.accounts.signup_lock import hold_signups
@@ -837,6 +838,8 @@ class SignupUserSerializer(serializers.ModelSerializer):
                 should_be_superuser or vouches_for_email(self.context.get("request"))
             )
             user.save()
+            if should_be_superuser:
+                begin_setup()
         auto_create_user_directory(user)
         return user
 
@@ -1067,6 +1070,16 @@ declare_fields(
         help_text="True while no superuser exists"
     ),
 )
+
+
+class SetupStepSerializer(serializers.Serializer[None]):
+    next_step = serializers.ChoiceField(
+        choices=list(SETUP_STEPS),
+        allow_null=True,
+        help_text="The step of the first-time setup the first admin continues with; "
+        "null once it is finished, for every other admin, and on an installation "
+        "set up without it",
+    )
 
 
 class ScanDirectoryImpactQuery(serializers.Serializer[None]):

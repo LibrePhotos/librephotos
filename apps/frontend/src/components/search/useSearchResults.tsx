@@ -1,6 +1,6 @@
 import { ApiError, type SearchPhotosResult } from "@librephotos/api-client";
 import { Box } from "@mantine/core";
-import { IconAlertTriangle, IconFilter, IconSearch } from "@tabler/icons-react";
+import { IconAlertTriangle, IconFilter, IconHourglass, IconSearch } from "@tabler/icons-react";
 import type { TFunction } from "i18next";
 import React, { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,6 +15,8 @@ import { isSizeSort, PHOTO_SORTS, RANKED_PHOTO_SORTS } from "../photolist/photoS
 import { PhotoSortMenu } from "../photolist/PhotoSortMenu";
 import { useMediaTypeFilter } from "../photolist/useMediaTypeFilter";
 import { usePhotoSort } from "../photolist/usePhotoSort";
+import { PreparationNotice } from "../preparation/PreparationNotice";
+import { useSearchPreparation, type PendingSearch } from "../preparation/useSearchPreparation";
 import { hasSearchFilters, searchSelectAllQuery } from "./searchFilter";
 import { SearchFilterButton, type FilterPanelState } from "./SearchFilterButton";
 import { SearchFilterChips } from "./SearchFilterChips";
@@ -32,11 +34,12 @@ type EmptyStateInput = Readonly<{
   /** The server refused a filter (a 400): its message. */
   rejection: string | undefined;
   clearFilters: () => void;
+  pending: PendingSearch | undefined;
 }>;
 
 /** What the page says when nothing is listed: a refused filter, no filters yet, or no match. */
 function searchEmptyState(input: EmptyStateInput, t: TFunction): EmptyStateConfig {
-  const { term, filtered, rejection, clearFilters } = input;
+  const { term, filtered, rejection, clearFilters, pending } = input;
   const clear = { actionLabel: t("searchfilter.empty.action"), onAction: clearFilters };
   if (rejection !== undefined) {
     return {
@@ -44,6 +47,14 @@ function searchEmptyState(input: EmptyStateInput, t: TFunction): EmptyStateConfi
       title: t("searchfilter.rejected.title"),
       description: t("searchfilter.rejected.description", { message: rejection }),
       ...clear,
+    };
+  }
+  if (pending !== undefined && (filtered || term.length > 0)) {
+    return {
+      icon: <IconHourglass size={40} />,
+      title: pending.title,
+      description: pending.description,
+      ...pending.action,
     };
   }
   if (filtered) {
@@ -112,9 +123,11 @@ export function useSearchResults(term: string, filterPanel?: FilterPanelState): 
   const rejection = rejectionOf(error);
   const flat = Boolean(currentUser?.semantic_search_topk) || isSizeSort(sort) || byPhoto;
 
+  const { refetch } = searchResult;
+  const pending = useSearchPreparation(refetch);
   const emptyStateConfig = useMemo(
-    () => searchEmptyState({ term, filtered, rejection, clearFilters }, t),
-    [term, filtered, rejection, clearFilters, t]
+    () => searchEmptyState({ term, filtered, rejection, clearFilters, pending }, t),
+    [term, filtered, rejection, clearFilters, pending, t]
   );
   const photosetQuery = useMemo(() => searchSelectAllQuery(term, filters, mediaType), [term, filters, mediaType]);
 
@@ -160,6 +173,7 @@ export function useSearchResults(term: string, filterPanel?: FilterPanelState): 
           favoriteRating={favoriteRating}
         />
         {term && <SearchMatchChips term={term} />}
+        {pending !== undefined && photosFlat.length > 0 ? <PreparationNotice {...pending} /> : null}
       </Box>
     ),
   };

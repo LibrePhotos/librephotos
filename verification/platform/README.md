@@ -234,6 +234,25 @@ The save writes and then looks for a job, the job ends and then reads the settin
 
 A model that cannot be fetched counts as tried: the job fails, and the next save or scan tries again. The model's own check inside `download_model` is part of the pass that picked it.
 
+## SetupResume
+
+Promise (`apps/backend/api/accounts/first_setup.py`, `apps/frontend/src/components/setup/`): the first-time setup survives a reload, a closed tab and a restart of LibrePhotos (`NotLost`), goes on where it was, and once it is finished or skipped it never comes back (`OnlyForward`, `Ends`).
+
+| Action | Code |
+|---|---|
+| `Open` | `/login` and the app read `GET /api/firsttimesetup/step/` (`usePendingSetup`, `pending_setup_step`): the wizard starts at that step, or the app opens |
+| `Next`, `Finish` | `useSetupSteps` `goTo` and `finish`: `PATCH` with the next step or `null`; `advance_setup` compares it with the stored one under `hold_signups` |
+| `Back` | a click on an earlier step, in the tab only |
+| `Reload` | the tab, the browser or LibrePhotos closes |
+
+Two tabs, because the second one is where a step could be sent back. Who is asked is left out: only the first admin gets a step, and only an installation whose first account was created by the sign-up form has one. Constants: `Tabs`, `MaxDetours` (reloads and steps back), `Design`, `Forward` (only a later step is stored).
+
+| Config | Kind | Expected |
+|---|---|---|
+| SetupResume | code | ok |
+| SetupResumeBrokenMemory | the code before 1.8.0: the step lives in the tab | NotLost |
+| SetupResumeBrokenBackwards | mutation: an earlier step is stored too | action-property OnlyForward |
+
 ## RollingDeploy
 
 Promise (`apps/backend/api/jobs/worker.py`, `release_guard.py`, `store.py`): while two releases share one queue, old code runs no task of a release that migrated the database (`NoOldCodeOnNewTasks`), a task the new release queued is not lost to an old worker (`NewTaskNotLost`), and the job ends (`JobEnds`).

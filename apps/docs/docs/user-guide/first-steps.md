@@ -8,11 +8,13 @@ sidebar_position: 1
 
 When you first access LibrePhotos, you'll be greeted with a guided setup wizard that walks you through the initial configuration in five steps: **Account**, **Settings**, **Errors**, **Library** and **Workers**.
 
+<Since version="1.8.0" /> You can stop at any point: after a reload, with a new tab or after a restart of LibrePhotos, the wizard goes on at the first step you have not finished. Only the first admin sees it, and once it is finished it does not come back. Up to 1.7.0, reloading the page after the account was created ended the wizard, and the rest had to be set in the Admin area.
+
 ### Step 1: Create Your Admin Account
 
 The first step is to create your administrator account. Fill in the following details:
 
-- **Username** – Your login name (will be converted to lowercase)
+- **Username** – Your login name (will be converted to lowercase). Letters, numbers and the characters `@ . + - _` are allowed, but no spaces. <Since version="1.8.0" /> The form says so at the field.
 - **Email** – Your email address
 - **First name** – Your first name
 - **Last name** – Your last name
@@ -44,7 +46,7 @@ This is where you tell LibrePhotos where your photos are stored:
 
    The directory picker shows a visual tree of available folders that you can click to select, or you can type the path directly.
 
-2. Click **Save** to save the folder and go on to the last step, or click **Skip** if you want to configure this later.
+2. Click **Save** to save the folder and go on to the last step. <Since version="1.8.0" /> As long as no folder is chosen, the button says **Continue without a folder**: it ends the setup, and you can set the folder later. Up to 1.7.0 there was a separate **Skip** button, and going on without a folder failed with "This field may not be null."
 
 ### Step 5: Workers
 
@@ -57,6 +59,19 @@ This is where you tell LibrePhotos where your photos are stored:
 Under the choice it says how many workers that gives and how much memory they use, and warns when even one worker does not fit (one runs anyway, slowly). With face recognition on, it also says how many face services Scan Faces gets, one per heavy worker as far as memory and GPU memory allow, and what limits them (see [Faces in parallel](../installation/environment-variables.md#faces-in-parallel)). You can change it later under **Admin area → Site settings → Parallel workers**; see [Limiting CPU and memory usage](../installation/environment-variables.md#limiting-cpu-and-memory-usage).
 
 Click **Continue**: you'll be taken to the main LibrePhotos interface and your first scan begins if you configured a scan directory.
+
+### While your photos are being prepared
+
+<Since version="1.8.0" /> The timeline shows what is going on from the first second, and the photos appear by themselves:
+
+- **Getting your photos ready**: the scan has not started yet. If LibrePhotos is still downloading the models it needs to recognize what is in your photos (about 1 GB, once), the page shows how much of it is done.
+- **Reading your photos**: how many photos of how many are read. The first photos appear while the scan goes on, with the same count above them during the first scan.
+- **Your photo folder was not found**: the folder does not exist or cannot be opened, for example because the external drive is not connected. Connect it and click **Try again**.
+- **Your photos could not be read**: the scan failed. **Try again** starts it once more.
+
+The scan does not wait for the models: photos show up first, and tags, people, text and search by description follow once the models are there. Until then the search page says that your photos are still being prepared and how far it is. If the models cannot be downloaded, for example without an internet connection, the search page says so and offers **Try again**; your photos are in the timeline either way. With the **Gentle** choice there is only one worker, so a scan started during the download waits for it to finish.
+
+Up to 1.7.0 the scan waited for the download, the timeline said "No photos yet" meanwhile, and new photos only showed after a reload.
 
 If you shoot RAW+JPEG, the scan keeps the two files of a shot together as one photo with a RAW variant when they are in the same folder and have the same name. See [Stacks & file variants](./stacks-and-file-variants.md#rawjpeg-pairs).
 

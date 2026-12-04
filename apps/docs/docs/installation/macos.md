@@ -62,9 +62,9 @@ browser. The first start sets up the database, which takes a minute or two; the 
 reloads once LibrePhotos is ready. Then:
 
 1. Create the admin account on the first-time setup screen.
-2. Set the scan directory of your user (**Admin area > Users**) to the folder with your photos, for
-   example `/Users/<you>/Pictures`, and start a scan. The machine learning models are downloaded on
-   the first scan, into the data folder.
+2. Choose the folder with your photos in its **Library** step, for example `/Users/<you>/Pictures`.
+   The first scan starts when the setup is done. The machine learning models are downloaded once,
+   into the data folder. <Since version="1.8.0" /> Your photos show up while the download runs.
 
 The menu bar icon (the LibrePhotos logo, top right) has everything else: the status (greyed out),
 **Open LibrePhotos**, **Check for updates** and the update items, **Open data folder**, **Open

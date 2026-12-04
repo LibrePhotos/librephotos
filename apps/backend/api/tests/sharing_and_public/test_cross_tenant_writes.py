@@ -115,6 +115,8 @@ NOT_PHOTO_SCOPED = {
     "api/generate-captions/": "queues a job on the requester's own photos",
     "api/find-things/": "queues a job on the requester's own photos",
     "api/library/processing-status/run/": "queues a job on the requester's own photos",
+    "api/library/preparation/": "queues jobs on the requester's own photos",
+    "api/firsttimesetup/step/": "admin-only, the step of the instance's own setup",
     "api/library/processing-status/retry-unmatched-faces/": (
         "clears the mark of the requester's own faces only and queues a job on "
         "them (RetryUnmatchedFacesTest)"

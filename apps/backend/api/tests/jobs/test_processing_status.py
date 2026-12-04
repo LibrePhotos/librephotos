@@ -294,6 +294,7 @@ class ProcessingStatusJobsTest(TestCase):
 @override_config(**EVERYTHING_ON)
 @patch("api.jobs.processing_status.missing_models_prerequisites", return_value=[])
 @patch("api.jobs.processing_status.captioning_model_prerequisites", return_value=[])
+@patch("api.runtime.ml_models.do_all_models_exist", return_value=True)
 class RunProcessingStageTest(TestCase):
     def setUp(self):
         self.user = create_test_user(scan_directory=TEST_MEDIA_ROOT)

@@ -543,6 +543,13 @@ CONSTANCE_CONFIG = {
         " chose Not now), so nobody is asked again.",
         bool,
     ),
+    "FIRST_SETUP_STEP": (
+        "",
+        "Written by the first-time setup, not a setting: the step the first admin"
+        " continues with. Empty once it is finished, and on every installation"
+        " that was set up without it.",
+        str,
+    ),
     "MAP_API_PROVIDER": (
         env_str("MAP_API_PROVIDER", "exiftool"),
         "Map Provider",

@@ -66,6 +66,10 @@ Trigger common actions directly from the spotlight:
 - **Remove missing photos** — Clean up missing files
 - **Toggle dark mode** — Switch between light and dark mode
 
+## While your photos are being prepared
+
+<Since version="1.8.0" /> Search can only find photos LibrePhotos has read and looked at. As long as that is not done, for example during the first scan or while the models are being downloaded, the search page says **Your photos are still being prepared** and how far it is, above the results and instead of "No matching photos". The results are completed by themselves when it is done. If the models could not be downloaded, it says **LibrePhotos cannot recognize your photos yet** with a **Try again** button.
+
 ## Text Search
 
 When you perform a search (either from the spotlight or the search bar), LibrePhotos searches across multiple fields:

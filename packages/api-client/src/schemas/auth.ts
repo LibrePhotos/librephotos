@@ -58,6 +58,14 @@ export const IsFirstTimeSetupResponse = z.object({
 });
 export type IsFirstTimeSetupResponse = z.infer<typeof IsFirstTimeSetupResponse>;
 
+export const SETUP_STEPS = ["settings", "errors", "library", "workers"] as const;
+export type SetupStep = (typeof SETUP_STEPS)[number];
+
+export const SetupStepResponse = z.object({
+  next_step: z.enum(SETUP_STEPS).nullable(),
+});
+export type SetupStepResponse = z.infer<typeof SetupStepResponse>;
+
 /**
  * POST /api/auth/token/blacklist/ response: simplejwt's TokenBlacklistView answers `{}`. The
  * server clears the auth cookies whatever it answers (LogoutView in librephotos/urls.py).

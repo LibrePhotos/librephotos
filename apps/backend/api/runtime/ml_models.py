@@ -10,11 +10,11 @@ import tempfile
 import time
 import uuid
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import IO, TypedDict
+from typing import IO, NamedTuple, TypedDict
 
 import requests
 from constance import config as site_config
@@ -71,6 +71,7 @@ class AdditionalModelFile(TypedDict, total=False):
     url: str
     target: str
     sha256: str
+    size: int
 
 
 # Keys are read by the download code below; "unpack-command" and "target-dir"
@@ -85,6 +86,7 @@ MlModel = TypedDict(
         "unpack-command": str | None,
         "target-dir": str,
         "sha256": str,
+        "size": int,
         "additional_files": list[AdditionalModelFile],
     },
     total=False,
@@ -106,26 +108,31 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": None,
         "target-dir": "openclip_vitb32/visual.onnx",
         "sha256": "c9d49b8b6977dfae6a8fb1a97737ef1584438d3c35a1dbde639cbfc4c7d49041",
+        "size": 351781180,
         "additional_files": [
             {
                 "url": "https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/textual.onnx",
                 "target": "openclip_vitb32/textual.onnx",
                 "sha256": "4cfa3147fdae9f0b5254fe54e85e523f91650059f04f5236ddd1449f3632e306",
+                "size": 254342952,
             },
             {
                 "url": "https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/tokenizer.json",
                 "target": "openclip_vitb32/tokenizer.json",
                 "sha256": "d8b124290bc4bcd18cd3f72747f525e2a1d8c266cf3089e52da38ee417564ac5",
+                "size": 2224053,
             },
             {
                 "url": "https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/preprocess.json",
                 "target": "openclip_vitb32/preprocess.json",
                 "sha256": "7e9f33c6d9036d44b4642ea97ca172a681a01e34dbbb48f3bcda9b94b4b3c2cc",
+                "size": 396,
             },
             {
                 "url": "https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/LICENSE",
                 "target": "openclip_vitb32/LICENSE",
                 "sha256": "a1e0d3617ef5ee0da38a319f086f8c8a3a9e919a0d0e4a061226b4858bb10029",
+                "size": 2615,
             },
         ],
     },
@@ -141,6 +148,7 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": "zip",
         "target-dir": "face_recognition/models/buffalo_sc",
         "sha256": "57d31b56b6ffa911c8a73cfc1707c73cab76efe7f13b675a05223bf42de47c72",
+        "size": 14969382,
     },
     {
         "id": 7,
@@ -150,6 +158,7 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": "zip",
         "target-dir": "face_recognition/models/buffalo_s",
         "sha256": "d85a87f503f691807cd8bb97128bdf7a0660326cd9cd02657127fa978bab8b5e",
+        "size": 127607557,
     },
     {
         # Liquid AI's LFM2.5-VL-450M (ONNX export by onnx-community, 4-bit
@@ -168,36 +177,43 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": None,
         "target-dir": "lfm2_vl_450m/vision_encoder_q4.onnx",
         "sha256": "3457fe118939ecd52183660abafbbd32c810f41a0e8d1119a1f07ca2d4d9dcfc",
+        "size": 184713,
         "additional_files": [
             {
                 "url": "https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/vision_encoder_q4.onnx_data",
                 "target": "lfm2_vl_450m/vision_encoder_q4.onnx_data",
                 "sha256": "03171ff302af006d2e5f55f9c09531d7938565626334809c94e6de54afc840b5",
+                "size": 61450240,
             },
             {
                 "url": "https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/embed_tokens_q4.onnx",
                 "target": "lfm2_vl_450m/embed_tokens_q4.onnx",
                 "sha256": "f0d663cbf75fc6a0c7b9669177335139b0c5a63575c6413037d48501eea0c4a5",
+                "size": 853,
             },
             {
                 "url": "https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/embed_tokens_q4.onnx_data",
                 "target": "lfm2_vl_450m/embed_tokens_q4.onnx_data",
                 "sha256": "255994cbb7269ea24b43d3d57a7e64dcb54da69c77ea612f9c32af3dbb95158e",
+                "size": 42991616,
             },
             {
                 "url": "https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/decoder_model_merged_q4.onnx",
                 "target": "lfm2_vl_450m/decoder_model_merged_q4.onnx",
                 "sha256": "00b4c0ed1008194b6ed813e5d17724db122ef71e963197424022aaf93966515a",
+                "size": 187425,
             },
             {
                 "url": "https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/decoder_model_merged_q4.onnx_data",
                 "target": "lfm2_vl_450m/decoder_model_merged_q4.onnx_data",
                 "sha256": "0440e6e97953a70705ef1901cb1267bc80cb69ae7d4ca25010891c5770e989d5",
+                "size": 260075520,
             },
             {
                 "url": "https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/tokenizer.json",
                 "target": "lfm2_vl_450m/tokenizer.json",
                 "sha256": "d3f7877aa8c9ce603604f2cf78c280c24d8b6087c24669610f3391bcd3f703cf",
+                "size": 3297554,
             },
         ],
     },
@@ -209,6 +225,7 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": "zip",
         "target-dir": "face_recognition/models/buffalo_m",
         "sha256": "d98264bd8f2dc75cbc2ddce2a14e636e02bb857b3051c234b737bf3b614edca9",
+        "size": 275951529,
     },
     {
         "id": 12,
@@ -218,6 +235,7 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": "zip",
         "target-dir": "face_recognition/models/buffalo_l",
         "sha256": "80ffe37d8a5940d59a7384c201a2a38d4741f2f3c51eef46ebb28218a7b0ca2f",
+        "size": 288621354,
     },
     {
         "id": 13,
@@ -227,6 +245,7 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": "zip",
         "target-dir": "face_recognition/models/antelopev2",
         "sha256": "8e182f14fc6e80b3bfa375b33eb6cff7ee05d8ef7633e738d1c89021dcf0c5c5",
+        "size": 360662982,
     },
     {
         "id": 14,
@@ -236,6 +255,7 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": "tar -zxC",
         "target-dir": "ocr/ppocrv6_tiny",
         "sha256": "7e534d86a0cb6335c769993f6fd9a29f752b6ed98e93f60808649870baa5440b",
+        "size": 5713290,
     },
     {
         "id": 15,
@@ -245,6 +265,7 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": "tar -zxC",
         "target-dir": "ocr/ppocrv6_small",
         "sha256": "241769eb7750b4a43141a509bee8ac6893517c8b41ec3b5e5c45bdd4fde47c21",
+        "size": 26056538,
     },
     {
         "id": 16,
@@ -254,6 +275,7 @@ ML_MODELS: list[MlModel] = [
         "unpack-command": "tar -zxC",
         "target-dir": "ocr/ppocrv6_medium",
         "sha256": "21232b79847cd56d5cae801d3364f95e508b40bb0ce159f31687e63c63959a0b",
+        "size": 100035886,
     },
 ]
 
@@ -825,18 +847,67 @@ def do_all_models_exist() -> bool:
     return True
 
 
-def captioning_model_exists() -> bool:
-    """Whether every file of the captioner is on disk.
+class DownloadProgress(NamedTuple):
+    received_bytes: int
+    total_bytes: int
 
-    A caption request that reaches the sidecar without them fails inside
-    ONNX Runtime; the caller checks here first and starts the download.
-    """
+
+def _newest_size(files: Iterable[Path]) -> int:
+    found = []
+    for path in files:
+        try:
+            if path.is_file():
+                stat = path.stat()
+                found.append((stat.st_mtime, stat.st_size))
+        except FileNotFoundError:
+            continue
+    return max(found, default=(0.0, 0))[1]
+
+
+def _files_received(model_folder: Path, model: MlModel) -> Iterator[tuple[int, int]]:
+    if model["unpack-command"]:
+        size = model["size"]
+        staged = model_folder.glob(f".{model['name']}.*/archive/**/*")
+        installed = _model_target_exists(model_folder, model)
+        yield size if installed else min(_newest_size(staged), size), size
+        return
+    additional = model.get("additional_files") or []
+    for target, size in (
+        (model["target-dir"], model["size"]),
+        *((each["target"], each["size"]) for each in additional),
+    ):
+        path = model_folder / target
+        partial = path.parent.glob(f".{path.name}.*.part")
+        yield size if path.exists() else min(_newest_size(partial), size), size
+
+
+def download_progress() -> DownloadProgress:
+    model_folder = _models_folder()
+    files = [
+        each
+        for model in _iter_required_models()
+        for each in _files_received(model_folder, model)
+    ]
+    return DownloadProgress(
+        sum(received for received, _ in files), sum(size for _, size in files)
+    )
+
+
+def _models_of_type_exist(model_type: str) -> bool:
     model_folder = _models_folder()
     return all(
         _model_target_exists(model_folder, model)
         for model in ML_MODELS
-        if model["type"] == MlTypes.CAPTIONING
+        if model["type"] == model_type
     )
+
+
+def captioning_model_exists() -> bool:
+    return _models_of_type_exist(MlTypes.CAPTIONING)
+
+
+def search_model_exists() -> bool:
+    return _models_of_type_exist(MlTypes.CLIP)
 
 
 def ocr_model_exists(name: str) -> bool:
@@ -898,6 +969,11 @@ def _download_step(user: User) -> JobStep:
 
 def missing_models_prerequisites(user: User) -> list[JobStep]:
     return [] if do_all_models_exist() else [_download_step(user)]
+
+
+def download_missing_models(user: User) -> None:
+    if not do_all_models_exist():
+        start_model_download(user)
 
 
 def captioning_model_prerequisites(user: User) -> list[JobStep]:

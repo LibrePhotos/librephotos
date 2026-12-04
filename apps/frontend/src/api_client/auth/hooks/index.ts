@@ -7,3 +7,4 @@ export * from "./useIsFirstTimeSetupQuery";
 export * from "./useIsAuthenticatedQuery";
 export * from "./useSsoConfigQuery";
 export * from "./useAccessToken";
+export * from "./useSetupStep";

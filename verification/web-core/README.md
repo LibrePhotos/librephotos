@@ -178,3 +178,22 @@ The model checks and sends in one step. In the code the transport compares the u
 | UploadQueueOwnerKept | FALSE | FALSE | FALSE | FALSE | FALSE | TRUE | 0 | 0 | mutation (the first version of the module store) | NoForeignSend | |
 | UploadQueueOwnerKeptShown | FALSE | FALSE | FALSE | FALSE | FALSE | TRUE | 0 | 0 | mutation (the first version of the module store), card only | NoForeignItemShown | |
 | UploadQueueOwnerUnfenced | TRUE | FALSE | FALSE | FALSE | FALSE | TRUE | 0 | 0 | mutation | NoForeignSend | |
+
+## ScanRefresh
+
+Promise (`apps/frontend/src/components/preparation/`): the timeline shows every photo a scan added without a reload (`AllShown`), also when the whole scan ran between two questions to the server.
+
+| Action | Code |
+|---|---|
+| `Begin`, `Add`, `End` | the scan; `GET /api/library/preparation/` names the newest finished one (`last_finished_job`) |
+| `Poll` | `LibraryRefresher`: `nextRefresh` compares the answer with its mark and invalidates the photo lists for another finished scan, and during one when the number of photos has grown by half |
+| `Send`, `Receive` | TanStack Query reads the list again; an invalidation meanwhile starts it over |
+
+A page that loaded an empty library takes any finished scan as news (`firstMark`), so one that ended between the empty list and the first answer is not lost. A page that loaded photos does not, or every visit would read the timeline twice: `EarlyEnd = FALSE` leaves that moment out, and what such a scan added shows with the next refresh. When the questions are asked is left out: every two seconds while a scan is open, every 15 on an empty timeline, else when the job queue changes or the window gets the focus. Constants: `MaxPhotos`, `MaxScans`, `Design`, `AtLoad` (photos at the page load), `EarlyEnd`.
+
+| Config | AtLoad | EarlyEnd | Kind | Expected |
+|---|---|---|---|---|
+| ScanRefresh | 0 | TRUE | code | ok |
+| ScanRefreshLibrary | 1 | FALSE | code | ok |
+| ScanRefreshBrokenNever | 0 | TRUE | the code before 1.8.0: nothing reads the list again | liveness AllShown |
+| ScanRefreshBrokenSawRunning | 0 | TRUE | mutation: only a scan seen running counts | liveness AllShown |

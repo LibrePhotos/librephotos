@@ -529,6 +529,7 @@ urlpatterns = [
     re_path(r"^api/email-config/test/?$", email_config.EmailTestView.as_view()),
     re_path(r"^api/email-config/?$", email_config.EmailConfigView.as_view()),
     re_path(r"^api/firsttimesetup/?$", user.IsFirstTimeSetupView.as_view()),
+    path("api/firsttimesetup/step/", user.SetupStepView.as_view()),
     re_path(r"^api/dirtree/?$", user.RootPathTreeView.as_view()),
     path("api/dirtree/folders/", user.CreateFolderView.as_view()),
     re_path(r"^api/labelfaces/?$", faces.SetFacePersonLabel.as_view()),
@@ -682,6 +683,10 @@ urlpatterns = [
     path(
         "api/library/processing-status/",
         processing_status.ProcessingStatusView.as_view(),
+    ),
+    path(
+        "api/library/preparation/",
+        processing_status.LibraryPreparationView.as_view(),
     ),
     path(
         "api/library/processing-status/run/",

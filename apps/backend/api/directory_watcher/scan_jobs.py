@@ -32,6 +32,7 @@ from api.directory_watcher.mount_watch import MountWatch
 from api.directory_watcher.processing_jobs import (
     THUMBNAIL_NOT_READY,
     add_geolocation,
+    generate_ocr,
     generate_tags,
     ocr_has_work,
     probe_videos,
@@ -74,6 +75,7 @@ from api.photos.paths import (
     nextcloud_media_root,
 )
 from api.runtime.features import feature_enabled
+from api.runtime.ml_models import missing_models_prerequisites
 from api.search.embedding_jobs import batch_calculate_clip_embedding
 from api.search.semantic import semantic_shares_tagger
 from api.thumbnails import render
@@ -750,17 +752,10 @@ def _queue_followup_jobs(user: User, full_scan: bool, scan_missing: bool) -> Non
     if color.can_probe() and videos_to_probe(user).exists():
         enqueue_followup(user, LongRunningJob.JOB_PROBE_VIDEOS, probe_videos, user)
 
-    # Read once: whether the tags job runs and whether the embedding job leaves
-    # photos to it have to agree, or a switch flipped between two reads leaves
-    # photos with neither tags nor search embeddings.
-    tags_on = semantic_shares_tagger()
-    if tags_on:
-        enqueue_followup(
-            user,
-            LongRunningJob.JOB_GENERATE_TAGS,
-            generate_tags,
-            user,
-        )
+    downloads = missing_models_prerequisites(user)
+    tags = tag_steps(user)
+    if tags and not downloads:
+        enqueue_chain(user, tags, exclusive=False)
     if feature_enabled("REVERSE_GEOCODING"):
         enqueue_followup(
             user,
@@ -769,16 +764,35 @@ def _queue_followup_jobs(user: User, full_scan: bool, scan_missing: bool) -> Non
             user,
             full_scan=full_scan,
         )
+    if downloads:
+        enqueue_chain(
+            user,
+            recognition_steps(user, tags, full_scan),
+            prerequisites=downloads,
+            exclusive=False,
+            continue_on_error=True,
+        )
+        return
+    enqueue_chain(user, _search_and_face_steps(user, tags, full_scan), exclusive=False)
+    if ocr_has_work(user):
+        queue_ocr_followup(user)
 
-    # The scan faces job will have issues if the embeddings haven't been generated before it runs.
-    # When the tags job stores the search embeddings too, this run leaves the
-    # photos it is about to tag to it (its end queues the rest).
+
+def tag_steps(user: User) -> list[JobStep]:
+    if not semantic_shares_tagger():
+        return []
+    return [JobStep(LongRunningJob.JOB_GENERATE_TAGS, generate_tags, (user,))]
+
+
+def _search_and_face_steps(
+    user: User, tags: list[JobStep], full_scan: bool
+) -> list[JobStep]:
     steps = [
         JobStep(
             LongRunningJob.JOB_CALCULATE_CLIP_EMBEDDINGS,
             batch_calculate_clip_embedding,
             (user,),
-            {"wait_for_tags": tags_on},
+            {"wait_for_tags": bool(tags)},
         )
     ]
     if feature_enabled("FACE_DETECTION"):
@@ -790,12 +804,16 @@ def _queue_followup_jobs(user: User, full_scan: bool, scan_missing: bool) -> Non
                 {"full_scan": full_scan},
             )
         )
-    enqueue_chain(user, steps, exclusive=False)
+    return steps
 
-    # While a model is selected, the photos still without text (#2736). A
-    # run already queued or running covers them.
+
+def recognition_steps(
+    user: User, tags: list[JobStep], full_scan: bool = False
+) -> list[JobStep]:
+    steps = tags + _search_and_face_steps(user, tags, full_scan)
     if ocr_has_work(user):
-        queue_ocr_followup(user)
+        steps.append(JobStep(LongRunningJob.JOB_GENERATE_OCR, generate_ocr, (user,)))
+    return steps
 
 
 def scan_photos(

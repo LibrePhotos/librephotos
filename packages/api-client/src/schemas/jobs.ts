@@ -218,6 +218,23 @@ export const ProcessingStatus = z.object({
 });
 export type ProcessingStatus = z.infer<typeof ProcessingStatus>;
 
+export const LibraryPreparation = z.object({
+  scan: z.object({
+    state: z.enum(["idle", "waiting", "running", "failed"]),
+    current: z.number(),
+    target: z.number(),
+    last_finished_job: z.string().nullable(),
+  }),
+  folder_missing: z.boolean(),
+  recognition: z.object({
+    state: z.enum(["ready", "waiting", "running", "models_missing"]),
+    current: z.number(),
+    target: z.number(),
+  }),
+  download: z.object({ received_bytes: z.number(), total_bytes: z.number() }).nullable(),
+});
+export type LibraryPreparation = z.infer<typeof LibraryPreparation>;
+
 /** `POST /photos/download`: the archive job and the archive's file name (a UUID). */
 export const PhotoDownloadStart = z.looseObject({
   job_id: z.string(),

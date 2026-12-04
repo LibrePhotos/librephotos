@@ -417,6 +417,18 @@ describe("library processing status (#2741)", () => {
     expect(answer.stages.map(stage => stage.key)).toEqual(["things", "text", "music"]);
   });
 
+  it("reads what the library still waits for", async () => {
+    const preparation = {
+      scan: { state: "running", current: 3, target: 12, last_finished_job: null },
+      folder_missing: false,
+      recognition: { state: "waiting", current: 0, target: 0 },
+      download: { received_bytes: 10, total_bytes: 20 },
+    };
+    const { client, requests } = fakeServer(preparation);
+    await expect(endpoints.fetchLibraryPreparation(client)).resolves.toEqual(preparation);
+    expect(defined(requests[0]).url).toBe(`${API}/library/preparation/`);
+  });
+
   it("refuses an answer without its counts", async () => {
     const { client } = fakeServer({ stages: [] });
     await expect(endpoints.fetchProcessingStatus(client)).rejects.toBeInstanceOf(ResponseParseError);

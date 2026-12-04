@@ -4972,6 +4972,80 @@
         }
       }
     },
+    "/api/firsttimesetup/step/": {
+      "get": {
+        "operationId": "api_firsttimesetup_step_retrieve",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStep"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "patch": {
+        "operationId": "api_firsttimesetup_step_partial_update",
+        "description": "Save that the setup goes on at next_step; null finishes it. It only moves forward and stays finished, so the answer is the step that counts, also when another tab is further.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedSetupStepRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedSetupStepRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedSetupStepRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStep"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/folders/subfolders/": {
       "get": {
         "operationId": "api_folders_subfolders_retrieve",
@@ -6372,6 +6446,62 @@
         "responses": {
           "204": {
             "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/library/preparation/": {
+      "get": {
+        "operationId": "api_library_preparation_retrieve",
+        "description": "What is still being done before the caller's photos can be seen and found: reading the library, downloading the models once, recognising the photos. Reads job rows only, so it can be polled.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryPreparation"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "api_library_preparation_create",
+        "description": "Download the missing models again, then recognise the caller's photos that are left: what a scan queues at its end. 409 ``job_already_running`` while one of these jobs runs.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStartedResponse"
+                }
+              }
+            },
+            "description": ""
           }
         }
       }
@@ -22868,6 +22998,36 @@
           "people"
         ]
       },
+      "LibraryPreparation": {
+        "type": "object",
+        "properties": {
+          "scan": {
+            "$ref": "#/components/schemas/ScanPreparation"
+          },
+          "folder_missing": {
+            "type": "boolean",
+            "description": "The scan directory is gone or cannot be read; only checked while the caller has no photos"
+          },
+          "recognition": {
+            "$ref": "#/components/schemas/RecognitionPreparation"
+          },
+          "download": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModelDownload"
+              }
+            ],
+            "nullable": true,
+            "description": "The model download that is queued or running"
+          }
+        },
+        "required": [
+          "download",
+          "folder_missing",
+          "recognition",
+          "scan"
+        ]
+      },
       "LibraryShare": {
         "type": "object",
         "properties": {
@@ -23682,6 +23842,22 @@
         "type": "string",
         "description": "* `shift` - shift\n* `set` - set\n* `convert_timezone` - convert_timezone"
       },
+      "ModelDownload": {
+        "type": "object",
+        "properties": {
+          "received_bytes": {
+            "type": "integer"
+          },
+          "total_bytes": {
+            "type": "integer",
+            "description": "Every model the turned-on features need, installed ones included"
+          }
+        },
+        "required": [
+          "received_bytes",
+          "total_bytes"
+        ]
+      },
       "MountSummary": {
         "type": "object",
         "description": "The mount backing the path (``MountSummary``).",
@@ -24020,6 +24196,16 @@
         ],
         "type": "string",
         "description": "* `owner` - owner\n* `contributor` - contributor\n* `viewer` - viewer\n* `none` - none"
+      },
+      "NextStepEnum": {
+        "enum": [
+          "settings",
+          "errors",
+          "library",
+          "workers"
+        ],
+        "type": "string",
+        "description": "* `settings` - settings\n* `errors` - errors\n* `library` - library\n* `workers` - workers"
       },
       "NullEnum": {
         "enum": [
@@ -25704,6 +25890,23 @@
             "maximum": 9223372036854775807,
             "minimum": -9223372036854775808,
             "format": "int64"
+          }
+        }
+      },
+      "PatchedSetupStepRequest": {
+        "type": "object",
+        "properties": {
+          "next_step": {
+            "nullable": true,
+            "description": "The step of the first-time setup the first admin continues with; null once it is finished, for every other admin, and on an installation set up without it\n\n* `settings` - settings\n* `errors` - errors\n* `library` - library\n* `workers` - workers",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NextStepEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
           }
         }
       },
@@ -29138,6 +29341,42 @@
           "results"
         ]
       },
+      "RecognitionPreparation": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RecognitionPreparationStateEnum"
+              }
+            ],
+            "description": "Whether search can find every photo the scan read. waiting: for the download or for another job. models_missing: the models are not there and nothing downloads them\n\n* `ready` - ready\n* `waiting` - waiting\n* `running` - running\n* `models_missing` - models_missing"
+          },
+          "current": {
+            "type": "integer",
+            "description": "Photos recognised by this run"
+          },
+          "target": {
+            "type": "integer",
+            "description": "Photos this run recognises"
+          }
+        },
+        "required": [
+          "current",
+          "state",
+          "target"
+        ]
+      },
+      "RecognitionPreparationStateEnum": {
+        "enum": [
+          "ready",
+          "waiting",
+          "running",
+          "models_missing"
+        ],
+        "type": "string",
+        "description": "* `ready` - ready\n* `waiting` - waiting\n* `running` - running\n* `models_missing` - models_missing"
+      },
       "RefusedCount": {
         "type": "object",
         "properties": {
@@ -30159,6 +30398,48 @@
           "status"
         ]
       },
+      "ScanPreparation": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ScanPreparationStateEnum"
+              }
+            ],
+            "description": "waiting: queued, not started. failed: no scan is open and the newest one failed\n\n* `idle` - idle\n* `waiting` - waiting\n* `running` - running\n* `failed` - failed"
+          },
+          "current": {
+            "type": "integer",
+            "description": "Files read so far"
+          },
+          "target": {
+            "type": "integer",
+            "description": "Files to read; 0 while the scan still looks for them"
+          },
+          "last_finished_job": {
+            "type": "string",
+            "nullable": true,
+            "description": "The newest scan that ended, however it ended"
+          }
+        },
+        "required": [
+          "current",
+          "last_finished_job",
+          "state",
+          "target"
+        ]
+      },
+      "ScanPreparationStateEnum": {
+        "enum": [
+          "idle",
+          "waiting",
+          "running",
+          "failed"
+        ],
+        "type": "string",
+        "description": "* `idle` - idle\n* `waiting` - waiting\n* `running` - running\n* `failed` - failed"
+      },
       "ScrubberStyleEnum": {
         "enum": [
           "thumb",
@@ -31135,6 +31416,26 @@
           "album_id",
           "shared",
           "target_user_id"
+        ]
+      },
+      "SetupStep": {
+        "type": "object",
+        "properties": {
+          "next_step": {
+            "nullable": true,
+            "description": "The step of the first-time setup the first admin continues with; null once it is finished, for every other admin, and on an installation set up without it\n\n* `settings` - settings\n* `errors` - errors\n* `library` - library\n* `workers` - workers",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NextStepEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
+          }
+        },
+        "required": [
+          "next_step"
         ]
       },
       "SharedFromMePhotoThrough": {

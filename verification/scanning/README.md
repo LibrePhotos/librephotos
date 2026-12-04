@@ -144,3 +144,26 @@ Constants: `Runs`, `L` (lease length, `WATCH_LEASE_SECONDS`), `MaxWork` (longest
 
 - SidecarLeaseShortLease shows why `WATCH_LEASE_SECONDS` (300 s) must exceed the patient probe, two stop grace periods and the start timeout; the code's value does.
 - SidecarLeaseDbError is the accepted trade-off of failing open: while the database is down, two runs can watch one sidecar. It is not an open bug.
+
+## PhotosBeforeModels
+
+Promise: on a new installation the photos are there as soon as the scan is through, however long the models take to download (`PhotosShown`); the recognition waits for them (`NotBlind`), and once there is internet every photo can be found (`Searchable`).
+
+| Action | Code |
+|---|---|
+| `AskScan` | `apps/backend/api/views/scan_triggers.py` `_start_photo_scan`: the scan on its own, then `download_missing_models`, which finds the download of the setup's settings step |
+| `Run` | `python manage.py worker`, one task per worker, the oldest first |
+| `EndLoad` | `apps/backend/api/runtime/ml_models.py` `download_models`; a second one waits for the first on the model's file lock |
+| `EndScan`, `Release` | `apps/backend/api/directory_watcher/scan_jobs.py` `_queue_followup_jobs`: `recognition_steps` behind `missing_models_prerequisites` while models are missing, with `continue_on_error` |
+| `EndRec` | tags, search, faces and text; without the models they end without a result |
+| `Online`, `Retry` | the internet comes back; **Try again** (`POST /api/library/preparation/`, `apps/backend/api/jobs/preparation.py` `start_recognition`) |
+
+With one worker the scan still has to wait until the download lets go of it, so `PhotosShown` then needs a download that ends; with two it does not. Constants: `Workers`, `Design`, `Chained`, `Endless` (a download need not end).
+
+| Config | Workers | Design | Chained | Endless | Kind | Expected |
+|---|---|---|---|---|---|---|
+| PhotosBeforeModels | 2 | parallel | TRUE | FALSE | code | ok |
+| PhotosBeforeModelsOneWorker | 1 | parallel | TRUE | FALSE | code | ok |
+| PhotosBeforeModelsEndless | 2 | parallel | TRUE | TRUE | code, `PhotosShown` only | ok |
+| PhotosBeforeModelsBrokenAfter | 2 | after | TRUE | TRUE | the code before 1.8.0 | liveness PhotosShown |
+| PhotosBeforeModelsBrokenUnchained | 2 | parallel | FALSE | FALSE | mutation: the recognition does not wait | NotBlind |

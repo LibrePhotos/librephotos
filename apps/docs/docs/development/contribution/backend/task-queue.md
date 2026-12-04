@@ -288,8 +288,10 @@ manage.py run_workers  (supervisor: one per host or container)
   `after` on the previous. When a step ends, its successor becomes `queued` if the step succeeded (the
   task returned and its job row is neither cancelled nor failed), else it is `cancelled` together with its
   job row ("an earlier step did not finish") and the rest of the chain, unless the successor has
-  `continue_on_error`. The scan's follow-ups and the model download before a scan keep today's behaviour
-  with `continue_on_error=True`; new chains stop by default.
+  `continue_on_error`. The scan's follow-ups keep today's behaviour with `continue_on_error=True`; new
+  chains stop by default. A scan reads no model, so it never waits for a model download: while models are
+  missing, `_queue_followup_jobs` (`api/directory_watcher/scan_jobs.py`) chains the tags, search, face and
+  text jobs behind the download instead (`verification/scanning/PhotosBeforeModels.tla`).
 - **Group barrier.** `enqueue_group(tasks, then=step)` writes a `taskgroup` with `total = len(tasks)`, the
   members, and the follow-up as `waiting`. Whenever a member ends (succeeded, failed after its last
   attempt, or cancelled), the same transaction runs `UPDATE api_taskgroup SET ended = ended + 1` and
