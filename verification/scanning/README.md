@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a03479725 (GroupRace: #3198; ScanMissing: this fix).
+Last confirmed against the code at a03479725 (GroupRace: #3198; ScanMissing: #3276).
 
 ## GroupRace
 
@@ -88,6 +88,8 @@ One library root holds the photos in `Nas`, a share mounted below the root, and 
 
 Constants: `N` (photos), `Nas`, `Deliberate` (photos whose files were deleted on purpose), `Floor`, `FracNum`/`FracDen` (the `too_many_missing` threshold), `MaxFlaps`, `MaxRestores`, `DropsTo` (what a drop turns the share into), `InitMount` (the share when the job starts), `Remembered` (the `LibraryMount` identity when the job starts; `"none"` is the first scan after the update), `Fresh`, `Strays`; switches `Guard` (`"identity"`: `MountWatch`; `"path"`: the second version of this fix, mount point paths only; `"sentinel"`: the first version, one known file per root, a root without one fails the job; `"none"`), `Learn` (when a changed identity is accepted: `"known"`, the code, none known, or more than half of the known files found on the new device; `"any"`, the third version, any file found below the mount point; `"source"`, the same source, or the known-files rule), `SameSourcePlaceholder` (the placeholder shows the share's source: a NAS exporting its empty folder), `CountNested` (the known files include the nested share's, the fourth version), `HalfIsEnough` (exactly half is enough, the fourth version), `ErrnoAware` (a failing stat is unknown, never gone), `CheckAfterStat` (the mount check after the file checks of a batch), `LockRecheck` (the delete asks the database again under the lock) and `DeleteStats` (the delete asks the disk itself).
 
+`FolderChanged` is the desktop program after another folder was chosen and the photos of the old one were kept: the share is then an external drive that no library root holds, so `MountWatch` neither reads nor remembers its mount, and a drop is the drive unplugged (`DropsTo` none). `DriveCheck` is the lookup of the connected drives in `MountWatch.check` (`allowed_folders.UnpluggedDrives`), whose result `MountWatch.holder` asks for each file. Not modelled: another drive that gets the same letter.
+
 Model assumption: a share that leaves the mount table, or turns into the placeholder, stays so until the next mount check after a file check that found a file gone below it (`Return` waits for it). The file checks of one batch and the mount check after them are a few system calls apart; a share that drops and comes back in between is not seen, and nothing in user space can see it. A failing stat (`stale`) needs no such assumption: its file is unknown, never gone. The disk checks run before the delete's transaction; `LockRecheck` is what keeps that safe.
 
 Accepted gap: the first scan after the update with a share already down behind a placeholder has nothing remembered, so the placeholder is learned as the share; only `too_many_missing` (floor and limit) guards it. ScanMissingFirstScanBigShare shows the limit refusing a share that is more than the limit of the library; ScanMissingFirstScanSmallShare shows a small share flagged. The user guide asks to have every share mounted for the first scan after updating.
@@ -104,6 +106,7 @@ Accepted gap: the first scan after the update with a share already down behind a
 | ScanMissingNestedRemount | current code, the outer share remounted on a new device with a bigger share mounted inside it; it must be learned again | ok |
 | ScanMissingNoKnownFiles | current code, a mount point with no known photo below it takes its new identity | ok |
 | ScanMissingFirstScanBigShare | current code, first scan (`Remembered` none), the share down and more than the limit | ok |
+| ScanMissingFolderChanged | current code, another folder chosen, the drive with the old one unplugged and plugged in again at any step | ok |
 | ScanMissingFirstScanSmallShare | accepted gap (first scan, a small share down) | NoFalseMissing |
 | ScanMissingBefore | mutation (the code before the fix, #8: no guard, `os.path.exists`, the delete trusts the flag) | NoFalseMissing |
 | ScanMissingOneSentinel | mutation (one known file per root) | NoFalseMissing |
@@ -116,9 +119,10 @@ Accepted gap: the first scan after the update with a share already down behind a
 | ScanMissingExistsHidesErrors | mutation (`os.path.exists` hides the errno; drops to stale) | NoFalseMissing |
 | ScanMissingCheckBeforeStat | mutation (mount check before the file checks) | NoFalseMissing |
 | ScanMissingNoLockRecheck | mutation (disk checks before the lock, no database check under it) | NoDeleteOfLinked |
+| ScanMissingFolderChangedNoDriveCheck | mutation (the same without the lookup of the connected drives) | NoFalseMissing |
 | ScanMissingDeleteUnchecked | mutation (the delete trusts the flag) | NoDeleteOfRestored |
 
-`N` is 5, `Nas` {3, 4, 5}, `Floor` 5, `FracNum`/`FracDen` 1/2, `MaxFlaps` 4, `MaxRestores` 2, `DropsTo` {none, placeholder, stale}, `InitMount` and `Remembered` real, `Guard` identity, `Learn` known and every switch TRUE unless the row says otherwise. The placeholder configs (ScanMissingPlaceholder, ScanMissingPlaceholderSameSource and both Learn mutations) have `N` 6, `Nas` {3, 4, 5, 6}, `Strays` {3}, `Fresh` {6}, `MaxFlaps` 3 and `MaxRestores` 1; ScanMissingPlaceholderHalfStrays and ScanMissingHalfIsEnough `Nas` {3, 4, 5}, `Strays` {3}, `Fresh` {5}; ScanMissingNestedRemount and ScanMissingNestedCounted `N` 6, `Nas` {2, 3, 4, 5, 6}, `Nested` {4, 5, 6}, `MaxFlaps` 2; ScanMissingNoKnownFiles `Nas` and `Fresh` {5}; the FirstScan configs and ScanMissingOneSentinelWholeFolder have `MaxFlaps` 0. Every config checks `TypeOK`, `NoFalseMissing`, `NoDeleteOfLinked`, `NoDeleteOfRestored`, `DeliberateDeleteFlagged` and `RemountLearned`.
+`N` is 5, `Nas` {3, 4, 5}, `Floor` 5, `FracNum`/`FracDen` 1/2, `MaxFlaps` 4, `MaxRestores` 2, `DropsTo` {none, placeholder, stale}, `InitMount` and `Remembered` real, `Guard` identity, `Learn` known, `FolderChanged` and `DriveCheck` FALSE and every other switch TRUE unless the row says otherwise. The placeholder configs (ScanMissingPlaceholder, ScanMissingPlaceholderSameSource and both Learn mutations) have `N` 6, `Nas` {3, 4, 5, 6}, `Strays` {3}, `Fresh` {6}, `MaxFlaps` 3 and `MaxRestores` 1; ScanMissingPlaceholderHalfStrays and ScanMissingHalfIsEnough `Nas` {3, 4, 5}, `Strays` {3}, `Fresh` {5}; ScanMissingNestedRemount and ScanMissingNestedCounted `N` 6, `Nas` {2, 3, 4, 5, 6}, `Nested` {4, 5, 6}, `MaxFlaps` 2; ScanMissingNoKnownFiles `Nas` and `Fresh` {5}; the FirstScan configs and ScanMissingOneSentinelWholeFolder have `MaxFlaps` 0. Every config checks `TypeOK`, `NoFalseMissing`, `NoDeleteOfLinked`, `NoDeleteOfRestored`, `DeliberateDeleteFlagged` and `RemountLearned`.
 
 - #8 (fixed): the root was checked once, so a share that dropped mid-tally got real files flagged missing, and **Remove missing photos** then deleted the rows.
 

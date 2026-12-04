@@ -20,6 +20,7 @@ from api.tests.infra.deploy_files import (
 
 FRONTEND_DOCKERFILE = DOCKER_DIR / "frontend" / "Dockerfile"
 PROXY_DOCKERFILE = DOCKER_DIR / "proxy" / "Dockerfile"
+BASE_DOCKERFILE = DOCKER_DIR / "backend" / "base" / "Dockerfile"
 E2E_COMPOSE = COMPOSE_DIR / "docker-compose.e2e.yml"
 SCAN_IMAGES = WORKFLOWS_DIR / "scan-images.yml"
 SCAN_DEPENDENCIES = WORKFLOWS_DIR / "scan-dependencies.yml"
@@ -108,6 +109,16 @@ def proxy_image_problems(text: str) -> list[str]:
     if not any(step.startswith("nginx -t ") for step in steps):
         problems.append("does not check that nginx can still start after the upgrade")
     return problems
+
+
+def base_image_problems(text: str) -> list[str]:
+    _, _, final = dockerfile_stages(text)[-1]
+    steps = [
+        step.strip() for run in _arguments(final, "RUN") for step in run.split("&&")
+    ]
+    if steps[:2] != ["sed -i 's/=.*//' /etc/apk/world", "apk upgrade --no-cache"]:
+        return ["the final stage keeps the packages of wolfi-base at their versions"]
+    return []
 
 
 def _as_date(value: object) -> date | None:
@@ -225,6 +236,18 @@ class WebImageDetectionTest(SimpleTestCase):
             with self.subTest(broken):
                 self.assertEqual(1, len(proxy_image_problems(broken)))
 
+    def test_the_base_upgrades_the_packages_of_wolfi_base(self):
+        unpin = "sed -i 's/=.*//' /etc/apk/world && "
+        upgrade = "apk upgrade --no-cache && "
+        good = (
+            "FROM wolfi-base AS build\nRUN apk add curl\n"
+            f"FROM wolfi-base AS runtime\nRUN {unpin}{upgrade}apk add perl\n"
+        )
+        self.assertEqual([], base_image_problems(good))
+        for missing in (unpin, upgrade, unpin + upgrade):
+            with self.subTest(missing):
+                self.assertEqual(1, len(base_image_problems(good.replace(missing, ""))))
+
     def test_the_backend_check_scans_every_image_it_builds(self):
         scan = (
             '"$RUNNER_TEMP/trivy" image --scanners vuln --exit-code 1 --no-progress '
@@ -289,6 +312,10 @@ class WebImagesTest(SimpleTestCase):
     def test_the_proxy_runs_on_alpine_slim(self):
         text = PROXY_DOCKERFILE.read_text(encoding="utf-8")
         self.assertEqual([], proxy_image_problems(text))
+
+    def test_the_backend_base_takes_current_packages(self):
+        text = BASE_DOCKERFILE.read_text(encoding="utf-8")
+        self.assertEqual([], base_image_problems(text))
 
     def test_the_e2e_proxy_healthcheck_uses_what_alpine_ships(self):
         compose = load_compose(E2E_COMPOSE.read_text(encoding="utf-8"))

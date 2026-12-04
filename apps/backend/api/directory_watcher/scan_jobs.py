@@ -60,6 +60,7 @@ from api.metadata.reader import existing_sidecars
 from api.mime import IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, extension
 from api.models import File, FileCopy, LongRunningJob, Photo, Thumbnail, User
 from api.photos import indexed_mtimes
+from api.photos.allowed_folders import own_data_folders
 from api.photos.files import (
     detach_missing_files,
     missing_files,
@@ -428,9 +429,13 @@ def _discover_scan_paths(
         return photo_list, walk_files(scan_files, photo_list, excluded=excluded)
     skipped: list[SkippedDirectory] = []
     for root in roots:
-        left_out = [*excluded, *_other_downloads(root)]
+        left_out = [*excluded, *_other_downloads(root), *_own_data_in(root)]
         skipped += walk_directory(root, photo_list, excluded=left_out)
     return photo_list, skipped
+
+
+def _own_data_in(root: str) -> list[str]:
+    return [folder for folder in own_data_folders() if not is_valid_path(root, folder)]
 
 
 def _other_downloads(root: str) -> list[str]:

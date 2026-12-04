@@ -35,7 +35,9 @@ This setting affect how much certainty is needed for a tag to be added to a pict
 
 ### Semantic Search
 
-If you set this to `Top 100`,`Top 50`, `Top 10` you will get semantic search results instead of just looking at the EXIF data. It is disabled as default, because the first search takes a minute to get a response. After that it is fast. Default `Disabled`. For more information, see [Search](../search.md).
+`Semantic search max results` is how many photos a search adds because they look like the search text: `Top 100`, `Top 50` or `Top 10`. `Disabled` searches by text only. Default `Top 100`. For more information, see [Search](../search.md#enabling-semantic-search).
+
+<Since version="1.7.0" /> Up to 1.6.0 the default was `Disabled`.
 
 ### Metadata Options
 

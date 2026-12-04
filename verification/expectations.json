@@ -929,6 +929,20 @@
     },
     {
       "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingFolderChanged.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingFolderChangedNoDriveCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "Another folder was chosen and the drive with the old one is unplugged: without the lookup of the connected drives its photos are flagged missing and removed"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
       "config": "scanning/ScanMissingHalfIsEnough.cfg",
       "expect": {
         "status": "invariant",
@@ -6019,6 +6033,120 @@
       "mutation": "Downloading in place instead of to a .part file and os.replace: a kill mid-write leaves a partial file that is indexed"
     },
     {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolder.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderRenamed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderReusedId.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenByName.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyReadsAnothersDownloads"
+      },
+      "mutation": "The code up to 1.7.0: the folder is the one of the current username"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenHolds.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyReadsAnothersDownloads"
+      },
+      "mutation": "At the upgrade an account keeps the folder of its name as soon as it indexed a file there"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenScanned.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyReadsAnothersDownloads"
+      },
+      "mutation": "At the upgrade every file of the account that scans the data folder counts as read by that scan, also what it downloaded under its former name"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenUndated.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyReadsAnothersDownloads"
+      },
+      "mutation": "At the upgrade a file of that account counts as read by its scan while it has no Nextcloud settings, also one it downloaded before it removed them"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenHolder.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyReadsAnothersDownloads"
+      },
+      "mutation": "At the upgrade a renamed account gets any folder it alone indexed, also one it only scanned and whose account has photos there"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenRefuse.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "UpgradeKeepsTheFolderInUse"
+      },
+      "mutation": "At the upgrade an account loses the folder as soon as another one indexed a file there first: a library scan that came between a download and its import takes the folder away"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenOwnName.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "UpgradeKeepsTheFolderInUse"
+      },
+      "mutation": "At the upgrade only the folder of the current name counts: an account renamed since its last scan loses its folder"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenReusedId.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyReadsAnothersDownloads"
+      },
+      "mutation": "At the upgrade the dates of the photos are not compared with the date of the account: a new account with the id and the name of a deleted one gets its folder"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenScans.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "UpgradeKeepsTheFolderInUse"
+      },
+      "mutation": "At the upgrade a renamed account whose library holds the downloads gets no folder, also when nobody else ever used them"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenPending.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyReadsAnothersDownloads"
+      },
+      "mutation": "At the upgrade an account whose library holds the downloads gets a folder it alone indexed, also while the account that downloaded there has not imported the files yet"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenDiskOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyReadsAnothersDownloads"
+      },
+      "mutation": "A new folder is any name that is not on the disk, and the record goes with the account"
+    },
+    {
       "spec": "sharing/CopiesForget.tla",
       "config": "sharing/CopiesForgetPg.cfg",
       "expect": "ok"
@@ -7201,6 +7329,14 @@
       "mutation": "run_workers deletes the stop file it finds when it starts (the code before 1.8.0), so a quit during its start is lost and the workers are killed"
     },
     {
+      "spec": "platform/AppQuit.tla",
+      "config": "platform/AppQuitBrokenServerUnknown.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The server is known only after the workers' process started (the code before 1.8.0): a quit in between stops nothing"
+    },
+    {
       "spec": "platform/ModelInstall.tla",
       "config": "platform/ModelInstall.cfg",
       "expect": "ok"
@@ -7429,6 +7565,148 @@
         "name": "NotLost"
       },
       "mutation": "The step lives only in the tab (the code before 1.8.0): a page opened once the account exists shows the app and the rest of the setup is lost"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoice.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoiceGiven.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoiceBrokenUsualOnly.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "FailsOnlyWithoutPort"
+      },
+      "mutation": "The app only knows port 8000 (the code before 1.8.0): any program on it stops the start although every other port is free"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoiceBrokenAnyAnswer.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OpensLibrePhotos"
+      },
+      "mutation": "Any program that answers 200 counts as LibrePhotos, and a second start before the address is known looks at the usual port (the code before 1.8.0): the browser is sent to the other program"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoiceBrokenReadOnce.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "A second start reads the address once, before the first one has written it, and waits for ever at the usual port"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoiceBrokenFinisherOldAddress.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The update's finisher only asks the address the old release had: when another program took that port meanwhile, it reports a failed update although the new release runs"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailure.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailureMac.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailureBrokenPageWaits.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "A late failure is not on the page and the page waits for ever for an answer (the code before 1.8.0)"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailureBrokenBoxHoldsLock.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The failed start keeps the data folder while its message box is open (the code before 1.8.0): the next start waits for the box"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailureMacBrokenNoReopen.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The Mac app has no handler for a click on the running app (the code before 1.8.0): nothing opens"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailureBrokenOwnPageOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SaysWhy"
+      },
+      "mutation": "A failed start only waits for a page it opened itself: the page a second start opened says that LibrePhotos is not open, not why it failed"
+    },
+    {
+      "spec": "platform/QuitSignal.tla",
+      "config": "platform/QuitSignal.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/QuitSignal.tla",
+      "config": "platform/QuitSignalBrokenHandlerQuits.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NotStuck"
+      },
+      "mutation": "The Python signal handler quits too: it runs on the main thread while the click handler holds the lock, and the menu bar hangs for ever"
+    },
+    {
+      "spec": "web-ui/FolderPicker.tla",
+      "config": "web-ui/FolderPicker.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/FolderPicker.tla",
+      "config": "web-ui/FolderPickerFrozenDrives.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EveryConnectedDriveIsOffered"
+      },
+      "mutation": "The server keeps the list of drives it made when it started: a drive plugged in later is never offered"
+    },
+    {
+      "spec": "web-ui/FolderPicker.tla",
+      "config": "web-ui/FolderPickerSavedFolderOnly.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EveryConnectedDriveIsOffered"
+      },
+      "mutation": "The tree starts at the saved folder (the code before 1.8.0): no other folder can be chosen"
+    },
+    {
+      "spec": "web-ui/FolderPicker.tla",
+      "config": "web-ui/FolderPickerRefusedOnce.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "NoLastingRefusal"
+      },
+      "mutation": "A refused folder is not asked for again: a drive unplugged and plugged in again between two looks at the places stays refused"
+    },
+    {
+      "spec": "web-ui/FolderPicker.tla",
+      "config": "web-ui/FolderPickerTrustsPicker.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SavedWasThere"
+      },
+      "mutation": "The server saves what the picker sends without looking for the folder: a drive unplugged a moment ago is saved"
     }
   ]
 }

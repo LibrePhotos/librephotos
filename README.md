@@ -29,13 +29,14 @@ Commit history from all five repositories is preserved — `git log --follow app
 
 ## Installation
 
-Pick the deployment that fits your setup. Step-by-step guides are in the [documentation](https://docs.librephotos.com/docs/installation/).
+Not sure what to install? [Which program do I need?](https://docs.librephotos.com/download) asks two or three short questions and gives you the right download. Step-by-step guides are in the [documentation](https://docs.librephotos.com/docs/installation/).
 
-- [Single container](https://docs.librephotos.com/docs/installation/unified-deployment): one image serves the API and the web app, recommended for most people
+- [Windows](https://docs.librephotos.com/docs/installation/windows-standalone): an installer, no Docker or Python
+- [Mac with Apple silicon](https://docs.librephotos.com/docs/installation/macos): the app LibrePhotos Server, no Docker or Python
+- [Single container](https://docs.librephotos.com/docs/installation/unified-deployment): one image serves the API and the web app, the simplest way with Docker
 - [Docker Compose](https://docs.librephotos.com/docs/installation/standard-install): separate backend, frontend and proxy containers, with optional NVIDIA GPU acceleration
 - [Kubernetes](deploy/k8s/): Kustomize manifests in `deploy/k8s`
 - [Unraid](https://docs.librephotos.com/docs/installation/unraid)
-- [Windows standalone](https://docs.librephotos.com/docs/installation/windows-standalone): one folder with `librephotos.exe`, no Docker or Python
 
 ### System Requirements
 
@@ -44,7 +45,7 @@ Pick the deployment that fits your setup. Step-by-step guides are in the [docume
 | RAM      | 4 GB    | 8 GB+       |
 | Storage  | 10 GB (plus your photo library) | SSD recommended |
 | CPU      | 2 cores | 4+ cores    |
-| OS       | Any Docker-compatible OS, or Windows | Linux |
+| OS       | Any Docker-compatible OS, Windows, or macOS on Apple silicon | Linux |
 
 > **Note:** Machine learning features (face recognition, scene classification, image captioning) are memory-intensive. 8 GB+ RAM is strongly recommended for smooth operation.
 
@@ -62,7 +63,7 @@ Pick the deployment that fits your setup. Step-by-step guides are in the [docume
   - Semantic search ("dog on a beach") and search by metadata
   - RAW+JPEG pairs kept as one photo, burst and bracket stacks, and duplicate detection
   - Single sign-on through OpenID Connect
-  - Expo mobile app for Android and iOS
+  - Expo mobile app for Android and iOS (not released yet)
 
 ## Tech Stack
 

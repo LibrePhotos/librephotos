@@ -18,12 +18,14 @@ your download](#checking-your-download).
 server, the web frontend, the job workers, every machine learning service, ExifTool and ffmpeg,
 compiled with [Nuitka](https://nuitka.net/), so no Python, Docker or database server has to be
 installed. The database is SQLite, as in the [single container deployment](unified-deployment.md).
-You use LibrePhotos in your browser at `http://localhost:8000/`; the app itself is an icon in the
+You use LibrePhotos in your browser at `http://localhost:8000/` (or at [another
+address](#using-another-port) when another program uses that one); the app itself is an icon in the
 menu bar and has no window and no Dock icon.
 
-It is a server: other devices on your network, such as the [mobile app](../user-guide/index.md), can
-use it too once you [let them in](#other-devices). If you only want to browse a LibrePhotos server
-that runs elsewhere, the LibrePhotos Viewer is the app for that.
+It is a server: other devices on your network, such as a phone with a [mobile
+app](../user-guide/mobile/index.md), can use it too once you [let them in](#other-devices). If you only
+want to look at the pictures on your Mac, without a server, [LibrePhotos
+Viewer](../user-guide/desktop/index.md) is the app for that.
 
 ExifTool runs on the Perl that macOS ships. ffmpeg is LibrePhotos' own minimal build, licensed
 under the GPL (version 2 or later), the same build the [Windows app](windows-standalone.md) has.
@@ -58,13 +60,16 @@ alone.
 ## Running it {#running-it}
 
 Opening **LibrePhotos Server** starts the server and opens `http://localhost:8000/` in your
-browser. The first start sets up the database, which takes a minute or two; the page says so and
-reloads once LibrePhotos is ready. Then:
+browser. The first start sets up the database, which takes a minute or two. The page says
+"LibrePhotos is getting ready" and turns into LibrePhotos by itself (<Since version="1.8.0" /> up to
+1.7.0 it said "LibrePhotos is updating"). If it says something else, see [If it does not
+start](#if-it-does-not-start). Then:
 
 1. Create the admin account on the first-time setup screen.
-2. Choose the folder with your photos in its **Library** step, for example `/Users/<you>/Pictures`.
-   The first scan starts when the setup is done. The machine learning models are downloaded once,
-   into the data folder. <Since version="1.8.0" /> Your photos show up while the download runs.
+2. Choose the folder with your photos in the same setup, for example **Pictures** or a folder on an
+   external drive, see [Choosing your photo folder](#photo-folder). The first scan starts at the end
+   of the setup. The machine learning models are downloaded once, into the data folder.
+   <Since version="1.8.0" /> Your photos show up while the download runs.
 
 The menu bar icon (the LibrePhotos logo, top right) has everything else: the status (greyed out),
 **Open LibrePhotos**, **Check for updates** and the update items, **Open data folder**, **Open
@@ -72,29 +77,91 @@ logs**, **Open at Login** and **Quit LibrePhotos**. Quitting stops the server, t
 service; so does logging out. <Since version="1.8.0" /> The workers finish the photo they are on first, which can take up
 to half a minute while a job runs; the job goes on at the next start.
 
+<Since version="1.8.0" /> Opening **LibrePhotos Server** again while it runs, from Applications,
+Launchpad or Spotlight, opens LibrePhotos in your browser. That also works while it starts, and when
+[Open at Login](#open-at-login) started it without a browser. When you open it while it quits, it
+finishes quitting and then starts again. Up to 1.7.0 nothing happened when you opened the running
+app again.
+
 The services that need no model choice run from the start, as on Windows: metadata (ExifTool),
-thumbnails, similar photos and the tags, search and similarity model. Faces, captions and text
-recognition start once you switch them on in the **Admin area**.
+thumbnails, similar photos and the tags, search and similarity model. Faces and captions are on by
+default too. Text recognition starts once you choose a model for it in the **Admin area**.
+
+### If it does not start {#if-it-does-not-start}
+
+<Since version="1.8.0" /> The page in your browser says what happened. Your photos are safe in all of
+these cases.
+
+| The page says | What to do |
+| --- | --- |
+| **LibrePhotos could not start** | Open **LibrePhotos Server** again. The same page then goes on by itself. If it says this again, restart the Mac and try once more. |
+| **LibrePhotos is not open any more** | It was closed, or it stopped by itself. Open **LibrePhotos Server** again. |
+| **There is not enough free space on this computer** | Delete things you no longer need, empty the Trash, and open **LibrePhotos Server** again. |
+| **Another program is in the way** | Restart the Mac and open **LibrePhotos Server** before other programs. If it stays, see [Using another port](#using-another-port). |
+
+If no page is open, a message says the same.
+
+If it still does not start, the reason is in a file named `console.log`:
+
+1. In the Finder, choose **Go > Go to Folder...** in the menu bar at the top.
+2. Paste `~/Library/Application Support/LibrePhotos/logs` and press Return.
+3. Open `console.log`. The reason is near the end. If you have opened LibrePhotos again since then,
+   it is in `console.previous.log`.
+
+To ask for help, send the end of that file with your question. Read it first: it can hold names of
+your photos and folders.
+
+### Choosing your photo folder {#photo-folder}
+
+<Since version="1.8.0" /> The list shows your Pictures folder, every connected drive with its name, your Desktop,
+Documents and Downloads folders, and below them the other folders of your home folder. Click the
+folder with your photos; the folders inside it are included. A drive you plug in appears in the list
+after a few seconds.
+
+You can choose another folder later in **Admin area > Users**. That also works while the drive with
+the old folder is not connected. Up to 1.7.0 only folders in your home folder could be chosen, unless
+you started the app with `--photos`.
+
+Not offered are the folders of macOS, `~/Library` and the data folder of LibrePhotos itself. A folder
+in `~/Library` can still be typed, for example a cloud drive in `~/Library/CloudStorage`. To allow only one folder and what is in it, start
+the app with `--photos` (see [Running a command](#running-a-command)), for example
+`--photos "/Volumes/Photos"`.
 
 ### Privacy prompts {#privacy-prompts}
 
 macOS asks before an app reads your Desktop, Documents and Downloads folders, external drives or
-network drives. When a scan directory is in one of them, the first scan makes macOS ask whether
-**LibrePhotos Server** may access it; click **Allow**. You can change it later in **System Settings >
-Privacy & Security > Files and Folders**. A scan directory elsewhere, such as `~/Pictures`, needs no
-prompt.
+network drives. <Since version="1.8.0" /> It asks when you open or choose such a folder in the list, not when the list
+appears; up to 1.7.0 the first scan made it ask. Click **Allow**. Another folder, such as
+**Pictures**, needs no prompt.
+
+If you did not allow it, LibrePhotos says that macOS does not let it read the folder. Open **System
+Settings > Privacy & Security > Files and Folders** and turn the folder on for **LibrePhotos Server**.
 
 ### Other devices {#other-devices}
 
-LibrePhotos only answers on this Mac (`127.0.0.1`) unless you start it with another address, which
-is what the phone app needs:
+LibrePhotos only answers on this Mac unless you start it with another address. A phone, a tablet or
+another computer in your home network needs that:
 
-```bash
-"/Applications/LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server" run --host 0.0.0.0
-```
+1. Finish the first-time setup in the browser on this Mac first. Until there is an admin account,
+   whoever opens LibrePhotos first creates it.
+2. In the menu bar menu, turn off **Open at Login** if it is on: that start does not use the new
+   address. Then choose **Quit LibrePhotos**. While LibrePhotos runs, the next step does nothing.
+3. Open **Terminal**, paste this line, press Return and leave the window open:
 
-macOS then asks whether **LibrePhotos Server** may accept incoming network connections. Other
-devices reach it at `http://<your-mac-name>.local:8000/`.
+   ```bash
+   "/Applications/LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server" run --host 0.0.0.0
+   ```
+
+   If macOS asks whether **LibrePhotos Server** may accept incoming network connections, click
+   **Allow**. Start LibrePhotos this way from now on.
+4. On the phone, open `http://<IP address>:8000/` in the browser and sign in with your name and
+   password. The IP address is in **System Settings > Network**, in the **Details** of your connection.
+   If it stops working later, look the address up again: it can change. `http://<your-mac-name>.local:8000/`
+   works on many devices too.
+
+Give every family member [an account](../user-guide/managing-users.md) and [share your photos with
+them](../user-guide/sharing.md#sharing-photos-in-a-family). This is for your home network only:
+LibrePhotos answers over plain HTTP, so do not open the port to the internet.
 
 ### Where things go {#where-things-go}
 
@@ -103,6 +170,7 @@ devices reach it at `http://<your-mac-name>.local:8000/`.
 | The app | `/Applications/LibrePhotos Server.app` |
 | The database, thumbnails, models, secret key | `~/Library/Application Support/LibrePhotos` |
 | Logs (`console.log`, `update.log`, ...) | `~/Library/Application Support/LibrePhotos/logs` |
+| <Since version="1.8.0" /> The port it uses when 8000 is taken | `web-port.json` in the data folder (see [Using another port](#using-another-port)) |
 | Open at Login | `~/Library/LaunchAgents/com.librephotos.server.plist` |
 | Your photos | where they are; LibrePhotos only reads them |
 
@@ -118,7 +186,8 @@ Off unless you turn it on: choose **Open at Login** in the menu bar menu, or run
 ```
 
 (`off` turns it off, `status` says which). LibrePhotos then starts without opening the browser when
-you log in. It is a launch agent, `~/Library/LaunchAgents/com.librephotos.server.plist`, which macOS
+you log in; open **LibrePhotos Server** when you want to see your photos. If LibrePhotos is already open when the login
+item runs, macOS counts that as opening it again, so the browser may open. It is a launch agent, `~/Library/LaunchAgents/com.librephotos.server.plist`, which macOS
 lists under **System Settings > General > Login Items & Extensions** as **LibrePhotos Server**; it
 starts the app with the data folder it runs with.
 
@@ -139,12 +208,21 @@ Quit the app from the menu bar first when you start it by hand, or use another d
 
 ### Using another port {#using-another-port}
 
-When another program uses port 8000, LibrePhotos says so and does not start. Start it on another
-port:
+LibrePhotos shows its pages on port 8000. <Since version="1.8.0" /> When another program uses that
+port, LibrePhotos takes a free one by itself, opens the right address, and keeps that port for the
+next time. Once port 8000 is free again, LibrePhotos answers on both, so every bookmark you saved
+works. [How the port is chosen](windows-standalone.md#using-another-port) is the same as on Windows. Up to 1.7.0
+LibrePhotos did not start while another program used port 8000.
+
+To choose the port yourself, for example for a bookmark that must never change:
 
 ```bash
 "/Applications/LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server" run --port 8080
 ```
+
+LibrePhotos never replaces a port you gave: when it is taken, LibrePhotos says so and does not start.
+With `--host 0.0.0.0` (for the [phone app](#other-devices)) and no `--port`, it always uses 8000, because
+the other devices have that address.
 
 The services have ports of their own on this Mac, from 8001 up; the `SIDECAR_PORT_*` variables in
 [Environment variables](environment-variables.md) move them.

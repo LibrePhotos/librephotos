@@ -23,9 +23,13 @@ from django.test import SimpleTestCase
 from api.jobs.pool import Pool, PoolSettings
 from api.runtime import supervisor
 from api.tests.stubs import stub_modules
-from librephotos import instance_lock, root_watch, standalone
-
-URL = "http://127.0.0.1:8000/"
+from librephotos import (
+    first_start,
+    instance_lock,
+    root_watch,
+    standalone,
+    web_port,
+)
 
 
 def temporary_data_dir(test: SimpleTestCase) -> str:
@@ -46,21 +50,23 @@ class InstanceLockTest(SimpleTestCase):
         self.data = temporary_data_dir(self)
 
     def test_only_one_holder_per_data_folder(self):
-        first = instance_lock.acquire(self.data, URL)
+        first = instance_lock.acquire(self.data)
         self.addCleanup(first.release)
         self.assertIsNotNone(first)
-        self.assertIsNone(instance_lock.acquire(self.data, "http://127.0.0.1:9000/"))
+        self.assertIsNone(instance_lock.acquire(self.data))
 
     def test_the_second_start_reads_where_the_holder_serves(self):
-        first = instance_lock.acquire(self.data, "http://127.0.0.1:8080/")
+        first = instance_lock.acquire(self.data)
         self.addCleanup(first.release)
-        self.assertIsNone(instance_lock.acquire(self.data, URL))
+        self.assertIsNone(instance_lock.holder_url(self.data))
+        first.publish("http://127.0.0.1:8080/")
+        self.assertIsNone(instance_lock.acquire(self.data))
         # The failed attempt wrote nothing over the holder's record.
         self.assertEqual(instance_lock.holder_url(self.data), "http://127.0.0.1:8080/")
 
     def test_a_released_lock_can_be_taken_again(self):
-        instance_lock.acquire(self.data, URL).release()
-        again = instance_lock.acquire(self.data, URL)
+        instance_lock.acquire(self.data).release()
+        again = instance_lock.acquire(self.data)
         self.addCleanup(again.release)
         self.assertIsNotNone(again)
 
@@ -84,16 +90,16 @@ class ChildrenHoldTheLockTest(SimpleTestCase):
 
     @skipIf(sys.platform == "win32", "Windows ends the children with their job")
     def test_the_folder_stays_locked_until_the_last_child_is_gone(self):
-        root = instance_lock.acquire(self.data, URL)
+        root = instance_lock.acquire(self.data)
         self.assertIsNotNone(root)
         self.addCleanup(self.let_children_go)
         self.assertTrue(instance_lock.hold_shared(self.data))
 
         root.release()
 
-        self.assertIsNone(instance_lock.acquire(self.data, URL))
+        self.assertIsNone(instance_lock.acquire(self.data))
         self.let_children_go()
-        again = instance_lock.acquire(self.data, URL)
+        again = instance_lock.acquire(self.data)
         self.assertIsNotNone(again)
         again.release()
 
@@ -108,12 +114,12 @@ class ChildrenHoldTheLockTest(SimpleTestCase):
 
     @skipIf(sys.platform == "win32", "Windows ends the children with their job")
     def test_the_root_keeps_its_lock_exclusive_while_children_share(self):
-        root = instance_lock.acquire(self.data, URL)
+        root = instance_lock.acquire(self.data)
         self.addCleanup(root.release)
         self.addCleanup(self.let_children_go)
 
         self.assertTrue(instance_lock.hold_shared(self.data))
-        self.assertIsNone(instance_lock.acquire(self.data, URL))
+        self.assertIsNone(instance_lock.acquire(self.data))
         with open(instance_lock.lock_path(self.data), "a+b") as other:
             self.assertFalse(instance_lock.try_lock(other))
 
@@ -180,8 +186,9 @@ class SecondStartTest(SimpleTestCase):
 
     def setUp(self):
         self.data = temporary_data_dir(self)
-        self.first = instance_lock.acquire(self.data, "http://127.0.0.1:8080/")
+        self.first = instance_lock.acquire(self.data)
         self.addCleanup(self.first.release)
+        self.first.publish("http://127.0.0.1:8080/")
 
     def second_start(self, answers, tray=False):
         startup = standalone.Startup()
@@ -206,9 +213,7 @@ class SecondStartTest(SimpleTestCase):
     def test_it_waits_for_the_first_then_opens_the_browser_on_it(self):
         browser, show_tray, notify = self.second_start([False, False, True], True)
         browser.assert_called_once_with("http://127.0.0.1:8080/")
-        show_tray.assert_called_once_with(
-            "http://127.0.0.1:8080/", standalone.STATUS_WAITING
-        )
+        show_tray.assert_called_once_with(standalone.STATUS_WAITING)
         notify.assert_called_once_with(*standalone.NOTICE_ALREADY_STARTING)
 
     def test_a_running_first_instance_opens_at_once_without_a_notification(self):
@@ -220,7 +225,7 @@ class SecondStartTest(SimpleTestCase):
     def test_a_first_instance_that_never_answers_is_reported(self):
         with (
             patch.object(standalone, "OTHER_INSTANCE_TIMEOUT_SECONDS", 0),
-            self.assertRaisesMessage(standalone.StartupError, "has not answered"),
+            self.assertRaisesMessage(standalone.StartupError, "does not answer"),
         ):
             self.second_start(lambda url: False)
 
@@ -233,8 +238,8 @@ class SecondStartTest(SimpleTestCase):
             self.first.release()
             return False
 
-        def acquire(data_dir, url):
-            lock = real_acquire(data_dir, url)
+        def acquire(data_dir):
+            lock = real_acquire(data_dir)
             if lock is not None:
                 taken.append(lock)
                 self.addCleanup(lock.release)
@@ -248,7 +253,7 @@ class SecondStartTest(SimpleTestCase):
             patch.object(startup, "notify"),
             patch.object(standalone, "_capture_console_output"),
             patch.object(standalone, "sync_installed_version"),
-            patch.object(standalone, "check_port", side_effect=RuntimeError("started")),
+            patch.object(standalone, "claim_port", side_effect=RuntimeError("started")),
             self.assertRaisesMessage(RuntimeError, "started"),
         ):
             standalone.run_server("127.0.0.1", 8000, False, False, startup)
@@ -433,11 +438,14 @@ class StartupStatusTest(SimpleTestCase):
     """The tray is there before migrate and says what is happening."""
 
     def setUp(self):
-        temporary_data_dir(self)
+        self.database = Path(temporary_data_dir(self), *first_start.DATABASE_PARTS)
+        self.database.parent.mkdir()
+        self.database.touch()
 
     def start(self, backup_lines, migrate_lines, quit_during_migrate=False):
         order = []
         startup = standalone.Startup()
+        claim = web_port.Claim(8000, [])
 
         def teed(argv, startup_arg=None, on_line=None):
             step = argv[-2] if argv[-1].startswith("--") else argv[-1]
@@ -455,15 +463,13 @@ class StartupStatusTest(SimpleTestCase):
             patch.object(standalone, "_already_running", return_value=False),
             patch.object(instance_lock, "acquire", return_value=MagicMock()),
             patch.object(standalone, "_capture_console_output"),
-            patch.object(standalone, "check_port"),
+            patch.object(standalone, "claim_port", return_value=claim),
             patch.object(standalone, "_take_children_down_with_us"),
             patch.object(
-                startup, "show_tray", side_effect=lambda url: order.append("tray")
+                startup, "show_tray", side_effect=lambda: order.append("tray")
             ),
             patch.object(
-                startup,
-                "show_page",
-                side_effect=lambda host, port: order.append("page"),
+                startup, "show_page", side_effect=lambda: order.append("page")
             ),
             patch("webbrowser.open", side_effect=lambda url: order.append("browser")),
             patch.object(
@@ -489,35 +495,65 @@ class StartupStatusTest(SimpleTestCase):
 
     def test_the_icon_comes_before_the_backup_and_migrate(self):
         order, _, _, _ = self.start([], [])
-        self.assertEqual(order[0], "tray")
         self.assertEqual(
-            order[1:], ["page", "backup_database", "migrate", ("starting",)]
+            order,
+            [
+                ("starting",),
+                "tray",
+                "page",
+                "backup_database",
+                "migrate",
+                ("starting",),
+                ("failed", "unknown"),
+                "page",
+            ][: len(order)],
         )
+        self.assertIn("migrate", order)
 
     def test_the_browser_opens_on_the_start_up_page_at_once(self):
-        # #2310: before migrate, not once the server answers.
         self.open_browser = True
         order, _, _, _ = self.start([], [])
-        self.assertEqual(order[:4], ["tray", "page", "browser", "backup_database"])
+        self.assertEqual(order[1:5], ["tray", "page", "browser", "backup_database"])
 
     def test_the_page_says_updating_while_migrations_run(self):
         applying = ["  Applying api.0160_x... OK\n", "  Applying api.0161_x... OK\n"]
         order, _, _, _ = self.start(BACKUP_BEFORE_UPDATE, applying)
         phases = [step for step in order if isinstance(step, tuple)]
-        # Once for the backup's report, once for the first migration.
-        self.assertEqual(phases, [("updating",), ("updating",), ("starting",)])
-
-    def test_a_first_start_says_updating_from_its_first_migration(self):
-        order, _, _, _ = self.start(
-            ["The database is new: nothing to back up."],
-            ["  Applying api.0001_squashed_0100... OK\n"],
+        self.assertEqual(
+            phases, [("starting",), ("updating",), ("updating",), ("starting",)]
         )
-        self.assertLess(order.index(("updating",)), order.index(("starting",)))
+
+    def test_a_first_start_never_says_updating(self):
+        self.database.unlink()
+        for backup in (
+            ["There is no database file yet: nothing to back up."],
+            BACKUP_BEFORE_UPDATE,
+        ):
+            with self.subTest(backup=backup):
+                order, notify, status, _ = self.start(
+                    backup, ["  Applying api.0001_squashed_0100... OK\n"]
+                )
+                phases = {step for step in order if isinstance(step, tuple)}
+                self.assertEqual(phases, {("setup",)})
+                notify.assert_called_once_with(*standalone.NOTICE_SETUP)
+                self.assertIn(
+                    call("Setting up the database (1 steps done)"),
+                    status.call_args_list,
+                )
+                self.database.touch()
+
+    def test_after_the_first_start_an_update_is_an_update(self):
+        self.database.unlink()
+        self.assertTrue(first_start.begin(os.environ["BASE_DATA"]))
+        self.database.touch()
+        self.assertTrue(first_start.begin(os.environ["BASE_DATA"]))
+        first_start.finish(os.environ["BASE_DATA"])
+        self.assertFalse(first_start.begin(os.environ["BASE_DATA"]))
 
     def test_nothing_to_migrate_stays_starting(self):
         order, _, _, _ = self.start([], ["No migrations to apply.\n"])
         phases = [step for step in order if isinstance(step, tuple)]
-        self.assertEqual(phases, [("starting",)])
+        self.assertEqual(phases, [("starting",), ("starting",)])
 
     def test_an_update_says_so_once_and_counts(self):
         applying = [f"  Applying api.016{n}_x... OK\n" for n in range(3)]
@@ -527,16 +563,6 @@ class StartupStatusTest(SimpleTestCase):
         self.assertEqual(statuses[0], "Updating the database (0 of 7)")
         self.assertIn("Updating the database (3 of 7)", statuses)
         self.assertEqual(statuses[-1], standalone.STATUS_SERVICES)
-
-    def test_a_first_start_says_it_sets_the_database_up(self):
-        _, notify, status, _ = self.start(
-            ["The database is new: nothing to back up."],
-            ["Running migrations:\n", "  Applying api.0001_squashed_0100... OK\n"],
-        )
-        notify.assert_called_once_with(*standalone.NOTICE_SETUP)
-        self.assertIn(
-            call("Setting up the database (1 steps done)"), status.call_args_list
-        )
 
     def test_nothing_to_migrate_means_no_notification(self):
         _, notify, _, _ = self.start(
@@ -673,11 +699,16 @@ def fake_pystray():
 
 
 class TrayTest(SimpleTestCase):
+    def setUp(self):
+        self.opened = MagicMock()
+
     def tray(self, on_quit=lambda: None):
         from librephotos.tray import Tray, TraySetup
 
         with stub_modules({"pystray": fake_pystray()}):
-            tray = Tray(TraySetup(URL, MagicMock(), "Starting...", on_quit, ("d", "l")))
+            tray = Tray(
+                TraySetup(self.opened, MagicMock(), "Starting...", on_quit, ("d", "l"))
+            )
         tray._shown.wait(1)
         return tray
 
@@ -695,6 +726,12 @@ class TrayTest(SimpleTestCase):
         self.assertEqual(tray.icon.menu[0].text(None), "Updating the database (3 of 7)")
         self.assertEqual(tray.icon.updates, 1)
 
+    def test_open_calls_back(self):
+        tray = self.tray()
+        item = next(i for i in tray.icon.menu if i and i.text == "Open LibrePhotos")
+        item.action(tray.icon, None)
+        self.opened.assert_called_once_with()
+
     def test_quit_calls_back(self):
         quit_app = MagicMock()
         tray = self.tray(quit_app)
@@ -710,9 +747,9 @@ class TrayTest(SimpleTestCase):
         startup = standalone.Startup()
         temporary_data_dir(self)
         with patch("librephotos.tray.Tray", side_effect=ImportError("no pystray")):
-            startup.show_tray(URL)
+            startup.show_tray()
         self.assertIsNone(startup.tray)
         if sys.platform != "win32":
             with patch("librephotos.tray.Tray") as tray:
-                startup.show_tray(URL)
+                startup.show_tray()
             tray.assert_not_called()

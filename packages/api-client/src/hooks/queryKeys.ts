@@ -353,6 +353,9 @@ const folderRoot = ["folders"] as const;
 export const folderKeys = {
   all: folderRoot,
   dirTree: (path: string) => [...folderRoot, "dirTree", path] as const,
+  openedDirTrees: [...folderRoot, "openedDirTree"] as const,
+  dirTreeOpenedTo: (path: string) => [...folderRoot, "openedDirTree", "to", path] as const,
+  folderListing: (path: string) => [...folderRoot, "openedDirTree", "in", path] as const,
   nextcloudDirs: () => [...folderRoot, "nextcloudDirs"] as const,
   /** One level of the folders a move can go to (#352); null: the library folders themselves. */
   moveTargets: (path: string | null) => [...folderRoot, "moveTargets", path] as const,

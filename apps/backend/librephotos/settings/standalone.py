@@ -1,15 +1,6 @@
-"""Settings for the standalone build (see librephotos/standalone.py).
-
-The same deployment shape as the unified container - SQLite, WhiteNoise
-serving the frontend, no proxy - so this inherits production_noproxy and only
-moves the two directories that differ. librephotos.standalone exports
-BASE_DATA, BASE_LOGS and PHOTOS before this module is imported, so production
-already derived the database, media and log locations from the data directory.
-"""
-
 import os
 
-from librephotos.env import env_int, env_list
+from librephotos.env import env_int, env_list, env_str
 from librephotos.release_layout import current as _release_layout
 
 from .production_noproxy import *  # noqa
@@ -28,6 +19,10 @@ STATICFILES_DIRS = [os.path.join(_ROOT, "frontend_build")]
 CSRF_TRUSTED_ORIGINS = env_list(
     "CSRF_TRUSTED_ORIGINS", ["http://localhost:8000", "http://127.0.0.1:8000"]
 )
+
+LIBRARY_ON_ANY_DRIVE = not env_str("PHOTOS")
+if LIBRARY_ON_ANY_DRIVE:
+    DATA_ROOT = PHOTOS = os.path.abspath(os.path.expanduser("~"))
 
 TASK_WORKERS = env_int("WORKER_CONCURRENCY", None)
 

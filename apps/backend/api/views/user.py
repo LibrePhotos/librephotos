@@ -2,7 +2,6 @@ import logging
 import os
 from typing import Any
 
-from django.conf import settings
 from django.db import IntegrityError
 from django.db.models import QuerySet
 from drf_spectacular.types import OpenApiTypes
@@ -34,13 +33,18 @@ from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user
 from api.metadata.datetime_rules import DEFAULT_RULES_JSON, PREDEFINED_RULES_JSON
 from api.models import User
+from api.photos.allowed_folders import (
+    folder_problem,
+    listed_path,
+    place_problem,
+    problem_detail,
+)
 from api.photos.outside_library import photos_outside_library
-from api.photos.paths import is_valid_path
 from api.serializers.folders import (
     CreatedFolderSerializer,
     CreateFolderRequest,
+    DirTreeQuery,
     DirTreeSerializer,
-    FolderPathQuery,
 )
 from api.serializers.user import (
     DeleteUserSerializer,
@@ -54,7 +58,11 @@ from api.serializers.user import (
     UserSerializer,
     with_user_relations,
 )
-from api.serving.directory_tree import create_folder, path_to_dict
+from api.serving.directory_tree import (
+    create_folder,
+    folder_node,
+    top_nodes,
+)
 from api.stacks.burst_rules import (
     DEFAULT_RULES_JSON as BURST_DEFAULT_RULES_JSON,
 )
@@ -139,44 +147,40 @@ class PredefinedBurstRulesView(APIView):
 class RootPathTreeView(APIView):
     permission_classes = (IsAdminUser,)
 
-    @extend_schema(parameters=[FolderPathQuery], responses=DirTreeSerializer(many=True))
+    @extend_schema(parameters=[DirTreeQuery], responses=DirTreeSerializer(many=True))
     def get(self, request: Request, format: str | None = None) -> Response:
-        path = parse_query(request, FolderPathQuery).get("path")
-        base_path = settings.DATA_ROOT
-
-        # Default to root directory if no path is provided
+        query = parse_query(request, DirTreeQuery)
+        path = query.get("path")
         if not path:
-            path = base_path
-
-        # Validate the requested path
-        if not is_valid_path(path, base_path):
+            return Response(top_nodes(listed_path(query.get("open") or "")))
+        problem = folder_problem(path)
+        if problem == "folder_not_allowed":
             raise PermissionDenied(
-                "Access denied. Path is outside the allowed directory."
+                "Access denied. Path is outside the allowed directory.", code=problem
             )
-
-        # Anything else that fails is a 500 from the handler, logged there,
-        # without the exception text (it used to echo it, paths and all).
-        return Response([path_to_dict(path)])
+        if problem in ("folder_unreadable", "folder_blocked_by_macos"):
+            raise PermissionDenied(problem_detail(problem, "The folder"))
+        if problem is not None:
+            raise NotFound(problem_detail(problem, "The folder"))
+        return Response([folder_node(listed_path(path))])
 
 
 class CreateFolderView(APIView):
-    """Make a folder for the folder picker, inside the data root (#2035).
-
-    For an admin giving a user a fresh, empty library without a shell on the
-    host. One folder, in an existing folder inside ``DATA_ROOT``; its name may
-    not hold a separator, ``..`` or anything Windows refuses. Answers the new
-    folder and its parent listed again (one level), for the picker's tree.
-    400 for a bad name or parent, or a folder the server cannot write to; 409
-    when the name is taken.
-    """
-
     permission_classes = (IsAdminUser,)
 
-    @extend_schema(request=CreateFolderRequest, responses=CreatedFolderSerializer)
+    @extend_schema(
+        description=(
+            "Make a folder in one the folder tree may list. Admins only; 400 for"
+            " a bad name or parent, or a folder the server cannot write to; 409"
+            " when the name is taken."
+        ),
+        request=CreateFolderRequest,
+        responses=CreatedFolderSerializer,
+    )
     def post(self, request: Request, format: str | None = None) -> Response:
         body = parse_body(request, CreateFolderRequest)
-        folder = create_folder(body["parent_path"], body["name"], settings.DATA_ROOT)
-        parent = path_to_dict(os.path.dirname(folder), recurse=1)
+        folder = create_folder(body["parent_path"], body["name"])
+        parent = folder_node(os.path.dirname(folder), depth=1)
         return Response(
             {"absolute_path": folder, "parent": parent}, status=status.HTTP_201_CREATED
         )
@@ -189,8 +193,6 @@ class ScanDirectoryImpactView(APIView):
     photos whose files are outside the library the user would have stay the
     user's, unless the admin moves them to the user's trash
     (``POST /api/manage/user/<id>/trash-photos-outside-library/``). Read only.
-    Admins only; 404 for an unknown user, 400 for a folder outside the data
-    root.
     """
 
     permission_classes = (IsAdminUser,)
@@ -205,9 +207,10 @@ class ScanDirectoryImpactView(APIView):
         owner = User.objects.filter(pk=user_id, is_active=True).first()
         if owner is None:
             raise NotFound("No such user.")
-        if not is_valid_path(query["scan_directory"], settings.DATA_ROOT):
+        problem = place_problem(query["scan_directory"])
+        if problem is not None:
             raise ValidationError(
-                {"scan_directory": "Scan directory must be inside the data root."}
+                {"scan_directory": problem_detail(problem, "Scan directory")}
             )
         outside = photos_outside_library(
             owner, query["scan_directory"], query.get("upload_directory")

@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 from constance import config as site_config
 from django.test import SimpleTestCase, TestCase, override_settings
 
-from api.tests.infra.test_standalone_single_instance import URL, fake_pystray
+from api.tests.infra.test_standalone_single_instance import fake_pystray
 from api.tests.stubs import stub_modules
 from api.tests.updates.release_fixtures import release_session
 from api.tests.updates.test_update_check import RELEASES, release, session_answering
@@ -37,6 +37,9 @@ from librephotos import standalone
 WINDOWS_DOCS = (
     "https://docs.librephotos.com/docs/installation/windows-standalone#updating"
 )
+
+
+URL = "http://127.0.0.1:8000/"
 
 
 class RecordingTray:
@@ -217,7 +220,9 @@ class TrayMenuTest(TestCase):
 
         with stub_modules({"pystray": fake_pystray()}):
             tray = Tray(
-                TraySetup(URL, MagicMock(), "Running", lambda: None, ("d", "l"))
+                TraySetup(
+                    lambda: None, MagicMock(), "Running", lambda: None, ("d", "l")
+                )
             )
         tray._shown.wait(1)
         return tray

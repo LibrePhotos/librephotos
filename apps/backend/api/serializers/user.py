@@ -604,9 +604,6 @@ class UserSerializer(serializers.ModelSerializer):
             ):
                 validated_data.pop("scan_directory")
             else:
-                # Creation must apply the same guard rails as an update,
-                # otherwise a user can be created pointing outside DATA_ROOT
-                # or at a directory that does not exist. See issue #492.
                 abs_scan_directory = normalize_scan_directory(
                     validated_data["scan_directory"], spell=spell
                 )
@@ -971,6 +968,8 @@ class ManageUserSerializer(serializers.ModelSerializer):
     def apply_scan_directory(
         self, instance: User, new_scan_directory: str, spell: ResolvedPaths
     ) -> None:
+        if new_scan_directory == instance.scan_directory:
+            return
         abs_new_scan_directory = normalize_scan_directory(
             new_scan_directory, user=instance, spell=spell
         )
@@ -983,12 +982,6 @@ class ManageUserSerializer(serializers.ModelSerializer):
     def apply_upload_directory(
         self, instance: User, new_upload_directory: str, spell: ResolvedPaths
     ) -> None:
-        """Set where web uploads go; an empty value restores the default.
-
-        The folder passes the same checks as a scan directory: it must exist
-        inside ``DATA_ROOT`` and must not reach into another user's library
-        or upload folder.
-        """
         if not new_upload_directory:
             instance.upload_directory = ""
             return

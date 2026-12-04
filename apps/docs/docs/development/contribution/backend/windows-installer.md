@@ -50,8 +50,11 @@ menu entry, the desktop shortcut, the `HKCU\...\Run` value and the uninstall ent
 Running a newer installer over an installed copy (`PrepareToInstall` in the script) renames `librephotos` to
 `librephotos-old` first, deleting an earlier `librephotos-old` that holds a release (`librephotos.exe` and
 `build_info.json`), or moving one that holds anything else to `librephotos-old.superseded-<time>`, and then
-copies the new release into an empty `librephotos`. It refuses while any `librephotos.exe` runs (WMI), unless
-it is given `/SKIPRUNNINGCHECK`. The uninstaller deletes `librephotos` and every `librephotos-*` folder,
+copies the new release into an empty `librephotos`. It refuses while the server runs from any folder, unless
+it is given `/SKIPRUNNINGCHECK`. <Since version="1.8.0" /> It asks WMI for the exact names of the server's programs
+(`librephotos.exe` and the ones in `PROCESS_NAMES` of `librephotos/standalone.py`; a test compares the two
+lists), so an open LibrePhotos Viewer (`librephotos-viewer.exe`) does not count. Up to 1.7.0 it matched
+`librephotos%.exe`. The uninstaller deletes `librephotos` and every `librephotos-*` folder,
 refuses while LibrePhotos runs, and only asks about the data folder (default **No**) when it is the default
 `%LOCALAPPDATA%\LibrePhotos` and the uninstall is not silent.
 
@@ -118,6 +121,11 @@ build, on the runner (never on a developer's PC: it installs into the user profi
    with the same `--data-dir`, both old folders kept with nothing running from them, the move record
    written, the installer deleted; a start of the old copy hands over; the final uninstall keeps the data.
 
+<Since version="1.8.0" /> A program named `librephotos-viewer.exe` stays open during all of it, and a silent install is refused
+while the server runs. The **start** scenario holds port 8000 with another program (LibrePhotos must start on 8020),
+makes a start fail and leaves its message box open (the next start must work at once), and checks that both
+addresses answer once 8000 is free.
+
 It is a gate for pull requests and `continue-on-error` on releases until it has a record of passing runs, as
 the Update smoke test was.
 
@@ -135,7 +143,7 @@ and [Store Policies](https://learn.microsoft.com/windows/apps/publish/store-poli
 | Clean uninstall (10.2.7), shown in **Installed apps** | Done |
 | Installer and **every PE file** signed with a certificate from the Microsoft Trusted Root Program | Waits on #2317: the hook is in place, no certificate yet |
 | Self-updating | Allowed: 10.2.5 (install and update only through the Store) covers games and Xbox products, and says it does not apply to 10.2.9 products. 10.2.2 (no code that changes the described functionality) is met by updating only to LibrePhotos' own releases, checked against `SHA256SUMS`. The Store does not update an EXE app; the next version is a new versioned URL in Partner Center |
-| Reasonable download time and install success rate (10.4.4) | About 450 MB |
+| Reasonable download time and install success rate (10.4.4) | About 110 MB |
 
 The signing hook: with the repository secrets `WINDOWS_SIGNING_CERTIFICATE` (a base64 PFX) and
 `WINDOWS_SIGNING_PASSWORD`, the workflow sets `WINDOWS_SIGN_ARGS` (the `signtool` arguments; `WINDOWS_SIGNTOOL`

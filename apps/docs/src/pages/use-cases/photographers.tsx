@@ -164,7 +164,7 @@ const USE_CASE: UseCase = {
           it can back up your folders to it.
         </p>
         <p>
-          It is a preview for Windows and macOS that has not been released yet. Read more on the{" "}
+          It is a preview for Windows and macOS. The downloads are on the{" "}
           <ViewerLink>LibrePhotos Viewer page</ViewerLink>.
         </p>
       </>
@@ -281,7 +281,7 @@ const USE_CASE: UseCase = {
           only reads.
         </p>
         <p>
-          For the desktop app, see the <ViewerLink>LibrePhotos Viewer page</ViewerLink> once it is released.
+          For the desktop app, see the <ViewerLink>LibrePhotos Viewer page</ViewerLink>.
         </p>
       </>
     ),
