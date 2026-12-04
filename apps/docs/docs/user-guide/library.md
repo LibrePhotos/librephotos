@@ -215,6 +215,8 @@ A Nextcloud scan shows up as a **Scan photos** job that counts the new and chang
 
 <Since version="1.8.0" /> A file changed on the server that a scan downloaded but did not get to import, because you cancelled the scan or the server stopped, is imported by the next scan. Up to 1.7.0, every later scan skipped it, and the photo kept the old version until the file changed on the server again.
 
+<Since version="1.8.0" /> Cancelling a Nextcloud scan also stops its downloads, after the file it is on. Up to 1.7.0, it downloaded every new and changed file before it noticed. Saving another server address, account or directory while a scan runs does not change that scan; the next one uses them.
+
 ### Nextcloud with a self-signed certificate
 
 LibrePhotos checks the certificate of an `https://` Nextcloud server, and refuses a server whose certificate it does not trust. A Nextcloud with a self-signed certificate (for example the default certificate of TrueNAS) or one from your own certificate authority then shows **Disconnected**. LibrePhotos has no switch that turns this check off. <Since version="1.4.0" /> Instead, an admin tells it which certificate to trust:

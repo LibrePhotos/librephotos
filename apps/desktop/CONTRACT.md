@@ -530,6 +530,6 @@ nothing is lost on a restart or a reloaded UI. Rust only hashes (`fs_md5`) and r
 `<lpview base>/remote?src=<url>`: a server thumbnail, where `src` is the URL the api-client's media
 helpers build (`squareThumbnailUrl` / `bigThumbnailUrl` of the connected server; only
 `<server>/media/square_thumbnails/<hash>[.webp]` and `.../thumbnails_big/<hash>` are served),
-fetched with the access token the UI last handed over and cached in
+fetched with the access token of the same sign-in as the address and cached in
 `<data dir>/server-media/<folder>-<userId>/<file>` (`Cache-Control: immutable`). 400 for any other
 `src`, the server's status otherwise (502 when it cannot be reached).

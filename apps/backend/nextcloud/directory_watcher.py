@@ -6,7 +6,7 @@ import os
 import sys
 import time
 import uuid
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
 from typing import TYPE_CHECKING, Protocol
@@ -346,10 +346,18 @@ class _SyncResult:
     listed: set[str] = field(default_factory=set)
 
 
+def _until_cancelled(
+    lrj: LongRunningJob, remote_files: list[_RemoteFile]
+) -> Iterator[_RemoteFile]:
+    for remote in remote_files:
+        lrj.stop_if_cancelled()
+        yield remote
+
+
 def _sync_local_copies(
     nc: NextcloudClient,
     root: str,
-    remote_files: list[_RemoteFile],
+    remote_files: Iterable[_RemoteFile],
     indexed: set[str],
     reads: Mapping[str, int],
 ) -> _SyncResult:
@@ -455,7 +463,11 @@ def scan_photos(user: User, job_id: uuid.UUID | str) -> dict[str, bool]:
         # processed in full, and an unchanged indexed file has nothing new to
         # give (#2257, #2258).
         synced = _sync_local_copies(
-            nc, root, remote_files, indexed_paths(user, root), recorded_reads(root)
+            nc,
+            root,
+            _until_cancelled(lrj, remote_files),
+            indexed_paths(user, root),
+            recorded_reads(root),
         )
         paths = sorted(synced.to_process)
         paths += [

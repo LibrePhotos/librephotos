@@ -99,8 +99,14 @@ def proxy_image_problems(text: str) -> list[str]:
     if len(stages) != 1 or not _EVEN_MINOR_ALPINE_SLIM.match(stages[0][0]):
         problems.append("not one stage FROM nginx:<stable>-alpine-slim")
     runs = [a for _, _, instructions in stages for a in _arguments(instructions, "RUN")]
-    if "apk upgrade --no-cache" not in runs:
-        problems.append("does not take the Alpine fixes released after the base image")
+    steps = [step.strip() for run in runs for step in run.split("&&")]
+    if "apk upgrade --no-cache --ignore nginx" not in steps:
+        problems.append(
+            "does not take the Alpine fixes released after the base image, or lets"
+            " Alpine's nginx replace the one of the image"
+        )
+    if not any(step.startswith("nginx -t ") for step in steps):
+        problems.append("does not check that nginx can still start after the upgrade")
     return problems
 
 
@@ -196,7 +202,9 @@ class WebImageDetectionTest(SimpleTestCase):
         self.assertEqual(1, len(frontend_image_problems(cgo)))
 
     def test_the_proxy_needs_alpine_slim_on_a_stable_minor_and_apk_upgrade(self):
-        good = "FROM nginx:1.30-alpine-slim\nRUN apk upgrade --no-cache\nCOPY a b\n"
+        upgrade = "RUN apk upgrade --no-cache --ignore nginx"
+        check = " && nginx -t -c /tmp/start.conf"
+        good = f"FROM nginx:1.30-alpine-slim\n{upgrade}{check}\nCOPY a b\n"
         self.assertEqual([], proxy_image_problems(good))
         self.assertEqual(
             1,
@@ -209,10 +217,13 @@ class WebImageDetectionTest(SimpleTestCase):
         self.assertEqual(
             1, len(proxy_image_problems(good.replace("1.30-alpine-slim", "1.30")))
         )
-        self.assertEqual(
-            1,
-            len(proxy_image_problems(good.replace("RUN apk upgrade --no-cache\n", ""))),
-        )
+        for broken in (
+            good.replace(f"{upgrade} && ", "RUN "),
+            good.replace(" --ignore nginx", ""),
+            good.replace(check, ""),
+        ):
+            with self.subTest(broken):
+                self.assertEqual(1, len(proxy_image_problems(broken)))
 
     def test_the_backend_check_scans_every_image_it_builds(self):
         scan = (
