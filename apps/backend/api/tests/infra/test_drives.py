@@ -1,4 +1,3 @@
-import errno
 import os
 import plistlib
 import subprocess
@@ -106,6 +105,7 @@ class MacIdentityTest(TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = folder.name
+        self.disks = {}
 
     def image(self, name, file_system):
         path = os.path.join(self.folder, f"{name}.dmg")
@@ -125,19 +125,21 @@ class MacIdentityTest(TestCase):
         )
         entities = plistlib.loads(answer.stdout)["system-entities"]
         mounted = [entity for entity in entities if "mount-point" in entity]
-        return mounted[0]["mount-point"]
+        volume = mounted[0]["mount-point"]
+        names = [entity["dev-entry"] for entity in entities]
+        self.disks[volume] = min(names, key=lambda name: (len(name), name))
+        return volume
 
     def detach(self, volume):
+        disk = self.disks[volume]
         for _ in range(DETACH_TRIES):
             answer = subprocess.run(
-                ["hdiutil", "detach", "-force", volume],
-                capture_output=True,
-                check=False,
+                ["hdiutil", "detach", "-force", disk], capture_output=True, check=False
             )
-            if answer.returncode != errno.EBUSY:
-                break
+            if not os.path.exists(disk):
+                return
             time.sleep(1)
-        self.assertEqual(answer.returncode, 0, answer.stderr)
+        self.fail(answer.stderr)
 
     def test_a_drive_is_known_again_after_it_was_unplugged(self):
         for file_system in ("ExFAT", "HFS+", "APFS"):
