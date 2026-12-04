@@ -92,6 +92,7 @@ NOT_PHOTO_SCOPED = {
     "api/own-computer/open/": "the desktop program opens a window; no rows",
     "api/own-computer/enter/": "signs in the only account of the desktop program",
     "api/own-computer/devices/": "the requester's own password and who can connect",
+    "api/own-computer/asking/": "whether the computer asks its only account; no photos",
     "api/delete/user/(?P<pk>[^/.]+)/": "admin and superuser only: user deletion",
     "api/jobs/(?P<pk>[^/.]+)/": "the requester's own job rows (get_queryset)",
     "api/jobs/(?P<pk>[^/.]+)/cancel/": "the requester's own job rows (get_queryset)",
