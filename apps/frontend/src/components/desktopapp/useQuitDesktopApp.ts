@@ -11,7 +11,8 @@ const isWorking = (error: Error) => error instanceof ApiError && error.serverCod
 
 export function useQuitDesktopApp(user: Pick<User, "is_superuser"> | undefined) {
   const { t } = useTranslation();
-  const { data } = useDesktopAppQuery({ enabled: user?.is_superuser === true });
+  const mayQuit = user?.is_superuser === true;
+  const { data } = useDesktopAppQuery({ enabled: mayQuit });
   const { mutate, isPending } = useQuitDesktopAppMutation({ reportsErrors: true });
   const [opened, { open, close }] = useDisclosure(false);
   const [reason, setReason] = useState<QuitReason>("working");
@@ -33,7 +34,7 @@ export function useQuitDesktopApp(user: Pick<User, "is_superuser"> | undefined) 
     });
 
   return {
-    canQuit: data?.available === true,
+    canQuit: mayQuit && data?.available === true,
     requestQuit: () => (isRunning(uploadQueueStore.get()) ? ask("uploading") : quit(false)),
     modalProps: {
       opened,

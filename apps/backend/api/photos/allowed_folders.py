@@ -207,6 +207,11 @@ class UnpluggedDrives:
         return drive_of(path)
 
 
+def no_access_problem() -> FolderProblem:
+    mac = sys.platform == "darwin"
+    return "folder_blocked_by_macos" if mac else "folder_unreadable"
+
+
 def reading_problem(path: str) -> FolderProblem | None:
     try:
         with os.scandir(path) as entries:
@@ -214,11 +219,7 @@ def reading_problem(path: str) -> FolderProblem | None:
     except NotADirectoryError:
         return "not_a_folder"
     except PermissionError:
-        return (
-            "folder_blocked_by_macos"
-            if sys.platform == "darwin"
-            else "folder_unreadable"
-        )
+        return no_access_problem()
     except OSError as error:
         top = top_holding(path, top_folders())
         gone = top is None or not os.path.isdir(top.path)

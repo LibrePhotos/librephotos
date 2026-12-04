@@ -154,6 +154,12 @@ describe("Quit LibrePhotos", () => {
     expect(stubs.get).not.toHaveBeenCalled();
   });
 
+  it("is not there for a member who knows it is the desktop program", async () => {
+    queryClient.setQueryData(serverKeys.desktopApp(), ON_WINDOWS);
+    await render({ is_superuser: false });
+    expect(button("Quit")).toBeUndefined();
+  });
+
   it.each([
     ["http://localhost:8000/", true],
     ["http://127.0.0.1:8000/", true],

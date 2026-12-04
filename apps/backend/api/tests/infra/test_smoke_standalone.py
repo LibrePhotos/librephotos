@@ -544,6 +544,49 @@ class QuitTest(SimpleTestCase):
             self.quit(self.api(available=False))
 
 
+class ShowInFolderTest(SimpleTestCase):
+    def ask(self, answer):
+        api = FakeApi(
+            {
+                ("GET", "/api/photos/recentlyadded/"): {"results": [{"id": "a1"}]},
+                ("POST", "/api/photos/a1/show-in-folder/"): answer,
+            }
+        )
+        smoke.check_show_in_folder(api)
+
+    def test_the_file_manager_shows_the_first_photo(self):
+        self.ask({"shown": True})
+
+    def test_a_folder_that_does_not_open_fails(self):
+        with self.assertRaisesRegex(smoke.SmokeError, "shows no file"):
+            self.ask({"shown": False})
+
+    def explorer_selects(self, names):
+        folder = Path(tempfile.gettempdir()).resolve()
+        photos = [{"id": name} for name in smoke.SAMPLE_NAMES]
+        app = MagicMock()
+        app.layout.library = folder
+        windows = [
+            subprocess.CompletedProcess([], 0, stdout=str(folder / name), stderr="")
+            for name in names
+        ]
+        with (
+            patch.object(smoke, "thumbnailed_photos", return_value=photos),
+            patch.object(smoke, "show_in_folder") as show,
+            patch.object(smoke.subprocess, "run", side_effect=windows),
+        ):
+            smoke.check_explorer_selects(app, MagicMock())
+        return [call.args[1]["id"] for call in show.call_args_list]
+
+    def test_explorer_selects_each_photo_every_time(self):
+        names = [*smoke.SAMPLE_NAMES] * smoke.EXPLORER_ROUNDS
+        self.assertEqual(self.explorer_selects(names), names)
+
+    def test_explorer_that_selects_another_file_fails(self):
+        with self.assertRaisesRegex(smoke.SmokeError, "selected"):
+            self.explorer_selects([smoke.SAMPLE_NAMES[0]] * len(smoke.SAMPLE_NAMES))
+
+
 class LogsTest(SimpleTestCase):
     def test_every_log_is_printed_in_a_group(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -128,6 +128,7 @@ class QuitTest(OwnComputerTestCase):
                 is_closing=lambda: False,
                 opens_with=lambda: "start_menu",
                 started_at=timezone.now(),
+                show_files=MagicMock(),
                 autostart=self.autostart,
             )
         )

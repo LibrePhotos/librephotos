@@ -1,6 +1,8 @@
 import type { SetPhotosLocationResponse, SetPhotosRightsResponse } from "@librephotos/api-client";
+import type { ParseKeys } from "i18next";
 import i18n from "../../i18n";
 import { toast } from "./toast";
+import { SHOW_IN_FOLDER } from "./toastIds";
 
 /** Puts back what a toast reports; it gives the toast an Undo button (#127). */
 type Undo = () => Promise<unknown>;
@@ -70,6 +72,33 @@ function downloadNotFound(count: number) {
   toast.error(i18n.t("toasts.downloadnotfound", { count }), {
     title: i18n.t("toasts.downloadnotfoundtitle"),
     autoClose: false,
+  });
+}
+
+const FOLDER_PROBLEMS: Partial<Record<string, ParseKeys>> = {
+  drive_not_connected: "showinfolder.drivenotconnected",
+  file_missing: "showinfolder.filemissing",
+  folder_unreadable: "directorypicker.unreadable",
+  folder_blocked_by_macos: "directorypicker.blockedbymacos",
+  not_in_library: "showinfolder.notinlibrary",
+  throttled: "showinfolder.toomany",
+};
+
+function folderNotOpened(code: string | null) {
+  toast.hide(SHOW_IN_FOLDER);
+  toast.error(i18n.t(FOLDER_PROBLEMS[code ?? ""] ?? "showinfolder.failed"), {
+    id: SHOW_IN_FOLDER,
+    title: i18n.t("showinfolder.failedtitle"),
+    autoClose: false,
+  });
+}
+
+function folderOpensLater() {
+  toast.hide(SHOW_IN_FOLDER);
+  toast.warning(i18n.t("showinfolder.later"), {
+    id: SHOW_IN_FOLDER,
+    title: i18n.t("showinfolder.latertitle"),
+    autoClose: 10000,
   });
 }
 
@@ -347,6 +376,8 @@ export const photos = {
   downloadNotFound,
   downloadStarting,
   emptyTrashStarted,
+  folderNotOpened,
+  folderOpensLater,
   locationRemoved,
   locationSavedNoPlace,
   locationSavedWithoutPlace,

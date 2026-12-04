@@ -818,7 +818,7 @@ With `--zip`, the zip and `SHA256SUMS` are next to that folder.
 
 To check a build the way the release workflow does, run the zip on a fresh data folder: the script
 starts it on free ports, creates an admin, checks every background service that needs no model,
-scans three sample photos, then ends `librephotos.exe` and fails if any of its processes is left.
+scans three sample photos, shows each of them in File Explorer <Since version="1.8.0" /> (a few windows open and close), then ends `librephotos.exe` and fails if any of its processes is left.
 <Since version="1.8.0" /> It then starts it a second time in German and quits it the way the account menu does.
 
 ```powershell

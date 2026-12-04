@@ -5,7 +5,6 @@ from typing import Literal
 
 from allauth.socialaccount.models import SocialAccount
 from constance import config as site_config
-from django.conf import settings
 from django.db import transaction
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
@@ -48,9 +47,7 @@ def _first_admin() -> User | None:
 
 
 def program_here(request: Request) -> OwnComputer | None:
-    if settings.DEMO_SITE or not from_this_computer(request):
-        return None
-    return own_computer.current()
+    return own_computer.current() if from_this_computer(request) else None
 
 
 def _takes_keys(own: OwnComputer | None) -> bool:

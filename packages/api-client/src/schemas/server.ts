@@ -305,6 +305,9 @@ export const DesktopApp = z.object({
 });
 export type DesktopApp = z.infer<typeof DesktopApp>;
 
+export const ShownInFolder = z.object({ shown: z.boolean() });
+export type ShownInFolder = z.infer<typeof ShownInFolder>;
+
 /** Why the server is not serving yet; `unreachable` when nothing answered for it. */
 export type BackendNotReady = {
   state: StartupStatus["status"] | "unreachable";

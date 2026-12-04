@@ -176,7 +176,8 @@ framework, works with an ad hoc signature, and `launchctl` can prove it in CI.
   checks the root was started by launchd, the data folder is `~/Library/Application Support/LibrePhotos`,
   every migration ran, creates the admin, checks every always-on service through the API and on its port,
   computes a perceptual hash, scans the three sample photos in `deploy/e2e/photos`, waits for their
-  thumbnails, lists them through the API, and verifies the signature again after running;
+  thumbnails, lists them through the API, shows one of them in Finder <Since version="1.8.0" /> (the runner's
+  screenshot `show-in-finder` is in the artifact), and verifies the signature again after running;
 - **update**: offers 98.0.1 with `UPDATE_RELEASE_SOURCE`, downloads it through `POST /api/updates/install/`,
   checks the prepared app's signature, restarts through `POST /api/updates/restart/`, and checks 98.0.1
   runs from the same path, `LibrePhotos Server.app-old` holds 98.0.0, both pass `codesign --verify --deep
