@@ -15,12 +15,14 @@ import time
 from unittest.mock import patch
 
 import pyvips
+from django.db import transaction
 from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from api.directory_watcher.file_handlers import _become_new_picture
 from api.metadata import photo_writer
-from api.models import Photo, PhotoMetadata
+from api.models import Photo, PhotoEdit, PhotoMetadata
 from api.photos.files import detach_missing_files
 from api.photos.media_files import calculate_hash
 from api.photos.retention import cleanup_deleted_photos
@@ -32,6 +34,7 @@ from api.tests.utils import (
     create_test_file,
     create_test_library_share,
     create_test_photo,
+    create_test_photo_edit,
     create_test_user,
     library_copy_name,
 )
@@ -346,6 +349,22 @@ class LibraryMediaTest(TestCase):
         self.assertEqual([name], self.copies_on_disk())
         self.assertTrue(response["X-Accel-Redirect"].endswith(name))
         self.assertEqual(80, pyvips.Image.new_from_file(self.copy_path(name)).width)
+
+    def test_the_copy_goes_as_soon_as_the_file_is_replaced(self):
+        for edited in (False, True):
+            with self.subTest(edited=edited):
+                self.assertEqual(200, self.get_the_copy().status_code)
+                self.assertEqual(1, len(self.copies_on_disk()))
+                if edited:
+                    create_test_photo_edit(
+                        self.photo, rendition=PhotoEdit.Rendition.READY
+                    )
+                self.replace_the_file(80 + edited, 40)
+                with self.captureOnCommitCallbacks(execute=True):
+                    with transaction.atomic():
+                        _become_new_picture(self.photo, self.photo.main_file_id)
+                self.assertEqual([], self.copies_on_disk())
+                self.photo.refresh_from_db()
 
     def test_a_copy_of_1_7_0_is_made_again(self):
         self.keep_a_copy_of_1_7_0()
