@@ -20,6 +20,7 @@ import {
   type AppDatabase,
 } from "@librephotos/local-db";
 import { apiClient } from "@/lib/apiClient";
+import { runClient } from "@/lib/requests";
 import { tokenStorage } from "@/lib/tokenStorage";
 import { useSettingsStore } from "@/stores/settings";
 import { useSyncStore } from "@/stores/sync";
@@ -33,7 +34,7 @@ import {
   type SyncReason,
   type SyncResult,
 } from "./orchestrator";
-import { createApiSyncSource, type RemoteSyncSource } from "./remote/source";
+import { createApiSyncSource } from "./remote/source";
 import { replayOutbox } from "./outbox/executor";
 import { prefetchNewThumbs } from "./thumb-prefetch";
 import { syncDeviceMedia } from "./device/media-sync";
@@ -54,10 +55,7 @@ import { accountKey, activeAccount, isActiveAccount, type Account } from "./acco
 import { createDrainWake } from "./drain-wake";
 import { createMediaChangeGate } from "./media-change";
 
-let source: RemoteSyncSource | null = null;
-function getSource(): RemoteSyncSource {
-  return (source ??= createApiSyncSource(apiClient));
-}
+const sourceFor = (signal: AbortSignal) => createApiSyncSource(runClient(apiClient, signal));
 
 // Lazy app singletons for the device/upload seams (each pulls an expo native
 // module, so they are created on first use, never at import time).
@@ -126,9 +124,9 @@ function appSeams(account: Account): SyncAllOptions {
   return {
     yield: adaptiveYield,
     onProgress: (p) => useSyncStore.getState().setProgress(p),
-    getFavoriteMinRating: async () => {
+    getFavoriteMinRating: async (ctx) => {
       try {
-        const user = await endpoints.fetchUserSelfDetails(apiClient, userId);
+        const user = await endpoints.fetchUserSelfDetails(runClient(apiClient, ctx.signal), userId);
         return user.favorite_min_rating;
       } catch {
         return null;
@@ -302,7 +300,7 @@ async function runDueJobs(db: AppDatabase): Promise<void> {
   if (!account) return;
   useSyncStore.getState().setRunning(true, "wake");
   try {
-    await syncDueJobs(db, getSource(), {
+    await syncDueJobs(db, sourceFor, {
       ...appSeams(account),
       reason: "wake",
       onWorkerProgress: () => {
@@ -324,7 +322,7 @@ export async function runSync(db: AppDatabase, opts: RunSyncOptions): Promise<Sy
   if (!account) return null;
   useSyncStore.getState().setRunning(true, opts.reason);
   try {
-    const result = await syncAll(db, getSource(), {
+    const result = await syncAll(db, sourceFor, {
       ...appSeams(account),
       reason: opts.reason,
       signal: opts.signal,
@@ -363,7 +361,7 @@ export async function runBackupNow(
   if (!account) return await queueSummary(db);
   useSyncStore.getState().setRunning(true, "manual");
   try {
-    await syncBackupOnly(db, getSource(), {
+    await syncBackupOnly(db, sourceFor, {
       ...appSeams(account),
       reason: "manual",
       maxJobs: opts.maxJobs,
@@ -387,7 +385,7 @@ export async function repair(db: AppDatabase, userId?: number | null): Promise<S
   if (!account) return null;
   useSyncStore.getState().setRunning(true, "manual");
   try {
-    const result = await repairSync(db, getSource(), {
+    const result = await repairSync(db, sourceFor, {
       ...appSeams(account),
       onWorkerProgress: () => {
         publishQueue(db).catch(() => undefined);

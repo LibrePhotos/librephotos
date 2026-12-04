@@ -51,6 +51,9 @@
               }
             },
             "description": ""
+          },
+          "409": {
+            "description": "picture_changed: the photo was turned, edited or replaced since the box was drawn; conflict: there is a face there already"
           }
         }
       }
@@ -3799,11 +3802,19 @@
         "parameters": [
           {
             "in": "query",
+            "name": "open",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Without a path: also list the folders on the way down to this one"
+          },
+          {
+            "in": "query",
             "name": "path",
             "schema": {
               "type": "string"
             },
-            "description": "Absolute folder path; the default depends on the view"
+            "description": "The folder to list; without it, the top of the tree"
           }
         ],
         "tags": [
@@ -3837,7 +3848,7 @@
     "/api/dirtree/folders/": {
       "post": {
         "operationId": "api_dirtree_folders_create",
-        "description": "Make a folder for the folder picker, inside the data root (#2035).\n\nFor an admin giving a user a fresh, empty library without a shell on the\nhost. One folder, in an existing folder inside ``DATA_ROOT``; its name may\nnot hold a separator, ``..`` or anything Windows refuses. Answers the new\nfolder and its parent listed again (one level), for the picker's tree.\n400 for a bad name or parent, or a folder the server cannot write to; 409\nwhen the name is taken.",
+        "description": "Make a folder in one the folder tree may list. Admins only; 400 for a bad name or parent, or a folder the server cannot write to; 409 when the name is taken.",
         "tags": [
           "api"
         ],
@@ -6849,7 +6860,7 @@
     "/api/manage/user/{user_id}/scan-directory-impact/": {
       "get": {
         "operationId": "api_manage_user_scan_directory_impact_retrieve",
-        "description": "How many of a user's photos another scan directory leaves outside (#2036).\n\nAsked by the user edit dialog while the admin picks a folder, before Save:\nphotos whose files are outside the library the user would have stay the\nuser's, unless the admin moves them to the user's trash\n(``POST /api/manage/user/<id>/trash-photos-outside-library/``). Read only.\nAdmins only; 404 for an unknown user, 400 for a folder outside the data\nroot.",
+        "description": "How many of a user's photos another scan directory leaves outside (#2036).\n\nAsked by the user edit dialog while the admin picks a folder, before Save:\nphotos whose files are outside the library the user would have stay the\nuser's, unless the admin moves them to the user's trash\n(``POST /api/manage/user/<id>/trash-photos-outside-library/``). Read only.",
         "parameters": [
           {
             "in": "query",
@@ -16375,6 +16386,11 @@
             "type": "boolean",
             "default": false,
             "description": "Look for the face inside the box and save the face found there, with its own box and encoding (#1117). No face in the box is a 400 with code no_face_in_box; send the box again without fit to keep it as drawn. With the face service off or failing, the box is kept"
+          },
+          "thumbnail_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The photo's thumbnail_revision when the box was drawn. A photo turned, edited or replaced since is a 409 with code picture_changed; left out, the box is taken as drawn on the picture as it is now"
           }
         },
         "required": [
@@ -18261,7 +18277,7 @@
           "parent_path": {
             "type": "string",
             "minLength": 1,
-            "description": "Absolute path of an existing folder inside the data root"
+            "description": "Absolute path of an existing folder the folder tree may list"
           },
           "name": {
             "type": "string",
@@ -19500,7 +19516,6 @@
       },
       "DirTree": {
         "type": "object",
-        "description": "A folder of a directory tree (``api.serving.directory_tree.PathNode``):\n``GET /api/dirtree/`` (two levels below the path) and\n``GET /api/nextcloud/listdir/`` (one level, without children).",
         "properties": {
           "title": {
             "type": "string",
@@ -19508,6 +19523,14 @@
           },
           "absolute_path": {
             "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DirTreeKindEnum"
+              }
+            ],
+            "description": "What a folder at the top of the tree is; missing below it\n\n* `folder` - folder\n* `home` - home\n* `drive` - drive\n* `pictures` - pictures\n* `desktop` - desktop\n* `documents` - documents\n* `downloads` - downloads"
           },
           "children": {
             "type": "array",
@@ -19522,6 +19545,19 @@
           "children",
           "title"
         ]
+      },
+      "DirTreeKindEnum": {
+        "enum": [
+          "folder",
+          "home",
+          "drive",
+          "pictures",
+          "desktop",
+          "documents",
+          "downloads"
+        ],
+        "type": "string",
+        "description": "* `folder` - folder\n* `home` - home\n* `drive` - drive\n* `pictures` - pictures\n* `desktop` - desktop\n* `documents` - documents\n* `downloads` - downloads"
       },
       "DismissDuplicateResponse": {
         "type": "object",
@@ -26407,6 +26443,11 @@
             "type": "string",
             "readOnly": true
           },
+          "thumbnail_revision": {
+            "type": "integer",
+            "readOnly": true,
+            "description": "How often the thumbnails were made again (a rotation, an edit, a rebuild): what the big thumbnail shows changed when it did"
+          },
           "square_thumbnail_url": {
             "type": "string",
             "readOnly": true
@@ -26744,6 +26785,7 @@
           "square_thumbnail_url",
           "stacks",
           "subjectDistance",
+          "thumbnail_revision",
           "trashed_at",
           "video",
           "video_codec",

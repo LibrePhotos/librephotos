@@ -1,4 +1,5 @@
 import { mediaUrl } from "../../api_client/media/mediaUrl";
+import { useKeyedState } from "../../hooks/useKeyedState";
 import { isAnimatedOriginal, originalZoomPlan, type OriginalZoomDetails, type PixelSize } from "./originalZoom";
 import { chipState, type ChipState } from "./ResolutionChip";
 import { useOriginalImage } from "./useOriginalImage";
@@ -15,6 +16,7 @@ type Args = {
   thumbnailSize: PixelSize | null;
   /** Zoomed in (the zoom toggle or a pinch). */
   magnified: boolean;
+  drawingFace: boolean;
 };
 
 export type ZoomOriginal = {
@@ -51,12 +53,22 @@ export type ZoomOriginal = {
  * same version: the thumbnails are made again from it when the save's render was smaller than they
  * are (a tight crop), and the full-size URL answers the rendition instead of that render.
  */
-export function mediaVersion(imageCacheKey: number, details: OriginalZoomDetails | null | undefined): string {
+export function mediaVersion(
+  imageCacheKey: number,
+  details: OriginalZoomDetails | null | undefined,
+  revisionKey = ""
+): string {
   const edit = details?.edit;
   // Joined, not a template: a template starting "e" would read as a translation key pattern.
   const editKey = edit ? ["e", edit.version, "-", edit.rendition].join("") : "";
-  const version = [editKey, imageCacheKey ? String(imageCacheKey) : ""].filter(Boolean).join("-");
+  const version = [editKey, revisionKey, imageCacheKey ? String(imageCacheKey) : ""].filter(Boolean).join("-");
   return version ? `?v=${version}` : "";
+}
+
+function useDrawnRevision(mediaHash: string, drawingFace: boolean, revision: number | undefined): string {
+  const [drawn, setDrawn] = useKeyedState(mediaHash, () => drawingFace);
+  if (drawingFace && !drawn) setDrawn(() => true);
+  return (drawingFace || drawn) && revision ? ["r", revision].join("") : "";
 }
 
 /**
@@ -66,6 +78,7 @@ export function mediaVersion(imageCacheKey: number, details: OriginalZoomDetails
  */
 export function useZoomOriginal(args: Args): ZoomOriginal {
   const { mediaHash = "", imageCacheKey, details, isMainContent, magnified } = args;
+  const revisionKey = useDrawnRevision(mediaHash, args.drawingFace, details?.thumbnail_revision);
   const version = mediaVersion(imageCacheKey, details);
   const originalUrl = `${mediaUrl.photo(mediaHash)}${version}`;
   const edited = Boolean(details?.edit && details.edit.rendition !== "none");
@@ -79,7 +92,7 @@ export function useZoomOriginal(args: Args): ZoomOriginal {
   const original = useOriginalImage(plan.kind === "load" && mediaHash ? originalUrl : null, magnified);
   const swapped = original.status === "loaded";
   const animated = isMainContent && isAnimatedOriginal(details);
-  const thumbnailUrl = `${mediaUrl.bigThumbnail(mediaHash)}${version}`;
+  const thumbnailUrl = `${mediaUrl.bigThumbnail(mediaHash)}${mediaVersion(imageCacheKey, details, revisionKey)}`;
   const originalAllowed = plan.kind === "load" || plan.kind === "original";
   return {
     src: swapped || animated ? originalUrl : thumbnailUrl,

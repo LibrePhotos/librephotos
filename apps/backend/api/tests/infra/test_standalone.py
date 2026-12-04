@@ -369,6 +369,13 @@ class PrepareEnvironmentTest(SimpleTestCase):
             )
             makedirs.assert_called_once_with(os.environ["BASE_LOGS"], exist_ok=True)
 
+    def test_without_a_photos_folder_none_is_set(self):
+        with patch.dict(os.environ, {}, clear=False), patch("os.makedirs"):
+            os.environ.pop("PHOTOS", None)
+            standalone.prepare_environment("/tmp/lp-data")
+
+            self.assertNotIn("PHOTOS", os.environ)
+
     def test_explicit_environment_wins_over_defaults(self):
         with (
             patch.dict(

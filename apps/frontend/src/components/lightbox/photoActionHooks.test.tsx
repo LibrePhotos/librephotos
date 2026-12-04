@@ -229,8 +229,8 @@ describe("usePhotoRotation", () => {
   });
 });
 
-type DrawingArgs = { hash: string | undefined; onStart?: () => void };
-const useDrawing = ({ hash, onStart }: DrawingArgs) => useFaceDrawing(hash, onStart);
+type DrawingArgs = { hash: string | undefined; revision?: number; onStart?: () => void };
+const useDrawing = ({ hash, revision, onStart }: DrawingArgs) => useFaceDrawing(hash, revision, onStart);
 const box: NormalizedFaceBox = { top: 0.1, left: 0.2, bottom: 0.3, right: 0.4 };
 
 describe("useFaceDrawing", () => {
@@ -246,6 +246,22 @@ describe("useFaceDrawing", () => {
     act(() => hook.current().onPersonChosen("Anna"));
     expect(stubs.addFace).toHaveBeenCalledWith({ photo: "h1", personName: "Anna", box, fit: true });
     expect(hook.current().drawnBox).toBeNull();
+  });
+
+  it("says which picture the box was drawn on, also when a newer one arrives before the name", async () => {
+    const hook = await renderHook(useDrawing, { hash: "h1", revision: 1 });
+    act(() => hook.current().onDrawn(box));
+    await hook.rerender({ hash: "h1", revision: 2 });
+
+    act(() => hook.current().onPersonChosen("Anna"));
+
+    expect(stubs.addFace).toHaveBeenLastCalledWith({
+      photo: "h1",
+      personName: "Anna",
+      box,
+      fit: true,
+      thumbnailRevision: 1,
+    });
   });
 
   it("drawing again leaves the box no face was found in (#1117)", async () => {

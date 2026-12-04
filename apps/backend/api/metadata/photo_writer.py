@@ -922,6 +922,7 @@ def _render_turn(photo: Photo, turned: _Turned) -> None:
 def _turn(photo: Photo, angle: int, flip_horizontal: bool) -> _Turned | None:
     from api.models.photo_edit import PhotoEdit
     from api.thumbnails import render
+    from api.thumbnails.face_turns import record_turn
 
     thumbnail = getattr(photo, "thumbnail", None)
     with transaction.atomic():
@@ -945,6 +946,9 @@ def _turn(photo: Photo, angle: int, flip_horizontal: bool) -> _Turned | None:
             if thumbnail is None
             else render.request_thumbnails(photo, thumbnail.pk)
         )
+        if thumbnail is not None:
+            shown_size = render.big_thumbnail_size(photo.image_hash)
+            record_turn(photo, angle, flip_horizontal, shown_size)
         if angle % 180 == 90:
             _swap_shown_size(photo)
     return _Turned(photo.local_orientation, revision)

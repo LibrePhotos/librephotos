@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 0c8dafef0 plus the fix of 1.8.0 (`fix/race-trash`); DerivedFiles, OutsideLibrary and EditFiles at 2b0bc57f1 plus their fixes.
+Last confirmed against the code at 0c8dafef0 plus the fix of 1.8.0 (`fix/race-trash`); DerivedFiles and OutsideLibrary at 2b0bc57f1, EditFiles at e0729769b, each plus their fixes.
 
 ## RemoveGroups
 
@@ -193,19 +193,23 @@ Promise: the job an admin starts after changing a user's library folder (`apps/b
 
 ## EditFiles
 
-Promise: an edit keeps its files (`EditKeepsItsFiles`), and those of a photo whose row goes are removed (`OldFilesGo`). A photo removed more than 30 days ago is purged while the same file, added again under the same `image_hash`, is edited.
+Promise: an edit keeps its files (`EditKeepsItsFiles`), and those of a photo whose row goes are removed (`OldFilesGo`). A photo removed more than 30 days ago is purged while the same file, added again under the same `image_hash`, is edited. With `RowStays` the photo is not purged but forgets its edit, because its picture was replaced or a video stands in for it (`apps/backend/api/editing/renditions.py` `forget_edit`, from `rekey_replaced_file` and `follow_main_file`), or because the user reverts it (`reset_edit`); its edit row stays and shows nothing.
 
 | Action | Backend |
 |---|---|
 | `Check`, `Commit` | `apps/backend/api/photos/file_removal.py` `remove_files_of_deleted_edit` in the purge's transaction, and its commit |
-| `Remove` | `_remove_unless_edited` (`Locked`): the PhotoEdit rows, then the Photo rows with the hash locked, and the files go only when no edit is left; before 1.8.0 they went when `Check` had found none |
+| `Remove` | `_remove_unless_edited` (`Locked`): the PhotoEdit rows, then the Photo rows with the hash locked (`lock_shown_edits`), and the files go only when no edit is left; `_after_store` does the same after a revert; before 1.8.0 they went when `Check` had found none |
 | `SaveStart`, `SaveCommit`, `Rendition` | `api/editing/renditions.py` `_store` under its Photo row lock, then `render_rendition` |
 
-| Config | Locked | Kind | Expected |
-|---|---|---|---|
-| EditFiles | TRUE | code | ok |
-| EditFilesCheckedInside | FALSE | mutation: the code before 1.8.0 | EditKeepsItsFiles |
+| Config | Locked | RowStays | Unchecked | CountsEmpty | Kind | Expected |
+|---|---|---|---|---|---|---|
+| EditFiles | TRUE | FALSE | FALSE | FALSE | code | ok |
+| EditFilesForgotten | TRUE | TRUE | FALSE | FALSE | code | ok |
+| EditFilesCheckedInside | FALSE | FALSE | FALSE | FALSE | mutation: the code before 1.8.0 | EditKeepsItsFiles |
+| EditFilesForgottenUnchecked | TRUE | TRUE | TRUE | FALSE | mutation: the code before 1.8.0 | EditKeepsItsFiles |
+| EditFilesForgottenCountsEmpty | TRUE | TRUE | FALSE | TRUE | mutation | OldFilesGo |
 
+- Replacing the picture of one photo, or reverting its edit, removed the edit files another edited photo with the same hash still showed (`EditFilesForgottenUnchecked`). The check leaves out edits that show nothing, or the forgotten edit itself would keep the files for good.
 - An edit saved between the check and the commit lost its full-size rendition, and the photo was served at preview size from then on.
 
 ## Not modelled

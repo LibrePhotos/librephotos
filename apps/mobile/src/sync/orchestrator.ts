@@ -34,6 +34,7 @@ import {
   type AppDatabase,
   type SyncLogEntry,
 } from "@librephotos/local-db";
+import { expireRequests } from "@/lib/requests";
 import type { RemoteSyncSource } from "./remote/source";
 import { SyncAbortedError, type PullOptions, type SyncProgress } from "./remote/delta";
 import type { IntegrityReport } from "./integrity";
@@ -83,6 +84,8 @@ export async function needsInitialSeed(db: AppDatabase): Promise<boolean> {
   return (await getSyncState(db, "photo"))?.status !== "done";
 }
 
+export type RunSource = RemoteSyncSource | ((signal: AbortSignal) => RemoteSyncSource);
+
 type JobList = () => JobSpec[];
 
 type RunState = { requests: JobList[]; closed: boolean };
@@ -125,7 +128,7 @@ export async function stopSync(): Promise<void> {
 
 export function syncDueJobs(
   db: AppDatabase,
-  source: RemoteSyncSource,
+  source: RunSource,
   opts: SyncAllOptions = {}
 ): Promise<SyncResult> {
   return startRun(db, source, { ...opts, skipIntegrity: true }, () => []);
@@ -139,7 +142,7 @@ export function syncDueJobs(
  */
 export function syncAll(
   db: AppDatabase,
-  source: RemoteSyncSource,
+  source: RunSource,
   opts: SyncAllOptions = {}
 ): Promise<SyncResult> {
   return startRun(db, source, opts, () => fullSyncJobs({ skipIntegrity: opts.skipIntegrity }));
@@ -152,7 +155,7 @@ export function syncAll(
  */
 export function syncBackupOnly(
   db: AppDatabase,
-  source: RemoteSyncSource,
+  source: RunSource,
   opts: SyncAllOptions = {}
 ): Promise<SyncResult> {
   return startRun(db, source, { ...opts, skipIntegrity: true }, backupJobs);
@@ -160,11 +163,12 @@ export function syncBackupOnly(
 
 function startRun(
   db: AppDatabase,
-  source: RemoteSyncSource,
+  source: RunSource,
   opts: SyncAllOptions,
   jobs: JobList,
   prepare?: () => Promise<void>
 ): Promise<SyncResult> {
+  expireRequests();
   if (inFlight && !prepare && current && !current.closed) {
     current.requests.push(jobs);
     return inFlight;
@@ -192,7 +196,7 @@ function startRun(
       if (signal.aborted) throw new SyncAbortedError();
       await prepare();
     }
-    return await drain(db, source, { ...opts, signal }, jobs, state);
+    return await drain(db, typeof source === "function" ? source(signal) : source, { ...opts, signal }, jobs, state);
   })();
   const tracked: Promise<SyncResult> = run.finally(() => {
     state.closed = true;
@@ -343,7 +347,7 @@ async function drain(
  */
 export function repairSync(
   db: AppDatabase,
-  source: RemoteSyncSource,
+  source: RunSource,
   opts: SyncAllOptions = {}
 ): Promise<SyncResult> {
   return startRun(

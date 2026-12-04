@@ -42,6 +42,7 @@ export type UploadCompleteInput = {
   /** Device capture time (ms epoch) — EXIF-less date fallback (issue #614). */
   deviceCreatedAt: number | null;
   deviceModifiedAt: number | null;
+  signal?: AbortSignal;
 };
 
 export type UploadProgress = { sent: number; total: number };
@@ -75,21 +76,20 @@ export type UploadCompleteResult = {
   photoId: string | null;
 };
 
-/** Read `photo_id` from a `/api/upload/complete/` body; null for anything else. */
 export function parseCompleteResponse(body: string): UploadCompleteResult {
   let parsed: unknown = null;
   try {
     parsed = parseJson(body);
   } catch {
-    // An empty or non-JSON body still means the upload completed.
+    parsed = null;
   }
-  const photoId = isRecord(parsed) ? parsed.photo_id : null;
-  return { photoId: typeof photoId === "string" && photoId ? photoId : null };
+  if (!isRecord(parsed)) throw new Error("complete failed: the answer is not LibrePhotos'");
+  return { photoId: typeof parsed.photo_id === "string" && parsed.photo_id ? parsed.photo_id : null };
 }
 
 export interface UploadTransport {
   /** GET /api/exists/{hash} */
-  exists(hash: string): Promise<boolean>;
+  exists(hash: string, signal?: AbortSignal): Promise<boolean>;
   /** POST /api/upload/ (one or more chunks). Resolves with the upload_id. */
   uploadFile(input: UploadFileInput, onProgress?: (p: UploadProgress) => void): Promise<UploadResult>;
   /** POST /api/upload/complete/ with device-timestamp fallback. */

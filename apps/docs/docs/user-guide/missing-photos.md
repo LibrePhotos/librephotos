@@ -76,6 +76,14 @@ What you can do:
 - If the warning says the share is mounted from somewhere else and that is really another disk now (you moved your photos to another disk at the same place), ask an administrator to set the **Missing photos limit** to 100%, run a scan, and set the limit back. That scan accepts the new disk.
 - If you took the share away for good and want its photos gone, ask an administrator to set the **Missing photos limit** to 100%, run a scan, and set the limit back. That scan forgets the share, so its photos are marked missing, and **Remove missing photos** removes them afterwards.
 
+### When an external drive is unplugged
+
+<Since version="1.8.0" /> In the [Windows](../installation/windows-standalone.md) and [Mac](../installation/macos.md) program your photos can be on an external drive. While that drive is unplugged, its photos are not marked missing and **Remove missing photos** keeps them. This is also so for photos from a folder you used before: when you choose another folder and keep the photos of the old one, the drive with the old folder can stay in the drawer. The job ends with a warning such as "X:\ is not connected; nothing was marked missing there", and the **Folders** page says that the drive is not connected. The photos on your other drives are checked as usual.
+
+LibrePhotos only looks at whether a drive is connected at that place. When you have changed to another folder and another USB stick gets the letter of the old drive, the photos of the old one look deleted: read the number in the **Remove missing photos** dialog before you confirm.
+
+If the drive is gone for good and you want its photos gone too, set the **Missing photos limit** to 100%, run a scan, use **Remove missing photos**, and then set the limit back.
+
 Deleting photos on purpose works as before: files deleted from a folder that is still there, even every file of a folder or of the whole library while other files (such as a `notes.txt`) are left, are marked missing, up to the **Missing photos limit**. Up to 1.7.0 the scan directory was only checked when the job started, so a share that dropped during the check, or a share mounted below the scan directory, got its photos marked missing, and **Remove missing photos** then deleted them.
 
 ## How to Identify Missing Photos

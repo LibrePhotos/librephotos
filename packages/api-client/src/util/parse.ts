@@ -19,6 +19,13 @@ export class ResponseParseError extends Error {
   }
 }
 
+export class ForeignAnswerError extends ResponseParseError {
+  constructor(context: string, issues: string) {
+    super(context, issues);
+    this.name = "ForeignAnswerError";
+  }
+}
+
 /**
  * Parse a raw API response against a zod schema. On failure we throw a
  * descriptive ResponseParseError rather than returning `undefined`: the
@@ -28,6 +35,7 @@ export class ResponseParseError extends Error {
 export function parseResponse<T>(schema: z.ZodType<T>, data: unknown, context = "response"): T {
   const result = schema.safeParse(data);
   if (!result.success) {
+    if (data === "") throw new ForeignAnswerError(context, "answered with an empty body");
     throw new ResponseParseError(context, describeIssues(result.error));
   }
   return result.data;

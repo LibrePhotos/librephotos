@@ -56,6 +56,8 @@ Looks up place names for each photo's GPS coordinates (reverse geocoding) so the
 
 Looks for faces in your photos and saves them. It runs automatically after each scan and looks at every photo whose faces have not been looked for yet: new photos, photos whose file was replaced, and photos the face recognition service failed on last time, for example because it was restarting or ran out of memory. Each such failure is listed in the job's errors, and the photo is tried again on the next run. A picture the service cannot read at all is listed once and not tried again. When the service cannot be reached for 20 photos in a row, the job stops with the error "Face service unreachable" and the remaining photos wait for the next run. **Rescan faces** looks at every photo again.
 
+<Since version="1.8.0" /> You can go on using your library while it runs. A photo whose file is replaced, or that you rotate or edit, while its faces are looked for is read again, so faces of the old picture never end up on the new one. If it changes again meanwhile, the next **Scan faces** takes it. A photo LibrePhotos cannot make a new thumbnail of any more (a damaged file, for example) is read as its last thumbnail shows it.
+
 <Since version="1.4.0" /> Up to 1.3.0, a face recognition error counted as "no faces in this photo", the job reported no error, and only **Rescan faces** found those faces later. If the face recognition service had trouble while your library was scanned, run **Rescan faces** once after updating.
 
 ### Generate Face Embeddings

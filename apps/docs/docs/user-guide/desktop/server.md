@@ -4,10 +4,6 @@ description: "Sign the desktop app in to your LibrePhotos server, back up your l
 sidebar_position: 4
 ---
 
-:::note Preview
-The [desktop app](./index.md) is not released yet.
-:::
-
 The desktop app works on its own. Connecting it to your LibrePhotos server adds backup, the server's search, and what the server knows about a picture.
 
 ## Signing in

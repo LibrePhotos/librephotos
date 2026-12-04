@@ -13,6 +13,7 @@ from rest_framework.test import APIClient
 
 from api.models import Person, Photo
 from api.models.duplicate import Duplicate
+from api.models.person import refresh_person_face_counts
 from api.models.photo import trash_photos
 from api.tests.utils import (
     create_test_duplicate,
@@ -100,7 +101,7 @@ class DuplicateReviewTransitionTest(TestCase):
         person = create_test_person(cluster_owner=self.user)
         create_test_face(photo=self.a, person=person)
         create_test_face(photo=self.b, person=person)
-        person._calculate_face_count()
+        refresh_person_face_counts([person.pk])
 
         self.group.resolve(self.a)
         self.assertEqual(Person.objects.get(pk=person.pk).face_count, 1)

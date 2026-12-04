@@ -1,4 +1,5 @@
 import { createApiClient, type ApiClient } from "@librephotos/api-client";
+import { limited } from "@/lib/requests";
 import { useSettingsStore } from "@/stores/settings";
 import { useAuthStore } from "@/stores/auth";
 import { lastFailureEndedSession, sessionTokens, storedTokens } from "@/lib/tokenStorage";
@@ -26,6 +27,7 @@ function requireBaseUrl(): string {
 export const apiClient: ApiClient = createApiClient({
   baseUrl: requireBaseUrl,
   tokens: sessionTokens,
+  fetch: (input, init) => limited(init?.signal, (signal) => globalThis.fetch(input, { ...init, signal })),
   useCredentials: false,
   onAuthError: () => {
     if (lastFailureEndedSession()) useAuthStore.getState().onLoggedOut();

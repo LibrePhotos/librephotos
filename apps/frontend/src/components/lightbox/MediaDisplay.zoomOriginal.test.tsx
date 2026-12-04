@@ -46,6 +46,7 @@ type Options = {
   isPublic?: boolean;
   faceLocation?: FaceLocationType;
   imageCacheKey?: number;
+  drawingFace?: boolean;
 };
 
 let container: HTMLDivElement;
@@ -84,6 +85,7 @@ async function render({
   isPublic = false,
   faceLocation = null,
   imageCacheKey = 0,
+  drawingFace = false,
 }: Options) {
   await act(async () => {
     root.render(
@@ -99,6 +101,7 @@ async function render({
           isPublic={isPublic}
           scale={scale}
           imageCacheKey={imageCacheKey}
+          drawingFace={drawingFace}
         />
       </MantineProvider>
     );
@@ -218,6 +221,26 @@ describe("MediaDisplay loads the original when zoomed", () => {
     await act(async () => defined(FakeImage.instances[0]).finish(3000, 2000));
     expect(defined(FakeImage.instances[0]).src).toBe(`${ORIGINAL}?v=e3-ready`);
     expect(chipText()).toBe("lightbox.original.edited.shownsize");
+  });
+
+  it("loads the preview once, also when the details say it was made again before", async () => {
+    await render({ photoDetails: {} });
+    expect(photo().getAttribute("src")).toBe(THUMBNAIL);
+
+    await render({ photoDetails: { ...JPEG, thumbnail_revision: 2 } });
+
+    expect(photo().getAttribute("src")).toBe(THUMBNAIL);
+  });
+
+  it("draws a face on the picture the details are about, and shows a newer one afterwards", async () => {
+    await render({ photoDetails: { ...JPEG, thumbnail_revision: 2 }, drawingFace: true });
+    expect(photo().getAttribute("src")).toBe(`${THUMBNAIL}?v=r2`);
+
+    await render({ photoDetails: { ...JPEG, thumbnail_revision: 2 } });
+    expect(photo().getAttribute("src")).toBe(`${THUMBNAIL}?v=r2`);
+
+    await render({ photoDetails: { ...JPEG, thumbnail_revision: 3 } });
+    expect(photo().getAttribute("src")).toBe(`${THUMBNAIL}?v=r3`);
   });
 
   it("keeps the preview after a rotation, before the details say so", async () => {

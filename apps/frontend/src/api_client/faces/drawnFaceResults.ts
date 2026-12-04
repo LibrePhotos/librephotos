@@ -1,7 +1,13 @@
 import type { NormalizedFaceBox } from "@librephotos/api-client";
 
 /** A face drawn by hand, as `useAddFaceMutation` sends it. */
-export type AddFaceRequest = { photo: string; personName: string; box: NormalizedFaceBox; fit?: boolean };
+export type AddFaceRequest = {
+  photo: string;
+  personName: string;
+  box: NormalizedFaceBox;
+  fit?: boolean;
+  thumbnailRevision?: number;
+};
 
 /**
  * What became of the last box drawn on a photo (#1117): the server is looking for the face in it,

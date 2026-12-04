@@ -1,5 +1,10 @@
 import { ApiError } from "../api_client/api";
+import i18n from "../i18n";
 import { notification } from "../service/notifications";
+import { folderProblemText } from "./folderProblem";
+
+export const savingProblem = (error: ApiError): string | null =>
+  folderProblemText(i18n.t, error.serverCode) ?? error.serverMessage;
 
 /**
  * Report a failed user save.
@@ -12,7 +17,7 @@ export function reportUserSaveError(error: unknown) {
   if (error instanceof ApiError && error.status === 401) {
     return;
   }
-  notification.updateUserError(error instanceof ApiError ? (error.serverMessage ?? undefined) : undefined);
+  notification.updateUserError(error instanceof ApiError ? (savingProblem(error) ?? undefined) : undefined);
 }
 
 /** Report a rejected sign-up; same rules as `reportUserSaveError`. */

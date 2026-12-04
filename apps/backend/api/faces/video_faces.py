@@ -19,7 +19,6 @@ import logging
 import os
 import tempfile
 import time
-from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -108,21 +107,11 @@ def frame_times(seconds: float | None) -> list[float]:
     return [round(first + index * step, 3) for index in range(count)]
 
 
-def frame_faces(
-    photo: Photo, known_encodings: Iterable[npt.NDArray[float64]]
-) -> list[FrameFace]:
-    """One face per person found in the video's frames and not among ``known_encodings``.
-
-    ``known_encodings`` are those of the faces the video has already (its
-    first frame's, and those an earlier scan found in its frames). A
-    face-service error is raised, as for a photo; a frame ffmpeg cannot
-    grab is skipped.
-    """
+def frame_faces(photo: Photo) -> list[FrameFace]:
     times = frame_times(video_seconds(photo.video_length))
     if not times or photo.main_file is None:
         return []
-    candidates = _faces_in_frames(photo, times)
-    return distinct_people(candidates, [unit_length(e) for e in known_encodings])
+    return _faces_in_frames(photo, times)
 
 
 def distinct_people(

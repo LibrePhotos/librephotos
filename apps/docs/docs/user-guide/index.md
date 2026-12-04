@@ -49,7 +49,7 @@ New here? Begin with [First steps](first-steps.md).
 
 ## Mobile
 
-- [Mobile apps](mobile/index.md) — the companion mobile apps for LibrePhotos.
+- [Mobile apps](mobile/index.md) — UhuruPhotos, a third-party Android app, and the official app, which is not released yet.
 
 ## Reference
 

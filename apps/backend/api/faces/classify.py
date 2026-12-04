@@ -714,13 +714,26 @@ def store_predictions(faces: list[Face]) -> None:
             if face.classification_person_id not in alive | {None}:
                 face.classification_person = None
                 face.classification_probability = 0.0
-        list(
+        unlabelled = set(
             Face.objects.filter(pk__in=[face.pk for face in faces])
             .order_by("pk")
             .select_for_update(no_key=True)
-            .values_list("pk", flat=True)
-        )
-        Face.objects.bulk_update(faces, FACE_PREDICTION_COLUMNS)
+            .values_list("pk", "person_id", "deleted")
+        ) & {(face.pk, None, False) for face in faces}
+        rejected = rejected_people_of([pk for pk, _, _ in unlabelled])
+        still_open = [face for face in faces if (face.pk, None, False) in unlabelled]
+        for face in still_open:
+            _drop_rejected(face, rejected.get(face.pk, set()))
+        Face.objects.bulk_update(still_open, FACE_PREDICTION_COLUMNS)
+
+
+def _drop_rejected(face: Face, rejected: Collection[int]) -> None:
+    if face.cluster_person_id in rejected:
+        face.cluster_person = None
+        face.cluster_probability = 0.0
+    if face.classification_person_id in rejected:
+        face.classification_person = None
+        face.classification_probability = 0.0
 
 
 def fit_person_classifier(data_known: _FaceData) -> MLPClassifier | None:

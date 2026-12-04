@@ -56,6 +56,13 @@
 \*   ("none": the first scan after the update).
 \* CheckAfterStat, LockRecheck, DeleteStats: as before.
 \*
+\* FolderChanged: the desktop program, after another folder was chosen with the
+\*   photos of the old one kept. The share is then an external drive that no
+\*   library root holds: MountWatch neither reads nor remembers its mount, and
+\*   too_many_missing is the only other guard. A drop is the drive unplugged
+\*   ("none"). DriveCheck: MountWatch.check looks up the connected drives
+\*   (allowed_folders.UnpluggedDrives) and holds back what lies on another one.
+\*
 \* Model assumption: a share that leaves the mount table, or turns into the
 \* placeholder, stays so until the next mount check after a stat that found a
 \* file gone below it (Return). A failing stat needs no such assumption.
@@ -64,7 +71,7 @@ EXTENDS Naturals, FiniteSets
 CONSTANTS N, Nas, Nested, Fresh, Strays, CountNested, HalfIsEnough, Deliberate, Floor, FracNum, FracDen, MaxFlaps,
           MaxRestores, DropsTo, InitMount, Remembered, Guard, Learn,
           SameSourcePlaceholder, ErrnoAware, CheckAfterStat, LockRecheck,
-          DeleteStats
+          DeleteStats, FolderChanged, DriveCheck
 
 VARIABLES mount, known, seenUnder, onDisk, pass, step, todo, gone, evidence,
           down, sentinel, flagged, deleted, flaps, restores, pending,
@@ -210,11 +217,13 @@ Relearned ==
 Changed == Current # "none" /\ known # "none" /\ Current # known
 
 \* MountWatch.check (Guard "identity"), the paths-only check of the second
-\* version, or the sentinel check of the first.
+\* version, or the sentinel check of the first. After a change of folder only
+\* the lookup of the connected drives sees the drive.
 Check ==
   /\ Active
   /\ step = "check"
-  /\ down' = CASE Guard = "identity" ->
+  /\ down' = CASE FolderChanged -> DriveCheck /\ mount = "none"
+               [] Guard = "identity" ->
                     \/ (Current = "none" /\ known # "none")
                     \/ (Changed /\ ~Relearned)
                     \/ mount = "stale"

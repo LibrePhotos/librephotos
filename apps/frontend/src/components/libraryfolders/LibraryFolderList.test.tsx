@@ -59,7 +59,14 @@ vi.mock("../../api_client/user/hooks/useExcludedFolders", () => ({
   useSetExcludedFoldersMutation: () => ({ mutate: stubs.saveExcluded, isPending: false }),
   useTrashOwnPhotosOutsideLibraryMutation: () => ({ mutate: stubs.trashOwn }),
 }));
-vi.mock("../../api_client/folders/hooks", () => ({ useFetchDirsQuery: () => ({ data: undefined }) }));
+vi.mock("../../api_client/folders/hooks", () => {
+  const listings = {};
+  return {
+    useTopFoldersQuery: () => ({ data: undefined, isError: false, refetch: () => Promise.resolve() }),
+    useTreeOpenedToQuery: () => ({ data: undefined }),
+    useFolderListings: () => listings,
+  };
+});
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children?: ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));

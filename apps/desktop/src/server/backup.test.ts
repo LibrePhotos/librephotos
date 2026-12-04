@@ -1,5 +1,5 @@
 import { claimExistenceChecks, claimNextUpload, enqueueBackups, switchFolderAccount } from "@librephotos/local-db";
-import type { ApiClient, RequestOptions } from "@librephotos/api-client/core";
+import { ApiError, type ApiClient, type RequestOptions } from "@librephotos/api-client/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createNodeDb, type NodeDb } from "../test/nodeDb";
 
@@ -168,5 +168,33 @@ describe("the backup engine", () => {
     await runUpload(again);
     expect(state.sent.filter(e => e === "/upload/")).toHaveLength(4);
     expect(row(t)).toMatchObject({ state: "done" });
+  });
+
+  const PAGE = new ApiError(404, "/upload/", "API error: 404");
+  const REFUSED = new ApiError(403, "/upload/", "API error: 403", { detail: "File type not allowed" }, "File type not allowed");
+  const serverUp = (up: boolean) => (up ? Promise.resolve({ image_tag: "1.8.0", git_hash: "abc" }) : Promise.reject(PAGE));
+  const queued = () => t.rows("SELECT state, attempts FROM upload_queue WHERE asset_id = 'x'")[0];
+
+  it.each([
+    ["puts it back in line while something else answers for the server", PAGE, false, { state: "pending", attempts: 0 }, true],
+    ["counts a try when the server is up and the page comes all the same", PAGE, true, { state: "failed", attempts: 1 }, false],
+    ["fails it when the upload view itself refuses it", REFUSED, false, { state: "failed", attempts: 1 }, false],
+  ])("an upload that gets a 4xx: %s", async (_name, error, up, left, offline) => {
+    const job = await claimNextUpload(t.db);
+    if (!job) throw new Error("nothing claimed");
+    state.answer = endpoint => {
+      if (endpoint === "/imagetag/") return serverUp(up);
+      return endpoint.startsWith("/exists/") ? Promise.resolve({ exists: false, photo_id: null }) : Promise.reject(error);
+    };
+    expect(await runUpload(job)).toEqual({ offline });
+    expect(queued()).toEqual(left);
+  });
+
+  it("asks again later whether the server has a photo when a page answers for the server", async () => {
+    const [item] = await claimExistenceChecks(t.db, 1);
+    if (!item) throw new Error("nothing claimed");
+    state.answer = endpoint => (endpoint === "/imagetag/" ? serverUp(false) : Promise.reject(PAGE));
+    await expect(runCheck(item)).rejects.toBe(PAGE);
+    expect(queued()).toEqual({ state: "pending", attempts: 0 });
   });
 });

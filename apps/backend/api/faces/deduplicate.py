@@ -14,14 +14,16 @@ action on selected photos.
 import logging
 import uuid
 from collections import defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 
 from django.db.models import Count
 
 from api.faces.geometry import FACE_OVERLAP_IOU_THRESHOLD, calculate_iou
-from api.models import Face, LongRunningJob, Person, Photo
+from api.faces.people import change_faces_of
+from api.models import Face, LongRunningJob, Photo
 from api.models.long_running_job import JobCancelledError
+from api.models.person import recount_people
 from api.models.user import User
 
 logger = logging.getLogger(__name__)
@@ -81,34 +83,35 @@ def deduplicate_faces_of_photos(photo_ids: list[uuid.UUID]) -> int:
 
     The people who lost a face get their count and cover again.
     """
-    faces_by_photo: defaultdict[uuid.UUID | None, list[Face]] = defaultdict(list)
+    faces = Face.objects.filter(photo_id__in=photo_ids)
     # `encoding` holds a face vector per row, so it is deliberately left out.
-    for face in (
-        Face.objects.filter(photo_id__in=photo_ids)
-        .only(
-            "photo_id",
-            "person_id",
-            "location_top",
-            "location_bottom",
-            "location_left",
-            "location_right",
-            "video_time",
-        )
-        .order_by("id")
-    ):
-        faces_by_photo[face.photo_id].append(face)
-
-    to_delete: set[int] = set()
-    for faces in faces_by_photo.values():
-        to_delete |= duplicate_face_ids(faces)
-    if not to_delete:
+    faces = faces.defer("encoding").order_by("id")
+    with_duplicates = {
+        photo_id
+        for photo_id, on_photo in _by_photo(faces).items()
+        if duplicate_face_ids(on_photo)
+    }
+    if not with_duplicates:
         return 0
+    return change_faces_of(with_duplicates, _delete_duplicates) or 0
+
+
+def _by_photo(faces: Iterable[Face]) -> dict[uuid.UUID, list[Face]]:
+    by_photo: defaultdict[uuid.UUID, list[Face]] = defaultdict(list)
+    for face in faces:
+        if face.photo_id is not None:
+            by_photo[face.photo_id].append(face)
+    return by_photo
+
+
+def _delete_duplicates(faces: list[Face]) -> int:
+    to_delete: set[int] = set()
+    for on_photo in _by_photo(faces).values():
+        to_delete |= duplicate_face_ids(on_photo)
     deleted = Face.objects.filter(id__in=to_delete)
     person_ids = set(deleted.exclude(person=None).values_list("person_id", flat=True))
     deleted.delete()
-    for person in Person.objects.filter(id__in=person_ids):
-        person._calculate_face_count()
-        person._set_default_cover_photo()
+    recount_people(person_ids)
     return len(to_delete)
 
 

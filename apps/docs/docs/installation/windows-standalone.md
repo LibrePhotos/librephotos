@@ -1,6 +1,6 @@
 ---
 title: "Windows standalone (no Docker)"
-description: "One folder with librephotos.exe: the server, the frontend and the machine learning models, without Docker or Python. Installing, updating, backing up, restoring and uninstalling, step by step."
+description: "One folder with librephotos.exe: the server, the frontend and the machine learning services, without Docker or Python. Installing, updating, backing up, restoring and uninstalling, step by step."
 sidebar_position: 5
 ---
 
@@ -50,7 +50,7 @@ either folder.
 <Since version="1.7.0" /> The installer puts LibrePhotos into your own user account: no administrator
 rights, no UAC prompt, and nothing for the other users of the PC.
 
-1. Download `LibrePhotos-Setup.exe` (see above). It is about 450 MB and holds everything; it
+1. Download `LibrePhotos-Setup.exe` (see above). It is about 110 MB and holds the whole program; it
    downloads nothing while it installs. To be sure it arrived complete, [check
    it](#checking-your-download).
 2. Double-click it. Windows may show **Windows protected your PC**, because the installer is not
@@ -93,7 +93,7 @@ LibrePhotos-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
 | `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-` | No window, no message box, no restart |
 | `/TASKS="desktopicon,autostart"` | Also the desktop shortcut and the start at sign-in (both off without it) |
 | `/DATADIR="D:\LibrePhotos"` | The shortcuts and the start at sign-in use this data folder (`--data-dir`); kept for later installs |
-| `/PHOTOS="D:\"` | The same for the topmost photo folder (`--photos`) |
+| `/PHOTOS="D:\"` | The same for the only folder photos may come from (`--photos`) |
 | `/LOG="C:\Temp\setup.log"` | Writes a log of the installation |
 
 It exits with 0 when LibrePhotos is installed. 7 means it did not install because LibrePhotos is
@@ -103,7 +103,7 @@ keeps the data folder.
 
 ## Running it from the zip {#running-it}
 
-1. Download `librephotos-windows-x64.zip` (see above). It is about 450 MB. To be sure it arrived
+1. Download `librephotos-windows-x64.zip` (see above). It is about 170 MB. To be sure it arrived
    complete, [check it](#checking-your-download).
 2. Open your **Downloads** folder, right-click `librephotos-windows-x64.zip` and choose **Extract
    All...**.
@@ -121,8 +121,9 @@ keeps the data folder.
    <Since version="1.4.0" /> Up to 1.3.0 the browser only opened after the first migrations.
    Windows 11 may put a new icon behind the **^** arrow (**Show hidden icons**) next to the clock;
    drag it from there onto the taskbar to keep it in view.
-6. Create the admin account on the first-time setup screen, then set the scan directory of your user
-   (Admin area → Users) to the folder with your photos and start a scan.
+6. Create the admin account on the first-time setup screen. Choose the folder with your photos in the
+   same setup, see [Choosing your photo folder](#photo-folder). The first scan starts at the end of
+   the setup.
 
 The models for face recognition, tagging, captions and semantic search are downloaded on the first
 scan, into the data folder; that needs an internet connection once.
@@ -266,6 +267,22 @@ your photos and folders.
 Up to 1.7.0, a page that was already open kept saying "LibrePhotos is starting" when the start
 failed or LibrePhotos was closed.
 
+### Choosing your photo folder {#photo-folder}
+
+<Since version="1.8.0" /> The list shows your Pictures folder, every connected drive with its name, such as
+**Fotos (E:)**, your Desktop, Documents and Downloads folders, and below them the other folders of your
+user folder. Click the folder with your photos; the folders inside it are included. A drive you plug in
+appears in the list after a few seconds. A network drive appears once it has a drive letter (File
+Explorer → **This PC** → **Map network drive**).
+
+You can choose another folder later in **Admin area → Users**. That also works while the drive with
+the old folder is not connected. Up to 1.7.0 only folders in your user folder could be chosen, unless
+you started LibrePhotos with `--photos`.
+
+Not offered are folders on the system drive outside your user folder (`C:\Photos`), the folders of
+Windows, `AppData` and the data folder of LibrePhotos itself. Use `--photos` to allow such a folder; then
+only it and what is in it can be chosen.
+
 ### Where things go {#where-things-go}
 
 | What | Where |
@@ -276,7 +293,7 @@ failed or LibrePhotos was closed.
 | Thumbnails, profile pictures, machine learning models | `%LOCALAPPDATA%\LibrePhotos\protected_media` |
 | Logs | `%LOCALAPPDATA%\LibrePhotos\logs` (tray: **Open logs**) |
 | <Since version="1.8.0" /> The port it uses when 8000 is taken | `%LOCALAPPDATA%\LibrePhotos\web-port.json` (see [Using another port](#using-another-port)) |
-| Photos | Stay where they are; scan directories may be anywhere under your home directory (`--photos` to allow another top directory, e.g. `--photos D:\`) |
+| Photos | Stay where they are, see [Choosing your photo folder](#photo-folder) (`--photos D:\Pictures` allows only that folder) |
 
 To open the data folder, choose **Open data folder** in the tray menu, or type
 `%LOCALAPPDATA%\LibrePhotos` into the address bar of File Explorer and press Enter.
@@ -302,7 +319,7 @@ the backend, a few hundred MB of RAM).
 
 The [environment variables](environment-variables.md) of the Docker images work too, set in the
 console before starting `librephotos.exe`; the data directory options above only fill in `BASE_DATA`,
-`BASE_LOGS` and `PHOTOS` when they are not set. A default `SECRET_KEY` is generated and kept in
+`BASE_LOGS` when they are not set. `PHOTOS` is the same as `--photos`. A default `SECRET_KEY` is generated and kept in
 `protected_media\secret.key` in the data directory (releases after 1.3.0; 1.3.0 and older kept it in
 the logs directory, and a newer release moves it on its first start).
 
@@ -406,7 +423,7 @@ once.
    in `db\backups` itself before it updates the database.
 2. In the browser, open **Admin area** and click **Download update** on the **Update available**
    card. Or right-click the LibrePhotos icon in the tray and choose **Download LibrePhotos 1.5.0**.
-3. LibrePhotos downloads the release from GitHub (about 450 MB) while it keeps running. The card
+3. LibrePhotos downloads the release from GitHub while it keeps running. The card
    shows how far it got, and the tray menu says **Downloading 1.5.0 (42 %)**. An interrupted download
    continues where it stopped when you try again.
 4. When the card says the update is downloaded and checked (and a notification says "LibrePhotos 1.5.0
@@ -467,7 +484,7 @@ those releases only know the zip, so the update still arrives as a zip. Then:
 1. In the browser, open **Admin area**. While LibrePhotos runs from an unzipped folder, a **Move to
    the installed version** card is there. Click **Move to the installed version** on it (or
    right-click the LibrePhotos icon in the tray and choose **Move to the installed version**).
-2. LibrePhotos downloads the installer of the release it runs from GitHub (about 450 MB) into the
+2. LibrePhotos downloads the installer of the release it runs from GitHub into the
    `updates` folder of the data folder, and checks it against the release's `SHA256SUMS`, as it
    checks an update.
 3. When the card says the installer is ready, click **Restart to finish moving** (tray: **Restart
