@@ -2362,6 +2362,21 @@ export async function fetchStorageStats(client: ApiClient): Promise<S.StorageSta
   return parseResponse(S.StorageStats, res, "storage stats");
 }
 
+export async function fetchPhotoDrive(client: ApiClient): Promise<S.PhotoDrive> {
+  const res = await client.get<unknown>("/photo-drive/");
+  return parseResponse(S.PhotoDrive, res, "photo drive");
+}
+
+export async function acceptPhotoDrive(client: ApiClient, path: string): Promise<S.PhotoDrive> {
+  const res = await client.post<unknown>("/photo-drive/", { path });
+  return parseResponse(S.PhotoDrive, res, "use the photos on a drive");
+}
+
+export async function dismissPhotoDriveNotice(client: ApiClient): Promise<S.PhotoDrive> {
+  const res = await client.delete<unknown>("/photo-drive/");
+  return parseResponse(S.PhotoDrive, res, "dismiss the photo drive notice");
+}
+
 /** Admin: the machine and every user's library. */
 export async function fetchServerStats(client: ApiClient): Promise<S.ServerStats> {
   const res = await client.get<unknown>("/serverstats/");

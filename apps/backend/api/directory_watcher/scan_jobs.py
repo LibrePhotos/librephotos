@@ -29,6 +29,7 @@ from api.directory_watcher.missing_guard import (
     unavailable_folders,
 )
 from api.directory_watcher.mount_watch import MountWatch
+from api.directory_watcher.other_drives import OtherDrives, remember_drives
 from api.directory_watcher.processing_jobs import (
     THUMBNAIL_NOT_READY,
     add_geolocation,
@@ -66,7 +67,6 @@ from api.photos.files import (
     missing_files,
     stand_in_for_gone_main_files,
 )
-from api.photos.library_drives import library_drives
 from api.photos.media_files import is_metadata
 from api.photos.paths import (
     excluded_folders,
@@ -653,6 +653,7 @@ def _remember_followups(
     full_scan: bool,
     library_scan: bool,
     skipped_directories: bool = False,
+    left_out: bool = False,
 ) -> None:
     """Store what the follow-up jobs and later scans need.
 
@@ -674,7 +675,7 @@ def _remember_followups(
             )
         scan_missing = False
         library_scan = False
-    if library_scan:
+    if library_scan and not left_out:
         result[LongRunningJob.LIBRARY_SCAN] = True
     _store_followups(lrj, user, result, bool(full_scan), scan_missing)
 
@@ -886,11 +887,12 @@ def scan_photos(
             )
             lrj.fail(error=scan_roots.problem)
             return
-        drives = library_drives(user)
-        if drives is not None:
-            drives.before_import()
+        others = OtherDrives(user)
+        roots = [root for root in scan_roots.roots if not others.hold(root)]
+        files_here = [path for path in scan_files if not others.hold(path)]
+        remember_drives(user, roots)
         photo_list, skipped = _discover_scan_paths(
-            scan_roots.roots, scan_files, excluded_folders(user)
+            roots, files_here, excluded_folders(user)
         )
         files_found = len(photo_list)
         last_scan = LongRunningJob.baseline_for(user, LongRunningJob.JOB_SCAN_PHOTOS)
@@ -921,13 +923,21 @@ def scan_photos(
         # Each group = one Photo with potentially multiple file variants
         total_groups = len(groups_to_process) + len(metadata_paths)
         _remember_followups(
-            lrj, user, full_scan, scan_roots.library_scan, bool(skipped)
+            lrj,
+            user,
+            full_scan,
+            scan_roots.library_scan,
+            bool(skipped),
+            left_out=bool(others.places),
         )
         lrj.update_progress(current=0, target=total_groups)
         # A library folder that cannot be read is listed like a folder the
         # walk skipped, but does not stop the missing-file check: that check
         # leaves the photos in it alone (``scan_missing_photos``).
         record_skipped_directories(job_id, skipped + scan_roots.unavailable)
+        record_held_back(
+            job_id, others.notices([*scan_roots.roots, *scan_files], "scanned")
+        )
         db.connections.close_all()
 
         logger.info(
@@ -997,12 +1007,11 @@ class _MissingTally:
         unreadable: list[File] = []
         gone = missing_files(photo, unreadable=unreadable)
         for file in files:
-            self.watch.counted(
-                file.path, file not in [*gone, *unreadable], photo.added_on
-            )
             if file in unreadable:
                 self.watch.saw_unreadable(file.path)
-            elif file not in gone:
+                continue
+            self.watch.counted(file.path, file not in gone, photo.added_on)
+            if file not in gone:
                 self.watch.saw_on_disk(file.path, photo.added_on)
         checked = {file.pk: file.path for file in gone if self._checked(file)}
         if checked:
@@ -1068,8 +1077,9 @@ def scan_missing_photos(user: User, job_id: UUID) -> None:
         # A step per page checked, and one for detaching what is missing.
         lrj.update_progress(current=0, target=paginator.num_pages + 1)
         unavailable = unavailable_folders(user)
+        others = OtherDrives(user)
         watch = MountWatch(user, library_roots(user))
-        tally = _MissingTally(unavailable, watch)
+        tally = _MissingTally([*unavailable, *others.places], watch)
         for page in range(1, paginator.num_pages + 1):
             if is_job_cancelled(job_id):
                 logger.info("Scan missing photos job cancelled")
@@ -1099,6 +1109,7 @@ def scan_missing_photos(user: User, job_id: UUID) -> None:
                     f"{folder} looks unmounted; nothing was marked missing there"
                     for folder in unavailable
                 ),
+                *others.notices(library_roots(user), "marked missing"),
                 *watch.notices("marked missing"),
             ],
         )
