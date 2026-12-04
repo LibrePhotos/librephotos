@@ -419,6 +419,7 @@ class BackfillUploadFollowupsTest(TestCase):
         self.assertFalse(Schedule.objects.exists())
 
 
+@mock.patch("api.search.embedding_jobs.search_model_exists", new=lambda: True)
 class HeartbeatTest(TestCase):
     """The long steps call the heartbeat inside their loops."""
 

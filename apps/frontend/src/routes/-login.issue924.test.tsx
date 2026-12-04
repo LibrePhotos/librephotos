@@ -65,6 +65,8 @@ vi.mock("../api_client/auth", () => ({
   useLoginMutation: () => ({ mutate: stubs.login, isPending: false }),
   useSignUpMutation: () => stubs.noopMutation,
   useSsoConfigQuery: () => ({ data: { enabled: false, providers: [] } }),
+  usePendingSetup: () => ({ step: null, isChecking: false }),
+  useSaveSetupStepMutation: () => stubs.noopMutation,
 }));
 vi.mock("../api_client/jobs", () => ({ useScanPhotosMutation: () => stubs.noopMutation }));
 vi.mock("../api_client/settings", () => ({

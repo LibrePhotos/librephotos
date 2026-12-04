@@ -111,6 +111,7 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   UpgradeTask: { schema: S.UpgradeTask, components: ["UpgradeTask"] },
   ProcessingStage: { schema: S.ProcessingStage, components: ["ProcessingStage"] },
   ProcessingStatus: { schema: S.ProcessingStatus, components: ["ProcessingStatus"] },
+  LibraryPreparation: { schema: S.LibraryPreparation, components: ["LibraryPreparation"] },
   UpgradeTaskList: { schema: S.UpgradeTaskList, components: ["UpgradeTaskList"] },
   RescanPhotosResponse: { schema: S.RescanPhotosResponse, components: ["RescanPhotosResponse"] },
   ScanFilesResponse: { schema: S.ScanFilesResponse, components: ["ScanFilesResponse"] },
@@ -121,6 +122,7 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   StatusResponse: { schema: S.StatusResponse, components: ["StatusResponse"] },
   // users and auth
   IsFirstTimeSetupResponse: { schema: S.IsFirstTimeSetupResponse, components: ["FirstTimeSetup"] },
+  SetupStepResponse: { schema: S.SetupStepResponse, components: ["SetupStep"] },
   PasswordResetResponse: { schema: S.PasswordResetResponse, components: ["PasswordResetResponse"] },
   SsoConfig: { schema: S.SsoConfig, components: ["SSOConfig"] },
   SimpleUser: { schema: S.SimpleUser, components: ["SimpleUser"] },

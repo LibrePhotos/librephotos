@@ -34,6 +34,7 @@ from api.photos.retention import empty_trash_job
 from api.runtime.features import feature_enabled
 from api.runtime.ml_models import (
     captioning_model_prerequisites,
+    download_missing_models,
     missing_models_prerequisites,
 )
 from api.serializers.job import (
@@ -73,7 +74,7 @@ def _managed_user(user_id: int) -> User:
 
 
 def _start_photo_scan(user: User, directory: str, full_scan: bool = False) -> Response:
-    return start_job(
+    response = start_job(
         user,
         LongRunningJob.JOB_SCAN_PHOTOS,
         scan_photos,
@@ -81,8 +82,9 @@ def _start_photo_scan(user: User, directory: str, full_scan: bool = False) -> Re
         full_scan,
         scan_directory=directory,
         description="the photo scan",
-        prerequisites=missing_models_prerequisites(user),
     )
+    download_missing_models(user)
+    return response
 
 
 class ScanPhotosView(APIView):
@@ -184,7 +186,7 @@ def _start_file_scan(
     Not a library scan, so it never becomes the change baseline of the next
     one (#2192); its follow-ups only cover what is new.
     """
-    return start_job(
+    response = start_job(
         user,
         LongRunningJob.JOB_SCAN_PHOTOS,
         scan_photos,
@@ -193,8 +195,9 @@ def _start_file_scan(
         scan_files=paths,
         force_files=force_files,
         description=description,
-        prerequisites=missing_models_prerequisites(user),
     )
+    download_missing_models(user)
+    return response
 
 
 class RescanPhotosView(APIView):

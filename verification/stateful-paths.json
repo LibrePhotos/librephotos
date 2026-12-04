@@ -19,6 +19,8 @@
     "apps/backend/librephotos/sqlite_backend/**/*.py",
     "apps/backend/librephotos/settings/{_sqlite,production,standalone,dev_windows}.py",
     "apps/frontend/src/components/upload/**/*.{ts,tsx}",
+    "apps/frontend/src/components/preparation/{libraryRefresh.ts,LibraryRefresher.tsx}",
+    "apps/frontend/src/components/setup/useSetupSteps.ts",
     "apps/frontend/src/components/editor/state/**/*.ts",
     "apps/frontend/src/components/editor/shell/{useEditorPersistence,useEditorLeaveGuard,useCopyPaste}.ts",
     "apps/frontend/src/components/editor/{useEditSource,editorServices}.ts",

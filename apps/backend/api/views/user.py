@@ -19,6 +19,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
 
+from api.accounts.first_setup import advance_setup, pending_setup_step
 from api.accounts.permissions import (
     IsAdminOrFirstTimeSetupOrRegistrationAllowed,
     IsAdminOrSelf,
@@ -29,6 +30,7 @@ from api.accounts.sessions import renew_session
 from api.accounts.throttling import AuthRateThrottle
 from api.drf.pagination import DefaultPagination
 from api.drf.params import parse_body, parse_query
+from api.drf.request_user import request_user
 from api.metadata.datetime_rules import DEFAULT_RULES_JSON, PREDEFINED_RULES_JSON
 from api.models import User
 from api.photos.allowed_folders import (
@@ -51,6 +53,7 @@ from api.serializers.user import (
     PublicUserSerializer,
     ScanDirectoryImpactQuery,
     ScanDirectoryImpactSerializer,
+    SetupStepSerializer,
     SignupUserSerializer,
     UserSerializer,
     with_user_relations,
@@ -223,6 +226,25 @@ class IsFirstTimeSetupView(APIView):
         return Response(
             {"isFirstTimeSetup": not User.objects.filter(is_superuser=True).exists()}
         )
+
+
+class SetupStepView(APIView):
+    permission_classes = (IsAdminUser,)
+
+    @extend_schema(responses=SetupStepSerializer)
+    def get(self, request: Request) -> Response:
+        return Response({"next_step": pending_setup_step(request_user(request))})
+
+    @extend_schema(
+        description="Save that the setup goes on at next_step; null finishes it. It "
+        "only moves forward and stays finished, so the answer is the step that "
+        "counts, also when another tab is further.",
+        request=SetupStepSerializer,
+        responses=SetupStepSerializer,
+    )
+    def patch(self, request: Request) -> Response:
+        step = parse_body(request, SetupStepSerializer)["next_step"]
+        return Response({"next_step": advance_setup(request_user(request), step)})
 
 
 # Users are deleted through /api/delete/user/ only, which refuses to delete a

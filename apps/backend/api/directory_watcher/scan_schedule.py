@@ -46,7 +46,7 @@ from api.jobs.queue import (
 from api.models import LongRunningJob, User
 from api.models.task_queue import TaskSchedule
 from api.runtime.features import site_config_values
-from api.runtime.ml_models import missing_models_prerequisites
+from api.runtime.ml_models import download_missing_models
 from nextcloud.directory_watcher import scan_photos as scan_nextcloud_photos
 from nextcloud.server_address import (
     CABundleError,
@@ -274,12 +274,10 @@ def scan_steps(user: User, nextcloud: bool) -> tuple[list[JobStep], str | None]:
     return steps, problem
 
 
-def _queue_scans(
-    user: User, steps: list[JobStep], prerequisites: Sequence[JobStep], run: LastRun
-) -> bool:
+def _queue_scans(user: User, steps: list[JobStep], run: LastRun) -> bool:
     """Queue one user's scans into ``run``; whether they were queued."""
     try:
-        jobs = enqueue_chain(user, steps, prerequisites=prerequisites)
+        jobs = enqueue_chain(user, steps)
     except JobAlreadyRunning:
         logger.info("Automatic scan: user %s still has a scan running", user.id)
         run.skipped.append(user.id)
@@ -296,7 +294,6 @@ def scan_all_libraries(now: datetime.datetime) -> LastRun:
     """Queue an incremental scan of every library, as one run."""
     run = LastRun(at=now)
     nextcloud = bool(site_config.NEXTCLOUD_ENABLED)
-    # Missing models are downloaded once, in front of the first scan queued.
     download_pending = True
     for user in _library_owners(nextcloud):
         steps, problem = scan_steps(user, nextcloud)
@@ -305,8 +302,8 @@ def scan_all_libraries(now: datetime.datetime) -> LastRun:
             run.failed.append(user.id)
         if not steps:
             continue
-        prerequisites = missing_models_prerequisites(user) if download_pending else []
-        if _queue_scans(user, steps, prerequisites, run):
+        if _queue_scans(user, steps, run) and download_pending:
+            download_missing_models(user)
             download_pending = False
     return run
 

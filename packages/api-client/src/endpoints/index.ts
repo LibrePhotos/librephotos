@@ -55,6 +55,16 @@ export async function fetchIsFirstTimeSetup(client: ApiClient): Promise<S.IsFirs
   return parseResponse(S.IsFirstTimeSetupResponse, res, "first-time setup");
 }
 
+export async function fetchSetupStep(client: ApiClient): Promise<S.SetupStepResponse> {
+  const res = await client.get<unknown>("/firsttimesetup/step/");
+  return parseResponse(S.SetupStepResponse, res, "setup step");
+}
+
+export async function saveSetupStep(client: ApiClient, step: S.SetupStep | null): Promise<S.SetupStepResponse> {
+  const res = await client.patch<unknown>("/firsttimesetup/step/", { next_step: step });
+  return parseResponse(S.SetupStepResponse, res, "setup step");
+}
+
 /** The login screen's single sign-on setup. Anonymous: it is read before anyone is logged in. */
 export async function fetchSsoConfig(client: ApiClient): Promise<S.SsoConfig> {
   const res = await client.get<unknown>("/auth/sso/config/");
@@ -1315,6 +1325,15 @@ export async function stripThumbnailMetadata(client: ApiClient): Promise<S.JobSt
 export async function fetchProcessingStatus(client: ApiClient): Promise<S.ProcessingStatus> {
   const res = await client.get<unknown>("/library/processing-status/");
   return parseResponse(S.ProcessingStatus, res, "processing status");
+}
+
+export async function fetchLibraryPreparation(client: ApiClient): Promise<S.LibraryPreparation> {
+  const res = await client.get<unknown>("/library/preparation/");
+  return parseResponse(S.LibraryPreparation, res, "library preparation");
+}
+
+export async function startRecognition(client: ApiClient): Promise<S.JobStartedResponse | S.JobAlreadyRunning> {
+  return triggerJob(client, "/library/preparation/", S.JobStartedResponse, "recognition");
 }
 
 /**

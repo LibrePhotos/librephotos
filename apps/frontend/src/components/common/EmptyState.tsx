@@ -22,6 +22,7 @@ export type EmptyStateProps = Readonly<{
   progress?: {
     current: number;
     target: number;
+    label?: string;
   };
   /** Framed as a place to drop files on (an empty album, #612). */
   dropZone?: boolean;
@@ -81,8 +82,8 @@ export function EmptyState({
               animated={progressPercent === undefined || progressPercent < 100}
             />
             <Text c="dimmed" ta="center" size="sm">
-              {/* One string, so translations can order the numbers and words themselves */}
-              {t("emptystate.scanning.progress", { current: progress.current, count: progress.target })}
+              {progress.label ??
+                t("emptystate.scanning.progress", { current: progress.current, count: progress.target })}
             </Text>
           </Stack>
         )}

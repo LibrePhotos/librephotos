@@ -1760,7 +1760,10 @@
     "errordetail": "Incorrect username or password.",
     "errortitle": "Login failed",
     "registrationdisabled": "Sign-ups are turned off on this server. Ask an administrator to create an account for you.",
-    "setupsitesettings": "Choose whether people can upload photos and sign up."
+    "setupsitesettings": "Choose whether people can upload photos and sign up.",
+    "errorusernamecharacters": "Please use only letters, numbers and the characters @ . + - _, and no spaces.",
+    "setupwithoutfolder": "Continue without a folder",
+    "setupfolderlater": "You can also choose the folder later."
   },
   "passwordreset": {
     "forgotpassword": "Forgot password?",
@@ -3338,8 +3341,6 @@
       "description": "Photos that carry camera, lens or exposure data in their EXIF appear here once they are scanned."
     },
     "scanning": {
-      "titlewithjob": "Scan in progress: {{job}}",
-      "refresh": "Refresh the page to see newly scanned photos.",
       "refreshButton": "Refresh",
       "progress_one": "{{current, number}} / {{count, number}} item processed",
       "progress_other": "{{current, number}} / {{count, number}} items processed"
@@ -4985,5 +4986,54 @@
     "impressum": "Impressum",
     "privacy": "Datenschutz / Privacy",
     "legalLinks": "Legal"
+  },
+  "preparation": {
+    "tryagain": "Try again",
+    "downloaded": "{{received}} of {{total}} downloaded",
+    "read_one": "{{current, number}} of {{count, number}} photo read",
+    "read_other": "{{current, number}} of {{count, number}} photos read",
+    "waiting": {
+      "title": "Getting your photos ready",
+      "description": "LibrePhotos starts reading your photos in a moment.",
+      "downloading": "LibrePhotos is first downloading what it needs to recognize what is in your photos. This happens only once. After that it reads your photos, and they appear here. Your photos are not uploaded anywhere."
+    },
+    "looking": {
+      "title": "Looking for your photos",
+      "description": "The first photos appear here in a moment."
+    },
+    "reading": {
+      "title": "Reading your photos",
+      "description": "Your photos appear here by themselves. You do not have to wait on this page.",
+      "more_one": "{{current, number}} of {{count, number}} photo is read. The others appear here by themselves.",
+      "more_other": "{{current, number}} of {{count, number}} photos are read. The others appear here by themselves."
+    },
+    "folderproblem": "{{problem}} Your photo folder is {{folder}}.",
+    "folderclosed": {
+      "title": "Your photo folder cannot be opened"
+    },
+    "driveunplugged": {
+      "title": "The drive with your photos is not connected"
+    },
+    "foldermissing": {
+      "title": "Your photo folder was not found",
+      "description": "LibrePhotos cannot open {{folder}}. If the folder is on an external drive, connect the drive to the computer LibrePhotos runs on. Then try again."
+    },
+    "failed": {
+      "title": "Your photos could not be read",
+      "description": "Something went wrong while LibrePhotos read your photo folder. Your photos were not changed. Please try again."
+    },
+    "search": {
+      "title": "Your photos are still being prepared",
+      "reading_one": "{{current, number}} of {{count, number}} photo is read. Search cannot find all of them yet.",
+      "reading_other": "{{current, number}} of {{count, number}} photos are read. Search cannot find all of them yet.",
+      "recognising_one": "LibrePhotos has looked at {{current, number}} of {{count, number}} photo. Search cannot find all of them yet.",
+      "recognising_other": "LibrePhotos has looked at {{current, number}} of {{count, number}} photos. Search cannot find all of them yet.",
+      "waiting": "LibrePhotos looks at your photos in a moment. Until then, search cannot find all of them.",
+      "downloading": "LibrePhotos is downloading what it needs to recognize what is in your photos: {{progress}}. Until that is done, search cannot find all of them.",
+      "missingtitle": "LibrePhotos cannot recognize your photos yet",
+      "missing": "It has to download something for this once. Until then, search cannot find all of your photos.",
+      "download": "Download now",
+      "failed": "It has to download something for this once, and that did not work. Until then, search cannot find all of your photos. Check the internet connection, then try again."
+    }
   }
 }

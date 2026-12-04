@@ -11,7 +11,8 @@ from api.directory_watcher import scan_jobs
 from api.directory_watcher.scan_jobs import scan_photos
 from api.directory_watcher.utils import update_scan_counter
 from api.jobs.store import add as real_add
-from api.models import LongRunningJob, Photo
+from api.models import LongRunningJob, Photo, QueuedTask
+from api.runtime.ml_models import download_models
 from api.tests.utils import create_test_job, create_test_photo, create_test_user
 
 
@@ -74,6 +75,7 @@ class ScanPhotosCharacterizationBase(TestCase):
         flags=None,
         finish_work=False,
         force_files=False,
+        models_exist=True,
     ):
         """Run ``scan_photos`` with every external effect recorded/mocked.
 
@@ -112,6 +114,10 @@ class ScanPhotosCharacterizationBase(TestCase):
         with override_settings(**settings_overrides):
             with (
                 patch("api.jobs.store.add", recorder),
+                patch(
+                    "api.runtime.ml_models.do_all_models_exist",
+                    return_value=models_exist,
+                ),
                 self.captureOnCommitCallbacks(execute=True),
                 patch.object(
                     scan_jobs, "walk_directory", side_effect=fake_walk
@@ -478,6 +484,43 @@ class FollowUpTasksTest(ScanPhotosCharacterizationBase):
             chain_funcs,
             [scan_jobs.batch_calculate_clip_embedding, scan_jobs.scan_faces],
         )
+
+    def test_recognition_waits_for_the_missing_models(self):
+        res = self.run_scan(
+            walk_result=["/p/a.jpg"],
+            finish_work=True,
+            models_exist=False,
+            flags={
+                "FEATURE_SCENE_CLASSIFICATION": True,
+                "FEATURE_REVERSE_GEOCODING": True,
+                "FEATURE_FACE_DETECTION": True,
+            },
+        )
+
+        self.assertEqual(
+            [entry[0] for entry in res["chain"].appended],
+            [
+                download_models,
+                scan_jobs.generate_tags,
+                scan_jobs.batch_calculate_clip_embedding,
+                scan_jobs.scan_faces,
+            ],
+        )
+        self.assertEqual(len(res["tasks"].find(scan_jobs.generate_tags)), 1)
+        self.assertEqual(len(res["tasks"].find(scan_jobs.add_geolocation)), 1)
+
+    def test_recognition_still_runs_after_a_failed_download(self):
+        with (
+            patch("api.runtime.ml_models.do_all_models_exist", return_value=False),
+            override_settings(FEATURE_FACE_DETECTION=True),
+        ):
+            scan_jobs._queue_followup_jobs(self.user, False, False)
+
+        waiting = QueuedTask.objects.filter(status="waiting")
+        self.assertEqual(
+            {True}, set(waiting.values_list("continue_on_error", flat=True))
+        )
+        self.assertGreaterEqual(waiting.count(), 2)
 
     def test_clip_embedding_job_runs_even_on_empty_scan(self):
         res = self.run_scan(walk_result=[])

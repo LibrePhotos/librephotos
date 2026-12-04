@@ -113,6 +113,10 @@ def _add_in_order(
 ) -> None:
     previous: QueuedTask | None = None
     for prerequisite in prerequisites:
+        already_open = store.lock_open(prerequisite.func)
+        if already_open is not None:
+            previous = already_open
+            continue
         job = LongRunningJob.create_job(user=user, job_type=prerequisite.job_type)
         previous = store.add(
             prerequisite.func,

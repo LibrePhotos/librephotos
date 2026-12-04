@@ -1,5 +1,8 @@
+import json
 import os
+import threading
 import time
+from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 
@@ -46,8 +49,25 @@ def enqueue_crash(out_dir: str) -> None:
 
 
 def record_run(index: int, out_dir: str) -> None:
-    with open(Path(out_dir) / f"runs-{os.getpid()}.txt", "a", encoding="ascii") as runs:
-        runs.write(f"{index}\n")
+    from django.utils import timezone
+
+    from api.jobs import worker
+
+    task = worker._state.task if worker._state else None
+    assert task is not None
+    run = {
+        "index": index,
+        "worker": task.worker,
+        "attempt": task.attempts,
+        "claimed_at": str(task.started_at),
+        "lease_until": str(task.lease_until),
+        "ran_at": str(timezone.now()),
+        "earlier_error": task.error,
+    }
+    with open(
+        Path(out_dir) / f"runs-{os.getpid()}.jsonl", "a", encoding="ascii"
+    ) as runs:
+        runs.write(f"{json.dumps(run)}\n")
 
 
 def crash_once(out_dir: str) -> None:
@@ -58,23 +78,62 @@ def crash_once(out_dir: str) -> None:
     record_run(-1, out_dir)
 
 
-class UntilIdle:
-    def __init__(self, seconds: float, idle_seconds: float) -> None:
+def write_leases_behind_a_lock(
+    database: dict[str, object], lease_seconds: float, out_dir: str
+) -> None:
+    configure(database, lease_seconds)
+    from django.db import connections, transaction
+    from django.utils import timezone
+
+    from api.jobs import store
+    from api.models.task_queue import GEOCODE_QUEUE, QueuedTask
+
+    released_at: list[float] = []
+
+    def hold_the_lock(holding: threading.Event) -> None:
+        with transaction.atomic():
+            store._capped_queue_lock(GEOCODE_QUEUE)
+            list(QueuedTask.objects.select_for_update())
+            holding.set()
+            time.sleep(lease_seconds)
+            released_at.append(timezone.now().timestamp())
+        connections.close_all()
+
+    def lease_left_after(write: Callable[[], object]) -> float:
+        holding = threading.Event()
+        holder = threading.Thread(target=hold_the_lock, args=(holding,))
+        holder.start()
+        holding.wait()
+        write()
+        holder.join()
+        lease_until = QueuedTask.objects.get().lease_until
+        assert lease_until is not None
+        return lease_until.timestamp() - released_at[-1]
+
+    added = store.add(record_run, (0, out_dir), None, store.Placement(GEOCODE_QUEUE))
+    assert added is not None
+    left = {
+        "claim": lease_left_after(
+            lambda: store.claim("w", [GEOCODE_QUEUE], {GEOCODE_QUEUE: 1})
+        ),
+        "renew": lease_left_after(lambda: store.renew(added.pk, "w")),
+    }
+    QueuedTask.objects.update(lease_until=timezone.now() - store.LEASE)
+    left["vouch"] = lease_left_after(lambda: store.requeue_expired(lambda task: True))
+    Path(out_dir, "lease-left.json").write_text(json.dumps(left), encoding="ascii")
+
+
+class UntilDone:
+    def __init__(self, seconds: float) -> None:
         self.deadline = time.monotonic() + seconds
-        self.idle_seconds = idle_seconds
-        self.idle_since: float | None = None
 
     def is_set(self) -> bool:
         from api.models.task_queue import OPEN_STATUSES, QueuedTask
 
-        now = time.monotonic()
-        if now > self.deadline:
-            return True
-        if QueuedTask.objects.filter(status__in=OPEN_STATUSES).exists():
-            self.idle_since = None
-            return False
-        self.idle_since = self.idle_since or now
-        return now - self.idle_since > self.idle_seconds
+        return (
+            time.monotonic() > self.deadline
+            or not QueuedTask.objects.filter(status__in=OPEN_STATUSES).exists()
+        )
 
 
 def run_worker(
@@ -90,6 +149,5 @@ def run_worker(
             store.requeue_expired()
             return super().run_one()
 
-    stop = UntilIdle(seconds, idle_seconds=lease_seconds * 3)
     settings = WorkerSettings(poll_seconds=0.05)
-    ReapingWorker(slot, stop, [64, 64], settings).run()
+    ReapingWorker(slot, UntilDone(seconds), [64, 64], settings).run()

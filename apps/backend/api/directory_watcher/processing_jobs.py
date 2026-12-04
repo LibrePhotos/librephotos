@@ -59,7 +59,12 @@ from api.photos.loaded_picture import still_the_loaded_picture
 from api.photos.paths import folder_path_q
 from api.runtime import sidecars
 from api.runtime.features import feature_enabled
-from api.runtime.ml_models import captioning_model_exists, ocr_model_exists
+from api.runtime.ml_models import (
+    SEARCH_MODEL_MISSING,
+    captioning_model_exists,
+    ocr_model_exists,
+    search_model_exists,
+)
 from api.runtime.planner_stats import refresh_planner_stats
 from api.search import semantic
 from api.search.semantic import OPENCLIP, TAG_THING_TYPE
@@ -353,7 +358,12 @@ def generate_tags(user: User, job_id: UUID, full_scan: bool = False) -> None:
         return
 
     try:
-        photo_ids = _begin_photo_scan(lrj, photos_to_tag(user, full_scan))
+        photos = photos_to_tag(user, full_scan)
+        if not search_model_exists() and photos.exists():
+            lrj.fail(error=SEARCH_MODEL_MISSING)
+            return
+
+        photo_ids = _begin_photo_scan(lrj, photos)
         if not photo_ids:
             return
 

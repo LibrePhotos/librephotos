@@ -163,20 +163,34 @@ class ScanPhotosViewHappyPathTest(ScanViewTestBase):
             kwargs, {"job_id": job_id, "scan_directory": self.scan_directory}
         )
 
-    def test_missing_models_prepends_download_models(self):
+    def queued_functions(self):
+        return [
+            [args[0] for args, _ in chain.appended]
+            for chain in RecordingChain.instances
+        ]
+
+    def test_the_scan_does_not_wait_for_the_model_download(self):
         response = self.call_view(ScanPhotosView, models_exist=False)
 
         self.assertEqual(response.status_code, 200)
-        chain = self.chain
-        self.assertEqual(len(chain.appended), 2)
-        first_args, first_kwargs = chain.appended[0]
-        self.assertIs(first_args[0], download_models)
-        self.assertEqual(first_args[1], self.user)
-        download = LongRunningJob.objects.get(
-            job_type=LongRunningJob.JOB_DOWNLOAD_MODELS
+        self.assertEqual(
+            self.queued_functions(), [[self.scan_photos_mock], [download_models]]
         )
-        self.assertEqual(first_kwargs, {"job_id": download.job_id})
-        self.assertIs(chain.appended[1][0][0], self.scan_photos_mock)
+        self.assertEqual(
+            list(LongRunningJob.objects.order_by("pk").values_list("job_type")),
+            [
+                (LongRunningJob.JOB_SCAN_PHOTOS,),
+                (LongRunningJob.JOB_DOWNLOAD_MODELS,),
+            ],
+        )
+
+    def test_a_download_under_way_is_not_queued_again(self):
+        LongRunningJob.create_job(self.user, LongRunningJob.JOB_DOWNLOAD_MODELS)
+
+        response = self.call_view(ScanPhotosView, models_exist=False)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.queued_functions(), [[self.scan_photos_mock]])
 
     def _media_root_with_only_openclip(self):
         media_root = Path(self.scan_directory) / "protected_media"
@@ -194,7 +208,6 @@ class ScanPhotosViewHappyPathTest(ScanViewTestBase):
 
     @override_settings(FEATURE_FACE_DETECTION=False, FEATURE_IMAGE_CAPTIONING=False)
     def test_only_openclip_is_needed_with_faces_and_captioning_off(self):
-        """No face pack or captioner download is chained (#2218)."""
         with override_settings(MEDIA_ROOT=self._media_root_with_only_openclip()):
             response = self.call_view(ScanPhotosView, models_exist=None)
 
@@ -208,7 +221,9 @@ class ScanPhotosViewHappyPathTest(ScanViewTestBase):
             response = self.call_view(ScanPhotosView, models_exist=None)
 
         self.assertEqual(response.status_code, 200)
-        self.assertIs(self.chain.appended[0][0][0], download_models)
+        self.assertEqual(
+            self.queued_functions(), [[self.scan_photos_mock], [download_models]]
+        )
 
     def test_post_and_get_share_the_same_implementation(self):
         post_response = self.call_view(ScanPhotosView, method="post")

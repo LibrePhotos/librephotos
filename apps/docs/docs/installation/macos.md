@@ -68,7 +68,8 @@ start](#if-it-does-not-start). Then:
 1. Create the admin account on the first-time setup screen.
 2. Choose the folder with your photos in the same setup, for example **Pictures** or a folder on an
    external drive, see [Choosing your photo folder](#photo-folder). The first scan starts at the end
-   of the setup. It also downloads the machine learning models, into the data folder.
+   of the setup. The machine learning models are downloaded once, into the data folder.
+   <Since version="1.8.0" /> Your photos show up while the download runs.
 
 The menu bar icon (the LibrePhotos logo, top right) has everything else: the status (greyed out),
 **Open LibrePhotos**, **Check for updates** and the update items, **Open data folder**, **Open
