@@ -68,7 +68,7 @@ Trigger common actions directly from the spotlight:
 
 ## While your photos are being prepared
 
-<Since version="1.8.0" /> Search can only find photos LibrePhotos has read and looked at. As long as that is not done, for example during the first scan or while the models are being downloaded, the search page says **Your photos are still being prepared** and how far it is, above the results and instead of "No matching photos". The results are completed by themselves when it is done. If the models could not be downloaded, it says **LibrePhotos cannot recognize your photos yet** with a **Try again** button.
+<Since version="1.8.0" /> Search can only find photos LibrePhotos has read and looked at. As long as that is not done, for example during the first scan or while the models are being downloaded, a search by words says **Your photos are still being prepared** and how far it is, above the results and instead of "No matching photos". The results are completed by themselves when it is done. With [filters](#search-filters), the same notice stands above the results and **Clear filters** stays where it is. Scanning or recognizing a library again that is already searchable shows no notice. If the models are missing, it says **LibrePhotos cannot recognize your photos yet**, with **Try again** after a download that failed and **Download now** when none was started.
 
 ## Text Search
 

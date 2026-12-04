@@ -11,8 +11,11 @@ import {
   type SearchFilters,
   type SearchSort,
 } from "@librephotos/api-client";
+import { MantineProvider } from "@mantine/core";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
@@ -210,6 +213,26 @@ describe("SearchResultsView", () => {
     await unmount();
   });
 
+  it("keeps Clear filters and puts the preparation above it", async () => {
+    stubs.search = { camera: "X-T5" };
+    stubs.preparation = {
+      scan: { state: "idle", current: 0, target: 0, last_finished_job: "a" },
+      folder_missing: false,
+      recognition: { state: "running", current: 40, target: 200 },
+      download: null,
+    };
+    const { props, unmount } = await renderView("");
+
+    expect(props.emptyStateConfig?.actionLabel).toBe(i18n.t("searchfilter.empty.action"));
+    const filterBar = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <MantineProvider>{props.filterBar}</MantineProvider>
+      </QueryClientProvider>
+    );
+    expect(filterBar).toContain("40 of 200 photos");
+    await unmount();
+  });
+
   it("asks again once the photos are prepared", async () => {
     const ready: LibraryPreparation = {
       scan: { state: "idle", current: 0, target: 0, last_finished_job: "a" },
@@ -238,7 +261,7 @@ describe("SearchResultsView", () => {
     stubs.preparation = {
       scan: { state: "idle", current: 0, target: 0, last_finished_job: "a" },
       folder_missing: false,
-      recognition: { state: "models_missing", current: 0, target: 0 },
+      recognition: { state: "download_failed", current: 0, target: 0 },
       download: null,
     };
     const { props, unmount } = await renderView("beach");

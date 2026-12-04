@@ -292,6 +292,9 @@ manage.py run_workers  (supervisor: one per host or container)
   chains stop by default. A scan reads no model, so it never waits for a model download: while models are
   missing, `_queue_followup_jobs` (`api/directory_watcher/scan_jobs.py`) chains the tags, search, face and
   text jobs behind the download instead (`verification/scanning/PhotosBeforeModels.tla`).
+  <Since version="1.8.0" /> A prerequisite whose function is already queued or running is not queued again:
+  the chain waits behind the open task. `store.lock_open` locks its row until the chain is written, so the
+  task cannot end in between and leave the chain waiting for good.
 - **Group barrier.** `enqueue_group(tasks, then=step)` writes a `taskgroup` with `total = len(tasks)`, the
   members, and the follow-up as `waiting`. Whenever a member ends (succeeded, failed after its last
   attempt, or cancelled), the same transaction runs `UPDATE api_taskgroup SET ended = ended + 1` and

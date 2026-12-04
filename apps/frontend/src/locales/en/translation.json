@@ -4977,7 +4977,9 @@
       "waiting": "LibrePhotos looks at your photos in a moment. Until then, search cannot find all of them.",
       "downloading": "LibrePhotos is downloading what it needs to recognize what is in your photos: {{progress}}. Until that is done, search cannot find all of them.",
       "missingtitle": "LibrePhotos cannot recognize your photos yet",
-      "missing": "It has to download something for this once, and that did not work. Until then, search cannot find all of your photos. Check the internet connection, then try again."
+      "missing": "It has to download something for this once. Until then, search cannot find all of your photos.",
+      "download": "Download now",
+      "failed": "It has to download something for this once, and that did not work. Until then, search cannot find all of your photos. Check the internet connection, then try again."
     }
   }
 }

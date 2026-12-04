@@ -19,6 +19,8 @@ import { plainDataEqual } from "../../util/helpers";
 import { AuthCard } from "../auth/AuthCard";
 import { SignupFields } from "../auth/SignupFields";
 import type { SignupValues } from "../auth/SignupFields";
+import { ErrorState } from "../common/ErrorState";
+import { useListFailure } from "../common/useListFailure";
 import { DirectoryPicker } from "./DirectoryPicker";
 import classes from "./FirstTimeSetup.module.css";
 import { SetupErrorReportingStep } from "./SetupErrorReportingStep";
@@ -94,7 +96,9 @@ export function FirstTimeSetup({ resumeAt, onComplete }: FirstTimeSetupProps): R
   );
   const scanPhotos = useScanPhotosMutation();
   const queryClient = useQueryClient();
-  const { data: currentUser } = useCurrentUserSelfDetailsQuery();
+  const userQuery = useCurrentUserSelfDetailsQuery();
+  const { data: currentUser } = userQuery;
+  const userFailure = useListFailure(userQuery);
   const openApp = () => {
     onComplete?.();
     void navigate({ to: "/" });
@@ -248,8 +252,9 @@ export function FirstTimeSetup({ resumeAt, onComplete }: FirstTimeSetupProps): R
         </Stack>
       )}
       {activeStep === STEP_INDEX.errors && <SetupErrorReportingStep onDone={() => goTo("library")} />}
-      {activeStep === STEP_INDEX.workers && (
-        <SetupWorkersStep onDone={handleWorkersDone} busy={scanPhotos.isPending || isSaving} />
+      {activeStep === STEP_INDEX.workers && userFailure && <ErrorState failure={userFailure} compact />}
+      {activeStep === STEP_INDEX.workers && !userFailure && (
+        <SetupWorkersStep onDone={handleWorkersDone} busy={!currentUser || scanPhotos.isPending || isSaving} />
       )}
       {activeStep === STEP_INDEX.library && (
         <Stack gap="md">

@@ -29350,7 +29350,7 @@
                 "$ref": "#/components/schemas/RecognitionPreparationStateEnum"
               }
             ],
-            "description": "Whether search can find every photo the scan read. waiting: for the download or for another job. models_missing: the models are not there and nothing downloads them\n\n* `ready` - ready\n* `waiting` - waiting\n* `running` - running\n* `models_missing` - models_missing"
+            "description": "Whether search can find every photo the scan read. waiting: for the download or for another job. models_missing: the models are not there and nothing downloads them. download_failed: the same, and the newest download failed\n\n* `ready` - ready\n* `waiting` - waiting\n* `running` - running\n* `models_missing` - models_missing\n* `download_failed` - download_failed"
           },
           "current": {
             "type": "integer",
@@ -29372,10 +29372,11 @@
           "ready",
           "waiting",
           "running",
-          "models_missing"
+          "models_missing",
+          "download_failed"
         ],
         "type": "string",
-        "description": "* `ready` - ready\n* `waiting` - waiting\n* `running` - running\n* `models_missing` - models_missing"
+        "description": "* `ready` - ready\n* `waiting` - waiting\n* `running` - running\n* `models_missing` - models_missing\n* `download_failed` - download_failed"
       },
       "RefusedCount": {
         "type": "object",

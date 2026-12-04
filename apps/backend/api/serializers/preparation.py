@@ -32,7 +32,8 @@ class RecognitionPreparationSerializer(serializers.Serializer[RecognitionPrepara
         choices=list(get_args(RecognitionState)),
         help_text="Whether search can find every photo the scan read. waiting: "
         "for the download or for another job. models_missing: the models are not "
-        "there and nothing downloads them",
+        "there and nothing downloads them. download_failed: the same, and the "
+        "newest download failed",
     )
     current = serializers.IntegerField(help_text="Photos recognised by this run")
     target = serializers.IntegerField(help_text="Photos this run recognises")

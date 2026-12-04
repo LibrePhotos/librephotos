@@ -5,7 +5,7 @@ import type { PendingSearch } from "./useSearchPreparation";
 
 export function PreparationNotice({ title, description, action }: PendingSearch) {
   return (
-    <Alert variant="light" icon={<IconHourglass />} title={title} role="status" my="xs">
+    <Alert variant="light" icon={<IconHourglass />} title={<span role="status">{title}</span>} role="group" my="xs">
       <Group justify="space-between" gap="sm">
         <Text size="sm">{description}</Text>
         {action ? (

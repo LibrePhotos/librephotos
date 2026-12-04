@@ -26,6 +26,8 @@ const stubs = vi.hoisted(() => ({
   chooseFolder: undefined as ((folder: string) => void) | undefined,
   shownFolder: undefined as string | undefined,
   currentUser: undefined as { id: number; scan_directory?: string } | undefined,
+  userFailed: false,
+  askUserAgain: vi.fn<() => Promise<void>>(),
   saveDirectory: vi.fn<(variables: unknown, options: { onSuccess?: () => void }) => void>(),
   workersDone: vi.fn<() => void>(),
 }));
@@ -61,7 +63,12 @@ vi.mock("../api_client/settings/hooks/useUpdateSettingsMutation", () => ({
   useUpdateSettingsMutation: () => ({ mutateAsync: stubs.updateSettings, isPending: false }),
 }));
 vi.mock("../api_client/user/hooks", () => ({
-  useCurrentUserSelfDetailsQuery: () => ({ data: stubs.currentUser }),
+  useCurrentUserSelfDetailsQuery: () => ({
+    data: stubs.currentUser,
+    isError: stubs.userFailed,
+    isFetching: false,
+    refetch: stubs.askUserAgain,
+  }),
   useUpdateUserScanDirectoryMutation: () => ({ mutate: stubs.saveDirectory, isPending: false }),
 }));
 vi.mock("../components/setup/DirectoryPicker", () => ({
@@ -80,9 +87,10 @@ vi.mock("../components/setup/SetupErrorReportingStep", () => ({
   ),
 }));
 vi.mock("../components/setup/SetupWorkersStep", () => ({
-  SetupWorkersStep: ({ onDone }: { onDone: () => void }) => (
+  SetupWorkersStep: ({ onDone, busy }: { onDone: () => void; busy: boolean }) => (
     <button
       type="button"
+      disabled={busy}
       onClick={() => {
         stubs.workersDone();
         onDone();
@@ -120,6 +128,9 @@ beforeEach(() => {
   stubs.updateSettings.mockReset();
   stubs.saveDirectory.mockReset();
   stubs.workersDone.mockReset();
+  stubs.userFailed = false;
+  stubs.askUserAgain.mockReset();
+  stubs.askUserAgain.mockResolvedValue();
   stubs.startScan.mockReset();
   stubs.startScan.mockImplementation((_variables, options) => options.onSettled?.());
   stubs.saveStep.mockReset();
@@ -410,6 +421,29 @@ describe("a setup that was interrupted", () => {
 
     expect(stubs.workersDone).toHaveBeenCalledTimes(1);
     expect(stubs.startScan).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not end before it knows the saved folder", async () => {
+    stubs.pendingStep = "workers";
+    stubs.currentUser = undefined;
+    await renderSetup();
+    const button = defined([...container.querySelectorAll("button")].find(b => b.textContent === "workers-continue"));
+    await act(async () => button.click());
+
+    expect(button.disabled).toBe(true);
+    expect(stubs.saveStep).not.toHaveBeenCalled();
+  });
+
+  it("asks again for the saved folder when that failed", async () => {
+    stubs.pendingStep = "workers";
+    stubs.currentUser = undefined;
+    stubs.userFailed = true;
+    await renderSetup();
+    const find = (label: string) => [...container.querySelectorAll("button")].find(b => b.textContent === label);
+    expect(find("workers-continue")).toBeUndefined();
+    await act(async () => defined(find(i18n.t("errorstate.retry"))).click());
+
+    expect(stubs.askUserAgain).toHaveBeenCalledTimes(1);
   });
 
   it("opens the app when another tab has finished it", async () => {

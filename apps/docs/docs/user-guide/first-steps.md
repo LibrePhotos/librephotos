@@ -64,12 +64,12 @@ Click **Continue**: you'll be taken to the main LibrePhotos interface and your f
 
 <Since version="1.8.0" /> The timeline shows what is going on from the first second, and the photos appear by themselves:
 
-- **Getting your photos ready**: the scan has not started yet. If LibrePhotos is still downloading the models it needs to recognize what is in your photos (about 1 GB, once), the page shows how much of it is done.
+- **Getting your photos ready**: the scan has not read a photo yet. If LibrePhotos is still downloading the models it needs to recognize what is in your photos (about 1 GB, once), the page shows how much of it is done.
 - **Reading your photos**: how many photos of how many are read. The first photos appear while the scan goes on, with the same count above them during the first scan.
 - **Your photo folder was not found**: the folder does not exist or cannot be opened, for example because the external drive is not connected. Connect it and click **Try again**.
 - **Your photos could not be read**: the scan failed. **Try again** starts it once more.
 
-The scan does not wait for the models: photos show up first, and tags, people, text and search by description follow once the models are there. Until then the search page says that your photos are still being prepared and how far it is. If the models cannot be downloaded, for example without an internet connection, the search page says so and offers **Try again**; your photos are in the timeline either way. With the **Gentle** choice there is only one worker, so a scan started during the download waits for it to finish.
+The scan does not wait for the models: photos show up first, and tags, people, text and search by description follow once the models are there. Until then the search page says that your photos are still being prepared and how far it is. If the models cannot be downloaded, for example without an internet connection, the search page says so and offers **Try again**; your photos are in the timeline either way. With the **Gentle** choice there is only one worker, so your photos can have to wait until the download is through; the page shows the download then.
 
 Up to 1.7.0 the scan waited for the download, the timeline said "No photos yet" meanwhile, and new photos only showed after a reload.
 

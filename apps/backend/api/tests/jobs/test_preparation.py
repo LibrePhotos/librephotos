@@ -10,8 +10,17 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from api.models import LongRunningJob, User
-from api.runtime.ml_models import ML_MODELS, download_progress
+from api.jobs import store
+from api.jobs.preparation import start_recognition
+from api.models import LongRunningJob, QueuedTask, User
+from api.runtime.ml_models import (
+    ML_MODELS,
+    SEARCH_MODEL_MISSING,
+    download_models,
+    download_progress,
+    start_model_download,
+)
+from api.search.semantic import OPENCLIP
 from api.tests.queue_recorder import queued_calls
 from api.tests.utils import create_test_job, create_test_photo, create_test_user
 
@@ -115,13 +124,20 @@ class PreparationTest(TestCase):
         self.assertEqual("waiting", status["recognition"]["state"])
         self.assertGreater(status["download"]["total_bytes"], 0)
 
-    def test_the_models_are_missing_once_the_download_ended(self):
+    def test_a_download_that_failed_is_not_one_that_never_began(self):
+        self.assertEqual(
+            "models_missing", self.status(models_exist=False)["recognition"]["state"]
+        )
+
         self.started(J.JOB_DOWNLOAD_MODELS).fail("no internet")
-
         status = self.status(models_exist=False)
-
-        self.assertEqual("models_missing", status["recognition"]["state"])
+        self.assertEqual("download_failed", status["recognition"]["state"])
         self.assertIsNone(status["download"])
+
+        self.started(J.JOB_DOWNLOAD_MODELS).cancel()
+        self.assertEqual(
+            "models_missing", self.status(models_exist=False)["recognition"]["state"]
+        )
 
     def test_search_is_ready_while_another_model_downloads(self):
         create_test_job(self.user, job_type=J.JOB_DOWNLOAD_MODELS)
@@ -132,12 +148,26 @@ class PreparationTest(TestCase):
         self.assertIsNotNone(status["download"])
 
     def test_recognition_counts_the_running_job(self):
+        create_test_photo(owner=self.user)
         create_test_job(self.user, job_type=J.JOB_CALCULATE_CLIP_EMBEDDINGS)
         self.assertEqual("waiting", self.status()["recognition"]["state"])
 
         self.started(J.JOB_GENERATE_TAGS, progress_current=40, progress_target=200)
         self.assertEqual(
             {"state": "running", "current": 40, "target": 200},
+            self.status()["recognition"],
+        )
+
+    def test_a_run_over_recognised_photos_hides_none_of_them(self):
+        create_test_photo(
+            owner=self.user, clip_embeddings=[0.1], clip_embeddings_model=OPENCLIP
+        )
+        job = create_test_job(self.user, job_type=J.JOB_GENERATE_TAGS)
+        self.assertEqual("ready", self.status()["recognition"]["state"])
+
+        J.objects.filter(pk=job.pk).update(started_at=timezone.now(), progress_target=5)
+        self.assertEqual(
+            {"state": "ready", "current": 0, "target": 0},
             self.status()["recognition"],
         )
 
@@ -193,6 +223,87 @@ class PreparationTest(TestCase):
 
     def test_it_needs_a_sign_in(self):
         self.assertEqual(401, APIClient().get(URL).status_code)
+
+
+@override_settings(FEATURE_FACE_DETECTION=False, FEATURE_SCENE_CLASSIFICATION=True)
+class RecognitionAndDownloadTest(TestCase):
+    def setUp(self):
+        self.admin = create_test_user(is_admin=True)
+        self.user = create_test_user()
+
+    def queued(self):
+        return [
+            (call.func.rsplit(".", 1)[1], call.args[0], call.status)
+            for call in queued_calls()
+        ]
+
+    def download(self, search_model=True):
+        with (
+            patch("api.runtime.ml_models.download_model"),
+            patch(
+                "api.runtime.ml_models.search_model_exists", return_value=search_model
+            ),
+        ):
+            download_models(self.admin)
+
+    def stopped(self, user, job_type=J.JOB_GENERATE_TAGS):
+        create_test_job(user, job_type=job_type).fail(SEARCH_MODEL_MISSING)
+
+    def test_the_search_model_brings_back_the_recognition_that_lacked_it(self):
+        self.stopped(self.user)
+        create_test_job(self.user, job_type=J.JOB_CALCULATE_CLIP_EMBEDDINGS).complete()
+
+        self.download(search_model=False)
+        self.assertEqual([], self.queued())
+
+        self.download()
+        expected = [
+            ("generate_tags", self.user, "queued"),
+            ("batch_calculate_clip_embedding", self.user, "waiting"),
+        ]
+        self.assertEqual(expected, self.queued())
+
+        self.download()
+        self.assertEqual(expected, self.queued())
+
+    def test_nothing_comes_back_for_who_lacks_nothing(self):
+        self.stopped(self.user)
+        create_test_job(self.user, job_type=J.JOB_GENERATE_TAGS).complete()
+        create_test_job(self.admin, job_type=J.JOB_GENERATE_TAGS).fail("disk full")
+
+        self.download()
+
+        self.assertEqual([], self.queued())
+
+    @patch("api.runtime.ml_models.do_all_models_exist", new=lambda: False)
+    def test_the_recognition_waits_behind_the_open_download(self):
+        start_model_download(self.admin)
+        download = QueuedTask.objects.get()
+        start_recognition(self.user)
+        start_recognition(self.admin)
+
+        downloads = [each for each in self.queued() if each[0] == "download_models"]
+        self.assertEqual(1, len(downloads))
+        behind = QueuedTask.objects.filter(after=download, status="waiting")
+        self.assertEqual(2, behind.count())
+
+        store.claim("w", ["default", "heavy"])
+        store.fail(QueuedTask.objects.get(pk=download.pk), "no internet")
+        self.assertEqual(
+            {"queued"},
+            {each[2] for each in self.queued() if each[0] == "generate_tags"},
+        )
+
+    @patch("api.runtime.ml_models.do_all_models_exist", new=lambda: False)
+    def test_a_cancelled_download_lets_go_of_a_recognition_queued_meanwhile(self):
+        start_model_download(self.admin)
+        download = QueuedTask.objects.get()
+        start_recognition(self.user)
+        QueuedTask.objects.filter(pk=download.pk).update(status="cancelled")
+
+        store.cancel_job_tasks(download.job_id)
+
+        self.assertIn(("generate_tags", self.user, "queued"), self.queued())
 
 
 @override_config(FACE_RECOGNITION_MODEL="buffalo_sc", OCR_MODEL="None")

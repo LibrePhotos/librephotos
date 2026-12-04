@@ -2,24 +2,31 @@ from __future__ import annotations
 
 from typing import Literal, TypedDict
 
-from django.db.models import F
+from django.db.models import Exists, F, OuterRef, QuerySet
 from rest_framework.response import Response
 
 from api.directory_watcher.missing_guard import library_root_problem
+from api.directory_watcher.processing_jobs import MISSING_BIG_THUMBNAIL
 from api.directory_watcher.scan_jobs import recognition_steps, tag_steps
+from api.jobs.queue import enqueue_chain
 from api.jobs.start import start_jobs
 from api.models import LongRunningJob, Photo, User
 from api.models.long_running_job import LongRunningJobQuerySet
 from api.runtime.ml_models import (
+    SEARCH_MODEL_MISSING,
     do_all_models_exist,
     download_progress,
+    latest_model_download,
     missing_models_prerequisites,
     model_download_running,
     search_model_exists,
 )
+from api.search.embedding_jobs import photos_missing_clip_embeddings
 
 ScanState = Literal["idle", "waiting", "running", "failed"]
-RecognitionState = Literal["ready", "waiting", "running", "models_missing"]
+RecognitionState = Literal[
+    "ready", "waiting", "running", "models_missing", "download_failed"
+]
 
 RECOGNITION_JOB_TYPES = (
     LongRunningJob.JOB_GENERATE_TAGS,
@@ -82,21 +89,33 @@ def _scan(user: User) -> ScanPreparation:
     }
 
 
+def _has_unrecognised_photos(user: User) -> bool:
+    missing = photos_missing_clip_embeddings(user)
+    return missing.exclude(MISSING_BIG_THUMBNAIL).exists()
+
+
+def _without_search_model(downloading: bool) -> RecognitionState:
+    if downloading:
+        return "waiting"
+    last = latest_model_download()
+    return "download_failed" if last is not None and last.failed else "models_missing"
+
+
 def _recognition(user: User, downloading: bool) -> RecognitionPreparation:
     job = _first_open(
         LongRunningJob.objects.owned_by(user).filter(job_type__in=RECOGNITION_JOB_TYPES)
     )
-    if job is not None and job.started_at is not None:
-        return {
-            "state": "running",
-            "current": job.progress_current,
-            "target": job.progress_target,
-        }
     state: RecognitionState = "ready"
-    if job is not None:
+    if job is not None and _has_unrecognised_photos(user):
+        if job.started_at is not None:
+            return {
+                "state": "running",
+                "current": job.progress_current,
+                "target": job.progress_target,
+            }
         state = "waiting"
     elif not search_model_exists():
-        state = "waiting" if downloading else "models_missing"
+        state = _without_search_model(downloading)
     return {"state": state, "current": 0, "target": 0}
 
 
@@ -131,3 +150,28 @@ def start_recognition(user: User) -> Response:
         "recognising the photos",
         prerequisites=missing_models_prerequisites(user),
     )
+
+
+def _stopped_without_search_model() -> QuerySet[User]:
+    newer = LongRunningJob.objects.filter(
+        started_by=OuterRef("started_by"),
+        job_type=OuterRef("job_type"),
+        queued_at__gt=OuterRef("queued_at"),
+    )
+    stopped = LongRunningJob.objects.filter(
+        ~Exists(newer),
+        job_type__in=RECOGNITION_JOB_TYPES,
+        failed=True,
+        result__error=SEARCH_MODEL_MISSING,
+    )
+    return User.objects.filter(pk__in=stopped.values("started_by"))
+
+
+def resume_recognition() -> None:
+    for user in _stopped_without_search_model():
+        enqueue_chain(
+            user,
+            recognition_steps(user, tag_steps(user)),
+            exclusive=False,
+            continue_on_error=True,
+        )

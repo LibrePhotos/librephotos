@@ -227,7 +227,7 @@ export const LibraryPreparation = z.object({
   }),
   folder_missing: z.boolean(),
   recognition: z.object({
-    state: z.enum(["ready", "waiting", "running", "models_missing"]),
+    state: z.enum(["ready", "waiting", "running", "models_missing", "download_failed"]),
     current: z.number(),
     target: z.number(),
   }),

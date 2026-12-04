@@ -65,6 +65,13 @@ describe("the empty timeline", () => {
     expect(text({ scan: { ...READING, current: 0, target: 0 } })?.title).toBe("Looking for your photos");
   });
 
+  it("shows the download a running scan stands behind before its first photo", () => {
+    expect(text({ scan: { ...READING, current: 0 }, download: DOWNLOAD })?.progress?.label).toBe(
+      "120 MB of 990 MB downloaded"
+    );
+    expect(text({ scan: { ...READING, current: 0 } })?.progress?.label).toBe("0 of 3,000 photos read");
+  });
+
   it("counts the photos, whether or not the download still runs", () => {
     expect(text({ scan: READING, download: DOWNLOAD })?.progress).toEqual({
       current: 120,
@@ -107,6 +114,17 @@ describe("a search", () => {
     expect(text({ scan: READING, recognition: RECOGNISING })?.description).toContain("120 of 3,000 photos are read");
   });
 
+  it("is complete while a later scan reads the folder again", () => {
+    const last_finished_job = "a";
+    expect(text({ scan: { ...READING, last_finished_job } })).toBeUndefined();
+    expect(text({ scan: { ...WAITING, last_finished_job } })).toBeUndefined();
+  });
+
+  it("shows the download the first scan stands behind before its first photo", () => {
+    const state = text({ scan: { ...READING, current: 0 }, download: DOWNLOAD });
+    expect(state?.description).toContain("120 MB of 990 MB downloaded");
+  });
+
   it("says how many photos are recognised", () => {
     expect(text({ recognition: RECOGNISING })?.description).toContain("40 of 3,000 photos");
   });
@@ -114,7 +132,7 @@ describe("a search", () => {
   it("says how far the download is", () => {
     const state = text({ recognition: { ...READY.recognition, state: "waiting" }, download: DOWNLOAD });
     expect(state?.description).toContain("120 MB of 990 MB downloaded");
-    expect(state?.canTryAgain).toBe(false);
+    expect(state?.actionLabel).toBeUndefined();
   });
 
   it("does not wait for a download search does not need", () => {
@@ -127,8 +145,14 @@ describe("a search", () => {
   });
 
   it("offers to try a failed download again", () => {
+    const state = text({ recognition: { ...READY.recognition, state: "download_failed" } });
+    expect(state?.actionLabel).toBe("Try again");
+    expect(state?.description).toContain("did not work");
+  });
+
+  it("offers a download that was never tried without calling it failed", () => {
     const state = text({ recognition: { ...READY.recognition, state: "models_missing" } });
-    expect(state?.canTryAgain).toBe(true);
-    expect(state?.description).toContain("internet connection");
+    expect(state?.actionLabel).toBe("Download now");
+    expect(state?.description).not.toContain("did not work");
   });
 });

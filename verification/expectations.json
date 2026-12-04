@@ -1078,12 +1078,39 @@
     },
     {
       "spec": "scanning/PhotosBeforeModels.tla",
+      "config": "scanning/PhotosBeforeModelsBrokenForgotten.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Searchable"
+      },
+      "mutation": "A download by another route brings the models and queues nothing: the photos the recognition ended without stay unfindable, and the page says all is ready"
+    },
+    {
+      "spec": "scanning/PhotosBeforeModels.tla",
+      "config": "scanning/PhotosBeforeModelsBrokenParked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NotParked"
+      },
+      "mutation": "The recognition brings its own download although one is open: the second one holds a worker at the file lock of the first"
+    },
+    {
+      "spec": "scanning/PhotosBeforeModels.tla",
       "config": "scanning/PhotosBeforeModelsBrokenUnchained.cfg",
       "expect": {
         "status": "invariant",
         "name": "NotBlind"
       },
       "mutation": "The recognition is queued without waiting for the models: it runs and fails while they are on the way"
+    },
+    {
+      "spec": "scanning/PhotosBeforeModels.tla",
+      "config": "scanning/PhotosBeforeModelsBrokenUnlocked.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Searchable"
+      },
+      "mutation": "The open download is found without a lock on its task: it ends before the recognition waits behind it, and nothing ever queues the recognition"
     },
     {
       "spec": "scanning/PhotosBeforeModels.tla",

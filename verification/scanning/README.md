@@ -151,19 +151,26 @@ Promise: on a new installation the photos are there as soon as the scan is throu
 
 | Action | Code |
 |---|---|
-| `AskScan` | `apps/backend/api/views/scan_triggers.py` `_start_photo_scan`: the scan on its own, then `download_missing_models`, which finds the download of the setup's settings step |
-| `Run` | `python manage.py worker`, one task per worker, the oldest first |
-| `EndLoad` | `apps/backend/api/runtime/ml_models.py` `download_models`; a second one waits for the first on the model's file lock |
-| `EndScan`, `Release` | `apps/backend/api/directory_watcher/scan_jobs.py` `_queue_followup_jobs`: `recognition_steps` behind `missing_models_prerequisites` while models are missing, with `continue_on_error` |
+| `Init`, `AskScan` | `apps/backend/api/views/scan_triggers.py` `_start_photo_scan`: the scan on its own, then `download_missing_models`. The setup's settings step has queued the download before, or nobody has (an admin of the environment): then the scan is queued first |
+| `Run` | `python manage.py worker`, one task per worker; in any order here |
+| `EndLoad` | `apps/backend/api/runtime/ml_models.py` `download_models`; a second one waits for the first on the model's file lock. With the search model there, `resume_recognition` (`apps/backend/api/jobs/preparation.py`) queues the recognition of everybody whose last one ended without it |
+| `EndScan` | the scan has queued the groups of files; with one worker the download may run before them |
+| `EndRead` | `apps/backend/api/directory_watcher/scan_jobs.py` `_queue_followup_jobs`: `recognition_steps` behind `missing_models_prerequisites` while models are missing, with `continue_on_error`. `_add_in_order` (`apps/backend/api/jobs/queue.py`) waits behind the download that is open already, whose task `store.lock_open` locks until the chain is written |
 | `EndRec` | tags, search, faces and text; without the models they end without a result |
-| `Online`, `Retry` | the internet comes back; **Try again** (`POST /api/library/preparation/`, `apps/backend/api/jobs/preparation.py` `start_recognition`) |
+| `Online`, `Retry` | the internet comes back; **Try again** (`POST /api/library/preparation/`, `start_recognition`), offered while the search model is missing only |
+| `Save` | saving the site settings downloads the missing models (`start_model_download`) |
 
-With one worker the scan still has to wait until the download lets go of it, so `PhotosShown` then needs a download that ends; with two it does not. Constants: `Workers`, `Design`, `Chained`, `Endless` (a download need not end).
+With one worker the photos still have to wait until the download lets go of it, so `PhotosShown` then needs a download that ends; with two it does not. `NotParked`: no worker waits for a download another one runs. Constants: `Workers`, `Design`, `Endless` (a download need not end).
 
-| Config | Workers | Design | Chained | Endless | Kind | Expected |
-|---|---|---|---|---|---|---|
-| PhotosBeforeModels | 2 | parallel | TRUE | FALSE | code | ok |
-| PhotosBeforeModelsOneWorker | 1 | parallel | TRUE | FALSE | code | ok |
-| PhotosBeforeModelsEndless | 2 | parallel | TRUE | TRUE | code, `PhotosShown` only | ok |
-| PhotosBeforeModelsBrokenAfter | 2 | after | TRUE | TRUE | the code before 1.8.0 | liveness PhotosShown |
-| PhotosBeforeModelsBrokenUnchained | 2 | parallel | FALSE | FALSE | mutation: the recognition does not wait | NotBlind |
+Left out: the moment between the recognition finding no model and its row saying so. Models that arrive in it queue nothing; the next scan does. A download cancelled before it ran is not modelled either: `store.cancel_job_tasks` looks once more for tasks that were queued behind it meanwhile (`api/tests/jobs/test_preparation.py`).
+
+| Config | Workers | Design | Endless | Kind | Expected |
+|---|---|---|---|---|---|
+| PhotosBeforeModels | 2 | code | FALSE | code | ok |
+| PhotosBeforeModelsOneWorker | 1 | code | FALSE | code | ok |
+| PhotosBeforeModelsEndless | 2 | code | TRUE | code, `PhotosShown` only | ok |
+| PhotosBeforeModelsBrokenAfter | 2 | after | TRUE | the code before 1.8.0 | liveness PhotosShown |
+| PhotosBeforeModelsBrokenUnchained | 2 | unchained | FALSE | mutation: the recognition does not wait | NotBlind |
+| PhotosBeforeModelsBrokenParked | 2 | parked | FALSE | mutation: the recognition brings its own download | NotParked |
+| PhotosBeforeModelsBrokenUnlocked | 2 | unlocked | FALSE | mutation: the open download is found without a lock | liveness Searchable |
+| PhotosBeforeModelsBrokenForgotten | 2 | forgotten | FALSE | mutation: models by another route queue nothing | liveness Searchable |

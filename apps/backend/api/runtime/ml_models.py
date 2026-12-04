@@ -812,6 +812,15 @@ def _try_download(model: MlModel, failures: list[str]) -> None:
         failures.append(f"{model['name']}: {error}")
 
 
+def _resume_recognition() -> None:
+    from api.jobs.preparation import resume_recognition
+
+    try:
+        resume_recognition()
+    except Exception:
+        logger.exception("Could not queue the recognition the search model was for")
+
+
 def download_models(user: User, job_id: str | None = None) -> None:
     lrj = LongRunningJob.claim(user, LongRunningJob.JOB_DOWNLOAD_MODELS, job_id)
     if lrj is None:
@@ -830,6 +839,8 @@ def download_models(user: User, job_id: str | None = None) -> None:
         passed = max(passed, ML_MODELS.index(model) + 1)
         lrj.update_progress(current=passed)
     lrj.update_progress(current=len(ML_MODELS))
+    if search_model_exists():
+        _resume_recognition()
 
     if failures:
         ended = lrj.fail("Failed to download " + ", ".join(failures))

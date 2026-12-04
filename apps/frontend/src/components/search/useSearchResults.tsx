@@ -49,7 +49,7 @@ function searchEmptyState(input: EmptyStateInput, t: TFunction): EmptyStateConfi
       ...clear,
     };
   }
-  if (pending !== undefined && (filtered || term.length > 0)) {
+  if (pending !== undefined && !filtered && term.length > 0) {
     return {
       icon: <IconHourglass size={40} />,
       title: pending.title,
@@ -173,7 +173,7 @@ export function useSearchResults(term: string, filterPanel?: FilterPanelState): 
           favoriteRating={favoriteRating}
         />
         {term && <SearchMatchChips term={term} />}
-        {pending !== undefined && photosFlat.length > 0 ? <PreparationNotice {...pending} /> : null}
+        {pending !== undefined && (filtered || photosFlat.length > 0) ? <PreparationNotice {...pending} /> : null}
       </Box>
     ),
   };

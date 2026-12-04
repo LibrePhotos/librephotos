@@ -20,13 +20,13 @@ export function useSearchPreparation(refetch: () => Promise<unknown>): PendingSe
     if (preparation === undefined) return undefined;
     const found = searchPreparation(preparation, locale, t);
     if (found === undefined) return undefined;
-    const { title, description, canTryAgain } = found;
-    const action = {
-      actionLabel: t("preparation.tryagain"),
-      onAction: () => startRecognition(),
-      actionLoading: isStarting,
+    const { title, description, actionLabel } = found;
+    if (actionLabel === undefined) return { title, description };
+    return {
+      title,
+      description,
+      action: { actionLabel, onAction: () => startRecognition(), actionLoading: isStarting },
     };
-    return canTryAgain ? { title, description, action } : { title, description };
   }, [preparation, locale, t, startRecognition, isStarting]);
 
   const [shown, setShown] = useState(pending);
