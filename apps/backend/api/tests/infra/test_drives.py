@@ -130,7 +130,9 @@ class MacIdentityTest(TestCase):
     def detach(self, volume):
         for _ in range(DETACH_TRIES):
             answer = subprocess.run(
-                ["hdiutil", "detach", "-force", volume], capture_output=True
+                ["hdiutil", "detach", "-force", volume],
+                capture_output=True,
+                check=False,
             )
             if answer.returncode != errno.EBUSY:
                 break
