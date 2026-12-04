@@ -21,6 +21,7 @@ With the mode on, `DATA_ROOT` is the home folder. It stays the place for what ha
 - `place_problem(path)`: whether the folder's place is allowed. It never reads the folder.
 - `folder_problem(path)`: the same, and then whether the folder is there and can be read.
 - `problem_detail(problem, label)`: the API error, with the problem as its `code`: `folder_missing`, `folder_not_allowed`, `folder_unreadable`, `folder_blocked_by_macos`, `drive_not_connected` or `not_a_folder`. The web app shows its own text for each code.
+- `UnpluggedDrives().holding(path)`: the drive a path is on when that drive is not connected, otherwise `None`. It looks up the drives once, when it is made, so make one for each batch of paths, after their files were looked for. It answers `None` for every path with the mode off. Ask it before a file that cannot be found is taken for a deleted one: the missing-file check and **Remove missing photos** do (`MountWatch` in `api/directory_watcher/mount_watch.py`).
 
 The drives (`api/runtime/drives.py`) and the user's folders (`api/runtime/user_folders.py`) are looked up for every request. A drive that was plugged in a second ago can be chosen, and one that was pulled out is refused.
 
@@ -36,6 +37,10 @@ The drives (`api/runtime/drives.py`) and the user's folders (`api/runtime/user_f
 
 The picker (`apps/frontend/src/components/setup/useFolderTree.ts`) builds its rows from three answers: the tops, the tree opened to the chosen folder, and one listing for each opened folder. It asks for the tops every `POLL_DRIVES_MS`. When they changed, it asks for everything else again. A refused folder is asked for again after the same time, so the message goes away once the user has allowed or plugged in something. `verification/web-ui/FolderPicker.tla` checks this.
 
+## The Folders page
+
+`GET /api/folders/subfolders/` always opens a user's own library, also for an admin whose library is a link out of the home folder. An admin may open every other allowed folder too. When the drive with the folder is not connected, the answer is a 403 with the code `drive_not_connected`, and the Folders page and the Folders card under **Albums** say so (`code` of `useListFailure`).
+
 ## Security
 
 Choosing a library lets LibrePhotos read the folder, show its photos to its owner, and write to it (uploads, edits, deleting).
@@ -49,4 +54,4 @@ Choosing a library lets LibrePhotos read the folder, show its photos to its owne
 
 ## Tests
 
-`api/tests/photos/test_allowed_folders.py`, `api/tests/infra/test_dirtree_any_drive.py`, `test_drives.py`, `test_user_folders.py` and `test_standalone_library_places.py` in the backend, with a made-up computer (`api/tests/infra/any_drive.py`); `src/components/setup/DirectoryPicker.test.tsx` in the web app.
+`api/tests/photos/test_allowed_folders.py`, `api/tests/infra/test_dirtree_any_drive.py`, `test_drives.py`, `test_user_folders.py`, `test_standalone_library_places.py` and `api/tests/scanning/test_missing_on_unplugged_drive.py` in the backend, with a made-up computer (`api/tests/infra/any_drive.py`); `src/components/setup/DirectoryPicker.test.tsx` in the web app.

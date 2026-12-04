@@ -5,6 +5,7 @@ from unittest import TestCase, mock, skipUnless
 from api.runtime.drives import (
     Drive,
     connected_drives,
+    drive_of,
     linux_drives,
     mac_drives,
     names_a_drive,
@@ -83,6 +84,18 @@ class MacDrivesTest(TestCase):
     def test_without_volumes_there_are_no_drives(self):
         with mock.patch("os.listdir", side_effect=FileNotFoundError):
             self.assertEqual(mac_drives(), [])
+
+    def test_the_drive_of_a_path(self):
+        for platform, path, drive in (
+            ("win32", "e:/Fotos\\1998\\a.jpg", "E:\\"),
+            ("darwin", "/Volumes/Fotos/1998/a.jpg", "/Volumes/Fotos"),
+            ("linux", "/mnt/nas/1998/a.jpg", "/mnt/nas"),
+            ("linux", "/media/heinz/Fotos/a.jpg", "/media/heinz/Fotos"),
+            ("linux", "/run/media/heinz/Fotos/a.jpg", "/run/media/heinz/Fotos"),
+            ("linux", "/media/usb/a.jpg", "/media/usb"),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(drive_of(path, platform), drive)
 
     def test_a_path_below_volumes_names_a_drive(self):
         self.assertTrue(names_a_drive("/Volumes/Fotos/1998", "darwin"))

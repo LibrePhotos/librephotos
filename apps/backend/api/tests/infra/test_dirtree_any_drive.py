@@ -184,6 +184,38 @@ class LibraryOnADriveTest(AnyDriveApiTest):
         self.assertEqual(response.json()["current_path"], self.fotos)
         self.assertIsNone(response.json()["parent_path"])
 
+    def test_the_folders_page_says_that_the_drive_is_not_connected(self):
+        somebody = create_test_user(scan_directory=self.computer.on_usb("Somebody"))
+        self.use_as_library(self.fotos)
+        self.computer.unplug()
+
+        for user, query in (
+            (self.admin, {}),
+            (self.admin, {"path": self.fotos}),
+            (somebody, {}),
+        ):
+            with self.subTest(user=user.username, query=query):
+                self.client.force_authenticate(user=user)
+                response = self.client.get("/api/folders/subfolders/", query)
+                self.assertEqual(response.status_code, 403)
+                error = response.json()["errors"][0]
+                self.assertEqual(error["code"], "drive_not_connected")
+
+    def test_the_folders_page_opens_a_library_that_links_out_of_the_home_folder(self):
+        outside = self.computer.folder("nas", "photos")
+        link = self.computer.link_in_home("nas", outside)
+        self.admin.scan_directory = link
+        self.admin.save(update_fields=["scan_directory"])
+
+        for query, status in (
+            ({}, 200),
+            ({"path": link}, 200),
+            ({"path": outside}, 403),
+        ):
+            with self.subTest(query=query):
+                response = self.client.get("/api/folders/subfolders/", query)
+                self.assertEqual(response.status_code, status, response.content)
+
     def test_the_storage_figures_are_those_of_the_drive_with_the_library(self):
         self.use_as_library(self.fotos)
         with mock.patch("shutil.disk_usage", return_value=(10, 4, 6)) as usage:

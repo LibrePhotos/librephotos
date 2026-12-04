@@ -1,6 +1,7 @@
 import errno
 import os
 import shutil
+import sys
 import tempfile
 from unittest import mock
 
@@ -34,6 +35,7 @@ class AnyDriveComputer:
         for target, replacement in (
             ("api.photos.allowed_folders.connected_drives", self._drives),
             ("api.photos.allowed_folders.on_another_drive", self._on_a_drive),
+            ("api.photos.allowed_folders.drive_of", lambda path: self.usb),
             ("api.runtime.user_folders._locations", lambda home: {}),
             ("os.scandir", self._scandir),
         ):
@@ -51,6 +53,16 @@ class AnyDriveComputer:
 
     def on_usb(self, *parts: str) -> str:
         return self.folder("mounts", "FOTOS", *parts)
+
+    def link_in_home(self, name: str, target: str) -> str:
+        link = os.path.join(self.home, name)
+        if sys.platform == "win32":
+            import _winapi
+
+            _winapi.CreateJunction(target, link)
+        else:
+            os.symlink(target, link)
+        return link
 
     def unplug(self) -> None:
         os.rename(self.usb, os.path.join(self.root, "drawer"))

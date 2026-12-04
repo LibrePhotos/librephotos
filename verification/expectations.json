@@ -929,6 +929,20 @@
     },
     {
       "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingFolderChanged.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
+      "config": "scanning/ScanMissingFolderChangedNoDriveCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFalseMissing"
+      },
+      "mutation": "Another folder was chosen and the drive with the old one is unplugged: without the lookup of the connected drives its photos are flagged missing and removed"
+    },
+    {
+      "spec": "scanning/ScanMissing.tla",
       "config": "scanning/ScanMissingHalfIsEnough.cfg",
       "expect": {
         "status": "invariant",

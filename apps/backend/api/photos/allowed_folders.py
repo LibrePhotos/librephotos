@@ -8,7 +8,7 @@ from django.conf import settings
 from rest_framework.exceptions import ErrorDetail
 
 from api.photos.paths import is_valid_path, resolves_inside
-from api.runtime.drives import Drive, connected_drives, on_another_drive
+from api.runtime.drives import Drive, connected_drives, drive_of, on_another_drive
 from api.runtime.user_folders import UserFolderKind, hidden_in_home, user_folders
 
 FolderKind = Literal["folder", "home", "drive"] | UserFolderKind
@@ -190,6 +190,21 @@ def place_problem(path: str) -> FolderProblem | None:
     if not any(resolves_inside(path, each.path) for each in (top, *tops)):
         return "folder_not_allowed"
     return "folder_not_allowed" if _is_closed(path, closed_folders(top)) else None
+
+
+class UnpluggedDrives:
+    def __init__(self) -> None:
+        self._connected: list[str] | None = None
+        if settings.LIBRARY_ON_ANY_DRIVE:
+            drives = [drive.path for drive in connected_drives()]
+            self._connected = [settings.DATA_ROOT, *drives]
+
+    def holding(self, path: str) -> str | None:
+        if self._connected is None or not on_another_drive(path):
+            return None
+        if any(is_valid_path(path, place) for place in self._connected):
+            return None
+        return drive_of(path)
 
 
 def _reading_problem(path: str) -> FolderProblem | None:

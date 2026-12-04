@@ -22,7 +22,7 @@ from api.drf.params import parse_query
 from api.drf.request_user import request_user
 from api.models.photo import Photo
 from api.models.user import User
-from api.photos.allowed_folders import place_problem, top_folders
+from api.photos.allowed_folders import UnpluggedDrives, place_problem, top_folders
 from api.photos.paths import folder_path_q, is_valid_path, library_roots
 from api.serializers.folders import FolderPathQuery, FolderSubfoldersPageSerializer
 
@@ -62,19 +62,29 @@ def _validate_path(base_path: str) -> None:
         raise ValidationError("Path is not a directory")
 
 
+def _refuse_unplugged(path: str) -> None:
+    if UnpluggedDrives().holding(path) is not None:
+        raise PermissionDenied(
+            "The drive with this folder is not connected", code="drive_not_connected"
+        )
+
+
 def _check_access(user: User, base_path: str, is_admin: bool) -> None:
+    roots = library_roots(user)
     if is_admin:
-        if place_problem(base_path) is not None:
+        _refuse_unplugged(base_path)
+        in_library = any(is_valid_path(base_path, root) for root in roots)
+        if not in_library and place_problem(base_path) is not None:
             raise PermissionDenied("Access denied")
         return
 
-    roots = library_roots(user)
     if not roots:
         raise PermissionDenied("User scan directory not configured")
     # A plain startswith() let /data/alice reach the sibling /data/alice2, and
     # /data/alice/../bob reach anything; is_valid_path compares whole,
     # normalised path components. Any folder of the library will do (#123).
     root = next((root for root in roots if is_valid_path(base_path, root)), None)
+    _refuse_unplugged(root or roots[0])
     if not os.path.exists(root or roots[0]):
         raise PermissionDenied("Scan directory does not exist")
     if root is None:

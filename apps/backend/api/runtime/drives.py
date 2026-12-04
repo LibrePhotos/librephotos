@@ -159,6 +159,18 @@ def names_a_drive(path: str, platform: str, system_letter: str = "") -> bool:
     return _below_any(path, LINUX_MOUNT_FOLDERS)
 
 
+def drive_of(path: str, platform: str = sys.platform) -> str:
+    if platform == "win32":
+        return f"{path[:1].upper()}:\\"
+    parts = path.split("/")
+    depth = 3
+    if path.startswith("/media/"):
+        depth = 4
+    elif path.startswith("/run/media/"):
+        depth = 5
+    return "/".join(parts[: min(depth, len(parts) - 1)])
+
+
 def on_another_drive(path: str) -> bool:
     letter = system_drive_letter() if sys.platform == "win32" else ""
     return names_a_drive(path, sys.platform, letter)
