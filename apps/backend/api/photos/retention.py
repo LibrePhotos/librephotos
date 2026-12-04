@@ -26,6 +26,7 @@ from api.models.long_running_job import JobCancelledError
 from api.photos.file_cleanup import remove_abandoned_staged_thumbnails
 from api.photos.files import Removal, remove_photos
 from api.photos.row_locks import lock_edits_and_photos
+from api.sharing.copies import remove_orphaned_copies
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +52,7 @@ def cleanup_deleted_photos() -> None:
                 "Could not delete removed photo %s, skipping it.", photo.image_hash
             )
     remove_abandoned_staged_thumbnails()
+    remove_orphaned_copies()
 
 
 def _delete_locked(photo: Photo) -> None:

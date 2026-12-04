@@ -237,7 +237,7 @@ class NextcloudRemoteChangesTest(TestCase):
         self.server["/Photos/a.png"] = (content, modified)
         self._scan_that_stops(
             attribute="stop_if_cancelled",
-            side_effect=directory_watcher.JobCancelledError,
+            side_effect=[None, directory_watcher.JobCancelledError],
         )
         self._forget_calls()
 
@@ -253,12 +253,28 @@ class NextcloudRemoteChangesTest(TestCase):
         self._scan()
         self.assertEqual([], self._processed())
 
+    def test_a_scan_cancelled_during_the_downloads_stops_there(self):
+        self.server["/Photos/a.png"] = (_png(9), JAN_2019)
+        self.server["/Photos/b.png"] = (_png(10), JAN_2019)
+
+        def cancel_then_send(remote_path, local_path):
+            LongRunningJob.objects.get().cancel()
+            return self._get_file(remote_path, local_path)
+
+        self.nc.get_file.side_effect = cancel_then_send
+        with mock.patch.object(LongRunningJob, "CANCEL_CHECK_SECONDS", 0):
+            result = directory_watcher.scan_photos(self.user, uuid.uuid4())
+
+        self.assertFalse(result["status"])
+        self.assertEqual(["a.png"], self._downloaded())
+        self.assertEqual([], self._processed())
+
     def test_a_scan_cancelled_during_the_import_flags_nothing_missing(self):
         self._delete_b_and_add_c()
 
         self._scan_that_stops(
             attribute="stop_if_cancelled",
-            side_effect=directory_watcher.JobCancelledError,
+            side_effect=[None, None, directory_watcher.JobCancelledError],
         )
 
         self.assertFalse(File.objects.get(path=self._local("b.png")).missing)

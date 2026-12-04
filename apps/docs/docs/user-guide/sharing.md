@@ -29,6 +29,8 @@ You can also open the same dialog from the share action on the album's card unde
 
 Shared albums show up in the recipient's sharing area: they open **Sharing**, click the **Shared with you** tile, then the **Albums** tab (the page is titled *Albums others shared*).
 
+<Since version="1.8.0" /> Two changes of the same album at once both stay: turning **Location** off under **What members see** while another tab renames the album, shares it or adds many photos to it keeps it off, and an album you delete meanwhile stays deleted. Up to 1.7.0, the change that finished last could turn it on again or bring the album back, empty.
+
 <Since version="1.5.0" /> Up to 1.4.0, each user had an on/off switch instead of a role, and everyone you shared an album with could only view it.
 
 ## Albums others can add to
@@ -103,6 +105,8 @@ Taking the label off, hiding or trashing a photo takes it away from them at once
 
 They see each photo and its date. Two switches in **Share…** add more, both off by default: **Where the photos were taken** and **Names of the other people on these photos**. Camera details, captions and original files are never shared this way (a download is a copy without the file's metadata).
 
+<Since version="1.8.0" /> When you save **Share…** for the same person in two tabs at the same moment, the list saved last is the one that counts. Up to 1.7.0, both lists could end up added together, with someone you had just turned off still in it.
+
 The people you share with find the person under **Shared with you**, on the **People** tab, with whose person it is (*Mila, shared by Anna*).
 
 ## Sharing Photos with Users
@@ -165,6 +169,10 @@ Every person you share your library with is listed under **Your library**, with 
 - **Stop sharing**. They lose access at once, including photo links they already opened. Photos and albums you shared with them one by one stay shared.
 
 <Since version="1.8.0" /> When you stop sharing your library with the last person, the copies without metadata LibrePhotos made for them are deleted by a background job, also when two shares end at once, the server restarts right after, or someone was still downloading a copy. Up to 1.7.0, such copies could stay on the server's disk.
+
+<Since version="1.8.0" /> The copy follows the photo: after its file was replaced and scanned, or you chose another of its files as the main file, people get a copy of that picture. Up to 1.7.0 they kept getting the first one. Copies made before the update are made once more when someone asks for them, which can take a moment, and only while the original file can be read.
+
+<Since version="1.8.0" /> When you replace a photo's or video's file on the server, their next download after the scan that reads it is a copy of the new file. Up to 1.7.0, they kept getting a copy of the file before, until you stopped sharing with everyone.
 
 ### A library shared with you
 

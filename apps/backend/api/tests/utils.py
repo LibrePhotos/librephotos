@@ -55,6 +55,7 @@ from api.models.upload_followup_state import UploadFollowupState
 from api.models.user import get_default_public_sharing_settings
 from api.models.user_place import UserPlace
 from api.photos.media_files import get_or_create_file
+from api.sharing.copies import content_tag, copy_name
 
 fake = Faker()
 
@@ -295,6 +296,12 @@ def create_test_tag(owner: User, name: str | None = None, **kwargs: Any) -> Tag:
     """A tag for ``owner``. Names are unique per owner, so the default is random."""
     name = name or f"{fake.word()}-{uuid.uuid4().hex[:8]}"
     return Tag.objects.create(owner=owner, name=name, **kwargs)
+
+
+def library_copy_name(photo: Photo) -> str:
+    assert photo.main_file is not None
+    path = photo.main_file.path
+    return copy_name(photo, path, content_tag(photo))
 
 
 def create_test_library_share(

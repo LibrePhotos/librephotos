@@ -3298,6 +3298,15 @@
     },
     {
       "spec": "desktop-io/DesktopSession.tla",
+      "config": "desktop-io/DesktopSessionMediaApart.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ThumbTokenStaysHome"
+      },
+      "mutation": "a thumbnail request checks the address and takes the token after the cache read (the code before 1.8.0), so a sign-in that finishes in between sends the new token to the former server"
+    },
+    {
+      "spec": "desktop-io/DesktopSession.tla",
       "config": "desktop-io/DesktopSessionSharedFlight.cfg",
       "expect": {
         "status": "invariant",
@@ -5962,6 +5971,286 @@
         "name": "RevokedStaysRevoked"
       },
       "mutation": "The lock, with a revoke that keeps its slug"
+    },
+    {
+      "spec": "sharing/AlbumSave.tla",
+      "config": "sharing/AlbumSave.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/AlbumSave.tla",
+      "config": "sharing/AlbumSaveBrokenFull.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SwitchedOffStaysOff"
+      },
+      "mutation": "The code before this fix: an album is saved with every column as it was loaded, so a switch turned off meanwhile is on again"
+    },
+    {
+      "spec": "sharing/AlbumSave.tla",
+      "config": "sharing/AlbumSaveBrokenInsert.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DeletedStaysDeleted"
+      },
+      "mutation": "A save that inserts a missing row, as a full save() does: the album deleted meanwhile comes back"
+    },
+    {
+      "spec": "sharing/AlbumMember.tla",
+      "config": "sharing/AlbumMember.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/AlbumMember.tla",
+      "config": "sharing/AlbumMemberBrokenSharedTwice.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyFails"
+      },
+      "mutation": "The code before this fix: an album shared with the same person twice at once fails with an IntegrityError"
+    },
+    {
+      "spec": "sharing/AlbumMember.tla",
+      "config": "sharing/AlbumMemberBrokenTombstone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SharedAlbumStaysOnThePhone"
+      },
+      "mutation": "The code before this fix: unsharing someone with no membership still writes the tombstone, after the share that runs at the same time cleared it"
+    },
+    {
+      "spec": "sharing/LibraryShareSend.tla",
+      "config": "sharing/LibraryShareSend.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/LibraryShareSend.tla",
+      "config": "sharing/LibraryShareSendBrokenTwoCommits.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PhoneForgetsWhatIsOff"
+      },
+      "mutation": "The code before this fix: the switch commits before the photos are bumped, and a kill in between leaves the phone with what the switch took away"
+    },
+    {
+      "spec": "sharing/DeletedOwnerLinks.tla",
+      "config": "sharing/DeletedOwnerLinks.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/DeletedOwnerLinks.tla",
+      "config": "sharing/DeletedOwnerLinksBrokenBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLinkWithoutAnOwner"
+      },
+      "mutation": "The code before this fix: the links are turned off before the photos change hands, so one the owner turns on in between stays on"
+    },
+    {
+      "spec": "sharing/DeletedOwnerLinks.tla",
+      "config": "sharing/DeletedOwnerLinksBrokenNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLinkWithoutAnOwner"
+      },
+      "mutation": "A link request that does not check the owner again under the row lock"
+    },
+    {
+      "spec": "sharing/CopyBudget.tla",
+      "config": "sharing/CopyBudget.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/CopyBudget.tla",
+      "config": "sharing/CopyBudgetBrokenTwoSteps.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyIsTurnedAwayNeedlessly"
+      },
+      "mutation": "The code before this fix: the request that loses the start of an hour is refused although nothing was made in it"
+    },
+    {
+      "spec": "sharing/CopyBudget.tla",
+      "config": "sharing/CopyBudgetBrokenReadFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "WithinTheBound"
+      },
+      "mutation": "Reading the count and writing it back instead of one conditional update"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFile.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileTurned.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileDrift.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileKill.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileBrokenHashName.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ServesTheFile"
+      },
+      "mutation": "The code up to 1.7.0: the copy is named by the image hash alone, so a replaced file keeps the copy of the file before"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileBrokenTakeOver.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ServesTheFile"
+      },
+      "mutation": "Taking over a copy of 1.7.0 that is newer than the main file: it can be of the file that was the main file before"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileBrokenTimeName.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MadeOnceAPicture"
+      },
+      "mutation": "Naming the copy by the file's time: a mount that gives the same file another time has the same picture copied again and again"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileBrokenNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingLeftOfAPurgedPhoto"
+      },
+      "mutation": "The code up to 1.7.0: a copy finished after the photo was purged stays on disk"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileBrokenUntidy.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneCopyAPhoto"
+      },
+      "mutation": "Naming the copy by its file without removing the copies of the files before"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileBrokenTurnKept.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ServesTheFile"
+      },
+      "mutation": "A rotation written into the file leaves the copy: the File row keeps its hash, so the copy of the picture before the turn is served"
+    },
+    {
+      "spec": "sharing/CopyFollowsFile.tla",
+      "config": "sharing/CopyFollowsFileBrokenNoCleanUp.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "LeftoversGo"
+      },
+      "mutation": "Without the daily cleanup a copy of a purged photo stays when its maker was killed before it looked for the photo again"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocks.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksBrokenSwitch.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A change of a library share locks the share before the owner's account"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksBrokenEnd.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Ending a library share locks the share before the owner's account"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksBrokenDeletionSwitch.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The code before this fix: the deletion takes the photos before the share, a change of the share the other way round"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksBrokenDeletionPeople.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The deletion of an account locks its row last, the recipients of a person are set with it locked first"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksBrokenPeopleAll.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The recipients of a person are set with the owner's account locked alone: the recipient's, locked at the commit, can have the lower id"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksBrokenCreateAll.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A new library share locks its two accounts at the commit, in the order of its columns"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksBrokenDeletionAll.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The deletion locks the account first at its end and then the account deleted at the commit"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksBrokenReportSwitch.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The code before this fix: a report of removed files detaches them before it locks the account, a change of a library share the other way round"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksBrokenReportDeletion.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The code before this fix: a report of removed files detaches them before it locks the account, the deletion of the account the other way round"
+    },
+    {
+      "spec": "sharing/PersonRecipients.tla",
+      "config": "sharing/PersonRecipients.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/PersonRecipients.tla",
+      "config": "sharing/PersonRecipientsBrokenUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastListWins"
+      },
+      "mutation": "The code before this fix: two lists saved at once end as their union, and someone the last list left out keeps the person"
     },
     {
       "spec": "caches/TranscodeCache.tla",
