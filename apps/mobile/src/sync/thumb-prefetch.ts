@@ -10,6 +10,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { sql } from "drizzle-orm";
 import { mediaHeaders, squareThumbnailUrl } from "@librephotos/api-client";
 import type { AppDatabase } from "@librephotos/local-db";
+import { contentType, isMedia } from "@/lib/download";
 import { limited } from "@/lib/requests";
 import {
   clearThumbs,
@@ -100,7 +101,7 @@ async function fetchThumb(
     signal.addEventListener("abort", () => void download.cancelAsync().catch(() => undefined), { once: true });
     return download.downloadAsync();
   });
-  if (result?.status !== 200) {
+  if (result?.status !== 200 || !isMedia(contentType(result))) {
     await FileSystem.deleteAsync(dest, { idempotent: true });
     return null;
   }

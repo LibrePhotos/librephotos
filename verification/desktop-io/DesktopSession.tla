@@ -88,6 +88,9 @@ SignOut ==
 
 \* signIn (session.ts): the login succeeded, and Server::signed_in forgets the old
 \* tokens and stores the address. The keychain write comes before the next step.
+\* The window offers a sign-in only when nobody is signed in, so rust is None here
+\* already and no invariant rests on rust' = None; the Rust test
+\* a_new_address_is_never_seen_with_the_former_tokens checks that step.
 SignInAddress(u) ==
   /\ user = None /\ joining = None /\ signIns < MaxSignIns
   /\ joining' = u /\ addr' = u /\ rust' = None

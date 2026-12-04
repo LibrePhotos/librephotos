@@ -4,7 +4,7 @@
 (* captive portal answers 200 with HTML, and a route the server does not have *)
 (* (an older server) or a filter in front of it answers one change with HTML *)
 (* every time, although the server is up.                                    *)
-(* Code: packages/api-client/src/transport/answers.ts (isForeignAnswer,      *)
+(* Code: packages/api-client/src/answers.ts (isForeignAnswer,                *)
 (* judgeFailure, serverAnswers); apps/mobile/src/sync/outbox/replay.ts        *)
 (* drainOutbox; apps/desktop/src/edits/serverSync.ts drain and                *)
 (* apps/desktop/src/server/backup.ts runUpload.                               *)

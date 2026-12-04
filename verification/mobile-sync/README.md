@@ -163,6 +163,8 @@ The rule is shared by the phone's outbox, the desktop app's edits and its backup
 
 The server stops and starts at most four times, so that at most two of the three tries can be counted wrongly. In the code it takes eight: each time the server has to come back between the page and the question. The change is then parked, not lost.
 
+Left out: an answer that looks like the server's own. JSON that another service gives with a 200 completes a favourite, a rating, a caption, an album's deletion or an upload, and an empty 200 or a 204 completes a deletion.
+
 ## HungRequest
 
 One request of a sync run that may never be answered, the triggers that come after it, and a logout. No timer fires while no screen is open.
@@ -183,7 +185,7 @@ Promises: a logout or a sign-in never waits for a request (`StopEnds`, liveness)
 | HungRequestNoLimit | `Limit = "none"` | mutation: before 1.8.0 | Served (liveness) |
 | HungRequestTimerOnly | `Limit = "timer"` | mutation: only the timer ends a request | Served (liveness) |
 
-Left out: a request that hangs in a background pass holds that pass until the system ends it or the next trigger comes.
+Left out: a request that hangs in a background pass holds that pass until the system ends it or the next trigger comes. The transfer of a file and the download of an original from iCloud (`untilStopped` in `apps/mobile/src/sync/upload/worker.ts`) have the signal but no limit, so `Served` does not hold for them: on iOS a stuck one holds the run until a logout or a sign-in.
 
 ## MigrationBoot
 
