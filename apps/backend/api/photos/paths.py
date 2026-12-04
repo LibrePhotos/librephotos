@@ -37,11 +37,6 @@ def is_staged_for_deletion(path: str) -> bool:
 
 
 def nextcloud_media_root() -> str:
-    """``DATA_ROOT/nextcloud_media``, below which the Nextcloud scan downloads.
-
-    Each user gets a directory of their own in it
-    (``nextcloud.directory_watcher.user_media_root``).
-    """
     return os.path.join(settings.DATA_ROOT, "nextcloud_media")
 
 

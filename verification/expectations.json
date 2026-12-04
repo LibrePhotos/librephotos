@@ -5977,6 +5977,120 @@
       "mutation": "Downloading in place instead of to a .part file and os.replace: a kill mid-write leaves a partial file that is indexed"
     },
     {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolder.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderRenamed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderReusedId.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenByName.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyReadsAnothersDownloads"
+      },
+      "mutation": "The code up to 1.7.0: the folder is the one of the current username"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenHolds.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyReadsAnothersDownloads"
+      },
+      "mutation": "At the upgrade an account keeps the folder of its name as soon as it indexed a file there"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenScanned.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyReadsAnothersDownloads"
+      },
+      "mutation": "At the upgrade every file of the account that scans the data folder counts as read by that scan, also what it downloaded under its former name"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenUndated.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyReadsAnothersDownloads"
+      },
+      "mutation": "At the upgrade a file of that account counts as read by its scan while it has no Nextcloud settings, also one it downloaded before it removed them"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenHolder.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyReadsAnothersDownloads"
+      },
+      "mutation": "At the upgrade a renamed account gets any folder it alone indexed, also one it only scanned and whose account has photos there"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenRefuse.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "UpgradeKeepsTheFolderInUse"
+      },
+      "mutation": "At the upgrade an account loses the folder as soon as another one indexed a file there first: a library scan that came between a download and its import takes the folder away"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenOwnName.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "UpgradeKeepsTheFolderInUse"
+      },
+      "mutation": "At the upgrade only the folder of the current name counts: an account renamed since its last scan loses its folder"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenReusedId.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyReadsAnothersDownloads"
+      },
+      "mutation": "At the upgrade the dates of the photos are not compared with the date of the account: a new account with the id and the name of a deleted one gets its folder"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenScans.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "UpgradeKeepsTheFolderInUse"
+      },
+      "mutation": "At the upgrade a renamed account whose library holds the downloads gets no folder, also when nobody else ever used them"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenPending.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyReadsAnothersDownloads"
+      },
+      "mutation": "At the upgrade an account whose library holds the downloads gets a folder it alone indexed, also while the account that downloaded there has not imported the files yet"
+    },
+    {
+      "spec": "sharing/NextcloudFolder.tla",
+      "config": "sharing/NextcloudFolderBrokenDiskOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyReadsAnothersDownloads"
+      },
+      "mutation": "A new folder is any name that is not on the disk, and the record goes with the account"
+    },
+    {
       "spec": "sharing/CopiesForget.tla",
       "config": "sharing/CopiesForgetPg.cfg",
       "expect": "ok"
