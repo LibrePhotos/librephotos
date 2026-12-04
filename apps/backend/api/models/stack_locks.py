@@ -3,7 +3,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import QuerySet
 
 from api.models.duplicate import Duplicate
 from api.models.photo import Photo
@@ -40,9 +40,8 @@ def _lock_members_then_stacks(
     groups: QuerySet[Duplicate] | None,
 ) -> list[PhotoStack]:
     members = Photo.stacks.through.objects.filter(photostack__in=stacks.values("pk"))
-    rows = Photo.objects.select_for_update(no_key=no_key).filter(
-        Q(pk__in=photos.values("pk")) | Q(pk__in=members.values("photo"))
-    )
+    either = photos.order_by().values("pk").union(members.values("photo"))
+    rows = Photo.objects.select_for_update(no_key=no_key).filter(pk__in=either)
     locked_photos = set(rows.order_by("pk").values_list("pk", flat=True))
     found = PhotoStack.objects.select_for_update().filter(pk__in=stacks.values("pk"))
     locked = list(found.order_by("pk"))

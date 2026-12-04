@@ -361,7 +361,7 @@ Promise: no two changes of stacks, of the trash or of the library wait for each 
 | StackLocks | none; any three of the ten at once | current code | ok |
 | StackLocksDelete, StackLocksRemove, StackLocksMerge, StackLocksCreate, StackLocksTrash, StackLocksRestore, StackLocksResolve | the named one, against one other | mutation | deadlock |
 
-The delete of an account takes the accounts first and then its photos (`sharing/AccountLocks`), so it fits this order: a stack only holds photos of its owner. A run of every pair of these requests and of account deletions with four threads on PostgreSQL (91 pairs, 3 seconds each, 10,815 requests) found no deadlock with the order above. The code before had 19 in the 66 pairs without duplicate groups, and 18 were left while a resolve still asked for the stacks after it had the group.
+The delete of an account takes the accounts first and then its photos (`sharing/AccountLocks`), so it fits this order: a stack only holds photos of its owner. A run of every pair of these requests and of account deletions with four threads on PostgreSQL (91 pairs, 3 seconds each, 10,186 requests) found no deadlock with the order above. The code before had 19 in the 66 pairs without duplicate groups, and 18 were left while a resolve still asked for the stacks after it had the group.
 
 ## Needs no model
 

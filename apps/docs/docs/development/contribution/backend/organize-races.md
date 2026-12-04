@@ -55,6 +55,8 @@ Every request that changes a stack is one transaction that starts with `lock_sta
 2. the rows of the stacks, in the order of their ids;
 3. a second look. When a photo joined one of the stacks meanwhile, the locks are given back and it starts over.
 
+The photos named and the photos of the stacks come from one `UNION`. With an `OR` of two subqueries PostgreSQL read the whole photo table for every call (about 80 ms with 150,000 photos, 0.3 ms with the `UNION`), and a permanent delete calls it once for each photo.
+
 Use it for any new code that puts photos into a stack, takes them out, or chooses a cover. The permanent delete of a photo, the repair that merges a RAW photo and the detection of bursts use it too. `restore_photos` uses it because a photo that comes back may become the cover of its stack, and `Duplicate._lock` because resolving or reverting a duplicate group restores photos. `trash_photos` locks its photos in the same order before it writes: a plain `UPDATE` locks rows in no order and deadlocks with a stack request. An account comes before its photos (see [Sharing writes](./share-writes.md)).
 
 The models are `verification/organize/StackChanges.tla` (what can get lost) and `StackLocks.tla` (who waits for whom), and the tests `api/tests/stacks/test_stack_races_postgres.py`.
