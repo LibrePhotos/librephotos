@@ -1024,6 +1024,26 @@
     "allexcluded_one": "All {{total, number}} selected ({{count, number}} excluded)",
     "allexcluded_other": "All {{total, number}} selected ({{count, number}} excluded)"
   },
+  "photodrive": {
+    "switched": "Your photo drive is now {{name}}",
+    "switchedtext": "LibrePhotos switched to it.",
+    "change": "Change folder",
+    "found": "Your photos are now on {{name}}",
+    "foundtext": "Your albums, people and ratings stay.",
+    "copy": "Your photos are also on {{name}}",
+    "copytext": "{{name}} is another drive with a copy of your photos. The drive you used before is not connected.",
+    "part": "Some of your photos are also on {{name}}",
+    "parttext_one": "{{name}} looks like a copy of your photos, but {{count, number}} photo is not there. To keep all of them, plug in the drive you used before.",
+    "parttext_other": "{{name}} looks like a copy of your photos, but {{count, number}} photos are not there. To keep all of them, plug in the drive you used before.",
+    "several": "Your photos are on more than one drive",
+    "severaltext": "Choose the one LibrePhotos should use.",
+    "use": "Use this folder",
+    "usedrive": "Use {{name}}",
+    "usecopy": "Use the copy on {{name}}",
+    "usepart_one": "Use the copy on {{name}} without {{count, number}} photo",
+    "usepart_other": "Use the copy on {{name}} without {{count, number}} photos",
+    "close": "Close"
+  },
   "defaultheader": {
     "welcome": "Welcome to LibrePhotos",
     "setup": "Choose the folder with your photos. They stay where they are.",

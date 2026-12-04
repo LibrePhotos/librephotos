@@ -1,6 +1,6 @@
 # scanning
 
-TLA+ models of the scan: grouping exact copies into Photos, the lock order of grouping against a permanent delete, the missing-files check, the sidecar watchdog lease, the repair that merges a RAW photo into its JPEG, and the check of the files' contents.
+TLA+ models of the scan: grouping exact copies into Photos, the lock order of grouping against a permanent delete, the missing-files check, a library drive that comes back under another letter, a scan while another drive has the letter of the library, the sidecar watchdog lease, the repair that merges a RAW photo into its JPEG, and the check of the files' contents.
 
 Run one model from this folder:
 
@@ -159,6 +159,71 @@ Accepted gap: the first scan after the update with a share already down behind a
 `N` is 5, `Nas` {3, 4, 5}, `Floor` 5, `FracNum`/`FracDen` 1/2, `MaxFlaps` 4, `MaxRestores` 2, `DropsTo` {none, placeholder, stale}, `InitMount` and `Remembered` real, `Guard` identity, `Learn` known, `FolderChanged` FALSE, `DriveRule` none, `LearnDrive` never and every other switch TRUE unless the row says otherwise. The placeholder configs (ScanMissingPlaceholder, ScanMissingPlaceholderSameSource and both Learn mutations) have `N` 6, `Nas` {3, 4, 5, 6}, `Strays` {3}, `Fresh` {6}, `MaxFlaps` 3 and `MaxRestores` 1; ScanMissingPlaceholderHalfStrays and ScanMissingHalfIsEnough `Nas` {3, 4, 5}, `Strays` {3}, `Fresh` {5}; ScanMissingNestedRemount and ScanMissingNestedCounted `N` 6, `Nas` {2, 3, 4, 5, 6}, `Nested` {4, 5, 6}, `MaxFlaps` 2; ScanMissingNoKnownFiles `Nas` and `Fresh` {5}; the FirstScan configs and ScanMissingOneSentinelWholeFolder have `MaxFlaps` 0. Every config checks `TypeOK`, `NoFalseMissing`, `NoDeleteOfLinked`, `NoDeleteOfRestored`, `DeliberateDeleteFlagged` and `RemountLearned`.
 
 - #8 (fixed): the root was checked once, so a share that dropped mid-tally got real files flagged missing, and **Remove missing photos** then deleted the rows.
+
+## DriveSwitch
+
+Promise (docs `user-guide/library.md`, Photos on an external drive): when the drive with the photos comes back under another letter or name, the library follows it with its albums, people and ratings. By itself only to the drive it knows and only when there is one choice. Every library on the drive moves, or none.
+
+| Action | Backend |
+|---|---|
+| `Look` | `apps/backend/api/directory_watcher/drive_watch.py` `DriveWatch.look`: `places_here`, `learn_drives`, `find_drive`, `certain`; run by `run` when the list of mounted volumes changed, and each minute while something waits |
+| `FailedLook` | an exception in `look`, such as a drive that is not ready; `_failed` makes the next round look again |
+| `Accept` | `POST /api/photo-drive/` -> `DriveWatch.accept`, which looks again and refuses when the drive is not the offered one any more |
+| `Move` | `apps/backend/api/photos/drive_switch.py` `switch_drive`, one transaction |
+| `Refused` | its checks: `LongRunningJob.objects.running()` under `lock_all_starts`, and `places_by_drive()` read again under `hold_library_folders` |
+| `Quit` | the program is quit or killed; offers and what was seen are only in memory |
+| `StartScan`, `EndScan` | any job that reads the library folder when it starts and writes paths below it |
+| `ChooseFolder` | an admin saves another folder for one user (`api/accounts/directories.py`, the same locks) |
+| `Unplug`, `PlugIn` | any drive at any place, between two looks |
+
+`MustLook` is what makes the thread look: another list of mounted volumes (`drive_places`), a drive that did not answer before and does now (`silent_drives`), or a look or switch that has to be done again.
+
+| Config | Change | Expected |
+|---|---|---|
+| DriveSwitch | current code; the photo drive, a backup of it and a stick | ok |
+| DriveSwitchClone | current code; the photo drive and a clone with the same serial number | ok |
+| DriveSwitchUnknown | current code; the identity was never read | ok |
+| DriveSwitchPart | current code; the identity was never read, and a backup with most of the photos | ok |
+| DriveSwitchTidied | current code; some photos of the known drive are in other folders now | ok |
+| DriveSwitchContentOnly | mutation (a drive with the photos is taken without asking) | OnlyTheKnownDrive |
+| DriveSwitchUnknownContentOnly | the same, the identity was never read | OnlyTheKnownDrive |
+| DriveSwitchFirstOfTwo | mutation (of two drives with the same identity one is taken) | OnlyTheKnownDrive |
+| DriveSwitchDuringScan | mutation (`ChecksJobs` FALSE) | PathsFollow |
+| DriveSwitchNoRecheck | mutation (`ChecksFolders` FALSE) | ChoiceKept |
+| DriveSwitchUserByUser | mutation (one transaction for each user) | TogetherOrNone |
+| DriveSwitchNoRetry | mutation (a refused switch is not tried again) | Noticed (liveness) |
+| DriveSwitchPartAsYours | mutation (`PartIsACopy` FALSE: a backup with most of the photos is offered and remembered like the photo drive) | OnlyAllPhotos |
+| DriveSwitchTidiedNeedsMost | mutation (`KnownNeeds` "most": the known drive needs most photos in their old folders) | Noticed (liveness) |
+| DriveSwitchNoRetryAfterError | mutation (a look that failed is not done again) | Noticed (liveness) |
+
+`Places` is {E, F, G}, `MaxScans`, `MaxQuits` and `MaxFails` 1, `MaxMoves` 4, and 2 in the last seven configs and DriveSwitchUnknownContentOnly. There was no switch before this model; DriveSwitchContentOnly is what a switch by content alone would do.
+
+Not modelled: a swap that the list of volumes does not show (on macOS two drives with the same name and device number within five seconds, a card changed in a card reader that keeps its letter); a drive that leaves between the look and the transaction after it (milliseconds). The library then points to where the drive was a moment ago, and the next look finds it again. A clone that is connected alone, without the drive it was copied from, has the same identity and is taken.
+
+## ScanOtherDrive
+
+Promise (docs `user-guide/library.md`, Photos on an external drive): a scan only reads the drive with the photos. While another drive has its letter or name, nothing of that drive comes into the library and no photo takes over a stranger's file (`NothingForeign`), and the right drive is still scanned (`MineIsScanned`).
+
+| Action | Backend |
+|---|---|
+| `Start` | `apps/backend/api/directory_watcher/scan_jobs.py` `scan_photos`: `OtherDrives` (`LibraryDrives.confirmed`), then `remember_drives` |
+| `Import` | `file_handlers.handle_file_group` of one group, with `swapped_meanwhile` first |
+| `End` | the last group was counted |
+| `Swap` | the drive is pulled out, or another one takes its place |
+
+Constants: `Files`, `Names` (the known files the other drive has a file of the same name for), `RootCheck` (`"code"`: the identity, or the contents of a few known files; `"names"`: a file with a known name is enough; `"none"`), `GroupCheck`, `Readable` (the drives have an identity that lasts), `InitKnown`, `MaxSwaps`. Assumption: a drive does not change between the check of one group and the reading of its files.
+
+| Config | Change | Expected |
+|---|---|---|
+| ScanOtherDrive | current code, the drive remembered, swapped at any step | ok |
+| ScanOtherDriveFirstTime | current code, the identity can be read but was not yet | ok |
+| ScanOtherDriveUnread | current code, no lasting identity, no swap during the scan | ok |
+| ScanOtherDriveBefore | mutation: the scan reads what is there | NothingForeign |
+| ScanOtherDriveNamesOnly | mutation: a file with a known name is enough | NothingForeign |
+| ScanOtherDriveNoGroupCheck | mutation: the identity is only asked at the start | NothingForeign |
+| ScanOtherDriveUnreadSwapped | accepted gap: no lasting identity, swapped during the scan | NothingForeign |
+
+`Names` is {1}, `MaxSwaps` 3, and 0 in ScanOtherDriveUnread, ScanOtherDriveBefore and ScanOtherDriveNamesOnly.
 
 ## SidecarLease
 

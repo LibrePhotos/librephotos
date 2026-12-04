@@ -207,6 +207,23 @@ describe("server", () => {
     expect(storage.free_storage).toBe(40);
   });
 
+  it("reads, uses and dismisses the drive with the photos", async () => {
+    const drive = {
+      watching: true,
+      switched_to: "",
+      offers: [{ path: "F:\\", name: "F:", another_drive: false, photos_not_there: 0 }],
+    };
+    const { client, requests } = fakeServer(drive);
+    expect(await endpoints.fetchPhotoDrive(client)).toEqual(drive);
+    await endpoints.acceptPhotoDrive(client, "F:\\");
+    await endpoints.dismissPhotoDriveNotice(client);
+    expect(requests.map(request => [request.method, request.url])).toEqual([
+      ["GET", `${API}/photo-drive/`],
+      ["POST", `${API}/photo-drive/`],
+      ["DELETE", `${API}/photo-drive/`],
+    ]);
+  });
+
   it("reads real server stats: no GPU gives empty strings, an empty library null minimums", async () => {
     const { client, requests } = fakeServer(serverStats);
     const stats = await endpoints.fetchServerStats(client);

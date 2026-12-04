@@ -13,12 +13,16 @@ from api.runtime.drives import (
     connected_drives,
     drive_identity,
     drive_of,
+    drive_places,
     linux_drives,
     mac_drives,
     made_up,
     names_a_drive,
     same_drive,
+    silent_drives,
+    silent_windows_drives,
     windows_drives,
+    windows_places,
 )
 
 REMOVABLE, FIXED, REMOTE, CDROM = 2, 3, 4, 5
@@ -44,6 +48,13 @@ class FakeVolumes:
     def share(self, letter):
         return self.volumes[letter][1]
 
+    def identity(self, root):
+        name = self.label(root)
+        return None if name is None else DriveIdentity("1234ABCD", name)
+
+    def mounted(self, root):
+        return {"E:\\": "volume-1", "F:\\": "volume-2"}.get(root, "")
+
 
 class WindowsDrivesTest(TestCase):
     def test_every_drive_but_the_system_drive_is_named_like_in_the_explorer(self):
@@ -64,13 +75,38 @@ class WindowsDrivesTest(TestCase):
     def test_a_network_drive_is_named_without_asking_its_server(self):
         volumes = FakeVolumes(Z=(REMOTE, r"\\nas\photo"))
 
-        self.assertEqual(windows_drives(volumes, "C"), [Drive("Z:\\", "photo (Z:)")])
+        self.assertEqual(
+            windows_drives(volumes, "C"), [Drive("Z:\\", "photo (Z:)", True)]
+        )
         self.assertEqual(volumes.asked_for_label, [])
+
+    def test_the_places_tell_two_drives_under_one_letter_apart(self):
+        volumes = FakeVolumes(E=(FIXED, "Fotos"), F=(FIXED, "Fotos"), Z=(REMOTE, ""))
+
+        self.assertEqual(windows_places(volumes), ("E volume-1", "F volume-2", "Z "))
+        self.assertEqual(volumes.asked_for_label, [])
+
+    def test_a_locked_drive_and_an_empty_card_reader_are_silent(self):
+        volumes = FakeVolumes(
+            C=(FIXED, None),
+            D=(CDROM, None),
+            E=(FIXED, None),
+            F=(REMOVABLE, None),
+            G=(FIXED, "Fotos"),
+            Z=(REMOTE, None),
+        )
+
+        self.assertEqual(silent_windows_drives(volumes, "C"), ["E:\\", "F:\\"])
+        self.assertNotIn("Z:\\", volumes.asked_for_label)
 
     @skipUnless(sys.platform == "win32", "asks Windows")
     def test_windows_answers(self):
         system = os.environ["SYSTEMDRIVE"] + "\\"
         self.assertNotIn(system, [drive.path for drive in connected_drives()])
+        letter = system[0]
+        mine = [place for place in drive_places() if place.startswith(letter)]
+        self.assertRegex(mine[0], r"^[A-Z] \\\\\?\\Volume\{[0-9a-f-]+\}\\$")
+        self.assertNotIn(system, silent_drives())
 
     @skipUnless(sys.platform == "win32", "asks Windows")
     def test_windows_identifies_the_drive(self):
@@ -160,6 +196,17 @@ class MacIdentityTest(TestCase):
                 self.assertIs(same_drive(first, drive_identity(again)), True)
                 self.assertIs(same_drive(first, drive_identity(in_the_way)), False)
 
+    def test_the_mounted_drives_are_listed_with_their_device(self):
+        volume = self.attach(self.image("mine", "HFS+"))
+
+        self.assertIn(volume, [drive.path for drive in connected_drives()])
+        self.assertFalse(any(drive.remote for drive in connected_drives()))
+        mine = [place for place in drive_places() if place.startswith(f"{volume} ")]
+        self.assertEqual(len(mine), 1)
+        self.assertIn(" /dev/disk", mine[0])
+        self.detach(volume)
+        self.assertNotIn(mine[0], drive_places())
+
     def test_a_fat_drive_is_never_taken_for_another_one(self):
         mine = self.image("mine", "MS-DOS")
         volume = self.attach(mine)
@@ -196,6 +243,18 @@ class MacDrivesTest(TestCase):
         drives = self.drives(names, {"fotos", "Backup", ".timemachine"})
 
         self.assertEqual([drive.name for drive in drives], ["Backup", "fotos"])
+
+    def test_a_network_volume_is_not_asked(self):
+        with mock.patch("os.listdir", return_value=["fotos", "nas"]):
+            asked = []
+            drives = mac_drives(
+                "/Volumes",
+                lambda path: asked.append(path) or True,
+                remote={os.path.join("/Volumes", "nas")},
+            )
+
+        self.assertEqual([drive.remote for drive in drives], [False, True])
+        self.assertEqual([os.path.basename(path) for path in asked], ["fotos"])
 
     def test_without_volumes_there_are_no_drives(self):
         with mock.patch("os.listdir", side_effect=FileNotFoundError):
@@ -241,6 +300,7 @@ class LinuxDrivesTest(TestCase):
             [drive.name for drive in drives], ["Fotos 1998", "München", "nas"]
         )
         self.assertEqual(drives[0].path, "/media/heinz/Fotos 1998")
+        self.assertEqual([drive.remote for drive in drives], [False, False, True])
 
     def test_a_path_below_the_mount_places_names_a_drive(self):
         self.assertTrue(names_a_drive("/media/heinz/Fotos", "linux"))

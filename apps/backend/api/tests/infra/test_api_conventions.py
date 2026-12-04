@@ -628,6 +628,7 @@ STAFF_ONLY_VIEWS = {
     "api.views.error_reports.ErrorReportSendView",
     "api.views.library_folders.ManageLibraryFolderView",
     "api.views.library_folders.ManageLibraryFoldersView",
+    "api.views.photo_drive.PhotoDriveView",
     "api.views.scan_triggers.DeduplicateFacesView",
     "api.views.scan_triggers.CheckFileContentsView",
     "api.views.scan_triggers.LookUpPlacesView",

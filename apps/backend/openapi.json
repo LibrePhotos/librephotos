@@ -8342,6 +8342,99 @@
         }
       }
     },
+    "/api/photo-drive/": {
+      "get": {
+        "operationId": "api_photo_drive_retrieve",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoDrive"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "api_photo_drive_create",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseDriveRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/UseDriveRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UseDriveRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoDrive"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "delete": {
+        "operationId": "api_photo_drive_destroy",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
     "/api/photo/share/": {
       "post": {
         "operationId": "api_photo_share_create",
@@ -24559,6 +24652,32 @@
           null
         ]
       },
+      "OfferedDrive": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "The drive letter or the name of the drive"
+          },
+          "another_drive": {
+            "type": "boolean",
+            "description": "Whether this is another drive with a copy of the photos"
+          },
+          "photos_not_there": {
+            "type": "integer",
+            "description": "How many of the known photos are not on it"
+          }
+        },
+        "required": [
+          "another_drive",
+          "name",
+          "path",
+          "photos_not_there"
+        ]
+      },
       "OpenWindowRequestRequest": {
         "type": "object",
         "properties": {
@@ -27455,6 +27574,30 @@
           "day_id",
           "photo_summary",
           "processing"
+        ]
+      },
+      "PhotoDrive": {
+        "type": "object",
+        "properties": {
+          "watching": {
+            "type": "boolean",
+            "description": "Whether the program looks for the drive with the photos"
+          },
+          "switched_to": {
+            "type": "string",
+            "description": "The drive the library was switched to; empty when it was not"
+          },
+          "offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferedDrive"
+            }
+          }
+        },
+        "required": [
+          "offers",
+          "switched_to",
+          "watching"
         ]
       },
       "PhotoEdit": {
@@ -34452,6 +34595,19 @@
           "followups",
           "imports",
           "ready_photo_ids"
+        ]
+      },
+      "UseDriveRequestRequest": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The path of an offered drive"
+          }
+        },
+        "required": [
+          "path"
         ]
       },
       "User": {

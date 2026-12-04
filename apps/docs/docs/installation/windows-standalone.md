@@ -274,8 +274,9 @@ failed or LibrePhotos was closed.
 <Since version="1.8.0" /> The list shows your Pictures folder, every connected drive with its name, such as
 **Fotos (E:)**, your Desktop, Documents and Downloads folders, and below them the other folders of your
 user folder. Click the folder with your photos; the folders inside it are included. A drive you plug in
-appears in the list after a few seconds. A network drive appears once it has a drive letter (File
-Explorer → **This PC** → **Map network drive**).
+appears in the list after a few seconds. When the drive with your photos gets another letter later,
+LibrePhotos finds it again, see [Photos on an external drive](../user-guide/library.md#external-drive).
+A network drive appears once it has a drive letter (File Explorer → **This PC** → **Map network drive**).
 
 You can choose another folder later in **Admin area → Users**. That also works while the drive with
 the old folder is not connected. Up to 1.7.0 only folders in your user folder could be chosen, unless
