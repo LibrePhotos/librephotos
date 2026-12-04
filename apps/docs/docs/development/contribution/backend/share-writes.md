@@ -69,7 +69,7 @@ Accounts deleted together (**Delete selected** in the Django admin) are all prep
 
 Giving up the main file instead would make the photo show another file: without one, a motion clip, the timeline filters and the sync feed have nothing to go by, and the other files of the photo may be pictures that were never shared. Only photos of `deleted` are ever marked; scans and **Set as main file** keep to one photo per main file.
 
-A new model, or a new constraint with an owner whose rows go to `deleted`, needs a line here and code for the second row. `test_everything_unique_per_owner_is_known` finds it and fails until then. In 1.7.0 the row of the unknown cluster was missing, and the second deletion failed with an `IntegrityError`. The constraint on the main file is new in 1.8.0.
+A new model, or a new constraint with an owner whose rows go to `deleted`, needs a line here and code for the second row. `test_everything_unique_per_owner_is_known` finds it and fails until then. A row an account has once and that is never handed over, such as its Nextcloud folder (`NextcloudFolder`, `SET_NULL`), stays without an account and is in nobody's way. In 1.7.0 the row of the unknown cluster was missing, and the second deletion failed with an `IntegrityError`. The constraint on the main file is new in 1.8.0.
 
 ## The links of a deleted account
 

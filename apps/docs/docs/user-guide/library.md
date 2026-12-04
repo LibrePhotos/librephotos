@@ -255,7 +255,9 @@ Things to know:
 
 ### Scanning from Nextcloud
 
-In the **Nextcloud** section, click **Scan** to download and scan photos from your configured Nextcloud directory. Files are copied to the local filesystem under `nextcloud_media/<username>/` before being processed.
+In the **Nextcloud** section, click **Scan** to download and scan photos from your configured Nextcloud directory. Files are copied to the local filesystem under `nextcloud_media/<username>/` before being processed. <Since version="1.8.0" /> Each account has a folder of its own and keeps it, also when it is renamed. When a folder of that name is there already, the new one is called `nextcloud_media/<username>~<number>/`.
+
+After the update to 1.8.0 most accounts keep the folder they have. Where LibrePhotos cannot tell whose files are in it, the next **Scan** makes a new folder and downloads everything once more, so plan for the space. Most photos that are in your library already do not appear twice; [duplicate detection](./duplicate-detection.md) finds those that do. The old folder stays as it is. An admin can delete it after checking that nobody's photos are in it any more: photos that were imported from it before can still point there.
 
 <Since version="1.8.0" /> These downloads belong to the user whose Nextcloud they come from. A library scan never imports them, also when its scan directory holds `nextcloud_media` (for example a scan directory set to the data root), and a scan directory, upload folder or library folder inside `nextcloud_media` is refused. A symbolic link into `nextcloud_media` is not followed into it either. Up to 1.7.0, a scan of the data folder walked into the Nextcloud downloads folder.
 

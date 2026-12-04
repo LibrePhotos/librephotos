@@ -14,7 +14,7 @@ from ..utils import (
     drop_one_photo_per_main_file,
 )
 
-MIGRATION_NAME = "0271_photo_shares_main_file"
+MIGRATION_NAME = "0272_photo_shares_main_file"
 migration = importlib.import_module(f"api.migrations.{MIGRATION_NAME}")
 
 

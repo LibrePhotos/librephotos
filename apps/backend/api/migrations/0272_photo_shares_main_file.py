@@ -14,7 +14,7 @@ def mark_the_shared_files_of_deleted_users(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("api", "0270_thumbnail_unrendered_turn"),
+        ("api", "0271_nextcloud_folder"),
     ]
 
     operations = [

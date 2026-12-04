@@ -20,6 +20,7 @@ from api.models import (
     Face,
     File,
     LongRunningJob,
+    NextcloudFolder,
     Person,
     Photo,
     PhotoStack,
@@ -67,6 +68,8 @@ def _goes_to_deleted(field: models.Field) -> bool:
 
 
 def _unique_with(model: type[models.Model], name: str) -> bool:
+    if model._meta.get_field(name).unique:
+        return True
     together = [set(fields) for fields in model._meta.unique_together]
     for constraint in model._meta.constraints:
         if isinstance(constraint, models.UniqueConstraint):
@@ -112,6 +115,7 @@ class AccountsDeletedInARowTest(TestCase):
         ):
             row.photos.add(photo, other)
         photo.shared_to.add(self.viewer)
+        NextcloudFolder.objects.create(user=owner, name=owner.username)
         create_test_metadata_edit(photo, "title")
         for job_type in (
             LongRunningJob.JOB_SCAN_PHOTOS,
@@ -142,6 +146,9 @@ class AccountsDeletedInARowTest(TestCase):
                 self.assertEqual(expected, model.objects.owned_by(deleted).count())
         unknown = Cluster.objects.get(cluster_id=UNKNOWN_CLUSTER_ID)
         self.assertEqual(deleted, unknown.owner)
+        kept = NextcloudFolder.objects.filter(user=None)
+        self.assertEqual(accounts, kept.count())
+        self.assertFalse(NextcloudFolder.objects.filter(user=deleted).exists())
         named = Face.objects.filter(person__name="Sam")
         self.assertEqual(accounts, named.filter(cluster=unknown).count())
         self.assertFalse(Face.objects.filter(cluster=None).exists())
@@ -216,6 +223,13 @@ class AccountsDeletedInARowTest(TestCase):
         }
 
         self.assertEqual(set(HANDED_OVER), found)
+
+    def test_a_row_each_account_has_once_stays_without_an_account(self) -> None:
+        folder = NextcloudFolder._meta.get_field("user")
+
+        self.assertTrue(_unique_with(NextcloudFolder, "user"))
+        self.assertFalse(_goes_to_deleted(folder))
+        self.assertTrue(folder.null)
 
 
 class SharedFileOfDeletedAccountsTest(TestCase):
