@@ -408,7 +408,8 @@ class StripVideosOneByOneTest(MediaRootTestCase):
         contents = [self._read(path) for path in self.paths]
         self.assertEqual(contents, [b"the new video", b"old", b"old"])
         self.assertEqual(
-            os.listdir(os.path.dirname(self.paths[0])), ["a.mp4", "b.mp4", "c.mp4"]
+            sorted(os.listdir(os.path.dirname(self.paths[0]))),
+            ["a.mp4", "b.mp4", "c.mp4"],
         )
 
     def _assert_only_the_first_fails(self, errors):

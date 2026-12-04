@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 002f132c5, with the fix of this folder's albums PR applied; StackChanges and StackLocks at 2f7c862e4 with their fix applied.
+Last confirmed against the code at 002f132c5, with the fix of this folder's albums PR applied; StackChanges and StackLocks at 05d4bca5f (#3281).
 
 ## AutoAlbumCover
 

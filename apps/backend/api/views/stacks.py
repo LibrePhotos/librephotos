@@ -55,6 +55,11 @@ from api.serializers.stack import (
 logger = logging.getLogger(__name__)
 
 
+def _require_own_stack(user: User, stack_id: str) -> None:
+    if not PhotoStack.objects.owned_by(user).filter(pk=stack_id).exists():
+        raise NotFound("Photo stack not found")
+
+
 def _lock_stack(
     user: User, stack_id: str, photos: QuerySet[Photo] | None = None
 ) -> PhotoStack:
@@ -285,6 +290,7 @@ class PhotoStackSetPrimaryView(APIView):
     @transaction.atomic
     def post(self, request: Request, stack_id: str) -> Response:
         user = request_user(request)
+        _require_own_stack(user, stack_id)
         photo_hash = parse_body(request, PhotoStackSetPrimaryRequest)["photo_hash"]
         stack = _lock_stack(user, stack_id)
 
@@ -464,6 +470,7 @@ class AddToStackView(APIView):
     @transaction.atomic
     def post(self, request: Request, stack_id: str) -> Response:
         user = request_user(request)
+        _require_own_stack(user, stack_id)
         photo_hashes = parse_body(request, StackPhotosRequest)["photo_hashes"]
         photos = Photo.objects.owned_by(user).filter(image_hash__in=photo_hashes)
         stack = _lock_stack(user, stack_id, photos)
@@ -495,6 +502,7 @@ class RemoveFromStackView(APIView):
     @transaction.atomic
     def post(self, request: Request, stack_id: str) -> Response:
         user = request_user(request)
+        _require_own_stack(user, stack_id)
         photo_hashes = parse_body(request, StackPhotosRequest)["photo_hashes"]
         photos = Photo.objects.owned_by(user).filter(image_hash__in=photo_hashes)
         stack = _lock_stack(user, stack_id, photos)

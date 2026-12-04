@@ -318,7 +318,7 @@ user's own.
 | `Fetch`, `Show` | the browser reads the address of the newest version once, and `onImageLoad` ends the turns in step `"loading"` |
 | `Leave`, `Back` | the arrows of the viewer. The store is per photo and outlives the viewer |
 
-RotationPreview and TagDraft were confirmed with the fixes of 1.8.0 applied, on 2f7c862e4.
+RotationPreview and TagDraft were last confirmed against the code at 05d4bca5f (#3281).
 
 | Config | Watch | OnlyLoaded | LatestOnly | Remember | TooLate | Kind | Expected |
 |---|---|---|---|---|---|---|---|
@@ -338,9 +338,16 @@ was lost was shown as not made, and a photo turned, left and opened again showed
 the browser still had.
 
 Not covered, and only for a moment: `ShowsEveryTurn` looks at rest, so a photo with an edit, whose turn is made in the
-edit, can show one turn too many between two answers, and a turn made on another device that is still being rendered is
-shown when the photo is next loaded. The slides beside the photo take the same version (`NeighbourMedia.tsx`), so a photo
-turned a moment ago swipes in as it is. A thumbnail the server fails to render after a turn is rendered by a queued
+edit, can show one turn too many between two answers.
+
+Not covered, and it can last: a turn made on another device while the picture of the user's own turn is still being
+rendered. With a 54 MP photo that a second device turned back 150 to 700 ms later, the viewer still showed the wrong
+picture 5 seconds later, and in one of three runs also after a step to the next photo and back. It stays until the photo
+is turned again or the page is loaded again; the file on the server is right. The model cannot see this, because the
+server there has the picture of each turn ready at once.
+
+The slides beside the photo take the same version (`NeighbourMedia.tsx`), so a photo turned a moment ago swipes in as it
+is. A thumbnail the server fails to render after a turn is rendered by a queued
 repair (`derived/README.md`), and the old picture stays until it is loaded again.
 
 ## TagDraft
