@@ -2,21 +2,16 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
-import { useLoginMutation } from "@librephotos/api-client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { endpoints, type LoginPost } from "@librephotos/api-client";
+import { signInClient } from "@/lib/apiClient";
 import { useAuthStore } from "@/stores/auth";
-import { normalizeServerUrl, useSettingsStore } from "@/stores/settings";
+import { normalizeServerUrl } from "@/stores/settings";
 import { useTheme } from "@/theme";
 
-/**
- * Self-hosted login: the server URL comes FIRST (there is no default server).
- * We set the server URL in the settings store before firing the JWT obtain
- * request (the api-client reads baseUrl live from that store), then persist the
- * returned tokens to secure-store via the auth store.
- */
 export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const setServerUrl = useSettingsStore((s) => s.setServerUrl);
   const onLoggedIn = useAuthStore((s) => s.onLoggedIn);
   const notice = useAuthStore((s) => s.notice);
 
@@ -25,7 +20,12 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const login = useLoginMutation();
+  const queryClient = useQueryClient();
+  const login = useMutation({
+    mutationFn: ({ serverUrl, ...credentials }: LoginPost & { serverUrl: string }) =>
+      endpoints.login(signInClient(serverUrl), credentials),
+    onSuccess: () => void queryClient.invalidateQueries(),
+  });
 
   const canSubmit = server.trim().length > 0 && username.length > 0 && password.length > 0 && !login.isPending;
 
@@ -35,11 +35,10 @@ export function LoginScreen({ onSuccess }: { onSuccess?: () => void }) {
       setError(t("login.missingServer"));
       return;
     }
-    // Must be set before the mutation runs — the transport reads it live.
-    setServerUrl(normalizeServerUrl(server));
+    const serverUrl = normalizeServerUrl(server);
     try {
-      const data = await login.mutateAsync({ username, password });
-      await onLoggedIn(data.access, data.refresh);
+      const data = await login.mutateAsync({ serverUrl, username, password });
+      await onLoggedIn(data.access, data.refresh, serverUrl);
       onSuccess?.();
     } catch {
       setError(t("login.failed"));

@@ -56,6 +56,19 @@ export function renewalApiClient(): ApiClient {
   return renewalClient;
 }
 
+export function signInClient(serverUrl: string): ApiClient {
+  return createApiClient({
+    baseUrl: serverUrl,
+    tokens: {
+      getAccessToken: () => null,
+      getRefreshToken: () => null,
+      setAccessToken() {},
+      clearTokens() {},
+    },
+    useCredentials: false,
+  });
+}
+
 /** Current bare server origin (no `/api`), for building media URLs. */
 export function serverAddress(): string {
   return useSettingsStore.getState().serverUrl ?? "";

@@ -243,7 +243,8 @@ async function drain(
     appendSyncLog(db, entry, Date.now()).catch(() => undefined);
   };
 
-  log({ op: "run", level: "info", message: `start:${reason}` });
+  const wake = reason === "wake";
+  if (!wake) log({ op: "run", level: "info", message: `start:${reason}` });
 
   // Results the handlers report back out of band — they belong to the *run*,
   // not to any single job. Held in one object rather than three `let`s so
@@ -277,6 +278,10 @@ async function drain(
     },
   };
 
+  const takeRequests = async (): Promise<void> => {
+    for (const list of state.requests.splice(0)) await enqueueJobs(db, list(), now);
+  };
+
   let stats: WorkerStats | null = null;
   let pending: JobList[] = [jobs];
   while (pending.length > 0) {
@@ -287,6 +292,7 @@ async function drain(
       handlers: createJobHandlers(seams),
       signal: opts.signal,
       log,
+      takeRequests,
       yield: opts.yield,
       maxJobs: opts.maxJobs === undefined ? undefined : opts.maxJobs - (stats?.processed ?? 0),
       onProgress: opts.onWorkerProgress,
@@ -294,9 +300,7 @@ async function drain(
     stats = stats ? mergeStats(stats, pass) : pass;
     pending = pass.stoppedReason === "drained" ? state.requests.splice(0) : [];
   }
-  while (state.requests.length > 0) {
-    for (const list of state.requests.splice(0)) await enqueueJobs(db, list(), now);
-  }
+  while (state.requests.length > 0) await takeRequests();
   state.closed = true;
   if (!stats) throw new SyncAbortedError();
 
@@ -315,6 +319,7 @@ async function drain(
     durationMs: Date.now() - wallStart,
     jobs: stats,
   };
+  if (wake && stats.applied === 0 && stats.deleted === 0 && stats.failed === 0) return result;
   log({
     op: "run",
     level: stats.failed > 0 ? "warn" : "info",

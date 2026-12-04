@@ -17,6 +17,9 @@ import { MAX_JOB_ATTEMPTS } from "@/sync/jobs/types";
 import { useAuthStore } from "@/stores/auth";
 import { useSyncStore } from "@/stores/sync";
 import { defined } from "@/test/defined";
+import { runSync } from "@/sync/run";
+
+jest.mock("@/sync/run", () => ({ runSync: jest.fn(async () => null), repair: jest.fn(async () => null) }));
 
 describe("SyncStatusScreen", () => {
   let t: TestDb;
@@ -81,6 +84,7 @@ describe("SyncStatusScreen", () => {
       sql`SELECT is_favorite AS f, (SELECT COUNT(*) FROM outbox) AS c FROM remote_photo WHERE id = 'a'`
     );
     expect(row).toEqual({ f: 0, c: 0 });
+    await waitFor(() => expect(jest.mocked(runSync).mock.lastCall?.[1]).toMatchObject({ reason: "manual" }));
   });
 
   it("reports all-synced when the outbox is empty", async () => {

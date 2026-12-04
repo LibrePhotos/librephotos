@@ -4,7 +4,7 @@
 import { createApiClient, type TokenSupplier } from "@librephotos/api-client";
 import { createTestDb, remotePhoto, seedRemotePhotos, type TestDb } from "@librephotos/local-db/testing";
 import { setMetaNumber, META_FAVORITE_MIN_RATING } from "@librephotos/local-db";
-import { ratePhoto } from "@/mutations/actions";
+import { addPhotosToAlbum, ratePhoto } from "@/mutations/actions";
 import { pendingOutboxCount } from "@/mutations/outbox";
 import { createApiOutboxExecutor } from "../outbox/executor";
 import { drainOutbox, type ReplayToast } from "../outbox/replay";
@@ -77,5 +77,20 @@ describe("outbox executor: rating", () => {
 
     expect(res).toMatchObject({ replayed: 0, dropped: 1, remaining: 0 });
     expect(toasts.map((x) => x.kind)).toEqual(["rating"]);
+  });
+});
+
+describe("outbox executor: adding photos to an album", () => {
+  it("sends only the photos, so a title changed on the web meanwhile stays", async () => {
+    const t = createTestDb();
+    await addPhotosToAlbum(t.db, { albumId: 4, title: "Old title", photoIds: ["p1"], imageHashes: ["h1"] });
+    const { executor, calls } = serverReplying(200, { id: 4, title: "New title", photos: ["p1"], created_on: null, favorited: false });
+
+    await drainOutbox(t.db, executor, { now: () => 1000 });
+
+    expect(calls).toEqual([
+      { url: "https://demo.example.com/api/albums/user/edit/4/", method: "PATCH", body: { photos: ["p1"] } },
+    ]);
+    t.close();
   });
 });

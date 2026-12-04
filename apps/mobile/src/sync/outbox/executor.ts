@@ -32,7 +32,7 @@ export function createApiOutboxExecutor(client = apiClient): OutboxExecutor {
       await endpoints.savePhotoCaption(client, p.imageHash, p.caption);
     },
     albumAdd: async (p) => {
-      await endpoints.addPhotosToUserAlbum(client, p.albumId, p.title, p.photoIds);
+      await endpoints.addPhotosToUserAlbumById(client, p.albumId, p.photoIds);
     },
     albumRemove: async (p) => {
       await endpoints.removePhotosFromUserAlbum(client, p.albumId, p.imageHashes);

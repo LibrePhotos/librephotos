@@ -37,6 +37,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useSyncStore } from "@/stores/sync";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTheme } from "@/theme";
+import { repair, runSync } from "@/sync/run";
 import { retryFailedJobs } from "@/sync/jobs/queue";
 import { EMPTY_JOB_QUEUE_SNAPSHOT, jobQueueSnapshot, syncStages, type StageProgress } from "@/sync/jobs/status";
 import type { JobKind } from "@/sync/jobs/types";
@@ -104,7 +105,6 @@ export function SyncStatusScreen() {
     await retryFailedJobs(db);
     setBusy(true);
     try {
-      const { runSync } = await import("@/sync/run");
       await runSync(db, { userId, reason: "manual" });
     } finally {
       setBusy(false);
@@ -115,7 +115,6 @@ export function SyncStatusScreen() {
     await retryParkedOutbox(db);
     setBusy(true);
     try {
-      const { runSync } = await import("@/sync/run");
       await runSync(db, { userId, reason: "manual" });
     } finally {
       setBusy(false);
@@ -124,12 +123,17 @@ export function SyncStatusScreen() {
 
   const onDiscardOutbox = useCallback(async () => {
     await discardParkedOutbox(db);
-  }, [db]);
+    setBusy(true);
+    try {
+      await runSync(db, { userId, reason: "manual" });
+    } finally {
+      setBusy(false);
+    }
+  }, [db, userId]);
 
   const onRepair = useCallback(async () => {
     setBusy(true);
     try {
-      const { repair } = await import("@/sync/run");
       await repair(db, userId);
     } finally {
       setBusy(false);
@@ -139,7 +143,6 @@ export function SyncStatusScreen() {
   const onSyncNow = useCallback(async () => {
     setBusy(true);
     try {
-      const { runSync } = await import("@/sync/run");
       await runSync(db, { userId, reason: "manual" });
     } finally {
       setBusy(false);

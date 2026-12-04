@@ -157,6 +157,19 @@ function isBinary(value: unknown): value is Blob | ArrayBuffer | ArrayBufferView
 
 const REFRESH_ENDPOINT = "/auth/token/refresh/";
 
+const SENT_WITHOUT_A_SESSION = new Set([
+  REFRESH_ENDPOINT,
+  "/auth/token/obtain/",
+  "/auth/password/reset/",
+  "/auth/password/reset/confirm/",
+  "/auth/sso/config/",
+  "/firsttimesetup/",
+]);
+
+function needsNoSession(endpoint: string): boolean {
+  return SENT_WITHOUT_A_SESSION.has(endpoint.replace(/\?.*$/, ""));
+}
+
 const REFUSED_REFRESH = new Set([400, 401]);
 
 function monotonicNow(): number {
@@ -325,8 +338,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     endpoint: string,
     session: string | null
   ): Promise<{ token: string | null; refreshed?: Refreshed }> => {
-    // Never attach (or refresh) a token on the refresh endpoint itself.
-    if (endpoint.includes(REFRESH_ENDPOINT)) return { token: null };
+    if (needsNoSession(endpoint)) return { token: null };
     const access = await tokens.getAccessToken();
     if (!access) return { token: null };
     const exp = decodeJwtExp(access);
@@ -398,6 +410,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     if (
       response.status === 401 &&
       !endpoint.includes("/auth/token/") &&
+      !needsNoSession(endpoint) &&
       session !== null &&
       !(await sessionNow(session))
     ) {
@@ -422,7 +435,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       if (response.status === 401 && !(await ownedByAnotherSession(session))) {
         if (config.onUnauthorized) {
           await config.onUnauthorized(endpoint, response.clone(), session);
-        } else if (!endpoint.includes("/auth/token/obtain/")) {
+        } else if (!needsNoSession(endpoint)) {
           await tokens.clearTokens();
           config.onAuthError?.();
         }
@@ -434,7 +447,10 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         parsedBody,
         // A 500 is an unhandled exception; whatever its body says is not for users.
         response.status === 500 ? null : extractServerMessage(parsedBody),
-        response.status === 401 && !freshTokenRefused && !endpoint.includes("/auth/token/"),
+        response.status === 401 &&
+          !freshTokenRefused &&
+          !endpoint.includes("/auth/token/") &&
+          !needsNoSession(endpoint),
         retryAfterMs(response.headers.get("retry-after"))
       );
     }
