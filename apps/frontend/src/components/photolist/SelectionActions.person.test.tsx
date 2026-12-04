@@ -134,7 +134,9 @@ describe("Remove from this person", () => {
   });
 
   it("is disabled after Select all", async () => {
-    const root = await openMenu({ selected: { kind: "all", query: { person: 5 }, excluded: [], total: 3 } });
+    const root = await openMenu({
+      selected: { kind: "all", query: { person: 5 }, excluded: [], leftOut: 0, total: 3 },
+    });
 
     expect(defined(removeItem()).getAttribute("aria-disabled")).toBe("true");
     await act(async () => root.unmount());

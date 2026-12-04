@@ -20,7 +20,7 @@ from api.directory_watcher.processing_jobs import (
     generate_captions,
     photos_to_caption,
 )
-from api.jobs.queue import Task
+from api.jobs.queue import JobStep
 from api.models import LongRunningJob
 from api.models.photo_caption import PhotoCaption
 from api.runtime.ml_models import download_models
@@ -296,7 +296,9 @@ class GenerateCaptionsViewTest(TestCase):
         self.assertEqual(async_task.call_args.kwargs["full_scan"], True)
 
     def test_a_missing_model_is_downloaded_first(self, prerequisites):
-        prerequisites.side_effect = lambda user: [Task(download_models, (user,))]
+        prerequisites.side_effect = lambda user: [
+            JobStep(LongRunningJob.JOB_DOWNLOAD_MODELS, download_models, (user,))
+        ]
 
         response, async_task, chain = self._post()
 

@@ -24,6 +24,7 @@ from django.test import SimpleTestCase, override_settings
 from PIL import Image, ImageCms
 
 from api.runtime import binaries
+from api.tests.photos.static_thumbnails import create_static_thumbnails
 from api.tests.utils import write_hanging_tool
 from api.thumbnails import metadata, render
 from api.thumbnails.metadata import (
@@ -38,7 +39,6 @@ from api.thumbnails.render import (
     _render_thumbnail,
     _reorient_file_in_place,
     create_animated_thumbnail,
-    create_static_thumbnails,
     create_thumbnail_for_video,
 )
 

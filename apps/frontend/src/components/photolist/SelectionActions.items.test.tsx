@@ -107,6 +107,7 @@ const all = (excluded: PigPhoto[] = [], total = 0): Selected => ({
   kind: "all",
   query: { person: 5 },
   excluded,
+  leftOut: excluded.length,
   total,
 });
 

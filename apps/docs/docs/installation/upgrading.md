@@ -183,6 +183,8 @@ A newer LibrePhotos release migrated the database (api.0193_...), so this cluste
 
 This works when the release you upgrade from has it. A worker of 1.4.0 or older can still take the new release's first scheduled tasks and log errors like `Function api.updates.check.check_for_updates is not defined`. They do no harm: each schedule runs again on its next turn, the update check the next day.
 
+<Since version="1.8.0" /> An update without database changes gives the old release nothing to notice. When its worker takes a task it does not know, it puts the task back for two minutes, so the new release's worker gets it. After three tries the task fails, and so does its job. Stop the old container within four minutes of the new one's start, as these hosts do by default. Up to 1.7.0 the old worker removed such a task at once, and its job showed as running for a day.
+
 ## Single sign-on after upgrading to 1.8.0 {#sso-email-trust}
 
 <Since version="1.8.0" /> Single sign-on links a login to an existing account only when the account's e-mail address is trusted. The update decides that for the addresses accounts already have: with **Allow user registration** off (the default), every existing address is trusted and nothing changes; with it on, only the addresses of admins and the ones an identity provider already confirmed are trusted, and the others need an admin to set them again in the user editor. See [Which addresses are trusted](../user-guide/settings/single-sign-on.md#which-addresses-are-trusted).

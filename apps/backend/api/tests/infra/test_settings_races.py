@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from datetime import timedelta
 from unittest.mock import patch
 
 from constance import config as site_config
@@ -7,6 +8,7 @@ from constance.models import Constance
 from constance.test import override_config
 from django.db import connection
 from django.test import TestCase, TransactionTestCase, override_settings
+from django.utils import timezone
 
 from api.directory_watcher import scan_schedule
 from api.directory_watcher.scan_schedule import SCHEDULED_SCANS, sync_scan_schedule
@@ -78,6 +80,30 @@ class ScheduleFollowsTheSettingTest(TestCase):
 
         self.assertFalse(made)
         self.assertEqual(TaskSchedule.objects.filter(func=CLEANUP).count(), 1)
+
+
+class ExtraSchedulesTest(TestCase):
+    def setUp(self):
+        TaskSchedule.objects.all().delete()
+
+    def test_extra_rows_of_one_schedule_are_removed(self):
+        now = timezone.now()
+        for hours in (5, 2, 9):
+            TaskSchedule.objects.create(
+                func=CLEANUP,
+                schedule_type=TaskSchedule.DAILY,
+                next_run=now + timedelta(hours=hours),
+            )
+        other = TaskSchedule.objects.create(
+            func="api.photos.zip_downloads.delete_zip_file",
+            schedule_type=TaskSchedule.ONCE,
+        )
+
+        self.assertFalse(ensure_schedule(CLEANUP, schedule_type=TaskSchedule.DAILY))
+
+        kept = TaskSchedule.objects.get(func=CLEANUP)
+        self.assertEqual(kept.next_run, now + timedelta(hours=2))
+        self.assertTrue(TaskSchedule.objects.filter(pk=other.pk).exists())
 
 
 class SchedulesPostgresTest(TransactionTestCase):

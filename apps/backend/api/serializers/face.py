@@ -304,6 +304,15 @@ class RestoreFaceLabelsRequest(serializers.Serializer[None]):
     """POST /api/restore-face-labels/: the ``previous`` of a labelling to undo."""
 
     faces = FaceLabels(many=True)
+    labelled_as = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        help_text=(
+            "The person the labelling gave the faces, null for no one. A face with "
+            "another person by now was labelled again and is left alone. Without it "
+            "every face is put back"
+        ),
+    )
 
 
 class RestoreFacesResponse(serializers.Serializer[None]):
@@ -311,7 +320,10 @@ class RestoreFacesResponse(serializers.Serializer[None]):
 
     restored_ids = serializers.ListField(
         child=serializers.IntegerField(),
-        help_text="The faces restored; a face the requester does not own is skipped",
+        help_text=(
+            "The faces restored; a face the requester does not own, or labelled "
+            "again since, is skipped"
+        ),
     )
     write_error = serializers.CharField(
         allow_null=True,

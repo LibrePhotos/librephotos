@@ -68,7 +68,7 @@ Photos that were read before the update keep the text they have, also when its l
 
 How long it takes depends on the machine and on how much text a photo holds. On a desktop processor with four threads, a photo with a few lines took about half a second with Tiny, one second with Small and five seconds with Medium, and a full page of text about one, three and twelve seconds. A page of small print, 32 lines across its whole width, took about 3, 7 and 30 seconds. The `ocr` service used up to about 400 MB, 550 MB and 950 MB of memory, also for that page.
 
-<Since version="1.8.0" /> A page with more text than the service reads in half a minute is read in several steps, so a dense page does not run into the time limit of a photo (three minutes) on a slow server.
+<Since version="1.8.0" /> A page with more text than the service reads in half a minute is read in several steps, so a dense page does not run into the time limit of a photo (three minutes) on a slow server. If the photo is rotated or its file is changed between two steps, the page is started over, up to three times; after that it counts as a failure of the photo. Cancelling the job also stops it between two steps of a page.
 
 When no model is selected, the buttons are disabled. Administrators then see "Choose a text recognition model in the admin area to enable this.", and other users see "Text recognition is turned off on this server. Ask your administrator to choose a text recognition model."
 

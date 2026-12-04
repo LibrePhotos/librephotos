@@ -38,6 +38,7 @@ CAPS = {GEOCODE_QUEUE: 1}
 LEASE = timedelta(minutes=10)
 RENEW_EVERY = timedelta(minutes=1)
 RETRY_DELAY = timedelta(seconds=5)
+UNKNOWN_FUNCTION_DELAY = timedelta(minutes=2)
 KEEP_ENDED = timedelta(days=7)
 
 TaskFunc = Callable[..., object]
@@ -304,6 +305,16 @@ def fail(task: QueuedTask, error: str) -> None:
     with transaction.atomic():
         if not _end_rows(_held(task), task, FAILED, error):
             _dropped(task)
+            return
+        reason = (error.strip().splitlines() or [FAILED])[-1]
+        _settle_job(task, reason, worker_gone=False, retried=False)
+
+
+def leave_to_another_release(task: QueuedTask, error: str) -> None:
+    if not _lost(
+        task, error, _held(task), worker_gone=True, delay=UNKNOWN_FUNCTION_DELAY
+    ):
+        _dropped(task)
 
 
 def _end(task: QueuedTask, status: str, error: str = "") -> None:
@@ -370,7 +381,12 @@ def release(task: QueuedTask, *, count_attempt: bool) -> None:
 
 
 def _lost(
-    task: QueuedTask, reason: str, rows: QuerySet[QueuedTask], *, worker_gone: bool
+    task: QueuedTask,
+    reason: str,
+    rows: QuerySet[QueuedTask],
+    *,
+    worker_gone: bool,
+    delay: timedelta = RETRY_DELAY,
 ) -> bool:
     with transaction.atomic():
         if task.attempts >= task.max_attempts:
@@ -390,7 +406,7 @@ def _lost(
             status=QUEUED,
             worker="",
             lease_until=None,
-            run_after=timezone.now() + RETRY_DELAY,
+            run_after=timezone.now() + delay,
             error=reason,
         )
         if not requeued:

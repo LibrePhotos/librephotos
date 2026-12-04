@@ -120,6 +120,37 @@ class RatingRoundTripTest(RealExifToolTestCase):
                     self.exiftool.writes.clear()
                     self._round_trip(self.make_image(extension, f"r-{mode}"), mode)
 
+    def test_undoing_a_favorite_writes_a_rejected_rating_back(self):
+        for mode in MODES:
+            with self.subTest(mode=mode):
+                path = self.make_image(name=f"rejected-{mode}")
+                self.tag(path, "-XMP-xmp:Rating=-1")
+                photo = self._rated_photo(path, mode, rating=-1)
+                client = APIClient()
+                client.force_authenticate(user=photo.owner)
+                with patch("api.metadata.jobs.enqueue_task", side_effect=run_now):
+                    changed = client.post(
+                        "/api/photosedit/favorite/",
+                        {"image_hashes": [photo.image_hash], "favorite": True},
+                        format="json",
+                    ).json()
+                    favorite = self._read_rating(path)
+                    client.post(
+                        "/api/photosedit/restore-ratings/",
+                        {
+                            "ratings": changed["previous_ratings"],
+                            "rated_as": changed["new_rating"],
+                        },
+                        format="json",
+                    )
+
+                self.assertEqual(
+                    (photo.owner.favorite_min_rating, -1),
+                    (favorite, self._read_rating(path)),
+                )
+                photo.refresh_from_db()
+                self.assertEqual(-1, photo.rating)
+
     def test_video(self):
         for mode in MODES:
             with self.subTest(mode=mode):

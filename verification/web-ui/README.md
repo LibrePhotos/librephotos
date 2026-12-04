@@ -2,7 +2,8 @@
 
 TLA+ models of the web app's UI state over server data: the photo editor's session and leave guard, the drafts of
 values the server stores (`hooks/useServerDraft.ts`), the face dashboard's pending faces, the checklists saved on
-every tick, a trashed photo taken out of a cached day list, and the photo viewer's slideshow and steps.
+every tick, a trashed photo taken out of a cached day list, the toasts with an Undo, the selection of a photo list
+while the list changes, and the photo viewer's slideshow and steps.
 
 Run one model from this folder:
 
@@ -12,8 +13,8 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at aacc2621d with the web UI race fixes (fix/race-web-ui) applied;
-SlideshowStep and ViewerSteps at ab639ef8a with their fixes applied.
+Last confirmed against the code at aacc2621d with the web UI race fixes (fix/race-web-ui) applied; UndoToast,
+UndoOrder, UndoLabel, CategoryUndo, ListSelection, SlideshowStep and ViewerSteps at ab639ef8a with their fixes applied.
 
 ## FacePending
 
@@ -67,6 +68,129 @@ Promise: with nothing running and nothing marked stale, a cached day list shows 
 |---|---|---|---|
 | TrashListPatch | TRUE | current code | ok |
 | TrashListPatchNoRefetch | FALSE | mutation (the code before 1.8.0) | ListMatchesServer |
+
+## UndoToast
+
+Promises: every change a toast adds up can be undone for the toast's full time (`FullTime`), the toast stays while its
+Undo has the keyboard focus (`FocusStays`), its number is the number of changes its Undo takes back
+(`UndoesWhatItSays`), and every change of a clicked Undo is undone, or reported as failed or not confirmed
+(`ClickSettles`), also when a request never answers.
+
+| Action | Code |
+|---|---|
+| `Change(u)` | `successCounted` in `service/notifications/toast.ts`, with an `undo` (`u`) or without one (a select-all change) |
+| `Tick`, `Expire`, `Faded` | Mantine's `NotificationContainer`: the auto-close timer, the exit transition, the element gone |
+| `Focus`, `Blur` | `onHold` of `ToastWithUndo`: `autoClose` is false while the button has the focus |
+| `Click` | `undoCounted` |
+| `Answer(ok)` | the next request of `undoInTurn`; it may never come |
+| `GiveUp` | `undoInTurn` 30 seconds after an undo was started: the app says it is not confirmed and starts the next one |
+
+Bounds: 3 changes, a toast time of 2 units.
+
+| Config | Differs in | Kind | Expected |
+|---|---|---|---|
+| UndoToast | | current code | ok |
+| UndoToastNoRestart | Restart = FALSE | mutation (the code before 1.8.0) | FullTime |
+| UndoToastExitClick | ExitClick = FALSE | mutation (the code before 1.8.0) | liveness (ClickSettles) |
+| UndoToastStopAtFailure | GoOn = FALSE | mutation (the code before 1.8.0) | liveness (ClickSettles) |
+| UndoToastWaitEver | Limit = FALSE | mutation (the code before 1.8.0) | liveness (ClickSettles) |
+| UndoToastCountAll | CountAll = TRUE | mutation (the code before 1.8.0) | UndoesWhatItSays |
+| UndoToastNoHold | HoldFocus = FALSE | mutation (the code before 1.8.0) | FocusStays |
+
+The pointer over a toast is not modelled: Mantine stops its timer and starts it afresh when the pointer leaves.
+
+## UndoOrder
+
+Promises: once every request has answered, the photo is as the last click asked for, an Undo included
+(`LastClickWins`), an Undo leaves stars alone that were given after the change it takes back (`NewerKept`), two requests
+are never out together as long as they answer in time (`OneAtATime`), and every request goes out, also behind one that
+was refused or never answers (`AllSettle`).
+
+| Action | Code |
+|---|---|
+| `Set(v)` | favorite or unfavorite (`useSetFavoritePhotosMutation`); hidden, archived and public are the same with a rating of 0 or 1 |
+| `Rate(r)` | the star row (`useSetPhotosRatingMutation`), in the same line as the favorites |
+| `Undo(i)` | the toast's Undo of change `i`, when its answer named the photo as changed |
+| `Send(i)` | `inTurn` (`api_client/inTurn.ts`): once the request ahead has answered, or `Limit` (30 seconds) after that one was sent |
+| `Apply(i)`, `Refuse(i)` | `SetPhotosFavorite`, `SetPhotosRating` and `RestorePhotoRatings` (`edits.restore_ratings`) in `views/photos.py` |
+| `Answer(i)`, `Lose(i)` | the answer reaches the app; the request never reaches the server and never answers |
+| `Tick` | a unit of time: an answer takes less than `Limit` from when its request was sent |
+
+Bounds: 4 requests (3 in UndoOrderWaitEver), stored ratings from -1 (rejected) to 1, a limit of 2 units.
+
+| Config | Turn | Restore | Kind | Expected |
+|---|---|---|---|---|
+| UndoOrder | sent | guarded | current code | ok |
+| UndoOrderConcurrent | none | guarded | mutation (the code before 1.8.0) | LastClickWins |
+| UndoOrderOppositeFlag | sent | flag | mutation (the code before 1.8.0) | LastClickWins |
+| UndoOrderStarRow | sent | stars | mutation | LastClickWins |
+| UndoOrderOverwrites | sent | always | mutation | NewerKept |
+| UndoOrderWaitQueued | queued | guarded | mutation | LastClickWins |
+| UndoOrderWaitEver | ever | guarded | mutation | liveness (AllSettle) |
+
+A request that takes longer than 30 seconds and still lands does so after the next one; the model does not take that
+late landing. Nor does it take a change of hidden, archived or public in another tab while an Undo is up: the Undo then
+writes the value from before its own change. For favorites the server compares the rating first, so stars given in
+another tab stay too, unless they are as many as the change gave.
+
+## UndoLabel
+
+Promises: the Undo of a labelling never takes away a label given since (`NewerLabelKept`), and every clicked Undo
+answers (`ClickAnswers`).
+
+| Action | Code |
+|---|---|
+| `Label(fs, p)` | `POST /api/labelfaces` (`relabel_faces`), whose `previous` is what the toast's Undo holds |
+| `Elsewhere(f, p)` | a label from another tab or client |
+| `Click(i)` | `useRestoreFaceLabelsMutation`: `POST /api/restore-face-labels/` with `labelled_as` |
+| `Restore(i)` | `restore_labels` in `api/faces/labels.py`, one transaction that holds the faces' rows; with `Checked` it skips a face whose person is not `labelled_as` |
+
+| Config | Checked | Kind | Expected |
+|---|---|---|---|
+| UndoLabel | TRUE | current code | ok |
+| UndoLabelUnchecked | FALSE | mutation (the code before 1.8.0) | NewerLabelKept |
+
+A face labelled as the same person again by someone else counts as the same label, so an Undo takes it back.
+
+## CategoryUndo
+
+Promises: a category change the server took offers its Undo, wherever the user is by then (`ChangeOffersUndo`), the
+answer of one Undo does not take another change's toast away (`ToastNotTaken`), and every request answers
+(`AllAnswered`). Actions: `CategoryBadge.tsx`, named in the spec. The order on the server is `UndoOrder`'s.
+
+| Config | PerCall | HideFirst | Kind | Expected |
+|---|---|---|---|---|
+| CategoryUndo | FALSE | FALSE | current code | ok |
+| CategoryUndoPerCall | TRUE | TRUE | mutation (the code before 1.8.0) | ChangeOffersUndo |
+| CategoryUndoHideFirst | FALSE | TRUE | mutation | ToastNotTaken |
+
+## ListSelection
+
+Promises: on a complete list the number in the selection bar is the number of photos an action reaches (`CountsShown`),
+all of them on the list (`ActsOnShown`), also after Select all on a list that shows only the first photos it matches; a
+photo left out of Select all stays left out, also while the list does not hold it (`LeftOutKept`), and a photo still on
+the list is never unticked by a page that is loading (`TicksKept`).
+
+| Action | Code |
+|---|---|
+| `Change(p)` | an Undo, another tab or a job takes the photo off the list or puts it back |
+| `Refetch`, `Load` | a new `idx2hash`, with placeholders (`isTemp`) for pages not loaded yet, and those pages arriving; `followList` in `usePhotoListSelection.ts` and `listChanged` in `photoListSelection.ts` |
+| `Tick(p)`, `Deselect` | `nextSelection` |
+| `SelectAll` | `SelectionBar.tsx`: `selectAll` with the list's query, or `selectLoaded` without one; `AllBy` "list": `selectAllScope` in `PhotoListView.tsx` leaves the query out while the list is cut off (`CutOff`), and the changed scope ends a selection (`Ends`, `followList`) |
+
+Bounds: 3 photos, of which a list shows the first 2. An action is compared with the photos the list matched when it was
+fetched: a photo that starts to match later is reached by the query without having been counted.
+
+| Config | Follow | AllBy | Kind | Expected |
+|---|---|---|---|---|
+| ListSelection | drop | list | current code | ok |
+| ListSelectionKeep | keep | list | mutation (the code before 1.8.0) | ActsOnShown |
+| ListSelectionAllByQuery | drop | query | mutation (the code before 1.8.0) | CountsShown |
+| ListSelectionDropOut | dropout | list | mutation | LeftOutKept |
+| ListSelectionEager | eager | list | mutation | TicksKept |
+
+The server has its own check for a permanent delete of everything selected (409 `selection_changed`, `trash/`). A list
+that still has placeholders keeps a photo that left it until every page has loaded.
 
 ## DraftSeq
 
@@ -174,6 +298,6 @@ what the server stores (`NotDirtyMeansStored`). Actions: `session.ts`, `useEdito
 | EditorSessionSavedCurrent | FALSE | FALSE | TRUE | mutation | NoSilentLoss |
 
 Not modelled: the caption draft (`Description.tsx`, which keeps a typed draft and says when the saved caption changed
-elsewhere), undo toasts, the viewer's rotation preview, and the timers that only hide something on screen: the thumbnail
+elsewhere), the viewer's rotation preview, and the timers that only hide something on screen: the thumbnail
 strip, the pointer and the sleep hint of the wall display, the seek and video start notes, the leaving slide. Each of
 those restarts its one timer on every event and clears it on unmount.

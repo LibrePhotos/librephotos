@@ -95,7 +95,7 @@ class RotationGridVersionTest(EditedPhotoTestCase):
         photo = self.make_photo(self.owner, jpeg_bytes(flat(80, 80)), "same.jpg")
         first = self.summary(photo)["thumbnail_version"]
 
-        render.regenerate_thumbnails(photo.thumbnail, keep_old_on_failure=True)
+        render.regenerate_thumbnails(photo.thumbnail, new_colors=True)
         render.regenerate_thumbnails(photo.thumbnail)
 
         self.assertEqual(first, 0)

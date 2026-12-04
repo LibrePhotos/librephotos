@@ -165,6 +165,153 @@
       "mutation": "An editor save (PhotoEdit, Thumbnail, Photo) and a re-key (Photo, Thumbnail, PhotoEdit) deadlock (the code before 1.8.0)"
     },
     {
+      "spec": "derived/RowLockOrder.tla",
+      "config": "derived/RowLockOrderPurgePhotoFirst.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The purge locks the Photo row and leaves the PhotoEdit to the cascade (the code before 1.8.0): it deadlocks with a turn or an editor save of the photo"
+    },
+    {
+      "spec": "derived/RowLockOrder.tla",
+      "config": "derived/RowLockOrderMoveFileFirst.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "record_new_paths takes the File rows before the Photo row: it deadlocks with a re-key"
+    },
+    {
+      "spec": "derived/VideoRebuild.tla",
+      "config": "derived/VideoRebuild.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/VideoRebuild.tla",
+      "config": "derived/VideoRebuildTwoRebuilds.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/VideoRebuild.tla",
+      "config": "derived/VideoRebuildReplaceTwice.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/VideoRebuild.tla",
+      "config": "derived/VideoRebuildInPlace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ThumbnailsMatch"
+      },
+      "mutation": "videos rebuilt in place (the code before 1.8.0): a rebuild that read the old video writes its thumbnail over the replaced one's"
+    },
+    {
+      "spec": "derived/VideoRebuild.tla",
+      "config": "derived/VideoRebuildInPlaceMove.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ThumbnailsMatch"
+      },
+      "mutation": "videos rebuilt in place (the code before 1.8.0): a move during two overlapping rebuilds leaves the video without a thumbnail"
+    },
+    {
+      "spec": "derived/VideoRebuild.tla",
+      "config": "derived/VideoRebuildInPlaceShown.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AlwaysShown"
+      },
+      "mutation": "videos rebuilt in place (the code before 1.8.0): no thumbnail while ffmpeg runs"
+    },
+    {
+      "spec": "derived/VideoRebuild.tla",
+      "config": "derived/VideoRebuildNoRepair.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ThumbnailsMatch"
+      },
+      "mutation": "no repair task: a killed rebuild leaves the thumbnails of the replaced video"
+    },
+    {
+      "spec": "derived/VideoRebuild.tla",
+      "config": "derived/VideoRebuildRekeyNoRequest.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ThumbnailsMatch"
+      },
+      "mutation": "the re-key requests its render after its transaction: killed in between, nothing renders the new video"
+    },
+    {
+      "spec": "derived/RekeyHolders.tla",
+      "config": "derived/RekeyHolders.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/RekeyHolders.tla",
+      "config": "derived/RekeyHoldersNamed.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/RekeyHolders.tla",
+      "config": "derived/RekeyHoldersStandIn.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/RekeyHolders.tla",
+      "config": "derived/RekeyHoldersStandInShared.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/RekeyHolders.tla",
+      "config": "derived/RekeyHoldersStandInOlderRelease.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/RekeyHolders.tla",
+      "config": "derived/RekeyHoldersOlderRelease.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/RekeyHolders.tla",
+      "config": "derived/RekeyHoldersKeyOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsThePicture"
+      },
+      "mutation": "a photo follows its file only by the hash it was indexed from (the code before 1.8.0): after one metadata write it never follows a replaced picture again"
+    },
+    {
+      "spec": "derived/RekeyHolders.tla",
+      "config": "derived/RekeyHoldersOtherMainFile.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/RekeyHolders.tla",
+      "config": "derived/RekeyHoldersNamedAfter.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingLostToMetadata"
+      },
+      "mutation": "thumbnails of an earlier release count as made from the file the photo was named after (the code before 1.8.0): a metadata write to a RAW whose photo is shown from its JPEG costs the photo its faces"
+    },
+    {
+      "spec": "derived/RekeyHolders.tla",
+      "config": "derived/RekeyHoldersByMainFile.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingLostToMetadata"
+      },
+      "mutation": "every photo with the file as main file takes the verdict: a photo whose thumbnails still come from a main file that is gone loses its faces to a metadata write"
+    },
+    {
+      "spec": "derived/RekeyHolders.tla",
+      "config": "derived/RekeyHoldersLookedUpBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NamedAfterThePicture"
+      },
+      "mutation": "the photos of a changed file looked up before the transaction (the code before 1.8.0): one attached in between keeps the old picture's hash"
+    },
+    {
       "spec": "derived/StaleEnrichment.tla",
       "config": "derived/StaleEnrichment.cfg",
       "expect": "ok"
@@ -274,6 +421,29 @@
         "name": "EventuallyActive"
       },
       "mutation": "a page is wanted in one request: one with more text than the service reads before the caller stops waiting fails three times and is given up"
+    },
+    {
+      "spec": "derived/OcrModelSwitch.tla",
+      "config": "derived/OcrModelSwitchTurned.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/OcrModelSwitch.tla",
+      "config": "derived/OcrModelSwitchReadOn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnePicture"
+      },
+      "mutation": "the rest of a page is read from the file as it is then: after a rotation the lines are cut from the turned picture at the places they had before"
+    },
+    {
+      "spec": "derived/OcrModelSwitch.tla",
+      "config": "derived/OcrModelSwitchForever.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "PageEnds"
+      },
+      "mutation": "a page whose file changed is started over without a limit: a file that keeps changing holds the task and the OCR service for good"
     },
     {
       "spec": "derived/EmbeddingConversion.tla",
@@ -513,6 +683,15 @@
         "name": "ChainEnds"
       },
       "mutation": "The reaper renews a lapsed lease whenever the holder's process is alive (round 3 of #3171): a worker that abandoned the head after a DatabaseError keeps its row running forever, so the chained step never runs"
+    },
+    {
+      "spec": "jobs/JobRetry.tla",
+      "config": "jobs/JobRetryRaiseUnsettled.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoStuckJob"
+      },
+      "mutation": "store.fail ends a task that raised and leaves the job it heads running (the code before 1.8.0)"
     },
     {
       "spec": "jobs/QueueLease.tla",
@@ -2248,6 +2427,84 @@
         "name": "PurgeOnlySeen"
       },
       "mutation": "The count without the snapshot cutoff (the first version of this fix): a restore and a trash elsewhere that keep the number the same purge the newly trashed photo"
+    },
+    {
+      "spec": "trash/DerivedFiles.tla",
+      "config": "trash/DerivedFiles.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/DerivedFiles.tla",
+      "config": "trash/DerivedFilesNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FilesInUseKept"
+      },
+      "mutation": "nothing is asked again after the unlink (the code before 1.8.0): the same file added again during the delete loses its thumbnails for good"
+    },
+    {
+      "spec": "trash/DerivedFiles.tla",
+      "config": "trash/DerivedFilesNoRecord.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "NothingLeftBehind"
+      },
+      "mutation": "no record of the removal (the code before 1.8.0): a kill between the commit and the unlink leaves the files of a deleted photo on disk for good"
+    },
+    {
+      "spec": "trash/DerivedFiles.tla",
+      "config": "trash/DerivedFilesByAbsence.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FilesInUseKept"
+      },
+      "mutation": "a sweep deletes every file the current database does not know: on an empty, older or wrong database it deletes files in use"
+    },
+    {
+      "spec": "trash/OutsideLibrary.tla",
+      "config": "trash/OutsideLibrary.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/OutsideLibrary.tla",
+      "config": "trash/OutsideLibraryListedOnce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyPhotosOutside"
+      },
+      "mutation": "the job trashes the photos it listed at its start (the code before 1.8.0): also those inside the library again"
+    },
+    {
+      "spec": "trash/OutsideLibrary.tla",
+      "config": "trash/OutsideLibraryUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyPhotosOutside"
+      },
+      "mutation": "each step asks again, but without the library folder lock and the Photo row locks"
+    },
+    {
+      "spec": "trash/OutsideLibrary.tla",
+      "config": "trash/OutsideLibraryDuringMove.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyPhotosOutside"
+      },
+      "mutation": "a step asks again but does not leave out photos that are being moved: one on its way into the library goes to the trash"
+    },
+    {
+      "spec": "trash/EditFiles.tla",
+      "config": "trash/EditFiles.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/EditFiles.tla",
+      "config": "trash/EditFilesCheckedInside.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EditKeepsItsFiles"
+      },
+      "mutation": "another photo's edit looked for inside the purge's transaction (the code before 1.8.0): an edit saved before the commit loses its rendition"
     },
     {
       "spec": "desktop-data/EditOutbox.tla",
@@ -5202,6 +5459,29 @@
       "expect": "ok"
     },
     {
+      "spec": "web-ui/CategoryUndo.tla",
+      "config": "web-ui/CategoryUndo.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/CategoryUndo.tla",
+      "config": "web-ui/CategoryUndoPerCall.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ChangeOffersUndo"
+      },
+      "mutation": "The toast is shown from mutate()'s own onSuccess (the code before 1.8.0): a change answered after the viewer closed, or after another photo's Undo was clicked, is never confirmed and cannot be undone"
+    },
+    {
+      "spec": "web-ui/CategoryUndo.tla",
+      "config": "web-ui/CategoryUndoHideFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ToastNotTaken"
+      },
+      "mutation": "The answer of an Undo hides the category toast that is up, which by then can be another change's"
+    },
+    {
       "spec": "web-ui/ChecklistSave.tla",
       "config": "web-ui/ChecklistSave.cfg",
       "expect": "ok"
@@ -5331,6 +5611,47 @@
       "mutation": "The settle callbacks passed to mutate() (the code before 1.8.0): React Query runs them only for the newest call, so an earlier face stays pending"
     },
     {
+      "spec": "web-ui/ListSelection.tla",
+      "config": "web-ui/ListSelection.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/ListSelection.tla",
+      "config": "web-ui/ListSelectionKeep.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ActsOnShown"
+      },
+      "mutation": "A selected photo that left the list stays selected (the code before 1.8.0): the bar counts it and Delete trashes a photo that is no longer shown"
+    },
+    {
+      "spec": "web-ui/ListSelection.tla",
+      "config": "web-ui/ListSelectionEager.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TicksKept"
+      },
+      "mutation": "A selected photo is dropped as soon as it is not loaded: a list that refills page by page unticks photos that are still on it"
+    },
+    {
+      "spec": "web-ui/ListSelection.tla",
+      "config": "web-ui/ListSelectionDropOut.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LeftOutKept"
+      },
+      "mutation": "A photo left out of Select all is forgotten when the list no longer holds it: hidden and shown again in another tab, it is trashed by Delete although the user unticked it"
+    },
+    {
+      "spec": "web-ui/ListSelection.tla",
+      "config": "web-ui/ListSelectionAllByQuery.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountsShown"
+      },
+      "mutation": "Select all sends the query of a list that shows only its first photos (the code before 1.8.0): the bar says All 1,000 selected and Delete trashes 1,011"
+    },
+    {
       "spec": "web-ui/SlideshowStep.tla",
       "config": "web-ui/SlideshowStep.cfg",
       "expect": "ok"
@@ -5391,6 +5712,134 @@
         "name": "ListMatchesServer"
       },
       "mutation": "The trash edits a day list in place and leaves a running fetch of it alone (the code before 1.8.0): the older answer puts the photo back"
+    },
+    {
+      "spec": "web-ui/UndoLabel.tla",
+      "config": "web-ui/UndoLabel.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/UndoLabel.tla",
+      "config": "web-ui/UndoLabelUnchecked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewerLabelKept"
+      },
+      "mutation": "The Undo puts every face back whatever it is labelled as by now (the code before 1.8.0): undoing Anna for five faces also takes Ben off the one corrected since"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrder.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderConcurrent.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastClickWins"
+      },
+      "mutation": "An Undo and a change made right after it are out together (the code before 1.8.0): the server takes them the other way round and keeps the Undo"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderOppositeFlag.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastClickWins"
+      },
+      "mutation": "The Undo of a favorite change sends the opposite flag (the code before 1.8.0): a photo with five stars comes back with as many as make a favorite"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderStarRow.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastClickWins"
+      },
+      "mutation": "The Undo of a favorite change goes through the star row's endpoint, which takes 0 to 5 stars: a photo its file marks as rejected (-1) stays a favorite"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderOverwrites.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewerKept"
+      },
+      "mutation": "The Undo of a favorite change puts the rating back whatever the photo has by now: it takes away the stars given since"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderWaitQueued.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LastClickWins"
+      },
+      "mutation": "The 30 seconds for the request ahead count from when a request is asked for, not from when the one ahead is sent: with slow answers the third request goes out while the second one is out"
+    },
+    {
+      "spec": "web-ui/UndoOrder.tla",
+      "config": "web-ui/UndoOrderWaitEver.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "A request waits for the one ahead without a limit: behind one that never answers nothing is sent any more"
+    },
+    {
+      "spec": "web-ui/UndoToast.tla",
+      "config": "web-ui/UndoToast.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/UndoToast.tla",
+      "config": "web-ui/UndoToastNoRestart.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FullTime"
+      },
+      "mutation": "The toast's timer is not restarted by a change it adds up (the code before 1.8.0): a change made just before the toast closes has no time left to be undone"
+    },
+    {
+      "spec": "web-ui/UndoToast.tla",
+      "config": "web-ui/UndoToastExitClick.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The undos are looked up in the registry of toasts on screen, which a closing toast has already left (the code before 1.8.0): a click while it fades out does nothing and says nothing"
+    },
+    {
+      "spec": "web-ui/UndoToast.tla",
+      "config": "web-ui/UndoToastStopAtFailure.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The undos after a failed one are not sent (the code before 1.8.0): those changes stay, and the toast with the Undo is gone"
+    },
+    {
+      "spec": "web-ui/UndoToast.tla",
+      "config": "web-ui/UndoToastWaitEver.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The undos after one that never answers are not sent (the code before 1.8.0), and nothing says so"
+    },
+    {
+      "spec": "web-ui/UndoToast.tla",
+      "config": "web-ui/UndoToastCountAll.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "UndoesWhatItSays"
+      },
+      "mutation": "A change without an Undo is counted in the toast that has one (the code before 1.8.0): it says 502 photos and its Undo takes back 2"
+    },
+    {
+      "spec": "web-ui/UndoToast.tla",
+      "config": "web-ui/UndoToastNoHold.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FocusStays"
+      },
+      "mutation": "The toast closes while its Undo button has the keyboard focus (the code before 1.8.0)"
     },
     {
       "spec": "web-ui/ViewerSteps.tla",
@@ -5676,6 +6125,236 @@
         "name": "NoWaitCycle"
       },
       "mutation": "_start_once takes the task row before the User rows (the code before 1.8.0), the other order from _start_locked, so a startup and the admin's Start deadlock on PostgreSQL"
+    },
+    {
+      "spec": "platform/AppQuit.tla",
+      "config": "platform/AppQuit.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/AppQuit.tla",
+      "config": "platform/AppQuitBrokenSidecarsFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoPhotoFailedByQuit"
+      },
+      "mutation": "_shutdown stops the sidecars before the workers (the code before 1.8.0), so the photos the workers still send fail"
+    },
+    {
+      "spec": "platform/AppQuit.tla",
+      "config": "platform/AppQuitBrokenStopLost.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StoppedNotKilled"
+      },
+      "mutation": "run_workers deletes the stop file it finds when it starts (the code before 1.8.0), so a quit during its start is lost and the workers are killed"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstall.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstallPlain.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstallBrokenSweepAsleep.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLiveSwept"
+      },
+      "mutation": "The sweep goes by age alone: after the computer slept for a day, it deletes the file a running download goes on writing"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstallBrokenNoSizeCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingPartialCounts"
+      },
+      "mutation": "Only the bytes received are counted, so a download whose partial file went away while it waited installs the tail it fetched last"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstallWrapped.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstallBrokenHalfUnwrapped.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingPartialCounts"
+      },
+      "mutation": "A kill in the middle of _flatten_wrapper_dir leaves half of the model's files, which count as installed and are never completed (the code before 1.8.0)"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstallBrokenInPlace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingPartialCounts"
+      },
+      "mutation": "The archive is unpacked into the model's folder itself, so a half unpacked one counts as installed"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstallBrokenNoSweep.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "LeftoversGo"
+      },
+      "mutation": "Nothing deletes the temporary files of a killed download (the code before 1.8.0)"
+    },
+    {
+      "spec": "platform/ModelInstall.tla",
+      "config": "platform/ModelInstallBrokenSweepAll.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLiveSwept"
+      },
+      "mutation": "The sweep deletes every temporary path whatever its age, also a running download's"
+    },
+    {
+      "spec": "platform/ModelPick.tla",
+      "config": "platform/ModelPick.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/ModelPick.tla",
+      "config": "platform/ModelPickBroken.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "PickArrives"
+      },
+      "mutation": "download_models makes one pass and a second over what it passed over (the code before 1.8.0): a model picked during the second, or before the job ends, is never fetched"
+    },
+    {
+      "spec": "platform/ModelPick.tla",
+      "config": "platform/ModelPickBrokenCachedSwitch.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "PickArrives"
+      },
+      "mutation": "The worker reads the feature switches from its copy, up to a minute old, so it ends the job without the model of a feature just turned on"
+    },
+    {
+      "spec": "platform/ModelPick.tla",
+      "config": "platform/ModelPickBrokenNoRecheck.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "PickArrives"
+      },
+      "mutation": "Nothing looks at the setting after the job ended, so a pick that still saw the job running is not fetched"
+    },
+    {
+      "spec": "platform/ModelPick.tla",
+      "config": "platform/ModelPickBrokenNoRow.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "PickArrives"
+      },
+      "mutation": "A download chained in front of a scan writes a job row per attempt (the code before 1.8.0): the killed attempt's says running for a day and a model picked meanwhile is not fetched"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployMigrated.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployMigratedShared.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployNoMigration.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployGone.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployNoMigrationLong.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewTaskNotLost"
+      },
+      "mutation": "Limit: when both releases run for four minutes or more without a migration between them, an old worker can use up a new task's three attempts"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployBrokenForever.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "JobEnds"
+      },
+      "mutation": "A function this release lacks is put back without counting the attempt, so one no release has goes round for ever"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployBrokenJobLeft.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "JobEnds"
+      },
+      "mutation": "A task that fails before it starts its job leaves the job running (the code before 1.8.0)"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployBrokenNoPostCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoOldCodeOnNewTasks"
+      },
+      "mutation": "The release guard is asked only before the claim (the code before 1.8.0), so a migration between the two lets old code run a task of the new release"
+    },
+    {
+      "spec": "platform/RollingDeploy.tla",
+      "config": "platform/RollingDeployBrokenNoPutBack.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewTaskNotLost"
+      },
+      "mutation": "A worker removes a task whose function it lacks (the code before 1.8.0), also one only the new release has"
+    },
+    {
+      "spec": "platform/SidecarSupervisor.tla",
+      "config": "platform/SidecarSupervisor.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/SidecarSupervisor.tla",
+      "config": "platform/SidecarSupervisorBrokenHungIsHealthy.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "FollowsSwitch"
+      },
+      "mutation": "The watchdog takes a running process for a healthy one, so a hung sidecar is never restarted"
+    },
+    {
+      "spec": "platform/SidecarSupervisor.tla",
+      "config": "platform/SidecarSupervisorBrokenOffIgnored.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "FollowsSwitch"
+      },
+      "mutation": "The watchdog does not look at a switched-off sidecar, so it keeps running after its feature was turned off"
+    },
+    {
+      "spec": "platform/SidecarSupervisor.tla",
+      "config": "platform/SidecarSupervisorBrokenPortShared.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneServes"
+      },
+      "mutation": "Two processes may listen on one port (SO_REUSEPORT), so an admin's Start and the watchdog leave two sidecars serving"
     }
   ]
 }

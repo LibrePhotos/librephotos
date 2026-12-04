@@ -55,6 +55,8 @@ An administrator can have LibrePhotos empty the trash on its own: in **Admin are
 
 The automatic cleanup deletes photos the same way **Delete permanently** does: the original files are deleted from disk, together with their thumbnails, faces and everything else LibrePhotos knows about them. It cannot be undone. Only turn it on if your library has a backup, or if you are sure that what lands in the trash can go.
 
+<Since version="1.8.0" /> When the server is stopped in the middle of this, it finishes within about ten minutes of starting again: thumbnails, face pictures, edited versions and converted videos of the deleted photos are removed then. Up to 1.7.0 they stayed on disk, and what was left behind before the update still does.
+
 :::
 
 The setting is `0` days by default, which keeps photos in the trash until their owner deletes them. Updating LibrePhotos never turns it on. While it is on, a red box under the field says that original files are deleted. Turning it on, or making the number of days smaller, asks first: the **Delete old photos from the trash automatically?** dialog says how many photos, in how many users' trash, the next daily cleanup would delete. Making the number larger, or setting it back to `0`, saves without asking.

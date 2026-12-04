@@ -970,7 +970,7 @@ export async function searchPhotos(
   }
   if (ranked) {
     const parsed = parseResponse(S.SemanticSearchPhotos, res, "semantic search photos");
-    return { photosFlat: parsed.results, photosGroupedByDate: [] };
+    return { photosFlat: parsed.results, photosGroupedByDate: [], count: parsed.count };
   }
   const parsed = parseResponse(S.SearchPhotos, res, "search photos");
   return {
@@ -2180,9 +2180,10 @@ export async function restoreFaces(client: ApiClient, faceIds: number[]): Promis
 /** Undo a labelling: give the faces back the people `labelFaces` answered as `previous` (#127). */
 export async function restoreFaceLabels(
   client: ApiClient,
-  faces: readonly S.FaceLabels[]
+  faces: readonly S.FaceLabels[],
+  labelledAs: number | null
 ): Promise<S.RestoreFacesResponse> {
-  const res = await client.post<unknown>("/restore-face-labels/", { faces });
+  const res = await client.post<unknown>("/restore-face-labels/", { faces, labelled_as: labelledAs });
   return parseResponse(S.RestoreFacesResponse, res, "restore face labels");
 }
 
@@ -2935,6 +2936,15 @@ export async function setPhotosRating(
     rating,
   });
   return parseResponse(S.BulkPhotoMutationResponse, res, "set rating");
+}
+
+export async function restorePhotoRatings(
+  client: ApiClient,
+  ratings: Readonly<Record<string, number>>,
+  ratedAs: number
+): Promise<S.BulkPhotoMutationResponse> {
+  const res = await client.post<unknown>("/photosedit/restore-ratings/", { ratings, rated_as: ratedAs });
+  return parseResponse(S.BulkPhotoMutationResponse, res, "restore ratings");
 }
 
 /** Set a 0–5 star rating on one photo (the mobile outbox replays one photo at a time). */

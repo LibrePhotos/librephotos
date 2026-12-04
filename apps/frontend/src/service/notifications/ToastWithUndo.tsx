@@ -6,19 +6,23 @@ import { useTranslation } from "react-i18next";
 type Props = Readonly<{
   message: ReactNode;
   onUndo: () => void;
+  onHold: (held: boolean) => void;
 }>;
 
-/**
- * A toast's message with an Undo button next to it (#127). The button is a real button, so it is
- * reachable with Tab, and Mantine keeps the toast open while it is hovered.
- */
-export function ToastWithUndo({ message, onUndo }: Props) {
+export function ToastWithUndo({ message, onUndo, onHold }: Props) {
   const { t } = useTranslation();
   return (
     <Group justify="space-between" wrap="nowrap" gap="xs">
       <Text size="sm">{message}</Text>
       {/* A long message must not squeeze the button to "Un" (#2754's twins line) */}
-      <Button variant="subtle" size="compact-sm" flex="none" onClick={onUndo}>
+      <Button
+        variant="subtle"
+        size="compact-sm"
+        flex="none"
+        onClick={onUndo}
+        onFocus={() => onHold(true)}
+        onBlur={() => onHold(false)}
+      >
         {t("toasts.undo")}
       </Button>
     </Group>

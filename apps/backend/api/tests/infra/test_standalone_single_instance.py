@@ -9,15 +9,18 @@ sidecars.
 """
 
 import os
+import subprocess
 import sys
 import tempfile
 import types
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import skipIf
 from unittest.mock import MagicMock, call, patch
 
 from django.test import SimpleTestCase
 
+from api.jobs.pool import Pool, PoolSettings
 from api.runtime import supervisor
 from api.tests.stubs import stub_modules
 from librephotos import instance_lock, root_watch, standalone
@@ -313,6 +316,111 @@ class ShutdownOnlyOwnProcessesTest(SimpleTestCase):
             self.assertTrue(supervisor.stop_service("exif"))
         for process in processes:
             process.terminate.assert_called_once_with()
+
+
+SIDECAR = """
+import time
+
+print("ready", flush=True)
+time.sleep(60)
+"""
+WORKERS_AT_WORK = """
+import pathlib, sys, time
+import psutil
+
+stop_file, report, sidecar = pathlib.Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
+print("ready", flush=True)
+while not stop_file.exists():
+    time.sleep(0.02)
+time.sleep(0.5)
+pathlib.Path(report).write_text(str(psutil.pid_exists(sidecar)))
+"""
+
+
+class ShutdownOrderTest(SimpleTestCase):
+    def setUp(self):
+        self.data = Path(temporary_data_dir(self))
+
+    def start(self, *command: str) -> subprocess.Popen[bytes]:
+        process = subprocess.Popen([sys.executable, *command], stdout=subprocess.PIPE)
+        self.addCleanup(process.wait)
+        self.addCleanup(process.kill)
+        self.assertIsNotNone(process.stdout)
+        assert process.stdout is not None
+        self.addCleanup(process.stdout.close)
+        process.stdout.readline()
+        return process
+
+    def test_the_workers_finish_their_task_before_the_sidecars_stop(self):
+        script = self.data / "service" / "exif" / "main.py"
+        script.parent.mkdir(parents=True)
+        script.write_text(SIDECAR)
+        report = self.data / "sidecar-was-running"
+        sidecar = self.start(str(script))
+        workers = self.start(
+            "-c",
+            WORKERS_AT_WORK,
+            standalone.workers_stop_file(),
+            str(report),
+            str(sidecar.pid),
+        )
+
+        standalone._shutdown(workers)
+
+        self.assertEqual(report.read_text(), "True")
+        self.assertIsNotNone(workers.poll())
+        self.assertIsNotNone(sidecar.poll())
+
+    def shut_down_interrupted(self, cluster: MagicMock) -> list[str]:
+        stopped: list[str] = []
+        cluster.poll.return_value = None
+        with (
+            patch.object(standalone, "own_process_ids", return_value={101}),
+            patch(
+                "api.jobs.pool.kill_tree",
+                side_effect=lambda pid: stopped.append("workers"),
+            ),
+            patch.object(
+                supervisor,
+                "stop_service",
+                side_effect=lambda service, only: stopped.append(service),
+            ),
+            patch.object(supervisor, "stop_extra_replicas"),
+        ):
+            try:
+                standalone._shutdown(cluster)
+            except KeyboardInterrupt, OSError:
+                stopped.append("interrupted")
+        return stopped
+
+    def test_a_second_ctrl_c_still_stops_the_workers_and_the_sidecars(self):
+        cluster = MagicMock()
+        cluster.wait.side_effect = KeyboardInterrupt
+
+        self.assertEqual(
+            self.shut_down_interrupted(cluster),
+            ["workers", *supervisor.SERVICES, "interrupted"],
+        )
+
+    def test_a_data_folder_that_went_away_still_stops_them(self):
+        with patch.object(
+            standalone,
+            "workers_stop_file",
+            return_value=str(self.data / "gone" / "stop"),
+        ):
+            stopped = self.shut_down_interrupted(MagicMock())
+
+        self.assertEqual(stopped, ["workers", *supervisor.SERVICES, "interrupted"])
+
+    def test_a_quit_while_the_workers_still_start_stops_them(self):
+        stop_file = standalone.workers_stop_file()
+        Path(stop_file).touch()
+        pool = Pool(PoolSettings(workers=1))
+
+        pool.stop_when_file_appears(stop_file)
+        pool.periodic[-1].action()
+
+        self.assertTrue(pool.stopping.is_set())
 
 
 BACKUP_BEFORE_UPDATE = [

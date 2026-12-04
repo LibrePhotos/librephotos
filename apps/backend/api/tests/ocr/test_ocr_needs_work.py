@@ -33,7 +33,7 @@ from api.jobs.upload_followups import (
     request_upload_followups,
     run_upload_followups,
 )
-from api.models import LongRunningJob, Photo
+from api.models import LongRunningJob, Photo, PhotoOcr
 from api.models.task_queue import TaskSchedule as Schedule
 from api.runtime import ml_models
 from api.tests.ocr.installed_models import every_ocr_model_installed
@@ -148,6 +148,21 @@ class OcrFailureCountTest(TestCase):
         asked = [call.kwargs["json"] for call in mock_post.call_args_list]
         self.assertEqual([None, *unfinished], [json.get("resume") for json in asked])
         self.assertEqual({ACTIVE_MODEL}, {json["model"] for json in asked})
+
+    @patch("api.runtime.sidecars.http.post")
+    def test_a_cancelled_job_does_not_read_the_rest_of_a_page(self, mock_post):
+        def cancel(*args, **kwargs):
+            LongRunningJob.objects.get().cancel()
+            answer = MagicMock()
+            answer.json.return_value = {"resume": {"unread": [1]}}
+            return answer
+
+        mock_post.side_effect = cancel
+
+        self.assertEqual(0, self._work())
+        self.assertEqual(1, mock_post.call_count)
+        self.assertFalse(PhotoOcr.objects.exists())
+        self.assertNotIn("error_count", LongRunningJob.objects.get().result or {})
 
     @patch("api.runtime.sidecars.http.post")
     def test_a_success_clears_the_count(self, mock_post):

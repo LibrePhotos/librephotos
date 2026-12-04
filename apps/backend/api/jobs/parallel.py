@@ -27,6 +27,7 @@ from api.runtime.capacity import (
     FAST,
     GPU,
     INTENTIONS,
+    OCR_MB,
     SIDECAR_MB,
     UNKNOWN,
     Capacity,
@@ -108,6 +109,13 @@ def face_model() -> str:
     return str(getattr(config, "FACE_RECOGNITION_MODEL", "buffalo_sc"))
 
 
+def sidecar_mb(service: str) -> int:
+    cost = SIDECAR_MB[service]
+    if service != "ocr":
+        return cost
+    return OCR_MB.get(str(getattr(config, "OCR_MODEL", "")), cost)
+
+
 @dataclass
 class _Cached:
     lock: threading.Lock = field(default_factory=threading.Lock)
@@ -144,8 +152,8 @@ def current_load(refresh: bool = False) -> Load:
         if not refresh and _cache.load and now - _cache.load_at < LOAD_CACHE_SECONDS:
             return _cache.load
         sidecars_mb = sum(
-            cost
-            for service, cost in SIDECAR_MB.items()
+            sidecar_mb(service)
+            for service in SIDECAR_MB
             if supervisor.is_service_enabled(service)
         )
         live = replicas.read_live(FACE, SERVICES[FACE])

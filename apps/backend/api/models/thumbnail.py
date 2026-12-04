@@ -45,9 +45,11 @@ def thumbnail_path(output_dir: str, photo_hash: str, extension: str) -> str:
 STAGED_THUMBNAIL_DIR = "thumbnails_staged"
 
 
-def staged_thumbnail_path(photo_hash: str, token: str, output_dir: str) -> str:
+def staged_thumbnail_path(
+    photo_hash: str, token: str, output_dir: str, extension: str
+) -> str:
     return thumbnail_path(
-        STAGED_THUMBNAIL_DIR, f"{photo_hash}.{token}.{output_dir}", ".webp"
+        STAGED_THUMBNAIL_DIR, f"{photo_hash}.{token}.{output_dir}", extension
     )
 
 
@@ -90,6 +92,9 @@ class Thumbnail(models.Model):
     revision = models.PositiveIntegerField(default=0, db_default=0)
     render_version = models.PositiveIntegerField(default=0, db_default=0)
     rendered_version = models.PositiveIntegerField(default=0, db_default=0)
+    rendered_from = models.CharField(
+        max_length=64, blank=True, default="", db_default=""
+    )
 
     class Meta:
         indexes = [

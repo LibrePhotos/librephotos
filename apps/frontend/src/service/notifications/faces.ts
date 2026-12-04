@@ -114,12 +114,17 @@ function restoreFaceLabels(numberOfFaces: number) {
   );
 }
 
+function keepNewerFaceLabels(numberOfFaces: number) {
+  toast.info(i18n.t("toasts.keepnewerfacelabels", { count: numberOfFaces }));
+}
+
 export const faces = {
   addFacesToPerson,
   deleteFaces,
   detectFacesAgain,
   detectFacesAgainFailed,
   faceFoundInBox,
+  keepNewerFaceLabels,
   rejectFacesFromPeople,
   removeFacesFromPerson,
   rescanFaces,

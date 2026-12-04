@@ -280,11 +280,11 @@ describe("undoing face edits (#127)", () => {
 
   it("sends a labelling's previous people back", async () => {
     const { client, requests } = fakeServer({ restored_ids: [3], write_error: "read-only" });
-    const restored = await endpoints.restoreFaceLabels(client, [labels]);
+    const restored = await endpoints.restoreFaceLabels(client, [labels], 4);
     expect(defined(requests[0])).toMatchObject({
       url: `${API}/restore-face-labels/`,
       method: "POST",
-      body: { faces: [labels] },
+      body: { faces: [labels], labelled_as: 4 },
     });
     expect(restored.write_error).toBe("read-only");
   });

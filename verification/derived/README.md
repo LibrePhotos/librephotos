@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at cd32965f8 with the fix for findings 1, 3, 5 and 6.
+Last confirmed against the code at 2b0bc57f1 with the staged video rebuilds and the re-key of every photo of a file.
 
 ## RotateRegen
 
@@ -25,9 +25,9 @@ Promise: two rotations of one photo at once keep both turns; folding the rotatio
 | `SkipFold` | the claim is busy: the fold is queued (process 3) |
 | `RegenStart` | `api/thumbnails/render.py` `regenerate_thumbnails` -> `want_thumbnails`: a render request under the Photo row lock (RescanStaged); before 1.8.0 it wrote the files in place (`RegenWrite`) and then bumped the revision (`RegenBump`) |
 | `RepairStart` | `repair_thumbnails(photo_id, version)`: nothing when `rendered_version >= version`, else a render for the row as it is now |
-| `Render` | `stage_static_thumbnails`: renders to `thumbnails_staged/` outside any transaction |
+| `Render` | `stage_thumbnails`: renders to `thumbnails_staged/` outside any transaction |
 | `RenderFail` | the render raises or the worker dies after the turn committed: nothing is published (the rotate view still answers 200) |
-| `Publish` | `publish_static_thumbnails`: Photo, then Thumbnail row locked; only while `render_version` is the one rendered for, replace both files (all or nothing), set `rendered_version` and move the public `revision`; else drop them |
+| `Publish` | `publish_thumbnails`: Photo, then Thumbnail row locked; only while `render_version` is the one rendered for, replace both files (all or nothing), set `rendered_version` and move the public `revision`; else drop them |
 
 A render whose publish is dropped needs no retry: whatever moved `render_version` renders after itself, and its repair task renders if that render fails.
 
@@ -55,27 +55,95 @@ Constants: `Turn1`, `Turn2`; `Fold`, `LibraryFold`, `Rescan` (which processes ru
 | RotateRegenNoRepair | turns, failing renders | Repair FALSE | mutation | ThumbnailsMatch | |
 | RotateRegenTurnBumpsPublic | turns | TurnBumpsPublic TRUE | mutation | VersionMatchesBytes | |
 
-- #1 (fixed): two quick rotate clicks lost a turn or left the grid square a turn behind the big thumbnail, with media-file write-back two folds counted one turn twice, and a rebuild that rendered in place could overwrite a rotation that completed meanwhile. Kills are modelled as `RenderFail`; video thumbnails, which no rotation or fold changes, are still rebuilt in place.
+- #1 (fixed): two quick rotate clicks lost a turn or left the grid square a turn behind the big thumbnail, with media-file write-back two folds counted one turn twice, and a rebuild that rendered in place could overwrite a rotation that completed meanwhile. Kills are modelled as `RenderFail`; video thumbnails, which no rotation or fold changes, go the same way (`VideoRebuild`).
 
 ## RowLockOrder
 
-Promise: the transactions around a photo's thumbnails cannot deadlock on PostgreSQL. Each takes its rows in its order and holds them until its commit; the order since 1.8.0 is PhotoEdit, then Photo, then Thumbnail everywhere.
+Promise: the transactions around a photo's thumbnails cannot deadlock on PostgreSQL. Each takes its rows in its order and holds them until its commit; the order since 1.8.0 is PhotoEdit, then Photo, then File, then Thumbnail everywhere.
 
 | Transaction | Backend | Order since 1.8.0 | Order before |
 |---|---|---|---|
-| `rekey` | `apps/backend/api/directory_watcher/file_handlers.py` `rekey_replaced_file` (`_lock_photos_for_rekey`, `File.rekey`, the discards, `forget_edit`) | PhotoEdit, Photo, Thumbnail | Photo, Thumbnail, PhotoEdit |
+| `rekey` | `apps/backend/api/directory_watcher/file_handlers.py` `_rekey` (`_lock_holders`, `File.rekey`, the discards, `forget_edit`) | PhotoEdit, Photo, File, Thumbnail | Photo, Thumbnail, PhotoEdit |
 | `turn` | `api/metadata/photo_writer.py` `_turn` | PhotoEdit, Photo, Thumbnail | PhotoEdit, Thumbnail, Photo (first fix) |
-| `publish` | `api/thumbnails/render.py` `publish_static_thumbnails`, `want_thumbnails` | Photo, Thumbnail | Thumbnail, Photo (first fix) |
+| `publish` | `api/thumbnails/render.py` `publish_thumbnails`, `want_thumbnails` | Photo, Thumbnail | Thumbnail, Photo (first fix) |
 | `fold` | `api/metadata/photo_writer.py` `_adopt_written_orientation` | Photo, Thumbnail | Thumbnail, Photo (first fix) |
 | `editor` | `api/editing/renditions.py` `_store` | PhotoEdit, Photo, Thumbnail | PhotoEdit, Thumbnail, Photo |
-| `purge` | `api/photos/retention.py` `cleanup_deleted_photos` (`_delete_locked`) | Photo, Thumbnail | Thumbnail, Photo (the cascade) |
+| `purge` | `api/photos/retention.py` `cleanup_deleted_photos` (`_delete_locked`), `api/albums/auto_albums.py` `_lock_still_missing` | PhotoEdit, Photo, Thumbnail (`api/photos/row_locks.py`) | Thumbnail, Photo (the cascade); Photo, PhotoEdit, Thumbnail (first fix) |
+| `group` | `api/directory_watcher/file_handlers.py` `_photo_for_group` | Photo, File | |
+| `remove` | `api/photos/files.py` `remove_photo` | Photo, File | |
+| `move` | `api/photos/files.py` `_carry_out`, `api/photos/move_sweep.py` `_record`: `Journal.end` releases the file claim on the Photo row, then `record_new_paths` (`lock_photos`, then the File rows) | Photo, File | Photo, File through `Journal.end`; File, Photo for `record_new_paths` by itself |
+| `trash` | `api/photos/outside_library.py` `_trash_still_outside` | Photo | Photo |
 
 | Config | Transactions | NewOrder | Kind | Expected |
 |---|---|---|---|---|
-| RowLockOrder | all six | TRUE | current code | ok |
-| RowLockOrderBefore | all six | FALSE | mutation | deadlock |
+| RowLockOrder | all ten | TRUE | current code | ok |
+| RowLockOrderBefore | the first six | FALSE | mutation | deadlock |
 | RowLockOrderBeforeRekeyTurn | rekey, turn | FALSE | mutation (first fix) | deadlock |
 | RowLockOrderBeforeEditorRekey | editor, rekey | FALSE | mutation (the code before 1.8.0) | deadlock |
+| RowLockOrderPurgePhotoFirst | purge, turn | TRUE, `PurgeEditFirst = FALSE` | mutation (first fix) | deadlock |
+| RowLockOrderMoveFileFirst | move, rekey | TRUE, `MovePhotoFirst = FALSE` | mutation | deadlock |
+
+## VideoRebuild
+
+Promise: once nothing runs, a video's still and clip both show the video that is in the file (`ThumbnailsMatch`, `Converges`), and it has a thumbnail at every moment of a rebuild (`AlwaysShown`). A rescan and a Probe Videos job rebuild at any time, a scan that finds other bytes re-keys the file and rebuilds, another program replaces the file, a move renames it, and a worker is killed.
+
+| Action | Backend |
+|---|---|
+| `Start` | `apps/backend/api/thumbnails/render.py` `regenerate_thumbnails` -> `want_thumbnails`: under the Photo row lock a render request, and the hash, main file and type the photo has now; before 1.8.0 `_regenerate_in_place` renamed the thumbnails aside or deleted them |
+| `RenderBig`, `RenderClip` | `stage_thumbnails` -> `_render_video`: ffmpeg writes to `thumbnails_staged/`; a file no longer at that path fails the rebuild |
+| `WriteInPlace` | before 1.8.0: ffmpeg writes the thumbnail itself |
+| `Publish` | `publish_thumbnails`: as for images (RotateRegen) |
+| `Replace`, `Rekey` | another program; `api/directory_watcher/file_handlers.py` `_rekey_holders`, which requests a render in its transaction (`RekeyRequests`) |
+| `MoveDisk`, `MoveRow` | `api/photos/files.py` `_carry_out`: the rename, then `File.path` |
+| `StartRepair` | `repair_thumbnails`, which probes the video again and renders it |
+| `Kill` | a killed worker; a killed repair task is delivered again |
+
+| Config | Rebuilds | Changed constants | Kind | Expected |
+|---|---|---|---|---|
+| VideoRebuild | rescan, re-key | one replace, a move, a kill | current code | ok |
+| VideoRebuildTwoRebuilds | rescan, probe, re-key | one replace, a kill | current code | ok |
+| VideoRebuildReplaceTwice | rescan, re-key | two replaces, a kill | current code | ok |
+| VideoRebuildInPlace | rescan, re-key | Staged FALSE | mutation (the code before 1.8.0) | ThumbnailsMatch |
+| VideoRebuildInPlaceMove | rescan, probe | Staged FALSE, a move | mutation (the code before 1.8.0) | ThumbnailsMatch |
+| VideoRebuildInPlaceShown | rescan | Staged FALSE | mutation (the code before 1.8.0) | AlwaysShown |
+| VideoRebuildNoRepair | rescan, re-key | Repair FALSE | mutation | ThumbnailsMatch |
+| VideoRebuildRekeyNoRequest | rescan, re-key | RekeyRequests FALSE | mutation (the code before 1.8.0) | ThumbnailsMatch |
+
+- Each was reproduced against the code in `api/tests/media_serving/test_video_rebuild_races.py`. The repair task starts two minutes after its request and is taken not to overlap a move: a repair that itself fails is not tried again until the next rebuild.
+
+## RekeyHolders
+
+Promise: every photo that shows a file follows it. Once a scan has caught up with a replaced picture, each photo of the file shows it (`ShowsThePicture`, `EveryPhotoFollows`) and, after one replaced picture, its `image_hash` names it (`NamedAfterThePicture`). A photo loses its faces, things, text and edit only to a picture that really changed (`NothingLostToMetadata`). One file that two users index: other programs replace the picture or rewrite the metadata, and user B's scan attaches its photo while user A's scan re-keys. Photo C had another main file, which is gone; this file stands in for it while the thumbnails and the perceptual hash still come from the one that is gone. Photo D was named after this file (a RAW) and is shown from its main file, another one.
+
+| Action | Backend |
+|---|---|
+| `Look` | `apps/backend/api/directory_watcher/file_handlers.py` `rekey_replaced_file`: the changed hash, then `_picture_verdict` against a photo shown from the file; `uncomparable` when there is none |
+| `Commit` | `_rekey`: `_lock_holders` takes the PhotoEdit, Photo and File rows and looks the photos up again (`LookUnderLock`); one that is not locked starts the transaction over |
+| `ShownFrom` | `_shown_from`: `Thumbnail.rendered_from` names the file, or it is empty (rendered before 1.8.0), the photo is keyed on the file and has it as main file (`Source = "rendered"`) |
+| `Commit`, the others | `_shown_from_nothing_else`: the file is the main file, and the one the thumbnails come from is not a file of the photo any more. Rendered again whatever the verdict, nothing else touched |
+| `Attach`, `RenderB` | `group_files_into_photo` (the File row lock) and `_process_photo` of the other user's scan |
+
+`rendered_from` is set by a publish that renders all of a photo's thumbnails, not by one that shows an edit: the perceptual hash then still comes from the render before it. A re-key moves it on with the File row.
+
+| Config | LookUnderLock | Source | Start | Second user | Thumbnails from | MaxPic, MaxMeta | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|
+| RekeyHolders | TRUE | rendered | A | yes | 1.8.0 | 2, 1 | current code | ok |
+| RekeyHoldersNamed | TRUE | rendered | A | yes | 1.8.0 | 1, 1 | current code | ok |
+| RekeyHoldersStandIn | TRUE | rendered | C | no | 1.8.0 | 2, 1 | current code | ok |
+| RekeyHoldersStandInShared | TRUE | rendered | C | yes | 1.8.0 | 1, 0 | current code | ok |
+| RekeyHoldersStandInOlderRelease | TRUE | rendered | C | no | before | 2, 1 | current code | ok |
+| RekeyHoldersOlderRelease | TRUE | rendered | A, after a metadata write | yes | before | 1, 1 | current code | ok |
+| RekeyHoldersOtherMainFile | TRUE | rendered | D | yes | before | 1, 1 | current code | ok |
+| RekeyHoldersNamedAfter | TRUE | named | D | yes | before | 1, 1 | mutation (the code before 1.8.0) | NothingLostToMetadata |
+| RekeyHoldersKeyOnly | TRUE | key | A | yes | 1.8.0 | 2, 1 | mutation (the code before 1.8.0) | ShowsThePicture |
+| RekeyHoldersByMainFile | TRUE | main | C | no | 1.8.0 | 1, 1 | mutation (an earlier version of the fix) | NothingLostToMetadata |
+| RekeyHoldersLookedUpBefore | FALSE | rendered | A | yes | 1.8.0 | 1, 1 | mutation (the code before 1.8.0) | NamedAfterThePicture |
+
+- `RekeyHoldersKeyOnly` needs no race: one metadata write from outside (a rating, a keyword) moved the File row on and left the photo's `image_hash`, and from then on no replaced picture reached the photo. `RekeyHoldersLookedUpBefore` leaves a photo under the old picture's hash, so the old picture added again would join it. All are reproduced in `api/tests/scanning/test_rekey_thumbnails.py`.
+- A photo of an older release whose file had a metadata write before the update is rendered again for the next replaced picture and keeps its faces and the rest, since nothing says what its thumbnails were made from. If an exact copy of its first picture also joined it as a second file, it is still left alone, as before, until its thumbnails are made again (**Rescan selected photos**).
+- `RekeyHoldersNamedAfter`: a photo of an older release named after its RAW and shown from its JPEG was compared with the RAW, and a rating written into the RAW cost it its faces. Reproduced in `test_rekey_thumbnails.py` too.
+- `NamedAfterThePicture` holds for one replace per re-key. With two, the second can land between the comparison and the render: the thumbnails show the newest picture, the next scan finds it unchanged and the `image_hash` keeps naming the one in between, as after any metadata write.
+- The verdict comes from one photo and goes to every photo shown from the file. With a stand-in photo, a second user's photo and a replaced picture in the milliseconds between the comparison and the commit, the stand-in is rendered from the new picture, answers "same" for the next comparison, and the second user's photo keeps the old one until the next change. Not fixed: `RekeyHoldersStandInShared` leaves the metadata write out, and the second user's own photo answers for a file in their own scan.
 
 ## StaleEnrichment
 
@@ -154,28 +222,34 @@ Promise: the writers of things albums that share photos of one user cannot deadl
 
 ## OcrModelSwitch
 
-Promise: the text of a photo is filed under the model that read it (`LabelIsTheReader`); once another model is selected, an answer of the old one neither replaces the new one's text nor is stored after OCR was turned off (`ActiveTextKept`); and while a model is selected the photo ends up read by it (`EventuallyActive`).
+Promise: the text of a photo is filed under the model that read it (`LabelIsTheReader`); once another model is selected, an answer of the old one neither replaces the new one's text nor is stored after OCR was turned off (`ActiveTextKept`); and while a model is selected the photo ends up read by it (`EventuallyActive`). The text of a page comes from one picture (`OnePicture`), and reading one ends even when its file keeps changing (`PageEnds`).
 
 | Action | Backend |
 |---|---|
 | `Start`, `Answer` | `apps/backend/api/directory_watcher/processing_jobs.py` `_run_ocr_for_photo`: `active_ocr_model()`, then requests that name it (`RequestNamesModel`), as many as the page has parts (`Parts`, `Asks`: `_read_text` sends back the `resume` of an unfinished answer); `service/ocr/main.py` loads that model, `service/ocr/ppocr/recognize.py` stops after `READ_SECONDS` and at least one batch |
 | `StoreCheck`, `StoreCommit` | one transaction that holds the Photo row: the setting is read again (`ActiveCheck`), then `PhotoOcr.update_or_create` |
+| `Turn` | the file is written while the photo keeps its `image_hash`: a rotation, a metadata write. `Unfinished.picture` (`service/ocr/ppocr/engine.py`) carries the size and the modification time of the file; another one starts the page over, `MAX_RESTARTS` times (`Changes`) |
 | `Switch` | the admin saves another **Text recognition (OCR) model** |
 | `Requeue` | `needs_ocr`: no text filed under the selected model, and fewer than `OCR_MAX_FAILURES` failed calls |
 
-| Config | MaxSwitch | RequestNamesModel | ActiveCheck | Asks | Kind | Expected |
-|---|---|---|---|---|---|---|
-| OcrModelSwitch | 1 | TRUE | TRUE | resume | current code | ok |
-| OcrModelSwitchTwice | 3 | TRUE | TRUE | resume | current code, without ActiveTextKept | ok |
-| OcrModelSwitchUnnamed | 1 | FALSE | TRUE | resume | mutation (the code before 1.8.0) | LabelIsTheReader |
-| OcrModelSwitchLate | 1 | TRUE | FALSE | resume | mutation (the code before 1.8.0) | ActiveTextKept |
-| OcrModelSwitchMixed | 2 | TRUE | TRUE | active | mutation | LabelIsTheReader |
-| OcrModelSwitchOneRequest | 1 | TRUE | TRUE | once | mutation | EventuallyActive |
+| Config | MaxSwitch | RequestNamesModel | ActiveCheck | Asks | Changes | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| OcrModelSwitch | 1 | TRUE | TRUE | resume | none | current code | ok |
+| OcrModelSwitchTwice | 3 | TRUE | TRUE | resume | none | current code, without ActiveTextKept | ok |
+| OcrModelSwitchUnnamed | 1 | FALSE | TRUE | resume | none | mutation (the code before 1.8.0) | LabelIsTheReader |
+| OcrModelSwitchLate | 1 | TRUE | FALSE | resume | none | mutation (the code before 1.8.0) | ActiveTextKept |
+| OcrModelSwitchMixed | 2 | TRUE | TRUE | active | none | mutation | LabelIsTheReader |
+| OcrModelSwitchOneRequest | 1 | TRUE | TRUE | once | none | mutation | EventuallyActive |
+| OcrModelSwitchTurned | 1 | TRUE | TRUE | resume | checked | current code | ok |
+| OcrModelSwitchReadOn | 1 | TRUE | TRUE | resume | ignored | mutation | OnePicture |
+| OcrModelSwitchForever | 1 | TRUE | TRUE | resume | forever | mutation | PageEnds |
 
 - `OcrModelSwitchUnnamed` needs no race: the service always loaded PP-OCRv6 Small, whatever the admin picked. With the small model on disk its text was filed under the picked one; without it every photo failed, and after three tries was given up.
 - A picked model that is not on disk fails the job at once (`ocr_model_exists` in `generate_ocr`), so no photo is asked for and none uses up an attempt. A model deleted while a job runs is answered 424 by the service, which does not count either.
 - A page of two parts in one request times out three times and is then given up (`OcrModelSwitchOneRequest`): 32 lines across the whole page took Medium 30 to 60 s on a desktop, so a slow server passed the 180 s of `http_timeouts.OCR`. In parts every request is short, which also keeps the watchdog's patient probe from taking a long page for a hung service. A request that times out all the same (a service that hangs) still uses up an attempt.
 - The caller names the model of its first request in every other one. With the model that is selected at that moment a page could be read by two, and a switch back in time would store it (`OcrModelSwitchMixed`).
+- The places of the lines that are left belong to the picture the first part was read from. After a rotation that leaves the `image_hash` alone, the guard on the loaded picture does not notice, and the rest was cut from the wrong places (`OcrModelSwitchReadOn`); with the real models a page shifted between two parts lost its first lines. The file is asked for its time before it is opened for the first part and after it is opened for the others, so a write at any moment in between is noticed by the next request. A page that changed four times is answered 409, which uses up an attempt. Tests: `api/tests/ocr/test_ppocr_engine_predict.py`.
+- A cancelled job stops between two parts (`_read_text`) and stores nothing; not modelled, the next run reads the photo.
 - With two switches inside one store (picked back and away again between the check and the commit, milliseconds) the older model's text can replace the new one's; the next run reads the photo again (`OcrModelSwitchTwice`).
 
 ## EmbeddingConversion

@@ -28,6 +28,7 @@ from api.serializers.photos import (
     PhotoSummarySerializer,
     with_photo_summary_relations,
 )
+from api.tests.photos.static_thumbnails import fake_clip, fake_frame
 from api.tests.queue_recorder import QueueRecorder
 from api.tests.utils import create_test_photo, create_test_user
 from api.thumbnails import render
@@ -353,8 +354,13 @@ class ThumbnailPassesTheStoredValueTest(TestCase):
         with (
             tempfile.TemporaryDirectory() as media_root,
             override_settings(MEDIA_ROOT=media_root),
-            mock.patch("api.thumbnails.render.create_thumbnail_for_video") as poster,
-            mock.patch("api.thumbnails.render.create_animated_thumbnail") as animated,
+            mock.patch(
+                "api.thumbnails.render.create_thumbnail_for_video",
+                side_effect=fake_frame,
+            ) as poster,
+            mock.patch(
+                "api.thumbnails.render.create_animated_thumbnail", side_effect=fake_clip
+            ) as animated,
         ):
             render.generate_thumbnail(thumbnail)
         self.assertEqual(poster.call_args.kwargs["transfer"], "smpte2084")
@@ -471,7 +477,7 @@ class RescanRepairsWhatWasMadeBeforeTheProbeTest(TestCase):
     def test_an_unprobed_hdr_video_has_its_thumbnails_rebuilt(self):
         photo = create_test_photo(owner=self.user, video=True)
         self._process(photo, HDR_ANSWER)
-        self.regenerate.assert_called_once_with(ANY, keep_old_on_failure=True)
+        self.regenerate.assert_called_once_with(ANY, new_colors=True)
         self.discard.assert_called_once_with(photo.image_hash)
         self.generate.assert_not_called()
 
@@ -539,7 +545,7 @@ class RescanRepairsWhatWasMadeBeforeTheProbeTest(TestCase):
     def test_a_rebuild_that_fails_does_not_stop_the_rest_of_the_scan(self):
         photo = create_test_photo(owner=self.user, video=True)
         self._process(photo, HDR_ANSWER, rebuild=render.VideoThumbnailError("x"))
-        self.regenerate.assert_called_once_with(ANY, keep_old_on_failure=True)
+        self.regenerate.assert_called_once_with(ANY, new_colors=True)
         self.dates.assert_called_once()
         # It put the old thumbnails back; trying again would only fail again.
         self.assertEqual(self._stored_transfer(photo), "smpte2084")
@@ -563,8 +569,13 @@ class ReplacedVideoIsProbedBeforeItsRebuildTest(TestCase):
             tempfile.TemporaryDirectory() as media_root,
             override_settings(MEDIA_ROOT=media_root),
             mock.patch.object(color, "probe", return_value=SDR_ANSWER),
-            mock.patch("api.thumbnails.render.create_thumbnail_for_video") as poster,
-            mock.patch("api.thumbnails.render.create_animated_thumbnail") as animated,
+            mock.patch(
+                "api.thumbnails.render.create_thumbnail_for_video",
+                side_effect=fake_frame,
+            ) as poster,
+            mock.patch(
+                "api.thumbnails.render.create_animated_thumbnail", side_effect=fake_clip
+            ) as animated,
             mock.patch("api.thumbnails.render.calculate_aspect_ratio"),
             mock.patch("api.thumbnails.render.refresh_perceptual_hash"),
         ):
