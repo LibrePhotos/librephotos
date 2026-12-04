@@ -11,7 +11,7 @@ const comparable = (path: string) => {
   return spelled.replace(/(.)[\\/]+$/, "$1");
 };
 
-export const isSameFolder = (one: string, other: string) => comparable(one) === comparable(other);
+const isSameFolder = (one: string, other: string) => comparable(one) === comparable(other);
 
 export const areStartingPlaces = (tops: readonly DirTree[]) =>
   tops.some(top => top.kind !== undefined && top.kind !== "folder");
