@@ -9,6 +9,7 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from api.models.person import Person, refresh_person_face_counts
 from api.models.photo_search import PhotoSearch
 from api.tests.utils import (
     create_test_face,
@@ -31,9 +32,11 @@ class DeleteLabeledFacesTest(TestCase):
         self.person = create_test_person(cluster_owner=self.user)
         self.kept_face = create_test_face(photo=self.kept, person=self.person)
         self.wrong_face = create_test_face(photo=self.wrong, person=self.person)
-        self.person.cover_face = self.wrong_face
-        self.person.cover_photo = self.wrong
-        self.person._calculate_face_count()
+        Person.objects.filter(pk=self.person.pk).update(
+            cover_face=self.wrong_face, cover_photo=self.wrong
+        )
+        refresh_person_face_counts([self.person.pk])
+        self.person.refresh_from_db()
         self.assertEqual(self.person.face_count, 2)
 
     def _delete_wrong_face(self):

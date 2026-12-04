@@ -2214,9 +2214,16 @@ export async function addFace(
   photo: string,
   personName: string,
   box: S.NormalizedFaceBox,
-  fit?: boolean
+  fit?: boolean,
+  thumbnailRevision?: number
 ): Promise<S.AddFaceResponse> {
-  const body = { photo, person_name: personName, box, ...(fit === undefined ? {} : { fit }) };
+  const body = {
+    photo,
+    person_name: personName,
+    box,
+    ...(fit === undefined ? {} : { fit }),
+    ...(thumbnailRevision === undefined ? {} : { thumbnail_revision: thumbnailRevision }),
+  };
   const res = await client.post<unknown>("/addface", body);
   return parseResponse(S.AddFaceResponse, res, "add face");
 }

@@ -71,6 +71,7 @@ A few things worth knowing:
 - **It is encoded straight away** by the face recognition service. If that service is unavailable, the face is still saved with its name — the next **Train faces** run gives it an embedding.
 - **You cannot draw a second face on top of one that already exists.** If the box you drag lands on a face that is already recorded, LibrePhotos says so and asks you to label that face instead. A face you _deleted_ does not block you, though: drawing a box there is you overruling the deletion.
 - **Zoom and pan are fine, rotation is not.** You can zoom in to draw a box around a small face. While the photo is turned, the button is disabled — the box could not be lined up with the photo reliably — so turn it back upright first.
+- <Since version="1.8.0" /> **A photo that changes while you draw is not labelled.** If the file was replaced, or the photo rotated or edited (in another tab, for example) before the face was saved, LibrePhotos says that the picture changed. The photo is loaded again; draw the box once more on what you see now. Up to 1.7.0 the name was saved on the spot of the old picture.
 - **The photo needs a thumbnail.** Boxes are measured against the photo's big thumbnail, so a photo that has not been fully processed yet cannot take a face.
 
 If **Settings → Face options → Write face tags to image files** is enabled, a face you add by hand is written into the photo (or its sidecar) as an XMP region just like any other, so the work is portable to other photo managers.
@@ -178,6 +179,8 @@ Re-scan faces on the Library page looks at every photo, which takes hours on a l
 <Since version="1.5.0" /> For a single photo (from the photo viewer or the photo's page), the photo's **People** section follows the scan: it says "Looking for faces again…" while the scan runs, then marks the faces it found with **New**, or says **No new face found**. The scan uses the same detector as before, so a face it missed stays missed: use **Draw the face** there to draw a box around it (see [Add a face the scan missed](#add-a-face-the-scan-missed)).
 
 It works like Re-scan faces for those photos: faces already found and named stay as they are, and a face you deleted is not found again; restore it from the **Deleted** tab instead. The other photos are not touched, and the next face scan after a photo scan still looks at every photo whose faces have not been looked for yet. Only your own photos can be scanned, and a folder must be inside your scan directory or upload folder.
+
+<Since version="1.8.0" /> Rotating a photo moves the face boxes with it. Up to 1.7.0 the boxes stayed where they were before the rotation, so on a photo turned by a quarter they were drawn next to the faces. The update does not move those: **Rescan faces** finds the face again in its place, and you can delete the box beside it.
 
 ## Workflow
 

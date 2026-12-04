@@ -25,6 +25,7 @@ from api.models.library_folder import LibraryFolder
 from api.models.library_mount import LibraryMount
 from api.models.library_share import LibraryShare
 from api.models.long_running_job import LongRunningJob
+from api.models.nextcloud_folder import NextcloudFolder
 from api.models.pending_move import PendingMove, PendingMoveFile
 from api.models.person import Person
 from api.models.person_group import PersonGroup
@@ -76,6 +77,7 @@ __all__ = [
     "Face",
     "LibraryDrive",
     "LibraryFolder",
+    "NextcloudFolder",
     "LibraryMount",
     "LibraryShare",
     "LongRunningJob",

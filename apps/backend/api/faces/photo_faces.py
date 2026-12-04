@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http import HTTPStatus
 from io import BytesIO
 from typing import TYPE_CHECKING
@@ -19,7 +19,8 @@ from typing import TYPE_CHECKING
 import PIL.Image
 import requests
 from django.core.files.base import ContentFile
-from django.db.models import Q, QuerySet
+from django.db import transaction
+from django.db.models import Q
 from django.db.utils import IntegrityError
 from django.utils import timezone
 
@@ -33,10 +34,14 @@ from api.faces.geometry import (
     min_face_height,
 )
 from api.faces.labels import recreate_search_captions
-from api.faces.recognition import face_model_name, get_face_encodings
+from api.faces.picture import FacePicture, load_photo, lock_picture, picture_of
+from api.faces.recognition import get_face_encodings
 from api.lazy_import import LazyModule
+from api.metadata.file_claim import file_free
 from api.metadata.reader import MetadataReadError, sidecar_files_for_photo
+from api.models.face import FaceQuerySet
 from api.runtime.features import feature_enabled
+from api.thumbnails.face_turns import turn_frame
 
 if TYPE_CHECKING:
     import numpy.typing as npt
@@ -50,6 +55,8 @@ else:
     np = LazyModule("numpy")
 
 logger = logging.getLogger(__name__)
+
+type FaceBox = tuple[int, int, int, int]
 
 
 def overlaps_existing_face(
@@ -72,35 +79,51 @@ def overlaps_existing_face(
     return False
 
 
-def extract_faces(photo: Photo, second_try: bool = False) -> None:
-    """Detect the photo's faces and save the new ones.
+MAX_READS = 2
 
-    An ``IntegrityError`` (two workers saving at once) is retried exactly once
-    and then swallowed; every other exception is re-raised.
-    """
+
+def extract_faces(photo: Photo) -> None:
     if not feature_enabled("FACE_DETECTION"):
         logger.info("Face detection is disabled")
         return
-    if not _big_thumbnail_on_disk(photo):
-        logger.warning(
-            "image %s: no big thumbnail to find faces in, skipped", photo.image_hash
-        )
-        return
-
-    unknown_cluster: api.models.cluster.Cluster = (
-        api.models.cluster.get_unknown_cluster(user=photo.owner)
+    for _ in range(MAX_READS):
+        loaded = load_photo(photo.pk)
+        if loaded is None:
+            logger.info("image %s: gone, no faces to find", photo.image_hash)
+            return
+        if not _big_thumbnail_on_disk(loaded):
+            logger.warning(
+                "image %s: no big thumbnail to find faces in, skipped",
+                loaded.image_hash,
+            )
+            return
+        try:
+            if _read_faces(loaded):
+                return
+        except IntegrityError:
+            logger.info("image %s: its faces were not saved", loaded.image_hash)
+    logger.warning(
+        "image %s: changed while its faces were read; the next Scan Faces reads it",
+        photo.image_hash,
     )
+    api.models.Photo.objects.filter(pk=photo.pk).update(faces_scanned_at=None)
+
+
+def _read_faces(photo: Photo) -> bool:
+    picture = picture_of(photo)
+    if picture is None:
+        return False
+    unknown_cluster = api.models.cluster.get_unknown_cluster(user=photo.owner)
     try:
-        _detect_and_save_faces(photo, unknown_cluster)
-    except IntegrityError:
-        _retry_face_extraction(photo, second_try)
-        return
+        return _detect_and_save_faces(photo, picture, unknown_cluster)
     except Exception as e:
-        # The caller logs it, with its stack.
-        if _fails_for_good(e):
-            _mark_faces_scanned(photo)
-        raise e
-    _mark_faces_scanned(photo)
+        with transaction.atomic():
+            current = lock_picture(picture)
+            if current and _fails_for_good(e):
+                _mark_faces_scanned(photo)
+        if not current:
+            return False
+        raise
 
 
 def _big_thumbnail_on_disk(photo: Photo) -> bool:
@@ -110,10 +133,14 @@ def _big_thumbnail_on_disk(photo: Photo) -> bool:
     The photo stays unscanned: the scan that makes its thumbnail puts it on
     the next incremental Scan Faces.
     """
+    return _names_big_thumbnail(photo) and os.path.exists(
+        photo.thumbnail.thumbnail_big.path
+    )
+
+
+def _names_big_thumbnail(photo: Photo) -> bool:
     thumbnail: api.models.thumbnail.Thumbnail | None = getattr(photo, "thumbnail", None)
-    if thumbnail is None or not thumbnail.thumbnail_big:
-        return False
-    return os.path.exists(thumbnail.thumbnail_big.path)
+    return thumbnail is not None and bool(thumbnail.thumbnail_big)
 
 
 def _fails_for_good(error: Exception) -> bool:
@@ -143,8 +170,10 @@ def _mark_faces_scanned(photo: Photo) -> None:
 
 
 def _detect_and_save_faces(
-    photo: Photo, unknown_cluster: api.models.cluster.Cluster
-) -> None:
+    photo: Photo,
+    picture: FacePicture,
+    unknown_cluster: api.models.cluster.Cluster,
+) -> bool:
     """Save the photo's face regions from XMP, then the faces the service finds.
 
     Both, always (#2260): a desktop photo manager stores regions only for
@@ -158,27 +187,79 @@ def _detect_and_save_faces(
     """
     thumbnail_path = photo.thumbnail.thumbnail_big.path
     scan = _FaceScan(
-        photo,
-        np.array(PIL.Image.open(thumbnail_path)),
-        unknown_cluster,
-        # Fetched once to avoid repeated DB queries; grows with every saved face.
-        list(
-            _first_frame_faces(photo).values_list(
-                "location_top", "location_right", "location_bottom", "location_left"
-            )
-        ),
+        photo, picture, np.array(PIL.Image.open(thumbnail_path)), unknown_cluster
     )
 
     try:
         detected = extractor.extract_from_face_service(thumbnail_path)
     except Exception:
-        _save_new_faces(scan, _face_regions(photo, thumbnail_path, None) or [])
+        regions = _face_regions(photo, thumbnail_path, None) or []
+        _save_scan(scan, _found_faces(scan, regions), [], [], scanned=False)
         raise
-    _save_new_faces(scan, _face_regions(photo, thumbnail_path, detected) or [])
-    _save_new_faces(scan, big_enough_faces(scan, detected))
-    if photo.video and feature_enabled("FACE_DETECTION_IN_VIDEOS"):
-        _save_frame_faces(scan)
-    logger.info("image %s: %s face(s) saved", photo.image_hash, scan.saved)
+    regions = _face_regions(photo, thumbnail_path, detected) or []
+    return _save_scan(
+        scan,
+        _found_faces(scan, regions),
+        _found_faces(scan, big_enough_faces(scan, detected)),
+        _frame_faces(photo),
+        scanned=True,
+    )
+
+
+def _save_scan(
+    scan: _FaceScan,
+    regions: list[_FoundFace],
+    detections: list[_FoundFace],
+    frames: list[tuple[video_faces.FrameFace, DetectedFace]],
+    scanned: bool,
+) -> bool:
+    photo = scan.photo
+    named = {found.person.pk for found in regions if found.person is not None}
+    try:
+        with transaction.atomic():
+            if not lock_picture(scan.picture):
+                return False
+            if regions and not _file_is_free(photo):
+                return False
+            people = api.models.person.Person.objects.filter(pk__in=named)
+            if people.lock_for_update() != named:
+                return False
+            scan.face_locations = _lock_first_frame_boxes(photo)
+            _save_new_faces(scan, regions)
+            _save_new_faces(scan, detections)
+            _save_frame_faces(scan, frames)
+            if scan.labelled:
+                api.models.person.recount_people(scan.labelled)
+            if scanned:
+                _mark_faces_scanned(photo)
+    except Exception:
+        for face in scan.saved:
+            face.image.delete(save=False)
+        raise
+    if scan.labelled:
+        _index_person_names(photo)
+    logger.info("image %s: %s face(s) saved", photo.image_hash, len(scan.saved))
+    return True
+
+
+def _file_is_free(photo: Photo) -> bool:
+    return api.models.Photo.objects.filter(file_free(), pk=photo.pk).exists()
+
+
+def _lock_first_frame_boxes(photo: Photo) -> list[FaceBox]:
+    faces = api.models.face.Face.objects.filter(photo=photo).order_by("pk")
+    boxes = faces.select_for_update(no_key=True).values_list(
+        "video_time",
+        "location_top",
+        "location_right",
+        "location_bottom",
+        "location_left",
+    )
+    return [
+        (top, right, bottom, left)
+        for video_time, top, right, bottom, left in boxes
+        if video_time is None
+    ]
 
 
 def _face_regions(
@@ -224,7 +305,7 @@ def read_face_regions(
     """
     assert photo.main_file is not None
     sidecar_files = sidecar_files_for_photo(photo)
-    frame = region_frame(photo, thumbnail_path)
+    frame = region_frame(photo, thumbnail_path) or turn_frame(photo, thumbnail_path)
     if frame is not None:
         return extractor.extract_through_edit(
             frame,
@@ -242,7 +323,7 @@ def read_face_regions(
     )
 
 
-def _first_frame_faces(photo: Photo) -> QuerySet[api.models.face.Face]:
+def _first_frame_faces(photo: Photo) -> FaceQuerySet:
     """The faces whose box is in the big thumbnail: all of a photo's.
 
     A video's faces from its later frames (``Face.video_time``) are in the
@@ -251,28 +332,35 @@ def _first_frame_faces(photo: Photo) -> QuerySet[api.models.face.Face]:
     return api.models.face.Face.objects.filter(photo=photo, video_time__isnull=True)
 
 
-def _save_frame_faces(scan: _FaceScan) -> None:
+def _frame_faces(
+    photo: Photo,
+) -> list[tuple[video_faces.FrameFace, DetectedFace]]:
+    if not photo.video or not feature_enabled("FACE_DETECTION_IN_VIDEOS"):
+        return []
+    return [
+        (face, DetectedFace(face.image, face.location, face.encoding, face.video_time))
+        for face in video_faces.frame_faces(photo)
+    ]
+
+
+def _save_frame_faces(
+    scan: _FaceScan, frames: list[tuple[video_faces.FrameFace, DetectedFace]]
+) -> None:
     """Save the people of a video's later frames that it has no face of (#2761).
 
     A person is matched by encoding against every face the video has, the
     deleted ones too: a face the user deleted is not found again.
     """
-    photo = scan.photo
-    known = [
-        face.get_encoding_array()
-        for face in api.models.face.Face.objects.filter(photo=photo).exclude(
-            encoding=""
-        )
-    ]
-    for face in video_faces.frame_faces(photo, known):
-        save_detected_face(
-            photo,
-            DetectedFace(face.image, face.location, face.encoding, face.video_time),
-            photo.image_hash + "_" + str(scan.saved) + ".jpg",
-            None,
-            scan.unknown_cluster,
-        )
-        scan.saved += 1
+    if not frames:
+        return
+    with_encoding = api.models.face.Face.objects.filter(photo=scan.photo).exclude(
+        encoding=""
+    )
+    known = [face.get_encoding_array() for face in with_encoding]
+    kept = video_faces.distinct_people([face for face, _ in frames], known)
+    detected = {id(face): crop for face, crop in frames}
+    for face in kept:
+        scan.save(detected[id(face)], None)
 
 
 def big_enough_faces(
@@ -307,25 +395,34 @@ class _FaceScan:
     """One photo's face detection: its big thumbnail and the faces it has."""
 
     photo: Photo
+    picture: FacePicture
     big_thumbnail_image: npt.NDArray[np.uint8]
     unknown_cluster: api.models.cluster.Cluster
     # (top, right, bottom, left) of every face of the photo.
-    face_locations: list[tuple[int, int, int, int]]
-    # Faces saved by this scan; also numbers the crops' file names.
-    saved: int = 0
-    # Whether this scan gave a face a person, from a face region's name.
-    named: bool = False
+    face_locations: list[FaceBox] = field(default_factory=list)
+    saved: list[api.models.face.Face] = field(default_factory=list)
+    labelled: set[int] = field(default_factory=set)
+
+    def save(
+        self, detected: DetectedFace, person: api.models.person.Person | None
+    ) -> None:
+        name = f"{self.photo.image_hash}_{len(self.saved)}.jpg"
+        self.saved.append(
+            save_detected_face(self.photo, detected, name, person, self.unknown_cluster)
+        )
 
 
-def _save_new_faces(
+@dataclass(frozen=True)
+class _FoundFace:
+    detected: DetectedFace
+    person: api.models.person.Person | None
+
+
+def _found_faces(
     scan: _FaceScan, face_locations: list[extractor.FaceLocation]
-) -> None:
-    """Save each face that overlaps no face of the photo yet.
-
-    A box going past the edge of the big thumbnail is cut to it (#2922), and
-    one wholly outside it is skipped.
-    """
+) -> list[_FoundFace]:
     photo = scan.photo
+    found: list[_FoundFace] = []
     for face_location in face_locations:
         # Faces from the face service carry their encoding; XMP regions
         # get one from an overlapping detection or generate_face_embeddings.
@@ -340,36 +437,39 @@ def _save_new_faces(
             )
             continue
         top, right, bottom, left = location
-        person = _get_or_create_named_person(photo, person_name)
         encoding_array = encoding[0] if encoding else None
         # The face service sends each encoding as a numpy array (face_recognition.detect_faces).
         assert encoding_array is None or isinstance(encoding_array, np.ndarray)
-
-        if overlaps_existing_face(scan.face_locations, *location):
-            if person is not None and _reconcile_xmp_face_name(photo, person, location):
-                scan.named = True
-            if encoding_array is not None:
-                _give_encoding_to_overlapping_face(photo, location, encoding_array)
-            continue
-
         face_image = PIL.Image.fromarray(
             scan.big_thumbnail_image[top:bottom, left:right]
         )
-        save_detected_face(
-            photo,
-            DetectedFace(face_image, location, encoding_array),
-            photo.image_hash + "_" + str(scan.saved) + ".jpg",
-            person,
-            scan.unknown_cluster,
+        found.append(
+            _FoundFace(
+                DetectedFace(face_image, location, encoding_array),
+                _get_or_create_named_person(photo, person_name),
+            )
         )
-        scan.saved += 1
+    return found
+
+
+def _save_new_faces(scan: _FaceScan, faces: list[_FoundFace]) -> None:
+    photo = scan.photo
+    for found in faces:
+        detected, person = found.detected, found.person
+        if overlaps_existing_face(scan.face_locations, *detected.location):
+            if person is not None and _reconcile_xmp_face_name(
+                photo, person, detected.location
+            ):
+                scan.labelled.add(person.pk)
+            if detected.encoding is not None:
+                _give_encoding_to_overlapping_face(
+                    photo, detected.location, detected.encoding
+                )
+            continue
+        scan.save(detected, person)
         if person is not None:
-            person._calculate_face_count()
-            person._set_default_cover_photo()
-            scan.named = True
-        scan.face_locations.append(location)
-    if scan.named:
-        _index_person_names(photo)
+            scan.labelled.add(person.pk)
+        scan.face_locations.append(detected.location)
 
 
 def _index_person_names(photo: Photo) -> None:
@@ -456,8 +556,6 @@ def _reconcile_xmp_face_name(
         )
         if not named:
             return False
-        person._calculate_face_count()
-        person._set_default_cover_photo()
         logger.info(
             "image %s: face region name given to face %s",
             photo.image_hash,
@@ -479,6 +577,10 @@ class DetectedFace:
     # The second of the video frame it was found in (#2761); None for the
     # big thumbnail, where ``location`` is then.
     video_time: float | None = None
+    jpeg: bytes = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        self.jpeg = _jpeg(self.image)
 
 
 def save_detected_face(
@@ -491,7 +593,6 @@ def save_detected_face(
     """Save the crop of ``detected`` as a new ``Face`` of ``photo``."""
     top, right, bottom, left = detected.location
     encoding = detected.encoding
-    face_image = detected.image
     face = api.models.face.Face(
         photo=photo,
         location_top=top,
@@ -504,22 +605,22 @@ def save_detected_face(
         cluster=cluster,
         video_time=detected.video_time,
     )
-    face.image.save(image_path, _jpeg(face_image), save=False)
+    face.image.save(image_path, ContentFile(detected.jpeg), save=False)
     try:
         face.save()
-    except IntegrityError:
+    except Exception:
         face.image.delete(save=False)
         raise
     return face
 
 
-def _jpeg(image: PIL.Image.Image) -> ContentFile[bytes]:
+def _jpeg(image: PIL.Image.Image) -> bytes:
     """A face crop as the JPEG file stored for it."""
     if image.mode in ("RGBA", "P"):
         image = image.convert("RGB")
     with BytesIO() as face_io:
         image.save(face_io, format="JPEG")
-        return ContentFile(face_io.getvalue())
+        return face_io.getvalue()
 
 
 def restore_missing_crops(user: User) -> int:
@@ -555,50 +656,66 @@ def cut_crop(face: api.models.face.Face) -> bool:
 
     The file of a crop the face had before stays on disk.
     """
-    photo = face.photo
-    thumbnail = getattr(photo, "thumbnail", None) if photo else None
-    if photo is None or thumbnail is None or not thumbnail.thumbnail_big:
+    photo = load_photo(face.photo_id) if face.photo_id is not None else None
+    if photo is None or not _names_big_thumbnail(photo):
         logger.warning("face %s: no big thumbnail to cut its crop from", face.id)
         return False
-    try:
-        with PIL.Image.open(thumbnail.thumbnail_big.path) as big_thumbnail:
-            box = box_in_picture(
-                (
-                    face.location_top,
-                    face.location_right,
-                    face.location_bottom,
-                    face.location_left,
-                ),
-                big_thumbnail.width,
-                big_thumbnail.height,
-            )
-            if box is None:
-                logger.warning("face %s: its box is outside the big thumbnail", face.id)
-                return False
-            top, right, bottom, left = box
-            crop = big_thumbnail.crop((left, top, right, bottom))
-            content = _jpeg(crop)
-    except OSError, PIL.Image.DecompressionBombError:
-        logger.warning("face %s: cannot cut its crop", face.id, exc_info=True)
+    picture = picture_of(photo)
+    if picture is None:
+        logger.info("face %s: its photo is rendered again first", face.id)
         return False
-    face.image.save(f"{photo.image_hash}_{face.id}.jpg", content, save=False)
-    face.save(update_fields=["image"])
-    return True
+    box = box_of(face)
+    jpeg = crop_jpeg(photo, box)
+    if jpeg is None:
+        logger.warning("face %s: cannot cut its crop", face.id)
+        return False
+    write_crop(face, photo, jpeg)
+    with transaction.atomic():
+        saved = lock_picture(picture) and bool(
+            _faces_at(face, box).update(image=face.image.name)
+        )
+    if not saved:
+        logger.info("face %s: deleted or moved meanwhile, left alone", face.id)
+        face.image.delete(save=False)
+    return saved
 
 
-def _retry_face_extraction(photo: Photo, second_try: bool) -> None:
-    # When using multiple processes, then we can save at the same time, which leads to this error
-    if photo.files.exists():
-        # print out the location of the image only if we have a path
-        assert photo.main_file is not None
-        logger.info("image %s: rescan face failed", photo.main_file.path)
-    if not second_try:
-        extract_faces(photo, True)
-    elif photo.files.exists():
-        assert photo.main_file is not None
-        logger.error("image %s: rescan face failed", photo.main_file.path)
-    else:
-        logger.error("image %s: rescan face failed", photo)
+def write_crop(face: api.models.face.Face, photo: Photo, jpeg: bytes) -> None:
+    name = f"{photo.image_hash}_{face.id}.jpg"
+    face.image.save(name, ContentFile(jpeg), save=False)
+
+
+def crop_jpeg(photo: Photo, face_box: FaceBox) -> bytes | None:
+    try:
+        with PIL.Image.open(photo.thumbnail.thumbnail_big.path) as big_thumbnail:
+            box = box_in_picture(face_box, big_thumbnail.width, big_thumbnail.height)
+            if box is None:
+                return None
+            top, right, bottom, left = box
+            return _jpeg(big_thumbnail.crop((left, top, right, bottom)))
+    except OSError, PIL.Image.DecompressionBombError:
+        logger.warning("image %s: no crop cut", photo.image_hash, exc_info=True)
+        return None
+
+
+def box_of(face: api.models.face.Face) -> FaceBox:
+    return (
+        face.location_top,
+        face.location_right,
+        face.location_bottom,
+        face.location_left,
+    )
+
+
+def _faces_at(face: api.models.face.Face, box: FaceBox) -> FaceQuerySet:
+    top, right, bottom, left = box
+    return api.models.face.Face.objects.filter(
+        pk=face.pk,
+        location_top=top,
+        location_right=right,
+        location_bottom=bottom,
+        location_left=left,
+    )
 
 
 class NoFaceInRegionError(ValueError):
@@ -619,33 +736,31 @@ def generate_face_encoding(face: api.models.face.Face) -> None:
     if face.video_time is not None:
         logger.debug("face %s: from a video frame, not encoded again", face.id)
         return
-    photo = face.photo
-    assert photo is not None
-    face_model = face_model_name()
-    box = (
-        face.location_top,
-        face.location_right,
-        face.location_bottom,
-        face.location_left,
-    )
+    assert face.photo_id is not None
+    photo = load_photo(face.photo_id)
+    picture = picture_of(photo) if photo is not None else None
+    if photo is None or picture is None:
+        logger.info("face %s: its photo is gone or rendered again first", face.id)
+        return
+    box = box_of(face)
     encodings = get_face_encodings(photo.thumbnail.thumbnail_big.path, [box])
     if not encodings:
         raise ValueError(f"Face service returned no encoding for face {face.id}")
     if encodings[0] is None:
         # Another face's embedding would file this one under a stranger,
         # so the face keeps no encoding and stays out of clustering.
-        if _store_encoding_result(face, box, unmatched_by=face_model):
+        if _store_encoding_result(face, box, picture, unmatched_by=picture.face_model):
             raise NoFaceInRegionError(
                 f"The face service detected no face in face {face.id}"
             )
         return
     _store_encoding_result(
-        face, box, encoding=encodings[0].tobytes().hex(), unmatched_by=""
+        face, box, picture, encoding=encodings[0].tobytes().hex(), unmatched_by=""
     )
 
 
 def _store_encoding_result(
-    face: api.models.face.Face, box: tuple[int, int, int, int], **fields: str
+    face: api.models.face.Face, box: FaceBox, picture: FacePicture, **fields: str
 ) -> bool:
     """Write what the face model said about ``box`` onto ``face``; whether it did.
 
@@ -654,16 +769,10 @@ def _store_encoding_result(
     save would undo a label or delete made since, and insert again a face
     deleted since (Deduplicate Faces, a turned region, a replaced file).
     """
-    top, right, bottom, left = box
-    stored = api.models.face.Face.objects.filter(
-        pk=face.pk,
-        location_top=top,
-        location_right=right,
-        location_bottom=bottom,
-        location_left=left,
-    ).update(**fields)
+    with transaction.atomic():
+        stored = lock_picture(picture) and _faces_at(face, box).update(**fields)
     if not stored:
-        logger.info("face %s: deleted or moved while encoding, left alone", face.id)
+        logger.info("face %s: changed while encoding, left alone", face.id)
         return False
     for name, value in fields.items():
         setattr(face, name, value)

@@ -51,6 +51,9 @@
               }
             },
             "description": ""
+          },
+          "409": {
+            "description": "picture_changed: the photo was turned, edited or replaced since the box was drawn; conflict: there is a face there already"
           }
         }
       }
@@ -16383,6 +16386,11 @@
             "type": "boolean",
             "default": false,
             "description": "Look for the face inside the box and save the face found there, with its own box and encoding (#1117). No face in the box is a 400 with code no_face_in_box; send the box again without fit to keep it as drawn. With the face service off or failing, the box is kept"
+          },
+          "thumbnail_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The photo's thumbnail_revision when the box was drawn. A photo turned, edited or replaced since is a 409 with code picture_changed; left out, the box is taken as drawn on the picture as it is now"
           }
         },
         "required": [
@@ -26440,6 +26448,11 @@
             "type": "string",
             "readOnly": true
           },
+          "thumbnail_revision": {
+            "type": "integer",
+            "readOnly": true,
+            "description": "How often the thumbnails were made again (a rotation, an edit, a rebuild): what the big thumbnail shows changed when it did"
+          },
           "square_thumbnail_url": {
             "type": "string",
             "readOnly": true
@@ -26777,6 +26790,7 @@
           "square_thumbnail_url",
           "stacks",
           "subjectDistance",
+          "thumbnail_revision",
           "trashed_at",
           "video",
           "video_codec",

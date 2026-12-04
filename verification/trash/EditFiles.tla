@@ -4,6 +4,14 @@
    same file, added again under the same image_hash, is edited.  Both photos'
    edit files have the same names.
 
+   RowStays     the photo stays and only forgets its edit (editing/renditions.py
+                forget_edit): its picture was replaced, or a video stands in for
+                it (follow_main_file), or the user reverts the edit
+                (_store -> _after_store).  Its PhotoEdit row shows nothing then.
+                "purge" below is that transaction.
+   Unchecked    forget_edit and _after_store before 1.8.0: the files go whoever else has an edit.
+   CountsEmpty  an edit that shows nothing counts as one that has files.
+
    Check        remove_files_of_deleted_edit, the post_delete receiver.
                 Locked = FALSE (before 1.8.0): another photo's edit is looked
                 for here, inside the purge's transaction; TRUE: nothing is
@@ -11,7 +19,7 @@
    Commit       the purge commits.
    Remove       the on_commit hook.  Locked = TRUE (_remove_unless_edited):
                 in one transaction the PhotoEdit and Photo rows with the hash
-                are locked and the files go only when no edit is left; FALSE:
+                are locked (lock_shown_edits) and the files go only when no edit is left; FALSE:
                 they go when Check found none.
    SaveStart, SaveCommit   editing/renditions.py _store of the photo added
                 again: under its Photo row lock the preview is installed and
@@ -19,7 +27,7 @@
    Rendition    render_rendition: the full-size rendition, "ready".  An edit
                 whose rendition is ready and gone is served at preview size
                 for good. *)
-CONSTANT Locked
+CONSTANTS Locked, RowStays, Unchecked, CountsEmpty
 
 VARIABLES purge, found, save, files
 
@@ -48,7 +56,8 @@ Remove ==
   /\ purge = "committed"
   /\ Locked => save # "storing"
   /\ purge' = "done"
-  /\ LET edited == IF Locked THEN save \in {"stored", "ready"} ELSE found
+  /\ LET other == IF Locked THEN save \in {"stored", "ready"} ELSE found
+         edited == ~Unchecked /\ (other \/ (RowStays /\ CountsEmpty))
      IN files' = IF edited THEN files ELSE "none"
   /\ UNCHANGED <<found, save>>
 

@@ -87,6 +87,7 @@ export function ContentViewer({
     mainSrcHash,
     still: type === "photo",
     sphere: type === "photo" && isPhotoSphere(photoDetails ?? gridItem),
+    thumbnailRevision: photoDetails?.thumbnail_revision,
     onStartFace: clearFaceLocation,
   });
   const { zoom, panorama, faceDrawing, rotation, playing, setPlaying, showOcrText, toggleOcrText, held } = modes;

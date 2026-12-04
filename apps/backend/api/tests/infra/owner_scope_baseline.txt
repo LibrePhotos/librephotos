@@ -8,7 +8,7 @@ api/models/album_thing.py: 3
 api/models/cluster.py: 1
 api/models/duplicate.py: 1
 api/models/long_running_job.py: 1
-api/models/person.py: 2
+api/models/person.py: 1
 api/models/photo_caption.py: 1
 api/models/photo_stack.py: 1
 api/models/tag.py: 1

@@ -100,7 +100,7 @@ class TrainFacesSafetyTest(TestCase):
         return alice
 
     def test_a_label_set_while_training_runs_is_kept(self) -> None:
-        alice = self.labelled_alice()
+        self.labelled_alice()
         bob = create_test_person(name="Bob", cluster_owner=self.user)
         unknown = self.face(2)
         new_cluster = create_test_cluster(owner=self.user, cluster_id=7)
@@ -118,8 +118,7 @@ class TrainFacesSafetyTest(TestCase):
         unknown.refresh_from_db()
         self.assertEqual(unknown.person_id, bob.id)
         self.assertEqual(unknown.cluster_id, new_cluster.id)
-        # Training still wrote its own prediction.
-        self.assertEqual(unknown.classification_person_id, alice.id)
+        self.assertIsNone(unknown.classification_person_id)
 
     def test_a_predicted_person_deleted_meanwhile_leaves_the_prediction_empty(
         self,
