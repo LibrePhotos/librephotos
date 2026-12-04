@@ -544,10 +544,10 @@ def create_thumbnail_for_video(
     command = [
         "-y",
         *thumbnail_threads(),
-        "-i",
-        input_path,
         "-ss",
         "00:00:00.000",
+        "-i",
+        input_path,
         "-vframes",
         "1",
         *NO_METADATA,
