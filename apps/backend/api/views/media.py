@@ -41,7 +41,7 @@ from api.models.album_user_share import AlbumUserShare
 from api.models.photo import HEAVY_PHOTO_COLUMNS
 from api.models.thumbnail import ANIMATED_THUMBNAIL_DIRS, LEGACY_SQUARE_DIR
 from api.models.user import User
-from api.photos.library_drives import drive_is_away
+from api.photos.right_drive import drive_is_away
 from api.photos.zip_downloads import zip_file_name
 from api.runtime import binaries
 from api.serializers.media import MediaQuery

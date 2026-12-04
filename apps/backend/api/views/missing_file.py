@@ -1,7 +1,7 @@
 from rest_framework.exceptions import NotFound
 
 from api.models import Photo
-from api.photos.library_drives import drive_is_away
+from api.photos.right_drive import drive_is_away
 
 FILE_MISSING = "The photo's file is not on disk. Rescan its folder or restore the file."
 DRIVE_NOT_CONNECTED = (

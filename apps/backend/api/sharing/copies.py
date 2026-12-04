@@ -46,6 +46,7 @@ from api.jobs.queue import enqueue_task_at
 from api.mime import JPEG_EXTENSION, MP4_EXTENSION, extension
 from api.models import CopyBudget, LibraryShare, Photo, User
 from api.models.file import content_hash
+from api.photos.right_drive import on_wrong_drive
 from api.runtime import binaries
 from api.video.no_metadata import NO_METADATA
 from librephotos.instance_lock import try_lock
@@ -236,7 +237,7 @@ def ensure_copy(
             raise CopyUnavailableError(photo.image_hash)
         if os.path.exists(final):
             return final
-        if not os.path.exists(original):
+        if not os.path.exists(original) or on_wrong_drive(photo.owner_id, original):
             return None
         made = _make_counted(
             photo,

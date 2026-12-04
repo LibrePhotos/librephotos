@@ -5970,6 +5970,47 @@
       "mutation": "A retry re-queued for the claim's end under the key <kind>:<photo id>:<claim end> (7ea89ad67): a retry that runs at that end by its worker's clock while the database still holds the claim queues itself again under its own key, which the queue drops, and a write without a pending marker (caption, location, rights, date, rotation, faces) is lost"
     },
     {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWrite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWriteAwayIsAFailure.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingForgotten"
+      },
+      "mutation": "A retry that finds the drive away counts like a write ExifTool refuses, so an edit is given up while the drive lies in the drawer"
+    },
+    {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWriteDropped.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingForgotten"
+      },
+      "mutation": "A write refused because the drive is away leaves no WaitingWrite row, as before 1.8.0: the edit never reaches the file"
+    },
+    {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWriteNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StrangerUntouched"
+      },
+      "mutation": "No check of the drive before the write, as before 1.8.0: the file of the same name on another drive is written"
+    },
+    {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWriteNoToken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingForgotten"
+      },
+      "mutation": "The retry deletes the row whatever edit it stands for, also one that came to wait after its write"
+    },
+    {
       "spec": "organize/KeywordWriteBack.tla",
       "config": "organize/KeywordWriteBack.cfg",
       "expect": "ok"

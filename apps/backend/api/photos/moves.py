@@ -59,6 +59,7 @@ from api.photos.paths import (
     library_roots,
     nextcloud_media_root,
 )
+from api.photos.right_drive import on_wrong_drive
 
 logger = logging.getLogger(__name__)
 
@@ -149,6 +150,11 @@ def resolve_target(user: User, target_folder: str) -> str:
         raise InvalidTargetError(
             "excluded_folder",
             "You left this folder out of your library: photos in it would be outside it.",
+        )
+    if on_wrong_drive(user.pk, target):
+        raise InvalidTargetError(
+            "drive_not_connected",
+            "The drive with this folder is not connected. Plug it in and try again.",
         )
     if os.path.lexists(target) and not os.path.isdir(target):
         raise InvalidTargetError("not_a_folder", "This is a file, not a folder.")
@@ -472,7 +478,8 @@ def move_photos(
     result = MoveResult(undated=plan.undated)
     done = 0
     for target, photos in plan.targets.items():
-        os.makedirs(target, exist_ok=True)
+        if photos and not on_wrong_drive(photos[0].owner_id, target):
+            os.makedirs(target, exist_ok=True)
         for photo in photos:
             _move_one(result, photo, target, on_conflict)
             done += 1
