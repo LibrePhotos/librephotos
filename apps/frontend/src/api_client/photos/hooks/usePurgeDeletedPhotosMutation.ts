@@ -59,13 +59,14 @@ export const usePurgeDeletedPhotosMutation = ({ onSelectionChanged }: PurgeOptio
       return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("dateAlbums") });
-      queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("dateAlbum") });
-      queryClient.invalidateQueries({ queryKey: photoGridKeys.recentlyAdded() });
-      queryClient.invalidateQueries({ queryKey: statsKeys.counts() });
-      queryClient.invalidateQueries({ queryKey: statsKeys.photoMonthCounts() });
-      queryClient.invalidateQueries({ queryKey: serverKeys.storageStats() });
-      queryClient.invalidateQueries({ queryKey: duplicateKeys.all });
+      void queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("dateAlbums") });
+      void queryClient.invalidateQueries({ queryKey: photoGridKeys.kind("dateAlbum") });
+      void queryClient.invalidateQueries({ queryKey: photoGridKeys.recentlyAdded() });
+      void queryClient.invalidateQueries({ queryKey: photoGridKeys.trashCount() });
+      void queryClient.invalidateQueries({ queryKey: statsKeys.counts() });
+      void queryClient.invalidateQueries({ queryKey: statsKeys.photoMonthCounts() });
+      void queryClient.invalidateQueries({ queryKey: serverKeys.storageStats() });
+      void queryClient.invalidateQueries({ queryKey: duplicateKeys.all });
     },
     onError: error => {
       const now = trashNowOf(error);

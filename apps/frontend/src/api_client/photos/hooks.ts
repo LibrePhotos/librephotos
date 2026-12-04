@@ -15,6 +15,7 @@ export * from "./hooks/useMarkPhotosDeletedMutation";
 export * from "./hooks/usePurgeDeletedPhotosMutation";
 export * from "./hooks/useEmptyTrashMutation";
 export * from "./hooks/useFollowEmptyTrashJob";
+export * from "./hooks/useTrashCountQuery";
 export * from "./hooks/useSetFavoritePhotosMutation";
 export * from "./hooks/useSetPhotosRatingMutation";
 export * from "./hooks/useSetPhotosHiddenMutation";
