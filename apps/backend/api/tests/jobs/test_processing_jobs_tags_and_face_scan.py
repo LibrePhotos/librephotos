@@ -29,6 +29,7 @@ def _job(job_id):
     return LongRunningJob.objects.get(job_id=str(job_id))
 
 
+@patch("api.directory_watcher.processing_jobs.search_model_exists", new=lambda: True)
 class GenerateTagsCharacterizationTest(TestCase):
     """Pin current behaviour of ``generate_tags``."""
 
@@ -37,6 +38,23 @@ class GenerateTagsCharacterizationTest(TestCase):
         self.job_id = uuid.uuid4()
 
     # ---- happy path -------------------------------------------------
+
+    def test_without_its_model_the_job_fails_at_once_and_queues_nothing(self):
+        create_test_photo(owner=self.user)
+        with (
+            patch(
+                "api.directory_watcher.processing_jobs.search_model_exists",
+                return_value=False,
+            ),
+            patch(
+                "api.directory_watcher.processing_jobs._queue_per_photo_tasks"
+            ) as queue,
+        ):
+            generate_tags(self.user, self.job_id)
+
+        queue.assert_not_called()
+        job = LongRunningJob.objects.get(job_id=self.job_id)
+        self.assertTrue(job.finished and job.failed)
 
     def test_queues_one_async_task_per_untagged_photo(self):
         photos = [create_test_photo(owner=self.user) for _ in range(3)]

@@ -1,4 +1,4 @@
-import { jobKeys, userKeys } from "@librephotos/api-client";
+import { jobKeys, statsKeys, userKeys } from "@librephotos/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { useLibraryPreparationQuery } from "../../api_client/jobs/hooks";
@@ -31,6 +31,7 @@ export function LibraryRefresher() {
     if (!next.refresh) return;
     invalidatePhotoLists(queryClient);
     void queryClient.invalidateQueries({ queryKey: userKeys.selfDetails() });
+    void queryClient.invalidateQueries({ queryKey: statsKeys.counts() });
   }, [scan, libraryEmpty, queryClient]);
 
   return null;

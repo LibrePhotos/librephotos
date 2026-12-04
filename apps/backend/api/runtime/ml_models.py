@@ -906,6 +906,9 @@ def captioning_model_exists() -> bool:
     return _models_of_type_exist(MlTypes.CAPTIONING)
 
 
+SEARCH_MODEL_MISSING = "The search model is not downloaded."
+
+
 def search_model_exists() -> bool:
     return _models_of_type_exist(MlTypes.CLIP)
 

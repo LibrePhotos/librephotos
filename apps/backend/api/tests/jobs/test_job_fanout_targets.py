@@ -44,6 +44,7 @@ def tag(photo: Photo) -> None:
     )
 
 
+@patch("api.directory_watcher.processing_jobs.search_model_exists", new=lambda: True)
 class QueuedFanOutTest(TestCase):
     def setUp(self) -> None:
         self.user = create_test_user()

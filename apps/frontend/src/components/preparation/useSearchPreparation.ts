@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLibraryPreparationQuery, useStartRecognitionMutation } from "../../api_client/jobs/hooks";
 import { i18nResolvedLanguage } from "../../i18n";
@@ -10,7 +10,7 @@ export type PendingSearch = Readonly<{
   action?: Readonly<{ actionLabel: string; onAction: () => void; actionLoading: boolean }>;
 }>;
 
-export function useSearchPreparation(onReady: () => unknown): PendingSearch | undefined {
+export function useSearchPreparation(refetch: () => Promise<unknown>): PendingSearch | undefined {
   const { t } = useTranslation();
   const { data: preparation } = useLibraryPreparationQuery({ watch: true });
   const { mutate: startRecognition, isPending: isStarting } = useStartRecognitionMutation();
@@ -29,12 +29,19 @@ export function useSearchPreparation(onReady: () => unknown): PendingSearch | un
     return canTryAgain ? { title, description, action } : { title, description };
   }, [preparation, locale, t, startRecognition, isStarting]);
 
-  const isPending = pending !== undefined;
-  const wasPending = useRef(isPending);
+  const [shown, setShown] = useState(pending);
+  if (pending !== undefined && pending !== shown) setShown(pending);
+  const isOver = pending === undefined && shown !== undefined;
   useEffect(() => {
-    if (wasPending.current && !isPending) void onReady();
-    wasPending.current = isPending;
-  }, [isPending, onReady]);
+    if (!isOver) return undefined;
+    let isCurrent = true;
+    void refetch().finally(() => {
+      if (isCurrent) setShown(undefined);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [isOver, refetch]);
 
-  return pending;
+  return pending ?? shown;
 }

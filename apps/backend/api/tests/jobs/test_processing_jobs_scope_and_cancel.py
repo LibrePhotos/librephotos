@@ -78,6 +78,7 @@ class FaceEmbeddingScopeTest(TestCase):
 
 
 @override_config(OCR_MODEL="ppocrv6_small")
+@patch("api.directory_watcher.processing_jobs.search_model_exists", new=lambda: True)
 class QueuedTasksCarryPrimaryKeysTest(TestCase):
     """The queue holds photo ids, never pickled model instances."""
 

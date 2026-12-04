@@ -16,6 +16,7 @@ from api.models.long_running_job import (
 )
 from api.models.photo import Photo
 from api.models.user import User
+from api.runtime.ml_models import SEARCH_MODEL_MISSING, search_model_exists
 from api.search.semantic import (
     OPENCLIP,
     create_clip_embeddings,
@@ -216,6 +217,9 @@ def batch_calculate_clip_embedding(
     missing = missing.select_related("thumbnail").order_by("pk")
     count = missing.count()
     lrj.update_progress(current=0, target=count)
+    if count and not search_model_exists():
+        lrj.fail(error=SEARCH_MODEL_MISSING)
+        return
 
     # Converting from an earlier model: the live index still holds its
     # embeddings, which OpenCLIP's queries cannot be compared with. Rebuild it

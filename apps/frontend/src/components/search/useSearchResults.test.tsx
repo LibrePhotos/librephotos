@@ -94,6 +94,7 @@ afterEach(() => {
   stubs.preparation = undefined;
   stubs.startRecognition.mockReset();
   stubs.refetch.mockReset();
+  stubs.refetch.mockResolvedValue();
   stubs.navigate.mockReset();
 });
 
@@ -221,10 +222,14 @@ describe("SearchResultsView", () => {
     await act(async () => root.render(<SearchPage term="beach" />));
     expect(stubs.refetch).not.toHaveBeenCalled();
 
+    let answer = () => {};
+    stubs.refetch.mockReturnValue(new Promise<void>(resolve => (answer = resolve)));
     stubs.preparation = ready;
     await act(async () => root.render(<SearchPage term="beach" />));
-
     expect(stubs.refetch).toHaveBeenCalledTimes(1);
+    expect(stubs.props?.emptyStateConfig?.title).toBe("Your photos are still being prepared");
+
+    await act(async () => answer());
     expect(stubs.props?.emptyStateConfig?.title).toBe(i18n.t("emptystate.search.title"));
     await act(async () => root.unmount());
   });
