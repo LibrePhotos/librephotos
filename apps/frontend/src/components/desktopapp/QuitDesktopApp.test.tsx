@@ -36,8 +36,20 @@ vi.mock("../upload/uploadQueueStore", () => ({
 }));
 
 const ADMIN = { is_superuser: true };
-const ON_WINDOWS: DesktopApp = { available: true, platform: "windows", opens_with: "desktop_icon" };
-const NOTHING: DesktopApp = { available: false, platform: null, opens_with: null };
+const ON_WINDOWS: DesktopApp = {
+  available: true,
+  platform: "windows",
+  opens_with: "desktop_icon",
+  starts_with_computer: false,
+  ask_to_start_with_computer: false,
+};
+const NOTHING: DesktopApp = {
+  available: false,
+  platform: null,
+  opens_with: null,
+  starts_with_computer: null,
+  ask_to_start_with_computer: false,
+};
 const jobRunning = () =>
   new ApiError("Conflict", 409, null, "/desktop-app/quit/", {
     errors: [{ field: null, message: "LibrePhotos is reading photos.", code: "job_running" }],
@@ -159,8 +171,8 @@ describe("Quit LibrePhotos", () => {
   it.each([
     ["desktop_icon", "Double-click the LibrePhotos icon on your desktop"],
     ["start_menu", "Open the Start menu, type LibrePhotos"],
-    ["dock", "Click LibrePhotos in the Dock"],
-    ["applications", "Open LibrePhotos in your Applications folder"],
+    ["dock", "Click LibrePhotos Server in the Dock"],
+    ["applications", "Open LibrePhotos Server in your Applications folder"],
     ["same_way", "the same way you opened it before"],
     ["something_newer", "the same way you opened it before"],
   ])("says how to open it again (%s)", async (way, text) => {

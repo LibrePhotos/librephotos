@@ -3870,6 +3870,51 @@
         }
       }
     },
+    "/api/desktop-app/start-with-computer/": {
+      "post": {
+        "operationId": "api_desktop_app_start_with_computer_create",
+        "description": "Whether the desktop program opens by itself when the computer starts, and the answer to the question asked once. Only for an admin, only with a bearer token, and only from a browser on the same computer (403 otherwise). 409 not_supported outside the installed desktop program; 503 not_changed when the computer refuses it.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartWithComputerRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/StartWithComputerRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/StartWithComputerRequestRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopApp"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/dirtree/": {
       "get": {
         "operationId": "api_dirtree_list",
@@ -19604,12 +19649,23 @@
             "type": "string",
             "nullable": true,
             "description": "Where the user finds LibrePhotos to open it again: desktop_icon, start_menu, dock, applications or same_way (none of them is known); null when not available."
+          },
+          "starts_with_computer": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "LibrePhotos opens by itself when the computer starts; null when this program cannot change it."
+          },
+          "ask_to_start_with_computer": {
+            "type": "boolean",
+            "description": "Ask this admin once whether LibrePhotos should open by itself when the computer starts: nobody answered yet, it is off, they have photos, and this is not the start they created their account in."
           }
         },
         "required": [
+          "ask_to_start_with_computer",
           "available",
           "opens_with",
-          "platform"
+          "platform",
+          "starts_with_computer"
         ]
       },
       "DetectDuplicatesQueued": {
@@ -32837,6 +32893,16 @@
         ],
         "type": "string",
         "description": "* `burst` - Burst Sequence\n* `bracket` - Exposure Bracket\n* `manual` - Manual Stack\n* `raw_jpeg` - RAW + JPEG Pair (Deprecated)\n* `live_photo` - Live Photo (Deprecated)"
+      },
+      "StartWithComputerRequestRequest": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Whether LibrePhotos opens by itself when the computer starts; null leaves it as it is. Every answer ends ask_to_start_with_computer."
+          }
+        }
       },
       "StatusResponse": {
         "type": "object",

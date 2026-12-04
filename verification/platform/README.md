@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it.
 
 ## BackupPrune
 
@@ -385,6 +385,25 @@ Promises (`apps/backend/api/views/desktop_app.py`, `librephotos/standalone.py` `
 | QuitFromPageBrokenLateStatus | mutation: a late status replaces Closing... | TrayTells |
 | QuitFromPageBrokenLostAnswer | mutation: only the answer to the quit counts | liveness SaysClosed |
 | QuitFromPageBrokenNoQuestion | mutation: a running job is not asked about | StopsWorkOnlyAfterYes |
+
+## StartWithComputer
+
+Promises (`apps/backend/api/runtime/start_with_computer.py`, `api/views/desktop_app.py`; `apps/frontend/src/components/desktopapp`): whether LibrePhotos opens by itself when the computer starts is asked once, whatever the answer is (`AskedOnce`); what was turned on stays on until somebody turns it off, also when the same question is still open in another tab (`StaysOn`); a Yes is not taken as answered before it is done (`YesNotLost`).
+
+| Action | Code |
+|---|---|
+| `Open` | `should_ask` in `GET /api/desktop-app/`; `DesktopAppExtras`, one dialog at a time through the prompt queue |
+| `Yes`, `Set`, `Mark` | `POST /api/desktop-app/start-with-computer/` with `on: true`: `answer` writes the entry, then `START_WITH_COMPUTER_ASKED`, also when the computer refuses the entry |
+| `No` | the same request with `on: null`, for No and for closing the dialog: the entry stays as it is |
+| `Toggle` | `Tray._toggle_autostart`; `StartWithComputerSetting` with `on: true` or `on: false` |
+| `Crash` | LibrePhotos ends between the two writes |
+
+| Config | Kind | Expected |
+|---|---|---|
+| StartWithComputer | code | ok |
+| StartWithComputerBrokenMarkFirst | mutation: stored before it is done | YesNotLost |
+| StartWithComputerBrokenNoForgotten | mutation: No is not stored | AskedOnce |
+| StartWithComputerBrokenNoTurnsOff | mutation: No turns the entry off | StaysOn |
 
 ## UpdateNotice
 

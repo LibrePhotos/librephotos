@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -10,6 +11,7 @@ from api.tests.stubs import load_backend_file, unique_module_name
 from api.updates.download import parse_checksums
 from api.updates.extract import check_release, extract_release
 from api.updates.stage import is_staged
+from librephotos import app_texts
 
 smoke = load_backend_file(
     "scripts/smoke_standalone.py", name=unique_module_name("smoke_standalone")
@@ -98,11 +100,48 @@ class BuildInstallerTest(SimpleTestCase):
             command = installer.iscc_command(
                 Path("ISCC.exe"), Path("dist"), Path("out"), "1.7.0", "lzma2/fast"
             )
+        texts = Path("out") / installer.TEXTS_NAME
+        self.assertIn(f"/DTextsFile={texts}", command)
         self.assertIn("/DAppVersion=1.7.0", command)
         self.assertIn("/DOutputName=LibrePhotos-Setup-1.7.0", command)
         self.assertIn("/DCompression=lzma2/fast", command)
         self.assertEqual(command[-1], str(installer.SCRIPT))
         self.assertFalse(any(part.startswith("/S") for part in command))
+
+    def test_setup_speaks_every_language_the_texts_have(self):
+        self.assertLessEqual(set(app_texts.languages()), set(installer.INNO_LANGUAGES))
+        texts = installer.inno_texts()
+        self.assertIn(
+            'Name: "de"; MessagesFile: "compiler:Languages\\German.isl"\n', texts
+        )
+        self.assertIn("\nde.open_now=LibrePhotos jetzt öffnen\n", texts)
+        self.assertIn("\nen.FinishedHeadingLabel=Done\n", texts)
+        self.assertIn("in %1 löschen?%n%nDas sind", texts)
+        messages, custom = texts.split("[Messages]\n")[1].split("[CustomMessages]\n")
+        self.assertIn("de.ReadyLabel1=", messages)
+        self.assertIn("de.still_open=", custom)
+
+    def test_a_missing_translation_is_english_in_setup(self):
+        catalogs = {"en": app_texts.catalog("en"), "fr": {}}
+        with (
+            patch.object(installer, "catalog", catalogs.__getitem__),
+            patch.object(installer, "languages", return_value=("en", "fr")),
+        ):
+            self.assertIn(
+                "\nfr.open_now=Open LibrePhotos now\n", installer.inno_texts()
+            )
+
+    def test_setup_uses_the_texts_it_gets(self):
+        script = installer.SCRIPT.read_text(encoding="utf-8")
+        used = set(re.findall(r"\{cm:(\w+)\}", script))
+        used |= set(re.findall(r"CustomMessage\('(\w+)'\)", script))
+        given = {
+            key.removeprefix(installer.TEXTS)
+            for key in app_texts.catalog("en")
+            if key.startswith(installer.TEXTS)
+            and not key.startswith(installer.PAGE_TEXTS)
+        }
+        self.assertEqual(used, given)
 
     def test_with_signing_arguments_inno_signs_the_installer_too(self):
         environ = {

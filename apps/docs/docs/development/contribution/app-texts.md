@@ -8,7 +8,7 @@ sidebar_position: 7
 
 The web app has its texts in `apps/frontend/src/locales`. The Windows and Mac apps also show texts before the web
 app runs, or without a browser: the tray menu and menu bar, notifications, message boxes, and the pages that say
-that LibrePhotos is starting, could not start or is closed. They are in `apps/backend/app_texts/<language>.json`,
+that LibrePhotos is starting, could not start or is closed. So does the Windows installer. They are in `apps/backend/app_texts/<language>.json`,
 one file for each language, `en.json` first.
 
 ## Change or translate a text
@@ -19,9 +19,13 @@ one file for each language, `en.json` first.
 - Plain words, short sentences, and no path, port or file name where the reader does not need one. German says "du".
 - A menu is narrow: keep `menu.*` and `status.*` to a few words.
 
+- `installer.*` is for the Windows installer. `installer.page.*` replaces a message of Inno Setup with the same name, and
+  `%1` in it is the program's name.
+
 To add a language, copy `en.json` to the language's code (`fr.json`, `pt-BR.json`, `zh-Hans.json`; `pt_BR.json` works too)
-and translate the values. Nothing
-else needs to change: `librephotos/app_texts.py` finds the file, and the build takes the whole folder.
+and translate the values. Nothing else needs to change for the app: `librephotos/app_texts.py` finds the file, and the
+build takes the whole folder. The installer gets the language too if Inno Setup has its own texts in it
+(`INNO_LANGUAGES` in `scripts/build_installer.py`).
 `api/tests/infra/test_app_texts.py` fails on an unknown key, on a placeholder that differs from the English text, on
 a key no code uses and on an incomplete German file.
 
@@ -69,3 +73,23 @@ While the program closes, `/api/healthz` answers `{"status": "ok", "closing": tr
 answers 503 `closing`. So the open page waits for the next LibrePhotos instead of going back to the one that ends, and
 a second start waits for the data folder instead of opening a page that is about to disappear. Model:
 `verification/platform/QuitFromPage.tla`.
+
+## Start with the computer
+
+`GET /api/desktop-app/` also says whether LibrePhotos opens with the computer (`starts_with_computer`, `null` where it
+cannot) and whether the web app should ask for it (`ask_to_start_with_computer`). It asks an admin whose account is older
+than this start, once there are photos, so not in the middle of the first setup. `POST /api/desktop-app/start-with-computer/` takes `{"on": true}`,
+`{"on": false}` or `{"on": null}`, which means "asked, leave it as it is". It accepts the same requests as Quit LibrePhotos.
+
+The computer's own entry is the only state: the `Run` value on Windows, the launch agent on a Mac. The database only
+remembers that the question was answered (`START_WITH_COMPUTER_ASKED`), after the entry is written. **No** sends `null`,
+so a second tab that still shows the question cannot undo the **Yes** of the first. Model:
+`verification/platform/StartWithComputer.tla`.
+
+## The page for a closed LibrePhotos
+
+A browser shows its own error page when nothing answers at an address. `public/closed-page.js` is a service worker that
+shows "LibrePhotos is closed" there instead. It only handles opening a page, always asks LibrePhotos first, and keeps
+nothing of LibrePhotos except that one page. `components/desktopapp/closedPage.ts` writes the page in the web app's
+language, with the way to open LibrePhotos that is true on that computer, and registers the worker only in the desktop program and
+only on that computer. Everywhere else, for example in a Docker installation, it removes the worker again.

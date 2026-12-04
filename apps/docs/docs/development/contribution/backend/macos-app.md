@@ -191,7 +191,8 @@ framework, works with an ad hoc signature, and `launchctl` can prove it in CI.
 - **failure** <Since version="1.8.0" />: a start that fails shows the failure on its page, ends once the page was read, and
   does not block the next start;
 - **quit**: SIGTERM ends every process and uvicorn shuts down cleanly; <Since version="1.8.0" /> so does **Quit
-  LibrePhotos** of the web app, which must know that the app is in the Applications folder; the quit Apple Event (where the
+  LibrePhotos** of the web app, which must know that the app is in the Applications folder and can turn the login item
+  on and off; the quit Apple Event (where the
   runner lets `osascript` send it); `kill -9` of the root ends its children;
 - **uninstall**: `uninstall.sh` quits the app and removes it, its rollback and the login item, and keeps the
   library;

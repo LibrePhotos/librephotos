@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -131,3 +131,16 @@ class MacAutostart:
             login_item.enable(self.app, self.home, self.where)
         else:
             login_item.disable(self.home)
+
+
+@dataclass(frozen=True)
+class ShownAutostart:
+    autostart: Autostart
+    changed: Callable[[], None]
+
+    def is_on(self) -> bool:
+        return self.autostart.is_on()
+
+    def set(self, on: bool) -> None:
+        self.autostart.set(on)
+        self.changed()

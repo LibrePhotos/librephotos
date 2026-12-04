@@ -733,6 +733,10 @@ class Startup:
             # pystray missing, no desktop session: LibrePhotos runs anyway.
             print(f"No notification area icon: {error!r}", flush=True)
 
+    def refresh_tray(self) -> None:
+        if self.tray is not None:
+            self.tray.refresh()
+
     def _menu_bar(self) -> MenuBar | None:
         if self.main_thread is None:
             return None
@@ -1756,9 +1760,13 @@ def autostart(launch: Launch | None) -> Autostart | None:
 
 
 def offer_desktop_app(startup: Startup) -> None:
+    from django.utils import timezone
+
     from api.runtime import desktop_app
     from librephotos import ways_to_open
+    from librephotos.autostart import ShownAutostart
 
+    starts = autostart(startup.launch)
     desktop_app.register(
         desktop_app.DesktopApp(
             platform="macos" if sys.platform == "darwin" else "windows",
@@ -1767,6 +1775,8 @@ def offer_desktop_app(startup: Startup) -> None:
             opens_with=lambda: ways_to_open.best(
                 program_folder() if standalone_executable() is not None else None
             ),
+            started_at=timezone.now(),
+            autostart=starts and ShownAutostart(starts, startup.refresh_tray),
         )
     )
 

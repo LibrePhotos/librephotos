@@ -3861,7 +3861,16 @@
       "uploading": "Some photos are not uploaded yet. If you quit now, the upload stops and you have to choose these photos again. Photos that are already uploaded stay in your library.",
       "keep": "Keep it open"
     },
-    "failed": "LibrePhotos could not be closed. Try again in a moment."
+    "failed": "LibrePhotos could not be closed. Try again in a moment.",
+    "start": {
+      "title": "Open LibrePhotos by itself when the computer starts?",
+      "text": "Then your photos are there whenever you open your browser. LibrePhotos stays in the background and opens no window.",
+      "dock": "If not, drag LibrePhotos Server from the Applications folder into the Dock. Then you find it there.",
+      "later": "You can change this at any time in the Admin area, under Site settings.",
+      "yes": "Yes",
+      "no": "No",
+      "setting": "Open LibrePhotos by itself when this computer starts"
+    }
   },
   "backendStatus": {
     "closed": {
@@ -3869,8 +3878,8 @@
       "text": {
         "desktop_icon": "Double-click the LibrePhotos icon on your desktop to open it again. This page then goes on by itself.",
         "start_menu": "Open the Start menu, type LibrePhotos and press Enter to open it again. This page then goes on by itself.",
-        "dock": "Click LibrePhotos in the Dock to open it again. This page then goes on by itself.",
-        "applications": "Open LibrePhotos in your Applications folder again. This page then goes on by itself.",
+        "dock": "Click LibrePhotos Server in the Dock to open it again. This page then goes on by itself.",
+        "applications": "Open LibrePhotos Server in your Applications folder again. This page then goes on by itself. Tip: drag it from there into the Dock, then you find it faster next time.",
         "same_way": "Open LibrePhotos again, the same way you opened it before. This page then goes on by itself."
       },
       "tab": "Closed · LibrePhotos"

@@ -5,10 +5,18 @@ import { createContext, useContext, useEffect, useSyncExternalStore } from "reac
  * the support thank-you, the error reporting question, this season's Rewind, What's new's card, and
  * Rewind or What's new opened from the account menu.
  */
-export type PromptId = "thankYou" | "errorReporting" | "rewind" | "whatsNewCard" | "rewindOpened" | "whatsNewDialog";
+export type PromptId =
+  "thankYou" | "startWithComputer" | "errorReporting" | "rewind" | "whatsNewCard" | "rewindOpened" | "whatsNewDialog";
 
 /** The dialogs, first come first: of those waiting at once, the earliest here opens. */
-const DIALOG_ORDER: readonly PromptId[] = ["rewindOpened", "whatsNewDialog", "thankYou", "errorReporting", "rewind"];
+const DIALOG_ORDER: readonly PromptId[] = [
+  "rewindOpened",
+  "whatsNewDialog",
+  "startWithComputer",
+  "thankYou",
+  "errorReporting",
+  "rewind",
+];
 
 /** Opened by a click: they open at once, uploads or not. */
 const OPENED_BY_USER: ReadonlySet<PromptId> = new Set(["rewindOpened", "whatsNewDialog"]);

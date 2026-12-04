@@ -215,16 +215,21 @@ class InnoScriptTest(SimpleTestCase):
         self.assertEqual(blocking, {f"{name}.exe" for name in server})
         self.assertNotIn("Name LIKE", script)
 
-    def test_autostart_and_the_desktop_shortcut_are_off_unless_chosen(self):
+    def test_the_desktop_icon_is_ticked_and_the_start_with_the_computer_is_not(self):
         script = INNO_SCRIPT.read_text(encoding="utf-8")
-        tasks = [
-            line
+        ticked = {
+            name: "unchecked" not in line
+            for name in ("desktopicon", "autostart")
             for line in script.splitlines()
-            if line.startswith(('Name: "desktopicon"', 'Name: "autostart"'))
-        ]
-        self.assertEqual(len(tasks), 2)
-        for task in tasks:
-            self.assertIn("Flags: unchecked", task)
+            if line.startswith(f'Name: "{name}"')
+        }
+        self.assertEqual(ticked, {"desktopicon": True, "autostart": False})
+
+    def test_an_update_never_reuses_the_ticks_of_the_first_installation(self):
+        script = INNO_SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("UsePreviousTasks=no\n", script)
+        self.assertIn("UsePreviousLanguage=no\n", script)
+        self.assertNotIn("Tasks: ", script)
 
     def test_the_switches_the_app_passes_are_the_ones_it_reads(self):
         script = INNO_SCRIPT.read_text(encoding="utf-8")

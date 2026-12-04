@@ -20,7 +20,7 @@ compiled with [Nuitka](https://nuitka.net/), so no Python, Docker or database se
 installed. The database is SQLite, as in the [single container deployment](unified-deployment.md).
 You use LibrePhotos in your browser at `http://localhost:8000/` (or at [another
 address](#using-another-port) when another program uses that one); the app itself is an icon in the
-menu bar and has no window and no Dock icon.
+menu bar and has no window and no Dock icon of its own.
 
 It is a server: other devices on your network, such as a phone with a [mobile
 app](../user-guide/mobile/index.md), can use it too once you [let them in](#other-devices). If you only
@@ -37,6 +37,9 @@ under the GPL (version 2 or later), the same build the [Windows app](windows-sta
 3. Eject the disk image (the eject button next to **LibrePhotos Server** in the Finder sidebar).
 4. Open **LibrePhotos Server** from Applications or Launchpad. The first time, see [Opening it the
    first time](#first-start).
+
+To find it again quickly, drag **LibrePhotos Server** from the Applications folder into the Dock. A click on it opens
+your photos, also when LibrePhotos is open already.
 
 The app lives in `/Applications`. If you are not an administrator of your Mac, drag it into the
 `Applications` folder in your home folder (`~/Applications`) instead: the built-in updater needs to
@@ -82,6 +85,10 @@ was no **Help**, and the items of **More** were in the menu itself.
 as soon as LibrePhotos runs again. LibrePhotos asks first when it is still working on your photos or when photos
 are still being uploaded. Only an admin sees the item, and only in a browser on this Mac. Closing the browser does
 not quit LibrePhotos.
+
+<Since version="1.8.0" /> When you open a bookmark of LibrePhotos while it is not open, the page says **LibrePhotos is closed** and
+how to open it, and goes on by itself once LibrePhotos runs. This works in a browser on this Mac in which an admin has
+opened LibrePhotos before; any other browser shows its own error page, as all of them did up to 1.7.0.
 
 Quitting stops the server, the workers and every
 service; so does logging out. <Since version="1.8.0" /> The workers finish the photo they are on first, which can take up
@@ -196,8 +203,11 @@ another data folder, for example on an external drive (see [Running a command](#
 
 ### Start when the computer starts {#open-at-login}
 
-Off unless you turn it on: choose **Start when the computer starts** in the menu bar menu (<Since version="1.8.0" /> up to
-1.7.0 it was called **Open at Login**), or run
+Off unless you turn it on. <Since version="1.8.0" /> When LibrePhotos is opened for the second time and has photos, it asks
+once: **Open LibrePhotos by itself when the computer starts?** You can change it at any time in the **Admin area** under
+**Site settings** (**Open LibrePhotos by itself when this computer starts**), or with **Start when the computer starts**
+in the menu bar menu (up to 1.7.0 it was called **Open at Login** and was the only way). The question and the switch are
+only shown to an admin, in a browser on this Mac. In Terminal it is
 
 ```bash
 "/Applications/LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server" start-at-login on

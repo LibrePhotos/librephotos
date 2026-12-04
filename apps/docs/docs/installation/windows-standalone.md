@@ -55,18 +55,26 @@ rights, no UAC prompt, and nothing for the other users of the PC.
    it](#checking-your-download).
 2. Double-click it. Windows may show **Windows protected your PC**, because the installer is not
    signed yet: click **More info**, then **Run anyway**.
-3. Choose what else you want, both off unless you tick them: **Create a desktop shortcut** and
-   **Start LibrePhotos when I sign in to Windows**. Click **Next**, then **Install**.
-4. Leave **Start LibrePhotos now** ticked and click **Finish**. LibrePhotos starts in the
+3. Choose how you want to open LibrePhotos. **Put a LibrePhotos icon on the desktop** is ticked,
+   **Open LibrePhotos by itself when the computer starts** is not. Click **Install**.
+4. Leave **Open LibrePhotos now** ticked and click **Finish**. LibrePhotos starts in the
    background and opens `http://localhost:8000/` in your browser. Continue with step 5 of [Running
    it from the zip](#running-it): the first start, the tray icon and the first questions are the same.
+
+To open your photos the next time, double-click the LibrePhotos icon on your desktop. That also works while
+LibrePhotos is open already: it opens your photos again. Without the icon, open the Start menu, type `LibrePhotos`
+and press Enter.
+
+<Since version="1.8.0" /> Up to 1.7.0 the desktop icon was off unless you ticked it, and the two choices were called
+**Create a desktop shortcut** and **Start LibrePhotos when I sign in to Windows**. The installer speaks the language
+of Windows, in English or German so far; up to 1.7.0 it was only in English.
 
 What the installer does:
 
 | What | Where |
 |---|---|
 | Program folder | `%LOCALAPPDATA%\Programs\LibrePhotos\librephotos` |
-| Start menu entry | **LibrePhotos** (and on the desktop, if you chose it) |
+| Start menu entry | **LibrePhotos** (and the icon on the desktop, unless you unticked it) |
 | Start when you sign in | Only if you chose it: a **LibrePhotos** entry in **Settings > Apps > Startup** |
 | Entry in **Settings > Apps > Installed apps** | **LibrePhotos**, with its version and **Uninstall** |
 | Data folder | Unchanged: `%LOCALAPPDATA%\LibrePhotos`, the same one the zip uses |
@@ -77,6 +85,9 @@ stay open; up to 1.7.0 the installer asked you to close it too. The release you 
 `%LOCALAPPDATA%\Programs\LibrePhotos\librephotos-old`, as after an [update from
 LibrePhotos](#update-from-the-app). Usually you do not need to: the installed LibrePhotos [updates
 itself](#update-from-the-app) the same way the zip does.
+
+<Since version="1.8.0" /> An update leaves your choices as they are: a desktop icon you deleted does not come back, and
+LibrePhotos only opens by itself if it did before. The installer does not ask again.
 
 If you used the zip before, see [Moving to the installed version](#moving-to-the-installed-version).
 
@@ -91,7 +102,7 @@ LibrePhotos-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
 | Option | What it does |
 |---|---|
 | `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-` | No window, no message box, no restart |
-| `/TASKS="desktopicon,autostart"` | Also the desktop shortcut and the start at sign-in (both off without it) |
+| `/TASKS="desktopicon,autostart"` | The desktop icon and the start at sign-in. `/TASKS=""` is neither of them. Without this option a first installation puts the icon on the desktop and leaves the start at sign-in as it is, and an update leaves both as they are. Up to 1.7.0 both were off without it |
 | `/DATADIR="D:\LibrePhotos"` | The shortcuts and the start at sign-in use this data folder (`--data-dir`); kept for later installs |
 | `/PHOTOS="D:\"` | The same for the only folder photos may come from (`--photos`) |
 | `/LOG="C:\Temp\setup.log"` | Writes a log of the installation |
@@ -157,6 +168,23 @@ processes, which can take up to half a minute while a job runs. The job goes on 
 In a terminal, a second Ctrl-C skips that wait.
 Up to 1.7.0 the machine learning processes stopped first, so quitting during **Scan Faces** could
 fail the job with "Face service unreachable".
+
+### Opening it when the computer starts {#open-at-start}
+
+<Since version="1.8.0" /> LibrePhotos does not open by itself unless you want it to. When it is opened for the second time and
+has photos, it asks once: **Open LibrePhotos by itself when the computer starts?** Choose **Yes** and your photos are
+there whenever you open your browser; LibrePhotos stays in the background and opens no window. It does not ask again,
+and not at all if you turned it on in the installer.
+
+You can change it at any time, in the **Admin area** under **Site settings** (**Open LibrePhotos by itself when this
+computer starts**), in the [menu of the tray icon](#tray), or in **Settings > Apps > Startup** of Windows. The question
+and the switch are only shown to an admin, in a browser on the PC LibrePhotos runs on.
+
+### A bookmark while LibrePhotos is closed {#bookmark}
+
+<Since version="1.8.0" /> When you open a bookmark of LibrePhotos while it is not open, the page says **LibrePhotos is closed** and
+how to open it. Open LibrePhotos, and the page goes on by itself. This works in a browser on this PC in which an admin
+has opened LibrePhotos before; any other browser shows its own error page, as all of them did up to 1.7.0.
 
 ### The tray icon {#tray}
 
@@ -549,7 +577,7 @@ Installed apps** shows the new version once it has started.
 ### Moving to the installed version {#moving-to-the-installed-version}
 
 <Since version="1.7.0" /> A LibrePhotos you unzipped yourself can move to the installed version: a Start
-menu entry, an optional start when you sign in, and **Uninstall** in Windows' Settings. Your library
+menu entry, an icon on the desktop, an optional start when you sign in, and **Uninstall** in Windows' Settings. Your library
 does not move: the installed version uses the same data folder, so your photos, albums, people,
 users and settings are all there.
 

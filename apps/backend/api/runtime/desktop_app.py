@@ -1,7 +1,12 @@
 from __future__ import annotations
 
+import datetime
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from librephotos.autostart import Autostart
 
 
 @dataclass(frozen=True)
@@ -10,6 +15,8 @@ class DesktopApp:
     quit: Callable[[], None]
     is_closing: Callable[[], bool]
     opens_with: Callable[[], str]
+    started_at: datetime.datetime
+    autostart: Autostart | None = None
 
 
 @dataclass

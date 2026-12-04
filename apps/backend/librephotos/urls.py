@@ -702,6 +702,10 @@ urlpatterns = [
     path("api/parallel-workers/", parallel_workers.ParallelWorkersView.as_view()),
     path("api/desktop-app/", desktop_app.DesktopAppView.as_view()),
     path("api/desktop-app/quit/", desktop_app.QuitDesktopAppView.as_view()),
+    path(
+        "api/desktop-app/start-with-computer/",
+        desktop_app.StartWithComputerView.as_view(),
+    ),
     path("api/updates/", updates.UpdateStatusView.as_view()),
     path("api/updates/skip/", updates.SkipReleaseView.as_view()),
     path("api/updates/snooze/", updates.SnoozeUpdateNoticeView.as_view()),
@@ -955,6 +959,11 @@ if getattr(settings, "SERVE_FRONTEND", False):
             r"^(?P<path>manifest\.json)$",
             static_serve,
             {"document_root": frontend_build_path},
+        ),
+        path(
+            "closed-page.js",
+            static_serve,
+            {"path": "closed-page.js", "document_root": frontend_build_path},
         ),
         re_path(
             r"^(?P<path>favicon\.ico)$",

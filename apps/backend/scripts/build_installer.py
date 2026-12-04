@@ -23,6 +23,7 @@ from build_standalone import (
 )
 from windows_signing import inno_sign_tool
 
+from librephotos.app_texts import catalog, languages
 from librephotos.installation import SETUP_NAME, STABLE_SETUP_NAME
 
 SCRIPT = BACKEND / "installer" / "librephotos.iss"
@@ -32,6 +33,37 @@ DEFAULT_ISCC = (
     / "ISCC.exe"
 )
 SIGN_TOOL_NAME = "librephotos"
+TEXTS_NAME = "installer-texts.iss"
+TEXTS = "installer."
+PAGE_TEXTS = f"{TEXTS}page."
+INNO_LANGUAGES = {
+    "en": "Default.isl",
+    "bg": "Languages\\Bulgarian.isl",
+    "ca": "Languages\\Catalan.isl",
+    "cs": "Languages\\Czech.isl",
+    "da": "Languages\\Danish.isl",
+    "de": "Languages\\German.isl",
+    "es": "Languages\\Spanish.isl",
+    "fi": "Languages\\Finnish.isl",
+    "fr": "Languages\\French.isl",
+    "he": "Languages\\Hebrew.isl",
+    "hu": "Languages\\Hungarian.isl",
+    "it": "Languages\\Italian.isl",
+    "ja": "Languages\\Japanese.isl",
+    "ko": "Languages\\Korean.isl",
+    "nl": "Languages\\Dutch.isl",
+    "nb": "Languages\\Norwegian.isl",
+    "pl": "Languages\\Polish.isl",
+    "pt": "Languages\\Portuguese.isl",
+    "pt-BR": "Languages\\BrazilianPortuguese.isl",
+    "ru": "Languages\\Russian.isl",
+    "sk": "Languages\\Slovak.isl",
+    "sl": "Languages\\Slovenian.isl",
+    "sv": "Languages\\Swedish.isl",
+    "ta": "Languages\\Tamil.isl",
+    "tr": "Languages\\Turkish.isl",
+    "uk": "Languages\\Ukrainian.isl",
+}
 
 
 def find_iscc(explicit: str | None) -> Path:
@@ -46,6 +78,40 @@ def find_iscc(explicit: str | None) -> Path:
 def dist_version(dist: Path) -> str:
     info = json.loads((dist / "build_info.json").read_text(encoding="utf-8"))
     return str(info.get("version") or "0.0.0")
+
+
+def inno_text(template: str) -> str:
+    return template.format(folder="%1").replace("\n", "%n")
+
+
+def installer_texts(language: str) -> dict[str, str]:
+    texts = {**catalog("en"), **catalog(language)}
+    return {
+        key: inno_text(text) for key, text in texts.items() if key.startswith(TEXTS)
+    }
+
+
+def inno_texts() -> str:
+    spoken = [name for name in INNO_LANGUAGES if name in languages()]
+    sections: dict[str, list[str]] = {
+        "Languages": [
+            f'Name: "{name.replace("-", "")}";'
+            f' MessagesFile: "compiler:{INNO_LANGUAGES[name]}"'
+            for name in spoken
+        ],
+        "Messages": [],
+        "CustomMessages": [],
+    }
+    for name in spoken:
+        for key, text in installer_texts(name).items():
+            section = "Messages" if key.startswith(PAGE_TEXTS) else "CustomMessages"
+            sections[section].append(
+                f"{name.replace('-', '')}.{key.rpartition('.')[2]}={text}"
+            )
+    return "".join(
+        f"[{section}]\n" + "".join(f"{line}\n" for line in lines) + "\n"
+        for section, lines in sections.items()
+    )
 
 
 def setup_names(version: str) -> list[str]:
@@ -64,6 +130,7 @@ def iscc_command(
         "/Qp",
         f"/DAppVersion={version}",
         f"/DDistDir={dist}",
+        f"/DTextsFile={output_dir / TEXTS_NAME}",
         f"/DOutputDir={output_dir}",
         f"/DOutputName={output_name}",
         f"/DCompression={compression}",
@@ -86,9 +153,12 @@ def build(
     dist: Path, output_dir: Path, version: str, compression: str, iscc: Path
 ) -> list[Path]:
     output_dir.mkdir(parents=True, exist_ok=True)
+    texts = output_dir / TEXTS_NAME
+    texts.write_text(inno_texts(), encoding="utf-8-sig", newline="\r\n")
     command = iscc_command(iscc, dist, output_dir, version, compression)
     print("+", " ".join(command[:-1]), command[-1], flush=True)
     subprocess.run(command, check=True)
+    texts.unlink()
     first, *aliases = setup_names(version)
     for alias in aliases:
         shutil.copyfile(output_dir / first, output_dir / alias)
