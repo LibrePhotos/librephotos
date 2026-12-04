@@ -22,6 +22,7 @@ type Props = Readonly<{
   title: string;
   /** The dimmed line under the title: a count, or a date and a count. */
   meta?: string;
+  metaLines?: number;
   /** The link around the picture and its text. Left out, the card opens nothing. */
   renderLink?: (props: CollectionCardLinkProps) => ReactNode;
   /** The link's name; the title by default. */
@@ -119,6 +120,7 @@ function CardMenu({ label, opened, onToggle, onClose, trigger, children }: CardM
 export function CollectionCard({
   title,
   meta,
+  metaLines = 1,
   renderLink,
   linkLabel,
   covers = [],
@@ -154,7 +156,7 @@ export function CollectionCard({
           {title}
         </Text>
         {meta ? (
-          <Text component="p" className={classes.meta} lineClamp={1}>
+          <Text component="p" className={classes.meta} lineClamp={metaLines}>
             {meta}
           </Text>
         ) : null}

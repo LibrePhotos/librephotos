@@ -21,9 +21,10 @@ installed. The database is SQLite, as in the [single container deployment](unifi
 You use LibrePhotos in your browser at `http://localhost:8000/`; the app itself is an icon in the
 menu bar and has no window and no Dock icon.
 
-It is a server: other devices on your network, such as the [mobile app](../user-guide/index.md), can
-use it too once you [let them in](#other-devices). If you only want to browse a LibrePhotos server
-that runs elsewhere, the LibrePhotos Viewer is the app for that.
+It is a server: other devices on your network, such as a phone with a [mobile
+app](../user-guide/mobile/index.md), can use it too once you [let them in](#other-devices). If you only
+want to look at the pictures on your Mac, without a server, [LibrePhotos
+Viewer](../user-guide/desktop/index.md) is the app for that.
 
 ExifTool runs on the Perl that macOS ships. ffmpeg is LibrePhotos' own minimal build, licensed
 under the GPL (version 2 or later), the same build the [Windows app](windows-standalone.md) has.
@@ -62,9 +63,9 @@ browser. The first start sets up the database, which takes a minute or two; the 
 reloads once LibrePhotos is ready. Then:
 
 1. Create the admin account on the first-time setup screen.
-2. Set the scan directory of your user (**Admin area > Users**) to the folder with your photos, for
-   example `/Users/<you>/Pictures`, and start a scan. The machine learning models are downloaded on
-   the first scan, into the data folder.
+2. Choose the folder with your photos in the same setup, for example **Pictures** or a folder on an
+   external drive, see [Choosing your photo folder](#photo-folder). The first scan starts at the end
+   of the setup. It also downloads the machine learning models, into the data folder.
 
 The menu bar icon (the LibrePhotos logo, top right) has everything else: the status (greyed out),
 **Open LibrePhotos**, **Check for updates** and the update items, **Open data folder**, **Open
@@ -73,28 +74,60 @@ service; so does logging out. <Since version="1.8.0" /> The workers finish the p
 to half a minute while a job runs; the job goes on at the next start.
 
 The services that need no model choice run from the start, as on Windows: metadata (ExifTool),
-thumbnails, similar photos and the tags, search and similarity model. Faces, captions and text
-recognition start once you switch them on in the **Admin area**.
+thumbnails, similar photos and the tags, search and similarity model. Faces and captions are on by
+default too. Text recognition starts once you choose a model for it in the **Admin area**.
+
+### Choosing your photo folder {#photo-folder}
+
+<Since version="1.8.0" /> The list shows your Pictures folder, every connected drive with its name, your Desktop,
+Documents and Downloads folders, and below them the other folders of your home folder. Click the
+folder with your photos; the folders inside it are included. A drive you plug in appears in the list
+after a few seconds.
+
+You can choose another folder later in **Admin area > Users**. That also works while the drive with
+the old folder is not connected. Up to 1.7.0 only folders in your home folder could be chosen, unless
+you started the app with `--photos`.
+
+Not offered are the folders of macOS, `~/Library` and the data folder of LibrePhotos itself. A folder
+in `~/Library` can still be typed, for example a cloud drive in `~/Library/CloudStorage`. To allow only one folder and what is in it, start
+the app with `--photos` (see [Running a command](#running-a-command)), for example
+`--photos "/Volumes/Photos"`.
 
 ### Privacy prompts {#privacy-prompts}
 
 macOS asks before an app reads your Desktop, Documents and Downloads folders, external drives or
-network drives. When a scan directory is in one of them, the first scan makes macOS ask whether
-**LibrePhotos Server** may access it; click **Allow**. You can change it later in **System Settings >
-Privacy & Security > Files and Folders**. A scan directory elsewhere, such as `~/Pictures`, needs no
-prompt.
+network drives. <Since version="1.8.0" /> It asks when you open or choose such a folder in the list, not when the list
+appears; up to 1.7.0 the first scan made it ask. Click **Allow**. Another folder, such as
+**Pictures**, needs no prompt.
+
+If you did not allow it, LibrePhotos says that macOS does not let it read the folder. Open **System
+Settings > Privacy & Security > Files and Folders** and turn the folder on for **LibrePhotos Server**.
 
 ### Other devices {#other-devices}
 
-LibrePhotos only answers on this Mac (`127.0.0.1`) unless you start it with another address, which
-is what the phone app needs:
+LibrePhotos only answers on this Mac unless you start it with another address. A phone, a tablet or
+another computer in your home network needs that:
 
-```bash
-"/Applications/LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server" run --host 0.0.0.0
-```
+1. Finish the first-time setup in the browser on this Mac first. Until there is an admin account,
+   whoever opens LibrePhotos first creates it.
+2. In the menu bar menu, turn off **Open at Login** if it is on: that start does not use the new
+   address. Then choose **Quit LibrePhotos**. While LibrePhotos runs, the next step does nothing.
+3. Open **Terminal**, paste this line, press Return and leave the window open:
 
-macOS then asks whether **LibrePhotos Server** may accept incoming network connections. Other
-devices reach it at `http://<your-mac-name>.local:8000/`.
+   ```bash
+   "/Applications/LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server" run --host 0.0.0.0
+   ```
+
+   If macOS asks whether **LibrePhotos Server** may accept incoming network connections, click
+   **Allow**. Start LibrePhotos this way from now on.
+4. On the phone, open `http://<IP address>:8000/` in the browser and sign in with your name and
+   password. The IP address is in **System Settings > Network**, in the **Details** of your connection.
+   If it stops working later, look the address up again: it can change. `http://<your-mac-name>.local:8000/`
+   works on many devices too.
+
+Give every family member [an account](../user-guide/managing-users.md) and [share your photos with
+them](../user-guide/sharing.md#sharing-photos-in-a-family). This is for your home network only:
+LibrePhotos answers over plain HTTP, so do not open the port to the internet.
 
 ### Where things go {#where-things-go}
 

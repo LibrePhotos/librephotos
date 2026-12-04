@@ -4,10 +4,6 @@ description: "The desktop app's settings: where edits are saved (XMP sidecar, th
 sidebar_position: 5
 ---
 
-:::note Preview
-The [desktop app](./index.md) is not released yet.
-:::
-
 Open **Settings** in the library's sidebar. Settings are saved in the app's database on this computer.
 
 ## Where edits are saved

@@ -3,7 +3,9 @@ import clsx from "clsx";
 import Link from "@docusaurus/Link";
 import useBaseUrl from "@docusaurus/useBaseUrl";
 import Layout from "@theme/Layout";
+import { AppleIcon, Icon, WindowsIcon } from "@site/src/components/WhichProgram/icons";
 import Since from "@site/src/components/Since";
+import { downloadUrl, VIEWER_STORE_URL } from "@site/src/data/downloads";
 import releases from "@site/src/data/releases.json";
 import { sinceState, type SinceIndex } from "@site/src/data/releases";
 import home from "./index.module.css";
@@ -16,10 +18,6 @@ const DESKTOP_SINCE = "1.7.0";
 const RELEASE_INDEX: SinceIndex = releases;
 const DESKTOP_RELEASED = sinceState(DESKTOP_SINCE, RELEASE_INDEX).released;
 
-const STORE_URL = "https://apps.microsoft.com/detail/9PPB50KW4X52";
-const RELEASE_DOWNLOAD = "https://github.com/LibrePhotos/librephotos/releases/latest/download";
-const WINDOWS_SETUP_URL = `${RELEASE_DOWNLOAD}/librephotos-desktop-windows-x64-setup.exe`;
-const MAC_DMG_URL = `${RELEASE_DOWNLOAD}/librephotos-desktop-macos-universal.dmg`;
 const SOURCE_URL = "https://github.com/LibrePhotos/librephotos/tree/dev/apps/desktop";
 
 const GUIDE = "/docs/user-guide/desktop";
@@ -64,44 +62,10 @@ function Screenshot({ shot, eager = false }: { shot: Shot; eager?: boolean }) {
   );
 }
 
-function Icon({ children }: { children: ReactNode }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      {children}
-    </svg>
-  );
-}
-
-function WindowsIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
-      <path d="M3 5.5 10.5 4.5v7H3zM11.5 4.4 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.4z" />
-    </svg>
-  );
-}
-
 function StoreIcon() {
   return (
     <Icon>
       <path d="M4 8h16l-1 12H5zM9 8V6a3 3 0 0 1 6 0v2" />
-    </Icon>
-  );
-}
-
-function AppleIcon() {
-  return (
-    <Icon>
-      <path d="M8.286 7.008c-3.216 0-4.286 3.23-4.286 5.92 0 3.229 2.143 8.072 4.286 8.072 1.165-.05 1.799-.538 3.214-.538 1.406 0 1.607.538 3.214.538s4.286-3.229 4.286-5.381c-.03-.011-2.649-.434-2.679-3.23-.02-2.336 2.589-3.165 2.679-3.23-1.096-1.61-2.788-2.13-3.214-2.151-1.113-.087-2.201.538-2.679.538-.504 0-1.607-.538-2.678-.538z" />
-      <path d="M12 4a2 2 0 0 0 2-2a2 2 0 0 0-2 2" />
     </Icon>
   );
 }
@@ -118,7 +82,7 @@ function Hero() {
             read, and browse your folders as a timeline you can search. No account, no import, no cloud.
           </p>
           <div className={home.actions}>
-            <Link className={clsx(home.button, home.buttonFilled)} href={STORE_URL}>
+            <Link className={clsx(home.button, home.buttonFilled)} href={VIEWER_STORE_URL}>
               Get it from Microsoft Store
             </Link>
             <a className={clsx(home.button, home.buttonDefault)} href="#download">
@@ -237,7 +201,7 @@ function Server() {
           <p className={home.eyebrow}>Optional</p>
           <h2 className={home.h2}>Works with your LibrePhotos server</h2>
           <p className={home.sectionLead}>
-            The app is complete without a server. If you run <Link to="/">LibrePhotos</Link> at home, sign in and the
+            The app works without a server. If you run <Link to="/">LibrePhotos</Link> at home, sign in and the
             viewer does more.
           </p>
         </div>
@@ -384,7 +348,7 @@ const DOWNLOADS: Download[] = [
     icon: <StoreIcon />,
     title: "Microsoft Store",
     body: "Windows 10 and 11. Windows installs and updates it, and it needs no administrator rights.",
-    href: STORE_URL,
+    href: VIEWER_STORE_URL,
     cta: "Get it from Microsoft Store",
     available: true,
     tonal: true,
@@ -394,7 +358,7 @@ const DOWNLOADS: Download[] = [
     icon: <WindowsIcon />,
     title: "Windows installer",
     body: "64-bit Windows 10 or 11, from GitHub. The installer is not signed yet, so Windows may ask you to confirm with More info and Run anyway.",
-    href: WINDOWS_SETUP_URL,
+    href: downloadUrl("viewerWindows"),
     cta: "Download the installer",
     available: DESKTOP_RELEASED,
   },
@@ -402,8 +366,8 @@ const DOWNLOADS: Download[] = [
     id: "mac",
     icon: <AppleIcon />,
     title: "Mac disk image",
-    body: "macOS 12 or later, Apple silicon and Intel, from GitHub. The app is not signed with an Apple Developer ID yet, so you allow it once in System Settings, under Privacy & Security.",
-    href: MAC_DMG_URL,
+    body: "macOS 12 or later, Apple silicon and Intel, from GitHub. The app is signed, and Apple has checked it (notarized), so macOS only asks once whether you want to open an app from the internet.",
+    href: downloadUrl("viewerMac"),
     cta: "Download for Mac",
     available: DESKTOP_RELEASED,
   },
@@ -419,6 +383,10 @@ function Downloads() {
             Free and open source under the MIT license. The installer and disk image are attached to every LibrePhotos
             release from {DESKTOP_SINCE} on. <Link to={`${GUIDE}#installing-it`}>Installing it</Link> has the steps and
             the checksums.
+          </p>
+          <p className={home.sectionLead}>
+            The app is in English only. Without a LibrePhotos server it does not search by what is in a picture, such as
+            a dog, a beach or a person.
           </p>
         </div>
         <ul className={styles.downloads}>
@@ -454,7 +422,7 @@ type Question = { q: string; a: ReactNode };
 const FAQ: Question[] = [
   {
     q: "Do I need a LibrePhotos server?",
-    a: "No. The viewer, the library, search and editing all work without one. A server adds backup and what the server knows about your pictures, such as people and albums.",
+    a: "Not for viewing, editing details, or searching by file name, folder, date, camera, caption and keyword. You need one to search by what is in a picture or who is in it, and for backup.",
   },
   {
     q: "Does it copy or move my pictures?",
