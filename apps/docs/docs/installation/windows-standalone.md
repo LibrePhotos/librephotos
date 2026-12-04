@@ -361,6 +361,34 @@ start "" "%~dp0librephotos.exe"
 <Since version="1.4.0" /> Up to 1.3.0, LibrePhotos started anyway, and the service failed for every photo
 of the next scan with the reason only in `console.log`.
 
+### Other devices {#other-devices}
+
+LibrePhotos only answers on this PC unless you start it with another address. A phone, a tablet or
+another computer in your home network needs that:
+
+1. Finish the first-time setup in the browser on this PC first. Until there is an admin account,
+   whoever opens LibrePhotos first creates it.
+2. Open **Settings > Network & internet**, then **Wi-Fi** or **Ethernet** and your network. Choose
+   **Private network**, and write down the **IPv4 address** further down on the same page.
+3. Right-click the tray icon and choose **Quit LibrePhotos**. If LibrePhotos starts when you sign in
+   to Windows, turn that off in **Settings > Apps > Startup**: that start does not use the new address.
+4. Right-click the desktop, choose **New > Shortcut**, paste this line and finish the steps. (For the
+   zip, use the path of your own `librephotos.exe`.)
+
+   ```
+   "%LOCALAPPDATA%\Programs\LibrePhotos\librephotos\librephotos.exe" run --host 0.0.0.0
+   ```
+
+5. Start LibrePhotos with this shortcut from now on. When Windows asks about the network, click
+   **Allow**; it may want an administrator password. If you clicked **Cancel**, tick LibrePhotos under
+   **Windows Security > Firewall & network protection > Allow an app through firewall**.
+6. On the phone, open `http://<IPv4 address>:8000/` in the browser and sign in with your name and
+   password. If it stops working later, look the address up again: it can change.
+
+Give every family member [an account](../user-guide/managing-users.md) and [share your photos with
+them](../user-guide/sharing.md#sharing-photos-in-a-family). This is for your home network only:
+LibrePhotos answers over plain HTTP, so do not open the port to the internet.
+
 ## Updating {#updating}
 
 An update replaces the program folder and keeps the data folder: your photos, albums, people, users

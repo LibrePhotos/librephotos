@@ -103,6 +103,10 @@ A user deleted after another one can have an album or a tag with the same name a
 - A generated album (an event, a day, a place or a thing) is dropped. Its photos are kept.
 - A tag is merged into the tag of the same name. Tags are not shared with anyone.
 
+<Since version="1.8.0" /> You can delete any number of users one after another. In 1.7.0 only the first user whose photos had been scanned for faces could be deleted: every later one answered with an error and stayed, also when the first one was deleted with an older version. Nothing was lost, and deleting the user again works after the update. The faces of all deleted users stay with their photos.
+
+Two deleted users can have had photos of the same file, for example when a deleted user's folder was given to a new user who is deleted later too. Both photos stay, each with its own caption, people and shares, and everyone a photo is shared with goes on seeing and downloading the same file.
+
 ## Upload folder
 
 Photos uploaded through the web interface or backed up by the mobile app are written to an `uploads` folder inside the user's scan directory: `/data/user1/uploads/web/`. The user edit dialog in the Admin area shows the folder uploads land in under the scan directory.

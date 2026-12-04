@@ -303,4 +303,6 @@ Constants (TRUE since 1.8.0): `RekeyPeopleFirst`, `GivesBack` (`lock_people_and_
 | FaceLockOrderNoCover | {P, C} | CoverLater | mutation | HasACover |
 
 - The mutations that are the code before 1.8.0 deadlocked on PostgreSQL 17 as well (`api/tests/faces/test_face_races_postgres.py`).
+- `index_missing_photos`, which runs after the commit of `M`, locks the photos still there and then writes their search rows; it holds no person, so it is not a transaction of this model. A photo deleted meanwhile is left out.
+- Setting the recipients of a person and deleting an account also lock accounts. They are the transactions `people` and `owner` of sharing/AccountLocks, with a replaced file, a person delete and a clustering.
 - Not modelled: a re-key of one file that two photos of the same owner hold, which takes the second photo's people after the first one's faces.
