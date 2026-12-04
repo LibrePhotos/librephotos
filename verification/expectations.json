@@ -5994,6 +5994,15 @@
     },
     {
       "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWriteLoadedBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingForgotten"
+      },
+      "mutation": "The retry writes the value it loaded before it claimed the file: an edit written directly in the meantime is overwritten with the older one for good"
+    },
+    {
+      "spec": "metadata/WaitingWrite.tla",
       "config": "metadata/WaitingWriteNoGuard.cfg",
       "expect": {
         "status": "invariant",
@@ -6009,6 +6018,25 @@
         "name": "NothingForgotten"
       },
       "mutation": "The retry deletes the row whatever edit it stands for, also one that came to wait after its write"
+    },
+    {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWriteTurn.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWriteTurnKilled.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWriteTurnTwice.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "WrittenOnce"
+      },
+      "mutation": "The row of a turn is deleted after the write, as for every other field: a worker killed between the file and the database turns the photo a second time"
     },
     {
       "spec": "organize/KeywordWriteBack.tla",

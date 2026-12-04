@@ -59,6 +59,7 @@ from api.metadata.tags import Tags
 from api.metadata.takeout import takeout_metadata_of
 from api.metadata.waiting_writes import (
     DriveNotConnectedError,
+    after_the_write,
     noticing_a_drive_pulled_out,
     refuse_wrong_drive,
     write_when_back,
@@ -1127,19 +1128,20 @@ def _fold_rotation_into_file(photo: Photo) -> None:
     indexed = _indexed_files(photo)
     write_metadata(path, {Tags.ORIENTATION: combined}, use_sidecar=False)
 
-    written = read_orientation(path)
-    if written != combined:
-        logger.warning(
-            "orientation %s was not written to %s "
-            "(the file says %s); keeping the rotation in the database",
-            combined,
-            path,
-            written,
-        )
-        return
+    with after_the_write(photo):
+        written = read_orientation(path)
+        if written != combined:
+            logger.warning(
+                "orientation %s was not written to %s "
+                "(the file says %s); keeping the rotation in the database",
+                combined,
+                path,
+                written,
+            )
+            return
 
-    indexed_mtimes.record_own_write(indexed)
-    _adopt_written_orientation(photo, folded, combined)
+        indexed_mtimes.record_own_write(indexed)
+        _adopt_written_orientation(photo, folded, combined)
 
 
 def _adopt_written_orientation(photo: Photo, folded: int, combined: int) -> None:
@@ -1239,5 +1241,10 @@ FIELD_WRITERS: dict[str, Callable[[Photo, bool], None]] = {
     "rotation": _holding_file("rotation", write_rotation),
     FACE_TAGS: _holding_file(FACE_TAGS, _write_face_regions),
 }
+
+
+def repeatable(field: str, use_sidecar: bool) -> bool:
+    return field != "rotation" or use_sidecar
+
 
 FIELD_OF_PHOTO_COLUMN = {"timestamp": "date_taken", "rating": "rating"}

@@ -237,27 +237,29 @@ Every config uses `Ratings = {0, 3, 5}`, `Captions = {"a", "b"}` and `MaxEdits =
 
 ## WaitingWrite
 
-Promise: an edit is written only into the files of the drive with the photos, never into a file of the same name on another drive (`StrangerUntouched`), and an edit made while that drive is away is written when it is back (`NothingForgotten`, `WrittenWhenBack`).
+Promise: an edit is written only into the files of the drive with the photos, never into a file of the same name on another drive (`StrangerUntouched`), and an edit made while that drive is away is written when it is back (`NothingForgotten`, `WrittenWhenBack`). A retry does not turn a photo twice (`WrittenOnce`).
 
 Last confirmed against the code of the PR that added it (`apps/backend/api/photos/right_drive.py`, `apps/backend/api/metadata/waiting_writes.py`).
 
 | Action | Backend |
 |---|---|
 | `Edit` | `queue_field_write` in `apps/backend/api/metadata/jobs.py`, queued with the commit of the edit |
-| `StartTask` | `write_photo_fields`, which takes the file claim in `write_holding_file` |
-| `StartRetry` | `retry_waiting_writes`: `_write_waiting` reads the token (`waiting_edit`) and takes the same claim |
+| `StartTask` | `write_photo_fields`: `_write_each` loads up to 500 photos |
+| `StartRetry` | `retry_waiting_writes`: the same, and `_write_waiting` reads the token (`waiting_write`); a turn's row is deleted here |
+| `Claim` | `write_holding_file`: `claim_file` reads `WRITTEN_COLUMNS` again |
 | `Check` | `refuse_wrong_drive` in `waiting_writes.py` (`on_wrong_drive` in `right_drive.py`) |
 | `Write` | `write_metadata`; on a drive that was pulled out meanwhile the write fails and `noticing_a_drive_pulled_out` asks again |
 | `Away` | `write_when_back`: the row gets a new token and no failures |
-| `Refused` | ExifTool refuses the write: `count_waiting_failure` |
+| `Adopt` | `_adopt_written_orientation`: the database takes the turn over that the file has now |
+| `Refused` | ExifTool refuses the write: `count_waiting_failure`, for a turn after `wait_again` |
 | `End` | `end_waiting`, after the file claim was released |
 | `Kill` | the worker dies, the queue gives the task to another one |
 | `Sweep` | `write_waiting_edits`, hourly, and at once when the drive watch finds the drive (`write_what_waited_for_the_drive`) |
 | `Swap` | somebody changes the drive |
 
-Constants: `Guard` (the drive is checked before the write), `Keeps` (a refused write leaves a row), `Token` (a retry deletes only the row it read), `AwayIsAFailure` (a drive that is away counts as a failed attempt), `GivesUpAfter` (`WAITING_WRITE_MAX_FAILURES`, 2 here and 5 in the code), `MaxFails` (how many retries ExifTool refuses).
+Constants: `Guard` (the drive is checked before the write), `Keeps` (a refused write leaves a row), `Token` (a retry deletes only the row it read), `AwayIsAFailure` (a drive that is away counts as a failed attempt), `GivesUpAfter` (`WAITING_WRITE_MAX_FAILURES`, 2 here and 5 in the code), `MaxFails` (how many retries ExifTool refuses), `ReadsInClaim` (the value is read again in the claim), `Once` (the field is a turn written into the media file, which is not the same when it is written twice), `EndsFirst` (the row is deleted before the write).
 
-Every config uses two workers, `MaxKills = 1`, `MaxFails = 1` and `GivesUpAfter = 2`.
+Every config uses two workers, `MaxKills = 1`, `MaxFails = 1` and `GivesUpAfter = 2`, except `WaitingWriteTurn` with `MaxKills = 0`.
 
 | Config | MaxEdits | MaxSwaps | Changed | Kind | Expected |
 |---|---|---|---|---|---|
@@ -266,8 +268,14 @@ Every config uses two workers, `MaxKills = 1`, `MaxFails = 1` and `GivesUpAfter 
 | WaitingWriteDropped | 2 | 3 | `Keeps = FALSE` | mutation (up to 1.7.0) | NothingForgotten |
 | WaitingWriteNoToken | 2 | 3 | `Token = FALSE` | mutation | NothingForgotten |
 | WaitingWriteAwayIsAFailure | 2 | 3 | `AwayIsAFailure = TRUE` | mutation | NothingForgotten |
+| WaitingWriteLoadedBefore | 2 | 3 | `ReadsInClaim = FALSE` | mutation | NothingForgotten |
+| WaitingWriteTurn | 2 | 3 | `Once = TRUE`, `EndsFirst = TRUE` | current code, a turn | ok |
+| WaitingWriteTurnKilled | 1 | 3 | the same, with a kill | current code, a turn | ok, without `NothingForgotten` and `WrittenWhenBack` |
+| WaitingWriteTurnTwice | 1 | 3 | `Once = TRUE`, `EndsFirst = FALSE` | mutation | WrittenOnce |
 
-What the model leaves out: how a drive is recognised (`scanning/ScanOtherDrive` and `scanning/DriveSwitch`), another drive that takes the place of the right one between the check and the end of the write (the check is at most a second old, and one drive is pulled out and the next one mounted in that time), and the setting being turned off, which ends the waiting. Ratings and keywords have their own pending state (`RatingWriteBack`, `FileClaim`): a drive that is away does not count as a failure there either, and their sweeps leave photos on such a drive out.
+A turn goes on top of the orientation the file has, so it must not be written twice, and only the database says that the file has it already. A worker killed between the file and the database therefore must not find the row again: it is deleted before the write. Killed before the write, the turn stays in LibrePhotos and out of the file, so the configurations with a kill do not check `NothingForgotten` for it. A turn that landed before a kill is still written twice by its own task delivered again, or by the task of a second turn, as up to 1.7.0: with `Once` only retries are killed, and those configurations have one edit.
+
+What the model leaves out: the sweep's limit of 5000 rows, after which it queues itself for the rows behind the last one; how a drive is recognised (`scanning/ScanOtherDrive` and `scanning/DriveSwitch`), another drive that takes the place of the right one between the check and the end of the write (the check is at most a second old, and one drive is pulled out and the next one mounted in that time), and the setting being turned off, which ends the waiting. Ratings and keywords have their own pending state (`RatingWriteBack`, `FileClaim`): a drive that is away does not count as a failure there either, and their sweeps leave photos on such a drive out.
 
 ## SyncFeed
 

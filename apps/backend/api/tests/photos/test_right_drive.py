@@ -8,12 +8,20 @@ from datetime import timedelta
 from unittest import mock
 
 import PIL.Image
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from api.directory_watcher import drive_watch
+from api.directory_watcher.processing_jobs import ocr_image_source
+from api.faces import extractor, video_faces
+from api.faces.photo_faces import read_face_regions
+from api.metadata import photo_reader, reader
+from api.metadata.photo_reader import refresh_exposure_times
+from api.metadata.reader import MetadataReadError
 from api.models import LongRunningJob, PendingMove, Photo, User
+from api.models.photo_metadata import PhotoMetadata
 from api.models.task_queue import QueuedTask
 from api.photos import files, right_drive
 from api.photos.files import MoveError, move_photo_files, rename_photo_files
@@ -28,6 +36,8 @@ from api.photos.zip_downloads import (
 )
 from api.runtime.drives import DriveIdentity
 from api.sharing.copies import ensure_copy
+from api.stacks.burst_rules import BurstDetectionRule, get_default_burst_detection_rules
+from api.stacks.detection import _detect_bursts_hard_criteria
 from api.tests.infra.any_drive import SeveralDrivesComputer
 from api.tests.utils import (
     create_test_file,
@@ -36,9 +46,15 @@ from api.tests.utils import (
     create_test_user,
 )
 from api.thumbnails.render import generate_thumbnail
+from api.video import transcode_cache
 
 MINE = DriveIdentity("1A2B3C4D", "FOTOS")
 STRANGER = DriveIdentity("99887766", "FOTOS")
+ANOTHER_DRIVE_TEXT = (
+    "This looks like another drive, not the one with your photos. Plug in the"
+    " drive with your photos and try again. If you copied them to a new drive, scan"
+    " your photos once."
+)
 WAITED = "api.metadata.jobs.write_what_waited_for_the_drive"
 
 
@@ -219,6 +235,16 @@ class MovesTest(RightDriveCase):
         with self.assertRaises(InvalidTargetError) as refused:
             resolve_target(self.user, self.target)
 
+        self.assertEqual("another_drive", refused.exception.code)
+        self.assertEqual(ANOTHER_DRIVE_TEXT, str(refused.exception))
+
+    def test_the_folder_to_move_to_names_the_drive_that_is_away(self) -> None:
+        self.computer.unplug()
+        right_drive.forget_drives()
+
+        with self.assertRaises(InvalidTargetError) as refused:
+            resolve_target(self.user, self.target)
+
         self.assertEqual("drive_not_connected", refused.exception.code)
         self.assertEqual(
             "The drive with this folder is not connected. Plug it in and try again.",
@@ -275,7 +301,8 @@ class PicturesTest(RightDriveCase):
 
                 self.assertEqual(404, response.status_code, response.content)
                 (error,) = response.json()["errors"]
-                self.assertEqual("drive_not_connected", error["code"])
+                self.assertEqual("another_drive", error["code"])
+                self.assertEqual(ANOTHER_DRIVE_TEXT, error["message"])
 
     @override_settings(SERVE_FRONTEND=True)
     def test_the_strangers_file_is_not_served_as_the_photo(self) -> None:
@@ -284,8 +311,15 @@ class PicturesTest(RightDriveCase):
         response = self.client.get(f"/media/photos/{self.photo.image_hash}")
 
         self.assertEqual(404, response.status_code)
+        self.assertEqual("another_drive", response["X-Media-Error"])
+        self.assertEqual(ANOTHER_DRIVE_TEXT, response.content.decode())
+
+        self.computer.unplug()
+        right_drive.forget_drives()
+        response = self.client.get(f"/media/photos/{self.photo.image_hash}")
         self.assertEqual("drive_not_connected", response["X-Media-Error"])
 
+        self.computer.plug_in()
         self.mine_comes_back()
         response = self.client.get(f"/media/photos/{self.photo.image_hash}")
         self.assertEqual(200, response.status_code)
@@ -314,6 +348,67 @@ class PicturesTest(RightDriveCase):
         job_id = create_download_job(self.user, photos, name)
         zip_photos_task(self.user, photos, name, job_id)
         return LongRunningJob.objects.get(job_id=job_id)
+
+
+class ReadersTest(RightDriveCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.remember()
+        big = SimpleUploadedFile("big.webp", b"big")
+        self.photo.thumbnail.thumbnail_big.save("big.webp", big)
+        self.addCleanup(self.photo.thumbnail.thumbnail_big.delete)
+
+    def test_the_text_is_read_from_the_big_thumbnail(self) -> None:
+        self.assertEqual(self.path(), ocr_image_source(self.photo))
+
+        self.stranger_comes()
+
+        big = self.photo.thumbnail.thumbnail_big.path
+        self.assertEqual(big, ocr_image_source(self.photo))
+
+    def test_no_faces_are_taken_from_the_strangers_file(self) -> None:
+        self.photo.video_length = "20"
+        found = [mock.sentinel.face]
+        with (
+            mock.patch.object(extractor, "extract_from_exif", return_value=found),
+            mock.patch.object(video_faces, "_faces_in_frames", return_value=found),
+        ):
+            self.assertEqual(found, read_face_regions(self.photo, "big.webp", None))
+            self.assertEqual(found, video_faces.frame_faces(self.photo))
+            self.stranger_comes()
+            self.assertIsNone(read_face_regions(self.photo, "big.webp", None))
+            self.assertEqual([], video_faces.frame_faces(self.photo))
+
+    def test_no_burst_comes_from_the_tags_of_strangers_files(self) -> None:
+        rules = [BurstDetectionRule(get_default_burst_detection_rules()[0])]
+        with mock.patch.object(
+            reader, "get_metadata", side_effect=MetadataReadError("no tags")
+        ) as read:
+            self.stranger_comes()
+            _detect_bursts_hard_criteria(self.user, rules)
+            read.assert_not_called()
+            self.mine_comes_back()
+            _detect_bursts_hard_criteria(self.user, rules)
+            read.assert_called_once()
+
+    def test_the_strangers_video_is_not_converted(self) -> None:
+        start = mock.Mock()
+        with mock.patch.object(transcode_cache, "is_enabled", return_value=True):
+            with mock.patch.object(transcode_cache, "_claim", return_value="part"):
+                self.stranger_comes()
+                self.assertFalse(transcode_cache.ensure_cached(self.photo, start))
+                start.assert_not_called()
+                self.mine_comes_back()
+                self.assertTrue(transcode_cache.ensure_cached(self.photo, start))
+
+    def test_no_shutter_speed_is_read_from_the_strangers_file(self) -> None:
+        PhotoMetadata.objects.get_or_create(photo=self.photo)
+        rows = PhotoMetadata.objects.filter(photo=self.photo)
+        with mock.patch.object(photo_reader, "get_metadata", return_value=(0.01,)):
+            self.stranger_comes()
+            self.assertEqual(1, refresh_exposure_times(rows).unreadable)
+            self.mine_comes_back()
+            self.assertEqual(1, refresh_exposure_times(rows).updated)
 
 
 class TheDriveIsBackTest(RightDriveCase):

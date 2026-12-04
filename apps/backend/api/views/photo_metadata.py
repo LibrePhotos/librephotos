@@ -243,7 +243,8 @@ class RawMetadataView(APIView):
             "Every tag of the photo's main file and of each XMP sidecar, grouped "
             "by ExifTool group, read now with ExifTool (print conversion on). "
             "Owner only (404 otherwise). 404 file_missing when the file is not "
-            "on disk, drive_not_connected when its drive is not connected, 502 when "
+            "on disk, drive_not_connected when its drive is not connected, "
+            "another_drive when another drive is there in its place, 502 when "
             "ExifTool cannot read it."
         ),
         responses={200: RawMetadataSerializer},

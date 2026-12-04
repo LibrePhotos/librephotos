@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import os
 import shutil
+import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 from unittest import mock
 
+from django.db import OperationalError
+
 from api.jobs.payload import decode_args
-from api.metadata import jobs
+from api.metadata import jobs, photo_writer
 from api.metadata.jobs import (
     retry_keyword_writes,
     retry_rating_writes,
@@ -15,6 +18,7 @@ from api.metadata.jobs import (
     write_photo_fields,
     write_photo_keywords,
     write_photo_ratings,
+    write_waiting_edits,
     write_what_waited_for_the_drive,
 )
 from api.metadata.keyword_pending import KEYWORD_WRITE_MAX_FAILURES
@@ -131,6 +135,17 @@ class EditWaitsForTheDriveTest(AnotherDriveCase):
 
     def test_the_failure_names_the_drive(self) -> None:
         self.plug_in_the_stranger()
+
+        with self.assertRaisesMessage(
+            MetadataWriteError,
+            "This looks like another drive, not the one with your photos. LibrePhotos"
+            " writes it to the file when the drive with your photos is back. If you"
+            " copied them to a new drive, scan your photos once.",
+        ):
+            FIELD_WRITERS["caption"](self.photo, False)
+
+        shutil.rmtree(self.computer.usb)
+        right_drive.forget_drives()
 
         with self.assertRaisesMessage(
             MetadataWriteError,
@@ -300,6 +315,159 @@ class EditWaitsForTheDriveTest(AnotherDriveCase):
         self.assertEqual(2, self.sweep())
         self.assertEqual("Oma im Garten", self.value("XMP-dc:Description"))
         self.assertEqual(4, self.value("XMP:Rating"))
+
+
+class KilledError(BaseException):
+    pass
+
+
+class RetryOfManyTest(AnotherDriveCase):
+    def setUp(self) -> None:
+        super().setUp()
+        other = self.make_image(".jpg", "b")
+        self.tag(other, "-EXIF:Artist=b")
+        self.photos = sorted(
+            [self.photo, self.photo_for(other, self.owner, thumbnails=True)],
+            key=lambda photo: photo.pk,
+        )
+        self.ids = [photo.pk for photo in self.photos]
+        self.plug_in_the_stranger()
+
+    def edited_during_the_retry(self, field: str, *values: dict[str, object]) -> Photo:
+        old, new = values
+        Photo.objects.update(**old)
+        write_photo_fields(self.ids, field, False)
+        self.plug_in_mine()
+        write = FIELD_WRITERS[field]
+        started: list[uuid.UUID] = []
+
+        def edited_meanwhile(photo: Photo, use_sidecar: bool) -> None:
+            started.append(photo.pk)
+            if len(started) == 1:
+                (later,) = set(self.ids) - {photo.pk}
+                Photo.objects.filter(pk=later).update(**new)
+                fresh = Photo.objects.select_related("main_file", "owner").get(pk=later)
+                write(fresh, use_sidecar)
+            write(photo, use_sidecar)
+
+        with mock.patch.dict(FIELD_WRITERS, {field: edited_meanwhile}):
+            self.assertEqual(0, retry_waiting_writes(self.ids, field))
+        self.assertEqual(2, len(started))
+        self.assertFalse(WaitingWrite.objects.exists())
+        return Photo.objects.select_related("main_file").get(pk=started[1])
+
+    def test_a_place_set_during_the_retry_stays_in_the_file(self) -> None:
+        photo = self.edited_during_the_retry(
+            "location",
+            {"exif_gps_lat": 10, "exif_gps_lon": 10},
+            {"exif_gps_lat": 50, "exif_gps_lon": 50},
+        )
+
+        assert photo.main_file is not None
+        tags = self.read_tags(photo.main_file.path, "GPS:GPSLatitude")
+        self.assertEqual({"GPS:GPSLatitude": 50}, tags)
+
+    def test_a_date_set_during_the_retry_stays_in_the_file(self) -> None:
+        photo = self.edited_during_the_retry(
+            "date_taken",
+            {"timestamp": datetime(2001, 2, 3, 4, 5, 6, tzinfo=UTC)},
+            {
+                "timestamp": datetime(2020, 2, 3, 4, 5, 6, tzinfo=UTC),
+                "exif_timestamp_offset": 120,
+            },
+        )
+
+        assert photo.main_file is not None
+        tags = self.read_tags(photo.main_file.path, "XMP:DateCreated")
+        self.assertEqual({"XMP:DateCreated": "2020:02:03 04:05:06+02:00"}, tags)
+
+    def test_more_than_one_run_holds_is_written_at_once(self) -> None:
+        write_photo_fields(self.ids, "caption", False)
+        sweeps = QueuedTask.objects.filter(func=jobs.WAITING_WRITES_FUNC)
+
+        with mock.patch.object(jobs, "PENDING_WRITES_PER_RUN", 1):
+            self.assertEqual(0, write_waiting_edits())
+            self.assertFalse(sweeps.exists())
+            self.plug_in_mine()
+            self.assertEqual(1, write_waiting_edits())
+            for rest in (1, 0):
+                sweep = sweeps.get()
+                sweep.delete()
+                self.assertEqual(rest, write_waiting_edits(*decode_args(sweep.args)))
+
+        self.assertFalse(sweeps.exists())
+        retries = QueuedTask.objects.filter(func__in=RETRIES)
+        queued = [decode_args(task.args)[0] for task in retries]
+        self.assertCountEqual([[pk] for pk in self.ids], queued)
+
+
+class TurnIsWrittenOnceTest(AnotherDriveCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.change(local_orientation=8)
+        self.plug_in_the_stranger()
+        write_photo_fields([self.photo.pk], "rotation", False)
+        self.plug_in_mine()
+
+    def orientation(self) -> object:
+        return self.value("EXIF:Orientation")
+
+    def local_orientation(self) -> int:
+        return Photo.objects.get(pk=self.photo.pk).local_orientation
+
+    def after_the_write(self, error: BaseException) -> mock._patch[mock.MagicMock]:
+        return mock.patch.object(
+            photo_writer, "_adopt_written_orientation", side_effect=error
+        )
+
+    def test_not_again_after_a_worker_killed_behind_the_write(self) -> None:
+        with self.after_the_write(KilledError()):
+            with self.assertRaises(KilledError):
+                retry_waiting_writes([self.photo.pk], "rotation")
+        self.assertEqual(6, self.orientation())
+        Photo.objects.update(file_writer=None, file_writer_until=None)
+
+        retry_waiting_writes([self.photo.pk], "rotation")
+        self.assertEqual(0, self.sweep())
+
+        self.assertEqual(6, self.orientation())
+
+    def test_not_again_after_an_error_behind_the_write(self) -> None:
+        with self.after_the_write(OperationalError("locked")):
+            self.assertEqual(1, retry_waiting_writes([self.photo.pk], "rotation"))
+
+        self.assertEqual([], self.waiting())
+
+    def test_not_when_the_drive_is_pulled_out_behind_the_write(self) -> None:
+        def pulled_out(*args: object) -> None:
+            self.computer.unplug()
+            raise FileNotFoundError("pulled out")
+
+        with mock.patch.object(photo_writer, "_adopt_written_orientation", pulled_out):
+            self.assertEqual(1, retry_waiting_writes([self.photo.pk], "rotation"))
+
+        self.assertEqual([], self.waiting())
+
+    def test_a_refused_turn_is_tried_again_up_to_five_times(self) -> None:
+        refused = MetadataWriteError(self.path, "refused")
+        with mock.patch.object(photo_writer, "write_metadata", side_effect=refused):
+            for attempt in range(1, WAITING_WRITE_MAX_FAILURES):
+                self.sweep()
+                self.assertEqual(attempt, WaitingWrite.objects.get().failures)
+
+        self.sweep()
+
+        self.assertEqual([], self.waiting())
+        self.assertEqual((6, 1), (self.orientation(), self.local_orientation()))
+
+    def test_a_turn_given_up_after_five_times(self) -> None:
+        refused = MetadataWriteError(self.path, "refused")
+        with mock.patch.object(photo_writer, "write_metadata", side_effect=refused):
+            for _ in range(WAITING_WRITE_MAX_FAILURES):
+                self.sweep()
+
+        self.assertEqual([], self.waiting())
+        self.assertEqual(8, self.local_orientation())
 
 
 class PendingWritesWaitForTheDriveTest(AnotherDriveCase):

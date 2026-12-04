@@ -154,25 +154,33 @@ def retry_waiting_writes(photo_ids: list[uuid.UUID], field: str) -> int:
 
 
 def _write_waiting(photo: Photo, use_sidecar: bool, field: str) -> None:
-    from api.metadata.photo_writer import FIELD_WRITERS
+    from api.metadata.photo_writer import FIELD_WRITERS, repeatable
     from api.metadata.waiting_writes import (
+        AfterTheWriteError,
         DriveNotConnectedError,
         count_waiting_failure,
         end_waiting,
-        waiting_edit,
+        wait_again,
+        waiting_write,
     )
 
-    edit = waiting_edit(photo, field)
-    if edit is None:
+    waiting = waiting_write(photo, field)
+    if waiting is None:
         return
+    once = not repeatable(field, use_sidecar)
+    if once:
+        end_waiting(photo, field, waiting.edit)
     try:
         FIELD_WRITERS[field](photo, use_sidecar)
-    except DriveNotConnectedError:
+    except DriveNotConnectedError, AfterTheWriteError:
         raise
     except Exception:
-        count_waiting_failure(photo, field, edit)
+        if once:
+            wait_again(waiting)
+        count_waiting_failure(photo, field, waiting.edit)
         raise
-    end_waiting(photo, field, edit)
+    if not once:
+        end_waiting(photo, field, waiting.edit)
 
 
 def _write_where_owners_write(
@@ -232,17 +240,18 @@ def write_pending_keywords() -> int:
     return _queue_pending(pending, KEYWORD_WRITE_KEY_PREFIX, retry_keyword_writes)
 
 
-def write_waiting_edits() -> int:
+def write_waiting_edits(after: int = 0) -> int:
     from api.models.waiting_write import WaitingWrite
     from api.photos.right_drive import on_wrong_drive
 
-    if has_open_tasks(retry_waiting_writes):
+    if not after and has_open_tasks(retry_waiting_writes):
         return 0
     waiting = (
-        WaitingWrite.objects.filter(photo__main_file__isnull=False)
+        WaitingWrite.objects.filter(photo__main_file__isnull=False, pk__gt=after)
         .order_by("pk")
         .values_list(
-            "field", "photo_id", "photo__owner_id", "photo__main_file__path", named=True
+            *("pk", "field", "photo_id", "photo__owner_id", "photo__main_file__path"),
+            named=True,
         )
     )
     here = (
@@ -250,13 +259,16 @@ def write_waiting_edits() -> int:
         for row in waiting.iterator()
         if not on_wrong_drive(row.photo__owner_id, row.photo__main_file__path)
     )
+    rows = list(islice(here, PENDING_WRITES_PER_RUN))
     by_field: dict[str, list[uuid.UUID]] = {}
-    for row in islice(here, PENDING_WRITES_PER_RUN):
+    for row in rows:
         by_field.setdefault(row.field, []).append(row.photo_id)
     for field, photo_ids in by_field.items():
         for chunk in batched(photo_ids, PENDING_WRITES_PER_TASK):
             enqueue_task(retry_waiting_writes, list(chunk), field)
-    return sum(map(len, by_field.values()))
+    if len(rows) == PENDING_WRITES_PER_RUN:
+        enqueue_task(write_waiting_edits, rows[-1].pk)
+    return len(rows)
 
 
 def write_what_waited_for_the_drive() -> None:

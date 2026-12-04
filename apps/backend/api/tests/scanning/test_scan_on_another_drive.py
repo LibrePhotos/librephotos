@@ -13,6 +13,7 @@ from api.directory_watcher.scan_jobs import scan_missing_photos, scan_photos
 from api.models import File, LibraryDrive, LongRunningJob, Photo
 from api.photos import files, known_photos
 from api.photos.missing_library import missing_library
+from api.photos.right_drive import forget_drives, on_wrong_drive
 from api.runtime.drives import DriveIdentity
 from api.tests.infra.any_drive import AnyDriveComputer
 from api.tests.scanning import test_scan_after_library_change as library_change
@@ -279,9 +280,15 @@ class RememberedDriveScanTest(AnotherDriveScanCase):
 
     def test_a_new_drive_with_all_photos_is_scanned_and_remembered(self) -> None:
         self.copy_to_another_drive()
+        forget_drives()
+        path = self.mine[0].main_file.path
+        self.assertTrue(on_wrong_drive(self.user.pk, path))
+        self.assertIsNone(missing_library(self.user, True))
 
         self.scan()
 
+        forget_drives()
+        self.assertFalse(on_wrong_drive(self.user.pk, path))
         self.assertEqual(6, Photo.objects.count())
         self.assertEqual(OTHER.volume, LibraryDrive.objects.get().volume)
 

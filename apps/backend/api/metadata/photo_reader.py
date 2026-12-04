@@ -36,6 +36,7 @@ from api.metadata.reader import (
 from api.metadata.tags import Tags
 from api.metadata.takeout import TakeoutMetadata, takeout_metadata_of
 from api.models.photo_metadata import PhotoMetadata, format_exposure_time
+from api.photos.right_drive import on_wrong_drive
 
 if TYPE_CHECKING:
     from api.models.photo import Photo
@@ -278,7 +279,7 @@ EXPOSURE_BATCH_SIZE = 500
 def _refresh_exposure_time(metadata: PhotoMetadata) -> bool | None:
     """Read one row's ExposureTime again: whether it changed, None if unreadable."""
     photo = metadata.photo
-    if photo.main_file is None:
+    if photo.main_file is None or on_wrong_drive(photo.owner_id, photo.main_file.path):
         return None
     try:
         (seconds,) = get_metadata(

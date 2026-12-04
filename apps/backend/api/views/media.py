@@ -41,7 +41,7 @@ from api.models.album_user_share import AlbumUserShare
 from api.models.photo import HEAVY_PHOTO_COLUMNS
 from api.models.thumbnail import ANIMATED_THUMBNAIL_DIRS, LEGACY_SQUARE_DIR
 from api.models.user import User
-from api.photos.right_drive import drive_is_away
+from api.photos.right_drive import drive_problem, drive_problem_text
 from api.photos.zip_downloads import zip_file_name
 from api.runtime import binaries
 from api.serializers.media import MediaQuery
@@ -379,21 +379,16 @@ MEDIA_FILE_RESPONSES = {
 }
 
 
-DRIVE_NOT_CONNECTED = "drive_not_connected"
-DRIVE_NOT_CONNECTED_TEXT = (
-    "The drive with this file is not connected. Plug it in and try again."
-)
-
-
 def _drive_away_response(photo: Photo) -> HttpResponse | None:
-    if not drive_is_away(photo):
+    problem = drive_problem(photo)
+    if problem is None:
         return None
     response = HttpResponse(
-        DRIVE_NOT_CONNECTED_TEXT,
+        drive_problem_text(problem, "file"),
         content_type="text/plain; charset=utf-8",
         status=status.HTTP_404_NOT_FOUND,
     )
-    response["X-Media-Error"] = DRIVE_NOT_CONNECTED
+    response["X-Media-Error"] = problem
     response["Cache-Control"] = "no-store"
     return response
 

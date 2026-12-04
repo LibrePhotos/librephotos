@@ -23,6 +23,14 @@ LOOK_SECONDS = 1.0
 CONFIRMED_SECONDS = 60.0
 
 
+DRIVE_NOT_CONNECTED = "drive_not_connected"
+ANOTHER_DRIVE = "another_drive"
+LOOKS_LIKE_ANOTHER_DRIVE = (
+    "This looks like another drive, not the one with your photos."
+)
+COPIED_TO_A_NEW_DRIVE = "If you copied them to a new drive, scan your photos once."
+
+
 class WrongDriveError(FileNotFoundError):
     pass
 
@@ -71,6 +79,11 @@ class RightDrives:
             if place not in look.right:
                 look.right[place] = self._decide(owner_id, look, place, drive)
             return look.right[place]
+
+    def another_is_there(self, owner_id: int, path: str) -> bool:
+        with self._lock:
+            away = self._look(owner_id).drives.away(path)
+        return away is None or away.connected
 
     def _look(self, owner_id: int) -> _Look:
         now = time.monotonic()
@@ -121,16 +134,34 @@ def forget_drives() -> None:
     _right_drives.forget()
 
 
-def drive_is_away(photo: Photo) -> bool:
+def wrong_drive_code(owner_id: int | None, path: str) -> str:
+    there = owner_id is not None and _right_drives.another_is_there(owner_id, path)
+    return ANOTHER_DRIVE if there else DRIVE_NOT_CONNECTED
+
+
+def drive_problem(photo: Photo) -> str | None:
     path = photo.main_file.path if photo.main_file else ""
     if not path:
-        return False
+        return None
     if on_wrong_drive(photo.owner_id, path):
-        return True
+        return wrong_drive_code(photo.owner_id, path)
     if os.path.exists(path):
-        return False
+        return None
     drives = library_drives(photo.owner)
     if drives is not None:
-        return drives.away(path) is not None
+        away = drives.away(path)
+        if away is None:
+            return None
+        return ANOTHER_DRIVE if away.connected else DRIVE_NOT_CONNECTED
     roots = [root for root in library_roots(photo.owner) if is_valid_path(path, root)]
-    return bool(roots) and not any(map(os.path.isdir, roots))
+    gone = bool(roots) and not any(map(os.path.isdir, roots))
+    return DRIVE_NOT_CONNECTED if gone else None
+
+
+def drive_problem_text(code: str, what: str) -> str:
+    if code == ANOTHER_DRIVE:
+        return (
+            f"{LOOKS_LIKE_ANOTHER_DRIVE} Plug in the drive with your photos and try"
+            f" again. {COPIED_TO_A_NEW_DRIVE}"
+        )
+    return f"The drive with this {what} is not connected. Plug it in and try again."

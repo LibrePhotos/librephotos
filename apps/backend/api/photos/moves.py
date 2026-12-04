@@ -59,7 +59,7 @@ from api.photos.paths import (
     library_roots,
     nextcloud_media_root,
 )
-from api.photos.right_drive import on_wrong_drive
+from api.photos.right_drive import drive_problem_text, on_wrong_drive, wrong_drive_code
 
 logger = logging.getLogger(__name__)
 
@@ -152,10 +152,8 @@ def resolve_target(user: User, target_folder: str) -> str:
             "You left this folder out of your library: photos in it would be outside it.",
         )
     if on_wrong_drive(user.pk, target):
-        raise InvalidTargetError(
-            "drive_not_connected",
-            "The drive with this folder is not connected. Plug it in and try again.",
-        )
+        problem = wrong_drive_code(user.pk, target)
+        raise InvalidTargetError(problem, drive_problem_text(problem, "folder"))
     if os.path.lexists(target) and not os.path.isdir(target):
         raise InvalidTargetError("not_a_folder", "This is a file, not a folder.")
     return target

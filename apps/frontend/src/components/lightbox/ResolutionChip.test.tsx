@@ -86,9 +86,9 @@ describe("ResolutionChip", () => {
     expect(container.querySelector("a")).toBeNull();
   });
 
-  it("asks for the drive when the original's drive is not connected", async () => {
-    await render({ kind: "driveaway" });
-    expect(chipText()).toBe("lightbox.original.driveaway");
+  it.each(["driveaway", "anotherdrive"] as const)("asks for the drive with the original (%s)", async kind => {
+    await render({ kind });
+    expect(chipText()).toBe(`lightbox.original.${kind}`);
     expect(container.querySelector("button")?.textContent).toBe("lightbox.original.retry");
   });
 
