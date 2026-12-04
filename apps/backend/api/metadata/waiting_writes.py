@@ -87,7 +87,11 @@ def wait_again(waiting: WaitingWrite) -> None:
     WaitingWrite.objects.get_or_create(
         photo_id=waiting.photo_id,
         field=waiting.field,
-        defaults={"edit": waiting.edit, "failures": waiting.failures},
+        defaults={
+            "pk": waiting.pk,
+            "edit": waiting.edit,
+            "failures": waiting.failures,
+        },
     )
 
 

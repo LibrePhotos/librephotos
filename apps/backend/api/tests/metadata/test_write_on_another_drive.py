@@ -460,6 +460,22 @@ class TurnIsWrittenOnceTest(AnotherDriveCase):
         self.assertEqual([], self.waiting())
         self.assertEqual((6, 1), (self.orientation(), self.local_orientation()))
 
+    def test_a_refused_turn_is_tried_once_in_a_chain_of_full_runs(self) -> None:
+        row = WaitingWrite.objects.get()
+        refused = MetadataWriteError(self.path, "refused")
+        with (
+            mock.patch.object(photo_writer, "write_metadata", side_effect=refused),
+            mock.patch.object(jobs, "PENDING_WRITES_PER_RUN", 1),
+        ):
+            self.assertEqual(1, write_waiting_edits())
+            retry_waiting_writes([self.photo.pk], "rotation")
+            QueuedTask.objects.filter(func__in=RETRIES).delete()
+            next_run = QueuedTask.objects.get(func=jobs.WAITING_WRITES_FUNC)
+            self.assertEqual(0, write_waiting_edits(*decode_args(next_run.args)))
+
+        again = WaitingWrite.objects.get()
+        self.assertEqual((row.pk, row.edit, 1), (again.pk, again.edit, again.failures))
+
     def test_a_turn_given_up_after_five_times(self) -> None:
         refused = MetadataWriteError(self.path, "refused")
         with mock.patch.object(photo_writer, "write_metadata", side_effect=refused):
