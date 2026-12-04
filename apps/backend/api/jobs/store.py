@@ -171,11 +171,11 @@ def _allowed(queues: Sequence[str], caps: Mapping[str, int]) -> list[str]:
 def claim(
     worker: str, queues: Sequence[str], caps: Mapping[str, int] | None = None
 ) -> QueuedTask | None:
-    now = timezone.now()
     with transaction.atomic():
         allowed = _allowed(queues, caps or {})
         if not allowed:
             return None
+        now = timezone.now()
         task = (
             QueuedTask.objects.select_for_update(skip_locked=True)
             .filter(status=QUEUED, run_after__lte=now, queue__in=allowed)
@@ -247,11 +247,16 @@ def _settle_job(
         job.fail(error=reason)
 
 
+def _extend_lease(rows: QuerySet[QueuedTask]) -> bool:
+    with transaction.atomic():
+        if rows.select_for_update().values_list("pk", flat=True).first() is None:
+            return False
+        return bool(rows.update(lease_until=timezone.now() + LEASE))
+
+
 def renew(task_id: int, worker: str) -> bool:
-    return bool(
-        QueuedTask.objects.filter(pk=task_id, worker=worker, status=RUNNING).update(
-            lease_until=timezone.now() + LEASE
-        )
+    return _extend_lease(
+        QueuedTask.objects.filter(pk=task_id, worker=worker, status=RUNNING)
     )
 
 
@@ -435,7 +440,7 @@ def requeue_expired(still_running: Callable[[QueuedTask], bool] | None = None) -
     for task in expired:
         lapsed = _held(task).filter(lease_until__lt=timezone.now())
         if still_running is not None and still_running(task):
-            lapsed.update(lease_until=timezone.now() + LEASE)
+            _extend_lease(lapsed)
             continue
         requeued += _lost(task, reason, lapsed, worker_gone=False)
     return requeued
