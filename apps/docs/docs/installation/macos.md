@@ -21,9 +21,10 @@ installed. The database is SQLite, as in the [single container deployment](unifi
 You use LibrePhotos in your browser at `http://localhost:8000/`; the app itself is an icon in the
 menu bar and has no window and no Dock icon.
 
-It is a server: other devices on your network, such as the [mobile app](../user-guide/index.md), can
-use it too once you [let them in](#other-devices). If you only want to browse a LibrePhotos server
-that runs elsewhere, the LibrePhotos Viewer is the app for that.
+It is a server: other devices on your network, such as a phone with a [mobile
+app](../user-guide/mobile/index.md), can use it too once you [let them in](#other-devices). If you only
+want to look at the pictures on your Mac, without a server, [LibrePhotos
+Viewer](../user-guide/desktop/index.md) is the app for that.
 
 ExifTool runs on the Perl that macOS ships. ffmpeg is LibrePhotos' own minimal build, licensed
 under the GPL (version 2 or later), the same build the [Windows app](windows-standalone.md) has.

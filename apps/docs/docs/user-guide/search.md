@@ -171,7 +171,7 @@ It works from CLIP embeddings, which LibrePhotos computes for your photos during
 
 1. Go to **Settings**
 2. Find the **Semantic search max results** setting
-3. Pick **Top 100**, **Top 50**, or **Top 10** — the most matches by meaning a search adds — or **Off** to search by words only, with the results grouped by date.
+3. Pick **Top 100**, **Top 50**, or **Top 10** — the most matches by meaning a search adds — or **Disabled** to search by words only, with the results grouped by date.
 
 Turning the setting on also queues a background job that computes CLIP embeddings for any photos that do not have one yet and then builds the similarity index. Semantic results only start appearing once that job has finished, which can take a while on a large library that has never been embedded. The image-similarity service keeps the index on disk under `protected_media/similarity/`, so it survives a restart of that service, and it is rebuilt automatically each time the backend container starts. The first query after a while without searches can take a moment while the CLIP model loads again, after which queries are fast.
 

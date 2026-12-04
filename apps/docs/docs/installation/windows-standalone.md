@@ -1,6 +1,6 @@
 ---
 title: "Windows standalone (no Docker)"
-description: "One folder with librephotos.exe: the server, the frontend and the machine learning models, without Docker or Python. Installing, updating, backing up, restoring and uninstalling, step by step."
+description: "One folder with librephotos.exe: the server, the frontend and the machine learning services, without Docker or Python. Installing, updating, backing up, restoring and uninstalling, step by step."
 sidebar_position: 5
 ---
 
@@ -50,7 +50,7 @@ either folder.
 <Since version="1.7.0" /> The installer puts LibrePhotos into your own user account: no administrator
 rights, no UAC prompt, and nothing for the other users of the PC.
 
-1. Download `LibrePhotos-Setup.exe` (see above). It is about 450 MB and holds everything; it
+1. Download `LibrePhotos-Setup.exe` (see above). It is about 110 MB and holds the whole program; it
    downloads nothing while it installs. To be sure it arrived complete, [check
    it](#checking-your-download).
 2. Double-click it. Windows may show **Windows protected your PC**, because the installer is not
@@ -102,7 +102,7 @@ keeps the data folder.
 
 ## Running it from the zip {#running-it}
 
-1. Download `librephotos-windows-x64.zip` (see above). It is about 450 MB. To be sure it arrived
+1. Download `librephotos-windows-x64.zip` (see above). It is about 170 MB. To be sure it arrived
    complete, [check it](#checking-your-download).
 2. Open your **Downloads** folder, right-click `librephotos-windows-x64.zip` and choose **Extract
    All...**.
@@ -361,7 +361,7 @@ once.
    in `db\backups` itself before it updates the database.
 2. In the browser, open **Admin area** and click **Download update** on the **Update available**
    card. Or right-click the LibrePhotos icon in the tray and choose **Download LibrePhotos 1.5.0**.
-3. LibrePhotos downloads the release from GitHub (about 450 MB) while it keeps running. The card
+3. LibrePhotos downloads the release from GitHub while it keeps running. The card
    shows how far it got, and the tray menu says **Downloading 1.5.0 (42 %)**. An interrupted download
    continues where it stopped when you try again.
 4. When the card says the update is downloaded and checked (and a notification says "LibrePhotos 1.5.0
@@ -422,7 +422,7 @@ those releases only know the zip, so the update still arrives as a zip. Then:
 1. In the browser, open **Admin area**. While LibrePhotos runs from an unzipped folder, a **Move to
    the installed version** card is there. Click **Move to the installed version** on it (or
    right-click the LibrePhotos icon in the tray and choose **Move to the installed version**).
-2. LibrePhotos downloads the installer of the release it runs from GitHub (about 450 MB) into the
+2. LibrePhotos downloads the installer of the release it runs from GitHub into the
    `updates` folder of the data folder, and checks it against the release's `SHA256SUMS`, as it
    checks an update.
 3. When the card says the installer is ready, click **Restart to finish moving** (tray: **Restart
