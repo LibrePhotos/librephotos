@@ -249,3 +249,7 @@ export function emptyStore(): Store {
     sharing: [],
   };
 }
+
+export function refusal(status: number, endpoint: string, message: string): ApiError {
+  return new ApiError(status, endpoint, message, { errors: [{ field: "detail", message, code: "error" }] });
+}

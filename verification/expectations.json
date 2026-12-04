@@ -4172,6 +4172,84 @@
       "mutation": "Writing the cursor before the page's rows lets a kill skip the page"
     },
     {
+      "spec": "mobile-sync/ForeignAnswer.tla",
+      "config": "mobile-sync/ForeignAnswer.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/ForeignAnswer.tla",
+      "config": "mobile-sync/ForeignAnswerCounted.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OutageParksNothing"
+      },
+      "mutation": "every answer that is not the server's counts a try, so an outage parks the change"
+    },
+    {
+      "spec": "mobile-sync/ForeignAnswer.tla",
+      "config": "mobile-sync/ForeignAnswerDesktop.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/ForeignAnswer.tla",
+      "config": "mobile-sync/ForeignAnswerFinal.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OutageRefusesNothing"
+      },
+      "mutation": "any 4xx or unreadable 200 refuses the change (the code before 1.8.0)"
+    },
+    {
+      "spec": "mobile-sync/ForeignAnswer.tla",
+      "config": "mobile-sync/ForeignAnswerNeverCounted.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Ends"
+      },
+      "mutation": "a try with an answer that is not the server's never counts, so a change the server never takes blocks the queue for good"
+    },
+    {
+      "spec": "mobile-sync/ForeignAnswer.tla",
+      "config": "mobile-sync/ForeignAnswerPortalDeletes.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "DoneIsThere"
+      },
+      "mutation": "a captive portal's 200 is taken for the empty answer to a deletion (the code before 1.8.0)"
+    },
+    {
+      "spec": "mobile-sync/HungRequest.tla",
+      "config": "mobile-sync/HungRequest.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-sync/HungRequest.tla",
+      "config": "mobile-sync/HungRequestNoLimit.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Served"
+      },
+      "mutation": "a request has no time limit, so a run that waits for it keeps every later trigger waiting (the code before 1.8.0)"
+    },
+    {
+      "spec": "mobile-sync/HungRequest.tla",
+      "config": "mobile-sync/HungRequestNoSignal.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "StopEnds"
+      },
+      "mutation": "the run's abort signal does not reach the request, so a logout or a sign-in waits for it (the code before 1.8.0)"
+    },
+    {
+      "spec": "mobile-sync/HungRequest.tla",
+      "config": "mobile-sync/HungRequestTimerOnly.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Served"
+      },
+      "mutation": "the time limit is only a timer, which does not fire while no screen is open"
+    },
+    {
       "spec": "mobile-sync/MigrationBoot.tla",
       "config": "mobile-sync/MigrationBootFixed.cfg",
       "expect": "ok"

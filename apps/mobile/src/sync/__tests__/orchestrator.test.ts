@@ -2,8 +2,8 @@
  * @jest-environment node
  */
 import { sql } from "drizzle-orm";
-import type { SyncPhotosResponse } from "@librephotos/api-client";
-import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
+import { createApiClient, type SyncPhotosResponse } from "@librephotos/api-client";
+import { createTestDb, remotePhoto, seedRemotePhotos, type TestDb } from "@librephotos/local-db/testing";
 import {
   getMetaNumber,
   getSyncState,
@@ -12,11 +12,13 @@ import {
   recentSyncLog,
   type AppDatabase,
 } from "@librephotos/local-db";
+import { limited, REQUEST_LIMIT_MS, runClient } from "@/lib/requests";
 import { favoritePhotos } from "@/mutations/actions";
 import { pendingOutboxCount } from "@/mutations/outbox";
 import { drainOutbox, type OutboxExecutor } from "../outbox/replay";
-import { syncAll, needsInitialSeed, repairSync } from "../orchestrator";
-import type { SyncPullParams } from "../remote/source";
+import { resetBootReclaimForTests } from "../jobs/worker";
+import { isSyncing, stopSync, syncAll, needsInitialSeed, repairSync } from "../orchestrator";
+import { createApiSyncSource, type SyncPullParams } from "../remote/source";
 import { createThrottle } from "../throttle";
 import { FakeSource, emptyStore, keysetPage, personItem, photoItem } from "./fake-source";
 
@@ -68,6 +70,7 @@ function favoriteServer(server: Map<string, boolean>): OutboxExecutor & { sent: 
     albumDelete: nothing,
     albumCover: nothing,
     personRename: nothing,
+    serverAnswers: async () => true,
   };
 }
 
@@ -262,5 +265,74 @@ describe("foreground throttle", () => {
     expect(throttle.tryRun(1_000)).toBe(true); // first run
     expect(throttle.tryRun(30_000)).toBe(false); // 29s later — throttled
     expect(throttle.tryRun(61_001)).toBe(true); // >60s after first — allowed
+  });
+});
+
+describe("a request that is never answered", () => {
+  let t: TestDb;
+  beforeEach(() => {
+    t = createTestDb();
+    resetBootReclaimForTests();
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    t.close();
+  });
+
+  function silentServer() {
+    const state = { silent: true, asked: 0 };
+    const client = createApiClient({
+      baseUrl: "https://a.example",
+      tokens: { getAccessToken: () => null, getRefreshToken: () => null, setAccessToken: () => {}, clearTokens: () => {} },
+      fetch: () => {
+        state.asked += 1;
+        if (state.silent) return new Promise<Response>(() => undefined);
+        return Promise.resolve(new Response("{}", { status: 500 }));
+      },
+    });
+    return { state, source: (signal: AbortSignal) => createApiSyncSource(runClient(client, signal)) };
+  }
+
+  it("does not keep a logout or a sign-in waiting", async () => {
+    const { state, source } = silentServer();
+    const run = syncAll(t.db, source, { skipIntegrity: true });
+    run.catch(() => undefined);
+    await settle();
+    expect(state.asked).toBe(1);
+
+    await stopSync();
+
+    await expect(run).rejects.toThrow();
+    expect(isSyncing()).toBe(false);
+  });
+
+  it("does not keep the next sync waiting once it is over its limit, also where no timer fires", async () => {
+    const { state, source } = silentServer();
+    const run = syncAll(t.db, source, { skipIntegrity: true });
+    run.catch(() => undefined);
+    await settle();
+    state.silent = false;
+
+    const started = Date.now();
+    jest.spyOn(Date, "now").mockImplementation(() => started + REQUEST_LIMIT_MS);
+    await syncAll(t.db, source, { skipIntegrity: true });
+
+    expect(state.asked).toBeGreaterThan(1);
+    expect(isSyncing()).toBe(false);
+  });
+
+  it("puts the edit it was sending back in line without a wait", async () => {
+    await seedRemotePhotos(t.db, [remotePhoto({ id: "p1", imageHash: "hA" })]);
+    await favoritePhotos(t.db, { imageHashes: ["hA"], favorite: true });
+    const server = favoriteServer(new Map());
+    const stopped = new AbortController();
+    const hung = { ...server, favorite: () => limited(stopped.signal, () => new Promise<void>(() => undefined)) };
+
+    const drain = drainOutbox(t.db, hung, { signal: stopped.signal, now: () => 1000 });
+    await settle();
+    stopped.abort();
+
+    expect(await drain).toMatchObject({ replayed: 0, dropped: 0, remaining: 1 });
+    expect(await drainOutbox(t.db, server, { now: () => 1000 })).toMatchObject({ replayed: 1 });
   });
 });

@@ -1,4 +1,4 @@
-import { ApiError, ResponseParseError } from "@librephotos/api-client/core";
+import { ApiError, ForeignAnswerError, isForeignAnswer, ResponseParseError, serverAnswers, type ApiClient } from "@librephotos/api-client/core";
 
 type Listener = (error: ResponseParseError) => void;
 
@@ -35,7 +35,7 @@ export async function serverCall<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call();
   } catch (error) {
-    if (!(error instanceof ResponseParseError)) throw error;
+    if (!(error instanceof ResponseParseError) || error instanceof ForeignAnswerError) throw error;
     reportContractError(error);
     throw new ContractError(error);
   }
@@ -44,6 +44,10 @@ export async function serverCall<T>(call: () => Promise<T>): Promise<T> {
 export function isTransient(error: unknown): boolean {
   if (error instanceof ApiError) return error.status >= 500 || error.status === 429 || error.status === 408 || error.status === 401;
   return error instanceof TypeError || error instanceof NotSignedIn;
+}
+
+export async function isUnreachable(error: unknown, api: ApiClient): Promise<boolean> {
+  return isTransient(error) || (isForeignAnswer(error) && !(await serverAnswers(api)));
 }
 
 export class NotSignedIn extends Error {

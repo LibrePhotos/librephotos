@@ -98,7 +98,7 @@ export type ThumbBatchResult = { fetched: number; more: boolean };
 export type JobSeams = {
   source: RemoteSyncSource;
   /** Server-side favorite_min_rating; a change forces a full reseed. */
-  getFavoriteMinRating?: () => Promise<number | null>;
+  getFavoriteMinRating?: (ctx: JobContext) => Promise<number | null>;
   replayOutbox?: (ctx: JobContext, budget: number) => Promise<OutboxReplayResult>;
   scanChunk?: (ctx: JobContext, budget: number) => Promise<ScanChunkResult>;
   hashBatch?: (ctx: JobContext, budget: number) => Promise<HashBatchResult>;
@@ -232,7 +232,7 @@ export function createJobHandlers(seams: JobSeams): JobHandlers {
     /* -- 2. favorite_min_rating change ⇒ the mirror must be rebuilt ------- */
     reseed_check: async (ctx): Promise<JobOutcome> => {
       if (!seams.getFavoriteMinRating) return;
-      const current = await seams.getFavoriteMinRating();
+      const current = await seams.getFavoriteMinRating(ctx);
       if (current == null) return; // network hiccup — skip the check this run
       const prev = await getMetaNumber(ctx.db, META_FAVORITE_MIN_RATING);
       if (prev != null && prev !== current) {

@@ -222,10 +222,12 @@ UI: `src/edits/`.
   (`clientFor`, wrapped in `forUser`): its base URL, its access token and the fetch that hands the
   request to Rust all check that the session is still the entry's server and user, and the token
   must belong to that user; if not (`AccountChanged`) the entry goes back in line for that
-  account. It never refreshes tokens itself. Network errors, 401, 408, 429, 502, 503 and 504 back
-  off (15 s doubling up to 16 min, counted in `outbox.retries`) without counting an attempt;
-  other errors, a 500 among them, count and stop after 8 ("failed on the server again and
-  again"). Other 4xx and contract errors are kept as `rejected`. Settings offers "Try again" and
+  account. It never refreshes tokens itself. Network errors, 401, 408, 429, 502, 503, 504, 520 to
+  524 and 530 back off (15 s doubling up to 16 min, counted in `outbox.retries`) without counting
+  an attempt; other errors, a 500 among them, count and stop after 8 ("failed on the server again
+  and again"). An answer that is not LibrePhotos' own (a 4xx without the API's error list, a 200
+  with a page) counts only when the server answers `/api/imagetag/` right after it. Other 4xx and
+  contract errors are kept as `rejected`. Settings offers "Try again" and
   "Discard" for those. An entry an older version queued without a server is adopted once, at the
   first moment a session is live (`adoptLegacyEdits`, marker `app_meta`
   `desktop_edit_outbox_adopted`): it gets the live account's server only if the live account is

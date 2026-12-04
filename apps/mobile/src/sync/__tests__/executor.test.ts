@@ -4,8 +4,8 @@
 import { createApiClient, type TokenSupplier } from "@librephotos/api-client";
 import { createTestDb, remotePhoto, seedRemotePhotos, type TestDb } from "@librephotos/local-db/testing";
 import { setMetaNumber, META_FAVORITE_MIN_RATING } from "@librephotos/local-db";
-import { addPhotosToAlbum, ratePhoto } from "@/mutations/actions";
-import { pendingOutboxCount } from "@/mutations/outbox";
+import { addPhotosToAlbum, deleteAlbum, ratePhoto } from "@/mutations/actions";
+import { MAX_ATTEMPTS, MAX_BACKOFF_MS, pendingOutboxCount } from "@/mutations/outbox";
 import { createApiOutboxExecutor } from "../outbox/executor";
 import { drainOutbox, type ReplayToast } from "../outbox/replay";
 
@@ -68,9 +68,11 @@ describe("outbox executor: rating", () => {
     expect(await pendingOutboxCount(t.db)).toBe(0);
   });
 
-  it("drops the rating with a toast when the server has no rating endpoint", async () => {
+  it("drops the rating with a toast when the server refuses it", async () => {
     await ratePhoto(t.db, { imageHash: "hA", rating: 5 });
-    const { executor } = serverReplying(404, { detail: "Not found." });
+    const { executor } = serverReplying(400, {
+      errors: [{ field: "rating", message: "Ensure this value is less than or equal to 5.", code: "max_value" }],
+    });
     const toasts: ReplayToast[] = [];
 
     const res = await drainOutbox(t.db, executor, { now: () => 1000, onToast: (x) => toasts.push(x) });
@@ -92,5 +94,85 @@ describe("outbox executor: adding photos to an album", () => {
       { url: "https://demo.example.com/api/albums/user/edit/4/", method: "PATCH", body: { photos: ["p1"] } },
     ]);
     t.close();
+  });
+});
+
+describe("an answer that did not come from LibrePhotos", () => {
+  let t: TestDb;
+  beforeEach(async () => {
+    t = createTestDb();
+    await setMetaNumber(t.db, META_FAVORITE_MIN_RATING, 4);
+    await seedRemotePhotos(t.db, [remotePhoto({ id: "p1", imageHash: "hA", rating: 0 })]);
+  });
+  afterEach(() => t.close());
+
+  type Answer = () => Response;
+  const page = (status: number): Answer => () =>
+    new Response("<html>Sign in</html>", { status, headers: { "content-type": "text/html" } });
+  const traefik: Answer = () => new Response("404 page not found", { status: 404, headers: { "content-type": "text/plain" } });
+  const cut: Answer = () => new Response('{"status": tr', { status: 200, headers: { "content-type": "application/json" } });
+  const own = (body: unknown, status = 200): Answer => () =>
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  const imageTag = own({ image_tag: "1.8.0", git_hash: "abc" });
+  const saved = own({ status: true, count: 1, updated_hashes: ["hA"], not_updated_hashes: [] });
+
+  function server(edits: { answer: Answer }, probe: { answer: Answer }) {
+    const sent: string[] = [];
+    const client = createApiClient({
+      baseUrl: "https://demo.example.com",
+      tokens,
+      fetch: async (input) => {
+        const url = String(input);
+        if (url.endsWith("/imagetag/")) return probe.answer();
+        sent.push(url);
+        return edits.answer();
+      },
+    });
+    return { sent, executor: createApiOutboxExecutor(client) };
+  }
+
+  it.each([
+    ["a proxy's 404 while the container restarts", traefik],
+    ["a proxy's 403", page(403)],
+    ["a captive portal's 200", page(200)],
+    ["JSON that was cut short", cut],
+  ])("keeps the edit through %s, however long it lasts", async (_name, outage) => {
+    await ratePhoto(t.db, { imageHash: "hA", rating: 3 });
+    const edits = { answer: outage };
+    const probe = { answer: outage };
+    const { executor } = server(edits, probe);
+    const toasts: ReplayToast[] = [];
+
+    let now = 1000;
+    for (let i = 0; i < 3 * MAX_ATTEMPTS; i += 1, now += MAX_BACKOFF_MS) {
+      const res = await drainOutbox(t.db, executor, { now: () => now, onToast: (x) => toasts.push(x) });
+      expect(res).toMatchObject({ replayed: 0, dropped: 0, remaining: 1 });
+    }
+    edits.answer = saved;
+    probe.answer = imageTag;
+
+    expect(await drainOutbox(t.db, executor, { now: () => now })).toMatchObject({ replayed: 1, remaining: 0 });
+    expect(toasts).toEqual([]);
+  });
+
+  it("does not take a captive portal's page for a deleted album", async () => {
+    await deleteAlbum(t.db, { albumId: 7 });
+    const { executor } = server({ answer: page(200) }, { answer: page(200) });
+
+    expect(await drainOutbox(t.db, executor, { now: () => 1000 })).toMatchObject({ replayed: 0, remaining: 1 });
+  });
+
+  it("parks an edit whose route the running server does not have, and sends the ones behind it", async () => {
+    await ratePhoto(t.db, { imageHash: "hA", rating: 3 });
+    await addPhotosToAlbum(t.db, { albumId: 4, title: "Rome", photoIds: ["p1"], imageHashes: ["hA"] });
+    const { executor, sent } = server({ answer: page(404) }, { answer: imageTag });
+
+    let now = 1000;
+    for (let i = 0; i <= MAX_ATTEMPTS; i += 1, now += MAX_BACKOFF_MS) {
+      await drainOutbox(t.db, executor, { now: () => now });
+    }
+
+    expect(sent.filter((url) => url.includes("/photosedit/rating/"))).toHaveLength(MAX_ATTEMPTS);
+    expect(sent.at(-1)).toContain("/albums/user/edit/4/");
   });
 });
