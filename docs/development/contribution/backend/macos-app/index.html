@@ -5,7 +5,7 @@
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">The Mac app | LibrePhotos</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://docs.librephotos.com/img/social/default.jpg"><meta data-rh="true" name="twitter:image" content="https://docs.librephotos.com/img/social/default.jpg"><meta data-rh="true" property="og:url" content="https://docs.librephotos.com/docs/development/contribution/backend/macos-app"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" property="og:image:width" content="1200"><meta data-rh="true" property="og:image:height" content="630"><meta data-rh="true" property="og:image:type" content="image/jpeg"><meta data-rh="true" property="og:image:alt" content="LibrePhotos: self-hosted photo management"><meta data-rh="true" name="twitter:image:alt" content="LibrePhotos: self-hosted photo management"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="The Mac app | LibrePhotos"><meta data-rh="true" name="description" content="How LibrePhotos Server.app is built, signed and proven on GitHub&#x27;s macOS runners, how the built-in updater swaps an app bundle, what the menu bar needs from the main thread, and why the server is not in the Mac App Store."><meta data-rh="true" property="og:description" content="How LibrePhotos Server.app is built, signed and proven on GitHub&#x27;s macOS runners, how the built-in updater swaps an app bundle, what the menu bar needs from the main thread, and why the server is not in the Mac App Store."><link data-rh="true" rel="icon" href="/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://docs.librephotos.com/docs/development/contribution/backend/macos-app"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/development/contribution/backend/macos-app" hreflang="en"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/development/contribution/backend/macos-app" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://docs.librephotos.com/docs/development/"},{"@type":"ListItem","position":2,"name":"Contribution","item":"https://docs.librephotos.com/docs/development/contribution/"},{"@type":"ListItem","position":3,"name":"Backend","item":"https://docs.librephotos.com/docs/development/contribution/backend/"},{"@type":"ListItem","position":4,"name":"The Mac app","item":"https://docs.librephotos.com/docs/development/contribution/backend/macos-app"}]}</script><link rel="alternate" type="application/rss+xml" href="/blog/rss.xml" title="LibrePhotos RSS Feed">
 <link rel="alternate" type="application/atom+xml" href="/blog/atom.xml" title="LibrePhotos Atom Feed"><link rel="stylesheet" href="/assets/css/styles.562f3e34.css">
-<script src="/assets/js/runtime~main.576e9840.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.4047ba45.js" defer="defer"></script>
 <script src="/assets/js/main.1bc41813.js" defer="defer"></script>
 </head>
 <body>
@@ -70,9 +70,16 @@ main thread to <code>macos_app.MainThread</code>: it runs queued work until the 
 and every later change to the icon goes there with <code>AppHelper.callAfter</code>. uvicorn skips its signal handlers
 off the main thread, and Python runs a signal handler only once the main thread runs Python again, which
 it does not while AppKit&#x27;s run loop waits. <code>macos_app.quit_on_signal</code> therefore lets the C-level handler
-write SIGTERM and SIGINT to a wakeup pipe (<code>signal.set_wakeup_fd</code>) that a thread reads.
+write SIGTERM and SIGINT to a wakeup pipe (<code>signal.set_wakeup_fd</code>) that a thread reads. Only that thread
+quits. The Python handler does nothing: it runs on the main thread at some point of whatever that does next,
+such as the click handler that holds the lock quitting needs.
 <code>macos_app.install_quit_handlers</code> answers the quit Apple Event (<code>applicationShouldTerminate:</code> answers
-<code>NSTerminateLater</code> and replies once the server stopped). Both work like <strong>Quit LibrePhotos</strong>. Dialogs and
+<code>NSTerminateLater</code> and replies once the server stopped). Both work like <strong>Quit LibrePhotos</strong>.
+<span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <code>macos_app.install_app_handlers</code> adds <code>applicationShouldHandleReopen:hasVisibleWindows:</code>, which
+macOS calls when someone opens the app that already runs. It calls <code>Startup.open</code>: the browser opens at the
+address in use, or as soon as there is one, or, while the app quits or after a failed start, the app starts
+again once everything stopped. The icon stays with <strong>Quitting...</strong> until then, because AppKit has to run to
+receive that event. Dialogs and
 notifications are <code>osascript</code>, started without waiting so a failure never stops the server.</p>
 <p>Windows ends the children with a job object. macOS has none, so the root exports <code>LIBREPHOTOS_ROOT_PID</code>
 and every child (services, workers, start-up commands) watches it (<code>librephotos/root_watch.py</code>, started
@@ -126,6 +133,13 @@ checks the prepared app&#x27;s signature, restarts through <code>POST /api/updat
 runs from the same path, <code>LibrePhotos Server.app-old</code> holds 98.0.0, both pass <code>codesign --verify --deep --strict</code>, the photos are unchanged and <code>update.log</code> ends with &quot;the update is done&quot;;</li>
 <li class=""><strong>autostart</strong>: off by default, <code>start-at-login on</code> writes the launch agent, <code>launchctl bootstrap</code> loads it
 without a second instance, <code>off</code> removes it;</li>
+<li class=""><strong>reopen</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span>: opens the app again while it starts, while it runs and while it quits, and checks
+with a recorded <code>BROWSER</code> which address each click opened and that one copy runs; then starts it through the
+launch agent, checks that no browser came, clicks, and waits for a real browser to load the page;</li>
+<li class=""><strong>port</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span>: another program holds port 8000, so the app must start, open and reopen on 8020, and
+answer on both once 8000 is free;</li>
+<li class=""><strong>failure</strong> <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span>: a start that fails shows the failure on its page, ends once the page was read, and
+does not block the next start;</li>
 <li class=""><strong>quit</strong>: SIGTERM ends every process and uvicorn shuts down cleanly; the quit Apple Event (where the
 runner lets <code>osascript</code> send it); <code>kill -9</code> of the root ends its children;</li>
 <li class=""><strong>uninstall</strong>: <code>uninstall.sh</code> quits the app and removes it, its rollback and the login item, and keeps the
