@@ -6509,6 +6509,90 @@
       "mutation": "The code before this fix: a report of removed files detaches them before it locks the account, the deletion of the account the other way round"
     },
     {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksLibrary.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksBrokenDeletionOrder.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The code before this fix: the deletion writes the people as they lie in the table, a person delete locks them in pk order"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksBrokenPersonLast.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The code before this fix: the recipients of a person are written before the person's row is locked, a merge or a delete of the person goes the other way round"
+    },
+    {
+      "spec": "sharing/AccountLocks.tla",
+      "config": "sharing/AccountLocksBrokenPhotoLast.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "The code before this fix: the first share of a person locks the photos it approves after the person, a replaced file locks the photo first"
+    },
+    {
+      "spec": "sharing/DeletedLibraries.tla",
+      "config": "sharing/DeletedLibraries.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/DeletedLibraries.tla",
+      "config": "sharing/DeletedLibrariesTogether.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/DeletedLibraries.tla",
+      "config": "sharing/DeletedLibrariesBrokenCluster.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDeletionIsRefused"
+      },
+      "mutation": "The code before this fix: the unknown cluster is handed over as it is, and the account deleted can only have one"
+    },
+    {
+      "spec": "sharing/DeletedLibraries.tla",
+      "config": "sharing/DeletedLibrariesBrokenFile.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDeletionIsRefused"
+      },
+      "mutation": "Both photos of a file keep it as their main file and neither is marked"
+    },
+    {
+      "spec": "sharing/DeletedLibraries.tla",
+      "config": "sharing/DeletedLibrariesBrokenTogether.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDeletionIsRefused"
+      },
+      "mutation": "Accounts deleted together compare their photos with those of the account deleted only, not with each other's"
+    },
+    {
+      "spec": "sharing/DeletedLibraries.tla",
+      "config": "sharing/DeletedLibrariesBrokenFaces.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EveryFaceHasItsCluster"
+      },
+      "mutation": "The second unknown cluster is deleted without moving its faces"
+    },
+    {
+      "spec": "sharing/DeletedLibraries.tla",
+      "config": "sharing/DeletedLibrariesBrokenGivenUp.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ThePhotosShowWhatWasShared"
+      },
+      "mutation": "The second photo of a file gives up its main file and its first variant is served, a picture that was never shared"
+    },
+    {
       "spec": "sharing/PersonRecipients.tla",
       "config": "sharing/PersonRecipients.cfg",
       "expect": "ok"
