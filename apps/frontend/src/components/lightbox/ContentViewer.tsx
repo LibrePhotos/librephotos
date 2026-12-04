@@ -26,6 +26,7 @@ import { LightboxControls } from "./LightboxControls";
 import { liveTextBlocks, mainSlide } from "./lightboxSlide";
 import { LightboxStage } from "./LightboxStage";
 import { MediaDisplay } from "./MediaDisplay";
+import { NeighbourMedia } from "./NeighbourMedia";
 import { photoActionHotkeys } from "./photoActionHotkeys";
 import { useEditorJustClosed } from "./photoEditorLauncher";
 import { Sidebar } from "./Sidebar";
@@ -93,7 +94,8 @@ export function ContentViewer({
   const { zoom, panorama, faceDrawing, rotation, playing, setPlaying, showOcrText, toggleOcrText, held } = modes;
   const { isZoomed, scale, toggleZoom } = zoom;
   // The rotate buttons only show once the details are in.
-  const { rotationAngle, imageCacheKey, suppressRotationTransition, rotate, onImageLoad } = rotation;
+  const { rotationAngle, imageCacheKey, turnedSinceDetails, suppressRotationTransition, rotate, onImageLoad } =
+    rotation;
   const next = { nextSrc, nextLoading, onMoveNextRequest };
   const wallDisplay = useWallDisplay({ startSlideshow, isPublic, type, mainSrc, held, ...next });
   const { slideshow } = wallDisplay;
@@ -252,7 +254,7 @@ export function ContentViewer({
                   zoomable={mainType === "photo" && !faceDrawing.isDrawing}
                   quarterTurned={rotationAngle % 180 !== 0}
                   previous={
-                    <MediaDisplay {...neighbour} id={prevSrc ?? undefined} image_hash={prevSrcHash ?? undefined} />
+                    <NeighbourMedia {...neighbour} id={prevSrc ?? undefined} image_hash={prevSrcHash ?? undefined} />
                   }
                   main={
                     <MediaDisplay
@@ -267,6 +269,7 @@ export function ContentViewer({
                       {...slideshow.mediaEvents}
                       rotationAngle={rotationAngle}
                       imageCacheKey={imageCacheKey}
+                      turnedSinceDetails={turnedSinceDetails}
                       suppressRotationTransition={suppressRotationTransition}
                       onImageLoad={onImageLoad}
                       ocrBlocks={ocrBlocks}
@@ -280,7 +283,9 @@ export function ContentViewer({
                       {...(photoDetails ? { photoDetails } : {})}
                     />
                   }
-                  next={<MediaDisplay {...neighbour} id={nextSrc ?? undefined} image_hash={nextSrcHash ?? undefined} />}
+                  next={
+                    <NeighbourMedia {...neighbour} id={nextSrc ?? undefined} image_hash={nextSrcHash ?? undefined} />
+                  }
                 />
 
                 {/* Bottom preview thumbnails */}

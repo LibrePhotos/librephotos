@@ -88,6 +88,8 @@ Packs a download into a ZIP file in the background. It starts when you select ph
 
 Runs after each scan to fix RAW files that were scanned as their own photos. For each photo whose main file is a RAW file, it either merges it into the matching image photo (such as a JPEG or HEIC) in the same folder and removes the leftover RAW-only entry, or — if an image file is already attached — promotes that image to be the main file. It does not re-pair Live Photo videos that were scanned separately; those are only paired during a scan. See [Stacks & File Variants](./stacks-and-file-variants.md) for more details.
 
+<Since version="1.8.0" /> A RAW-only entry that you put into an album, tagged, rated, edited, shared or commented on, whose category you corrected, that is the cover of an album, an event or a person, or that is in the trash, hidden, archived or public while the image photo is not, stays a photo of its own. Up to 1.7.0 it was merged all the same, and what you had given it was lost.
+
 ### Import Uploads
 
 <Since version="1.5.0" /> Shows the photos and videos you uploaded, from the web app, the mobile app or another client, while LibrePhotos processes them: thumbnails, dates, tags, places and faces. Uploads made close together count in one job, so its progress reads "12 of 40" for all of them. It ends a few minutes after your last upload, once every upload is processed, and then starts the search and face steps described under **Calculate CLIP embeddings**. A photo whose processing failed is listed in the job with the file name and the step that failed. It runs next to other jobs and never keeps you from starting a scan, and it cannot be cancelled or removed while it runs. Up to 1.4.0, uploads showed no job at all.
@@ -162,6 +164,8 @@ docker compose exec backend python manage.py deduplicate_faces --user anna --chu
 ### Check File Contents
 
 <Since version="1.5.0" /> Reads every file of every user's library again and compares it with what LibrePhotos has, to find files that were replaced while keeping their old modification date (`cp -p`, `rsync --times`, some sync apps), which a scan does not notice. An admin starts it with **Check file contents** under **Admin area > Admin tools**, for all users or one user and, optionally, one folder of that user's library; the `rehash_files` command does the same. A changed file is imported again as a scan would (see [Files replaced in place](./library.md#files-replaced-in-place)), and the photos holding it are then read again by a scan of their owner's. The job's page shows how many files were read, what became of the changed ones, per user, and the files that could not be read. It reads every byte, so it takes hours on a large library, and other jobs wait until it finishes.
+
+<Since version="1.8.0" /> If a restart cuts this job short, the next scan reads the files it had already found changed. Up to 1.7.0 their photos kept the date, the place and the size of the old picture.
 
 ### Rename Photos
 

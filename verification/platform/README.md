@@ -392,3 +392,5 @@ Promises (`apps/backend/librephotos/macos_app.py` `quit_on_signal`, `standalone.
 - 15: a quit within the seconds `run_workers` needs to start was lost, because the new process deleted the stop file it found: the app waited 35 seconds and killed the workers.
 
 Email settings are not modelled: each save is one `UPDATE` of the columns it was sent (`save(update_fields=...)` in `api/serializers/email_config.py`), and since 1.8.0 the card sends only the fields the admin changed (`changedSettings` in `apps/frontend/src/components/settings/EmailSettings.tsx`, rebased on the server's values when they change), so two admins saving different fields keep both. Every email reads the row when it is sent (`DynamicEmailBackend`). The other site settings are one row each, written by one `UPDATE` and read from the database on every use; only the feature switches have a copy per process (SwitchCache), and only a setting's first read writes (SettingDefault).
+
+The commands `clear_cache`, `createadmin` and `createuser` are one statement each on data nobody else writes at that moment. The record of a moved standalone install is written once, whole, and read at the next start.

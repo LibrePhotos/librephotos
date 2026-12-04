@@ -459,6 +459,7 @@ def _rekey_holders(
     if verdict == NEW_PICTURE:
         _discard_embedded_media(existing)
     new_file = existing.rekey(hash_value, detect_file_type(existing.path))
+    indexed_mtimes.forget_read(holders)
     Thumbnail.objects.filter(pk__in=shown_from).update(rendered_from=new_file.hash)
     for photo in Photo.objects.filter(pk__in=holders):
         if photo.pk in main_photo_ids and photo.owner_id == user.id:

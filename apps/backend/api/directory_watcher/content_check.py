@@ -329,12 +329,12 @@ def check_file_contents_job(
     try:
         check_file_contents(user, folder, progress=report, result=result)
     except JobCancelledError:
-        # The files re-keyed so far are not read again by a scan: rescan them.
         queue_rescans(result)
         logger.info("job %s was cancelled", job.job_id)
         return
     except Exception as error:
         logger.exception("job %s: could not check file contents", job.job_id)
+        queue_rescans(result)
         job.fail(error=error)
         return
     job.complete(result=job_result(result, queue_rescans(result)))

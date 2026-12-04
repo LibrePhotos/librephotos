@@ -180,6 +180,9 @@ def remove_photo(photo: Photo, trashed_before: datetime | None = None) -> bool:
     so the photo stays in the trash whole. The renamed files are deleted
     once the removal is committed.
     """
+    from api.models.photo import Photo
+    from api.models.photo_stack import PhotoStack
+    from api.models.stack_locks import lock_stacks
     from api.photos.file_removal import remove_files_named_after
 
     token = uuid.uuid4()
@@ -188,10 +191,14 @@ def remove_photo(photo: Photo, trashed_before: datetime | None = None) -> bool:
     try:
         with transaction.atomic():
             _claim_journal(token, len(journal))
+            lock_stacks(
+                PhotoStack.objects.filter(photos=photo),
+                Photo.objects.filter(pk=photo.pk),
+            )
             if not _mark_removed(photo, trashed_before):
                 StagedDeletion.objects.filter(token=token).delete()
                 return False
-            _dissolve_groups(photo)
+            dissolve_groups(photo)
             staged = _stage_for_deletion(_unlink_files(photo), journal)
             remove_files_named_after(photo.image_hash)
             transaction.on_commit(lambda: _delete_staged(staged, token))
@@ -312,7 +319,7 @@ def _delete_staged(staged: list[tuple[str, str]], token: uuid.UUID) -> None:
     _forget_settled(token)
 
 
-def _dissolve_groups(photo: Photo) -> None:
+def dissolve_groups(photo: Photo) -> None:
     """Drop the photo from its stacks and duplicate groups, and dissolve a
     group left with one photo or none."""
     from api.models.photo_stack import PhotoStack

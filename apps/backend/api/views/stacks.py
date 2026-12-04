@@ -16,7 +16,8 @@ import logging
 from collections import Counter
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.db.models import Count
+from django.db import transaction
+from django.db.models import Count, QuerySet
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
@@ -30,8 +31,9 @@ from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user
 from api.jobs.queue import JobStep
 from api.jobs.start import enqueue_for_request
-from api.models import LongRunningJob, Photo, PhotoMetadata
+from api.models import LongRunningJob, Photo, PhotoMetadata, User
 from api.models.photo_stack import PhotoStack
+from api.models.stack_locks import lock_stacks
 from api.serializers.photo_groups import UnlinkGroupResponseSerializer
 from api.serializers.stack import (
     AddToStackResponseSerializer,
@@ -51,6 +53,30 @@ from api.serializers.stack import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _require_own_stack(user: User, stack_id: str) -> None:
+    if not PhotoStack.objects.owned_by(user).filter(pk=stack_id).exists():
+        raise NotFound("Photo stack not found")
+
+
+def _lock_stack(
+    user: User, stack_id: str, photos: QuerySet[Photo] | None = None
+) -> PhotoStack:
+    own = PhotoStack.objects.owned_by(user).filter(pk=stack_id)
+    locked = lock_stacks(own, photos)
+    if not locked:
+        raise NotFound("Photo stack not found")
+    return locked[0]
+
+
+@transaction.atomic
+def _delete_stack(user: User, stack_id: str) -> Response:
+    stack = _lock_stack(user, stack_id)
+    photo_count = stack.photos.count()
+    stack.delete()
+    logger.info("Deleted stack %s: unlinked %s photos", stack_id, photo_count)
+    return Response({"status": "deleted", "unlinked_count": photo_count})
 
 
 def _metadata_or_none(photo: Photo) -> PhotoMetadata | None:
@@ -238,22 +264,7 @@ class PhotoStackDetailView(APIView):
     def delete(self, request: Request, stack_id: str) -> Response:
         """Delete a stack (unlinks photos but doesn't delete them)."""
         user = request_user(request)
-        try:
-            stack = PhotoStack.objects.get_owned(user, id=stack_id)
-        except PhotoStack.DoesNotExist:
-            raise NotFound("Photo stack not found")
-
-        # Unlink photos from this stack (ManyToMany)
-        photo_count = stack.photos.count()
-        for photo in stack.photos.all():
-            photo.stacks.remove(stack)
-
-        # Delete stack
-        stack_id_str = str(stack.id)
-        stack.delete()
-
-        logger.info("Deleted stack %s: unlinked %s photos", stack_id_str, photo_count)
-        return Response({"status": "deleted", "unlinked_count": photo_count})
+        return _delete_stack(user, stack_id)
 
 
 class PhotoStackDeleteView(APIView):
@@ -264,22 +275,7 @@ class PhotoStackDeleteView(APIView):
     @extend_schema(responses={200: UnlinkGroupResponseSerializer})
     def delete(self, request: Request, stack_id: str) -> Response:
         user = request_user(request)
-        try:
-            stack = PhotoStack.objects.get_owned(user, id=stack_id)
-        except PhotoStack.DoesNotExist:
-            raise NotFound("Photo stack not found")
-
-        # Unlink photos from this stack (ManyToMany)
-        photo_count = stack.photos.count()
-        for photo in stack.photos.all():
-            photo.stacks.remove(stack)
-
-        # Delete stack
-        stack_id_str = str(stack.id)
-        stack.delete()
-
-        logger.info("Deleted stack %s: unlinked %s photos", stack_id_str, photo_count)
-        return Response({"status": "deleted", "unlinked_count": photo_count})
+        return _delete_stack(user, stack_id)
 
 
 class PhotoStackSetPrimaryView(APIView):
@@ -291,14 +287,12 @@ class PhotoStackSetPrimaryView(APIView):
         request=PhotoStackSetPrimaryRequest,
         responses=SetStackPrimaryResponseSerializer,
     )
+    @transaction.atomic
     def post(self, request: Request, stack_id: str) -> Response:
         user = request_user(request)
-        try:
-            stack = PhotoStack.objects.get_owned(user, id=stack_id)
-        except PhotoStack.DoesNotExist:
-            raise NotFound("Photo stack not found")
-
+        _require_own_stack(user, stack_id)
         photo_hash = parse_body(request, PhotoStackSetPrimaryRequest)["photo_hash"]
+        stack = _lock_stack(user, stack_id)
 
         try:
             photo = stack.photos.get(image_hash=photo_hash)
@@ -433,6 +427,7 @@ class CreateManualStackView(APIView):
         request=CreateManualStackRequest,
         responses={201: CreateManualStackResponseSerializer},
     )
+    @transaction.atomic
     def post(self, request: Request) -> Response:
         user = request_user(request)
         photo_hashes = parse_body(request, CreateManualStackRequest)["photo_hashes"]
@@ -449,32 +444,9 @@ class CreateManualStackView(APIView):
         if photos.count() != len(unique_hashes):
             raise ValidationError("Some photos not found")
 
-        # Check if any photo is already in a manual stack
-        existing_stack: PhotoStack | None = None
-        for photo in photos:
-            manual_stack = photo.stacks.filter(
-                stack_type=PhotoStack.StackType.MANUAL
-            ).first()
-            if manual_stack:
-                existing_stack = manual_stack
-                break
-
-        if existing_stack:
-            # Add to existing stack (ManyToMany)
-            stack = existing_stack
-            for photo in photos:
-                if not photo.stacks.filter(pk=stack.pk).exists():
-                    photo.stacks.add(stack)
-        else:
-            # Create new manual stack
-            stack = PhotoStack.objects.create(
-                owner=user,
-                stack_type=PhotoStack.StackType.MANUAL,
-            )
-            for photo in photos:
-                photo.stacks.add(stack)
-
-        stack.auto_select_primary()
+        stack = PhotoStack.create_or_merge(user, PhotoStack.StackType.MANUAL, photos)
+        if stack is None:
+            raise ValidationError("Some photos not found")
 
         logger.info(
             "Created/updated MANUAL stack %s with %s photos", stack.id, photos.count()
@@ -495,16 +467,13 @@ class AddToStackView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(request=StackPhotosRequest, responses=AddToStackResponseSerializer)
+    @transaction.atomic
     def post(self, request: Request, stack_id: str) -> Response:
         user = request_user(request)
-        try:
-            stack = PhotoStack.objects.get_owned(user, id=stack_id)
-        except PhotoStack.DoesNotExist:
-            raise NotFound("Photo stack not found")
-
+        _require_own_stack(user, stack_id)
         photo_hashes = parse_body(request, StackPhotosRequest)["photo_hashes"]
-
         photos = Photo.objects.owned_by(user).filter(image_hash__in=photo_hashes)
+        stack = _lock_stack(user, stack_id, photos)
 
         added_count = 0
         for photo in photos:
@@ -530,16 +499,13 @@ class RemoveFromStackView(APIView):
     @extend_schema(
         request=StackPhotosRequest, responses=RemoveFromStackResponseSerializer
     )
+    @transaction.atomic
     def post(self, request: Request, stack_id: str) -> Response:
         user = request_user(request)
-        try:
-            stack = PhotoStack.objects.get_owned(user, id=stack_id)
-        except PhotoStack.DoesNotExist:
-            raise NotFound("Photo stack not found")
-
+        _require_own_stack(user, stack_id)
         photo_hashes = parse_body(request, StackPhotosRequest)["photo_hashes"]
-
         photos = Photo.objects.owned_by(user).filter(image_hash__in=photo_hashes)
+        stack = _lock_stack(user, stack_id, photos)
 
         removed_count = 0
         for photo in photos:
@@ -584,6 +550,7 @@ class MergeStacksView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(request=StackPhotosRequest, responses=MergeStacksResponseSerializer)
+    @transaction.atomic
     def post(self, request: Request) -> Response:
         user = request_user(request)
         photo_hashes = parse_body(request, StackPhotosRequest)["photo_hashes"]
@@ -600,13 +567,12 @@ class MergeStacksView(APIView):
         # Find all manual stacks that contain any of the selected photos
         # Convert to list immediately to avoid multiple query evaluations with
         # potentially inconsistent ordering
-        manual_stacks = list(
-            PhotoStack.objects.owned_by(user)
-            .filter(
+        manual_stacks = lock_stacks(
+            PhotoStack.objects.owned_by(user).filter(
                 stack_type=PhotoStack.StackType.MANUAL,
                 photos__in=photos,
-            )
-            .distinct()
+            ),
+            photos,
         )
 
         if not manual_stacks:

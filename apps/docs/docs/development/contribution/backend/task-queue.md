@@ -116,9 +116,10 @@ ran out (a host that went away) within a minute. A requeued task with `attempts 
 The supervisor's warning about a worker that died (killed for memory by the system, say) names the task
 it was running, and is a warning, not an error report.
 
-The queue promises that a task runs once as long as its lease does not run out. A worker whose lease runs out
-while it is still alive (it could not renew for ten minutes) may finish its task while another worker runs the
-same task again, so a task's work has to tolerate a second run.
+The queue promises that two live workers never run the same task at once while its lease holds. A task can still
+run more than once: again from the start when its worker process dies or is paused by a stop or a memory drain,
+and beside the first run when a worker is alive but could not renew its lease for ten minutes. A task's work has to
+tolerate a second run.
 <Since version="1.8.0" /> A lease counts from the moment the claim, or the renewal, holds its database lock. Up to
 1.7.0 the clock was read before the wait for that lock, so on a busy SQLite database the wait, at most the five
 minutes of `SQLITE_TIMEOUT_SECONDS`, came off the ten.

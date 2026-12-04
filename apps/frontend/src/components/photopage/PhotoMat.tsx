@@ -20,7 +20,7 @@ type Props = Readonly<{
   faceLocation: FaceLocationType;
   rotation: Pick<
     ReturnType<typeof usePhotoRotation>,
-    "rotationAngle" | "imageCacheKey" | "suppressRotationTransition" | "onImageLoad"
+    "rotationAngle" | "imageCacheKey" | "turnedSinceDetails" | "suppressRotationTransition" | "onImageLoad"
   >;
   faceDrawing: {
     isDrawing: boolean;
@@ -89,6 +89,7 @@ export function PhotoMat({ photo, isOwner, faceLocation, rotation, faceDrawing, 
           isPublic={!isOwner}
           rotationAngle={rotation.rotationAngle}
           imageCacheKey={rotation.imageCacheKey}
+          turnedSinceDetails={rotation.turnedSinceDetails}
           suppressRotationTransition={rotation.suppressRotationTransition}
           onImageLoad={rotation.onImageLoad}
           ocrBlocks={hasOcrText ? ocrBlocks : undefined}
