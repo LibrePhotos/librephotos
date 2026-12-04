@@ -1,6 +1,6 @@
 # organize
 
-TLA+ models of organizing a library: Event covers and titles, place membership, comment threads on album photos, tag edits and tag photo counts, the keyword write-back of tag edits, moving and renaming a photo's files, and manual stacks.
+TLA+ models of organizing a library: Event covers and titles, the change forms of the Django admin, place membership, comment threads on album photos, tag edits and tag photo counts, the keyword write-back of tag edits, moving and renaming a photo's files, and manual stacks.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 002f132c5, with the fix of this folder's albums PR applied; StackChanges and StackLocks at 05d4bca5f (#3281).
+Last confirmed against the code at 002f132c5, with the fix of this folder's albums PR applied; StackChanges and StackLocks at 05d4bca5f (#3281); AdminForm at 4a5aa07, with the read-only admin of #3283 applied.
 
 ## AutoAlbumCover
 
@@ -363,7 +363,26 @@ Promise: no two changes of stacks, of the trash or of the library wait for each 
 
 The delete of an account takes the accounts first and then its photos (`sharing/AccountLocks`), so it fits this order: a stack only holds photos of its owner. A run of every pair of these requests and of account deletions with four threads on PostgreSQL (91 pairs, 3 seconds each, 10,186 requests) found no deadlock with the order above. The code before had 19 in the 66 pairs without duplicate groups, and 18 were left while a resolve still asked for the stacks after it had the group.
 
+## AdminForm
+
+Promise: a change form of the Django admin that was opened before the app wrote the row cannot put the older values back (`NewerKept`). It stands for the admins of `Photo`, `Person`, `AlbumUser` and `AlbumAuto` in `apps/backend/api/admin.py`.
+
+| Action | Backend |
+|---|---|
+| `Open` | the change form (`ModelAdmin.changeform_view`, GET); on the read-only admin it still opens and shows the values as text |
+| `Write` | the app writes the row: a rename through the app, a scan or a worker |
+| `Save` | the form is posted unchanged (`changeform_view`, POST). With `ReadOnly` it is refused (`ReadOnlyAdmin.has_change_permission` is `False`, a 403); without it `save_model` saves the whole row as the form had it |
+
+Constants: `MaxWrites`, `MaxOpens`; switch `ReadOnly`.
+
+| Config | ReadOnly | MaxWrites | MaxOpens | Invariants | Kind | Expected |
+|---|---|---|---|---|---|---|
+| AdminForm | TRUE | 2 | 2 | TypeOK, NewerKept | current code | ok |
+| AdminFormEditable | FALSE | 2 | 2 | TypeOK, NewerKept | mutation: the code before 1.8.0 | NewerKept |
+
+Not modelled: the add page, refused like a change (`has_add_permission`); deleting, which stays and runs the model's delete with its receivers; the admins of the other models, which still have change forms (see "Needs no model").
+
 ## Needs no model
 
 - **Albums in a collection, people in a group**: `set()` of the whole list in one transaction, the last save counts.
-- **The forms of the Django admin** (`apps/backend/api/admin.py`) write the whole row as it was when the form was opened, so a change made meanwhile is undone. That is a known gap, open for a decision (read-only forms, or only the changed fields): most of them cannot be saved at all today, because they ask for fields a photo or an album may leave empty.
+- **The other forms of the Django admin** (`apps/backend/api/admin.py`): photos, people, user albums and auto albums are read-only since 1.8.0 (AdminForm). The forms of faces, thumbnails, thing and place albums, clusters and files still write the whole row as it was when the form was opened, so a change made meanwhile is undone. Most of them cannot be saved at all, because they ask for fields a row may leave empty.
