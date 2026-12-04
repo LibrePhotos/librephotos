@@ -567,6 +567,70 @@
       "mutation": "A sweep without the day-old rule removes an archive while it is downloaded"
     },
     {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcome.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcomeOneFile.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcomeBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CompleteMeansAll"
+      },
+      "mutation": "Missing files are skipped and the job succeeds without counts (the code before 1.8.0): the web app says completed for an archive that has only some of the files, or none"
+    },
+    {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcomeEmptyArchive.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PartialSaysHowMany"
+      },
+      "mutation": "The counts are stored, but a job that found no file still succeeds: the user gets an empty archive"
+    },
+    {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcomeCountsLater.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CompleteMeansAll"
+      },
+      "mutation": "The counts are stored after the job ended: a poll in between sees success without counts and says completed"
+    },
+    {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcomeReasonLater.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FailedMeansBrokenOff"
+      },
+      "mutation": "The reason is stored after the job ended as failed: a poll in between says that the download failed, not that no file could be found"
+    },
+    {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcomeNoFallback.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FailedMeansBrokenOff"
+      },
+      "mutation": "The web app gives up when the single file is refused: a file the proxy cannot read, but the job can, is told as failed"
+    },
+    {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcomePlainLink.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CompleteMeansAll"
+      },
+      "mutation": "The single file is a plain download link (the photo page before 1.8.0): a file that is gone saves the server's error answer or nothing, and nobody says so"
+    },
+    {
       "spec": "jobs/ClusteringGate.tla",
       "config": "jobs/ClusteringGate.cfg",
       "expect": "ok"
@@ -871,6 +935,34 @@
         "name": "NoStuckPhoto"
       },
       "mutation": "The code before the fix: a kill between the Photo insert and the main_file save leaves a Photo the retry adopts without a main file"
+    },
+    {
+      "spec": "scanning/PhotoLinks.tla",
+      "config": "scanning/PhotoLinks.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/PhotoLinks.tla",
+      "config": "scanning/PhotoLinksLockLater.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MigrationSucceeds"
+      },
+      "mutation": "The migration deletes the repeated links before it locks the table: an old worker adds one again and the index cannot be created"
+    },
+    {
+      "spec": "scanning/PhotoLinks.tla",
+      "config": "scanning/PhotoLinksNoIndex.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneLink"
+      },
+      "mutation": "Without the unique index (PostgreSQL up to 1.7.0) two tasks adding the same file leave two links"
+    },
+    {
+      "spec": "scanning/PhotoLinks.tla",
+      "config": "scanning/PhotoLinksRepeated.cfg",
+      "expect": "ok"
     },
     {
       "spec": "scanning/ScanMissing.tla",
@@ -7404,6 +7496,14 @@
       "mutation": "run_workers deletes the stop file it finds when it starts (the code before 1.8.0), so a quit during its start is lost and the workers are killed"
     },
     {
+      "spec": "platform/AppQuit.tla",
+      "config": "platform/AppQuitBrokenServerUnknown.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The server is known only after the workers' process started (the code before 1.8.0): a quit in between stops nothing"
+    },
+    {
       "spec": "platform/ModelInstall.tla",
       "config": "platform/ModelInstall.cfg",
       "expect": "ok"
@@ -7609,6 +7709,107 @@
         "name": "OneServes"
       },
       "mutation": "Two processes may listen on one port (SO_REUSEPORT), so an admin's Start and the watchdog leave two sidecars serving"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoice.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoiceGiven.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoiceBrokenUsualOnly.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "FailsOnlyWithoutPort"
+      },
+      "mutation": "The app only knows port 8000 (the code before 1.8.0): any program on it stops the start although every other port is free"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoiceBrokenAnyAnswer.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OpensLibrePhotos"
+      },
+      "mutation": "Any program that answers 200 counts as LibrePhotos, and a second start before the address is known looks at the usual port (the code before 1.8.0): the browser is sent to the other program"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoiceBrokenReadOnce.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "A second start reads the address once, before the first one has written it, and waits for ever at the usual port"
+    },
+    {
+      "spec": "platform/PortChoice.tla",
+      "config": "platform/PortChoiceBrokenFinisherOldAddress.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The update's finisher only asks the address the old release had: when another program took that port meanwhile, it reports a failed update although the new release runs"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailure.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailureMac.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailureBrokenPageWaits.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "A late failure is not on the page and the page waits for ever for an answer (the code before 1.8.0)"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailureBrokenBoxHoldsLock.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The failed start keeps the data folder while its message box is open (the code before 1.8.0): the next start waits for the box"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailureMacBrokenNoReopen.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The Mac app has no handler for a click on the running app (the code before 1.8.0): nothing opens"
+    },
+    {
+      "spec": "platform/StartFailure.tla",
+      "config": "platform/StartFailureBrokenOwnPageOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "SaysWhy"
+      },
+      "mutation": "A failed start only waits for a page it opened itself: the page a second start opened says that LibrePhotos is not open, not why it failed"
+    },
+    {
+      "spec": "platform/QuitSignal.tla",
+      "config": "platform/QuitSignal.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/QuitSignal.tla",
+      "config": "platform/QuitSignalBrokenHandlerQuits.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NotStuck"
+      },
+      "mutation": "The Python signal handler quits too: it runs on the main thread while the click handler holds the lock, and the menu bar hangs for ever"
     },
     {
       "spec": "web-ui/FolderPicker.tla",

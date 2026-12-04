@@ -162,6 +162,8 @@ download. That includes a sidecar LibrePhotos created after the last scan and th
 photo's RAW file. When two photos have the same file name, the second goes in as `IMG_2_1.jpg`
 and its sidecar as `IMG_2_1.jpg.xmp`, so each sidecar keeps the name of its file. Up to 1.3.0, a
 download held only the sidecars a scan had found, and none that write-back had just created.
+<Since version="1.8.0" /> One photo with a sidecar is a ZIP file with both; one photo without a
+sidecar comes as the photo's file.
 
 ## All metadata
 

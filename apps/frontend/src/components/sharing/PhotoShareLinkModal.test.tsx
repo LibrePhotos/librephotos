@@ -8,7 +8,7 @@
  * The link was made by an effect on open, twice under StrictMode, and a failed
  * replace cleared it and said "failed" although the old link still worked.
  */
-import type { PhotoShare } from "@librephotos/api-client";
+import type { Photo, PhotoShare } from "@librephotos/api-client";
 import { MantineProvider } from "@mantine/core";
 import { DateTime } from "luxon";
 import React, { act } from "react";
@@ -17,6 +17,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi, type Mock } from "vite
 import type { usePhotoShareMutation } from "../../api_client/photos/hooks/usePhotoShareMutation";
 import i18n from "../../i18n";
 import { parseInstant } from "../../util/dateUtils";
+import { makePhoto } from "../lightbox/photoFixture.test-utils";
 import { PhotoShareLinkModal } from "./PhotoShareLinkModal";
 import { qrSquares } from "./qrMatrix";
 
@@ -35,7 +36,16 @@ const mutation: ShareMutationFake = {
 
 const LINK: PhotoShare = { enabled: true, slug: "abc", url: "/public/p/abc", expires_at: null };
 
-vi.mock("../../api_client/urls", () => ({ serverAddress: "", shareAddress: "https://photos.example" }));
+const address = vi.hoisted(() => ({ share: "https://photos.example" }));
+const download = vi.hoisted(() => vi.fn<(file: { name: string }) => void>());
+
+vi.mock("../../api_client/urls", () => ({
+  serverAddress: "",
+  get shareAddress() {
+    return address.share;
+  },
+}));
+vi.mock("../lightbox/downloadPhotoFile", () => ({ downloadPhotoFile: download }));
 vi.mock("../../api_client/photos/hooks", () => ({ usePhotoShareMutation: () => mutation }));
 
 beforeAll(async () => {
@@ -56,11 +66,13 @@ beforeAll(async () => {
 
 beforeEach(() => {
   document.body.innerHTML = "";
+  address.share = "https://photos.example";
+  download.mockReset();
   mutation.mutate.mockReset();
   mutation.mutateAsync.mockReset().mockResolvedValue(LINK);
 });
 
-async function renderModal(photoId: string | null, onClose = vi.fn<() => void>()) {
+async function renderModal(photoId: string | null, onClose = vi.fn<() => void>(), photo?: Photo) {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
@@ -68,7 +80,7 @@ async function renderModal(photoId: string | null, onClose = vi.fn<() => void>()
     root.render(
       <React.StrictMode>
         <MantineProvider env="test">
-          <PhotoShareLinkModal photoId={photoId} onClose={onClose} />
+          <PhotoShareLinkModal photoId={photoId} photo={photo} onClose={onClose} />
         </MantineProvider>
       </React.StrictMode>
     );
@@ -107,6 +119,59 @@ describe("PhotoShareLinkModal", () => {
     await renderModal("photo-1");
 
     expect(document.querySelector("input")?.value).toBe("https://photos.example/public/p/abc");
+  });
+
+  describe("says who can open the link", () => {
+    const photo = makePhoto({ id: "photo-1", image_path: ["/photos/Beach.jpg"] });
+
+    it("on this computer only, and downloads the photo to send it instead", async () => {
+      address.share = "http://localhost:3000";
+      await renderModal("photo-1", undefined, photo);
+
+      expect(document.querySelector("input")?.value).toBe("http://localhost:3000/public/p/abc");
+      expect(document.body.textContent).toContain(i18n.t("sharing.reach.computerphoto"));
+      await act(async () => buttonNamed(i18n.t("sharing.reach.download")).click());
+      expect(download).toHaveBeenCalledWith(expect.objectContaining({ name: "Beach.jpg" }));
+    });
+
+    it.each([
+      ["pending", "lightbox.original.reason.rendering"],
+      ["failed", "lightbox.download.editedFailed"],
+    ] as const)("without giving the original away while the edited picture is %s", async (rendition, reason) => {
+      address.share = "http://localhost:3000";
+      const edit = { version: 2, rendition, width: 1, height: 1 };
+      await renderModal("photo-1", undefined, { ...photo, edit });
+
+      const button = buttonNamed(i18n.t("sharing.reach.download"));
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      const reasonId = button.getAttribute("aria-describedby") ?? "";
+      expect(document.getElementById(reasonId)?.textContent).toBe(i18n.t(reason));
+      await act(async () => button.click());
+      expect(download).not.toHaveBeenCalled();
+    });
+
+    it("and downloads the edited picture once it is ready", async () => {
+      address.share = "http://localhost:3000";
+      const edit = { version: 2, rendition: "ready" as const, width: 1, height: 1 };
+      await renderModal("photo-1", undefined, { ...photo, edit });
+
+      await act(async () => buttonNamed(i18n.t("sharing.reach.download")).click());
+      expect(download).toHaveBeenCalledWith(expect.objectContaining({ name: "Beach-edited.jpg" }));
+    });
+
+    it("in the home network only", async () => {
+      address.share = "http://photos.local:3000";
+      await renderModal("photo-1");
+
+      expect(document.body.textContent).toContain(i18n.t("sharing.reach.homephoto"));
+      expect(document.body.textContent).not.toContain(i18n.t("sharing.reach.download"));
+    });
+
+    it("says nothing about a link that works everywhere", async () => {
+      await renderModal("photo-1", undefined, photo);
+
+      expect(document.querySelector('[role="alert"]')).toBeNull();
+    });
   });
 
   it("replaces and revokes through the same mutation, closing after a revoke", async () => {

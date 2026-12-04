@@ -39,6 +39,17 @@ def _photos(owner: object, other: object) -> tuple[str, str]:
     return ids[1], ids[-1]
 
 
+def _repeated_links(owner: object, viewer: object) -> str:
+    from api.models import Photo
+
+    photo = Photo.objects.filter(owner=owner, removed=False).first()
+    for _ in range(2):
+        photo.files.add(photo.main_file)
+        share = Photo.shared_to.through(photo_id=photo.pk, user_id=viewer.pk)
+        Photo.shared_to.through.objects.bulk_create([share], ignore_conflicts=True)
+    return str(photo.pk)
+
+
 def _clusters(owner: object) -> None:
     from api.models import Cluster, Face, Photo
 
@@ -245,6 +256,7 @@ def main(data_dir: Path) -> int:
     )
     _secrets(owner)
     removed, trashed = _photos(owner, other)
+    linked = _repeated_links(owner, other)
     _clusters(owner)
     repaired = _old_jobs(owner)
     schedules = _schedules()
@@ -262,6 +274,7 @@ def main(data_dir: Path) -> int:
             repaired_jobs=repaired,
             removed_photo=removed,
             trashed_photo=trashed,
+            linked_photo=linked,
             schedules=schedules,
         ),
     )

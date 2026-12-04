@@ -59,6 +59,25 @@ function downloadFailed() {
   toast.error(i18n.t("toasts.downloadfailed"), { title: i18n.t("toasts.downloaderror") });
 }
 
+function downloadNotFound(count: number) {
+  toast.error(i18n.t("toasts.downloadnotfound", { count }), {
+    title: i18n.t("toasts.downloadnotfoundtitle"),
+    autoClose: false,
+  });
+}
+
+function downloadIncomplete(included: number, total: number) {
+  toast.warning(i18n.t("toasts.downloadincomplete", { included, count: total }), {
+    title: i18n.t("toasts.downloadincompletetitle"),
+    autoClose: false,
+  });
+}
+
+function copiedLinkReach(reach: "computer" | "home", count: number) {
+  const key = reach === "computer" ? "toasts.copiedlinkcomputer" : "toasts.copiedlinkhome";
+  toast.warning(i18n.t(key, { count }), { id: "copied-link-reach", autoClose: false });
+}
+
 function togglePhotoSharing(username: string, count: number, isShared: boolean) {
   const key = isShared ? "toasts.sharephoto" : "toasts.unsharephoto";
   toast.success(i18n.t(key, { username, count, numberOfPhotos: count }));
@@ -308,6 +327,7 @@ function scanDirectoryRequired() {
 
 export const photos = {
   captionModelDownloading,
+  copiedLinkReach,
   copyPhotoToClipboard,
   copyPhotoToClipboardFailed,
   dateRulesApplied,
@@ -316,6 +336,8 @@ export const photos = {
   deleteMissingPhotos,
   downloadCompleted,
   downloadFailed,
+  downloadIncomplete,
+  downloadNotFound,
   downloadStarting,
   emptyTrashStarted,
   locationRemoved,
