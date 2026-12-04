@@ -139,7 +139,7 @@ class Person(SyncedModel):
         if face is not None:
             self.cover_photo, self.cover_face = face.photo, face
         elif shown.exists():
-            transaction.on_commit(partial(_choose_cover_later, self.pk))
+            transaction.on_commit(partial(_choose_cover_later, self.pk), robust=True)
 
 
 def recount_people(

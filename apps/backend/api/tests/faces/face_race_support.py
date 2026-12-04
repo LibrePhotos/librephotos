@@ -23,13 +23,14 @@ SIZE = (600, 400)
 GREEN = (0, 255, 0)
 
 type FaceBox = tuple[int, int, int, int]
+type Size = tuple[int, int]
 
 
-def draw_picture(path: str, seed: int, face: FaceBox) -> None:
-    _write_image(path, seed, SIZE)
+def draw_picture(path: str, seed: int, face: FaceBox, size: Size = SIZE) -> None:
+    _write_image(path, seed, size)
     with Image.open(path) as picture:
         picture.load()
-    faded = Image.blend(picture, Image.new("RGB", SIZE, (200, 90, 200)), 0.6)
+    faded = Image.blend(picture, Image.new("RGB", size, (200, 90, 200)), 0.6)
     top, right, bottom, left = face
     ImageDraw.Draw(faded).rectangle((left, top, right - 1, bottom - 1), fill=GREEN)
     faded.save(path, format="PNG")
@@ -91,6 +92,7 @@ class FaceService:
 
 @override_settings(FEATURE_FACE_DETECTION=True)
 class FaceRaceTestCase(ReplacedFileTestCase):
+    size: Size = SIZE
     first_face: FaceBox = (60, 260, 180, 140)
     second_face: FaceBox = (200, 520, 340, 380)
 
@@ -107,7 +109,7 @@ class FaceRaceTestCase(ReplacedFileTestCase):
             patcher = patch.object(target, name, replacement)
             patcher.start()
             self.addCleanup(patcher.stop)
-        draw_picture(self.path, 1, self.first_face)
+        draw_picture(self.path, 1, self.first_face, self.size)
         self.photo = self._index()
 
     def _regions(self, *args: object, **kwargs: object) -> list[extractor.FaceLocation]:
@@ -119,7 +121,7 @@ class FaceRaceTestCase(ReplacedFileTestCase):
         )
 
     def replace_file(self) -> None:
-        draw_picture(self.path, 2, self.second_face)
+        draw_picture(self.path, 2, self.second_face, self.size)
         self._scan()
         render.generate_thumbnail(self.fresh().thumbnail)
 
@@ -139,6 +141,9 @@ class FaceRaceTestCase(ReplacedFileTestCase):
 
     def big_thumbnail(self) -> str:
         return self.fresh().thumbnail.thumbnail_big.path
+
+    def lose_the_thumbnail(self) -> None:
+        os.remove(self.big_thumbnail())
 
     def faces(self) -> list[Face]:
         return list(Face.objects.filter(photo=self.photo).order_by("pk"))

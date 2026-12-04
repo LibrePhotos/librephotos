@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a1779aa48; DuplicateResolve at 94bd69a5e plus the fix of 1.8.0 (`fix/race-dup-resolve`); PersonGetOrCreate at a03479725 plus the unique constraint of 1.8.0 (`fix/race-people`); PersonLocks at a03479725 plus the lock order of 1.8.0 (`fix/race-people-locks`); PersonMerge, FaceScan, FaceRegions, FaceLabels, FaceCrops and FaceLockOrder at e0729769b plus the fixes of 1.8.0 they describe.
+Last confirmed against the code at a1779aa48; DuplicateResolve at 94bd69a5e plus the fix of 1.8.0 (`fix/race-dup-resolve`); PersonGetOrCreate at a03479725 plus the unique constraint of 1.8.0 (`fix/race-people`); PersonLocks at a03479725 plus the lock order of 1.8.0 (`fix/race-people-locks`); PersonMerge, FaceScan, FaceRegions, FaceLabels, FaceCrops and FaceLockOrder at d01d7ec55 plus the fixes of 1.8.0 they describe.
 
 ## AlbumMembers
 
@@ -167,12 +167,12 @@ Promise: a photo's faces are eventually those of its current picture (`Eventuall
 | `Detect` | `_detect_and_save_faces`: the face service and the file's regions, outside any transaction, on the thumbnail that is on disk then |
 | `Store` | `_save_scan`, one `transaction.atomic()`: `lock_picture` (the Photo row, then the checks), the photo's boxes read under the lock, the new faces, `faces_scanned_at`. A stale answer is dropped; after `MAX_READS` the photo is left unscanned for the next Scan Faces |
 | `Kill` | the worker dies between `Load` and `Store`; the queue runs the chunk again |
-| `Draw` | the browser shows the thumbnail with the `thumbnail_revision` of the photo's details, in its address too (`apps/frontend/src/components/lightbox/useFaceDrawing.ts`) |
+| `Draw` | the browser shows the thumbnail with the `thumbnail_revision` of the photo's details, in its address too from the moment a face is drawn (`useZoomOriginal.ts` and `useFaceDrawing.ts` in `apps/frontend/src/components/lightbox/`) |
 | `Post`, `DrawSave` | `apps/backend/api/views/faces.py` `AddFaceView`: the revision the box was drawn on against `picture_of`, then one transaction with `lock_picture` (409 `picture_changed` when either is stale) |
 | `Label` | `apps/backend/api/faces/labels.py` `relabel_faces` |
 | `Rekey` | `apps/backend/api/directory_watcher/file_handlers.py` `rekey_replaced_file` with another picture: the faces and the thumbnails deleted, `faces_scanned_at` emptied, new ones asked for |
 | `Turn` | `apps/backend/api/metadata/photo_writer.py` `_turn`: `render_version + 1` and, with `TurnsBoxes`, `Thumbnail.unrendered_turn` (`apps/backend/api/thumbnails/face_turns.py` `record_turn`) |
-| `Publish` | the thumbnails are put in place in one transaction under the Photo row lock (`apps/backend/api/thumbnails/render.py`), which turns the boxes by what was recorded (`turn_face_boxes`, through `apps/backend/api/editing/faces.py` `place_on_new_thumbnail`); the size of a lost thumbnail is worked out from the new one |
+| `Publish` | the thumbnails are put in place in one transaction under the Photo row lock (`apps/backend/api/thumbnails/render.py`), which turns the boxes by what was recorded (`turn_face_boxes`, through `apps/backend/api/editing/faces.py` `place_on_new_thumbnail`); a box on a lost thumbnail whose size was not recorded only moves when it is known where to (`SizeKnown`, `Moved`) |
 | `CutOff`, `GiveUp` | a kill between `_replace_all` and the commit of `publish_thumbnails`; the last try of `repair_thumbnails` failing, or a video no frame can be read of |
 | `Again` | Regenerate thumbnails (`regenerate_thumbnails`) |
 | `Lose`, `Build`, `Fill` | a file missing on the disk, and `generate_thumbnail`, which makes the missing ones during a scan: the big one, or only the small one |
@@ -180,7 +180,7 @@ Promise: a photo's faces are eventually those of its current picture (`Eventuall
 | `Switch` | the face model in the site settings |
 | `Scan` | the next Scan Faces, which takes photos without `faces_scanned_at` |
 
-Constants: `Tasks` (scans of the photo), `Changes` (which of the above may happen, once each), `MaxTurns`; `Guard` (the picture is checked again), `WaitsForRender`, `StopsWaiting` (only while a repair is queued), `FreshBoxes` (the boxes to compare with are read under the lock), `AsksAgain`, `TurnsBoxes`, `ConsumesTurn` (new thumbnails turn the boxes also when the old one is gone), `OnlyNewBig` (and only a new big one does), `CountsFirstBuild` (a lost thumbnail made again after a turn gets a new revision), `ModelGuard`, `DrawGuard`, `SendsRevision` (the browser says which picture the box was drawn on): all TRUE since 1.8.0.
+Constants: `Tasks` (scans of the photo), `Changes` (which of the above may happen, once each), `MaxTurns`; `Guard` (the picture is checked again), `WaitsForRender`, `StopsWaiting` (only while a repair is queued), `FreshBoxes` (the boxes to compare with are read under the lock), `AsksAgain`, `TurnsBoxes`, `ConsumesTurn` (new thumbnails turn the boxes also when the old one is gone), `OnlyNewBig` (and only a new big one does), `CountsFirstBuild` (a lost thumbnail made again after a turn gets a new revision), `ModelGuard`, `DrawGuard`, `SendsRevision` (the browser says which picture the box was drawn on), `LeavesUnknown` (the size of a lost thumbnail is not guessed): all TRUE since 1.8.0.
 
 | Config | Runs | Changed constant | Kind | Expected |
 |---|---|---|---|---|
@@ -202,10 +202,13 @@ Constants: `Tasks` (scans of the photo), `Changes` (which of the above may happe
 | FaceScanBoxesNotTurned | a scan, a turn after it | TurnsBoxes | mutation: the code before 1.8.0 | BoxesOnThePicture |
 | FaceScanTurnKept | a scan, a turn, a lost thumbnail | ConsumesTurn | mutation | BoxesOnThePicture |
 | FaceScanTurnedBySquare | a scan, a turn, only the small thumbnail made | OnlyNewBig | mutation | BoxesOnThePicture |
+| FaceScanSizeGuessed | a scan, a lost thumbnail | LeavesUnknown | mutation | BoxesOnThePicture |
 | FaceScanModelUnchecked | a scan, a model switch | ModelGuard | mutation: the code before 1.8.0 | CurrentModel |
 | FaceScanBoxesReadBefore | two scans | FreshBoxes | mutation: the code before 1.8.0 | OneFacePerPerson |
 
-- Each mutation marked "the code before 1.8.0" was reproduced against that code (`api/tests/faces/test_face_scan_races.py`, `test_face_label_races.py`), by changing the photo from inside the face service's answer. The other mutations are what a check alone would let through, or what a first version of these fixes did; `StopsWaiting`, `ConsumesTurn`, `OnlyNewBig` and `CountsFirstBuild` have a test there too.
+- Each mutation marked "the code before 1.8.0" was reproduced against that code (`api/tests/faces/test_face_scan_races.py`, `test_face_label_races.py`), by changing the photo from inside the face service's answer. The other mutations are what a check alone would let through, or what a first version of these fixes did; `StopsWaiting`, `ConsumesTurn`, `OnlyNewBig` and `CountsFirstBuild` have a test there too, and `LeavesUnknown` has `test_face_boxes_lost_thumbnail.py`.
+- Sizes: `odd` is a photo whose thumbnail is not as high as `BIG_THUMBNAIL_HEIGHT` says (chosen in the first state), `off` a box scaled by a wrong size, which `BoxesOnThePicture` never allows. `adrift` is a box left as it was because an edit was saved or reverted while the old thumbnail was missing and nothing says how big it was. The promises leave such a box out; `LeftAloneOnlyByAnEdit` says nothing else causes one. The box is then where it was before 1.8.0 too, and Rescan Faces finds the face again.
+- Assumed: the thumbnail made again is as big as the lost one. It is not when `BIG_THUMBNAIL_HEIGHT` was changed in between, or when a rotation asked for while the thumbnail was missing is written into the file of a picture higher than that: the boxes are then off, as they were before 1.8.0.
 - `BoxesOnThePicture` does not look at the moment between a render killed before its commit and its repair: the files are new and the boxes still old until the queue has made the thumbnails again.
 - `generate_face_encoding` and `cut_crop` store through the same check as `Store`, on the box they read. Their results are lost, not asked for again at once: Generate Face Embeddings and Scan Faces take every face that has none on their next run.
 - Assumed: the repair after such a kill gets through in the end (`GiveUp` needs `~ahead`). If every try of it fails, the photo keeps the new files with the old boxes until its thumbnails are made again.
@@ -280,7 +283,7 @@ Promise: the transactions that change a photo's faces never wait on each other i
 | `C` | `person.py` `recount_people` -> `_choose_cover` in a transaction that holds the person, and `_choose_cover_later` after its commit |
 | `U` | `apps/backend/api/serializers/person.py` `PersonSerializer.update` with a cover |
 
-Constants (TRUE since 1.8.0): `RekeyPeopleFirst`, `GivesBack` (`lock_people_and_faces` rolls a savepoint back and starts again when a label was committed while it waited), `CoverSkips` (a default cover is picked among the photos nobody has locked), `ChosenPhotoFirst`, `WritesOnce` (one UPDATE per person, the count and the cover together), `CoverLater` (a person all of whose photos are locked gets the cover after the commit, photo first; `HasACover`).
+Constants (TRUE since 1.8.0): `RekeyPeopleFirst`, `GivesBack` (`lock_people_and_faces` rolls a savepoint back and starts again when a label was committed while it waited), `CoverSkips` (a default cover is picked among the photos nobody has locked), `ChosenPhotoFirst`, `WritesOnce` (one UPDATE per person, the count and the cover together, and one per face of a merge), `IndexesLater` (a merge adds missing search rows after its commit), `CoverLater` (a person all of whose photos are locked gets the cover after the commit, photo first; `HasACover`).
 
 | Config | Txs | Changed constant | Kind | Expected |
 |---|---|---|---|---|
@@ -288,12 +291,15 @@ Constants (TRUE since 1.8.0): `RekeyPeopleFirst`, `GivesBack` (`lock_people_and_
 | FaceLockOrderTraining | {R, S, T, L1} | | current code | ok |
 | FaceLockOrderCovers | {R, C, U, P} | | current code | ok |
 | FaceLockOrderCoverPhotos | {K, S, M, C} | | current code | ok |
+| FaceLockOrderMerge | {R, K, M, L1} | | current code | ok |
 | FaceLockOrderRekeyFacesFirst | {R, T} | RekeyPeopleFirst | mutation: the code before 1.8.0 | deadlock |
 | FaceLockOrderKeepsLocks | {D, L1, L2} | GivesBack | mutation | deadlock |
 | FaceLockOrderCoverWaits | {R, C} | CoverSkips | mutation: the code before 1.8.0 | deadlock |
 | FaceLockOrderChosenPersonFirst | {R, U} | ChosenPhotoFirst | mutation: the code before 1.8.0 | deadlock |
 | FaceLockOrderNamedTwice | {K, S} | WritesOnce | mutation | deadlock |
 | FaceLockOrderMergeCountsTwice | {K, M} | WritesOnce | mutation: the code before 1.8.0 | deadlock |
+| FaceLockOrderMergeIndexes | {R, M} | IndexesLater | mutation: the code before 1.8.0 | deadlock |
+| FaceLockOrderMergeSuggestedTwice | {R, M} | WritesOnce | mutation: the code before 1.8.0 | deadlock |
 | FaceLockOrderNoCover | {P, C} | CoverLater | mutation | HasACover |
 
 - The mutations that are the code before 1.8.0 deadlocked on PostgreSQL 17 as well (`api/tests/faces/test_face_races_postgres.py`).

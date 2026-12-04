@@ -2232,6 +2232,15 @@
     },
     {
       "spec": "faces/FaceScan.tla",
+      "config": "faces/FaceScanSizeGuessed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "BoxesOnThePicture"
+      },
+      "mutation": "Guessing the size of a lost thumbnail from BIG_THUMBNAIL_HEIGHT moves the correct boxes of a photo turned by a quarter or of a video, whose thumbnails are higher"
+    },
+    {
+      "spec": "faces/FaceScan.tla",
       "config": "faces/FaceScanModelUnchecked.cfg",
       "expect": {
         "status": "invariant",
@@ -2339,6 +2348,11 @@
     },
     {
       "spec": "faces/FaceLockOrder.tla",
+      "config": "faces/FaceLockOrderMerge.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "faces/FaceLockOrder.tla",
       "config": "faces/FaceLockOrderRekeyFacesFirst.cfg",
       "expect": {
         "status": "deadlock"
@@ -2384,6 +2398,22 @@
         "status": "deadlock"
       },
       "mutation": "A merge that counts the person it keeps twice deadlocks with a re-key of their cover photo in the same way"
+    },
+    {
+      "spec": "faces/FaceLockOrder.tla",
+      "config": "faces/FaceLockOrderMergeIndexes.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A merge that adds the search row of a photo without one while it holds the people deadlocks with a re-key of that photo"
+    },
+    {
+      "spec": "faces/FaceLockOrder.tla",
+      "config": "faces/FaceLockOrderMergeSuggestedTwice.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A merge that writes a face twice, once per suggestion of the merged person, deadlocks with a re-key of its photo"
     },
     {
       "spec": "faces/FaceLockOrder.tla",

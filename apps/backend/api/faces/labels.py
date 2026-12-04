@@ -108,7 +108,7 @@ def relabel_faces(
     person: Person | None,
     *,
     queue_write: bool = False,
-    recount: bool = True,
+    merging: bool = False,
 ) -> RelabelResult:
     """Give ``faces`` the person ``person``, or send them back to unknown.
 
@@ -146,10 +146,12 @@ def relabel_faces(
     if person is not None:
         affected_person_ids.add(person.id)
     person_id = person.pk if person is not None else None
-    if recount:
+    if not merging:
         _refresh_people(affected_person_ids, {face.pk: person_id for face in loaded})
 
-    result = _finish(user, loaded, queue_write=queue_write, previous=previous)
+    result = _finish(
+        user, loaded, queue_write=queue_write, previous=previous, merging=merging
+    )
     return replace(result, rejected=rejected)
 
 
@@ -340,6 +342,7 @@ def _finish(
     *,
     queue_write: bool = False,
     previous: list[FaceLabels] | None = None,
+    merging: bool = False,
 ) -> RelabelResult:
     """Rebuild the search captions of the faces' photos and write their regions.
 
@@ -352,7 +355,7 @@ def _finish(
     if faces:
         transaction.on_commit(partial(record_face_label, user))
     photos = _photos_of(faces)
-    recreate_search_captions(photos)
+    recreate_search_captions(photos, create=not merging)
     if queue_write:
         return RelabelResult(
             faces,
@@ -411,7 +414,13 @@ def _photos_of(faces: list[Face]) -> list[Photo]:
     return list(photos.values())
 
 
-def recreate_search_captions(photos: list[Photo]) -> None:
+def index_missing_photos(photos: list[Photo]) -> None:
+    rows = PhotoSearch.objects.filter(pk__in=[photo.pk for photo in photos])
+    indexed = set(rows.values_list("pk", flat=True))
+    recreate_search_captions([photo for photo in photos if photo.pk not in indexed])
+
+
+def recreate_search_captions(photos: list[Photo], create: bool = True) -> None:
     """Rebuild the search captions of the given photos in one batch.
 
     Doing a ``get_or_create()`` and a ``save()`` per photo would put the
@@ -428,6 +437,8 @@ def recreate_search_captions(photos: list[Photo]) -> None:
             search_instance.photo = photo
             search_instance.updated_at = timezone.now()
             to_update.append(search_instance)
+        elif not create:
+            continue
         else:
             search_instance = PhotoSearch(photo=photo)
             to_create.append(search_instance)

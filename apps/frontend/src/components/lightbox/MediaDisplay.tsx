@@ -206,6 +206,7 @@ function PhotoMedia(props: ResolvedProps) {
     isPublic: props.isPublic ?? false,
     thumbnailSize: naturalSize,
     magnified: scale > 1,
+    drawingFace: props.drawingFace ?? false,
   });
 
   const name = describePhoto(photoDetails) || t("phototile.photo");

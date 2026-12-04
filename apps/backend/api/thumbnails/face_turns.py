@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from typing import NamedTuple
 
 import PIL.Image
-from django.conf import settings
 
 from api.metadata.orientation import (
     Region,
@@ -13,7 +12,6 @@ from api.metadata.orientation import (
     region_turned,
 )
 from api.models import Face, Photo, Thumbnail
-from api.models.photo_metadata import PhotoMetadata
 from api.thumbnails.face_boxes import FACE_BOX_FIELDS, Size, locked_faces
 
 type FaceBox = tuple[int, int, int, int]
@@ -103,40 +101,20 @@ def record_turn(photo: Photo, angle: int, flip: bool, shown_size: Size | None) -
     )
 
 
-def turn_face_boxes(photo: Photo, unedited: Size) -> Size | None:
+def turn_face_boxes(photo: Photo, unedited: Size | None) -> Size | None:
     turn = _turn_of(photo)
     if turn is None:
         return None
-    before = turn.size or thumbnail_size(
-        _turned_size(_full_size(photo, unedited), turn.orientation)
-    )
-    frame = TurnFrame(turn.orientation, before)
+    Thumbnail.objects.filter(pk=photo.pk).update(unrendered_turn=None)
+    shown = turn.size or (unedited and _turned_size(unedited, turn.orientation))
+    if shown is None:
+        return None
+    frame = TurnFrame(turn.orientation, shown)
     faces = list(locked_faces(photo).filter(video_time__isnull=True))
     for face in faces:
         _turn_box(face, frame)
     Face.objects.bulk_update(faces, [*FACE_BOX_FIELDS, "unmatched_by"])
-    Thumbnail.objects.filter(pk=photo.pk).update(unrendered_turn=None)
     return frame.unedited_size
-
-
-def thumbnail_size(full: Size) -> Size:
-    width, height = full
-    shown = min(height, settings.BIG_THUMBNAIL_HEIGHT)
-    return max(1, round(width * shown / height)), shown
-
-
-def unedited_thumbnail_size(photo: Photo, unedited: Size) -> Size:
-    return thumbnail_size(_full_size(photo, unedited))
-
-
-def _full_size(photo: Photo, unedited: Size) -> Size:
-    sizes = PhotoMetadata.objects.filter(photo=photo).values_list("width", "height")
-    width, height = sizes.first() or (None, None)
-    if not width or not height:
-        return unedited
-    if (width > height) != (unedited[0] > unedited[1]):
-        return height, width
-    return width, height
 
 
 def _turn_box(face: Face, frame: TurnFrame) -> None:

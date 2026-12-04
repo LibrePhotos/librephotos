@@ -48,14 +48,18 @@
 \*   WritesOnce: a scan and a merge write each person in one UPDATE, the count
 \*               and the cover together; FALSE is the code before it: one per
 \*               face, or one per half of the merge, and the second one checks
-\*               the cover photo again.
+\*               the cover photo again. A face that suggested B twice was
+\*               written twice too, which checked its photo again.
 \*   CoverLater: when every photo a cover could come from is locked, it is
 \*               chosen in a transaction of its own after the commit, the photo
 \*               before the person; FALSE leaves the person without one.
+\*   IndexesLater: a merge adds the search rows its photos do not have after
+\*               the commit; FALSE is the code before it: the INSERT in the
+\*               merge checks the photo.
 EXTENDS Naturals, Sequences, FiniteSets
 
 CONSTANTS Txs, RekeyPeopleFirst, GivesBack, CoverSkips, ChosenPhotoFirst,
-          WritesOnce, CoverLater
+          WritesOnce, CoverLater, IndexesLater
 
 Photo == "photo"
 CoverPhoto == "cover"
@@ -179,6 +183,7 @@ RowsOf(t) ==
     [] t = "S" -> <<<<Photo, "NK">>, <<"A", "NK">>>> \o Lock(BothFaces, "NK")
                   \o Rechecked
     [] t = "M" -> Lock(PersonOrder, "NK") \o Lock(BothFaces, "NK") \o Rechecked
+                  \o IF WritesOnce /\ IndexesLater THEN <<>> ELSE <<<<Photo, "KS">>>>
     [] t = "K" -> <<<<CoverPhoto, "FU">>, <<"A", "NK">>>>
     [] t = "P" -> <<<<Photo, "FU">>>> \o Lock(BothFaces, "NK")
     [] t = "C" -> CoverRows

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from django.db import transaction
 
-from api.faces.labels import PersonGoneError, relabel_faces
+from api.faces.labels import PersonGoneError, index_missing_photos, relabel_faces
 from api.faces.people import lock_faces_of
 from api.models.cluster import Cluster
 from api.models.face import Face
@@ -49,7 +49,7 @@ def merge_people(user: User, source: Person, target: Person) -> MergeResult:
             Face.objects.owned_by(user).filter(person=source),
             target,
             queue_write=True,
-            recount=False,
+            merging=True,
         )
         Person.objects.filter(pk=source.pk).lock_for_delete()
         lock_faces_of([source.pk])
@@ -58,13 +58,9 @@ def merge_people(user: User, source: Person, target: Person) -> MergeResult:
             Face.objects.owned_by(user).filter(person=source),
             target,
             queue_write=True,
-            recount=False,
+            merging=True,
         )
-        owned_faces = Face.objects.owned_by(user)
-        owned_faces.filter(cluster_person=source).update(cluster_person=target)
-        owned_faces.filter(classification_person=source).update(
-            classification_person=target
-        )
+        _move_suggestions(user, source, target)
         move_rejections(user, source, target)
         recount_people([target.pk])
         Cluster.objects.owned_by(user).filter(person=source).update(person=target)
@@ -73,11 +69,21 @@ def merge_people(user: User, source: Person, target: Person) -> MergeResult:
         target.groups.add(*source.groups.all())
         # The sync tombstone is written by the pre_delete receiver.
         source.delete()
+    photos = {photo.pk: photo for photo in [*result.photos, *late.photos]}
+    index_missing_photos(list(photos.values()))
     return MergeResult(
         moved=len(result.faces) + len(late.faces),
-        photo_count=len({photo.pk for photo in [*result.photos, *late.photos]}),
+        photo_count=len(photos),
         write_queued=result.write_queued or late.write_queued,
     )
+
+
+def _move_suggestions(user: User, source: Person, target: Person) -> None:
+    faces = Face.objects.owned_by(user)
+    by_both = faces.filter(cluster_person=source, classification_person=source)
+    by_both.update(cluster_person=target, classification_person=target)
+    faces.filter(cluster_person=source).update(cluster_person=target)
+    faces.filter(classification_person=source).update(classification_person=target)
 
 
 def move_rejections(user: User, source: Person, target: Person) -> None:

@@ -9,9 +9,18 @@
    (the one in the thumbnail's address).  repair is the queued task that makes
    the thumbnails of wantV if nobody else does, ahead a thumbnail on disk that
    the database does not know of yet.  pending is Thumbnail.unrendered_turn:
-   the turns the boxes have not followed yet.  A face row keeps the picture it
-   was found on (of), the view its box is in (box), the face model of its
-   encoding (model) and whether the user labelled it (label).
+   the turns the boxes have not followed yet (turn), and whether the size of
+   the thumbnail they are on was read when the first of them was asked for
+   (size).  A face row keeps the picture it was found on (of), the view its box
+   is in (box), the face model of its encoding (model), whether the user
+   labelled it (label) and whether PhotoEdit.face_boxes has its box on the
+   uncropped picture (kept).
+
+   Boxes are in pixels, so moving one needs the size of the thumbnail it is on.
+   That is read from the file, or was recorded with a turn.  odd is a photo
+   whose thumbnail is not as high as BIG_THUMBNAIL_HEIGHT says: one turned by a
+   quarter, or a video.  off is a box scaled by a wrong size, adrift one that
+   was left as it is because its size is not known.
 
    Load(t)      api/faces/photo_faces.py extract_faces -> load_photo,
                 picture_of: the photo, its file and thumbnail versions and the
@@ -44,7 +53,12 @@
                 want are in place and the boxes turned by what was recorded
                 (api/thumbnails/face_turns.py turn_face_boxes), one
                 transaction under the Photo row lock.  With ConsumesTurn also
-                when the thumbnail before it is gone.
+                when the thumbnail before it is gone.  With LeavesUnknown a
+                box on a lost thumbnail of unknown size stays when the framing
+                does, is turned when the picture is (the new thumbnail, turned
+                back, has the old size) and otherwise only moves when the
+                edit keeps its box on the uncropped picture.  Without it the
+                size is guessed from BIG_THUMBNAIL_HEIGHT.
    CutOff       a kill after the files were put in place, before the commit.
    GiveUp       the repair task failed, or was killed for the last time.
    Lose         the big thumbnail is gone from the disk.
@@ -64,39 +78,45 @@ EXTENDS Naturals, FiniteSets
 
 CONSTANTS Tasks, Changes, MaxTurns, Guard, WaitsForRender, StopsWaiting,
           FreshBoxes, AsksAgain, TurnsBoxes, ConsumesTurn, OnlyNewBig,
-          CountsFirstBuild, ModelGuard, DrawGuard, SendsRevision
+          CountsFirstBuild, ModelGuard, DrawGuard, SendsRevision,
+          LeavesUnknown
 
 VARIABLES want, wantV, shown, shownV, rev, file, repair, ahead, pending, faces,
-          scanned, model, pc, seen, left, turns, drawn, named, strayModel, nextId
+          scanned, model, pc, seen, left, turns, drawn, named, strayModel, nextId,
+          odd
 
 Picture == <<want, wantV, shown, shownV, rev, file, repair, ahead, pending>>
 Scans == <<pc, seen>>
 User == <<turns, drawn, named>>
-vars == <<Picture, faces, scanned, model, Scans, left, User, strayModel, nextId>>
+vars == <<Picture, faces, scanned, model, Scans, left, User, strayModel, nextId, odd>>
 
 Views == [pic : {1, 2}, turn : {0, 1}, crop : BOOLEAN]
 First == [pic |-> 1, turn |-> 0, crop |-> FALSE]
 Nothing == [v |-> <<0, 0, 0>>, model |-> "a", boxes |-> {}, found |-> First]
+NoTurn == [on |-> FALSE, turn |-> 0, size |-> FALSE]
 Versions == <<wantV, shownV, rev>>
 
 TypeOK ==
   /\ want \in Views /\ shown \in Views
-  /\ wantV \in Nat /\ shownV \in 0..wantV /\ rev \in Nat /\ pending \in {0, 1}
-  /\ {file, repair, ahead, scanned} \subseteq BOOLEAN /\ model \in {"a", "b"}
+  /\ wantV \in Nat /\ shownV \in 0..wantV /\ rev \in Nat
+  /\ pending \in [on : BOOLEAN, turn : {0, 1}, size : BOOLEAN]
+  /\ {file, repair, ahead, scanned, odd} \subseteq BOOLEAN /\ model \in {"a", "b"}
   /\ pc \in [Tasks -> {"idle", "loaded", "detected", "done"}]
   /\ left \subseteq Changes /\ turns \in 0..MaxTurns
   /\ drawn.pc \in {"none", "drawing", "posted", "done"} /\ named \in 0..2
 
 Init ==
   /\ want = First /\ shown = First /\ wantV = 0 /\ shownV = 0 /\ rev = 0
-  /\ file = TRUE /\ repair = FALSE /\ ahead = FALSE /\ pending = 0
+  /\ file = TRUE /\ repair = FALSE /\ ahead = FALSE /\ pending = NoTurn
   /\ faces = {} /\ scanned = FALSE /\ model = "a"
   /\ pc = [t \in Tasks |-> "idle"] /\ seen = [t \in Tasks |-> Nothing]
   /\ left = Changes /\ turns = 0
   /\ drawn = [pc |-> "none", rev |-> 0, v |-> <<0, 0, 0>>, on |-> First]
-  /\ named = 0 /\ strayModel = FALSE /\ nextId = 1
+  /\ named = 0 /\ strayModel = FALSE /\ nextId = 1 /\ odd \in BOOLEAN
 
 BeingRendered == shownV < wantV /\ (StopsWaiting => repair)
+
+Placed == {f.box : f \in {g \in faces : ~g.adrift}}
 
 Finish(t) == /\ pc' = [pc EXCEPT ![t] = "done"]
              /\ seen' = [seen EXCEPT ![t] = Nothing]
@@ -108,7 +128,7 @@ Load(t) ==
           /\ scanned' = FALSE
      ELSE /\ pc' = [pc EXCEPT ![t] = "loaded"]
           /\ seen' = [seen EXCEPT ![t] = [v |-> Versions, model |-> model,
-                        boxes |-> {f.box : f \in faces}, found |-> First]]
+                        boxes |-> Placed, found |-> First]]
           /\ UNCHANGED scanned
   /\ UNCHANGED <<Picture, faces, model, left, User, strayModel, nextId>>
 
@@ -125,7 +145,7 @@ Current(t) == /\ Guard => seen[t].v = Versions
 
 Store(t) ==
   /\ pc[t] = "detected"
-  /\ LET there == IF FreshBoxes THEN {f.box : f \in faces} ELSE seen[t].boxes
+  /\ LET there == IF FreshBoxes THEN Placed ELSE seen[t].boxes
      IN IF ~Current(t)
         THEN /\ scanned' = ~AsksAgain
              /\ UNCHANGED <<faces, strayModel, nextId>>
@@ -135,7 +155,8 @@ Store(t) ==
                 ELSE /\ faces' = faces \cup
                           {[id |-> nextId, of |-> seen[t].found.pic,
                             box |-> seen[t].found, model |-> seen[t].model,
-                            label |-> FALSE]}
+                            label |-> FALSE, kept |-> FALSE, off |-> FALSE,
+                            adrift |-> FALSE]}
                      /\ strayModel' = (strayModel \/ seen[t].model # model)
                      /\ nextId' = nextId + 1
   /\ Finish(t)
@@ -171,11 +192,12 @@ Post ==
 DrawSave ==
   /\ drawn.pc = "posted"
   /\ drawn' = [drawn EXCEPT !.pc = "done"]
-  /\ IF (DrawGuard /\ drawn.v # Versions) \/ drawn.on \in {f.box : f \in faces}
+  /\ IF (DrawGuard /\ drawn.v # Versions) \/ drawn.on \in Placed
      THEN UNCHANGED <<faces, named, nextId>>
      ELSE /\ faces' = faces \cup
                {[id |-> nextId, of |-> drawn.on.pic, box |-> drawn.on,
-                 model |-> model, label |-> TRUE]}
+                 model |-> model, label |-> TRUE, kept |-> FALSE,
+                 off |-> FALSE, adrift |-> FALSE]}
           /\ named' = drawn.on.pic
           /\ nextId' = nextId + 1
   /\ UNCHANGED <<Picture, scanned, model, Scans, left, turns, strayModel>>
@@ -201,7 +223,10 @@ Turn ==
   /\ turns' = turns + 1
   /\ want' = [want EXCEPT !.turn = 1 - @]
   /\ wantV' = wantV + 1 /\ repair' = TRUE
-  /\ pending' = IF TurnsBoxes THEN 1 - pending ELSE 0
+  /\ pending' = IF TurnsBoxes
+                 THEN [on |-> TRUE, turn |-> 1 - pending.turn,
+                       size |-> IF pending.on THEN pending.size ELSE file]
+                 ELSE NoTurn
   /\ UNCHANGED <<shown, shownV, rev, file, ahead, faces, scanned, model, Scans,
                  left, drawn, named, strayModel, nextId>>
 
@@ -211,13 +236,24 @@ Again ==
   /\ UNCHANGED <<want, shown, shownV, rev, file, ahead, pending, faces, scanned,
                  model, Scans, User, strayModel, nextId>>
 
-Turned(v) == [v EXCEPT !.turn = (v.turn + pending) % 2]
+Turned(v) == [v EXCEPT !.turn = (v.turn + pending.turn) % 2]
+SizeKnown == IF pending.on THEN pending.size ELSE file
+
+Moved(f, crop) ==
+  LET there == [f EXCEPT !.box = [Turned(f.box) EXCEPT !.crop = crop]] IN
+  CASE f.adrift -> f
+    [] ~f.adrift /\ SizeKnown -> [there EXCEPT !.kept = crop]
+    [] ~f.adrift /\ ~SizeKnown /\ ~LeavesUnknown ->
+         [there EXCEPT !.kept = crop, !.off = odd]
+    [] ~f.adrift /\ ~SizeKnown /\ LeavesUnknown ->
+         IF (f.box.crop = crop /\ (pending.on => ~crop)) \/ f.kept
+         THEN [there EXCEPT !.kept = f.kept /\ crop]
+         ELSE [f EXCEPT !.adrift = TRUE]
 
 MoveBoxes(crop) ==
   IF file \/ ConsumesTurn
-  THEN /\ faces' = {[f EXCEPT !.box = [Turned(f.box) EXCEPT !.crop = crop]]
-                      : f \in faces}
-       /\ pending' = 0
+  THEN /\ faces' = {Moved(f, crop) : f \in faces}
+       /\ pending' = NoTurn
   ELSE UNCHANGED <<faces, pending>>
 
 Publish ==
@@ -284,19 +320,28 @@ Switch ==
 
 Step(t) == Load(t) \/ Detect(t) \/ Store(t)
 
-Next ==
+Change ==
   \/ \E t \in Tasks : Step(t) \/ Kill(t) \/ Scan(t)
   \/ Draw \/ Post \/ DrawSave \/ Label \/ Rekey \/ Turn \/ Again \/ Publish
   \/ CutOff \/ GiveUp \/ Lose \/ Build \/ Fill \/ Edit \/ Switch
+
+Next ==
+  \/ (Change /\ UNCHANGED odd)
   \/ (scanned /\ (\A t \in Tasks : pc[t] = "done") /\ UNCHANGED vars)
 
+Fair(A) == WF_vars(A /\ UNCHANGED odd)
+
 Spec == /\ Init /\ [][Next]_vars
-        /\ WF_vars(Publish) /\ WF_vars(Build) /\ WF_vars(Post) /\ WF_vars(DrawSave)
-        /\ \A t \in Tasks : WF_vars(Step(t)) /\ WF_vars(Scan(t))
+        /\ Fair(Publish) /\ Fair(Build) /\ Fair(Post) /\ Fair(DrawSave)
+        /\ \A t \in Tasks : Fair(Step(t)) /\ Fair(Scan(t))
 
 FacesOfThePicture == \A f \in faces : f.of = want.pic
-BoxesOnThePicture == file /\ ~ahead => \A f \in faces : f.box = shown
-OneFacePerPerson == Cardinality(faces) <= 1
+BoxesOnThePicture ==
+  file /\ ~ahead => \A f \in faces : f.adrift \/ (f.box = shown /\ ~f.off)
+LeftAloneOnlyByAnEdit ==
+  (\E f \in faces : f.adrift) => Changes \cap {"crop", "revert"} \cap left
+                                   # Changes \cap {"crop", "revert"}
+OneFacePerPerson == Cardinality({f \in faces : ~f.adrift}) <= 1
 LabelKept == named = want.pic => \E f \in faces : f.label
 CurrentModel == ~strayModel
 
@@ -304,5 +349,5 @@ ShowsTheLast == shown = want \/ (shownV < wantV /\ ~repair)
 
 EventuallyItsFaces ==
   <>[](/\ scanned /\ file /\ ShowsTheLast
-       /\ \E f \in faces : f.of = want.pic /\ f.box = shown)
+       /\ \E f \in faces : f.of = want.pic /\ (f.box = shown \/ f.adrift))
 =============================================================================

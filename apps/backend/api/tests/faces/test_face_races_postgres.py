@@ -20,6 +20,7 @@ from api.faces.merge import merge_people
 from api.faces.photo_faces import box_of, extract_faces
 from api.models import Face, Person, Photo
 from api.models.person import PersonQuerySet, recount_people
+from api.models.photo_search import PhotoSearch
 from api.serializers.person import PersonSerializer
 from api.tests.derived_race_threads import HOLDER, WAITER, HeldRace
 from api.tests.utils import (
@@ -167,9 +168,7 @@ class FaceRacePostgresTest(TransactionTestCase):
         self.assertTrue(self.race.blocked)
         self.assertIsNone(Person.objects.get(pk=anna.pk).cover_photo)
 
-    def test_a_person_whose_only_photo_is_locked_gets_its_cover_afterwards(
-        self,
-    ) -> None:
+    def label_while_its_photo_is_locked(self) -> Person:
         _, face = self.person("Anna")
         ben = create_test_person(name="Ben", cluster_owner=self.user)
 
@@ -184,7 +183,23 @@ class FaceRacePostgresTest(TransactionTestCase):
         )
 
         self.assertEqual({HOLDER, WAITER}, self.race.finished)
-        self.assertEqual(self.photo.pk, Person.objects.get(pk=ben.pk).cover_photo_id)
+        ben.refresh_from_db()
+        self.assertEqual(1, ben.face_count)
+        return ben
+
+    def test_a_person_whose_only_photo_is_locked_gets_its_cover_afterwards(
+        self,
+    ) -> None:
+        ben = self.label_while_its_photo_is_locked()
+
+        self.assertEqual(self.photo.pk, ben.cover_photo_id)
+
+    def test_a_label_is_no_error_when_choosing_the_cover_afterwards_fails(self) -> None:
+        failing = patch("api.models.person._choose_cover_later", side_effect=OSError)
+        with failing, self.assertLogs("django.db.backends.base", "ERROR"):
+            ben = self.label_while_its_photo_is_locked()
+
+        self.assertIsNone(ben.cover_photo_id)
 
     def person_covered_by_another_photo(self) -> tuple[Person, Photo]:
         anna, _ = self.person("Anna")
@@ -234,6 +249,37 @@ class FaceRacePostgresTest(TransactionTestCase):
 
         anna.refresh_from_db()
         self.assertEqual((2, self.photo.pk), (anna.face_count, anna.cover_photo_id))
+
+    def merge_against_a_rekey_of_the_photo(self) -> Person:
+        anna, _ = self.person_covered_by_another_photo()
+        ben, _ = self.person("Ben", NEW_FACE)
+        create_test_face(
+            photo=self.photo,
+            cluster_person=ben,
+            classification_person=ben,
+            **location(OLD_FACE),
+        )
+        self.run_against_a_rekey_of_the_cover(
+            self.photo, lambda: merge_people(self.user, ben, anna)
+        )
+        return anna
+
+    def test_a_merge_and_a_rekey_of_a_photo_without_a_search_row(self) -> None:
+        PhotoSearch.objects.filter(photo=self.photo).delete()
+
+        anna = self.merge_against_a_rekey_of_the_photo()
+
+        self.assertFalse(Person.objects.filter(name="Ben").exists())
+        self.assertFalse(Face.objects.filter(photo=self.photo).exists())
+        self.assertNotEqual(self.photo.pk, anna.cover_photo_id)
+
+    def test_a_merge_of_a_person_suggested_twice_and_a_rekey_of_the_photo(self) -> None:
+        PhotoSearch.objects.get_or_create(photo=self.photo)
+
+        self.merge_against_a_rekey_of_the_photo()
+
+        self.assertFalse(Person.objects.filter(name="Ben").exists())
+        self.assertFalse(Face.objects.filter(photo=self.photo).exists())
 
     def test_a_chosen_cover_waits_for_its_photo_before_the_person(self) -> None:
         anna, _ = self.person("Anna")

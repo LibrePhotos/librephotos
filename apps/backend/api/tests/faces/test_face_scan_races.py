@@ -118,9 +118,6 @@ class PictureChangedWhileDetectingTest(FaceRaceTestCase):
 
 
 class TurnedWithoutAThumbnailTest(FaceRaceTestCase):
-    def lose_the_thumbnail(self) -> None:
-        os.remove(self.big_thumbnail())
-
     def crop(self) -> None:
         save_edit(self.fresh(), recipe_from_json(CROPPED), [], -1)
 
@@ -203,15 +200,13 @@ class TurnedWithoutAThumbnailTest(FaceRaceTestCase):
         reset_edit(self.fresh())
         self.assert_one_face_of_the_picture()
 
-    def test_faces_are_cropped_without_the_old_thumbnail(self):
+    def test_a_crop_is_reverted_without_its_thumbnail(self):
         self.scan_faces()
-        self.lose_the_thumbnail()
-
         self.crop()
-
-        self.assert_one_face_of_the_picture()
         self.lose_the_thumbnail()
+
         reset_edit(self.fresh())
+
         self.assert_one_face_of_the_picture()
 
     def test_a_first_render_of_a_turned_photo_has_its_own_revision(self):
@@ -247,6 +242,9 @@ class TurnedWithoutAThumbnailTest(FaceRaceTestCase):
 class PhotoThatCannotBeRenderedTest(FaceRaceTestCase):
     def setUp(self) -> None:
         super().setUp()
+        keep_open = patch.object(processing_jobs.db.connections, "close_all")
+        keep_open.start()
+        self.addCleanup(keep_open.stop)
         with override_settings(FEATURE_FACE_DETECTION=False):
             run_queued()
         self.broken = patch.object(
