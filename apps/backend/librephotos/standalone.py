@@ -846,6 +846,7 @@ class Startup:
             self.tray.set_status(text)
 
     def show_closing(self) -> None:
+        installation.mark_closing()
         tray = self.tray
         if tray is not None:
             tray.close_down(STATUS_RESTARTING if self.handed_over else STATUS_CLOSING)

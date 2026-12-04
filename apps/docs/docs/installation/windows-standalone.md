@@ -80,7 +80,7 @@ What the installer does:
 | Data folder | Unchanged: `%LOCALAPPDATA%\LibrePhotos`, the same one the zip uses |
 
 Running the installer of a newer release over an installed LibrePhotos updates it; quit LibrePhotos
-first (the installer says so if it still runs). <Since version="1.8.0" /> The LibrePhotos Viewer may
+first (the installer says so if it still runs, and waits when it is just closing). <Since version="1.8.0" /> The LibrePhotos Viewer may
 stay open; up to 1.7.0 the installer asked you to close it too. The release you had stays in
 `%LOCALAPPDATA%\Programs\LibrePhotos\librephotos-old`, as after an [update from
 LibrePhotos](#update-from-the-app). Usually you do not need to: the installed LibrePhotos [updates
@@ -102,13 +102,14 @@ LibrePhotos-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
 | Option | What it does |
 |---|---|
 | `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-` | No window, no message box, no restart |
-| `/TASKS="desktopicon,autostart"` | The desktop icon and the start at sign-in. `/TASKS=""` is neither of them. Without this option a first installation puts the icon on the desktop and leaves the start at sign-in as it is, and an update leaves both as they are. Up to 1.7.0 both were off without it |
+| `/TASKS="desktopicon,autostart"` | The desktop icon and the start at sign-in. `/TASKS=""` is neither of them. Without this option a first installation puts the icon on the desktop and leaves the start at sign-in as it is, and an update leaves both as they are. `autostart` also turns the start on again when it was switched off in **Settings > Apps > Startup**. Up to 1.7.0 both were off without it |
 | `/DATADIR="D:\LibrePhotos"` | The shortcuts and the start at sign-in use this data folder (`--data-dir`); kept for later installs |
 | `/PHOTOS="D:\"` | The same for the only folder photos may come from (`--photos`) |
 | `/LOG="C:\Temp\setup.log"` | Writes a log of the installation |
 
 It exits with 0 when LibrePhotos is installed. 7 means it did not install because LibrePhotos is
-running: quit it and run the installer again. Uninstalling works the same way:
+running: quit it and run the installer again. <Since version="1.8.0" /> When LibrePhotos is just closing, the installer waits for it, up to a
+minute. Uninstalling works the same way:
 `"%LOCALAPPDATA%\Programs\LibrePhotos\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`. It
 keeps the data folder.
 
@@ -172,8 +173,8 @@ fail the job with "Face service unreachable".
 ### Opening it when the computer starts {#open-at-start}
 
 <Since version="1.8.0" /> LibrePhotos does not open by itself unless you want it to. When it is opened for the second time and
-has photos, it asks once: **Open LibrePhotos by itself when the computer starts?** Choose **Yes** and your photos are
-there whenever you open your browser; LibrePhotos stays in the background and opens no window. It does not ask again,
+has photos, it asks once: **Open LibrePhotos by itself when the computer starts?** Choose **Yes** and LibrePhotos
+is ready as soon as you open it; it stays in the background and opens no window. It does not ask again,
 and not at all if you turned it on in the installer.
 
 You can change it at any time, in the **Admin area** under **Site settings** (**Open LibrePhotos by itself when this
@@ -185,6 +186,10 @@ and the switch are only shown to an admin, in a browser on the PC LibrePhotos ru
 <Since version="1.8.0" /> When you open a bookmark of LibrePhotos while it is not open, the page says **LibrePhotos is closed** and
 how to open it. Open LibrePhotos, and the page goes on by itself. This works in a browser on this PC in which an admin
 has opened LibrePhotos before; any other browser shows its own error page, as all of them did up to 1.7.0.
+
+If another program uses the address later, the browser shows that program, and the page of LibrePhotos is gone for good. After
+you uninstall LibrePhotos, the browser still says **LibrePhotos is closed** at the old address as long as nothing else uses
+it. Delete the bookmark, or the site data of `localhost` in the browser's settings, to get rid of it.
 
 ### The tray icon {#tray}
 

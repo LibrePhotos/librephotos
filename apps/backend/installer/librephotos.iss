@@ -21,6 +21,7 @@
 #define UninstallKey "Software\Microsoft\Windows\CurrentVersion\Uninstall\{" + AppId + "}_is1"
 #define RunKey "Software\Microsoft\Windows\CurrentVersion\Run"
 #define ApprovedKey "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+#define ClosingMutex "LibrePhotosClosing"
 #define ProgramExe "{app}\librephotos\librephotos.exe"
 
 [Setup]
@@ -80,7 +81,8 @@ Name: "{autoprograms}\LibrePhotos"; Filename: "{#ProgramExe}"; Parameters: "{cod
 Name: "{autodesktop}\LibrePhotos"; Filename: "{#ProgramExe}"; Parameters: "{code:LaunchParameters}"; WorkingDir: "{app}"; Comment: "{cm:about}"; Check: WantsDesktopIcon
 
 [Registry]
-Root: HKCU; Subkey: "{#RunKey}"; ValueType: string; ValueName: "LibrePhotos"; ValueData: """{#ProgramExe}"" {code:AutostartParameters}"; Flags: uninsdeletevalue; Check: WantsAutostart
+Root: HKCU; Subkey: "{#RunKey}"; ValueType: string; ValueName: "LibrePhotos"; ValueData: """{#ProgramExe}"" {code:AutostartParameters}"; Check: WantsAutostart
+Root: HKCU; Subkey: "{#ApprovedKey}"; ValueType: none; ValueName: "LibrePhotos"; Flags: deletevalue dontcreatekey; Check: ChoseAutostart
 Root: HKCU; Subkey: "{#RunKey}"; ValueType: none; ValueName: "LibrePhotos"; Flags: deletevalue; Check: not WantsAutostart
 
 [Run]
@@ -98,14 +100,24 @@ var
   Upgrade: Boolean;
   HadDesktopIcon: Boolean;
   HadAutostart: Boolean;
+  SwitchedOff: Boolean;
   OfferedAutostart: Boolean;
+  ClosingPage: TOutputMarqueeProgressWizardPage;
 
 function InitializeSetup: Boolean;
+var
+  Approval: AnsiString;
 begin
   Upgrade := RegKeyExists(HKCU, '{#UninstallKey}');
   HadDesktopIcon := FileExists(ExpandConstant('{autodesktop}\LibrePhotos.lnk'));
   HadAutostart := RegValueExists(HKCU, '{#RunKey}', 'LibrePhotos');
+  SwitchedOff := RegQueryBinaryValue(HKCU, '{#ApprovedKey}', 'LibrePhotos', Approval) and (Length(Approval) > 0) and (Ord(Approval[1]) mod 2 = 1);
   Result := True;
+end;
+
+procedure InitializeWizard;
+begin
+  ClosingPage := CreateOutputMarqueeProgressPage(CustomMessage('closing_title'), CustomMessage('closing_text'));
 end;
 
 function TasksGiven: Boolean;
@@ -129,6 +141,11 @@ begin
     Result := WizardIsTaskSelected('autostart');
 end;
 
+function ChoseAutostart: Boolean;
+begin
+  Result := WantsAutostart and (TasksGiven or not (Upgrade or WizardSilent));
+end;
+
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := ((PageID = wpSelectTasks) and Upgrade) or ((PageID = wpReady) and not Upgrade);
@@ -144,7 +161,7 @@ begin
   if CurPageID = wpSelectTasks then
   begin
     WizardForm.NextButton.Caption := SetupMessage(msgButtonInstall);
-    if HadAutostart and not OfferedAutostart and not TasksGiven then
+    if HadAutostart and not SwitchedOff and not OfferedAutostart and not TasksGiven then
       WizardSelectTasks('autostart');
     OfferedAutostart := True;
   end;
@@ -255,9 +272,40 @@ begin
   end;
 end;
 
-function LibrePhotosRunning: Boolean;
+procedure WaitASecond;
+var
+  I: Integer;
 begin
-  Result := LibrePhotosRunningIn('');
+  for I := 1 to 10 do
+  begin
+    if not IsUninstaller then
+      ClosingPage.Animate;
+    Sleep(100);
+  end;
+end;
+
+function StaysOpenIn(const Folder: String): Boolean;
+var
+  Seconds: Integer;
+begin
+  Seconds := 0;
+  Result := LibrePhotosRunningIn(Folder);
+  if not Result or not CheckForMutexes('{#ClosingMutex}') then
+    exit;
+  Log('LibrePhotos is closing');
+  if not IsUninstaller then
+    ClosingPage.Show;
+  try
+    while Result and (Seconds < 60) do
+    begin
+      WaitASecond;
+      Seconds := Seconds + 1;
+      Result := LibrePhotosRunningIn(Folder);
+    end;
+  finally
+    if not IsUninstaller then
+      ClosingPage.Hide;
+  end;
 end;
 
 function IsRelease(const Folder: String): Boolean;
@@ -288,7 +336,7 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
-  if (not HasSwitch('/SKIPRUNNINGCHECK')) and LibrePhotosRunning then
+  if (not HasSwitch('/SKIPRUNNINGCHECK')) and StaysOpenIn('') then
     Result := CustomMessage('still_open')
   else
     Result := KeepPreviousRelease;
@@ -302,7 +350,7 @@ begin
   Result := True;
   if not RegQueryStringValue(HKCU, '{#UninstallKey}', 'Inno Setup CodeFile: DataDir', CustomDataDir) then
     CustomDataDir := '';
-  if LibrePhotosRunningIn(ExpandConstant('{app}')) then
+  if StaysOpenIn(ExpandConstant('{app}')) then
   begin
     SuppressibleMsgBox(CustomMessage('still_open_uninstall'), mbError, MB_OK, IDOK);
     Result := False;

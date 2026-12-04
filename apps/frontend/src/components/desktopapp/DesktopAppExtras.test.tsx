@@ -104,7 +104,7 @@ describe("the page for a LibrePhotos that is not open", () => {
   it("is kept with the way to open it on this computer", async () => {
     await render({ ...ASKS, ask_to_start_with_computer: false });
     await vi.waitFor(() => expect(stubs.keep).toHaveBeenCalled());
-    expect(stubs.keep.mock.lastCall?.[0].text).toContain("Click the LibrePhotos icon on your desktop");
+    expect(stubs.keep.mock.lastCall?.[0].text).toContain("Double-click the LibrePhotos icon on your desktop");
     expect(stubs.drop).not.toHaveBeenCalled();
   });
 

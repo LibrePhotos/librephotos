@@ -55,8 +55,14 @@ it is given `/SKIPRUNNINGCHECK`. <Since version="1.8.0" /> It asks WMI for the e
 (`librephotos.exe` and the ones in `PROCESS_NAMES` of `librephotos/standalone.py`; a test compares the two
 lists), so an open LibrePhotos Viewer (`librephotos-viewer.exe`) does not count. Up to 1.7.0 it matched
 `librephotos%.exe`. The uninstaller deletes `librephotos` and every `librephotos-*` folder,
-refuses while LibrePhotos runs, and only asks about the data folder (default **No**) when it is the default
+refuses while LibrePhotos runs (in its own folder), and only asks about the data folder (default **No**) when it is the default
 `%LOCALAPPDATA%\LibrePhotos` and the uninstall is not silent.
+
+<Since version="1.8.0" /> A LibrePhotos that is closing is not refused. `Startup.show_closing` creates the mutex
+`LibrePhotosClosing` (`mark_closing` in `librephotos/installation.py`), which Windows drops when the process ends. While it
+exists, Setup says "LibrePhotos is closing. One moment, please." and looks again every second, for up to a minute. The
+uninstaller waits the same way. Without the mutex both refuse at once. Up to 1.7.0 Setup refused in both cases, so quitting
+LibrePhotos and starting Setup right away ended in "LibrePhotos is running".
 
 ## What the user chooses
 
@@ -71,7 +77,12 @@ is ticked, `autostart` is not. Everything after that follows from what is there,
 | `/TASKS=` or `/MERGETASKS=` given | as given | as given |
 
 `WantsDesktopIcon` and `WantsAutostart` decide that. An existing value is written again, so it names the installed
-program. The uninstaller removes the `Run` value only if it names its own program.
+program. The uninstaller removes the `Run` value only if it names its own program (`RemoveAutostart`, and no
+`uninsdeletevalue` in the script, which would not look).
+
+Windows keeps its own switch for the entry in `HKCU\...\Explorer\StartupApproved\Run`. A start that was switched off there
+counts as off: the first installation does not pre-tick it. Choosing it in Setup or with `/TASKS=autostart` deletes that
+switch, so the choice takes effect. An update that asks nothing leaves it alone.
 
 The texts are in the section `installer` of `app_texts/<language>.json`
 ([Texts outside the web app](../app-texts.md)). `scripts/build_installer.py` turns them into an include file for Inno Setup;
@@ -158,7 +169,8 @@ addresses answer once 8000 is free.
 <Since version="1.8.0" /> `.github/workflows/windows-installer.yml` is the quick check of the installer alone, about five minutes. It
 runs when the script, its texts or its build change, without the Nuitka build: `scripts/smoke_setup_choices.py` wraps a small
 stand-in program, goes through the table in [What the user chooses](#what-the-user-chooses) with real installations
-and uninstallations, and photographs every page of Setup in each language. The pictures are in the run's artifact
+and uninstallations, checks that Setup refuses an open program and waits for a closing one, and photographs every page of
+Setup in each language. The pictures are in the run's artifact
 `setup-pages`. It writes to the user profile, so it also runs on the runner only.
 
 `standalone-windows.yml` is a gate for pull requests and `continue-on-error` on releases until it has a record of passing runs, as

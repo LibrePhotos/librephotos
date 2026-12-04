@@ -3864,7 +3864,7 @@
     "failed": "LibrePhotos could not be closed. Try again in a moment.",
     "start": {
       "title": "Open LibrePhotos by itself when the computer starts?",
-      "text": "Then your photos are there whenever you open your browser. LibrePhotos stays in the background and opens no window.",
+      "text": "Then LibrePhotos is ready as soon as you open it. It stays in the background and opens no window.",
       "dock": "If not, drag LibrePhotos Server from the Applications folder into the Dock. Then you find it there.",
       "later": "You can change this at any time in the Admin area, under Site settings.",
       "yes": "Yes",

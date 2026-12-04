@@ -239,6 +239,8 @@
     "open_now": "LibrePhotos jetzt öffnen",
     "done_desktop_icon": "LibrePhotos ist jetzt auf diesem Computer.\n\nUm deine Fotos zu öffnen, doppelklicke auf das LibrePhotos-Symbol auf deinem Desktop. Das geht auch, wenn LibrePhotos schon offen ist.",
     "done_start_menu": "LibrePhotos ist jetzt auf diesem Computer.\n\nUm deine Fotos zu öffnen, öffne das Startmenü, tippe LibrePhotos und drücke die Eingabetaste. Das geht auch, wenn LibrePhotos schon offen ist.",
+    "closing_title": "LibrePhotos wird beendet",
+    "closing_text": "Einen Moment bitte. Setup macht danach von selbst weiter.",
     "still_open": "LibrePhotos ist noch offen. Bitte beende es zuerst.\n\nKlicke in LibrePhotos oben rechts auf den runden Knopf und wähle „LibrePhotos beenden“. Wenn es dort nicht steht, klicke unten rechts neben der Uhr mit der rechten Maustaste auf das LibrePhotos-Symbol (vielleicht hinter dem Pfeil) und wähle „LibrePhotos beenden“.\n\nStarte danach dieses Setup noch einmal.",
     "still_open_uninstall": "LibrePhotos ist noch offen. Bitte beende es zuerst.\n\nKlicke in LibrePhotos oben rechts auf den runden Knopf und wähle „LibrePhotos beenden“. Wenn es dort nicht steht, klicke unten rechts neben der Uhr mit der rechten Maustaste auf das LibrePhotos-Symbol (vielleicht hinter dem Pfeil) und wähle „LibrePhotos beenden“.\n\nEntferne es danach noch einmal.",
     "keep_failed": "Windows benutzt noch Dateien von LibrePhotos in {folder}. Es wurde nichts verändert.\n\nStarte den Computer neu und danach dieses Setup noch einmal.",
@@ -259,7 +261,14 @@
       "ClickFinish": "Klicke auf „Fertigstellen“, um dieses Fenster zu schließen.",
       "ConfirmUninstall": "%1 von diesem Computer entfernen?\n\nDeine Fotos bleiben, wo sie sind.",
       "UninstallStatusLabel": "%1 wird von diesem Computer entfernt.",
-      "UninstalledAll": "%1 wurde von diesem Computer entfernt."
+      "UninstalledAll": "%1 wurde von diesem Computer entfernt.",
+      "ExitSetupTitle": "Setup schließen?",
+      "ExitSetupMessage": "Setup ist noch nicht fertig. Trotzdem schließen?\n\nDu kannst es jederzeit wieder starten.",
+      "SetupAborted": "LibrePhotos konnte nicht installiert werden.\n\nStarte den Computer neu und danach dieses Setup noch einmal.",
+      "SetupFileCorrupt": "Diese Datei ist beschädigt. Lade LibrePhotos noch einmal herunter und starte dann die neue Datei.",
+      "PreviousInstallNotCompleted": "Windows muss zuerst etwas fertig machen.\n\nStarte den Computer neu und danach dieses Setup noch einmal.",
+      "WindowsVersionNotSupported": "LibrePhotos funktioniert nicht mit dem Windows auf diesem Computer.",
+      "UninstalledMost": "%1 wurde von diesem Computer entfernt.\n\nEin paar Dateien ließen sich nicht löschen. Das macht nichts."
     }
   }
 }

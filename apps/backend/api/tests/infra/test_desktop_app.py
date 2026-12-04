@@ -30,14 +30,14 @@ NOTHING = {
 class FakeAutostart:
     def __init__(self, on=False):
         self.on = on
-        self.fails = False
+        self.fails = None
 
     def is_on(self):
         return self.on
 
     def set(self, on):
         if self.fails:
-            raise PermissionError("the registry is locked")
+            raise self.fails
         self.on = on
 
 
@@ -265,11 +265,17 @@ class StartWithComputerTest(DesktopAppTestCase):
         self.assertEqual(answer.json()["errors"][0]["code"], "not_supported")
 
     def test_a_computer_that_refuses_is_said_and_not_asked_again(self):
-        self.autostart.fails = True
-        answer = self.answer(True)
-        self.assertEqual(answer.status_code, 503)
-        self.assertEqual(answer.json()["errors"][0]["code"], "not_changed")
-        self.assertFalse(self.asks())
+        for failure in (
+            PermissionError("the registry is locked"),
+            TimeoutError("launchctl did not answer"),
+        ):
+            with self.subTest(failure=failure):
+                self.autostart.fails = failure
+                answer = self.answer(True)
+                self.assertEqual(answer.status_code, 503)
+                code = answer.json()["errors"][0]["code"]
+                self.assertEqual(code, "not_changed")
+                self.assertFalse(self.asks())
 
     def test_only_an_admin_on_this_computer_changes_it(self):
         member = create_test_user(password="correct horse")

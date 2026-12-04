@@ -215,6 +215,15 @@ class InnoScriptTest(SimpleTestCase):
         self.assertEqual(blocking, {f"{name}.exe" for name in server})
         self.assertNotIn("Name LIKE", script)
 
+    def test_setup_waits_for_the_mark_a_closing_program_sets(self):
+        script = INNO_SCRIPT.read_text(encoding="utf-8")
+        self.assertIn(f'#define ClosingMutex "{installation.CLOSING_MUTEX}"\n', script)
+        self.assertIn("CheckForMutexes('{#ClosingMutex}')", script)
+
+    def test_uninstalling_leaves_the_autostart_of_another_program(self):
+        script = INNO_SCRIPT.read_text(encoding="utf-8")
+        self.assertNotIn("uninsdeletevalue", script)
+
     def test_the_desktop_icon_is_ticked_and_the_start_with_the_computer_is_not(self):
         script = INNO_SCRIPT.read_text(encoding="utf-8")
         ticked = {

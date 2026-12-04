@@ -93,3 +93,9 @@ shows "LibrePhotos is closed" there instead. It only handles opening a page, alw
 nothing of LibrePhotos except that one page. `components/desktopapp/closedPage.ts` writes the page in the web app's
 language, with the way to open LibrePhotos that is true on that computer, and registers the worker only in the desktop program and
 only on that computer. Everywhere else, for example in a Docker installation, it removes the worker again.
+
+The address can belong to another program later. After every page that was answered, the worker asks `/api/healthz`. If the
+answer is not the `{"status": "ok"}` of LibrePhotos, it removes itself and its page, so it never speaks for that program. If
+nothing answers, it stays. So one thing remains: after LibrePhotos was uninstalled and while nothing uses its address, this
+browser still says "LibrePhotos is closed" there, until the site data of the address is deleted. Nothing can tell the worker
+that LibrePhotos is gone for good.

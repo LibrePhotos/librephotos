@@ -91,8 +91,13 @@ def installer_texts(language: str) -> dict[str, str]:
     }
 
 
+def spoken_languages() -> dict[str, str]:
+    files = {name.replace("_", "-"): name for name in languages()}
+    return {name: files[name] for name in INNO_LANGUAGES if name in files}
+
+
 def inno_texts() -> str:
-    spoken = [name for name in INNO_LANGUAGES if name in languages()]
+    spoken = spoken_languages()
     sections: dict[str, list[str]] = {
         "Languages": [
             f'Name: "{name.replace("-", "")}";'
@@ -102,8 +107,8 @@ def inno_texts() -> str:
         "Messages": [],
         "CustomMessages": [],
     }
-    for name in spoken:
-        for key, text in installer_texts(name).items():
+    for name, file in spoken.items():
+        for key, text in installer_texts(file).items():
             section = "Messages" if key.startswith(PAGE_TEXTS) else "CustomMessages"
             sections[section].append(
                 f"{name.replace('-', '')}.{key.rpartition('.')[2]}={text}"
