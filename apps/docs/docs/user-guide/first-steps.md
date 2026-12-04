@@ -4,63 +4,48 @@ description: "First steps after setting up"
 sidebar_position: 1
 ---
 
-## First Time Setup Wizard
+## The first questions {#first-time-setup-wizard}
 
-When you first access LibrePhotos, you'll be greeted with a guided setup wizard that walks you through the initial configuration in five steps: **Account**, **Settings**, **Errors**, **Library** and **Workers**.
+<Since version="1.8.0" /> LibrePhotos asks three questions the first time you open it. Nothing else is needed: the rest has settings that fit most people and can be changed in the **Admin area** at any time.
 
-<Since version="1.8.0" /> You can stop at any point: after a reload, with a new tab or after a restart of LibrePhotos, the wizard goes on at the first step you have not finished. Only the first admin sees it, and once it is finished it does not come back. Up to 1.7.0, reloading the page after the account was created ended the wizard, and the rest had to be set in the Admin area.
+You can stop at any point. After a reload, in a new tab, after a restart and after an update, LibrePhotos goes on at the question you have not answered yet. Only the first admin is asked, and once everything is answered the questions do not come back.
 
-### Step 1: Create Your Admin Account
+### What would you like to do with your photos? {#goal}
 
-The first step is to create your administrator account. Fill in the following details:
+Choose **Find my photos again**, **See them on my phone too** or **Share them with my family**. The answer stays in this browser and only changes what the next pages tell you, for example how to open LibrePhotos on your phone. You can do all three later, whatever you choose.
 
-- **Username** – Your login name (will be converted to lowercase). Letters, numbers and the characters `@ . + - _` are allowed, but no spaces. <Since version="1.8.0" /> The form says so at the field.
-- **Email** – Your email address
-- **First name** – Your first name
-- **Last name** – Your last name
-- **Password** – Choose a secure password
-- **Confirm password** – Re-enter your password to confirm
+### What is your name? {#name}
 
-Click **Create admin account** to create your account. You'll be automatically logged in and taken to the next step.
+Type your name as you would write it, for example **Heinz Müller**, and choose a password with at least 3 characters.
 
-### Step 2: Site Settings
+LibrePhotos makes a username from the name: the first name in lower case, without spaces, with `ä`, `ö`, `ü` and `ß` written as `ae`, `oe`, `ue` and `ss`. Heinz Müller gets `heinz`. If that is taken, the next one is `heinz.mueller`, then `heinz2`. The last page shows it, and so does **Account menu > Profile**. You can sign in with either, see [Signing in with your name](./managing-users.md#sign-in-name).
 
-In this step, you can configure important site-wide settings:
+This account is the admin of this LibrePhotos. On a server, the first person to open the page gets it, so answer the questions right after the installation.
 
-- **Allow uploads** – Enable or disable the ability for users to upload photos directly to LibrePhotos
-- **Allow user registration** – Enable or disable public user registration (new users can create their own accounts)
+### Where are your photos? {#photo-folder}
 
-These settings can always be changed later in the Admin area. Click **Continue** to proceed.
+The list shows the folders LibrePhotos may use. Click the one with your photos. The folders inside it are included, and your photos stay where they are. You can also type the path.
 
-### Step 3: Error reports
+- In the Windows and Mac apps the list starts with your Pictures folder and every connected drive, see [Windows](../installation/windows-standalone.md#photo-folder) and [Mac](../installation/macos.md#photo-folder).
+- In Docker your photos are under `/data`, unless you changed the default `docker-compose.yml`. That is the folder you set as `scanDirectory` in your `.env` file.
+- If other people get an account too, choose a folder that is only for you, for example `/data/heinz` (create it on the host first). The folders of two people cannot overlap: once your account uses `/data` itself, nobody else can get a folder under it. See [Managing users](./managing-users.md).
 
-<Since version="1.6.0" /> Choose whether error reports are shared with the LibrePhotos maintainers. Nothing is sent unless you turn it on; see [Error reporting](./error-reporting.md).
+When a folder cannot be used, the line under the field says why: it does not exist, its drive is not connected, LibrePhotos may not read it, or it is not one of the folders LibrePhotos may use.
 
-### Step 4: Configure Your Scan Directory
+Click **Continue** and LibrePhotos starts to read your photos. **Continue without a folder** ends the questions; the first page then offers **Choose my photo folder**.
 
-This is where you tell LibrePhotos where your photos are stored:
+### The last page {#done}
 
-1. **Photo folder** – Select or type the path to your photos folder. If you haven't modified the default `docker-compose.yml`, your photos are under `/data`, which corresponds to the folder you configured as `scanDirectory` in your `.env` file.
+It says how to search, how to open LibrePhotos next time and how to sign in. Depending on your first answer it also says how to open LibrePhotos on other devices and where to create accounts for your family. On a server it links to the **Admin area**:
 
-   If you will be the only user, `/data` itself is fine. If you plan to add more users later, pick a subfolder for yourself instead, for example `/data/admin` (create it on the host first). Scan directories of different users cannot overlap, so once your account scans `/data` itself, no other user can be given a folder under it. See [Managing users](./managing-users.md).
+| What | Default | Where to change it |
+|---|---|---|
+| Uploads in the browser | as set by [`allowUpload`](../installation/environment-variables.md) | **Site settings > Allow uploads** |
+| People can sign up by themselves | off | **Site settings** |
+| How hard LibrePhotos may work | **Balanced**: half the cores, at most four workers | **Site settings > Parallel workers**, see [Limiting CPU and memory usage](../installation/environment-variables.md#limiting-cpu-and-memory-usage) |
+| Error reports | kept on your computer or server, nothing is sent | **Error reporting**, see [Error reporting](./error-reporting.md) |
 
-   The list shows the folders LibrePhotos may use. Click one to choose it and to see the folders in it, or type the path. <Since version="1.8.0" /> In the Windows and Mac apps the list starts with your Pictures folder and every connected drive, see [Windows](../installation/windows-standalone.md#photo-folder) and [Mac](../installation/macos.md#photo-folder).
-
-   <Since version="1.8.0" /> When a folder cannot be used, the line under the field says why: it does not exist, its drive is not connected, LibrePhotos may not read it, or it is not one of the folders LibrePhotos may use. A folder LibrePhotos may not read is no longer shown as an empty one.
-
-2. Click **Save** to save the folder and go on to the last step. <Since version="1.8.0" /> As long as no folder is chosen, the button says **Continue without a folder**: it ends the setup, and you can set the folder later. Up to 1.7.0 there was a separate **Skip** button, and going on without a folder failed with "This field may not be null."
-
-### Step 5: Workers
-
-<Since version="1.7.0" /> LibrePhotos shows what it found on this machine, such as "4 cores, 8.0 GB of memory (container limit)", and lets you choose how hard it may work:
-
-- **Gentle**: one background worker. The machine stays fully usable; the first scan takes longest. Good for a Raspberry Pi or a NAS that also runs other things.
-- **Balanced** (the default): half the cores, at most four.
-- **Fast first import**: as many workers as fit, until the first import is done; then LibrePhotos switches back to Balanced by itself.
-
-Under the choice it says how many workers that gives and how much memory they use, and warns when even one worker does not fit (one runs anyway, slowly). With face recognition on, it also says how many face services Scan Faces gets, one per heavy worker as far as memory and GPU memory allow, and what limits them (see [Faces in parallel](../installation/environment-variables.md#faces-in-parallel)). You can change it later under **Admin area → Site settings → Parallel workers**; see [Limiting CPU and memory usage](../installation/environment-variables.md#limiting-cpu-and-memory-usage).
-
-Click **Continue**: you'll be taken to the main LibrePhotos interface and your first scan begins if you configured a scan directory.
+Up to 1.7.0 the wizard had five steps (**Account**, **Settings**, **Errors**, **Library** and **Workers**), asked for a username, an email address and the name, and ended when the page was reloaded after the account was created. If you update while it is open, LibrePhotos asks for the folder next, or offers **Choose my photo folder** on the first page.
 
 ### While your photos are being prepared
 
@@ -73,7 +58,7 @@ Click **Continue**: you'll be taken to the main LibrePhotos interface and your f
 - **Your photo folder was not found**: there is no such folder, for example because it was renamed, or in Docker because the drive is not mounted.
 - **Your photos could not be read**: the scan failed. **Try again** starts it once more.
 
-The scan does not wait for the models: photos show up first, and tags, people, text and search by description follow once the models are there. Until then the search page says that your photos are still being prepared and how far it is. If the models cannot be downloaded, for example without an internet connection, the search page says so and offers **Try again**; your photos are in the timeline either way. With the **Gentle** choice there is only one worker, so your photos can have to wait until the download is through; the page shows the download then.
+The scan does not wait for the models: photos show up first, and tags, people, text and search by description follow once the models are there. Until then the search page says that your photos are still being prepared and how far it is. If the models cannot be downloaded, for example without an internet connection, the search page says so and offers **Try again**; your photos are in the timeline either way. With **Parallel workers** set to **Gentle** there is only one worker, so your photos can have to wait until the download is through; the page shows the download then.
 
 Up to 1.7.0 the scan waited for the download, the timeline said "No photos yet" meanwhile, and new photos only showed after a reload.
 

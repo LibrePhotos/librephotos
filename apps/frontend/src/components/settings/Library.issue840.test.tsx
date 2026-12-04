@@ -105,7 +105,7 @@ vi.mock("../modals/ModalNextcloudScanDirectoryEdit", () => ({
 }));
 // Leaving the page is covered in SaveChangesDialog.leaving.test.tsx, under a real router.
 vi.mock("./useUnsavedChangesGuard", () => ({ useUnsavedChangesGuard: () => ({ status: "idle" }) }));
-vi.mock("../modals/ModalUserEdit", () => ({ ModalUserEdit: () => null }));
+vi.mock("../setup/PhotoFolderModal", () => ({ PhotoFolderModal: () => null }));
 vi.mock("./ProcessingStatusCard", () => ({ ProcessingStatusCard: () => null }));
 vi.mock("../libraryfolders/LibraryFoldersCard", () => ({ LibraryFoldersCard: () => null }));
 

@@ -18,6 +18,10 @@
   width: min(400px, 100%);
 }
 
+.card[data-wide] {
+  width: min(560px, 100%);
+}
+
 .page .card {
   padding: 32px;
 }

@@ -16,9 +16,10 @@ type Props = Readonly<{
   links?: ReactNode;
   /** Above the heading, inside the card (first-time setup's steps). */
   top?: ReactNode;
+  wide?: boolean;
 }>;
 
-export function AuthCard({ title, description, children, links, top }: Props) {
+export function AuthCard({ title, description, children, links, top, wide = false }: Props) {
   const { t } = useTranslation();
   return (
     <Stack align="center" justify="center" gap="lg" className={classes.page}>
@@ -29,7 +30,7 @@ export function AuthCard({ title, description, children, links, top }: Props) {
           {t("login.name")}
         </Text>
       </Group>
-      <FloatingCard className={classes.card}>
+      <FloatingCard className={classes.card} data-wide={wide || undefined}>
         <Stack gap="lg">
           {top}
           <Stack gap={6} align="center">

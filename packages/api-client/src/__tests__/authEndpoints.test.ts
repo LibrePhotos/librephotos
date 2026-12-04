@@ -83,8 +83,11 @@ describe("sign-up and first-time setup", () => {
   });
 
   it("reads whether the instance has an admin yet", async () => {
-    const { client, requests } = fakeServer({ isFirstTimeSetup: true });
-    await expect(endpoints.fetchIsFirstTimeSetup(client)).resolves.toEqual({ isFirstTimeSetup: true });
+    const { client, requests } = fakeServer({ isFirstTimeSetup: true, installation: "macos" });
+    await expect(endpoints.fetchIsFirstTimeSetup(client)).resolves.toEqual({
+      isFirstTimeSetup: true,
+      installation: "macos",
+    });
     expect(defined(requests[0]).url).toBe("https://demo.example.com/api/firsttimesetup/");
   });
 

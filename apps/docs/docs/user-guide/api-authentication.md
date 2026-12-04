@@ -54,6 +54,12 @@ Every way to sign in finds an account whatever the case of the username: the tok
 
 <Since version="1.8.0" /> `POST /api/user/` (sign-up, first-time setup and an admin adding a user) and a new `username` in `PATCH /api/manage/user/<id>/` store the name in lower case, so the `username` in the answer can differ from the one you sent. A name that another account has in any case answers 400 with the error on `username`. Sending a user's current name back unchanged keeps it as it is. Up to 1.7.0, sign-up and renaming compared the exact name and stored it as sent.
 
+<Since version="1.8.0" /> `POST /api/user/` needs `password` and `first_name` only. Without a `username` the server makes one from the name (`username_for` in `api/accounts/usernames.py`, under the same lock as every sign-up) and sends it back in the answer, so `{"first_name": "Heinz", "last_name": "Müller", "password": "..."}` answers with `"username": "heinz"`. `email` and `last_name` may be left out. Up to 1.7.0 all five were required.
+
+<Since version="1.8.0" /> The `username` field of a sign-in also takes the full name of an account (`first_name` and `last_name`, one space between them, any case) when no username matches and exactly one active account has that name. Failed attempts with the name and with the username count against the same limit.
+
+<Since version="1.8.0" /> `GET /api/firsttimesetup/` also says what runs there: `installation` is `windows_installed`, `windows_zip`, `macos` or `server` (Docker and source).
+
 Code that makes or renames an account calls `hold_signups()` in its transaction, then `is_taken()` and `new_username()` from `api/accounts/usernames.py`; the model is `verification/auth/UsernameCase.tla`.
 
 ### Revoke a refresh token (logout)

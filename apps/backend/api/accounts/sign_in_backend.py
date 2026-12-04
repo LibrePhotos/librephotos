@@ -3,7 +3,7 @@ from typing import Any
 from django.contrib.auth.backends import ModelBackend
 from django.http import HttpRequest
 
-from api.accounts.usernames import accounts_named
+from api.accounts.usernames import accounts_to_sign_in
 from api.models import User
 
 
@@ -17,7 +17,7 @@ class AnyCaseUsernameBackend(ModelBackend):
     ) -> User | None:
         if not username or not password:
             return None
-        accounts = accounts_named(username)
+        accounts = accounts_to_sign_in(username)
         for user in accounts:
             if user.check_password(password) and self.user_can_authenticate(user):
                 return user

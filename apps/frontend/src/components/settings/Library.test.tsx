@@ -104,7 +104,7 @@ vi.mock("../../service/notifications", () => ({
 }));
 vi.mock("../CountStats", () => ({ CountStats: () => null }));
 vi.mock("../modals/ModalNextcloudScanDirectoryEdit", () => ({ ModalNextcloudScanDirectoryEdit: () => null }));
-vi.mock("../modals/ModalUserEdit", () => ({ ModalUserEdit: () => null }));
+vi.mock("../setup/PhotoFolderModal", () => ({ PhotoFolderModal: () => null }));
 vi.mock("./ProcessingStatusCard", () => ({ ProcessingStatusCard: () => null }));
 vi.mock("../libraryfolders/LibraryFoldersCard", () => ({ LibraryFoldersCard: () => null }));
 // The dialog itself is covered in SaveChangesDialog.test.tsx; here only whether it is open.

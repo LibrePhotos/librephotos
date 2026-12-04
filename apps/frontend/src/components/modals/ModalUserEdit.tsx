@@ -6,7 +6,6 @@ import { IconUser, IconMail as Mail } from "@tabler/icons-react";
 import React, { useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSignUpMutation } from "../../api_client/auth";
-import { useScanPhotosMutation } from "../../api_client/jobs";
 import { useGetSettingsQuery } from "../../api_client/settings";
 import { useManageUpdateUserMutation } from "../../api_client/user/hooks";
 import { notification } from "../../service/notifications";
@@ -21,7 +20,6 @@ import { useScanDirectoryChange } from "./useScanDirectoryChange";
 
 type Props = Readonly<{
   isOpen: boolean;
-  updateAndScan?: boolean;
   /** The user to edit; "Add new user" passes {}. */
   userToEdit: Readonly<Partial<User>>;
   selectedNodeId?: string;
@@ -29,7 +27,6 @@ type Props = Readonly<{
   /** The users a new username must not clash with; none while the list is loading. */
   userList?: readonly Pick<ListUser, "id" | "username">[];
   createNew: boolean;
-  firstTimeSetup?: boolean;
 }>;
 
 const EMPTY_VALUES: UserEditValues = {
@@ -46,20 +43,11 @@ const EMPTY_VALUES: UserEditValues = {
 };
 
 export function ModalUserEdit(props: Props) {
-  const {
-    isOpen,
-    updateAndScan,
-    onRequestClose: closeModal,
-    userList = [],
-    createNew,
-    firstTimeSetup,
-    userToEdit,
-  } = props;
+  const { isOpen, onRequestClose: closeModal, userList = [], createNew, userToEdit } = props;
   const [scanDirectoryPlaceholder, setScanDirectoryPlaceholder] = useState("");
   const { t } = useTranslation();
   const { mutate: signup, isPending: isSigningUp } = useSignUpMutation({ reportsErrors: true });
   const { mutate: updateUser, isPending: isUpdating } = useManageUpdateUserMutation({ reportsErrors: true });
-  const scanPhotos = useScanPhotosMutation();
   const { data: siteSettings } = useGetSettingsQuery();
   // The upload folder only matters while uploads are allowed on this server.
   const uploadsAllowed = !!siteSettings?.allow_upload;
@@ -76,7 +64,6 @@ export function ModalUserEdit(props: Props) {
         savedUsername: userToEdit.username,
         otherUsernames: userList.filter(user => user.id !== userToEdit.id).map(user => user.username),
         createNew,
-        firstTimeSetup: !!firstTimeSetup,
         isPathValid,
         isUploadPathValid,
       }),
@@ -201,9 +188,6 @@ export function ModalUserEdit(props: Props) {
           if (trashCount) {
             change.trashOutside(username || (userToEdit.username ?? ""), trashCount);
           }
-          if (updateAndScan && newUserData.scan_directory) {
-            scanPhotos.mutate();
-          }
           closeModal();
         },
         onError: reportUserSaveError,
@@ -266,7 +250,6 @@ export function ModalUserEdit(props: Props) {
         {!createNew && (
           <UserFoldersSection
             form={form}
-            firstTimeSetup={!!firstTimeSetup}
             uploadsAllowed={uploadsAllowed}
             scanDirectoryPlaceholder={scanDirectoryPlaceholder}
             savedScanDirectory={userToEdit.scan_directory ?? undefined}

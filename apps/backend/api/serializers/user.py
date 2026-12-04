@@ -34,7 +34,7 @@ from api.accounts.directories import (
     claim_directories,
     normalize_scan_directory,
 )
-from api.accounts.first_setup import SETUP_STEPS, begin_setup
+from api.accounts.first_setup import INSTALLATION_KINDS, SETUP_STEPS, begin_setup
 from api.accounts.permissions import may_create_account
 from api.accounts.sessions import save_user_fields, set_new_password
 from api.accounts.signup_lock import hold_signups
@@ -44,7 +44,13 @@ from api.accounts.throttling import (
     reserve_attempt,
 )
 from api.accounts.tokens import SIGNED_IN_CLAIM, sign_in_of
-from api.accounts.usernames import accounts_named, is_taken, new_username, taken_message
+from api.accounts.usernames import (
+    accounts_named,
+    is_taken,
+    new_username,
+    taken_message,
+    username_for,
+)
 from api.albums.timeline_filter import validate_default_timeline_filter
 from api.drf.exceptions import JobAlreadyRunning
 from api.jobs.queue import enqueue_job
@@ -778,24 +784,28 @@ def is_abandoned_signup(user: User) -> bool:
     return False
 
 
+def is_free_for_signup(username: str) -> bool:
+    return all(map(is_abandoned_signup, accounts_named(username)))
+
+
 class SignupUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         extra_kwargs = {
-            # Uniqueness is checked in validate_username(), which knows about
-            # abandoned sign-ups; the model's own validator does not.
             "username": {
-                "required": True,
+                "required": False,
                 "validators": [UnicodeUsernameValidator()],
+                "help_text": "Left out: made from first_name and last_name and sent"
+                " back, so Heinz Müller gets heinz",
             },
             "password": {
                 "write_only": True,
                 "required": True,
                 "min_length": 3,  # configurable min password length?
             },
-            "email": {"required": True},
+            "email": {"required": False},
             "first_name": {"required": True},
-            "last_name": {"required": True},
+            "last_name": {"required": False},
             "is_superuser": {"write_only": True},
         }
         fields = (
@@ -809,9 +819,14 @@ class SignupUserSerializer(serializers.ModelSerializer):
 
     def validate_username(self, value: str) -> str:
         username = new_username(value)
-        if not all(map(is_abandoned_signup, accounts_named(username))):
+        if not is_free_for_signup(username):
             raise ValidationError(taken_message())
         return username
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if "username" not in attrs and not attrs["first_name"]:
+            raise ValidationError({"first_name": "Enter a name."}, code="blank")
+        return attrs
 
     def create(self, validated_data: dict[str, Any]) -> User:
         # One INSERT, with the password already hashed. The row used to be
@@ -821,6 +836,12 @@ class SignupUserSerializer(serializers.ModelSerializer):
         # first-time setup then answered every attempt with "already exists".
         with transaction.atomic():
             hold_signups()
+            name = (
+                f"{validated_data['first_name']} {validated_data.get('last_name', '')}"
+            )
+            validated_data.setdefault(
+                "username", username_for(name, is_free_for_signup)
+            )
             user = self._account_to_write(validated_data["username"])
             # The first account is the admin. Asked under the lock: two first
             # sign-ups at once both saw no admin and both became one.
@@ -855,7 +876,7 @@ class SignupUserSerializer(serializers.ModelSerializer):
                 "This server has been set up already.", code="setup_done"
             )
         existing = accounts_named(username)
-        if not all(map(is_abandoned_signup, existing)):
+        if not is_free_for_signup(username):
             raise ValidationError({"username": [taken_message()]})
         return existing[0] if existing else User()
 
@@ -1054,6 +1075,12 @@ class FirstTimeSetupSerializer(serializers.Serializer[None]):
     """``GET /api/firsttimesetup/``: whether the instance still has no admin
     (the login page then offers to create one)."""
 
+    installation = serializers.ChoiceField(
+        choices=list(INSTALLATION_KINDS),
+        help_text="What runs here: the installed Windows program, the unzipped one, "
+        "the Mac app, or a server (Docker and source)",
+    )
+
 
 # A camelCase key from before the snake_case rule, kept for the clients (see
 # LEGACY_CAMEL_CASE_DICT_KEYS in api/tests/infra/test_api_naming.py).
@@ -1069,8 +1096,8 @@ class SetupStepSerializer(serializers.Serializer[None]):
     next_step = serializers.ChoiceField(
         choices=list(SETUP_STEPS),
         allow_null=True,
-        help_text="The step of the first-time setup the first admin continues with; "
-        "null once it is finished, for every other admin, and on an installation "
+        help_text="The question of the first-time setup that the first admin still "
+        "has to answer; null once it is finished, for every other admin, and on an installation "
         "set up without it",
     )
 

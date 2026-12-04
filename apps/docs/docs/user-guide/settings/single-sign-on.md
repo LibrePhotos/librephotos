@@ -130,14 +130,16 @@ An account's email address is trusted for SSO when:
 
 - an admin set it: in the user editor (**Admin area > Users**), when creating
   the account (staff included), or in the Django admin;
-- it is the first admin's own, given at first-time setup;
+- it is the first admin's own, given at first-time setup up to 1.7.0, or with
+  `adminEmail` in Docker;
 - the account was created by an SSO login, or an earlier SSO login of the same
   account reported that address as verified.
 
 An address a user types into their own **Profile** is not trusted until one of
 these happens, and any change of the address in the profile, even of its case,
 takes the trust away. Sign-ups other than the first admin's are not trusted
-either. To vouch for an address a user typed, an admin changes it in the user
+either. The first-time setup no longer asks for an address: to connect the first admin
+to SSO, set the address in the Django admin. To vouch for an address a user typed, an admin changes it in the user
 editor: an admin saving the dialog with the address the user typed unchanged
 does not trust it, so clear it, save, enter it again and save.
 

@@ -7,7 +7,7 @@ sidebar_position: 7
 <Since version="1.7.0" /> Status: phases 0 to 4 are in: the queue runs every job, `manage.py run_workers` replaced
 `qcluster`, django-q2 is gone (its tables stay one release for the upgrade), Scan Faces fans out, and the width
 follows `PARALLEL_WORKERS` and the capacity check at runtime (`api/jobs/parallel.py`, `GET`/`PATCH
-/api/parallel-workers/` for admins), shown in the first-time setup and the site settings. What is left is in
+/api/parallel-workers/` for admins), shown in the site settings. What is left is in
 the last paragraph below.
 
 This page is the plan for [#3073](https://github.com/LibrePhotos/librephotos/issues/3073): a queue that
@@ -406,10 +406,11 @@ outside it exits once it is idle (`EXIT_PARKED`, 5, its `WorkerProcess` row turn
 again when the width grows, so a narrower width gives its memory back. A spawned worker (Windows, macOS,
 standalone) has its own copy of Django (about 110 MB idle); a forked one on Linux about 30 MB of its own.
 
-**Where it shows.** The first-time setup gets a step after the library path: what was detected ("4 cores,
-8 GB (container limit), no GPU"), the three intentions with the resulting workers and memory budget each,
-and a warning when the choice does not fit ("4 workers need about 3 GB, this container has 2 GB; 2 will
-run"). The same control is in Settings (admin) and the admin's server stats show the running width, the
+**Where it shows.** The site settings in the Admin area: what was detected ("4 cores, 8 GB (container
+limit), no GPU"), the three intentions with the resulting workers and memory budget each, and a warning
+when the choice does not fit ("4 workers need about 3 GB, this container has 2 GB; 2 will run").
+<Since version="1.8.0" /> The first-time setup no longer asks: a new installation starts with Balanced. The
+admin's server stats show the running width, the
 budget in use and the recycles.
 
 ## Scan Faces in parallel

@@ -31,6 +31,12 @@ Upper and lower case make no difference in a username: `Anna` and `anna` are the
 
 <Since version="1.8.0" /> New names are stored in lower case, however the account is made: first-time setup, self registration, **Create user** in the Admin area, `createadmin`, `createuser` and the first single sign-on login. A name that another account has in a different case is refused as already taken, also when you rename a user. A single sign-on login whose name is taken gets an account with another name and is never connected to the existing account because of its name. Renaming `Anna` to `anna` works. Accounts whose names have capitals keep them until you rename them; saving other changes to such a user does not change the name.
 
+#### Signing in with your name {#sign-in-name}
+
+<Since version="1.8.0" /> The first-time setup only asks for a name and makes the username from it, see [What is your name?](./first-steps.md#name). On the sign-in page you can type either of them: `heinz` or `Heinz Müller`, in any case. This works for every account with a first or last name, also in the apps and with Basic auth. A username always goes first. When two accounts have the same name, the name signs in nobody, and each of them uses the username. The full name counts, not parts of it. An admin sees every username in the Admin area under **Users**.
+
+#### Names that differ only in case
+
 Up to 1.7.0, only the exact name was compared, so two accounts could have names that differ only in case, and the one with capitals could not sign in on the web any more. If your server has two accounts like that, both can sign in again after the upgrade:
 
 - The exact name is looked up first, so each of them gets into their own account by typing their name as it is shown in the Admin area.
