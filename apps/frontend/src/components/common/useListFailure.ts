@@ -7,6 +7,7 @@ export type ListFailure = Readonly<{
   /** The retry is out: the button shows a spinner instead of taking more clicks. */
   retrying: boolean;
   code?: string | null;
+  description?: string | undefined;
 }>;
 
 type FailableQuery = Readonly<{

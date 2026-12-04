@@ -269,8 +269,8 @@ class StagedDeletionSweepTest(TestCase):
     def _killed_after_staging(self, photo: Photo) -> None:
         real_stage = files._stage_for_deletion
 
-        def stage_then_die(paths, journal):
-            real_stage(paths, journal)
+        def stage_then_die(*args):
+            real_stage(*args)
             raise KeyboardInterrupt
 
         with mock.patch.object(files, "_stage_for_deletion", stage_then_die):

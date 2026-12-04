@@ -21,7 +21,7 @@ type ErrorStateProps = Readonly<{
  */
 export function ErrorState({ failure, compact = false }: ErrorStateProps) {
   const { t } = useTranslation();
-  const description = folderProblemText(t, failure.code ?? null) ?? t("errorstate.description");
+  const description = failure.description ?? folderProblemText(t, failure.code ?? null) ?? t("errorstate.description");
 
   if (!compact) {
     return (

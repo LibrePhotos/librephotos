@@ -406,7 +406,7 @@ A `PUT` is refused with a 400 whose `errors` entry names the field at fault:
 | `not_editable` | `non_field_errors` | the photo is a video |
 | `not_decodable` | `non_field_errors` | the file cannot be read as a picture |
 
-With an empty history `settings` stands alone. A photo whose file is not on disk is a 404 `file_missing` on `PUT` and on the source route.
+With an empty history `settings` stands alone. A photo whose file is not on disk is a 404 `file_missing` on `PUT` and on the source route. <Since version="1.8.0" /> It is a 404 `drive_not_connected` when the drive with the file is not connected, and the editor asks for the drive.
 
 A save does two renders. The first one runs in the request at the size the big thumbnail needs (its long edge at most 2048 pixels, never larger than the source), and the thumbnails are regenerated from it, so the edit shows everywhere as soon as the save returns. The source it renders from is loaded with its long edge at most 4096 pixels, so the first render of a tiny crop comes out smaller and the rendition makes the thumbnails again. The second render runs in a background task at full size and writes the rendition, a JPEG (quality 92, sRGB, no metadata) at `protected_media/edits/<image_hash>.jpg`. The task marks the row `ready` with one update conditional on its version, then puts the file in place, in one transaction: a task whose version is no longer the edit's (after a newer save, a revert or the photo's deletion) writes nothing. A failed one leaves `failed`, and the thumbnails keep the first render. A recipe that changes nothing has no rendition: the thumbnails come from the original again and the history stays.
 

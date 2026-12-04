@@ -79,6 +79,34 @@ Constants: `Backend` (`"pg"`: READ COMMITTED, each statement sees committed rows
 - 8: the second fix let a scan index a staged file: after a kill the photo's `File` row took the staged file over, and the sweep, which looked for the row at its original path only, deleted the photo's only copy; a staged file left after a commit came back as a new photo and the sweep deleted its file. Scans now skip staged files, and the sweep deletes only a file nothing references (`ScannedFileKept`: a file a scan indexed at its staged path stays).
 - 9: the third fix restored a staged file on any reference to its hash, so a committed permanent delete whose staged file survived (a kill, a failed `os.remove`) came back once an exact copy in another folder was indexed. Only a row at the original path restores now; same-hash rows elsewhere whose file is on disk let it be deleted.
 
+## TrashDriveAway
+
+Promise (user guide `trash.md`): a photo is deleted for good only with its files. While the drive with them is unplugged, or another drive has its letter or name, the photo stays in the trash with its files where they were (`DeletedWithItsFiles`, `KeptWithItsFiles`), and the other drive is left alone (`OtherDriveUntouched`).
+
+| Action | Backend |
+|---|---|
+| `PreCheck` | `apps/backend/api/photos/files.py` `remove_photos` -> `_first_look`: `_refuse_any_away`, then `known_files.recognise` for the files on an undecided drive |
+| `Stage` | `_stage_for_deletion`: one rename after `_refuse_unrecognised`, or a file that is not there (`_refuse_vanished`) |
+| `Recheck` | `_refuse_away` after a file that is not there |
+| `PutBack` | `_put_back`; when the drive is out, `sweep_staged_deletions` later, whose journal row waits for the drive |
+| `Commit` | the transaction's commit; then the renamed files are deleted |
+| `Pull`, `PlugIn` | the drive pulled out and plugged in |
+| `Swap`, `TakeOut` | another drive plugged in at its place, and taken out again |
+
+Constants: `Files`, `Gone` (deleted by the user), `Copies` (files the other drive holds at the same paths), `Same` (those of them with the very same content), `Changed` (files another program changed on the right drive), `Rule` (`library_drives.away`: `"known"`, the code for a remembered drive; `"unread"`, the code for a drive whose identity was never read; `"connected"`, only a drive that is not connected; `"none"`, the code up to 1.7.0), `PreChecks`, `Rechecks`, `Contents` (a file on an undecided drive is compared with the known content first), `States` (only the file that was read is renamed, and one that was read and is gone now is not taken as deleted), `MaxPulls`, `MaxSwaps`. Assumptions: a drive that went away after a file was not found stays away until it is looked at again; a remembered drive is not swapped for another one between the first look and the end of the transaction (with `"unread"`, where files are read in between, it may be); the right drive comes back some day.
+
+| Config | Kind | Expected |
+|---|---|---|
+| TrashDriveAway | current code | ok |
+| TrashDriveAwayBefore | mutation: the code up to 1.7.0 | DeletedWithItsFiles |
+| TrashDriveAwayConnectedOnly | mutation: another drive is not told apart | OtherDriveUntouched |
+| TrashDriveAwayNoRecheck | mutation: only the look before the first file | DeletedWithItsFiles |
+| TrashDriveAwayUnread | current code, the identity never read, the drive pulled out or swapped at any step | ok |
+| TrashDriveAwayUnreadChanged | current code, another program changed a file: the photo stays | ok |
+| TrashDriveAwayUnreadNoContents | mutation: a file at the path is deleted whatever it holds (the first version) | OtherDriveUntouched |
+| TrashDriveAwayUnreadNoStates | mutation: the file is not looked at again before the rename | OtherDriveUntouched |
+| TrashDriveAwayUnreadExactCopy | accepted gap: the other drive holds the very same file at the same path | OtherDriveUntouched |
+
 ## TrashRetention
 
 Promise (`apps/backend/api/photos/retention.py` `empty_expired_trash`; user guide `trash.md`): the daily cleanup deletes a photo only when it has been in the trash longer than `TRASH_RETENTION_DAYS`, never one out of the trash. The owner restores (`restore_photos`, `trashed_at := NULL`) and trashes again (`trash_photos`, `trashed_at := now`) while the cleanup runs.
