@@ -650,6 +650,7 @@ STAFF_ONLY_VIEWS = {
     "api.views.user.ManageUserViewSet",
     "api.views.user.RootPathTreeView",
     "api.views.user.ScanDirectoryImpactView",
+    "api.views.user.SetupStepView",
 }
 
 # Unauthenticated endpoints that accept credentials or send mail. Each one sets

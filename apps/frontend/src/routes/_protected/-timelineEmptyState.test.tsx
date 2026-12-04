@@ -64,7 +64,9 @@ vi.mock("../../components/upload/UploadContext", async importOriginal => ({
   ...(await importOriginal<typeof import("../../components/upload/UploadContext")>()),
   useOptionalUploadProcessing: () => ({ openImports: stubs.openImports }),
 }));
-vi.mock("../../hooks/useWorkerStatus", () => ({ useWorkerStatus: () => ({ workerRunningJob: null }) }));
+vi.mock("../../components/preparation/useTimelinePreparation", () => ({
+  useTimelinePreparation: () => ({ preparing: undefined, firstScan: null, isChecking: false }),
+}));
 // Pulls in the slideshow and its lightbox, which these tests never open.
 vi.mock("../../components/memories/MemoriesStrip", () => ({ MemoriesStrip: () => null }));
 vi.mock("../../components/photolist/PhotoListView", () => ({

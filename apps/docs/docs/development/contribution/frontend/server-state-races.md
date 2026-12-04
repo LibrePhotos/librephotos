@@ -190,3 +190,17 @@ A link revoked in another window between the question and the change is opened a
 job, the server merging captions under its lock, see [Captions under concurrent writes](../backend/caption-writes.md))
 and shows **The caption was changed somewhere else while you edited it.** with **Use that caption**. An open editor
 whose text was not changed follows the saved caption.
+
+## Photos that appear while a scan runs
+
+`components/preparation/LibraryRefresher.tsx` is mounted once for the signed-in app and reads the photo lists again for
+a scan. It asks `GET /api/library/preparation/`, which answers with the state of the scan, the recognition and the model
+download without listing photos.
+
+- **When it asks.** Every two seconds while a scan is waiting or running, every 15 on an empty timeline or a search page,
+  otherwise only when the job queue changes or the window gets the focus.
+- **When it refreshes.** Once when another scan has finished (`last_finished_job`), and during a scan when the number of
+  photos read has grown by half and by at least 20 (`nextRefresh`). A library of 200,000 photos is read again about 25
+  times during its first scan, not once per photo.
+- **An empty library** takes any finished scan as news, so a scan that ended between the empty list and the first answer
+  is not missed. `verification/web-core/ScanRefresh.tla` checks this.

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import React, { useState } from "react";
-import { useIsFirstTimeSetupQuery } from "../api_client/auth";
+import { useIsFirstTimeSetupQuery, usePendingSetup } from "../api_client/auth";
 import { SESSION_EXPIRED } from "../api_client/session";
 import { LoginForm } from "../components/auth/LoginForm";
 import { useSessionExpiredNotice } from "../components/auth/useSessionExpiredNotice";
@@ -89,18 +89,22 @@ function Login(): React.JSX.Element {
   const { redirect, session } = Route.useSearch();
   useSessionExpiredNotice(session === SESSION_EXPIRED, redirect);
   const { data: isFirstTimeSetup, isLoading } = useIsFirstTimeSetupQuery();
+  const { step: pendingStep, isChecking } = usePendingSetup();
   const [setup, setSetup] = useState<SetupFlow>("none");
-  // Once started, the setup runs to its end: its sign-up turns the server's answer false.
-  if (setup === "none" && !isLoading && isFirstTimeSetup) {
+  if (setup === "none" && ((!isLoading && isFirstTimeSetup) || pendingStep !== null)) {
     setSetup("running");
   }
 
   if (setup === "running") {
     return (
       <div className="login-page">
-        <FirstTimeSetup onComplete={() => setSetup("completed")} />
+        <FirstTimeSetup resumeAt={pendingStep ?? undefined} onComplete={() => setSetup("completed")} />
       </div>
     );
+  }
+
+  if (setup === "none" && isChecking) {
+    return <div className="login-page" />;
   }
 
   return (

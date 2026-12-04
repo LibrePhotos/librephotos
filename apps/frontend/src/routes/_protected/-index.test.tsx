@@ -78,7 +78,9 @@ vi.mock("../../api_client/albums/hooks", () => ({
     return stubs.loadDays;
   },
 }));
-vi.mock("../../hooks/useWorkerStatus", () => ({ useWorkerStatus: () => ({ workerRunningJob: undefined }) }));
+vi.mock("../../components/preparation/useTimelinePreparation", () => ({
+  useTimelinePreparation: () => ({ preparing: undefined, firstScan: null, isChecking: false }),
+}));
 vi.mock("../../components/photolist/useScanEmptyStateAction", () => ({
   useHasNoScanDirectory: () => stubs.noScanDirectory,
 }));
