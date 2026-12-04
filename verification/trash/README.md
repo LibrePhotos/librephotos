@@ -26,7 +26,7 @@ One process per photo in `Removers` runs `remove_photo` for it, each in its own 
 |---|---|
 | `Journal` | `_journal_staging`: one `StagedDeletion` row per file (original path, staged path, photo and file ids, token), committed before the transaction |
 | `Mark` | `transaction.atomic()`, `_claim_journal` (`select_for_update` of the attempt's rows; one missing raises `StagingNotJournaledError`) and `_mark_removed`: the conditional `UPDATE` (in the trash, not removed). SQLite takes the write lock here |
-| `Dissolve` | `_dissolve_groups`: with `Fix`, `select_for_update` of the stacks the photo is in (no lock when it is in none); `photo.stacks.clear()`; `group.photos.filter(removed=False).count() <= 1` dissolves; with `Fix`, `auto_select_primary()` when the removed photo was the primary, among the members out of the trash first (`LivePrimary`) |
+| `Dissolve` | `dissolve_groups`: with `Fix`, `select_for_update` of the stacks the photo is in (no lock when it is in none); `photo.stacks.clear()`; `group.photos.filter(removed=False).count() <= 1` dissolves; with `Fix`, `auto_select_primary()` when the removed photo was the primary, among the members out of the trash first (`LivePrimary`) |
 | `Unlink` | `_unlink_files`: with `Fix`, `select_for_update` of the photo's `File` rows by pk; the `shared` check; `file.delete()` for an unshared file |
 | `Stage` | `_stage_for_deletion`: `os.replace(path, staged_path)` with the journaled staged path |
 | `Commit` | the commit of the atomic block |

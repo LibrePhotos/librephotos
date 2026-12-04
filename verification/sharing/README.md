@@ -342,6 +342,33 @@ album row (`select_for_update(no_key=True)`) on PostgreSQL and begins IMMEDIATE 
 | PublicLinkRevokeBrokenUnlocked | code | mutation (the code before this fix) | RevokedStaysRevoked |
 | PublicLinkRevokeBrokenKeepSlug | lockedKeepSlug | mutation | RevokedStaysRevoked |
 
+## LinkWrites
+
+Promise: once the user has revoked a public link in the web app, and everything the dialogs sent has reached the server,
+the link is closed (`RevokedIsClosed`). To the server every save of a link is "open it, with this expiry", so one that
+arrives after the revoke opens it again, with a new address.
+
+| Action | Code |
+|---|---|
+| a pick of an expiry or an address | `linkWrites.change` in `apps/frontend/src/api_client/linkWrites.ts`: it waits for the saves before it, asks whether the link is still open (`Check`), and is then sent |
+| the revoke here | `linkWrites.close`: sent at once; what waits is dropped; what was already on its way may arrive after it, so the revoke is sent once more when those have their answer (`After = "again"`) |
+| the revoke elsewhere | another window or device |
+| arrivals | `SetPhotoShare.post`, `SetUserAlbumPublic.post`. A request whose answer was lost can still arrive |
+
+The photo's dialog is `PhotoShareLinkModal.tsx` with `usePhotoShareMutation.ts`, the album's `AlbumSlugSection.tsx` with
+`useToggleUserAlbumPublicMutation.ts`.
+
+| Config | After | Check | Race | Kind | Expected |
+|---|---|---|---|---|---|
+| LinkWrites | "again" | TRUE | FALSE | current code | ok |
+| LinkWritesGoesOn | "goesOn" | TRUE | FALSE | mutation (the code before 1.8.0) | RevokedIsClosed |
+| LinkWritesOnce | "once" | TRUE | FALSE | mutation | RevokedIsClosed |
+| LinkWritesUnchecked | "again" | FALSE | FALSE | mutation (the code before 1.8.0) | RevokedIsClosed |
+| LinkWritesRace | "again" | TRUE | TRUE | known residual | RevokedIsClosed |
+
+`LinkWritesRace` is the residual: the link is revoked in another window in the moment between the question and the
+change. Only the server can refuse that change, with a field that says "only if the link is still open".
+
 ## AccountLocks
 
 Promise: deleting an account, a change of what it shares, a report of removed files and the start of a job for everyone

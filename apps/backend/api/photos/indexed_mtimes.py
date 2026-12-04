@@ -22,9 +22,12 @@ from __future__ import annotations
 import os
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
+from uuid import UUID
 
 from api.metadata.reader import existing_sidecars
 from api.models.file import File
+
+NEVER_READ = 0
 
 
 @dataclass(frozen=True)
@@ -93,6 +96,13 @@ def record(path: str, seen: Observed) -> None:
     if seen.mtime_ns is None:
         return
     File.objects.filter(path=path).update(**as_fields(seen))
+
+
+def forget_read(photo_ids: Collection[UUID]) -> None:
+    media = File.objects.filter(photo__in=photo_ids).exclude(type=File.METADATA_FILE)
+    File.objects.filter(pk__in=list(media.values_list("pk", flat=True))).update(
+        **as_fields(Observed(NEVER_READ))
+    )
 
 
 def as_indexed(paths: Collection[str]) -> list[str]:

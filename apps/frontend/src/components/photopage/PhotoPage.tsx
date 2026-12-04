@@ -35,7 +35,7 @@ function PhotoPageContent({ photo }: Readonly<{ photo: Photo }>) {
   const [faceLocation, setFaceLocation] = useState<FaceLocationType>(null);
   const [viewerOpen, { open: openViewer, close: closeViewer }] = useDisclosure(false);
   const actions = usePhotoActions({ photoDetail: photo, isPublic: !isOwner });
-  const rotation = usePhotoRotation(isOwner ? photo.image_hash : undefined, photo.image_hash);
+  const rotation = usePhotoRotation(isOwner ? photo.image_hash : undefined);
   const clearFaceLocation = useCallback(() => setFaceLocation(null), []);
   const faceDrawing = useFaceDrawing(photo.image_hash, photo.thumbnail_revision, clearFaceLocation);
   const clipboard = useCopyPhotoToClipboard();

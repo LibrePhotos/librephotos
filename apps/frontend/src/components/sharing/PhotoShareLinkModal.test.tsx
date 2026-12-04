@@ -14,6 +14,7 @@ import { DateTime } from "luxon";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { LinkClosedError } from "../../api_client/linkWrites";
 import type { usePhotoShareMutation } from "../../api_client/photos/hooks/usePhotoShareMutation";
 import i18n from "../../i18n";
 import { parseInstant } from "../../util/dateUtils";
@@ -121,9 +122,10 @@ describe("PhotoShareLinkModal", () => {
     expect(document.querySelector("input")?.value).toBe("https://photos.example/public/p/new");
 
     await act(async () => buttonNamed(i18n.t("sharing.revokeLink")).click());
-    expect(mutation.mutate).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
     await act(async () => confirmButton(i18n.t("sharing.revokeLink")).click());
-    expect(mutation.mutate).toHaveBeenLastCalledWith({ photoId: "photo-1", action: "disable" }, { onSuccess: onClose });
+    expect(mutation.mutateAsync).toHaveBeenLastCalledWith({ photoId: "photo-1", action: "disable" });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("keeps showing the old link, which still works, when replacing it fails", async () => {
@@ -167,7 +169,7 @@ describe("PhotoShareLinkModal", () => {
 
     expect(onClose).not.toHaveBeenCalled();
     expect(document.body.textContent).not.toContain(i18n.t("sharing.revokeLinkConfirm"));
-    expect(mutation.mutate).not.toHaveBeenCalledWith(expect.objectContaining({ action: "disable" }), expect.anything());
+    expect(mutation.mutateAsync).not.toHaveBeenCalledWith(expect.objectContaining({ action: "disable" }));
   });
 
   it("shows the full link as a QR code and closes only the code on Escape", async () => {
@@ -275,6 +277,16 @@ describe("PhotoShareLinkModal", () => {
 
       expect(mutation.mutateAsync).toHaveBeenCalledTimes(2);
       expect(mutation.mutateAsync).toHaveBeenLastCalledWith({ photoId: "photo-1", action: "enable", expiresAt: null });
+    });
+
+    it("says the link was revoked when an expiry change finds it closed", async () => {
+      await renderModal("photo-1");
+      mutation.mutateAsync.mockRejectedValueOnce(new LinkClosedError());
+
+      await act(async () => buttonNamed(i18n.t("sharing.days30")).click());
+
+      expect(document.body.textContent).toContain(i18n.t("sharing.linkRevokedElsewhere"));
+      expect(document.querySelector("input")).toBeNull();
     });
 
     it("says so when the expiry could not be saved", async () => {

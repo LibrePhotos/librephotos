@@ -34,6 +34,8 @@ Metadata is read from the main file and from the XMP sidecars of every variant. 
 
 After each scan, a **Repair file variants** job runs automatically. It looks for RAW files that ended up as their own photo and merges them into the matching image photo (same folder, same base name — JPEG, HEIC, PNG or TIFF), and corrects the main display file when a RAW file is still marked as the main one. Live Photo videos that were already scanned as separate photos are not merged by this job.
 
+<Since version="1.8.0" /> A RAW photo with something of its own that the image photo lacks (an album, a tag, a rating, a caption you wrote, an edit, a named face, a manual stack, a category you corrected) is left as it is, and so is one that is the cover of an album, an event or a person. Remove that, or give it to the image photo too, and the next scan merges the two.
+
 ### Viewing File Variants
 
 When viewing a photo that has file variants:
@@ -109,6 +111,8 @@ From the selection actions menu, you can also:
 
 - **Merge stacks** — Combine multiple stacks into one
 - **Break apart stacks** — Remove the selected photos from every manual stack they belong to (a stack is deleted automatically if fewer than 2 photos remain)
+
+<Since version="1.8.0" /> Changes to one stack from two tabs or devices at the same moment happen one after the other. Up to 1.7.0 a photo added while the stack was merged or deleted could end up in no stack. A stack made of photos that are in several manual stacks brings those stacks together; up to 1.7.0 some of its photos were in two stacks afterwards.
 
 ### Stacks in the Lightbox
 

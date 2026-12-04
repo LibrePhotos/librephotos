@@ -20,7 +20,8 @@ export const useRotatePhotosMutation = () =>
       endpoints.rotatePhoto(apiClient, request.image_hash, -request.clockwiseDegrees),
     onSuccess: (_data, request) => {
       notification.photoRotated(request.clockwiseDegrees);
-
+    },
+    onSettled: (_data, _error, request) => {
       invalidatePhotoLists(queryClient);
       queryClient.invalidateQueries({ queryKey: photoKeys.detail(request.image_hash) });
     },

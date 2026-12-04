@@ -15,6 +15,7 @@ import { escapeTargetsDialog } from "./escapeTarget";
 import type { LightboxControlsProps } from "./lightbox.types";
 import { useLightboxCommands, type LightboxCommands } from "./lightboxCommands";
 import type { MediaDisplayProps } from "./MediaDisplay";
+import { photoTurns } from "./photoTurns";
 import { createUnsavedDrafts, UnsavedDraftsContext, type UnsavedDrafts } from "./unsavedDrafts";
 
 /** What the stubbed details query answers: a test sets only the fields it is about. */
@@ -84,9 +85,10 @@ vi.mock("../../api_client/faces", () => ({ useAddFaceMutation: () => ({ mutate: 
 vi.mock("../../api_client/photos/hooks", () => ({ useFetchPhotoDetailsQuery: () => stubs.details }));
 vi.mock("../../api_client/photos/hooks/useRotatePhotosMutation", () => ({
   useRotatePhotosMutation: () => ({
-    mutate: (request: { image_hash: string; clockwiseDegrees: number }) => stubs.rotate.push(request),
+    mutateAsync: async (request: { image_hash: string; clockwiseDegrees: number }) => stubs.rotate.push(request),
   }),
 }));
+vi.mock("../../api_client/photos/turnedPhoto", () => import("./turnedPhoto.test-utils"));
 vi.mock("../../api_client/user/hooks", () => ({ useCurrentUserSelfDetailsQuery: () => ({ data: undefined }) }));
 vi.mock("../../hooks/useCopyPhotoToClipboard", () => ({
   useCopyPhotoToClipboard: () => ({ supported: false, isCopying: false, copy: () => {} }),
@@ -114,6 +116,8 @@ afterEach(async () => {
   stubs.controls.length = 0;
   stubs.commands.length = 0;
   stubs.rotate.length = 0;
+  photoTurns.imageLoaded("hb");
+  photoTurns.snapped("hb");
   stubs.details = { data: undefined, isLoading: false };
 });
 

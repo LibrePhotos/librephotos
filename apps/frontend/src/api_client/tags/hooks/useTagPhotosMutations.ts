@@ -1,4 +1,4 @@
-import { endpoints, photoGridKeys, tagKeys } from "@librephotos/api-client";
+import { ApiError, endpoints, photoGridKeys, tagKeys } from "@librephotos/api-client";
 import type { TagPhotosParams } from "@librephotos/api-client";
 import { useMutation } from "@tanstack/react-query";
 import { notification } from "../../../service/notifications";
@@ -19,7 +19,12 @@ export const useAddPhotosToTagMutation = () =>
 export const useRemovePhotosFromTagMutation = () =>
   useMutation({
     mutationFn: async ({ id, name, photos }: TagPhotosParams) => {
-      await endpoints.removePhotosFromTag(apiClient, id, photos);
+      try {
+        await endpoints.removePhotosFromTag(apiClient, id, photos);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return;
+        throw error;
+      }
       notification.removePhotosFromTag(name, photos.length);
     },
     onSuccess: (_, { id }) => {

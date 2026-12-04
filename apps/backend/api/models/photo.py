@@ -193,11 +193,16 @@ def trash_photos(photos: QuerySet[Photo]) -> int:
     ``auto_now``) so the delta-sync feed carries the change. Returns the
     number of rows updated.
     """
-    return photos.update(
-        in_trashcan=True,
-        trashed_at=Coalesce(F("trashed_at"), Now()),
-        last_modified=timezone.now(),
-    )
+    with transaction.atomic():
+        rows = Photo.objects.select_for_update(no_key=True).filter(
+            pk__in=photos.values("pk")
+        )
+        list(rows.order_by("pk").values_list("pk", flat=True))
+        return photos.update(
+            in_trashcan=True,
+            trashed_at=Coalesce(F("trashed_at"), Now()),
+            last_modified=timezone.now(),
+        )
 
 
 def database_now() -> datetime:
@@ -212,14 +217,6 @@ def database_now() -> datetime:
     return parsed if timezone.is_aware(parsed) else parsed.replace(tzinfo=UTC)
 
 
-def _reselect_hidden_primaries(stacks: list[uuid.UUID], hidden_primary: Q) -> None:
-    locked = PhotoStack.objects.select_for_update().filter(pk__in=stacks)
-    locked_pks = list(locked.order_by("pk").values_list("pk", flat=True))
-    hidden = PhotoStack.objects.filter(pk__in=locked_pks).filter(hidden_primary)
-    for stack in hidden.order_by("pk"):
-        stack.auto_select_primary()
-
-
 def restore_photos(photos: QuerySet[Photo]) -> int:
     """Take ``photos`` out of the trash and clear ``trashed_at``.
 
@@ -227,23 +224,22 @@ def restore_photos(photos: QuerySet[Photo]) -> int:
     A removed photo stays where it is: its files are gone, and out of the
     trash it would be shown nowhere and never purged.
     """
+    from api.models.stack_locks import lock_stacks
+
     restoring = photos.filter(removed=False)
-    stacks = list(
-        PhotoStack.objects.filter(photos__in=restoring)
-        .distinct()
-        .values_list("pk", flat=True)
-    )
     hidden_primary = (
         Q(primary_photo=None)
         | Q(primary_photo__in_trashcan=True)
         | Q(primary_photo__removed=True)
     )
     with transaction.atomic():
+        stacks = lock_stacks(PhotoStack.objects.filter(photos__in=restoring), restoring)
         restored = restoring.update(
             in_trashcan=False, trashed_at=None, last_modified=timezone.now()
         )
-        if stacks:
-            _reselect_hidden_primaries(stacks, hidden_primary)
+        held = PhotoStack.objects.filter(pk__in=[stack.pk for stack in stacks])
+        for stack in held.filter(hidden_primary).order_by("pk"):
+            stack.auto_select_primary()
     return restored
 
 

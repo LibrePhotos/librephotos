@@ -20,9 +20,10 @@ import numpy as np
 import pyvips
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import SimpleTestCase, override_settings
+from django.test import TestCase, override_settings
 from PIL import Image, ImageCms
 
+from api.photos.retention import cleanup_deleted_photos
 from api.runtime import binaries
 from api.tests.photos.static_thumbnails import create_static_thumbnails
 from api.tests.utils import write_hanging_tool
@@ -85,7 +86,7 @@ def _icc(image):
     return image.get("icc-profile-data")
 
 
-class MediaRootTestCase(SimpleTestCase):
+class MediaRootTestCase(TestCase):
     def setUp(self):
         self.media = tempfile.mkdtemp(prefix="librephotos-thumbmeta")
         self.addCleanup(shutil.rmtree, self.media, True)
@@ -254,6 +255,27 @@ class StripWebpMetadataTest(MediaRootTestCase):
         self.assertFalse(webp_has_metadata(path))
         self.assertFalse(strip_webp_metadata(path))
 
+    def test_a_picture_published_while_it_works_stays(self):
+        path = self.path("thumbnails_big")
+        _leaky_webp(path)
+        mkstemp = tempfile.mkstemp
+
+        def publish_then_mkstemp(*args, **kwargs):
+            turned = path + ".new"
+            create_static_thumbnails(self.source, "turned", ["thumbnails_big"])
+            os.replace(self.path("thumbnails_big", "turned.webp"), turned)
+            os.replace(turned, path)
+            with open(path, "rb") as handle:
+                self.published = handle.read()
+            return mkstemp(*args, **kwargs)
+
+        with mock.patch.object(tempfile, "mkstemp", publish_then_mkstemp):
+            self.assertFalse(strip_webp_metadata(path))
+
+        with open(path, "rb") as handle:
+            self.assertEqual(handle.read(), self.published)
+        self.assertEqual(os.listdir(os.path.dirname(path)), ["h.webp"])
+
     @unittest.skipIf(sys.platform == "win32", "POSIX mode bits")
     def test_keeps_the_file_mode(self):
         path = self.path("thumbnails_big")
@@ -346,6 +368,91 @@ class HangingExifToolTest(MediaRootTestCase):
             metadata._strip_mp4s([self.path("square_thumbnails", "v.mp4")], errors)
         self.assertEqual(len(errors), 1)
         self.assertIn("did not finish", errors[0])
+
+
+class StripVideosOneByOneTest(MediaRootTestCase):
+    def setUp(self):
+        super().setUp()
+        self.paths = [self.path("square_thumbnails", f"{n}.mp4") for n in "abc"]
+        for path in self.paths:
+            self._write(path, b"old with gps")
+        self.during = lambda: None
+
+    def _write(self, path, content):
+        with open(path + ".new", "wb") as handle:
+            handle.write(content)
+        os.replace(path + ".new", path)
+
+    def _read(self, path):
+        with open(path, "rb") as handle:
+            return handle.read()
+
+    def _exiftool(self, arguments, paths):
+        cleaned = {path: self._read(path).removesuffix(b" with gps") for path in paths}
+        self.during()
+        for path, content in cleaned.items():
+            self._write(path, content)
+        return 0, "", ""
+
+    def _strip(self):
+        errors = []
+        with mock.patch.object(metadata, "_exiftool", self._exiftool):
+            metadata._strip_mp4s(self.paths, errors)
+        return errors
+
+    def test_a_video_thumbnail_published_while_exiftool_works_stays(self):
+        self.during = lambda: self._write(self.paths[0], b"the new video")
+
+        self.assertEqual(self._strip(), [])
+
+        contents = [self._read(path) for path in self.paths]
+        self.assertEqual(contents, [b"the new video", b"old", b"old"])
+        self.assertEqual(
+            os.listdir(os.path.dirname(self.paths[0])), ["a.mp4", "b.mp4", "c.mp4"]
+        )
+
+    def _assert_only_the_first_fails(self, errors):
+        self.assertEqual(len(errors), 1)
+        self.assertIn(self.paths[0], errors[0])
+        contents = [self._read(path) for path in self.paths]
+        self.assertEqual(contents, [b"old with gps", b"old", b"old"])
+
+    def test_one_that_cannot_be_replaced_does_not_stop_the_others(self):
+        replace = metadata._replace_if_unchanged
+
+        def refuse_the_first(cleaned, path, read):
+            if path == self.paths[0]:
+                raise PermissionError("held open")
+            return replace(cleaned, path, read)
+
+        with mock.patch.object(metadata, "_replace_if_unchanged", refuse_the_first):
+            self._assert_only_the_first_fails(self._strip())
+
+    def test_one_that_cannot_be_read_does_not_stop_the_others(self):
+        copyfile = shutil.copyfile
+
+        def refuse_the_first(source, target):
+            if source == self.paths[0]:
+                raise PermissionError("not readable")
+            return copyfile(source, target)
+
+        with mock.patch.object(shutil, "copyfile", refuse_the_first):
+            self._assert_only_the_first_fails(self._strip())
+
+    def test_the_copies_of_a_killed_run_are_removed(self):
+        folder = os.path.dirname(self.paths[0])
+        killed, running = (
+            tempfile.mkdtemp(prefix=metadata.COPIES_PREFIX, dir=folder)
+            for _ in range(2)
+        )
+        self._write(os.path.join(killed, "a.mp4"), b"old with gps")
+        hours_ago = time.time() - 2 * metadata.COPIES_ABANDONED_AFTER
+        os.utime(killed, (hours_ago, hours_ago))
+
+        cleanup_deleted_photos()
+
+        self.assertFalse(os.path.exists(killed))
+        self.assertTrue(os.path.exists(running))
 
 
 def _video_tools_available():

@@ -9,6 +9,7 @@ type Args = {
   mediaHash: string | undefined;
   /** Bumped after a rotation, so the browser drops its cached copies. */
   imageCacheKey: number;
+  turnedSinceDetails: boolean;
   details: OriginalZoomDetails | null | undefined;
   isMainContent: boolean;
   isPublic: boolean;
@@ -87,7 +88,7 @@ export function useZoomOriginal(args: Args): ZoomOriginal {
     isMainContent,
     isPublic: args.isPublic,
     thumbnailSize: args.thumbnailSize,
-    rotatedHere: imageCacheKey !== 0,
+    turnedSinceDetails: args.turnedSinceDetails,
   });
   const original = useOriginalImage(plan.kind === "load" && mediaHash ? originalUrl : null, magnified);
   const swapped = original.status === "loaded";

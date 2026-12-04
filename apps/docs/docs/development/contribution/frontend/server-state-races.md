@@ -138,6 +138,52 @@ A swipe steps when its slide is over, up to 0.3 seconds after the finger lifted.
 when a slideshow step came in between, and not at all once the viewer closed: a step writes the photo to the address,
 and an address with a photo opens the viewer.
 
+## A photo turned in the viewer
+
+`photoTurns` (`components/lightbox/photoTurns.ts`) holds, per photo and for as long as the page is open, the turns that
+the picture on screen does not have yet, and the version in the picture's address. `usePhotoRotation` shows their sum.
+A turn goes through three steps:
+
+- `sent`: the request is on its way. Each one has its own promise (`mutateAsync`), because the callbacks of `mutate` only
+  run for the newest click.
+- `taken`: the server has made it. Once no turn is `sent`, the version rises and the browser loads the picture again.
+- `loading`: the picture on its way has it. `onImageLoad` ends these turns and no others.
+
+A refused turn (a 4xx) ends. A request that got no answer may have reached the server, or may still reach it: the turn
+stays on screen, and the viewer asks for the photo at once and then again after 1, 2, 4, 8, 15 and 30 seconds. When the
+photo has another `thumbnail_revision`, the picture loads again and the turn ends; when it still has the old one after a
+minute, the turn ends without. A turn the server only makes after that minute is not shown until the photo is loaded
+again. After an error of the server (a 5xx) the turn ends at once, and the viewer asks in the same way.
+
+The version has to outlive the viewer: a browser uses a picture it has already loaded on the page again without asking,
+so without the version a photo turned, left and opened again shows the old one. The slides beside the photo
+(`NeighbourMedia.tsx`) use the same version.
+
+Whether the details on the screen are older than the last turn is a question of its own (`turnedSinceDetails`): the
+zoomed original waits for new details after a turn, and is back as soon as they are there.
+
+## The tags editor
+
+`TagsSection.tsx` compares the draft with `draftBase`, the tags the photo had when the editor opened, and not with the
+query, which a scan or another tab can change meanwhile. Every change is tried and settles before the editor says
+anything, so a refused one does not skip the others. Each tag whose request went through moves in `draftBase` too,
+so that a save of which a part failed sends only the rest the next time. Taking off a tag the photo no longer has
+answers 200. A 404 means that the tag or the photo is gone, and counts as done. A tag that is added or still being typed
+while the save runs keeps the editor open, as an unsaved change.
+
+## The dialogs of public links
+
+`linkWrites` (`api_client/linkWrites.ts`) sends the changes of one public link, of a photo or of an album. To the server
+every change is "open this link, with this expiry or address", so one that arrives after a revoke opens the link again.
+
+- `change` waits for the changes before it and then asks whether the link is still open. If not, it is not sent
+  (`LinkClosedError`), and the dialog says that the link was revoked somewhere else.
+- `close` does not wait. It is sent at once, drops the changes that wait (`LinkWriteDroppedError`, which shows no
+  message), and is sent once more when the changes already on their way have their answer.
+- `open` is the user's own click on the switch or on **Create link**. It asks nothing.
+
+A link revoked in another window between the question and the change is opened again. Only the server could refuse that.
+
 ## The caption editor
 
 `components/lightbox/Description.tsx` keeps a typed draft when the saved caption changes (another tab, a caption

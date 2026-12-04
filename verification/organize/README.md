@@ -1,6 +1,6 @@
 # organize
 
-TLA+ models of organizing a library: Event covers and titles, place membership, comment threads on album photos, tag edits and tag photo counts, the keyword write-back of tag edits, and moving and renaming a photo's files.
+TLA+ models of organizing a library: Event covers and titles, place membership, comment threads on album photos, tag edits and tag photo counts, the keyword write-back of tag edits, moving and renaming a photo's files, and manual stacks.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 002f132c5, with the fix of this folder's albums PR applied.
+Last confirmed against the code at 002f132c5, with the fix of this folder's albums PR applied; StackChanges and StackLocks at 2f7c862e4 with their fix applied.
 
 ## AutoAlbumCover
 
@@ -318,3 +318,52 @@ their synced device drops every un-shared photo and keeps every shared one.
 | ShareTombstoneBrokenUnlocked | FALSE | FALSE | FALSE | mutation (the code before this fix) | UnshareReachesDevice |
 | ShareTombstoneBrokenUnlockedStale | FALSE | FALSE | FALSE | mutation (the code before this fix) | ShareReachesDevice |
 | ShareTombstoneBrokenShareOnly | FALSE | TRUE | TRUE | mutation | UnshareReachesDevice |
+
+## StackChanges
+
+Promises: a photo that a request put into a manual stack, or that was in one, is only out of a stack when the user took it out, deleted the stack, or the stack had fewer than two photos (`NoPhotoDropped`); and when nothing is running, making and merging stacks have left each photo in one stack (`OneStackEach`).
+
+| Action | Backend |
+|---|---|
+| `AddGet`, `AddPut` | `AddToStackView` in `apps/backend/api/views/stacks.py` |
+| `RemGet`, `RemCount`, `RemDelete` | `RemoveFromStackView` |
+| `MergeGet`, `MergeMove`, `MergeDelete` | `MergeStacksView` -> `PhotoStack.merge_with` in `apps/backend/api/models/photo_stack.py` |
+| `DelGet`, `DelUnlink`, `DelDelete` | the DELETE of `PhotoStackDetailView` and of `PhotoStackDeleteView` -> `_delete_stack` |
+| `NewGet`, `NewPut` | `CreateManualStackView` -> `PhotoStack.create_or_merge`: photos that are in several stacks bring their stacks together |
+
+Every request is one transaction, and with `Lock = "members"` it first takes the rows of the photos it names and of all photos of its stacks, then those of the stacks, each in the order of their ids (`lock_stacks` in `apps/backend/api/models/stack_locks.py`). It then looks again: if a photo joined one of the stacks meanwhile, it frees everything (a savepoint) and starts over.
+
+| Config | Lock | Invariants | Kind | Expected |
+|---|---|---|---|---|
+| StackChanges | "members" | both | current code | ok |
+| StackChangesUnlocked | "none" | NoPhotoDropped | mutation (the code before 1.8.0) | NoPhotoDropped |
+| StackChangesStacksOnly | "stacks" | NoPhotoDropped | mutation | NoPhotoDropped |
+| StackChangesTwoStacks | "stacks" | OneStackEach | mutation | OneStackEach |
+
+- Fixed in 1.8.0: a photo added to a stack while another tab took the second to last photo out, merged the stack into another or deleted it, was answered with "updated" and was in no stack afterwards (`api/tests/stacks/test_stack_races_postgres.py`).
+- Adding a photo to a stack leaves it in the other stacks it is in. That is the request's meaning, not a race.
+- A burst or bracket stack is made by detection only, and a new detection makes it again.
+
+## StackLocks
+
+Promise: no two changes of stacks, of the trash or of the library wait for each other for ever. It is the model of row locks of `sharing/AccountLocks`: photos, stacks and the rows between them. PostgreSQL; on SQLite the transactions run one after the other.
+
+| Transaction | Backend |
+|---|---|
+| `create`, `add`, `remove`, `merge`, `delete` | the views above; the choice of a cover locks like `add` |
+| `trash`, `restore` | `trash_photos` and `restore_photos` in `apps/backend/api/models/photo.py`: a trash locks its photos in the order of their ids, a restore uses `lock_stacks`, because it may choose the cover of their stacks again |
+| `resolve` | `Duplicate.resolve`, `dismiss` and `revert` in `apps/backend/api/models/duplicate.py`: `_lock` uses `lock_stacks`, which takes the row of the group last and starts over when a photo joined the group meanwhile |
+| `purge` | `remove_photo` in `apps/backend/api/photos/files.py` |
+| `missing` | `delete_missing_photos` in `apps/backend/api/albums/auto_albums.py`; the repair that merges a RAW photo takes its locks like `purge`, and deletes the row |
+
+| Config | Old | Kind | Expected |
+|---|---|---|---|
+| StackLocks | none; any three of the ten at once | current code | ok |
+| StackLocksDelete, StackLocksRemove, StackLocksMerge, StackLocksCreate, StackLocksTrash, StackLocksRestore, StackLocksResolve | the named one, against one other | mutation | deadlock |
+
+The delete of an account takes the accounts first and then its photos (`sharing/AccountLocks`), so it fits this order: a stack only holds photos of its owner. A run of every pair of these requests and of account deletions with four threads on PostgreSQL (91 pairs, 3 seconds each, 10,815 requests) found no deadlock with the order above. The code before had 19 in the 66 pairs without duplicate groups, and 18 were left while a resolve still asked for the stacks after it had the group.
+
+## Needs no model
+
+- **Albums in a collection, people in a group**: `set()` of the whole list in one transaction, the last save counts.
+- **The forms of the Django admin** (`apps/backend/api/admin.py`) write the whole row as it was when the form was opened, so a change made meanwhile is undone. That is a known gap, open for a decision (read-only forms, or only the changed fields): most of them cannot be saved at all today, because they ask for fields a photo or an album may leave empty.

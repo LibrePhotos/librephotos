@@ -57,6 +57,16 @@ Every transaction that writes these rows takes them in one order: PhotoEdit, the
 
 Up to 1.7.0 nothing was locked: two clicks that loaded the photo before either saved lost a turn, a second click that arrived while the first rendered left the grid square a turn behind the big thumbnail, a rebuild that rendered in place could overwrite a rotation that completed meanwhile, and with media-file write-back each fold added the request's own copy of `local_orientation` to the file and reset it to 1, so two quick clicks folded one turn twice. The editor's save and the re-key of a changed file took their rows in opposite orders.
 
+### Upgrade jobs over every thumbnail
+
+`strip_thumbnail_metadata` (`api/thumbnails/metadata.py`) and `make_thumbhashes` (`api/thumbnails/placeholders.py`) run while photos are turned and edited. Both read a file first and write later:
+
+- The clean copy of a thumbnail is written next to it, ExifTool works on copies as well, and `_replace_if_unchanged` moves it over the file only while it holds the photo's row lock and the file is still the one that was read (inode, size and modification time). `publish_thumbnails` holds the same lock. A thumbnail published meanwhile has no metadata to remove. The copy gets the mode and owner of the original, because the proxy that serves `protected_media` may run as another user.
+- Video thumbnails are cleaned in batches, in a folder named `strip-metadata-…` next to them. One that cannot be copied or replaced is reported, and the others go on. `remove_abandoned_copies` removes the folder of a killed run, at the next run and in the daily cleanup.
+- A placeholder is stored only where there is still none (`thumbnails_without_thumbhash().bulk_update`).
+
+Up to 1.7.0 the copy and the placeholder went over whatever was there, so a turn made during the upgrade could be undone in the grid. The model is `verification/derived/ThumbnailCleanup.tla`.
+
 ## OCR text, search embeddings, captions, things and categories
 
 The OCR job (`_run_ocr_for_photo` in `api/directory_watcher/processing_jobs.py`) and the search embedding job (`store_clip_embeddings` in `api/search/embedding_jobs.py`) load a photo, send its picture to a sidecar and store the answer. A rescan that finds a different picture in the file meanwhile gives the photo a new `image_hash` and drops its text and embedding in one transaction. The answer is stored only when the photo still has the `image_hash` it was loaded with:

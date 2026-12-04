@@ -1,5 +1,5 @@
 ---- MODULE RemoveGroups ----
-\* Promises (api/photos/files.py remove_photo, _dissolve_groups, _unlink_files,
+\* Promises (api/photos/files.py remove_photo, dissolve_groups, _unlink_files,
 \* sweep_staged_deletions; docs user-guide/trash.md):
 \*  - Files another photo still uses are only unlinked; a file nobody uses any
 \*    more is deleted from disk (no orphan File row or disk file left to come
@@ -14,7 +14,7 @@
 \* One process per photo in Removers runs remove_photo for it: _journal_staging
 \* commits one StagedDeletion row per file of the photo before the transaction,
 \* then in one transaction _claim_journal (select_for_update of those rows),
-\* _mark_removed, _dissolve_groups, _unlink_files, _stage_for_deletion (the
+\* _mark_removed, dissolve_groups, _unlink_files, _stage_for_deletion (the
 \* rename to the journaled path), commit, then the on_commit _delete_staged,
 \* which deletes the renamed file and the journal rows. Under PostgreSQL READ
 \* COMMITTED each statement sees committed rows plus the transaction's own
@@ -188,7 +188,7 @@ Mark(p) ==
                  stagedBy, tries, wUnlink, wDelF, wStackUnlink, wDissolve,
                  wPrimary, staged, stackLock, fileLock, sweepVars, scanRow, copyRow>>
 
-\* _dissolve_groups: select_for_update of the stacks the photo is in (none,
+\* dissolve_groups: select_for_update of the stacks the photo is in (none,
 \* no lock), photo.stacks.clear(), group.photos.filter(removed=False).count()
 \* <= 1 -> clear + delete; otherwise auto_select_primary() when the photo was
 \* the primary, which prefers members out of the trash.

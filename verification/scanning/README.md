@@ -1,6 +1,6 @@
 # scanning
 
-TLA+ models of the scan: grouping exact copies into Photos, the lock order of grouping against a permanent delete, the missing-files check, and the sidecar watchdog lease.
+TLA+ models of the scan: grouping exact copies into Photos, the lock order of grouping against a permanent delete, the missing-files check, the sidecar watchdog lease, the repair that merges a RAW photo into its JPEG, and the check of the files' contents.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at a03479725 (GroupRace: #3198; ScanMissing: #3276).
+Last confirmed against the code at a03479725 (GroupRace: #3198; ScanMissing: #3276); RawMerge and ContentCheck at 4e8b6ee96 with their fixes applied.
 
 ## GroupRace
 
@@ -148,3 +148,53 @@ Constants: `Runs`, `L` (lease length, `WATCH_LEASE_SECONDS`), `MaxWork` (longest
 
 - SidecarLeaseShortLease shows why `WATCH_LEASE_SECONDS` (300 s) must exceed the patient probe, two stop grace periods and the start timeout; the code's value does.
 - SidecarLeaseDbError is the accepted trade-off of failing open: while the database is down, two runs can watch one sidecar. It is not an open bug.
+
+## RawMerge
+
+Promise: the repair of file variants never takes away what the user gave a photo (`NothingLost`). It makes a photo that is only a RAW file part of the photo of the JPEG beside it and deletes the RAW photo's row, and with the row its albums, tags, ratings, comments, shares and edits.
+
+| Action | Backend |
+|---|---|
+| `Give(p, g)` | any request that gives photo `p` something of its own |
+| `Trash(p)` | `trash_photos`, `restore_photos` (hidden, archived and public count the same) |
+| `Look` | `apps/backend/api/directory_watcher/repair_jobs.py` `_merge_raw_into_jpeg_photo`: `find_matching_jpeg_photo` |
+| `Merge` | the same function: `lock_stacks` of both photos and of the stacks the RAW photo is in (`FOR UPDATE`), both read again, `_has_what_the_jpeg_lacks`, then `files.add`, `dissolve_groups` and `raw.delete()`, in one transaction |
+
+| Config | Check | Known | Kind | Expected |
+|---|---|---|---|---|
+| RawMerge | "locked" | all gifts | current code | ok |
+| RawMergeLooked | "looked" | all gifts | mutation (the pair judged without a lock) | NothingLost |
+| RawMergeAlways | "none" | all gifts | mutation (the code before 1.8.0) | NothingLost |
+| RawMergeForgets | "locked" | one of two | mutation (a gift the job does not look for) | NothingLost |
+
+`Known` is what `_has_what_the_jpeg_lacks` looks for: states, rating, corrected category and position, caption, keywords, turn, albums and their covers, event covers, people's covers, tags, named faces, shares, links, comments, hearts, edits, manual stacks, reviewed duplicates and pending moves. `test_every_field_and_relation_of_a_photo_is_known_here` (`api/tests/jobs/test_repair_keeps_what_the_user_gave.py`) lists every field and relation of `Photo` as a gift, or as one that the file or a job gives again, and fails for a new one.
+
+- Fixed in 1.8.0: the repair runs after every scan, and merged every pair. A RAW photo the user had put into an album, tagged, rated or edited lost all of it, and one in the trash came back as part of the JPEG's photo.
+- An insert that points at the RAW photo (an album, a tag) takes a `KEY SHARE` lock on its row, which waits for the repair's `FOR UPDATE` and then fails on the deleted row, so `Give` and `Merge` are one step each.
+
+## ContentCheck
+
+Promise: a file that another program gave new contents under its old modification time is read again in the end, also when the worker that found it dies (`ReadAgain`).
+
+| Action | Backend |
+|---|---|
+| `Replace` | another program |
+| `Rekey` | `apps/backend/api/directory_watcher/content_check.py` -> `file_handlers.rekey_replaced_file` -> `_rekey_holders`; with `Marked` it also calls `indexed_mtimes.forget_read` |
+| `Queue` | `queue_rescans`, at the end of the job and, since 1.8.0, after an unexpected error |
+| `Kill` | a worker that dies; the task lease hands the job out again, and it then finds the file's hash right |
+| `Rescan` | `scan_photos` with `force_files` |
+| `Scan` | a scan of new and changed files: `_changed_since_read` in `scan_jobs.py`, against the times `indexed_mtimes` recorded |
+
+| Config | MaxReplaced | MaxKills | Marked | Kind | Expected |
+|---|---|---|---|---|---|
+| ContentCheck | 2 | 2 | TRUE | current code | ok |
+| ContentCheckUnmarked | 2 | 2 | FALSE | mutation (the code before 1.8.0) | liveness (ReadAgain) |
+
+- Fixed in 1.8.0: between the new hash and the queued rescan only the job's memory knew which photos to read again. After a kill the hash was right, so neither the next check nor a scan looked at the file, and the photo kept the date, the place and the size of the old picture.
+- A cancelled check queues the rescans of what it found (`JobCancelledError`), so it is `Queue`.
+
+## Needs no model
+
+- **The date rules job** and **refreshing exposure times** write one column of a photo from what the photo has at that moment, and a second run writes the same.
+- **The import of the old task list** (`legacy_import`) moves each task in one transaction that also deletes its old row, so two of them carry a task over once.
+- **Renaming the log files of an old release** is a rename per file, and a second start finds nothing to do.

@@ -14,6 +14,7 @@ import {
 import { IconCheck as CheckIcon, IconCopy as CopyIcon, IconRefresh as RefreshIcon } from "@tabler/icons-react";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { LinkClosedError } from "../../api_client/linkWrites";
 import { usePhotoShareMutation } from "../../api_client/photos/hooks";
 import { shareAddress } from "../../api_client/urls";
 import { DIALOG_SIZE } from "../modals/dialogSize";
@@ -36,6 +37,7 @@ type Props = {
 type LinkState =
   | { status: "creating" }
   | { status: "failed" }
+  | { status: "revoked" }
   | { status: "shown"; url: string; expiresAt: string; replace: "idle" | "running" | "failed" };
 
 /** Create (or show) a photo's share link, with copy, replace and revoke.
@@ -56,7 +58,7 @@ export function PhotoShareLinkModal({ photoId, onClose }: Readonly<Props>) {
   );
 }
 
-function useLatestExpirySave(save: (expiresAt: string) => Promise<unknown>) {
+function useLatestExpirySave(save: (expiresAt: string) => Promise<unknown>, onLinkClosed: () => void) {
   const [failed, setFailed] = useState(false);
   const wanted = useRef<string | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -68,8 +70,9 @@ function useLatestExpirySave(save: (expiresAt: string) => Promise<unknown>) {
       if (wanted.current !== expiresAt) return;
       try {
         await save(expiresAt);
-      } catch {
-        if (wanted.current === expiresAt) setFailed(true);
+      } catch (error) {
+        if (error instanceof LinkClosedError) onLinkClosed();
+        else if (wanted.current === expiresAt) setFailed(true);
       }
     });
   };
@@ -79,11 +82,13 @@ function useLatestExpirySave(save: (expiresAt: string) => Promise<unknown>) {
 
 function ShareLinkBody({ photoId, onClose }: Readonly<{ photoId: string; onClose: () => void }>) {
   const { t } = useTranslation();
-  const { mutate, mutateAsync } = usePhotoShareMutation();
+  const { mutateAsync } = usePhotoShareMutation();
   const [link, setLink] = useState<LinkState>({ status: "creating" });
   const requested = useRef(false);
-  const expirySave = useLatestExpirySave(expiresAt =>
-    mutateAsync({ photoId, action: "enable", expiresAt: expiresAt || null })
+  const showRevoked = () => setLink({ status: "revoked" });
+  const expirySave = useLatestExpirySave(
+    expiresAt => mutateAsync({ photoId, action: "enable", expiresAt: expiresAt || null }),
+    showRevoked
   );
 
   useEffect(() => {
@@ -112,8 +117,9 @@ function ShareLinkBody({ photoId, onClose }: Readonly<{ photoId: string; onClose
         expiresAt,
         replace: share.url ? "idle" : "failed",
       });
-    } catch {
-      setLink({ status: "shown", url, expiresAt, replace: "failed" });
+    } catch (error) {
+      if (error instanceof LinkClosedError) showRevoked();
+      else setLink({ status: "shown", url, expiresAt, replace: "failed" });
     }
   };
 
@@ -137,6 +143,7 @@ function ShareLinkBody({ photoId, onClose }: Readonly<{ photoId: string; onClose
           {t("sharing.photoLinkFailed")}
         </Text>
       )}
+      {link.status === "revoked" && <Text size="sm">{t("sharing.linkRevokedElsewhere")}</Text>}
       {link.status === "shown" && (
         <ShownLink
           url={`${shareAddress}${link.url}`}
@@ -145,7 +152,7 @@ function ShareLinkBody({ photoId, onClose }: Readonly<{ photoId: string; onClose
           expirySaveFailed={expirySave.failed}
           onReplace={() => void replace(link.url, link.expiresAt)}
           onExpiryChange={expiresAt => setExpiry(link, expiresAt)}
-          onRevoke={() => mutate({ photoId, action: "disable" }, { onSuccess: onClose })}
+          onRevoke={() => void mutateAsync({ photoId, action: "disable" }).then(onClose, () => {})}
         />
       )}
     </Stack>

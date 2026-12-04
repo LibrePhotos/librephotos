@@ -567,6 +567,61 @@
       "mutation": "A sweep without the day-old rule removes an archive while it is downloaded"
     },
     {
+      "spec": "derived/ThumbnailCleanup.tla",
+      "config": "derived/ThumbnailCleanup.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/ThumbnailCleanup.tla",
+      "config": "derived/ThumbnailCleanupBlind.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewestPictureStays"
+      },
+      "mutation": "The code before 1.8.0: the clean copy goes over the thumbnail without a lock or a look at the file, so a turn published meanwhile is undone"
+    },
+    {
+      "spec": "derived/ThumbnailCleanup.tla",
+      "config": "derived/ThumbnailCleanupUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewestPictureStays"
+      },
+      "mutation": "The file is compared without the photo row lock, so a turn can be published between the comparison and the rename"
+    },
+    {
+      "spec": "derived/ThumbnailCleanup.tla",
+      "config": "derived/ThumbnailCleanupLockOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewestPictureStays"
+      },
+      "mutation": "The photo row is locked but the file is not compared with the one that was read"
+    },
+    {
+      "spec": "derived/ThumbnailCleanup.tla",
+      "config": "derived/ThumbnailCleanupOverwrites.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PlaceholderIsThePictures"
+      },
+      "mutation": "The code before 1.8.0: the placeholder job stores what it sampled over the placeholder of a newer picture"
+    },
+    {
+      "spec": "derived/TagCache.tla",
+      "config": "derived/TagCache.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/TagCache.tla",
+      "config": "derived/TagCacheHashStays.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EmbeddingsOfItsList"
+      },
+      "mutation": "The code before 1.8.0: the old hash stays while the new array is published, so after a kill and the old list coming back it vouches for the wrong array"
+    },
+    {
       "spec": "jobs/ClusteringGate.tla",
       "config": "jobs/ClusteringGate.cfg",
       "expect": "ok"
@@ -1075,6 +1130,52 @@
         "name": "OneWatcher"
       },
       "mutation": "A lease shorter than probe, stop and start lets two runs watch one sidecar"
+    },
+    {
+      "spec": "scanning/RawMerge.tla",
+      "config": "scanning/RawMerge.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/RawMerge.tla",
+      "config": "scanning/RawMergeLooked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingLost"
+      },
+      "mutation": "The pair is judged as it was when it was picked, without a lock"
+    },
+    {
+      "spec": "scanning/RawMerge.tla",
+      "config": "scanning/RawMergeAlways.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingLost"
+      },
+      "mutation": "The code before 1.8.0: every RAW and JPEG pair is merged, whatever the RAW photo holds"
+    },
+    {
+      "spec": "scanning/RawMerge.tla",
+      "config": "scanning/RawMergeForgets.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingLost"
+      },
+      "mutation": "The job does not look for one of the things a user can give a photo, as with a corrected category or an album cover"
+    },
+    {
+      "spec": "scanning/ContentCheck.tla",
+      "config": "scanning/ContentCheck.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/ContentCheck.tla",
+      "config": "scanning/ContentCheckUnmarked.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "ReadAgain"
+      },
+      "mutation": "The code before 1.8.0: only the job's memory knows which photos to read again, so a kill leaves a replaced file unread for good"
     },
     {
       "spec": "uploads/ChunkedUpload.tla",
@@ -5755,6 +5856,99 @@
       "mutation": "Only the share takes the photo lock"
     },
     {
+      "spec": "organize/StackChanges.tla",
+      "config": "organize/StackChanges.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/StackChanges.tla",
+      "config": "organize/StackChangesUnlocked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoPhotoDropped"
+      },
+      "mutation": "The code before 1.8.0: no request locks anything"
+    },
+    {
+      "spec": "organize/StackChanges.tla",
+      "config": "organize/StackChangesStacksOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoPhotoDropped"
+      },
+      "mutation": "Adding, taking out and merging lock their stacks, deleting a stack locks nothing"
+    },
+    {
+      "spec": "organize/StackChanges.tla",
+      "config": "organize/StackChangesTwoStacks.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneStackEach"
+      },
+      "mutation": "Making a stack of photos that are in two stacks adds them to the first one and leaves them in the second"
+    },
+    {
+      "spec": "organize/StackLocks.tla",
+      "config": "organize/StackLocks.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/StackLocks.tla",
+      "config": "organize/StackLocksDelete.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Deleting a stack takes the photos out before it has the stack"
+    },
+    {
+      "spec": "organize/StackLocks.tla",
+      "config": "organize/StackLocksRemove.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Taking a photo out locks the stack alone, and waits for the new cover's photo at its commit"
+    },
+    {
+      "spec": "organize/StackLocks.tla",
+      "config": "organize/StackLocksMerge.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "A merge locks the stacks alone, and waits for the photos it moves at its commit"
+    },
+    {
+      "spec": "organize/StackLocks.tla",
+      "config": "organize/StackLocksCreate.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Making a stack locks the rows that put the photos into their stacks together with the stacks (FOR UPDATE without OF)"
+    },
+    {
+      "spec": "organize/StackLocks.tla",
+      "config": "organize/StackLocksTrash.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Moving photos to the trash locks them in no order"
+    },
+    {
+      "spec": "organize/StackLocks.tla",
+      "config": "organize/StackLocksRestore.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Restoring photos locks them in no order"
+    },
+    {
+      "spec": "organize/StackLocks.tla",
+      "config": "organize/StackLocksResolve.cfg",
+      "expect": {
+        "status": "deadlock"
+      },
+      "mutation": "Resolving a duplicate group locks its photos and the group, and asks for the other photos of their stacks when it restores"
+    },
+    {
       "spec": "auth/DirOverlap.tla",
       "config": "auth/DirOverlapConcurrent.cfg",
       "expect": "ok"
@@ -6177,6 +6371,50 @@
         "name": "RevokedStaysRevoked"
       },
       "mutation": "The lock, with a revoke that keeps its slug"
+    },
+    {
+      "spec": "sharing/LinkWrites.tla",
+      "config": "sharing/LinkWrites.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/LinkWrites.tla",
+      "config": "sharing/LinkWritesGoesOn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RevokedIsClosed"
+      },
+      "mutation": "The code before 1.8.0: a save that waits or is on its way when the user revokes the link is still made, and opens it again"
+    },
+    {
+      "spec": "sharing/LinkWrites.tla",
+      "config": "sharing/LinkWritesOnce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RevokedIsClosed"
+      },
+      "mutation": "What waits is dropped, but the link is closed only once, so a save already on its way opens it again"
+    },
+    {
+      "spec": "sharing/LinkWrites.tla",
+      "config": "sharing/LinkWritesUnchecked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RevokedIsClosed"
+      },
+      "mutation": "The code before 1.8.0: a change of the expiry is sent without asking whether the link is still open, and opens one that was revoked in another window"
+    },
+    {
+      "spec": "sharing/LinkWrites.tla",
+      "config": "sharing/LinkWritesRace.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RevokedIsClosed"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Known residual: the link is revoked in another window between the question whether it is open and the change. Only the server can refuse that change"
+      }
     },
     {
       "spec": "sharing/AlbumSave.tla",
@@ -6963,6 +7201,96 @@
         "name": "NeverJumpsBack"
       },
       "mutation": "The router reaches every address, also one a newer navigation replaced: fast stepping jumps back to a photo already left"
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreview.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreviewThree.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreviewNoAsk.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsEveryTurn"
+      },
+      "mutation": "A turn whose request failed just ends on screen, also when the server had made it"
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreviewAskOnce.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsEveryTurn"
+      },
+      "mutation": "The app asks for the photo once after a lost answer, and loads the picture whatever it hears: too early, or with the server still away, it shows the old picture"
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreviewEndsAll.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "TurnsLast"
+      },
+      "mutation": "A picture that arrives ends every turn on screen, also one the server has not made yet"
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreviewLatestOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsEveryTurn"
+      },
+      "mutation": "Only the newest request's answer counts, as with the callbacks of mutate"
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreviewForgets.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsEveryTurn"
+      },
+      "mutation": "The turns and the version end when the viewer leaves the photo, so coming back shows the picture from before the turn"
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreviewTooLate.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsEveryTurn"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Known residual: the answer to a turn is lost, and the server makes the turn, or can be reached again, only after the minute in which the app asks for it. The viewer then shows the photo as it was until it is loaded again"
+      }
+    },
+    {
+      "spec": "web-ui/TagDraft.tla",
+      "config": "web-ui/TagDraft.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/TagDraft.tla",
+      "config": "web-ui/TagDraftLive.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyTheUsersChanges"
+      },
+      "mutation": "The code before 1.8.0: the draft is compared with the tags as they are at the save, so a tag added elsewhere is removed"
+    },
+    {
+      "spec": "web-ui/TagDraft.tla",
+      "config": "web-ui/TagDraftOpening.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyTheUsersChanges"
+      },
+      "mutation": "The draft is compared with the tags at the opening also after a save of which a part failed"
     },
     {
       "spec": "platform/BackupPrune.tla",
