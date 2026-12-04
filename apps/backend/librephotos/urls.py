@@ -536,6 +536,7 @@ urlpatterns = [
     path("api/own-computer/", own_computer.OwnComputerView.as_view()),
     path("api/own-computer/open/", own_computer.OpenWindowView.as_view()),
     path("api/own-computer/enter/", own_computer.EnterView.as_view()),
+    path("api/own-computer/asking/", own_computer.AskingView.as_view()),
     path("api/own-computer/devices/", own_computer.OtherDevicesView.as_view()),
     re_path(r"^api/dirtree/?$", user.RootPathTreeView.as_view()),
     path("api/dirtree/folders/", user.CreateFolderView.as_view()),

@@ -13,7 +13,7 @@ Without a password, whoever can ask `127.0.0.1` must not simply be signed in: th
 1. When the program starts, the holder of the data folder's lock writes 32 random bytes to `open.key` in the data folder, readable for the owner only (`librephotos/open_key.py`). They are new at every start.
 2. The program opens the browser at `http://127.0.0.1:8000/#open=<key>`. It is always `127.0.0.1`, whatever the program was started with, and the program holds that address itself (`Claim.hold_own_address` in `librephotos/web_port.py`). A browser may take `localhost` for `::1`, and a program of another account that listens there would be handed the key. The key is an expiry, a random number and an HMAC of both with that secret. It is good for one hour, for one sign-in and for this start. The second start that only opens the window of a running LibrePhotos reads the same file.
 3. The part after `#` is never sent to a server and never logged. The web app takes it out of the address bar before it does anything else, keeps it for this tab, and sends it to `POST /api/own-computer/enter/` when it needs to sign in. **Log out** forgets it, in the other tabs too.
-4. The answer is the ordinary pair of tokens of a remembered sign-in, with the ordinary cookies. From there on nothing differs: the same checks, the same expiry, the same way to sign out.
+4. The answer is the ordinary pair of tokens of a remembered sign-in, with the ordinary cookies. From there on nothing differs: the same checks, the same expiry, the same way to sign out. Only where LibrePhotos should [ask each time](#asking), the sign-in ends earlier.
 
 `enter` refuses the key unless all of this is true (`api/accounts/own_computer.py`):
 
@@ -37,7 +37,7 @@ A forgotten password works the same way, with one step before it: Windows or the
 
 ## Is it the owner? {#confirmation}
 
-`OwnerCheck.confirm(reason)` in `librephotos/owner_check.py` lets the operating system ask the person at the desktop, and answers `confirmed`, `cancelled`, `unavailable` or `busy`. Every error is `unavailable`. `open_password_window` calls it before it makes a reset token, so a program or a person that only reaches the address gets nothing from it. The request waits for the answer, but five minutes at most, and not when LibrePhotos ends meanwhile. A late answer counts for nothing. There is one prompt at a time (`busy` for a second one, until the first is closed), five requests a minute, and the text names LibrePhotos and the reason, so a prompt nobody asked for can be recognised.
+`OwnerCheck.confirm(reason)` in `librephotos/owner_check.py` lets the operating system ask the person at the desktop, and answers `confirmed`, `cancelled`, `unavailable` or `busy`. Every error is `unavailable`. `open_password_window` calls it before it makes a reset token, so a program or a person that only reaches the address gets nothing from it. The request waits for the answer, but five minutes at most, and not when LibrePhotos ends meanwhile. A late answer counts for nothing. There is one prompt at a time (`busy` for a second one, until the first is closed), five requests a minute, and the text names LibrePhotos and the reason, so a prompt nobody asked for can be recognised. The texts are `owner_check.*` in [`app_texts`](../app-texts.md), in the language of the computer.
 
 **Windows** (`windows_owner.py` decides, `windows_prompts.py` calls Windows with `ctypes`):
 
@@ -48,6 +48,16 @@ A forgotten password works the same way, with one step before it: Windows or the
 **Mac** (`macos_owner.py`): `LAContext` with `deviceOwnerAuthentication` asks for Touch ID, the Apple Watch or the password of the Mac. LibrePhotos never sees any of them.
 
 Not a passkey: a browser gives those out for a domain or `https` only, not for `http://127.0.0.1:8000` and not for an address in the home network. Not a password of our own: it would be the thing that was forgotten.
+
+## Asking each time {#asking}
+
+With `ASK_EACH_TIME` (a site setting, written by the setup and by `POST /api/own-computer/asking/`) the key of a window is not enough. `POST /api/own-computer/enter/` redeems it, then asks [the operating system](#confirmation), and checks afterwards that the rules above still hold. A refused question is `409` with `not_confirmed`, `cannot_ask` or `already_asking`; the key is used up, so one window asks once.
+
+A sign-in from before must not go on for 30 days. `Presence` (`api/runtime/own_computer.py`) keeps in memory when each sign-in was last used. `is_still_here` asks it at every request and every refresh of a token: 15 minutes after the last request the sign-in is over, and after a new start of the program all of them are, also those from before the choice. A visible window asks for the running jobs every 15 seconds (`useWorkerQuery`), so it never gets there: only a window that was closed, or hidden behind others for that long, asks again. The texts promise no more than that. The cookies are session cookies. Only the account without a password is checked that way; everybody else pays nothing for it.
+
+Turning it on and off, the first password, another e-mail address and the switch to other devices need the same confirmation, otherwise an open window would be enough to get around it. At the first setup the question comes before the account is made, so a computer that cannot ask locks nobody out. The window that confirmed it is let in without a second question.
+
+With a password the setting has no effect. `manage changepassword` is therefore the way back in when the computer cannot ask anymore. This owner never typed a username, so in the Windows and Mac programs the command needs none: it takes the only active account, and lists the names when there are several (`with_account` in `librephotos/standalone.py`). Everywhere else it is Django's own command.
 
 ## Letting other devices in {#other-devices}
 
@@ -68,7 +78,7 @@ At every start the choice is read after the server runs. With the choice and an 
 | A website that points its own name at `127.0.0.1` (DNS rebinding) | `Host` is its own name: refused. Our cookies belong to another name. |
 | Another account on the same computer | It reaches `127.0.0.1`, but has no key: it sees the sign-in page. It can make a window open on the owner's desktop, at most five times a minute, and make Windows or the Mac ask the owner. Cancelled, nothing happens. Confirmed, the new window opens on the owner's desktop and not for the other account. |
 | A program of another account that listens on `localhost` or `127.0.0.1` at the same port | Gets no key and no token: they only go to `127.0.0.1`, and only while LibrePhotos holds it. |
-| Someone at the same desktop, in the owner's account | Sees the photos while somebody is signed in or there is no password, as with every other program and folder of that account. After **Log out** they need the password. They cannot choose a new one without the PIN or password of the computer. The photo files and the data folder are still readable in that account, and `manage changepassword` still works there. The setup and the user guide say to give other people their own account of the computer. |
+| Someone at the same desktop, in the owner's account | Sees the photos while somebody is signed in or there is no password, as with every other program and folder of that account. After **Log out** they need the password. Where LibrePhotos [asks each time](#asking), they see the photos in a window that was left open, and for 15 minutes after the last one was closed. They cannot choose a new one without the PIN or password of the computer. The photo files and the data folder are still readable in that account, and `manage changepassword` still works there. The setup and the user guide say to give other people their own account of the computer. |
 | Someone who knows the PIN or password of the computer, or an account that has none | Is the owner for the computer, and so for LibrePhotos. In a Windows account without a password no new password can be chosen from the sign-in page at all. |
 | A prompt nobody asked for | Names LibrePhotos and the reason. On Windows it also says to cancel it. |
 | The password of Windows typed into our prompt | Goes to `LogonUser` and is overwritten. It is never stored, logged or sent. |
@@ -85,4 +95,4 @@ Two things are not new and not solved here. Cookies do not know ports, so anothe
 
 ## Proof {#proof}
 
-`verification/platform/OwnComputer.tla` has the keys, the accounts, the switch and a crash at every step. It shows that the address is never open without a password, that nobody but the owner's browser gets in, that the owner always does, that nobody chooses a new password without the confirmation of Windows or the Mac, and that the last choice holds after every start. Six mutations fail: signing in everybody on this computer, a key that works twice, opening the address before the password is stored, trusting the stored choice alone, not storing it, and making a reset token without a confirmation.
+`verification/platform/OwnComputer.tla` has the keys, the accounts, the switch and a crash at every step. It shows that the address is never open without a password, that nobody but the owner's browser gets in, that the owner always does, that nobody chooses a new password without the confirmation of Windows or the Mac, that nobody sees the photos after a pause or a new start where the computer asks each time, and that the last choice holds after every start. Eight mutations fail: signing in everybody on this computer, a key that works twice, opening the address before the password is stored, trusting the stored choice alone, not storing it, making a reset token without a confirmation, letting an old sign-in go on where the computer should ask, and letting the key in alone there.

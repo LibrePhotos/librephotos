@@ -350,16 +350,53 @@ describe("without a password", () => {
     showsNot("You also need your password.");
   });
 
-  it("one can still be chosen", async () => {
+  async function answerAsking() {
     await reachName();
-    await press("I want a password");
-    await answerName();
+    await press("Let Windows ask who I am each time");
+    shows("LibrePhotos opens your photos once your computer knows that it is you.");
+    shows("Windows asks for your PIN or password when LibrePhotos was closed for 15 minutes");
+    await answerName({ name: "Heinz Müller" });
+  }
+
+  async function refuseWith(code: string) {
+    const { ApiError } = await import("../api_client/api");
+    stubs.signup.mockImplementation((_variables, options) =>
+      options.onError?.(new ApiError("refused", 409, null, "/user/", { errors: [{ code }] }))
+    );
+  }
+
+  it("Windows can ask who it is each time", async () => {
+    await answerAsking();
 
     expect(stubs.signup).toHaveBeenCalledWith(
+      { first_name: "Heinz", last_name: "Müller", open_key: "a.good.key", ask_each_time: true },
+      expect.anything()
+    );
+    expect(stubs.enter).toHaveBeenCalledWith("a.good.key", expect.anything());
+    shows("Where are your photos?");
+  });
+
+  it("a question nobody confirmed can be asked again or left out", async () => {
+    await refuseWith("not_confirmed");
+    await answerAsking();
+
+    expect(stubs.enter).not.toHaveBeenCalled();
+    shows("What is your name?");
+    await press("Do not ask me");
+    shows("Anyone who uses your account on this computer can see your photos.");
+  });
+
+  it("a computer that cannot ask offers a password", async () => {
+    await refuseWith("cannot_ask");
+    await answerAsking();
+    shows("This computer cannot ask who you are");
+    stubs.signup.mockImplementation((_variables, options) => options.onSuccess?.({ username: "heinz" }));
+    await answerName();
+
+    expect(stubs.signup).toHaveBeenLastCalledWith(
       { first_name: "Heinz", last_name: "Müller", password: "strandhund" },
       expect.anything()
     );
-    expect(stubs.enter).not.toHaveBeenCalled();
   });
 
   it("is not for the phone and the family", async () => {

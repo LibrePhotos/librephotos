@@ -7,8 +7,10 @@ import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from librephotos.app_texts import Text
+
 if TYPE_CHECKING:
-    from api.runtime.own_computer import Confirmation
+    from api.runtime.own_computer import Confirmation, Reason
 
 POLL_SECONDS = 0.1
 PATIENCE_SECONDS = 5 * 60.0
@@ -22,7 +24,7 @@ class OwnerCheck:
         self._asking: threading.Thread | None = None
         self._lock = threading.Lock()
 
-    def confirm(self, reason: str) -> Confirmation:
+    def confirm(self, reason: Reason) -> Confirmation:
         answers: list[Confirmation] = []
         asking = self._start(lambda: answers.append(_ask_safely(reason)))
         if asking is None:
@@ -44,7 +46,7 @@ class OwnerCheck:
             return self._asking
 
 
-def _ask_safely(reason: str) -> Confirmation:
+def _ask_safely(reason: Reason) -> Confirmation:
     try:
         return _ask(reason)
     except Exception:
@@ -59,13 +61,15 @@ def _give_up() -> None:
         windows_prompts.give_window_back()
 
 
-def _ask(reason: str) -> Confirmation:
+def _ask(reason: Reason) -> Confirmation:
+    why = Text(f"owner_check.reason.{reason}")
     if sys.platform == "win32":
         from librephotos import windows_owner, windows_prompts
 
-        return windows_owner.confirm(windows_prompts.Prompts(), reason)
+        message = Text("owner_check.windows").format(reason=why).shown
+        return windows_owner.confirm(windows_prompts.Prompts(), message)
     if sys.platform == "darwin":
         from librephotos import macos_owner
 
-        return macos_owner.confirm(reason)
+        return macos_owner.confirm(why.shown)
     return "unavailable"

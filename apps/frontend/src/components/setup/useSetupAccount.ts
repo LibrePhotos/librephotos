@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ApiError } from "../../api_client/api";
 import { useEnterOwnComputerMutation, useLoginMutation, useSignUpMutation } from "../../api_client/auth";
+import { refusalOf } from "../../api_client/ownerCheck";
 import { reportSignupError } from "../../util/apiErrors";
 import { forgetOpenKey, readOpenKey } from "../../util/storage";
 import { splitName } from "./setupName";
@@ -9,10 +10,11 @@ type Options = Readonly<{
   onSignedIn: () => void;
   onAlreadySetUp: () => void;
   onPasswordNeeded: () => void;
+  onCannotAsk: () => void;
 }>;
 
-export function useSetupAccount({ onSignedIn, onAlreadySetUp, onPasswordNeeded }: Options) {
-  const { mutate: signUp, isPending: isSigningUp } = useSignUpMutation({ reportsErrors: true });
+export function useSetupAccount({ onSignedIn, onAlreadySetUp, onPasswordNeeded, onCannotAsk }: Options) {
+  const { mutate: signUp, isPending: isSigningUp, error } = useSignUpMutation({ reportsErrors: true });
   const { mutate: signIn, isPending: isSigningIn } = useLoginMutation({ navigateOnSuccess: false });
   const { mutate: enter, isPending: isEntering } = useEnterOwnComputerMutation();
   const [createdUsername, setCreatedUsername] = useState<string | null>(null);
@@ -22,6 +24,11 @@ export function useSetupAccount({ onSignedIn, onAlreadySetUp, onPasswordNeeded }
     if (code === "password_needed") {
       forgetOpenKey();
       onPasswordNeeded();
+      return;
+    }
+    const refusal = refusalOf(error);
+    if (refusal !== null) {
+      if (refusal === "unavailable") onCannotAsk();
       return;
     }
     reportSignupError(error);
@@ -46,10 +53,10 @@ export function useSetupAccount({ onSignedIn, onAlreadySetUp, onPasswordNeeded }
     );
   };
 
-  const createWithoutPassword = (name: string) => {
+  const createWithoutPassword = (name: string, isAsking: boolean) => {
     const key = readOpenKey() ?? "";
     signUp(
-      { ...splitName(name), open_key: key },
+      { ...splitName(name), open_key: key, ...(isAsking ? { ask_each_time: true } : {}) },
       {
         onSuccess: () => {
           forgetOpenKey();
@@ -64,6 +71,8 @@ export function useSetupAccount({ onSignedIn, onAlreadySetUp, onPasswordNeeded }
     createWithPassword,
     createWithoutPassword,
     isCreated: createdUsername !== null,
+    isSigningUp,
+    refusal: refusalOf(error),
     isPending: isSigningUp || isSigningIn || isEntering,
   };
 }

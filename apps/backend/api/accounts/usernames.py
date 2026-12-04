@@ -51,6 +51,11 @@ def accounts_named(username: str) -> list[User]:
     )
 
 
+def active_usernames() -> list[str]:
+    active = get_user_model().objects.filter(is_active=True)
+    return list(active.order_by("pk").values_list("username", flat=True))
+
+
 def _one_line(name: str) -> str:
     return folded(" ".join(name.split()))
 

@@ -3,6 +3,7 @@ import { MantineProvider } from "@mantine/core";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api_client/api";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
 import { OtherDevicesPage } from "./OtherDevicesPage";
@@ -20,7 +21,8 @@ const stubs = vi.hoisted(() => ({
   devices: undefined as OtherDevices | undefined,
   isAdmin: true,
   save: vi.fn<(request: OtherDevicesRequest) => void>(),
-  saved: {} as { data?: OtherDevices; variables?: OtherDevicesRequest },
+  saved: {} as { data?: OtherDevices; variables?: OtherDevicesRequest; isPending?: boolean; error?: Error },
+  asks: false,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -29,6 +31,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("../../api_client/auth", () => ({
   useInstallationQuery: () => ({ data: stubs.installation }),
+  useOwnComputerQuery: () => ({ data: { here: true, entry: "window", asks: stubs.asks } }),
   useOtherDevicesQuery: () => ({ data: stubs.devices, isPending: stubs.devices === undefined, isError: false }),
   useSaveOtherDevicesMutation: () => ({ mutate: stubs.save, isPending: false, ...stubs.saved }),
 }));
@@ -64,6 +67,7 @@ beforeEach(() => {
   stubs.isAdmin = true;
   stubs.save.mockReset();
   stubs.saved = {};
+  stubs.asks = false;
 });
 
 afterEach(() => {
@@ -129,6 +133,24 @@ describe("only this computer", () => {
 
     shows("Other devices cannot connect.");
     shows("Your password is saved.");
+  });
+
+  it("says who asks meanwhile, only where the computer asks each time", async () => {
+    stubs.saved = { isPending: true };
+    await render(CLOSED);
+    showsNot("Windows asks if it is you.");
+    act(() => root?.unmount());
+    stubs.asks = true;
+    await render(CLOSED);
+    shows("Windows asks if it is you. Confirm in its window.");
+  });
+
+  it("names the command when the computer can no longer ask", async () => {
+    stubs.asks = true;
+    stubs.saved = { error: new ApiError("refused", 409, null, "/", { errors: [{ code: "cannot_ask" }] }) };
+    await render(CLOSED);
+    shows("Windows could not check that it is you");
+    shows("Use the command librephotos.exe manage changepassword instead. Show how");
   });
 
   it("names what the Mac asks", async () => {

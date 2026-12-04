@@ -25,6 +25,18 @@
     "restart": "Restart",
     "cancel": "Cancel"
   },
+  "owner_check": {
+    "windows": "LibrePhotos: {reason}. Cancel this if you did not ask for it.",
+    "reason": {
+      "new_password": "choose a new password",
+      "first_password": "choose a password",
+      "email": "change your e-mail address",
+      "photos": "open your photos",
+      "other_devices": "let other devices in",
+      "ask_each_time": "ask you each time it opens",
+      "stop_asking": "stop asking you each time it opens"
+    }
+  },
   "notice": {
     "update": {
       "title": "Updating the database",

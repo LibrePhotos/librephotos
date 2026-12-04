@@ -96,6 +96,10 @@ export async function openOwnWindow(client: ApiClient, page: S.OwnWindowPage): P
   return parseResponse(S.OpenedWindow, res, "opened window");
 }
 
+export async function saveAskEachTime(client: ApiClient, ask: boolean): Promise<void> {
+  await client.post("/own-computer/asking/", { ask });
+}
+
 export async function enterOwnComputer(client: ApiClient, key: string): Promise<S.LoginResponse> {
   const res = await client.post<unknown>("/own-computer/enter/", { key });
   return parseResponse(S.LoginResponse, res, "own computer sign-in");

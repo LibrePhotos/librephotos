@@ -140,7 +140,7 @@ class OwnComputerStartTest(SimpleTestCase):
             threading.Event().wait()
 
         with patch.object(standalone.owner_check, "_ask", side_effect=quit_meanwhile):
-            answer = own_computer.current().confirm_owner("choose a new password")
+            answer = own_computer.current().confirm_owner("new_password")
 
         self.assertEqual("cancelled", answer)
 

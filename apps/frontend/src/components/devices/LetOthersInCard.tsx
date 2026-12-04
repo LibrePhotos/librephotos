@@ -3,7 +3,9 @@ import { Alert, Button, Group, List, PasswordInput, Stack, Text, Title } from "@
 import { schemaResolver, useForm } from "@mantine/form";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { useSaveOtherDevicesMutation } from "../../api_client/auth";
+import { useOwnComputerQuery, useSaveOtherDevicesMutation } from "../../api_client/auth";
+import { refusalOf } from "../../api_client/ownerCheck";
+import { OwnerCheckStatus } from "../auth/OwnerCheckStatus";
 import { SettingsCard } from "../settings/SettingsCard";
 import { useInstallation } from "../setup/useInstallation";
 import { makeLetOthersInSchema } from "./LetOthersInCard.schema";
@@ -15,6 +17,7 @@ export function LetOthersInCard({ needsPassword, user }: Props) {
   const { t } = useTranslation();
   const { kind } = useInstallation();
   const save = useSaveOtherDevicesMutation();
+  const { data: own } = useOwnComputerQuery({ enabled: needsPassword });
   const form = useForm({
     initialValues: { password: "" },
     validate: schemaResolver(makeLetOthersInSchema(t, needsPassword), { sync: true }),
@@ -55,6 +58,11 @@ export function LetOthersInCard({ needsPassword, user }: Props) {
         <Text size="sm" c="dimmed">
           {t("devices.home_only")}
         </Text>
+        <OwnerCheckStatus
+          isAsking={save.isPending && own?.asks === true}
+          refusal={refusalOf(save.error)}
+          namesCommand
+        />
         {couldNotOpen ? (
           <Alert color="red" variant="light" role="alert">
             {t("devices.cannot_open")} {save.variables?.password === undefined ? null : t("devices.password_saved")}

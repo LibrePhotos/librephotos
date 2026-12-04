@@ -8541,6 +8541,24 @@
       "mutation": "A reset token is made without a confirmation by Windows or the Mac: whoever sits down at the computer chooses a new password"
     },
     {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenOldSignIn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyAsked"
+      },
+      "mutation": "Windows or the Mac asks at a new window only: a sign-in from before goes on after a pause and a new start"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenKeyAlone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyAsked"
+      },
+      "mutation": "The key of a window signs in alone although the computer should ask each time"
+    },
+    {
       "spec": "platform/PortChoice.tla",
       "config": "platform/PortChoice.cfg",
       "expect": "ok"

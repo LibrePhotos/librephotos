@@ -16,6 +16,7 @@ DEVICE_STATES = ("this_computer", "home_network", "given", "server")
 class OwnComputerInfo(TypedDict):
     here: bool
     entry: str
+    asks: bool
 
 
 class OwnComputerSerializer(serializers.Serializer[OwnComputerInfo]):
@@ -28,6 +29,16 @@ class OwnComputerSerializer(serializers.Serializer[OwnComputerInfo]):
         help_text="How to get in: with a name and a password; with a window the"
         " program opens, because the only account has no password; or only after a"
         " password was chosen. Always password for another device.",
+    )
+    asks = serializers.BooleanField(
+        help_text="Windows or the Mac asks who it is before the window shows the"
+        " photos."
+    )
+
+
+class AskingRequest(serializers.Serializer[None]):
+    ask = JsonBooleanField(
+        help_text="Let Windows or the Mac ask who it is each time LibrePhotos opens."
     )
 
 

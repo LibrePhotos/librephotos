@@ -5,6 +5,7 @@ export const OWN_COMPUTER_ENTRIES = ["password", "window", "password_first"] as 
 export const OwnComputer = z.object({
   here: z.boolean(),
   entry: z.enum(OWN_COMPUTER_ENTRIES),
+  asks: z.boolean(),
 });
 export type OwnComputer = z.infer<typeof OwnComputer>;
 

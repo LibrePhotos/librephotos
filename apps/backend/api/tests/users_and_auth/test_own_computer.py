@@ -88,7 +88,7 @@ class OwnComputerTestCase(TestCase):
         self.asked.append(reason)
         return self.confirmation
 
-    def sign_up(self, **more: str):
+    def sign_up(self, **more: str | bool):
         return self.client.post(
             "/api/user/",
             {"first_name": "Heinz", "last_name": "Müller", **more},
@@ -250,7 +250,8 @@ class EnterTest(OwnComputerTestCase):
 
         self.assertNoEntry()
         self.assertEqual(
-            {"here": False, "entry": "password"}, self.client.get(OWN).json()
+            {"here": False, "entry": "password", "asks": False},
+            self.client.get(OWN).json(),
         )
 
     def test_not_on_a_demo_site(self):
@@ -259,7 +260,8 @@ class EnterTest(OwnComputerTestCase):
         with override_settings(DEMO_SITE=True):
             self.assertEqual(403, self.enter().status_code)
             self.assertEqual(
-                {"here": False, "entry": "password"}, self.client.get(OWN).json()
+                {"here": False, "entry": "password", "asks": False},
+                self.client.get(OWN).json(),
             )
 
     def test_not_into_an_account_with_a_password(self):
@@ -324,7 +326,10 @@ class WindowTest(OwnComputerTestCase):
 
     def test_the_program_opens_it_and_the_answer_holds_no_key(self):
         self.make_owner()
-        self.assertEqual({"here": True, "entry": "window"}, self.client.get(OWN).json())
+        self.assertEqual(
+            {"here": True, "entry": "window", "asks": False},
+            self.client.get(OWN).json(),
+        )
 
         answer = self.ask("photos")
 
@@ -340,7 +345,7 @@ class WindowTest(OwnComputerTestCase):
                     self.ask("password", **headers), 403, "not_this_computer"
                 )
                 self.assertEqual(
-                    {"here": False, "entry": "password"},
+                    {"here": False, "entry": "password", "asks": False},
                     self.client.get(OWN, **headers).json(),
                 )
         own_computer.register(None)
@@ -361,7 +366,7 @@ class WindowTest(OwnComputerTestCase):
                 self.confirmation = answer
                 self.assertEqual({"answer": answer}, self.ask("password").json())
         self.assertEqual([], self.windows)
-        self.assertEqual(["choose a new password"] * 3, self.asked)
+        self.assertEqual(["new_password"] * 3, self.asked)
 
     def reset(self, window: str, **headers: str):
         uid, token = window.split(".")

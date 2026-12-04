@@ -11,6 +11,7 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from rest_framework.request import Request
 
+from api.accounts.asking import asks_each_time
 from api.accounts.sessions import save_user_fields, set_new_password
 from api.accounts.signup_lock import hold_signups
 from api.accounts.this_computer import from_this_computer
@@ -18,12 +19,16 @@ from api.accounts.window_reset import window_reset_tokens
 from api.drf.exceptions import Conflict
 from api.models import User
 from api.runtime import own_computer
-from api.runtime.own_computer import OtherDevices, OwnComputer
+from api.runtime.own_computer import OtherDevices, OwnComputer, Reason
 
 Entry = Literal["password", "window", "password_first"]
 WindowAnswer = Literal["opened", "not_opened", "cancelled", "unavailable", "busy"]
 
-NEW_PASSWORD_REASON = "choose a new password"
+REFUSALS = {
+    "cancelled": ("You did not confirm that it is you.", "not_confirmed"),
+    "unavailable": ("This computer cannot check that it is you.", "cannot_ask"),
+    "busy": ("There is already a window that asks if it is you.", "already_asking"),
+}
 
 logger = logging.getLogger(__name__)
 
@@ -73,8 +78,22 @@ def may_go_without_password(request: Request, key: str) -> bool:
     return own.keys.is_good(key)
 
 
-def chooses_first_password(request: Request, user: User) -> bool:
-    return program_here(request) is not None and _without_password() == user
+def asks(request: Request) -> bool:
+    owner = _without_password() if program_here(request) is not None else None
+    return owner is not None and asks_each_time(owner)
+
+
+def owns_without_password(request: Request, user: User, reason: Reason) -> bool:
+    own = program_here(request)
+    if own is None or _without_password() != user:
+        return False
+    if asks_each_time(user):
+        _require_owner(own, reason)
+    return True
+
+
+def _who_enters(own: OwnComputer) -> User | None:
+    return _without_password() if own.is_closed_to_others else None
 
 
 def enter(request: Request, key: str) -> User | None:
@@ -82,10 +101,39 @@ def enter(request: Request, key: str) -> User | None:
     if own is None or own.keys is None:
         return None
     with own.lock:
-        owner = _without_password()
-        if owner is None or not own.is_closed_to_others:
+        owner = _who_enters(own)
+        if owner is None or not own.keys.redeem(key):
             return None
-        return owner if own.keys.redeem(key) else None
+    if not asks_each_time(owner) or own.presence.take_proof(key):
+        return owner
+    _require_owner(own, "photos")
+    with own.lock:
+        return owner if _who_enters(own) == owner else None
+
+
+def ask_before_first_account(request: Request, key: str) -> None:
+    own = program_here(request)
+    if own is None:
+        return
+    _require_owner(own, "ask_each_time")
+    own.presence.prove(key)
+
+
+def ask_each_time(own: OwnComputer, user: User, session: str, wanted: bool) -> None:
+    if _without_password() != user:
+        raise Conflict("Your account has a password.", code="has_password")
+    if wanted == asks_each_time(user):
+        return
+    _require_owner(own, "ask_each_time" if wanted else "stop_asking")
+    own.presence.begin(session)
+    site_config.ASK_EACH_TIME = wanted
+
+
+def _require_owner(own: OwnComputer, reason: Reason) -> None:
+    confirmation = own.confirm_owner(reason)
+    if confirmation != "confirmed":
+        message, code = REFUSALS[confirmation]
+        raise Conflict(message, code=code)
 
 
 def open_window(own: OwnComputer) -> WindowAnswer:
@@ -95,7 +143,7 @@ def open_window(own: OwnComputer) -> WindowAnswer:
 def open_password_window(own: OwnComputer) -> WindowAnswer:
     if _first_admin() is None:
         return open_window(own)
-    confirmation = own.confirm_owner(NEW_PASSWORD_REASON)
+    confirmation = own.confirm_owner("new_password")
     if confirmation != "confirmed":
         return confirmation
     admin = _first_admin()
@@ -128,16 +176,23 @@ def _devices_of(own: OwnComputer) -> OtherDevices:
     return own.other_devices
 
 
+def _refuse_without_password(user: User, password: str) -> None:
+    if not user.has_usable_password() and not password:
+        raise Conflict("Choose a password first.", code="password_first")
+
+
 def let_others_in(own: OwnComputer, user: User, password: str) -> bool:
     devices = _devices_of(own)
+    _refuse_without_password(user, password)
+    if asks_each_time(user):
+        _require_owner(own, "other_devices")
     with own.lock:
         with transaction.atomic():
             hold_signups()
             stored = User.objects.select_for_update().get(pk=user.pk)
             changed = False
+            _refuse_without_password(stored, password)
             if not stored.has_usable_password():
-                if not password:
-                    raise Conflict("Choose a password first.", code="password_first")
                 expected = stored.password
                 changed = set_new_password(stored, password)
                 save_user_fields(stored, ["password"], expected)

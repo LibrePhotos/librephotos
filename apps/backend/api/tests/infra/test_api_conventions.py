@@ -630,6 +630,7 @@ STAFF_ONLY_VIEWS = {
     "api.views.error_reports.ErrorReportSendView",
     "api.views.library_folders.ManageLibraryFolderView",
     "api.views.library_folders.ManageLibraryFoldersView",
+    "api.views.own_computer.AskingView",
     "api.views.photo_drive.PhotoDriveView",
     "api.views.scan_triggers.DeduplicateFacesView",
     "api.views.scan_triggers.CheckFileContentsView",
@@ -1294,7 +1295,7 @@ class AccessByRoleTest(TestCase):
         ]
         self.assertEqual(
             [qualname(view) for view, _ in superuser_only],
-            ["api.views.user.DeleteUserViewSet"],
+            ["api.views.user.DeleteUserViewSet", "api.views.own_computer.AskingView"],
         )
         for _view, route in superuser_only:
             for method in sorted(route.methods):

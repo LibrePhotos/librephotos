@@ -45,12 +45,7 @@ class Prompts(Protocol):
     def ask_password(self, message: str, last_error: int) -> TypedPassword | None: ...
 
 
-def message_for(reason: str) -> str:
-    return f"LibrePhotos: {reason}. Cancel this if you did not ask for it."
-
-
-def confirm(prompts: Prompts, reason: str) -> Confirmation:
-    message = message_for(reason)
+def confirm(prompts: Prompts, message: str) -> Confirmation:
     if prompts.hello_availability() == AVAILABLE:
         answer = prompts.ask_hello(message)
         if answer == VERIFIED:
