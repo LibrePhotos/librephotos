@@ -177,7 +177,8 @@ photo's [page](./viewing-photos.md#photo-page) have two downloads:
   `-edited` added. It is available once the server has made it.
 - **Download original**: your untouched original file.
 
-**Download** from a selection in a grid gives you the original files.
+**Download** from a selection in a grid gives you the original files, as described in
+[Downloading photos](./viewing-photos.md#downloading-photos).
 
 Everyone else only ever gets the edited picture: users you share the photo or an album with, members
 of an album, people you [share your library](./sharing.md#sharing-your-whole-library) with, and

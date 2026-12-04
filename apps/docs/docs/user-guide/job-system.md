@@ -80,7 +80,9 @@ This downloads the needed machine learning models to data/protected_media/data_m
 
 ### Download Selected Photos
 
-Packs a multi-photo download into a zip file in the background. It starts when you select several photos and choose to download them, and the app offers you the file once the job finishes.
+Packs a download into a ZIP file in the background. It starts when you select photos and choose **Download**, and the app saves the ZIP file once the job finishes. <Since version="1.8.0" /> One photo with one file needs no job: the app saves the file itself.
+
+<Since version="1.8.0" /> When some files could not be found, the job ends as partly failed. It lists up to 100 of the missing files and counts all of them. When none could be found, the job fails and there is no ZIP file. A drive that is not connected is the usual reason: connect it and download again. Up to 1.7.0, such a job was reported as completed.
 
 ### Repair File Variants
 

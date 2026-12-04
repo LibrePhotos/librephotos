@@ -23,7 +23,7 @@ import { ICON_SIZE } from "../../uiConstants";
 import { DisabledReason } from "../common/DisabledReason";
 import { menuShortcut } from "../common/menuShortcut";
 import { FileActionItems } from "../photolist/FileActionItems";
-import { EditedDownloadItems } from "./EditedDownloadItems";
+import { DownloadItems } from "./DownloadItems";
 import { FindSimilarPhotosItem } from "./FindSimilarPhotosItem";
 import { COPY_KEY } from "./lightbox.hotkeys";
 import { LightboxToolbarButton, TOOLBAR_BUTTON, TOOLBAR_ICON_SIZE } from "./LightboxToolbarButton";
@@ -104,11 +104,6 @@ function useRotationItems({ canRotate, onRotate }: MoreMenuProps): MenuItemProps
     : [];
 }
 
-/**
- * The toolbar's ⋮: what is used less often, with labels. Zoom, the slideshow, copy and fullscreen
- * for everyone; for the owner's photo also hide, archive, the rotations and the file actions
- * (rescan, faces), and an edited photo's two downloads. Their shortcuts (Z, S, Ctrl+C, G, H, A) work with the menu closed.
- */
 export function LightboxMoreMenu(props: MoreMenuProps) {
   const { t } = useTranslation();
   const [opened, { open, close }] = useDisclosure(false);
@@ -135,6 +130,12 @@ export function LightboxMoreMenu(props: MoreMenuProps) {
         </Tooltip>
       </Menu.Target>
       <Menu.Dropdown>
+        {ownPhoto && actions.isOwner && (
+          <>
+            <DownloadItems photo={ownPhoto} />
+            <Menu.Divider />
+          </>
+        )}
         {zoom && (
           <DisabledReason reason={zoom.blockedReason} position="left">
             <Menu.Item
@@ -188,7 +189,6 @@ export function LightboxMoreMenu(props: MoreMenuProps) {
           <>
             <Menu.Divider />
             <FileActionItems photoIds={[ownPhoto.id]} single />
-            <EditedDownloadItems photo={ownPhoto} />
           </>
         )}
       </Menu.Dropdown>

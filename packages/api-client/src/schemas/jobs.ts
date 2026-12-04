@@ -244,15 +244,26 @@ export const LibraryPreparation = z.object({
 });
 export type LibraryPreparation = z.infer<typeof LibraryPreparation>;
 
-/** `POST /photos/download`: the archive job and the archive's file name (a UUID). */
+export const PhotoDownloadFile = z.object({
+  image_hash: z.string(),
+  name: z.string(),
+  video: z.boolean(),
+});
+export type PhotoDownloadFile = z.infer<typeof PhotoDownloadFile>;
+
 export const PhotoDownloadStart = z.looseObject({
-  job_id: z.string(),
-  url: z.string(),
+  job_id: z.string().nullable(),
+  url: z.string().nullable(),
+  file: PhotoDownloadFile.nullish(),
 });
 export type PhotoDownloadStart = z.infer<typeof PhotoDownloadStart>;
 
+export const PhotoDownloadPending = z.looseObject({ status: z.string() });
+
 /** `GET /photos/download?job_id=`: PENDING (a 202), SUCCESS, or FAILURE for a failed or cancelled job. */
-export const PhotoDownloadStatus = z.looseObject({
-  status: z.string(),
+export const PhotoDownloadStatus = PhotoDownloadPending.extend({
+  files_not_found: z.boolean().optional(),
+  files_included: z.number().nullish(),
+  files_total: z.number().nullish(),
 });
 export type PhotoDownloadStatus = z.infer<typeof PhotoDownloadStatus>;

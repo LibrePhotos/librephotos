@@ -1508,11 +1508,12 @@ export async function regenerateEventAlbumTitles(client: ApiClient): Promise<S.J
 export async function startPhotoDownload(
   client: ApiClient,
   imageHashes: string[],
-  options: { selectAll?: SelectAllPhotos; includeStackedPhotos?: boolean } = {}
+  options: { selectAll?: SelectAllPhotos; includeStackedPhotos?: boolean; allowSingleFile?: boolean } = {}
 ): Promise<S.PhotoDownloadStart> {
   const res = await client.post<unknown>("/photos/download", {
     ...photoSelection(imageHashes, options.selectAll),
     include_stacked_photos: options.includeStackedPhotos ?? false,
+    allow_single_file: options.allowSingleFile ?? false,
   });
   return parseResponse(S.PhotoDownloadStart, res, "start photo download");
 }

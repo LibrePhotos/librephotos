@@ -318,7 +318,26 @@ describe("zip downloads", () => {
       query: { favorite: true },
       excluded_hashes: ["x"],
       include_stacked_photos: true,
+      allow_single_file: false,
     });
+  });
+
+  it("asks for the file itself when one photo may come without an archive", async () => {
+    const file = { image_hash: "a", name: "IMG_1.jpg", video: false };
+    const { client, requests } = fakeServer({ job_id: null, url: null, file });
+    const start = await endpoints.startPhotoDownload(client, ["a"], { allowSingleFile: true });
+    expect(defined(requests[0]).body).toMatchObject({ image_hashes: ["a"], allow_single_file: true });
+    expect(start).toEqual({ job_id: null, url: null, file });
+  });
+
+  it("reads how many files an archive has, and that none was found", async () => {
+    const partial = fakeServer({ status: "SUCCESS", files_included: 18, files_total: 20 });
+    expect(await endpoints.fetchPhotoDownloadStatus(partial.client, "j3")).toMatchObject({
+      files_included: 18,
+      files_total: 20,
+    });
+    const nothing = fakeServer({ status: "FAILURE", files_not_found: true });
+    expect((await endpoints.fetchPhotoDownloadStatus(nothing.client, "j3")).files_not_found).toBe(true);
   });
 
   it("asks for the archive job's status and deletes the archive", async () => {

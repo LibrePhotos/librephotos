@@ -27,16 +27,24 @@ const stubs = vi.hoisted(() => ({
   createStack: vi.fn<Call>(),
   mergeStacks: vi.fn<Call>(),
   removeFromStack: vi.fn<Call>(async () => undefined),
+  linkReach: vi.fn<Call>(),
 }));
 // The page the menu is on, and the signed-in user (undefined: not loaded yet).
 const page = vi.hoisted(() => ({
   pathname: "/",
+  shareAddress: "https://photos.example",
   user: undefined as { favorite_min_rating: number; rating_mode: string } | undefined,
 }));
 // The Files items have their own tests (FileActionItems.test.tsx).
 vi.mock("./FileActionItems", () => ({ FileActionItems: () => null, SelectionFileItems: () => null }));
 vi.mock("@tanstack/react-router", () => ({ useLocation: () => ({ pathname: page.pathname }) }));
-vi.mock("../../api_client/urls", () => ({ serverAddress: "", shareAddress: "" }));
+vi.mock("../../api_client/urls", () => ({
+  serverAddress: "",
+  get shareAddress() {
+    return page.shareAddress;
+  },
+}));
+vi.mock("../../service/notifications", () => ({ notification: { copiedLinkReach: stubs.linkReach } }));
 vi.mock("../../util/util", async importOriginal => ({
   ...(await importOriginal<typeof import("../../util/util")>()),
   copyToClipboard: () => {},
@@ -124,6 +132,7 @@ let container: HTMLDivElement;
 beforeEach(() => {
   vi.clearAllMocks();
   page.pathname = "/";
+  page.shareAddress = "https://photos.example";
   page.user = undefined;
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -225,6 +234,19 @@ describe("the photo actions", () => {
       excluded_hashes: ["hash3"],
       ...change,
     });
+  });
+
+  it.each([
+    ["http://localhost:3000", [["computer", 2]]],
+    ["http://192.168.1.5:3000", [["home", 2]]],
+    ["https://photos.example", []],
+  ])("says who can open the links Make public copies at %s", async (shareAddress, calls) => {
+    page.shareAddress = shareAddress;
+    await render({});
+
+    await pick(1, "Make public");
+
+    expect(stubs.linkReach.mock.calls).toEqual(calls);
   });
 
   it.each([false, true])("downloads, select all = %s", async selectAllMode => {

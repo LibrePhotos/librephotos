@@ -30,8 +30,9 @@ import { parentFolder } from "../../util/folderPaths";
 import { DisabledReason } from "../common/DisabledReason";
 import { canEdit } from "../editor/engine/canEdit";
 import { LazyPhotoEditor, photoEditor } from "../editor/LazyPhotoEditor";
+import { downloadPhotoFile } from "../lightbox/downloadPhotoFile";
 import { EditedDownloadItems } from "../lightbox/EditedDownloadItems";
-import { editedDownloads } from "../lightbox/editedDownloads";
+import { editedDownloads, originalFile, originalFileName } from "../lightbox/editedDownloads";
 import { StarRow, starSymbols } from "../lightbox/LightboxRating";
 import type { PhotoActions } from "../lightbox/usePhotoActions";
 import { getVariantBadgeProps } from "../lightbox/VersionComponent";
@@ -101,19 +102,13 @@ function RatingTile({ actions }: Readonly<{ actions: PhotoActions }>) {
  */
 function DownloadTile({ photo }: Readonly<{ photo: Photo }>) {
   const { t } = useTranslation();
-  const mainPath = photo.image_path[0];
-  const mainName = mainPath !== undefined ? fileNameOf(mainPath) : undefined;
+  const downloadOriginal = () => downloadPhotoFile(originalFile(photo));
   const variants = (photo.file_variants ?? []).filter(variant => !variant.is_main);
   const edited = editedDownloads(photo) !== null;
   const face = <TileFace icon={<IconDownload size={TILE_ICON} />} label={t("photopage.tiles.download")} />;
   if (variants.length === 0 && !edited) {
     return (
-      <UnstyledButton
-        component="a"
-        href={mediaUrl.photo(photo.image_hash)}
-        download={mainName}
-        className={classes.tile}
-      >
+      <UnstyledButton className={classes.tile} onClick={downloadOriginal}>
         {face}
       </UnstyledButton>
     );
@@ -125,10 +120,10 @@ function DownloadTile({ photo }: Readonly<{ photo: Photo }>) {
       </Menu.Target>
       <Menu.Dropdown>
         {edited ? (
-          <EditedDownloadItems photo={photo} divider={false} />
+          <EditedDownloadItems photo={photo} />
         ) : (
-          <Menu.Item component="a" href={mediaUrl.photo(photo.image_hash)} download={mainName}>
-            {t("photopage.download.original", { name: mainName ?? t("photopage.unknownfilename") })}
+          <Menu.Item onClick={downloadOriginal}>
+            {t("photopage.download.original", { name: originalFileName(photo) })}
           </Menu.Item>
         )}
         {variants.map(variant => {
@@ -270,7 +265,7 @@ export function PhotoActionTiles({ photo, actions, onRotate, onCopy, onOpenViewe
           </Menu.Item>
         </Menu.Dropdown>
       </Menu>
-      <PhotoShareLinkModal photoId={actions.sharingPhotoId} onClose={actions.closeShareLink} />
+      <PhotoShareLinkModal photoId={actions.sharingPhotoId} photo={photo} onClose={actions.closeShareLink} />
       <AlbumEditModal
         isOpen={albumOpened}
         onRequestClose={closeAlbum}

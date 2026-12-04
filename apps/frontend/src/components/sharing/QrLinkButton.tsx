@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { DisabledReason } from "../common/DisabledReason";
 import { QrCode } from "./QrCode";
 import { qrSquares, qrSvgDataUrl } from "./qrMatrix";
+import { shareReach } from "./shareReach";
 
 const QR_SIZE = 176;
 const QR_FILE_NAME = "qr-code.svg";
@@ -76,11 +77,16 @@ function QrCodePanel({ url, warning }: Readonly<{ url: string; warning?: string 
   const { t } = useTranslation();
   const squares = useMemo(() => qrSquares(url), [url]);
   const pixels = squares.side * Math.floor(QR_SIZE / squares.side);
+  const reach = shareReach(url);
+  const note =
+    warning ||
+    (reach === "computer" && t("sharing.reach.computerqr")) ||
+    (reach === "home" && t("sharing.reach.homeqr"));
   return (
     <Stack gap="xs" align="center" maw={QR_SIZE}>
       <QrCode squares={squares} label={t("sharing.qrCode")} size={pixels} />
-      <Text size="xs" c={warning ? "orange" : "dimmed"} ta="center">
-        {warning || t("sharing.qrCodeHint")}
+      <Text size="xs" c={note ? "orange" : "dimmed"} ta="center">
+        {note || t("sharing.qrCodeHint")}
       </Text>
       <Button
         component="a"
