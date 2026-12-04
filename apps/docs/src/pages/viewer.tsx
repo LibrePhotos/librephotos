@@ -237,7 +237,7 @@ function Server() {
           <p className={home.eyebrow}>Optional</p>
           <h2 className={home.h2}>Works with your LibrePhotos server</h2>
           <p className={home.sectionLead}>
-            The app is complete without a server. If you run <Link to="/">LibrePhotos</Link> at home, sign in and the
+            The app works without a server. If you run <Link to="/">LibrePhotos</Link> at home, sign in and the
             viewer does more.
           </p>
         </div>
@@ -402,7 +402,7 @@ const DOWNLOADS: Download[] = [
     id: "mac",
     icon: <AppleIcon />,
     title: "Mac disk image",
-    body: "macOS 12 or later, Apple silicon and Intel, from GitHub. The app is not signed with an Apple Developer ID yet, so you allow it once in System Settings, under Privacy & Security.",
+    body: "macOS 12 or later, Apple silicon and Intel, from GitHub. The app is signed, and Apple has checked it (notarized), so macOS only asks once whether you want to open an app from the internet.",
     href: MAC_DMG_URL,
     cta: "Download for Mac",
     available: DESKTOP_RELEASED,
@@ -419,6 +419,10 @@ function Downloads() {
             Free and open source under the MIT license. The installer and disk image are attached to every LibrePhotos
             release from {DESKTOP_SINCE} on. <Link to={`${GUIDE}#installing-it`}>Installing it</Link> has the steps and
             the checksums.
+          </p>
+          <p className={home.sectionLead}>
+            The app is in English only. Without a LibrePhotos server it does not search by what is in a picture, such as
+            a dog, a beach or a person.
           </p>
         </div>
         <ul className={styles.downloads}>
@@ -454,7 +458,7 @@ type Question = { q: string; a: ReactNode };
 const FAQ: Question[] = [
   {
     q: "Do I need a LibrePhotos server?",
-    a: "No. The viewer, the library, search and editing all work without one. A server adds backup and what the server knows about your pictures, such as people and albums.",
+    a: "Not for viewing, editing details, or searching by file name, folder, date, camera, caption and keyword. You need one to search by what is in a picture or who is in it, and for backup.",
   },
   {
     q: "Does it copy or move my pictures?",

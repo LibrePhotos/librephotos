@@ -200,6 +200,6 @@ on `dev` (`api/tests/infra/test_macos_app.py` checks).
   ExifTool's Perl, ffmpeg), and the GPL ffmpeg build cannot be distributed there. A sandboxed server is
   possible in principle (`com.apple.security.network.server`), but it would be a different product. The
   Viewer is the app that fits the store.
-- **Homebrew**: the cask is in the repository; publishing it needs a tap (or homebrew/cask, which wants
-  notarized apps) once the releases are notarized.
+- **Homebrew**: the cask is in the repository; publishing it needs a tap or homebrew/cask, which wants
+  notarized apps. The releases are notarized since 1.7.0.
 - **Docker data**: no importer; see [Coming from Docker](../../../installation/macos.md#coming-from-docker).

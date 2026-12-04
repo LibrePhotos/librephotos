@@ -132,7 +132,8 @@ function Hero() {
           <p className={styles.heroNote}>
             Runs with Docker, Kubernetes or Unraid, or as an app on{" "}
             <Link to="/docs/installation/windows-standalone">Windows</Link> and{" "}
-            <Link to="/docs/installation/macos">Mac</Link>. Android app included.
+            <Link to="/docs/installation/macos">Mac</Link>. The official phone app is not released yet; see{" "}
+            <Link to="/docs/user-guide/mobile">mobile apps</Link> for what works today.
             Independent and funded by the people who use it: <Link href={SPONSORS_URL}>sponsoring</Link> keeps
             it that way.
           </p>

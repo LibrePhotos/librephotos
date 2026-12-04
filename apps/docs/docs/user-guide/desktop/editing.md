@@ -4,10 +4,6 @@ description: "Favourites, star ratings, captions, keywords and the date taken in
 sidebar_position: 2
 ---
 
-:::note Preview
-The [desktop app](./index.md) is not released yet.
-:::
-
 The viewer can change five details of a picture: whether it is a favourite, its star rating, its caption, its keywords and its date taken. They are the same details the web app's photo viewer edits, and they are saved where every photo app can read them, so they also work for pictures that are only on your computer.
 
 Videos cannot be edited yet.
