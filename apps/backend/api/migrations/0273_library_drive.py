@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('api', '0269_derived_file_removal'),
+        ('api', '0271_nextcloud_folder'),
     ]
 
     operations = [
