@@ -116,6 +116,13 @@ ran out (a host that went away) within a minute. A requeued task with `attempts 
 The supervisor's warning about a worker that died (killed for memory by the system, say) names the task
 it was running, and is a warning, not an error report.
 
+The queue promises that a task runs once as long as its lease does not run out. A worker whose lease runs out
+while it is still alive (it could not renew for ten minutes) may finish its task while another worker runs the
+same task again, so a task's work has to tolerate a second run.
+<Since version="1.8.0" /> A lease counts from the moment the claim, or the renewal, holds its database lock. Up to
+1.7.0 the clock was read before the wait for that lock, so on a busy SQLite database the wait, at most the five
+minutes of `SQLITE_TIMEOUT_SECONDS`, came off the ten.
+
 **A task's writes belong to the attempt that holds it.** <Since version="1.8.0" /> Every write after the
 claim (`succeed`, `fail`, `release`, and the requeue of a dead worker's or an expired task) is one
 conditional `UPDATE`/`DELETE ... WHERE id AND status = 'running' AND worker AND started_at` of the claim.
@@ -502,8 +509,10 @@ vram_budget = 0.8 × (nvidia-smi free + what our face services hold)
   queued and running; cancel without payloads; scheduler types, `catch_up=False`, two schedulers;
   release guard; throttle; capacity against fake cgroup v1/v2 trees, a Job Object stub and a fake
   `nvidia-smi`; the formula as a table.
-- Multi-process, on SQLite and PostgreSQL: N processes claim 2,000 tasks, every task runs once; a
-  worker killed mid-task, lease expiry, exactly one rerun; a supervisor restart while tasks run.
+- Multi-process, on SQLite and PostgreSQL: 4 processes claim 1,000 tasks with a lease longer than the test may
+  last, every task runs once (a failure lists the runs of each task that ran twice: worker, attempt, claim, lease
+  and start time); a claim, a renewal and a vouched lease that wait for another connection's lock still get a
+  whole lease; a worker killed mid-task, lease expiry, exactly one rerun; a supervisor restart while tasks run.
 - Upgrade: a database with pickled `django_q_ormq` tasks (with `User` arguments, a chain, a moved
   function, a bad signature) and `django_q_schedule` rows is converted, nothing runs twice.
   The [upgrade rehearsal](./upgrade-rehearsal.md) does the same with a database that 1.6.0 itself made, on

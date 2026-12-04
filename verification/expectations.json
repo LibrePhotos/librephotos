@@ -752,6 +752,15 @@
     },
     {
       "spec": "jobs/QueueLease.tla",
+      "config": "jobs/QueueLeaseStaleClock.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoDoubleExecution"
+      },
+      "mutation": "Lease counted from a clock read before the wait for the write lock (the code up to 1.7.0): a claim that waited longer than the lease is written with a lease that ran out, and the next reaper hands the running task to a second worker"
+    },
+    {
+      "spec": "jobs/QueueLease.tla",
       "config": "jobs/QueueLeaseUnfenced.cfg",
       "expect": {
         "status": "invariant",

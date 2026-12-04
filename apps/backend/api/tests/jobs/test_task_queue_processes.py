@@ -1,8 +1,9 @@
+import json
 import multiprocessing
 import subprocess
 import sys
 import tempfile
-from collections import Counter
+from collections import defaultdict
 from pathlib import Path
 from unittest import skipUnless
 from unittest.mock import patch
@@ -16,7 +17,9 @@ from librephotos.settings._sqlite import sqlite_database
 
 WORKERS = 4
 TASKS = 1000
-LEASE_SECONDS = 2.0
+WORKER_SECONDS = 240.0
+LEASE_LONGER_THAN_THE_TEST = WORKER_SECONDS * 10
+SHORT_LEASE = 2.0
 
 
 class RealProcessesClaimTest(TransactionTestCase):
@@ -41,31 +44,48 @@ class RealProcessesClaimTest(TransactionTestCase):
         else:
             multiprocess_queue.enqueue(tasks, self.out_dir)
 
-    def _runs(self) -> tuple[Counter[int], int]:
-        runs: Counter[int] = Counter()
-        files = list(Path(self.out_dir).glob("runs-*.txt"))
-        for path in files:
-            runs.update(int(line) for line in path.read_text(encoding="ascii").split())
-        return runs, len(files)
-
-    def _workers(self, count: int, seconds: float):
-        return [
-            self._start(multiprocess_queue.run_worker, slot, seconds, LEASE_SECONDS)
-            for slot in range(count)
-        ]
+    def _runs(self) -> dict[int, list[dict[str, object]]]:
+        runs: dict[int, list[dict[str, object]]] = defaultdict(list)
+        for path in Path(self.out_dir).glob("runs-*.jsonl"):
+            for line in path.read_text(encoding="ascii").splitlines():
+                run = json.loads(line)
+                runs[run["index"]].append(run)
+        return runs
 
     def test_every_task_runs_once_across_processes(self):
         self._enqueue(TASKS)
 
-        workers = self._workers(WORKERS, 240)
+        workers = [
+            self._start(
+                multiprocess_queue.run_worker,
+                slot,
+                WORKER_SECONDS,
+                LEASE_LONGER_THAN_THE_TEST,
+            )
+            for slot in range(WORKERS)
+        ]
         for worker in workers:
-            worker.join(300)
+            worker.join(WORKER_SECONDS + 60)
 
-        runs, processes = self._runs()
+        runs = self._runs()
         self.assertEqual([0] * WORKERS, [worker.exitcode for worker in workers])
         self.assertEqual(set(range(TASKS)), set(runs))
-        self.assertEqual({1}, set(runs.values()))
-        self.assertGreater(processes, 1)
+        twice = [made for made in runs.values() if len(made) > 1]
+        self.assertEqual([], twice, json.dumps(twice, indent=2))
+        self.assertGreater(len({made[0]["worker"] for made in runs.values()}), 1)
+
+    def test_a_lease_starts_once_the_database_is_free(self):
+        self._enqueue(0)
+
+        writer = self._start(
+            multiprocess_queue.write_leases_behind_a_lock, SHORT_LEASE, self.out_dir
+        )
+        writer.join(120)
+
+        self.assertEqual(0, writer.exitcode)
+        left = json.loads(Path(self.out_dir, "lease-left.json").read_text("ascii"))
+        too_short = {key: value for key, value in left.items() if value < SHORT_LEASE}
+        self.assertEqual({}, too_short)
 
     def test_a_task_whose_worker_died_runs_again_once(self):
         self._enqueue(0)
@@ -75,15 +95,15 @@ class RealProcessesClaimTest(TransactionTestCase):
         else:
             multiprocess_queue.enqueue_crash(self.out_dir)
 
-        crashing = self._start(multiprocess_queue.run_worker, 0, 60, LEASE_SECONDS)
+        crashing = self._start(multiprocess_queue.run_worker, 0, 60, SHORT_LEASE)
         crashing.join(90)
-        survivor = self._start(multiprocess_queue.run_worker, 1, 60, LEASE_SECONDS)
+        survivor = self._start(multiprocess_queue.run_worker, 1, 60, SHORT_LEASE)
         survivor.join(90)
 
-        runs, _ = self._runs()
+        runs = self._runs()
         self.assertTrue((Path(self.out_dir) / "crashed").exists())
         self.assertEqual((9, 0), (crashing.exitcode, survivor.exitcode))
-        self.assertEqual(1, runs[-1])
+        self.assertEqual(1, len(runs[-1]), runs[-1])
 
 
 def _enqueue_crash_sqlite(database, out_dir):
