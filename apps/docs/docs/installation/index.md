@@ -1,43 +1,35 @@
 ---
 title: "Installation"
-description: "How to install LibrePhotos: single-container, standard Docker, and platform-specific guides."
+description: "Every way to install LibrePhotos: the programs for Windows and Mac, and Docker for a NAS or a server."
 sidebar_position: 2
 ---
 
-# Installation Methods
+# Installation
 
-LibrePhotos offers two main installation methods to suit different deployment scenarios:
-
-## 🚀 [Single Container Deployment](unified-deployment.md) 
-**Recommended for most users**
-
-A simplified single-container deployment that serves both the API and frontend from Django. This method supports both internal and external database configurations:
-
-**With Internal Database (All-in-One):**
-- Beginners wanting a simple setup
-- Users with external reverse proxies (Traefik, Caddy, cloud load balancers)
-- Deployments that don't require nginx-specific optimizations
-
-**With External Database:**
-- Cloud deployments with managed databases (RDS, Cloud SQL)
-- Existing PostgreSQL infrastructure
-- Simplified container management
-
-:::note
-<Since version="1.5.0" /> The unified image runs the machine learning models on an Intel, AMD or NVIDIA GPU like the standard setup does: give its container the same settings as the `backend` service in [Utilizing GPU Acceleration](environment-variables.md#utilizing-gpu-acceleration). Up to 1.4.0 it was CPU-only, and GPU acceleration needed the standard setup with the NVIDIA-only `reallibrephotos/librephotos-gpu` image.
+:::tip Not sure which one you need?
+[**Which program do I need?**](/download) asks two or three short questions and gives you the right download.
+It also compares LibrePhotos with [LibrePhotos Viewer](/viewer) and the phone.
 :::
 
-## 🐋 [Standard Docker Setup](standard-install.md)
-**For advanced users and high-traffic deployments**
+| Your computer | What to install | Good to know |
+| --- | --- | --- |
+| Windows PC | [LibrePhotos for Windows](windows-standalone.md) | An installer. No Docker, no administrator rights. |
+| Mac with an Apple chip (M1 or newer) | [LibrePhotos Server for Mac](macos.md) <Since version="1.7.0" /> | An app with a menu bar icon. No Docker |
+| Mac with an Intel chip | [Docker](#docker) | LibrePhotos itself only runs there with Docker. The [Viewer](/viewer) works |
+| NAS, Linux or a server | [Docker](#docker) | For a computer that is always on, and for several people |
 
-The traditional multi-container setup with separate nginx proxy. Choose this if you:
-- Need nginx-specific features and optimizations
-- Run high-traffic deployments
-- Prefer the original architecture
+## With Docker {#docker}
 
-## Platform-Specific Guides
+For people who know Docker. There are two setups, and guides for two platforms:
 
-- [Unraid Installation](unraid.md) - For Unraid NAS systems
-- [Windows standalone](windows-standalone.md) - One folder with `librephotos.exe`, no Docker or Python
-- [Mac app](macos.md) - <Since version="1.7.0" /> `LibrePhotos Server.app` for Apple silicon, with a menu bar icon, no Docker or Python
-- [Kubernetes](https://github.com/LibrePhotos/librephotos/tree/dev/deploy/k8s#kubernetes-installation) - Kustomize manifests in `deploy/k8s`, with their own install and upgrade steps
+- [Single container](unified-deployment.md): one container with everything in it. The simplest way with Docker,
+  with the built-in SQLite database or a PostgreSQL of your own, also behind your own reverse proxy.
+- [Standard Docker setup](standard-install.md): Docker Compose with separate containers for the web app, the
+  backend, PostgreSQL and an nginx proxy. Choose it for busy servers, or when you want nginx in front.
+- [Unraid](unraid.md): Docker Compose on an Unraid NAS.
+- [Kubernetes](https://github.com/LibrePhotos/librephotos/tree/dev/deploy/k8s#kubernetes-installation): Kustomize
+  manifests in `deploy/k8s`, with their own install and upgrade steps.
+
+:::note
+<Since version="1.5.0" /> The single container runs the machine learning models on an Intel, AMD or NVIDIA GPU like the standard setup does: give its container the same settings as the `backend` service in [Utilizing GPU Acceleration](environment-variables.md#utilizing-gpu-acceleration). Up to 1.4.0 it was CPU-only, and GPU acceleration needed the standard setup with the NVIDIA-only `reallibrephotos/librephotos-gpu` image.
+:::
