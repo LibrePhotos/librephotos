@@ -8,6 +8,7 @@ import io
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -261,6 +262,8 @@ class OtherProgram(http.server.ThreadingHTTPServer):
     allow_reuse_address = sys.platform != "win32"
 
     def server_bind(self) -> None:
+        if self.allow_reuse_address:
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.socket.bind(self.server_address)
         self.server_address = self.socket.getsockname()
         self.server_name = "localhost"
@@ -296,13 +299,30 @@ def log_text(layout: Layout, name: str) -> str:
         return ""
 
 
-def double_click(app: App, extra: dict[str, str] | None = None) -> psutil.Popen:
-    return psutil.Popen(
-        app.command("run", "--no-browser", "--no-tray"),
+START_WITHOUT_CONSOLE = (
+    "import subprocess, sys; started = subprocess.Popen(sys.argv[1:]); "
+    "print(started.pid, flush=True); started.wait()"
+)
+
+
+def double_click(app: App, extra: dict[str, str] | None = None) -> psutil.Process:
+    starter = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            START_WITHOUT_CONSOLE,
+            *app.command("run", "--no-browser", "--no-tray"),
+        ],
         env={**app.environment, **(extra or {})},
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
         creationflags=getattr(subprocess, "DETACHED_PROCESS", 0),
-        close_fds=True,
+        text=True,
     )
+    if starter.stdout is None:
+        raise SmokeError("the starter has no output")
+    return psutil.Process(int(starter.stdout.readline()))
 
 
 def check_failed_start(app: App, layout: Layout) -> None:
