@@ -8675,6 +8675,29 @@
       "mutation": "The download's thread starts before Downloading is shown (the code before 1.8.0): a download that fails at once says could not be installed first and Downloading last"
     },
     {
+      "spec": "platform/WindowKey.tla",
+      "config": "platform/WindowKey.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/WindowKey.tla",
+      "config": "platform/WindowKeyBrokenRanOutForgets.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "WindowOpens"
+      },
+      "mutation": "A sign-in that ran out in an old tab takes the key of the window LibrePhotos just opened, as Log out does"
+    },
+    {
+      "spec": "platform/WindowKey.tla",
+      "config": "platform/WindowKeyBrokenLogoutKeeps.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LoggedOutStaysOut"
+      },
+      "mutation": "Log out in one tab leaves the key of another: it signs in again by itself"
+    },
+    {
       "spec": "platform/StartWithComputer.tla",
       "config": "platform/StartWithComputer.cfg",
       "expect": "ok"

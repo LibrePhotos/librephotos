@@ -58,7 +58,7 @@ rights, no UAC prompt, and nothing for the other users of the PC.
 3. Choose how you want to open LibrePhotos. **Put a LibrePhotos icon on the desktop** is ticked,
    **Open LibrePhotos by itself when the computer starts** is not. Click **Install**.
 4. Leave **Open LibrePhotos now** ticked and click **Finish**. LibrePhotos starts in the
-   background and opens `http://localhost:8000/` in your browser. Continue with step 5 of [Running
+   background and opens `http://127.0.0.1:8000/` in your browser. Continue with step 5 of [Running
    it from the zip](#running-it): the first start, the tray icon and the first questions are the same.
 
 To open your photos the next time, double-click the LibrePhotos icon on your desktop. That also works while
@@ -127,7 +127,7 @@ keeps the data folder.
    may show **Windows protected your PC**, because the program is not signed: click **More info**,
    then **Run anyway**.
 5. No window opens: LibrePhotos runs in the background with an icon in the notification area (the
-   tray, bottom right), and your browser opens `http://localhost:8000/`. While the first start sets
+   tray, bottom right), and your browser opens `http://127.0.0.1:8000/`. While the first start sets
    up the database, the page says "LibrePhotos is getting ready" and turns into LibrePhotos by itself
    (<Since version="1.8.0" /> up to 1.7.0 it said "LibrePhotos is updating").
    <Since version="1.4.0" /> Up to 1.3.0 the browser only opened after the first migrations.
@@ -174,7 +174,7 @@ fail the job with "Face service unreachable".
 
 <Since version="1.8.0" /> LibrePhotos does not open by itself unless you want it to. When it is opened for the second time and
 has photos, it asks once: **Open LibrePhotos by itself when the computer starts?** Choose **Yes** and LibrePhotos
-is ready as soon as you open it; it stays in the background and opens no window. It does not ask again,
+is ready as soon as you open it; it stays in the background and opens no window, so Windows asks nothing either until you open LibrePhotos yourself. It does not ask again,
 and not at all if you turned it on in the installer.
 
 You can change it at any time, in the **Admin area** under **Site settings** (**Open LibrePhotos by itself when this
@@ -184,12 +184,12 @@ and the switch are only shown to an admin, in a browser on the PC LibrePhotos ru
 ### A bookmark while LibrePhotos is closed {#bookmark}
 
 <Since version="1.8.0" /> When you open a bookmark of LibrePhotos while it is not open, the page says **LibrePhotos is closed** and
-how to open it. Open LibrePhotos, and the page goes on by itself. This works in a browser on this PC in which an admin
+how to open it. Open LibrePhotos, and the page goes on by itself. If Windows asks who you are each time, confirm it in the window that opens; the old page goes on after that. This works in a browser on this PC in which an admin
 has opened LibrePhotos before; any other browser shows its own error page, as all of them did up to 1.7.0.
 
 If another program uses the address later, the browser shows that program, and the page of LibrePhotos is gone for good. After
 you uninstall LibrePhotos, the browser still says **LibrePhotos is closed** at the old address as long as nothing else uses
-it. Delete the bookmark, or the site data of `localhost` in the browser's settings, to get rid of it.
+it. Delete the bookmark, or the site data of `127.0.0.1` in the browser's settings, to get rid of it.
 
 ### The tray icon {#tray}
 
@@ -434,7 +434,7 @@ Piping works as well: `librephotos.exe manage strip_thumbnail_metadata | more`.
 
 ### Using another port {#using-another-port}
 
-LibrePhotos shows its pages on port 8000, so its address is `http://localhost:8000/`.
+LibrePhotos shows its pages on port 8000, so its address is `http://127.0.0.1:8000/`.
 <Since version="1.8.0" /> If another program already uses that port (a development server, another
 self-hosted tool), LibrePhotos takes a free port by itself:
 

@@ -422,6 +422,26 @@ Promises (`apps/backend/api/views/desktop_app.py`, `librephotos/standalone.py` `
 | QuitFromPageBrokenLostAnswer | mutation: only the answer to the quit counts | liveness SaysClosed |
 | QuitFromPageBrokenNoQuestion | mutation: a running job is not asked about | StopsWorkOnlyAfterYes |
 
+## WindowKey
+
+Promises (`apps/frontend/src/api_client/session.ts`, `ownWindow.ts`, `components/auth/useOpenKeyEntry.ts`): the window LibrePhotos opens with a key shows the photos (`WindowOpens`), and so does a tab from before that waited on **LibrePhotos is closed** and loads again at the same moment (`TabGoesOn`). After **Log out** no unused key signs anybody in again (`LoggedOutStaysOut`).
+
+| Action | Code |
+|---|---|
+| `Load` | the page starts: `takeWindowAddress`, `followOtherTabs`, and the app or the sign-in page by the cookies |
+| `RanOut` | `expireSession`: where the computer asks each time, the sign-in from before this start is refused |
+| `LogOut` | `beginLogout`, `useLogoutMutation` |
+| `Enter` | `useOpenKeyEntry`, `POST /api/own-computer/enter/`, `beginSession` |
+| `Hear` | `sessionChangedElsewhere`: only `loggedOut` takes the key; a change of the person shown loads the page again |
+
+Simplified: a tab hears the other before it uses its key.
+
+| Config | Kind | Expected |
+|---|---|---|
+| WindowKey | code | ok |
+| WindowKeyBrokenRanOutForgets | mutation: a sign-in that ran out takes the key too | liveness WindowOpens |
+| WindowKeyBrokenLogoutKeeps | mutation: Log out leaves the key | LoggedOutStaysOut |
+
 ## StartWithComputer
 
 Promises (`apps/backend/api/runtime/start_with_computer.py`, `api/views/desktop_app.py`; `apps/frontend/src/components/desktopapp`): whether LibrePhotos opens by itself when the computer starts is asked once, whatever the answer is (`AskedOnce`); what was turned on stays on until somebody turns it off, also when the same question is still open in another tab (`StaysOn`); a Yes is not taken as answered before it is done (`YesNotLost`).

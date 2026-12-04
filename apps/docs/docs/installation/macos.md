@@ -18,7 +18,7 @@ your download](#checking-your-download).
 server, the web frontend, the job workers, every machine learning service, ExifTool and ffmpeg,
 compiled with [Nuitka](https://nuitka.net/), so no Python, Docker or database server has to be
 installed. The database is SQLite, as in the [single container deployment](unified-deployment.md).
-You use LibrePhotos in your browser at `http://localhost:8000/` (or at [another
+You use LibrePhotos in your browser at `http://127.0.0.1:8000/` (or at [another
 address](#using-another-port) when another program uses that one); the app itself is an icon in the
 menu bar and has no window and no Dock icon of its own.
 
@@ -62,7 +62,7 @@ alone.
 
 ## Running it {#running-it}
 
-Opening **LibrePhotos Server** starts the server and opens `http://localhost:8000/` in your
+Opening **LibrePhotos Server** starts the server and opens `http://127.0.0.1:8000/` in your
 browser. The first start sets up the database, which takes a minute or two. The page says
 "LibrePhotos is getting ready" and turns into LibrePhotos by itself (<Since version="1.8.0" /> up to
 1.7.0 it said "LibrePhotos is updating"). If it says something else, see [If it does not
@@ -87,7 +87,7 @@ are still being uploaded. Only an admin sees the item, and only in a browser on 
 not quit LibrePhotos.
 
 <Since version="1.8.0" /> When you open a bookmark of LibrePhotos while it is not open, the page says **LibrePhotos is closed** and
-how to open it, and goes on by itself once LibrePhotos runs. This works in a browser on this Mac in which an admin has
+how to open it, and goes on by itself once LibrePhotos runs (and you have confirmed that it is you, if your Mac asks each time). This works in a browser on this Mac in which an admin has
 opened LibrePhotos before; any other browser shows its own error page, as all of them did up to 1.7.0.
 
 Quitting stops the server, the workers and every

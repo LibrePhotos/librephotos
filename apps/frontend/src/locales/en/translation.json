@@ -5127,6 +5127,7 @@
     "search_title": "Find a photo",
     "search_text": "Type what you remember, for example: dog on the beach. This works once LibrePhotos has read your photos.",
     "reopen_title": "Open LibrePhotos again",
+    "reopen_desktop_icon": "Double-click the LibrePhotos icon on your desktop. That also works when LibrePhotos is already open.",
     "reopen_windows_installed": "Open the Start menu, type LibrePhotos and press Enter.",
     "reopen_windows_zip": "Double-click librephotos.exe again. It is in the folder where you unpacked LibrePhotos.",
     "reopen_macos": "Open the Applications folder and double-click LibrePhotos Server.",
