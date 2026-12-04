@@ -40,7 +40,7 @@ Calculates the OpenCLIP search embedding of every photo that has none, then rebu
 
 <Since version="1.5.0" /> Uploads start it too: a few minutes after your last upload, LibrePhotos embeds the uploaded photos that have no embedding yet and rebuilds the similarity index, then runs **Generate face embeddings** for faces without one. A burst of uploads gets one run. Up to 1.4.0, uploaded photos only appeared in semantic search after the next scan or restart. The first start after the upgrade does this once for every user with photos.
 
-Turning semantic search back on in your settings (**Semantic search max results** from **Disabled** to a number) starts it for your photos too, so search has embeddings to answer from. Changing between two numbers of results starts nothing.
+Turning semantic search back on in your settings (**Photos that only look like what you searched for** from **None** to a number) starts it for your photos too, so search has embeddings to answer from. Changing between two numbers of results starts nothing.
 
 ### Find Things
 
@@ -134,7 +134,7 @@ Removes the photo's EXIF and XMP (GPS position, camera serial number, keywords) 
 
 ### Write Metadata to Files
 
-<Since version="1.4.0" /> Started with **Write now** under **Write edits to files** in Settings → Metadata options. Writes the edits that are only in LibrePhotos (ratings, dates and locations you set, rotations, captions, tags and face tags) to your sidecars or media files, as that setting says; a photo with nothing to write is left alone. It ends with how many photos it wrote, and lists the photos it could not write. See [Writing the edits of a whole library](./exif-data.md#writing-the-edits-of-a-whole-library).
+<Since version="1.4.0" /> Started with **Write now** under **Write edits to files** in Settings → Photos → Advanced. Writes the edits that are only in LibrePhotos (ratings, dates and locations you set, rotations, captions, tags and face tags) to your sidecars or media files, as that setting says; a photo with nothing to write is left alone. It ends with how many photos it wrote, and lists the photos it could not write. See [Writing the edits of a whole library](./exif-data.md#writing-the-edits-of-a-whole-library).
 
 ### Look Up Place Names
 

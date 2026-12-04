@@ -11,10 +11,10 @@ import { AlbumSortMenu } from "../../../components/album/AlbumSortMenu";
 import { AutoAlbumDeleteModal } from "../../../components/album/AutoAlbumDeleteModal";
 import { EventCard } from "../../../components/album/EventCard";
 import { useAlbumSort } from "../../../components/album/useAlbumSort";
-import { EmptyState } from "../../../components/common/EmptyState";
 import { ErrorState } from "../../../components/common/ErrorState";
 import { useListFailure } from "../../../components/common/useListFailure";
 import { PageHeader } from "../../../components/PageHeader";
+import { LibraryEmptyState } from "../../../components/preparation/LibraryEmptyState";
 import { TileGrid } from "../../../components/virtual/TileGrid";
 import { useAlbumListGridConfig } from "../../../hooks/useAlbumListGridConfig";
 import { useEventTitle } from "../../../hooks/useEventTitle";
@@ -67,7 +67,7 @@ function AlbumAuto() {
       {listFailure ? (
         <ErrorState failure={listFailure} />
       ) : !isFetching && !hasAlbums ? (
-        <EmptyState
+        <LibraryEmptyState
           icon={<SettingsAutomation size={40} />}
           title={t("emptystate.events.title")}
           description={t("emptystate.events.description")}

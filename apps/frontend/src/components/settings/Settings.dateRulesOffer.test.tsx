@@ -20,8 +20,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-router", () => ({
+  Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
   useNavigate: () => async () => {},
-  useLocation: ({ select }: { select: (location: { hash: string }) => string }) => select({ hash: "" }),
+  useLocation: ({ select }: { select: (location: { hash: string }) => string }) =>
+    select({ hash: "settings-datetime" }),
 }));
 vi.mock("../../api_client/auth", () => ({
   useAccessToken: () => ({ data: { access: { user_id: 1 } } }),
@@ -29,6 +31,10 @@ vi.mock("../../api_client/auth", () => ({
 vi.mock("../../api_client/settings", () => ({
   useFetchTimezonesQuery: () => ({ data: ["UTC"] }),
 }));
+vi.mock("../../api_client/settings/hooks/useUserSettingDefaultsQuery", () => ({
+  useUserSettingDefaultsQuery: () => ({ data: undefined }),
+}));
+vi.mock("./PhotoFolderRow", () => ({ PhotoFolderRow: () => null }));
 vi.mock("../../api_client/user/hooks", () => ({
   useFetchUserSelfDetailsQuery: () => ({ data: mocks.user }),
   useUpdateUserMutation: () => ({ mutateAsync: mocks.save, isPending: false }),
@@ -68,6 +74,7 @@ vi.mock("./SaveChangesDialog", () => ({
 
 beforeAll(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  Element.prototype.scrollIntoView = () => {};
   await i18n.changeLanguage("en");
   window.matchMedia = (query: string): MediaQueryList => ({
     matches: false,

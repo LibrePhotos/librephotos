@@ -16139,6 +16139,34 @@
         }
       }
     },
+    "/api/user-setting-defaults/": {
+      "get": {
+        "operationId": "api_user_setting_defaults_retrieve",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSettingDefaults"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/user/{id}/": {
       "get": {
         "operationId": "api_user_retrieve",
@@ -34581,6 +34609,133 @@
           "center_lon",
           "name",
           "radius_m"
+        ]
+      },
+      "UserSettingDefaults": {
+        "type": "object",
+        "properties": {
+          "confidence": {
+            "type": "number",
+            "format": "double",
+            "readOnly": true
+          },
+          "semantic_search_topk": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "favorite_min_rating": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "rating_mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RatingModeEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "save_metadata_to_disk": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SaveMetadataToDiskEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "default_timezone": {
+            "type": "string",
+            "readOnly": true
+          },
+          "default_license": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhotoLicenseEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "default_creator": {
+            "type": "string",
+            "readOnly": true
+          },
+          "default_copyright": {
+            "type": "string",
+            "readOnly": true
+          },
+          "datetime_rules": {
+            "readOnly": true
+          },
+          "burst_detection_rules": {
+            "readOnly": true
+          },
+          "duplicate_sensitivity": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DuplicateSensitivityEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "duplicate_clear_existing": {
+            "type": "boolean",
+            "readOnly": true
+          },
+          "transcode_videos": {
+            "type": "boolean",
+            "readOnly": true
+          },
+          "min_face_size": {
+            "type": "number",
+            "format": "double",
+            "readOnly": true
+          },
+          "min_cluster_size": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "min_samples": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "cluster_selection_epsilon": {
+            "type": "number",
+            "format": "double",
+            "readOnly": true
+          },
+          "save_face_tags_to_disk": {
+            "type": "boolean",
+            "readOnly": true
+          },
+          "llm_settings": {
+            "readOnly": true
+          },
+          "public_sharing_defaults": {
+            "readOnly": true
+          }
+        },
+        "required": [
+          "burst_detection_rules",
+          "cluster_selection_epsilon",
+          "confidence",
+          "datetime_rules",
+          "default_copyright",
+          "default_creator",
+          "default_license",
+          "default_timezone",
+          "duplicate_clear_existing",
+          "duplicate_sensitivity",
+          "favorite_min_rating",
+          "llm_settings",
+          "min_cluster_size",
+          "min_face_size",
+          "min_samples",
+          "public_sharing_defaults",
+          "rating_mode",
+          "save_face_tags_to_disk",
+          "save_metadata_to_disk",
+          "semantic_search_topk",
+          "transcode_videos"
         ]
       },
       "UserStats": {

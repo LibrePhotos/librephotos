@@ -3,6 +3,7 @@ import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "../common/EmptyState";
+import { LibraryEmptyState } from "../preparation/LibraryEmptyState";
 import type { FacesTabLists } from "./facesCounters";
 import { FacesTab } from "./facesTab";
 
@@ -27,7 +28,7 @@ export function FacesEmptyState({ activeTab, lists, fetching }: Props) {
   const noFacesAtAll = !fetching && FacesTab.options.every(tab => lists[tab].length === 0);
   if (noFacesAtAll) {
     return (
-      <EmptyState
+      <LibraryEmptyState
         icon={<IconFaceId size={40} />}
         title={t("emptystate.faces.title")}
         description={t("emptystate.faces.description")}

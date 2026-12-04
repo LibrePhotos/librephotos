@@ -481,7 +481,7 @@ describe("VideoPlayer conversion fallback", () => {
 
     await fail();
 
-    expect(container.textContent).toContain("lightbox.videoerror.format");
+    expect(container.textContent).toContain("lightbox.videoerror.formatconvert");
     expect(container.textContent).not.toContain("lightbox.videoerror.formatconverted");
     await unmount();
   });

@@ -92,7 +92,7 @@ To use the upload feature properly, you **must** have:
 
 1. **Admin users only**: Only admins can set scan directories for users
 2. **Access admin panel**: Click on your avatar (top right) → `Admin area`
-3. **Set scan directory**: Manually set the `Scan Directory` for each user
+3. **Choose the folder**: open the user under Users and choose their `Photo folder`
 4. **Verify path**: The directory must exist and be accessible to the container
 
 ### Activate / Deactivate the upload feature

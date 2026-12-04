@@ -1,4 +1,5 @@
 import type { ParseKeys, TFunction } from "i18next";
+import { listWords } from "../../util/listWords";
 
 /** The choices of "Write edits to files" (`User.save_metadata_to_disk`). */
 export type WriteMode = "OFF" | "SIDECAR_FILE" | "MEDIA_FILE";
@@ -48,11 +49,8 @@ export function writeDestination(field: EditedField, mode: WriteMode): WriteDest
 
 /** The fields as the language lists things: "ratings, dates, and rotations". */
 export function listFields(fields: readonly EditedField[], t: TFunction, language: string): string {
-  const names = fields.map(field => t(FIELD_NAME_KEYS[field]));
-  try {
-    return new Intl.ListFormat(language, { type: "conjunction" }).format(names);
-  } catch {
-    // An unknown language tag
-    return new Intl.ListFormat("en", { type: "conjunction" }).format(names);
-  }
+  return listWords(
+    fields.map(field => t(FIELD_NAME_KEYS[field])),
+    language
+  );
 }

@@ -264,6 +264,41 @@ describe("custom date rules (#2272)", () => {
     expect(defined(requests[0]).url).toBe("https://demo.example.com/api/datetime-rules/options/");
   });
 
+  it("reads the standard settings an account starts with", async () => {
+    const defaults = {
+      confidence: 0.1,
+      semantic_search_topk: 100,
+      favorite_min_rating: 4,
+      rating_mode: "favorite",
+      save_metadata_to_disk: "OFF",
+      default_timezone: "UTC",
+      default_license: "",
+      default_creator: "",
+      default_copyright: "",
+      datetime_rules: "[]",
+      burst_detection_rules: [],
+      duplicate_sensitivity: "normal",
+      duplicate_clear_existing: false,
+      transcode_videos: false,
+      min_face_size: 0,
+      min_cluster_size: 0,
+      min_samples: 1,
+      cluster_selection_epsilon: 0.95,
+      save_face_tags_to_disk: false,
+      llm_settings: { enabled: true, add_person: true, add_location: true },
+      public_sharing_defaults: {
+        share_location: false,
+        share_camera_info: false,
+        share_timestamps: false,
+        share_captions: false,
+        share_faces: false,
+      },
+    };
+    const { client, requests } = fakeServer(defaults);
+    await expect(endpoints.fetchUserSettingDefaults(client)).resolves.toEqual(defaults);
+    expect(defined(requests[0]).url).toBe("https://demo.example.com/api/user-setting-defaults/");
+  });
+
   it("posts one rule to be checked and parses it back", async () => {
     const { client, requests } = fakeServer({ rule });
     await expect(endpoints.checkDateRule(client, rule)).resolves.toEqual({ rule });

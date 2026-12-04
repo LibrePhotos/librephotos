@@ -162,9 +162,7 @@ export const VideoPlayer = memo(function VideoPlayer({
         // original (any ?transcode=1 is ignored), so neither the setting nor
         // "the conversion failed" applies.
         if (!convertible || !auth?.access) return t("lightbox.videoerror.formatnoconversion");
-        // Already converted and still refused: advising a conversion would
-        // send the user to a switch that cannot help.
-        return src.includes("transcode=1") ? t("lightbox.videoerror.formatconverted") : t("lightbox.videoerror.format");
+        return t(`lightbox.videoerror.${src.includes("transcode=1") ? "formatconverted" : "formatconvert"}`);
       case "server":
         return t("lightbox.videoerror.server", { status: errorStatus ?? "" });
       case "session":

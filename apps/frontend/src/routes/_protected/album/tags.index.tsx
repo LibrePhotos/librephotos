@@ -24,10 +24,10 @@ import { TagMergeModal } from "../../../components/album/TagMergeModal";
 import { TagRenameModal } from "../../../components/album/TagRenameModal";
 import { useAlbumSort } from "../../../components/album/useAlbumSort";
 import { CollectionCard } from "../../../components/common/CollectionCard";
-import { EmptyState } from "../../../components/common/EmptyState";
 import { ErrorState } from "../../../components/common/ErrorState";
 import { useListFailure } from "../../../components/common/useListFailure";
 import { PageHeader } from "../../../components/PageHeader";
+import { LibraryEmptyState } from "../../../components/preparation/LibraryEmptyState";
 import { TileGrid } from "../../../components/virtual/TileGrid";
 import { useAlbumListGridConfig } from "../../../hooks/useAlbumListGridConfig";
 
@@ -112,7 +112,7 @@ function AlbumTag() {
       {listFailure ? (
         <ErrorState failure={listFailure} />
       ) : !isFetching && !hasTags ? (
-        <EmptyState
+        <LibraryEmptyState
           icon={<Tag size={40} />}
           title={t("emptystate.tags.title")}
           description={t("emptystate.tags.description")}
