@@ -87,6 +87,19 @@ describe("sign-up and first-time setup", () => {
     await expect(endpoints.fetchIsFirstTimeSetup(client)).resolves.toEqual({ isFirstTimeSetup: true });
     expect(defined(requests[0]).url).toBe("https://demo.example.com/api/firsttimesetup/");
   });
+
+  it("reads and saves the step the setup goes on with", async () => {
+    const { client, requests } = fakeServer({ next_step: "library" });
+    await expect(endpoints.fetchSetupStep(client)).resolves.toEqual({ next_step: "library" });
+    await endpoints.saveSetupStep(client, "library");
+    await endpoints.saveSetupStep(client, null);
+    const url = "https://demo.example.com/api/firsttimesetup/step/";
+    expect(requests.map(request => [request.url, request.method, request.body])).toEqual([
+      [url, "GET", undefined],
+      [url, "PATCH", { next_step: "library" }],
+      [url, "PATCH", { next_step: null }],
+    ]);
+  });
 });
 
 describe("single sign-on config", () => {

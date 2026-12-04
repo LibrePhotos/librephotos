@@ -125,8 +125,9 @@ keeps the data folder.
    same setup, see [Choosing your photo folder](#photo-folder). The first scan starts at the end of
    the setup.
 
-The models for face recognition, tagging, captions and semantic search are downloaded on the first
-scan, into the data folder; that needs an internet connection once.
+The models for face recognition, tagging, captions and semantic search are downloaded once during
+the first-time setup, into the data folder; that needs an internet connection. <Since version="1.8.0" />
+Your photos show up while the download runs. Up to 1.7.0 the first scan waited for it.
 
 To start LibrePhotos from the desktop next time, right-click `librephotos.exe` and choose **Show
 more options** → **Send to** → **Desktop (create shortcut)** (on Windows 10: **Send to** directly).

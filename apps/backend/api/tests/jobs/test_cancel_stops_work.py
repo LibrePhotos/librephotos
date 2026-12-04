@@ -295,6 +295,7 @@ class FaceJobsCancelTest(CancelTestCase):
         self.assert_cancelled()
 
 
+@patch("api.search.embedding_jobs.search_model_exists", new=lambda: True)
 class EmbeddingJobCancelTest(CancelTestCase):
     job_type = LongRunningJob.JOB_CALCULATE_CLIP_EMBEDDINGS
 

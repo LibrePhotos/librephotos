@@ -133,6 +133,16 @@ def add(
     return task
 
 
+def lock_open(func: TaskFunc) -> QueuedTask | None:
+    return (
+        QueuedTask.objects.select_for_update()
+        .open()
+        .filter(func=func_path(func))
+        .order_by("-pk")
+        .first()
+    )
+
+
 def new_group(total: int) -> TaskGroup:
     return TaskGroup.objects.create(total=total)
 
@@ -465,6 +475,11 @@ def cancel_job_tasks(job_id: str) -> int:
         for task in waiting.filter(status__in=(WAITING, QUEUED)):
             _end(task, CANCELLED, "cancelled")
             removed += 1
+        joined = QueuedTask.objects.of_job(job_id).filter(
+            status=CANCELLED, next__status=WAITING
+        )
+        for task in joined.distinct():
+            _release_successors(task, ok=False)
     return removed
 
 

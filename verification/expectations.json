@@ -864,6 +864,38 @@
       "mutation": "Reading then writing next_at grants two callers in one window"
     },
     {
+      "spec": "scanning/FolderAnswer.tla",
+      "config": "scanning/FolderAnswer.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/FolderAnswer.tla",
+      "config": "scanning/FolderAnswerBrokenCrowd.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneLook"
+      },
+      "mutation": "Every request looks into the folder in its own thread: a page left open on a dead network drive piles up threads that never end"
+    },
+    {
+      "spec": "scanning/FolderAnswer.tla",
+      "config": "scanning/FolderAnswerBrokenForgets.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Told"
+      },
+      "mutation": "The last answer is not kept while the drive is asked again: the page changes between the missing drive and no problem for as long as it is off"
+    },
+    {
+      "spec": "scanning/FolderAnswer.tla",
+      "config": "scanning/FolderAnswerBrokenWaits.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Told"
+      },
+      "mutation": "The request looks into the folder itself: on a dead network drive it never answers and the page says nothing"
+    },
+    {
       "spec": "scanning/GroupLockOrder.tla",
       "config": "scanning/GroupLockOrder.cfg",
       "expect": "ok"
@@ -1167,6 +1199,66 @@
         "name": "OneWatcher"
       },
       "mutation": "A lease shorter than probe, stop and start lets two runs watch one sidecar"
+    },
+    {
+      "spec": "scanning/PhotosBeforeModels.tla",
+      "config": "scanning/PhotosBeforeModels.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/PhotosBeforeModels.tla",
+      "config": "scanning/PhotosBeforeModelsBrokenAfter.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "PhotosShown"
+      },
+      "mutation": "The scan is chained behind a download of the models (the code before 1.8.0): no photo is there before 990 MB are"
+    },
+    {
+      "spec": "scanning/PhotosBeforeModels.tla",
+      "config": "scanning/PhotosBeforeModelsBrokenForgotten.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Searchable"
+      },
+      "mutation": "A download by another route brings the models and queues nothing: the photos the recognition ended without stay unfindable, and the page says all is ready"
+    },
+    {
+      "spec": "scanning/PhotosBeforeModels.tla",
+      "config": "scanning/PhotosBeforeModelsBrokenParked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NotParked"
+      },
+      "mutation": "The recognition brings its own download although one is open: the second one holds a worker at the file lock of the first"
+    },
+    {
+      "spec": "scanning/PhotosBeforeModels.tla",
+      "config": "scanning/PhotosBeforeModelsBrokenUnchained.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NotBlind"
+      },
+      "mutation": "The recognition is queued without waiting for the models: it runs and fails while they are on the way"
+    },
+    {
+      "spec": "scanning/PhotosBeforeModels.tla",
+      "config": "scanning/PhotosBeforeModelsBrokenUnlocked.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Searchable"
+      },
+      "mutation": "The open download is found without a lock on its task: it ends before the recognition waits behind it, and nothing ever queues the recognition"
+    },
+    {
+      "spec": "scanning/PhotosBeforeModels.tla",
+      "config": "scanning/PhotosBeforeModelsEndless.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/PhotosBeforeModels.tla",
+      "config": "scanning/PhotosBeforeModelsOneWorker.cfg",
+      "expect": "ok"
     },
     {
       "spec": "uploads/ChunkedUpload.tla",
@@ -4600,6 +4692,34 @@
       "mutation": "the per-request check keyed on the raw refresh token (the first version of this fix): a password change renews the same user's session and stops the upload"
     },
     {
+      "spec": "web-core/ScanRefresh.tla",
+      "config": "web-core/ScanRefresh.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-core/ScanRefresh.tla",
+      "config": "web-core/ScanRefreshBrokenNever.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllShown"
+      },
+      "mutation": "Nothing reads the timeline again for a scan (the code before 1.8.0): it says there are no photos until a reload"
+    },
+    {
+      "spec": "web-core/ScanRefresh.tla",
+      "config": "web-core/ScanRefreshBrokenSawRunning.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllShown"
+      },
+      "mutation": "The timeline is read again only for a scan the page has seen running: one that ran between two answers is missed"
+    },
+    {
+      "spec": "web-core/ScanRefresh.tla",
+      "config": "web-core/ScanRefreshLibrary.cfg",
+      "expect": "ok"
+    },
+    {
       "spec": "mobile-sync/DeltaHorizon.tla",
       "config": "mobile-sync/DeltaHorizonCode.cfg",
       "expect": "ok"
@@ -7630,6 +7750,29 @@
         "name": "OneServes"
       },
       "mutation": "Two processes may listen on one port (SO_REUSEPORT), so an admin's Start and the watchdog leave two sidecars serving"
+    },
+    {
+      "spec": "platform/SetupResume.tla",
+      "config": "platform/SetupResume.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/SetupResume.tla",
+      "config": "platform/SetupResumeBrokenBackwards.cfg",
+      "expect": {
+        "status": "action-property",
+        "name": "OnlyForward"
+      },
+      "mutation": "advance_setup stores whatever step it is sent, so a tab left open sends the setup back, or starts it again after it was finished"
+    },
+    {
+      "spec": "platform/SetupResume.tla",
+      "config": "platform/SetupResumeBrokenMemory.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NotLost"
+      },
+      "mutation": "The step lives only in the tab (the code before 1.8.0): a page opened once the account exists shows the app and the rest of the setup is lost"
     },
     {
       "spec": "platform/PortChoice.tla",

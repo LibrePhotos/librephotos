@@ -283,6 +283,7 @@ export const authKeys = {
   /** Whether the web has a session (its cookie, or a login in this tab). */
   isAuthenticated: () => [...authRoot, "isAuthenticated"] as const,
   firstTimeSetup: () => [...authRoot, "firstTimeSetup"] as const,
+  setupStep: () => [...authRoot, "setupStep"] as const,
   ssoConfig: () => [...authRoot, "ssoConfig"] as const,
 };
 
@@ -384,6 +385,7 @@ export const jobKeys = {
   lookup: (jobId: string) => ["jobLookup", jobId] as const,
   /** The Library page's processing status (#2741): under `all`, so a job change refreshes it. */
   processingStatus: () => [...jobRoot, "processingStatus"] as const,
+  preparation: () => [...jobRoot, "preparation"] as const,
   /** The Finish the upgrade card's tasks (#2322): under `all`, so a job change refreshes them. */
   upgradeTasks: () => [...jobRoot, "upgradeTasks"] as const,
   /** The caller's upload imports and follow-ups (#2739), with the jobs and photos the upload card follows. */

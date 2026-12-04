@@ -1,13 +1,14 @@
 import { AppShell } from "@mantine/core";
 import { createFileRoute, Navigate, Outlet } from "@tanstack/react-router";
 import React from "react";
-import { useIsAuthenticatedQuery } from "../../api_client/auth";
+import { useIsAuthenticatedQuery, usePendingSetup } from "../../api_client/auth";
 import { ErrorReportingPrompt } from "../../components/errorReports/ErrorReportingPrompt";
 import { LoggedOutHome } from "../../components/gallery/LoggedOutHome";
 import shellClasses from "../../components/menubars/AppShellChrome.module.css";
 import { FooterMenu } from "../../components/menubars/FooterMenu";
 import { SideMenuNarrow } from "../../components/menubars/SideMenuNarrow";
 import { TopMenu } from "../../components/menubars/TopMenu";
+import { LibraryRefresher } from "../../components/preparation/LibraryRefresher";
 import { PromptQueueProvider } from "../../components/prompts/PromptQueueProvider";
 import { KeyboardShortcuts } from "../../components/shortcuts/KeyboardShortcuts";
 import { SpotlightProvider } from "../../components/spotlight";
@@ -24,6 +25,7 @@ function AppShellProtected() {
   // A cookie read, known on the first render: the first paint is the app shell or the redirect,
   // never a loading state of its own (#2238).
   const { data: isAuthenticated } = useIsAuthenticatedQuery();
+  const { step: pendingSetupStep } = usePendingSetup();
   // Keep the query string too, so the login can return to exactly this view.
   const { pathname, search } = window.location;
 
@@ -33,8 +35,11 @@ function AppShellProtected() {
     return <Navigate to="/login" search={{ redirect: pathname + search }} replace />;
   }
 
+  if (pendingSetupStep !== null) return <Navigate to="/login" replace />;
+
   return (
     <UploadProvider>
+      <LibraryRefresher />
       {/* Here, not in __root: its search queries need a session, and login,
           signup and public pages have none (each fired 401s on load). */}
       <SpotlightProvider />

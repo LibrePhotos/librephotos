@@ -218,6 +218,32 @@ export const ProcessingStatus = z.object({
 });
 export type ProcessingStatus = z.infer<typeof ProcessingStatus>;
 
+export const LibraryPreparation = z.object({
+  scan: z.object({
+    state: z.enum(["idle", "waiting", "running", "failed"]),
+    current: z.number(),
+    target: z.number(),
+    last_finished_job: z.string().nullable(),
+  }),
+  folder_problem: z
+    .enum([
+      "folder_missing",
+      "folder_not_allowed",
+      "folder_unreadable",
+      "folder_blocked_by_macos",
+      "drive_not_connected",
+      "not_a_folder",
+    ])
+    .nullable(),
+  recognition: z.object({
+    state: z.enum(["ready", "waiting", "running", "models_missing", "download_failed"]),
+    current: z.number(),
+    target: z.number(),
+  }),
+  download: z.object({ received_bytes: z.number(), total_bytes: z.number() }).nullable(),
+});
+export type LibraryPreparation = z.infer<typeof LibraryPreparation>;
+
 export const PhotoDownloadFile = z.object({
   image_hash: z.string(),
   name: z.string(),
