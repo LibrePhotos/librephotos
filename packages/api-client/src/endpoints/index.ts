@@ -178,7 +178,7 @@ function dateAlbumParams(filter: DateAlbumFilter) {
     hide_screenshots: filter.hide_screenshots ? "true" : undefined,
     hide_documents: filter.hide_documents ? "true" : undefined,
     person: filter.person,
-    username: filter.username?.toLowerCase(),
+    username: filter.username,
     folder: filter.folder,
     library: filter.library,
     libraries: filter.libraries ? "true" : undefined,
