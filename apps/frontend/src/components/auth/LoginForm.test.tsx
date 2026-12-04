@@ -198,7 +198,8 @@ describe("LoginForm: a forgotten password", () => {
     here: "Forgot your password? Choose a new one on this computer",
     other_device:
       "Forgot your password? The person who set up LibrePhotos can choose a new one on the computer where it runs.",
-    server: "Forgot your password? Ask the person who set up LibrePhotos for a new one.",
+    server:
+      "Forgot your password? The person who runs LibrePhotos can set a new one with the command manage.py changepassword.",
   } as const;
 
   it("is answered with what is true where the page is open", () => {
@@ -209,6 +210,13 @@ describe("LoginForm: a forgotten password", () => {
       act(() => root?.unmount());
       host.remove();
     }
+  });
+
+  it("shows the command of a server with its guide", () => {
+    stubs.settings.current = { email_configured: false };
+    const guide = render("server").querySelector('a[href*="managing-users#change-admin-password"]');
+
+    expect(guide?.textContent).toBe("Show how");
   });
 
   it("is answered by e-mail where that works, and on the own computer too", () => {

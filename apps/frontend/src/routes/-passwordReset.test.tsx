@@ -11,6 +11,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { PasswordResetError } from "../api_client/auth/passwordResetErrors";
 import i18n from "../i18n";
 import { defined } from "../util/defined.test-utils";
+import { readWindowReset, writeWindowReset } from "../util/storage";
 
 type MutateOptions = { onSuccess?: (answer: { username?: string }) => void; onError?: (error: unknown) => void };
 
@@ -21,7 +22,6 @@ const stubs = vi.hoisted(() => ({
     vi.fn<(variables: { uid: string; token: string; new_password: string }, options: MutateOptions) => void>(),
   passwordResetError: vi.fn<(error: unknown) => PasswordResetError>(),
   navigate: vi.fn<(options: { to: string }) => void>(),
-  search: {} as { program?: true },
   login: vi.fn<(variables: { username: string; password: string }, options: MutateOptions) => void>(),
   success: vi.fn<(message: string) => void>(),
   error: vi.fn<(message: string) => void>(),
@@ -30,9 +30,10 @@ const stubs = vi.hoisted(() => ({
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: (path: string) => (options?: { component?: React.ComponentType }) => {
     stubs.components[path] = options?.component;
-    return { useParams: () => ({ uid: "MQ", token: "set-token" }), useSearch: () => stubs.search };
+    return { useParams: () => ({ uid: "MQ", token: "set-token" }) };
   },
   useNavigate: () => stubs.navigate,
+  Navigate: ({ to }: { to: string }) => <p>to {to}</p>,
 }));
 vi.mock("../api_client/auth", () => ({
   useLoginMutation: () => ({ mutate: stubs.login, isPending: false }),
@@ -62,10 +63,11 @@ beforeAll(async () => {
   await i18n.changeLanguage("en");
   await import("./password-reset.index");
   await import("./password-reset.confirm.$uid.$token");
+  await import("./password-reset.program");
 }, 30_000);
 
 beforeEach(() => {
-  stubs.search = {};
+  sessionStorage.clear();
   stubs.login.mockReset();
   stubs.requestReset.mockReset();
   stubs.confirmReset.mockReset();
@@ -175,17 +177,25 @@ describe("choosing the new password", () => {
 
 describe("a new password in a window the program opened", () => {
   it("signs in with it", async () => {
-    stubs.search = { program: true };
-    await renderRoute("/password-reset/confirm/$uid/$token");
+    writeWindowReset("MQ.window-token");
+    await renderRoute("/password-reset/program");
     expect(container.textContent).toContain("This is the password of the person who set up LibrePhotos.");
     await fillAndSubmit({ password: "strandhund", passwordConfirm: "strandhund" });
+    expect(defined(stubs.confirmReset.mock.calls[0])[0]).toMatchObject({ uid: "MQ", token: "window-token" });
     await act(async () => defined(stubs.confirmReset.mock.calls[0])[1].onSuccess?.({ username: "heinz" }));
 
+    expect(readWindowReset()).toBeNull();
     expect(stubs.login).toHaveBeenCalledWith({ username: "heinz", password: "strandhund" }, expect.anything());
     expect(stubs.navigate).not.toHaveBeenCalled();
 
     await act(async () => defined(stubs.login.mock.calls[0])[1].onError?.(new Error("offline")));
     expect(stubs.navigate).toHaveBeenCalledWith({ to: "/login" });
+  });
+
+  it("goes to the sign-in page when this tab has no token", async () => {
+    await renderRoute("/password-reset/program");
+
+    expect(container.querySelector("p")?.textContent).toBe("to /login");
   });
 
   it("leaves a link from an e-mail at the sign-in page", async () => {

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { readOpenKey, writeOpenKey } from "../util/storage";
 import { clearAuthCookies, setAuthCookie } from "./authCookies";
 import {
   beginLogout,
@@ -109,6 +110,17 @@ describe("the session boundary across tabs", () => {
 
     expect(crossed).toHaveBeenCalledTimes(1);
     expect(stubs.reloads.count).toBe(1);
+  });
+
+  it("keeps no key to come in again once another tab signed out", () => {
+    thisTabShows(ALICE);
+    writeOpenKey("unused");
+
+    sessionChangedElsewhere(BOB);
+    expect(readOpenKey()).toBe("unused");
+
+    sessionChangedElsewhere(null);
+    expect(readOpenKey()).toBeNull();
   });
 
   it("keeps this tab as it is when the same user signs in again in another tab", () => {

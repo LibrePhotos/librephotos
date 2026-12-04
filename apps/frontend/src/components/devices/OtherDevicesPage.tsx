@@ -19,9 +19,11 @@ import { LetOthersInCard } from "./LetOthersInCard";
 
 type Props = Readonly<{ devices: OtherDevices; user: User }>;
 
-function ServerAddress({ user }: Pick<Props, "user">) {
+function ServerAddress({ devices, user }: Props) {
   const { t } = useTranslation();
-  if (!isLoopbackName(window.location.hostname)) return <ConnectCard address={window.location.origin} user={user} />;
+  if (!isLoopbackName(window.location.hostname)) {
+    return <ConnectCard address={window.location.origin} user={user} needsPassword={devices.needs_password} />;
+  }
   return (
     <SettingsCard>
       <Text>{t("setup.devices_server_here", { host: window.location.hostname })}</Text>
@@ -31,7 +33,7 @@ function ServerAddress({ user }: Pick<Props, "user">) {
 
 function DevicesContent({ devices, user }: Props) {
   const { t } = useTranslation();
-  if (devices.state === "server") return <ServerAddress user={user} />;
+  if (devices.state === "server") return <ServerAddress devices={devices} user={user} />;
   if (devices.state === "this_computer" && devices.can_change) {
     return <LetOthersInCard needsPassword={devices.needs_password} user={user} />;
   }
@@ -42,7 +44,7 @@ function DevicesContent({ devices, user }: Props) {
           <Text>{t("devices.now_here")}</Text>
         </SettingsCard>
       ) : (
-        <ConnectCard address={devices.address} user={user} isOwnComputer />
+        <ConnectCard address={devices.address} user={user} needsPassword={devices.needs_password} isOwnComputer />
       )}
       {devices.state === "home_network" && devices.can_change ? (
         <KeepToThisComputer />

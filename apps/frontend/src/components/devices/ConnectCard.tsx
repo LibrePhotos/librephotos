@@ -12,7 +12,7 @@ import { signInNames } from "./signInNames";
 
 const QR_SIZE = 200;
 
-type Props = Readonly<{ address: string | null; user: User; isOwnComputer?: boolean }>;
+type Props = Readonly<{ address: string | null; user: User; needsPassword: boolean; isOwnComputer?: boolean }>;
 
 function AddressCode({ address }: Readonly<{ address: string }>) {
   const { t } = useTranslation();
@@ -47,7 +47,7 @@ function Trouble() {
   );
 }
 
-export function ConnectCard({ address, user, isOwnComputer = false }: Props) {
+export function ConnectCard({ address, user, needsPassword, isOwnComputer = false }: Props) {
   const { t } = useTranslation();
   if (address === null) {
     return (
@@ -69,7 +69,11 @@ export function ConnectCard({ address, user, isOwnComputer = false }: Props) {
               <List.Item>
                 {t("devices.connect_scan")} <Text fw={600}>{address}</Text>
               </List.Item>
-              <List.Item>{t("devices.connect_sign_in", { names: signInNames(t, user) })}</List.Item>
+              <List.Item>
+                {needsPassword
+                  ? t("devices.connect_sign_in_without")
+                  : t("devices.connect_sign_in", { names: signInNames(t, user) })}
+              </List.Item>
             </List>
             {isOwnComputer ? (
               <Text size="sm" c="dimmed">

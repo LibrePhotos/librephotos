@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SetupGoal } from "./setupGoal";
 import { makeSetupNameSchema } from "./SetupNameStep.schema";
+import { useInstallation } from "./useInstallation";
 import { useSetupAccount } from "./useSetupAccount";
 
 type TypedName = Readonly<{ name: string; password: string }>;
@@ -35,8 +36,19 @@ function PasswordSwitch({ choice: { canGoWithout, isWithout, onChange } }: Pick<
   );
 }
 
+function WithoutPassword() {
+  const { t } = useTranslation();
+  const { kind } = useInstallation();
+  return (
+    <Text size="sm">
+      {t("setup.without_password")} {kind === "macos" ? t("setup.own_account_macos") : t("setup.own_account_windows")}
+    </Text>
+  );
+}
+
 export function SetupNameStep({ goal, choice, typed, onBack, onSignedIn, onAlreadySetUp }: Props) {
   const { t } = useTranslation();
+  const { isThisComputer } = useInstallation();
   const { isWithout, onChange } = choice;
   const [isTooLate, setIsTooLate] = useState(false);
   const { createWithPassword, createWithoutPassword, isCreated, isPending } = useSetupAccount({
@@ -68,11 +80,11 @@ export function SetupNameStep({ goal, choice, typed, onBack, onSignedIn, onAlrea
         />
         {isTooLate ? <Alert variant="light">{t("setup.password_needed")}</Alert> : null}
         {isWithout ? (
-          <Text size="sm">{t("setup.without_password")}</Text>
+          <WithoutPassword />
         ) : (
           <PasswordInput
             label={t("setup.password_label")}
-            description={t(`setup.password_${goal}`)}
+            description={isThisComputer && goal === "find" ? t("setup.password_here") : t(`setup.password_${goal}`)}
             name="password"
             autoComplete="new-password"
             {...form.getInputProps("password")}

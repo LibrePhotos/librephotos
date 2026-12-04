@@ -18,7 +18,7 @@ Choose **Find my photos again**, **See them on my phone too** or **Share them wi
 
 Type your name as you would write it, for example **Heinz Müller**, and choose a password with at least 3 characters.
 
-In the Windows and Mac apps you need no password if you chose **Find my photos again**. LibrePhotos then only opens on this computer, and shows your photos right away. Anyone who uses your account on this computer can see them, so click **I want a password** if you share it. For the other two answers a password is asked for, because other devices will open LibrePhotos. You can add one at any time, see [Phone and other devices](./other-devices.md).
+In the Windows and Mac apps you need no password if you chose **Find my photos again**. LibrePhotos then only opens on this computer, and shows your photos right away. Anyone who uses your account on this computer can see them, and a password does not change that: give other people their own account in Windows or on your Mac. If you want a password all the same, click **I want a password**. For the other two answers a password is asked for, because other devices will open LibrePhotos. You can add one at any time, see [Phone and other devices](./other-devices.md).
 
 LibrePhotos makes a username from the name: the first name in lower case, without spaces, with `ä`, `ö`, `ü` and `ß` written as `ae`, `oe`, `ue` and `ss`. Heinz Müller gets `heinz`. If that is taken, the next one is `heinz.mueller`, then `heinz2`. The last page shows it, and so does **Account menu > Profile**. You can sign in with either, see [Signing in with your name](./managing-users.md#sign-in-name).
 

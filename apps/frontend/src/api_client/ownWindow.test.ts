@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { readOpenKey } from "../util/storage";
+import { readOpenKey, readWindowReset } from "../util/storage";
 import { takeWindowAddress } from "./ownWindow";
 
 const KEY = "1796400000.0123abcd.89ef";
@@ -25,10 +25,11 @@ describe("the address of a window the program opened", () => {
     expect(openWindow(`/search/dog?sort=date#open=${KEY}`)).toBe("/search/dog?sort=date");
   });
 
-  it("goes to the page for a new password, and not in with an older key", () => {
+  it("goes to the page for a new password without its token in the address, and not in with an older key", () => {
     openWindow(`/#open=${KEY}`);
 
-    expect(openWindow("/#password=MQ.abc-123")).toBe("/password-reset/confirm/MQ/abc-123?program=true");
+    expect(openWindow("/#password=MQ.abc-123")).toBe("/password-reset/program");
+    expect(readWindowReset()).toBe("MQ.abc-123");
     expect(readOpenKey()).toBeNull();
   });
 
@@ -37,5 +38,6 @@ describe("the address of a window the program opened", () => {
       expect(openWindow(address)).toBe(address);
     }
     expect(readOpenKey()).toBeNull();
+    expect(readWindowReset()).toBeNull();
   });
 });

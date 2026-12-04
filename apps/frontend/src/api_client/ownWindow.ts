@@ -1,7 +1,7 @@
-import { forgetOpenKey, writeOpenKey } from "../util/storage";
+import { forgetOpenKey, writeOpenKey, writeWindowReset } from "../util/storage";
 
 const OPEN_KEY = /^#open=([\w.-]+)$/;
-const NEW_PASSWORD = /^#password=([\w-]+)\.([\w-]+)$/;
+const NEW_PASSWORD = /^#password=([\w-]+\.[\w-]+)$/;
 
 export function takeWindowAddress(): void {
   const { hash, pathname, search } = window.location;
@@ -11,8 +11,9 @@ export function takeWindowAddress(): void {
     window.history.replaceState(window.history.state, "", pathname + search);
     return;
   }
-  const [, uid, token] = NEW_PASSWORD.exec(hash) ?? [];
-  if (uid === undefined || token === undefined) return;
+  const reset = NEW_PASSWORD.exec(hash)?.[1];
+  if (reset === undefined) return;
   forgetOpenKey();
-  window.history.replaceState(window.history.state, "", `/password-reset/confirm/${uid}/${token}?program=true`);
+  writeWindowReset(reset);
+  window.history.replaceState(window.history.state, "", "/password-reset/program");
 }

@@ -147,9 +147,17 @@ describe("other devices too", () => {
     expect(container.querySelector('svg[aria-label="QR code with the address of LibrePhotos"]')).not.toBeNull();
     shows("Your name is Heinz Müller. Typing heinz works too. You also need your password.");
     shows("Choose Private network.");
+    shows("Click this before you take the computer to another network.");
     await press("Only this computer again");
 
     expect(stubs.save).toHaveBeenCalledExactlyOnceWith({ allow: false });
+  });
+
+  it("asks an admin of a single sign-on for no password", async () => {
+    await render({ ...OPEN, needs_password: true });
+
+    shows("Sign in there the same way as here.");
+    showsNot("You also need your password.");
   });
 
   it("says so when the computer is in no network", async () => {

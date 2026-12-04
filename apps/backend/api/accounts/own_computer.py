@@ -6,7 +6,6 @@ from typing import Literal
 from allauth.socialaccount.models import SocialAccount
 from constance import config as site_config
 from django.conf import settings
-from django.contrib.auth.tokens import default_token_generator
 from django.db import transaction
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
@@ -15,6 +14,7 @@ from rest_framework.request import Request
 from api.accounts.sessions import save_user_fields, set_new_password
 from api.accounts.signup_lock import hold_signups
 from api.accounts.this_computer import from_this_computer
+from api.accounts.window_reset import window_reset_tokens
 from api.drf.exceptions import Conflict
 from api.models import User
 from api.runtime import own_computer
@@ -94,8 +94,12 @@ def open_password_window(own: OwnComputer) -> bool:
     if admin is None:
         return own.open_window()
     uid = urlsafe_base64_encode(force_bytes(admin.pk))
-    return own.open_password_window(
-        f"{uid}.{default_token_generator.make_token(admin)}"
+    return own.open_password_window(f"{uid}.{window_reset_tokens.make_token(admin)}")
+
+
+def resets_in_window(request: Request, user: User, token: str) -> bool:
+    return program_here(request) is not None and window_reset_tokens.check_token(
+        user, token
     )
 
 

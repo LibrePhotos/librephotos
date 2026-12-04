@@ -1,4 +1,5 @@
 from base64 import b64encode
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 from allauth.socialaccount.models import SocialAccount
@@ -9,6 +10,7 @@ from rest_framework.test import APIClient
 
 from api.accounts import own_computer as own_rules
 from api.accounts.first_setup import pending_setup_step
+from api.accounts.window_reset import WindowResetTokens
 from api.models import User
 from api.runtime import own_computer
 from api.runtime.own_computer import OwnComputer
@@ -20,6 +22,7 @@ OPEN = "/api/own-computer/open/"
 ENTER = "/api/own-computer/enter/"
 DEVICES = "/api/own-computer/devices/"
 OBTAIN = "/api/auth/token/obtain/"
+CONFIRM = "/api/auth/password/reset/confirm/"
 HERE = "localhost:8000"
 PASSWORD = "strandhund"
 FROM_ELSEWHERE = {
@@ -27,6 +30,7 @@ FROM_ELSEWHERE = {
     "a website that points its name here": {"HTTP_HOST": "evil.example"},
     "another website": {"HTTP_ORIGIN": "https://evil.example"},
     "a page without an origin": {"HTTP_ORIGIN": "null"},
+    "an origin that is no address": {"HTTP_ORIGIN": "http://["},
     "another port of this computer": {"HTTP_ORIGIN": "http://localhost:3000"},
     "a request of another site": {"HTTP_SEC_FETCH_SITE": "cross-site"},
     "a proxy": {"HTTP_X_FORWARDED_FOR": "203.0.113.5"},
@@ -311,6 +315,26 @@ class WindowTest(OwnComputerTestCase):
 
         self.assertEqual([200] * 10 + [429], statuses)
 
+    def reset(self, window: str, **headers: str):
+        uid, token = window.split(".")
+        reset = {"uid": uid, "token": token, "new_password": "neuer strandhund"}
+        return self.client.post(CONFIRM, reset, format="json", **headers)
+
+    def test_the_password_window_is_for_this_computer_and_for_an_hour(self):
+        admin = create_test_user(is_admin=True, password=PASSWORD)
+        self.ask("password")
+        for who, headers in FROM_ELSEWHERE.items():
+            with self.subTest(who):
+                answer = self.reset(self.windows[0], **headers)
+                self.assertRefused(answer, 400, "invalid_reset_link")
+        made = datetime.now()
+        for minutes, status in ((61, 400), (59, 200)):
+            later = made + timedelta(minutes=minutes)
+            with patch.object(WindowResetTokens, "_now", lambda _self, at=later: at):
+                self.assertEqual(status, self.reset(self.windows[0]).status_code)
+        admin.refresh_from_db()
+        self.assertTrue(admin.check_password("neuer strandhund"))
+
     def test_a_forgotten_password_is_replaced_with_the_ordinary_reset(self):
         admin = create_test_user(is_admin=True, password=PASSWORD)
         create_test_user(username="anna", is_admin=True)
@@ -320,16 +344,13 @@ class WindowTest(OwnComputerTestCase):
         self.start(given=True)
 
         self.ask("password")
-        uid, token = self.windows[0].split(".")
-        reset = {"uid": uid, "token": token, "new_password": "neuer strandhund"}
-        path = "/api/auth/password/reset/confirm/"
-        answer = self.client.post(path, reset, format="json")
+        answer = self.reset(self.windows[0])
 
         self.assertEqual(200, answer.status_code, answer.content)
         self.assertEqual(admin.username, answer.json()["username"])
         admin.refresh_from_db()
         self.assertTrue(admin.check_password("neuer strandhund"))
-        self.assertEqual(400, self.client.post(path, reset, format="json").status_code)
+        self.assertEqual(400, self.reset(self.windows[0]).status_code)
         old = self.signed_in(session).get(f"/api/user/{admin.pk}/")
         self.assertEqual(401, old.status_code)
 

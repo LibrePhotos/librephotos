@@ -11,6 +11,7 @@ export function KeepToThisComputer() {
     <SettingsCard>
       <Stack>
         <Text>{t("devices.close_text")}</Text>
+        <Text>{t("devices.close_before")}</Text>
         <Group>
           <Button variant="default" loading={save.isPending} onClick={() => save.mutate({ allow: false })}>
             {t("devices.close")}

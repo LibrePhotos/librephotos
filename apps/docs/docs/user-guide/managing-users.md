@@ -148,8 +148,15 @@ Unless [Create a folder for each new user](#giving-each-user-their-own-folder-au
 
 <Since version="1.8.0" /> In the Windows and Mac apps, click **Choose a new one on this computer** on the sign-in page of the computer where LibrePhotos runs, see [If you forgot your password](./other-devices.md#forgotten-password).
 
-With Docker there are three ways to accomplish that:
+On every other installation the person who runs LibrePhotos can set a new password for any account with the command `manage.py changepassword`. <Since version="1.8.0" /> The sign-in page says so when no e-mail is set up. In Docker:
+
+```bash
+docker exec -it [backend container name] python manage.py changepassword [username]
+```
+
+Installed from source, run `python manage.py changepassword [username]` in `apps/backend`, with the same environment variables as LibrePhotos itself. The command asks for the new password twice, and everyone who was signed in with the old one has to sign in again.
+
+With Docker there are two more ways:
 
 - 1. If your `.env` sets the admin credentials, the password is reset every time the backend container starts. The keys are `userName`, `userPass` and `adminEmail` (passed to the backend as `ADMIN_USERNAME`, `ADMIN_PASSWORD` and `ADMIN_EMAIL`), and both the username and password must be non-empty. They are not in the shipped `librephotos.env` template, so add them yourself — see [Admin account variables](../installation/environment-variables.md#admin-account-variables) for the full behaviour.
-- 2. If you have access to your container, you can change the password by executing a Django management command `docker exec -it [backend container name] python manage.py changepassword [admin username]`
-- 3. If outgoing e-mail is configured on your instance, the login page shows a **Forgot your password?** link that e-mails a reset link to the address on your account. This only works once e-mail is set up (Admin area → Site settings → Email) and the account has an e-mail address, so arrange both *before* you get locked out. Behind the bundled proxy, also set `frontendBaseUrl` in your `.env` (passed to the backend as `FRONTEND_BASE_URL`) so the emailed link points at your public address rather than the internal one.
+- 2. If outgoing e-mail is configured on your instance, the login page shows a **Forgot your password?** link that e-mails a reset link to the address on your account. This only works once e-mail is set up (Admin area → Site settings → Email) and the account has an e-mail address, so arrange both *before* you get locked out. Behind the bundled proxy, also set `frontendBaseUrl` in your `.env` (passed to the backend as `FRONTEND_BASE_URL`) so the emailed link points at your public address rather than the internal one.

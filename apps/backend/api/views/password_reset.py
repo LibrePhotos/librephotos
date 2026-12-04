@@ -16,6 +16,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from api.accounts.own_computer import resets_in_window
 from api.accounts.public_url import trusted_public_base_url
 from api.accounts.sessions import save_user_fields, set_new_password
 from api.accounts.throttling import AuthRateThrottle
@@ -121,7 +122,10 @@ class PasswordResetConfirmView(APIView):
 
         # The web client tells these two 400s apart by their codes.
         user = self._user_from_uid(uid)
-        if user is None or not default_token_generator.check_token(user, token):
+        if user is None or not (
+            default_token_generator.check_token(user, token)
+            or resets_in_window(request, user, token)
+        ):
             raise ValidationError(
                 "Invalid or expired reset link", code="invalid_reset_link"
             )

@@ -169,7 +169,7 @@ describe("the sign-in page of a server", () => {
 
     expect(stubs.asked).toHaveBeenLastCalledWith({ enabled: false });
     expect(container.textContent).toContain(
-      "Forgot your password? Ask the person who set up LibrePhotos for a new one."
+      "Forgot your password? The person who runs LibrePhotos can set a new one with the command manage.py changepassword."
     );
   });
 });

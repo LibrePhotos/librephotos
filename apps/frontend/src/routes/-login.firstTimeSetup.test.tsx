@@ -334,7 +334,8 @@ describe("without a password", () => {
     });
     await reachName();
     shows("LibrePhotos opens your photos on this computer without a password.");
-    shows("Anyone who uses your account on this computer can see your photos.");
+    shows("Anyone who uses your account on this computer can see your photos. A password does not change that.");
+    shows("Give other people their own account in Windows.");
     expect([...container.querySelectorAll("input")].map(input => input.name)).toEqual(["name"]);
     await answerName({ name: "Heinz Müller" });
 
