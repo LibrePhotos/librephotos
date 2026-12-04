@@ -5,7 +5,7 @@
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Windows standalone (no Docker) | LibrePhotos</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://docs.librephotos.com/img/social/default.jpg"><meta data-rh="true" name="twitter:image" content="https://docs.librephotos.com/img/social/default.jpg"><meta data-rh="true" property="og:url" content="https://docs.librephotos.com/docs/installation/windows-standalone"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" property="og:image:width" content="1200"><meta data-rh="true" property="og:image:height" content="630"><meta data-rh="true" property="og:image:type" content="image/jpeg"><meta data-rh="true" property="og:image:alt" content="LibrePhotos: self-hosted photo management"><meta data-rh="true" name="twitter:image:alt" content="LibrePhotos: self-hosted photo management"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Windows standalone (no Docker) | LibrePhotos"><meta data-rh="true" name="description" content="One folder with librephotos.exe: the server, the frontend and the machine learning services, without Docker or Python. Installing, updating, backing up, restoring and uninstalling, step by step."><meta data-rh="true" property="og:description" content="One folder with librephotos.exe: the server, the frontend and the machine learning services, without Docker or Python. Installing, updating, backing up, restoring and uninstalling, step by step."><link data-rh="true" rel="icon" href="/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://docs.librephotos.com/docs/installation/windows-standalone"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/installation/windows-standalone" hreflang="en"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/installation/windows-standalone" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Installation","item":"https://docs.librephotos.com/docs/installation/"},{"@type":"ListItem","position":2,"name":"Windows standalone (no Docker)","item":"https://docs.librephotos.com/docs/installation/windows-standalone"}]}</script><link rel="alternate" type="application/rss+xml" href="/blog/rss.xml" title="LibrePhotos RSS Feed">
 <link rel="alternate" type="application/atom+xml" href="/blog/atom.xml" title="LibrePhotos Atom Feed"><link rel="stylesheet" href="/assets/css/styles.562f3e34.css">
-<script src="/assets/js/runtime~main.b18dc9d4.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.d8f309db.js" defer="defer"></script>
 <script src="/assets/js/main.1bc41813.js" defer="defer"></script>
 </head>
 <body>
@@ -54,7 +54,7 @@ signed yet: click <strong>More info</strong>, then <strong>Run anyway</strong>.<
 <strong>Start LibrePhotos when I sign in to Windows</strong>. Click <strong>Next</strong>, then <strong>Install</strong>.</li>
 <li class="">Leave <strong>Start LibrePhotos now</strong> ticked and click <strong>Finish</strong>. LibrePhotos starts in the
 background and opens <code>http://localhost:8000/</code> in your browser. Continue with step 5 of <a href="#running-it" class="">Running
-it from the zip</a>: the first start, the tray icon and the admin account are the same.</li>
+it from the zip</a>: the first start, the tray icon and the first questions are the same.</li>
 </ol>
 <p>What the installer does:</p>
 <table><thead><tr><th>What</th><th>Where</th></tr></thead><tbody><tr><td>Program folder</td><td><code>%LOCALAPPDATA%\Programs\LibrePhotos\librephotos</code></td></tr><tr><td>Start menu entry</td><td><strong>LibrePhotos</strong> (and on the desktop, if you chose it)</td></tr><tr><td>Start when you sign in</td><td>Only if you chose it: a <strong>LibrePhotos</strong> entry in <strong>Settings &gt; Apps &gt; Startup</strong></td></tr><tr><td>Entry in <strong>Settings &gt; Apps &gt; Installed apps</strong></td><td><strong>LibrePhotos</strong>, with its version and <strong>Uninstall</strong></td></tr><tr><td>Data folder</td><td>Unchanged: <code>%LOCALAPPDATA%\LibrePhotos</code>, the same one the zip uses</td></tr></tbody></table>
@@ -93,9 +93,10 @@ up the database, the page says &quot;LibrePhotos is getting ready&quot; and turn
 <a class="since_Hom5" data-since="1.4.0" data-released="true" href="/blog/1-4-0">New in 1.4.0</a> Up to 1.3.0 the browser only opened after the first migrations.
 Windows 11 may put a new icon behind the <strong>^</strong> arrow (<strong>Show hidden icons</strong>) next to the clock;
 drag it from there onto the taskbar to keep it in view.</li>
-<li class="">Create the admin account on the first-time setup screen. Choose the folder with your photos in the
-same setup, see <a href="#photo-folder" class="">Choosing your photo folder</a>. The first scan starts at the end of
-the setup.</li>
+<li class="">Say what you would like to do, type your name and choose a password, see
+<a class="" href="/docs/user-guide/first-steps#first-time-setup-wizard">The first questions</a>. Then choose the folder
+with your photos, see <a href="#photo-folder" class="">Choosing your photo folder</a>. LibrePhotos starts to read it
+right away.</li>
 </ol>
 <p>The models for face recognition, tagging, captions and semantic search are downloaded once during
 the first-time setup, into the data folder; that needs an internet connection. <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span>
