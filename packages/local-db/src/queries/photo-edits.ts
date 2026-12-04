@@ -1,4 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
+import { META_FAVORITE_MIN_RATING } from "./app-meta";
 import type { RemotePhotoInput } from "../writers";
 
 export const PHOTO_EDIT_KINDS = ["favorite", "hide", "trash", "archive", "rating"] as const;
@@ -34,19 +35,48 @@ export function isPhotoEditKind(kind: string): kind is PhotoEditKind {
   return PHOTO_EDIT_KINDS.some((k) => k === kind);
 }
 
-export function liveEditOn(imageHash: SQL, kinds: readonly PhotoEditKind[] = PHOTO_EDIT_KINDS): SQL {
-  return sql`EXISTS (
-    SELECT 1 FROM outbox o
-    WHERE o.state IN ('pending', 'inflight', 'failed')
+function matchingPhotoEdit(imageHash: SQL, kinds: readonly PhotoEditKind[]): SQL {
+  return sql`o.state IN ('pending', 'inflight', 'failed')
       AND o.kind IN (${list(kinds)})
       AND (json_extract(o.payload, '$.imageHash') = ${imageHash}
-           OR EXISTS (SELECT 1 FROM json_each(o.payload, '$.imageHashes') j WHERE j.value = ${imageHash})))`;
+           OR EXISTS (SELECT 1 FROM json_each(o.payload, '$.imageHashes') j WHERE j.value = ${imageHash}))`;
+}
+
+export function liveEditOn(imageHash: SQL, kinds: readonly PhotoEditKind[] = PHOTO_EDIT_KINDS): SQL {
+  return sql`EXISTS (SELECT 1 FROM outbox o WHERE ${matchingPhotoEdit(imageHash, kinds)})`;
 }
 
 export function photoEditKept(column: PhotoEditColumn): SQL {
   const name = sql.raw(column);
   return sql`CASE WHEN ${liveEditOn(sql`excluded.image_hash`, writersOf(column))}
                   THEN remote_photo.${name} ELSE excluded.${name} END`;
+}
+
+export function photoEditInsertValues(photo: RemotePhotoInput) {
+  const hash = sql`${photo.imageHash}`;
+  const threshold = sql`COALESCE(
+    (SELECT CAST(value AS INTEGER) FROM app_meta WHERE key = ${META_FAVORITE_MIN_RATING}), 4)`;
+  const latest = (column: PhotoEditColumn, value: SQL, serverValue: number) =>
+    sql`COALESCE((SELECT ${value} FROM outbox o WHERE ${matchingPhotoEdit(hash, writersOf(column))}
+                  ORDER BY o.id DESC LIMIT 1), ${serverValue})`;
+  const payload = (key: string) => sql`json_extract(o.payload, ${`$.${key}`})`;
+  const rating = latest(
+    "rating",
+    sql`CASE WHEN o.kind = 'rating' THEN ${payload("rating")} ELSE ${payload("favorite")} * ${threshold} END`,
+    photo.rating
+  );
+  const favorite = latest(
+    "is_favorite",
+    sql`CASE WHEN o.kind = 'rating' THEN ${payload("rating")} >= ${threshold} ELSE ${payload("favorite")} END`,
+    Number(photo.isFavorite)
+  );
+  return {
+    rating,
+    favorite,
+    hidden: latest("hidden", payload("hidden"), Number(photo.hidden)),
+    archived: latest("archived", payload("archived"), Number(photo.archived)),
+    trash: latest("in_trashcan", payload("deleted"), Number(photo.inTrashcan)),
+  };
 }
 
 export function capturePhotoEditBaseSql(imageHashes: readonly string[]): SQL {
@@ -60,6 +90,7 @@ export function refreshPhotoEditBaseSql(rows: readonly RemotePhotoInput[]): SQL[
   const values = JSON.stringify(
     rows.map((r) => ({
       id: r.id,
+      image_hash: r.imageHash,
       rating: r.rating,
       is_favorite: flag(r.isFavorite),
       hidden: flag(r.hidden),
@@ -67,10 +98,14 @@ export function refreshPhotoEditBaseSql(rows: readonly RemotePhotoInput[]): SQL[
       in_trashcan: flag(r.inTrashcan),
     }))
   );
-  const pick = sql.raw(PHOTO_EDIT_COLUMNS.map((c) => `json_extract(j.value, '$.${c}')`).join(", "));
+  const pick = sql.raw(PHOTO_EDIT_COLUMNS.map((c) => `json_extract(incoming.value, '$.${c}')`).join(", "));
   return [
+    sql`INSERT OR IGNORE INTO photo_edit_base (photo_id, image_hash, ${columns})
+        SELECT json_extract(incoming.value, '$.id'), json_extract(incoming.value, '$.image_hash'), ${pick}
+        FROM json_each(${values}) incoming
+        WHERE ${liveEditOn(sql`json_extract(incoming.value, '$.image_hash')`)}`,
     sql`UPDATE photo_edit_base SET (${columns}) = (
-          SELECT ${pick} FROM json_each(${values}) j WHERE json_extract(j.value, '$.id') = photo_edit_base.photo_id)
+          SELECT ${pick} FROM json_each(${values}) incoming WHERE json_extract(incoming.value, '$.id') = photo_edit_base.photo_id)
         WHERE photo_id IN (SELECT json_extract(value, '$.id') FROM json_each(${values}))`,
   ];
 }

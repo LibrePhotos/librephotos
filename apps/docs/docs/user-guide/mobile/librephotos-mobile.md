@@ -263,6 +263,11 @@ When the server refuses a change to an album or a person, the app reads the
 albums or people from the server again right away, so the phone shows what the
 server holds.
 
+<Since version="1.8.0" /> As photos come back after a re-sync, they show any
+favorite, hidden, archived, trash or rating changes still waiting to be sent.
+If the server rejects a change, the app restores the server's value once no
+other queued edit affects that value.
+
 ## Memories reminder
 
 The app can remind you about your **memories** — photos from this day in

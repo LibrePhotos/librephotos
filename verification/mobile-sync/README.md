@@ -250,3 +250,17 @@ Constants: `MaxEdits`, `MaxPages`, `MaxUploads`, `FixMode` (`"none"`: code; `"en
 | SyncDrainEnqueue | "enqueue" | TRUE | NoStranded | mutation: enqueue instead of rerun | NoStranded |
 | SyncDrainBehindBackup | "rerun" | TRUE | NoStranded, NoClobber, EditGoesFirst | mutation: the edit waits for the whole backup | EditGoesFirst |
 | SyncDrainFixed | "intake" | TRUE | NoStranded, NoClobber, EditGoesFirst | current code | ok |
+
+## PhotoEditRebuild
+
+One photo and one editable field model a mirror clear, page arrival and the
+rejection of an edit. The server can change its value between these actions,
+and another edit can be queued before the first one is rejected.
+`clearMirror` and `clearEntity` remove the row. `upsertRemotePhotosSql` rebuilds
+it from the server page with queued values on top and stores the server values
+in `photo_edit_base` for `revertPhotoEditSql`.
+
+`PhotoEditRebuild.cfg` verifies that a displayed row keeps the latest waiting
+edit, or shows the last fetched server value when the queue is empty.
+`PhotoEditRebuildOverwritten.cfg` reproduces the old insert path and violates
+`WaitingEditShown` after a clear and a page load.
