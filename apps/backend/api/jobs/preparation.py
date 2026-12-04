@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal, TypedDict
 
-from django.db.models import Exists, F, OuterRef, QuerySet
+from django.db.models import F
 from rest_framework.response import Response
 
 from api.directory_watcher.missing_guard import library_root_problem
@@ -152,26 +152,31 @@ def start_recognition(user: User) -> Response:
     )
 
 
-def _stopped_without_search_model() -> QuerySet[User]:
-    newer = LongRunningJob.objects.filter(
-        started_by=OuterRef("started_by"),
-        job_type=OuterRef("job_type"),
-        queued_at__gt=OuterRef("queued_at"),
+def _stopped_without_search_model(user: User) -> bool:
+    jobs = LongRunningJob.objects.owned_by(user)
+    newest = [
+        jobs.filter(job_type=job_type).order_by("-queued_at").first()
+        for job_type in RECOGNITION_JOB_TYPES
+    ]
+    return any(
+        job is not None
+        and job.failed
+        and (job.result or {}).get("error") == SEARCH_MODEL_MISSING
+        for job in newest
     )
+
+
+def resume_recognition() -> None:
     stopped = LongRunningJob.objects.filter(
-        ~Exists(newer),
         job_type__in=RECOGNITION_JOB_TYPES,
         failed=True,
         result__error=SEARCH_MODEL_MISSING,
     )
-    return User.objects.filter(pk__in=stopped.values("started_by"))
-
-
-def resume_recognition() -> None:
-    for user in _stopped_without_search_model():
-        enqueue_chain(
-            user,
-            recognition_steps(user, tag_steps(user)),
-            exclusive=False,
-            continue_on_error=True,
-        )
+    for user in User.objects.filter(pk__in=stopped.values("started_by")):
+        if _stopped_without_search_model(user):
+            enqueue_chain(
+                user,
+                recognition_steps(user, tag_steps(user)),
+                exclusive=False,
+                continue_on_error=True,
+            )
