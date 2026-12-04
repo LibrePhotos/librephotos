@@ -1,0 +1,67 @@
+import { sql } from "drizzle-orm";
+import { runBatch } from "../batch";
+import { META_FAVORITE_MIN_RATING, setMetaNumber } from "../queries/app-meta";
+import { revertPhotoEditSql } from "../queries/photo-edits";
+import { clearEntity, clearMirror } from "../reset";
+import { createTestDb, remotePhoto, type TestDb } from "../testing";
+import { upsertRemotePhotos } from "../writers";
+
+describe("pending photo edits during a mirror rebuild", () => {
+  let t: TestDb;
+  beforeEach(() => {
+    t = createTestDb();
+  });
+  afterEach(() => t.close());
+
+  const queue = (kind: string, payload: object, state = "pending") =>
+    t.db.run(sql`INSERT INTO outbox (created_at, kind, payload, state)
+                 VALUES (100, ${kind}, ${JSON.stringify(payload)}, ${state})`);
+
+  const editedFields = (id: string) =>
+    t.db.get(sql`SELECT rating, is_favorite, hidden, archived, in_trashcan FROM remote_photo WHERE id = ${id}`);
+
+  it.each(["repair", "expired cursor", "changed favorite threshold"])("restores queued edits after %s", async (reason) => {
+    const photo = remotePhoto({ rating: 1 });
+    const other = remotePhoto({ rating: 2 });
+    const hash = photo.imageHash;
+    await upsertRemotePhotos(t.db, [photo, other]);
+
+    await queue("favorite", { imageHashes: [hash], favorite: true }, "failed");
+    await queue("rating", { imageHash: hash, rating: 3 }, "inflight");
+    await queue("trash", { imageHashes: [hash], deleted: true });
+    await queue("hide", { imageHashes: [hash], hidden: true });
+    await queue("archive", { imageHashes: [hash], archived: true });
+    await queue("rating", { imageHash: hash, rating: 5 }, "done");
+
+    if (reason === "expired cursor") await clearEntity(t.db, "photo");
+    else await clearMirror(t.db);
+    if (reason === "changed favorite threshold") await setMetaNumber(t.db, META_FAVORITE_MIN_RATING, 3);
+
+    await upsertRemotePhotos(t.db, [photo, other]);
+    expect(await editedFields(photo.id)).toEqual({
+      rating: 3,
+      is_favorite: reason === "changed favorite threshold" ? 1 : 0,
+      hidden: 1,
+      archived: 1,
+      in_trashcan: 1,
+    });
+    expect(await editedFields(other.id)).toMatchObject({ rating: 2, in_trashcan: 0 });
+
+    await t.db.run(sql`DELETE FROM outbox WHERE kind IN ('favorite', 'rating', 'trash')`);
+    await runBatch(t.db, [
+      ...revertPhotoEditSql({ kind: "rating", imageHashes: [hash] }),
+      ...revertPhotoEditSql({ kind: "trash", imageHashes: [hash] }),
+    ]);
+    expect(await editedFields(photo.id)).toEqual({ rating: 1, is_favorite: 0, hidden: 1, archived: 1, in_trashcan: 0 });
+  });
+
+  it("uses the current threshold for a queued favorite on a rebuilt row", async () => {
+    const photo = remotePhoto();
+    await queue("rating", { imageHash: photo.imageHash, rating: 2 });
+    await queue("favorite", { imageHashes: [photo.imageHash], favorite: true });
+    await setMetaNumber(t.db, META_FAVORITE_MIN_RATING, 5);
+
+    await upsertRemotePhotos(t.db, [photo]);
+    expect(await editedFields(photo.id)).toMatchObject({ rating: 5, is_favorite: 1 });
+  });
+});

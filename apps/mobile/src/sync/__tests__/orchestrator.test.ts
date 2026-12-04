@@ -12,7 +12,7 @@ import {
   recentSyncLog,
   type AppDatabase,
 } from "@librephotos/local-db";
-import { favoritePhotos } from "@/mutations/actions";
+import { favoritePhotos, ratePhoto, trashPhotos } from "@/mutations/actions";
 import { pendingOutboxCount } from "@/mutations/outbox";
 import { drainOutbox, type OutboxExecutor } from "../outbox/replay";
 import { syncAll, needsInitialSeed, repairSync } from "../orchestrator";
@@ -124,10 +124,17 @@ describe("orchestrator", () => {
     expect(r1.reseeded).toBe(false);
     expect(await getMetaNumber(t.db, META_FAVORITE_MIN_RATING)).toBe(3);
 
+    await ratePhoto(t.db, { imageHash: "hash-p1", rating: 3 });
+    expect(await favoriteOf(t.db, "hash-p1")).toBe(1);
+
     // Threshold changes → reseed.
     const r2 = await syncAll(t.db, source, { getFavoriteMinRating: async () => 5 });
     expect(r2.reseeded).toBe(true);
     expect(await getMetaNumber(t.db, META_FAVORITE_MIN_RATING)).toBe(5);
+    expect(await t.db.get(sql`SELECT rating, is_favorite FROM remote_photo WHERE id = 'p1'`)).toEqual({
+      rating: 3,
+      is_favorite: 0,
+    });
     expect((await recentSyncLog(t.db)).some((l) => l.op === "reseed")).toBe(true);
   });
 
@@ -249,10 +256,12 @@ describe("orchestrator", () => {
     await syncAll(t.db, source);
     expect(await photoCount(t)).toBe(2);
 
+    await trashPhotos(t.db, { imageHashes: ["hash-p1"], deleted: true });
     store.photo = [photoItem("p1")]; // server now has fewer
     const res = await repairSync(t.db, source);
     expect(res.reason).toBe("manual");
     expect(await photoCount(t)).toBe(1);
+    expect(await t.db.get(sql`SELECT in_trashcan FROM remote_photo WHERE id = 'p1'`)).toEqual({ in_trashcan: 1 });
   });
 });
 
