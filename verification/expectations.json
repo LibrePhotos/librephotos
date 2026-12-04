@@ -567,6 +567,70 @@
       "mutation": "A sweep without the day-old rule removes an archive while it is downloaded"
     },
     {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcome.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcomeOneFile.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcomeBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CompleteMeansAll"
+      },
+      "mutation": "Missing files are skipped and the job succeeds without counts (the code before 1.8.0): the web app says completed for an archive that has only some of the files, or none"
+    },
+    {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcomeEmptyArchive.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PartialSaysHowMany"
+      },
+      "mutation": "The counts are stored, but a job that found no file still succeeds: the user gets an empty archive"
+    },
+    {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcomeCountsLater.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CompleteMeansAll"
+      },
+      "mutation": "The counts are stored after the job ended: a poll in between sees success without counts and says completed"
+    },
+    {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcomeReasonLater.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FailedMeansBrokenOff"
+      },
+      "mutation": "The reason is stored after the job ended as failed: a poll in between says that the download failed, not that no file could be found"
+    },
+    {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcomeNoFallback.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "FailedMeansBrokenOff"
+      },
+      "mutation": "The web app gives up when the single file is refused: a file the proxy cannot read, but the job can, is told as failed"
+    },
+    {
+      "spec": "derived/DownloadOutcome.tla",
+      "config": "derived/DownloadOutcomePlainLink.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CompleteMeansAll"
+      },
+      "mutation": "The single file is a plain download link (the photo page before 1.8.0): a file that is gone saves the server's error answer or nothing, and nobody says so"
+    },
+    {
       "spec": "jobs/ClusteringGate.tla",
       "config": "jobs/ClusteringGate.cfg",
       "expect": "ok"

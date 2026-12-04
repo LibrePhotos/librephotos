@@ -1,6 +1,7 @@
 """Zip downloads: start an archive job, poll it, delete the archive."""
 
 import logging
+import os
 import shutil
 import uuid
 
@@ -18,7 +19,13 @@ from api.drf.exceptions import InsufficientStorage
 from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user
 from api.models import LongRunningJob, Photo
-from api.photos.zip_downloads import create_download_job, delete_zip_file, zip_file_name
+from api.photos.zip_downloads import (
+    FILES_NOT_FOUND,
+    create_download_job,
+    delete_zip_file,
+    only_file,
+    zip_file_name,
+)
 from api.serializers.zip_download import (
     ZipDownloadFinishedSerializer,
     ZipDownloadPendingSerializer,
@@ -82,6 +89,22 @@ class ZipListPhotosView_V2(APIView):
                 stacked_photos = photo_query.filter(stacks__id__in=stack_ids)
                 photos = (photos | stacked_photos).distinct()
 
+        if data["allow_single_file"]:
+            first_two = list(photos[:2])
+            file_obj = only_file(first_two[0]) if len(first_two) == 1 else None
+            if file_obj is not None:
+                return Response(
+                    data={
+                        "job_id": None,
+                        "url": None,
+                        "file": {
+                            "image_hash": first_two[0].image_hash,
+                            "name": os.path.basename(file_obj.path),
+                            "video": first_two[0].video,
+                        },
+                    }
+                )
+
         # Calculate the total file size using aggregate
         total_file_size = photos.aggregate(Sum("size"))["size__sum"] or 0
         if free_storage < total_file_size:
@@ -90,7 +113,7 @@ class ZipListPhotosView_V2(APIView):
         filename = zip_file_name(file_uuid, user.id)
 
         job_id = create_download_job(user=user, photos=list(photos), filename=filename)
-        response = {"job_id": job_id, "url": file_uuid}
+        response = {"job_id": job_id, "url": file_uuid, "file": None}
 
         return Response(data=response)
 
@@ -116,9 +139,23 @@ class ZipListPhotosView_V2(APIView):
         # not this request, and the web client reads the status from the body
         # while its fetch client shows an error toast for every 500 it polls.
         if job.failed or job.cancelled:
-            return Response(data={"status": "FAILURE", "result": job.result})
+            result = job.result if isinstance(job.result, dict) else {}
+            return Response(
+                data={
+                    "status": "FAILURE",
+                    "result": job.result,
+                    "files_not_found": result.get("reason") == FILES_NOT_FOUND,
+                }
+            )
         if job.finished:
-            return Response(data={"status": "SUCCESS"})
+            counts = job.result if isinstance(job.result, dict) else {}
+            return Response(
+                data={
+                    "status": "SUCCESS",
+                    "files_included": counts.get("files_included"),
+                    "files_total": counts.get("files_total"),
+                }
+            )
         return Response(
             data={"status": "PENDING", "progress": job.result},
             status=status.HTTP_202_ACCEPTED,
