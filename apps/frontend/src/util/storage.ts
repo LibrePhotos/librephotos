@@ -122,6 +122,32 @@ export function writeNewBuildReloadTime(time: number): boolean {
   }
 }
 
+const OPEN_KEY_STORAGE_KEY = "lp:open.key.v1";
+
+export function readOpenKey(): string | null {
+  try {
+    return sessionStorage.getItem(OPEN_KEY_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function writeOpenKey(key: string): void {
+  try {
+    sessionStorage.setItem(OPEN_KEY_STORAGE_KEY, key);
+  } catch (e) {
+    console.error(`Error saving ${OPEN_KEY_STORAGE_KEY} to sessionStorage:`, e);
+  }
+}
+
+export function forgetOpenKey(): void {
+  try {
+    sessionStorage.removeItem(OPEN_KEY_STORAGE_KEY);
+  } catch (e) {
+    console.error(`Error removing ${OPEN_KEY_STORAGE_KEY} from sessionStorage:`, e);
+  }
+}
+
 /** Calls `listener` after each write to `key` made through writeStored or useStoredState. */
 export function subscribeStored(key: StorageKey, listener: Listener): () => void {
   const subscribers = listeners.get(key) ?? new Set<Listener>();

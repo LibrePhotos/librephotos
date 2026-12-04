@@ -1,0 +1,69 @@
+---
+title: "Without a password"
+description: "How the Windows and Mac programs work without a password, and how other devices are let in"
+sidebar_position: 19
+---
+
+<Since version="1.8.0" /> The Windows and Mac programs can be used without a password as long as they only answer on the computer they run on. A password is needed as soon as another device should reach them. This page is the design; what the user does is in [First steps](../../../user-guide/first-steps.md#name) and [Phone and other devices](../../../user-guide/other-devices.md).
+
+## Who gets in {#who-gets-in}
+
+Without a password, whoever can ask `127.0.0.1` must not simply be signed in: that is every account on the computer, every website open in the browser, and everything behind a tunnel or a proxy. So LibrePhotos signs in **the browser it opened itself**.
+
+1. When the program starts, the holder of the data folder's lock writes 32 random bytes to `open.key` in the data folder, readable for the owner only (`librephotos/open_key.py`). They are new at every start.
+2. The program opens the browser at `http://localhost:8000/#open=<key>`. The key is an expiry, a random number and an HMAC of both with that secret. It is good for one hour, for one sign-in and for this start. The second start that only opens the window of a running LibrePhotos reads the same file.
+3. The part after `#` is never sent to a server and never logged. The web app takes it out of the address bar before it does anything else, keeps it for this tab, and sends it to `POST /api/own-computer/enter/` when it needs to sign in. **Log out** forgets it.
+4. The answer is the ordinary pair of tokens of a remembered sign-in, with the ordinary cookies. From there on nothing differs: the same checks, the same expiry, the same way to sign out.
+
+`enter` refuses the key unless all of this is true (`api/accounts/own_computer.py`):
+
+- It is the Windows or Mac program. Docker and every other installation have no keys at all.
+- The program listens on this computer only: no `--host`, and other devices are not let in.
+- The request comes from this computer: a loopback peer, a loopback name in `Host`, our own page in `Origin`, and no header of a proxy (`api/accounts/this_computer.py`).
+- There is exactly one active account. It is the admin's, it has no password, and it is not connected to a single sign-on.
+- It is not a demo site.
+
+An account without a password has Django's unusable password. Nothing else needs to know about it: `POST /api/auth/token/obtain/`, Basic authentication, the Django admin and the mobile app refuse it the way they refuse a wrong password. An address that is open for other devices can therefore never be entered without a password.
+
+**Account menu > Profile** sets a first password as well. It normally asks for the current password or a recent sign-in. An account that has none, on its own computer, may set it at any time (`chooses_first_password`): who is signed in there could have opened a new window anyway.
+
+A second account cannot be made while the first has no password (`409 password_first`). If one appears in another way, for example with `manage.py createuser`, or if the program is started with `--host`, keys stop working and the sign-in page asks for a password first.
+
+## Opening a window {#opening-a-window}
+
+When the session has ended, the sign-in page on this computer offers **Open LibrePhotos**. It asks `POST /api/own-computer/open/`, and the *program* opens a window with a new key in the browser of the person whose desktop it runs on. The answer never holds a key. Somebody else who sends that request gets nothing; the owner gets a window.
+
+A forgotten password works the same way. The program opens `http://localhost:8000/#password=<uid>.<token>` with the token of a password reset e-mail, so the new password goes through `POST /api/auth/password/reset/confirm/` like every other one: it works once, it ends all other sessions, and it is for the first admin. Other people's passwords are set by the admin in the **Admin area**.
+
+## Letting other devices in {#other-devices}
+
+`POST /api/own-computer/devices/` is for an admin on this computer. The order is what makes it safe:
+
+1. The password and the choice (`OTHER_DEVICES`, one of the site settings in the database) are stored in one transaction.
+2. Only then a second listener opens the same port on the network (`librephotos/home_network.py`). It serves the same application in the same process; the listener for this computer is never closed, so nothing restarts and nothing that goes wrong can lock the user out.
+
+If the program ends in between, the next start finds both or neither. If the address cannot be opened, the choice is taken back and the password stays. The answer is then still `200`, with `state: "this_computer"` and a renewed session, because the new password ended the old one; the page says that other devices cannot connect. **Only this computer** stores the choice first and closes the listener then.
+
+At every start the choice is read after the server runs. With the choice and an admin who has a password, the address opens again. So Windows' start with the computer, **Open at Login** on a Mac and a double-click all do the same. An explicit `--host` is left alone: the page only says that LibrePhotos was started that way.
+
+## What can happen {#threats}
+
+| Who | What happens |
+|---|---|
+| Another website in the same browser | It can send requests to `localhost`, but not with our `Origin`; every endpoint above refuses it. The session cookies are `SameSite=Lax`. |
+| A website that points its own name at `127.0.0.1` (DNS rebinding) | `Host` is its own name: refused. Our cookies belong to another name. |
+| Another account on the same computer | It reaches `127.0.0.1`, but has no key: it sees the sign-in page. It can make a window open on the owner's desktop, at most ten times a minute. |
+| Someone at the same desktop, in the owner's account | Sees the photos, as with every other program and folder of that account. The setup says so. |
+| A program of the owner's own account | Can read the data folder, and with it the database and the secret key. A password does not change that. |
+| A data folder that others may read (`--data-dir` on a shared drive) | They can read `open.key`, but also the database. Keep the folder private, or use a password. |
+| An SSH tunnel, `cloudflared`, a reverse proxy | No key is given to anyone there. With the headers of a proxy, or a name that is not this computer's, also a key would be refused. |
+| An old key from the history of the browser | It worked once and ends with the program or after an hour. |
+| A phone or a script with an API token or a password | Nothing changes: without a password there is none to send, and only this computer can connect. |
+| Public links and shared albums | Work as before, for those who can reach the address. |
+| Docker, a demo site, single sign-on | No keys. Everything is as before. |
+
+Two things are not new and not solved here. Cookies do not know ports, so another program on `localhost` that the owner opens in the same browser gets them, with or without a password. And until the first account exists, whoever opens the page first creates it; without a password that now needs a key.
+
+## Proof {#proof}
+
+`verification/platform/OwnComputer.tla` has the keys, the accounts, the switch and a crash at every step. It shows that the address is never open without a password, that nobody but the owner's browser gets in, that the owner always does, and that the last choice holds after every start. Five mutations fail: signing in everybody on this computer, a key that works twice, opening the address before the password is stored, trusting the stored choice alone, and not storing it.

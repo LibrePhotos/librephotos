@@ -8289,6 +8289,55 @@
       "mutation": "The setup is finished before the scan is started: a tab closed in between leaves a saved folder that nothing reads"
     },
     {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputer.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenAutoSignIn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyElse"
+      },
+      "mutation": "Everybody who reaches the address of this computer is signed in, also its other accounts and a tunnel"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenKeyTwice.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyElse"
+      },
+      "mutation": "A key works more than once: whoever finds it in the history of the browser gets in"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenAddressFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PasswordFirst"
+      },
+      "mutation": "The address opens before the password is stored"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenChoiceAlone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PasswordFirst"
+      },
+      "mutation": "The choice is stored before the password, and the next start trusts it alone"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenNotStored.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "The choice is an option of one start (the code before 1.8.0): the start at login ignores it"
+    },
+    {
       "spec": "platform/PortChoice.tla",
       "config": "platform/PortChoice.cfg",
       "expect": "ok"

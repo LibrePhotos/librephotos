@@ -29,6 +29,7 @@ import { Route as ProtectedAlbumUserIdRouteImport } from "./routes/_protected/al
 import { Route as ProtectedAlbumUserIndexRouteImport } from "./routes/_protected/album/user.index";
 import { Route as ProtectedArchivedRouteImport } from "./routes/_protected/archived";
 import { Route as ProtectedDeletedRouteImport } from "./routes/_protected/deleted";
+import { Route as ProtectedDevicesRouteImport } from "./routes/_protected/devices";
 import { Route as ProtectedDocumentsRouteImport } from "./routes/_protected/documents";
 import { Route as ProtectedFacesRouteImport } from "./routes/_protected/faces";
 import { Route as ProtectedFavoritesRouteImport } from "./routes/_protected/favorites";
@@ -116,6 +117,11 @@ const ProtectedArchivedRoute = ProtectedArchivedRouteImport.update({
 const ProtectedDeletedRoute = ProtectedDeletedRouteImport.update({
   id: "/deleted",
   path: "/deleted",
+  getParentRoute: () => ProtectedRouteRoute,
+} as any);
+const ProtectedDevicesRoute = ProtectedDevicesRouteImport.update({
+  id: "/devices",
+  path: "/devices",
   getParentRoute: () => ProtectedRouteRoute,
 } as any);
 const ProtectedDocumentsRoute = ProtectedDocumentsRouteImport.update({
@@ -442,6 +448,7 @@ export interface FileRoutesByFullPath {
   "/admin": typeof ProtectedAdminRouteWithChildren;
   "/archived": typeof ProtectedArchivedRoute;
   "/deleted": typeof ProtectedDeletedRoute;
+  "/devices": typeof ProtectedDevicesRoute;
   "/documents": typeof ProtectedDocumentsRoute;
   "/faces": typeof ProtectedFacesRoute;
   "/favorites": typeof ProtectedFavoritesRoute;
@@ -511,6 +518,7 @@ export interface FileRoutesByTo {
   "/signup": typeof SignupRoute;
   "/archived": typeof ProtectedArchivedRoute;
   "/deleted": typeof ProtectedDeletedRoute;
+  "/devices": typeof ProtectedDevicesRoute;
   "/documents": typeof ProtectedDocumentsRoute;
   "/faces": typeof ProtectedFacesRoute;
   "/favorites": typeof ProtectedFavoritesRoute;
@@ -585,6 +593,7 @@ export interface FileRoutesById {
   "/_protected/admin": typeof ProtectedAdminRouteWithChildren;
   "/_protected/archived": typeof ProtectedArchivedRoute;
   "/_protected/deleted": typeof ProtectedDeletedRoute;
+  "/_protected/devices": typeof ProtectedDevicesRoute;
   "/_protected/documents": typeof ProtectedDocumentsRoute;
   "/_protected/faces": typeof ProtectedFacesRoute;
   "/_protected/favorites": typeof ProtectedFavoritesRoute;
@@ -660,6 +669,7 @@ export interface FileRouteTypes {
     | "/admin"
     | "/archived"
     | "/deleted"
+    | "/devices"
     | "/documents"
     | "/faces"
     | "/favorites"
@@ -729,6 +739,7 @@ export interface FileRouteTypes {
     | "/signup"
     | "/archived"
     | "/deleted"
+    | "/devices"
     | "/documents"
     | "/faces"
     | "/favorites"
@@ -802,6 +813,7 @@ export interface FileRouteTypes {
     | "/_protected/admin"
     | "/_protected/archived"
     | "/_protected/deleted"
+    | "/_protected/devices"
     | "/_protected/documents"
     | "/_protected/faces"
     | "/_protected/favorites"
@@ -933,6 +945,13 @@ declare module "@tanstack/react-router" {
       path: "/deleted";
       fullPath: "/deleted";
       preLoaderRoute: typeof ProtectedDeletedRouteImport;
+      parentRoute: typeof ProtectedRouteRoute;
+    };
+    "/_protected/devices": {
+      id: "/_protected/devices";
+      path: "/devices";
+      fullPath: "/devices";
+      preLoaderRoute: typeof ProtectedDevicesRouteImport;
       parentRoute: typeof ProtectedRouteRoute;
     };
     "/_protected/documents": {
@@ -1397,6 +1416,7 @@ interface ProtectedRouteRouteChildren {
   ProtectedAdminRoute: typeof ProtectedAdminRouteWithChildren;
   ProtectedArchivedRoute: typeof ProtectedArchivedRoute;
   ProtectedDeletedRoute: typeof ProtectedDeletedRoute;
+  ProtectedDevicesRoute: typeof ProtectedDevicesRoute;
   ProtectedDocumentsRoute: typeof ProtectedDocumentsRoute;
   ProtectedFacesRoute: typeof ProtectedFacesRoute;
   ProtectedFavoritesRoute: typeof ProtectedFavoritesRoute;
@@ -1458,6 +1478,7 @@ const ProtectedRouteRouteChildren: ProtectedRouteRouteChildren = {
   ProtectedAdminRoute: ProtectedAdminRouteWithChildren,
   ProtectedArchivedRoute: ProtectedArchivedRoute,
   ProtectedDeletedRoute: ProtectedDeletedRoute,
+  ProtectedDevicesRoute: ProtectedDevicesRoute,
   ProtectedDocumentsRoute: ProtectedDocumentsRoute,
   ProtectedFacesRoute: ProtectedFacesRoute,
   ProtectedFavoritesRoute: ProtectedFavoritesRoute,

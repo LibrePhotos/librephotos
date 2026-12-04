@@ -3,7 +3,7 @@ import { schemaResolver, useForm } from "@mantine/form";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { useConfirmPasswordResetMutation } from "../api_client/auth";
+import { useConfirmPasswordResetMutation, useLoginMutation } from "../api_client/auth";
 import { passwordResetError } from "../api_client/auth/passwordResetErrors";
 import { AuthCard } from "../components/auth/AuthCard";
 import { notification } from "../service/notifications";
@@ -11,13 +11,18 @@ import { makeNewPasswordSchema } from "./-passwordReset.schema";
 
 export const Route = createFileRoute("/password-reset/confirm/$uid/$token")({
   component: PasswordResetConfirmPage,
+  validateSearch: (search: Record<string, unknown>): { program?: true } => ({
+    program: search.program === true ? true : undefined,
+  }),
 });
 
 function PasswordResetConfirmPage(): React.JSX.Element {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { uid, token } = Route.useParams();
-  const { mutate: confirmReset, isPending } = useConfirmPasswordResetMutation({ reportsErrors: true });
+  const { program } = Route.useSearch();
+  const { mutate: signIn, isPending: isSigningIn } = useLoginMutation();
+  const { mutate: confirmReset, isPending: isResetting } = useConfirmPasswordResetMutation({ reportsErrors: true });
 
   const form = useForm({
     initialValues: { password: "", passwordConfirm: "" },
@@ -28,9 +33,13 @@ function PasswordResetConfirmPage(): React.JSX.Element {
     confirmReset(
       { uid, token, new_password: password },
       {
-        onSuccess: () => {
-          notification.success(t("passwordreset.success"));
-          navigate({ to: "/login" });
+        onSuccess: ({ username }) => {
+          const toSignInPage = () => {
+            notification.success(t("passwordreset.success"));
+            void navigate({ to: "/login" });
+          };
+          if (program && username !== undefined) signIn({ username, password }, { onError: toSignInPage });
+          else toSignInPage();
         },
         onError: error => {
           const reason = passwordResetError(error);
@@ -54,6 +63,7 @@ function PasswordResetConfirmPage(): React.JSX.Element {
   return (
     <AuthCard
       title={t("passwordreset.choosetitle")}
+      description={program ? t("ownwindow.reset_text") : undefined}
       links={<Anchor href="/login">{t("passwordreset.backtologin")}</Anchor>}
     >
       <form onSubmit={form.onSubmit(onSubmit)}>
@@ -72,7 +82,7 @@ function PasswordResetConfirmPage(): React.JSX.Element {
             autoComplete="new-password"
             {...form.getInputProps("passwordConfirm")}
           />
-          <Button loading={isPending} type="submit" fullWidth>
+          <Button loading={isResetting || isSigningIn} type="submit" fullWidth>
             {t("passwordreset.setpassword")}
           </Button>
         </Stack>

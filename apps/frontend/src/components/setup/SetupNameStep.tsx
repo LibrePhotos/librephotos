@@ -1,87 +1,97 @@
-import { Button, Group, PasswordInput, Stack, Text, TextInput } from "@mantine/core";
+import { Alert, Anchor, Button, Group, PasswordInput, Stack, Text, TextInput } from "@mantine/core";
 import { schemaResolver, useForm } from "@mantine/form";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ApiError } from "../../api_client/api";
-import { useLoginMutation, useSignUpMutation } from "../../api_client/auth";
-import { reportSignupError } from "../../util/apiErrors";
 import type { SetupGoal } from "./setupGoal";
-import { splitName } from "./setupName";
 import { makeSetupNameSchema } from "./SetupNameStep.schema";
+import { useSetupAccount } from "./useSetupAccount";
 
 type TypedName = Readonly<{ name: string; password: string }>;
 
 export const NOTHING_TYPED: TypedName = { name: "", password: "" };
 
+type PasswordChoice = Readonly<{
+  canGoWithout: boolean;
+  isWithout: boolean;
+  onChange: (wantsPassword: boolean) => void;
+}>;
+
 type Props = Readonly<{
   goal: SetupGoal;
+  choice: PasswordChoice;
   typed: TypedName;
   onBack: (typed: TypedName) => void;
   onSignedIn: () => void;
   onAlreadySetUp: () => void;
 }>;
 
-export function SetupNameStep({ goal, typed, onBack, onSignedIn, onAlreadySetUp }: Props) {
+function PasswordSwitch({ choice: { canGoWithout, isWithout, onChange } }: Pick<Props, "choice">) {
   const { t } = useTranslation();
-  const { mutate: signUp, isPending: isSigningUp } = useSignUpMutation({ reportsErrors: true });
-  const { mutate: signIn, isPending: isSigningIn } = useLoginMutation({ navigateOnSuccess: false });
-  const [createdUsername, setCreatedUsername] = useState<string | null>(null);
+  if (!canGoWithout) return null;
+  return (
+    <Anchor component="button" type="button" size="sm" ta="left" onClick={() => onChange(isWithout)}>
+      {isWithout ? t("setup.want_password") : t("setup.want_no_password")}
+    </Anchor>
+  );
+}
+
+export function SetupNameStep({ goal, choice, typed, onBack, onSignedIn, onAlreadySetUp }: Props) {
+  const { t } = useTranslation();
+  const { isWithout, onChange } = choice;
+  const [isTooLate, setIsTooLate] = useState(false);
+  const { createWithPassword, createWithoutPassword, isCreated, isPending } = useSetupAccount({
+    onSignedIn,
+    onAlreadySetUp,
+    onPasswordNeeded: () => {
+      setIsTooLate(true);
+      onChange(true);
+    },
+  });
   const form = useForm({
     initialValues: { ...typed },
-    validate: schemaResolver(makeSetupNameSchema(t), { sync: true }),
+    validate: schemaResolver(makeSetupNameSchema(t, !isWithout), { sync: true }),
   });
 
-  const submit = ({ name, password }: typeof form.values) => {
-    const enter = (username: string) => signIn({ username, password }, { onSuccess: onSignedIn });
-    if (createdUsername !== null) {
-      enter(createdUsername);
-      return;
-    }
-    signUp(
-      { ...splitName(name), password },
-      {
-        onSuccess: ({ username }) => {
-          setCreatedUsername(username);
-          enter(username);
-        },
-        onError: error => {
-          reportSignupError(error);
-          if (error instanceof ApiError && error.serverCode === "setup_done") onAlreadySetUp();
-        },
-      }
-    );
-  };
-
   return (
-    <form onSubmit={form.onSubmit(submit)}>
+    <form
+      onSubmit={form.onSubmit(({ name, password }) =>
+        isWithout ? createWithoutPassword(name) : createWithPassword(name, password)
+      )}
+    >
       <Stack gap="md">
         <TextInput
           label={t("setup.name_label")}
           name="name"
           autoComplete="username"
-          disabled={createdUsername !== null}
+          disabled={isCreated}
           {...form.getInputProps("name")}
         />
-        <PasswordInput
-          label={t("setup.password_label")}
-          description={t(`setup.password_${goal}`)}
-          name="password"
-          autoComplete="new-password"
-          {...form.getInputProps("password")}
-        />
-        {createdUsername === null ? null : (
+        {isTooLate ? <Alert variant="light">{t("setup.password_needed")}</Alert> : null}
+        {isWithout ? (
+          <Text size="sm">{t("setup.without_password")}</Text>
+        ) : (
+          <PasswordInput
+            label={t("setup.password_label")}
+            description={t(`setup.password_${goal}`)}
+            name="password"
+            autoComplete="new-password"
+            {...form.getInputProps("password")}
+          />
+        )}
+        <PasswordSwitch choice={choice} />
+        {isCreated ? (
           <Text size="sm" c="dimmed">
             {t("setup.sign_in_again")}
           </Text>
-        )}
+        ) : null}
         <Group grow>
-          {createdUsername === null ? (
+          {isCreated ? null : (
             <Button variant="default" onClick={() => onBack(form.getValues())}>
               {t("setup.back")}
             </Button>
-          ) : null}
-          <Button type="submit" loading={isSigningUp || isSigningIn}>
-            {createdUsername === null ? t("continue") : t("login.signin")}
+          )}
+          <Button type="submit" loading={isPending}>
+            {isCreated ? t("login.signin") : t("continue")}
           </Button>
         </Group>
       </Stack>

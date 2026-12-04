@@ -1,0 +1,165 @@
+from __future__ import annotations
+
+import logging
+from typing import Literal
+
+from allauth.socialaccount.models import SocialAccount
+from constance import config as site_config
+from django.conf import settings
+from django.contrib.auth.tokens import default_token_generator
+from django.db import transaction
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
+from rest_framework.request import Request
+
+from api.accounts.sessions import save_user_fields, set_new_password
+from api.accounts.signup_lock import hold_signups
+from api.accounts.this_computer import from_this_computer
+from api.drf.exceptions import Conflict
+from api.models import User
+from api.runtime import own_computer
+from api.runtime.own_computer import OtherDevices, OwnComputer
+
+Entry = Literal["password", "window", "password_first"]
+
+logger = logging.getLogger(__name__)
+
+
+def _without_password() -> User | None:
+    people = list(User.objects.filter(is_active=True).order_by("pk")[:2])
+    if len(people) != 1 or not people[0].is_superuser:
+        return None
+    owner = people[0]
+    if owner.has_usable_password():
+        return None
+    return None if SocialAccount.objects.filter(user=owner).exists() else owner
+
+
+def _first_admin() -> User | None:
+    return User.objects.filter(is_active=True, is_superuser=True).order_by("pk").first()
+
+
+def program_here(request: Request) -> OwnComputer | None:
+    if settings.DEMO_SITE or not from_this_computer(request):
+        return None
+    return own_computer.current()
+
+
+def _takes_keys(own: OwnComputer | None) -> bool:
+    return own is not None and own.keys is not None and own.is_closed_to_others
+
+
+def entry(request: Request) -> Entry:
+    own = program_here(request)
+    if own is None:
+        return "password"
+    if _takes_keys(own) and _without_password() is not None:
+        return "window"
+    admin = _first_admin()
+    if admin is None or admin.has_usable_password():
+        return "password"
+    if SocialAccount.objects.filter(user=admin).exists():
+        return "password"
+    return "password_first"
+
+
+def may_go_without_password(request: Request, key: str) -> bool:
+    own = program_here(request)
+    if own is None or own.keys is None or not own.is_closed_to_others:
+        return False
+    return own.keys.is_good(key)
+
+
+def chooses_first_password(request: Request, user: User) -> bool:
+    return program_here(request) is not None and _without_password() == user
+
+
+def enter(request: Request, key: str) -> User | None:
+    own = program_here(request)
+    if own is None or own.keys is None:
+        return None
+    with own.lock:
+        owner = _without_password()
+        if owner is None or not own.is_closed_to_others:
+            return None
+        return owner if own.keys.redeem(key) else None
+
+
+def open_window(own: OwnComputer) -> bool:
+    return own.open_window()
+
+
+def open_password_window(own: OwnComputer) -> bool:
+    admin = _first_admin()
+    if admin is None:
+        return own.open_window()
+    uid = urlsafe_base64_encode(force_bytes(admin.pk))
+    return own.open_password_window(
+        f"{uid}.{default_token_generator.make_token(admin)}"
+    )
+
+
+def refuse_second_account() -> None:
+    if own_computer.current() is not None and _without_password() is not None:
+        raise Conflict(
+            "Choose a password for yourself before you create another account.",
+            code="password_first",
+        )
+
+
+def _devices_of(own: OwnComputer) -> OtherDevices:
+    if own.other_devices is None:
+        raise Conflict(
+            "LibrePhotos was started with an address of its own.", code="address_given"
+        )
+    return own.other_devices
+
+
+def let_others_in(own: OwnComputer, user: User, password: str) -> bool:
+    devices = _devices_of(own)
+    with own.lock:
+        with transaction.atomic():
+            hold_signups()
+            stored = User.objects.select_for_update().get(pk=user.pk)
+            changed = False
+            if not stored.has_usable_password():
+                if not password:
+                    raise Conflict("Choose a password first.", code="password_first")
+                expected = stored.password
+                changed = set_new_password(stored, password)
+                save_user_fields(stored, ["password"], expected)
+                user.password = stored.password
+            site_config.OTHER_DEVICES = True
+        if not _open(devices):
+            site_config.OTHER_DEVICES = False
+    return changed
+
+
+def _open(devices: OtherDevices) -> bool:
+    try:
+        devices.open()
+    except OSError as error:
+        logger.warning("The address for other devices cannot be opened: %s", error)
+        return False
+    return True
+
+
+def keep_to_this_computer(own: OwnComputer) -> None:
+    devices = _devices_of(own)
+    with own.lock:
+        site_config.OTHER_DEVICES = False
+        devices.close()
+
+
+def reopen(own: OwnComputer) -> None:
+    devices = own.other_devices
+    if devices is None:
+        return
+    with own.lock:
+        admin_with_password = any(
+            admin.has_usable_password()
+            for admin in User.objects.filter(is_active=True, is_superuser=True)
+        )
+        if not site_config.OTHER_DEVICES or not admin_with_password:
+            return
+        _open(devices)

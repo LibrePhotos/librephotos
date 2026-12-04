@@ -12,6 +12,8 @@ The user panel is at the bottom of the page above the worker logs.
 
 You can create, delete and manage users of your instance. You can change the scan path, password, name and e-mail of a given user.
 
+<Since version="1.8.0" /> If you use the Windows or Mac app [without a password](./other-devices.md#without-a-password), LibrePhotos asks you to choose one for yourself before you can create a second user.
+
 <Since version="1.8.0" /> Setting a user's password here signs them out everywhere at once, and they sign in again with the new password. Your own password and e-mail address are changed in your profile, with your current password, not here. The same happens when a user changes their own password in their profile (their other sessions end, and the browser they used gets a new sign-in), when someone uses a password reset link, and when the password changes in any other way, `manage.py changepassword` included. Setting the password a user already has changes nothing, so a container start that runs `createadmin --update` with the same `ADMIN_PASSWORD` signs nobody out. An e-mail address you set here is trusted for single sign-on, see [Which addresses are trusted](./settings/single-sign-on.md#which-addresses-are-trusted). If the user was deleted while you edited them, saving answers that the user no longer exists instead of bringing the account back.
 
 <Since version="1.8.0" /> In the Django admin (`/api/django-admin/`) users cannot be added, a user's password hash and **Email trusted** are shown read-only, staff who are not superusers can neither open, change nor delete a superuser, only a superuser can change **Superuser status**, **Staff status**, groups and permissions of a user, and only a superuser can add, change or delete groups. Saving a user there writes only the fields you changed, and an e-mail address you change there is trusted for single sign-on. Failed sign-ins to the Django admin count like failed sign-ins to LibrePhotos, and its **Change password** page limits wrong old passwords like the profile does and signs you out everywhere else once the password changed.
@@ -142,9 +144,11 @@ You can also activate user registration, where user can create an account themse
 
 Unless [Create a folder for each new user](#giving-each-user-their-own-folder-automatically) is on, a self-registered account is created without a scan directory, so the new user sees an empty library and is told to contact their administrator if they try to scan or upload. After someone signs up, open the Admin area, edit their account in the user panel at the bottom of the page and set its scan path as described above.
 
-## How to change the admin password, when you can't log in
+## How to change the admin password, when you can't log in {#change-admin-password}
 
-There are three ways to accomplish that:
+<Since version="1.8.0" /> In the Windows and Mac apps, click **Choose a new one on this computer** on the sign-in page of the computer where LibrePhotos runs, see [If you forgot your password](./other-devices.md#forgotten-password).
+
+With Docker there are three ways to accomplish that:
 
 - 1. If your `.env` sets the admin credentials, the password is reset every time the backend container starts. The keys are `userName`, `userPass` and `adminEmail` (passed to the backend as `ADMIN_USERNAME`, `ADMIN_PASSWORD` and `ADMIN_EMAIL`), and both the username and password must be non-empty. They are not in the shipped `librephotos.env` template, so add them yourself — see [Admin account variables](../installation/environment-variables.md#admin-account-variables) for the full behaviour.
 - 2. If you have access to your container, you can change the password by executing a Django management command `docker exec -it [backend container name] python manage.py changepassword [admin username]`

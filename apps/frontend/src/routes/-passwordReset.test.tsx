@@ -12,7 +12,7 @@ import type { PasswordResetError } from "../api_client/auth/passwordResetErrors"
 import i18n from "../i18n";
 import { defined } from "../util/defined.test-utils";
 
-type MutateOptions = { onSuccess?: () => void; onError?: (error: unknown) => void };
+type MutateOptions = { onSuccess?: (answer: { username?: string }) => void; onError?: (error: unknown) => void };
 
 const stubs = vi.hoisted(() => ({
   components: {} as Record<string, React.ComponentType | undefined>,
@@ -21,6 +21,8 @@ const stubs = vi.hoisted(() => ({
     vi.fn<(variables: { uid: string; token: string; new_password: string }, options: MutateOptions) => void>(),
   passwordResetError: vi.fn<(error: unknown) => PasswordResetError>(),
   navigate: vi.fn<(options: { to: string }) => void>(),
+  search: {} as { program?: true },
+  login: vi.fn<(variables: { username: string; password: string }, options: MutateOptions) => void>(),
   success: vi.fn<(message: string) => void>(),
   error: vi.fn<(message: string) => void>(),
 }));
@@ -28,11 +30,12 @@ const stubs = vi.hoisted(() => ({
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: (path: string) => (options?: { component?: React.ComponentType }) => {
     stubs.components[path] = options?.component;
-    return { useParams: () => ({ uid: "MQ", token: "set-token" }) };
+    return { useParams: () => ({ uid: "MQ", token: "set-token" }), useSearch: () => stubs.search };
   },
   useNavigate: () => stubs.navigate,
 }));
 vi.mock("../api_client/auth", () => ({
+  useLoginMutation: () => ({ mutate: stubs.login, isPending: false }),
   useRequestPasswordResetMutation: () => ({ mutate: stubs.requestReset, isPending: false }),
   useConfirmPasswordResetMutation: () => ({ mutate: stubs.confirmReset, isPending: false }),
 }));
@@ -62,6 +65,8 @@ beforeAll(async () => {
 }, 30_000);
 
 beforeEach(() => {
+  stubs.search = {};
+  stubs.login.mockReset();
   stubs.requestReset.mockReset();
   stubs.confirmReset.mockReset();
   stubs.passwordResetError.mockReset();
@@ -114,7 +119,7 @@ describe("requesting a password reset", () => {
     await fillAndSubmit({ email: "alice@example.com" });
 
     expect(stubs.requestReset).toHaveBeenCalledWith({ email: "alice@example.com" }, expect.anything());
-    await act(async () => defined(stubs.requestReset.mock.calls[0])[1].onSuccess?.());
+    await act(async () => defined(stubs.requestReset.mock.calls[0])[1].onSuccess?.({}));
     expect(container.textContent).toContain(i18n.t("passwordreset.checkemail"));
   });
 
@@ -144,7 +149,7 @@ describe("choosing the new password", () => {
       { uid: "MQ", token: "set-token", new_password: "wonderland" },
       expect.anything()
     );
-    await act(async () => defined(stubs.confirmReset.mock.calls[0])[1].onSuccess?.());
+    await act(async () => defined(stubs.confirmReset.mock.calls[0])[1].onSuccess?.({}));
     expect(stubs.navigate).toHaveBeenCalledWith({ to: "/login" });
   });
 
@@ -165,5 +170,31 @@ describe("choosing the new password", () => {
 
     expect(container.textContent).toContain("This password is too common.");
     expect(stubs.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("a new password in a window the program opened", () => {
+  it("signs in with it", async () => {
+    stubs.search = { program: true };
+    await renderRoute("/password-reset/confirm/$uid/$token");
+    expect(container.textContent).toContain("This is the password of the person who set up LibrePhotos.");
+    await fillAndSubmit({ password: "strandhund", passwordConfirm: "strandhund" });
+    await act(async () => defined(stubs.confirmReset.mock.calls[0])[1].onSuccess?.({ username: "heinz" }));
+
+    expect(stubs.login).toHaveBeenCalledWith({ username: "heinz", password: "strandhund" }, expect.anything());
+    expect(stubs.navigate).not.toHaveBeenCalled();
+
+    await act(async () => defined(stubs.login.mock.calls[0])[1].onError?.(new Error("offline")));
+    expect(stubs.navigate).toHaveBeenCalledWith({ to: "/login" });
+  });
+
+  it("leaves a link from an e-mail at the sign-in page", async () => {
+    await renderRoute("/password-reset/confirm/$uid/$token");
+    expect(container.textContent).not.toContain("the person who set up");
+    await fillAndSubmit({ password: "strandhund", passwordConfirm: "strandhund" });
+    await act(async () => defined(stubs.confirmReset.mock.calls[0])[1].onSuccess?.({ username: "heinz" }));
+
+    expect(stubs.login).not.toHaveBeenCalled();
+    expect(stubs.navigate).toHaveBeenCalledWith({ to: "/login" });
   });
 });

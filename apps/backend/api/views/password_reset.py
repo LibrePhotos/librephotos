@@ -23,6 +23,7 @@ from api.drf.params import parse_body
 from api.models.user import User as AppUser
 from api.serializers.user import (
     PasswordResetConfirmRequest,
+    PasswordResetDoneSerializer,
     PasswordResetRequest,
     PasswordResetResponseSerializer,
 )
@@ -109,7 +110,7 @@ class PasswordResetConfirmView(APIView):
 
     @extend_schema(
         request=PasswordResetConfirmRequest,
-        responses=PasswordResetResponseSerializer,
+        responses=PasswordResetDoneSerializer,
     )
     def post(self, request: Request, format: str | None = None) -> Response:
         # A missing parameter is the code missing_parameters.
@@ -134,7 +135,13 @@ class PasswordResetConfirmView(APIView):
 
         if set_new_password(user, new_password):
             save_user_fields(user, ["password"])
-        return Response({"status": True, "message": "Password has been reset"})
+        return Response(
+            {
+                "status": True,
+                "message": "Password has been reset",
+                "username": user.get_username(),
+            }
+        )
 
     def _user_from_uid(self, uid: str) -> AppUser | None:
         try:

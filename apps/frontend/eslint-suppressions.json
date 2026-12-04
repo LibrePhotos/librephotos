@@ -91,7 +91,7 @@
   },
   "src/api_client/auth/hooks/useLoginMutation.ts": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 3
+      "count": 2
     }
   },
   "src/api_client/auth/hooks/useSignUpMutation.ts": {
@@ -455,11 +455,6 @@
     }
   },
   "src/index.tsx": {
-    "@typescript-eslint/no-floating-promises": {
-      "count": 1
-    }
-  },
-  "src/routes/password-reset.confirm.$uid.$token.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
     }
