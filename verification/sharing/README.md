@@ -67,6 +67,60 @@ also after a scan that downloaded it stopped before processing it; a partly down
 A sidecar (no record is kept for one) and an exact copy (it shares the row of the file it copies) keep the path
 rule; the model leaves them out.
 
+## NextcloudFolder
+
+Promise: a Nextcloud scan never reads what another account downloaded, an account keeps the folder it has, and the
+upgrade from 1.7.0 leaves it the folder in use.
+
+| Action | Backend |
+|---|---|
+| `OldScan(u, i)` | 1.7.0: the Nextcloud scan into the folder of the username; `i` is who indexed the new file first, `u` or a library scan of the data folder |
+| `Download(u)` | 1.7.0: a first download that a library scan imported and its own account not yet |
+| `LibraryScan(f)`, `StopScanning`, `Disconnect` | 1.7.0: a library scan of the data folder imports the downloads; its account gets another folder to scan, or removes its Nextcloud settings |
+| `Rename(u)`, `Delete`, `Create` | an account is renamed or deleted, and another one gets the name, a new one or one renamed to it |
+| `Upgrade` | `folders_in_use` in `apps/backend/api/migrations/0271_nextcloud_folder.py` |
+| `Scan(u)` | `folder_of` (`apps/backend/nextcloud/folders.py`), one transaction under `hold_library_folders`, then the import |
+| `RemoveFolder` | somebody removes a folder from the disk |
+
+The folders at the upgrade are every mix these steps of 1.7.0 can make. The account that scans the data folder is
+either one of its own or the first one of the name that changes hands. With `Ids` = reused the second account has the id
+of the first one, which is deleted by then: on SQLite a migration that rebuilds the table of users sets the next id back
+to the highest one left.
+
+| Config | Migration | Second account | Kind | Expected |
+|---|---|---|---|---|
+| NextcloudFolder | rule | created | current code | ok |
+| NextcloudFolderRenamed | rule | renamed | current code | ok |
+| NextcloudFolderReusedId | rule | created, `Ids` = reused | current code | ok |
+| NextcloudFolderBrokenByName | none | created | mutation (the code before this fix) | NobodyReadsAnothersDownloads |
+| NextcloudFolderBrokenHolds | holds | created | mutation | NobodyReadsAnothersDownloads |
+| NextcloudFolderBrokenScanned | scanned | renamed | mutation | NobodyReadsAnothersDownloads |
+| NextcloudFolderBrokenUndated | undated | renamed | mutation | NobodyReadsAnothersDownloads |
+| NextcloudFolderBrokenHolder | holder | created | mutation | NobodyReadsAnothersDownloads |
+| NextcloudFolderBrokenRefuse | refuse | created | mutation | UpgradeKeepsTheFolderInUse |
+| NextcloudFolderBrokenOwnName | own | created | mutation | UpgradeKeepsTheFolderInUse |
+| NextcloudFolderBrokenReusedId | ageless | created, `Ids` = reused | mutation | NobodyReadsAnothersDownloads |
+| NextcloudFolderBrokenScans | scans | created | mutation | UpgradeKeepsTheFolderInUse |
+| NextcloudFolderBrokenPending | pending | created | mutation | NobodyReadsAnothersDownloads |
+| NextcloudFolderBrokenDiskOnly | rule, `Memory` = disk | created | mutation | NobodyReadsAnothersDownloads |
+
+Left out, because the database does not tell them apart:
+
+- Downloads a scan left on the disk without importing them. No row says whose they are. An account that gets a new folder
+  downloads them again; one that keeps its folder reads them. The same when only a library scan imported them.
+  The model has one such state, a first download into an unused folder (`Download`), while its account exists and the
+  account that imported it still scans the data folder.
+- An account that indexed every download of another one before it and was then given its name.
+- Photos of a former owner that were imported again after the first one of the new account, so that their date hides who
+  had the folder before. This matters for an account that scans the data folder, has no Nextcloud settings any more and
+  gave up its name: the next account of that name gets the folder. It also matters for the next case.
+- A new account with the id and the name of a deleted one, when no photo of the files in that folder is as old as the
+  deleted account.
+
+One state ends with a new folder although nobody else downloaded there: a library scan of the data folder was first with
+files of an account's first download, so nothing of the account is older than them (`NobodyElseUsed` does not ask for that
+folder). Names that differ in case only are in the tests.
+
 ## CopiesForget
 
 Promise: once an owner's last library share is gone and nothing is in flight, none of their copies without metadata
@@ -367,7 +421,7 @@ Promise: no public link of a deleted account's photos and albums is left on.
 
 ## Nextcloud downloads
 
-Not a model: the Nextcloud scan downloads below `DATA_ROOT/nextcloud_media/<user>`, which no library walk enters
+Not a model: the Nextcloud scan downloads below `DATA_ROOT/nextcloud_media`, which no library walk enters
 (`_discover_scan_paths` leaves it out, or the other users' folders in it for a root stored there before; the walk
 compares symbolic link targets too), and no scan directory, upload folder or library folder may lie in it
 (`reject_overlap_with_another_user`). A path rule, not an order of steps.

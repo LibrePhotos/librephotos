@@ -8,7 +8,7 @@ from api.accounts.directories import normalize_library_folder, normalize_scan_di
 from api.directory_watcher.scan_jobs import _discover_scan_paths
 from api.photos.paths import excluded_folders, library_roots, nextcloud_media_root
 from api.tests.utils import create_test_user
-from nextcloud.directory_watcher import user_media_root
+from nextcloud.folders import folder_of
 
 
 def link(target, path, test):
@@ -42,7 +42,7 @@ class NextcloudDownloadsOutOfLibrariesTest(TestCase):
             nextcloud_scan_directory="/Photos",
         )
         self.download = write(
-            os.path.join(user_media_root(self.cloud_user), "Photos", "one.jpg")
+            os.path.join(folder_of(self.cloud_user), "Photos", "one.jpg")
         )
 
     def walk(self, user):
@@ -61,7 +61,7 @@ class NextcloudDownloadsOutOfLibrariesTest(TestCase):
         self.assertNotIn(self.download, found)
 
     def test_a_scan_directory_in_the_downloads_is_refused(self):
-        for path in (nextcloud_media_root(), user_media_root(self.cloud_user)):
+        for path in (nextcloud_media_root(), folder_of(self.cloud_user)):
             with self.subTest(path=path):
                 with self.assertRaises(ValidationError):
                     normalize_scan_directory(path, create_test_user())
@@ -71,12 +71,12 @@ class NextcloudDownloadsOutOfLibrariesTest(TestCase):
         os.makedirs(main)
         owner = create_test_user(scan_directory=main)
         with self.assertRaises(ValidationError) as raised:
-            normalize_library_folder(user_media_root(self.cloud_user), owner)
+            normalize_library_folder(folder_of(self.cloud_user), owner)
         self.assertIn("path", raised.exception.detail)
 
     def test_a_root_already_in_the_downloads_is_still_walked(self):
         legacy = create_test_user()
-        legacy.scan_directory = user_media_root(self.cloud_user)
+        legacy.scan_directory = folder_of(self.cloud_user)
         legacy.save(update_fields=["scan_directory"])
 
         self.assertIn(self.download, self.walk(legacy))
