@@ -68,10 +68,10 @@ class RealProcessesClaimTest(TransactionTestCase):
             worker.join(WORKER_SECONDS + 60)
 
         runs = self._runs()
-        self.assertEqual([0] * WORKERS, [worker.exitcode for worker in workers])
-        self.assertEqual(set(range(TASKS)), set(runs))
         twice = [made for made in runs.values() if len(made) > 1]
         self.assertEqual([], twice, json.dumps(twice, indent=2))
+        self.assertEqual([0] * WORKERS, [worker.exitcode for worker in workers])
+        self.assertEqual(set(range(TASKS)), set(runs))
         self.assertGreater(len({made[0]["worker"] for made in runs.values()}), 1)
 
     def test_a_lease_starts_once_the_database_is_free(self):
