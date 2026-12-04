@@ -1,4 +1,4 @@
-import type { DatePhotosGroup, DirTree, IncompleteDatePhotosGroup } from "@librephotos/api-client";
+import type { DatePhotosGroup, IncompleteDatePhotosGroup } from "@librephotos/api-client";
 import { Settings } from "luxon";
 import i18n from "../i18n";
 import { defined } from "./defined.test-utils";
@@ -8,7 +8,6 @@ import {
   fuzzyMatch,
   getAveragedCoordinates,
   LEGACY_UNDATED_GROUP_DATE,
-  mergeDirTree,
 } from "./util";
 
 describe("fuzzyMatch", () => {
@@ -73,88 +72,6 @@ describe("fuzzyMatch", () => {
     expect(fuzzyMatch("かっこう", "がっこう")).toBe(false);
     expect(fuzzyMatch("한", "한국")).toBe(true);
   });
-});
-
-test("merge directory tree", () => {
-  const tree: DirTree[] = [
-    {
-      title: "root",
-      absolute_path: "/",
-      children: [
-        {
-          title: "dir1",
-          absolute_path: "/dir1",
-          children: [
-            {
-              title: "dir1-1",
-              absolute_path: "/dir1/dir1-1",
-              children: [],
-            },
-          ],
-        },
-        {
-          title: "dir2",
-          absolute_path: "/dir2",
-          children: [],
-        },
-      ],
-    },
-  ];
-  const branch: DirTree = {
-    title: "dir1-1",
-    absolute_path: "/dir1/dir1-1",
-    children: [
-      {
-        title: "dir1-1-1",
-        absolute_path: "/dir1/dir1-1/dir1-1-1",
-        children: [
-          {
-            title: "dir1-1-1-1",
-            absolute_path: "/dir1/dir1-1/dir1-1-1/dir1-1-1-1",
-            children: [],
-          },
-        ],
-      },
-    ],
-  };
-  const expected: DirTree[] = [
-    {
-      title: "root",
-      absolute_path: "/",
-      children: [
-        {
-          title: "dir1",
-          absolute_path: "/dir1",
-          children: [
-            {
-              title: "dir1-1",
-              absolute_path: "/dir1/dir1-1",
-              children: [
-                {
-                  title: "dir1-1-1",
-                  absolute_path: "/dir1/dir1-1/dir1-1-1",
-                  children: [
-                    {
-                      title: "dir1-1-1-1",
-                      absolute_path: "/dir1/dir1-1/dir1-1-1/dir1-1-1-1",
-                      children: [],
-                    },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-        {
-          title: "dir2",
-          absolute_path: "/dir2",
-          children: [],
-        },
-      ],
-    },
-  ];
-
-  expect(mergeDirTree(tree, branch)).toEqual(expected);
 });
 
 describe("adjust date for photo list group", () => {

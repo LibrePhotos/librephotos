@@ -342,10 +342,9 @@ def prepare_environment(
     )
     os.environ["BASE_DATA"] = data
     os.environ.setdefault("BASE_LOGS", os.path.join(data, "logs"))
-    # DATA_ROOT bounds the scan directories an admin may pick; the home
-    # directory lets a desktop user choose their Pictures folder.
-    photos = photos_dir or os.environ.get("PHOTOS") or os.path.expanduser("~")
-    os.environ["PHOTOS"] = os.path.abspath(photos)
+    photos = photos_dir or os.environ.get("PHOTOS")
+    if photos:
+        os.environ["PHOTOS"] = os.path.abspath(photos)
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "librephotos.settings.standalone")
     # The sidecars are only ever reached from this machine and have no
     # authentication. Loopback keeps them off the network, and spares the user
@@ -1447,7 +1446,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--photos",
         help="topmost directory the scan directories may be chosen from "
-        "(default: your home directory)",
+        "(default: your home directory and every other drive)",
     )
     sub = parser.add_subparsers(dest="command")
 

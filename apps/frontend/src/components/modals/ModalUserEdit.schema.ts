@@ -34,7 +34,7 @@ export type UserEditValues = {
 /** The admin's "Create user" / "Edit user" dialog. */
 export function makeUserEditSchema(t: TFunction, context: UserEditContext) {
   const { savedUsername, otherUsernames, createNew, firstTimeSetup, isPathValid, isUploadPathValid } = context;
-  const missingPath = t("modalscandirectoryedit.pathdoesnotexist");
+  const unusablePath = t("directorypicker.unusable");
   const freeUsername = uniqueName(otherUsernames, "");
   const fields = z.object({
     username: z
@@ -52,8 +52,8 @@ export function makeUserEditSchema(t: TFunction, context: UserEditContext) {
     scan_directory: z
       .string()
       .refine(path => !firstTimeSetup || path !== "", { error: t("modalscandirectoryedit.mustspecifypath") })
-      .refine(path => path === "" || isPathValid, { error: missingPath }),
-    upload_directory: z.string().refine(path => path === "" || isUploadPathValid, { error: missingPath }),
+      .refine(path => path === "" || isPathValid, { error: unusablePath }),
+    upload_directory: z.string().refine(path => path === "" || isUploadPathValid, { error: unusablePath }),
     // What happens to the photos a changed scan directory leaves outside (#2036); not sent with the user.
     photos_outside: z.enum(["keep", "trash"]),
   });

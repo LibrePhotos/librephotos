@@ -265,15 +265,14 @@ export function FirstTimeSetup({ onComplete }: FirstTimeSetupProps): React.JSX.E
             value={scanDirectory}
             onChange={setScanDirectory}
             onValidityChange={setIsPathValid}
-            placeholder="/data"
-            label={t("modalscandirectoryedit.currentdirectory")}
+            placeholder={t("directorypicker.placeholder")}
+            label={t("directorypicker.photofolder")}
             // Explanatory text, not a heading; matches the user dialog's picker.
             description={
               <Text size="sm" c="dimmed" mt="xs">
-                {t("modalscandirectoryedit.explanation3")}
+                {t("directorypicker.description")}
               </Text>
             }
-            missingPathError={t("modalscandirectoryedit.pathdoesnotexist")}
             // Only where uploads are on and the path exists: the hint is about a
             // folder the server will really write to. Under the input it describes,
             // as in the user dialog, not below the folder tree.

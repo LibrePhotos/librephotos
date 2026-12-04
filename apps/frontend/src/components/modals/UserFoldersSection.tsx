@@ -16,6 +16,8 @@ type Props = Readonly<{
   /** The upload folder only matters while uploads are allowed on this server. */
   uploadsAllowed: boolean;
   scanDirectoryPlaceholder: string;
+  savedScanDirectory: string | undefined;
+  savedUploadDirectory: string | undefined;
   isPathValid: boolean;
   isUploadPathValid: boolean;
   onPathValidity: (valid: boolean) => void;
@@ -46,19 +48,19 @@ export function UserFoldersSection(props: Props) {
         value={form.values.scan_directory}
         onChange={next => form.setFieldValue("scan_directory", next)}
         onValidityChange={props.onPathValidity}
+        savedValue={props.savedScanDirectory}
         required={firstTimeSetup}
         placeholder={scanDirectoryPlaceholder}
         label={
           <Text fw="bold" span>
-            {t("modalscandirectoryedit.currentdirectory")}
+            {t("directorypicker.photofolder")}
           </Text>
         }
         description={
           <Text size="sm" c="dimmed" mt="xs">
-            {t("modalscandirectoryedit.explanation3")}
+            {t("directorypicker.description")}
           </Text>
         }
-        missingPathError={t("modalscandirectoryedit.pathdoesnotexist")}
       />
       {change.changed && !change.countFailed && (
         <ScanDirectoryChangeNotice
@@ -94,6 +96,7 @@ export function UserFoldersSection(props: Props) {
             value={form.values.upload_directory}
             onChange={next => form.setFieldValue("upload_directory", next)}
             onValidityChange={props.onUploadPathValidity}
+            savedValue={props.savedUploadDirectory}
             placeholder={t("modalscandirectoryedit.uploadfolderdefault")}
             label={
               <Text fw="bold" span>
@@ -114,7 +117,6 @@ export function UserFoldersSection(props: Props) {
                 {t("modalscandirectoryedit.uploadfolderexplanation")}
               </Text>
             }
-            missingPathError={t("modalscandirectoryedit.pathdoesnotexist")}
           />
         </>
       )}

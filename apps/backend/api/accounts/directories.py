@@ -18,6 +18,7 @@ from rest_framework.exceptions import ValidationError
 
 from api.accounts.library_lock import hold_library_folders
 from api.models import LibraryFolder, User
+from api.photos.allowed_folders import folder_problem, library_path, problem_detail
 from api.photos.paths import is_valid_path, nextcloud_media_root
 
 logger = logging.getLogger(__name__)
@@ -167,11 +168,6 @@ def normalize_scan_directory(
 ) -> str | None:
     """Return ``scan_directory`` as a usable absolute library root.
 
-    Returns ``None`` when nothing was supplied, so callers can leave the
-    stored value untouched. Raises ``ValidationError`` when the path escapes
-    ``settings.DATA_ROOT``, does not exist on disk, or overlaps another
-    user's library.
-
     ``user`` is the account the directory is being set on, so that its own
     current directory is not read as a conflict with itself. Leave it out when
     creating a user, where there is no account yet and every other user's
@@ -182,13 +178,10 @@ def normalize_scan_directory(
     if not scan_directory:
         return None
 
-    abs_scan_directory = os.path.abspath(scan_directory)
-
-    if not is_valid_path(abs_scan_directory, settings.DATA_ROOT):
-        raise ValidationError(f"{label} must be inside the data root.")
-
-    if not os.path.exists(abs_scan_directory):
-        raise ValidationError(f"{label} does not exist")
+    problem = folder_problem(scan_directory)
+    if problem is not None:
+        raise ValidationError(problem_detail(problem, label))
+    abs_scan_directory = library_path(scan_directory)
 
     reject_overlap_with_another_user(abs_scan_directory, user, label, field, spell)
     if user is not None and field == "scan_directory":
@@ -235,21 +228,11 @@ MAX_LIBRARY_FOLDERS = 50
 def normalize_library_folder(
     path: str, user: User, spell: Spelling = comparable_path
 ) -> str:
-    """Return ``path`` as a usable further library folder of ``user`` (#123).
-
-    It must be an existing folder inside ``settings.DATA_ROOT``, overlap no
-    folder of another user's library (#2034) and no folder of ``user``'s own
-    library: the scan directory, the upload folder or another library folder.
-    ``user`` must have a scan directory, the library's main folder. Raises
-    ``ValidationError`` naming the ``path`` field otherwise.
-    """
-    label = "The folder"
-    abs_path = os.path.normpath(os.path.abspath(path))
     _require_room(user)
-    if not is_valid_path(abs_path, settings.DATA_ROOT):
-        raise ValidationError({"path": f"{label} must be inside the data root."})
-    if not os.path.isdir(abs_path):
-        raise ValidationError({"path": f"{label} does not exist."})
+    problem = folder_problem(path)
+    if problem is not None:
+        raise ValidationError({"path": problem_detail(problem, "The folder")})
+    abs_path = library_path(path)
     _reject_folder_overlaps(abs_path, user, spell)
     return abs_path
 

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../../api_client/api";
 import { useAddLibraryFolderMutation } from "../../api_client/user/hooks/useLibraryFolders";
+import { savingProblem } from "../../util/apiErrors";
 import { modalTitleStyles } from "../modals/modalTitleStyles";
 import { DirectoryPicker } from "../setup/DirectoryPicker";
 import { makeAddLibraryFolderSchema } from "./AddLibraryFolderModal.schema";
@@ -37,7 +38,7 @@ export function AddLibraryFolderModal({ opened, onClose, userId, username }: Pro
     addFolder.mutate(path.trim(), {
       onSuccess: close,
       onError: error => {
-        const message = error instanceof ApiError ? error.serverMessage : null;
+        const message = error instanceof ApiError ? savingProblem(error) : null;
         form.setFieldError("path", message ?? t("libraryfolders.addfailed"));
       },
     });
@@ -73,7 +74,6 @@ export function AddLibraryFolderModal({ opened, onClose, userId, username }: Pro
                 {t("libraryfolders.folder")}
               </Text>
             }
-            missingPathError={t("modalscandirectoryedit.pathdoesnotexist")}
           />
           {form.errors.path && (
             <Text size="sm" c="red" role="alert">

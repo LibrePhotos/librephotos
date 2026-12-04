@@ -160,7 +160,7 @@ const domains: Record<string, Domain> = {
   },
   folders: {
     queries: {
-      useFetchDirsQuery: { before: ["folders", "dirTree", "/data"], after: folderKeys.dirTree("/data") },
+      useTopFoldersQuery: { before: ["folders", "dirTree", ""], after: folderKeys.dirTree("") },
       useFetchNextcloudDirsQuery: { before: ["folders", "nextcloudDirs"], after: folderKeys.nextcloudDirs() },
     },
     refreshes: [

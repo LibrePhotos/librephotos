@@ -2481,20 +2481,17 @@ export async function uploadExists(client: ApiClient, md5: string, userId: numbe
 
 /* ---- folders ------------------------------------------------------------ */
 
-/**
- * Admin: the folders below `path` on the server (the data root when it is blank), for picking a
- * scan directory. ApiError 403 for a path outside the data root.
- */
 export async function fetchDirTree(client: ApiClient, path: string): Promise<S.DirTreeResponse> {
   // Always sent, blank included; encoded so "&", "#" or "+" in a folder name do not cut it short.
   const res = await client.get<unknown>(`/dirtree/?path=${encodeURIComponent(path)}`);
   return parseResponse(S.DirTreeResponse, res, "directory tree");
 }
 
-/**
- * Admin: make the folder `name` in `parent`, a folder inside the data root (#2035). ApiError 400
- * for a bad name or parent or a folder the server cannot write to, 409 `folder_exists`.
- */
+export async function fetchDirTreeOpenedTo(client: ApiClient, path: string): Promise<S.DirTreeResponse> {
+  const res = await client.get<unknown>(`/dirtree/?open=${encodeURIComponent(path)}`);
+  return parseResponse(S.DirTreeResponse, res, "directory tree");
+}
+
 export async function createFolder(client: ApiClient, parent: string, name: string): Promise<S.CreatedFolder> {
   const res = await client.post<unknown>("/dirtree/folders/", { parent_path: parent, name });
   return parseResponse(S.CreatedFolder, res, "create folder");

@@ -44,6 +44,8 @@ Nothing is merged or renamed. Rename one of the two to end the confusion.
 
 ### Changing a user's scan directory
 
+<Since version="1.8.0" /> The folder list in the edit dialog opens down to the user's current folder and still offers every other folder you may choose, also when the current one is gone, for example because its drive is not connected. The dialog can be saved while the folder is gone, as long as you do not change it. Up to 1.7.0 the list only showed the current folder and the folders in it; another folder had to be typed.
+
 <Since version="1.5.0" /> When you point a user at another folder, their photos from the old folder stay theirs: nothing moves to another user. The edit dialog counts the user's photos outside the new folder and asks what to do with them before you save:
 
 - **Keep them in the user's library** (the default): nothing changes, as before.
