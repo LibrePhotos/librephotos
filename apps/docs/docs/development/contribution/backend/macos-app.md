@@ -109,7 +109,9 @@ main thread to `macos_app.MainThread`: it runs queued work until the icon starts
 and every later change to the icon goes there with `AppHelper.callAfter`. uvicorn skips its signal handlers
 off the main thread, and Python runs a signal handler only once the main thread runs Python again, which
 it does not while AppKit's run loop waits. `macos_app.quit_on_signal` therefore lets the C-level handler
-write SIGTERM and SIGINT to a wakeup pipe (`signal.set_wakeup_fd`) that a thread reads.
+write SIGTERM and SIGINT to a wakeup pipe (`signal.set_wakeup_fd`) that a thread reads. Only that thread
+quits. The Python handler does nothing: it runs on the main thread at some point of whatever that does next,
+such as the click handler that holds the lock quitting needs.
 `macos_app.install_quit_handlers` answers the quit Apple Event (`applicationShouldTerminate:` answers
 `NSTerminateLater` and replies once the server stopped). Both work like **Quit LibrePhotos**.
 <Since version="1.8.0" /> `macos_app.install_app_handlers` adds `applicationShouldHandleReopen:hasVisibleWindows:`, which

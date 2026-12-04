@@ -127,6 +127,32 @@ class MainThreadTest(SimpleTestCase):
         os.close(read_end)
         on_quit.assert_called_once_with()
 
+    def test_a_signal_quits_on_its_own_thread_only(self) -> None:
+        lock = threading.Lock()
+        quit_on: list[str] = []
+
+        def on_quit() -> None:
+            with lock:
+                quit_on.append(threading.current_thread().name)
+
+        with (
+            patch.object(macos_app.signal, "signal") as install,
+            patch.object(macos_app.signal, "set_wakeup_fd") as wake,
+        ):
+            relay = macos_app.quit_on_signal(on_quit)
+        write_end = wake.call_args.args[0]
+        self.assertEqual(
+            [call.args[0] for call in install.call_args_list],
+            list(macos_app.QUIT_SIGNALS),
+        )
+        handler = install.call_args.args[1]
+        with lock:
+            handler(signal.SIGTERM, None)
+            os.write(write_end, bytes([signal.SIGTERM]))
+        os.close(write_end)
+        relay.join(10)
+        self.assertEqual(quit_on, ["signals"])
+
     def test_the_process_ends_after_the_menu_bar(self):
         with (
             patch.object(macos_app.logging, "shutdown") as shutdown,

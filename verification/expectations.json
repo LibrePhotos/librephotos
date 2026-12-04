@@ -6962,6 +6962,20 @@
         "status": "liveness"
       },
       "mutation": "The Mac app has no handler for a click on the running app (the code before 1.8.0): nothing opens"
+    },
+    {
+      "spec": "platform/QuitSignal.tla",
+      "config": "platform/QuitSignal.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/QuitSignal.tla",
+      "config": "platform/QuitSignalBrokenHandlerQuits.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NotStuck"
+      },
+      "mutation": "The Python signal handler quits too: it runs on the main thread while the click handler holds the lock, and the menu bar hangs for ever"
     }
   ]
 }

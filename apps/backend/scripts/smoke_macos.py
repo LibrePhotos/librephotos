@@ -742,6 +742,13 @@ def failure(context: Context) -> None:
     wait_ready(context)
 
 
+def sample_roots(context: Context) -> None:
+    for process in roots():
+        sampled = run_tool(["/usr/bin/sample", str(process.pid), "1"], timeout=60)
+        path = context.logs / f"sample-{process.pid}.txt"
+        path.write_text(sampled, encoding="utf-8")
+
+
 def wait_all_gone(timeout: float, what: str) -> None:
     wait_until(lambda: not app_processes(), timeout, what)
 
@@ -935,6 +942,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ) as error:
             with contextlib.suppress(SmokeError, OSError, subprocess.SubprocessError):
                 screenshot(context, "failure")
+                sample_roots(context)
             dump_logs(data_folder() / "logs")
             dump_logs(context.logs)
             print(f"macOS smoke: FAILED: {error}", file=sys.stderr, flush=True)

@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice and StartFailure at d01d7ec55 plus the fixes of the PR that added them.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them.
 
 ## BackupPrune
 
@@ -337,6 +337,21 @@ Promises (`apps/backend/librephotos/standalone.py` `end_failed_start`, `Startup`
 | StartFailureBrokenPageWaits | the code before 1.8.0 | liveness PageEnds |
 | StartFailureBrokenBoxHoldsLock | the code before 1.8.0 | liveness ClickEnds |
 | StartFailureMacBrokenNoReopen | the code before 1.8.0 | liveness ClickEnds |
+
+## QuitSignal
+
+Promises (`apps/backend/librephotos/macos_app.py` `quit_on_signal`, `standalone.py` `Startup`): SIGTERM quits (`QuitHappens`), and a click on the app at the same moment never leaves the menu bar hanging (`NotStuck`, `MenuBarAnswers`).
+
+| Action | Code |
+|---|---|
+| `Signal`, `RelayLocks`, `RelayQuits` | the C handler writes to the wakeup pipe; `relay_signals` calls `Startup.quit` on its own thread |
+| `Click`, `ClickLocks`, `ClickEnds` | `applicationShouldHandleReopen` calls `Startup.open` on the main thread |
+| `Handler` | Python runs `leave_to_the_relay` on the main thread at some point of what that does |
+
+| Config | Kind | Expected |
+|---|---|---|
+| QuitSignal | code | ok |
+| QuitSignalBrokenHandlerQuits | mutation: the Python handler quits too; CI's Mac hung on it | NotStuck |
 
 - 1: retrying a failed `migrate` backed up the half-migrated database each time and pruned, so the copy the docs say to restore was the half-migrated one, and after three retries none from before the update was left.
 - 2: one error raised in two processes made two new reports, and both were shared.
