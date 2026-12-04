@@ -164,7 +164,7 @@ function computerHint(visitor: Visitor, answered: Computer | null): string | und
   if (visitor.onPhone) {
     return translate({
       id: "download.computer.onPhone",
-      message: "LibrePhotos runs on a computer, not on a phone. Choose the one you have at home.",
+      message: "LibrePhotos runs on a computer, not on a phone or tablet. Choose the one you have at home.",
     });
   }
   if (answered || !visitor.computer) {
@@ -206,7 +206,7 @@ function ResultCard({ result, onPhone }: { result: Result; onPhone: boolean }) {
         {onPhone && result.isDownload ? (
           <p className={styles.note}>
             <Translate id="download.result.onPhone">
-              You are on a phone. Open this page on your computer to download it there.
+              You are on a phone or tablet. Open this page on your computer to download it there.
             </Translate>
           </p>
         ) : null}
@@ -239,7 +239,7 @@ function showNext(answers: Answers) {
 export default function Chooser(): ReactNode {
   const isBrowser = useIsBrowser();
   const history = useHistory();
-  const { pathname, search } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const visitor = useMemo(
     () => (isBrowser ? recogniseVisitor(navigator.userAgent, navigator.maxTouchPoints) : UNKNOWN_VISITOR),
     [isBrowser],
@@ -267,7 +267,7 @@ export default function Chooser(): ReactNode {
 
   const choose = (change: Partial<Answers>) => {
     pendingScroll.current = usesPointer.current;
-    history.replace({ pathname, search: answersToSearch({ ...given, ...change }) });
+    history.replace({ pathname, search: answersToSearch({ ...given, ...change }), hash });
   };
 
   return (

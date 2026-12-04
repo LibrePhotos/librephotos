@@ -94,7 +94,7 @@ function serverWindows(): Result {
     isDownload: true,
     requirement: translate({
       id: "download.result.serverWindows.requirement",
-      message: "Free. For 64-bit Windows.",
+      message: "Free. For Windows 10 and 11, 64-bit.",
     }),
     next: translate({
       id: "download.result.serverWindows.next",
@@ -178,7 +178,7 @@ function viewerWindows(): Result {
     isDownload: true,
     requirement: translate({
       id: "download.result.viewerWindows.requirement",
-      message: "Free. For Windows 10 and 11.",
+      message: "Free. For Windows 10 and 11, 64-bit.",
     }),
     next: translate({
       id: "download.result.viewerWindows.next",

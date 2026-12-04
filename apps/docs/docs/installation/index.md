@@ -15,7 +15,7 @@ It also compares LibrePhotos with [LibrePhotos Viewer](/viewer) and the phone.
 | --- | --- | --- |
 | Windows PC | [LibrePhotos for Windows](windows-standalone.md) | An installer. No Docker, no administrator rights. |
 | Mac with an Apple chip (M1 or newer) | [LibrePhotos Server for Mac](macos.md) <Since version="1.7.0" /> | An app with a menu bar icon. No Docker |
-| Mac with an Intel chip | [Docker](#docker) | There is no program for it |
+| Mac with an Intel chip | [Docker](#docker) | LibrePhotos itself only runs there with Docker. The [Viewer](/viewer) works |
 | NAS, Linux or a server | [Docker](#docker) | For a computer that is always on, and for several people |
 
 ## With Docker {#docker}

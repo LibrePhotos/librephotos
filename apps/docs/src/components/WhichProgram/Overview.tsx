@@ -27,11 +27,12 @@ function programs(): Program[] {
       }),
       finds: translate({
         id: "download.overview.server.finds",
-        message: "What is in a picture, places, dates and file names. People too, once you turn on face recognition.",
+        message: "What is in a picture, places, dates and file names. People too, once you have given them a name.",
       }),
       runsOn: translate({
         id: "download.overview.server.runsOn",
-        message: "Windows, and Macs with an Apple chip, where it is called LibrePhotos Server",
+        message:
+          "Windows 10 and 11 (64-bit), and Macs with an Apple chip and macOS 14 or newer. There it is called LibrePhotos Server.",
       }),
       language: translate({
         id: "download.overview.server.language",
@@ -61,7 +62,7 @@ function programs(): Program[] {
       }),
       runsOn: translate({
         id: "download.overview.viewer.runsOn",
-        message: "Windows, and every Mac, also with an Intel chip",
+        message: "Windows 10 and 11 (64-bit), and every Mac with macOS 12 or newer, also with an Intel chip",
       }),
       language: translate({ id: "download.overview.viewer.language", message: "English only" }),
       links: [

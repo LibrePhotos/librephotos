@@ -1,5 +1,6 @@
 .chooser {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2rem;
   margin-top: 1.75rem;
 }
@@ -170,7 +171,9 @@
 }
 
 .result[data-empty] {
-  display: contents;
+  display: block;
+  padding: 0;
+  background: none;
 }
 
 .result p {
