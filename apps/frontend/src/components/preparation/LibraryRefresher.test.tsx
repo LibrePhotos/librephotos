@@ -110,7 +110,7 @@ it("asks nothing more once the scan is over", async () => {
 
 it("shows what the watch of the library folders read, without a reload", async () => {
   stubs.user = { photo_count: 40 };
-  const watched = { on: true, network: false, looked_at: null };
+  const watched = { on: true, network: false, limited: false, looked_at: null };
   stubs.get.mockResolvedValue(preparation({ last_finished_job: "a" }, watched));
   await render();
 

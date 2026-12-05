@@ -35708,14 +35708,19 @@
             "type": "boolean",
             "description": "A folder of the caller's library is on a network drive, which is looked at every 6 hours instead"
           },
+          "limited": {
+            "type": "boolean",
+            "description": "The system allows too few watched folders, so the caller's folders are looked at every hour instead"
+          },
           "looked_at": {
             "type": "string",
             "format": "date-time",
             "nullable": true,
-            "description": "When the whole library was last compared with the folders"
+            "description": "When the watch last compared the whole library with the folders by itself; a scan started by hand does not count"
           }
         },
         "required": [
+          "limited",
           "looked_at",
           "network",
           "on"

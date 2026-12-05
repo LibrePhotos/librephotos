@@ -5337,6 +5337,20 @@
       "expect": "ok"
     },
     {
+      "spec": "web-core/ScanRefresh.tla",
+      "config": "web-core/ScanRefreshWatched.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-core/ScanRefresh.tla",
+      "config": "web-core/ScanRefreshUnwatched.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllShown"
+      },
+      "mutation": "The cadence before the folder watch's texts: a scan the watch starts by itself and ends between two polls of the job queue is never seen, so a page with photos does not show what it added until a reload"
+    },
+    {
       "spec": "mobile-sync/DeltaHorizon.tla",
       "config": "mobile-sync/DeltaHorizonCode.cfg",
       "expect": "ok"

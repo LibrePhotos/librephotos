@@ -59,6 +59,7 @@ class ModelDownload(TypedDict):
 class WatchPreparation(TypedDict):
     on: bool
     network: bool
+    limited: bool
     looked_at: datetime | None
 
 
@@ -156,16 +157,18 @@ def library_preparation(user: User) -> LibraryPreparation:
 
 
 def _watch(user: User) -> WatchPreparation:
-    if not site_config.LIBRARY_WATCH or not user.scan_directory:
-        return {"on": False, "network": False, "looked_at": None}
-    look = LibraryLook.objects.owned_by(user).first()
-    if look is None:
-        return {"on": True, "network": False, "looked_at": None}
-    places = look.places.values() if isinstance(look.places, dict) else []
+    on = bool(site_config.LIBRARY_WATCH and user.scan_directory)
+    look = (
+        LibraryLook.objects.owned_by(user).values("looked_at", "places").first()
+        if on
+        else None
+    )
+    places = look["places"] if look and isinstance(look["places"], dict) else {}
     return {
-        "on": True,
-        "network": str(Place.NETWORK) in places,
-        "looked_at": look.looked_at,
+        "on": on,
+        "network": str(Place.NETWORK) in places.values(),
+        "limited": str(Place.LIMITED) in places.values(),
+        "looked_at": look["looked_at"] if look else None,
     }
 
 

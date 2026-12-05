@@ -191,11 +191,13 @@ Promise (`apps/frontend/src/components/preparation/`): the timeline shows every 
 | `Poll` | `LibraryRefresher`: `nextRefresh` compares the answer with its mark and invalidates the photo lists for another finished scan, and during one when the number of photos has grown by half |
 | `Send`, `Receive` | TanStack Query reads the list again; an invalidation meanwhile starts it over |
 
-A page that loaded an empty library takes any finished scan as news (`firstMark`), so one that ended between the empty list and the first answer is not lost. A page that loaded photos does not, or every visit would read the timeline twice: `EarlyEnd = FALSE` leaves that moment out, and what such a scan added shows with the next refresh. When the questions are asked is left out: every two seconds while a scan is open, every 15 on an empty timeline, else when the job queue changes or the window gets the focus. Constants: `MaxPhotos`, `MaxScans`, `Design`, `AtLoad` (photos at the page load), `EarlyEnd`.
+A page that loaded an empty library takes any finished scan as news (`firstMark`), so one that ended between the empty list and the first answer is not lost. A page that loaded photos does not, or every visit would read the timeline twice: `EarlyEnd = FALSE` leaves that moment out, and what such a scan added shows with the next refresh. `Cadence` says which questions are sure to come. `queue`: one for every scan, because the page started it or the job queue showed it. `scan`: after the first answer only while a scan is open or was seen open, which is all a page with photos has for a scan the folder watch starts by itself and that begins and ends between two polls of the job queue. `watch`: every 15 seconds while `watch.on` (`useLibraryPreparationQuery`). The exact times are left out: every two seconds while a scan is open, every 15 on an empty timeline or while `watch.on`, else when the job queue changes or the window gets the focus. Constants: `MaxPhotos`, `MaxScans`, `Design`, `AtLoad` (photos at the page load), `EarlyEnd`, `Cadence`.
 
 | Config | AtLoad | EarlyEnd | Kind | Expected |
 |---|---|---|---|---|
-| ScanRefresh | 0 | TRUE | code | ok |
-| ScanRefreshLibrary | 1 | FALSE | code | ok |
+| ScanRefresh | 0 | TRUE | code, `queue` | ok |
+| ScanRefreshLibrary | 1 | FALSE | code, `queue` | ok |
+| ScanRefreshWatched | 1 | FALSE | code, `watch` | ok |
 | ScanRefreshBrokenNever | 0 | TRUE | the code before 1.8.0: nothing reads the list again | liveness AllShown |
 | ScanRefreshBrokenSawRunning | 0 | TRUE | mutation: only a scan seen running counts | liveness AllShown |
+| ScanRefreshUnwatched | 1 | FALSE | mutation: the cadence before `watch` with scans the watch starts | liveness AllShown |

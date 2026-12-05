@@ -66,7 +66,12 @@ class PreparationTest(TestCase):
                 "folder_problem": None,
                 "recognition": {"state": "ready", "current": 0, "target": 0},
                 "download": None,
-                "watch": {"on": False, "network": False, "looked_at": None},
+                "watch": {
+                    "on": False,
+                    "network": False,
+                    "limited": False,
+                    "looked_at": None,
+                },
             },
             self.status(),
         )
@@ -74,7 +79,8 @@ class PreparationTest(TestCase):
     @override_config(LIBRARY_WATCH=True)
     def test_it_says_whether_new_photos_appear_by_themselves(self):
         self.assertEqual(
-            {"on": True, "network": False, "looked_at": None}, self.status()["watch"]
+            {"on": True, "network": False, "limited": False, "looked_at": None},
+            self.status()["watch"],
         )
 
         looked_at = timezone.now()
@@ -86,12 +92,24 @@ class PreparationTest(TestCase):
         watch = self.status()["watch"]
 
         self.assertTrue(watch["network"])
+        self.assertFalse(watch["limited"])
         self.assertEqual(
             looked_at.isoformat(), watch["looked_at"].replace("Z", "+00:00")
         )
 
         with override_config(LIBRARY_WATCH=False):
             self.assertFalse(self.status()["watch"]["on"])
+
+    @override_config(LIBRARY_WATCH=True)
+    def test_it_says_when_too_few_folders_can_be_watched(self):
+        LibraryLook.objects.create(
+            owner=self.user, places={self.library.name: "limited"}
+        )
+
+        watch = self.status()["watch"]
+
+        self.assertTrue(watch["limited"])
+        self.assertFalse(watch["network"])
 
     @override_config(LIBRARY_WATCH=True)
     def test_the_watch_of_another_user_says_nothing_about_mine(self):
@@ -101,7 +119,8 @@ class PreparationTest(TestCase):
         )
 
         self.assertEqual(
-            {"on": True, "network": False, "looked_at": None}, self.status()["watch"]
+            {"on": True, "network": False, "limited": False, "looked_at": None},
+            self.status()["watch"],
         )
 
     @override_config(LIBRARY_WATCH=True)

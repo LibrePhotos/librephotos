@@ -424,7 +424,7 @@ describe("Library actions", () => {
   it("says new photos appear by themselves while the folders are watched", async () => {
     expect(container.textContent).toContain("Scan for new files on your library");
 
-    mocks.preparation = { watch: { on: true, network: false, looked_at: null } };
+    mocks.preparation = { watch: { on: true, network: false, limited: false, looked_at: null } };
     await act(async () => {
       root.render(
         <MantineProvider>

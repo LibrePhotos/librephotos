@@ -60,24 +60,33 @@ describe("ScanLibraryRow", () => {
   });
 
   it("says new photos appear by themselves, and keeps a way to look now", async () => {
-    await render({ on: true, network: false, looked_at: null });
+    await render({ on: true, network: false, limited: false, looked_at: null });
 
     expect(container.textContent).toContain("New and changed photos in your folders appear by themselves.");
     expect(container.textContent).not.toContain("network drive");
-    expect(container.textContent).not.toContain("Last compared");
+    expect(container.textContent).not.toContain("once an hour");
+    expect(container.textContent).not.toContain("last looked");
     const button = scanButton();
     expect(button?.textContent).toBe("Look for new photos now");
     await act(async () => button?.click());
     expect(scan).toHaveBeenCalledOnce();
   });
 
-  it("says how often a network drive is looked at, and when the library was last compared", async () => {
+  it("says how often a network drive is looked at, and when the watch last looked by itself", async () => {
     const lookedAt = "2026-12-04T18:30:00Z";
-    await render({ on: true, network: true, looked_at: lookedAt });
+    await render({ on: true, network: true, limited: false, looked_at: lookedAt });
 
     const date = parseInstant(lookedAt).toLocaleString(DateTime.DATETIME_MED);
     expect(container.textContent).toContain(
-      `New and changed photos in your folders appear by themselves. Folders on a network drive are looked at every 6 hours. Last compared with your folders on ${date}.`
+      `New and changed photos in your folders appear by themselves. Folders on a network drive are looked at every 6 hours. LibrePhotos last looked through your folders by itself on ${date}.`
+    );
+  });
+
+  it("says when the folders can only be looked at once an hour", async () => {
+    await render({ on: true, network: false, limited: true, looked_at: null });
+
+    expect(container.textContent).toContain(
+      "New and changed photos in your folders appear by themselves. Right now LibrePhotos can only look at your folders once an hour."
     );
   });
 });

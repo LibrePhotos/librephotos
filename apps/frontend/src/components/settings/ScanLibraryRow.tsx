@@ -40,13 +40,13 @@ type ScanLibraryRowProps = {
   onRescan: () => void;
 };
 
-/** The Scan library row: its help, and the scan button with rescan in its menu. */
 function WatchNote({ watch }: Readonly<{ watch: LibraryWatch }>) {
   const { t } = useTranslation();
   const lookedAt = watch.looked_at === null ? null : parseInstant(watch.looked_at);
   return (
     <Text fz="sm" c="dimmed">
       {t("settings.scanwatched")}
+      {watch.limited && ` ${t("settings.scanwatchedlimited")}`}
       {watch.network && ` ${t("settings.scanwatchednetwork")}`}
       {lookedAt?.isValid &&
         ` ${t("settings.scanwatchedlookedat", { date: lookedAt.toLocaleString(DateTime.DATETIME_MED) })}`}
@@ -54,6 +54,7 @@ function WatchNote({ watch }: Readonly<{ watch: LibraryWatch }>) {
   );
 }
 
+/** The Scan library row: its help, and the scan button with rescan in its menu. */
 export function ScanLibraryRow({ busyReason, scanBlocked, watch, onScan, onRescan }: ScanLibraryRowProps) {
   const [isScanHelpOpen, { toggle: toggleScanHelp }] = useDisclosure(false);
   const { t } = useTranslation();

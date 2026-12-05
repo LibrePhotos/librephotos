@@ -22,8 +22,8 @@ import { TimelineFilterPopover } from "../../components/photolist/TimelineFilter
 import { useGroupedPhotos } from "../../components/photolist/useGroupedPhotos";
 import { useHasNoScanDirectory } from "../../components/photolist/useScanEmptyStateAction";
 import { useTimelineFilter } from "../../components/photolist/useTimelineFilter";
+import { useWatchedEmptyText } from "../../components/photolist/useWatchedEmptyText";
 import { PreparationNotice } from "../../components/preparation/PreparationNotice";
-import { useLibraryWatch } from "../../components/preparation/useLibraryWatch";
 import { useTimelinePreparation } from "../../components/preparation/useTimelinePreparation";
 import { useOptionalUploadProcessing } from "../../components/upload";
 import { importCounts } from "../../components/upload/uploadProcessing";
@@ -44,7 +44,7 @@ function TimestampPhotos() {
   // Only an admin can set a user's scan folder, so "Go to Library" would be a
   // dead end; point at what others shared instead.
   const hasNoScanDirectory = useHasNoScanDirectory();
-  const watched = useLibraryWatch() !== undefined;
+  const watched = useWatchedEmptyText("photos");
   const {
     current: filter,
     saved: savedFilter,
@@ -122,7 +122,7 @@ function TimestampPhotos() {
     return {
       icon: <Photo size={40} />,
       title: t("emptystate.photos.title"),
-      description: watched ? t("emptystate.watched.description") : t("emptystate.photos.description"),
+      description: watched ?? t("emptystate.photos.description"),
       actionLabel: t("emptystate.goToLibrary"),
       actionLink: "/library",
     };

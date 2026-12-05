@@ -91,7 +91,8 @@
     "scanphotosdescription": "Scan for new files on your library",
     "scanwatched": "New and changed photos in your folders appear by themselves.",
     "scanwatchednetwork": "Folders on a network drive are looked at every 6 hours.",
-    "scanwatchedlookedat": "Last compared with your folders on {{date}}.",
+    "scanwatchedlimited": "Right now LibrePhotos can only look at your folders once an hour.",
+    "scanwatchedlookedat": "LibrePhotos last looked through your folders by itself on {{date}}.",
     "scannow": "Look for new photos now",
     "scanlibrary": "Scan library",
     "statusscanphotostrue": "Scanning photos",
@@ -3249,7 +3250,19 @@
       "noscandirectory": "An administrator has not set up a photo folder for you yet. Albums and photos others share with you are under Sharing."
     },
     "watched": {
-      "description": "Copy photos or videos into your photo folder, and they appear here by themselves."
+      "photos": "Photos you copy into your photo folder appear here by themselves.",
+      "videos": "Videos you copy into your photo folder appear here by themselves.",
+      "screenshots": "Screenshots you copy into your photo folder appear here by themselves.",
+      "documents": "Photos of receipts, letters and other paper that you copy into your photo folder appear here by themselves. You can also mark a photo as a document in its details.",
+      "laterlimited": "This can take up to an hour.",
+      "laternetwork": "From a folder on a network drive this can take up to 6 hours.",
+      "sooner": "To see them sooner, click Look for new photos now in Library."
+    },
+    "uploaded": {
+      "photos": "Photos you upload appear here by themselves.",
+      "videos": "Videos you upload appear here by themselves.",
+      "screenshots": "Screenshots you upload appear here by themselves.",
+      "documents": "Photos of receipts, letters and other paper that you upload appear here by themselves. You can also mark a photo as a document in its details."
     },
     "importing": {
       "title": "Importing your uploads",

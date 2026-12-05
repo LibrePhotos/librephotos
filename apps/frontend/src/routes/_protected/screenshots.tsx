@@ -28,7 +28,11 @@ function OnlyScreenshots() {
   // Pig reports the day groups on screen; their placeholders name the pages still to load.
   const getAlbums = useDateAlbumDayPages({ photosetType: Photoset.SCREENSHOTS });
 
-  const emptyAction = useScanEmptyStateAction(t("emptystate.screenshots.description"), groups.length === 0);
+  const emptyAction = useScanEmptyStateAction(
+    t("emptystate.screenshots.description"),
+    groups.length === 0,
+    "screenshots"
+  );
   const emptyStateConfig: EmptyStateConfig = useMemo(
     () => ({
       icon: <Screenshot size={40} />,

@@ -2,8 +2,8 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useAccessToken } from "../../api_client/auth/hooks";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
-import { useLibraryWatch } from "../preparation/useLibraryWatch";
 import { useListPreparation } from "../preparation/useListPreparation";
+import { useWatchedEmptyText, type WatchedList } from "./useWatchedEmptyText";
 
 /**
  * A regular user an admin has not given a scan folder yet. Only an admin can
@@ -15,11 +15,11 @@ export function useHasNoScanDirectory(): boolean {
   return !!auth?.access && !auth.access.is_admin && !!userSelfDetails && !userSelfDetails.scan_directory;
 }
 
-export function useScanEmptyStateAction(description: string, isEmpty: boolean) {
+export function useScanEmptyStateAction(description: string, isEmpty: boolean, list: WatchedList) {
   const { t } = useTranslation();
   const hasNoScanDirectory = useHasNoScanDirectory();
   const preparing = useListPreparation({ isEmpty, fillsByItself: true });
-  const watched = useLibraryWatch() !== undefined;
+  const watched = useWatchedEmptyText(list);
   return useMemo(
     () =>
       preparing ??
@@ -30,7 +30,7 @@ export function useScanEmptyStateAction(description: string, isEmpty: boolean) {
             actionLink: "/sharing/withme/albums",
           }
         : {
-            description: watched ? t("emptystate.watched.description") : description,
+            description: watched ?? description,
             actionLabel: t("emptystate.goToLibrary"),
             actionLink: "/library",
           }),
