@@ -146,14 +146,15 @@ and the switch are only shown to an admin, in a browser on the PC LibrePhotos ru
 
 <Since version="1.8.0" /> The list shows your Pictures folder, every connected drive with its name, such as
 **Photos (E:)**, your Desktop, Documents and Downloads folders, and below them the other folders of your user
-folder. Click the folder with your photos. The folders inside it are included.
+folder under **Other folders of** and your name. Click the folder with your photos. The folders inside it are
+included. Click the arrow in front of a folder to see the folders inside it.
 
-![The list of folders: the drives Data (D:) and Photos (E:), the other folders of Anna with the folder Photos chosen and the folder Holidays inside it, and the hint: Are your photos on an external drive? Plug it in. It appears here.](/img/guide/choose-photo-folder.webp)
+![Question 3 of 3, Where are your photos? The list shows Pictures, the drives Data (D:) and Photos (E:), Desktop, Documents, Downloads and Other folders of Anna, with the hint: Are your photos on an external drive? Plug it in. It appears here.](/img/guide/choose-photo-folder.webp)
 
 You can choose another folder later: click the round button with your initials, choose **Settings**, and under
-**Account and photo folder** click **Choose another folder**. That also works while the drive with the old folder
-is not connected. Up to 1.7.0 only folders in your user folder could be chosen, unless you started LibrePhotos with
-`--photos`.
+**Account and photo folder** click **Choose another folder**. It shows the same list. That also works while the
+drive with the old folder is not connected. Up to 1.7.0 only folders in your user folder could be chosen, unless you
+started LibrePhotos with `--photos`.
 
 A network drive appears once it has a drive letter (File Explorer → **This PC** → **Map network drive**). Folders
 on the system drive outside your user folder (`C:\Photos`), the folders of Windows and `AppData` are not offered,
@@ -253,43 +254,11 @@ once.
 5. LibrePhotos quits, puts the new release in place and starts it. After a minute or two (longer
    when the release updates the database) the browser page reloads by itself on the new release.
 
-What happens on your disk, next to the program folder (for example in `C:\Users\<you>\LibrePhotos-app`):
-
-- The download goes into `librephotos-1.5.0.partial` and is unpacked into `librephotos-1.5.0`. Nothing
-  else changes until you restart; quitting LibrePhotos meanwhile is fine, and the next start knows
-  the update is ready.
-- On **Restart to update**, the old `librephotos` folder is renamed to `librephotos-old` and
-  `librephotos-1.5.0` to `librephotos`. Shortcuts to `librephotos\librephotos.exe` keep working. The
-  new release starts with the same options as the old one (`--data-dir`, `--port`, ...).
-- `librephotos-old` stays: it is the way [back to the previous release](#going-back). The
-  `librephotos-old` of the update before is deleted, but only once the new release has started and
-  answers, and only if it holds nothing but that release: anything you put into it yourself keeps
-  it there. A log of each update is in `update.log` in the logs folder (tray: **More** > **Open logs**).
-
 If the new release does not start, nothing is deleted and a message box says where the old release
 is; [Going back](#going-back) has the steps.
 
-LibrePhotos only downloads from the LibrePhotos release page on github.com, over HTTPS, and checks
-the zip against the `SHA256SUMS` file of the same release, like [Checking your
-download](#checking-your-download) does by hand: a damaged download is deleted and not installed,
-and a release without `SHA256SUMS` cannot be installed this way. That proves the download is the
-file the release has; it does not prove who made the release. The release files are not signed
-yet: once the project has chosen how to sign them, LibrePhotos will also check a signature of
-`SHA256SUMS` before installing.
-
-LibrePhotos updates by hand only, and the card links these steps instead, when it cannot replace its
-own folder:
-
-- the program folder is somewhere it cannot write next to, such as `C:\Program Files` (see [Choosing
-  a folder](#choosing-a-folder));
-- the data folder (`--data-dir`) is inside the program folder, which an update replaces;
-- a photo folder is inside the program folder: the topmost photos folder (`--photos`), a user's scan
-  directory or upload folder, or a library folder. Keep your photos outside the program folder.
-
-With the installed version (see [Installing](#installing)) the same happens in
-`%LOCALAPPDATA%\Programs\LibrePhotos`: `librephotos-1.8.0` next to `librephotos`, and `librephotos-old`
-afterwards. The Start menu entry keeps starting `librephotos\librephotos.exe`, and **Settings > Apps >
-Installed apps** shows the new version once it has started.
+What an update does on your disk, how LibrePhotos checks the download, and when it cannot update itself: [What
+an update does](#update-on-disk).
 
 ### I use the zip. How do I move to the installed version? {#moving-to-the-installed-version}
 
@@ -344,6 +313,10 @@ To go back to the unzipped copy, uninstall LibrePhotos (see [Uninstalling](#unin
 meantime, put the database from before back as in [Going back](#going-back).
 
 ### How do I update by hand? {#update-by-hand}
+
+**The installed version:** quit LibrePhotos, then download and run the new
+[LibrePhotos-Setup.exe](https://github.com/LibrePhotos/librephotos/releases/latest/download/LibrePhotos-Setup.exe).
+It keeps your library and your choices. The steps below are for the zip.
 
 The steps assume the program is in `C:\Users\<you>\LibrePhotos-app\librephotos`; use your own
 folder if it is somewhere else.
@@ -665,6 +638,43 @@ itself](#update-from-the-app) the same way the zip does.
 LibrePhotos only opens by itself if it did before. The installer does not ask again.
 
 If you used the zip before, see [Moving to the installed version](#moving-to-the-installed-version).
+
+### What an update does {#update-on-disk}
+
+What happens on your disk, next to the program folder (for example in `C:\Users\<you>\LibrePhotos-app`):
+
+- The download goes into `librephotos-1.5.0.partial` and is unpacked into `librephotos-1.5.0`. Nothing
+  else changes until you restart; quitting LibrePhotos meanwhile is fine, and the next start knows
+  the update is ready.
+- On **Restart to update**, the old `librephotos` folder is renamed to `librephotos-old` and
+  `librephotos-1.5.0` to `librephotos`. Shortcuts to `librephotos\librephotos.exe` keep working. The
+  new release starts with the same options as the old one (`--data-dir`, `--port`, ...).
+- `librephotos-old` stays: it is the way [back to the previous release](#going-back). The
+  `librephotos-old` of the update before is deleted, but only once the new release has started and
+  answers, and only if it holds nothing but that release: anything you put into it yourself keeps
+  it there. A log of each update is in `update.log` in the logs folder (tray: **More** > **Open logs**).
+
+LibrePhotos only downloads from the LibrePhotos release page on github.com, over HTTPS, and checks
+the zip against the `SHA256SUMS` file of the same release, like [Checking your
+download](#checking-your-download) does by hand: a damaged download is deleted and not installed,
+and a release without `SHA256SUMS` cannot be installed this way. That proves the download is the
+file the release has; it does not prove who made the release. The release files are not signed
+yet: once the project has chosen how to sign them, LibrePhotos will also check a signature of
+`SHA256SUMS` before installing.
+
+LibrePhotos cannot update itself, and the card links [How do I update by hand?](#update-by-hand) instead, when it
+cannot replace its own folder:
+
+- the program folder is somewhere it cannot write next to, such as `C:\Program Files` (see [Choosing
+  a folder](#choosing-a-folder));
+- the data folder (`--data-dir`) is inside the program folder, which an update replaces;
+- a photo folder is inside the program folder: the topmost photos folder (`--photos`), a user's scan
+  directory or upload folder, or a library folder. Keep your photos outside the program folder.
+
+With the installed version (see [Installing](#installing)) the same happens in
+`%LOCALAPPDATA%\Programs\LibrePhotos`: `librephotos-1.8.0` next to `librephotos`, and `librephotos-old`
+afterwards. The Start menu entry keeps starting `librephotos\librephotos.exe`, and **Settings > Apps >
+Installed apps** shows the new version once it has started.
 
 ### Installing without questions {#silent-install}
 
