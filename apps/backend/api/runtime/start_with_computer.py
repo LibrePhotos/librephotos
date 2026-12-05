@@ -18,7 +18,8 @@ def is_on(app: DesktopApp) -> bool | None:
 
 def should_ask(app: DesktopApp, user: User) -> bool:
     return (
-        is_on(app) is False
+        user.is_staff
+        and is_on(app) is False
         and not site_config.START_WITH_COMPUTER_ASKED
         and user.date_joined < app.started_at
         and Photo.objects.owned_by(user).exists()

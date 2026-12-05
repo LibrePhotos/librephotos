@@ -3799,7 +3799,7 @@
     "/api/desktop-app/": {
       "get": {
         "operationId": "api_desktop_app_retrieve",
-        "description": "Whether LibrePhotos runs as the desktop program on the computer this request comes from, and where its user opens it again. Admins only; never available through a proxy or from another device.",
+        "description": "Whether LibrePhotos runs as the desktop program on the computer this request comes from, where its user opens it again, and which file manager shows the files. Never available through a proxy or from another device.",
         "tags": [
           "api"
         ],
@@ -9384,6 +9384,53 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PhotoMetadata"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/photos/{photo_id}/show-in-folder/": {
+      "post": {
+        "operationId": "api_photos_show_in_folder_create",
+        "description": "**Show in Finder** and **Show in File Explorer** of the desktop program: opens the folder of the photo's original file with the file selected, together with the photo's other files in that folder. Only for the photo's owner, with a bearer token, and from a browser on the same computer (403 otherwise). 202 while the drive has not answered. 404 drive_not_connected, another_drive or file_missing; 403 folder_unreadable or folder_blocked_by_macos when LibrePhotos may not read the folder; 409 not_in_library, not_opened, or not_supported outside the desktop program; 429 also while several drives have not answered yet.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShownInFolder"
+                }
+              }
+            },
+            "description": ""
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShownInFolder"
                 }
               }
             },
@@ -20008,7 +20055,7 @@
           "platform": {
             "type": "string",
             "nullable": true,
-            "description": "windows or macos; null when not available."
+            "description": "windows or macos, which names the file manager; null when not available."
           },
           "opens_with": {
             "type": "string",
@@ -32579,6 +32626,18 @@
         "required": [
           "results",
           "sharing_settings"
+        ]
+      },
+      "ShownInFolder": {
+        "type": "object",
+        "properties": {
+          "shown": {
+            "type": "boolean",
+            "description": "The file manager shows the photo's file. false: the drive has not answered yet; the folder opens if it answers within half a minute."
+          }
+        },
+        "required": [
+          "shown"
         ]
       },
       "SignupUser": {

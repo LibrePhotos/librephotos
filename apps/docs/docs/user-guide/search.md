@@ -88,6 +88,8 @@ Every word in your query must match, though not necessarily in the same field: s
 
 Accents and letter case do not matter, in either direction: `Zurich` finds photos taken in Zürich, `café` finds a caption that says "cafe", and `Lodz` finds "Łódź". This covers everything in the list above except the date, plus your tags. Text found in photos by OCR is still matched as written. The spotlight's suggestions ignore accents the same way. <Since version="1.4.0" /> Up to 1.3.0, a search had to spell every accent. The upgrade prepares existing photos once, while the database migrates.
 
+<Since version="1.8.0" /> Found the photo and need its file? Open it and choose **Show in File Explorer** (**Show in Finder** on a Mac) in the ⋮, or **Download** where that item is not there. See [Showing a photo's file in its folder](./viewing-photos.md#show-in-folder).
+
 The search results header also has a media button in the top right for narrowing the results to photos, videos, screenshots or documents, and a **Filters** button for everything else (see [Search Filters](#search-filters)).
 
 With [semantic search](#semantic-search) on (the default), the results are one list with the best matches first; with it off, they are grouped by date, similar to the main timeline view.

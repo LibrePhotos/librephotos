@@ -39,6 +39,9 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => stubs.navigate }))
 vi.mock("../photolist/FileActionItems", () => ({
   FileActionItems: ({ photoIds }: { photoIds: string[] }) => <span data-file-actions={photoIds.join(",")} />,
 }));
+vi.mock("../desktopapp/ShowInFolder", () => ({
+  ShowInFolderItem: ({ photoId }: { photoId: string }) => <span data-show-in-folder={photoId} />,
+}));
 vi.mock("./DownloadItems", () => ({
   DownloadItems: ({ photo }: { photo: Photo }) => <span data-download={photo.id} />,
 }));
@@ -364,6 +367,7 @@ describe("LightboxControls", () => {
 
     const menu = defined(container.querySelector('[role="menu"]'));
     expect(defined(menu.querySelector("[data-download], [role='menuitem']")).getAttribute("data-download")).toBe("p1");
+    expect(menu.querySelector("[data-download] + [data-show-in-folder=p1]")).not.toBeNull();
   });
 
   it("opens the search for the photos like this one from the ⋮", async () => {
@@ -381,6 +385,7 @@ describe("LightboxControls", () => {
 
     expect(container.querySelector("[data-file-actions]")).toBeNull();
     expect(container.querySelector("[data-download]")).toBeNull();
+    expect(container.querySelector("[data-show-in-folder]")).toBeNull();
   });
 
   it("gives a public page only the view items, and no trash or rating", async () => {

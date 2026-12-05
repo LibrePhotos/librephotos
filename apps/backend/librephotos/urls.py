@@ -782,6 +782,10 @@ urlpatterns = [
     # A photo's non-destructive edit (apps/docs/docs/development/photo-editing.md)
     path("api/photos/<uuid:photo_id>/edit/", photo_edits.PhotoEditView.as_view()),
     path(
+        "api/photos/<uuid:photo_id>/show-in-folder/",
+        desktop_app.ShowInFolderView.as_view(),
+    ),
+    path(
         "api/photos/<uuid:photo_id>/edit/source/",
         photo_edits.PhotoEditSourceView.as_view(),
     ),
