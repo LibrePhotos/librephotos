@@ -52,7 +52,9 @@ beforeEach(() => localStorage.clear());
 describe("the guide to naming people", () => {
   it("names the buttons and the tab as the page does", async () => {
     const { container } = await renderInMantine(<Page />);
-    expect(container.textContent).toContain('Under "Suggestions", choose "Add a name" where a group of faces has its name');
+    expect(container.textContent).toContain(
+      'Under "Suggestions", choose "Add a name" where a group of faces has its name'
+    );
     expect(container.textContent).toContain('Choose "Find more photos of these people"');
     expect(container.textContent).toContain('Look through "Suggestions"');
   });
