@@ -1,8 +1,12 @@
 ---
 title: "Standard Docker setup"
 description: "Traditional multi-container deployment with nginx proxy."
-sidebar_position: 2
+sidebar_position: 11
 ---
+
+:::info For administrators
+This page is about Docker. To use LibrePhotos on your own Windows PC or Mac, install [LibrePhotos for Windows](windows-standalone.md) or [LibrePhotos for Mac](macos.md) instead.
+:::
 
 ## Docker Compose
 

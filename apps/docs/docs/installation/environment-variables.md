@@ -1,8 +1,12 @@
 ---
 title: "Advanced docker-compose usage"
 description: "Here are a couple of advanced tips"
-sidebar_position: 4
+sidebar_position: 14
 ---
+
+:::info For administrators
+The Windows and Mac programs work without any of these settings. This page is for people who run LibrePhotos with Docker or change how it starts.
+:::
 
 This page is the reference for the environment variables LibrePhotos reads and what each one does. The bundled `.env` file names most of them in lowerCamelCase (the `.env` key); with the Compose setup you set the `.env` key, and the variable is the name the backend container receives. Where a variable has no `.env` key, pass it to the container directly, as the examples below show.
 

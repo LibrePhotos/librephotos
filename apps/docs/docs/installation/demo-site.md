@@ -1,7 +1,7 @@
 ---
 title: "Running a public demo"
 description: "Run LibrePhotos as a view-only demo with sample photos on a small server."
-sidebar_position: 7
+sidebar_position: 15
 ---
 
 <Since version="1.7.0" />
