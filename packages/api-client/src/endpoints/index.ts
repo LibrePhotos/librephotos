@@ -96,6 +96,10 @@ export async function openOwnWindow(client: ApiClient, page: S.OwnWindowPage): P
   return parseResponse(S.OpenedWindow, res, "opened window");
 }
 
+export async function saveAskEachTime(client: ApiClient, ask: boolean): Promise<void> {
+  await client.post("/own-computer/asking/", { ask });
+}
+
 export async function enterOwnComputer(client: ApiClient, key: string): Promise<S.LoginResponse> {
   const res = await client.post<unknown>("/own-computer/enter/", { key });
   return parseResponse(S.LoginResponse, res, "own computer sign-in");
@@ -1067,6 +1071,11 @@ export async function fetchPredefinedRules(client: ApiClient): Promise<ParsedEnt
   const res = await client.get<unknown>("/predefinedrules/");
   const context = "predefined date-time rules";
   return parseEachResponse(S.DateTimeRule, decodeJsonString(res, context), context);
+}
+
+export async function fetchUserSettingDefaults(client: ApiClient): Promise<S.UserSettingDefaults> {
+  const res = await client.get<unknown>("/user-setting-defaults/");
+  return parseResponse(S.UserSettingDefaults, res, "standard settings");
 }
 
 /** The tags a custom date rule may read and check, and where custom rule ids start (#2272). */
@@ -2389,6 +2398,11 @@ export async function fetchDesktopApp(client: ApiClient): Promise<S.DesktopApp> 
 export async function quitDesktopApp(client: ApiClient, force: boolean): Promise<S.DesktopApp> {
   const res = await client.post<unknown>("/desktop-app/quit/", { force });
   return parseResponse(S.DesktopApp, res, "quit desktop app");
+}
+
+export async function startWithComputer(client: ApiClient, on: boolean | null): Promise<S.DesktopApp> {
+  const res = await client.post<unknown>("/desktop-app/start-with-computer/", { on });
+  return parseResponse(S.DesktopApp, res, "start with computer");
 }
 
 /** Disk space where the server keeps its data (bytes). */

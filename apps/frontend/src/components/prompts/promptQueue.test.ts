@@ -13,6 +13,20 @@ describe("nextDialog", () => {
     expect(nextDialog(null, waiting("rewind", "errorReporting"), true)).toBe("errorReporting");
   });
 
+  it("asks whether LibrePhotos opens by itself before the other questions, and alone", async () => {
+    expect(nextDialog(null, waiting("rewind", "errorReporting", "thankYou", "startWithComputer"), true)).toBe(
+      "startWithComputer"
+    );
+    const queue = createPromptQueue(true);
+    queue.want("photoDriveCard", true);
+    queue.want("thankYou", true);
+    queue.want("startWithComputer", true);
+    await Promise.resolve();
+    expect(queue.turn("startWithComputer")).toBe(true);
+    expect(queue.turn("thankYou")).toBe(false);
+    expect(queue.turn("photoDriveCard")).toBe(false);
+  });
+
   it("keeps the dialog that shows until it no longer waits", () => {
     expect(nextDialog("rewind", waiting("rewind", "thankYou"), true)).toBe("rewind");
     expect(nextDialog("rewind", waiting("rewind", "thankYou"), false)).toBe("rewind");

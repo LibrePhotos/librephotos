@@ -2,7 +2,7 @@ import { Avatar, Box, Flex, UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconPlayerPlayFilled, IconUser as User } from "@tabler/icons-react";
 import type { TFunction } from "i18next";
-import React, { memo } from "react";
+import React, { memo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CompletePersonFace } from "../../api_client/faces/types";
 import { formatVideoTime } from "../../util/dateUtils";
@@ -11,6 +11,7 @@ import { FaceActions } from "./FaceActions";
 import classes from "./FaceComponent.module.css";
 import type { FacesTab } from "./facesTab";
 import { FaceTooltip } from "./FaceTooltip";
+import { groupName } from "./groupName";
 import type { FaceCell } from "./hooks/useVirtualizedGrid";
 import { faceImageUrl } from "./personCover";
 
@@ -29,7 +30,14 @@ type Props = Readonly<{
   isSelected: boolean;
   handleClick: (e: React.MouseEvent, cell: FaceCell) => void;
   handleShowClick: (e: React.MouseEvent, cell: FaceCell) => void;
+  onKey: FaceKeyHandler;
 }>;
+
+export type FaceKeyHandler = (
+  event: React.KeyboardEvent<HTMLElement>,
+  face: FaceCell,
+  group: CompletePersonFace | undefined
+) => void;
 
 /** The corner radius of a face, as of the photo tiles' rounded cards. */
 const FACE_RADIUS = 12;
@@ -37,6 +45,8 @@ const FACE_RADIUS = 12;
 const SELECTED_INSET = 6;
 /** A suggestion at most this sure is drawn faded (the toolbar's ⋯ menu explains it). */
 export const UNSURE_PROBABILITY = 0.8;
+const LARGE_FACE = 110;
+export const FACE_KEYS_HINT_ID = "faces-keys-hint";
 
 export const calculateProbabiltyColor = (labelProbability: number) => {
   if (labelProbability > 0.9) return "green";
@@ -73,7 +83,8 @@ function sameFaceProps(prev: Props, next: Props): boolean {
     prev.faceSize === next.faceSize &&
     prev.isSelected === next.isSelected &&
     prev.handleClick === next.handleClick &&
-    prev.handleShowClick === next.handleShowClick
+    prev.handleShowClick === next.handleShowClick &&
+    prev.onKey === next.onKey
   );
 }
 
@@ -91,10 +102,22 @@ function FaceComponentView({
   isSelected,
   handleClick,
   handleShowClick,
+  onKey,
 }: Props) {
   const { t } = useTranslation();
-  const [tooltipOpened, { open: openTooltip, close: closeTooltip }] = useDisclosure(false);
-  const [menuOpened, { set: setMenuOpened, open: openMenu }] = useDisclosure(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [faceFocused, setFaceFocused] = useState(false);
+  const [menuOpened, menu] = useDisclosure(false);
+  const faceButton = useRef<HTMLButtonElement>(null);
+  const changeMenu = (opened: boolean) => {
+    if (opened) {
+      menu.open();
+      return;
+    }
+    menu.close();
+    faceButton.current?.focus();
+  };
   // The face fills its cell; a selected one draws in a little, inside its tinted cell
   const entrySize = faceSize - (isSelected ? 2 * SELECTED_INSET : 0);
   // The face list always sends it; only a placeholder could lack it.
@@ -110,6 +133,17 @@ function FaceComponentView({
   return (
     <Box
       className={classes.box}
+      data-active={hovered || focused || menuOpened || undefined}
+      onPointerEnter={event => setHovered(event.pointerType !== "touch")}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={event => {
+        if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)))
+          setFocused(false);
+      }}
+      onKeyDown={event => {
+        if (event.target instanceof Node && event.currentTarget.contains(event.target)) onKey(event, cell, group);
+      }}
       data-selected={isSelected}
       data-pending={pending || undefined}
       data-unsure={unsure || undefined}
@@ -117,22 +151,30 @@ function FaceComponentView({
       h="100%"
     >
       <div className={classes.face}>
-        <FaceTooltip tooltipOpened={tooltipOpened} probability={probability} timestamp={cell.timestamp}>
+        <FaceTooltip
+          tooltipOpened={(hovered || faceFocused) && !menuOpened}
+          probability={probability}
+          timestamp={cell.timestamp}
+          hint={t(selectMode ? "facesdashboard.selectrangehint" : "facesdashboard.selecthint")}
+        >
           {/* A button, so a keyboard reaches and selects every face, not only its photo (#2228) */}
           <UnstyledButton
+            ref={faceButton}
             className={classes.faceButton}
             data-focus-key="face"
-            aria-label={faceLabel(t, cell, group?.name ?? cell.person_name ?? "")}
+            data-face-id={cell.id}
+            aria-keyshortcuts="C X P Enter Space"
+            aria-describedby={FACE_KEYS_HINT_ID}
+            aria-label={faceLabel(t, cell, groupName(t, group ?? { name: cell.person_name ?? "" }))}
             aria-pressed={isSelected}
             onClick={e => handleClick(e, cell)}
-            onFocus={openTooltip}
-            onBlur={closeTooltip}
-            onMouseEnter={openTooltip}
-            onMouseLeave={closeTooltip}
-            // Right click, and a long press on Android, open the face's menu
+            onFocus={() => setFaceFocused(true)}
+            onBlur={() => setFaceFocused(false)}
             onContextMenu={e => {
+              if (tab === "deleted") return;
               e.preventDefault();
-              openMenu();
+              if (window.matchMedia("(hover: none)").matches) handleClick(e, cell);
+              else menu.open();
             }}
           >
             {cell.image ? (
@@ -145,7 +187,7 @@ function FaceComponentView({
               </Flex>
             )}
             {typeof cell.video_time === "number" && (
-              <span className={classes.videoTime} aria-hidden="true">
+              <span className={classes.videoTime} aria-hidden="true" data-raised={hovered || focused || undefined}>
                 <IconPlayerPlayFilled size={10} />
                 {formatVideoTime(cell.video_time)}
               </span>
@@ -160,9 +202,12 @@ function FaceComponentView({
             actions={actions}
             onShowPhoto={handleShowClick}
             selectMode={selectMode}
+            isSelected={isSelected}
             pending={pending}
+            shown={hovered || focused}
+            buttonSize={faceSize >= LARGE_FACE ? 30 : 26}
             menuOpened={menuOpened}
-            onMenuChange={setMenuOpened}
+            onMenuChange={changeMenu}
           />
         )}
       </div>

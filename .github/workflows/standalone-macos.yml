@@ -29,6 +29,8 @@ on:
       - 'apps/backend/librephotos/startup_page.py'
       - 'apps/backend/librephotos/web_port.py'
       - 'apps/backend/librephotos/home_network.py'
+      - 'apps/backend/librephotos/owner_check.py'
+      - 'apps/backend/librephotos/macos_owner.py'
       - 'apps/backend/librephotos/updater.py'
       - 'apps/backend/librephotos/tray.py'
       - 'apps/backend/librephotos/macos_app.py'
@@ -61,6 +63,8 @@ on:
       - 'apps/backend/librephotos/startup_page.py'
       - 'apps/backend/librephotos/web_port.py'
       - 'apps/backend/librephotos/home_network.py'
+      - 'apps/backend/librephotos/owner_check.py'
+      - 'apps/backend/librephotos/macos_owner.py'
       - 'apps/backend/librephotos/updater.py'
       - 'apps/backend/librephotos/tray.py'
       - 'apps/backend/librephotos/macos_app.py'
@@ -164,6 +168,9 @@ jobs:
       - name: Open the port for other devices next to this computer's own
         working-directory: apps/backend
         run: python scripts/smoke_home_network.py
+      - name: Find out whether this Mac could ask who is using it
+        working-directory: apps/backend
+        run: python -c "from librephotos import macos_owner; print('It can ask:', macos_owner.can_ask())"
       - name: Smoke test from source
         working-directory: apps/backend
         run: python scripts/smoke_standalone.py --from-source --work-dir "$RUNNER_TEMP/librephotos-source-smoke"
@@ -312,6 +319,7 @@ jobs:
           launcher="LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server"
           "./$launcher" --help
           "./$launcher" --data-dir "$RUNNER_TEMP/librephotos-check" manage check
+          "./$launcher" --data-dir "$RUNNER_TEMP/librephotos-check" manage shell -c "from librephotos import macos_owner; print('It can ask who is using it:', macos_owner.can_ask())"
           codesign --display --verbose=2 "LibrePhotos Server.app"
           codesign --verify --deep --strict --verbose=2 "LibrePhotos Server.app"
           spctl --assess --type execute --verbose "LibrePhotos Server.app" || echo "::notice::Gatekeeper does not accept this build (expected without a Developer ID and notarization)"

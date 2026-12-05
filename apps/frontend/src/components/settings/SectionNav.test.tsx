@@ -14,18 +14,41 @@ import { SectionLink, SettingsSection } from "./SettingsSection";
 
 type NavigateOptions = { hash?: string; replace?: boolean; resetScroll?: boolean };
 
+type Follow = (event: { toLocation: { hash: string } }) => void;
+
 const mocks = vi.hoisted(() => ({
   hash: "",
   navigate: vi.fn<(options: NavigateOptions) => Promise<void>>(),
   copy: vi.fn<(text: string) => boolean>(() => true),
   success: vi.fn<(message: string) => void>(),
   fetching: 0,
+  followers: new Set<Follow>(),
 }));
+
+const router = {
+  get latestLocation() {
+    return { hash: mocks.hash };
+  },
+  subscribe: (_event: string, follow: Follow) => {
+    mocks.followers.add(follow);
+    return () => mocks.followers.delete(follow);
+  },
+};
+
+const nextFrame = () => act(() => new Promise<void>(resolve => window.requestAnimationFrame(() => resolve())));
+
+async function arriveAt(hash: string) {
+  await act(async () => {
+    mocks.hash = hash;
+    for (const follow of mocks.followers) follow({ toLocation: { hash } });
+  });
+  await nextFrame();
+}
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mocks.navigate,
-  useLocation: ({ select }: { select: (location: { hash: string }) => string }) => select({ hash: mocks.hash }),
+  useRouter: () => router,
 }));
 vi.mock("@tanstack/react-query", async importOriginal => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
@@ -122,6 +145,7 @@ async function render() {
   await act(async () => {
     root.render(page());
   });
+  await nextFrame();
 }
 
 const navs = () => [...container.querySelectorAll("nav")];
@@ -203,6 +227,28 @@ describe("SectionNav", () => {
     expect(scrolled).toHaveBeenCalledTimes(1);
   });
 
+  it("scrolls again when the same link is followed a second time", async () => {
+    await render();
+    await arriveAt("test-third");
+    expect(scrolled).toHaveBeenCalledTimes(1);
+
+    await arriveAt("test-third");
+    expect(scrolled.mock.calls).toEqual([["test-third"], ["test-third"]]);
+  });
+
+  it("scrolls once for a pick in the navigation, and again for a link to the same section", async () => {
+    await render();
+    mocks.navigate.mockImplementation(async ({ hash }) => {
+      for (const follow of mocks.followers) follow({ toLocation: { hash: hash ?? "" } });
+    });
+    const entry = defined(linksIn(defined(navs()[1], "the table of contents"))[1], "the second entry");
+    await act(async () => entry.click());
+    expect(scrolled).toHaveBeenCalledTimes(1);
+
+    await arriveAt("test-second");
+    expect(scrolled).toHaveBeenCalledTimes(2);
+  });
+
   it("scrolls anyway when a first load takes long", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
@@ -214,6 +260,7 @@ describe("SectionNav", () => {
       await act(async () => {
         vi.advanceTimersByTime(1500);
       });
+      await nextFrame();
       expect(scrolled).toHaveBeenCalledWith("test-second");
     } finally {
       vi.useRealTimers();

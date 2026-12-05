@@ -34,18 +34,18 @@ function sessionChannel(): BroadcastChannel | null {
   return channel;
 }
 
-type SessionMessage = { user: number | null };
+type SessionMessage = { user: number | null; loggedOut?: boolean };
 
 function isSessionMessage(data: unknown): data is SessionMessage {
   if (typeof data !== "object" || data === null || !("user" in data)) return false;
+  if ("loggedOut" in data && typeof data.loggedOut !== "boolean") return false;
   return data.user === null || typeof data.user === "number";
 }
 
 let shownUser: number | null = null;
 
-function tellOtherTabs(user: number | null): void {
-  shownUser = user;
-  const message: SessionMessage = { user };
+function tellOtherTabs(message: SessionMessage): void {
+  shownUser = message.user;
   sessionChannel()?.postMessage(message);
 }
 
@@ -53,10 +53,10 @@ export function currentUser(): number | null {
   return userIdFromAccessToken(getAuthCookie("refresh") ?? null);
 }
 
-export function sessionChangedElsewhere(user: number | null): void {
+export function sessionChangedElsewhere({ user, loggedOut = false }: SessionMessage): void {
+  if (loggedOut) forgetOpenKey();
   if (user === shownUser) return;
   shownUser = user;
-  if (user === null) forgetOpenKey();
   crossSessionBoundary();
   reloadPage();
 }
@@ -66,22 +66,22 @@ export function followOtherTabs(): () => void {
   const listening = sessionChannel();
   if (!listening) return () => {};
   const onMessage = (event: MessageEvent<unknown>) => {
-    if (isSessionMessage(event.data)) sessionChangedElsewhere(event.data.user);
+    if (isSessionMessage(event.data)) sessionChangedElsewhere(event.data);
   };
   listening.addEventListener("message", onMessage);
   return () => listening.removeEventListener("message", onMessage);
 }
 
-function endSession(session: string | null | undefined): void {
+function endSession(session: string | null | undefined, loggedOut: boolean): void {
   if (sessionEnding(session)) return;
   ended = { refresh: session ?? undefined };
   crossSessionBoundary();
-  tellOtherTabs(null);
+  tellOtherTabs({ user: null, loggedOut });
 }
 
 export function beginSession(refresh: string): void {
   crossSessionBoundary();
-  tellOtherTabs(userIdFromAccessToken(refresh));
+  tellOtherTabs({ user: userIdFromAccessToken(refresh) });
 }
 
 /**
@@ -91,12 +91,12 @@ export function beginSession(refresh: string): void {
 type LogOutOnServer = (refreshToken: string | undefined) => Promise<void>;
 
 export function beginLogout(): void {
-  endSession(getAuthCookie("refresh"));
+  endSession(getAuthCookie("refresh"), true);
 }
 
 /** Log out was asked for, and the server told: load the login page. */
 export function redirectToLogin(): void {
-  endSession(getAuthCookie("refresh"));
+  endSession(getAuthCookie("refresh"), true);
   loadPage(`${PUBLIC_URL}/login`);
 }
 
@@ -108,7 +108,7 @@ export function redirectToLogin(): void {
  */
 export async function expireSession(logOutOnServer: LogOutOnServer, session: string | null): Promise<void> {
   if (sessionEnding(session)) return;
-  endSession(session ?? getAuthCookie("refresh"));
+  endSession(session ?? getAuthCookie("refresh"), false);
   const refreshToken = getAuthCookie("refresh");
   clearAuthCookies();
   await logOutOnServer(refreshToken);

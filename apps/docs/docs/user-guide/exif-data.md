@@ -7,7 +7,7 @@ sidebar_position: 18
 LibrePhotos reads a photo's metadata with [ExifTool](https://exiftool.org) when it scans the
 photo: from the file itself and from the XMP sidecars next to it. What you change in LibrePhotos
 (a date, a caption, tags, a location, a rating, a rotation, the people on a photo) is stored in
-LibrePhotos' database. With **Settings → Metadata options → Write edits to files** set to
+LibrePhotos' database. With **Settings → Photos → Advanced → Write edits to files** set to
 `Save to sidecar` or `Save to media file`, some of these edits are also written back, so other
 apps see them.
 
@@ -60,7 +60,7 @@ Where a field lists several tags, the first one the photo has is used.
 | Time zone of the date | `EXIF:OffsetTimeOriginal`, `EXIF:OffsetTime` | <Since version="1.5.0" /> The UTC offset the camera or phone wrote for the capture time (`-07:00`), stored in the photo's metadata as it is written; blank values some cameras write are skipped. The date rules use it too: Info shows the offset of the photo's date after the time, for example "23:30 (UTC-07:00)", and a date tag written in UTC (`2025:06:02 06:30:00Z`) is turned into local time with it (see [date rules](./settings/date-rules.md#what-gets-stored-and-why-times-are-not-converted-for-you)). |
 | Location | `Composite:GPSLatitude`, `Composite:GPSLongitude` | ExifTool builds them from the EXIF GPS block, the embedded XMP or a video's `GPSCoordinates`. The place name (city, country) is looked up from the position. <Since version="1.4.0" /> A file without a position takes the one in its [Google Takeout JSON](./google-takeout.md), if it has one. |
 | Altitude | `Composite:GPSAltitude` | In metres, negative below sea level, stored in the photo's metadata. |
-| Rating, favorite | `Rating` | Without a group ExifTool answers with `XMP-xmp:Rating` or the EXIF `Rating`. A photo rated at least **Minimum image rating to interpret as favorite** is a favorite. |
+| Rating, favorite | `Rating` | Without a group ExifTool answers with `XMP-xmp:Rating` or the EXIF `Rating`. A photo rated at least **Stars that make a favorite** is a favorite. |
 | Tags | `XMP:Subject`, `IPTC:Keywords`, `XMP:PersonInImage`, `XMP:HierarchicalSubject` | All four are merged, and each keyword becomes a tag with a small file icon. <Since version="1.5.0" /> A sidecar with a keyword list replaces the photo file's keywords ([XMP sidecars](#which-sidecars-are-read)). Of a hierarchical keyword (Lightroom, digiKam, darktable) the last level counts: `Places\|USA\|San Francisco` adds `San Francisco`. The `XMP-iptcExt:PersonInImage` names become tags, not people: people come from face regions. |
 | Caption | `XMP:Description`, `XMP:Description-*`, `IPTC:Caption-Abstract`, `EXIF:ImageDescription` | The description's default-language entry first, else any language entry, then the IPTC caption (older Photoshop and Lightroom, Picasa, newsroom tools), then the EXIF one. Text cameras put there, such as `OLYMPUS DIGITAL CAMERA` or `SONY DSC`, and a description that only repeats the camera model are skipped. <Since version="1.4.0" /> Without any of them, the `description` of a [Google Takeout JSON](./google-takeout.md) next to the file. |
 | Title | `XMP:Title`, `XMP:Headline`, `IPTC:ObjectName` | Stored in the photo's metadata (`/api/photos/{id}/metadata/`). |
@@ -210,7 +210,7 @@ library by a moment.
 | Caption you type | `XMP-dc:Description` | `XMP-dc:Description` and `EXIF:ImageDescription`, and `IPTC:Caption-Abstract` if the file already has IPTC data |
 | Location | `XMP-exif:GPSLatitude`, `XMP-exif:GPSLongitude` | In an image `GPS:GPSLatitude`, `GPS:GPSLatitudeRef`, `GPS:GPSLongitude`, `GPS:GPSLongitudeRef`; in an MP4 or MOV `Keys:GPSCoordinates` |
 | Tags | `XMP-dc:Subject` | `XMP-dc:Subject`, and `IPTC:Keywords` if the file already has IPTC data |
-| Faces and their names, only with **Write face tags to image files** | `XMP-mwg-rs:RegionInfo`, names added to `XMP-dc:Subject` | the same, in the file |
+| Faces and their names, only with **Write the names of people into your photo files** | `XMP-mwg-rs:RegionInfo`, names added to `XMP-dc:Subject` | the same, in the file |
 | Copyright, creator, license | <Since version="1.5.0" /> `XMP-dc:Rights`, `XMP-dc:Creator`, `XMP-cc:License`, `XMP-xmpRights:WebStatement`, `XMP-xmpRights:UsageTerms`, `XMP-xmpRights:Marked` | the same, and `EXIF:Copyright`, `EXIF:Artist`, and `IPTC:CopyrightNotice`, `IPTC:By-line` if the file already has IPTC data; see [Copyright and licenses](./rights.md#in-your-files) |
 | Title | not written | not written |
 
@@ -287,7 +287,7 @@ list, so the photo file's keywords show again. Inside LibrePhotos the removal st
 
 ### Face regions
 
-Writing faces needs both **Write face tags to image files** (Settings → Face options, off by
+Writing faces needs both **Write the names of people into your photo files** (Settings → People, things and search → Advanced, off by
 default) and a sidecar or media file chosen under **Write edits to files**. Then labelling, adding,
 deleting or restoring a face writes the photo's regions again, as MWG regions in
 `XMP-mwg-rs:RegionInfo` with `AppliedToDimensions` and normalized areas. The areas are in the
@@ -320,7 +320,7 @@ Files** job, with the same writes a live edit makes. Only a value that says some
 | `captions` | A caption you wrote; a generated caption is never written. |
 | `locations` | A position you set; a position read from the file is already there. |
 | `keywords` | With tags: each tag is added to the keywords. |
-| `face_tags` | With faces that are not deleted, named or not. Only with **Write face tags to image files** on. |
+| `face_tags` | With faces that are not deleted, named or not. Only with **Write the names of people into your photo files** on. |
 
 A photo with none of them is not touched, so an unrated library does not get a sidecar per photo. The
 job writes in batches of 200 photos, each through one ExifTool process; it shows its progress in the job

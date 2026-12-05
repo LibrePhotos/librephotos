@@ -11,7 +11,7 @@ import { SetupEnd } from "./SetupEnd";
 import { SetupFolderStep } from "./SetupFolderStep";
 import { useSetupGoal } from "./setupGoal";
 import { SetupGoalStep } from "./SetupGoalStep";
-import { NOTHING_TYPED, SetupNameStep } from "./SetupNameStep";
+import { NOTHING_TYPED, SetupNameStep, type Protection } from "./SetupNameStep";
 import { useInstallation } from "./useInstallation";
 import { SETUP_QUESTIONS, useSetupSteps, type SetupScreen } from "./useSetupSteps";
 
@@ -20,9 +20,9 @@ type Props = Readonly<{
   onComplete: () => void;
 }>;
 
-type Shown = Readonly<{ isThisComputer: boolean; isWithout: boolean; isReading: boolean }>;
+type Shown = Readonly<{ isThisComputer: boolean; protection: Protection; isReading: boolean }>;
 
-function heading(t: TFunction, screen: SetupScreen, { isThisComputer, isWithout, isReading }: Shown) {
+function heading(t: TFunction, screen: SetupScreen, { isThisComputer, protection, isReading }: Shown) {
   if (screen === "goal") {
     return {
       title: t("setup.goal_title"),
@@ -30,10 +30,12 @@ function heading(t: TFunction, screen: SetupScreen, { isThisComputer, isWithout,
     };
   }
   if (screen === "name") {
-    return {
-      title: t("setup.name_title"),
-      description: isWithout ? t("setup.name_text_without") : t("setup.name_text"),
+    const descriptions = {
+      none: t("setup.name_text_without"),
+      asking: t("setup.name_text_asking"),
+      password: t("setup.name_text"),
     };
+    return { title: t("setup.name_title"), description: descriptions[protection] };
   }
   if (screen === "folder") return { title: t("setup.folder_title"), description: t("setup.folder_text") };
   return isReading
@@ -49,9 +51,9 @@ export function FirstTimeSetup({ resumeAt, onComplete }: Props): React.JSX.Eleme
   const { screen, setScreen, finish, isSaving } = useSetupSteps(resumeAt);
   const [goal, setGoal] = useSetupGoal();
   const [isReading, setIsReading] = useState(false);
-  const [wantsPassword, setWantsPassword] = useState(false);
+  const [wanted, setWanted] = useState<Protection>("none");
   const canGoWithout = goal === "find" && isThisComputer && readOpenKey() !== null;
-  const isWithout = canGoWithout && !wantsPassword;
+  const protection = canGoWithout ? wanted : "password";
   const [typed, setTyped] = useState(NOTHING_TYPED);
   const title = useRef<HTMLHeadingElement>(null);
   const announced = useRef(screen);
@@ -76,7 +78,7 @@ export function FirstTimeSetup({ resumeAt, onComplete }: Props): React.JSX.Eleme
     <AuthCard
       wide
       titleRef={title}
-      {...heading(t, screen, { isThisComputer, isWithout, isReading })}
+      {...heading(t, screen, { isThisComputer, protection, isReading })}
       top={
         <Text size="sm" c="dimmed" ta="center">
           {question < 0
@@ -89,7 +91,7 @@ export function FirstTimeSetup({ resumeAt, onComplete }: Props): React.JSX.Eleme
       {screen === "name" && (
         <SetupNameStep
           goal={goal}
-          choice={{ canGoWithout, isWithout, onChange: setWantsPassword }}
+          choice={{ canGoWithout, protection, onChange: setWanted }}
           typed={typed}
           onBack={values => {
             setTyped(values);

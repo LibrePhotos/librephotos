@@ -550,6 +550,13 @@ CONSTANCE_CONFIG = {
         " chose Not now), so nobody is asked again.",
         bool,
     ),
+    "START_WITH_COMPUTER_ASKED": (
+        False,
+        "Written by the one-time question of the Windows and Mac apps, not a"
+        " setting: whether an admin answered if LibrePhotos opens by itself when"
+        " the computer starts, so nobody is asked again.",
+        bool,
+    ),
     "FIRST_SETUP_STEP": (
         "",
         "Written by the first-time setup, not a setting: the step the first admin"
@@ -562,6 +569,13 @@ CONSTANCE_CONFIG = {
         "Written by Phone and other devices in the Windows and Mac programs, not a"
         " setting: whether other devices in the home network may connect. Docker"
         " never reads it.",
+        bool,
+    ),
+    "ASK_EACH_TIME": (
+        False,
+        "Written by the first-time setup and the profile in the Windows and Mac"
+        " programs, not a setting: whether Windows or the Mac asks who it is when"
+        " an account without a password is opened. Docker never reads it.",
         bool,
     ),
     "MAP_API_PROVIDER": (

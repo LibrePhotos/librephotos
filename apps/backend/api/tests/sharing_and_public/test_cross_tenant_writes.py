@@ -92,6 +92,7 @@ NOT_PHOTO_SCOPED = {
     "api/own-computer/open/": "the desktop program opens a window; no rows",
     "api/own-computer/enter/": "signs in the only account of the desktop program",
     "api/own-computer/devices/": "the requester's own password and who can connect",
+    "api/own-computer/asking/": "whether the computer asks its only account; no photos",
     "api/delete/user/(?P<pk>[^/.]+)/": "admin and superuser only: user deletion",
     "api/jobs/(?P<pk>[^/.]+)/": "the requester's own job rows (get_queryset)",
     "api/jobs/(?P<pk>[^/.]+)/cancel/": "the requester's own job rows (get_queryset)",
@@ -141,6 +142,7 @@ NOT_PHOTO_SCOPED = {
         "reads no rows and takes no ids"
     ),
     "api/desktop-app/quit/": "admin-only, stops the desktop program",
+    "api/desktop-app/start-with-computer/": "admin-only, changes this computer's start",
     "api/updates/skip/": "admin-only, instance-wide update check state",
     "api/updates/snooze/": "admin-only, instance-wide update check state",
     "api/updates/install/": "admin-only, downloads the newest release (#2788)",

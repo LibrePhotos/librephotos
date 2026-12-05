@@ -82,6 +82,7 @@ export type SignupRequest = {
   username?: string;
   password?: string;
   open_key?: string;
+  ask_each_time?: boolean;
   email?: string;
   first_name: string;
   last_name?: string;

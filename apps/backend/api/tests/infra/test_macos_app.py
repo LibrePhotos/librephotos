@@ -275,6 +275,17 @@ class LoginItemTest(SimpleTestCase):
         )
         self.assertFalse(path.exists())
 
+    def test_a_launchctl_that_hangs_is_a_failure_of_the_computer(self):
+        login_item.enable(APP, self.home)
+        hangs = login_item.subprocess.TimeoutExpired("launchctl", 30)
+        with (
+            patch.object(login_item.subprocess, "run", side_effect=hangs),
+            patch.object(login_item.os, "getuid", return_value=501, create=True),
+            self.assertRaises(OSError),
+        ):
+            login_item.disable(self.home)
+        self.assertTrue(login_item.is_enabled(self.home))
+
 
 class StandaloneOnMacTest(SimpleTestCase):
     def test_the_root_process_is_read_from_the_environment(self):

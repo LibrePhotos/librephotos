@@ -6701,6 +6701,29 @@
       "mutation": "A full save of a row loaded before another request moved the library writes the old folder back next to the one another user now holds"
     },
     {
+      "spec": "auth/MainFolderRemoved.tla",
+      "config": "auth/MainFolderRemoved.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/MainFolderRemoved.tla",
+      "config": "auth/MainFolderRemovedBrokenNoCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFolderWithoutMain"
+      },
+      "mutation": "The photo folder is removed without looking for further folders, which then belong to a library no scan reads"
+    },
+    {
+      "spec": "auth/MainFolderRemoved.tla",
+      "config": "auth/MainFolderRemovedBrokenStaleAdd.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFolderWithoutMain"
+      },
+      "mutation": "Adding a further folder goes by the photo folder read before the lock, which another request has removed since"
+    },
+    {
       "spec": "auth/ScanDirChange.tla",
       "config": "auth/ScanDirChange.cfg",
       "expect": "ok"
@@ -7748,6 +7771,65 @@
       "mutation": "The settle callbacks passed to mutate() (the code before 1.8.0): React Query runs them only for the newest call, so an earlier face stays pending"
     },
     {
+      "spec": "web-ui/FaceAnswers.tla",
+      "config": "web-ui/FaceAnswers.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/FaceAnswers.tla",
+      "config": "web-ui/FaceAnswersByIndex.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AnswersWhatIsShown"
+      },
+      "mutation": "The lightbox holds the place in the list instead of the face: a refresh under it moves the answer to the face that took the place"
+    },
+    {
+      "spec": "web-ui/FaceAnswers.tla",
+      "config": "web-ui/FaceAnswersNoLiveCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AnswersLiveFaces"
+      },
+      "mutation": "The answer bar without the check that its face is still in the list, loaded and not on its way"
+    },
+    {
+      "spec": "web-ui/FaceAnswers.tla",
+      "config": "web-ui/FaceAnswersOneName.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ConfirmsOwnPerson"
+      },
+      "mutation": "Confirm on a selection names every face after one person instead of the person of its own group"
+    },
+    {
+      "spec": "web-ui/FaceAnswers.tla",
+      "config": "web-ui/FaceAnswersClearsSelection.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "KeepsRestOfSelection"
+      },
+      "mutation": "An answer in the lightbox clears the whole selection instead of only the face it answered"
+    },
+    {
+      "spec": "web-ui/FaceAnswers.tla",
+      "config": "web-ui/FaceAnswersKeyOnPending.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AnswersLiveFaces"
+      },
+      "mutation": "C and X on a face whose answer is still on its way: the focus stays on it until the server answers, so C, C sends two answers"
+    },
+    {
+      "spec": "web-ui/FaceAnswers.tla",
+      "config": "web-ui/FaceAnswersConfirmAllStale.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AnswersLiveFaces"
+      },
+      "mutation": "Confirm all sends every face it loaded, also the ones answered since the click whose answer the server took after the pages were read"
+    },
+    {
       "spec": "web-ui/ListSelection.tla",
       "config": "web-ui/ListSelection.cfg",
       "expect": "ok"
@@ -8692,6 +8774,33 @@
       "mutation": "The choice is an option of one start (the code before 1.8.0): the start at login ignores it"
     },
     {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenUnasked.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NobodyElse"
+      },
+      "mutation": "A reset token is made without a confirmation by Windows or the Mac: whoever sits down at the computer chooses a new password"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenOldSignIn.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyAsked"
+      },
+      "mutation": "Windows or the Mac asks at a new window only: a sign-in from before goes on after a pause and a new start"
+    },
+    {
+      "spec": "platform/OwnComputer.tla",
+      "config": "platform/OwnComputerBrokenKeyAlone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OnlyAsked"
+      },
+      "mutation": "The key of a window signs in alone although the computer should ask each time"
+    },
+    {
       "spec": "platform/PortChoice.tla",
       "config": "platform/PortChoice.cfg",
       "expect": "ok"
@@ -8806,6 +8915,61 @@
         "name": "EndIsLast"
       },
       "mutation": "The download's thread starts before Downloading is shown (the code before 1.8.0): a download that fails at once says could not be installed first and Downloading last"
+    },
+    {
+      "spec": "platform/WindowKey.tla",
+      "config": "platform/WindowKey.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/WindowKey.tla",
+      "config": "platform/WindowKeyBrokenRanOutForgets.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "WindowOpens"
+      },
+      "mutation": "A sign-in that ran out in an old tab takes the key of the window LibrePhotos just opened, as Log out does"
+    },
+    {
+      "spec": "platform/WindowKey.tla",
+      "config": "platform/WindowKeyBrokenLogoutKeeps.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LoggedOutStaysOut"
+      },
+      "mutation": "Log out in one tab leaves the key of another: it signs in again by itself"
+    },
+    {
+      "spec": "platform/StartWithComputer.tla",
+      "config": "platform/StartWithComputer.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/StartWithComputer.tla",
+      "config": "platform/StartWithComputerBrokenMarkFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "YesNotLost"
+      },
+      "mutation": "The answer is stored before the computer's entry is written: a LibrePhotos that ends in between has forgotten the Yes and never asks again"
+    },
+    {
+      "spec": "platform/StartWithComputer.tla",
+      "config": "platform/StartWithComputerBrokenNoForgotten.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AskedOnce"
+      },
+      "mutation": "No is not stored: the question comes back at every start"
+    },
+    {
+      "spec": "platform/StartWithComputer.tla",
+      "config": "platform/StartWithComputerBrokenNoTurnsOff.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysOn"
+      },
+      "mutation": "No turns the entry off instead of leaving it: closing the question in a second tab undoes the Yes of the first"
     },
     {
       "spec": "platform/StartFailure.tla",

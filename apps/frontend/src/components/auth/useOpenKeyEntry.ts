@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { useEnterOwnComputerMutation, useIsAuthenticatedQuery } from "../../api_client/auth";
+import { refusalOf, type OwnerCheckRefusal } from "../../api_client/ownerCheck";
 import { forgetOpenKey, readOpenKey } from "../../util/storage";
 
-export function useOpenKeyEntry(): boolean {
+type OpenKeyEntry = Readonly<{ isEntering: boolean; refusal: OwnerCheckRefusal | null }>;
+
+export function useOpenKeyEntry(): OpenKeyEntry {
   const { data: isAuthenticated } = useIsAuthenticatedQuery();
-  const { mutate: enter } = useEnterOwnComputerMutation();
+  const { mutate: enter, error } = useEnterOwnComputerMutation();
   const [key] = useState(() => (isAuthenticated ? null : readOpenKey()));
   const [isEntering, setIsEntering] = useState(key !== null);
 
@@ -14,5 +17,5 @@ export function useOpenKeyEntry(): boolean {
     enter(key, { onSettled: () => setIsEntering(false) });
   }, [enter, key]);
 
-  return isEntering;
+  return { isEntering, refusal: refusalOf(error) };
 }

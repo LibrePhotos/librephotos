@@ -1,12 +1,15 @@
-import type { Installation, OwnComputer, OwnWindowPage } from "@librephotos/api-client";
+import type { Installation, OpenedWindow, OwnComputer, OwnWindowPage } from "@librephotos/api-client";
 import { MantineProvider } from "@mantine/core";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api_client/api";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
 import { readOpenKey, writeOpenKey } from "../../util/storage";
 import { SignIn } from "./SignIn";
+
+type WindowAnswer = { isIdle: boolean; isPending: boolean; data?: OpenedWindow; variables?: OwnWindowPage };
 
 const stubs = vi.hoisted(() => ({
   isAuthenticated: false,
@@ -15,7 +18,8 @@ const stubs = vi.hoisted(() => ({
   asked: vi.fn<(options: { enabled: boolean }) => void>(),
   enter: vi.fn<(key: string, options: { onSettled?: () => void }) => void>(),
   open: vi.fn<(page: OwnWindowPage) => void>(),
-  answer: { isIdle: true, isPending: false, data: undefined as { opened: boolean } | undefined },
+  refused: null as Error | null,
+  answer: { isIdle: true, isPending: false } as WindowAnswer,
 }));
 
 vi.mock("@tanstack/react-router", () => ({ Navigate: ({ href }: { href: string }) => <p>goes to {href}</p> }));
@@ -26,7 +30,7 @@ vi.mock("../../api_client/auth", () => ({
     stubs.asked(options);
     return { data: options.enabled ? stubs.own : undefined, isLoading: options.enabled && stubs.own === undefined };
   },
-  useEnterOwnComputerMutation: () => ({ mutate: stubs.enter }),
+  useEnterOwnComputerMutation: () => ({ mutate: stubs.enter, error: stubs.refused }),
   useOpenOwnWindowMutation: () => ({ mutate: stubs.open, ...stubs.answer }),
   useLoginMutation: () => ({ mutate: () => {}, isPending: false }),
   useSsoConfigQuery: () => ({ data: undefined }),
@@ -55,8 +59,9 @@ beforeEach(() => {
   sessionStorage.clear();
   stubs.isAuthenticated = false;
   stubs.installation = "windows_installed";
-  stubs.own = { here: true, entry: "password" };
-  stubs.answer = { isIdle: true, isPending: false, data: undefined };
+  stubs.own = { here: true, entry: "password", asks: false };
+  stubs.answer = { isIdle: true, isPending: false };
+  stubs.refused = null;
   stubs.asked.mockReset();
   stubs.enter.mockReset();
   stubs.open.mockReset();
@@ -85,6 +90,13 @@ function render() {
 const press = (label: string) =>
   act(() => defined([...container.querySelectorAll("button")].find(each => each.textContent === label)).click());
 
+function status(): string | null | undefined {
+  render();
+  const text = container.querySelector('[role="status"]')?.textContent;
+  act(() => root?.unmount());
+  return text;
+}
+
 describe("a window the program opened", () => {
   it("signs in with its key once, without a page in between", () => {
     writeOpenKey("a.good.key");
@@ -96,12 +108,32 @@ describe("a window the program opened", () => {
   });
 
   it("shows how else to get in when its key is refused", () => {
-    stubs.own = { here: true, entry: "window" };
+    stubs.own = { here: true, entry: "window", asks: false };
     stubs.enter.mockImplementation((_key, options) => options.onSettled?.());
     writeOpenKey("an.old.key");
     render();
 
     expect(container.textContent).toContain("Open your photos");
+  });
+
+  it("says who asks before it shows the photos", () => {
+    stubs.own = { here: true, entry: "window", asks: true };
+    writeOpenKey("a.good.key");
+
+    expect(status()).toBe("Windows asks if it is you. Confirm in its window.");
+  });
+
+  it("can be opened again after a question nobody confirmed", () => {
+    stubs.own = { here: true, entry: "window", asks: true };
+    stubs.refused = new ApiError("refused", 409, null, "/own-computer/enter/", { errors: [{ code: "not_confirmed" }] });
+    stubs.enter.mockImplementation((_key, options) => options.onSettled?.());
+    writeOpenKey("a.good.key");
+    render();
+
+    expect(container.textContent).toContain("Windows asks if it is you first.");
+    expect(container.textContent).toContain("You did not confirm that it is you. Nothing has changed.");
+    press("Open LibrePhotos");
+    expect(stubs.open).toHaveBeenCalledExactlyOnceWith("photos");
   });
 
   it("keeps its key while somebody is signed in", () => {
@@ -116,7 +148,7 @@ describe("a window the program opened", () => {
 
 describe("the sign-in page on the own computer", () => {
   it("asks the program for a window when there is no password", () => {
-    stubs.own = { here: true, entry: "window" };
+    stubs.own = { here: true, entry: "window", asks: false };
     render();
     expect(container.querySelector("input")).toBeNull();
     expect(container.textContent).toContain("You have no password. LibrePhotos opens your photos in a new window.");
@@ -126,20 +158,43 @@ describe("the sign-in page on the own computer", () => {
   });
 
   it("says whether a window opened", () => {
-    stubs.own = { here: true, entry: "window" };
-    for (const [opened, text] of [
-      [true, "A new window opens. You can close this one."],
-      [false, "No window opened. Quit LibrePhotos and open it again."],
+    stubs.own = { here: true, entry: "window", asks: false };
+    for (const [answer, text] of [
+      ["opened", "A new window opens. You can close this one."],
+      ["not_opened", "No window opened. Quit LibrePhotos and open it again."],
     ] as const) {
-      stubs.answer = { isIdle: false, isPending: false, data: { opened } };
-      render();
-      expect(container.querySelector('[role="status"]')?.textContent).toBe(text);
-      act(() => root?.unmount());
+      stubs.answer = { isIdle: false, isPending: false, data: { answer } };
+      expect(status()).toBe(text);
     }
   });
 
+  it("says who asks while the computer asks if it is them", () => {
+    stubs.answer = { isIdle: false, isPending: true, variables: "password" };
+    expect(status()).toBe("Windows asks if it is you. Confirm in its window.");
+    stubs.installation = "macos";
+    expect(status()).toBe("Your Mac asks if it is you. Confirm in its window.");
+  });
+
+  it("says that nothing changed without a confirmation", () => {
+    stubs.answer = { isIdle: false, isPending: false, data: { answer: "cancelled" } };
+    expect(status()).toBe(
+      "You did not confirm that it is you. Nothing has changed. If you cannot confirm it, use a command. Show how"
+    );
+    stubs.answer = { isIdle: false, isPending: false, data: { answer: "busy" } };
+    expect(status()).toBe(
+      "There is already a window that asks if it is you. Use that one. If you do not see it, quit LibrePhotos and open it again."
+    );
+  });
+
+  it("names the command where the computer cannot ask", () => {
+    stubs.answer = { isIdle: false, isPending: false, data: { answer: "unavailable" } };
+    expect(status()).toContain("Use the command librephotos.exe manage changepassword instead. Show how");
+    stubs.installation = "macos";
+    expect(status()).toContain("Use the command LibrePhotos Server manage changepassword instead. Show how");
+  });
+
   it("asks for a password first once others can connect", () => {
-    stubs.own = { here: true, entry: "password_first" };
+    stubs.own = { here: true, entry: "password_first", asks: false };
     render();
     press("Choose a password");
 
@@ -163,7 +218,7 @@ describe("the sign-in page on the own computer", () => {
 });
 
 it("names the command where the program cannot open a window that is safe", () => {
-  stubs.own = { here: false, entry: "password" };
+  stubs.own = { here: false, entry: "password", asks: false };
   render();
 
   expect(container.textContent).toContain("with the command manage.py changepassword");
