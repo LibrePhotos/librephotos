@@ -11,7 +11,6 @@ from api.directory_watcher.scan_jobs import KnownPaths, left_out_folders
 from api.directory_watcher.utils import (
     DirectoryWalk,
     Entry,
-    SkippedDirectory,
     arrived_at,
     skip_patterns,
 )
@@ -74,6 +73,7 @@ class LibrarySurvey(DirectoryWalk):
         self.root = root
         self.files: dict[str, Seen] = {}
         self.follows_links = False
+        self.dangling: list[str] = []
         self._only: str | None = None
 
     def enter(self, entry: Entry, real_path: str) -> None:
@@ -101,7 +101,7 @@ class LibrarySurvey(DirectoryWalk):
     def _unreachable(self, path: str) -> None:
         linked = os.path.islink(path) or os.path.isjunction(path)
         if linked and not os.path.exists(path):
-            self.skipped.append(SkippedDirectory(path, "its link leads nowhere"))
+            self.dangling.append(path)
 
     def look_in(self, folder: str, below: bool) -> None:
         parts = self._parts(folder)
@@ -116,6 +116,11 @@ class LibrarySurvey(DirectoryWalk):
             return
         self._only = None if below else folder
         self.walk_subdirectory(folder, real_folder)
+
+    def passes_by(self, path: str) -> bool:
+        if any(is_valid_path(path, link) for link in self.dangling):
+            return True
+        return any(self.left_out(part) for part in self._parts(path))
 
     def _parts(self, folder: str) -> list[str]:
         parts = []

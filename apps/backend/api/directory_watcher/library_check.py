@@ -95,13 +95,22 @@ def _check_again(user: User, places: Places, attempt: int, pause: timedelta) -> 
         request_check(user, places, "", attempt, pause)
 
 
-def _wait_for_writes(user: User, found: Found, places: Places, attempt: int) -> None:
-    pause = UNSETTLED_PAUSES[min(attempt, len(UNSETTLED_PAUSES) - 1)]
-    if found.gone:
-        _check_again(user, places, attempt + 1, pause)
-        return
+def _pause_before(attempt: int) -> timedelta:
+    return UNSETTLED_PAUSES[min(attempt - 1, len(UNSETTLED_PAUSES) - 1)]
+
+
+def _wait_for_writes(user: User, found: Found, places: Places, attempt: int) -> bool:
+    library = Places([], sorted(library_roots(user)))
+    whole = not places.folders and set(places.trees) == set(library.trees)
+    turn = attempt + 1 if whole else 1
+    if found.gone and turn <= len(UNSETTLED_PAUSES):
+        _check_again(user, library, turn, _pause_before(turn))
+        return True
     for folder in sorted(found.unsettled):
-        _check_again(user, Places([folder], []), attempt + 1, pause)
+        _check_again(
+            user, Places([folder], []), attempt + 1, _pause_before(attempt + 1)
+        )
+    return False
 
 
 def _request_again(
@@ -172,12 +181,10 @@ def check_library(
 def _settle(
     user: User, found: Found, places: Places, attempt: int, began: datetime
 ) -> Marked:
-    if found.unsettled:
-        _wait_for_writes(user, found, places, attempt)
+    if found.unsettled and _wait_for_writes(user, found, places, attempt):
         return Marked.HELD
-    if found.gone:
-        return mark_missing(user, found.gone, began)
-    return Marked.ALL
+    marked = mark_missing(user, found.gone, began) if found.gone else Marked.ALL
+    return Marked.HELD if marked is Marked.ALL and found.unsettled else marked
 
 
 def _compare(

@@ -1735,6 +1735,20 @@
       "mutation": "A check that waits for a copy being written checks the folder of what is gone again by itself: that folder alone shows the file gone, and a photo moved by copying is marked missing before its copy is written"
     },
     {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGoneEndless.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGoneUnbounded.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Marked"
+      },
+      "mutation": "A check that finds a file being written and a file gone waits without a limit: while a recording runs for hours, or a camera folder writes all the time, a deleted photo is never marked missing"
+    },
+    {
       "spec": "scanning/PhotosBeforeModels.tla",
       "config": "scanning/PhotosBeforeModels.cfg",
       "expect": "ok"

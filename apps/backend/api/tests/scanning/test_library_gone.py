@@ -176,6 +176,80 @@ class DeletedFilesTest(DeletedFilesCase):
         waiting = QueuedTask.objects.open().get()
         self.assertEqual(waiting.args[2], places.trees)
 
+    def write_endlessly(self, *parts):
+        writing = self.picture(*parts, color="black")
+        settled = library_check._unsettled
+
+        def endless(survey, paths):
+            return writing in paths or settled(survey, paths)
+
+        patcher = patch.object(library_check, "_unsettled", endless)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return patcher
+
+    def checks_waiting(self):
+        tasks = QueuedTask.objects.open().filter(func__endswith="check_library")
+        return sorted((task.args[1], task.args[2]) for task in tasks)
+
+    def test_a_file_that_is_never_written_to_the_end_holds_nothing_up_for_long(self):
+        os.remove(self.deleted)
+        writer = self.write_endlessly("rec", "stream.jpg")
+
+        self.check(rounds=8)
+
+        self.assertEqual(self.missing(), [self.deleted])
+        self.assertEqual(self.checks_waiting(), [([self.path("rec")], [])])
+        writer.stop()
+        self.work()
+        self.assertEqual(self.checks_waiting(), [])
+        self.assertIn(self.path("rec", "stream.jpg"), self.known_files())
+
+    def test_a_copy_that_outlasts_the_wait_is_found_once_it_is_written(self):
+        photo = Photo.objects.get(files__path=self.deleted)
+        os.makedirs(self.path("sorted"))
+        shutil.move(self.deleted, self.path("sorted", "b.jpg"))
+        settled = library_check._unsettled
+        copied = self.path("sorted", "b.jpg")
+
+        def copying(survey, paths):
+            return copied in paths or settled(survey, paths)
+
+        with patch.object(library_check, "_unsettled", copying):
+            self.check(folders=[self.path("trip"), self.path("sorted")], rounds=6)
+        self.assertEqual(self.missing(), [self.deleted])
+        self.work()
+
+        self.assertEqual(self.missing(), [])
+        photo.refresh_from_db()
+        self.assertEqual(photo.main_file.path, copied)
+
+    def test_checks_that_wait_for_a_file_being_written_do_not_add_up(self):
+        os.remove(self.deleted)
+        os.remove(self.below)
+        self.write_endlessly("rec", "stream.jpg")
+        firsts = Places([self.path("trip"), self.path("rec")], [])
+        seconds = Places([self.path("rec")], [self.path("trip", "day")])
+
+        library_check.request_check(self.user, firsts)
+        library_check.request_check(self.user, seconds)
+        self.work(rounds=1)
+
+        self.assertEqual(self.checks_waiting(), [([], library_roots(self.user))])
+        self.assertEqual(self.missing(), [])
+
+    def test_a_left_out_folder_holds_nothing_up(self):
+        self.picture("private", "d.jpg", color="white")
+        self.check()
+        self.user.excluded_folders = [self.path("private")]
+        self.user.save()
+        self.write_endlessly("rec", "stream.jpg")
+
+        self.check(rounds=1)
+
+        self.assertEqual(self.checks_waiting(), [([self.path("rec")], [])])
+        self.assertEqual(self.missing(), [])
+
 
 class NothingIsMarkedTest(DeletedFilesCase):
     def assert_nothing_is_marked(self, **places):
@@ -320,13 +394,13 @@ class LinkedFolderTest(DeletedFilesCase):
         self.assertIn(self.path("usb", "d.jpg"), self.known_files())
         shutil.rmtree(self.usb)
 
-    def test_nothing_is_marked_while_its_target_is_not_there(self):
+    def test_only_what_is_behind_it_waits_while_its_target_is_not_there(self):
         os.remove(self.deleted)
 
         self.check()
         self.check(folders=[self.path("usb")])
 
-        self.assertEqual(self.missing(), [])
+        self.assertEqual(self.missing(), [self.deleted])
 
     def test_its_photos_are_marked_once_the_link_is_gone(self):
         unlink_folder(self.path("usb"))

@@ -58,6 +58,7 @@ def gone_files(
         if path not in survey.files
         and is_valid_path(path, survey.root)
         and _looked_at(path, files_of, everything_in)
+        and not survey.passes_by(path)
     ]
 
 
