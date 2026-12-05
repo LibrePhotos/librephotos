@@ -8,7 +8,7 @@ Die Desktop-App funktioniert allein. Wenn du sie mit deinem LibrePhotos-Server v
 
 ## Anmelden {#signing-in}
 
-Öffne **LibrePhotos** in der Seitenleiste. Gib die **Server address** (Serveradresse; `photos.example.com`; `https://` wird angenommen, `http://` für `localhost` und Adressen in deinem Heimnetz), deinen **Username** (Benutzernamen) und dein **Password** (Passwort) ein und klicke auf **Sign in** (Anmelden). Dein Passwort wird nur an deinen Server gesendet. Die App speichert die Anmeldung in der Windows-Anmeldeinformationsverwaltung (auf einem Mac im Login-Schlüsselbund), du bleibst also nach einem Neustart angemeldet. **Sign out** (Abmelden) auf derselben Seite vergisst sie.
+Öffne **LibrePhotos** in der Seitenleiste. Gib die **Server address** (Serveradresse) ein, zum Beispiel `photos.example.com`. Die App nimmt `https://` an, für `localhost` und Adressen in deinem Heimnetz `http://`. Gib dann deinen **Username** (Benutzernamen) und dein **Password** (Passwort) ein und klicke auf **Sign in** (Anmelden). Dein Passwort wird nur an deinen Server gesendet. Die App speichert die Anmeldung in der Windows-Anmeldeinformationsverwaltung (auf einem Mac im Schlüsselbund „Anmeldung“), du bleibst also nach einem Neustart angemeldet. **Sign out** (Abmelden) auf derselben Seite vergisst sie.
 
 ## Sicherung {#backup}
 

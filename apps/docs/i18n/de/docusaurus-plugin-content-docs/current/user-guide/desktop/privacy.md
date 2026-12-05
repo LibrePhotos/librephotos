@@ -16,8 +16,8 @@ Diese Erklärung gilt für den LibrePhotos Viewer, die [Desktop-App](./index.md)
 ## Was auf deinem Computer bleibt {#what-stays-on-your-computer}
 
 - **Deine Bilder** werden dort gelesen, wo sie liegen. Die App verschiebt sie nie an einen anderen Ort, außer du bittest sie darum, zum Beispiel indem du ein Bild löschst. Das verschiebt es in den Papierkorb.
-- **Die Bibliothek**, die Liste deiner Bibliotheksordner mit dem, was die App über jedes Bild gelernt hat (Daten, Größen, Metadaten, Vorschaubilder), ist eine Datenbank im Datenordner der App.
-- **Deine Änderungen** (Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter, Daten) werden dort gespeichert, wo du es in den [Einstellungen](./settings.md#where-edits-are-saved) wählst: in XMP-Sidecar-Dateien neben den Bildern, in JPEG-Dateien oder nur in der Datenbank der App.
+- **Die Bibliothek**, die Liste deiner Bibliotheksordner mit dem, was die App über jedes Bild gelernt hat (Datumsangaben, Größen, Metadaten, Vorschaubilder), ist eine Datenbank im Datenordner der App.
+- **Deine Änderungen** (Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter, Datumsangaben) werden dort gespeichert, wo du es in den [Einstellungen](./settings.md#where-edits-are-saved) wählst: in XMP-Sidecar-Dateien neben den Bildern, in JPEG-Dateien oder nur in der Datenbank der App.
 - **Einstellungen** werden im Datenordner der App gespeichert.
 
 Wenn du das Microsoft-Store-Paket deinstallierst, wird sein Datenordner gelöscht. Wenn du die Installer-Version deinstallierst, bleibt er erhalten. Sidecar-Dateien und geänderte Bilder bleiben in beiden Fällen neben deinen Bildern.
@@ -26,7 +26,7 @@ Wenn du das Microsoft-Store-Paket deinstallierst, wird sein Datenordner gelösch
 
 Das Anmelden an einem [LibrePhotos-Server](./server.md) ist freiwillig. Ein LibrePhotos-Server ist Software, die du oder jemand, dem du vertraust, betreibt. Das LibrePhotos-Projekt betreibt keine Server für dich.
 
-- **Anmeldung:** Dein Benutzername und dein Passwort werden nur an die Serveradresse gesendet, die du eingibst. Die App speichert das Anmelde-Token in der Windows-Anmeldeinformationsverwaltung (auf einem Mac im Login-Schlüsselbund). **Sign out** (Abmelden) löscht es.
+- **Anmeldung:** Dein Benutzername und dein Passwort werden nur an die Serveradresse gesendet, die du eingibst. Die App speichert das Anmelde-Token in der Windows-Anmeldeinformationsverwaltung (auf einem Mac im Schlüsselbund „Anmeldung“). **Sign out** (Abmelden) löscht es.
 - **Sicherung und Uploads:** Bilder und Videos, die du sichern oder hochladen möchtest, werden an diesen Server gesendet. Damit Dateien übersprungen werden, die der Server schon hat, sendet die App ihm eine Prüfsumme jeder Datei.
 - **Änderungen:** Änderungen an Bildern, die auch auf dem Server liegen, werden an ihn gesendet.
 - **Serverinformationen:** Die App lädt Personen, Alben, Orte und Suchergebnisse für deine Bilder von diesem Server.
@@ -45,7 +45,7 @@ Die App läuft in Microsoft Edge WebView2, einem Teil von Windows. Wenn du die A
 
 ## Apple und macOS {#apple-and-macos}
 
-Auf einem Mac läuft die App in WebKit, einem Teil von macOS. Wenn du die App aus dem Mac App Store installierst, kümmert sich Apple um den Download und die Updates. macOS hält die App in einer Sandbox, die sie nur die Bilder und Ordner lesen lässt, die du öffnest oder auswählst, und deinen Ordner „Bilder“. Apple kann nach seiner eigenen [Datenschutzrichtlinie](https://www.apple.com/legal/privacy/) und deinen macOS-Datenschutzeinstellungen Diagnosedaten erheben. Über App Store Connect gibt Apple App-Herausgebern zusammengefasste Statistiken, etwa Installationszahlen und Absturzberichte von Nutzern, die der Weitergabe zugestimmt haben, die dich nicht erkennbar machen.
+Auf einem Mac läuft die App in WebKit, einem Teil von macOS. Wenn du die App aus dem Mac App Store installierst, kümmert sich Apple um den Download und die Updates. macOS hält die App in einer Sandbox, die sie nur die Bilder und Ordner lesen lässt, die du öffnest oder auswählst, und deinen Ordner „Bilder“. Apple kann nach seiner eigenen [Datenschutzrichtlinie](https://www.apple.com/legal/privacy/) und deinen macOS-Datenschutzeinstellungen Diagnosedaten erheben. Über App Store Connect gibt Apple App-Herausgebern zusammengefasste Statistiken, die dich nicht erkennbar machen, etwa Installationszahlen und Absturzberichte von Nutzern, die der Weitergabe zugestimmt haben.
 
 ## Kinder {#children}
 

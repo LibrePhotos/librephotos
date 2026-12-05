@@ -4,7 +4,7 @@ description: "Der Betrachter der Desktop-App: Bilder öffnen, durch einen Ordner
 sidebar_position: 1
 ---
 
-Der Betrachter zeigt ein Bild nach dem anderen. Die anderen Bilder seines Ordners stehen in einer Leiste am unteren Rand (dem Filmstreifen). Die obere Leiste ist wie die des Foto-Betrachters der Web-App aufgebaut: Links stehen **Library** (Bibliothek) und **Open** (Öffnen), in der Mitte der Dateiname, das Aufnahmedatum und die Position, rechts die Aktionen.
+Der Betrachter zeigt immer nur ein Bild. Die anderen Bilder seines Ordners stehen in einer Leiste am unteren Rand (dem Filmstreifen). Die obere Leiste ist wie die des Foto-Betrachters der Web-App aufgebaut: Links stehen **Library** (Bibliothek) und **Open** (Öffnen), in der Mitte der Dateiname, das Aufnahmedatum und die Position, rechts die Aktionen.
 
 ## Bilder öffnen {#opening-pictures}
 
@@ -16,7 +16,7 @@ Der Betrachter zeigt ein Bild nach dem anderen. Die anderen Bilder seines Ordner
 
 Der Betrachter öffnet, was die App zeigen kann: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC und HEIF, AVIF, JPEG XL, Kamera-RAW-Dateien (Canon, Nikon, Sony, Fujifilm, Olympus, Panasonic, Pentax, Samsung, DNG und mehr) und Videos (MP4, MOV, WebM, MKV, AVI). Sehr große Bilder (mehr als 24 Megapixel) werden beim Hineinzoomen in Kacheln gezeichnet, damit das Zoomen flüssig bleibt.
 
-## Sich bewegen {#moving-around}
+## Blättern und zoomen {#moving-around}
 
 | Taste | Wirkung |
 | --- | --- |
@@ -43,11 +43,11 @@ Der Betrachter öffnet, was die App zeigen kann: JPEG, PNG, GIF, WebP, BMP, TIFF
 
 Auf einem Mac drückst du `⌘`, wo diese Seite `Ctrl` sagt.
 
-<Since version="1.8.0" /> Ein gedrehtes PNG behält sein Farbprofil und seine EXIF- und XMP-Metadaten. Ein animiertes PNG wird nur auf dem Bildschirm gedreht, weil beim Speichern eines gedrehten nur sein erstes Einzelbild erhalten bliebe. Das Gleiche gilt für ein PNG mit mehr als 8 MB komprimierter XMP-Metadaten. Auf einem Mac behält das Speichern von Details oder einer Drehung in einer Datei ihre Finder-Tags und Berechtigungen. Eine Drehung ist immer sofort zu sehen, auch bei Bildern auf einer Speicherkarte oder einem Laufwerk, das mit FAT32 oder HFS+ formatiert ist und dessen Dateizeiten grob sind: Die App setzt die Änderungszeit der Datei um bis zu 2 Sekunden vor, wenn das Dateisystem sonst die alte behalten würde.
+<Since version="1.8.0" /> Ein gedrehtes PNG behält sein Farbprofil und seine EXIF- und XMP-Metadaten. Ein animiertes PNG wird nur auf dem Bildschirm gedreht, weil beim Speichern eines gedrehten nur sein erstes Einzelbild erhalten bliebe. Das Gleiche gilt für ein PNG mit mehr als 8 MB komprimierter XMP-Metadaten. Speicherst du auf einem Mac Details oder eine Drehung in eine Datei, behält sie ihre Finder-Tags und Berechtigungen. Eine Drehung ist immer sofort zu sehen, auch bei Bildern auf einer Speicherkarte oder einem Laufwerk, das mit FAT32 oder HFS+ formatiert ist und dessen Dateizeiten grob sind: Die App stellt die Änderungszeit der Datei um bis zu 2 Sekunden vor, wenn das Dateisystem sonst die alte behalten würde.
 
 Das Menü **⋮** enthält den Rest: **Show in folder** (im Ordner zeigen), **Add this folder to library** (diesen Ordner zur Bibliothek hinzufügen), **Upload to LibrePhotos** (zu LibrePhotos hochladen; solange ein Server verbunden ist), **Set as default photo viewer** (als Standard-Fotoanzeige festlegen; nur Windows) und **Clear thumbnail cache** (Vorschaubild-Zwischenspeicher leeren).
 
-Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter und Daten sind unter [Details eines Bilds bearbeiten](./editing.md) erklärt.
+Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter und Datumsangaben sind unter [Details eines Bilds bearbeiten](./editing.md) erklärt.
 
 ## Der Infobereich {#the-info-panel}
 
@@ -59,9 +59,9 @@ Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter und Daten sind unter [
 - **People** (Personen): wer auf dem Bild ist, wenn es auf deinem LibrePhotos-Server liegt und du verbunden bist.
 - **Rating** (Bewertung): fünf Sterne.
 - **Details**: das Aufnahmedatum (mit dem Stift zum Ändern), die Datei (Größe, Pixel, Format), die Kamera, das Objektiv und die Belichtung, der Ort, der Ordner und wo deine Änderungen gespeichert werden.
+- **Metadata** (Metadaten): weitere Werte aus der Datei, zum Beispiel der Weißabgleich und die Software, die sie geschrieben hat.
 - **Keywords** (Schlagwörter), mit dem Stift zum Ändern.
 - **Albums** (Alben): die Server-Alben, in denen das Bild ist, und **Add to album** (zu Album hinzufügen), wenn es auf deinem Server liegt und du verbunden bist.
-- **Metadata** (Metadaten): weitere Werte aus der Datei, zum Beispiel der Weißabgleich und die Software, die sie geschrieben hat.
 - **LibrePhotos**: ob der Server das Bild hat, und was er darin gefunden hat. Bei einem Bild, das noch nicht auf dem Server liegt, gibt es den Knopf **Upload to LibrePhotos**.
 
 Ohne Server werden die Teile „People“, „Albums“ und „LibrePhotos“ nicht angezeigt. Alles andere funktioniert genauso.

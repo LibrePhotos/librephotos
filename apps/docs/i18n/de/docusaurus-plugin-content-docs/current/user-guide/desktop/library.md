@@ -10,11 +10,11 @@ Die Bibliothek zeigt die Bilder und Videos in den Ordnern, die du hinzufügst, d
 
 ## Ordner hinzufügen {#adding-folders}
 
-Klicke in der Seitenleiste auf **Add a folder** (Ordner hinzufügen) (oder auf **Folders** (Ordner)) und wähle einen Ordner. Seine Unterordner gehören dazu. Ein Ordner innerhalb eines Ordners, den du schon hinzugefügt hast, wird nicht doppelt hinzugefügt. Wenn du einen Ordner hinzufügst, der Ordner enthält, die du vorher hinzugefügt hast, werden sie in ihn zusammengeführt.
+Klicke auf **Add a folder** (Ordner hinzufügen), in der Seitenleiste oder auf der Seite **Folders** (Ordner), und wähle einen Ordner. Seine Unterordner gehören dazu. Ein Ordner innerhalb eines Ordners, den du schon hinzugefügt hast, wird nicht doppelt hinzugefügt. Wenn du einen Ordner hinzufügst, der Ordner enthält, die du vorher hinzugefügt hast, werden sie in ihn zusammengeführt.
 
 **Folders** listet deine Ordner auf und sagt, wie viele Bilder jeder hat. **Remove from library** (aus der Bibliothek entfernen) nimmt die Bilder eines Ordners aus der Bibliothek und ihrer Suche heraus. Die Dateien selbst bleiben.
 
-Während die App einen neuen Ordner liest, erscheinen die Bilder, sobald sie gefunden werden. Danach füllen sich ihre Daten, Größen, Kameras, Bewertungen, Bildbeschreibungen und Schlagwörter. Ein Bild ohne Aufnahmedatum wird nach dem Zeitpunkt einsortiert, zu dem die Datei zuletzt geändert wurde.
+Während die App einen neuen Ordner liest, erscheinen die Bilder, sobald sie gefunden werden. Danach füllen sich ihre Datumsangaben, Größen, Kameras, Bewertungen, Bildbeschreibungen und Schlagwörter. Ein Bild ohne Aufnahmedatum wird nach dem Zeitpunkt einsortiert, zu dem die Datei zuletzt geändert wurde.
 
 Bei einem Bild im Betrachter fügt **Add this folder to library** (diesen Ordner zur Bibliothek hinzufügen) im Menü **⋮** den Ordner hinzu, in dem es liegt.
 
@@ -22,11 +22,11 @@ Wie die App Ordner liest und beobachtet, steht für Entwickler unter [Entwicklun
 
 ## Die Zeitleiste {#the-timeline}
 
-**Photos** (Fotos) zeigt jedes Bild der Bibliothek. Ein Ordner in der Seitenleiste zeigt nur diesen Ordner. Klicke auf ein Bild, um es im [Betrachter](./viewer.md) zu öffnen. Dort bewegen dich `←` und `→` durch dieselbe Liste.
+**Photos** (Fotos) zeigt jedes Bild der Bibliothek. Ein Ordner in der Seitenleiste zeigt nur diesen Ordner. Klicke auf ein Bild, um es im [Betrachter](./viewer.md) zu öffnen. Dort blätterst du mit `←` und `→` durch dieselbe Liste.
 
 ## Suchen {#searching}
 
-Tippe oben in **Search the library** (die Bibliothek durchsuchen). Jedes Wort muss mit dem Anfang eines Worts übereinstimmen, unter dem das Bild bekannt ist:
+Tippe oben in das Suchfeld. Jedes Wort muss mit dem Anfang eines Worts übereinstimmen, unter dem das Bild bekannt ist:
 
 - sein Dateiname und seine Endung (`IMG_2041`, `cr3`),
 - seine Art (`raw`, `video`, `photo`),
