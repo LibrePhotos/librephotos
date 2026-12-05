@@ -374,10 +374,30 @@ def prepare_environment(
     return data
 
 
+def with_account(argv: list[str]) -> list[str]:
+    if argv != ["changepassword"]:
+        return argv
+    import django
+
+    django.setup()
+    from api.accounts.usernames import active_usernames
+
+    names = active_usernames()
+    if not names:
+        raise SystemExit("There is no account yet. Open LibrePhotos to make one.")
+    if len(names) > 1:
+        raise SystemExit(
+            "There are several accounts. Add the name of one, for example:"
+            f" manage changepassword {names[0]}\n\n" + "\n".join(names)
+        )
+    return [*argv, *names]
+
+
 def run_manage(argv: list[str]) -> None:
     """Run a manage.py command in this process."""
     from django.core.management import execute_from_command_line
 
+    argv = with_account(argv)
     worker = named_executable("worker") if argv[:1] == ["run_workers"] else None
     if worker is None:
         execute_from_command_line(["manage.py", *argv])

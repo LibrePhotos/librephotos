@@ -3,6 +3,7 @@ import { MantineProvider } from "@mantine/core";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../api_client/api";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
 import { readOpenKey, writeOpenKey } from "../../util/storage";
@@ -17,6 +18,7 @@ const stubs = vi.hoisted(() => ({
   asked: vi.fn<(options: { enabled: boolean }) => void>(),
   enter: vi.fn<(key: string, options: { onSettled?: () => void }) => void>(),
   open: vi.fn<(page: OwnWindowPage) => void>(),
+  refused: null as Error | null,
   answer: { isIdle: true, isPending: false } as WindowAnswer,
 }));
 
@@ -28,7 +30,7 @@ vi.mock("../../api_client/auth", () => ({
     stubs.asked(options);
     return { data: options.enabled ? stubs.own : undefined, isLoading: options.enabled && stubs.own === undefined };
   },
-  useEnterOwnComputerMutation: () => ({ mutate: stubs.enter }),
+  useEnterOwnComputerMutation: () => ({ mutate: stubs.enter, error: stubs.refused }),
   useOpenOwnWindowMutation: () => ({ mutate: stubs.open, ...stubs.answer }),
   useLoginMutation: () => ({ mutate: () => {}, isPending: false }),
   useSsoConfigQuery: () => ({ data: undefined }),
@@ -57,8 +59,9 @@ beforeEach(() => {
   sessionStorage.clear();
   stubs.isAuthenticated = false;
   stubs.installation = "windows_installed";
-  stubs.own = { here: true, entry: "password" };
+  stubs.own = { here: true, entry: "password", asks: false };
   stubs.answer = { isIdle: true, isPending: false };
+  stubs.refused = null;
   stubs.asked.mockReset();
   stubs.enter.mockReset();
   stubs.open.mockReset();
@@ -105,12 +108,32 @@ describe("a window the program opened", () => {
   });
 
   it("shows how else to get in when its key is refused", () => {
-    stubs.own = { here: true, entry: "window" };
+    stubs.own = { here: true, entry: "window", asks: false };
     stubs.enter.mockImplementation((_key, options) => options.onSettled?.());
     writeOpenKey("an.old.key");
     render();
 
     expect(container.textContent).toContain("Open your photos");
+  });
+
+  it("says who asks before it shows the photos", () => {
+    stubs.own = { here: true, entry: "window", asks: true };
+    writeOpenKey("a.good.key");
+
+    expect(status()).toBe("Windows asks if it is you. Confirm in its window.");
+  });
+
+  it("can be opened again after a question nobody confirmed", () => {
+    stubs.own = { here: true, entry: "window", asks: true };
+    stubs.refused = new ApiError("refused", 409, null, "/own-computer/enter/", { errors: [{ code: "not_confirmed" }] });
+    stubs.enter.mockImplementation((_key, options) => options.onSettled?.());
+    writeOpenKey("a.good.key");
+    render();
+
+    expect(container.textContent).toContain("Windows asks if it is you first.");
+    expect(container.textContent).toContain("You did not confirm that it is you. Nothing has changed.");
+    press("Open LibrePhotos");
+    expect(stubs.open).toHaveBeenCalledExactlyOnceWith("photos");
   });
 
   it("keeps its key while somebody is signed in", () => {
@@ -125,7 +148,7 @@ describe("a window the program opened", () => {
 
 describe("the sign-in page on the own computer", () => {
   it("asks the program for a window when there is no password", () => {
-    stubs.own = { here: true, entry: "window" };
+    stubs.own = { here: true, entry: "window", asks: false };
     render();
     expect(container.querySelector("input")).toBeNull();
     expect(container.textContent).toContain("You have no password. LibrePhotos opens your photos in a new window.");
@@ -135,7 +158,7 @@ describe("the sign-in page on the own computer", () => {
   });
 
   it("says whether a window opened", () => {
-    stubs.own = { here: true, entry: "window" };
+    stubs.own = { here: true, entry: "window", asks: false };
     for (const [answer, text] of [
       ["opened", "A new window opens. You can close this one."],
       ["not_opened", "No window opened. Quit LibrePhotos and open it again."],
@@ -171,7 +194,7 @@ describe("the sign-in page on the own computer", () => {
   });
 
   it("asks for a password first once others can connect", () => {
-    stubs.own = { here: true, entry: "password_first" };
+    stubs.own = { here: true, entry: "password_first", asks: false };
     render();
     press("Choose a password");
 
@@ -195,7 +218,7 @@ describe("the sign-in page on the own computer", () => {
 });
 
 it("names the command where the program cannot open a window that is safe", () => {
-  stubs.own = { here: false, entry: "password" };
+  stubs.own = { here: false, entry: "password", asks: false };
   render();
 
   expect(container.textContent).toContain("with the command manage.py changepassword");

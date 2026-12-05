@@ -1,13 +1,15 @@
 import ctypes
 import sys
 import threading
+from typing import get_args
 from unittest import skipUnless
 from unittest.mock import MagicMock, patch
 
 from django.test import SimpleTestCase
 
+from api.runtime.own_computer import Reason
 from api.tests.stubs import stub_modules
-from librephotos import macos_owner, owner_check, windows_owner
+from librephotos import app_texts, macos_owner, owner_check, windows_owner
 from librephotos.windows_owner import (
     AVAILABLE,
     CANCELED,
@@ -20,7 +22,8 @@ from librephotos.windows_owner import (
     VERIFIED,
 )
 
-REASON = "choose a new password"
+REASON = "new_password"
+MESSAGE = "LibrePhotos: choose a new password."
 BLANK_IS_LIMITED = 1327
 CANNOT_CHECK = (1330, 1385, 1907, 1909)
 
@@ -70,7 +73,7 @@ class WindowsTest(SimpleTestCase):
         ):
             with self.subTest(hello):
                 prompts = FakePrompts(hello=hello, typed=[Typed(ERROR_SUCCESS)])
-                self.assertEqual(answer, windows_owner.confirm(prompts, REASON))
+                self.assertEqual(answer, windows_owner.confirm(prompts, MESSAGE))
                 self.assertEqual([], prompts.errors)
 
     def test_the_password_of_windows_is_asked_without_it(self):
@@ -82,12 +85,12 @@ class WindowsTest(SimpleTestCase):
             with self.subTest(how):
                 typed = Typed(ERROR_SUCCESS)
                 prompts = FakePrompts(**how, typed=[typed])
-                self.assertEqual("confirmed", windows_owner.confirm(prompts, REASON))
+                self.assertEqual("confirmed", windows_owner.confirm(prompts, MESSAGE))
                 self.assertTrue(typed.wiped)
 
     def password(self, *typed):
         prompts = FakePrompts(NOT_CONFIGURED_FOR_USER, typed=typed)
-        return windows_owner.confirm(prompts, REASON), prompts
+        return windows_owner.confirm(prompts, MESSAGE), prompts
 
     def test_a_wrong_password_is_asked_again_three_times(self):
         wrong = [Typed(ERROR_LOGON_FAILURE) for _ in range(4)]
@@ -109,18 +112,6 @@ class WindowsTest(SimpleTestCase):
             with self.subTest(code):
                 answer, _ = self.password(Typed(code, is_blank=True))
                 self.assertEqual("unavailable", answer)
-
-    def test_the_prompt_says_who_asks_and_why(self):
-        prompts = FakePrompts()
-        windows_owner.confirm(prompts, REASON)
-
-        self.assertEqual(
-            [
-                "LibrePhotos: choose a new password."
-                " Cancel this if you did not ask for it."
-            ],
-            prompts.messages,
-        )
 
 
 @skipUnless(sys.platform == "win32", "asks Windows itself, without a prompt")
@@ -160,7 +151,7 @@ class HelloWindowTest(SimpleTestCase):
             patch.object(prompts, "_request_anywhere", return_value=None),
             patch.object(prompts, "_finish", finish),
         ):
-            return prompts.Prompts().ask_hello(REASON), finish.call_count
+            return prompts.Prompts().ask_hello(MESSAGE), finish.call_count
 
     def test_an_error_in_front_of_the_browser_asks_once_more(self):
         self.assertEqual((VERIFIED, 2), self.ask(OSError("not our window")))
@@ -187,14 +178,14 @@ class MacTest(SimpleTestCase):
             stub_modules({"LocalAuthentication": framework}),
             patch.object(macos_owner, "ANSWER_SECONDS", 5 if reply is not None else 0),
         ):
-            return macos_owner.confirm(REASON), context
+            return macos_owner.confirm(MESSAGE), context
 
     def test_touch_id_or_the_password_of_the_mac_decides(self):
         answer, context = self.confirm(reply=True)
 
         self.assertEqual("confirmed", answer)
         asked = context.evaluatePolicy_localizedReason_reply_.call_args.args
-        self.assertEqual((2, REASON), asked[:2])
+        self.assertEqual((2, MESSAGE), asked[:2])
 
     def test_everything_else_confirms_nobody(self):
         for how, expected in (
@@ -233,7 +224,48 @@ class OwnerCheckTest(SimpleTestCase):
         with patch.object(macos_owner, "confirm", return_value="confirmed") as asked:
             self.assertEqual("confirmed", self.ask("darwin"))
 
-        asked.assert_called_once_with(REASON)
+        asked.assert_called_once_with("choose a new password")
+
+    def prompts(self, platform, confirm, language):
+        shown = []
+        for reason in get_args(Reason):
+            with (
+                patch.object(owner_check.sys, "platform", platform),
+                stub_modules({"librephotos.windows_prompts": MagicMock()}),
+                patch.object(app_texts._chosen, "language", language),
+                patch.object(*confirm, return_value="confirmed") as asked,
+            ):
+                owner_check.OwnerCheck(lambda: False).confirm(reason)
+            shown.append(asked.call_args.args[-1])
+        return shown
+
+    def test_windows_says_who_asks_and_why(self):
+        confirm = (windows_owner, "confirm")
+
+        english = self.prompts("win32", confirm, "en")
+        german = self.prompts("win32", confirm, "de")
+
+        self.assertEqual(
+            "LibrePhotos: choose a new password."
+            " Cancel this if you did not ask for it.",
+            english[0],
+        )
+        self.assertEqual(
+            "LibrePhotos prüft, ob du es bist, um ein neues Passwort festzulegen."
+            " Brich ab, wenn das nicht von dir kommt.",
+            german[0],
+        )
+        self.assertEqual(len(get_args(Reason)) * 2, len({*english, *german}))
+
+    def test_the_mac_gets_the_rest_of_its_own_sentence(self):
+        confirm = (macos_owner, "confirm")
+
+        english = self.prompts("darwin", confirm, "en")
+        german = self.prompts("darwin", confirm, "de")
+
+        self.assertEqual("choose a new password", english[0])
+        self.assertEqual("ein neues Passwort festzulegen", german[0])
+        self.assertEqual(len(get_args(Reason)) * 2, len({*english, *german}))
 
     def open_prompt(self):
         answered = threading.Event()

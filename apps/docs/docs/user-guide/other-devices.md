@@ -16,11 +16,32 @@ Anyone who uses your account on this computer can see your photos. Other account
 
 If somebody else uses your computer, give them their own account in Windows or on your Mac. A password of LibrePhotos is no replacement for that: your photos are still files in your folders, and everyone who uses your account can open them there.
 
-You can choose a password all the same: click **I want a password** when LibrePhotos asks for your name, or set one later in **Account menu > Profile**. You need it as soon as other devices open LibrePhotos.
+You can [let your computer ask who you are](#ask-each-time), or set a password in **Account menu > Profile**. You need a password as soon as other devices open LibrePhotos.
 
 If LibrePhotos shows **Open your photos** instead of your photos, for example in another browser, click **Open LibrePhotos**. It opens a new window with your photos.
 
 A password cannot be taken away again once you have one.
+
+## Let your computer ask each time {#ask-each-time}
+
+LibrePhotos can ask for what you use for your computer anyway: your PIN, face, fingerprint or password in Windows, Touch ID or the password on a Mac. You need no password for LibrePhotos.
+
+Click **Let Windows ask who I am each time** (on a Mac **Let my Mac ask who I am each time**) when LibrePhotos asks for your name, or turn it on later in **Account menu > Profile**. Your computer asks at once, so that you know it works.
+
+After that it asks
+
+- when you open LibrePhotos and it was closed for 15 minutes, or your browser was closed since,
+- when the program was ended, for example because the computer was off,
+- after **Log out**,
+- before you choose a password, change your e-mail address, open LibrePhotos for other devices, or turn this off again.
+
+An open window stays open. Close it or lock the computer (**Windows key + L**, on a Mac **Control + Command + Q**) when you leave.
+
+It keeps out people who sit down at your computer while you are away. It does not keep out people who know your PIN or password. And it only guards LibrePhotos: your photos are still files in your folders, and everyone who uses your account can open them there.
+
+If your account in Windows has no password, Windows has nothing to ask for, and LibrePhotos says so. If you can no longer confirm it later, for example because you removed the password of your account in Windows, set a password for LibrePhotos with [the command](./managing-users.md#change-admin-password) and sign in with it.
+
+As soon as you have a password for LibrePhotos, for example for your phone, you sign in with that, and your computer no longer asks.
 
 ## Opening LibrePhotos on your phone {#open-for-others}
 

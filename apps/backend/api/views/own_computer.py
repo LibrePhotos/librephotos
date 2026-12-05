@@ -1,13 +1,17 @@
 from drf_spectacular.utils import extend_schema
+from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, BasePermission, IsAdminUser
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.accounts.asking import asks_each_time
 from api.accounts.authentication import PasswordCheckedJWTAuthentication
 from api.accounts.cookies import set_auth_cookies
 from api.accounts.own_computer import (
+    ask_each_time,
+    asks,
     enter,
     entry,
     keep_to_this_computer,
@@ -24,6 +28,7 @@ from api.accounts.tokens import (
     remember_me_days,
     remembered_max_age,
     session_token_for,
+    sign_in_of,
 )
 from api.drf.exceptions import Conflict
 from api.drf.params import parse_body
@@ -31,6 +36,7 @@ from api.drf.request_user import request_user
 from api.runtime import own_computer
 from api.runtime.own_computer import OwnComputer
 from api.serializers.own_computer import (
+    AskingRequest,
     DevicesInfo,
     DevicesRequest,
     DevicesSerializer,
@@ -61,7 +67,11 @@ class OwnComputerView(APIView):
     )
     def get(self, request: Request) -> Response:
         return Response(
-            {"here": program_here(request) is not None, "entry": entry(request)}
+            {
+                "here": program_here(request) is not None,
+                "entry": entry(request),
+                "asks": asks(request),
+            }
         )
 
 
@@ -92,9 +102,12 @@ class EnterView(APIView):
     throttle_classes = (AuthRateThrottle,)
 
     @extend_schema(
-        description="A remembered sign-in for the window the program opened: only"
-        " with its key, once, on the same computer, while no other device can"
-        " connect and the only account has no password. 403 key_refused otherwise.",
+        description="A sign-in for the window the program opened: only with its key,"
+        " once, on the same computer, while no other device can connect and the only"
+        " account has no password. 403 key_refused otherwise. With ask_each_time,"
+        " Windows or the Mac asks who it is first (409 not_confirmed, cannot_ask or"
+        " already_asking), and the sign-in ends after 15 minutes without a request"
+        " and with the program.",
         request=EnterRequest,
         responses=SessionTokensSerializer,
     )
@@ -102,13 +115,34 @@ class EnterView(APIView):
         owner = enter(request, parse_body(request, EnterRequest)["key"])
         if owner is None:
             raise PermissionDenied("This window cannot sign in.", code="key_refused")
-        refresh = session_token_for(owner, remember=remember_me_days() > 0)
+        remember = remember_me_days() > 0 and not asks_each_time(owner)
+        refresh = session_token_for(owner, remember=remember)
+        _program_or_refuse(request).presence.begin(sign_in_of(refresh))
         access = str(refresh.access_token)
         response = Response({"refresh": str(refresh), "access": access})
         set_auth_cookies(
             response, request, access=access, max_age=remembered_max_age(access)
         )
         return response
+
+
+class AskingView(APIView):
+    authentication_classes = (PasswordCheckedJWTAuthentication,)
+    permission_classes = (IsAdminUser, IsSuperUser, IsFromThisComputer)
+
+    @extend_schema(
+        description="Whether Windows or the Mac asks who it is each time LibrePhotos"
+        " opens, for the only account while it has no password (409 has_password)."
+        " It asks once before either change: 409 not_confirmed, cannot_ask or"
+        " already_asking change nothing.",
+        request=AskingRequest,
+        responses={204: None},
+    )
+    def post(self, request: Request) -> Response:
+        own = _program_or_refuse(request)
+        wanted = parse_body(request, AskingRequest)["ask"]
+        ask_each_time(own, request_user(request), sign_in_of(request.auth), wanted)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 def _devices(request: Request) -> DevicesInfo:

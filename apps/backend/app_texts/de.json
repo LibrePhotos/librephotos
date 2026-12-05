@@ -25,6 +25,18 @@
     "restart": "Neu starten",
     "cancel": "Abbrechen"
   },
+  "owner_check": {
+    "windows": "LibrePhotos prüft, ob du es bist, um {reason}. Brich ab, wenn das nicht von dir kommt.",
+    "reason": {
+      "new_password": "ein neues Passwort festzulegen",
+      "first_password": "ein Passwort festzulegen",
+      "email": "deine E-Mail-Adresse zu ändern",
+      "photos": "deine Fotos zu öffnen",
+      "other_devices": "andere Geräte hereinzulassen",
+      "ask_each_time": "dich künftig bei jedem Öffnen zu fragen",
+      "stop_asking": "dich beim Öffnen nicht mehr zu fragen"
+    }
+  },
   "notice": {
     "update": {
       "title": "Die Datenbank wird aktualisiert",

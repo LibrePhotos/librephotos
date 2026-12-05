@@ -7393,6 +7393,45 @@
         }
       }
     },
+    "/api/own-computer/asking/": {
+      "post": {
+        "operationId": "api_own_computer_asking_create",
+        "description": "Whether Windows or the Mac asks who it is each time LibrePhotos opens, for the only account while it has no password (409 has_password). It asks once before either change: 409 not_confirmed, cannot_ask or already_asking change nothing.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskingRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AskingRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AskingRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
     "/api/own-computer/devices/": {
       "get": {
         "operationId": "api_own_computer_devices_retrieve",
@@ -7466,7 +7505,7 @@
     "/api/own-computer/enter/": {
       "post": {
         "operationId": "api_own_computer_enter_create",
-        "description": "A remembered sign-in for the window the program opened: only with its key, once, on the same computer, while no other device can connect and the only account has no password. 403 key_refused otherwise.",
+        "description": "A sign-in for the window the program opened: only with its key, once, on the same computer, while no other device can connect and the only account has no password. 403 key_refused otherwise. With ask_each_time, Windows or the Mac asks who it is first (409 not_confirmed, cannot_ask or already_asking), and the sign-in ends after 15 minutes without a request and with the program.",
         "tags": [
           "api"
         ],
@@ -18202,6 +18241,18 @@
           }
         }
       },
+      "AskingRequestRequest": {
+        "type": "object",
+        "properties": {
+          "ask": {
+            "type": "boolean",
+            "description": "Let Windows or the Mac ask who it is each time LibrePhotos opens."
+          }
+        },
+        "required": [
+          "ask"
+        ]
+      },
       "AutoScanEnum": {
         "enum": [
           "off",
@@ -24892,9 +24943,14 @@
               }
             ],
             "description": "How to get in: with a name and a password; with a window the program opens, because the only account has no password; or only after a password was chosen. Always password for another device.\n\n* `password` - password\n* `window` - window\n* `password_first` - password_first"
+          },
+          "asks": {
+            "type": "boolean",
+            "description": "Windows or the Mac asks who it is before the window shows the photos."
           }
         },
         "required": [
+          "asks",
           "entry",
           "here"
         ]
@@ -32559,6 +32615,11 @@
             "minLength": 1,
             "description": "From the address of the window the Windows or Mac program opened",
             "maxLength": 200
+          },
+          "ask_each_time": {
+            "type": "boolean",
+            "writeOnly": true,
+            "description": "Without a password: Windows or the Mac asks who it is now, and each time LibrePhotos is opened. 409 not_confirmed, cannot_ask or already_asking make no account"
           }
         },
         "required": [
