@@ -17,3 +17,29 @@
 .count {
   font-weight: 600;
 }
+
+@keyframes tabsEdgeFade {
+  from,
+  96% {
+    mask-image: linear-gradient(to right, black calc(100% - 24px), transparent);
+  }
+
+  to {
+    mask-image: none;
+  }
+}
+
+@media (max-width: 35.99em) {
+  @supports (animation-timeline: scroll()) {
+    .tabsList {
+      animation: tabsEdgeFade linear both;
+      animation-timeline: scroll(self inline);
+    }
+  }
+
+  @supports not (animation-timeline: scroll()) {
+    .tabsList {
+      mask-image: linear-gradient(to right, black calc(100% - 24px), transparent);
+    }
+  }
+}

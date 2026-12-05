@@ -3,9 +3,39 @@
   background-color: var(--app-scrim-black-65);
   border-top: 1px solid var(--app-scrim-white-10);
   color: var(--mantine-color-white);
+  outline: none;
 }
 
 .inner {
   max-width: 960px;
   margin-inline: auto;
+}
+
+.question {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  max-width: 960px;
+  margin: 0 auto 8px;
+  color: var(--app-scrim-white-60);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.questionText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.position {
+  flex-shrink: 0;
+}
+
+.crop {
+  flex-shrink: 0;
+  margin-inline-end: 4px;
+  box-shadow:
+    0 0 0 2px var(--mantine-primary-color-filled),
+    0 0 0 3px var(--app-scrim-black-70);
 }

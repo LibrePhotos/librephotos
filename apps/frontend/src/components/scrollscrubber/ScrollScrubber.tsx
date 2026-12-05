@@ -39,6 +39,7 @@ type Props = Readonly<{
    * whatever sits above the target (the timeline's memories).
    */
   stickyHeader?: RefObject<HTMLElement | null>;
+  labelWhileScrolling?: boolean;
 }>;
 
 /** The pointer's height on the scrubber, kept inside it. */
@@ -55,6 +56,7 @@ export function ScrollScrubber({
   children,
   variant = "thumb",
   stickyHeader,
+  labelWhileScrolling = true,
 }: Props) {
   const { t } = useTranslation();
   // Mantine 9's useElementSize hands back a ref callback rather than a ref object.
@@ -237,7 +239,7 @@ export function ScrollScrubber({
           <ThumbTrack currentY={currentY} hoverY={hoverY} height={height} />
         )}
         {(pointing || dragging) && <ScrubberLabels markers={markers} onPick={pickMarker} />}
-        {visible && bubble && (
+        {visible && bubble && (labelWhileScrolling || pointing || dragging) && (
           <div className={classes.bubble} style={atY(bubble.y)}>
             {bubble.label}
           </div>

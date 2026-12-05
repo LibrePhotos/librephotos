@@ -9,6 +9,7 @@ import {
   IconX as X,
   IconZoomIn as ZoomIn,
 } from "@tabler/icons-react";
+import cx from "clsx";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import type { CompletePersonFace } from "../../api_client/faces/types";
@@ -30,20 +31,29 @@ type Props = Readonly<{
   isSelected: boolean;
   pending: boolean;
   shown: boolean;
-  buttonSize: number;
   menuOpened: boolean;
   onMenuChange: (opened: boolean) => void;
 }>;
+
+const FACE_BUTTON_SIZE = 24;
+const ANSWER_BUTTON_SIZE = 28;
+const ANSWER_GAP = 6;
+
+export function bottomButtonsWidth(tab: FacesTab, group: CompletePersonFace | undefined, selectMode: boolean): number {
+  if (group === undefined || selectMode) return 0;
+  if (tab === "unknown") return FACE_BUTTON_SIZE;
+  const answers = answersFor(tab, group);
+  const count = [answers.restore, answers.reject !== null, answers.confirmAs !== null].filter(Boolean).length;
+  return count * ANSWER_BUTTON_SIZE + Math.max(0, count - 1) * ANSWER_GAP;
+}
 
 type ButtonProps = Readonly<{
   label: string;
   hint?: string;
   focusKey: string;
   className: string | undefined;
-  size: number;
   pending: boolean;
-  color?: string;
-  filled?: boolean;
+  size?: number;
   onClick: (e: React.MouseEvent) => void;
   children: React.ReactNode;
 }>;
@@ -53,19 +63,16 @@ function FaceButton({
   hint,
   focusKey,
   className,
-  size,
   pending,
-  color,
-  filled,
+  size = FACE_BUTTON_SIZE,
   onClick,
   children,
 }: ButtonProps) {
   return (
     <Tooltip label={hint ? `${label} (${hint})` : label} withArrow>
       <ActionIcon
-        className={className}
-        variant={filled ? "filled" : "default"}
-        color={color}
+        className={cx(classes.action, className)}
+        variant="transparent"
         radius="xl"
         size={size}
         data-disabled={pending || undefined}
@@ -83,7 +90,7 @@ function FaceButton({
   );
 }
 
-function FaceMenu({ face, group, actions, onShowPhoto, pending, menuOpened, onMenuChange, buttonSize }: Props) {
+function FaceMenu({ face, group, actions, onShowPhoto, pending, menuOpened, onMenuChange }: Props) {
   const { t } = useTranslation();
   return (
     <Menu
@@ -94,16 +101,16 @@ function FaceMenu({ face, group, actions, onShowPhoto, pending, menuOpened, onMe
     >
       <Menu.Target>
         <ActionIcon
-          className={classes.menuButton}
-          variant="default"
+          className={cx(classes.action, classes.menuButton)}
+          variant="transparent"
           radius="xl"
-          size={buttonSize}
+          size={FACE_BUTTON_SIZE}
           data-disabled={pending || undefined}
           aria-disabled={pending}
           data-focus-key="menu"
           aria-label={t("facesdashboard.faceactions", { name: groupName(t, group) })}
         >
-          <DotsVertical size={16} />
+          <DotsVertical size={14} />
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>
@@ -122,10 +129,10 @@ function FaceMenu({ face, group, actions, onShowPhoto, pending, menuOpened, onMe
   );
 }
 
-function AnswerButtons({ face, actions, pending, buttonSize, answers }: Props & { answers: FaceAnswers }) {
+function AnswerButtons({ face, actions, pending, answers }: Props & { answers: FaceAnswers }) {
   const { t } = useTranslation();
   const labels = answerLabels(t, answers);
-  const common = { size: buttonSize, pending, className: undefined };
+  const common = { pending, className: undefined, size: ANSWER_BUTTON_SIZE };
   return (
     <div className={classes.answers}>
       {labels.restore && (
@@ -136,12 +143,13 @@ function AnswerButtons({ face, actions, pending, buttonSize, answers }: Props & 
       {labels.reject && (
         <FaceButton
           {...common}
+          className={classes.reject}
           label={labels.reject}
           hint="X"
           focusKey="reject"
           onClick={() => actions.rejectMatch(face)}
         >
-          <X size={16} />
+          <X size={16} stroke={2.25} />
         </FaceButton>
       )}
       {labels.confirm && answers.confirmAs !== null && (
@@ -149,12 +157,11 @@ function AnswerButtons({ face, actions, pending, buttonSize, answers }: Props & 
           {...common}
           label={labels.confirm}
           hint="C"
+          className={classes.confirm}
           focusKey="confirm"
-          color="green"
-          filled
           onClick={() => actions.confirm(face, answers.confirmAs ?? "")}
         >
-          <Check size={18} />
+          <Check size={18} stroke={2.5} />
         </FaceButton>
       )}
     </div>
@@ -163,8 +170,7 @@ function AnswerButtons({ face, actions, pending, buttonSize, answers }: Props & 
 
 export function FaceActions(props: Props) {
   const { t } = useTranslation();
-  const { face, group, tab, actions, onShowPhoto, selectMode, isSelected, pending, shown, buttonSize, menuOpened } =
-    props;
+  const { face, group, tab, actions, onShowPhoto, selectMode, isSelected, pending, shown, menuOpened } = props;
   const answers = answersFor(tab, group);
   const naming = !selectMode && tab === "unknown";
   const withMenu = !selectMode && tab !== "deleted" && (shown || menuOpened);
@@ -182,11 +188,10 @@ export function FaceActions(props: Props) {
           hint="P"
           focusKey="show"
           className={classes.showButton}
-          size={buttonSize}
           pending={false}
           onClick={e => onShowPhoto(e, face)}
         >
-          <ZoomIn size={16} />
+          <ZoomIn size={14} />
         </FaceButton>
       )}
       {shown && !selectMode && !naming && <AnswerButtons {...props} answers={answers} />}
@@ -195,11 +200,10 @@ export function FaceActions(props: Props) {
           label={t("facesdashboard.labelas")}
           focusKey="name"
           className={classes.nameButton}
-          size={buttonSize}
           pending={pending}
           onClick={() => actions.labelAs(face)}
         >
-          <Tag size={16} />
+          <Tag size={14} />
         </FaceButton>
       )}
     </>

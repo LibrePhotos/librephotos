@@ -12,8 +12,9 @@
   gap: var(--mantine-spacing-xs);
   padding: 4px 6px 4px 12px;
   border-radius: var(--mantine-radius-xl);
-  background: var(--app-scrim-black-75);
-  backdrop-filter: blur(6px);
+  background: var(--mantine-color-dark-7);
+  border: 1px solid var(--mantine-color-dark-4);
+  box-shadow: 0 2px 8px var(--app-scrim-black-40);
 }
 
 .icon {

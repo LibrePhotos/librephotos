@@ -40,10 +40,20 @@ export type ContentViewerProps = {
   /** In the middle of the toolbar: the photo's date, place and position in the list (LightboxTitle). */
   toolbarTitle?: React.ReactNode;
   region?: FaceLocationType;
+  regionSeconds?: number | null;
   footer?: React.ReactNode;
 };
 
-export type LightboxExtras = Readonly<{ region: FaceLocationType; footer: React.ReactNode }>;
+export type FaceSpot = Readonly<{ box: NonNullable<FaceLocationType>; seconds: number | null }>;
+
+type LightboxGroup = Readonly<{ name: string; current: number; total: number }>;
+
+export type LightboxExtras = Readonly<{
+  region: FaceLocationType;
+  regionSeconds: number | null;
+  footer: React.ReactNode;
+  group?: LightboxGroup;
+}>;
 
 /**
  * One entry of the list the lightbox steps through. `type` and `isTemp` come
@@ -125,4 +135,5 @@ export type LightboxControlsProps = {
 export type FaceOverlayProps = {
   faceLocation: FaceLocationType;
   imageDimensions: ImageDimensions;
+  spotlight?: boolean;
 };

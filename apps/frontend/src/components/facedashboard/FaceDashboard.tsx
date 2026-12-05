@@ -10,8 +10,8 @@ import { ModalPersonEdit } from "../modals/ModalPersonEdit";
 import { PageHeader } from "../PageHeader";
 import { useContentBoxSize } from "../virtual/useContentBoxSize";
 import { FaceActionDialogs } from "./FaceActionDialogs";
-import { FACE_KEYS_HINT_ID } from "./FaceComponent";
 import { isFoldable } from "./faceGridRows";
+import { FaceHints } from "./FaceHints";
 import type { FacesTabLists } from "./facesCounters";
 import { FacesEmptyState } from "./FacesEmptyState";
 import type { FacesTab } from "./facesTab";
@@ -312,9 +312,7 @@ export function FaceDashboard() {
           />
         )}
         {selectionToolbar(true)}
-        <span id={FACE_KEYS_HINT_ID} hidden>
-          {t("facesdashboard.keyshint")}
-        </span>
+        <FaceHints selectMode={virtualGrid.selectMode} />
         <ModalPersonEdit
           isOpen={modalPersonEditOpen}
           onRequestClose={closeModalPersonEdit}
