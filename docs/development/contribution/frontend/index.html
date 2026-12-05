@@ -5,8 +5,8 @@
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Frontend | LibrePhotos</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://docs.librephotos.com/img/social/default.jpg"><meta data-rh="true" name="twitter:image" content="https://docs.librephotos.com/img/social/default.jpg"><meta data-rh="true" property="og:url" content="https://docs.librephotos.com/docs/development/contribution/frontend/"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" property="og:image:width" content="1200"><meta data-rh="true" property="og:image:height" content="630"><meta data-rh="true" property="og:image:type" content="image/jpeg"><meta data-rh="true" property="og:image:alt" content="LibrePhotos: self-hosted photo management"><meta data-rh="true" name="twitter:image:alt" content="LibrePhotos: self-hosted photo management"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Frontend | LibrePhotos"><meta data-rh="true" name="description" content="Development Information regarding LibrePhotos Frontend."><meta data-rh="true" property="og:description" content="Development Information regarding LibrePhotos Frontend."><link data-rh="true" rel="icon" href="/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://docs.librephotos.com/docs/development/contribution/frontend/"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/development/contribution/frontend/" hreflang="en"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/development/contribution/frontend/" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Development","item":"https://docs.librephotos.com/docs/development/"},{"@type":"ListItem","position":2,"name":"Contribution","item":"https://docs.librephotos.com/docs/development/contribution/"},{"@type":"ListItem","position":3,"name":"Frontend","item":"https://docs.librephotos.com/docs/development/contribution/frontend/"}]}</script><link rel="alternate" type="application/rss+xml" href="/blog/rss.xml" title="LibrePhotos RSS Feed">
 <link rel="alternate" type="application/atom+xml" href="/blog/atom.xml" title="LibrePhotos Atom Feed"><link rel="stylesheet" href="/assets/css/styles.562f3e34.css">
-<script src="/assets/js/runtime~main.8716eed9.js" defer="defer"></script>
-<script src="/assets/js/main.1d6f203d.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.c382bdd9.js" defer="defer"></script>
+<script src="/assets/js/main.6317c390.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -104,6 +104,14 @@ memories are the same in every run.</li>
 <li class="">The e2e stack has the eight sample photos and no machine learning, so it has no faces, places or
 events: take <code>timeline</code>, <code>lightbox</code>, <code>timeline-filter</code> and <code>category-badge</code> there. The committed
 landing page shots come from a bigger sample library.</li>
+<li class=""><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Every shot gets the same Storage card: <code>openShot</code> in <code>screens.spec.ts</code> answers
+<code>/api/storagestats/</code> with <code>STORAGE</code> (120 GB of 500 GB used), so no shot shows the disk of the machine
+that took it. Shots taken before 1.8.0 can still show the real disk; take them again to change that.</li>
+<li class=""><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <code>search-results</code> and <code>account-menu</code> need the Windows or Mac program, not the e2e
+stack: <code>account-menu</code> waits for <strong>Quit LibrePhotos</strong>, which only the programs show, and <code>search-results</code>
+needs search by what is in a photo, which needs the models. Run the program, or
+<code>python librephotos_standalone.py run</code> in <code>apps/backend</code>, with a library of free sample photos and a user
+with a password, and point <code>E2E_BASE_URL</code>, <code>E2E_USERNAME</code> and <code>E2E_PASSWORD</code> at it.</li>
 </ul>
 <p>Commit only shots made inside the Playwright Linux container (<code>mcr.microsoft.com/playwright</code>, the
 version of <code>@playwright/test</code> in <code>e2e/package.json</code>): fonts and rendering differ between operating
