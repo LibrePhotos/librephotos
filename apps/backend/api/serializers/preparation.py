@@ -9,6 +9,7 @@ from api.jobs.preparation import (
     RecognitionState,
     ScanPreparation,
     ScanState,
+    WatchPreparation,
 )
 from api.photos.allowed_folders import FolderProblem
 
@@ -47,6 +48,21 @@ class ModelDownloadSerializer(serializers.Serializer[ModelDownload]):
     )
 
 
+class WatchPreparationSerializer(serializers.Serializer[WatchPreparation]):
+    on = serializers.BooleanField(
+        help_text="New photos in the caller's folders appear by themselves: the "
+        "switch in Site settings is on and the caller has a scan directory"
+    )
+    network = serializers.BooleanField(
+        help_text="A folder of the caller's library is on a network drive, which "
+        "is looked at every 6 hours instead"
+    )
+    looked_at = serializers.DateTimeField(
+        allow_null=True,
+        help_text="When the whole library was last compared with the folders",
+    )
+
+
 class LibraryPreparationSerializer(serializers.Serializer[LibraryPreparation]):
     scan = ScanPreparationSerializer()
     folder_problem = serializers.ChoiceField(
@@ -60,3 +76,4 @@ class LibraryPreparationSerializer(serializers.Serializer[LibraryPreparation]):
     download = ModelDownloadSerializer(
         allow_null=True, help_text="The model download that is queued or running"
     )
+    watch = WatchPreparationSerializer()

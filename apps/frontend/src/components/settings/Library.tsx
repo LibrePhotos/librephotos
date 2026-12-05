@@ -18,6 +18,7 @@ import { PageLoader } from "../common/PageLoader";
 import { CountStats } from "../CountStats";
 import { LibraryFoldersCard } from "../libraryfolders/LibraryFoldersCard";
 import { PageHeader } from "../PageHeader";
+import { useLibraryWatch } from "../preparation/useLibraryWatch";
 import { SettingsPageFrame } from "../SettingsPageFrame";
 import { PhotoFolderModal } from "../setup/PhotoFolderModal";
 import { JobQueueBusyNotice } from "./JobQueueBusyNotice";
@@ -56,6 +57,7 @@ export function Library() {
   const { data: countStats = COUNT_STATS_DEFAULTS } = useFetchCountStatsQuery();
   const scanPhotos = useScanPhotosMutation();
   const rescanPhotos = useRescanPhotosMutation();
+  const watch = useLibraryWatch();
 
   const isAdmin = !!auth?.access?.is_admin;
   // Without a scan directory an admin can still set one up from the Scan button; anyone else has
@@ -122,6 +124,7 @@ export function Library() {
             <ScanLibraryRow
               busyReason={busyReason}
               scanBlocked={scanBlocked}
+              watch={watch}
               onScan={() => guardScan(() => scanPhotos.mutate())}
               onRescan={() => guardScan(() => rescanPhotos.mutate())}
             />

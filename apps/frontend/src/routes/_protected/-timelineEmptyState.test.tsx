@@ -135,6 +135,47 @@ describe.each([
   });
 });
 
+describe.each([
+  ["/_protected/", "emptystate.photos.description"],
+  ["/_protected/photos", "emptystate.photos.description"],
+  ["/_protected/videos", "emptystate.videos.description"],
+  ["/_protected/screenshots", "emptystate.screenshots.description"],
+  ["/_protected/documents", "emptystate.documents.description"],
+  ["/_protected/recent", "emptystate.recent.description"],
+] as const)("the empty %s list of a watched library", (path, scanDescription) => {
+  beforeEach(() => {
+    stubs.auth = { access: { is_admin: false } };
+    stubs.user = { scan_directory: "/photos/mara", photo_count: 2 };
+  });
+
+  const idle = (watch: LibraryPreparation["watch"]): LibraryPreparation => ({
+    scan: { state: "idle", current: 0, target: 0, last_finished_job: "a" },
+    folder_problem: null,
+    recognition: { state: "ready", current: 0, target: 0 },
+    download: null,
+    watch,
+  });
+
+  it("says that photos copied into the folder appear by themselves", async () => {
+    stubs.preparation = idle({ on: true, network: false, looked_at: null });
+
+    const config = await renderRoute(path);
+
+    expect(config.description).toBe(
+      "Copy photos or videos into your photo folder, and they appear here by themselves."
+    );
+    expect(config.actionLink).toBe("/library");
+  });
+
+  it("asks for a scan while the watch is off, and on a server without one", async () => {
+    stubs.preparation = idle({ on: false, network: false, looked_at: null });
+    expect((await renderRoute(path)).description).toBe(i18n.t(scanDescription));
+
+    stubs.preparation = idle(undefined);
+    expect((await renderRoute(path)).description).toBe(i18n.t(scanDescription));
+  });
+});
+
 describe("the empty timeline while uploads are imported (#2739)", () => {
   it("says the uploads are on their way, like a running scan", async () => {
     stubs.auth = { access: { is_admin: false } };

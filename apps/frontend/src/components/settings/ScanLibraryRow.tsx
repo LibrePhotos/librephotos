@@ -20,10 +20,13 @@ import {
   IconRefresh as Refresh,
 } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
+import { DateTime } from "luxon";
 import React from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
+import { parseInstant } from "../../util/dateUtils";
 import { DisabledReason } from "../common/DisabledReason";
+import type { LibraryWatch } from "../preparation/useLibraryWatch";
 import { ACTION_MIN_WIDTH } from "./libraryLayout";
 import { ADMIN_SECTIONS } from "./sectionIds";
 
@@ -32,12 +35,26 @@ type ScanLibraryRowProps = {
   busyReason?: string;
   /** No scan directory and not an admin: scanning has to wait for an admin. */
   scanBlocked: boolean;
+  watch: LibraryWatch | undefined;
   onScan: () => void;
   onRescan: () => void;
 };
 
 /** The Scan library row: its help, and the scan button with rescan in its menu. */
-export function ScanLibraryRow({ busyReason, scanBlocked, onScan, onRescan }: ScanLibraryRowProps) {
+function WatchNote({ watch }: Readonly<{ watch: LibraryWatch }>) {
+  const { t } = useTranslation();
+  const lookedAt = watch.looked_at === null ? null : parseInstant(watch.looked_at);
+  return (
+    <Text fz="sm" c="dimmed">
+      {t("settings.scanwatched")}
+      {watch.network && ` ${t("settings.scanwatchednetwork")}`}
+      {lookedAt?.isValid &&
+        ` ${t("settings.scanwatchedlookedat", { date: lookedAt.toLocaleString(DateTime.DATETIME_MED) })}`}
+    </Text>
+  );
+}
+
+export function ScanLibraryRow({ busyReason, scanBlocked, watch, onScan, onRescan }: ScanLibraryRowProps) {
   const [isScanHelpOpen, { toggle: toggleScanHelp }] = useDisclosure(false);
   const { t } = useTranslation();
   const theme = useMantineTheme();
@@ -45,6 +62,8 @@ export function ScanLibraryRow({ busyReason, scanBlocked, onScan, onRescan }: Sc
   // Scan directories are set in the Admin Area's users table: superusers get a link to it (#2037).
   const adminLink = useCurrentUserSelfDetailsQuery().data?.is_superuser === true;
   const scanReason = busyReason ?? (scanBlocked ? t("toasts.scan_directory_required") : undefined);
+  const variant = watch ? "outline" : "filled";
+  const filledSeparator = colorScheme === "dark" ? `1px solid ${theme.colors.dark[7]}` : `1px solid ${theme.white}`;
 
   return (
     <Grid>
@@ -65,9 +84,13 @@ export function ScanLibraryRow({ busyReason, scanBlocked, onScan, onRescan }: Sc
               <QuestionMark size={14} />
             </ActionIcon>
           </Group>
-          <Text fz="sm" c="dimmed">
-            {t("settings.scanphotosdescription")}
-          </Text>
+          {watch ? (
+            <WatchNote watch={watch} />
+          ) : (
+            <Text fz="sm" c="dimmed">
+              {t("settings.scanphotosdescription")}
+            </Text>
+          )}
           {adminLink && (
             <Anchor fz="sm" renderRoot={props => <Link to="/admin" hash={ADMIN_SECTIONS.users} {...props} />}>
               <Group gap={4} component="span" wrap="nowrap">
@@ -157,11 +180,11 @@ export function ScanLibraryRow({ busyReason, scanBlocked, onScan, onRescan }: Sc
             <Button
               onClick={onScan}
               leftSection={<Refresh />}
-              variant="filled"
+              variant={variant}
               style={{ borderTopRightRadius: 0, borderBottomRightRadius: 0 }}
               fullWidth
             >
-              {t("settings.statusscanphotosfalse")}
+              {watch ? t("settings.scannow") : t("settings.statusscanphotosfalse")}
             </Button>
           </DisabledReason>
           <Menu transitionProps={{ transition: "pop" }} position="bottom-end" withinPortal>
@@ -169,15 +192,13 @@ export function ScanLibraryRow({ busyReason, scanBlocked, onScan, onRescan }: Sc
             <DisabledReason reason={scanReason}>
               <Menu.Target>
                 <ActionIcon
-                  variant="filled"
+                  variant={variant}
                   size={36}
                   aria-label={t("settings.statusrescanphotosfalse")}
                   style={{
                     borderTopLeftRadius: 0,
                     borderBottomLeftRadius: 0,
-                    border: 0,
-                    borderLeft:
-                      colorScheme === "dark" ? `1px solid ${theme.colors.dark[7]}` : `1px solid ${theme.white}`,
+                    ...(watch ? { borderLeft: 0 } : { border: 0, borderLeft: filledSeparator }),
                   }}
                 >
                   <ChevronDown size="1rem" />

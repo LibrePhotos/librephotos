@@ -89,6 +89,10 @@
     "photos": "Photos",
     "helptranslating": "Help translating",
     "scanphotosdescription": "Scan for new files on your library",
+    "scanwatched": "New and changed photos in your folders appear by themselves.",
+    "scanwatchednetwork": "Folders on a network drive are looked at every 6 hours.",
+    "scanwatchedlookedat": "Last compared with your folders on {{date}}.",
+    "scannow": "Look for new photos now",
     "scanlibrary": "Scan library",
     "statusscanphotostrue": "Scanning photos",
     "statusscanphotosfalse": "Scan",
@@ -3243,6 +3247,9 @@
       "title": "No photos yet",
       "description": "Scan your photo library to see your photos here.",
       "noscandirectory": "An administrator has not set up a photo folder for you yet. Albums and photos others share with you are under Sharing."
+    },
+    "watched": {
+      "description": "Copy photos or videos into your photo folder, and they appear here by themselves."
     },
     "importing": {
       "title": "Importing your uploads",

@@ -48,7 +48,7 @@ For scripts: the card reads `GET /api/library/processing-status/`, and **Run now
 
 ### Scan Photos (File System)
 
-In the **Scan library** row, click **Scan** to scan your configured scan directory for new photos. The scan process:
+In the **Scan library** row, click **Scan** to scan your configured scan directory for new photos. <Since version="1.8.0" /> While [new photos appear by themselves](./auto-scan.md#by-themselves), the button is called **Look for new photos now** and starts the same scan. The scan process:
 
 1. Discovers new image and video files
 2. Groups related files (RAW+JPEG pairs, Live Photos) as [file variants](./stacks-and-file-variants.md). A RAW and a JPEG with the same name in the same folder become one photo with a RAW variant; there is no setting for this.
@@ -312,7 +312,7 @@ The Library page provides quick access to common maintenance actions:
 
 | Row | Button | Description |
 |-----|--------|-------------|
-| **Scan library** | **Scan** | Scan for new photos in the file system |
+| **Scan library** | **Scan** (**Look for new photos now** while new photos appear by themselves) | Scan for new photos in the file system |
 | **Scan library** (dropdown) | **Rescan** | Re-process all existing photos |
 | **Generate event albums** | **Generate** | Group photos into events by when they were taken |
 | **Regenerate event titles** | **Generate** | Regenerate the titles of existing events |

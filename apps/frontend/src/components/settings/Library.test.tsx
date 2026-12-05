@@ -9,7 +9,7 @@
  * - A rejected save closed the "Save changes?" dialog without a word.
  * - "Regenerate event titles" ran Generate event albums instead.
  */
-import type { User, WorkerAvailabilityResponse } from "@librephotos/api-client";
+import type { LibraryPreparation, User, WorkerAvailabilityResponse } from "@librephotos/api-client";
 import { MantineProvider } from "@mantine/core";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -45,6 +45,7 @@ const mocks = vi.hoisted(() => {
     worker: { data: { queue_can_accept_job: true } } as { data?: Partial<WorkerAvailabilityResponse> },
     // useFetchNextcloudDirsQuery's state.
     nextcloud: { isFetching: false, isSuccess: false, isError: false },
+    preparation: undefined as Partial<LibraryPreparation> | undefined,
   };
 });
 
@@ -77,6 +78,7 @@ vi.mock("../../api_client/jobs/hooks", () => ({
   useRescanPhotosMutation: () => noopMutation,
   useScanNextcloudPhotosMutation: () => noopMutation,
   useScanPhotosMutation: () => noopMutation,
+  useLibraryPreparationQuery: () => ({ data: mocks.preparation }),
   useWorkerQuery: () => mocks.worker,
 }));
 vi.mock("../../api_client/photos/hooks", () => ({ useDeleteMissingPhotosMutation: () => noopMutation }));
@@ -149,6 +151,7 @@ beforeEach(async () => {
   mocks.regenerateEventTitles.mockReset();
   mocks.worker = { data: { queue_can_accept_job: true } };
   mocks.settings = { nextcloud_enabled: true, ocr_model: "none" };
+  mocks.preparation = undefined;
   mocks.user = {
     id: 1,
     username: "admin",
@@ -416,6 +419,23 @@ describe("Library actions", () => {
     await click(buttonByText("Apply"));
 
     expect(mocks.applyDateRules).toHaveBeenCalledTimes(1);
+  });
+
+  it("says new photos appear by themselves while the folders are watched", async () => {
+    expect(container.textContent).toContain("Scan for new files on your library");
+
+    mocks.preparation = { watch: { on: true, network: false, looked_at: null } };
+    await act(async () => {
+      root.render(
+        <MantineProvider>
+          <Library />
+        </MantineProvider>
+      );
+    });
+
+    expect(container.textContent).toContain("New and changed photos in your folders appear by themselves.");
+    expect(container.textContent).not.toContain("Scan for new files on your library");
+    expect(buttonByText("Look for new photos now")).toBeDefined();
   });
 
   it("opens the scan help from the button itself", async () => {

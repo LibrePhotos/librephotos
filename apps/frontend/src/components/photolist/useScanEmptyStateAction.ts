@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useAccessToken } from "../../api_client/auth/hooks";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
+import { useLibraryWatch } from "../preparation/useLibraryWatch";
 import { useListPreparation } from "../preparation/useListPreparation";
 
 /**
@@ -18,6 +19,7 @@ export function useScanEmptyStateAction(description: string, isEmpty: boolean) {
   const { t } = useTranslation();
   const hasNoScanDirectory = useHasNoScanDirectory();
   const preparing = useListPreparation({ isEmpty, fillsByItself: true });
+  const watched = useLibraryWatch() !== undefined;
   return useMemo(
     () =>
       preparing ??
@@ -27,7 +29,11 @@ export function useScanEmptyStateAction(description: string, isEmpty: boolean) {
             actionLabel: t("sidemenu.sharedwithyou"),
             actionLink: "/sharing/withme/albums",
           }
-        : { description, actionLabel: t("emptystate.goToLibrary"), actionLink: "/library" }),
-    [t, preparing, hasNoScanDirectory, description]
+        : {
+            description: watched ? t("emptystate.watched.description") : description,
+            actionLabel: t("emptystate.goToLibrary"),
+            actionLink: "/library",
+          }),
+    [t, preparing, hasNoScanDirectory, watched, description]
   );
 }
