@@ -216,7 +216,7 @@ Die Galerie ist pro Benutzer und, ohne Konto, pro Adresse durch `PUBLIC_GALLERY_
 
 ### Funktionen {#features}
 
-<Since version="1.4.0" /> Unter der Karte Seiteneinstellungen hat die Karte **Funktionen** einen Schalter für jede optionale Funktion: Gesichtserkennung, Gesichter in Videos, Gesichtergruppierung, Bildbeschreibungen, Dinge, Ortsnamen und Videos. Schalte aus, was du nicht brauchst, damit Scans schneller werden. Was eine Funktion schon erzeugt hat (Gesichter, Namen, Bildbeschreibungen, Dinge, Ortsnamen), bleibt. Ein Schalter speichert sofort. Ein Schalter, den die Umgebungsvariable `FEATURE_*` des Servers ausgeschaltet hat, ist deaktiviert und mit **Gesperrt** markiert. Bei einer Funktion, die mit einem Modell läuft, sagt eine Zeile unter dem Schalter, ob das Modell bereit ist, oder zeigt seinen Download. Siehe [Funktionsschalter](../feature-toggles.md#site-settings-switches).
+<Since version="1.4.0" /> Unter der Karte Seiteneinstellungen hat die Karte **Funktionen** einen Schalter für jede optionale Funktion: Gesichtserkennung, Gesichter in Videos, Gesichtergruppierung, Bildbeschreibungen, Dinge, Ortsnamen, Videos und Animierte Vorschauen. Schalte aus, was du nicht brauchst, damit Scans schneller werden. Was eine Funktion schon erzeugt hat (Gesichter, Namen, Bildbeschreibungen, Dinge, Ortsnamen), bleibt. Ein Schalter speichert sofort. Ein Schalter, den die Umgebungsvariable `FEATURE_*` des Servers ausgeschaltet hat, ist deaktiviert und mit **Gesperrt** markiert. Bei einer Funktion, die mit einem Modell läuft, sagt eine Zeile unter dem Schalter, ob das Modell bereit ist, oder zeigt seinen Download. Siehe [Funktionsschalter](../feature-toggles.md#site-settings-switches).
 
 ### E-Mail (SMTP) {#email-smtp}
 

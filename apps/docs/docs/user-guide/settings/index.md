@@ -216,7 +216,7 @@ The gallery is rate limited per user and, without an account, per address by `PU
 
 ### Features {#features}
 
-<Since version="1.4.0" /> Below the Site settings card, the **Features** card has one switch per optional feature: Face detection, Faces in videos, Grouping similar faces, Image captioning, Things, Place names and Videos. Switch off what you do not need to make scans faster; what a feature already made (faces, names, captions, Things, place names) stays. A switch saves at once. A switch that the server's `FEATURE_*` environment variable turned off is disabled and marked **Locked**. For a feature that runs on a model, a line under the switch says whether the model is ready or shows its download. See [Feature Toggles](../feature-toggles.md#site-settings-switches).
+<Since version="1.4.0" /> Below the Site settings card, the **Features** card has one switch per optional feature: Face detection, Faces in videos, Grouping similar faces, Image captioning, Things, Place names, Videos and Animated previews. Switch off what you do not need to make scans faster; what a feature already made (faces, names, captions, Things, place names) stays. A switch saves at once. A switch that the server's `FEATURE_*` environment variable turned off is disabled and marked **Locked**. For a feature that runs on a model, a line under the switch says whether the model is ready or shows its download. See [Feature Toggles](../feature-toggles.md#site-settings-switches).
 
 ### Email (SMTP) {#email-smtp}
 
