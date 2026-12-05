@@ -923,7 +923,7 @@
     "message": "So funktioniert es"
   },
   "roadmap.next.lead": {
-    "message": "Keine Termine, nur der Stand jedes Teils. Jeder Eintrag verweist auf das Issue, den Pull Request oder die Dokumentation, wo die Arbeit stattfindet."
+    "message": "Keine Termine, nur der Stand jedes Teils. Jeder Eintrag verweist auf das Issue, den Pull Request oder die Anleitung, wo die Arbeit stattfindet."
   },
   "roadmap.next.done": {
     "message": "Fertig, in der nächsten Version"
@@ -932,7 +932,7 @@
     "message": "Übernommen und dokumentiert. Das kommt mit dem nächsten Update zu dir."
   },
   "roadmap.next.readDocs": {
-    "message": "Dokumentation lesen"
+    "message": "Anleitung lesen"
   },
   "roadmap.planned.title": {
     "message": "In Arbeit und geplant"
@@ -941,7 +941,7 @@
     "message": "Wird gerade gebaut, wird getestet oder ist beschlossen und wartet."
   },
   "roadmap.shipped.lead": {
-    "message": "Die Meilensteine jeder Version, die neueste zuerst. Die Versionsnummer öffnet die Versionshinweise, der Titel den Teil der Dokumentation, der es erklärt."
+    "message": "Die Meilensteine jeder Version, die neueste zuerst. Die Versionsnummer öffnet die Versionshinweise, der Titel den Teil der Anleitung, der es erklärt."
   },
   "roadmap.filter.label": {
     "message": "Anzeigen"
@@ -956,7 +956,7 @@
     "message": "Fahrplan"
   },
   "roadmap.description": {
-    "message": "Was LibrePhotos Version für Version veröffentlicht hat und was als Nächstes kommt: neue Funktionen und neue Wege, es zu installieren, von Docker bis zur Windows-App, dem Desktop-Viewer und den App-Stores."
+    "message": "Was LibrePhotos Version für Version veröffentlicht hat und was als Nächstes kommt: neue Funktionen und neue Wege, es zu installieren, von Docker bis zur Windows-App, dem Desktop-Betrachter und den App-Stores."
   },
   "roadmap.eyebrow": {
     "message": "Fahrplan"
@@ -965,13 +965,13 @@
     "message": "Was LibrePhotos heute kann und was als Nächstes kommt."
   },
   "roadmap.lead": {
-    "message": "Funktionen und neue Wege, LibrePhotos zu bekommen, von Docker und dem einzelnen Container bis zur Windows-App, dem Desktop-Viewer und den App-Stores. Veröffentlichte Arbeit stammt aus den Versionshinweisen. Was als Nächstes kommt, verweist auf die Arbeit selbst."
+    "message": "Funktionen und neue Wege, LibrePhotos zu bekommen, von Docker und dem einzelnen Container bis zur Windows-App, dem Desktop-Betrachter und den App-Stores. Was schon veröffentlicht ist, stammt aus den Versionshinweisen. Was als Nächstes kommt, verweist auf die Arbeit selbst."
   },
   "roadmap.help.title": {
     "message": "Hilf mit zu entscheiden, was als Nächstes kommt"
   },
   "roadmap.help.lead": {
-    "message": "Gib den Issues, die du am meisten willst, einen Daumen nach oben, oder eröffne eines für das, was fehlt. Die Versionshinweise sagen, wann welches Stück ankommt."
+    "message": "Gib den Issues, die dir am wichtigsten sind, einen Daumen nach oben, oder eröffne eines für das, was fehlt. Die Versionshinweise sagen, wann welches Stück ankommt."
   },
   "roadmap.help.issues": {
     "message": "Offene Issues"
@@ -986,10 +986,10 @@
     "message": "Die Bibliothek des LibrePhotos Viewers im dunklen Modus: eine Seitenleiste mit Fotos, Ordnern, LibrePhotos und Einstellungen, oben ein Suchfeld und eine Zeitleiste mit Fotos, nach Tagen gruppiert, die neuesten zuerst"
   },
   "viewer.shot.raw": {
-    "message": "Ein RAW-Foto im Nikon-Format NEF von Serpentinen an einem Bergpass, im Viewer geöffnet. Der Infobereich zeigt die Bildbeschreibung, eine Bewertung mit fünf Sternen, die Kamera NIKON D750 mit 50 mm, f/1.8 und 1/640 s, die XMP-Sidecar-Datei, in die die Bearbeitungen gehen, und die Schlagwörter"
+    "message": "Ein RAW-Foto im Nikon-Format NEF von Serpentinen an einem Bergpass, im Betrachter geöffnet. Der Infobereich zeigt die Bildbeschreibung, eine Bewertung mit fünf Sternen, die Kamera NIKON D750 mit 50 mm, f/1.8 und 1/640 s, die XMP-Sidecar-Datei, in die die Bearbeitungen gehen, und die Schlagwörter"
   },
   "viewer.shot.info": {
-    "message": "Ein Foto eines Rotfuchses im Viewer, der Infobereich ist geöffnet: Bildbeschreibung, Bewertung, Aufnahmedatum, Dateidetails, Ordner, die Sidecar-Datei neben dem Foto (XMP) mit dem Dateinamen red-fox.jpg.xmp und die Schlagwörter fox, wildlife und animals"
+    "message": "Ein Foto eines Rotfuchses im Betrachter, der Infobereich ist geöffnet: Bildbeschreibung, Bewertung, Aufnahmedatum, Dateidetails, Ordner, die Sidecar-Datei neben dem Foto (XMP) mit dem Dateinamen red-fox.jpg.xmp und die Schlagwörter fox, wildlife und animals"
   },
   "viewer.shot.search": {
     "message": "Die Bibliothek, durchsucht nach dem Wort nature: 11 passende Fotos auf diesem Computer, nach Tagen gruppiert, eines davon als RAW markiert"
@@ -1007,7 +1007,7 @@
     "message": "Windows und macOS · Kostenlos · Open Source"
   },
   "viewer.hero.title": {
-    "message": "LibrePhotos Viewer, das Programm, um Fotos aus deinen eigenen Ordnern anzusehen."
+    "message": "LibrePhotos Viewer, der Fotobetrachter für deine eigenen Ordner."
   },
   "viewer.hero.lead": {
     "message": "Öffne RAW-Fotos von Kameras, HEIC, AVIF und JPEG XL. Bewerte und beschrifte sie in XMP-Sidecar-Dateien, die andere Foto-Apps lesen. Durchstöbere deine Ordner als Zeitleiste, die du durchsuchen kannst. Kein Konto, kein Import, keine Cloud."
@@ -1016,7 +1016,7 @@
     "message": "Installationsprogramm und Mac-Download"
   },
   "viewer.hero.note": {
-    "message": "Eine Vorschau auf die LibrePhotos-Desktop-App. {since} Sie arbeitet allein und mit deinem {server}, wenn du einen betreibst."
+    "message": "Eine Vorschau auf die LibrePhotos-Desktop-App. {since} Die App funktioniert für sich allein und mit deinem {server}, wenn du einen betreibst."
   },
   "viewer.hero.note.server": {
     "message": "LibrePhotos-Server"
@@ -1028,7 +1028,7 @@
     "message": "RAW-Dateien von Canon, Nikon, Sony, Fujifilm, Olympus, Panasonic, Pentax, Samsung, DNG und mehr öffnen sich wie jedes andere Foto. Du musst kein Codec-Paket installieren."
   },
   "viewer.feature.raw.point1": {
-    "message": "Der Viewer zeigt die Vorschau, die die Kamera in der Datei gespeichert hat. Wenn du hineinzoomst, entwickelt er die Sensordaten selbst."
+    "message": "Der Betrachter zeigt die Vorschau, die die Kamera in der Datei gespeichert hat. Wenn du hineinzoomst, entwickelt er die Sensordaten selbst."
   },
   "viewer.feature.raw.point2": {
     "message": "Der Infobereich nennt Kamera, Objektiv und Belichtung und weitere Werte aus der Datei, zum Beispiel den Weißabgleich."
@@ -1052,7 +1052,7 @@
     "message": "Du kannst auch in JPEG-Dateien schreiben, ohne sie neu zu komprimieren. Oder du behältst die Bearbeitungen nur in der App."
   },
   "viewer.feature.timeline.title": {
-    "message": "Eine Zeitleiste deiner eigenen Ordner, und Suche"
+    "message": "Eine Zeitleiste deiner eigenen Ordner und eine Suche"
   },
   "viewer.feature.timeline.body": {
     "message": "Füge die Ordner hinzu, die du schon hast. Nichts wird kopiert oder verschoben: Die Bibliothek zeigt ihre Fotos und Videos, die neuesten zuerst, nach Tagen gruppiert. Sie zieht mit, wenn du Dateien hinzufügst, änderst, umbenennst oder löschst."
@@ -1070,13 +1070,13 @@
     "message": "Gemacht, um einen Ordner durchzusehen"
   },
   "viewer.feature.viewing.body": {
-    "message": "Doppelklicke im Explorer oder Finder auf ein Foto. Der Viewer öffnet es und zeigt den Rest seines Ordners als Filmstreifen am unteren Rand."
+    "message": "Doppelklicke im Explorer oder Finder auf ein Foto. Der Betrachter öffnet es und zeigt den Rest seines Ordners als Filmstreifen am unteren Rand."
   },
   "viewer.feature.viewing.point1": {
     "message": "Zoome mit dem Mausrad, passe mit 0 an das Fenster an und sieh mit 1 jeden Pixel bei 100 %. Fotos über 24 Megapixel werden in Kacheln gezeichnet. So bleibt das Zoomen flüssig."
   },
   "viewer.feature.viewing.point2": {
-    "message": "Drehe JPEG- und TIFF-Dateien über ihre Ausrichtungsmarke, ohne sie neu zu komprimieren."
+    "message": "Drehe JPEG- und TIFF-Dateien über ihre Ausrichtungs-Tag, ohne sie neu zu komprimieren."
   },
   "viewer.feature.viewing.point3": {
     "message": "Diashow, Vollbild und Kopieren in die Zwischenablage. Mit Delete (Entf) kommt die Datei in den Papierkorb."
@@ -1085,7 +1085,7 @@
     "message": "Das kann er"
   },
   "viewer.features.lead": {
-    "message": "Ein Viewer für die Fotos, die eine Kamera macht, eine Bibliothek der Ordner, in denen sie liegen, und Bearbeitungen, die in Standarddateien bleiben statt in der Datenbank einer einzigen App."
+    "message": "Ein Betrachter für die Fotos, die eine Kamera macht, eine Bibliothek der Ordner, in denen sie liegen, und Bearbeitungen, die in Standarddateien bleiben statt in der Datenbank einer einzigen App."
   },
   "viewer.features.shotNote": {
     "message": "Die Bildschirmfotos zeigen eine Demo-Bibliothek mit Beispielfotos."
@@ -1097,13 +1097,13 @@
     "message": "Arbeitet mit deinem LibrePhotos-Server zusammen"
   },
   "viewer.server.lead": {
-    "message": "Die App funktioniert ohne Server. Wenn du zu Hause {librephotos} betreibst, melde dich an, dann kann der Viewer mehr."
+    "message": "Die App funktioniert ohne Server. Wenn du zu Hause {librephotos} betreibst, melde dich an, dann kann der Betrachter mehr."
   },
   "viewer.server.backup": {
     "message": "Deine Bibliotheksordner sichern"
   },
   "viewer.server.backup.body": {
-    "message": "Jedes Foto und Video, das der Server noch nicht hat, wird hochgeladen, neue auch, sobald sie da sind. Fotos werden an ihrem Inhalt erkannt, die schon auf dem Server liegen, werden also übersprungen."
+    "message": "Jedes Foto und Video, das der Server noch nicht hat, wird hochgeladen, neue auch, sobald sie da sind. Fotos werden an ihrem Inhalt erkannt. Fotos, die schon auf dem Server liegen, werden deshalb übersprungen."
   },
   "viewer.server.found": {
     "message": "Sehen, was der Server gefunden hat"
@@ -1115,22 +1115,22 @@
     "message": "In beidem suchen"
   },
   "viewer.server.search.body": {
-    "message": "Die Suche des Servers läuft neben der lokalen und findet Personen, Dinge, Orte und Bildbeschreibungen. Wähle Alle, Dieser Computer oder LibrePhotos."
+    "message": "Die Suche des Servers läuft neben der lokalen und findet Personen, Dinge, Orte und Bildbeschreibungen. Wähle All (alle), This computer (dieser Computer) oder LibrePhotos."
   },
   "viewer.server.edits": {
     "message": "Bearbeitungen kommen auf dem Server an"
   },
   "viewer.server.edits.body": {
-    "message": "Bewertungen, Bildbeschreibungen, Schlagwörter und Daten, die du änderst, werden auch an den Server geschickt. Änderungen ohne Verbindung warten und werden gesendet, sobald er wieder antwortet."
+    "message": "Bewertungen, Bildbeschreibungen, Schlagwörter und Datumsangaben, die du änderst, werden auch an den Server geschickt. Änderungen ohne Verbindung warten und werden gesendet, sobald er wieder antwortet."
   },
   "viewer.server.more": {
-    "message": "Einen Server verbinden und Sicherung"
+    "message": "Einen Server verbinden und sichern"
   },
   "viewer.privacy.title": {
     "message": "Deine Fotos bleiben auf deinem Computer"
   },
   "viewer.privacy.lead": {
-    "message": "Du musst dich nirgends anmelden. Die App liest deine Fotos dort, wo sie liegen, und geht nur für zwei Dinge ins Internet, die du selbst einschaltest."
+    "message": "Du musst dich nirgends registrieren. Die App liest deine Fotos dort, wo sie liegen, und geht nur für zwei Dinge ins Internet, die du selbst einschaltest."
   },
   "viewer.privacy.fact1": {
     "message": "Keine Telemetrie, keine Analyse, keine Werbung und kein Konto bei uns."
@@ -1139,7 +1139,7 @@
     "message": "Deine Fotos, deine Bibliothek und deine Bearbeitungen bleiben auf deinem Computer."
   },
   "viewer.privacy.fact3": {
-    "message": "Sie verbindet sich nur mit einem LibrePhotos-Server, bei dem du dich anmeldest, und mit OpenStreetMap, wenn du die Karte in den Einstellungen einschaltest."
+    "message": "Die App verbindet sich nur mit einem LibrePhotos-Server, bei dem du dich anmeldest, und mit OpenStreetMap, wenn du die Karte in den Einstellungen einschaltest."
   },
   "viewer.privacy.fact4": {
     "message": "Das LibrePhotos-Projekt erhält keine Daten von der App."
@@ -1160,22 +1160,22 @@
     "message": "CR2, CR3, NEF, ARW, RAF, ORF, RW2, PEF, SRW, DNG und mehr"
   },
   "viewer.formats.raw.note": {
-    "message": "Werden vom eigenen RAW-Decoder der App entschlüsselt."
+    "message": "Werden vom eigenen RAW-Decoder der App gelesen."
   },
   "viewer.formats.jxl.note": {
-    "message": "Werden vom eigenen Decoder der App entschlüsselt."
+    "message": "Werden vom eigenen Decoder der App gelesen."
   },
   "viewer.formats.heic": {
     "message": "HEIC, HEIF und AVIF"
   },
   "viewer.formats.heic.note": {
-    "message": "Über die Codecs des Systems. Unter Windows braucht HEIC die HEIF-Bilderweiterungen und die HEVC-Videoerweiterungen, AVIF die AV1-Videoerweiterung, jeweils aus dem Microsoft Store. Auf einem Mac braucht AVIF macOS 13 oder neuer."
+    "message": "Über die Codecs des Systems. Unter Windows braucht HEIC die HEIF-Bilderweiterung und die HEVC-Videoerweiterungen, AVIF die AV1-Videoerweiterung, jeweils aus dem Microsoft Store. Auf einem Mac braucht AVIF macOS 13 oder neuer."
   },
   "viewer.formats.videos": {
     "message": "Videos"
   },
   "viewer.formats.videos.note": {
-    "message": "Werden im Viewer abgespielt."
+    "message": "Werden im Betrachter abgespielt."
   },
   "viewer.formats.title": {
     "message": "Unterstützte Formate"
@@ -1184,10 +1184,10 @@
     "message": "Die vollständige Liste mit jeder Kameramarke steht unter {guide}."
   },
   "viewer.formats.lead.link": {
-    "message": "Fotos ansehen"
+    "message": "Bilder ansehen"
   },
   "viewer.download.store.body": {
-    "message": "Windows 10 und 11. Windows installiert und aktualisiert sie, und du brauchst dafür keine Administratorrechte."
+    "message": "Windows 10 und 11. Windows installiert und aktualisiert die App, und du brauchst dafür keine Administratorrechte."
   },
   "viewer.download.windows": {
     "message": "Windows-Installationsprogramm"
@@ -1241,16 +1241,16 @@
     "message": "Kann er die Bildpunkte bearbeiten, zum Beispiel zuschneiden oder die Belichtung ändern?"
   },
   "viewer.faq.pixels.answer": {
-    "message": "Nein. Er ändert die Angaben zu einem Foto: Favorit, Bewertung, Bildbeschreibung, Schlagwörter und Aufnahmedatum. Die einzige Änderung am Foto selbst ist das Drehen: JPEG- und TIFF-Dateien über ihre Ausrichtungsmarke, PNG- und BMP-Dateien werden verlustfrei neu gespeichert. Videos lassen sich noch nicht bearbeiten."
+    "message": "Nein. Er ändert die Angaben zu einem Foto: Favorit, Bewertung, Bildbeschreibung, Schlagwörter und Aufnahmedatum. Die einzige Änderung am Foto selbst ist das Drehen: JPEG- und TIFF-Dateien über ihre Ausrichtungs-Tag, PNG- und BMP-Dateien werden verlustfrei neu gespeichert. Videos lassen sich noch nicht bearbeiten."
   },
   "viewer.faq.default": {
     "message": "Wird er zu meinem Standardprogramm für Fotos?"
   },
   "viewer.faq.default.answer": {
-    "message": "Nur, wenn du ihn dazu machst. Die Installation ändert nie, welche App deine Fotos öffnet. Wähle unter Windows {setDefault} im Menü des Viewers. Auf einem Mac nimmst du im Finder {getInfo}. {installing} nennt die Schritte."
+    "message": "Nur, wenn du ihn dazu machst. Die Installation ändert nie, welche App deine Fotos öffnet. Wähle unter Windows {setDefault} im Menü des Betrachters. Auf einem Mac wählst du im Finder {getInfo}. {installing} nennt die Schritte."
   },
   "viewer.faq.default.setDefault": {
-    "message": "Set as default photo viewer (als Standardprogramm für Fotos festlegen)"
+    "message": "Set as default photo viewer (als Standard-Fotoanzeige festlegen)"
   },
   "viewer.faq.default.getInfo": {
     "message": "Informationen"
@@ -1259,7 +1259,7 @@
     "message": "Warum öffnet sich ein HEIC- oder AVIF-Foto unter Windows nicht?"
   },
   "viewer.faq.heic.answer": {
-    "message": "Die App zeigt diese Fotos über die Bild-Codecs von Windows. HEIC braucht die HEIF-Bilderweiterungen und die HEVC-Videoerweiterungen, AVIF die AV1-Videoerweiterung, alle aus dem Microsoft Store. Viele PCs haben sie schon."
+    "message": "Die App zeigt diese Fotos über die Bild-Codecs von Windows. HEIC braucht die HEIF-Bilderweiterung und die HEVC-Videoerweiterungen, AVIF die AV1-Videoerweiterung, alle aus dem Microsoft Store. Viele PCs haben sie schon."
   },
   "viewer.faq.finished": {
     "message": "Ist er fertig?"
@@ -1271,7 +1271,7 @@
     "message": "Was kostet er?"
   },
   "viewer.faq.cost.answer": {
-    "message": "Nichts. Er ist kostenlose Open-Source-Software unter der MIT-Lizenz, ohne Abo und ohne Werbung. LibrePhotos ist unabhängig und wird von den Menschen bezahlt, die es nutzen. Wenn du das Projekt unterstützt, bleibt das so."
+    "message": "Nichts. Er ist kostenlose Open-Source-Software unter der MIT-Lizenz, ohne Abo und ohne Werbung. LibrePhotos ist unabhängig und wird von den Menschen finanziert, die es nutzen. Wenn du das Projekt unterstützt, bleibt das so."
   },
   "viewer.faq.title": {
     "message": "Fragen"
@@ -1280,7 +1280,7 @@
     "message": "Weitere Antworten stehen im {guide}."
   },
   "viewer.faq.lead.link": {
-    "message": "Leitfaden zur Desktop-App"
+    "message": "Anleitung zur Desktop-App"
   },
   "viewer.title": {
     "message": "LibrePhotos Viewer für Windows und Mac"
@@ -1298,7 +1298,7 @@
     "message": "Die offizielle App ist nicht veröffentlicht, und die UhuruPhotos-App eines anderen Entwicklers für Android ist in der Beta. Siehe {mobile}."
   },
   "useCases.notFor.phones.detail.link": {
-    "message": "Mobile Apps"
+    "message": "Handy-Apps"
   },
   "useCases.notFor.organisations": {
     "message": "Schulen, Redaktionen und Firmen"
@@ -1424,7 +1424,7 @@
     "message": "Maschinelles Lernen läuft auf deinem Server, Ortsnamen standardmäßig ohne Internet"
   },
   "useCases.selfHosters.point2": {
-    "message": "Docker, Kubernetes, Unraid oder ein Windows-Programm, SQLite oder PostgreSQL"
+    "message": "Docker, Kubernetes, Unraid oder ein Windows-Programm; SQLite oder PostgreSQL"
   },
   "useCases.selfHosters.point3": {
     "message": "Single Sign-on mit OpenID Connect, eine REST-API und Verwaltungsbefehle"
@@ -1472,10 +1472,10 @@
     "message": "Fragen"
   },
   "useCase.others.title": {
-    "message": "Weitere Anwendungsfälle"
+    "message": "Andere Gruppen"
   },
   "useCase.others.all": {
-    "message": "Alle Anwendungsfälle"
+    "message": "Alle Gruppen"
   },
   "useCase.credits": {
     "message": "Die Bildschirmfotos zeigen eine Beispielbibliothek. Beispielfotos von Unsplash und anderen, siehe die {credits}."
