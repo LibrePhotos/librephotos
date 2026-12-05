@@ -31,7 +31,7 @@ The thread runs in the pool process of `manage.py run_workers`. `Pool.watch_fold
 
 A batch is handed over when nothing happened for 10 seconds, or after 5 minutes of steady work, so a copy of thousands of photos becomes a few scans. It holds at most 1,000 places; after that it is the whole library folder. It is not handed over while a check of that user waits or while a scan, a folder change, a content check or the emptying of the trash runs. It keeps collecting then. The check of a file that is still being written does not count (see below), so a recording that is never done holds up nothing else.
 
-Events that cannot matter are dropped at once: hidden files, files with other extensions, the program's own data, the subfolders a user left out.
+Events that cannot matter are dropped at once: hidden files, files with other extensions, the program's own data, the subfolders a user left out. When that list changes, the user's watches start over.
 
 ### The check
 
@@ -45,7 +45,17 @@ Events that cannot matter are dropped at once: hidden files, files with other ex
 - **Only in the cloud.** Files with `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`, `RECALL_ON_OPEN` or `OFFLINE` (Windows) or `SF_DATALESS` (macOS) are passed by. A scan by hand reads them, and the cloud program then downloads them.
 - **Left out.** Hidden folders, the skip patterns, the subfolders a user left out, the program's own data, and in the desktop program `~/Library` and `AppData`.
 
-A deleted file is not marked missing here. That is done by the scan of the whole library.
+### Deleted files
+
+A recorded file of a compared folder that is not in its listing is gone (`library_gone.gone_files`). It is marked missing (`mark_missing`) with the rules of the scan's missing-file check, never removed:
+
+- **New files first.** While the check found new or changed files, nothing is marked: the scan runs first, and the check after it compares again. So a file moved inside the library is found at its new place before its old place counts as deleted.
+- **Only when the listing is sound.** Nothing is marked when a folder could not be listed (a drive that left for a moment), or when a library folder is no longer there on its own drive after the listing (`_on_roots_still_there`). Below a link whose target is not there (`survey.dangling`), and in hidden or left-out folders, nothing counts as gone; the rest of the library folder is still compared.
+- **The guards of the scan.** `removed_paths.plan_removal` asks for each file itself, then for the drive (`MountWatch`, `LibraryDrives`) and the missing photos limit, over everything the check found gone at once. When one of them says no, nothing is marked and the reason goes to the log. A whole look in which nothing was held back remembers the mounts of the library, as a scan's missing-file check does, so a share that is down at the next start is known as one.
+- **Not during a scan.** The files are marked in parts of 500, each under the user's lock, and only while no scan, move, content check or emptying of the trash runs, and when none was queued or ended since the check began. Otherwise the check comes again in 30 seconds.
+- **Still being copied.** A file moved by copying waits for its copy: while a file is still being written and another one is gone, nothing is marked and the whole library is compared again as one check (`_wait_for_writes`), so the folder a file was copied from is never compared by itself and the limit always counts everything gone. Each user has at most one such check waiting. It comes after 15, 30 and 60 seconds; after that, what is gone is marked even if a file is still being written (a recording, a camera folder that writes all the time), and the folders of those files are compared again by themselves until they are written.
+
+`verification/scanning/LibraryWatchGone.tla` models it.
 
 ### Looks at a whole folder
 

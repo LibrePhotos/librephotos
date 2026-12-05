@@ -371,7 +371,7 @@
     "uncomparable": "Changed, could not compare",
     "uncomparabledescription": "Mostly videos. Thumbnails were made again; faces and other details stay.",
     "missing": "Missing",
-    "missingdescription": "Not on disk; the next scan marks them missing.",
+    "missingdescription": "Not on disk. The next scan marks them missing, or LibrePhotos does it by itself while new photos appear by themselves.",
     "unreadable": "Could not be read",
     "unreadabledescription": "Skipped. They are listed under Failed items.",
     "rescans_one": "The photos of the changed files are read again by {{count}} scan.",

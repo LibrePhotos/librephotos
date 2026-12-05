@@ -265,6 +265,41 @@ Constants: `MaxWrites`, `MaxLeaves`, `MaxKills`, `MaxRaces` (own writes between 
 - Two queued main checks are modelled as one: they compare the same.
 - Left out: the regular looks (once a day, every hour, every 6 hours), which only repeat `Look`; the daily retry of given-up files in a whole look, which only empties `givenUp` like a return; another drive under the same letter (ScanOtherDrive); a scan somebody starts by hand; a write that does not change the time of the file, which no scan notices.
 
+## LibraryWatchGone
+
+Promise: a photo whose file was deleted in a library folder is marked missing by itself, and no other photo is: not one whose drive is unplugged, replaced by another drive under the same letter or name, or away for a moment while the folders are listed, and not one whose file was moved to another place in the library. Last confirmed against the code in the PR that added it.
+
+The check is the one of LibraryWatch (`library_check.check_library`); this model adds what it does with a recorded file that is not in its folder.
+
+| Action | Backend (`apps/backend/api/directory_watcher/` unless named) |
+|---|---|
+| `Move`, `Delete` | somebody moves the file to another place in the library, or deletes it; a move by copying writes the new file for a while |
+| `Settle` | the copy is written |
+| `Stream`, `StreamEnds` | another file in the photo's folder is written, for example a recording, and is written to the end; `EndlessSpec` leaves out that a write ends |
+| `Leave`, `Swap`, `Return` | the drive is unplugged, another drive gets its letter or name, it is back; a return is followed by a look (`folder_watch._note_return`) |
+| `Begin` | `check_library` takes only the library folders that are there on their own drive (`_readable_roots`) |
+| `List(p)` | `library_survey.LibrarySurvey`; a folder that cannot be listed goes into `survey.skipped` |
+| `Compare` | `_compare`: new files are scanned first and the check runs again after the scan; `library_gone.gone_files` gives nothing when a folder could not be listed, and `_on_roots_still_there` keeps only what is on library folders still there on their own drive; while a file is still being written and one is gone, `_wait_for_writes` checks the whole library again as one check per user and nothing is asked for, up to `MaxWaits` times in a row (`UNSETTLED_PAUSES`, about 2 minutes); then what is gone is asked for |
+| `Scan` | the scan finds the known photo at its new place |
+| `Stat`, `Ask`, `Mark` | `library_gone.mark_missing`: `removed_paths.plan_removal` (`on_disk`, then `MountWatch`, `LibraryDrives`, the limit), then `detach_removed` under the user's lock |
+
+Constants: `Design`, `MaxLeaves` and `MaxWaits`. `NeverWhileThere`: a photo whose file is where it was is never missing. `NeverWhileMoved`: a moved photo is never missing, unless the move fell between the listing of its old and its new place, or its copy was still being written when the check stopped waiting; the scan of the finished copy heals both (`InTheEnd`). `Marked`: a deleted photo is marked missing, also while another file is written forever.
+
+| Config | Design | Leaves | Kind | Expected |
+|---|---|---|---|---|
+| LibraryWatchGone | code | 3 | current code | ok |
+| LibraryWatchGoneBlind | blind | 0 | mutation (a gone file is never looked for) | InTheEnd |
+| LibraryWatchGoneHurried | hurried | 0 | mutation (what is gone is marked before what is new is scanned) | NeverWhileMoved |
+| LibraryWatchGoneListless | listless | 1 | mutation (marks although a folder could not be listed) | NeverWhileMoved |
+| LibraryWatchGoneTrusting | trusting | 1 | mutation (never asks for the drive) | NeverWhileThere |
+| LibraryWatchGoneUnsure | unsure | 2 | mutation (does not ask after the listing whether the folder is still on its drive) | NeverWhileMoved |
+| LibraryWatchGoneSplit | split | 0 | mutation (waits for a copy in its own folder only and checks the folder of what is gone by itself) | NeverWhileMoved |
+| LibraryWatchGoneEndless | code | 0 | current code, `EndlessSpec`: a write may never end | ok |
+| LibraryWatchGoneUnbounded | unbounded | 0 | mutation (waits for as long as a file is written), `EndlessSpec` | Marked |
+
+- `Listless` and `Unsure` were found by this model in the first version of the code: a drive that left during the listing, or was swapped for another one, made a moved photo look deleted. `Split` is that version's way to wait for a copy being written (a review found it): the folder the file was copied from was checked again by itself. `Unbounded` is how the fix for it first waited (review 2 found it): a recording, or a camera folder that writes all the time, kept every deleted photo from being marked.
+- Left out: the own drive coming back while another drive with the same folders is being listed (two swaps of drives within one listing); a drive that leaves and is back between `Stat` and `Ask`; the limit for the share of a library (ScanMissing); a scan that starts between `Ask` and `Mark`, or comes and goes during the check, which `mark_missing` looks for under the user's lock.
+
 ## SidecarLease
 
 Promise (`apps/backend/api/models/sidecar_watch_lease.py`, `apps/backend/api/runtime/supervisor.py`): at most one watchdog run checks a sidecar at a time, and a run that dies holding the lease blocks it only until `expires_at`. Each run of `check_services` has its own holder (`uuid4`); the lease key includes the hostname, so time is one clock.

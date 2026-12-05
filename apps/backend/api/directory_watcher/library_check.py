@@ -14,8 +14,15 @@ from constance import config as site_config
 from django.db import transaction
 from django.utils import timezone
 
+from api.directory_watcher.library_gone import (
+    Marked,
+    gone_files,
+    library_busy,
+    mark_missing,
+)
 from api.directory_watcher.library_survey import LibrarySurvey, holds_a_photo
 from api.directory_watcher.missing_guard import library_root_problem
+from api.directory_watcher.mount_watch import MountWatch
 from api.directory_watcher.other_drives import OtherDrives
 from api.directory_watcher.scan_jobs import (
     KnownPaths,
@@ -42,20 +49,15 @@ BUSY_PAUSE = timedelta(seconds=30)
 UNSETTLED_PAUSES = tuple(timedelta(seconds=s) for s in (15, 30, 60))
 TRY_GIVEN_UP_AGAIN = timedelta(hours=20)
 
-HOLDS_A_CHECK = (
-    *LongRunningJob.SCAN_JOB_TYPES,
-    *LongRunningJob.PATH_CHANGE_JOB_TYPES,
-    LongRunningJob.JOB_CHECK_FILE_CONTENTS,
-    LongRunningJob.JOB_EMPTY_TRASH,
-)
-
 
 def check_key(user_id: int) -> str:
     return f"library-check:{user_id}:"
 
 
-def unsettled_key(user_id: int, folder: str) -> str:
-    named = blake2b(folder.encode(errors="surrogatepass"), digest_size=8)
+def unsettled_key(user_id: int, places: Places) -> str:
+    named = blake2b(digest_size=8)
+    for place in (*sorted(places.folders), "", *sorted(places.trees)):
+        named.update(place.encode(errors="surrogatepass") + b"\0")
     return f"library-unsettled:{user_id}:{named.hexdigest()}:"
 
 
@@ -75,7 +77,7 @@ def request_check(
     attempt: int = 0,
     pause: timedelta = timedelta(0),
 ) -> None:
-    key = unsettled_key(user.pk, places.folders[0]) if attempt else check_key(user.pk)
+    key = unsettled_key(user.pk, places) if attempt else check_key(user.pk)
     enqueue_task_at(
         check_library,
         user,
@@ -89,9 +91,26 @@ def request_check(
 
 
 def _check_again(user: User, places: Places, attempt: int, pause: timedelta) -> None:
-    for folder in places.folders:
-        if not waiting_dedupe_keys(unsettled_key(user.pk, folder)):
-            request_check(user, Places([folder], []), "", attempt, pause)
+    if not waiting_dedupe_keys(unsettled_key(user.pk, places)):
+        request_check(user, places, "", attempt, pause)
+
+
+def _pause_before(attempt: int) -> timedelta:
+    return UNSETTLED_PAUSES[min(attempt - 1, len(UNSETTLED_PAUSES) - 1)]
+
+
+def _wait_for_writes(user: User, found: Found, places: Places, attempt: int) -> bool:
+    library = Places([], sorted(library_roots(user)))
+    whole = not places.folders and set(places.trees) == set(library.trees)
+    turn = attempt + 1 if whole else 1
+    if found.gone and turn <= len(UNSETTLED_PAUSES):
+        _check_again(user, library, turn, _pause_before(turn))
+        return True
+    for folder in sorted(found.unsettled):
+        _check_again(
+            user, Places([folder], []), attempt + 1, _pause_before(attempt + 1)
+        )
+    return False
 
 
 def _request_again(
@@ -109,8 +128,10 @@ class Found:
     trying: list[str] = field(default_factory=list)
     wanted: set[str] = field(default_factory=set)
     unsettled: set[str] = field(default_factory=set)
+    gone: list[str] = field(default_factory=list)
     has_links: bool = False
     complete: bool = True
+    unlisted: bool = False
 
 
 def check_library(
@@ -122,6 +143,7 @@ def check_library(
 ) -> None:
     if not site_config.LIBRARY_WATCH or not user.is_active or not user.scan_directory:
         return
+    began = timezone.now()
     places = Places(folders, trees)
     if library_busy(user):
         _request_again(user, places, after_job, attempt, BUSY_PAUSE)
@@ -131,23 +153,43 @@ def check_library(
     look, _ = LibraryLook.objects.get_or_create(owner=user)
     retry = whole and _retry_due(look.retried_at)
     tried = _tried(look, after_job, retry)
-    found = _compare(user, _surveys(user, roots, places), tried)
+    found = _compare(user, _surveys(user, roots, places), tried, places)
+    if found.gone:
+        found.gone = _on_roots_still_there(user, found.gone, places)
     forget = whole and found.complete
     given_up = tried.given_up & found.wanted if forget else tried.given_up
     given_up |= tried.finished & found.wanted
     if not _start_scan(look, found, Kept(given_up, retry, _ended(look)), places):
         _request_again(user, places, "", attempt, BUSY_PAUSE)
         return
-    if found.unsettled and not found.paths:
-        pause = UNSETTLED_PAUSES[min(attempt, len(UNSETTLED_PAUSES) - 1)]
-        _check_again(user, Places(sorted(found.unsettled), []), attempt + 1, pause)
-    if whole and not found.paths:
+    if found.paths:
+        return
+    marked = _settle(user, found, places, attempt, began)
+    if marked is Marked.LATER:
+        _request_again(user, places, "", attempt, BUSY_PAUSE)
+        return
+    if whole:
         LibraryLook.objects.owned_by(user).update(
             looked_at=timezone.now(), has_links=found.has_links
         )
+    if whole and marked is Marked.ALL and not found.unlisted:
+        watch = MountWatch(user, library_roots(user))
+        watch.check([])
+        watch.remember()
 
 
-def _compare(user: User, surveys: Iterable[LibrarySurvey], tried: Tried) -> Found:
+def _settle(
+    user: User, found: Found, places: Places, attempt: int, began: datetime
+) -> Marked:
+    if found.unsettled and _wait_for_writes(user, found, places, attempt):
+        return Marked.HELD
+    marked = mark_missing(user, found.gone, began) if found.gone else Marked.ALL
+    return Marked.HELD if marked is Marked.ALL and found.unsettled else marked
+
+
+def _compare(
+    user: User, surveys: Iterable[LibrarySurvey], tried: Tried, places: Places
+) -> Found:
     found = Found()
     for survey in surveys:
         for paths in _changed_groups(user, survey):
@@ -164,12 +206,14 @@ def _compare(user: User, surveys: Iterable[LibrarySurvey], tried: Tried) -> Foun
                 found.paths += paths
                 found.trying.append(fingerprint)
         found.has_links |= survey.follows_links
+        found.unlisted |= bool(survey.skipped)
+        found.gone += gone_files(user, survey, places.folders, places.trees)
     return found
 
 
-def library_busy(user: User) -> bool:
-    jobs = LongRunningJob.objects
-    return jobs.running().owned_by(user).filter(job_type__in=HOLDS_A_CHECK).exists()
+def _on_roots_still_there(user: User, paths: list[str], places: Places) -> list[str]:
+    roots = _readable_roots(user, places)
+    return [path for path in paths if any(is_valid_path(path, r) for r in roots)]
 
 
 def _readable_roots(user: User, places: Places) -> list[str]:
