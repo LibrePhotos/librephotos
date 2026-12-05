@@ -7917,6 +7917,15 @@
       "mutation": "Confirm all sends every face it loaded, also the ones answered since the click whose answer the server took after the pages were read"
     },
     {
+      "spec": "web-ui/FaceAnswers.tla",
+      "config": "web-ui/FaceAnswersNextPending.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MovesToLiveFace"
+      },
+      "mutation": "after Confirm or Not in the lightbox, the next face it shows may be one whose answer is still on its way"
+    },
+    {
       "spec": "web-ui/ListSelection.tla",
       "config": "web-ui/ListSelection.cfg",
       "expect": "ok"
