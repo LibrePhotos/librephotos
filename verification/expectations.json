@@ -7680,6 +7680,47 @@
       "mutation": "The settle callbacks passed to mutate() (the code before 1.8.0): React Query runs them only for the newest call, so an earlier face stays pending"
     },
     {
+      "spec": "web-ui/FaceAnswers.tla",
+      "config": "web-ui/FaceAnswers.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-ui/FaceAnswers.tla",
+      "config": "web-ui/FaceAnswersByIndex.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AnswersWhatIsShown"
+      },
+      "mutation": "The lightbox holds the place in the list instead of the face: a refresh under it moves the answer to the face that took the place"
+    },
+    {
+      "spec": "web-ui/FaceAnswers.tla",
+      "config": "web-ui/FaceAnswersNoLiveCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AnswersLiveFaces"
+      },
+      "mutation": "The answer bar without the check that its face is still in the list, loaded and not on its way"
+    },
+    {
+      "spec": "web-ui/FaceAnswers.tla",
+      "config": "web-ui/FaceAnswersOneName.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ConfirmsOwnPerson"
+      },
+      "mutation": "Confirm on a selection names every face after one person instead of the person of its own group"
+    },
+    {
+      "spec": "web-ui/FaceAnswers.tla",
+      "config": "web-ui/FaceAnswersClearsSelection.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "KeepsRestOfSelection"
+      },
+      "mutation": "An answer in the lightbox clears the whole selection instead of only the face it answered"
+    },
+    {
       "spec": "web-ui/ListSelection.tla",
       "config": "web-ui/ListSelection.cfg",
       "expect": "ok"

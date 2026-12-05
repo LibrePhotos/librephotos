@@ -28,7 +28,7 @@ describe("the lightbox list of the faces page (#3265)", () => {
   const items = faceLightboxItems([anna, cluster]);
 
   it("has one entry per face, also for two faces on one photo", () => {
-    expect(items.map(item => item.id)).toEqual(["f10", "f11", "p1-2", "f12", "f20"]);
+    expect(items.map(item => item.id)).toEqual(["face:10", "face:11", "placeholder:1:2", "face:12", "face:20"]);
     expect(items.map(item => item.image_hash)).toEqual(["videohash", "grouphash", "", "grouphash", "videohash"]);
   });
 

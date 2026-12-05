@@ -10,7 +10,7 @@ sidebar_position: 7
 
 1. Under **Suggestions**, choose **Add a name** where a group of faces has its name (above an open group, below a folded one), and type who it is. If there is no such group yet, choose the tag on a face under **Not recognised yet**. LibrePhotos shows the step that fits your faces.
 2. Choose **Find more photos of these people** (**Find more photos** on a phone). LibrePhotos looks for the same people in all your photos.
-3. Look through **Suggestions**. Choose the green check mark if the name is right. If not, open the **⋮** menu on the face and say who it is.
+3. Look through **Suggestions**. Choose the green check mark if the name is right, or the cross if it is not. On a phone, tap a face first.
 
 ### The names up to 1.7.0
 
@@ -24,7 +24,6 @@ sidebar_position: 7
 | Unknown 001 | Unnamed person 1 |
 | Train faces | Find more photos of these people |
 | Label faces, Label as… | Who is this?, Say who this is… |
-| Confirm as Anna | Yes, this is Anna |
 | Clusters, Classifications (in Filter) | Everyone, People you named |
 | Confidence (in Filter) | How sure a suggestion must be |
 | Face clusters (in Statistics) | Similar faces |
@@ -44,7 +43,7 @@ On a phone, People is under the **Albums** tab at the bottom of the screen. Up t
 
 ## Label a face
 
-To label a face, select it and click the tag button in the toolbar (**Say who this is**), or choose **Say who this is…** in the face's **⋮** menu. A dialog titled **Who is this?** will show up where you can either search for an already existing person or add a new person. We want to add a new person, so type the name into the **Name** field under **New person** and click **Add person** (the button stays disabled until you enter a name that does not already exist). Now the face is associated with the person.
+To label a face, select it and click **Say who this is…** in the toolbar, or choose **Say who this is…** in the face's **⋮** menu. A dialog titled **Who is this?** will show up where you can either search for an already existing person or add a new person. We want to add a new person, so type the name into the **Name** field under **New person** and click **Add person** (the button stays disabled until you enter a name that does not already exist). Now the face is associated with the person.
 
 Above the list of people, **Recently named** shows the last ten people you labelled faces as, each as a small face with the name under it. Click one to label the faces as that person without searching for the name. The section hides while you type a name. While you type, the people whose names match are listed with the most faces first, then by name; with nothing typed, the list is in name order. <Since version="1.5.0" /> Up to 1.4.0, matches stayed in name order.
 
@@ -72,15 +71,15 @@ The switch only takes effect together with **Settings → Photos → Advanced �
 
 ## Change the label of a face
 
-To change a face to a new person, select it and click the tag button in the toolbar, or choose **Say who this is…** in its **⋮** menu. Search for the person you want it to change to and click on them. Now the face is associated with the new person.
+To change a face to a new person, select it and click **Say who this is…** in the toolbar, or choose **Say who this is…** in its **⋮** menu. Search for the person you want it to change to and click on them. Now the face is associated with the new person.
 
 ## Name a face from the photo itself
 
 You do not have to go through the Faces page. Open a photo and look at the **People** section of the sidebar: it shows every face found in that photo as a small tile with the name under it, including the faces nothing has named yet. Hovering a tile draws a box around that face on the photo, so you can tell which face a tile belongs to.
 
-A face the clustering and classification have not matched to anyone is shown as **Who is this?**. Click the tile (or **Name this face** in its **⋮**) to open the same **Who is this?** dialog the Faces page uses, and pick or create a person. Clicking a named face searches for that person. The **⋮** in the corner of each tile (shown when you point at the tile, always on a touch screen) holds the face's actions: **Yes, this is _name_** for a name the classification guessed, **Say who this is…** to pick another person, **Not _name_** to reject the guess, and **Delete face** to remove a detection that is not a face at all. **Delete face** asks first, as it does on the Faces page (see [Delete faces](#delete-faces)).
+A face the clustering and classification have not matched to anyone is shown as **Who is this?**. Click the tile (or **Name this face** in its **⋮**) to open the same **Who is this?** dialog the Faces page uses, and pick or create a person. Clicking a named face searches for that person. The **⋮** in the corner of each tile (shown when you point at the tile, always on a touch screen) holds the face's actions: **Confirm as _name_** for a name the classification guessed, **Say who this is…** to pick another person, **Not _name_** to reject the guess, and **Delete face** to remove a detection that is not a face at all. **Delete face** asks first, as it does on the Faces page (see [Delete faces](#delete-faces)).
 
-A row labelled **Unnamed person 1** (or a similar number) is a face that clustering grouped together with others like it, without anybody naming the group. That label is the group's name, not a person's, so there is nothing to confirm and no **Yes, this is …** item; name such a face with **Say who this is…**.
+A row labelled **Unnamed person 1** (or a similar number) is a face that clustering grouped together with others like it, without anybody naming the group. That label is the group's name, not a person's, so there is nothing to confirm and no **Confirm as …** item; name such a face with **Say who this is…**.
 
 ## Add a face the scan missed
 
@@ -117,7 +116,21 @@ Each tab shows how many faces it holds. Hover over a tab to see how many people 
 
 <Since version="1.5.0" /> The Faces page leaves out the faces of photos the photo lists leave out: photos in the [trash](./trash.md), hidden photos and [missing photos](./missing-photos.md). They are not counted in the tabs either, and training does not use them. Restoring a photo from the trash brings its faces back. Up to 1.4.0, the Faces page still listed them, so the copies you moved to the trash from a duplicate group still had faces to label.
 
-To confirm a whole inferred group at once, click the green check-person icon next to the person's name; it appears on the Suggestions tab next to persons that already have a name. To confirm individual faces, select them and click the tag button in the toolbar to add them to the person. To reject faces, select them and click the person-off button in the toolbar (**Not this person: move to "Not recognised yet"**); it is not there on the Not recognised yet tab, where the faces already are. While faces are selected, the toolbar starts with how many are selected; click it to clear the selection.
+### Answer many faces at once
+
+<Since version="1.8.0" /> On the Suggestions tab, a person who has a name shows **Select all _N_** and **Confirm all _N_** next to the name. **Confirm all _N_** confirms every face of the group as that person, also the ones further down that are not loaded yet. Above 100 faces it asks first. On a phone, or in a folded group, the buttons are smaller: a check box and a green button with the number. Up to 1.7.0 the group's check mark confirmed only the faces loaded so far, and the check box had no text.
+
+Click a face to select it. To select every face from the last one you clicked up to another one, hold **Shift** and click the other face; the tooltip of a face says so. While faces are selected, they get a blue tick and the toolbar shows labelled buttons:
+
+- **_N_ selected** with a cross clears the selection.
+- **Confirm _N_** (green) confirms each selected face as the person of its own group. With faces of several people selected, the button's tooltip says who gets which faces, for example "5 as Anna, 1 as Peter", and each person gets their faces in one request. A selected face whose group has no name (such as "Unnamed person 1" or "Not recognised yet") is not confirmed as anybody: it stays selected, and the toolbar says how many such faces there are.
+- **Not this person** sends the selected faces to "Not recognised yet". It is not there on the Not recognised yet tab, where the faces already are.
+- **Say who this is…** opens **Who is this?** for the selected faces.
+- **Delete** deletes them after you confirm.
+
+With one face selected, the buttons ask about that face: **Confirm as _name_**, **Not _name_**, and **Show photo**.
+
+On a phone or a narrow window, the selection buttons sit in a bar at the bottom of the screen, big enough for a thumb, and the bar also lists whose faces **Confirm** confirms.
 
 ### Browse people
 
@@ -133,29 +146,52 @@ The **Sort** button in the toolbar (an icon on a phone) sets two orders. Under *
 
 ### Act on one face
 
-You can also review faces one at a time, without selecting them first. Point at a face (or move to it with the **Tab** key) and two buttons appear on it; on a phone or tablet they are always shown:
+<Since version="1.8.0" /> You can review faces one at a time, without selecting them first. Point at a face, or move to it with the **Tab** key, and its buttons appear:
 
-- The round green check-person button in the bottom-right corner confirms the face as the person of its group, in one click. It is only there on the Suggestions tab, and only in the groups of people that have a name: a cluster such as "Unnamed person 1" names nobody, so there is nothing to confirm.
-- <Since version="1.8.0" /> The round button with a tag in the bottom-right corner, on the Not recognised yet tab, opens **Who is this?** for that face. It is always shown.
-- The ⋮ button in the top-left corner opens the face's menu (a right click on the face opens it too, and so does a long press on Android):
-  - **Not _name_** sends a wrongly matched face back to "Not recognised yet". In a cluster it reads **Move to "Not recognised yet"**.
-  - **Say who this is…** opens the **Who is this?** dialog for just this face, to give it the right person straight away.
-  - **Show photo** opens the photo the face is in.
-  - **Delete face** removes the face after you confirm, as described in [Delete faces](#delete-faces).
+- **✓** (green, bottom right) is **Confirm as _name_**: it confirms the face as the person of its group, in one click. It is only there on the Suggestions tab, in the groups of people that have a name: a cluster such as "Unnamed person 1" names nobody, so there is nothing to confirm.
+- **✕** (bottom right) is **Not _name_**: it sends a wrongly matched face back to "Not recognised yet". In a cluster it reads **Move to "Not recognised yet"**, and on the Named tab it takes a name back.
+- The magnifier (top right) is **Show photo**: it opens the photo with this face boxed, see [Check a face on its photo](#check-a-face-on-its-photo).
+- **⋮** (top left) opens the face's menu with **Say who this is…**, **Show photo** and **Delete face**. A right click on the face opens it too.
 
-On the Deleted tab the menu only offers **Restore face** and **Show photo**.
+On the Not recognised yet tab, the tag button (**Say who this is…**) is always shown in the bottom-right corner. On the Deleted tab a face has **Restore face** and the magnifier. While faces are selected, a face keeps only the magnifier: the toolbar buttons act on the selection. A video's time in the corner moves up while the buttons are shown.
+
+On a phone or tablet there is no pointing, so the small buttons are not drawn: tap a face to select it, and the bar at the bottom of the screen asks about it (**Confirm as _name_**, **Not _name_**, **Show photo**), with buttons big enough for a thumb. A tap that scrolls the page selects nothing. Up to 1.7.0 the ✓ and ⋮ buttons were always shown on a touch screen, and a long press opened the menu.
+
+Up to 1.7.0 a face had a check-person button, and **Not _name_** was in its menu.
+
+#### Keys on a face {#keys-on-a-face}
+
+<Since version="1.8.0" /> While a face has the keyboard focus:
+
+| Key | What it does |
+| --- | --- |
+| `C` | Confirm as the suggested person |
+| `X` | Not this person |
+| `Space` | Select or unselect the face (`Shift+Space` selects up to it) |
+| `P` or `Enter` | Show photo |
+| Arrow keys | Go to the next face in that direction |
+
+If the face is part of a selection, `C` and `X` answer for the whole selection. After an answer, the focus moves on to the next face. The keys do nothing while you type in a field, and the list of shortcuts (`?`) shows them too. Up to 1.7.0 `Enter` selected the face.
+
+#### Check a face on its photo {#check-a-face-on-its-photo}
+
+<Since version="1.8.0" /> **Show photo** opens the photo viewer with the face boxed, and a bar at the bottom asks about exactly that face: **Confirm as _name_** and **Not _name_** on the Suggestions tab, **Not _name_** on the Named tab, **Say who this is…** on the Not recognised yet tab and **Restore face** on the Deleted tab. `C` and `X` answer too. After an answer, the viewer closes and the focus is on the next face.
+
+The arrow keys and the thumbnails go from face to face of the list, not from photo to photo, so a photo with two faces in the list is shown twice, each time with its own face boxed. A face that someone answered in the meantime, or that left the list, says **This face is answered already.** instead of offering answers. Opening the viewer from a selection answers only the face shown and leaves the rest of the selection as it is.
+
+The box is drawn on photos. A video shows the bar without a box, because the face may be in a later frame; deleted faces have no box either. On a phone, the bar is hidden while the details panel covers the photo.
 
 #### "Not _name_" is remembered
 
-<Since version="1.5.0" /> When you send a face back with **Not _name_** (or the person-off button in the toolbar, or [**Remove from this person**](./albums.md) on a person's photos), LibrePhotos remembers that the face is not that person. **Find more photos of these people** never suggests them for that face again; it may suggest someone else, or leave the face in "Not recognised yet". The message after **Not _name_** says so, for example "Anna won't be suggested for this face again". To take it back, click **Undo** in that message, or label the face as that person yourself. When you [merge](./albums.md#merging-two-people) Anna into another person, the face is not suggested as the merged person either. Up to 1.4.0, the next training often suggested the same person again.
+<Since version="1.5.0" /> When you send a face back with **Not _name_** (or **Not this person** in the toolbar, or [**Remove from this person**](./albums.md) on a person's photos), LibrePhotos remembers that the face is not that person. **Find more photos of these people** never suggests them for that face again; it may suggest someone else, or leave the face in "Not recognised yet". The message after **Not _name_** says so, for example "Anna won't be suggested for this face again". To take it back, click **Undo** in that message, or label the face as that person yourself. When you [merge](./albums.md#merging-two-people) Anna into another person, the face is not suggested as the merged person either. Up to 1.4.0, the next training often suggested the same person again.
 
-A face you acted on fades out and leaves the group once the list has refreshed. While you have faces selected, the menu only offers **Show photo**: the toolbar buttons act on the selection.
+A face you acted on fades out and leaves the group once the list has refreshed.
 
 <Since version="1.4.0" /> A face whose thumbnail is missing (faces from old versions, or a thumbnail that could not be saved) shows a grey person icon instead of the face. It is a face like any other: you can select it, label it, open its photo with **Show photo** to see who it is, or delete it. The next face scan (see [Re-scan faces](#re-scan-faces)) cuts its thumbnail from the photo again.
 
 ## Delete faces
 
-Sometimes the face recognition might find a face that is not actually a face. To remove it, select the face and click on the trashcan symbol, or choose **Delete face** in the face's ⋮ menu; a confirmation dialog appears first. The face is then hidden everywhere in LibrePhotos — it disappears from the Faces page, from the person's face list and from the photo's face list — and it is no longer used for training, clustering or classification. Note that hiding a face does not free disk space: the cropped face image and its embedding are kept, so the same region is not detected again on a later scan, and so the face can be [restored](#restore-deleted-faces).
+Sometimes the face recognition might find a face that is not actually a face. To remove it, select the face and click **Delete** in the toolbar, or choose **Delete face** in the face's ⋮ menu; a confirmation dialog appears first. The face is then hidden everywhere in LibrePhotos — it disappears from the Faces page, from the person's face list and from the photo's face list — and it is no longer used for training, clustering or classification. Note that hiding a face does not free disk space: the cropped face image and its embedding are kept, so the same region is not detected again on a later scan, and so the face can be [restored](#restore-deleted-faces).
 
 <Since version="1.5.0" /> Up to 1.4.0, deleted faces were still grouped by clustering, so a painting or a pattern you deleted could still merge or split the clusters of real faces.
 
@@ -167,7 +203,7 @@ A face that was saved twice on the same photo (two overlapping boxes, for exampl
 
 <Since version="1.4.0" />
 
-The message that confirms a delete, a label (**Say who this is…**, the tag button, the check-person buttons) or a wrong match (**Not _name_**, the person-off button) has an **Undo** button. It stays for 8 seconds, longer while you point at it. Undo puts the faces back exactly as they were: deleted faces come back to their person, and labelled faces go back to the tab they came from, with the suggestion they had (a face you confirmed on the Suggestions tab is a suggestion on the Suggestions tab again). When you act on several faces one after the other, the message adds them up, and its Undo takes back all of them.
+The message that confirms a delete, a label (**Say who this is…**, **Confirm as _name_**, **Confirm _N_**, **Confirm all _N_**) or a wrong match (**Not _name_**, **Not this person**) has an **Undo** button. <Since version="1.8.0" /> The same goes for `C` and `X` and the answers in the photo viewer. It stays for 8 seconds, longer while you point at it. Undo puts the faces back exactly as they were: deleted faces come back to their person, and labelled faces go back to the tab they came from, with the suggestion they had (a face you confirmed on the Suggestions tab is a suggestion on the Suggestions tab again). When you act on several faces one after the other, the message adds them up, and its Undo takes back all of them.
 
 <Since version="1.8.0" /> The 8 seconds start again with every face the message adds up, and the message stays while its **Undo** button has the keyboard focus. Undo leaves a face alone that you (or someone in another tab) labelled again since: when you label five faces as Anna, correct one of them to Ben and then undo Anna, Ben keeps his face, and a message says "1 face was named again since and stays as it is". When one of the faces cannot be put back, LibrePhotos says so and still puts back the others. Up to 1.7.0, the 8 seconds counted from the first face, Undo replaced newer labels too, and it stopped at the first face that failed.
 
@@ -177,7 +213,7 @@ The **Deleted** tab lists every face you deleted, grouped by the person each fac
 
 - select them and click **Restore _N_ faces** in the toolbar,
 - click the restore button next to a person's name to restore all of that person's faces, or
-- choose **Restore face** in a face's ⋮ menu.
+- point at a face and click its **Restore face** button.
 
 A restored face goes back to its person (or to the unknown faces), counts for that person again and is found by search under their name. If **Write the names of people into your photo files** is on, the face's region and the person's name are written to the photo again.
 
@@ -232,7 +268,7 @@ Up to 1.4.0, only the first frame of a video was read. After updating, the next 
 
 #### Open a video where a face appears {#open-a-video-where-a-face-appears}
 
-<Since version="1.5.0" /> A face found in a later frame shows its time in the video, for example **▶ 0:42**, in the corner of its thumbnail on the Faces page. Opening the photo from that face (**Show photo** in its menu) starts the video a second before that moment, and a note over the video says so for a few seconds: "Started at 0:42, where Anna appears", with a **Play from start** button. On a person's page, a video where the person appears later shows that time in the corner of its tile and opens there too. A video opened anywhere else, from the timeline or an album, starts at 0:00 as before.
+<Since version="1.5.0" /> A face found in a later frame shows its time in the video, for example **▶ 0:42**, in the corner of its thumbnail on the Faces page. Opening the photo from that face (**Show photo**) starts the video a second before that moment, and a note over the video says so for a few seconds: "Started at 0:42, where Anna appears", with a **Play from start** button. On a person's page, a video where the person appears later shows that time in the corner of its tile and opens there too. A video opened anywhere else, from the timeline or an album, starts at 0:00 as before.
 
 In the **People** list of the sidebar, a face from a later frame has a time button next to its name: click it to play the video from there. If the video is being converted while it plays (see [Seeking in videos](./viewing-photos.md#seeking-in-videos)), the player cannot jump ahead; the note then says where the face is and that the video can only play from the start.
 

@@ -6,10 +6,10 @@ import type { FaceCell } from "./hooks/useVirtualizedGrid";
 
 export type FaceItem = LightboxItem & Readonly<{ face: FaceCell; group: CompletePersonFace }>;
 
-export const faceItemId = (faceId: number): string => `f${faceId}`;
+export const faceItemId = (faceId: number): string => `face:${faceId}`;
 
 const itemIdOf = (face: FaceCell, group: CompletePersonFace): string =>
-  face.isTemp ? `p${group.id}-${face.id}` : faceItemId(face.id);
+  face.isTemp ? `placeholder:${group.id}:${face.id}` : faceItemId(face.id);
 
 export function faceLightboxItems(groups: readonly CompletePersonFace[]): FaceItem[] {
   return groups.flatMap(group =>

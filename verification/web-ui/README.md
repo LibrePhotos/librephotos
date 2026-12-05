@@ -34,6 +34,33 @@ Promise: once no request of a face is in flight, a face shown on the tab has its
 | FacePending | FALSE | current code | ok |
 | FacePendingMutateOptions | TRUE | mutation (the code before 1.8.0) | ShownFacesActionable |
 
+## FaceAnswers
+
+Promises: an answer goes to the face the user sees (`AnswersWhatIsShown`), only to a face that is still in the list,
+loaded and not on its way (`AnswersLiveFaces`), a confirm names each face after the person of its own group and never
+"nobody" (`ConfirmsOwnPerson`), and an answer in the lightbox leaves the rest of the selection as it is
+(`KeepsRestOfSelection`). Faces 1, 2 and 3 are suggested as Anna, Peter and nobody.
+
+| Action | Code |
+|---|---|
+| `Open(f)` | `useFaceLightbox.ts` `show(faceId)`: the lightbox opens on the face's own entry (`faceLightboxItems.ts`), by id |
+| `Step` | the arrows and thumbnails go to the next loaded entry; a placeholder stops them (`lightboxNavigation.ts`) |
+| `Look` | the user sees the face the lightbox now shows |
+| `Load(f)` | a page of the list arrives (`onChangedIndex` requests the pages around the shown entry) |
+| `Server(f)` | the server takes or refuses an answer; the face stops being pending |
+| `Elsewhere(f)` | another tab answers a face |
+| `Refresh` | the list is fetched again and the answered faces leave it |
+| `BarAnswer(kind)` | `FaceAnswerBar.tsx` (buttons, `C`, `X`) through `extrasOf`: answerable only while `liveIds` holds the entry and the face is not pending; the face leaves the selection (`useFaceAnswers.ts`) |
+| `ConfirmSelection` | `confirmPlan.ts` plus `useSelectedFaceActions.confirm`: one request per person, faces without a suggested name stay selected |
+
+| Config | ById | CheckLive | OwnGroup | KeepRest | Kind | Expected |
+|---|---|---|---|---|---|---|
+| FaceAnswers | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| FaceAnswersByIndex | FALSE | TRUE | TRUE | TRUE | mutation: the place in the list instead of the face | AnswersWhatIsShown |
+| FaceAnswersNoLiveCheck | TRUE | FALSE | TRUE | TRUE | mutation: no check that the face is still there | AnswersLiveFaces |
+| FaceAnswersOneName | TRUE | TRUE | FALSE | TRUE | mutation: one name for the whole selection | ConfirmsOwnPerson |
+| FaceAnswersClearsSelection | TRUE | TRUE | TRUE | FALSE | mutation: an answer clears the selection | KeepsRestOfSelection |
+
 ## ChecklistSave
 
 Promises: once nothing is in flight, the dialog shows what the server stores (`ShownIsStored`), and without a refusal
