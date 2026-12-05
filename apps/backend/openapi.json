@@ -7507,7 +7507,7 @@
     "/api/own-computer/open/": {
       "post": {
         "operationId": "api_own_computer_open_create",
-        "description": "The program opens a window in the browser of the person whose desktop it runs on. The answer holds nothing to sign in with. 403 not_this_computer for every other device, proxy or website.",
+        "description": "The program opens a window in the browser of the person whose desktop it runs on. The answer holds nothing to sign in with. Before the window for a new password, Windows or the Mac asks that person who they are, and the answer comes after that. 403 not_this_computer for every other device, proxy or website.",
         "tags": [
           "api"
         ],
@@ -18032,6 +18032,17 @@
           "title"
         ]
       },
+      "AnswerEnum": {
+        "enum": [
+          "opened",
+          "not_opened",
+          "cancelled",
+          "unavailable",
+          "busy"
+        ],
+        "type": "string",
+        "description": "* `opened` - opened\n* `not_opened` - not_opened\n* `cancelled` - cancelled\n* `unavailable` - unavailable\n* `busy` - busy"
+      },
       "ApiHelp": {
         "type": "object",
         "description": "``GET /api/help``: how to sign in to the API, with absolute URLs.",
@@ -24845,13 +24856,17 @@
       "OpenedWindow": {
         "type": "object",
         "properties": {
-          "opened": {
-            "type": "boolean",
-            "description": "False when the program found no browser to open."
+          "answer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnswerEnum"
+              }
+            ],
+            "description": "not_opened: the program found no browser to open. cancelled: the person did not confirm who they are. unavailable: the computer cannot check that, for example because the account has no password in Windows. busy: it already asks.\n\n* `opened` - opened\n* `not_opened` - not_opened\n* `cancelled` - cancelled\n* `unavailable` - unavailable\n* `busy` - busy"
           }
         },
         "required": [
-          "opened"
+          "answer"
         ]
       },
       "OutcomeEnum": {

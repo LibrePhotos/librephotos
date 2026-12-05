@@ -54,7 +54,7 @@ class AuthRateThrottle(SimpleRateThrottle):
 
 class OwnWindowRateThrottle(AuthRateThrottle):
     scope = "own_window"
-    rate = "10/minute"
+    rate = "5/minute"
 
 
 class SignInRateThrottle(AuthRateThrottle):

@@ -14,7 +14,7 @@ As long as LibrePhotos only opens on your computer, you need no password. Open L
 
 Anyone who uses your account on this computer can see your photos. Other accounts on the same computer cannot: LibrePhotos only lets in the window it opened itself.
 
-A password does not change that. Whoever uses your account can [choose a new one](#forgotten-password) there. If somebody else uses your computer, give them their own account in Windows or on your Mac.
+If somebody else uses your computer, give them their own account in Windows or on your Mac. A password of LibrePhotos is no replacement for that: your photos are still files in your folders, and everyone who uses your account can open them there.
 
 You can choose a password all the same: click **I want a password** when LibrePhotos asks for your name, or set one later in **Account menu > Profile**. You need it as soon as other devices open LibrePhotos.
 
@@ -62,15 +62,22 @@ Do this before you take the computer to another network, for example in a hotel.
 
 ## If you forgot your password {#forgotten-password}
 
-On the computer where LibrePhotos runs, open LibrePhotos. Under **Forgot your password?**, click **Choose a new one on this computer**. A new window opens. Type a new password there within an hour. All other devices have to sign in again.
+On the computer where LibrePhotos runs, open LibrePhotos. Under **Forgot your password?**, click **Choose a new one on this computer**. Windows or your Mac then asks if it is you:
 
-Nobody asks for the old password, so anyone who uses your account on this computer can do this. A password keeps out other devices, not the people who use your account in Windows or on your Mac. Give them their own account there.
+- **Windows** asks for your PIN, your face or your fingerprint, or for the password you use for Windows.
+- **Mac**: use Touch ID or type the password of your Mac.
 
-If the sign-in page names a command instead, another program is in the way. Restart the computer, or use [the command](./managing-users.md#change-admin-password).
+A new window opens after that. Type a new password there within an hour. All other devices have to sign in again.
+
+Windows or the Mac does this check itself. LibrePhotos only hears yes or no, except for the password of Windows: LibrePhotos shows the window of Windows for it, passes it on to Windows and forgets it.
+
+If such a window appears and you did not ask for it, click **Cancel**. It says that LibrePhotos asks, and why. Nothing changes without your confirmation. A window that nobody answers counts as cancelled after five minutes; if it is still open then, close it before you try again.
+
+If your account in Windows has no password, there is nothing to check. LibrePhotos says so and changes nothing. Use [the command](./managing-users.md#change-admin-password) then, also when you cannot confirm it for another reason.
 
 This is for the person who set up LibrePhotos. That person can set a new password for everyone else in **Admin area > Users**. On a phone or another computer the sign-in page only says where to do this.
 
-If the page names a command instead, another program is in the way of a safe window. Restart the computer and try again, or use the command.
+If the sign-in page names a command instead, another program is in the way of a safe window. Restart the computer and try again, or use the command.
 
 For Docker, see [How to change the admin password](./managing-users.md#change-admin-password).
 

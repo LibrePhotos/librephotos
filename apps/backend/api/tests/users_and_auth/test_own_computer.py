@@ -66,6 +66,8 @@ class OwnComputerTestCase(TestCase):
         self.keys = OpenKeys(b"s" * 32)
         self.devices = FakeDevices()
         self.windows: list[str] = []
+        self.confirmation = "confirmed"
+        self.asked: list[str] = []
         self.client = APIClient(HTTP_HOST=HERE)
         self.start()
         self.addCleanup(own_computer.register, None)
@@ -77,9 +79,14 @@ class OwnComputerTestCase(TestCase):
                 other_devices=None if given else self.devices,
                 open_window=lambda: self.windows.append("photos") is None,
                 open_password_window=lambda token: self.windows.append(token) is None,
+                confirm_owner=self.confirm_owner,
                 home_address=lambda: "http://192.168.1.20:8000",
             )
         )
+
+    def confirm_owner(self, reason: str) -> str:
+        self.asked.append(reason)
+        return self.confirmation
 
     def sign_up(self, **more: str):
         return self.client.post(
@@ -321,8 +328,9 @@ class WindowTest(OwnComputerTestCase):
 
         answer = self.ask("photos")
 
-        self.assertEqual({"opened": True}, answer.json())
+        self.assertEqual({"answer": "opened"}, answer.json())
         self.assertEqual(["photos"], self.windows)
+        self.assertEqual([], self.asked)
 
     def test_nobody_else_can_ask(self):
         self.make_owner()
@@ -338,12 +346,22 @@ class WindowTest(OwnComputerTestCase):
         own_computer.register(None)
         self.assertRefused(self.ask("password"), 409, "not_supported")
         self.assertEqual([], self.windows)
+        self.assertEqual([], self.asked)
 
     def test_it_is_limited(self):
         self.make_owner()
-        statuses = [self.ask("photos").status_code for _ in range(11)]
+        statuses = [self.ask("photos").status_code for _ in range(6)]
 
-        self.assertEqual([200] * 10 + [429], statuses)
+        self.assertEqual([200] * 5 + [429], statuses)
+
+    def test_no_password_window_without_a_confirmation(self):
+        create_test_user(is_admin=True, password=PASSWORD)
+        for answer in ("cancelled", "unavailable", "busy"):
+            with self.subTest(answer):
+                self.confirmation = answer
+                self.assertEqual({"answer": answer}, self.ask("password").json())
+        self.assertEqual([], self.windows)
+        self.assertEqual(["choose a new password"] * 3, self.asked)
 
     def reset(self, window: str, **headers: str):
         uid, token = window.split(".")

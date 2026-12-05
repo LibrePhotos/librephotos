@@ -9,6 +9,7 @@ from api.drf.params import JsonBooleanField
 
 ENTRIES = ("password", "window", "password_first")
 PAGES = ("photos", "password")
+WINDOW_ANSWERS = ("opened", "not_opened", "cancelled", "unavailable", "busy")
 DEVICE_STATES = ("this_computer", "home_network", "given", "server")
 
 
@@ -39,12 +40,16 @@ class OpenWindowRequest(serializers.Serializer[None]):
 
 
 class OpenedWindow(TypedDict):
-    opened: bool
+    answer: str
 
 
 class OpenedWindowSerializer(serializers.Serializer[OpenedWindow]):
-    opened = serializers.BooleanField(
-        help_text="False when the program found no browser to open."
+    answer = serializers.ChoiceField(
+        choices=WINDOW_ANSWERS,
+        help_text="not_opened: the program found no browser to open. cancelled: the"
+        " person did not confirm who they are. unavailable: the computer cannot"
+        " check that, for example because the account has no password in Windows."
+        " busy: it already asks.",
     )
 
 

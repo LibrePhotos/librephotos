@@ -1,6 +1,7 @@
 import os
 import socket
 import tempfile
+import threading
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 from urllib.parse import urlsplit
@@ -129,6 +130,19 @@ class OwnComputerStartTest(SimpleTestCase):
                 held = [each.getsockname() for each in self.startup.claim.sockets]
                 port = self.startup.claim.port
                 self.assertIn((web_port.OWN_ADDRESS, port), held)
+
+    def test_the_computer_asks_who_it_is_until_the_program_ends(self):
+        self.start()
+        self.startup.server = MagicMock(should_exit=False)
+
+        def quit_meanwhile(reason):
+            self.startup.quit()
+            threading.Event().wait()
+
+        with patch.object(standalone.owner_check, "_ask", side_effect=quit_meanwhile):
+            answer = own_computer.current().confirm_owner("choose a new password")
+
+        self.assertEqual("cancelled", answer)
 
     def test_nothing_is_offered_where_somebody_else_has_this_address(self):
         self.hold(OTHER_ADDRESS)

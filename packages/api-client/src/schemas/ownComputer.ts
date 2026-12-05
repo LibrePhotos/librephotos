@@ -10,7 +10,9 @@ export type OwnComputer = z.infer<typeof OwnComputer>;
 
 export type OwnWindowPage = "photos" | "password";
 
-export const OpenedWindow = z.object({ opened: z.boolean() });
+export const WINDOW_ANSWERS = ["opened", "not_opened", "cancelled", "unavailable", "busy"] as const;
+
+export const OpenedWindow = z.object({ answer: z.enum(WINDOW_ANSWERS) });
 export type OpenedWindow = z.infer<typeof OpenedWindow>;
 
 export const DEVICE_STATES = ["this_computer", "home_network", "given", "server"] as const;

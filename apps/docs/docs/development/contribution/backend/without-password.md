@@ -33,7 +33,21 @@ A second account cannot be made while the first has no password (`409 password_f
 
 When the session has ended, the sign-in page on this computer offers **Open LibrePhotos**. It asks `POST /api/own-computer/open/`, and the *program* opens a window with a new key in the browser of the person whose desktop it runs on. The answer never holds a key. Somebody else who sends that request gets nothing; the owner gets a window.
 
-A forgotten password works the same way. The program opens `http://127.0.0.1:8000/#password=<uid>.<token>`, also after a start with `--host`: it then listens on `127.0.0.1` next to the address it was given. If somebody else already has that address, no window is offered, and the sign-in page names `manage.py changepassword` instead. The web app keeps both for this tab and shows `/password-reset/program`, so the token is in no path and no log. The new password goes through `POST /api/auth/password/reset/confirm/` like every other one: it works once, it ends all other sessions, and it is for the first admin. The token is not the one of an e-mail (`api/accounts/window_reset.py`): it is good for an hour and only on this computer, while a mailed link keeps its three days. Other people's passwords are set by the admin in the **Admin area**.
+A forgotten password works the same way, with one step before it: Windows or the Mac asks [whether it is the owner](#confirmation). Then the program opens `http://127.0.0.1:8000/#password=<uid>.<token>`, also after a start with `--host`: it then listens on `127.0.0.1` next to the address it was given. If somebody else already has that address, no window is offered, and the sign-in page names `manage.py changepassword` instead. The web app keeps both for this tab and shows `/password-reset/program`, so the token is in no path and no log. The new password goes through `POST /api/auth/password/reset/confirm/` like every other one: it works once, it ends all other sessions, and it is for the first admin. The token is not the one of an e-mail (`api/accounts/window_reset.py`): it is good for an hour and only on this computer, while a mailed link keeps its three days. Other people's passwords are set by the admin in the **Admin area**.
+
+## Is it the owner? {#confirmation}
+
+`OwnerCheck.confirm(reason)` in `librephotos/owner_check.py` lets the operating system ask the person at the desktop, and answers `confirmed`, `cancelled`, `unavailable` or `busy`. Every error is `unavailable`. `open_password_window` calls it before it makes a reset token, so a program or a person that only reaches the address gets nothing from it. The request waits for the answer, but five minutes at most, and not when LibrePhotos ends meanwhile. A late answer counts for nothing. There is one prompt at a time (`busy` for a second one, until the first is closed), five requests a minute, and the text names LibrePhotos and the reason, so a prompt nobody asked for can be recognised.
+
+**Windows** (`windows_owner.py` decides, `windows_prompts.py` calls Windows with `ctypes`):
+
+1. If Windows Hello is set up, `UserConsentVerifier` asks for the PIN, the face or the fingerprint. From Windows 11 on it gets the window in front as its owner (`IUserConsentVerifierInterop`), so that it does not open behind the browser. If Windows ends that with an error, it is asked once more without a window.
+2. Otherwise Windows' own password window opens (`CredUIPromptForWindowsCredentials`), for the account LibrePhotos runs in. `LogonUser` checks what was typed, and the account it belongs to must be our own. Only a wrong password may be typed again, three times in all; every other error of `LogonUser` is `unavailable`. The password stays in one buffer, which is overwritten right after, and in no log.
+3. An account without a password has nothing to check. The answer is `unavailable`, and the page names `librephotos.exe manage changepassword`.
+
+**Mac** (`macos_owner.py`): `LAContext` with `deviceOwnerAuthentication` asks for Touch ID, the Apple Watch or the password of the Mac. LibrePhotos never sees any of them.
+
+Not a passkey: a browser gives those out for a domain or `https` only, not for `http://127.0.0.1:8000` and not for an address in the home network. Not a password of our own: it would be the thing that was forgotten.
 
 ## Letting other devices in {#other-devices}
 
@@ -52,9 +66,12 @@ At every start the choice is read after the server runs. With the choice and an 
 |---|---|
 | Another website in the same browser | It can send requests to `localhost`, but not with our `Origin`; every endpoint above refuses it. The session cookies are `SameSite=Lax`. |
 | A website that points its own name at `127.0.0.1` (DNS rebinding) | `Host` is its own name: refused. Our cookies belong to another name. |
-| Another account on the same computer | It reaches `127.0.0.1`, but has no key: it sees the sign-in page. It can make a window open on the owner's desktop, at most ten times a minute. |
+| Another account on the same computer | It reaches `127.0.0.1`, but has no key: it sees the sign-in page. It can make a window open on the owner's desktop, at most five times a minute, and make Windows or the Mac ask the owner. Cancelled, nothing happens. Confirmed, the new window opens on the owner's desktop and not for the other account. |
 | A program of another account that listens on `localhost` or `127.0.0.1` at the same port | Gets no key and no token: they only go to `127.0.0.1`, and only while LibrePhotos holds it. |
-| Someone at the same desktop, in the owner's account | Sees the photos, as with every other program and folder of that account, also with a password: they can choose a new one without the old one. The setup and the user guide say so, and to give other people their own account of the computer. |
+| Someone at the same desktop, in the owner's account | Sees the photos while somebody is signed in or there is no password, as with every other program and folder of that account. After **Log out** they need the password. They cannot choose a new one without the PIN or password of the computer. The photo files and the data folder are still readable in that account, and `manage changepassword` still works there. The setup and the user guide say to give other people their own account of the computer. |
+| Someone who knows the PIN or password of the computer, or an account that has none | Is the owner for the computer, and so for LibrePhotos. In a Windows account without a password no new password can be chosen from the sign-in page at all. |
+| A prompt nobody asked for | Names LibrePhotos and the reason. On Windows it also says to cancel it. |
+| The password of Windows typed into our prompt | Goes to `LogonUser` and is overwritten. It is never stored, logged or sent. |
 | A program of the owner's own account | Can read the data folder, and with it the database and the secret key. A password does not change that. |
 | A data folder that others may read (`--data-dir` on a shared drive) | They can read `open.key`, but also the database. Keep the folder private, or use a password. |
 | An SSH tunnel, `cloudflared`, a reverse proxy | No key is given to anyone there. With the headers of a proxy, or a name that is not this computer's, also a key would be refused. |
@@ -68,4 +85,4 @@ Two things are not new and not solved here. Cookies do not know ports, so anothe
 
 ## Proof {#proof}
 
-`verification/platform/OwnComputer.tla` has the keys, the accounts, the switch and a crash at every step. It shows that the address is never open without a password, that nobody but the owner's browser gets in, that the owner always does, and that the last choice holds after every start. Five mutations fail: signing in everybody on this computer, a key that works twice, opening the address before the password is stored, trusting the stored choice alone, and not storing it.
+`verification/platform/OwnComputer.tla` has the keys, the accounts, the switch and a crash at every step. It shows that the address is never open without a password, that nobody but the owner's browser gets in, that the owner always does, that nobody chooses a new password without the confirmation of Windows or the Mac, and that the last choice holds after every start. Six mutations fail: signing in everybody on this computer, a key that works twice, opening the address before the password is stored, trusting the stored choice alone, not storing it, and making a reset token without a confirmation.

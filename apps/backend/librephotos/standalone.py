@@ -46,6 +46,7 @@ from librephotos import (
     installation,
     instance_lock,
     open_key,
+    owner_check,
     release_layout,
     root_watch,
     startup_page,
@@ -1307,6 +1308,7 @@ def offer_own_computer(url: str, startup: Startup) -> None:
             open_password_window=lambda token: webbrowser.open(
                 f"{own_url}#{PASSWORD_FRAGMENT}={token}"
             ),
+            confirm_owner=owner_check.OwnerCheck(lambda: startup.closing).confirm,
             home_address=lambda: home_network.address_for_others(url),
         )
     )

@@ -130,8 +130,8 @@ describe("the program on the own computer", () => {
   });
 
   it("asks the program for a window, which answers without a key", async () => {
-    const { client, requests } = fakeServer({ opened: true });
-    await expect(endpoints.openOwnWindow(client, "password")).resolves.toEqual({ opened: true });
+    const { client, requests } = fakeServer({ answer: "opened" });
+    await expect(endpoints.openOwnWindow(client, "password")).resolves.toEqual({ answer: "opened" });
     expect(defined(requests[0])).toEqual({ url: `${root}open/`, method: "POST", body: { page: "password" } });
   });
 
