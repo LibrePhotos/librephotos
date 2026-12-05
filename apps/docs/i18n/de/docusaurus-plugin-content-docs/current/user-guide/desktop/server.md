@@ -1,0 +1,37 @@
+---
+title: "Einen Server verbinden und sichern"
+description: "Melde die Desktop-App an deinem LibrePhotos-Server an, sichere deine Bibliotheksordner, lade einzelne Bilder hoch und sieh Personen und Alben im Betrachter."
+sidebar_position: 4
+---
+
+Die Desktop-App funktioniert allein. Wenn du sie mit deinem LibrePhotos-Server verbindest, bekommt sie eine Sicherung, die Suche des Servers und das, was der Server über ein Bild weiß.
+
+## Anmelden {#signing-in}
+
+Öffne **LibrePhotos** in der Seitenleiste. Gib die **Server address** (Serveradresse; `photos.example.com`; `https://` wird angenommen, `http://` für `localhost` und Adressen in deinem Heimnetz), deinen **Username** (Benutzernamen) und dein **Password** (Passwort) ein und klicke auf **Sign in** (Anmelden). Dein Passwort wird nur an deinen Server gesendet. Die App speichert die Anmeldung in der Windows-Anmeldeinformationsverwaltung (auf einem Mac im Login-Schlüsselbund), du bleibst also nach einem Neustart angemeldet. **Sign out** (Abmelden) auf derselben Seite vergisst sie.
+
+## Sicherung {#backup}
+
+**Back up this library to** *dein Server* (diese Bibliothek sichern auf) auf der Seite **LibrePhotos** lädt jedes Bild und jedes Video deiner Bibliotheksordner hoch, das der Server noch nicht hat, und neue, sobald sie ankommen. Die App erkennt ein Bild an seinem Inhalt (eine MD5-Prüfsumme, dieselbe, die der Server nutzt). Bilder, die schon auf dem Server liegen, weil sie von deinem Handy hochgeladen oder aus einem Ordner des Servers gescannt wurden, werden also nicht noch einmal hochgeladen.
+
+Die Seite zeigt, wie viele Dateien auf dem Server liegen, wie viele **Only on this computer** (nur auf diesem Computer) sind und welche Uploads gerade laufen. **Pause uploads** (Uploads pausieren) hält das Hochladen an (die Prüfungen laufen weiter), und ein fehlgeschlagener Upload lässt sich wiederholen. Nach einem Neustart gehen die Uploads dort weiter, wo sie aufgehört haben. Uploads laufen, solange die App geöffnet ist.
+
+<Since version="1.8.0" /> **Pause uploads** hält auch die Datei an, die in diesem Moment hochgeladen wird, mitten in der Datei. **Resume uploads** (Uploads fortsetzen) setzt sie dort fort, wo sie stehen geblieben ist. Wenn du dich an einem anderen Konto anmeldest, stoppen die Uploads des vorherigen. Eine Antwort, die der Server des vorherigen Kontos verspätet sendet, markiert eine Datei für das neue Konto nicht mehr als gesichert.
+
+Um ein einzelnes Bild hochzuladen, auch eines außerhalb der Bibliothek, wähle **Upload to LibrePhotos** (zu LibrePhotos hochladen) im Menü **⋮** des Betrachters oder im Infobereich.
+
+Auf dem Server muss das Hochladen erlaubt sein (**Uploads erlauben** in den Einstellungen der Administration), und dein Benutzer braucht einen Fotoordner.
+
+## Was der Server im Betrachter ergänzt {#what-the-server-adds-to-the-viewer}
+
+Bei einem Bild, das auf dem Server liegt, zeigt der [Infobereich](./viewer.md#the-info-panel) zusätzlich:
+
+![Der Infobereich des Desktop-Betrachters bei einem Bild, das auf dem Server liegt: Unter den Schlagwörtern listet der Abschnitt „Albums“ das Server-Album auf, in dem das Bild ist, mit einem Knopf „Add to album“](/img/shots/desktop/server-sections.webp)
+
+- **People** (Personen): die Namen der Personen, die der Server darauf erkannt hat.
+- **Albums** (Alben): die Alben, in denen es ist, und **Add to album** (zu Album hinzufügen). Damit fügst du es einem deiner Alben hinzu oder legst ein neues an.
+- **LibrePhotos**: der Ortsname und die Dinge, die der Server darin gefunden hat.
+
+Deine Änderungen an Favorit, Bewertung, Bildbeschreibung, Schlagwörtern und Aufnahmedatum werden ebenfalls an den Server gesendet, siehe [Bilder auf deinem LibrePhotos-Server](./editing.md#pictures-on-your-librephotos-server).
+
+Ohne Verbindung oder bei einem Bild, das der Server nicht hat, sind diese Teile ausgeblendet.
