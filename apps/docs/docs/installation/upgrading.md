@@ -1,10 +1,14 @@
 ---
 title: "Upgrading"
 description: "How LibrePhotos upgrades its database, the automatic SQLite backups and how to restore one, going back to an older release, and the two-step upgrade for installs older than 2026w10."
-sidebar_position: 6
+sidebar_position: 13
 ---
 
 # Upgrading LibrePhotos
+
+:::info On Windows or a Mac
+LibrePhotos tells you when there is a new version, and updates itself with two clicks: see [Updating on Windows](windows-standalone.md#updating) or [Updating on a Mac](macos.md#updating). Most of this page is for administrators who run LibrePhotos with Docker.
+:::
 
 Every LibrePhotos release brings its own database migrations. The backend applies them by itself each time it starts, so upgrading is normally just pulling the new images and starting them again. The exact commands depend on how you installed LibrePhotos:
 

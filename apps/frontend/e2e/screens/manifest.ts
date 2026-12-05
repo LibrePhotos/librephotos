@@ -149,4 +149,20 @@ export const SHOTS: readonly ShotSpec[] = [
     route: "/admin",
     waitFor: page => main(page).getByText("Allow uploads"),
   },
+  {
+    id: "search-results",
+    alt: "Search results for dog: the photos that show a dog, found by what is in them, with the Dog tag above them",
+    route: "/search/dog",
+    waitFor: page => main(page).getByRole("heading", { name: "Results for “dog”" }),
+  },
+  {
+    id: "account-menu",
+    alt: "The account menu, opened from the picture at the top right: Profile, Settings, Admin area, Log out and, in the Windows and Mac programs, Quit LibrePhotos",
+    route: "/",
+    prepare: async page => {
+      await page.getByRole("button", { name: /^Account menu/ }).click();
+    },
+    waitFor: page => page.getByRole("menuitem", { name: "Quit LibrePhotos" }),
+    clip: page => page.getByRole("menu"),
+  },
 ];

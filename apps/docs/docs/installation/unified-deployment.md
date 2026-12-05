@@ -1,8 +1,12 @@
 ---
 title: "Single container deployment"
 description: "Simplified single-container deployment with internal or external database"
-sidebar_position: 1
+sidebar_position: 10
 ---
+
+:::info For administrators
+This page is about Docker. To use LibrePhotos on your own Windows PC or Mac, install [LibrePhotos for Windows](windows-standalone.md) or [LibrePhotos for Mac](macos.md) instead.
+:::
 
 ## Overview
 

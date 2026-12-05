@@ -1,8 +1,12 @@
 ---
 title: "Unraid"
 description: "How to install LibrePhotos on Unraid using Docker Compose."
-sidebar_position: 3
+sidebar_position: 12
 ---
+
+:::info For administrators
+This page is about Docker. To use LibrePhotos on your own Windows PC or Mac, install [LibrePhotos for Windows](windows-standalone.md) or [LibrePhotos for Mac](macos.md) instead.
+:::
 
 ## Docker Compose
 
