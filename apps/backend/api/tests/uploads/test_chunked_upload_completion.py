@@ -225,7 +225,9 @@ class OnCompletionScanDirectoryTest(OnCompletionTestBase):
             self.run_on_completion()
 
         self.assertEqual(400, ctx.exception.status_code)
-        self.assertIn("No scan directory configured", ctx.exception.data["detail"])
+        self.assertIn(
+            "No folder with your photos is set up yet", ctx.exception.data["detail"]
+        )
 
     def test_whitespace_only_scan_directory_is_rejected(self):
         self.user.scan_directory = "   "
@@ -235,7 +237,9 @@ class OnCompletionScanDirectoryTest(OnCompletionTestBase):
             self.run_on_completion()
 
         self.assertEqual(400, ctx.exception.status_code)
-        self.assertIn("No scan directory configured", ctx.exception.data["detail"])
+        self.assertIn(
+            "No folder with your photos is set up yet", ctx.exception.data["detail"]
+        )
 
     def test_nonexistent_scan_directory_is_rejected(self):
         missing = os.path.join(self.scan_dir, "gone")
@@ -246,8 +250,7 @@ class OnCompletionScanDirectoryTest(OnCompletionTestBase):
             self.run_on_completion()
 
         self.assertEqual(400, ctx.exception.status_code)
-        self.assertIn("does not exist", ctx.exception.data["detail"])
-        self.assertIn(missing, ctx.exception.data["detail"])
+        self.assertIn("was not found", ctx.exception.data["detail"])
 
 
 @patch("api.jobs.store.add", new_callable=QueueRecorder)

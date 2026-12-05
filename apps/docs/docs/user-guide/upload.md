@@ -35,6 +35,9 @@ While files upload, a card in the bottom right corner lists them with their stat
 - **Cancel** in the card stops the upload. The file being sent stops after its current 1 MB chunk, and every file that was not uploaded yet is marked *Cancelled*. Files that already finished stay in your library. **Retry** in the card uploads the cancelled and failed files again, as long as the tab is open.
 - Closing or reloading the tab while an upload runs asks first, with your browser's own *Leave site?* dialog. Moving to another page inside LibrePhotos does not stop the upload.
 - Logging out while an upload runs asks first too: **Stop and log out** cancels the upload, **Keep uploading** keeps it going.
+- <Since version="1.8.0" /> Both also hold after you opened a page outside the app, such as your public photos, while files upload: the upload goes on, the card shows it again when you come back, and closing the tab or logging out still asks first. Up to 1.7.0 the card was gone after such a page and nothing asked.
+- <Since version="1.8.0" /> Logging out, or a session that runs out, cancels the upload and clears the card, also when you stay on the page. Whoever signs in next in that tab starts with an empty card.
+- <Since version="1.8.0" /> Signing in as someone else, or signing out, in another tab of the same browser stops this tab's uploads: every open LibrePhotos tab clears its card and loads again, showing the login page or the account that is signed in now. Text you typed into a form in those tabs and did not save is lost. Files that were not sent yet are not uploaded to the other account. Up to 1.7.0 the tab went on uploading, and the files landed in the account signed in last. Signing in again as the same user, or changing your password, keeps the upload going and reloads nothing.
 - A cancelled or abandoned upload leaves a partial file on the server. A daily cleanup on the server deletes it once it got no new data for a day. `python manage.py delete_expired_uploads` does the same by hand. <Since version="1.7.0" /> Up to 1.6.0 the day counted from the start of the upload, so a very long upload could be deleted while it was still running.
 
 ### After the upload: processing on the server
@@ -76,7 +79,7 @@ Uploads are blocked and nothing is written to disk.
 
 - If your account has no scan directory set, the upload button is disabled and shows the tooltip *"Scan directory not configured - contact administrator"*. Files dragged onto the app are not uploaded; the overlay says *Uploading is not set up yet*.
 - If a scan directory is set but the path does not exist on the server, the button stays active, but the upload is rejected once the final chunk is submitted.
-- In both cases the API responds with HTTP 400 — `"Upload failed: No scan directory configured…"` or `"Upload failed: Scan directory '<path>' does not exist…"` — and no file is saved.
+- In both cases the API responds with HTTP 400 and says what to do. No file is saved. When the folder is on a drive that is not connected, the message is *"The drive with your photos is not connected. Plug it in and try again."* <Since version="1.8.0" />
 
 ### Prerequisites for upload
 
@@ -89,7 +92,7 @@ To use the upload feature properly, you **must** have:
 
 1. **Admin users only**: Only admins can set scan directories for users
 2. **Access admin panel**: Click on your avatar (top right) → `Admin area`
-3. **Set scan directory**: Manually set the `Scan Directory` for each user
+3. **Choose the folder**: open the user under Users and choose their `Photo folder`
 4. **Verify path**: The directory must exist and be accessible to the container
 
 ### Activate / Deactivate the upload feature
@@ -125,4 +128,4 @@ After upload, you can scan the uploaded photos in two ways:
 
 #### Upload button not visible
 **Cause**: Upload feature is disabled.
-**Solution**: Toggle `Allow uploads` on in the admin area. Note that the `allowUpload` environment variable only supplies the *default* value: once the setting has been saved from the admin area or the first-run setup wizard, the value lives in the database and changing the env var has no effect.
+**Solution**: Toggle `Allow uploads` on in the admin area. Note that the `allowUpload` environment variable only supplies the *default* value: once the setting has been saved from the admin area (or, up to 1.7.0, the first-time setup), the value lives in the database and changing the env var has no effect.

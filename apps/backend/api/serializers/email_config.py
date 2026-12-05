@@ -58,11 +58,16 @@ class EmailConfigRequest(serializers.ModelSerializer[EmailConfig]):
         secret = validated_data.pop("secret", None)
         for field, value in validated_data.items():
             setattr(instance, field, value)
+        changed = list(validated_data)
         if clear_secret:
             instance.secret = ""
+            changed.append("secret")
         elif secret:
             instance.secret = secret
-        instance.save()
+            changed.append("secret")
+        if changed:
+            instance.save(update_fields=changed)
+        instance.refresh_from_db()
         return instance
 
 

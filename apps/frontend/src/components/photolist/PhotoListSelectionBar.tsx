@@ -20,6 +20,7 @@ type Props = Readonly<{
   idx2hash: PigPhoto[];
   dispatch: (event: SelectionEvent) => void;
   photosetQuery?: BulkPhotoQuery;
+  trashSnapshotAt: string | null;
   totalCount: number;
   albumID?: string;
   ownerUsername?: string;
@@ -42,6 +43,7 @@ export function PhotoListSelectionBar({
   idx2hash,
   dispatch,
   photosetQuery,
+  trashSnapshotAt,
   totalCount,
   albumID,
   ownerUsername,
@@ -106,7 +108,7 @@ export function PhotoListSelectionBar({
               onDone={onClose}
             />
           )}
-          {!contributor && <TrashcanActions selected={selected} onDone={onClose} />}
+          {!contributor && <TrashcanActions selected={selected} snapshotAt={trashSnapshotAt} onDone={onClose} />}
         </Group>
       </Group>
     </Box>

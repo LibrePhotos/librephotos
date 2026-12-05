@@ -1,19 +1,88 @@
+import { userIdFromAccessToken } from "@librephotos/api-client";
+import { forgetOpenKey } from "../util/storage";
 import { clearAuthCookies, getAuthCookie } from "./authCookies";
-import { loadPage } from "./pageLoad";
+import { loadPage, reloadPage } from "./pageLoad";
 
 const PUBLIC_URL = import.meta.env.VITE_PUBLIC_URL || import.meta.env.PUBLIC_URL || "";
 
 /** The login page's `?session=` value after a session that ran out: it says so in a toast there. */
 export const SESSION_EXPIRED = "expired";
 
-/**
- * The tab's session as the transport sees it: `open`, or `ending` once a full page load of the
- * login page is under way. Not a router navigation: the cached "logged in" answer would send /login
- * straight back into the app, and a reload drops every cached query, so whoever signs in next in
- * this tab never sees the previous user's data. While it ends, the 401s of the requests still in
- * flight change nothing; the page load starts this module over.
- */
-let phase: "open" | "ending" = "open";
+let ended: { refresh: string | undefined } | null = null;
+
+function sessionEnding(session: string | null | undefined): boolean {
+  return ended !== null && (!session || session === ended.refresh);
+}
+
+const boundaryListeners = new Set<() => void>();
+
+export function onSessionBoundary(listener: () => void): () => void {
+  boundaryListeners.add(listener);
+  return () => boundaryListeners.delete(listener);
+}
+
+function crossSessionBoundary(): void {
+  boundaryListeners.forEach(listener => listener());
+}
+
+const SESSION_CHANNEL = "librephotos-session";
+
+let channel: BroadcastChannel | null = null;
+
+function sessionChannel(): BroadcastChannel | null {
+  if (!channel && typeof BroadcastChannel !== "undefined") channel = new BroadcastChannel(SESSION_CHANNEL);
+  return channel;
+}
+
+type SessionMessage = { user: number | null; loggedOut?: boolean };
+
+function isSessionMessage(data: unknown): data is SessionMessage {
+  if (typeof data !== "object" || data === null || !("user" in data)) return false;
+  if ("loggedOut" in data && typeof data.loggedOut !== "boolean") return false;
+  return data.user === null || typeof data.user === "number";
+}
+
+let shownUser: number | null = null;
+
+function tellOtherTabs(message: SessionMessage): void {
+  shownUser = message.user;
+  sessionChannel()?.postMessage(message);
+}
+
+export function currentUser(): number | null {
+  return userIdFromAccessToken(getAuthCookie("refresh") ?? null);
+}
+
+export function sessionChangedElsewhere({ user, loggedOut = false }: SessionMessage): void {
+  if (loggedOut) forgetOpenKey();
+  if (user === shownUser) return;
+  shownUser = user;
+  crossSessionBoundary();
+  reloadPage();
+}
+
+export function followOtherTabs(): () => void {
+  shownUser = currentUser();
+  const listening = sessionChannel();
+  if (!listening) return () => {};
+  const onMessage = (event: MessageEvent<unknown>) => {
+    if (isSessionMessage(event.data)) sessionChangedElsewhere(event.data);
+  };
+  listening.addEventListener("message", onMessage);
+  return () => listening.removeEventListener("message", onMessage);
+}
+
+function endSession(session: string | null | undefined, loggedOut: boolean): void {
+  if (sessionEnding(session)) return;
+  ended = { refresh: session ?? undefined };
+  crossSessionBoundary();
+  tellOtherTabs({ user: null, loggedOut });
+}
+
+export function beginSession(refresh: string): void {
+  crossSessionBoundary();
+  tellOtherTabs({ user: userIdFromAccessToken(refresh) });
+}
 
 /**
  * Logs out on the server: it blacklists the refresh token, if there still is one, and clears the
@@ -22,12 +91,12 @@ let phase: "open" | "ending" = "open";
 type LogOutOnServer = (refreshToken: string | undefined) => Promise<void>;
 
 export function beginLogout(): void {
-  phase = "ending";
+  endSession(getAuthCookie("refresh"), true);
 }
 
 /** Log out was asked for, and the server told: load the login page. */
 export function redirectToLogin(): void {
-  phase = "ending";
+  endSession(getAuthCookie("refresh"), true);
   loadPage(`${PUBLIC_URL}/login`);
 }
 
@@ -37,9 +106,9 @@ export function redirectToLogin(): void {
  * the login page, which says why and returns to this page after the sign-in. A toast shown here
  * would be gone with the page.
  */
-export async function expireSession(logOutOnServer: LogOutOnServer): Promise<void> {
-  if (phase === "ending") return;
-  phase = "ending";
+export async function expireSession(logOutOnServer: LogOutOnServer, session: string | null): Promise<void> {
+  if (sessionEnding(session)) return;
+  endSession(session ?? getAuthCookie("refresh"), false);
   const refreshToken = getAuthCookie("refresh");
   clearAuthCookies();
   await logOutOnServer(refreshToken);

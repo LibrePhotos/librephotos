@@ -1,11 +1,12 @@
 import { UNKNOWN_PERSON_NAME } from "@librephotos/api-client";
 import { useDisclosure } from "@mantine/hooks";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   useDeleteFacesMutation,
   useRestoreFacesMutation,
   useSetFacesPersonLabelMutation,
 } from "../../../api_client/faces";
+import { useSettleEach } from "../../../api_client/useSettleEach";
 import type { FaceActionHandlers } from "../faceActionRules";
 import type { FaceCell } from "./useVirtualizedGrid";
 
@@ -26,10 +27,12 @@ function toggled(ids: ReadonlySet<number>, faceIds: readonly number[], pending: 
  * another person on the same tab) is not pending there.
  */
 export function useFaceActions() {
-  const { mutate: setFacesPersonLabel } = useSetFacesPersonLabelMutation();
-  const { mutate: deleteFaces } = useDeleteFacesMutation();
-  const { mutate: restoreFaces } = useRestoreFacesMutation();
+  const settleEach = useSettleEach();
+  const { mutateAsync: setFacesPersonLabel } = useSetFacesPersonLabelMutation();
+  const { mutateAsync: deleteFaces } = useDeleteFacesMutation();
+  const { mutateAsync: restoreFaces } = useRestoreFacesMutation();
   const [pendingFaceIds, setPendingFaceIds] = useState<ReadonlySet<number>>(() => new Set());
+  const sent = useRef<number[]>([]);
   // The face a dialog is about stays set while the dialog animates closed
   const [targetFace, setTargetFace] = useState<FaceCell | null>(null);
   const [labelDialogOpened, { open: openLabelDialog, close: closeLabelDialog }] = useDisclosure(false);
@@ -40,6 +43,7 @@ export function useFaceActions() {
    * it. The QueryClient's toast reports a failure; this only gives the faces their buttons back.
    */
   const track = useCallback((faceIds: readonly number[], onSuccess?: () => void) => {
+    sent.current.push(...faceIds);
     setPendingFaceIds(ids => toggled(ids, faceIds, true));
     const settle = () => setPendingFaceIds(ids => toggled(ids, faceIds, false));
     return {
@@ -53,9 +57,9 @@ export function useFaceActions() {
 
   const labelFace = useCallback(
     (face: FaceCell, personName: string) => {
-      setFacesPersonLabel({ faceIds: [face.id], personName }, track([face.id]));
+      settleEach(setFacesPersonLabel, { faceIds: [face.id], personName }, track([face.id]));
     },
-    [track, setFacesPersonLabel]
+    [track, setFacesPersonLabel, settleEach]
   );
 
   const actions = useMemo<FaceActionHandlers>(
@@ -70,9 +74,9 @@ export function useFaceActions() {
         setTargetFace(face);
         openDeleteDialog();
       },
-      restore: face => restoreFaces({ faceIds: [face.id] }, track([face.id])),
+      restore: face => settleEach(restoreFaces, { faceIds: [face.id] }, track([face.id])),
     }),
-    [labelFace, track, restoreFaces, openLabelDialog, openDeleteDialog]
+    [labelFace, track, restoreFaces, openLabelDialog, openDeleteDialog, settleEach]
   );
 
   const labelTargetAs = (personName: string) => {
@@ -82,7 +86,7 @@ export function useFaceActions() {
   const deleteTarget = () => {
     if (targetFace) {
       const faceIds = [targetFace.id];
-      deleteFaces({ faceIds }, track(faceIds));
+      settleEach(deleteFaces, { faceIds }, track(faceIds));
     }
     closeDeleteDialog();
   };
@@ -90,10 +94,15 @@ export function useFaceActions() {
   // The tabs show other lists: a face rejected on Labeled shows up on Unknown, and is not pending there
   const clearPending = useCallback(() => setPendingFaceIds(new Set()), []);
 
+  const sendMark = useCallback(() => sent.current.length, []);
+  const sentSince = useCallback((mark: number): readonly number[] => sent.current.slice(mark), []);
+
   return {
     actions,
     pendingFaceIds,
     track,
+    sendMark,
+    sentSince,
     clearPending,
     targetFace,
     labelDialogOpened,

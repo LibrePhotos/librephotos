@@ -37,11 +37,6 @@ def is_staged_for_deletion(path: str) -> bool:
 
 
 def nextcloud_media_root() -> str:
-    """``DATA_ROOT/nextcloud_media``, below which the Nextcloud scan downloads.
-
-    Each user gets a directory of their own in it
-    (``nextcloud.directory_watcher.user_media_root``).
-    """
     return os.path.join(settings.DATA_ROOT, "nextcloud_media")
 
 
@@ -153,6 +148,18 @@ def _is_within(path: str, root_path: str, pathmod: ModuleType) -> bool:
     sep = pathmod.sep
     root_prefix = abs_root if abs_root.endswith(sep) else abs_root + sep
     return abs_path.startswith(root_prefix)
+
+
+def _real(path: str) -> str:
+    return os.path.normcase(os.path.realpath(path))
+
+
+def resolves_inside(path: str, root: str) -> bool:
+    real_path, real_root = _real(path), _real(root)
+    if real_path == real_root:
+        return True
+    prefix = real_root if real_root.endswith(os.sep) else real_root + os.sep
+    return real_path.startswith(prefix)
 
 
 def path_label(path: str, root_path: str | None) -> str:

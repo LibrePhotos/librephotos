@@ -1,8 +1,12 @@
 ---
 title: "Standard Docker setup"
 description: "Traditional multi-container deployment with nginx proxy."
-sidebar_position: 2
+sidebar_position: 11
 ---
+
+:::info For administrators
+This page is about Docker. To use LibrePhotos on your own Windows PC or Mac, install [LibrePhotos for Windows](windows-standalone.md) or [LibrePhotos for Mac](macos.md) instead.
+:::
 
 ## Docker Compose
 
@@ -44,11 +48,7 @@ You should have LibrePhotos accessible after a few minutes of boot-up on [localh
 
 ## Next Steps
 
-Once LibrePhotos is running, you'll be guided through a **First Time Setup Wizard** that will help you:
-
-1. Create your admin account
-2. Configure site settings (uploads, user registration)
-3. Set up your photo scan directory
+Open LibrePhotos in your browser. It asks three questions: what you would like to do, your name and a password, and the folder with your photos. The first account is the admin, so do this right after the installation. Uploads, sign-ups and everything else are in the **Admin area**.
 
 For more details, see the [first steps guide](../user-guide/first-steps.md).
 

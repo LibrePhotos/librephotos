@@ -34,13 +34,17 @@ Metadata is read from the main file and from the XMP sidecars of every variant. 
 
 After each scan, a **Repair file variants** job runs automatically. It looks for RAW files that ended up as their own photo and merges them into the matching image photo (same folder, same base name — JPEG, HEIC, PNG or TIFF), and corrects the main display file when a RAW file is still marked as the main one. Live Photo videos that were already scanned as separate photos are not merged by this job.
 
+<Since version="1.8.0" /> A RAW photo with something of its own that the image photo lacks (an album, a tag, a rating, a caption you wrote, an edit, a named face, a manual stack, a category you corrected) is left as it is, and so is one that is the cover of an album, an event or a person. Remove that, or give it to the image photo too, and the next scan merges the two.
+
 ### Viewing File Variants
 
 When viewing a photo that has file variants:
 
 - A **RAW badge** appears on the thumbnail in the photo grid
 - In the lightbox sidebar, next to the filename (beside the dimensions and file size), a photo with extra formats shows a **+N format(s)** link. Expanding it lists the non-primary variants, each with a format badge (**JPG**, **RAW**, **VIDEO**, **META**, or **FILE**).
-- When you download photos as a zip, all file variants of each photo are included automatically. <Since version="1.4.0" /> So are their XMP sidecars, see [Sidecars in a download](./exif-data.md#sidecars-in-a-download).
+- When you download photos from the grid, all file variants of each photo are included automatically, in a ZIP file. <Since version="1.8.0" /> A single photo that has only one file comes as that file. See [Downloading photos](./viewing-photos.md#downloading-photos). <Since version="1.4.0" /> So are their XMP sidecars, see [Sidecars in a download](./exif-data.md#sidecars-in-a-download).
+
+<Since version="1.8.0" /> Each file is listed once. On a PostgreSQL database, up to 1.7.0, two scans or uploads that met the same sidecar or motion clip could attach it twice, and the list showed it twice. The update removes what is there twice; no photo, share or file on disk is lost.
 
 ## Stacks
 
@@ -79,7 +83,7 @@ Available but **disabled by default** (soft criteria — these estimate, and can
 - **Timestamp Proximity** — photos taken within a configurable interval of each other (2 seconds by default, measured to the sub-second) on the same camera
 - **Visual Similarity** — perceptual-hash comparison of consecutive photos
 
-Open **Settings** and use the **Burst detection rules** panel to enable, disable, reorder, add or remove these rules (including extra presets such as a looser 5-second timestamp rule or a custom filename pattern). Changes apply the next time you run **Detect stacks**.
+Open **Settings** and open **Advanced** under **Photos**, then use **Photos taken in quick succession** to enable, disable, reorder, add or remove these rules (including extra presets such as a looser 5-second timestamp rule or a custom filename pattern). Changes apply the next time you run **Detect stacks**.
 
 You can trigger stack detection from the **Organizing → Photo stacks** page by clicking **"Detect photo stacks"** and choosing which types to detect.
 
@@ -109,6 +113,8 @@ From the selection actions menu, you can also:
 
 - **Merge stacks** — Combine multiple stacks into one
 - **Break apart stacks** — Remove the selected photos from every manual stack they belong to (a stack is deleted automatically if fewer than 2 photos remain)
+
+<Since version="1.8.0" /> Changes to one stack from two tabs or devices at the same moment happen one after the other. Up to 1.7.0 a photo added while the stack was merged or deleted could end up in no stack. A stack made of photos that are in several manual stacks brings those stacks together; up to 1.7.0 some of its photos were in two stacks afterwards.
 
 ### Stacks in the Lightbox
 

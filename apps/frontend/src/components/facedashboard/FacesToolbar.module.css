@@ -1,5 +1,6 @@
 /* The faces dashboard's one toolbar row: tabs on the left, Sort, Filter and the tools on the right. */
 .toolbar {
+  flex-shrink: 0;
   min-height: 40px;
 }
 

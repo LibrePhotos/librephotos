@@ -14,3 +14,5 @@ Pillow==13.0.0
 pyobjc-core==13.1 ; sys_platform == "darwin"
 pyobjc-framework-Cocoa==13.1 ; sys_platform == "darwin"
 pyobjc-framework-Quartz==13.1 ; sys_platform == "darwin"
+pyobjc-framework-Security==13.1 ; sys_platform == "darwin"
+pyobjc-framework-LocalAuthentication==13.1 ; sys_platform == "darwin"

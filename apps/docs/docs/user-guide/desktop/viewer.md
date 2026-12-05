@@ -4,10 +4,6 @@ description: "The desktop app's viewer: opening pictures, moving through a folde
 sidebar_position: 1
 ---
 
-:::note Preview
-The [desktop app](./index.md) is not released yet.
-:::
-
 The viewer shows one picture at a time, with the other pictures of its folder in a strip at the bottom (the filmstrip). Its top bar is laid out like the web app's photo viewer: **Library** and **Open** on the left, the file name, date taken and position in the middle, and the actions on the right.
 
 ## Opening pictures
@@ -46,6 +42,8 @@ The viewer opens what the app can show: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC an
 | `I` | Show or hide the info panel |
 
 On a Mac, press `⌘` wherever this page says `Ctrl`.
+
+<Since version="1.8.0" /> A rotated PNG keeps its colour profile and its EXIF and XMP metadata. An animated PNG turns on screen only, since saving it turned would keep only its first frame, and so does a PNG with more than 8 MB of compressed XMP metadata. On a Mac, saving details or a rotation into a file keeps its Finder tags and permissions. A rotation always shows at once, also for pictures on a memory card or a drive formatted as FAT32 or HFS+, whose file times are coarse: the app moves the file's modified time forward by up to 2 seconds when the file system would keep the old one.
 
 The **⋮** menu holds the rest: **Show in folder**, **Add this folder to library**, **Upload to LibrePhotos** (while a server is connected), **Set as default photo viewer** (Windows only) and **Clear thumbnail cache**.
 

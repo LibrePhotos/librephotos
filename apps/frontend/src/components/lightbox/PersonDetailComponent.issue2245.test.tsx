@@ -67,7 +67,7 @@ describe("face actions in the lightbox", () => {
   it("names the ⋮ after the face and each action of a suggested face", async () => {
     const { menu, names } = await buttonNames(face);
     expect(menu).toBe("Actions for Anna Berg");
-    expect(names).toEqual(["Confirm as Anna Berg", "Label as…", "Not Anna Berg", "Delete face"]);
+    expect(names).toEqual(["Confirm as Anna Berg", "Say who this is…", "Not Anna Berg", "Delete face"]);
   });
 
   it("finds the confirm action by its name", async () => {

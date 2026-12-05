@@ -24,6 +24,9 @@ else:
     np = LazyModule("numpy")
 
 
+FACES_DIR = "faces"
+
+
 def face_photo_shown_q(through: str = "") -> Q:
     """Faces whose photo the photo lists show (``visible_photo_q``), as a ``Q``.
 
@@ -92,7 +95,7 @@ class Face(models.Model):
     photo = models.ForeignKey(
         Photo, related_name="faces", on_delete=models.CASCADE, blank=False, null=True
     )
-    image = models.ImageField(upload_to="faces", null=True)
+    image = models.ImageField(upload_to=FACES_DIR, null=True)
 
     person = models.ForeignKey(
         Person, on_delete=models.SET_NULL, related_name="faces", null=True

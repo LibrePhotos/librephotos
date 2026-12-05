@@ -1,12 +1,16 @@
 import { fireEvent, waitFor } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
 import { ShareSheet } from "./ShareSheet";
-import { renderWithProviders, makeMockClient, jsonResponse } from "@/test/test-utils";
+import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
+import { renderWithDb, makeMockClient, jsonResponse } from "@/test/test-utils";
+import { runSync } from "@/sync/run";
 import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toasts";
 import { useSettingsStore } from "@/stores/settings";
 // A complete, schema-valid self-user (drives the public-link username).
 import SELF_USER from "../../../../../packages/api-client/src/__tests__/fixtures/user.json";
+
+jest.mock("@/sync/run", () => ({ runSync: jest.fn(async () => null) }));
 
 const USERS = [
   { id: 1, username: "admin", first_name: "Me", last_name: "", public_photo_count: 0, public_photo_samples: [] },
@@ -14,12 +18,15 @@ const USERS = [
 ];
 
 describe("ShareSheet", () => {
+  let t: TestDb;
   beforeEach(() => {
+    t = createTestDb();
     useAuthStore.setState({ userId: 1 });
     useToastStore.setState({ toasts: [] });
     useSettingsStore.setState({ serverUrl: "https://demo.local" });
     jest.clearAllMocks();
   });
+  afterEach(() => t.close());
 
   it("shares selected photos with a chosen user", async () => {
     const calls: string[] = [];
@@ -35,8 +42,9 @@ describe("ShareSheet", () => {
     });
 
     const onClose = jest.fn<void, []>();
-    const { getByTestId } = renderWithProviders(
+    const { getByTestId } = await renderWithDb(
       <ShareSheet visible imageHashes={["h1", "h2"]} onClose={onClose} />,
+      t.db,
       client
     );
 
@@ -55,8 +63,9 @@ describe("ShareSheet", () => {
       return jsonResponse({}, 404);
     });
 
-    const { getByTestId } = renderWithProviders(
+    const { getByTestId } = await renderWithDb(
       <ShareSheet visible imageHashes={["h1"]} onClose={jest.fn<void, []>()} />,
+      t.db,
       client
     );
 
@@ -65,5 +74,21 @@ describe("ShareSheet", () => {
       fireEvent.press(getByTestId("share-public-link"));
       expect(Clipboard.setStringAsync).toHaveBeenCalledWith("https://demo.local/public/admin");
     });
+    expect(jest.mocked(runSync).mock.lastCall?.[1]).toEqual({ userId: 1, reason: "manual" });
+  });
+
+  it("reads the photos again after making them private, so the viewer offers the right action", async () => {
+    const client = makeMockClient(async (url) =>
+      url.includes("/photosedit/makepublic/") ? jsonResponse({ status: true }) : jsonResponse({}, 404)
+    );
+    const { getByTestId } = await renderWithDb(
+      <ShareSheet visible imageHashes={["h1"]} onClose={jest.fn<void, []>()} />,
+      t.db,
+      client
+    );
+
+    fireEvent.press(getByTestId("share-revoke-link"));
+
+    await waitFor(() => expect(jest.mocked(runSync).mock.lastCall?.[1]).toEqual({ userId: 1, reason: "manual" }));
   });
 });

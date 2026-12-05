@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from api.accounts.mail import email_is_configured
 from api.accounts.sso_setup import sso_setup
 from api.accounts.tokens import remember_me_days
+from api.directory_watcher.event_places import too_many_folders_to_watch
 from api.directory_watcher.scan_schedule import (
     LAST_RUN_KEY,
     SCHEDULE_KEYS,
@@ -79,6 +80,7 @@ SETTING_KEYS = (
     "PUBLIC_GALLERY_INDEXABLE",
     "ERROR_REPORTING",
     "ERROR_REPORTING_ASKED",
+    "LIBRARY_WATCH",
     *SCHEDULE_KEYS,
     LAST_RUN_KEY,
     *(site_setting_key(feature) for feature in FEATURES),
@@ -226,6 +228,8 @@ class SiteSettingsView(APIView):
             # The Features card's state: admin-only, like the settings it shows.
             out["features"] = _features(config)
             out["model_download"] = _model_download()
+            out["library_watch"] = config["LIBRARY_WATCH"]
+            out["library_watch_limited"] = too_many_folders_to_watch()
             out.update(_auto_scan(config))
             out["update_check"] = config["UPDATE_CHECK"]
             # Error reporting (#2938): where new reports go, and which

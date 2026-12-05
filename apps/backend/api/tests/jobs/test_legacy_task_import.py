@@ -1,5 +1,6 @@
 import datetime
 import pickle
+from unittest import mock
 
 from django.conf import settings
 from django.core import signing
@@ -7,11 +8,13 @@ from django.db import connection
 from django.test import TestCase
 from django.utils import timezone
 
-from api.jobs import legacy_import, store
+from api.jobs import legacy_import, store, upload_import
+from api.jobs.upload_import import UploadedPhoto, import_uploaded_photo
 from api.jobs.worker import run_task
+from api.metadata.datetime_rules import CaptureTime
 from api.models import LongRunningJob, QueuedTask, User
 from api.models.task_queue import QUEUED, WAITING
-from api.tests.utils import create_test_job, create_test_user
+from api.tests.utils import create_test_job, create_test_photo, create_test_user
 
 RAN: list[tuple[int, str]] = []
 
@@ -92,6 +95,33 @@ class LegacyTaskImportTest(TestCase):
         self.assertEqual(
             [(self.user.pk, first.job_id), (self.user.pk, second.job_id)], RAN
         )
+
+    def test_an_upload_with_a_device_date_is_carried_over_with_it(self):
+        taken = CaptureTime(
+            datetime.datetime(2025, 10, 11, 21, 30, tzinfo=datetime.UTC), -420
+        )
+        photo = create_test_photo(owner=self.user)
+        job = create_test_job(
+            started_by=self.user, job_type=LongRunningJob.JOB_IMPORT_UPLOADS
+        )
+        self._queue(
+            signed(
+                {
+                    "func": import_uploaded_photo,
+                    "args": (str(photo.pk), "/up/web/a.png", job.job_id),
+                    "kwargs": {"device_time": taken, "album_id": None},
+                }
+            )
+        )
+
+        self.assertEqual(1, legacy_import.import_waiting_tasks())
+
+        self.assertEqual(0, self._left())
+        imported: list[UploadedPhoto] = []
+        steps = (("media", imported.append),)
+        with mock.patch.object(upload_import, "UPLOAD_STEPS", steps):
+            run_task(store.claim("w", ["default"]))
+        self.assertEqual([taken], [upload.device_time for upload in imported])
 
     def test_a_task_an_old_cluster_still_holds_is_left_to_it(self):
         self._queue(

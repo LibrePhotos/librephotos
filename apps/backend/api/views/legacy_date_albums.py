@@ -38,6 +38,7 @@ from api.serializers.photos import (
     with_person_video_time,
     with_photo_summary_relations,
 )
+from api.sharing.grants import LIBRARY_GRANTS
 from api.timeline.days import ordered
 from api.timeline.photos import TimelineView
 from api.timeline.rows import day_rows
@@ -117,7 +118,11 @@ class LegacyDateAlbumViewSet(PaginatedViewMixin, LegacyDateAlbumMixin):
         items = PhotoSummarySerializer(
             page,
             many=True,
-            context={"request": request, "public": params["public"]},
+            context={
+                "request": request,
+                "public": params["public"],
+                LIBRARY_GRANTS: view.grants,
+            },
         ).data
         response = self.get_paginated_response(
             {

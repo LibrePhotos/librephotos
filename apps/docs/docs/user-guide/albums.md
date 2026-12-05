@@ -28,10 +28,10 @@ A person's page has a **⋮** button (**Person actions**) at the right of its he
 - **Add birth date…** (**Birth date…** once there is one) sets, changes or removes the person's birth date (see below).
 - **Groups…** puts the person in your groups of people (see below).
 - **Merge into…** merges this person into another one you pick from your people, then shows that person's page.
-- **Review faces** opens the [face dashboard](./face-recognition.md#open-the-face-dashboard) on the **Labeled** tab, showing only this person's faces. Remove the person's chip in its toolbar to see everyone's faces again.
+- **Check the faces** opens the [Faces page](./face-recognition.md#open-the-face-dashboard) on the **Named** tab, showing only this person's faces. Remove the person's chip in its toolbar to see everyone's faces again.
 - **Delete person** removes the person from People and takes you back there. The photos stay in your library; the faces labelled with that person go back to the unknown faces, where you can label them again.
 
-A photo that shows up under the wrong person can be taken off them from the person's page: select it (or several), open the selection's **⋮** menu and choose **Remove from this person** under **Album actions**. After you confirm, the person's faces on those photos go back to the unknown faces of the [face dashboard](./face-recognition.md), and the photos leave the person's page; they stay in your library and in any albums. This works on photos you selected one by one, not after **Select all**. If you write face tags to your files, the files are updated too.
+A photo that shows up under the wrong person can be taken off them from the person's page: select it (or several), open the selection's **⋮** menu and choose **Remove from this person** under **Album actions**. After you confirm, the person's faces on those photos go back to the unknown faces of the [Faces page](./face-recognition.md), and the photos leave the person's page; they stay in your library and in any albums. This works on photos you selected one by one, not after **Select all**. If you write face tags to your files, the files are updated too.
 
 #### Birth date and age
 
@@ -49,13 +49,13 @@ Groups gather people, for example "Family", "Work" or "Climbing club", so you ca
 - To show only one group, use the group button in the People header (it says **All people** until you pick one). On a phone it is in the header's **⋮**, under **Groups**. The list shows each group with how many people are in it. The page keeps the choice in its address, so **Back** from a person returns to the same group.
 - **Manage groups…** at the bottom of that list renames and deletes groups and adds new ones. Deleting a group keeps its people.
 
-When you merge two people, the person you merge into joins every group the merged person was in. The [face dashboard](./face-recognition.md#browse-people) has the same choice under **Groups** in its **Filter**, to label one group at a time.
+When you merge two people, the person you merge into joins every group the merged person was in. The [Faces page](./face-recognition.md#browse-people) has the same choice under **Groups** in its **Filter**, to label one group at a time.
 
 <Since version="1.4.0" /> Up to 1.3.0, people could not be grouped.
 
 #### Merging two people
 
-The same person can end up under two names: a typo, a nickname, or two face groups you labelled separately. Two people cannot share a name, so giving a person a name that someone else already has means they are the same person: the rename dialog (on the People page, the person's page or the face dashboard) shows **Merge into** followed by that name instead of **Rename**. On a person's page, **Merge into…** in the **⋮** menu does the same with a person you pick from a list.
+The same person can end up under two names: a typo, a nickname, or two face groups you labelled separately. Two people cannot share a name, so giving a person a name that someone else already has means they are the same person: the rename dialog (on the People page, the person's page or the Faces page) shows **Merge into** followed by that name instead of **Rename**. On a person's page, **Merge into…** in the **⋮** menu does the same with a person you pick from a list.
 
 Before anything changes you confirm the merge. Then:
 
@@ -63,11 +63,11 @@ Before anything changes you confirm the merge. Then:
 - the merged person disappears from People;
 - the person you merge into keeps their name and cover photo.
 
-A merge cannot be undone. If you write face tags to your files, the files of the moved photos are updated in the background. The face classifier picks up the merged labels the next time you run [Train faces](./face-recognition.md#train-faces).
+A merge cannot be undone. If you write face tags to your files, the files of the moved photos are updated in the background. The face classifier picks up the merged labels the next time you run [Find more photos of these people](./face-recognition.md#train-faces).
 
 <Since version="1.8.0" /> The server holds to one person per name too: a rename to a name another of your people already has is refused, and two face labels or scans that name a new person at the same moment make one person, not two. Updating to 1.8.0 merges the people that already share a name, as **Merge into** would: the one shared with someone stays, else the one with the most faces, else the oldest. It keeps its name, cover, birth date and shares, and takes the faces and groups of the others. As with **Merge into**, the others' shares go with them: if you shared only one of the others with someone, share the kept person with them again.
 
-<Since version="1.4.0" /> Up to 1.3.0, two people could not be merged, a person's page had no menu, a photo could only be taken off a person in the face dashboard, and a deleted or unknown person's page said "Loading" for good instead of "Person not found".
+<Since version="1.4.0" /> Up to 1.3.0, two people could not be merged, a person's page had no menu, a photo could only be taken off a person on the Faces page, and a deleted or unknown person's page said "Loading" for good instead of "Person not found".
 
 ### Events
 
@@ -110,7 +110,7 @@ Automatically generated albums based on detected objects and scenes in your phot
 
 <Since version="1.6.0" /> A photo gets fewer things, and far fewer wrong ones: up to five, each only when the model is sure enough for its kind of thing. People and kinds of picture (screenshot, chat, meme, chart, drawing) count at a few percent, while activities, sports and occasions need near certainty, because the model mostly guesses those. Up to 1.5.x a photo got up to ten things from a longer list, and most of them were wrong or said little, such as "teenager", "meditating", "bachelor party" or "receipt" on a chat screenshot. Photos keep their old things until you run **Find things again for all photos**.
 
-<Since version="1.5.0" /> Things show in the language you picked under **Settings > Profile > Language**, in the Things albums, the photo's info panel and the statistics word cloud, as far as that language has been translated; a thing without a translation shows in English. Hover over a translated thing in the info panel or the word cloud to see its English word. Search still finds things by their English word only: searching *Strand* finds nothing, *beach* does. Clicking a thing searches for its English word for you. Your own words (below) and hashtag albums show as you wrote them.
+<Since version="1.5.0" /> Things show in the language you picked under **Settings > Language and look > Language**, in the Things albums, the photo's info panel and the statistics word cloud, as far as that language has been translated; a thing without a translation shows in English. Hover over a translated thing in the info panel or the word cloud to see its English word. Search still finds things by their English word only: searching *Strand* finds nothing, *beach* does. Clicking a thing searches for its English word for you. Your own words (below) and hashtag albums show as you wrote them.
 
 #### Teaching LibrePhotos new things
 
@@ -125,6 +125,7 @@ Things to know:
 - Only photos labelled from then on get your words. To label the photos you already have with them, run **Find things again for all photos** (see above).
 - Every photo gets the words that fit it best out of the whole list. A specific word ("tortoise") works well; a very generic one ("thing", "photo", "outdoors") competes with the built-in words and can push them out of photos where they fit better.
 - <Since version="1.6.0" /> A photo gets at most two of your words, and only those the model is fairly sure of. A photo gets at most five things in all, and fewer when the model is unsure, so a word that never shows up may just be hard to see: describe it instead. Write `word = description`, for example `sourdough = a loaf of sourdough bread with a dark crust`. The album is still called by the word before `=`. Several descriptions separated by `|` are averaged: `tortoise = a tortoise | a tortoise shell on grass`. Up to 1.5.x, every line was a plain word, and a photo got up to ten things, many of them wrong.
+- <Since version="1.8.0" /> A restart while the `tags` service prepares a changed list is safe: it starts over. Up to 1.7.0 it could keep the numbers of another list, and photos got wrong things.
 - The file stays when you update LibrePhotos, as it lives in your data volume next to the downloaded model.
 
 ---
@@ -167,6 +168,8 @@ You can customize the cover image for **People Albums**, **User Albums** and **E
 6. The cover is set immediately
 
 On an event, the picker marks the cover in use and starts with **Automatic**, which goes back to the event's first photo.
+
+<Since version="1.8.0" /> A user album's cover is always a photo the album shows. A cover you hide, move to the trash or take out of the album is replaced by the album's first photo on its card, for you, for the people you shared it with and on its public link, and comes back when you restore it or put it back. Setting a cover that is not in the album, or is hidden or in the trash, is refused. Up to 1.7.0, the card kept such a cover, and the people you shared the album with could see that photo's date, rating and hidden state on it.
 
 :::tip
 The cover picker loads photos in batches of 50 for better performance. Click "Load more photos" to see additional photos if your album is large.
@@ -248,6 +251,8 @@ Once you have a collection, **My albums** shows a row of chips under its header:
 4. To make a new collection, type its name in **New collection** and click **Add**: it is created and the album is put in it.
 5. Click **Done**.
 
+<Since version="1.8.0" /> Quick ticks are saved one after the other, so the album ends up in exactly the collections that are ticked. If a save fails, the list goes back to what is saved, including ticks made while it was being saved; tick them again. The **Groups…** list of a person works the same way. Up to 1.7.0 two quick ticks could leave a box ticked that was never saved, and a box ticked while **Add** created a collection could be unticked again.
+
 ### Renaming and deleting collections
 
 Open the **⋮** at the end of the chip row and choose **Manage collections…** (while you have no collection yet, click **New collection** on **My albums** instead). The dialog lists your collections with their album counts:
@@ -294,7 +299,7 @@ Turning **"Public sharing"** off asks first, because it revokes the link for goo
 
 Once an album is public, it appears under **Sharing → Links**, where you can copy the link, open it, or reopen the sharing dialog to change its settings. Albums that are not yet public are not listed there.
 
-Default privacy settings for new public links can be configured in **Settings → Public sharing defaults**.
+Default privacy settings for new public links can be configured in **Settings → Sharing → Advanced → What your public links show**.
 
 Public albums are accessible at `/public/s/{slug}` and include a lightbox viewer with the same navigation experience as the main app.
 

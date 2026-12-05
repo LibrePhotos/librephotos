@@ -6,7 +6,6 @@ import React, { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useDateAlbumDayPages, useFetchDateAlbumsQuery } from "../../api_client/albums/hooks";
 import { useListFailure } from "../../components/common/useListFailure";
-import { jobTypeLabel } from "../../components/job/jobTypeLabel";
 import { TimelineLibrariesNote } from "../../components/libraryShare/TimelineLibrariesNote";
 import { MemoriesStrip } from "../../components/memories/MemoriesStrip";
 import { PhotoListView } from "../../components/photolist/PhotoListView";
@@ -23,9 +22,11 @@ import { TimelineFilterPopover } from "../../components/photolist/TimelineFilter
 import { useGroupedPhotos } from "../../components/photolist/useGroupedPhotos";
 import { useHasNoScanDirectory } from "../../components/photolist/useScanEmptyStateAction";
 import { useTimelineFilter } from "../../components/photolist/useTimelineFilter";
+import { useWatchedEmptyText } from "../../components/photolist/useWatchedEmptyText";
+import { PreparationNotice } from "../../components/preparation/PreparationNotice";
+import { useTimelinePreparation } from "../../components/preparation/useTimelinePreparation";
 import { useOptionalUploadProcessing } from "../../components/upload";
 import { importCounts } from "../../components/upload/uploadProcessing";
-import { useWorkerStatus } from "../../hooks/useWorkerStatus";
 import { i18nResolvedLanguage } from "../../i18n";
 
 export const Route = createFileRoute("/_protected/")({
@@ -38,12 +39,12 @@ export const Route = createFileRoute("/_protected/")({
 
 function TimestampPhotos() {
   const { t } = useTranslation();
-  const { workerRunningJob } = useWorkerStatus();
   // Uploads still being imported (#2739): the photos are on their way, like a running scan's.
   const openImports = useOptionalUploadProcessing()?.openImports;
   // Only an admin can set a user's scan folder, so "Go to Library" would be a
   // dead end; point at what others shared instead.
   const hasNoScanDirectory = useHasNoScanDirectory();
+  const watched = useWatchedEmptyText("photos");
   const {
     current: filter,
     saved: savedFilter,
@@ -64,7 +65,7 @@ function TimestampPhotos() {
     { photosetType: Photoset.NONE, timelineFilter: filter, withLibraries: true },
     { skip: !filterReady }
   );
-  const { data: photosGroupedByDate, isLoading, refetch } = photosQuery;
+  const { data: photosGroupedByDate, isLoading, refetch, isRefetching } = photosQuery;
   const listFailure = useListFailure(photosQuery);
 
   const { groups, photosFlat } = useGroupedPhotos(photosGroupedByDate);
@@ -77,26 +78,14 @@ function TimestampPhotos() {
     { skip: !filterReady }
   );
 
-  // Check if a scan-related job is running
-  const isScanRunning =
-    workerRunningJob &&
-    (workerRunningJob.job_type_str?.toLowerCase().includes("scan") ||
-      workerRunningJob.job_type_str?.toLowerCase().includes("photo"));
+  const hidesPhotos = filterActive && !libraryEmpty;
+  const { preparing, firstScan, isChecking } = useTimelinePreparation({
+    isShown: groups.length === 0 && !hidesPhotos,
+    isRefreshing: isRefetching,
+  });
 
   const emptyStateConfig: EmptyStateConfig = useMemo(() => {
-    if (isScanRunning && workerRunningJob) {
-      return {
-        icon: <Photo size={40} />,
-        title: t("emptystate.scanning.titlewithjob", { job: jobTypeLabel(workerRunningJob, t) }),
-        description: t("emptystate.scanning.refresh"),
-        actionLabel: t("emptystate.scanning.refreshButton"),
-        onAction: () => refetch(),
-        progress: {
-          current: workerRunningJob.progress_current ?? 0,
-          target: workerRunningJob.progress_target ?? 0,
-        },
-      };
-    }
+    if (preparing !== undefined) return preparing;
 
     if (openImports && openImports.length > 0) {
       const { ready, total } = importCounts(openImports);
@@ -110,9 +99,7 @@ function TimestampPhotos() {
       };
     }
 
-    // An empty library says so even with a saved default; only a filter that
-    // hides photos the library does have gets the "nothing matches" state.
-    if (filterActive && !libraryEmpty) {
+    if (hidesPhotos) {
       return {
         icon: <FilterOff size={40} />,
         title: t("timelinefilter.empty.title"),
@@ -135,21 +122,11 @@ function TimestampPhotos() {
     return {
       icon: <Photo size={40} />,
       title: t("emptystate.photos.title"),
-      description: t("emptystate.photos.description"),
+      description: watched ?? t("emptystate.photos.description"),
       actionLabel: t("emptystate.goToLibrary"),
       actionLink: "/library",
     };
-  }, [
-    t,
-    isScanRunning,
-    workerRunningJob,
-    openImports,
-    refetch,
-    filterActive,
-    libraryEmpty,
-    setFilter,
-    hasNoScanDirectory,
-  ]);
+  }, [t, preparing, openImports, refetch, hidesPhotos, setFilter, hasNoScanDirectory, watched]);
 
   // Select-all carries the filter on screen, so "select all, then delete"
   // never reaches the screenshots or documents the timeline hides.
@@ -163,6 +140,18 @@ function TimestampPhotos() {
         </Text>
       ) : null,
     [filterActive, filter, t]
+  );
+  const subHeader = useMemo(
+    () =>
+      firstScan === null ? (
+        filterSummary
+      ) : (
+        <>
+          {filterSummary}
+          <PreparationNotice title={t("preparation.reading.title")} description={firstScan} />
+        </>
+      ),
+    [filterSummary, firstScan, t]
   );
   // Whose libraries the timeline shows besides mine (#2731), beside the title.
   const librariesNote = useMemo(() => <TimelineLibrariesNote />, []);
@@ -188,7 +177,7 @@ function TimestampPhotos() {
   return (
     <PhotoListView
       title={t("photos.photos")}
-      loading={isLoading || (!filterReady && !filterFailure)}
+      loading={isLoading || isChecking || (!filterReady && !filterFailure)}
       photoset={groups}
       idx2hash={photosFlat}
       updateGroups={getAlbums}
@@ -196,7 +185,7 @@ function TimestampPhotos() {
       emptyStateConfig={emptyStateConfig}
       error={listFailure ?? filterFailure}
       photosetQuery={photosetQuery}
-      additionalSubHeader={filterSummary}
+      additionalSubHeader={subHeader}
       titleBadge={librariesNote}
       headerActions={filterButton}
       banner={memoriesStrip}

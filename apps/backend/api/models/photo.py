@@ -2,17 +2,20 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Collection, Iterable
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from django.contrib.auth.models import AnonymousUser
-from django.db import models, transaction
-from django.db.models import F, Q, QuerySet, Value
-from django.db.models.functions import Coalesce
+from django.db import connection, models, transaction
+from django.db.models import F, Q, QuerySet
+from django.db.models.functions import Coalesce, Now
+from django.db.models.sql import Query
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from api.models.duplicate import Duplicate
 from api.models.file import File
-from api.models.library_share import LibraryShare
+from api.models.library_share import LibraryShare, received_library_shares
 from api.models.photo_stack import PhotoStack
 from api.models.place_names import town_name
 from api.models.scopes import SharedOwnedQuerySet
@@ -129,7 +132,9 @@ class PhotoQuerySet(SharedOwnedQuerySet["Photo"]):
 
 
 def shared_library_q(
-    user: User, shares: QuerySet[LibraryShare] | None = None, prefix: str = ""
+    user: User,
+    shares: QuerySet[LibraryShare] | list[int] | None = None,
+    prefix: str = "",
 ) -> Q:
     """The photos of the libraries shared with ``user``, as a ``Q``.
 
@@ -139,8 +144,8 @@ def shared_library_q(
     adds no join of its own.
     """
     if shares is None:
-        shares = LibraryShare.objects.received_by(user)
-    owners = shares.values("owner_id")
+        shares = [share.owner_id for share in received_library_shares(user)]
+    owners = shares if isinstance(shares, list) else shares.values("owner_id")
     # owner-scope: library sharers
     return Q(**{f"{prefix}owner__in": owners}) & shown_photo_q(prefix)
 
@@ -188,20 +193,28 @@ def trash_photos(photos: QuerySet[Photo]) -> int:
     ``auto_now``) so the delta-sync feed carries the change. Returns the
     number of rows updated.
     """
-    now = timezone.now()
-    return photos.update(
-        in_trashcan=True,
-        trashed_at=Coalesce(F("trashed_at"), Value(now, models.DateTimeField())),
-        last_modified=now,
-    )
+    with transaction.atomic():
+        rows = Photo.objects.select_for_update(no_key=True).filter(
+            pk__in=photos.values("pk")
+        )
+        list(rows.order_by("pk").values_list("pk", flat=True))
+        return photos.update(
+            in_trashcan=True,
+            trashed_at=Coalesce(F("trashed_at"), Now()),
+            last_modified=timezone.now(),
+        )
 
 
-def _reselect_hidden_primaries(stacks: list[uuid.UUID], hidden_primary: Q) -> None:
-    locked = PhotoStack.objects.select_for_update().filter(pk__in=stacks)
-    locked_pks = list(locked.order_by("pk").values_list("pk", flat=True))
-    hidden = PhotoStack.objects.filter(pk__in=locked_pks).filter(hidden_primary)
-    for stack in hidden.order_by("pk"):
-        stack.auto_select_primary()
+def database_now() -> datetime:
+    now_sql, params = Query(None).get_compiler(connection=connection).compile(Now())
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT {now_sql}", tuple(params))
+        row = cursor.fetchone()
+    value: object = row[0] if row else None
+    parsed = parse_datetime(value) if isinstance(value, str) else value
+    if not isinstance(parsed, datetime):
+        raise RuntimeError(f"The database answered {value!r} for its clock")
+    return parsed if timezone.is_aware(parsed) else parsed.replace(tzinfo=UTC)
 
 
 def restore_photos(photos: QuerySet[Photo]) -> int:
@@ -211,23 +224,22 @@ def restore_photos(photos: QuerySet[Photo]) -> int:
     A removed photo stays where it is: its files are gone, and out of the
     trash it would be shown nowhere and never purged.
     """
+    from api.models.stack_locks import lock_stacks
+
     restoring = photos.filter(removed=False)
-    stacks = list(
-        PhotoStack.objects.filter(photos__in=restoring)
-        .distinct()
-        .values_list("pk", flat=True)
-    )
     hidden_primary = (
         Q(primary_photo=None)
         | Q(primary_photo__in_trashcan=True)
         | Q(primary_photo__removed=True)
     )
     with transaction.atomic():
+        stacks = lock_stacks(PhotoStack.objects.filter(photos__in=restoring), restoring)
         restored = restoring.update(
             in_trashcan=False, trashed_at=None, last_modified=timezone.now()
         )
-        if stacks:
-            _reselect_hidden_primaries(stacks, hidden_primary)
+        held = PhotoStack.objects.filter(pk__in=[stack.pk for stack in stacks])
+        for stack in held.filter(hidden_primary).order_by("pk"):
+            stack.auto_select_primary()
     return restored
 
 
@@ -352,6 +364,8 @@ class Photo(SyncedModel):
         blank=False,
         null=True,
     )
+
+    shares_main_file = models.BooleanField(default=False, db_default=False)
 
     added_on = models.DateTimeField(null=False, blank=False, db_index=True)
     # When a scan or upload last read the file's metadata (EXIF and date) in
@@ -526,7 +540,7 @@ class Photo(SyncedModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["owner", "main_file"],
-                condition=Q(main_file__isnull=False),
+                condition=Q(main_file__isnull=False, shares_main_file=False),
                 name="one_photo_per_main_file",
             ),
         ]

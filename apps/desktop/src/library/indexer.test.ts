@@ -1,0 +1,437 @@
+import { describe, expect, it, vi } from "vitest";
+
+type Entry = { path: string; folder: string; name: string; size: number; mtimeMs: number; sidecarMs: number | null; kind: "image" };
+type Changes = {
+  root: string;
+  created: Entry[];
+  modified: Entry[];
+  removed: string[];
+  renamed: { from: string; to: string; dir: boolean }[];
+  rescan: boolean;
+};
+type Meta = {
+  path: string;
+  format: string;
+  width: number | null;
+  height: number | null;
+  takenAt: string | null;
+  takenMs: number | null;
+  cameraMake: null;
+  cameraModel: null;
+  camera: null;
+  lens: null;
+  lat: null;
+  lon: null;
+  rating: number | null;
+  caption: string | null;
+  keywords: string[];
+};
+
+const fake = vi.hoisted(() => {
+  const disk = new Map<string, Entry>();
+  const state: {
+    handler: ((c: Changes) => void) | null;
+    walk: ((root: string, onBatch: (files: Entry[]) => void | Promise<void>) => Promise<number>) | null;
+    readMetadata: ((paths: string[]) => Promise<(Meta | null)[]>) | null;
+    md5: ((path: string) => Promise<string>) | null;
+    watched: string[];
+    dirMtime: Map<string, number>;
+    sent: string[];
+  } = { handler: null, walk: null, readMetadata: null, md5: null, watched: [], dirMtime: new Map(), sent: [] };
+  return { disk, state };
+});
+
+vi.mock("../db/database", async () => ({ db: (await import("../test/nodeDb")).sharedNodeDb().db }));
+vi.mock("../ipc", () => ({ inTauri: true }));
+vi.mock("../db/seams", () => {
+  const under = (root: string) => [...fake.disk.values()].filter(e => e.path.startsWith(`${root}/`));
+  return {
+    walkRoot: async (
+      root: string,
+      onBatch: (files: Entry[]) => void | Promise<void>,
+      opts: {
+        since?: Readonly<Record<string, number>>;
+        onDirs?: (dirs: { path: string; mtimeMs: number; skipped: boolean }[]) => void;
+      } = {},
+    ) => {
+      if (fake.state.walk) return fake.state.walk(root, onBatch);
+      const all = under(root);
+      const dirs = [...new Set([root, ...all.map(e => e.folder)])].map(path => {
+        const mtimeMs = fake.state.dirMtime.get(path) ?? 1;
+        return { path, mtimeMs, skipped: opts.since?.[path] === mtimeMs };
+      });
+      opts.onDirs?.(dirs);
+      const files = all.filter(e => !dirs.some(d => d.skipped && d.path === e.folder));
+      fake.state.sent.push(...files.map(f => f.path));
+      if (files.length > 0) await onBatch(files);
+      return files.length;
+    },
+    watchRoot: async (root: string) => {
+      fake.state.watched.push(root);
+      return root;
+    },
+    unwatchRoot: async () => true,
+    readMetadata: (paths: string[]) =>
+      fake.state.readMetadata ? fake.state.readMetadata(paths) : Promise.resolve(paths.map(() => null)),
+    statPaths: async (paths: string[]) =>
+      paths.map(p => [...fake.disk.values()].find(e => e.path.toLowerCase() === p.toLowerCase()) ?? null),
+    md5File: (path: string) => (fake.state.md5 ? fake.state.md5(path) : Promise.resolve("f".repeat(32))),
+    onFsChanged: (h: (c: Changes) => void) => {
+      fake.state.handler = h;
+      return () => undefined;
+    },
+  };
+});
+
+Object.assign(globalThis, {
+  window: globalThis,
+  localStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
+});
+
+const { addRoot, lossBackoff, rootOf, safetyWalk, setLibraryAccount, startLibrary } = await import("./indexer");
+const { addFolderRoot, setLocalAssetEdits, upsertWalkedFiles } = await import("@librephotos/local-db");
+const { settle, sharedNodeDb } = await import("../test/nodeDb");
+const { db, rows } = sharedNodeDb();
+
+function entry(path: string, size = 100, mtimeMs = 1000, sidecarMs: number | null = null): Entry {
+  const cut = path.lastIndexOf("/");
+  return { path, folder: path.slice(0, cut), name: path.slice(cut + 1), size, mtimeMs, sidecarMs, kind: "image" };
+}
+
+function gate() {
+  let open: () => void = () => undefined;
+  const wait = new Promise<void>(r => (open = r));
+  return { wait, open: () => open() };
+}
+
+function emit(c: Partial<Changes> & { root: string }): void {
+  const handler = fake.state.handler;
+  if (!handler) throw new Error("startLibrary has not registered its fs://changed handler");
+  handler({ created: [], modified: [], removed: [], renamed: [], rescan: false, ...c });
+}
+
+const inDb = (uri: string) => rows("SELECT * FROM local_asset WHERE uri = ?", uri);
+
+function meta(path: string, rating: number): Meta {
+  return {
+    path,
+    format: "jpeg",
+    width: 1,
+    height: 1,
+    takenAt: null,
+    takenMs: null,
+    cameraMake: null,
+    cameraModel: null,
+    camera: null,
+    lens: null,
+    lat: null,
+    lon: null,
+    rating,
+    caption: null,
+    keywords: [],
+  };
+}
+
+describe("library indexer against the disk", { timeout: 60_000 }, () => {
+  it("keeps a file the watcher added back while the walk's gone-sweep ran", async () => {
+    const a = "/s2/a.jpg";
+    fake.disk.set(a, entry(a));
+    await addFolderRoot(db, { id: "r2", path: "/s2", title: "s2" });
+    await upsertWalkedFiles(db, { id: "r2", path: "/s2" }, [entry(a)]);
+    const started = gate();
+    const list = gate();
+    const listed = gate();
+    const end = gate();
+    fake.state.walk = async (root, onBatch) => {
+      started.open();
+      await list.wait;
+      const files = [...fake.disk.values()].filter(e => e.path.startsWith(`${root}/`));
+      listed.open();
+      await end.wait;
+      if (files.length > 0) await onBatch(files);
+      return files.length;
+    };
+    startLibrary();
+    await started.wait;
+    fake.disk.delete(a);
+    emit({ root: "/s2", removed: [a] });
+    await settle();
+    list.open();
+    await listed.wait;
+    fake.disk.set(a, entry(a, 100, 1000));
+    emit({ root: "/s2", created: [entry(a, 100, 1000)] });
+    await settle();
+    expect(inDb(a)).toHaveLength(1);
+    end.open();
+    await settle();
+    fake.state.walk = null;
+    expect(fake.disk.has(a)).toBe(true);
+    expect(inDb(a)).toHaveLength(1);
+  });
+
+  it("does not bring back a deleted file from a walk batch read before the deletion", async () => {
+    const a = "/s1/a.jpg";
+    fake.disk.set(a, entry(a));
+    const listed = gate();
+    const release = gate();
+    fake.state.walk = async (root, onBatch) => {
+      const files = [...fake.disk.values()].filter(e => e.path.startsWith(`${root}/`));
+      listed.open();
+      await release.wait;
+      if (files.length > 0) await onBatch(files);
+      return files.length;
+    };
+    await addRoot("/s1");
+    await listed.wait;
+    fake.disk.delete(a);
+    emit({ root: "/s1", removed: [a] });
+    await settle();
+    release.open();
+    await settle();
+    fake.state.walk = null;
+    expect(inDb(a)).toHaveLength(0);
+  });
+
+  it("applies fs://changed batches in order, so a create does not overtake a later remove", async () => {
+    await addRoot("/s3");
+    await settle();
+    const a = "/s3/a.jpg";
+    fake.disk.set(a, entry(a));
+    emit({ root: "/s3", removed: ["/s3/old.jpg"], created: [entry(a)] });
+    fake.disk.delete(a);
+    emit({ root: "/s3", removed: [a] });
+    await settle();
+    expect(inDb(a)).toHaveLength(0);
+  });
+
+  it("keeps a photo's row and its app-only edits when a temp file is renamed over it", async () => {
+    const a = "/s4/a.jpg";
+    fake.disk.set(a, entry(a));
+    await addRoot("/s4");
+    await settle();
+    await setLocalAssetEdits(db, a, { rating: 5, caption: "kept only in the app" }, { appOnly: true });
+    fake.disk.set(a, entry(a, 120, 2000));
+    emit({ root: "/s4", renamed: [{ from: `${a}.lpview-tmp`, to: a, dir: false }] });
+    await settle();
+    const [row] = inDb(a);
+    expect(row).toMatchObject({ rating: 5, caption: "kept only in the app", size_bytes: 120, modified_at: 2000 });
+  });
+
+  it("indexes a file written under a temporary name and renamed to .jpg", async () => {
+    const b = "/s4/b.jpg";
+    fake.disk.set(b, entry(b));
+    emit({ root: "/s4", renamed: [{ from: `${b}.crdownload`, to: b, dir: false }] });
+    await settle();
+    expect(inDb(b)).toHaveLength(1);
+  });
+
+  it("reads the metadata again when the file changed while it was being read", async () => {
+    const a = "/s6/a.jpg";
+    fake.disk.set(a, entry(a, 100, 1000));
+    const ratingOnDisk = new Map<string, number>([[a, 1]]);
+    const reading = gate();
+    const answer = gate();
+    let first = true;
+    const read = (paths: string[]) => paths.map(p => (ratingOnDisk.has(p) ? meta(p, ratingOnDisk.get(p) ?? 0) : null));
+    fake.state.readMetadata = async paths => {
+      if (first && paths.includes(a)) {
+        first = false;
+        const snapshot = read(paths);
+        reading.open();
+        await answer.wait;
+        return snapshot;
+      }
+      return read(paths);
+    };
+    await addRoot("/s6");
+    await reading.wait;
+    fake.disk.set(a, entry(a, 200, 2000));
+    ratingOnDisk.set(a, 3);
+    emit({ root: "/s6", modified: [entry(a, 200, 2000)] });
+    await settle();
+    answer.open();
+    await settle();
+    fake.state.readMetadata = null;
+    expect(inDb(a)[0]).toMatchObject({ modified_at: 2000, meta_state: "done", rating: 3 });
+  });
+
+  it("hashes the file again when it changed while it was being hashed", async () => {
+    const a = "/s7/a.jpg";
+    fake.disk.set(a, entry(a, 100, 1000));
+    const hashing = gate();
+    const answer = gate();
+    let first = true;
+    fake.state.md5 = async path => {
+      if (first && path === a) {
+        first = false;
+        hashing.open();
+        await answer.wait;
+        return "1".repeat(32);
+      }
+      return path === a ? "2".repeat(32) : "f".repeat(32);
+    };
+    await setLibraryAccount({ url: "https://photos.example", userId: 7 });
+    await addRoot("/s7");
+    await hashing.wait;
+    fake.disk.set(a, entry(a, 200, 2000));
+    emit({ root: "/s7", modified: [entry(a, 200, 2000)] });
+    await settle();
+    answer.open();
+    await settle();
+    fake.state.md5 = null;
+    expect(inDb(a)[0]).toMatchObject({ modified_at: 2000, hash: `${"2".repeat(32)}7` });
+  });
+
+  it("reads a picture again when its XMP sidecar changed", async () => {
+    const a = "/s8/a.jpg";
+    fake.disk.set(a, entry(a, 100, 1000));
+    const ratings = new Map([[a, 1]]);
+    fake.state.readMetadata = async paths => paths.map(p => meta(p, ratings.get(p) ?? 0));
+    await addRoot("/s8");
+    await settle();
+    expect(inDb(a)[0]).toMatchObject({ rating: 1, meta_state: "done" });
+    ratings.set(a, 4);
+    fake.disk.set(a, entry(a, 100, 1000, 5000));
+    emit({ root: "/s8", modified: [entry(a, 100, 1000, 5000)] });
+    await settle();
+    fake.state.readMetadata = null;
+    expect(inDb(a)[0]).toMatchObject({ rating: 4, meta_state: "done", modified_at: 1000, sidecar_modified_at: 5000 });
+  });
+
+  it("watches and walks a root again after the watcher lost events", async () => {
+    await addRoot("/s9");
+    await settle();
+    const a = "/s9/a.jpg";
+    fake.disk.set(a, entry(a));
+    fake.state.watched = [];
+    emit({ root: "/s9", rescan: true });
+    await settle();
+    expect(fake.state.watched).toEqual(["/s9"]);
+    expect(inDb(a)).toHaveLength(1);
+  });
+
+  it("keeps one row when a file is renamed in case only, as an event batch", async () => {
+    const lower = "/ck/a.jpg";
+    const upper = "/ck/A.jpg";
+    const other = "/ck/b.jpg";
+    fake.disk.set(lower, entry(lower));
+    await addRoot("/ck");
+    await settle();
+    await setLocalAssetEdits(db, lower, { rating: 4 }, { appOnly: true });
+    fake.disk.delete(lower);
+    fake.disk.set(upper, entry(upper));
+    fake.disk.set(other, entry(other));
+    emit({ root: "/ck", renamed: [{ from: lower, to: upper, dir: false }], created: [entry(other)] });
+    await settle();
+    expect(rows("SELECT uri, rating FROM local_asset WHERE uri LIKE '/ck/%' ORDER BY uri")).toEqual([
+      { uri: upper, rating: 4 },
+      { uri: other, rating: null },
+    ]);
+  });
+
+  it("keeps one row when a file was renamed in case only while the app was closed", async () => {
+    const lower = "/cj/a.jpg";
+    const upper = "/cj/A.jpg";
+    fake.disk.set(lower, entry(lower));
+    await addRoot("/cj");
+    await settle();
+    await setLocalAssetEdits(db, lower, { rating: 3 }, { appOnly: true });
+    fake.disk.delete(lower);
+    fake.disk.set(upper, entry(upper));
+    emit({ root: "/cj", rescan: true });
+    await settle();
+    expect(rows("SELECT uri, rating FROM local_asset WHERE uri LIKE '/cj/%' ORDER BY uri")).toEqual([{ uri: upper, rating: 3 }]);
+  });
+
+  it("backs off when a root keeps losing its watcher", () => {
+    expect(lossBackoff("r", 0)).toBe(0);
+    expect(lossBackoff("r", 1)).toBe(30_000);
+    expect(lossBackoff("r", 2)).toBe(60_000);
+    expect(lossBackoff("r", 3)).toBe(120_000);
+    for (let i = 0; i < 10; i++) lossBackoff("r", 4);
+    expect(lossBackoff("r", 5)).toBe(15 * 60_000);
+    expect(lossBackoff("r", 10 * 3600_000)).toBe(0);
+  });
+
+  it("keeps one row per file when a folder is renamed in case only", async () => {
+    const old = "/cf/Trip/a.jpg";
+    const renamed = "/cf/trip/a.jpg";
+    fake.disk.set(old, entry(old));
+    await addRoot("/cf");
+    await settle();
+    await setLocalAssetEdits(db, old, { rating: 2 }, { appOnly: true });
+    fake.disk.delete(old);
+    fake.disk.set(renamed, entry(renamed));
+    emit({ root: "/cf", rescan: true });
+    await settle();
+    expect(rows("SELECT uri, rating FROM local_asset WHERE uri LIKE '/cf/%' ORDER BY uri")).toEqual([{ uri: renamed, rating: 2 }]);
+  });
+
+  it("walks again on Windows only the folders that changed, and skips a cycle while a walk runs", async () => {
+    const [a, b, c] = ["/sw/d1/a.jpg", "/sw/d2/b.jpg", "/sw/d2/c.jpg"];
+    fake.disk.set(a, entry(a));
+    fake.disk.set(b, entry(b));
+    await addRoot("/sw");
+    await settle();
+    const root = await rootOf("/sw");
+    if (!root) throw new Error("no root");
+    fake.disk.set(c, entry(c));
+    fake.disk.delete(b);
+    fake.state.dirMtime.set("/sw/d2", 2);
+    fake.state.sent = [];
+    expect(await safetyWalk(root)).toBe("changed folders");
+    await settle();
+    expect(fake.state.sent).toEqual([c]);
+    expect(rows("SELECT uri FROM local_asset WHERE uri LIKE '/sw/%' ORDER BY uri")).toEqual([{ uri: a }, { uri: c }]);
+    fake.state.sent = [];
+    expect(await safetyWalk(root)).toBe("changed folders");
+    expect(fake.state.sent).toEqual([]);
+    const listed = gate();
+    const release = gate();
+    fake.state.walk = async () => {
+      listed.open();
+      await release.wait;
+      return 0;
+    };
+    const running = safetyWalk(root);
+    await listed.wait;
+    expect(await safetyWalk(root)).toBe("skipped");
+    release.open();
+    await running;
+    fake.state.walk = null;
+    await settle();
+    expect(rows("SELECT uri FROM local_asset WHERE uri LIKE '/sw/%' ORDER BY uri")).toEqual([{ uri: a }, { uri: c }]);
+    fake.disk.delete(c);
+    fake.state.dirMtime.delete("/sw/d2");
+    await safetyWalk(root);
+    await settle();
+    expect(rows("SELECT uri FROM local_asset WHERE uri LIKE '/sw/%' ORDER BY uri")).toEqual([{ uri: a }]);
+  });
+
+  it("removes at the end of a walk a row written after the walk read the known rows", async () => {
+    const root = "/rw";
+    await addRoot(root);
+    await settle();
+    const x = "/rw/x.jpg";
+    const started = gate();
+    const release = gate();
+    fake.state.walk = async (r, onBatch) => {
+      started.open();
+      await release.wait;
+      const files = [...fake.disk.values()].filter(e => e.path.startsWith(`${r}/`));
+      if (files.length > 0) await onBatch(files);
+      return files.length;
+    };
+    emit({ root, rescan: true });
+    await started.wait;
+    fake.disk.set(x, entry(x));
+    emit({ root, created: [entry(x)] });
+    await settle();
+    expect(inDb(x)).toHaveLength(1);
+    fake.disk.delete(x);
+    release.open();
+    await settle();
+    fake.state.walk = null;
+    expect(inDb(x)).toHaveLength(0);
+  });
+});

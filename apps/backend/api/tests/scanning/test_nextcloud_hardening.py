@@ -29,6 +29,7 @@ from api.serializers.user import UserSerializer
 from api.tests.queue_recorder import QueueRecorder
 from api.tests.utils import create_test_user, patch_nextcloud_dns
 from nextcloud import directory_watcher
+from nextcloud.folders import folder_of
 from nextcloud.server_address import (
     GuardedClient,
     UnsafeServerAddress,
@@ -325,17 +326,6 @@ class LocalPathForTest(SimpleTestCase):
             self.skipTest("cannot create symlinks here")
         self.assertIsNone(directory_watcher.local_path_for(self.root, "/link/a.jpg"))
 
-    @override_settings(DATA_ROOT="/data")
-    def test_user_name_must_make_its_own_directory(self):
-        user = mock.Mock(username="..")
-        with self.assertRaises(ValueError):
-            directory_watcher.user_media_root(user)
-        user.username = "alice"
-        self.assertEqual(
-            os.path.join("/data", "nextcloud_media", "alice"),
-            directory_watcher.user_media_root(user),
-        )
-
 
 class ScanPhotosDownloadTest(TestCase):
     def setUp(self):
@@ -547,6 +537,7 @@ class ScanPhotosDownloadTest(TestCase):
         self.assertEqual([], self._all_files())
 
     def test_existing_files_are_not_downloaded_again(self):
+        folder_of(self.user)
         local_path = os.path.join(self.root, "Photos", "a.jpg")
         os.makedirs(os.path.dirname(local_path))
         with open(local_path, "wb") as f:

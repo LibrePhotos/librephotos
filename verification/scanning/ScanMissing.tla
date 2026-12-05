@@ -56,6 +56,28 @@
 \*   ("none": the first scan after the update).
 \* CheckAfterStat, LockRecheck, DeleteStats: as before.
 \*
+\* FolderChanged: the desktop program, after another folder was chosen with the
+\*   photos of the old one kept. The share is then an external drive that no
+\*   library root holds: MountWatch neither reads nor remembers its mount, and
+\*   too_many_missing is the only other guard. A drop is the drive unplugged
+\*   ("none"), or another drive connected under the same letter or name
+\*   ("other"); Strays are the known photos a copy on that drive holds.
+\*   DriveRule says what MountWatch.check holds back (library_drives.away):
+\*   "connected" what lies on a drive that is not connected
+\*   (allowed_folders.UnpluggedDrives); "content" also what lies on a drive
+\*   where no known photo is found, the rule when the drive's identity was
+\*   never read; "anyphoto" the same with any photo, also one a scan imported
+\*   from that drive (Fresh); "identity" also what lies on a drive with another
+\*   identity than the one remembered for it, and "content" while none is;
+\*   "none" nothing. The same rules hold for a drive that holds the library
+\*   folder itself where the system has no mount table for it (Windows).
+\* LearnDrive: when the tally makes the connected drive the remembered one
+\*   (LibraryDrives.remember): "all" (the code) when no file of the folder was
+\*   gone, "half" (the first version) when more than half of the known ones
+\*   were there, "never". A check during which the drive was swapped is left
+\*   out (countedOn); out and back again within one check is not modelled
+\*   (MaxFlaps 1).
+\*
 \* Model assumption: a share that leaves the mount table, or turns into the
 \* placeholder, stays so until the next mount check after a stat that found a
 \* file gone below it (Return). A failing stat needs no such assumption.
@@ -64,22 +86,23 @@ EXTENDS Naturals, FiniteSets
 CONSTANTS N, Nas, Nested, Fresh, Strays, CountNested, HalfIsEnough, Deliberate, Floor, FracNum, FracDen, MaxFlaps,
           MaxRestores, DropsTo, InitMount, Remembered, Guard, Learn,
           SameSourcePlaceholder, ErrnoAware, CheckAfterStat, LockRecheck,
-          DeleteStats
+          DeleteStats, FolderChanged, DriveRule, LearnDrive
 
 VARIABLES mount, known, seenUnder, onDisk, pass, step, todo, gone, evidence,
           down, sentinel, flagged, deleted, flaps, restores, pending,
-          backAtStart, bad, badLinked, badRestored
+          backAtStart, bad, badLinked, badRestored, photoDrive, countedOn
 
 vars == <<mount, known, seenUnder, onDisk, pass, step, todo, gone, evidence,
           down, sentinel, flagged, deleted, flaps, restores, pending,
-          backAtStart, bad, badLinked, badRestored>>
+          backAtStart, bad, badLinked, badRestored, photoDrive, countedOn>>
 
 Photos == 1..N
-States == {"real", "remount", "stale", "placeholder", "none"}
+States == {"real", "remount", "stale", "placeholder", "other", "none"}
 Identities == {"real", "real2", "placeholder", "none"}
 Passes == {"tally", "detach", "watch", "delete", "done", "failed"}
 Steps == {"stat", "check", "write"}
 Evidence == {"none", "gone", "false"}
+Drives == {"none", "real", "other"}
 
 TypeOK ==
   /\ mount \in States
@@ -102,6 +125,8 @@ TypeOK ==
   /\ bad \in BOOLEAN
   /\ badLinked \in BOOLEAN
   /\ badRestored \in BOOLEAN
+  /\ photoDrive \in Drives
+  /\ countedOn \in Drives
 
 Min(S) == CHOOSE x \in S : \A y \in S : x <= y
 
@@ -151,6 +176,8 @@ Init ==
   /\ bad = FALSE
   /\ badLinked = FALSE
   /\ badRestored = FALSE
+  /\ photoDrive = IF DriveRule = "identity" /\ Remembered # "none" THEN "real" ELSE "none"
+  /\ countedOn = "none"
 
 Active == pass \notin {"done", "failed"}
 
@@ -178,7 +205,7 @@ Stat ==
           THEN /\ gone' = gone \cup {p}
                /\ evidence' = [evidence EXCEPT ![p] = IF OnShare(p) THEN "false" ELSE "gone"]
                /\ pending' = (pending \/ (p \in Nas /\ StatOf(p) = "gone"
-                                          /\ mount \in {"placeholder", "none"}))
+                                          /\ mount \in {"placeholder", "other", "none"}))
                /\ UNCHANGED <<sentinel, seenUnder>>
           ELSE UNCHANGED <<gone, evidence, sentinel, pending, seenUnder>>
   /\ UNCHANGED <<mount, known, onDisk, pass, step, down, flagged, deleted, flaps,
@@ -209,12 +236,28 @@ Relearned ==
     [] OTHER -> Source(Current) = Source(known) \/ KnownRule
 Changed == Current # "none" /\ known # "none" /\ Current # known
 
+KnownPhotosThere == \E p \in KnownNas : Exists(p)
+AnyPhotoThere == \E p \in Nas : Exists(p)
+Drive == CASE mount \in {"real", "remount"} -> "real"
+           [] mount = "other" -> "other"
+           [] OTHER -> "none"
+DriveAway ==
+  CASE DriveRule = "connected" -> mount = "none"
+    [] DriveRule = "content" -> mount = "none" \/ ~KnownPhotosThere
+    [] DriveRule = "anyphoto" -> mount = "none" \/ ~AnyPhotoThere
+    [] DriveRule = "identity" ->
+         \/ mount = "none"
+         \/ IF photoDrive = "none" THEN ~KnownPhotosThere ELSE Drive # photoDrive
+    [] OTHER -> FALSE
+
 \* MountWatch.check (Guard "identity"), the paths-only check of the second
-\* version, or the sentinel check of the first.
+\* version, or the sentinel check of the first. After a change of folder only
+\* the rule for drives sees the drive.
 Check ==
   /\ Active
   /\ step = "check"
-  /\ down' = CASE Guard = "identity" ->
+  /\ down' = CASE FolderChanged -> DriveAway
+               [] Guard = "identity" ->
                     \/ (Current = "none" /\ known # "none")
                     \/ (Changed /\ ~Relearned)
                     \/ mount = "stale"
@@ -342,13 +385,32 @@ Relink(p) ==
                  evidence, down, sentinel, deleted, flaps, restores, pending,
                  backAtStart, bad, badLinked, badRestored>>
 
+\* LibraryDrives.counted and remember: which drive the files are counted on,
+\* and at the end of the tally the drive that becomes the photo drive.
+Confirmed ==
+  CASE LearnDrive = "all" -> gone \cap Nas = {}
+    [] LearnDrive = "half" ->
+         KnownNas = {} \/ 2 * Cardinality(KnownNas \ gone) > Cardinality(KnownNas)
+    [] OTHER -> FALSE
+
+DriveLearned == Drive # "none" /\ Drive = countedOn /\ Confirmed
+
+DriveMemory ==
+  /\ countedOn' = IF pass = "tally" /\ step = "stat" /\ countedOn = "none"
+                      /\ todo # {} /\ Min(todo) \in Nas
+                   THEN Drive ELSE countedOn
+  /\ photoDrive' = IF pass = "tally" /\ pass' # "tally" /\ DriveLearned
+                    THEN Drive ELSE photoDrive
+
 Finished == ~Active /\ UNCHANGED vars
 
-Next ==
+Step ==
   \/ Stat \/ StatsDone \/ Check \/ Decide \/ Write \/ Return
   \/ \E s \in DropsTo : Drop(s)
   \/ \E p \in Photos : Restore(p) \/ Relink(p)
   \/ Finished
+
+Next == Step /\ DriveMemory
 
 Spec == Init /\ [][Next]_vars
 

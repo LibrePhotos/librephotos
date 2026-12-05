@@ -14,7 +14,7 @@ from api.directory_watcher.utils import LEFT_LIBRARY_KEY, left_library_notice
 from api.jobs.payload import decode_args, decode_kwargs, encode_args, encode_kwargs
 from api.models import LongRunningJob, Photo, User
 from api.tests.scanning.test_sidecar_association_on_scan import create_unique_png
-from api.tests.utils import create_test_user
+from api.tests.utils import create_test_user, pieces_added_by
 
 
 class StoredQueue:
@@ -73,6 +73,7 @@ class ScanAfterLibraryChangeTest(TestCase):
                     )
                 )
             stack.enter_context(patch("api.jobs.store.add", queue))
+            stack.enter_context(pieces_added_by(queue))
             yield queue
 
     def walk(self, queue: StoredQueue, user: User | None = None) -> str:

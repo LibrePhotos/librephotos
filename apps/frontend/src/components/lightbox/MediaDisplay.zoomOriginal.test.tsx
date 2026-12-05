@@ -46,6 +46,8 @@ type Options = {
   isPublic?: boolean;
   faceLocation?: FaceLocationType;
   imageCacheKey?: number;
+  turnedSinceDetails?: boolean;
+  drawingFace?: boolean;
 };
 
 let container: HTMLDivElement;
@@ -84,6 +86,8 @@ async function render({
   isPublic = false,
   faceLocation = null,
   imageCacheKey = 0,
+  turnedSinceDetails = false,
+  drawingFace = false,
 }: Options) {
   await act(async () => {
     root.render(
@@ -99,6 +103,8 @@ async function render({
           isPublic={isPublic}
           scale={scale}
           imageCacheKey={imageCacheKey}
+          turnedSinceDetails={turnedSinceDetails}
+          drawingFace={drawingFace}
         />
       </MantineProvider>
     );
@@ -220,12 +226,38 @@ describe("MediaDisplay loads the original when zoomed", () => {
     expect(chipText()).toBe("lightbox.original.edited.shownsize");
   });
 
+  it("loads the preview once, also when the details say it was made again before", async () => {
+    await render({ photoDetails: {} });
+    expect(photo().getAttribute("src")).toBe(THUMBNAIL);
+
+    await render({ photoDetails: { ...JPEG, thumbnail_revision: 2 } });
+
+    expect(photo().getAttribute("src")).toBe(THUMBNAIL);
+  });
+
+  it("draws a face on the picture the details are about, and shows a newer one afterwards", async () => {
+    await render({ photoDetails: { ...JPEG, thumbnail_revision: 2 }, drawingFace: true });
+    expect(photo().getAttribute("src")).toBe(`${THUMBNAIL}?v=r2`);
+
+    await render({ photoDetails: { ...JPEG, thumbnail_revision: 2 } });
+    expect(photo().getAttribute("src")).toBe(`${THUMBNAIL}?v=r2`);
+
+    await render({ photoDetails: { ...JPEG, thumbnail_revision: 3 } });
+    expect(photo().getAttribute("src")).toBe(`${THUMBNAIL}?v=r3`);
+  });
+
   it("keeps the preview after a rotation, before the details say so", async () => {
-    await render({ scale: 2, imageCacheKey: 42 });
+    await render({ scale: 2, imageCacheKey: 42, turnedSinceDetails: true });
 
     expect(FakeImage.instances).toHaveLength(0);
     expect(photo().getAttribute("src")).toBe(`${THUMBNAIL}?v=42`);
     expect(chipText()).toContain("lightbox.original.reason.rotated");
+  });
+
+  it("loads the original of a photo turned here and back again, once the details are in", async () => {
+    await render({ scale: 2, imageCacheKey: 42 });
+
+    expect(FakeImage.instances.map(image => image.src)).toEqual([`${ORIGINAL}?v=42`]);
   });
 
   it("loads nothing for a photo no bigger than its thumbnail", async () => {

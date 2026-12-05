@@ -17,10 +17,13 @@ class _Used:
 _ = _Used()
 
 # Dotted paths in librephotos/settings/production.py.
+_.AnyCaseUsernameBackend
 _.NoLocalSignupAccountAdapter  # class in api/accounts/adapters.py (ACCOUNT_ADAPTER)
 _.SSOSocialAccountAdapter  # class in api/accounts/adapters.py (SOCIALACCOUNT_ADAPTER)
 _.DynamicEmailBackend  # class in api/accounts/mail.py (EMAIL_BACKEND)
+_.SiteSettingsBackend
 _.DemoSiteReadOnlyMiddleware
+_.OneReadOfLibrarySharesMiddleware
 _.custom_exception_handler  # function in api/views/exception_handler.py (REST_FRAMEWORK)
 _.require_page_keys  # function in api/drf/openapi.py (SPECTACULAR_SETTINGS POSTPROCESSING_HOOKS)
 _.on_authentication_error  # SSOSocialAccountAdapter hook; allauth's render_authentication_error calls it
@@ -32,7 +35,11 @@ _.NextcloudConfig  # class in nextcloud/apps.py
 _.empty_expired_trash  # function in api/photos/retention.py (start_cleaning_service)
 _.cleanup_deleted_photos  # function in api/photos/retention.py (start_cleaning_service)
 _.prune_deletion_log  # function in api/photos/retention.py (start_cleaning_service)
+_.remove_abandoned_downloads
+_.queue_events
+_.queue_event
 _.sweep_staged_deletions  # function in api/photos/files.py (start_cleaning_service)
+_.replay_file_removals
 _.scheduled_library_scans  # function in api/directory_watcher/scan_schedule.py (sync_scan_schedule)
 _.fail_stuck_jobs  # function in api/jobs/cleanup.py (start_job_cleanup_service)
 _.cleanup_old_jobs  # method in api/models/long_running_job.py (start_job_cleanup_service)

@@ -13,6 +13,7 @@ from api.models.album_comment import AlbumLike
 from api.models.album_user import AlbumUserPhoto
 from api.models.pending_move import PendingMove, PendingMoveFile
 from api.models.photo_edit import PhotoEdit
+from api.models.user import get_deleted_user
 from api.photos import pending_moves
 
 from ..utils import (
@@ -148,6 +149,16 @@ class OnePhotoPerMainFileMigrationTest(TestCase):
         self.run_merge()
 
         self.assertTrue(Photo.objects.filter(pk=theirs.pk).exists())
+
+    def test_the_photos_of_different_deleted_users_stay_apart(self):
+        viewer = create_test_user()
+        self.second.shared_to.add(viewer)
+        Photo.objects.update(owner=get_deleted_user())
+
+        self.run_merge()
+
+        self.assertEqual({self.first.pk, self.second.pk}, set(self.kept()))
+        self.assertEqual([self.second], list(viewer.photo_shared_to.all()))
 
     def begin_move(self, photo, name):
         return pending_moves.begin(

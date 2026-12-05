@@ -66,5 +66,5 @@ export async function recentSyncLog(db: AppDatabase, limit = 200): Promise<SyncL
 }
 
 export async function clearSyncLog(db: AppDatabase): Promise<void> {
-  await db.run(sql`DELETE FROM sync_log`);
+  await db.run(sql`DELETE FROM sync_log WHERE true`);
 }

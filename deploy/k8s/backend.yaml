@@ -18,8 +18,6 @@ spec:
       labels:
         app: backend
     spec:
-      # Exceeds the task queue's STOP_GRACE_SECONDS (25s) so pod termination
-      # lets running jobs requeue cleanly instead of being killed early.
       terminationGracePeriodSeconds: 35
       containers:
       - name: backend

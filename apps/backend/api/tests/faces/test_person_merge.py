@@ -11,10 +11,12 @@ from unittest.mock import patch
 from django.test import TestCase
 from rest_framework.test import APIClient
 
+from api.faces import labels, merge
 from api.faces.labels import write_face_tags_later
 from api.faces.merge import merge_people
-from api.models import Cluster, Face, Person
+from api.models import Cluster, Face, Person, Photo
 from api.models.deletion_log import DeletionLog
+from api.models.person import refresh_person_face_counts
 from api.models.photo_search import PhotoSearch
 from api.models.user import User
 from api.tests.utils import (
@@ -54,7 +56,7 @@ class PersonMergeTest(TestCase):
             photo=self.photo1, classification_person=self.bob, cluster_person=self.bob
         )
         for person in (self.robert, self.bob):
-            person._calculate_face_count()
+            refresh_person_face_counts([person.pk])
         Person.objects.filter(pk=self.robert.pk).update(
             cover_face=self.robert_face, cover_photo=self.photo1
         )
@@ -83,6 +85,20 @@ class PersonMergeTest(TestCase):
         self.assertEqual(self.robert.pk, moved.classification_person_id)
         # A suggestion is no label.
         self.assertIsNone(moved.person_id)
+
+    def test_a_photo_deleted_right_after_the_merge_is_no_error(self) -> None:
+        PhotoSearch.objects.all().delete()
+
+        def index_without_one(photos: list[Photo]) -> None:
+            Photo.objects.filter(pk=self.photo2.pk).delete()
+            labels.index_missing_photos(photos)
+
+        with patch.object(merge, "index_missing_photos", index_without_one):
+            response = self._merge(self.robert, self.bob)
+
+        self.assertEqual(200, response.status_code, response.content)
+        indexed = PhotoSearch.objects.values_list("pk", flat=True)
+        self.assertEqual([self.photo3.pk], list(indexed))
 
     def test_a_labelled_face_keeps_no_suggestions(self) -> None:
         self._merge(self.robert, self.bob)

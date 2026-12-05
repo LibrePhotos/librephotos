@@ -30,6 +30,7 @@ import { isLinkExpired, linkExpiryCaption } from "./linkExpiry";
 import { PhotoShareLinkModal } from "./PhotoShareLinkModal";
 import classes from "./PhotoSharesSection.module.css";
 import { QrLinkButton } from "./QrLinkButton";
+import { ShareReachNote } from "./ShareReachNote";
 
 const THUMBNAIL_SIZE = 36;
 
@@ -151,6 +152,7 @@ export function PhotoSharesSection() {
         <Text size="sm" c="dimmed">
           {t("sharing.photoLinksExplanation")}
         </Text>
+        <ShareReachNote link={shareAddress} subject="links" />
         <Stack gap="md">
           {shares.map(share => (
             <PhotoShareRow key={share.photo_id} share={share} onEditExpiry={() => setExpiryPhotoId(share.photo_id)} />

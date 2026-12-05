@@ -36,15 +36,24 @@ from dataclasses import dataclass
 from functools import partial
 
 import PIL.Image
-from django.db import transaction
 from django.db.models import QuerySet
 
 from api.faces import extractor
 from api.faces.geometry import FACE_OVERLAP_IOU_THRESHOLD, calculate_iou
-from api.faces.photo_faces import cut_crop, read_face_regions
+from api.faces.people import change_faces_of
+from api.faces.photo_faces import (
+    FaceBox,
+    box_of,
+    crop_jpeg,
+    read_face_regions,
+    write_crop,
+)
+from api.faces.picture import FacePicture, lock_picture, picture_of
 from api.metadata.reader import MetadataReadError
 from api.models import Face, LongRunningJob, Person, Photo, User
 from api.models.long_running_job import JobCancelledError
+from api.models.person import recount_people
+from api.photos.file_removal import remove_file
 from api.thumbnails.face_boxes import FACE_BOX_FIELDS
 
 logger = logging.getLogger(__name__)
@@ -54,8 +63,6 @@ logger = logging.getLogger(__name__)
 BATCH_SIZE = 100
 
 Progress = Callable[[int, int], object]
-
-FaceBox = tuple[int, int, int, int]
 
 
 @dataclass
@@ -87,15 +94,6 @@ def photos_to_check(user: User) -> QuerySet[Photo]:
     )
 
 
-def _box(face: Face) -> FaceBox:
-    return (
-        face.location_top,
-        face.location_right,
-        face.location_bottom,
-        face.location_left,
-    )
-
-
 def _regions(
     photo: Photo, detected: list[extractor.FaceLocation] | None
 ) -> list[extractor.FaceLocation]:
@@ -111,7 +109,7 @@ def turned_regions(photo: Photo, faces: list[Face]) -> list[tuple[FaceBox, FaceB
     """
     written = _regions(photo, None)
     detected: list[extractor.FaceLocation] = [
-        (*_box(face), None) for face in faces if face.encoding
+        (*box_of(face), None) for face in faces if face.encoding
     ]
     checked = _regions(photo, detected)
     if len(written) != len(checked):
@@ -132,7 +130,7 @@ def _the_face_on(turned_box: FaceBox, stale: Face, faces: list[Face]) -> Face | 
         face
         for face in faces
         if face.pk != stale.pk
-        and calculate_iou(_box(face), turned_box) >= FACE_OVERLAP_IOU_THRESHOLD
+        and calculate_iou(box_of(face), turned_box) >= FACE_OVERLAP_IOU_THRESHOLD
     ]
     if len(on_turn) != 1:
         return None
@@ -146,18 +144,15 @@ def _the_face_on(turned_box: FaceBox, stale: Face, faces: list[Face]) -> Face | 
     return None
 
 
-def _merge(stale: Face, turned_box: FaceBox, found: Face) -> Face:
-    """Make ``stale`` the face ``found`` is; returns the one deleted."""
+def _merge(stale: Face, turned_box: FaceBox, found: Face, crop: bytes | None) -> int:
     if found.person_id is not None:
         # Scan Faces already gave the region's name to the face found there,
         # which becomes the cover where the face a quarter turn off was.
         Person.objects.filter(cover_face=stale).update(cover_face=found)
+        gone = stale.pk
         stale.delete()
-        person = Person.objects.get(pk=found.person_id)
-        person._calculate_face_count()
-        person._set_default_cover_photo()
-        return stale
-    old_crop = stale.image.name if stale.image else None
+        recount_people([found.person_id])
+        return gone
     (
         stale.location_top,
         stale.location_right,
@@ -169,43 +164,91 @@ def _merge(stale: Face, turned_box: FaceBox, found: Face) -> Face:
     # about the box a quarter turn off (#2888).
     stale.unmatched_by = ""
     stale.save(update_fields=[*FACE_BOX_FIELDS, "encoding", "unmatched_by"])
+    gone = found.pk
     found.delete()
-    if cut_crop(stale) and old_crop and old_crop != stale.image.name:
-        transaction.on_commit(partial(stale.image.storage.delete, old_crop))
-    return found
+    if crop is not None:
+        _replace_crop(stale, crop)
+    return gone
+
+
+def _replace_crop(face: Face, crop: bytes) -> None:
+    assert face.photo is not None
+    if face.image:
+        remove_file(face.image.path)
+    write_crop(face, face.photo, crop)
+    try:
+        face.save(update_fields=["image"])
+    except Exception:
+        face.image.delete(save=False)
+        raise
+
+
+def _pair(
+    faces: list[Face], written_box: FaceBox, turned_box: FaceBox
+) -> tuple[Face, Face | None] | None:
+    live = [f for f in faces if not f.deleted and f.video_time is None]
+    stale = next((f for f in live if not f.encoding and box_of(f) == written_box), None)
+    if stale is None:
+        return None
+    found = _the_face_on(turned_box, stale, live)
+    if found is None or (
+        stale.person_id is not None
+        and found.rejected_persons.filter(pk=stale.person_id).exists()
+    ):
+        return stale, None
+    return stale, found
 
 
 def _repair_photo(photo: Photo, apply: bool, result: TurnedFaceRepair) -> None:
+    picture = picture_of(photo)
+    if picture is None:
+        result.unreadable += 1
+        return
     faces = list(
         Face.objects.filter(
             photo=photo, deleted=False, video_time__isnull=True
         ).order_by("id")
     )
     for written_box, turned_box in turned_regions(photo, faces):
-        stale = next(
-            (f for f in faces if not f.encoding and _box(f) == written_box), None
-        )
-        if stale is None:
+        pair = _pair(faces, written_box, turned_box)
+        if pair is None:
             continue
-        found = _the_face_on(turned_box, stale, faces)
-        if found is None or (
-            stale.person_id is not None
-            and found.rejected_persons.filter(pk=stale.person_id).exists()
-        ):
+        if pair[1] is None:
+            result.skipped += 1
+            continue
+        if not apply:
+            result.repaired += 1
+            continue
+        boxes = (written_box, turned_box)
+        crop = crop_jpeg(photo, turned_box)
+        merge = partial(_merge_if_current, picture, boxes, crop)
+        deleted = change_faces_of([photo.pk], merge)
+        if deleted is None:
             result.skipped += 1
             continue
         result.repaired += 1
-        if not apply:
-            continue
-        logger.info(
-            "image %s: face %s is a quarter turn off; merged with face %s (#2887)",
-            photo.image_hash,
-            stale.pk,
-            found.pk,
-        )
-        with transaction.atomic():
-            deleted = _merge(stale, turned_box, found)
-        faces = [face for face in faces if face is not deleted]
+        faces = [face for face in faces if face.pk != deleted]
+
+
+def _merge_if_current(
+    picture: FacePicture,
+    boxes: tuple[FaceBox, FaceBox],
+    crop: bytes | None,
+    faces: list[Face],
+) -> int | None:
+    pair = _pair(faces, *boxes) if lock_picture(picture) else None
+    if pair is None:
+        return None
+    stale, found = pair
+    if found is None:
+        return None
+    logger.info(
+        "image %s: face %s is a quarter turn off; merged with face %s (#2887)",
+        picture.image_hash,
+        stale.pk,
+        found.pk,
+    )
+    return _merge(stale, boxes[1], found, crop)
 
 
 def _photo_ids(users: Iterable[User]) -> list[tuple[User, list[uuid.UUID]]]:

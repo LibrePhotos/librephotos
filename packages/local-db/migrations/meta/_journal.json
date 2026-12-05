@@ -29,6 +29,34 @@
       "when": 1795174159548,
       "tag": "0003_local_edits_search",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796134696456,
+      "tag": "0004_photo_edit_base",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796136075541,
+      "tag": "0005_sync_sweep",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796149146322,
+      "tag": "0006_local_asset_sidecar",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796202740081,
+      "tag": "0007_device_backup_marks",
+      "breakpoints": true
     }
   ]
 }

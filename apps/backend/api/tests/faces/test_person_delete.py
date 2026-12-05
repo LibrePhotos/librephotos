@@ -15,7 +15,7 @@ from api.faces.classify import delete_clustered_people
 from api.models.cluster import Cluster
 from api.models.deletion_log import DeletionLog
 from api.models.face import Face
-from api.models.person import Person
+from api.models.person import Person, refresh_person_face_counts
 from api.tests.utils import (
     create_test_cluster,
     create_test_face,
@@ -44,7 +44,7 @@ class PersonDeleteTest(TestCase):
             cluster=self.cluster,
         )
         self.other_face = create_test_face(photo=self.photo, person=self.other)
-        self.other._calculate_face_count()
+        refresh_person_face_counts([self.other.pk])
 
     def assert_unlinked(self) -> None:
         self.assertFalse(Person.objects.filter(pk=self.person.pk).exists())

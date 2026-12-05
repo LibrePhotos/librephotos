@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import clsx from "clsx";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { folderProblemText } from "../../util/folderProblem";
 import { CollectionCard } from "../common/CollectionCard";
 import { ErrorState } from "../common/ErrorState";
 import type { ListFailure } from "../common/useListFailure";
@@ -166,6 +167,7 @@ export function AlbumSection({
 
   // Card variant: a category on the hub, up to three of its covers side by side
   if (variant === "card") {
+    const problem = folderProblemText(t, error?.code ?? null);
     const covers = albums.flatMap(album =>
       album.coverUrl ? [{ image_hash: album.coverUrl, video: album.isVideo }] : []
     );
@@ -174,7 +176,8 @@ export function AlbumSection({
         shape="wide"
         size={HUB_CARD_WIDTH}
         title={title}
-        meta={countText}
+        meta={problem ?? countText}
+        metaLines={problem ? 4 : 1}
         covers={covers.slice(0, 3)}
         placeholder={icon}
         renderLink={props => <Link {...props} to={viewAllLink} />}

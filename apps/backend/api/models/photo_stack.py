@@ -26,7 +26,7 @@ from collections.abc import Iterable
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Model
 
 from api.models.scopes import OwnedQuerySet
@@ -197,14 +197,18 @@ class PhotoStack(models.Model):
 
         return best
 
+    @transaction.atomic
     def merge_with(self, other_stack: PhotoStack) -> None:
         """
         Merge another stack into this one.
         All photos from the other stack are moved to this stack,
         and the other stack is deleted.
         """
+        from api.models.stack_locks import lock_stacks
+
         if other_stack.pk == self.pk:
             return
+        lock_stacks(PhotoStack.objects.filter(pk__in=[self.pk, other_stack.pk]))
 
         # Move all photos from other stack to this one (ManyToMany)
         # Convert to list first to avoid modifying queryset while iterating
@@ -221,6 +225,7 @@ class PhotoStack(models.Model):
         other_stack.delete()
 
     @classmethod
+    @transaction.atomic
     def create_or_merge(
         cls,
         owner: User,
@@ -242,22 +247,31 @@ class PhotoStack(models.Model):
         Returns:
             The PhotoStack instance (new or existing)
         """
+        from api.models.photo import Photo
+        from api.models.stack_locks import lock_stacks
+
         photo_list = list(photos)
         if len(photo_list) < 2:
             return None
 
+        there = Photo.objects.filter(pk__in=[photo.pk for photo in photo_list])
         # Check if any photo is already in a stack of the same type
-        existing_stacks = cls.objects.filter(
-            photos__in=photo_list,
-            stack_type=stack_type,
-            owner=owner,
-        ).distinct()
+        existing_stacks = lock_stacks(
+            cls.objects.filter(
+                photos__in=photo_list,
+                stack_type=stack_type,
+                owner=owner,
+            ),
+            there,
+        )
+        kept = set(there.values_list("pk", flat=True))
+        photo_list = [photo for photo in photo_list if photo.pk in kept]
+        if len(photo_list) < 2:
+            return None
 
-        if existing_stacks.exists():
+        if existing_stacks:
             # Merge all into the first existing stack
-            target_stack = existing_stacks.first()
-            # exists() just returned True for this same queryset.
-            assert target_stack is not None
+            target_stack = existing_stacks[0]
             for stack in existing_stacks[1:]:
                 target_stack.merge_with(stack)
 

@@ -99,13 +99,13 @@ async function reportRefusedLogin(response: Response): Promise<void> {
  * refused because registration is off, which the form reports itself); in the app, the end of the
  * session (`expireSession`).
  */
-async function handleUnauthorized(endpoint: string, response: Response): Promise<void> {
+async function handleUnauthorized(endpoint: string, response: Response, session: string | null): Promise<void> {
   const page = unauthorizedPage(window.location.pathname);
   switch (page) {
     case "public":
       return;
     case "app":
-      return expireSession(logOutOnServer);
+      return expireSession(logOutOnServer, session);
     case "signedOut":
       await dropStaleSession(logOutOnServer);
       if (endpoint === LOGIN_ENDPOINT) await reportRefusedLogin(response);

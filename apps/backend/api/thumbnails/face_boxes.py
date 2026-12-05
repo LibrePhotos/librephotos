@@ -5,13 +5,10 @@ lightbox draws it over that thumbnail. Since BIG_THUMBNAIL_HEIGHT is a
 setting, a photo whose thumbnails are rendered again (a rotation, a file whose
 content changed) may come back larger or smaller than the thumbnail its faces
 were found on, and the boxes are scaled with it.
-
-A rotation also changes the thumbnail's shape. Turning the boxes with the
-picture is a separate matter, so a change of shape leaves them alone, as
-before.
 """
 
 from api.models import Face, Photo
+from api.models.face import FaceQuerySet
 
 Size = tuple[int, int]
 
@@ -28,6 +25,11 @@ def _same_shape(before: Size, after: Size) -> bool:
     return abs(ratio_before - ratio_after) <= SHAPE_TOLERANCE * ratio_after
 
 
+def locked_faces(photo: Photo) -> FaceQuerySet:
+    faces = Face.objects.filter(photo=photo).order_by("pk")
+    return faces.select_for_update(no_key=True, of=("self",))
+
+
 def rescale_face_boxes(photo: Photo, before: Size | None, after: Size | None) -> int:
     """Scale ``photo``'s face boxes from a big thumbnail of ``before`` to one of ``after``.
 
@@ -40,7 +42,7 @@ def rescale_face_boxes(photo: Photo, before: Size | None, after: Size | None) ->
     if not _same_shape(before, after):
         return 0
     scale = after[1] / before[1]
-    faces = list(Face.objects.filter(photo=photo))
+    faces = list(locked_faces(photo))
     for face in faces:
         for field in FACE_BOX_FIELDS:
             setattr(face, field, round(getattr(face, field) * scale))

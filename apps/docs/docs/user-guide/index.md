@@ -11,6 +11,7 @@ New here? Begin with [First steps](first-steps.md).
 ## Getting started
 
 - [First steps](first-steps.md) — what to do right after your first login.
+- [Phone and other devices](other-devices.md): open LibrePhotos on your phone, with or without a password on your own computer.
 - [Viewing photos](viewing-photos.md) — photo views, the lightbox, and the photo details sidebar.
 - [Upload](upload.md) — adding photos through the web interface.
 - [Search](search.md) — finding photos with spotlight, semantic, and text search.
@@ -27,7 +28,7 @@ New here? Begin with [First steps](first-steps.md).
 ## Managing your library
 
 - [Library management](library.md) — scanning, Nextcloud integration, and server management.
-- [Auto scan all folders](auto-scan.md) — scanning every folder automatically.
+- [New photos by themselves](auto-scan.md): what LibrePhotos notices in your folders, and scanning on a schedule.
 - [Missing photos](missing-photos.md) — understanding and clearing missing photos.
 - [Duplicate detection](duplicate-detection.md) — finding and managing duplicate photos.
 - [Trash](trash.md) — how the trash works.
@@ -49,9 +50,9 @@ New here? Begin with [First steps](first-steps.md).
 
 ## Mobile
 
-- [Mobile apps](mobile/index.md) — the companion mobile apps for LibrePhotos.
+- [Mobile apps](mobile/index.md) — UhuruPhotos, a third-party Android app, and the official app, which is not released yet.
 
 ## Reference
 
 - [Feature comparison](features.md) — how LibrePhotos compares with other photo managers.
-- [FAQ](faq.md) — answers to common questions and problems.
+- [Questions and answers](faq.md): answers to common questions and problems.

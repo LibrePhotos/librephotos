@@ -29,6 +29,8 @@ You can also open the same dialog from the share action on the album's card unde
 
 Shared albums show up in the recipient's sharing area: they open **Sharing**, click the **Shared with you** tile, then the **Albums** tab (the page is titled *Albums others shared*).
 
+<Since version="1.8.0" /> Two changes of the same album at once both stay: turning **Location** off under **What members see** while another tab renames the album, shares it or adds many photos to it keeps it off, and an album you delete meanwhile stays deleted. Up to 1.7.0, the change that finished last could turn it on again or bring the album back, empty.
+
 <Since version="1.5.0" /> Up to 1.4.0, each user had an on/off switch instead of a role, and everyone you shared an album with could only view it.
 
 ## Albums others can add to
@@ -96,12 +98,14 @@ You can share one of your people, for example your child with the grandparents, 
 
 Face recognition can be wrong, and a wrong match would hand someone a photo that has nothing to do with the person. So the people you share with see a photo only when **both** of these are true:
 
-- **You labelled a face on it** with the person. A face that face recognition only suggested, or a face group such as *Unknown 012*, never counts. Only people you named can be shared.
+- **You labelled a face on it** with the person. A face that face recognition only suggested, or a face group such as *Unnamed person 12*, never counts. Only people you named can be shared.
 - **You approved it for sharing.** The photos you labelled before you first share the person are approved at once: that is what you chose to share. Photos you label afterwards wait, also when you turn a user off and on again. The person's page then says how many wait; **Review** shows them, each ticked, and the ticked ones are shared when you confirm. An unticked photo is kept back for good.
 
 Taking the label off, hiding or trashing a photo takes it away from them at once, and turning a user off in **Share…** ends their access to all of the person's photos.
 
 They see each photo and its date. Two switches in **Share…** add more, both off by default: **Where the photos were taken** and **Names of the other people on these photos**. Camera details, captions and original files are never shared this way (a download is a copy without the file's metadata).
+
+<Since version="1.8.0" /> When you save **Share…** for the same person in two tabs at the same moment, the list saved last is the one that counts. Up to 1.7.0, both lists could end up added together, with someone you had just turned off still in it.
 
 The people you share with find the person under **Shared with you**, on the **People** tab, with whose person it is (*Mila, shared by Anna*).
 
@@ -114,6 +118,8 @@ You can share individual photos (or a selection of photos) with other users:
 3. Search for users and toggle sharing on or off for each
 
 Shared photos show up in the recipient's sharing area, grouped by the person who shared them: they open **Sharing**, click the **Shared with you** tile, then the **Photos** tab (the page is titled *Photos others shared*).
+
+<Since version="1.8.0" /> When you share and unshare the same photos with someone at almost the same time, for example with two quick clicks or from two tabs, the last change wins on their phone too. Up to 1.7.0, a photo you unshared that way could stay on their phone. Sharing with a user that no longer exists is refused ("No such user").
 
 ## Sharing your whole library
 
@@ -135,7 +141,7 @@ You can share your whole library with another user, read-only. They see your pho
 |---|---|
 | Photos and videos, and their dates | Always |
 | **Location**: GPS position, place names, the map and Places | Only with the switch on |
-| **People names**: the face boxes and names of the people you named | Only with the switch on. Faces you have not named and face groups such as *Unknown 012* are never shown |
+| **People names**: the face boxes and names of the people you named | Only with the switch on. Faces you have not named and face groups such as *Unnamed person 12* are never shown |
 | **Camera information**: make, model, lens and exposure | Only with the switch on |
 | **Captions and descriptions**: your descriptions, generated captions and text found in photos | Only with the switch on. A generated caption can name the person and the place, so it also needs **Location** and **People names** |
 | **Download original files** | Only with the switch on. Off, a download is a full-size copy without the file's metadata |
@@ -164,6 +170,10 @@ Every person you share your library with is listed under **Your library**, with 
 
 <Since version="1.8.0" /> When you stop sharing your library with the last person, the copies without metadata LibrePhotos made for them are deleted by a background job, also when two shares end at once, the server restarts right after, or someone was still downloading a copy. Up to 1.7.0, such copies could stay on the server's disk.
 
+<Since version="1.8.0" /> The copy follows the photo: after its file was replaced and scanned, or you chose another of its files as the main file, people get a copy of that picture. Up to 1.7.0 they kept getting the first one. Copies made before the update are made once more when someone asks for them, which can take a moment, and only while the original file can be read.
+
+<Since version="1.8.0" /> When you replace a photo's or video's file on the server, their next download after the scan that reads it is a copy of the new file. Up to 1.7.0, they kept getting a copy of the file before, until you stopped sharing with everyone.
+
 ### A library shared with you
 
 When someone shares their library with you, **Sharing** shows it under **Libraries shared with you**. Click it to open the library, read-only, as a timeline of its days. The page says what the owner shares; a day shows no place when they do not share locations.
@@ -174,6 +184,8 @@ The details panel of their photo says whose photo it is and, for each field they
 
 To leave a library, open it, click the **⋮** at the right of its title and choose **Leave Anna's library** (with the owner's name). LibrePhotos asks first. The owner can share it with you again.
 
+<Since version="1.8.0" /> A page, a search or a photo's details from a shared library shows the photos as the share stood when it started loading. When you leave, or the owner stops sharing or turns a switch on, while one loads, it still shows the photos as the share was then, never with more than it allowed, and a motion photo's video still needs **Download original files**. Up to 1.7.0, something that was loading while you left could show the photos' places, map positions and ratings.
+
 ## What the users you share with see
 
 <Since version="1.5.0" />
@@ -183,7 +195,7 @@ When you share an album or a photo with another user, they see each shared photo
 The people on a photo are different, because a name is personal. The users you share with see people only if you allow it:
 
 - Open **Settings** and, under **Sharing with users**, turn on **Show the names of people on photos you share**. It is off by default.
-- Even then, they only see the people you named. Faces you have not named, face groups such as *Unknown 012* and the suggestions face recognition makes are never shown to them.
+- Even then, they only see the people you named. Faces you have not named, face groups such as *Unnamed person 12* and the suggestions face recognition makes are never shown to them.
 - The setting applies to everything you share with other users, albums and single photos alike.
 
 The sharing dialogs say the same in one sentence under the list of users.
@@ -215,6 +227,22 @@ On your public profile, `https://your-instance/public/<username>?album={slug}` s
 
 The dialog shows it as the **Album link**, with buttons to copy it and to open it in a new tab.
 
+### Who can open your links {#who-can-open-your-links}
+
+<Since version="1.8.0" /> A link starts with the address you opened LibrePhotos at. Not every address works for other people, and the dialog says so:
+
+| You opened LibrePhotos at | Who can open the link | What the dialog says |
+|---|---|---|
+| `localhost`, `127.0.0.1` or `::1`, for example in the Windows app | Only this computer | *Only this computer can open this link.* |
+| An address in your home network: `192.168.…`, `10.…`, `172.16.…` to `172.31.…`, or a name like `photos.local` | Everyone in the same home network | *This link only works in your home network.* |
+| Any other address, for example `https://photos.example.com` | Whoever can reach that address | Nothing |
+
+You can still make and copy such a link. To give a photo to someone who cannot open it, [download the photo](./viewing-photos.md#downloading-photos) and send it, for example by email. The **Share link** dialog of an open photo has a **Download photo** button for that. For an [edited](./editing-photos.md#downloads-and-sharing) photo it saves the edited picture, never the original. While the edited picture is not ready, the button is grey and says why.
+
+The note is in the album's sharing dialog, in the **Share link** dialog of a photo, above your photo links under [Public Links](#public-links) and in the QR code panel. **Make public** says it when it copies the links.
+
+If LibrePhotos runs on your own server with an internet address, open it at that address before you make a link (see [Behind a reverse proxy](../installation/unified-deployment.md#behind-a-reverse-proxy)).
+
 ### Slideshow Link
 
 Under the album link, the dialog also shows a **Slideshow link**: the same address with `?slideshow=1` added (`https://your-instance/public/s/{slug}?slideshow=1`), with its own copy and open buttons. Whoever opens it sees the album start as a slideshow from its first photo, in the [lightbox](./viewing-photos.md), instead of the photo grid. It is handy for a photo frame, a TV or a party screen.
@@ -238,6 +266,8 @@ Toggle **"Public sharing"** off again and the link stops working immediately. Th
 
 This also means a custom slug is not kept across a revoke: set it again after re-enabling the link if you want it back.
 
+<Since version="1.8.0" /> A revoked link stays revoked when another change of the same link, such as new photo details settings or a new expiry, is saved at the same moment. Up to 1.7.0, that change could bring the revoked link back.
+
 ### Configuring Public Link Settings
 
 When public sharing is enabled, click **Show settings** in the sharing dialog to expand the configuration panel. From there you can configure:
@@ -257,12 +287,12 @@ The **Photo details** panel fine-tunes what information visitors can see when th
 | **Share photo timestamps** | Whether photo dates and times are visible. Without it, photos are not grouped by day and are listed in an order that says nothing about when they were taken. |
 | **Share location information** | Whether GPS coordinates and place names are shown |
 | **Share camera information** | Whether camera model, lens, focal length, aperture, ISO, and shutter speed are shown |
-| **Share captions** | Whether captions are visible: yours, and the tags. A caption written by the captioning model can name the person and the place (see [Caption context](./settings/index.md#caption-context)), so it is shown only when location information and detected faces are shared too. |
+| **Share captions** | Whether captions are visible: yours, and the tags. A caption written by the captioning model can name the person and the place (see [Captions](./settings/index.md#caption-context)), so it is shown only when location information and detected faces are shared too. |
 | **Share detected faces** | Whether the names of the people you named are displayed. Faces you have not named and face groups are never shown. |
 
 <Since version="1.5.0" /> A photo's [copyright, creator and license](./rights.md#on-public-pages) follow none of these settings: a photo with a license shows them on every public page, so visitors know what they may do with it. A photo without a license shows visitors none of them, not even a copyright or creator its file carries.
 
-Each of these settings can be toggled independently per album. When left unset, the **user-level defaults** from your settings are used; you can configure those in **Settings → Public sharing defaults**.
+Each of these settings can be toggled independently per album. When left unset, the **user-level defaults** from your settings are used; you can configure those in **Settings → Sharing → Advanced → What your public links show**.
 
 **All five are off by default** — both as the built-in fallback and as the initial value of your user-level defaults, following a privacy-first, opt-in approach. So on a brand-new public link, visitors don't see any of these per-photo details until you turn the relevant options on.
 
@@ -295,9 +325,9 @@ Besides sharing whole albums, you can make individual photos public without putt
 
 When you select photos individually, direct image links (`https://your-instance/media/photos/<hash>.jpg`) are copied to your clipboard so you can paste them straight away. In *select all* mode the photos are still made public, but no links are copied.
 
-These are raw image-file URLs, so they behave differently from public album links. There is no album page, no custom slug and no expiration — anyone with the link can open the image file directly. What it shows follows your **Settings → Public sharing defaults**: the original file only when all five details are shared, otherwise a copy without its metadata (see [Photo details](#photo-details)). If you need per-link controls, share a public album instead.
+These are raw image-file URLs, so they behave differently from public album links. There is no album page, no custom slug and no expiration — anyone with the link can open the image file directly. What it shows follows your **Settings → Sharing → Advanced → What your public links show**: the original file only when all five details are shared, otherwise a copy without its metadata (see [Photo details](#photo-details)). If you need per-link controls, share a public album instead.
 
-Public photos appear under the **Photos** tab of your **Public links** page, on your public profile at `https://your-instance/public/<username>`, and in your own [My Public Photos](./viewing-photos.md#my-public-photos) view. Your public profile shows the details your Public sharing defaults allow; without **Share photo timestamps** its photos are one group without a date instead of days.
+Public photos appear under the **Photos** tab of your **Public links** page, on your public profile at `https://your-instance/public/<username>`, and in your own [My Public Photos](./viewing-photos.md#my-public-photos) view. Your public profile shows the details your settings for public links allow; without **Share photo timestamps** its photos are one group without a date instead of days.
 
 To reverse this, select the photos again and choose **"Make private"** from the same menu.
 
@@ -310,6 +340,8 @@ Because the slug is random, the link can be withdrawn:
 - **Replace link** mints a new slug. The previous URL, and the image and video URLs behind it, stop working at once.
 - **Revoke** switches the share off and burns the slug, so anyone still holding that link gets a "not found" page. Sharing the photo again creates a brand-new link rather than reviving the old one.
 
+<Since version="1.8.0" /> A revoke stays a revoke when a new expiry or another share of the same photo is saved at the same moment, also when your connection is slow and you changed the expiry just before. Changing the expiry of a link that you revoked in another tab says so, and does not open it again. The same holds for album links. Up to 1.7.0, such a save could bring the revoked link back.
+
 Your active photo links are listed under the **Photos** tab of your **Public links** page, each with its own copy, QR code, change-expiry, replace and revoke buttons (on a phone the buttons sit under the link) and, where one is set, when it expires ("Expires in 3 days") or expired ("Expired 2 days ago", in orange).
 
 <Since version="1.7.0" /> A photo link can expire like an album link: the **Share link** dialog has an **Expiration (optional)** field with the same date and time control and the **7 days**, **30 days**, **90 days** and **Never** presets, saved as you change it. Under the presets the dialog says when the link expires ("Expires in 30 days") or that it **Never expires**; the presets count from now, to the minute. From the **Public links** page, the clock button of a link opens the same dialog.
@@ -320,8 +352,8 @@ Your active photo links are listed under the **Photos** tab of your **Public lin
 
 What a visitor with the link can see:
 
-- The photo as a large preview image (not the original file). For a video, the video itself, so it can be played: the original file only when all five Public sharing defaults are on, otherwise a copy without its metadata.
-- The photo details you allow in **Settings → Public sharing defaults** (date, location, camera, captions, people's names). Photo links have no per-link settings of their own.
+- The photo as a large preview image (not the original file). For a video, the video itself, so it can be played: the original file only when all five switches for public links are on, otherwise a copy without its metadata.
+- The photo details you allow in **Settings → Sharing → Advanced → What your public links show** (date, location, camera, captions, people's names). Photo links have no per-link settings of their own.
 
 What they cannot see: the original file of a photo, face thumbnails, any other photo, or anything that identifies the file's content hash. While the photo is hidden or in the trash, its link shows "not found" as well.
 
@@ -397,7 +429,7 @@ The gallery has four tabs:
 
 The chips above the tabs narrow the timeline, places and people to one photographer. The address keeps the tab and the filters, so a link shows the same view to anyone.
 
-What a visitor sees of each photo follows its owner's [Public sharing defaults](./settings/index.md#public-sharing-defaults), owner by owner, as on a photo link: the photo, its owner's name, and dates, town names, named people, camera details and captions only where the owner shares them. The gallery's lists never carry a photo's coordinates or address, even for owners who share their location. File names and folders, hidden, archived and private photos, albums, tags, favourites and ratings never show. A signed-in user sees the gallery exactly as a visitor does, their own photos included.
+What a visitor sees of each photo follows its owner's [settings for public links](./settings/index.md#public-sharing-defaults), owner by owner, as on a photo link: the photo, its owner's name, and dates, town names, named people, camera details and captions only where the owner shares them. The gallery's lists never carry a photo's coordinates or address, even for owners who share their location. File names and folders, hidden, archived and private photos, albums, tags, favourites and ratings never show. A signed-in user sees the gallery exactly as a visitor does, their own photos included.
 
 Search engines are asked not to index the gallery unless the admin allows it.
 

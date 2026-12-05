@@ -83,7 +83,13 @@ export function EditorWorkspace({ photo, edit, source, onClose }: Props) {
   };
 
   const guard = useEditorLeaveGuard(dirty, onClose);
-  const persistence = useEditorPersistence({ photoId: photo.id, session, onSaved: commands.saved, onDone: onClose });
+  const persistence = useEditorPersistence({
+    photoId: photo.id,
+    session,
+    baseVersion: edit.version,
+    onSaved: commands.saved,
+    onDone: onClose,
+  });
 
   // While a save or a revert runs, the editor takes no input: what it sends is what it shows.
   const busy = persistence.saving || persistence.reverting;
@@ -198,6 +204,15 @@ export function EditorWorkspace({ photo, edit, source, onClose }: Props) {
         message={t("editor.revertDialog.message")}
         confirmLabel={t("editor.revertDialog.confirm")}
         loading={persistence.reverting}
+      />
+      <ConfirmModal
+        opened={persistence.conflictAsked}
+        onClose={persistence.keepEditing}
+        onConfirm={persistence.overwrite}
+        title={t("editor.editedElsewhere.title")}
+        message={t("editor.editedElsewhere.message")}
+        confirmLabel={t("editor.editedElsewhere.confirm")}
+        cancelLabel={t("editor.editedElsewhere.keep")}
       />
     </EditorContext.Provider>
   );

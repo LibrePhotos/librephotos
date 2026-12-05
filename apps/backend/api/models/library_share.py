@@ -9,6 +9,9 @@ theirs, and every write path stays owner-only.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import TYPE_CHECKING
 
 from django.contrib.auth.models import AnonymousUser
@@ -100,3 +103,31 @@ class LibraryShare(models.Model):
 
     def __str__(self) -> str:
         return f"LibraryShare {self.owner_id} -> {self.recipient_id}"
+
+
+_RECEIVED_IN_REQUEST: ContextVar[dict[int, list[LibraryShare]] | None] = ContextVar(
+    "received_library_shares", default=None
+)
+
+
+def received_library_shares(user: User | AnonymousUser | None) -> list[LibraryShare]:
+    account = _account(user)
+    if account is None:
+        return []
+    read = _RECEIVED_IN_REQUEST.get()
+    if read is None:
+        return list(LibraryShare.objects.received_by(account).select_related("owner"))
+    if account.pk not in read:
+        read[account.pk] = list(
+            LibraryShare.objects.received_by(account).select_related("owner")
+        )
+    return read[account.pk]
+
+
+@contextmanager
+def one_read_of_received_shares() -> Iterator[None]:
+    token = _RECEIVED_IN_REQUEST.set({})
+    try:
+        yield
+    finally:
+        _RECEIVED_IN_REQUEST.reset(token)

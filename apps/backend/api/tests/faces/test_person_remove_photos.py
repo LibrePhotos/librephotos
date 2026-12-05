@@ -15,6 +15,7 @@ from rest_framework.test import APIClient
 from api.faces.labels import relabel_faces, summarize_write_errors
 from api.metadata.writer import MetadataWriteError
 from api.models import Face, Person
+from api.models.person import refresh_person_face_counts
 from api.models.photo_search import PhotoSearch
 from api.models.user import User
 from api.tests.utils import (
@@ -50,7 +51,7 @@ class PersonRemovePhotosTest(TestCase):
         # Ben stands next to Anna on the first photo.
         self.ben_face = create_test_face(photo=self.photo1, person=self.ben)
         for person in (self.anna, self.ben):
-            person._calculate_face_count()
+            refresh_person_face_counts([person.pk])
 
     def _remove(self, person: Person, *photos: object) -> object:
         return self.client.post(

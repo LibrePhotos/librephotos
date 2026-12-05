@@ -19,7 +19,8 @@ import {
   setMemoriesNotifPrefs,
 } from "@librephotos/local-db";
 import { rescheduleMemoriesReminders } from "@/features/memories/reminders";
-import { clearThumbCache, thumbCacheTotalBytes } from "@/sync/thumbs";
+import { thumbCacheTotalBytes } from "@/sync/thumbs";
+import { clearThumbCacheFiles } from "@/sync/thumb-prefetch";
 import { runSync } from "@/sync/run";
 import { useAuthStore } from "@/stores/auth";
 import { useSettingsStore, type ThemePreference } from "@/stores/settings";
@@ -149,7 +150,7 @@ export function SettingsScreen() {
   };
 
   const clearCache = async () => {
-    await clearThumbCache(db);
+    await clearThumbCacheFiles(db);
     pushToast({ level: "info", message: t("settings.cacheCleared") });
   };
 

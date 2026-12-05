@@ -6,11 +6,12 @@ import { useAccessToken } from "../../api_client/auth/hooks";
 import { useMediaDiagnosticsQuery } from "../../api_client/media";
 import { probeMedia } from "../../api_client/media/mediaUrl";
 import { copyText } from "../../util/util";
+import { useAutoplay } from "./useAutoplay";
 import { useSeekShortcut } from "./useSeekShortcut";
 import { useVideoPlayback } from "./useVideoPlayback";
 import { useVideoStart } from "./useVideoStart";
 import type { DiagnosticFact, VideoErrorKind } from "./videoFailure";
-import { classifyVideoFailure, factToText, formatSeekDistance, REMEDY_KEYS } from "./videoFailure";
+import { classifyVideoFailure, factToText, formatSeekDistance, REMEDY_KEYS, VIDEO_ERROR_TITLES } from "./videoFailure";
 import { shownError } from "./videoPlayback";
 import classes from "./VideoPlayer.module.css";
 import type { VideoStart } from "./videoStart";
@@ -34,8 +35,8 @@ type VideoPlayerProps = {
   controls: boolean;
   playing: boolean;
   mediaHash?: string;
+  onPlaying?: () => void;
   onEnded?: () => void;
-  /** The video turned out not to play at all (the error panel is up), so it will never end. */
   onUnplayable?: () => void;
   /**
    * Whether the server can convert this clip at all. A motion photo's clip is
@@ -68,6 +69,7 @@ export const VideoPlayer = memo(function VideoPlayer({
   controls,
   playing,
   mediaHash,
+  onPlaying,
   onEnded,
   onUnplayable,
   convertible = true,
@@ -96,16 +98,6 @@ export const VideoPlayer = memo(function VideoPlayer({
   // may see it: the answer is made of absolute paths, ownership and mode bits,
   // which are no use to someone who cannot act on them.
   const { data: diagnostics } = useMediaDiagnosticsQuery(mediaHash, errorKind === "permission" && isAdmin);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !ready) return;
-    if (playing) {
-      video.play().catch(() => {});
-    } else {
-      video.pause();
-    }
-  }, [playing, ready]);
 
   useEffect(
     () => () => {
@@ -148,44 +140,29 @@ export const VideoPlayer = memo(function VideoPlayer({
   useEffect(() => {
     if (failed) reportUnplayable();
   }, [failed]);
+  useAutoplay(videoRef, playing, ready, onUnplayable);
 
   const handleCanPlay = useCallback(() => dispatch({ type: "canPlay" }), [dispatch]);
   const handleError = useCallback(() => dispatch({ type: "error", hasConversion }), [dispatch, hasConversion]);
   const handleRetry = useCallback(() => dispatch({ type: "retry" }), [dispatch]);
 
-  const errorTitle = () => {
-    switch (errorKind) {
-      case "permission":
-        return t("lightbox.videoerror.permissiontitle");
-      case "missing":
-        return t("lightbox.videoerror.missingtitle");
-      case "format":
-        return t("lightbox.videoerror.formattitle");
-      case "server":
-        return t("lightbox.videoerror.servertitle");
-      case "session":
-        return t("lightbox.videoerror.sessiontitle");
-      case "unknown":
-      case null:
-        return t("lightbox.videoerror.unknowntitle");
-    }
-  };
+  const errorTitle = () => t(VIDEO_ERROR_TITLES[errorKind ?? "unknown"]);
 
   const errorBody = () => {
     switch (errorKind) {
       case "permission":
         return isAdmin ? t("lightbox.videoerror.permissionadmin") : t("lightbox.videoerror.permissionuser");
+      case "driveaway":
+      case "anotherdrive":
       case "missing":
-        return t("lightbox.videoerror.missing");
+        return t(`lightbox.videoerror.${errorKind}`);
       case "format":
         // Nothing converts this clip for this viewer: a motion photo's clip is
         // served as it is, and a visitor without an account always gets the
         // original (any ?transcode=1 is ignored), so neither the setting nor
         // "the conversion failed" applies.
         if (!convertible || !auth?.access) return t("lightbox.videoerror.formatnoconversion");
-        // Already converted and still refused: advising a conversion would
-        // send the user to a switch that cannot help.
-        return src.includes("transcode=1") ? t("lightbox.videoerror.formatconverted") : t("lightbox.videoerror.format");
+        return t(`lightbox.videoerror.${src.includes("transcode=1") ? "formatconverted" : "formatconvert"}`);
       case "server":
         return t("lightbox.videoerror.server", { status: errorStatus ?? "" });
       case "session":
@@ -275,6 +252,7 @@ export const VideoPlayer = memo(function VideoPlayer({
   };
 
   if (hasError) {
+    const color = errorKind === "driveaway" || errorKind === "anotherdrive" ? "orange" : "red";
     return (
       <div
         style={{
@@ -291,14 +269,14 @@ export const VideoPlayer = memo(function VideoPlayer({
         }}
       >
         <Alert
-          color="red"
+          color={color}
           title={errorTitle()}
           style={{ maxWidth: 560, backdropFilter: "blur(8px)", background: "var(--app-scrim-black-75)" }}
           // The box is dark in both colour schemes, but the light scheme colours
           // the message black.
           styles={{
             message: { color: "var(--mantine-color-white)" },
-            title: { color: "var(--mantine-color-red-4)" },
+            title: { color: `var(--mantine-color-${color}-4)` },
           }}
         >
           {probing ? (
@@ -313,7 +291,7 @@ export const VideoPlayer = memo(function VideoPlayer({
             </>
           )}
           <Group gap="xs" mt="sm">
-            <Button variant="light" color="red" size="xs" onClick={handleRetry}>
+            <Button variant="light" color={color} size="xs" onClick={handleRetry}>
               {t("lightbox.videoerror.retry")}
             </Button>
             {!probing && (
@@ -323,7 +301,7 @@ export const VideoPlayer = memo(function VideoPlayer({
               >
                 <ActionIcon
                   variant="light"
-                  color="red"
+                  color={color}
                   size="sm"
                   aria-label={t("lightbox.videoerror.copy")}
                   onClick={handleCopy}
@@ -395,6 +373,7 @@ export const VideoPlayer = memo(function VideoPlayer({
         onCanPlay={handleCanPlay}
         onLoadedMetadata={videoStart.onLoadedMetadata}
         onError={handleError}
+        onPlaying={onPlaying}
         onEnded={onEnded}
         crossOrigin="use-credentials"
         controlsList="nodownload"

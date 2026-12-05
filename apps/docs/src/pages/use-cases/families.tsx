@@ -1,6 +1,7 @@
 import React, { type ReactNode } from "react";
 import Link from "@docusaurus/Link";
 import Since from "@site/src/components/Since";
+import { chooserFor } from "@site/src/data/whichProgram";
 import UseCasePage, { type UseCase } from "./_shared/UseCasePage";
 
 const USE_CASE: UseCase = {
@@ -88,14 +89,14 @@ const USE_CASE: UseCase = {
       body: (
         <p>
           Faces are grouped into people for you to name, and photos with a position get place names. Search by a
-          person&apos;s name or a town. Searching by what is in a photo, such as &quot;dog in the snow&quot;, works once
-          you turn on semantic search in your settings.
+          person&apos;s name or a town, or by what is in a photo, such as &quot;dog in the snow&quot;. Searching by
+          content works from the start, with nothing to turn on.
         </p>
       ),
       links: [
         { label: "Face recognition", to: "/docs/user-guide/face-recognition" },
         { label: "Search", to: "/docs/user-guide/search" },
-        { label: "Turning on semantic search", to: "/docs/user-guide/search#enabling-semantic-search" },
+        { label: "Search by what is in a photo", to: "/docs/user-guide/search#semantic-search" },
       ],
     },
     {
@@ -244,14 +245,14 @@ const USE_CASE: UseCase = {
     lead: (
       <>
         <p>
-          Install LibrePhotos on a computer that stays on, such as a NAS or a small home server, with Docker. The
-          installation guide recommends 4 GB of memory.
+          Install LibrePhotos on a computer at home: the family PC or Mac, or a NAS or a small home server with
+          Docker. A NAS that stays on lets everyone look at any time.
         </p>
         <p>Then create an account for each person and give each one a folder.</p>
       </>
     ),
     actions: [
-      { label: "Install LibrePhotos", to: "/docs/installation", filled: true },
+      { label: "Install LibrePhotos", to: chooserFor("share"), filled: true },
       { label: "Manage multiple users", to: "/docs/user-guide/managing-users" },
       { label: "Sharing in a family", to: "/docs/user-guide/sharing#sharing-photos-in-a-family" },
     ],
@@ -287,9 +288,10 @@ const USE_CASE: UseCase = {
       q: "Can I run it on the family PC with Windows?",
       a: (
         <p>
-          There is a <Link to="/docs/installation/windows-standalone">Windows program</Link> that needs no Docker. It
-          is meant for one person&apos;s library on their own PC; for a server the whole family shares, the guide
-          recommends one of the Docker setups.
+          Yes. <Link to="/docs/installation/windows-standalone">LibrePhotos for Windows</Link> needs no Docker.{" "}
+          <Since version="1.8.0" /> The others open the photos in their browser, on their phones too, at home in the
+          same Wi-Fi: see <Link to="/docs/user-guide/other-devices">Phone and other devices</Link>. The PC has to be
+          on while they look. Up to 1.7.0 letting other devices in needed a command.
         </p>
       ),
     },

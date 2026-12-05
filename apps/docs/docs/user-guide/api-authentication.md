@@ -48,6 +48,22 @@ Access tokens are short-lived and expire after 5 minutes; refresh tokens are val
 
 <Since version="1.5.0" /> Add `"remember_me": true` to the obtain request for a refresh token that lasts `REMEMBER_ME_DAYS` (30 by default) instead, as the **Remember me** checkbox on the login page does. Its tokens carry a `remember_until` claim with the refresh token's expiry, the obtain and refresh responses give the `jwt` cookie a matching `Max-Age`, and the web app does the same for its `access` and `refresh` cookies. With `REMEMBER_ME_DAYS=0` the flag is ignored. See [Sign-in sessions](../installation/environment-variables.md#sign-in-sessions).
 
+### Usernames ignore case
+
+Every way to sign in finds an account whatever the case of the username: the token endpoint, Basic auth and the Django admin. The account with the exact name is tried first, then every other account of that name, the lower-case one before the oldest, until the password fits (`AnyCaseUsernameBackend`). Two names are the same when they are equal after Unicode NFKC normalisation and lower-casing, so `Jürgen` and `JÜRGEN` are one name too, on PostgreSQL and on SQLite. Failed attempts with different spellings of one name count against the same limit.
+
+<Since version="1.8.0" /> `POST /api/user/` (sign-up, first-time setup and an admin adding a user) and a new `username` in `PATCH /api/manage/user/<id>/` store the name in lower case, so the `username` in the answer can differ from the one you sent. A name that another account has in any case answers 400 with the error on `username`. Sending a user's current name back unchanged keeps it as it is. Up to 1.7.0, sign-up and renaming compared the exact name and stored it as sent.
+
+<Since version="1.8.0" /> `POST /api/user/` needs `password` and `first_name` only. Without a `username` the server makes one from the name (`username_for` in `api/accounts/usernames.py`, under the same lock as every sign-up) and sends it back in the answer, so `{"first_name": "Heinz", "last_name": "Müller", "password": "..."}` answers with `"username": "heinz"`. `email` and `last_name` may be left out. Up to 1.7.0 all five were required.
+
+<Since version="1.8.0" /> The `username` field of a sign-in also takes the full name of an account (`first_name` and `last_name`, one space between them, any case) when no username matches. When two active accounts have that name, the one whose password was sent signs in; when both have it, or more than two accounts have the name, nobody does. Failed attempts are limited per client address and the first name that was typed (`sign_in_identity` in `api/accounts/usernames.py`), so `heinz` and `Heinz Müller` share a limit whether or not there is such an account. With Basic auth, a successful sign-in with a name two accounts share counts as an attempt too.
+
+<Since version="1.8.0" /> `GET /api/firsttimesetup/` also says what runs there: `installation` is `windows_installed`, `windows_zip`, `macos` or `server` (Docker and source).
+
+<Since version="1.8.0" /> The endpoints under `/api/own-computer/` belong to the Windows and Mac apps and their use [without a password](../development/contribution/backend/without-password.md). They are for the sign-in page on the computer that runs LibrePhotos, not for scripts: an account without a password has no API access except through the window the program opened. Docker answers `409 not_supported`.
+
+Code that makes or renames an account calls `hold_signups()` in its transaction, then `is_taken()` and `new_username()` from `api/accounts/usernames.py`; the model is `verification/auth/UsernameCase.tla`.
+
 ### Revoke a refresh token (logout)
 
 To invalidate a refresh token — on logout, or to revoke one you think has leaked — blacklist it:
@@ -166,10 +182,14 @@ Every API error (a status of 400 or above) has the same JSON body:
 | `cursor_expired`      | 410    | `/api/sync/*`                                               | <Since version="1.8.0" /> The cursor was issued more than 90 days ago, older than the deletion log (up to 1.7.0: its last row was modified then); pull again without one. |
 | `weak_password`       | 400    | `/api/auth/password/reset/confirm/`                         | The password validators refused the new password; the link is still good.                                                                   |
 | `invalid_reset_link`  | 400    | `/api/auth/password/reset/confirm/`                         | The link was used already, expired or was mangled.                                                                                          |
+| `not_this_computer`   | 403    | `POST /api/own-computer/*` | <Since version="1.8.0" /> The request did not come directly from the computer that runs LibrePhotos. |
+| `key_refused`         | 403    | `POST /api/own-computer/enter/` | <Since version="1.8.0" /> The key of the window was used, is too old, or a password is needed by now. |
+| `password_first`      | 409    | `POST /api/own-computer/devices/`, endpoints that create a user | <Since version="1.8.0" /> The first account has no password yet. It needs one before anybody else gets in. |
 | `model_downloading`   | 503    | `/api/photosedit/generateim2txt/`                           | The captioning model is being downloaded; retry after the `Retry-After` seconds.                                                            |
 | `email_send_failed`   | 502    | `/api/email-config/test/`                                   | The mail server refused the test email; `message` is its own answer.                                                                        |
 | `job_start_failed`    | 500    | job endpoints (`/api/scanphotos/`, `/api/trainfaces/`, ...) | The background job could not be queued.                                                                                                     |
 | `job_already_running` | 409    | job endpoints (`/api/scanphotos/`, `/api/trainfaces/`, ...) | A job of this kind is already queued or running for you, or, for a job over the whole server, for anyone; or a scan of yours is refused while a move or rename of your photos runs, and the other way round. The entry also carries that job's `job_id`; follow it instead of starting another. |
+| `selection_changed`   | 409    | `DELETE /api/photosedit/delete/`                            | <Since version="1.8.0" /> With `select_all` and `expected_count`, the query (only photos trashed at or before `trashed_before`, the `snapshot_at` of the trash listing from `GET /api/days/?in_trashcan=true`) matches another number of photos than `expected_count`; nothing was deleted. The entry carries the current `count` and `snapshot_at` as strings; send them as `expected_count` and `trashed_before` to delete those. |
 | `queue_busy`          | 409    | job endpoints | A job over the whole server that someone else started, and you cannot open, is running. The entry carries no `job_id`: start yours again when it has finished. |
 
 Development builds append an extra entry with `field` `auth` (code `authentication_help`) to a 401 or 403; read the first entry. Media file requests (`/media/...`) are the exception: they answer without a body, as described above.
@@ -180,7 +200,7 @@ Development builds append an extra entry with `field` `auth` (code `authenticati
 
 - Ensure you are including `Authorization: Bearer <access_token>` or using Basic auth.
 - Verify the access token is current; refresh if needed.
-- A 403 from `/media/...` carrying an `X-Media-Error: authentication` header means the request had no usable credential: send a current bearer token or `jwt` cookie (see [Endpoints that also accept the `jwt` cookie](#endpoints-that-also-accept-the-jwt-cookie)). A 404 there means you are signed in but may not see that photo.
+- A 403 from `/media/...` carrying an `X-Media-Error: authentication` header means the request had no usable credential: send a current bearer token or `jwt` cookie (see [Endpoints that also accept the `jwt` cookie](#endpoints-that-also-accept-the-jwt-cookie)). A 404 there means you are signed in but may not see that photo. <Since version="1.8.0" /> A 404 with `X-Media-Error: drive_not_connected` means the drive with the file is not connected: try again when it is. With `X-Media-Error: another_drive` another drive is there in its place.
 - If testing cross-origin from a separate frontend, ensure CORS and credentials are configured properly and that cookies are allowed if relying on the `jwt` cookie.
 
 

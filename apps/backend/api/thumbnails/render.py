@@ -1,8 +1,15 @@
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
-from typing import TYPE_CHECKING
+import shutil
+import uuid
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import timedelta
+from functools import partial
+from typing import TYPE_CHECKING, Final, NamedTuple
 
 from django.conf import settings
 from django.db import transaction
@@ -16,14 +23,15 @@ from api.lazy_import import LazyModule
 from api.mime import EXIF_ORIENTED_EXTENSIONS, extension
 from api.models.photo import Photo
 from api.models.thumbnail import (
-    ANIMATED_THUMBNAIL_DIRS,
-    STATIC_THUMBNAIL_DIRS,
+    STAGED_THUMBNAIL_DIR,
     Thumbnail,
+    staged_thumbnail_path,
     thumbnail_file_paths,
     thumbnail_path,
 )
-from api.photos.file_cleanup import delete_thumbnail_files
+from api.photos.file_cleanup import remove_abandoned_staged_thumbnails
 from api.photos.media_files import is_raw
+from api.photos.right_drive import WrongDriveError, on_wrong_drive
 from api.runtime import binaries, sidecars
 from api.runtime.features import feature_enabled
 from api.thumbnails import thumbhash
@@ -173,6 +181,17 @@ def exif_orientation_showing(exif_orientation: int, local_orientation: int) -> i
     raise ValueError(
         f"no EXIF orientation shows {exif_orientation} under {local_orientation}"
     )
+
+
+def local_orientation_after(folded: int, current: int) -> int:
+    probe = pyvips.Image.new_from_array(np.arange(6, dtype=np.uint8).reshape(2, 3))
+    start = apply_local_orientation(probe, folded)
+    target = apply_local_orientation(probe, current).numpy()
+    for candidate in range(1, 9):
+        shown = apply_local_orientation(start, candidate).numpy()
+        if shown.shape == target.shape and (shown == target).all():
+            return candidate
+    raise ValueError(f"no local orientation turns {folded} into {current}")
 
 
 def _media_path(output_path: str, hash: str, file_type: str) -> str:
@@ -369,26 +388,23 @@ def create_thumbnail(
 SQUARE_THUMBNAIL_HEIGHTS = {"square_thumbnails": 500}
 
 
-def create_static_thumbnails(
-    input_path: str, hash: str, output_paths: list[str], local_orientation: int = 1
+def _write_static_thumbnails(
+    input_path: str,
+    targets: dict[str, str],
+    big_source: str,
+    local_orientation: int,
 ) -> None:
-    """Write the static thumbnails in ``output_paths`` from a single decode.
-
-    Decoding the original is most of a thumbnail's cost, and it used to be
-    done once per size. The big thumbnail is rendered as ``create_thumbnail``
-    renders it; the smaller ones are resized from it (in memory, or from the
-    file when only they are missing), which is what RAW files always did.
-    """
-    big_path = _media_path("thumbnails_big", hash, ".webp")
     big: pyvips.Image | None = None
-    if "thumbnails_big" in output_paths:
-        big = _render_big_thumbnail(input_path, big_path, local_orientation)
-    smaller = [path for path in output_paths if path != "thumbnails_big"]
+    if "thumbnails_big" in targets:
+        big = _render_big_thumbnail(
+            input_path, targets["thumbnails_big"], local_orientation
+        )
+        big_source = targets["thumbnails_big"]
+    smaller = [path for path in targets if path != "thumbnails_big"]
     if not smaller:
         return
-    # The big thumbnail carries the EXIF and local orientation already.
     if big is None:
-        big = _load_big_thumbnail(big_path)
+        big = _load_big_thumbnail(big_source)
     big = big.copy_memory()
     for output_path in smaller:
         small = big.thumbnail_image(
@@ -396,7 +412,7 @@ def create_static_thumbnails(
             height=SQUARE_THUMBNAIL_HEIGHTS[output_path],
             size=pyvips.enums.Size.DOWN,
         )
-        small.write_to_file(_media_path(output_path, hash, ".webp"), **_square_webp())
+        small.write_to_file(targets[output_path], **_square_webp())
 
 
 # A five-second clip of a 4K HEVC video takes a slow ARM box well under a
@@ -607,222 +623,165 @@ def does_video_thumbnail_exist(output_path: str, hash: str) -> bool:
 # the ``Thumbnail`` model so the model does no I/O (#2336); every function
 # takes the Thumbnail row as its first argument.
 
-# Where a rebuild keeps the thumbnails it replaces until the new ones exist.
-SET_ASIDE_SUFFIX = ".previous"
+type Output = tuple[str, str]
+
+BIG: Final[Output] = ("thumbnails_big", ".webp")
+STILL: Final[Output] = ("square_thumbnails", ".webp")
+CLIP: Final[Output] = ("square_thumbnails", ".mp4")
 
 
-def _put_back(set_aside: list[tuple[str, str]]) -> None:
-    """Return set-aside thumbnails to their places, over anything made since."""
-    for path, previous in set_aside:
-        try:
-            os.replace(previous, path)
-        except OSError:
-            logger.error("could not restore thumbnail %s from %s", path, previous)
+def _outputs(photo: Photo) -> tuple[Output, ...]:
+    if photo.video and feature_enabled("VIDEO_PREVIEWS"):
+        return BIG, STILL, CLIP
+    return BIG, STILL
 
 
-def _set_aside_thumbnail_files(photo_hash: str) -> list[tuple[str, str]]:
-    """Move ``photo_hash``'s thumbnails out of the way; return (path, moved to).
-
-    Renamed next to themselves, not deleted, so that a rebuild that fails can
-    put them back. A file that cannot be moved puts back the ones already moved
-    and raises, leaving everything as it was.
-
-    One already set aside was left by a rebuild whose worker was killed before
-    it could put it back. It is the last complete thumbnail, where whatever is
-    at ``path`` may be what ffmpeg had half written, so it goes back first.
-    That holds only while one worker rebuilds a video at a time. Nothing locks
-    it: a full rescan leaves the videos a running Probe Videos job has listed
-    to that job, which skips the ones probed since it listed them, but two
-    Probe Videos jobs at once are not kept apart.
-    """
-    set_aside: list[tuple[str, str]] = []
-    for path in thumbnail_file_paths(photo_hash):
-        previous = path + SET_ASIDE_SUFFIX
-        if os.path.exists(previous):
-            try:
-                os.replace(previous, path)
-            except OSError:
-                _put_back(set_aside)
-                raise
-        if not os.path.exists(path):
-            continue
-        try:
-            os.replace(path, previous)
-        except OSError:
-            _put_back(set_aside)
-            raise
-        set_aside.append((path, previous))
-    return set_aside
+def _output_path(photo_hash: str, output: Output) -> str:
+    directory, extension = output
+    return _media_path(directory, photo_hash, extension)
 
 
-def _video_square_extension() -> str:
-    """The format of the square thumbnails a video gets now.
+def _output_name(photo_hash: str, output: Output) -> str:
+    directory, extension = output
+    return os.path.join(directory, photo_hash + extension)
 
-    An mp4 clip of its first VIDEO_PREVIEW_SECONDS, or, with the animated
-    previews switched off in the site settings (#649), a WebP still resized
-    from its big thumbnail: no ffmpeg run, a few kilobytes on disk.
-    """
-    return ".mp4" if feature_enabled("VIDEO_PREVIEWS") else ".webp"
+
+def _on_disk(photo_hash: str, output: Output) -> bool:
+    if output == CLIP:
+        return does_video_thumbnail_exist(output[0], photo_hash)
+    return does_static_thumbnail_exist(output[0], photo_hash)
+
+
+def _missing_outputs(photo: Photo) -> tuple[Output, ...]:
+    outputs = _outputs(photo)
+    missing = tuple(o for o in outputs if not _on_disk(photo.image_hash, o))
+    return missing if photo.video or not missing else outputs
 
 
 def create_video_posters(thumbnail: Thumbnail) -> None:
-    """Make a video's WebP stills, those missing, and mark them made.
-
-    One per square size, resized from the big thumbnail (the first frame): no
-    ffmpeg run. They are the squares with the animated previews off (#649) and
-    the grid's poster beside the clips with them on (#2026). The caller saves
-    ``video_poster``.
-    """
-    photo_hash = thumbnail.photo.image_hash
-    missing = [
-        output_path
-        for output_path in ANIMATED_THUMBNAIL_DIRS
-        if not does_static_thumbnail_exist(output_path, photo_hash)
-    ]
-    if missing:
-        create_static_thumbnails(
-            input_path=_media_path("thumbnails_big", photo_hash, ".webp"),
-            hash=photo_hash,
-            output_paths=missing,
-        )
-    thumbnail.video_poster = True
+    ticket = want_thumbnails(thumbnail, request=False)
+    missing = () if _on_disk(thumbnail.photo.image_hash, STILL) else (STILL,)
+    staged = stage_thumbnails(thumbnail, ticket, missing, still_required=True)
+    publish_thumbnails(thumbnail, replace(staged, square=None), first_build=True)
 
 
-def _try_video_posters(thumbnail: Thumbnail) -> None:
-    """The clips' poster, which a video can do without: its tile plays the clip."""
+def _render_still(thumbnail: Thumbnail, targets: Mapping[Output, str]) -> None:
+    big = targets.get(BIG) or _output_path(thumbnail.photo.image_hash, BIG)
+    _write_static_thumbnails(big, {STILL[0]: targets[STILL]}, big, 1)
+
+
+def _try_still(thumbnail: Thumbnail, targets: Mapping[Output, str]) -> bool:
     try:
-        create_video_posters(thumbnail)
+        _render_still(thumbnail, targets)
     except (pyvips.Error, OSError) as error:
         logger.warning(
             "could not make the poster of video %s: %s",
             thumbnail.photo.image_hash,
             error,
         )
+        return False
+    return True
 
 
-def _create_video_squares(thumbnail: Thumbnail, extension: str) -> str:
-    """Make the square thumbnails of a video that are missing in ``extension``.
+def _original_of(thumbnail: Thumbnail) -> str:
+    path = thumbnail.main_file_path()
+    if on_wrong_drive(thumbnail.photo.owner_id, path):
+        raise WrongDriveError("the drive with this photo is not connected")
+    return path
 
-    The big thumbnail exists by now: the stills are resized from it. A video
-    gets them in either format, as the squares or as the clips' poster.
-    """
-    if extension != ".mp4":
-        create_video_posters(thumbnail)
-        return extension
-    _try_video_posters(thumbnail)
+
+def _try_clip(thumbnail: Thumbnail, path: str, has_still: bool) -> bool:
+    photo = thumbnail.photo
     try:
-        _create_video_clips(thumbnail)
-    except VideoThumbnailTimeoutError as error:
-        if not thumbnail.video_poster:
-            raise
-        logger.warning(
-            "video %s gets no animated preview: %s", thumbnail.photo.image_hash, error
-        )
-        return ".webp"
-    return extension
-
-
-def _create_video_clips(thumbnail: Thumbnail) -> None:
-    photo = thumbnail.photo
-    for output_path in ANIMATED_THUMBNAIL_DIRS:
-        if does_video_thumbnail_exist(output_path, photo.image_hash):
-            continue
         create_animated_thumbnail(
-            input_path=thumbnail.main_file_path(),
-            output_height=SQUARE_THUMBNAIL_HEIGHTS[output_path],
-            output_path=output_path,
-            hash=photo.image_hash,
+            input_path=_original_of(thumbnail),
+            output_height=SQUARE_THUMBNAIL_HEIGHTS[CLIP[0]],
+            output_path=STAGED_THUMBNAIL_DIR,
+            hash=_staged_stem(path),
             transfer=photo.video_color_transfer,
         )
+    except VideoThumbnailTimeoutError as error:
+        if not has_still:
+            raise
+        logger.warning("video %s gets no animated preview: %s", photo.image_hash, error)
+        return False
+    return True
 
 
-def _remove_replaced_video_squares(photo_hash: str, extension: str) -> None:
-    """Delete a video's clips once its WebP squares are saved in their place.
-
-    A rescan after the animated previews were switched off replaces each clip
-    with a still and frees its space. Switched on again, the stills stay: they
-    are the clips' poster (#2026).
-    """
-    if extension == ".mp4":
-        return
-    paths = [
-        _media_path(output_path, photo_hash, ".mp4")
-        for output_path in ANIMATED_THUMBNAIL_DIRS
-    ]
-
-    def remove() -> None:
-        for path in paths:
-            _remove_partial(path)
-
-    transaction.on_commit(remove)
+def _staged_stem(path: str) -> str:
+    return os.path.splitext(os.path.basename(path))[0]
 
 
-def _create_missing_static_thumbnails(thumbnail: Thumbnail) -> None:
-    """A photo's three WebP thumbnails, those that are not on disk yet.
-
-    Made from the photo's edit when it has one (``thumbnail_source``).
-    """
+def _render_video(
+    thumbnail: Thumbnail, targets: Mapping[Output, str], still_required: bool
+) -> list[Output]:
     photo = thumbnail.photo
-    missing = [
-        output_path
-        for output_path in STATIC_THUMBNAIL_DIRS
-        if not does_static_thumbnail_exist(output_path, photo.image_hash)
-    ]
-    if missing:
-        input_path, local_orientation = thumbnail_source(
-            photo, thumbnail.main_file_path()
-        )
-        create_static_thumbnails(
-            input_path=input_path,
-            hash=photo.image_hash,
-            output_paths=missing,
-            local_orientation=local_orientation,
-        )
-
-
-def _create_missing_video_thumbnails(thumbnail: Thumbnail, extension: str) -> str:
-    """A video's big thumbnail (its first frame) and its squares, those missing."""
-    photo = thumbnail.photo
-    if not does_static_thumbnail_exist("thumbnails_big", photo.image_hash):
+    if BIG in targets:
         create_thumbnail_for_video(
-            input_path=thumbnail.main_file_path(),
-            output_path="thumbnails_big",
-            hash=photo.image_hash,
-            file_type=".webp",
+            input_path=_original_of(thumbnail),
+            output_path=STAGED_THUMBNAIL_DIR,
+            hash=_staged_stem(targets[BIG]),
+            file_type=BIG[1],
             transfer=photo.video_color_transfer,
         )
-    return _create_video_squares(thumbnail, extension)
+    made = list(targets)
+    if STILL in targets:
+        if still_required or CLIP not in _outputs(photo):
+            _render_still(thumbnail, targets)
+        elif not _try_still(thumbnail, targets):
+            made.remove(STILL)
+    has_still = STILL in made or (
+        STILL not in targets and _on_disk(photo.image_hash, STILL)
+    )
+    if CLIP in targets and not _try_clip(thumbnail, targets[CLIP], has_still):
+        made.remove(CLIP)
+    return made
+
+
+def _render_outputs(
+    thumbnail: Thumbnail, targets: Mapping[Output, str], still_required: bool
+) -> list[Output]:
+    if not targets:
+        return []
+    os.makedirs(os.path.dirname(next(iter(targets.values()))), exist_ok=True)
+    if thumbnail.photo.video:
+        return _render_video(thumbnail, targets, still_required)
+    input_path, orientation = thumbnail_source(
+        thumbnail.photo, thumbnail.main_file_path()
+    )
+    if input_path == thumbnail.main_file_path():
+        input_path = _original_of(thumbnail)
+    files = {directory: path for (directory, _), path in targets.items()}
+    _write_static_thumbnails(input_path, files, targets[BIG], orientation)
+    return list(targets)
+
+
+def _remove_clip_on_commit(photo_hash: str) -> None:
+    transaction.on_commit(partial(_remove_partial, _output_path(photo_hash, CLIP)))
+
+
+def _is_complete(thumbnail: Thumbnail) -> bool:
+    photo = thumbnail.photo
+    square = CLIP if CLIP in _outputs(photo) else STILL
+    named = (
+        thumbnail.thumbnail_big.name == _output_name(photo.image_hash, BIG)
+        and thumbnail.square_thumbnail.name == _output_name(photo.image_hash, square)
+        and thumbnail.video_poster == bool(photo.video)
+    )
+    if not named or _missing_outputs(photo):
+        return False
+    return square == CLIP or not _on_disk(photo.image_hash, CLIP)
 
 
 def generate_thumbnail(thumbnail: Thumbnail) -> None:
-    """Render the thumbnails of ``thumbnail.photo`` that are missing.
-
-    A thumbnail that exists is kept. The files are named after the photo's
-    ``image_hash``, which the frontend relies on. A video's squares are made
-    in the format ``_video_square_extension`` names, plus its WebP stills
-    (the clips' poster); clips are deleted once WebP squares replace them.
-    """
-    photo = thumbnail.photo
     try:
-        photo_hash = photo.image_hash
-        square_extension = ".webp"
-        # Set again when a video's stills are there (create_video_posters).
-        thumbnail.video_poster = False
-        if photo.video:
-            square_extension = _create_missing_video_thumbnails(
-                thumbnail, _video_square_extension()
-            )
-        else:
-            _create_missing_static_thumbnails(thumbnail)
-        thumbnail.thumbnail_big.name = os.path.join(
-            "thumbnails_big", photo_hash + ".webp"
-        )
-        thumbnail.square_thumbnail.name = os.path.join(
-            "square_thumbnails", photo_hash + square_extension
-        )
-        thumbnail.save()
-        if photo.video:
-            _remove_replaced_video_squares(photo_hash, square_extension)
+        if thumbnail._state.adding:
+            thumbnail.save()
+        if _is_complete(thumbnail):
+            return
+        ticket = want_thumbnails(thumbnail, request=False)
+        staged = stage_thumbnails(thumbnail, ticket, _missing_outputs(thumbnail.photo))
+        publish_thumbnails(thumbnail, staged, first_build=True)
     except Exception as e:
         log_media_failure(
             logger,
@@ -834,62 +793,291 @@ def generate_thumbnail(thumbnail: Thumbnail) -> None:
 
 
 def regenerate_thumbnails(
-    thumbnail: Thumbnail, keep_old_on_failure: bool = False, rescale_faces: bool = True
+    thumbnail: Thumbnail, new_colors: bool = False, rescale_faces: bool = True
 ) -> None:
-    """Delete all existing thumbnail files and regenerate them.
-
-    Picks up ``photo.local_orientation`` automatically via
-    ``generate_thumbnail``. Should be called after updating
-    ``Photo.local_orientation``.
-
-    ``keep_old_on_failure`` is for a rebuild whose old thumbnails still show
-    the right picture, only worse -- a video's washed-out HDR or unplayable
-    10-bit ones. They are set aside rather than deleted, and if ffmpeg then
-    fails they are put back: a washed-out thumbnail beats none at all. A
-    rotation or a rewritten file leaves the old ones showing a picture that
-    is no longer the photo's, so those still start from nothing.
-
-    ``rescale_faces=False`` leaves the face boxes to the caller: a saved edit
-    moves them through its geometry (``api.editing.renditions``).
-    """
-    photo_hash = thumbnail.photo.image_hash
-    big_before = big_thumbnail_size(photo_hash)
-    if not keep_old_on_failure:
-        delete_thumbnail_files(photo_hash)
-        generate_thumbnail(thumbnail)
-    else:
-        set_aside = _set_aside_thumbnail_files(photo_hash)
-        try:
-            generate_thumbnail(thumbnail)
-        except Exception:
-            _put_back(set_aside)
-            raise
-        for _, previous in set_aside:
-            try:
-                os.remove(previous)
-            except OSError:
-                logger.error("could not remove old thumbnail %s", previous)
-        # Only these change the colours of the picture: a rotation keeps
-        # them, and a rewritten file has had its colour cleared already.
+    ticket = want_thumbnails(thumbnail)
+    staged = stage_thumbnails(thumbnail, ticket)
+    published = publish_thumbnails(thumbnail, staged, rescale_faces=rescale_faces)
+    if published and new_colors:
         refresh_dominant_color(thumbnail)
-    _count_rebuild(thumbnail)
-    # A rotation turns the placeholder too, so it is made again every time.
-    refresh_thumbhash(thumbnail)
 
-    calculate_aspect_ratio(thumbnail)
-    refresh_perceptual_hash(thumbnail)
-    # BIG_THUMBNAIL_HEIGHT may have changed since the faces were found; an
-    # edit's crop or turn keeps the boxes on the unedited picture.
-    if rescale_faces:
-        place_after_regeneration(
-            thumbnail.photo, big_before, big_thumbnail_size(photo_hash)
+
+REPAIR_DELAY = timedelta(minutes=2)
+REPAIR_KEY_PREFIX = "thumbnail-repair"
+
+
+class RenderTicket(NamedTuple):
+    local_orientation: int
+    version: int
+
+
+@dataclass(frozen=True)
+class StagedThumbnails:
+    revision: int
+    local_orientation: int
+    files: tuple[tuple[str, str], ...]
+    source: str
+    square: Output | None
+    whole: bool
+
+
+def request_thumbnails(photo: Photo, thumbnail_id: uuid.UUID) -> int:
+    from api.jobs.queue import enqueue_task_at
+
+    rows = Thumbnail.objects.filter(pk=thumbnail_id)
+    rows.update(render_version=F("render_version") + 1)
+    version = rows.values_list("render_version", flat=True).get()
+    enqueue_task_at(
+        repair_thumbnails,
+        photo.pk,
+        version,
+        at=timezone.now() + REPAIR_DELAY,
+        dedupe_key=_repair_key(photo.pk, version),
+    )
+    return version
+
+
+def _repair_key(photo_id: uuid.UUID, version: int) -> str:
+    return f"{REPAIR_KEY_PREFIX}:{photo_id}:{version}"
+
+
+def is_being_rendered(thumbnail: Thumbnail) -> bool:
+    from api.jobs.queue import open_dedupe_keys
+
+    if thumbnail.rendered_version >= thumbnail.render_version:
+        return False
+    key = _repair_key(thumbnail.pk, thumbnail.render_version)
+    return key in open_dedupe_keys(key)
+
+
+def want_thumbnails(thumbnail: Thumbnail, request: bool = True) -> RenderTicket:
+    photo = thumbnail.photo
+    with transaction.atomic():
+        photo.refresh_from_db(
+            fields=["image_hash", "main_file", "video", "local_orientation"],
+            from_queryset=Photo.objects.select_for_update(),
         )
+        if request:
+            version = request_thumbnails(photo, thumbnail.pk)
+        else:
+            version = (
+                Thumbnail.objects.filter(pk=thumbnail.pk)
+                .values_list("render_version", flat=True)
+                .get()
+            )
+    return RenderTicket(photo.local_orientation or 1, version)
 
 
-def _count_rebuild(thumbnail: Thumbnail) -> None:
-    rows = Thumbnail.objects.filter(pk=thumbnail.pk)
-    rows.update(revision=F("revision") + 1)
-    thumbnail.revision = rows.values_list("revision", flat=True).get()
+def repair_thumbnails(photo_id: uuid.UUID, version: int) -> None:
+    thumbnail = (
+        Thumbnail.objects.select_related("photo", "photo__main_file")
+        .filter(pk=photo_id)
+        .first()
+    )
+    if (
+        thumbnail is None
+        or thumbnail.rendered_version >= version
+        or thumbnail.photo.main_file is None
+    ):
+        return
+    ticket = want_thumbnails(thumbnail, request=False)
+    thumbnail.refresh_from_db(fields=["rendered_version"])
+    if thumbnail.rendered_version >= ticket.version:
+        return
+    if thumbnail.photo.video:
+        color.record(thumbnail.photo)
+    try:
+        staged = stage_thumbnails(thumbnail, ticket)
+    except UnreadableVideoError as error:
+        logger.warning("could not repair the thumbnails of %s: %s", photo_id, error)
+        return
+    publish_thumbnails(thumbnail, staged)
+
+
+def rotate_thumbnails(
+    thumbnail: Thumbnail, local_orientation: int, revision: int
+) -> bool:
+    staged = stage_thumbnails(thumbnail, RenderTicket(local_orientation, revision))
+    return publish_thumbnails(thumbnail, staged)
+
+
+def stage_thumbnails(
+    thumbnail: Thumbnail,
+    ticket: RenderTicket,
+    missing: Sequence[Output] | None = None,
+    still_required: bool = False,
+) -> StagedThumbnails:
+    photo = thumbnail.photo
+    photo.local_orientation = ticket.local_orientation
+    outputs = _outputs(photo)
+    token = uuid.uuid4().hex
+    targets = {
+        output: staged_thumbnail_path(photo.image_hash, token, *output)
+        for output in (outputs if missing is None else missing)
+    }
+    if targets:
+        remove_abandoned_staged_thumbnails()
+    try:
+        made = _render_outputs(thumbnail, targets, still_required)
+    except Exception:
+        _discard_paths(targets.values())
+        raise
+    animated = CLIP in outputs and (CLIP in made or CLIP not in targets)
+    return StagedThumbnails(
+        ticket.version,
+        ticket.local_orientation,
+        tuple(
+            (targets[output], _output_path(photo.image_hash, output)) for output in made
+        ),
+        source=photo.main_file_id or "",
+        square=CLIP if animated else STILL,
+        whole=len(targets) == len(outputs),
+    )
+
+
+def _discard_paths(paths: Iterable[str]) -> None:
+    for path in paths:
+        with contextlib.suppress(OSError):
+            os.remove(path)
+
+
+def discard_staged(staged: StagedThumbnails) -> None:
+    _discard_paths(path for path, _ in staged.files)
+
+
+def publish_thumbnails(
+    thumbnail: Thumbnail,
+    staged: StagedThumbnails,
+    rescale_faces: bool = True,
+    first_build: bool = False,
+) -> bool:
+    photo = thumbnail.photo
+    photo_hash = photo.image_hash
+    with transaction.atomic():
+        Photo.objects.select_for_update().filter(pk=photo.pk).first()
+        versions = (
+            Thumbnail.objects.select_for_update()
+            .filter(pk=thumbnail.pk)
+            .values_list("render_version", "rendered_version")
+            .first()
+        )
+        if versions is None or versions[0] != staged.revision:
+            discard_staged(staged)
+            return False
+        has_big = _has_big(staged, photo_hash)
+        size_before = big_thumbnail_size(photo_hash)
+        _replace_all(staged)
+        _record_published(
+            thumbnail,
+            staged,
+            first_build,
+            new_picture=not first_build or (has_big and versions[1] < versions[0]),
+        )
+        if rescale_faces and has_big:
+            place_after_regeneration(photo, size_before, big_thumbnail_size(photo_hash))
+        if first_build:
+            return True
+        photo.local_orientation = staged.local_orientation
+        refresh_thumbhash(thumbnail)
+        calculate_aspect_ratio(thumbnail)
+        refresh_perceptual_hash(thumbnail)
+    return True
+
+
+def _has_big(staged: StagedThumbnails, photo_hash: str) -> bool:
+    return _output_path(photo_hash, BIG) in {final for _, final in staged.files}
+
+
+PUBLISHED_FIELDS: Final = (
+    "thumbnail_big",
+    "square_thumbnail",
+    "video_poster",
+    "render_version",
+    "rendered_version",
+    "rendered_from",
+    "revision",
+    "aspect_ratio",
+    "dominant_color",
+    "thumbhash",
+)
+
+
+def _record_published(
+    thumbnail: Thumbnail,
+    staged: StagedThumbnails,
+    first_build: bool,
+    new_picture: bool,
+) -> None:
+    photo = thumbnail.photo
+    if not first_build:
+        _remove_other_files(staged, photo.image_hash)
+    elif photo.video and staged.square == STILL:
+        _remove_clip_on_commit(photo.image_hash)
+    fields: dict[str, object] = {
+        "video_poster": photo.video and _on_disk(photo.image_hash, STILL)
+    }
+    if staged.square is not None:
+        fields["thumbnail_big"] = _output_name(photo.image_hash, BIG)
+        fields["square_thumbnail"] = _output_name(photo.image_hash, staged.square)
+    if staged.whole:
+        fields["rendered_version"] = staged.revision
+        if not shows_edit(photo):
+            fields["rendered_from"] = staged.source
+    if new_picture:
+        fields["revision"] = F("revision") + 1
+    Thumbnail.objects.filter(pk=thumbnail.pk).update(**fields)
+    thumbnail.refresh_from_db(fields=PUBLISHED_FIELDS)
+
+
+def _remove_other_files(staged: StagedThumbnails, photo_hash: str) -> None:
+    finals = {final for _, final in staged.files}
+    _discard_paths(p for p in thumbnail_file_paths(photo_hash) if p not in finals)
+
+
+def _replace_all(staged: StagedThumbnails) -> None:
+    replaced: list[tuple[str, str | None]] = []
+    try:
+        for path, final in staged.files:
+            os.makedirs(os.path.dirname(final), exist_ok=True)
+            backup = _backup(final, path)
+            try:
+                os.replace(path, final)
+            except OSError:
+                if backup is not None:
+                    with contextlib.suppress(OSError):
+                        os.remove(backup)
+                raise
+            replaced.append((final, backup))
+    except OSError:
+        for final, backup in reversed(replaced):
+            _restore(final, backup)
+        discard_staged(staged)
+        raise
+    for _, backup in replaced:
+        if backup is not None:
+            with contextlib.suppress(OSError):
+                os.remove(backup)
+
+
+def _backup(final: str, staged_path: str) -> str | None:
+    if not os.path.exists(final):
+        return None
+    backup = f"{staged_path}.previous"
+    try:
+        os.link(final, backup)
+    except OSError:
+        shutil.copy2(final, backup)
+    return backup
+
+
+def _restore(final: str, backup: str | None) -> None:
+    try:
+        if backup is None:
+            os.remove(final)
+        else:
+            os.replace(backup, final)
+    except OSError:
+        logger.error("could not put back thumbnail %s after a failed publish", final)
 
 
 def refresh_dominant_color(thumbnail: Thumbnail) -> None:
@@ -998,7 +1186,7 @@ def calculate_aspect_ratio(thumbnail: Thumbnail) -> None:
         ratio = round(width / height, 2)
         changed = ratio != thumbnail.aspect_ratio
         thumbnail.aspect_ratio = ratio
-        thumbnail.save()
+        thumbnail.save(update_fields=["aspect_ratio"])
         if changed:
             _resend_photo(thumbnail)
     except FileNotFoundError:
@@ -1034,7 +1222,7 @@ def calculate_dominant_color(thumbnail: Thumbnail, palette_size: int = 16) -> No
     # Stored as the text of the RGB list, e.g. "[12, 34, 56]"; the
     # serializers read it back that way.
     thumbnail.dominant_color = str(dominant_color)
-    thumbnail.save()
+    thumbnail.save(update_fields=["dominant_color"])
     _resend_photo(thumbnail)
 
 

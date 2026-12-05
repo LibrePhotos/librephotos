@@ -1,0 +1,57 @@
+name: windows-installer
+on:
+  pull_request:
+    paths:
+      - 'apps/backend/app_texts/**'
+      - 'apps/backend/installer/**'
+      - 'apps/backend/librephotos/app_texts.py'
+      - 'apps/backend/librephotos/autostart.py'
+      - 'apps/backend/librephotos/installation.py'
+      - 'apps/backend/scripts/build_installer.py'
+      - 'apps/backend/scripts/smoke_installer.py'
+      - 'apps/backend/scripts/smoke_setup_choices.py'
+      - '.github/workflows/windows-installer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  choices:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      INNO_SETUP_VERSION: "6.7.1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install what the checks need
+        run: pip install psutil requests pillow
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --version $env:INNO_SETUP_VERSION --allow-downgrade -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "choco install innosetup failed" }
+      - name: Check what Setup does with the user's choices
+        working-directory: apps/backend
+        shell: bash
+        run: |
+          python scripts/smoke_setup_choices.py --work-dir "$RUNNER_TEMP/setup" \
+            --screenshots "$RUNNER_TEMP/setup-pages"
+      - name: Upload the logs and the photographed pages
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: setup-pages
+          path: |
+            ${{ runner.temp }}/setup-pages
+            ${{ runner.temp }}/setup/logs
+          if-no-files-found: warn

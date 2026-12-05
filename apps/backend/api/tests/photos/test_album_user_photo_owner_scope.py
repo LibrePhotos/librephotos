@@ -204,6 +204,7 @@ class AlbumUserEditPhotoOwnerScopeTest(TestCase):
     def test_cover_photo_still_accepts_own_photo(self):
         album = create_test_album_user(title="Existing", owner=self.attacker)
         own_photo = create_test_photo(owner=self.attacker)
+        album.photos.add(own_photo)
 
         response = self.client.patch(
             f"{EDIT_URL}{album.id}/",

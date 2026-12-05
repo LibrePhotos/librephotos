@@ -20,11 +20,11 @@ This job will look at all media files that already exist. It tries to find commo
 
 ### Regenerate Event Titles
 
-This will create a title for the event album based on the information of the media files in the event album. Since 1.3.0, titles leave out faces in "Unknown - Other" and no longer contain a double space where a part is missing. Run this job once to fix the titles of albums made by an older version. It also stores what each title is made of, so the web app can show it in your language. <Since version="1.4.0" /> Up to 1.3.0, titles were always English.
+This will create a title for the event album based on the information of the media files in the event album. Since 1.3.0, titles leave out faces in "Not recognised yet" and no longer contain a double space where a part is missing. Run this job once to fix the titles of albums made by an older version. It also stores what each title is made of, so the web app can show it in your language. <Since version="1.4.0" /> Up to 1.3.0, titles were always English.
 
-### Train Faces
+### Find more photos of the people you named {#train-faces}
 
-This will look at all faces and its groups and will give us a certainty value for the image in the group.
+Compares every face without a name with the people you named and with the groups of similar faces, and stores how sure it is. The results are the suggestions on the [Faces page](./face-recognition.md#train-faces). Up to 1.7.0 this job was called **Train Faces**; the Django admin still calls it that.
 
 ### Delete Missing Photos
 
@@ -40,7 +40,7 @@ Calculates the OpenCLIP search embedding of every photo that has none, then rebu
 
 <Since version="1.5.0" /> Uploads start it too: a few minutes after your last upload, LibrePhotos embeds the uploaded photos that have no embedding yet and rebuilds the similarity index, then runs **Generate face embeddings** for faces without one. A burst of uploads gets one run. Up to 1.4.0, uploaded photos only appeared in semantic search after the next scan or restart. The first start after the upgrade does this once for every user with photos.
 
-Turning semantic search back on in your settings (**Semantic search max results** from **Disabled** to a number) starts it for your photos too, so search has embeddings to answer from. Changing between two numbers of results starts nothing.
+Turning semantic search back on in your settings (**Photos that only look like what you searched for** from **None** to a number) starts it for your photos too, so search has embeddings to answer from. Changing between two numbers of results starts nothing.
 
 ### Find Things
 
@@ -56,6 +56,8 @@ Looks up place names for each photo's GPS coordinates (reverse geocoding) so the
 
 Looks for faces in your photos and saves them. It runs automatically after each scan and looks at every photo whose faces have not been looked for yet: new photos, photos whose file was replaced, and photos the face recognition service failed on last time, for example because it was restarting or ran out of memory. Each such failure is listed in the job's errors, and the photo is tried again on the next run. A picture the service cannot read at all is listed once and not tried again. When the service cannot be reached for 20 photos in a row, the job stops with the error "Face service unreachable" and the remaining photos wait for the next run. **Rescan faces** looks at every photo again.
 
+<Since version="1.8.0" /> You can go on using your library while it runs. A photo whose file is replaced, or that you rotate or edit, while its faces are looked for is read again, so faces of the old picture never end up on the new one. If it changes again meanwhile, the next **Scan faces** takes it. A photo LibrePhotos cannot make a new thumbnail of any more (a damaged file, for example) is read as its last thumbnail shows it.
+
 <Since version="1.4.0" /> Up to 1.3.0, a face recognition error counted as "no faces in this photo", the job reported no error, and only **Rescan faces** found those faces later. If the face recognition service had trouble while your library was scanned, run **Rescan faces** once after updating.
 
 ### Generate Face Embeddings
@@ -68,19 +70,25 @@ Computes the numeric encoding for faces that have been detected but not yet enco
 
 Clusters the faces into known and unknown groups.
 
-<Since version="1.5.0" /> Uploads start it too, once enough new faces came in: at least 20, and at least 2% of all your faces. So that it does not renumber the "Unknown" groups while you work through them, it waits until 30 minutes after your last upload and 15 minutes after you last labelled, deleted or restored a face, runs at most once an hour, and waits while a scan, a face scan, **Train faces** or an upload of yours is still running. Any run, also one a scan or the **Train** button started, counts as the last one. Up to 1.4.0, faces of uploaded photos stayed among the unknown faces until you trained by hand.
+<Since version="1.5.0" /> Uploads start it too, once enough new faces came in: at least 20, and at least 2% of all your faces. So that it does not renumber the unnamed groups while you work through them, it waits until 30 minutes after your last upload and 15 minutes after you last labelled, deleted or restored a face, runs at most once an hour, and waits while a scan, a face scan, **Find more photos of these people** or an upload of yours is still running. Any run, also one a scan or the **Find** button started, counts as the last one. Up to 1.4.0, faces of uploaded photos stayed among the unknown faces until you trained by hand.
 
 ### Download Models
 
 This downloads the needed machine learning models to data/protected_media/data_models/.
 
+<Since version="1.8.0" /> A model you pick in the site settings while this job runs is always downloaded too, by the same job or by one that starts right after it. Up to 1.7.0, picking another model while the job was already on its last downloads could leave it out until the next scan. When models are missing, a scan starts this job beside it: your photos show up at once, and the tags, faces, text and search jobs of the scan wait for the models. Up to 1.7.0 the scan itself waited. If the download fails, the tags and search jobs end as failed right away instead of trying every photo without their model; the next scan, or **Try again** on the search page, downloads it again. As soon as the search model is there, however it was downloaded, the tags, search and face jobs that ended without it are queued again by themselves. Jobs that need models wait for the download that is already in the list instead of adding another one. A download that other jobs wait for now shows in the list from the start, and one that a restart cut short starts over. Up to 1.7.0 it stayed in the list as running for a day, and a model picked meanwhile was not downloaded.
+
 ### Download Selected Photos
 
-Packs a multi-photo download into a zip file in the background. It starts when you select several photos and choose to download them, and the app offers you the file once the job finishes.
+Packs a download into a ZIP file in the background. It starts when you select photos and choose **Download**, and the app saves the ZIP file once the job finishes. <Since version="1.8.0" /> One photo with one file needs no job: the app saves the file itself.
+
+<Since version="1.8.0" /> When some files could not be found, the job ends as partly failed. It lists up to 100 of the missing files and counts all of them. When none could be found, the job fails and there is no ZIP file. A drive that is not connected is the usual reason: connect it and download again. Up to 1.7.0, such a job was reported as completed.
 
 ### Repair File Variants
 
 Runs after each scan to fix RAW files that were scanned as their own photos. For each photo whose main file is a RAW file, it either merges it into the matching image photo (such as a JPEG or HEIC) in the same folder and removes the leftover RAW-only entry, or — if an image file is already attached — promotes that image to be the main file. It does not re-pair Live Photo videos that were scanned separately; those are only paired during a scan. See [Stacks & File Variants](./stacks-and-file-variants.md) for more details.
+
+<Since version="1.8.0" /> A RAW-only entry that you put into an album, tagged, rated, edited, shared or commented on, whose category you corrected, that is the cover of an album, an event or a person, or that is in the trash, hidden, archived or public while the image photo is not, stays a photo of its own. Up to 1.7.0 it was merged all the same, and what you had given it was lost.
 
 ### Import Uploads
 
@@ -126,7 +134,7 @@ Removes the photo's EXIF and XMP (GPS position, camera serial number, keywords) 
 
 ### Write Metadata to Files
 
-<Since version="1.4.0" /> Started with **Write now** under **Write edits to files** in Settings → Metadata options. Writes the edits that are only in LibrePhotos (ratings, dates and locations you set, rotations, captions, tags and face tags) to your sidecars or media files, as that setting says; a photo with nothing to write is left alone. It ends with how many photos it wrote, and lists the photos it could not write. See [Writing the edits of a whole library](./exif-data.md#writing-the-edits-of-a-whole-library).
+<Since version="1.4.0" /> Started with **Write now** under **Write edits to files** in Settings → Photos → Advanced. Writes the edits that are only in LibrePhotos (ratings, dates and locations you set, rotations, captions, tags and face tags) to your sidecars or media files, as that setting says; a photo with nothing to write is left alone. It ends with how many photos it wrote, and lists the photos it could not write. See [Writing the edits of a whole library](./exif-data.md#writing-the-edits-of-a-whole-library).
 
 ### Look Up Place Names
 
@@ -156,6 +164,8 @@ docker compose exec backend python manage.py deduplicate_faces --user anna --chu
 ### Check File Contents
 
 <Since version="1.5.0" /> Reads every file of every user's library again and compares it with what LibrePhotos has, to find files that were replaced while keeping their old modification date (`cp -p`, `rsync --times`, some sync apps), which a scan does not notice. An admin starts it with **Check file contents** under **Admin area > Admin tools**, for all users or one user and, optionally, one folder of that user's library; the `rehash_files` command does the same. A changed file is imported again as a scan would (see [Files replaced in place](./library.md#files-replaced-in-place)), and the photos holding it are then read again by a scan of their owner's. The job's page shows how many files were read, what became of the changed ones, per user, and the files that could not be read. It reads every byte, so it takes hours on a large library, and other jobs wait until it finishes.
+
+<Since version="1.8.0" /> If a restart cuts this job short, the next scan reads the files it had already found changed. Up to 1.7.0 their photos kept the date, the place and the size of the old picture.
 
 ### Rename Photos
 
@@ -192,7 +202,7 @@ LibrePhotos checks every hour for jobs that have made no progress for a day and 
 
 <Since version="1.5.0" /> When LibrePhotos restarts while jobs run (an update, a changed compose file, a reboot, a worker killed for using too much memory), the work the old backend had already taken from the queue runs again about 10 minutes after the restart. A scan interrupted that way still reaches 100 % and starts its follow-up jobs. Up to 1.4.0, that work stayed in the queue for months: the scan stopped just short of 100 %, was marked failed a day later and never started its follow-ups.
 
-If a job is still running and you want to stop it, use the **Cancel** button in its `Worker logs` row or on its detail page, or the one under the progress bar in the account menu. A dialog asks first; **Keep running** leaves the job alone. Cancelling marks the job as cancelled and finished and removes any of its steps that are still waiting in the queue. Jobs check for cancellation as they go and stop at their next checkpoint, so it can take a few seconds before a running job actually stops; photos a scan already took off the queue are skipped. A model download or a download of selected photos still runs to the end. **Find similar faces** is the one exception while it rebuilds the face clusters: it finishes the rebuild, so you are not left without clusters, but it does not start **Train faces** afterwards. Cancelling frees the queue for a new job at once, so you do not need to remove the entry afterwards. <Since version="1.4.0" /> Up to 1.3.0, a cancelled scan kept importing the photos it had queued, and duplicate and stack detection, face training, search embeddings, file variant repair and event albums ran to the end. The next scan picks up what a cancelled or failed scan, tagging, geolocation or face scan left behind.
+If a job is still running and you want to stop it, use the **Cancel** button in its `Worker logs` row or on its detail page, or the one under the progress bar in the account menu. A dialog asks first; **Keep running** leaves the job alone. Cancelling marks the job as cancelled and finished and removes any of its steps that are still waiting in the queue. Jobs check for cancellation as they go and stop at their next checkpoint, so it can take a few seconds before a running job actually stops; photos a scan already took off the queue are skipped. A model download or a download of selected photos still runs to the end. **Find similar faces** is the one exception while it rebuilds the face clusters: it finishes the rebuild, so you are not left without clusters, but it does not start **Find more photos of these people** afterwards. Cancelling frees the queue for a new job at once, so you do not need to remove the entry afterwards. <Since version="1.4.0" /> Up to 1.3.0, a cancelled scan kept importing the photos it had queued, and duplicate and stack detection, face training, search embeddings, file variant repair and event albums ran to the end. The next scan picks up what a cancelled or failed scan, tagging, geolocation or face scan left behind.
 
 The **Remove** button only deletes the log entry from the database — it does **not** stop a running job. Use it for a job that has genuinely crashed (nothing is progressing and the logs show an ungraceful failure) so that the queue will accept new jobs again.
 

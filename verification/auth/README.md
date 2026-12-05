@@ -2,7 +2,8 @@
 
 TLA+ models of accounts and sign-in: refresh tokens against password changes and logout, the mobile app's
 session hold during its own password change, writes of a loaded User row against a deletion, SSO linking and
-provisioning by email, and the folders a user's library claims.
+provisioning by email, first-time setup and sign-ups, usernames that differ only in
+case, and the folders a user's library claims.
 
 Run one model from this folder:
 
@@ -127,6 +128,34 @@ when it matched no row), `"fields"` the code, `"fields_insert"` a mutation.
 | UserRowSaveBrokenFullSave | full | mutation (the code before this fix) | NoResurrection |
 | UserRowSaveFixedBroken | fields_insert | mutation | NoResurrection |
 
+## SignUp
+
+Promise (`apps/backend/api/serializers/user.py` `SignupUserSerializer`): of any number of sign-ups at once, at most one becomes the admin (`OneAdminBySignUp`); nobody gets an account who may not have one when it is decided, so not after another finished the first-time setup and not after registration was turned off (`OnlyWhileAllowed`); a name taken meanwhile is told, not a 500 (`NameClashIsToldSo`); the setup ends with an admin (`SetupEnds`).
+
+| Action | Backend |
+|---|---|
+| `Permit` | `IsAdminOrFirstTimeSetupOrRegistrationAllowed` (`may_create_account`) and `validate_username`, before the lock |
+| `Hold` | `hold_signups` (`apps/backend/api/accounts/signup_lock.py`): a PostgreSQL advisory lock until the commit, SQLite's `BEGIN IMMEDIATE` |
+| `Decide` | `_account_to_write` asks both again (`Recheck`), then whether there is a superuser |
+| `Insert` | one `INSERT` with the hashed password, and the commit |
+| `CreateAdmin` | `manage.py createadmin`, which makes an admin of its own under the same lock |
+| `SsoCreate` | `SSOSocialAccountAdapter.save_user`, under the same lock, never a superuser |
+| `Close` | an admin turns `ALLOW_REGISTRATION` off; it is read from the database on every use |
+| `Kill` | the worker process dies before the commit; the person tries again |
+
+Constants: `Signups`, `Names` (they may want the same one), `Open` (registration is open at the start), `Operator`, `Sso`, `MaxKills`; switches `Locked`, `Recheck`, `TwoStep` (the row first, the password hash and the admin flag in a second write).
+
+| Config | Kind | Expected |
+|---|---|---|
+| SignUp | current code, registration closed | ok |
+| SignUpOpen | current code, registration open | ok |
+| SignUpBrokenUnlocked | mutation (the code before #2977) | OneAdminBySignUp |
+| SignUpBrokenNoRecheck | mutation | OnlyWhileAllowed |
+| SignUpBrokenNoRecheckName | mutation | NameClashIsToldSo |
+| SignUpBrokenTwoStep | mutation (the code before #2059) | liveness SetupEnds |
+
+A sign-up's email is trusted only for the first admin (`email_trusted`), and an address is not unique: two accounts may have the same one, and then neither is linked by single sign-on (SsoLink). Last confirmed against 2b0bc57f1.
+
 ## SsoLink
 
 Promise: a victim's IdP identity only ever opens the victim's own account, a first SSO login never makes a
@@ -187,6 +216,32 @@ junction onto its target) before the lock and compares those spellings under it,
 is the same folder here. The same lock and check guard a scan directory given on user creation and the folder
 `auto_create_user_directory` assigns; `sharing/LibraryFolderOverlap.tla` models library folder adds against scan directory changes.
 
+## MainFolderRemoved
+
+Promise: an admin can take the photo folder out of a library (`RemovedWhenToldSo`), is refused only while the library
+has further folders (`RefusedOnlyForAFolder`), and no further folder is left in a library without a photo folder, which
+no scan would read (`NoFolderWithoutMain`).
+
+| Action | Backend |
+|---|---|
+| `Load(r)` | `ManageUserViewSet.get_object()`; `ManageLibraryFoldersView` and the checks before the lock |
+| `Lock(r)` | `hold_library_folders` (`apps/backend/api/accounts/library_lock.py`); with `ReadAgain`, `add_library_folder` reads the photo folder again (`apps/backend/api/photos/library_folders.py`) |
+| `Remove` | `ManageUserSerializer.update` with an empty `scan_directory`: `claim_directories` -> `refuse_to_leave_folders` (`apps/backend/api/accounts/directories.py`), then `save_user_fields` |
+| `Add` | `reject_library_folder_claim` -> `_require_room`, then `LibraryFolder.objects.create` |
+| `Kill(r)` | the request dies; its transaction and lock go with it |
+
+| Config | CheckFolders | ReadAgain | Kind | Expected |
+|---|---|---|---|---|
+| MainFolderRemoved | TRUE | TRUE | current code | ok |
+| MainFolderRemovedBrokenNoCheck | FALSE | TRUE | mutation | NoFolderWithoutMain |
+| MainFolderRemovedBrokenStaleAdd | TRUE | FALSE | mutation | NoFolderWithoutMain |
+
+A scan that runs while the folder is removed imports nothing more from it: that is `ScanDirChange`, whose `Move` is any
+change of the library, an emptied one included.
+
+`GET /api/user-setting-defaults/` needs no model: it reads no row and writes none, it answers with the field defaults
+of a new `User`.
+
 ## ScanDirChange
 
 Promise: a scan imports a file into a user's library only while the file lies in it: not after the library moved,
@@ -212,3 +267,39 @@ The model leaves out the files a refused group reads before the insert (its File
 next owner's scan of that folder takes them, as for a path another user scanned first), the count of skipped files
 in the job's result and a folder the library gains during the walk, whose files are imported when every
 path of their group is in the current library.
+
+## UsernameCase
+
+Promise: with their username in any case and their password, people get into their own account, whoever else signs
+up (`OwnerCanSignIn`), and the exact name always finds its own account (`ExactNameFindsItsAccount`); nobody gets a
+name that differs only in case from another account's (`NoNewPair`), is told so instead of a 500
+(`NameClashIsToldSo`), is not refused their own name in another case (`OwnNameInAnotherCase`), and `createuser --update` sets the password of the account whose name was typed when there is one (`UpdateKeepsTheTypedAccount`).
+
+| Action | Backend |
+|---|---|
+| `Hold` | `hold_signups` (`apps/backend/api/accounts/signup_lock.py`) in the transaction that writes the name |
+| `Check` | `is_taken` (`apps/backend/api/accounts/usernames.py`): an account whose `folded` name (NFKC, lower case) is the same, besides the renamed one |
+| `Write` of a creator | `SignupUserSerializer` (open sign-up, first-time setup), `UserSerializer.create` (an admin adds a user), `createadmin`, `createuser`, and `NoLocalSignupAccountAdapter.populate_username` in `SSOSocialAccountAdapter.save_user`, which takes another name instead of being refused |
+| `Write` of a renamer | `ManageUserSerializer.update` and `UserForm` in `apps/backend/api/admin.py` (the Django admin) |
+| `Update` | `createuser --update`: the first of `accounts_named(typed name)`, the exact name first |
+| `SignIn` | `AUTHENTICATION_BACKENDS`: `ModelBackend` for the exact name, then `AnyCaseUsernameBackend` (`apps/backend/api/accounts/sign_in_backend.py`), which tries the password on every account of that name, the lower-case one first, then the oldest. The token endpoint, Basic auth and the Django admin's login all go through it |
+
+Constants: `Pair` (the server already has accounts whose names differ only in case), `Fold` (names are compared
+whatever their case and stored in lower case), `ExceptSelf` (a rename leaves out its own account), `Locked`,
+`TryAll` (`FALSE` is allauth's backend, which signs nobody in when two accounts match), `ExactFirst` (`createuser --update` looks up the name as typed; `FALSE` is the folded name).
+
+| Config | Pair | Fold | ExceptSelf | Locked | TryAll | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| UsernameCase | FALSE | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| UsernameCasePair | TRUE | TRUE | TRUE | TRUE | TRUE | current code, accounts like these from before | ok |
+| UsernameCaseBroken | FALSE | FALSE | TRUE | TRUE | FALSE | mutation (the code before this fix) | OwnerCanSignIn |
+| UsernameCaseBrokenExactCheck | FALSE | FALSE | TRUE | TRUE | TRUE | mutation | NoNewPair |
+| UsernameCaseBrokenOneMatch | TRUE | TRUE | TRUE | TRUE | FALSE | mutation (new names checked, sign-in as before) | OwnerCanSignIn |
+| UsernameCaseBrokenUnlocked | FALSE | TRUE | TRUE | FALSE | TRUE | mutation | NameClashIsToldSo |
+| UsernameCaseBrokenOwnName | FALSE | TRUE | FALSE | TRUE | TRUE | mutation | OwnNameInAnotherCase |
+| UsernameCaseBrokenUpdateLookup | TRUE | TRUE | TRUE | TRUE | TRUE | mutation (`ExactFirst = FALSE`, `createuser --update` before this fix) | UpdateKeepsTheTypedAccount |
+
+Two accounts of one name that also have the same password are told apart by the exact name only. The model leaves
+out letters outside ASCII (`folded` compares them in Python, the same on PostgreSQL and SQLite) and Django's
+own `createsuperuser`, which compares the exact name; an account it makes locks nobody out, because sign-in
+tries every account of the name.

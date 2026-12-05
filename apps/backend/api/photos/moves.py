@@ -27,6 +27,7 @@ from django.utils import timezone
 
 from api.directory_watcher.utils import is_hidden, should_skip, skip_patterns
 from api.drf.exceptions import JobAlreadyRunning, QueueBusy
+from api.jobs.payload import Queueable
 from api.jobs.queue import enqueue_job, enqueue_task_at
 from api.metadata.file_claim import file_free, file_write_key, retry_time
 from api.models import LongRunningJob, Photo
@@ -58,6 +59,7 @@ from api.photos.paths import (
     library_roots,
     nextcloud_media_root,
 )
+from api.photos.right_drive import drive_problem_text, on_wrong_drive, wrong_drive_code
 
 logger = logging.getLogger(__name__)
 
@@ -149,6 +151,9 @@ def resolve_target(user: User, target_folder: str) -> str:
             "excluded_folder",
             "You left this folder out of your library: photos in it would be outside it.",
         )
+    if on_wrong_drive(user.pk, target):
+        problem = wrong_drive_code(user.pk, target)
+        raise InvalidTargetError(problem, drive_problem_text(problem, "folder"))
     if os.path.lexists(target) and not os.path.isdir(target):
         raise InvalidTargetError("not_a_folder", "This is a file, not a folder.")
     return target
@@ -203,7 +208,7 @@ class BusyRetry:
     job: Callable[..., None]
 
     def later(
-        self, busy: Mapping[uuid.UUID, datetime], user: User, *args: object
+        self, busy: Mapping[uuid.UUID, datetime], user: User, *args: Queueable
     ) -> None:
         if not busy:
             return
@@ -218,7 +223,7 @@ class BusyRetry:
             dedupe_key=file_write_key(_request_kind(self.kind, args), photo_ids[0], at),
         )
 
-    def start(self, user: User, photo_ids: list[uuid.UUID], *args: object) -> None:
+    def start(self, user: User, photo_ids: list[uuid.UUID], *args: Queueable) -> None:
         try:
             enqueue_job(user, self.job_type, self.job, user, photo_ids, *args)
         except JobAlreadyRunning, QueueBusy:
@@ -471,7 +476,8 @@ def move_photos(
     result = MoveResult(undated=plan.undated)
     done = 0
     for target, photos in plan.targets.items():
-        os.makedirs(target, exist_ok=True)
+        if photos and not on_wrong_drive(photos[0].owner_id, target):
+            os.makedirs(target, exist_ok=True)
         for photo in photos:
             _move_one(result, photo, target, on_conflict)
             done += 1

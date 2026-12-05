@@ -30,6 +30,7 @@ type Args = {
   still: boolean;
   /** The photo shown is a photo sphere: the 360° view can be turned on. */
   sphere: boolean;
+  thumbnailRevision: number | undefined;
   /** A face is about to be drawn: the hover box of a listed face would cover it. */
   onStartFace: () => void;
 };
@@ -40,7 +41,7 @@ type Args = {
  * browsing (unrotated, a video playing) from its first render. The slideshow is `held` while any
  * mode is on or an edit is unsaved: a slideshow step would then ask to discard it.
  */
-export function useViewerMode({ mainSrc, mainSrcHash, still, sphere, onStartFace }: Args) {
+export function useViewerMode({ mainSrc, mainSrcHash, still, sphere, thumbnailRevision, onStartFace }: Args) {
   const zoom = useLightboxZoom(mainSrc);
   const panorama = usePanoramaMode({ sphere, photoKey: mainSrc });
   const exitPanorama = panorama.exit;
@@ -49,8 +50,8 @@ export function useViewerMode({ mainSrc, mainSrcHash, still, sphere, onStartFace
     onStartFace();
     exitPanorama();
   }, [onStartFace, exitPanorama]);
-  const faceDrawing = useFaceDrawing(mainSrcHash, startFace);
-  const rotation = usePhotoRotation(mainSrcHash, mainSrc);
+  const faceDrawing = useFaceDrawing(mainSrcHash, thumbnailRevision, startFace);
+  const rotation = usePhotoRotation(mainSrcHash);
   const [playing, updatePlaying] = useKeyedState(mainSrc, () => true);
   const setPlaying = useCallback(
     (next: SetStateAction<boolean>) => updatePlaying(current => (typeof next === "boolean" ? next : next(current))),

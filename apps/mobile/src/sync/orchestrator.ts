@@ -34,11 +34,13 @@ import {
   type AppDatabase,
   type SyncLogEntry,
 } from "@librephotos/local-db";
+import { expireRequests } from "@/lib/requests";
 import type { RemoteSyncSource } from "./remote/source";
 import { SyncAbortedError, type PullOptions, type SyncProgress } from "./remote/delta";
 import type { IntegrityReport } from "./integrity";
 import { enqueueJobs, clearJobs } from "./jobs/queue";
 import { formatSlowestByKind, runWorker, type WorkerStats } from "./jobs/worker";
+import { JOB_KINDS, type JobSpec } from "./jobs/types";
 import {
   backupJobs,
   createJobHandlers,
@@ -47,7 +49,7 @@ import {
   type OutboxReplayResult,
 } from "./jobs/handlers";
 
-export type SyncReason = "login" | "foreground" | "refresh" | "connectivity" | "outbox" | "manual";
+export type SyncReason = "login" | "foreground" | "refresh" | "connectivity" | "outbox" | "manual" | "wake";
 
 export type { OutboxReplayResult };
 
@@ -82,8 +84,15 @@ export async function needsInitialSeed(db: AppDatabase): Promise<boolean> {
   return (await getSyncState(db, "photo"))?.status !== "done";
 }
 
+export type RunSource = RemoteSyncSource | ((signal: AbortSignal) => RemoteSyncSource);
+
+type JobList = () => JobSpec[];
+
+type RunState = { requests: JobList[]; closed: boolean };
+
 let inFlight: Promise<SyncResult> | null = null;
 let controller: AbortController | null = null;
+let current: RunState | null = null;
 let lastRunAt = 0;
 
 /** Timestamp (ms) of the last completed or attempted syncAll. */
@@ -117,6 +126,14 @@ export async function stopSync(): Promise<void> {
   }
 }
 
+export function syncDueJobs(
+  db: AppDatabase,
+  source: RunSource,
+  opts: SyncAllOptions = {}
+): Promise<SyncResult> {
+  return startRun(db, source, { ...opts, skipIntegrity: true }, () => []);
+}
+
 /**
  * Enqueue a full sync and drain the queue. Single-flight: concurrent callers
  * share the one in-flight drain (the jobs themselves are deduped by key, so an
@@ -125,7 +142,7 @@ export async function stopSync(): Promise<void> {
  */
 export function syncAll(
   db: AppDatabase,
-  source: RemoteSyncSource,
+  source: RunSource,
   opts: SyncAllOptions = {}
 ): Promise<SyncResult> {
   return startRun(db, source, opts, () => fullSyncJobs({ skipIntegrity: opts.skipIntegrity }));
@@ -138,7 +155,7 @@ export function syncAll(
  */
 export function syncBackupOnly(
   db: AppDatabase,
-  source: RemoteSyncSource,
+  source: RunSource,
   opts: SyncAllOptions = {}
 ): Promise<SyncResult> {
   return startRun(db, source, { ...opts, skipIntegrity: true }, backupJobs);
@@ -146,16 +163,22 @@ export function syncBackupOnly(
 
 function startRun(
   db: AppDatabase,
-  source: RemoteSyncSource,
+  source: RunSource,
   opts: SyncAllOptions,
-  jobs: () => ReturnType<typeof fullSyncJobs>,
+  jobs: JobList,
   prepare?: () => Promise<void>
 ): Promise<SyncResult> {
-  if (inFlight && !prepare) return inFlight;
+  expireRequests();
+  if (inFlight && !prepare && current && !current.closed) {
+    current.requests.push(jobs);
+    return inFlight;
+  }
   const previous = inFlight;
-  controller?.abort();
+  if (prepare) controller?.abort();
   const own = new AbortController();
+  const state: RunState = { requests: [], closed: false };
   controller = own;
+  current = state;
   const signal = own.signal;
   if (opts.signal) {
     if (opts.signal.aborted) own.abort();
@@ -173,12 +196,14 @@ function startRun(
       if (signal.aborted) throw new SyncAbortedError();
       await prepare();
     }
-    return await drain(db, source, { ...opts, signal }, jobs);
+    return await drain(db, typeof source === "function" ? source(signal) : source, { ...opts, signal }, jobs, state);
   })();
   const tracked: Promise<SyncResult> = run.finally(() => {
+    state.closed = true;
     if (inFlight === tracked) {
       inFlight = null;
       controller = null;
+      current = null;
     }
     lastRunAt = Date.now();
   });
@@ -186,11 +211,34 @@ function startRun(
   return tracked;
 }
 
+function mergeStats(a: WorkerStats, b: WorkerStats): WorkerStats {
+  const byKind = { ...a.byKind };
+  const slowestByKind = { ...a.slowestByKind };
+  for (const kind of JOB_KINDS) {
+    const done = b.byKind[kind];
+    if (done != null) byKind[kind] = (byKind[kind] ?? 0) + done;
+    const slow = b.slowestByKind[kind];
+    if (slow != null) slowestByKind[kind] = Math.max(slowestByKind[kind] ?? 0, slow);
+  }
+  return {
+    processed: a.processed + b.processed,
+    succeeded: a.succeeded + b.succeeded,
+    failed: a.failed + b.failed,
+    applied: a.applied + b.applied,
+    deleted: a.deleted + b.deleted,
+    byKind,
+    slowest: Math.max(a.slowest, b.slowest),
+    slowestByKind,
+    stoppedReason: b.stoppedReason,
+  };
+}
+
 async function drain(
   db: AppDatabase,
   source: RemoteSyncSource,
   opts: SyncAllOptions,
-  jobs: () => ReturnType<typeof fullSyncJobs>
+  jobs: JobList,
+  state: RunState
 ): Promise<SyncResult> {
   const now = opts.now ?? Date.now();
   const reason = opts.reason ?? "foreground";
@@ -199,7 +247,8 @@ async function drain(
     appendSyncLog(db, entry, Date.now()).catch(() => undefined);
   };
 
-  log({ op: "run", level: "info", message: `start:${reason}` });
+  const wake = reason === "wake";
+  if (!wake) log({ op: "run", level: "info", message: `start:${reason}` });
 
   // Results the handlers report back out of band — they belong to the *run*,
   // not to any single job. Held in one object rather than three `let`s so
@@ -233,16 +282,31 @@ async function drain(
     },
   };
 
-  await enqueueJobs(db, jobs(), now);
+  const takeRequests = async (): Promise<void> => {
+    for (const list of state.requests.splice(0)) await enqueueJobs(db, list(), now);
+  };
 
-  const stats = await runWorker(db, {
-    handlers: createJobHandlers(seams),
-    signal: opts.signal,
-    log,
-    yield: opts.yield,
-    maxJobs: opts.maxJobs,
-    onProgress: opts.onWorkerProgress,
-  });
+  let stats: WorkerStats | null = null;
+  let pending: JobList[] = [jobs];
+  while (pending.length > 0) {
+    for (const list of pending) await enqueueJobs(db, list(), now);
+    pending = state.requests.splice(0);
+    if (pending.length > 0) continue;
+    const pass = await runWorker(db, {
+      handlers: createJobHandlers(seams),
+      signal: opts.signal,
+      log,
+      takeRequests,
+      yield: opts.yield,
+      maxJobs: opts.maxJobs === undefined ? undefined : opts.maxJobs - (stats?.processed ?? 0),
+      onProgress: opts.onWorkerProgress,
+    });
+    stats = stats ? mergeStats(stats, pass) : pass;
+    pending = pass.stoppedReason === "drained" ? state.requests.splice(0) : [];
+  }
+  while (state.requests.length > 0) await takeRequests();
+  state.closed = true;
+  if (!stats) throw new SyncAbortedError();
 
   // A cancelled drain is not a completed sync. Throwing keeps the contract the
   // old sequence had (callers treat an abort as an error), and the queue rows
@@ -259,6 +323,7 @@ async function drain(
     durationMs: Date.now() - wallStart,
     jobs: stats,
   };
+  if (wake && stats.applied === 0 && stats.deleted === 0 && stats.failed === 0) return result;
   log({
     op: "run",
     level: stats.failed > 0 ? "warn" : "info",
@@ -282,7 +347,7 @@ async function drain(
  */
 export function repairSync(
   db: AppDatabase,
-  source: RemoteSyncSource,
+  source: RunSource,
   opts: SyncAllOptions = {}
 ): Promise<SyncResult> {
   return startRun(

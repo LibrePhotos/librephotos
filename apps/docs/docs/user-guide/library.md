@@ -11,7 +11,7 @@ The **Library** page is your central hub for managing your photo library. Open i
 At the top of the Library page, you'll see quick stats about your library:
 
 - **Photos** — Total number of photos and the number of distinct days they were taken on (undated photos are grouped into a single extra bucket)
-- **People** — Number of recognized people and of all faces detected; hover for a breakdown of inferred, labeled, and unknown faces
+- **People** — Number of recognized people and of all faces detected; hover for a breakdown of suggestions, named faces and faces not recognised yet
 - **Events** — Number of events (photos grouped by when they were taken)
 - **Places** — Number of places your photos were taken in
 
@@ -44,9 +44,11 @@ For scripts: the card reads `GET /api/library/processing-status/`, and **Run now
 
 ## Scanning
 
+<Since version="1.8.0" /> New photos in your folders [appear by themselves](./auto-scan.md#by-themselves), so you rarely need a scan. Start one when you do not want to wait, or when an admin switched that off.
+
 ### Scan Photos (File System)
 
-In the **Scan library** row, click **Scan** to scan your configured scan directory for new photos. The scan process:
+In the **Scan library** row, click **Scan** to scan your configured scan directory for new photos. <Since version="1.8.0" /> While [new photos appear by themselves](./auto-scan.md#by-themselves), the button is called **Look for new photos now** and starts the same scan. The scan process:
 
 1. Discovers new image and video files
 2. Groups related files (RAW+JPEG pairs, Live Photos) as [file variants](./stacks-and-file-variants.md). A RAW and a JPEG with the same name in the same folder become one photo with a RAW variant; there is no setting for this.
@@ -75,6 +77,27 @@ Admins add a folder with **Add folder** under the list and remove one with **Rem
 
 A folder that cannot be read right now, such as one on a disk that is unplugged, shows **Not found**. Scans skip it and go on with the rest of the library, list it in the job's errors, and do not mark its photos [missing](./missing-photos.md): they come back as they were when the disk does.
 
+### Photos on an external drive {#external-drive}
+
+<Since version="1.8.0" /> This is for the [Windows](../installation/windows-standalone.md) and [Mac](../installation/macos.md) program. You can leave the drive with your photos unplugged. You can still look through your photos and search them, see [The drive with your photos is not connected](./viewing-photos.md#drive-not-connected).
+
+**When you plug the drive in**, LibrePhotos notices it after a few seconds and scans it once for new photos. You do not have to click anything. The progress is the one of every scan. It also scans the drive when the program starts and the drive is connected. After a scan it waits five minutes before the next one, so a loose cable does not start one scan after another.
+
+**When the drive has another letter or name.** Windows may give the drive the letter F: instead of E:, and a Mac may call it "Photos 1". LibrePhotos finds your photos there:
+
+- If it is the drive LibrePhotos knows, it switches by itself and says *Your photo drive is now F:*. Your albums, people and ratings stay. **Change folder** lets you choose another folder.
+- If LibrePhotos cannot be sure, it asks: *Your photos are now on F:*. Click **Use this folder**.
+- If it is another drive with a copy of your photos, for example a backup, it says so and never switches by itself. When some photos are not on it, it says how many. If you use such a copy, the next scan marks those photos missing.
+- If two connected drives have your photos, you choose one.
+
+The drive it knows is found again also after you moved some photos to other folders on another computer. Any other drive needs the photos in the same folders as before. LibrePhotos does not follow a library on a network drive to another letter. Choose the folder again when you change the letter. It waits until it is done with other work on your photos. When several people have their photos on the drive, all of them are switched, or nobody. The messages are for admins.
+
+**When you edit photos while the drive is away.** Your ratings, tags, captions, dates and places are kept in LibrePhotos at once. If you turned on [Write edits to files](./settings/index.md#metadata-options), LibrePhotos writes them to the files when the drive is back. You do not have to do anything. Moving and renaming files needs the drive: plug it in and try again.
+
+LibrePhotos knows a drive by the number and the name it got when it was formatted. It reads them while the drive is connected and keeps them on your computer. It writes nothing to your drive.
+
+**When another drive has the letter or name of your photo drive**, for example a camera card, LibrePhotos does not scan it. It does not add its pictures, and your own photos stay as they are, also when the pictures have the same names. It does not show, change, move or download them as yours. The scan button then says *This looks like another drive, not the one with your photos. Plug in the drive with your photos and try again.* If it is your photo drive all the same, see [When an external drive is unplugged](./missing-photos.md#when-an-external-drive-is-unplugged).
+
 ### Leaving subfolders out
 
 <Since version="1.5.0" /> You can leave folders inside your library folders out of your library, for example the trips of a relative in a shared family folder. Choose **Leave out subfolders…** in a folder's menu (⋮): the dialog shows its subfolders with a checkbox each and how many of your photos are in them. Untick a folder to leave it, and everything in it, out; open a folder with the arrow to get to the folders inside it. **Save** applies the change to every folder at once.
@@ -97,7 +120,7 @@ AI *captions* are not generated during a scan — they are created per photo on 
 
 If you overwrite a file with a different picture but keep the same name, the next scan picks the change up and re-indexes it: the thumbnails are rebuilt from the new picture and the photo goes back into the queue for face detection, things and geocoding. It keeps its album membership, its sharing and its link, so anything pointing at it still works.
 
-<Since version="1.5.0" /> What LibrePhotos worked out from the old picture goes with it: its things, its generated caption, its search data and the text found in it. The jobs after that scan find the things and make the search data again from the new picture; the text and a generated caption are made again the next time **Extract Text** or **Generate captions** runs. What you entered stays: your own caption, tags, rating, albums, and a date or location you set by hand. Up to 1.4.0, the old things, caption and text stayed with the new picture.
+<Since version="1.5.0" /> What LibrePhotos worked out from the old picture goes with it: its things, its generated caption, its search data and the text found in it. The jobs after that scan find the things and make the search data again from the new picture; the text and a generated caption are made again the next time **Extract Text** or **Generate captions** runs. What you entered stays: your own caption, tags, rating, albums, and a date or location you set by hand. Up to 1.4.0, the old things, caption and text stayed with the new picture. <Since version="1.8.0" /> That also holds when a job was describing the old picture while the scan ran: what it found is dropped. Up to 1.7.0, such a caption or such things ended up on the new picture and stayed there.
 
 A file whose bytes changed while its picture stayed the same is only re-keyed internally. That covers a rating or a face tag LibrePhotos wrote into the original, and metadata another tool edited in place: nothing is regenerated and nothing you corrected by hand is lost.
 
@@ -106,6 +129,8 @@ A file whose bytes changed while its picture stayed the same is only re-keyed in
 <Since version="1.5.0" /> A scan only reads a file again when its modification date changed. A file replaced by a copy that kept the old date (`cp -p`, `rsync --times`, some sync apps) is not noticed; an admin finds those with **Check file contents** in the Admin area (see [Check File Contents](./job-system.md#check-file-contents)), or with `python manage.py rehash_files` (`--user <name>` for one library, `--path <folder>` for one folder of it).
 
 For a video, and for a photo you have rotated inside LibrePhotos, the two cannot be told apart. The scan takes the careful path there: the thumbnails are rebuilt once and the cached video conversion is dropped, but the faces you have named are kept and the photo stays where it is in the timeline.
+
+<Since version="1.8.0" /> A video keeps its old thumbnails until the new ones are ready, also when its file is moved or another job rebuilds it at the same time. Up to 1.7.0, a video whose thumbnails were rebuilt twice at once, or that was moved meanwhile, could be left with the thumbnail of the replaced video or with none. The photos of every user who shares a folder now follow a replaced file, and a picture you edit in another program is picked up after its metadata was changed, too. Up to 1.7.0, one rating or keyword written to the file was enough for LibrePhotos to keep showing the old picture after a later edit.
 
 :::note
 The first scan after upgrading may re-key files LibrePhotos had previously written metadata into. That is bookkeeping with no visible change to your library, and it happens only once per file.
@@ -213,6 +238,8 @@ A Nextcloud scan shows up as a **Scan photos** job that counts the new and chang
 
 <Since version="1.8.0" /> A file changed on the server that a scan downloaded but did not get to import, because you cancelled the scan or the server stopped, is imported by the next scan. Up to 1.7.0, every later scan skipped it, and the photo kept the old version until the file changed on the server again.
 
+<Since version="1.8.0" /> Cancelling a Nextcloud scan also stops its downloads, after the file it is on. Up to 1.7.0, it downloaded every new and changed file before it noticed. Saving another server address, account or directory while a scan runs does not change that scan; the next one uses them.
+
 ### Nextcloud with a self-signed certificate
 
 LibrePhotos checks the certificate of an `https://` Nextcloud server, and refuses a server whose certificate it does not trust. A Nextcloud with a self-signed certificate (for example the default certificate of TrueNAS) or one from your own certificate authority then shows **Disconnected**. LibrePhotos has no switch that turns this check off. <Since version="1.4.0" /> Instead, an admin tells it which certificate to trust:
@@ -251,7 +278,11 @@ Things to know:
 
 ### Scanning from Nextcloud
 
-In the **Nextcloud** section, click **Scan** to download and scan photos from your configured Nextcloud directory. Files are copied to the local filesystem under `nextcloud_media/<username>/` before being processed.
+In the **Nextcloud** section, click **Scan** to download and scan photos from your configured Nextcloud directory. Files are copied to the local filesystem under `nextcloud_media/<username>/` before being processed. <Since version="1.8.0" /> Each account has a folder of its own and keeps it, also when it is renamed. When a folder of that name is there already, the new one is called `nextcloud_media/<username>~<number>/`.
+
+After the update to 1.8.0 most accounts keep the folder they have. Where LibrePhotos cannot tell whose files are in it, the next **Scan** makes a new folder and downloads everything once more, so plan for the space. Most photos that are in your library already do not appear twice; [duplicate detection](./duplicate-detection.md) finds those that do. The old folder stays as it is. An admin can delete it after checking that nobody's photos are in it any more: photos that were imported from it before can still point there.
+
+<Since version="1.8.0" /> These downloads belong to the user whose Nextcloud they come from. A library scan never imports them, also when its scan directory holds `nextcloud_media` (for example a scan directory set to the data root), and a scan directory, upload folder or library folder inside `nextcloud_media` is refused. A symbolic link into `nextcloud_media` is not followed into it either. Up to 1.7.0, a scan of the data folder walked into the Nextcloud downloads folder.
 
 <Since version="1.5.0" /> If a download is interrupted by a connection failure, timeout or incomplete response, LibrePhotos tries it up to three times in total, waiting one second before the second attempt and two seconds before the third. Each attempt starts from the beginning. Partial downloads are removed, and an existing local copy is replaced only after the new download completes. If all three attempts fail, the scan job fails; fix the connection to Nextcloud and run **Scan** again. Certificate, authentication and local filesystem errors are not retried.
 
@@ -281,11 +312,11 @@ The Library page provides quick access to common maintenance actions:
 
 | Row | Button | Description |
 |-----|--------|-------------|
-| **Scan library** | **Scan** | Scan for new photos in the file system |
+| **Scan library** | **Scan** (**Look for new photos now** while new photos appear by themselves) | Scan for new photos in the file system |
 | **Scan library** (dropdown) | **Rescan** | Re-process all existing photos |
 | **Generate event albums** | **Generate** | Group photos into events by when they were taken |
 | **Regenerate event titles** | **Generate** | Regenerate the titles of existing events |
-| **Train faces** | **Train** | Run face clustering and classification |
+| **Find more photos of these people** | **Find** | Look for the people you named in all photos, and group the other faces that look alike |
 | **Rescan faces** | **Rescan** | Re-detect faces in all photos; for some photos or one folder see [Detect faces again](./face-recognition.md#detect-faces-again-in-some-photos-or-a-folder) |
 | **Nextcloud** | **Scan** | Scan photos from a connected Nextcloud instance |
 | **Extract Text** | **Extract** | Read the text on photos that have not been read yet (see [Text Recognition](./text-recognition.md#extracting-text)) |
@@ -373,7 +404,7 @@ python manage.py build_similarity_index
 # owner's "Write edits to files" setting says (users with it Off are skipped;
 # --sidecar or --media-file overrides it for the one user named with --user;
 # --types limits what is written, --dry-run only counts). The same writes as
-# Settings > Metadata Options > Write now.
+# Settings > Photos > Advanced > Write now.
 python manage.py save_metadata
 
 # Start all ML services (individual services are managed from the Admin Area)

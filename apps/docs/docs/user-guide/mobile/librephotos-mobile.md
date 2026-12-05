@@ -106,6 +106,23 @@ written to the photo's file or XMP sidecar when
 [Write edits to files](../exif-data.md#what-librephotos-writes) is on, the same as a favorite
 set on the web.
 
+<Since version="1.8.0" /> The app sends queued changes in the order you made
+them, so the last change you made to a photo is the one the server keeps. It
+keeps trying for as long as the phone is offline or the server is down or being
+updated, and waits as long as the server asks it to. A change the server refuses
+is dropped with a message, and the photo shows what the server holds again. A
+change the server fails on eight times in a row stays on the phone:
+**Sync status** then says how many changes couldn't be sent, with **Retry** and
+**Discard**. Retry tries them once more (the app also does that each time it
+starts), and Discard drops them and shows what the server holds. Until then, a
+later change to the same photo, album or person waits behind them; your other
+changes are still sent. A sync that runs while you edit no
+longer undoes the edit on the phone: photos, captions, albums and the names of
+people keep your change until the server has it. When the phone was offline,
+the app sends what waits at most about 15 seconds after the connection is back,
+as long as it stays open. Adding photos to an album sends only the photos, so a
+new title somebody gave the album on the web stays.
+
 :::note[Star ratings <Since version="1.3.0" />]
 Until this fix, a star rating set in the app showed on the phone but never
 reached the server. Saving ratings needs a build of the app that includes the
@@ -117,6 +134,14 @@ that phone, so set them again once both are updated.
 Full-resolution originals are fetched on demand when you open a photo, so
 viewing an original still needs a connection unless it is a photo already on
 your device.
+
+<Since version="1.8.0" /> The grid thumbnails stay within the cache size set in
+Settings, and when the cache is full the app removes the thumbnails you have
+not looked at for the longest time. **Clear cache** in Settings deletes the
+thumbnail files from the phone, not only the app's list of them, and waits for
+a thumbnail that is being saved at that moment. A thumbnail the app was killed
+in the middle of saving or removing is cleaned up the next time it syncs, so no
+grid tile stays blank, and an app update keeps the cache.
 
 ## Backup setup
 
@@ -158,6 +183,64 @@ queue row says **Processing on server**, and its grid tile shows an hourglass
 instead of the upload arrow. The Backup tab only says everything is backed up
 once the server has finished.
 
+<Since version="1.8.0" /> When the app starts, when you open the **Backup** tab
+or tap **Back up now**, when the phone reports a change to the photo library while the app runs (at
+most once every ten minutes; a change within ten minutes of the last comparison
+is compared when they are up), and at least once a day, the backup scan compares
+each photo on the phone with the one it backed up. So it notices a photo you
+edited on the phone (the edit keeps the photo's date), also one whose original
+is only in iCloud, a photo you moved to another album (Android does not report a
+move to the app), and a photo deleted and another added in between two scans.
+In between, a scan only looks for new photos, at most once a minute while the
+phone keeps reporting changes. An edited photo is backed up again as a new photo
+on the server; the version backed up before stays there. A photo in an album you
+excluded from backup is not backed up again. On a large camera roll the
+comparison reads the library in small steps and carries on where it stopped if
+the app is closed, also through thousands of photos that share one date or have
+none.
+
+<Since version="1.8.0" /> When the modification date of a photo whose original is
+only in iCloud changes, the app downloads the original once to see whether the
+photo itself changed. On iOS a change to its metadata alone, such as marking it
+as a favorite, can cause that too. The download waits for **Wi-Fi only** and
+**Charging only** like an upload. If the photo is the same, it is not uploaded a
+second time.
+
+<Since version="1.8.0" /> A photo the app backed up and you then deleted on the
+server stays deleted: the app uploads it again only after you edit the photo
+itself on the phone, or share it to LibrePhotos. If you reinstalled the server or
+restored it from an old backup, log out in the app and log in again, then turn
+backup on and choose your albums again: the phone then checks all its photos
+against the server.
+
+<Since version="1.8.0" /> Right before each upload the app checks your album
+choices again, and asks the phone whether the photo is in an album you excluded.
+A photo that is, or that is in no selected album any more, leaves the queue
+without being uploaded, also when it was queued before you changed the choice;
+select its album again and it is queued again. If the phone does not say which
+album a photo is in, the photo waits while the others go on: the Backup tab shows
+how many wait, and the app asks again after 15 minutes at the earliest, with its
+next sync, or when you tap **Back up now**. Excluding an album does not
+stop a photo that is already being sent, and while the app may only see the
+photos you selected for it on iOS, it cannot see which albums a photo is in, so
+only exclusions it learned about before count.
+
+<Since version="1.8.0" /> **Wi-Fi only** holds for the whole upload: the app
+checks again right before a photo is sent and stops the upload when the phone
+leaves Wi-Fi (or the charger, with **Charging only**). The Backup tab says
+*Waiting for Wi-Fi*, the photo is sent again from the start, and an upload
+stopped this way does not count as a failed attempt. When the phone is back on
+Wi-Fi while the app is open, the waiting uploads start within a minute, without
+scanning the photo library again; before, they waited for the next time the app
+was opened. Two limits: the app notices the move off Wi-Fi a moment after it
+happens, so the end of a photo can still go over cellular; and on iOS an upload
+that carries on while the app is in the background cannot be stopped until the
+app runs again.
+
+<Since version="1.8.0" /> A photo the server rejected five times (for example
+because your account has no Scan Directory) is no longer sent again on every
+sync. It stays in the queue as failed until you tap **Retry failed** on the Backup tab.
+
 ## Sync status and repair
 
 Open **Sync status** (from Settings) to see what the app is doing:
@@ -171,6 +254,14 @@ state by **re-syncing from scratch**. If counts ever drift from the server the
 app schedules this automatically, and you can trigger it yourself from the Sync
 status screen. A re-sync never loses server data — it just rebuilds the local
 mirror.
+
+<Since version="1.8.0" /> The automatic re-sync after a count mismatch also
+removes the photos, albums and people the server no longer has, so the mismatch
+is not reported again on every sync. A change you make while a sync runs is
+sent before the rest of that sync, so it doesn't wait for a long first backup.
+When the server refuses a change to an album or a person, the app reads the
+albums or people from the server again right away, so the phone shows what the
+server holds.
 
 ## Memories reminder
 
@@ -193,3 +284,9 @@ Photos, a browser, a messaging app — use the system **Share** sheet and pick
 LibrePhotos to send images into your library. On Android this works in a
 development build (not in Expo Go, which registers as its own app); on iOS the
 share extension is being finalized.
+
+<Since version="1.8.0" /> Shared photos upload even when backup is off: the
+**Backup** switch only covers the camera roll. They still wait for Wi-Fi or
+the charger when **Wi-Fi only** or **Charging only** is on. Sharing the
+same file again after it was uploaded checks it again: a changed file is
+uploaded, and an unchanged one shows as already on the server.

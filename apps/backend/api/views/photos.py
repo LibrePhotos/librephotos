@@ -21,6 +21,7 @@ from rest_framework.exceptions import (
     PermissionDenied,
     ValidationError,
 )
+from rest_framework.fields import DateTimeField
 from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -30,7 +31,7 @@ from api.accounts.permissions import IsOwnerOrReadOnly, IsPhotoOrAlbumSharedTo
 from api.albums.member_grants import photos_seen_through_albums, seen_links
 from api.albums.timeline_filter import timeline_filter_q
 from api.classification import captioning
-from api.drf.exceptions import Conflict, ServiceUnavailable
+from api.drf.exceptions import Conflict, SelectionChanged, ServiceUnavailable
 from api.drf.pagination import DefaultPagination
 from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user, scope_user
@@ -48,7 +49,7 @@ from api.metadata.library_write import (
 )
 from api.metadata.photo_writer import rotate_photo, write_target
 from api.mime import mime_type
-from api.models import AlbumUser, Face, LongRunningJob, Photo, User
+from api.models import AlbumUser, DeletionLog, Face, LongRunningJob, Photo, User
 from api.models.album_thing import (
     album_thing_ids_for_photos,
     refresh_album_thing_photo_counts,
@@ -56,6 +57,7 @@ from api.models.album_thing import (
 from api.models.person import person_ids_for_photos, refresh_person_face_counts
 from api.models.photo import (
     CategorySource,
+    database_now,
     restore_photos,
     shared_library_q,
     trash_photos,
@@ -86,7 +88,9 @@ from api.serializers.photos import (
     PhotoSelectionRequest,
     PhotoSerializer,
     PhotoSummarySerializer,
+    PurgePhotosRequest,
     RecentlyAddedPhotosSerializer,
+    RestorePhotoRatingsRequest,
     RotatePhotoRequest,
     RotatePhotoResponse,
     SaveMetadataRequest,
@@ -409,12 +413,12 @@ class BulkPhotoMutationView(APIView):
         keys = PhotoKeys(image_hashes)
         owned = Photo.objects.owned_by(user).filter(keys.q())
         found = keys.keys_of(owned.values_list("pk", "image_hash"))
-        changing = keys.keys_of(
-            owned.filter(self.differs(user, value)).values_list("pk", "image_hash")
-        )
+        differing = owned.filter(self.differs(user, value))
+        changing = keys.keys_of(differing.values_list("pk", "image_hash"))
         requested = keys.keys
         updated_hashes = [h for h in requested if h in changing]
         not_updated_hashes = [h for h in requested if h in found - changing]
+        undo = self.undo_fields(user, value, keys, differing)
 
         if updated_hashes:
             self.apply(
@@ -445,8 +449,14 @@ class BulkPhotoMutationView(APIView):
                 # Released clients (UhuruPhotos) require the key that held
                 # the changed photos before 1.2.0.
                 "results": [],
+                **undo,
             }
         )
+
+    def undo_fields(
+        self, user: User, value: object, keys: PhotoKeys, photos: QuerySet[Photo]
+    ) -> dict[str, object]:
+        return {}
 
 
 class SetPhotosDeleted(BulkPhotoMutationView):
@@ -489,6 +499,52 @@ class SetPhotosFavorite(RatingMutationView):
 
     def new_values(self, user: User, value: object) -> dict[str, object]:
         return {"rating": user.favorite_min_rating if value else 0}
+
+    def undo_fields(
+        self, user: User, value: object, keys: PhotoKeys, photos: QuerySet[Photo]
+    ) -> dict[str, object]:
+        return {
+            "new_rating": self.new_values(user, value)["rating"],
+            "previous_ratings": {
+                keys.key_of(pk, image_hash): rating
+                for pk, image_hash, rating in photos.values_list(
+                    "pk", "image_hash", "rating"
+                )
+            },
+        }
+
+
+class RestorePhotoRatings(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        request=RestorePhotoRatingsRequest, responses=BulkPhotoMutationResponse
+    )
+    def post(self, request: Request, format: str | None = None) -> Response:
+        user = request_user(request)
+        data = parse_body(request, RestorePhotoRatingsRequest)
+        keys = PhotoKeys(data["ratings"])
+        owned = Photo.objects.owned_by(user)
+        key_of = {
+            pk: keys.key_of(pk, image_hash)
+            for pk, image_hash in owned.filter(keys.q()).values_list("pk", "image_hash")
+        }
+        restored = edits.restore_ratings(
+            owned,
+            {pk: data["ratings"][key] for pk, key in key_of.items()},
+            user,
+            rated_as=data["rated_as"],
+        )
+        return Response(
+            {
+                "status": True,
+                "count": len(restored),
+                "updated_hashes": [key_of[pk] for pk in key_of if pk in restored],
+                "not_updated_hashes": [
+                    key_of[pk] for pk in key_of if pk not in restored
+                ],
+            }
+        )
 
 
 class SetPhotosRating(RatingMutationView):
@@ -902,9 +958,9 @@ class SetPhotosShared(APIView):
         user = request_user(request)
         data = parse_body(request, SetPhotosSharedRequest)
         shared = data["val_shared"]
-        target_user_id = data["target_user_id"]
-
-        through_model = Photo.shared_to.through
+        recipient = User.objects.filter(pk=data["target_user_id"]).first()
+        if recipient is None:
+            raise NotFound("No such user")
 
         if data["select_all"]:
             query_params = data["query"]
@@ -918,97 +974,70 @@ class SetPhotosShared(APIView):
         else:
             image_hashes = data["image_hashes"]
 
-        """
-        From https://stackoverflow.com/questions/6996176/how-to-create-an-object-for-a-django-model-with-a-many-to-many-field/10116452#10116452
-        # Access the through model directly
-        ThroughModel = Sample.users.through
-
-        users = Users.objects.filter(pk__in=[1,2])
-
-        sample_object = Sample()
-        sample_object.save()
-
-        ThroughModel.objects.bulk_create([
-            ThroughModel(users_id=users[0].pk, sample_id=sample_object.pk),
-            ThroughModel(users_id=users[1].pk, sample_id=sample_object.pk)
-        ])
-        """
-
-        # Look up photo UUIDs from image_hashes (image_hash is no longer the primary key).
-        # Scope to owner=request.user so a user can only (un)share photos they actually
-        # own, matching the sibling SetPhotos* endpoints. Without this, an authenticated
-        # user could add an arbitrary target_user_id to the shared_to of someone else's
-        # private photos (cross-user IDOR). See issue #1860.
-        photos = (
-            Photo.objects.owned_by(user)
-            .filter(image_hash__in=image_hashes)
-            .only("id", "image_hash")
+        with transaction.atomic():
+            photo_ids = list(
+                Photo.objects.owned_by(user)
+                .filter(image_hash__in=image_hashes)
+                .order_by("pk")
+                .select_for_update(no_key=True)
+                .values_list("id", flat=True)
+            )
+            if shared:
+                res_count = _share_photos_with(photo_ids, recipient)
+            else:
+                res_count = _unshare_photos_from(photo_ids, recipient)
+        logger.info(
+            "%s %s's %s images to user %s",
+            "Shared" if shared else "Unshared",
+            user.id,
+            res_count,
+            recipient.id,
         )
-        photo_ids = [photo.id for photo in photos]
-
-        # This endpoint writes the Photo.shared_to through table directly
-        # (bulk_create / queryset delete), which fires no m2m_changed signal,
-        # so the delta-sync bookkeeping (api/sync_signals.py) is done here by
-        # hand: bump last_modified on a share so the row crosses the newly
-        # shared user's cursor, and emit a tombstone on an un-share so that
-        # user's mirror drops it (visibility loss = deletion, doc 04 §2).
-        from api.models import DeletionLog
-
-        if shared:
-            already_existing = through_model.objects.filter(
-                user_id=target_user_id, photo_id__in=photo_ids
-            ).only("photo_id")
-            already_existing_photo_ids = set(e.photo_id for e in already_existing)
-            newly_shared_ids = [
-                photo_id
-                for photo_id in photo_ids
-                if photo_id not in already_existing_photo_ids
-            ]
-            res = through_model.objects.bulk_create(
-                [
-                    through_model(user_id=target_user_id, photo_id=photo_id)
-                    for photo_id in newly_shared_ids
-                ]
-            )
-            if newly_shared_ids:
-                Photo.objects.filter(id__in=newly_shared_ids).update(
-                    last_modified=timezone.now()
-                )
-                # Cancel any stale tombstone from a previous un-share so the
-                # resurrected row is not shadowed on the recipient's next pull.
-                DeletionLog.objects.filter(
-                    entity=DeletionLog.ENTITY_PHOTO,
-                    entity_id__in=[str(i) for i in newly_shared_ids],
-                    owner_id=target_user_id,  # owner-scope: the recipient's tombstones
-                ).delete()
-            logger.info(
-                "Shared %s's %s images to user %s", user.id, len(res), target_user_id
-            )
-            res_count = len(res)
-        else:
-            # delete() returns (count, per-model counts): only the count matters.
-            res_count, _ = through_model.objects.filter(
-                user_id=target_user_id, photo_id__in=photo_ids
-            ).delete()
-            if photo_ids:
-                Photo.objects.filter(id__in=photo_ids).update(
-                    last_modified=timezone.now()
-                )
-                DeletionLog.objects.bulk_create(
-                    [
-                        DeletionLog(
-                            entity=DeletionLog.ENTITY_PHOTO,
-                            entity_id=str(photo_id),
-                            owner_id=target_user_id,
-                        )
-                        for photo_id in photo_ids
-                    ]
-                )
-            logger.info(
-                "Unshared %s's %s images to user %s", user.id, res_count, target_user_id
-            )
-
         return Response({"status": True, "count": res_count})
+
+
+def _share_photos_with(photo_ids: list[uuid.UUID], recipient: User) -> int:
+    through_model = Photo.shared_to.through
+    already_shared = set(
+        through_model.objects.filter(
+            user_id=recipient.id, photo_id__in=photo_ids
+        ).values_list("photo_id", flat=True)
+    )
+    newly_shared_ids = [pk for pk in photo_ids if pk not in already_shared]
+    created = through_model.objects.bulk_create(
+        [
+            through_model(user_id=recipient.id, photo_id=photo_id)
+            for photo_id in newly_shared_ids
+        ]
+    )
+    if newly_shared_ids:
+        Photo.objects.filter(id__in=newly_shared_ids).update(
+            last_modified=timezone.now()
+        )
+        DeletionLog.objects.owned_by(recipient).filter(
+            entity=DeletionLog.ENTITY_PHOTO,
+            entity_id__in=[str(i) for i in newly_shared_ids],
+        ).delete()
+    return len(created)
+
+
+def _unshare_photos_from(photo_ids: list[uuid.UUID], recipient: User) -> int:
+    count, _ = Photo.shared_to.through.objects.filter(
+        user_id=recipient.id, photo_id__in=photo_ids
+    ).delete()
+    if photo_ids:
+        Photo.objects.filter(id__in=photo_ids).update(last_modified=timezone.now())
+        DeletionLog.objects.bulk_create(
+            [
+                DeletionLog(
+                    entity=DeletionLog.ENTITY_PHOTO,
+                    entity_id=str(photo_id),
+                    owner=recipient,
+                )
+                for photo_id in photo_ids
+            ]
+        )
+    return count
 
 
 class GeneratePhotoCaption(APIView):
@@ -1078,15 +1107,28 @@ class SavePhotoCaption(APIView):
         return Response({"status": True})
 
 
+TRASH_CHANGED = "The trash changed since you selected; nothing was deleted."
+
+
 class DeletePhotos(APIView):
     permission_classes = (IsAuthenticated,)
 
-    @extend_schema(request=PhotoSelectionRequest, responses={200: DeletePhotosResponse})
+    @extend_schema(
+        request=PurgePhotosRequest,
+        responses={
+            200: DeletePhotosResponse,
+            409: OpenApiResponse(
+                description="selection_changed: with select_all, the query no longer "
+                "matches expected_count photos (trashed at or before trashed_before); "
+                "the entry's count and snapshot_at are the current ones"
+            ),
+        },
+    )
     def delete(self, request: Request) -> Response:
         from api.photos.selection import build_photo_queryset
 
         user = request_user(request)
-        data = parse_body(request, PhotoSelectionRequest)
+        data = parse_body(request, PurgePhotosRequest)
 
         if data["select_all"]:
             query_params = data["query"]
@@ -1100,8 +1142,23 @@ class DeletePhotos(APIView):
             if excluded_hashes:
                 photos_qs = photos_qs.exclude(image_hash__in=excluded_hashes)
 
-            # build_photo_queryset is already bound to the requester's photos.
-            removal = remove_photos(photos_qs)
+            trashed_before = data.get("trashed_before")
+            bounded = photos_qs
+            if trashed_before is not None:
+                bounded = photos_qs.filter(trashed_at__lte=trashed_before)
+            selected = list(bounded.values_list("pk", flat=True))
+            expected = data.get("expected_count")
+            if expected is not None and len(selected) != expected:
+                snapshot_at = database_now()
+                current = photos_qs.filter(trashed_at__lte=snapshot_at).count()
+                raise SelectionChanged(
+                    TRASH_CHANGED,
+                    current,
+                    DateTimeField().to_representation(snapshot_at),
+                )
+            removal = remove_photos(
+                Photo.objects.filter(pk__in=selected), trashed_before=trashed_before
+            )
 
             logger.info(
                 "%s photos were permanently deleted via select_all for user %s.",
@@ -1114,6 +1171,8 @@ class DeletePhotos(APIView):
                     "status": True,
                     "count": removal.removed,
                     "failed_count": len(removal.failed),
+                    "drive_away_count": len(removal.drive_away),
+                    "unrecognised_count": len(removal.unrecognised),
                 }
             )
 
@@ -1129,7 +1188,12 @@ class DeletePhotos(APIView):
         removal = remove_photos(photos)
         failed = {
             keys.key_of(photo.pk, photo.image_hash)
-            for photo in [*removal.failed, *removal.skipped]
+            for photo in [
+                *removal.failed,
+                *removal.skipped,
+                *removal.drive_away,
+                *removal.unrecognised,
+            ]
         }
         deleted = [h for h in image_hashes if h in found and h not in failed]
         not_deleted = [h for h in image_hashes if h not in found or h in failed]
@@ -1140,6 +1204,8 @@ class DeletePhotos(APIView):
                 "results": deleted,
                 "not_deleted": not_deleted,
                 "deleted": deleted,
+                "drive_away_count": len(removal.drive_away),
+                "unrecognised_count": len(removal.unrecognised),
             }
         )
 

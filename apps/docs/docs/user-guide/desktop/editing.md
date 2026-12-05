@@ -4,10 +4,6 @@ description: "Favourites, star ratings, captions, keywords and the date taken in
 sidebar_position: 2
 ---
 
-:::note Preview
-The [desktop app](./index.md) is not released yet.
-:::
-
 The viewer can change five details of a picture: whether it is a favourite, its star rating, its caption, its keywords and its date taken. They are the same details the web app's photo viewer edits, and they are saved where every photo app can read them, so they also work for pictures that are only on your computer.
 
 Videos cannot be edited yet.
@@ -16,7 +12,7 @@ Videos cannot be edited yet.
 
 ## Favourite and rating
 
-- **Favourite**: the star in the top bar, or `F`. A favourite is a picture rated 4 stars or more, as in LibrePhotos: adding a favourite rates the picture 4 stars (unless it already has more), removing it sets the rating to 0. When you are connected to a server, the app uses your **Minimum image rating to interpret as favorite** from the server's settings instead of 4.
+- **Favourite**: the star in the top bar, or `F`. A favourite is a picture rated 4 stars or more, as in LibrePhotos: adding a favourite rates the picture 4 stars (unless it already has more), removing it sets the rating to 0. When you are connected to a server, the app uses your **Stars that make a favorite** from the server's settings instead of 4.
 - **Rating**: the five stars under **Rating** in the info panel, or `Ctrl+1` to `Ctrl+5`. Click the current rating again (or press `Ctrl+0`) to clear it.
 
 ## Caption
@@ -44,6 +40,8 @@ Where your edits go is set under **Where edits are saved** in [Settings](./setti
 | **Only in this app** | The edits are kept in the app's database only. The picture and its sidecar are not touched, and other apps do not see them. |
 
 Each panel shows where its picture's edits go, under **Edits are saved** in **Details**.
+
+<Since version="1.8.0" /> Saving a detail and rotating the same picture at the same moment no longer risks a damaged file: the app does one after the other. If another app changes the picture or its sidecar while the desktop app is saving into it, the app keeps the other app's version and shows a message instead of overwriting it; save the detail again.
 
 ### The XMP sidecar
 
@@ -73,5 +71,7 @@ Pictures in your [library](./library.md) also keep their rating, favourite, capt
 When you are [connected to a server](./server.md) and the picture is on it (the same file, recognised by its content), each edit is also sent to the server: the rating, the caption, the keywords (as tags) and the date taken. The server then shows the same as the app.
 
 If the server cannot be reached, the change waits in the app and is sent when the server answers again (the app tries every 30 seconds and after you sign in). The latest change of a detail wins: three rating changes made offline send one rating. [Settings](./settings.md#changes-for-the-server) shows how many changes are waiting. A change the server refuses is kept there with **Try again**, not thrown away.
+
+<Since version="1.8.0" /> A waiting change belongs to the server and the account it was made with. If you sign in to another account or another server, it waits until you sign in to that account again, and the other account's changes are sent meanwhile. Being offline for a long time no longer makes a change give up. A keyword change sends only the keywords you added and removed, so a tag someone added to the photo on the server in the meantime stays. Pictures saved **Into the photo file** keep sending their changes to the same photo on the server after every save, although each save changes the file. Changes an older version of the app was still holding when you updated are sent once, to the account you are signed in to, if they were made with that account since you last switched accounts; a keyword change among them only adds keywords. Changes it cannot match are kept, not sent: [Settings](./settings.md#changes-for-the-server) lists them with **Discard**. Changing only the case of a keyword (`beach` to `Beach`) is not sent to the server.
 
 Changes made on the server or in the web app are not copied back into your files by the desktop app.

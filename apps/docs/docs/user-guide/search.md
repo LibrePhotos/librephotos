@@ -51,10 +51,10 @@ Quickly jump to any page in LibrePhotos:
 - Photos, Albums, My albums, People, Places, Things, Tags, Events, Folders
 - Memories, Favorites, Hidden, Archive, Videos, Screenshots, Documents, Trash, Recently added, Photos without timestamps, Photos without location, photos not in an album
 - <Since version="1.4.0" /> Filter photos: the search page with [filters](#search-filters) and no words
-- Sharing, Review faces (the face dashboard), Statistics, and its sub-pages Place tree, Word clouds, Timeline, Social graph and Face clusters
+- Sharing, Name people (the Faces page), Statistics, and its sub-pages Place tree, Word clouds, Timeline, Social graph and Similar faces
 - Settings, Profile, Library, Admin area
 
-Settings and Profile also expose keyword shortcuts: typing something like `password`, `language`, `clustering`, `metadata` or `llm` surfaces entries such as Change password, Change language, Face recognition settings, Metadata settings and Caption context settings, each of which opens the matching Settings or Profile page.
+Settings and Profile also expose keyword shortcuts: typing something like `password`, `language`, `clustering`, `metadata` or `caption` surfaces entries such as Change password, Change language, People settings, Files, favorites and time zone, and Captions. <Since version="1.8.0" /> Each one opens the part of the page it names, also when that part is under **Advanced**. Up to 1.7.0 it opened the top of the page.
 
 #### Actions
 
@@ -65,6 +65,10 @@ Trigger common actions directly from the spotlight:
 - **Generate event albums** — Group photos into events
 - **Remove missing photos** — Clean up missing files
 - **Toggle dark mode** — Switch between light and dark mode
+
+## While your photos are being prepared
+
+<Since version="1.8.0" /> Search can only find photos LibrePhotos has read and looked at. As long as that is not done, for example during the first scan or while the models are being downloaded, a search by words says **Your photos are still being prepared** and how far it is, above the results and instead of "No matching photos". The results are completed by themselves when it is done. With [filters](#search-filters), the same notice stands above the results and **Clear filters** stays where it is. Scanning or recognizing a library again that is already searchable shows no notice. If the models are missing, it says **LibrePhotos cannot recognize your photos yet**, with **Try again** after a download that failed and **Download now** when none was started.
 
 ## Text Search
 
@@ -84,15 +88,17 @@ Every word in your query must match, though not necessarily in the same field: s
 
 Accents and letter case do not matter, in either direction: `Zurich` finds photos taken in Zürich, `café` finds a caption that says "cafe", and `Lodz` finds "Łódź". This covers everything in the list above except the date, plus your tags. Text found in photos by OCR is still matched as written. The spotlight's suggestions ignore accents the same way. <Since version="1.4.0" /> Up to 1.3.0, a search had to spell every accent. The upgrade prepares existing photos once, while the database migrates.
 
+<Since version="1.8.0" /> Found the photo and need its file? Open it and choose **Show in File Explorer** (**Show in Finder** on a Mac) in the ⋮, or **Download** where that item is not there. See [Showing a photo's file in its folder](./viewing-photos.md#show-in-folder).
+
 The search results header also has a media button in the top right for narrowing the results to photos, videos, screenshots or documents, and a **Filters** button for everything else (see [Search Filters](#search-filters)).
 
 With [semantic search](#semantic-search) on (the default), the results are one list with the best matches first; with it off, they are grouped by date, similar to the main timeline view.
 
 <Since version="1.7.0" /> The header's **Sort** button picks the order of the results: **Best match**, **Newest first**, **Oldest first**, **Largest files first** or **Smallest files first**. With semantic search on, a search with words starts on **Best match**; otherwise the results follow your [photo order](./viewing-photos.md#photo-order). A sort you pick is remembered in this browser, and **Reset to default** goes back. With semantic search on, photos without a date come last in both date orders. Since the Sort button decides, the view options of the results have no **Order**.
 
-The two size orders list the matches by file size as one flat list instead of grouping them by day, a way to find what takes the most space. They need a search term or a filter: on the search page without either, the Explore page stays. In a size order each tile shows the file's size (a file whose size is not known yet shows none and comes last), and at most the 1,000 largest or smallest matches are listed; when there are more, the count under the title says so, for example *4,250 photos · 1,000 largest shown*. The same sort is on the [Videos page](./viewing-photos.md#videos-only).
+The two size orders list the matches by file size as one flat list instead of grouping them by day, a way to find what takes the most space. They need a search term or a filter: on the search page without either, the Explore page stays. In a size order each tile shows the file's size (a file whose size is not known yet shows none and comes last), and at most the 1,000 largest or smallest matches are listed; when there are more, the count under the title says so, for example *4,250 photos · 1,000 largest shown*. <Since version="1.8.0" /> While there are more, the selection bar offers **Select the loaded photos** instead of **Select all** and says *1,000 of 4,250 selected*: an action such as **Move to trash** takes only the photos that are listed. Up to 1.7.0, **Select all** for a filter without words also took the matches that were not listed. The same sort is on the [Videos page](./viewing-photos.md#videos-only).
 
-In the API the order is the `sort` parameter of `GET /api/photos/searchlist/`. The default, `relevance`, lists the best matches first with semantic search on and the newest first with it off; `sort=newest` and `sort=oldest` order the same matches by date (grouped by day with semantic search off). `sort=largest` and `sort=smallest` answer a flat `results` list of at most 1,000 photos, whatever the semantic search setting, with `count`, the number of all matches.
+In the API the order is the `sort` parameter of `GET /api/photos/searchlist/`. The default, `relevance`, lists the best matches first with semantic search on and the newest first with it off; `sort=newest` and `sort=oldest` order the same matches by date (grouped by day with semantic search off). `sort=largest` and `sort=smallest` answer a flat `results` list of at most 1,000 photos, whatever the semantic search setting, with `count`, the number of all matches. With semantic search on, filters without words also answer `count`, since they list at most 5,000 photos.
 
 ## Search Filters
 
@@ -169,9 +175,9 @@ Both lists are merged by rank (reciprocal rank fusion): a photo high on both com
 
 It works from CLIP embeddings, which LibrePhotos computes for your photos during a scan, plus a similarity index built from those embeddings. To change it:
 
-1. Go to **Settings**
-2. Find the **Semantic search max results** setting
-3. Pick **Top 100**, **Top 50**, or **Top 10** — the most matches by meaning a search adds — or **Off** to search by words only, with the results grouped by date.
+1. Go to **Settings** and open **Advanced** under **People, things and search**
+2. Find the **Photos that only look like what you searched for** setting
+3. Pick **Up to 100**, **Up to 50**, or **Up to 10** — the most matches by meaning a search adds — or **None** to search by words only, with the results grouped by date.
 
 Turning the setting on also queues a background job that computes CLIP embeddings for any photos that do not have one yet and then builds the similarity index. Semantic results only start appearing once that job has finished, which can take a while on a large library that has never been embedded. The image-similarity service keeps the index on disk under `protected_media/similarity/`, so it survives a restart of that service, and it is rebuilt automatically each time the backend container starts. The first query after a while without searches can take a moment while the CLIP model loads again, after which queries are fast.
 

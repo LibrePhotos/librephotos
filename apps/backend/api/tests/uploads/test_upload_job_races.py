@@ -320,6 +320,7 @@ def _lose_the_lease():
     raise FollowupLeaseLostError("another run holds the lease")
 
 
+@mock.patch("api.search.embedding_jobs.search_model_exists", new=lambda: True)
 class SupersededJobTest(TestCase):
     def setUp(self):
         self.user = create_test_user()
@@ -444,7 +445,7 @@ class FollowupRacesTest(TestCase):
 
         run_upload_followups(self.user.id)
 
-        self.assertEqual(3, len(pages))
+        self.assertEqual(4, len(pages))
         self.assertEqual([None], taken_meanwhile)
 
     def test_a_rebuild_whose_lease_was_taken_stops_at_its_next_page(self):
@@ -500,4 +501,4 @@ class FollowupRacesTest(TestCase):
 
         similarity.build_image_similarity_index(self.user, heartbeat=heartbeat)
 
-        self.assertEqual(3, heartbeat.call_count)
+        self.assertEqual(4, heartbeat.call_count)

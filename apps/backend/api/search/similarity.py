@@ -111,6 +111,22 @@ def search_similar_image(
     return res.json()
 
 
+def forget_similarity_index(user_id: int) -> None:
+    try:
+        sidecars.delete(
+            "image_similarity",
+            "/build/",
+            json={"user_id": user_id},
+            timeout=SIMILARITY,
+        )
+    except requests.RequestException as error:
+        logger.warning(
+            "the similarity index of deleted user %s was not removed: %s",
+            user_id,
+            sidecars.error_detail(error),
+        )
+
+
 class SimilarityIndexError(RuntimeError):
     """The similarity sidecar did not take a page of the index rebuild."""
 
@@ -171,33 +187,47 @@ def _send_rebuild_again_if_lost(
 
 
 def _send_rebuild(user: User, heartbeat: Callable[[], object] | None) -> int:
+    token = _begin_rebuild(user)
+    if heartbeat is not None:
+        heartbeat()
     photos = _indexed_photos(user)
-    # An empty queryset still has one (empty) page, so a user without
-    # embeddings gets an empty index rather than keeping a stale one.
     last_page = max(1, ceil(photos.count() / INDEX_PAGE_SIZE))
-    token: str | None = None
     index_size = 0
     for number, page in enumerate(_build_pages(photos, last_page), start=1):
-        final = number == last_page
-        post_data: dict[str, object] = {
-            "user_id": user.id,
-            **page,
-            "begin": token is None,
-            "commit": final,
-        }
-        if token is not None:
-            post_data["rebuild_token"] = token
         where = (
             f"page {number} of {last_page} of the similarity index of user {user.id}"
         )
-        body = _post_build_page(where, post_data)
+        body = _post_build_page(
+            where,
+            {
+                "user_id": user.id,
+                **page,
+                "begin": False,
+                "rebuild_token": token,
+                "commit": number == last_page,
+            },
+        )
         if heartbeat is not None:
             heartbeat()
         index_size = body.get("index_size", 0)
-        token = body.get("rebuild_token")
-        if token is None and not final:
-            raise SimilarityIndexError(f"{where} was answered without a rebuild_token")
     return index_size
+
+
+def _begin_rebuild(user: User) -> str:
+    where = f"the begin of the similarity index rebuild of user {user.id}"
+    body = _post_build_page(
+        where,
+        {
+            "user_id": user.id,
+            **_BuildPage(image_hashes=[], image_embeddings=[]),
+            "begin": True,
+            "commit": False,
+        },
+    )
+    token = body.get("rebuild_token")
+    if not isinstance(token, str):
+        raise SimilarityIndexError(f"{where} was answered without a rebuild_token")
+    return token
 
 
 def _indexed_photos(user: User) -> QuerySet[Photo]:

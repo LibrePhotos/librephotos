@@ -16,6 +16,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from api.accounts.own_computer import resets_in_window
 from api.accounts.public_url import trusted_public_base_url
 from api.accounts.sessions import save_user_fields, set_new_password
 from api.accounts.throttling import AuthRateThrottle
@@ -23,6 +24,7 @@ from api.drf.params import parse_body
 from api.models.user import User as AppUser
 from api.serializers.user import (
     PasswordResetConfirmRequest,
+    PasswordResetDoneSerializer,
     PasswordResetRequest,
     PasswordResetResponseSerializer,
 )
@@ -109,7 +111,7 @@ class PasswordResetConfirmView(APIView):
 
     @extend_schema(
         request=PasswordResetConfirmRequest,
-        responses=PasswordResetResponseSerializer,
+        responses=PasswordResetDoneSerializer,
     )
     def post(self, request: Request, format: str | None = None) -> Response:
         # A missing parameter is the code missing_parameters.
@@ -120,7 +122,10 @@ class PasswordResetConfirmView(APIView):
 
         # The web client tells these two 400s apart by their codes.
         user = self._user_from_uid(uid)
-        if user is None or not default_token_generator.check_token(user, token):
+        if user is None or not (
+            default_token_generator.check_token(user, token)
+            or resets_in_window(request, user, token)
+        ):
             raise ValidationError(
                 "Invalid or expired reset link", code="invalid_reset_link"
             )
@@ -134,7 +139,13 @@ class PasswordResetConfirmView(APIView):
 
         if set_new_password(user, new_password):
             save_user_fields(user, ["password"])
-        return Response({"status": True, "message": "Password has been reset"})
+        return Response(
+            {
+                "status": True,
+                "message": "Password has been reset",
+                "username": user.get_username(),
+            }
+        )
 
     def _user_from_uid(self, uid: str) -> AppUser | None:
         try:

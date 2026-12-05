@@ -19,11 +19,20 @@ const stubs = vi.hoisted(() => ({
   cancelJob: vi.fn<(id: number, options?: { onSuccess?: () => void }) => void>(),
   openImports: [] as ImportJob[],
   openWhatsNew: vi.fn<(releases?: readonly string[]) => void>(),
+  canQuit: false,
+  requestQuit: vi.fn<() => void>(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn<(options: { to: string }) => void>(),
   useRouterState: () => false,
+}));
+vi.mock("../desktopapp/useQuitDesktopApp", () => ({
+  useQuitDesktopApp: () => ({
+    canQuit: stubs.canQuit,
+    requestQuit: stubs.requestQuit,
+    modalProps: { opened: false, onClose: () => {}, onConfirm: () => {}, quitting: false, reason: "working" },
+  }),
 }));
 vi.mock("../../api_client/auth", () => ({ useLogoutMutation: () => ({ mutate: vi.fn<() => void>() }) }));
 vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
@@ -119,6 +128,30 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+});
+
+describe("ProfileButton in the desktop program", () => {
+  const quitItem = () =>
+    [...container.querySelectorAll<HTMLElement>("[role=menuitem]")].find(
+      item => item.textContent === "Quit LibrePhotos"
+    );
+
+  it("ends with Quit LibrePhotos", async () => {
+    stubs.canQuit = true;
+    await render(undefined);
+    await openMenu();
+    const items = [...container.querySelectorAll("[role=menuitem]")];
+    expect(items.at(-1)).toBe(quitItem());
+    await act(async () => quitItem()?.click());
+    expect(stubs.requestQuit).toHaveBeenCalledTimes(1);
+    stubs.canQuit = false;
+  });
+
+  it("has no such item anywhere else", async () => {
+    await render(undefined);
+    await openMenu();
+    expect(quitItem()).toBeUndefined();
+  });
 });
 
 describe("ProfileButton upload imports (#2739)", () => {

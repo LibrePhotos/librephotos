@@ -6,7 +6,7 @@ import os
 import sys
 import time
 import uuid
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
 from typing import TYPE_CHECKING, Protocol
@@ -21,7 +21,8 @@ from api.models import File, FileCopy, LongRunningJob, Photo, User
 from api.models.long_running_job import JobCancelledError
 from api.photos.files import stand_in_for_main_file
 from api.photos.media_files import is_metadata, is_raw
-from api.photos.paths import folder_path_q, nextcloud_media_root
+from api.photos.paths import folder_path_q
+from nextcloud.folders import folder_of
 from nextcloud.server_address import connect
 
 if TYPE_CHECKING:
@@ -207,17 +208,6 @@ def compare_local_copy(local_path: str, file_obj: _RemoteFile) -> LocalCopy:
     return LocalCopy.RETIMED
 
 
-def user_media_root(user: User) -> str:
-    """The directory a user's Nextcloud files are downloaded into."""
-    base = nextcloud_media_root()
-    root = os.path.join(base, user.username)
-    if os.path.dirname(os.path.normpath(root)) != os.path.normpath(base):
-        raise ValueError(
-            f"User name {user.username!r} does not make a directory of its own"
-        )
-    return root
-
-
 def local_path_for(root: str, remote_path: str) -> str | None:
     """Map a remote path to its download location, or None if that leaves root.
 
@@ -346,10 +336,18 @@ class _SyncResult:
     listed: set[str] = field(default_factory=set)
 
 
+def _until_cancelled(
+    lrj: LongRunningJob, remote_files: list[_RemoteFile]
+) -> Iterator[_RemoteFile]:
+    for remote in remote_files:
+        lrj.stop_if_cancelled()
+        yield remote
+
+
 def _sync_local_copies(
     nc: NextcloudClient,
     root: str,
-    remote_files: list[_RemoteFile],
+    remote_files: Iterable[_RemoteFile],
     indexed: set[str],
     reads: Mapping[str, int],
 ) -> _SyncResult:
@@ -445,7 +443,7 @@ def scan_photos(user: User, job_id: uuid.UUID | str) -> dict[str, bool]:
     # directory) leaves the job at finished=False forever and blocks the queue
     # for every other job.
     try:
-        root = user_media_root(user)
+        root = folder_of(user)
         nc = connect(user)
 
         remote_files: list[_RemoteFile] = []
@@ -455,7 +453,11 @@ def scan_photos(user: User, job_id: uuid.UUID | str) -> dict[str, bool]:
         # processed in full, and an unchanged indexed file has nothing new to
         # give (#2257, #2258).
         synced = _sync_local_copies(
-            nc, root, remote_files, indexed_paths(user, root), recorded_reads(root)
+            nc,
+            root,
+            _until_cancelled(lrj, remote_files),
+            indexed_paths(user, root),
+            recorded_reads(root),
         )
         paths = sorted(synced.to_process)
         paths += [

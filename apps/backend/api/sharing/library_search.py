@@ -21,10 +21,10 @@ from functools import reduce
 
 from django.db.models import F, Q, QuerySet
 
-from api.models import AlbumThing, Face, LibraryShare, Person, Photo, User
+from api.models import AlbumThing, Face, Person, Photo, User
 from api.models.photo import shared_library_q
 from api.search.semantic import TAG_THING_TYPE
-from api.sharing.grants import LibraryGrant
+from api.sharing.grants import LibraryGrant, LibraryViewLookup
 from api.sharing.library_photos import timeline_shares
 
 
@@ -94,6 +94,11 @@ class LibrarySearch:
         )
         return Photo.visible.filter(match)
 
+    def lookup(self, viewer: User) -> LibraryViewLookup:
+        return LibraryViewLookup(
+            viewer, {library.owner_id: library.grant for library in self.libraries}
+        )
+
     def photos(self) -> QuerySet[Photo] | None:
         if not self.libraries:
             return None
@@ -115,9 +120,7 @@ def library_search(
             owner_id=share.owner_id,
             grant=LibraryGrant.of(share),
             shown=reduce(
-                operator.and_,
-                media,
-                shared_library_q(user, LibraryShare.objects.filter(pk=share.pk)),
+                operator.and_, media, shared_library_q(user, [share.owner_id])
             ),
         )
         for share in timeline_shares(user)

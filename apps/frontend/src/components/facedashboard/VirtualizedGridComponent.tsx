@@ -11,12 +11,14 @@ import type { GridCellProps, SectionRenderedParams, VirtualGridHandle } from "..
 import { groupsByRow } from "./faceActionRules";
 import type { FaceActionHandlers } from "./faceActionRules";
 import { FaceComponent } from "./FaceComponent";
+import type { FaceKeyHandler } from "./FaceComponent";
 import { FaceGridRow } from "./FaceGridRow";
 import type { HeaderVariant } from "./FaceGridRow";
 import { faceRowHeights, faceRowKinds, layoutWidthOf } from "./faceGridRows";
 import type { FaceGridLayout } from "./faceGridRows";
 import type { FacesTab } from "./facesTab";
 import { HeaderComponent } from "./HeaderComponent";
+import type { GroupLoads } from "./hooks/useGroupLoads";
 import { usePeopleCovers } from "./hooks/usePeopleCovers";
 import type { FaceCell, FaceSelection, GridCell, GridRows } from "./hooks/useVirtualizedGrid";
 import { isLoadedFace } from "./hooks/useVirtualizedGrid";
@@ -48,6 +50,8 @@ type VirtualizedGridComponentProps = {
   showScrubber: boolean;
   /** "Add a name" on a cluster: label all of its faces (the dashboard's Label faces dialog). */
   onNameGroup?: (faces: FaceSelection[]) => void;
+  onKey: FaceKeyHandler;
+  groupLoads?: GroupLoads;
 };
 
 const NO_SCROLL_POSITIONS: ScrollerData[] = [];
@@ -75,6 +79,8 @@ export function VirtualizedGridComponent({
   pendingFaceIds,
   showScrubber,
   onNameGroup,
+  onKey,
+  groupLoads,
 }: VirtualizedGridComponentProps) {
   const rows = getCellContentsForTab(activeTab);
   // Rows of tiles and the slices of open groups (faceGridRows.ts)
@@ -109,10 +115,13 @@ export function VirtualizedGridComponent({
         takeFocus={focusPerson === cell.id}
         onFocused={focusTaken}
         onNameGroup={onNameGroup}
+        groupLoads={groupLoads}
       />
     ),
-    [selectedFaces, setSelectedFaces, toggleCollapse, ownCovers, focusPerson, focusTaken, onNameGroup]
+    [selectedFaces, setSelectedFaces, toggleCollapse, ownCovers, focusPerson, focusTaken, onNameGroup, groupLoads]
   );
+
+  const selectedIds = useMemo(() => new Set(selectedFaces.map(face => face.face_id)), [selectedFaces]);
 
   const renderFace = useCallback(
     (cell: GridCell, group: CompletePersonFace | undefined) =>
@@ -128,19 +137,21 @@ export function VirtualizedGridComponent({
           pending={pendingFaceIds.has(cell.id)}
           isScrollingFast={false}
           selectMode={selectMode}
-          isSelected={selectedFaces.some(face => face.face_id === cell.id)}
+          isSelected={selectedIds.has(cell.id)}
           faceSize={layout.faceSize}
+          onKey={onKey}
         />
       ) : null,
     [
       activeTab,
       layout.faceSize,
-      selectedFaces,
+      selectedIds,
       handleCellClick,
       handleShowClick,
       selectMode,
       faceActions,
       pendingFaceIds,
+      onKey,
     ]
   );
 

@@ -113,7 +113,7 @@ All of these default to on. See [Advanced docker-compose usage](../installation/
 
 Turning off face detection, image captioning or Things also keeps the matching machine learning service from starting, so its model is never loaded and never restarted by the watchdog. That is where the memory these switches save actually comes from. (Since 1.2.0; on 1.1.0 the switches stop the processing, but the services still start.)
 
-<Since version="1.4.0" /> Turning off face detection or image captioning also skips their model downloads: the **Download models** job no longer fetches the face recognition model or the captioning model, and a scan no longer waits for them. That saves the disk space, and an offline server no longer fails a download for a model it never uses. Turning the feature back on downloads the model then: saving the site settings starts the download, and so does the next scan or a click on "Generate caption". Models that were already downloaded stay on disk; delete their folder under `data_models/` by hand if you want the space back (see [Offline Usage](./offline-setup.md#step-2-place-the-models-in-the-correct-location) for where each one lives).
+<Since version="1.4.0" /> Turning off face detection or image captioning also skips their model downloads: the **Download models** job no longer fetches the face recognition model or the captioning model, and nothing after a scan waits for them. That saves the disk space, and an offline server no longer fails a download for a model it never uses. Turning the feature back on downloads the model then: saving the site settings starts the download, and so does the next scan or a click on "Generate caption". Models that were already downloaded stay on disk; delete their folder under `data_models/` by hand if you want the space back (see [Offline Usage](./offline-setup.md#step-2-place-the-models-in-the-correct-location) for where each one lives).
 
 ### Site settings switches
 
@@ -128,7 +128,7 @@ Turning off face detection, image captioning or Things also keeps the matching m
 | Animated video previews | Animated previews, under Videos | `VIDEO_PREVIEWS_ENABLED` |
 | Face detection | Face detection | `FACE_DETECTION_ENABLED` |
 | Faces in videos | Faces in videos, under Face detection | `FACE_DETECTION_IN_VIDEOS_ENABLED` |
-| Face clustering | Face clustering | `FACE_CLUSTER_ENABLED` |
+| Face clustering | Grouping similar faces | `FACE_CLUSTER_ENABLED` |
 | Image captioning | Image captioning | `IMAGE_CAPTIONING_ENABLED` |
 | Reverse geocoding | Place names | `REVERSE_GEOCODING_ENABLED` |
 | Things (scene classification) | Things | `SCENE_CLASSIFICATION_ENABLED` |

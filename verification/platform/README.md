@@ -1,0 +1,513 @@
+# platform
+
+TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, starting an upgrade task, model downloads, the sidecar watchdog, quitting the standalone app, its port, what a failed start leaves behind, two releases on one queue, and what follows from the site settings.
+
+Run one model from this folder:
+
+```
+everystate -config <X>.cfg <Spec>.tla
+```
+
+`node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
+
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it.
+
+## BackupPrune
+
+Promises (`apps/backend/api/runtime/db_backup.py` `backup_database`; docs `installation/upgrading.md`): `migrate` never runs without a copy of the data it is about to change (`BackedUpBeforeMigrate`); while the database holds some of a release's migrations, the copy of its data from before them is still in `db/backups` (`RestorePointKept`), and it is the newest copy named after that release (`NewestIsPreUpgrade`).
+
+| Action | Code |
+|---|---|
+| `Backup` | `backup_database(only_if_pending=True)` before `migrate`: with `Fix = "strict"` none when `restore_point` finds a copy this release and git hash made "before migrating" whose pending list holds every pending migration and more (so this release's `migrate` applied some since, and nothing else wrote: the release before refuses a database with them, librephotos.E002), the newest such copy; else `backup_sqlite` and `prune_backups(keep)` |
+| `Apply` | `migrate` commits the next migration |
+| `Fail` | a migration raises or the process is killed: the earlier ones stay applied |
+| `Restart` | the entrypoint's `until prepare_database` loop, or the user starting the Windows or macOS app again |
+| `Restore`, `RunOld` | the docs' "Going back": a copy from before the update over the database, then the release before runs and changes the data |
+
+Constants: `N` migrations, `Keep` copies, `MaxStarts` retries and restores, `MaxGen` data versions, `Fix` (`"strict"`: the code since 1.8.0; `"subset"`: the first draft, any copy of ours whose list holds the pending ones; `"none"`: the code before). Which matching copy is reused does not change what is backed up (any match means one was made for the current data); the code names the newest.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| BackupPruneCode | code | ok | |
+| BackupPruneBrokenNoSkip | the code before 1.8.0 | RestorePointKept | 1 |
+| BackupPruneBrokenNoSkipNewest | the code before 1.8.0 | NewestIsPreUpgrade | 1 |
+| BackupPruneBrokenStaleCopy | mutation `Fix = "subset"`: a restored copy, used by the release before, is reused | BackedUpBeforeMigrate | |
+
+## ErrorRepeat
+
+Promise (`apps/backend/api/error_reports/store.py` `save_event`, `background.py`): the same error within a day is one report, counted once per occurrence (`OneReport`, `CountedOnce`), so it is shared once.
+
+| Action | Code |
+|---|---|
+| `Error` | the transport queues an event in that process |
+| `Take` | the background thread runs `save_event`; with `AtomicSave` the find and the create or count are one step: `transaction.atomic()` and `hold_fingerprint` (a PostgreSQL advisory lock on the fingerprint; SQLite's `BEGIN IMMEDIATE`) |
+| `Read`, `Write` | without `AtomicSave`: the find, then the create (and `share_new_report`) or the count, in autocommit |
+| `Fork` | a worker is forked; with `ClearOnFork` `start_empty_after_fork` gives it an empty queue |
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| ErrorRepeatCode | code | ok | |
+| ErrorRepeatBroken | the code before 1.8.0 | OneReport | 2 |
+| ErrorRepeatBrokenUnlocked | mutation: no lock, fork reset kept | OneReport | 2 |
+| ErrorRepeatBrokenForkKeepsQueue | mutation: no fork reset | CountedOnce | |
+
+## InstanceLock
+
+Promise (`apps/backend/librephotos/instance_lock.py`, `root_watch.py`, `standalone.py` `run_server`): nothing migrates or serves a data folder while another instance's processes still write to it (`OneInstance`).
+
+| Action | Code |
+|---|---|
+| `KillRoot` | Task Manager, Force Quit or a crash of the root; on Windows the job object ends every child with it |
+| `ChildrenExit` | `root_watch.exit_with_root` in each child notices and exits |
+| `Launch` | `instance_lock.acquire`, from `run_server` and again on each poll of `_wait_for_other_instance`: the exclusive lock on `librephotos.lock` (`flock`, `msvcrt.locking`), held for the root's life; a failed start lets go of it once its children are stopped (`end_failed_start`, StartFailure) |
+| `CheckMembers` | `Design = "members"`: `no_members_left`, an exclusive try-lock of `librephotos.members.lock` released at once; it fails while a child holds its shared lock there (`watch_root` calls `hold_shared`), and then `acquire` lets go of the main lock too |
+| `DropEx`, `Share` | `Design = "downgrade"`: a `flock` conversion of the main lock to a shared one that releases before it relocks |
+| `Migrate`, `Serve`, `DieLaunch` | `prepare_database`, the sidecars and server, a launch that dies |
+
+`LateJoin` and `LateExit` are a child the old root started just before it died: `watch_root` takes its shared lock, then checks `root_alive` before the child does anything and exits when the root is gone (`LateChecksRoot`); one still holding its lock keeps a new start waiting until its root-watch thread ends it. A child that only checks on that thread can join a new instance's members after its check and write alongside it.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| InstanceLockPosix, InstanceLockWindows | code | ok | |
+| InstanceLockPosixBrokenRootOnly | the code before 1.8.0: only the root holds a lock | OneInstance | 3 |
+| InstanceLockPosixBrokenDowngrade | mutation: the first draft, the root's lock converted to a shared one | OneInstance | |
+| InstanceLockPosixBrokenLateAsync | mutation `LateChecksRoot = FALSE`: the late child checks its root only on the root-watch thread | OneInstance | |
+| InstanceLockNoLockFile | mutation: only the health check | OneInstance | |
+
+## StageMarker
+
+Promise (`apps/backend/api/updates/stage.py` `stage_release`): a later try never meets a folder the updater made but cannot use (`NeverInTheWay`).
+
+| Action | Code |
+|---|---|
+| `Try` | `is_staged` is ready; `staged.exists()` is `folder_in_the_way`; else download, verify and unpack |
+| `WriteMarkerFirst` | the marker in the program (Windows) or, with `Fix`, beside the staged folder (macOS) before the rename; a failed rename removes it again |
+| `Rename` | `program.rename(staged)` |
+| `WriteMarkerAfter` | macOS before 1.8.0: the marker after the rename |
+| `Kill` | the app is quit or crashes mid-way |
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| StageMarkerMac, StageMarkerWindows | code | ok | |
+| StageMarkerMacBrokenMarkerAfter | the code before 1.8.0 | NeverInTheWay | 4 |
+
+## FolderSwap
+
+Promise (`apps/backend/librephotos/updater.py` `apply_swap`): once nothing runs the swap any more, starting LibrePhotos starts a release (`StartsARelease`). Actions `R0` to `R2` are the renames, `Kill` ends the finisher between them, `UserStarts` starts the program folder's binary; with `Recover` a launcher outside the folder renames `librephotos-old` back first.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| FolderSwapCode | code | StartsARelease | 5 (open) |
+| FolderSwapFixed | model of the proposed fix | ok | |
+
+## SecretKey
+
+Promise (`apps/backend/librephotos/secret_key.py` `load_or_create_secret_key`): every process signs with the key the file keeps (`OneKey`), and an upgrade keeps the old key (`KeepsLegacy`). `_publish` links a temporary file into place, which fails when the key exists.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| SecretKeyFresh, SecretKeyLegacy | code | ok | |
+| SecretKeyReplaceBroken | mutation: `os.replace` instead of `os.link` | OneKey | |
+
+## SettingsSync
+
+Promises: after two saves of the automatic scan at once, the schedule is the one the setting names (`ScheduleFollowsSetting`); servers starting at once make one schedule per function (`OneSchedule`); a failed check for updates never hides a release another check found (`ReleaseKept`); nobody waits for ever (`AllEnd`).
+
+| Action | Code |
+|---|---|
+| `Write` | `SiteSettingsView.post` (`apps/backend/api/views/site_settings.py`): each setting is its own commit |
+| `Hold`, `Read`, `Apply` | `sync_scan_schedule` (`apps/backend/api/directory_watcher/scan_schedule.py`), `ensure_schedule` (`apps/backend/api/jobs/queue.py`) and `_keep_result` (`apps/backend/api/updates/check.py`): one transaction under a PostgreSQL advisory lock (`api/runtime/db_locks.py`); SQLite's `BEGIN IMMEDIATE` |
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| SettingsSync | code | ok | |
+| SettingsSyncBrokenScan | the code before 1.8.0 | ScheduleFollowsSetting | 16 |
+| SettingsSyncBrokenStart | the code before 1.8.0 | OneSchedule | 17 |
+| SettingsSyncBrokenRelease | the code before 1.8.0 | ReleaseKept | 18 |
+
+- 16: of two saves of the automatic scan at once, the slower one could remove the schedule the faster one had just made (or the other way round), so the setting said `Every day` and nothing was scheduled.
+- 17: two servers starting at once each created the same schedule, and its task then ran twice, every time.
+- 18: a failed check for updates wrote back the release it had read before another check stored a newer one.
+
+## SettingDefault
+
+Promise (`apps/backend/api/runtime/site_settings_backend.py`): what an admin saved in the site settings stays until the next save (`SavedStays`), also when it is the first save of that setting and other processes read it at that moment; every read answers (`ReadsAnswer`).
+
+| Action | Code |
+|---|---|
+| `Look`, `Fill` | `SiteSettingsBackend.get`: no row for the setting yet, so its default is inserted unless a row came meanwhile (`Keeps`: `bulk_create(ignore_conflicts=True)`), and the value is read again |
+| `Save` | `POST /api/sitesettings/` |
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| SettingDefault | code | ok | |
+| SettingDefaultBroken | the code before 1.8.0: constance's own backend writes the default over the row | SavedStays | 20 |
+
+- 20: the first read of a setting writes its default; when an admin's first save of it came between the two, the default replaced what was saved (an update check turned off was on again).
+
+## SwitchCache
+
+Promise (`apps/backend/api/runtime/features.py` `_SiteSwitches`): once a switch was saved in a process, its threads answer with it (`OwnSaveSeen`); a save in another process is seen when the copy runs out (`NewestSeen`).
+
+| Action | Code |
+|---|---|
+| `Read`, `Keep` | `_site_switches`: `fresh`, `_read_site_switches`, `keep`, which drops what it read when a change was counted since `fresh` (`Counted`) |
+| `Save`, `Drop` | constance commits the row, then `config_updated` -> `forget_site_switches` -> `drop` |
+| `Elsewhere`, `Expire` | another process saves; `CACHE_SECONDS` |
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| SwitchCache | code | ok | |
+| SwitchCacheBroken | the code before 1.8.0 | OwnSaveSeen | 19 |
+
+- 19: a request that read the switches while another one saved them kept the old values for a minute in the process that had just saved.
+
+## UpgradeStart
+
+Promise (`apps/backend/api/jobs/upgrade_tasks.py` `_start_once`, `_start_locked`): an upgrade task's job is queued once (`QueuedOnce`), and a startup and the admin's Start never wait for each other (`NoWaitCycle`; PostgreSQL would abort one).
+
+| Action | Code |
+|---|---|
+| `Begin` | `transaction.atomic()` (SQLite: `BEGIN IMMEDIATE`) |
+| `SUsers`, `SUpdate`, `SCheck` | `_start_once`: with `Fix` `lock_all_starts` first, then `_record_start` (the conditional `UPDATE`), then `_queue` and its `_refuse_running` |
+| `AUsers`, `ABusy`, `ARecord` | `_start_locked`: `lock_all_starts`, `_refuse_while_busy` and `_queue`, `_record_start` |
+| `Commit`, `Abort`, `Failed` | the commit, a rollback (a refusal, a kill, a deadlock victim) |
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| UpgradeStartPg, UpgradeStartSqlite | code | ok | |
+| UpgradeStartPgBrokenOrder | the code before 1.8.0 | NoWaitCycle | 6 |
+| UpgradeStartNoBusyCheck | mutation: the admin's Start skips the busy checks | QueuedOnce | |
+
+## ModelInstall
+
+Promise (`apps/backend/api/runtime/ml_models.py`): what counts as an installed model is whole (`NothingPartialCounts`), whatever is killed and however many workers fetch it; the model gets there (`EndsWhole`); nothing a killed download left stays for good (`LeftoversGo`), and the sweep never deletes what a download that holds the model's lock wrote, however long the computer slept (`NoLiveSwept`).
+
+| Action | Code |
+|---|---|
+| `Take` | `_model_download_lock`: an OS file lock in `data_models/.locks`, dropped with its holder; the second disjunct is a waiter that goes ahead after `_LOCK_WAIT_SECONDS` |
+| `Check` | `_install_model`: `_flatten_wrapper_dir`, `_model_target_exists` |
+| `Unwrap` | `_flatten_wrapper_dir`, one rename per step (zips unpacked before the wrapper folder was flattened) |
+| `Fetch` | `_download_file` into a `.part` file of its own, which a cut connection resumes (`_fetch_attempt`) after comparing its size on disk with what was received, as `_check_size` does again at the end; `_unpack_archive` in a staging folder |
+| `Aside`, `Publish` | `_replace_dir`: two renames, since a folder cannot replace a non-empty one; a model that is one plain file (`Zipped = FALSE`) is one `os.replace` |
+| `Kill`, `Retry` | SIGKILL, OOM, a stopped container; `store.requeue_worker` or the next job |
+| `Sleep` | the computer sleeps for more than a day during a download, so its files look abandoned until it writes again |
+| `Sweep` | `remove_abandoned_downloads` (daily, and overdue after a sleep): `.part` files, staging and `.old` folders nobody wrote to for `ABANDONED_AFTER_SECONDS`, while it can take the model's lock (`SweepLock`) |
+
+Constants: `Downloads` (two), `MaxKills`, `MaxSleeps`, `Old` (the folder at the start: `"none"` or the old `"wrapped"` layout), `Zipped`, `InPlace`, `ResumeUnwrap`, `SweepByAge`, `SweepLock`, `SizeCheck`, `Sweeps`.
+
+A download that waited `_LOCK_WAIT_SECONDS` for the lock goes on without it, so a sweep after a day's sleep can still delete its file. It then starts again or fails, and `NothingPartialCounts` holds because of the size check.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| ModelInstall, ModelInstallPlain, ModelInstallWrapped | code | ok | |
+| ModelInstallBrokenHalfUnwrapped | the code before 1.8.0 | NothingPartialCounts | 7 |
+| ModelInstallBrokenNoSweep | the code before 1.8.0 | LeftoversGo | 8 |
+| ModelInstallBrokenInPlace | mutation: unpack into the target itself | NothingPartialCounts | |
+| ModelInstallBrokenSweepAll | mutation: the sweep looks at neither the age nor the lock | NoLiveSwept | |
+| ModelInstallBrokenSweepAsleep | mutation: the sweep looks at the age only | NoLiveSwept | |
+| ModelInstallBrokenNoSizeCheck | mutation: the size on disk is not compared | NothingPartialCounts | |
+
+Left out: power loss (a rename the disk had, whose data it had not), and a pinned checksum that changes for the same file name (the registry gives a new model a new name).
+
+## ModelPick
+
+Promise (`apps/backend/api/runtime/ml_models.py` `download_models`, `start_model_download`): the model an admin picked last is fetched without another save or a scan (`PickArrives`), and Download Models ends (`JobEnds`).
+
+| Action | Code |
+|---|---|
+| `Save`, `Ask` | `POST /api/sitesettings/`: the setting's commit, then `start_model_download`, which queues nothing while a Download Models job is queued or running |
+| `Refresh` | the worker's copy of the feature switches (`api/runtime/features.py`) runs out after `CACHE_SECONDS` |
+| `Begin`, `LoopPass`, `Finish`, `Recheck` | `download_models`: `_next_selected` until every selected model was tried, `complete` or `fail`, then `_next_selected` once more and `start_model_download` |
+| `FirstPass`, `SecondPass` | the code before 1.8.0: one pass over `ML_MODELS` and one over what it passed over |
+| `Kill` | the worker dies and the task runs again; `OwnRow`: its job row was written with it (`enqueue_chain`'s prerequisites) |
+
+The save writes and then looks for a job, the job ends and then reads the setting, so one of the two sees the other. Constants: `N` models, `MaxPicks`, `MaxKills`, `Design`, `FreshRead`, `RecheckAfter`, `OwnRow`.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| ModelPick | code | ok | |
+| ModelPickBroken | the code before 1.8.0 | liveness PickArrives | 9 |
+| ModelPickBrokenNoRow | the code before 1.8.0: a chained download without its own row | liveness PickArrives | 10 |
+| ModelPickBrokenNoRecheck | mutation: nothing after the job ended | liveness PickArrives | |
+| ModelPickBrokenCachedSwitch | mutation: the worker answers from its copy of the switches | liveness PickArrives | |
+
+A model that cannot be fetched counts as tried: the job fails, and the next save or scan tries again. The model's own check inside `download_model` is part of the pass that picked it.
+
+## SetupResume
+
+Promise (`apps/backend/api/accounts/first_setup.py`, `apps/frontend/src/components/setup/`): the questions of the first-time setup survive a reload, a closed tab, a restart of LibrePhotos and an update in the middle of the old wizard (`NotLost`). A folder that was saved is read before the setup ends (`ReadFirst`). Once answered, the questions never come back (`OnlyForward`, `Ends`).
+
+| Action | Code |
+|---|---|
+| `Open` | `/login` and the app read `GET /api/firsttimesetup/` and `GET /api/firsttimesetup/step/` (`usePendingSetup`, `pending_setup_step`) |
+| `SignUp` | `SetupNameStep`, `SignupUserSerializer.create`: the first account and `begin_setup` in one transaction; the next one gets `setup_done` and the sign-in page |
+| `SaveFolder`, `StartScan`, `Finish` | `usePhotoFolder`, then `useSetupSteps` `finish`: `PATCH` with `null`, stored by `advance_setup` under `hold_signups` |
+| `Without` | `SetupFolderStep`: "Continue without a folder", after it asked again whether one is saved |
+| `Reload` | the tab, the browser or LibrePhotos closes |
+
+Two tabs, because the second one may sign up or save a folder in between. Left out: who is asked (only the first admin gets a step), the answer to the first question (it stays in the browser and only changes texts), and the moment between the two requests of `Without`. Constants: `Tabs`, `MaxDetours` (reloads and steps back), `Start`, `Design`, `MapOld`, `ScanFirst`.
+
+| Config | Kind | Expected |
+|---|---|---|
+| SetupResume | code | ok |
+| SetupResumeUpdate | code, updated while the old wizard of five steps was open | ok |
+| SetupResumeBrokenMemory | the code before 1.8.0: the step lives in the tab | NotLost |
+| SetupResumeBrokenOldStep | mutation: the old steps are unknown values | NotLost |
+| SetupResumeBrokenScanLast | mutation: the setup ends before the scan starts | action-property ReadFirst |
+
+## OwnComputer
+
+Promise (`apps/backend/api/accounts/own_computer.py`, `librephotos/open_key.py`, `librephotos/home_network.py`, `librephotos/owner_check.py`): the address for other devices is never open while there is no password (`PasswordFirst`). Without a password nobody but the browser the program opened gets in, and nobody chooses a new password without the confirmation of Windows or the Mac (`NobodyElse`), and its owner always does (`OwnerGetsIn`). Where the computer asks each time, nobody else sees the photos after a pause or a new start (`OnlyAsked`). The last choice holds, also after a crash and at the next start (`ChoiceHolds`).
+
+| Action | Code |
+|---|---|
+| `Start` | `standalone.main`: the server for this computer, and a new secret for the keys (`OpenKeys.begin`) |
+| `GiveKey` | the address the program opens (`OpenKeys.issue`), at a start or for `POST /api/own-computer/open/` |
+| `SignUp` | `SignupUserSerializer`: the first account without a password needs a key |
+| `Enter` | `POST /api/own-computer/enter/`: the key is redeemed once, only while nothing but this computer can connect |
+| `Type` | `POST /api/auth/token/obtain/` |
+| `Other`, `OtherUsed` | another account of the computer, another website, a tunnel or a proxy; they never get a key, at most one that was used |
+| `On`, `OnNext` | `POST /api/own-computer/devices/`: password and `OTHER_DEVICES` in one transaction, then `HomeNetwork.open` |
+| `Off`, `OffNext` | the same request the other way: the choice, then `HomeNetwork.close` |
+| `Reopen` | after a start: `HomeNetwork` opens again when the choice is stored and there is a password |
+| `AskNew`, `Confirm`, `Cancel` | `open_password_window`: `owner_check.confirm_owner` asks, one prompt at a time, and the token is made after "confirmed" only |
+| `NewPassword` | `POST /api/auth/password/reset/confirm/` with that token |
+| `TurnOn`, `TurnOff` | `POST /api/own-computer/asking/`, or `ask_each_time` of the first account: `ASK_EACH_TIME` |
+| `Pause` | `Presence` forgets a sign-in 15 minutes after its last request, and `is_still_here` refuses its tokens. Only a window that is closed or hidden pauses: a visible one asks for the running jobs every 15 seconds |
+| `SitDown` | somebody else at the desktop, without the PIN or password of the computer |
+| `Crash` | the program ends, also inside a request |
+
+Left out: an explicit `--host` and a second account (keys do not work then, and the sign-in page asks for a password), and that a key ends after an hour. Constants: `MaxCrashes`, `MaxSwitches`, `AutoSignIn`, `KeyTwice`, `Order`, `AsksPassword`, `Stores`, `Confirms`, `Asks`.
+
+| Config | Kind | Expected |
+|---|---|---|
+| OwnComputer | code | ok |
+| OwnComputerBrokenAutoSignIn | mutation: everybody on this computer is signed in | NobodyElse |
+| OwnComputerBrokenKeyTwice | mutation: a used key works again | NobodyElse |
+| OwnComputerBrokenAddressFirst | mutation: the address opens before the password is stored | PasswordFirst |
+| OwnComputerBrokenChoiceAlone | mutation: the choice is stored first, and a start trusts it alone | PasswordFirst |
+| OwnComputerBrokenNotStored | the code before 1.8.0: the choice is an option of one start | liveness ChoiceHolds |
+| OwnComputerBrokenUnasked | mutation: the reset token is made without asking who it is | NobodyElse |
+| OwnComputerBrokenOldSignIn | mutation: only a new window asks, an old sign-in goes on | OnlyAsked |
+| OwnComputerBrokenKeyAlone | mutation: the key signs in without asking | OnlyAsked |
+
+## RollingDeploy
+
+Promise (`apps/backend/api/jobs/worker.py`, `release_guard.py`, `store.py`): while two releases share one queue, old code runs no task of a release that migrated the database (`NoOldCodeOnNewTasks`), a task the new release queued is not lost to an old worker (`NewTaskNotLost`), and the job ends (`JobEnds`).
+
+| Action | Code |
+|---|---|
+| `Migrate`, `Enqueue` | `deploy/docker/backend/entrypoint.sh`: `migrate`, then `start_upgrade_tasks`, the server and `run_workers` |
+| `Guard`, `OldClaim` | `Worker.run_one`: `ReleaseGuard.database_is_newer`, then `Worker._claim` -> `store.claim`, and the guard again (`PostCheck`), which puts the task back with `store.release` |
+| `OldRun`, `NewRun` | `run_task`; a function this release lacks, or whose arguments it does not take or cannot read, goes through `store.leave_to_another_release` (`PutBack`): queued again in `UNKNOWN_FUNCTION_DELAY`, failed after `max_attempts` |
+| `Tick`, `OldStops` | time while both run; the host stops the old container |
+
+Constants: `Kind` (`"new"`: a function or a parameter only the new release has, `"shared"`, `"gone"`: one no running release has), `Migrates`, `PostCheck`, `PutBack`, `SettleJob`, `Bounded`, `MaxAttempts`, `Delay` (2 ticks for 2 minutes), `Overlap` (how long both run).
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| RollingDeployMigrated, RollingDeployMigratedShared | code, a release with a migration | ok | |
+| RollingDeployNoMigration | code, a release without one, both running for less than 4 minutes | ok | |
+| RollingDeployGone | code, a function no release has | ok | |
+| RollingDeployNoMigrationLong | limit: both run for 4 minutes or more | NewTaskNotLost | |
+| RollingDeployBrokenNoPostCheck | the code before 1.8.0 | NoOldCodeOnNewTasks | 11 |
+| RollingDeployBrokenNoPutBack | the code before 1.8.0 | NewTaskNotLost | 12 |
+| RollingDeployBrokenJobLeft | the code before 1.8.0 | liveness JobEnds | 13 |
+| RollingDeployBrokenForever | mutation: an unknown function is put back without counting | liveness JobEnds | |
+
+A task already claimed when the migration runs finishes on the old code, as documented. The queue itself (leases, retries) is in `../jobs`.
+
+## SidecarSupervisor
+
+Promise (`apps/backend/api/runtime/supervisor.py`): one process serves a sidecar's port however many were started (`OneServes`), and once nobody switches, clicks or crashes any more, the sidecar runs when its feature is on and no process of it is left when it is off (`FollowsSwitch`).
+
+| Action | Code |
+|---|---|
+| `Boot` | `start_service all` in the entrypoint and the standalone app |
+| `WCheck`, `WStop`, `WStart` | `check_services` in the workers' supervisor: `check_service`, `WATCHDOG_ACTIONS`, `stop_service`, `start_service` (which asks `is_service_enabled` again). One run at a time: `SidecarLease` in `../scanning` |
+| `AStart`, `AStop` | `ServiceViewSet.start`, `stop` in the web process, without the lease |
+| `Toggle`, `Refresh` | a feature switch or a model choice saved; the watchdog's copy of it runs out |
+| `Bind` | the process listens on the port or exits because another one does (`service/_wsgi_server.py`) |
+| `Fault` | a crash, or a process that never answers again |
+
+| Config | Kind | Expected |
+|---|---|---|
+| SidecarSupervisor | code | ok |
+| SidecarSupervisorBrokenPortShared | mutation: two processes may listen on one port | OneServes |
+| SidecarSupervisorBrokenOffIgnored | mutation: the watchdog leaves a switched-off sidecar alone | liveness FollowsSwitch |
+| SidecarSupervisorBrokenHungIsHealthy | mutation: a running process counts as healthy | liveness FollowsSwitch |
+
+A restart has no growing backoff: the watchdog's minute is the pause, and a sidecar that exits at once is started again every minute. The replicas of the face service (`sidecar_scaler.py`) take the same steps, each with a port and a lease of its own, and two hosts have ports of their own.
+
+## AppQuit
+
+Promise (`apps/backend/librephotos/standalone.py` `_shutdown`): quitting the standalone app fails no photo of a running job (`NoPhotoFailedByQuit`), the workers stop by themselves (`StoppedNotKilled`), and nothing is left running (`QuitEnds`).
+
+| Action | Code |
+|---|---|
+| `Boot`, `Serve`, `Ready` | `run_server` starts the sidecars, `Startup.use_server`, then `run_workers`; the server runs and looks at `should_exit`; `Pool.stop_when_file_appears` |
+| `Item`, `Watch` | a worker asks a sidecar about a photo; the watchdog restarts a sidecar that is down |
+| `Quit`, `StopFile`, `WorkersEnd`, `KillWorkers` | the tray or menu bar; `_stop_workers`: the stop file, up to `WORKERS_STOP_SECONDS`, `kill_tree` |
+| `StopSidecars`, `RootExit` | `stop_service` for this instance's processes; the Windows job object or `root_watch.exit_with_root` ends what started meanwhile |
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| AppQuit | code | ok | |
+| AppQuitBrokenSidecarsFirst | the code before 1.8.0 | NoPhotoFailedByQuit | 14 |
+| AppQuitBrokenStopLost | the code before 1.8.0 | StoppedNotKilled | 15 |
+| AppQuitBrokenServerUnknown | the code before 1.8.0: a quit while the workers' process starts reaches no server | liveness QuitEnds | |
+
+## PortChoice
+
+Promises (`apps/backend/librephotos/web_port.py`, `standalone.py` `run_server`): without `--port` the app only fails for want of a port when every candidate is taken (`FailsOnlyWithoutPort`); it never takes a port another program has (`NobodyPushedAside`); a port from `--port` is never replaced (`GivenPortKept`); the address it moved to keeps working once the usual port is free again (`BothAddresses`); the browser is only ever sent to LibrePhotos (`OpensLibrePhotos`); a second start and an update's finisher find it wherever it is (`SecondEnds`, `FinisherEnds`).
+
+| Action | Code |
+|---|---|
+| `OtherTakes`, `OtherFrees` | another program starts or stops listening |
+| `Start`, `Claim` | `instance_lock.acquire`, which writes an empty address; `claim_free` binds port 8000, else the one in `web-port.json`, else the first free one, and keeps the sockets until the server has started; `claim_given` with `--port` |
+| `Publish` | `InstanceLock.publish`, the start-up page, the browser |
+| `SecondStart`, `SecondAsks`, `SecondTakesOver` | `_wait_for_other_instance` reads `holder_url` on every poll; `_already_running` wants LibrePhotos' own answer |
+| `Update`, `FinisherAsks` | `restart_to_update`; `anyone_ready` asks the old address and the one in the lock file |
+
+| Config | Kind | Expected |
+|---|---|---|
+| PortChoice, PortChoiceGiven | code | ok |
+| PortChoiceBrokenUsualOnly | the code before 1.8.0 | FailsOnlyWithoutPort |
+| PortChoiceBrokenAnyAnswer | the code before 1.8.0 | OpensLibrePhotos |
+| PortChoiceBrokenReadOnce | mutation: the address is read once | liveness SecondEnds |
+| PortChoiceBrokenFinisherOldAddress | mutation: the finisher asks the old address only | liveness FinisherEnds |
+
+## StartFailure
+
+Promises (`apps/backend/librephotos/standalone.py` `end_failed_start`, `Startup`; `startup_page.py`): an open start-up page ends in the app or in a clear state, also when the process dies (`PageEnds`); a click on LibrePhotos shows it or starts it, whatever the last start did (`ClickEnds`), and never two at a time (`OneAtATime`); the page does not say that LibrePhotos is closed while it runs (`NoFalseAlarm`), and a page in front says why a start failed (`SaysWhy`).
+
+| Action | Code |
+|---|---|
+| `Succeed`, `Fail`, `Stopped` | the server has started; `Startup.fail` puts the failure on the page before `_shutdown` stops the rest |
+| `OpenOther` | started at login without a browser; a second start opens the page of the first (`_wait_for_other_instance`) |
+| `Read`, `NotRead`, `CloseBox` | `failure_was_read` waits while a page asked within `PAGE_OPEN_SECONDS`, whoever opened it: a page in front fetched the failure, so the process ends; else the page, the port, `console.log` and the data folder are let go of, then a message box opens |
+| `Poll` | the page's script; after `Patience` requests without an answer it says so |
+| `Quit`, `Quitted`, `Crash` | the tray or menu bar; Task Manager, Force Quit, a crash |
+| `Click`, `Answered`, `StartsAgain`, `Lost` | macOS sends `applicationShouldHandleReopen` to the app that runs: `Startup.open`, and `start_again_if_asked` when it quits; elsewhere a second process in `_wait_for_other_instance` |
+
+| Config | Kind | Expected |
+|---|---|---|
+| StartFailure, StartFailureMac | code | ok |
+| StartFailureBrokenPageWaits | the code before 1.8.0 | liveness PageEnds |
+| StartFailureBrokenBoxHoldsLock | the code before 1.8.0 | liveness ClickEnds |
+| StartFailureMacBrokenNoReopen | the code before 1.8.0 | liveness ClickEnds |
+| StartFailureBrokenOwnPageOnly | mutation: it only waits for a page it opened itself | SaysWhy |
+
+## QuitFromPage
+
+Promises (`apps/backend/api/views/desktop_app.py`, `librephotos/standalone.py` `Startup`, `librephotos/tray.py`; `apps/frontend/src/api_client/server`, `components/desktopapp`): after **Quit LibrePhotos** in the account menu the open page says that LibrePhotos is closed (`SaysClosed`), goes on by itself once it runs again (`GoesOn`) and never goes back to the program that is closing (`GoesOnForGood`); a double-click never opens a program that is closing (`NeverOpensClosing`); the tray icon stays and says so until the last process has ended (`TrayTells`); photos that are being read are only interrupted after the question (`StopsWorkOnlyAfterYes`).
+
+| Action | Code |
+|---|---|
+| `AskToQuit`, `Confirm` | `useQuitDesktopApp`; `QuitDesktopAppView`: 409 `job_running` without `force`, else `Startup.quit`, which sets `closing` and the tray's last status before the answer is sent |
+| `Answer`, `LostAnswer` | `reportClosedByUser`; `reportRequestFailure` when the connection broke first |
+| `ServerEnds`, `ProcessEnds` | uvicorn ends (open requests get `CLOSING_PATIENCE_SECONDS`); `_shutdown`, then `Startup.close` takes the icon away |
+| `LateStatus` | `Startup.status` from the thread that starts the services; `Tray.set_status` ignores it after `close_down` |
+| `Poll` | `useBackendStatus`: `/api/healthz/ready/` answers 503 while it closes; `statusScreen` says closed at once after a quit from this page, after `CLOSED_AFTER_MS` otherwise |
+| `Click`, `OpensOther`, `TakesOver` | `_wait_for_other_instance`: `_already_running` reads `closing` from `/api/healthz` and goes on waiting for the lock |
+
+| Config | Kind | Expected |
+|---|---|---|
+| QuitFromPage | code | ok |
+| QuitFromPageBrokenSecondStart | the code before 1.8.0 | NeverOpensClosing |
+| QuitFromPageBrokenTrayFirst | the code before 1.8.0 | TrayTells |
+| QuitFromPageBrokenReady | mutation: ready while it closes | GoesOnForGood |
+| QuitFromPageBrokenLateStatus | mutation: a late status replaces Closing... | TrayTells |
+| QuitFromPageBrokenLostAnswer | mutation: only the answer to the quit counts | liveness SaysClosed |
+| QuitFromPageBrokenNoQuestion | mutation: a running job is not asked about | StopsWorkOnlyAfterYes |
+
+## WindowKey
+
+Promises (`apps/frontend/src/api_client/session.ts`, `ownWindow.ts`, `components/auth/useOpenKeyEntry.ts`): the window LibrePhotos opens with a key shows the photos (`WindowOpens`), and so does a tab from before that waited on **LibrePhotos is closed** and loads again at the same moment (`TabGoesOn`). After **Log out** no unused key signs anybody in again (`LoggedOutStaysOut`).
+
+| Action | Code |
+|---|---|
+| `Load` | the page starts: `takeWindowAddress`, `followOtherTabs`, and the app or the sign-in page by the cookies |
+| `RanOut` | `expireSession`: where the computer asks each time, the sign-in from before this start is refused |
+| `LogOut` | `beginLogout`, `useLogoutMutation` |
+| `Enter` | `useOpenKeyEntry`, `POST /api/own-computer/enter/`, `beginSession` |
+| `Hear` | `sessionChangedElsewhere`: only `loggedOut` takes the key; a change of the person shown loads the page again |
+
+Simplified: a tab hears the other before it uses its key.
+
+| Config | Kind | Expected |
+|---|---|---|
+| WindowKey | code | ok |
+| WindowKeyBrokenRanOutForgets | mutation: a sign-in that ran out takes the key too | liveness WindowOpens |
+| WindowKeyBrokenLogoutKeeps | mutation: Log out leaves the key | LoggedOutStaysOut |
+
+## StartWithComputer
+
+Promises (`apps/backend/api/runtime/start_with_computer.py`, `api/views/desktop_app.py`; `apps/frontend/src/components/desktopapp`): whether LibrePhotos opens by itself when the computer starts is asked once, whatever the answer is (`AskedOnce`); what was turned on stays on until somebody turns it off, also when the same question is still open in another tab (`StaysOn`); a Yes is not taken as answered before it is done (`YesNotLost`).
+
+| Action | Code |
+|---|---|
+| `Open` | `should_ask` in `GET /api/desktop-app/`; `DesktopAppExtras`, one dialog at a time through the prompt queue |
+| `Yes`, `Set`, `Mark` | `POST /api/desktop-app/start-with-computer/` with `on: true`: `answer` writes the entry, then `START_WITH_COMPUTER_ASKED`, also when the computer refuses the entry |
+| `No` | the same request with `on: null`, for No and for closing the dialog: the entry stays as it is |
+| `Toggle` | `Tray._toggle_autostart`; `StartWithComputerSetting` with `on: true` or `on: false` |
+| `Crash` | LibrePhotos ends between the two writes |
+
+| Config | Kind | Expected |
+|---|---|---|
+| StartWithComputer | code | ok |
+| StartWithComputerBrokenMarkFirst | mutation: stored before it is done | YesNotLost |
+| StartWithComputerBrokenNoForgotten | mutation: No is not stored | AskedOnce |
+| StartWithComputerBrokenNoTurnsOff | mutation: No turns the entry off | StaysOn |
+
+## UpdateNotice
+
+Promise (`apps/backend/api/updates/install.py` `Installer._begin`, `api/updates/tray.py` `download`, `move`): the last notification of a download is how it ended (`EndIsLast`, `HearsTheEnd`).
+
+| Action | Code |
+|---|---|
+| `Begin`, `Say`, `StartThread` | `_begin`: the state is `downloading`, `on_started` shows **Downloading**, then the thread starts, also when the notification fails |
+| `End` | the listener `_install_changed` says that the update is ready or could not be installed |
+
+| Config | Kind | Expected |
+|---|---|---|
+| UpdateNotice | code | ok |
+| UpdateNoticeBrokenThreadFirst | the code before 1.8.0 | EndIsLast |
+
+## QuitSignal
+
+Promises (`apps/backend/librephotos/macos_app.py` `quit_on_signal`, `standalone.py` `Startup`): SIGTERM quits (`QuitHappens`), and a click on the app at the same moment never leaves the menu bar hanging (`NotStuck`, `MenuBarAnswers`).
+
+| Action | Code |
+|---|---|
+| `Signal`, `RelayLocks`, `RelayQuits` | the C handler writes to the wakeup pipe; `relay_signals` calls `Startup.quit` on its own thread |
+| `Click`, `ClickLocks`, `ClickEnds` | `applicationShouldHandleReopen` calls `Startup.open` on the main thread |
+| `Handler` | Python runs `leave_to_the_relay` on the main thread at some point of what that does |
+
+| Config | Kind | Expected |
+|---|---|---|
+| QuitSignal | code | ok |
+| QuitSignalBrokenHandlerQuits | mutation: the Python handler quits too; CI's Mac hung on it | NotStuck |
+
+- 1: retrying a failed `migrate` backed up the half-migrated database each time and pruned, so the copy the docs say to restore was the half-migrated one, and after three retries none from before the update was left.
+- 2: one error raised in two processes made two new reports, and both were shared.
+- 3: a relaunch right after a hard kill of the root process migrated while the old instance's children still wrote (Linux and macOS).
+- 4: on macOS a kill between the rename and the marker blocked every later update with `folder_in_the_way`.
+- 5: a kill between the two folder renames leaves no program folder. Open: the fix needs a launcher outside the swapped folder.
+- 6: a startup and the admin's Start took the task row and the User rows in opposite order and deadlocked on PostgreSQL.
+- 7: a kill in the middle of the repair of an old face model folder left half of its files in place and the rest in a hidden folder; the half counted as installed and was never completed.
+- 8: each killed download left its `.part` file or staging folder for good, several hundred megabytes at a time.
+- 9: a model picked while Download Models was in its second pass, or just before it ended, was not fetched: the save saw a running job and queued nothing, and the job never looked again.
+- 10: Download Models in front of a scan wrote its job row when it ran. After a kill the retry wrote a second one, and the first said running for a day; a model picked meanwhile was not fetched.
+- 11: a worker of the old release that passed the release guard just before the new one migrated took a task and ran it on the new database.
+- 12: without a migration between two releases, an old worker that took a task whose function only the new one has removed it.
+- 13: a task that failed before it started its job (an unknown function, a missing argument, an exception) left the job running for a day, and a new start was refused with `job_already_running`. `JobRetryRaiseUnsettled` in `../jobs` is the same for a head that raises.
+- 14: quitting the standalone app stopped the sidecars first, while the workers still sent them photos: twenty in a row failed Scan Faces with "Face service unreachable".
+- 15: a quit within the seconds `run_workers` needs to start was lost, because the new process deleted the stop file it found: the app waited 35 seconds and killed the workers.
+
+Email settings are not modelled: each save is one `UPDATE` of the columns it was sent (`save(update_fields=...)` in `api/serializers/email_config.py`), and since 1.8.0 the card sends only the fields the admin changed (`changedSettings` in `apps/frontend/src/components/settings/EmailSettings.tsx`, rebased on the server's values when they change), so two admins saving different fields keep both. Every email reads the row when it is sent (`DynamicEmailBackend`). The other site settings are one row each, written by one `UPDATE` and read from the database on every use; only the feature switches have a copy per process (SwitchCache), and only a setting's first read writes (SettingDefault).
+
+The commands `clear_cache`, `createadmin` and `createuser` are one statement each on data nobody else writes at that moment. The record of a moved standalone install is written once, whole, and read at the next start.
+
+**Show in Finder** / **Show in File Explorer** (`apps/backend/api/photos/show_in_folder.py`, `librephotos/file_manager.py`, `ShowInFolderView`): nothing is saved, the files are only read, and no request depends on another one. The only shared state is the semaphore that counts the threads waiting for a drive, which each thread gives back in `finally`. The tests cover it (`test_show_in_folder`).

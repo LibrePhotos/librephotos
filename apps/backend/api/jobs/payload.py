@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 import uuid
 from collections.abc import Mapping, Sequence
+from collections.abc import Set as AbstractSet
 
 from django.apps import apps
 from django.db import models
@@ -14,10 +15,33 @@ DATETIME = "__datetime__"
 DATE = "__date__"
 MARKERS = frozenset({MODEL, TUPLE, UUID, DATETIME, DATE})
 
+
+def _is_marker(key: object) -> bool:
+    return isinstance(key, str) and key.startswith("__") and key.endswith("__")
+
+
 type Encoded = None | bool | int | float | str | list[Encoded] | dict[str, Encoded]
+
+type Queueable = (
+    None
+    | bool
+    | int
+    | float
+    | str
+    | uuid.UUID
+    | datetime.date
+    | models.Model
+    | Sequence[Queueable]
+    | AbstractSet[Queueable]
+    | Mapping[str, Queueable]
+)
 
 
 class MissingArgumentError(LookupError):
+    pass
+
+
+class UnknownPayloadError(LookupError):
     pass
 
 
@@ -55,7 +79,7 @@ def _encode_mapping(value: Mapping[str, object]) -> dict[str, Encoded]:
     for key, item in value.items():
         if not isinstance(key, str):
             raise TypeError(f"a queued dict needs string keys, not {key!r}")
-        if key in MARKERS:
+        if _is_marker(key):
             raise TypeError(f"a queued dict cannot use the key {key!r}")
         encoded[key] = encode(item)
     return encoded
@@ -74,9 +98,11 @@ def decode(value: object) -> object:
         return [decode(item) for item in value]
     if not isinstance(value, dict):
         return value
-    marker = next((key for key in value if key in MARKERS), None)
+    marker = next(filter(_is_marker, value), None)
     if marker is None:
         return {key: decode(item) for key, item in value.items()}
+    if marker not in MARKERS:
+        raise UnknownPayloadError(f"this release cannot read a {marker} argument")
     return _decode_marked(marker, value)
 
 
@@ -108,7 +134,9 @@ def _load_instance(label: str, pk: object) -> models.Model:
     try:
         model = apps.get_model(label)
     except LookupError as error:
-        raise MissingArgumentError(f"the model {label} no longer exists") from error
+        raise UnknownPayloadError(
+            f"the model {label} does not exist in this release"
+        ) from error
     instance = model._base_manager.filter(pk=pk).first()
     if instance is None:
         raise MissingArgumentError(f"{label} {pk} no longer exists")

@@ -1,8 +1,12 @@
 ---
 title: "Advanced docker-compose usage"
 description: "Here are a couple of advanced tips"
-sidebar_position: 4
+sidebar_position: 14
 ---
+
+:::info For administrators
+The Windows and Mac programs work without any of these settings. This page is for people who run LibrePhotos with Docker or change how it starts.
+:::
 
 This page is the reference for the environment variables LibrePhotos reads and what each one does. The bundled `.env` file names most of them in lowerCamelCase (the `.env` key); with the Compose setup you set the `.env` key, and the variable is the name the backend container receives. Where a variable has no `.env` key, pass it to the container directly, as the examples below show.
 
@@ -105,7 +109,7 @@ The backend container runs two things: **uvicorn**, which answers API requests, 
 - **Balanced** (the default): half the cores, at most 4.
 - **Fast first import**: all cores but one, at most 8, until the first import is done; then it switches back to Balanced by itself.
 
-Each choice is then held to the memory it may use, out of 60 % of the available memory (80 % for Fast), counting what LibrePhotos itself already holds as available to it. The budget adds up what runs: about 300 MB for the web server, the helper services that are switched on (metadata 150 MB, RAW thumbnails 150 MB, similar photos 120 MB, tags and search 700 MB, captions 1.1 GB, text recognition 600 MB), the face services (see [Faces in parallel](#faces-in-parallel)) and 600 MB per worker. On SQLite at most 4 workers run, since SQLite has one writer. At least one always runs; when even that does not fit, the admin area says so. Only the workers of the current choice run, so an idle Balanced server holds the memory of 4 workers, not of the 8 that Fast first import may start. When the container runs low on memory, LibrePhotos stops one idle worker at a time, which gives its memory back, and starts them again once a whole worker fits again (600 MB above the low-memory mark), without a restart. A worker above 1.5 GB is stopped and replaced, and its task runs again. Up to 1.6.0 there was one worker per *host* core, whatever the container limit.
+Each choice is then held to the memory it may use, out of 60 % of the available memory (80 % for Fast), counting what LibrePhotos itself already holds as available to it. The budget adds up what runs: about 300 MB for the web server, the helper services that are switched on (metadata 150 MB, RAW thumbnails 150 MB, similar photos 120 MB, tags and search 700 MB, captions 1.1 GB, text recognition 400, 550 or 950 MB for PP-OCRv6 Tiny, Small or Medium), the face services (see [Faces in parallel](#faces-in-parallel)) and 600 MB per worker. On SQLite at most 4 workers run, since SQLite has one writer. At least one always runs; when even that does not fit, the admin area says so. Only the workers of the current choice run, so an idle Balanced server holds the memory of 4 workers, not of the 8 that Fast first import may start. When the container runs low on memory, LibrePhotos stops one idle worker at a time, which gives its memory back, and starts them again once a whole worker fits again (600 MB above the low-memory mark), without a restart. A worker above 1.5 GB is stopped and replaced, and its task runs again. Up to 1.6.0 there was one worker per *host* core, whatever the container limit.
 
 To set the number yourself, use `workerConcurrency` in your `.env` (the variable it fills in is `WORKER_CONCURRENCY`); it wins over the choice in the admin area:
 
@@ -281,9 +285,9 @@ A skipped service is named once in the backend log at startup, so `docker logs b
 
 ### Cached video conversions
 
-A video is converted as it plays when the viewer's browser says it cannot play it, or when it turns out not to decode (see [Videos your browser cannot play](../user-guide/viewing-photos.md#videos-your-browser-cannot-play)). A user who turns on **Always transcode videos** (Settings → Experimental) has every video converted. A conversion happening live has no known length, so it carries no `Content-Length` and no `Accept-Ranges`, and it cannot be sought at all — no duration, no scrub bar, no skipping. The same conversion is therefore written to a file once, and every later play of that video is served from the file instead, as an ordinary seekable mp4. The first play still streams live and starts exactly as quickly as it does today: the copy never starts alongside a live conversion that has only just begun or is struggling to keep ahead of playback, because that conversion would lose a share of the machine to a second ffmpeg. It starts once the live conversion has finished, or, while that conversion is held to `TRANSCODE_LIVE_READRATE`, once it is a minute ahead of anything the viewer can have reached, which at the default settings is about half a minute in. Otherwise (a host too slow to get that far ahead, the readrate at `0`, or an ffmpeg without `-readrate`) it waits until the live conversion has finished, or the viewer closes the video, whichever comes first. The copy is also niced and limited to half the cores, so playback, thumbnails and a running scan all outrank it.
+A video is converted as it plays when the viewer's browser says it cannot play it, or when it turns out not to decode (see [Videos your browser cannot play](../user-guide/viewing-photos.md#videos-your-browser-cannot-play)). A user who turns on **Convert every video before it plays** (Settings → Experimental) has every video converted. A conversion happening live has no known length, so it carries no `Content-Length` and no `Accept-Ranges`, and it cannot be sought at all — no duration, no scrub bar, no skipping. The same conversion is therefore written to a file once, and every later play of that video is served from the file instead, as an ordinary seekable mp4. The first play still streams live and starts exactly as quickly as it does today: the copy never starts alongside a live conversion that has only just begun or is struggling to keep ahead of playback, because that conversion would lose a share of the machine to a second ffmpeg. It starts once the live conversion has finished, or, while that conversion is held to `TRANSCODE_LIVE_READRATE`, once it is a minute ahead of anything the viewer can have reached, which at the default settings is about half a minute in. Otherwise (a host too slow to get that far ahead, the readrate at `0`, or an ffmpeg without `-readrate`) it waits until the live conversion has finished, or the viewer closes the video, whichever comes first. The copy is also niced and limited to half the cores, so playback, thumbnails and a running scan all outrank it.
 
-The cache costs somewhere between 10 and 20 MB per minute of video — how much movement there is in the footage decides where in that range it lands — and only for the converted videos somebody actually opens. No setting has to be on for this: since 1.3.0, a library of HEVC phone videos watched in Firefox fills the cache on its own. A library whose videos all play in your users' browsers, with nobody using **Always transcode videos**, writes nothing.
+The cache costs somewhere between 10 and 20 MB per minute of video — how much movement there is in the footage decides where in that range it lands — and only for the converted videos somebody actually opens. No setting has to be on for this: since 1.3.0, a library of HEVC phone videos watched in Firefox fills the cache on its own. A library whose videos all play in your users' browsers, with nobody using **Convert every video before it plays**, writes nothing.
 
 | Variable | `.env` key | Default | What it does |
 | --- | --- | --- | --- |
@@ -295,6 +299,8 @@ The cache costs somewhere between 10 and 20 MB per minute of video — how much 
 When either ceiling is reached, the least recently played entries are deleted until the new one fits; if even that is not enough, the video simply is not cached and plays live as before. Nothing is ever served before its conversion has finished, so an interrupted one leaves no half-playable file behind.
 
 The files live under `protected_media/transcoded/`, named by image hash, and are deleted along with the photo. Deleting the directory by hand is safe at any time — it costs only the CPU to convert those videos again.
+
+<Since version="1.8.0" /> A conversion in progress writes to its own `<image hash>.mp4.<token>.part` next to a `<image hash>.mp4.claim` marker, and the folder holds a `.transcode-cache.lock` file that the web processes take while they start, finish or discard a conversion. `TRANSCODE_CACHE_MAX_CONCURRENT` counts the `.part` files. Up to 1.7.0 two conversions of one video could share a `.part` file, so a video deleted or rescanned while it converted could leave a half-written copy in the cache, and two plays at the same moment could both pass the concurrency limit.
 
 ### What a live conversion may take
 
@@ -465,7 +471,13 @@ This is for working on LibrePhotos, not for a server other people use.
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `BASE_DATA` | `/` | The root of the data LibrePhotos keeps: `protected_media/` (thumbnails, converted videos and the machine learning models) and, with SQLite, `db/`. The containers use `/`; the Windows standalone app points it at its data folder. |
-| `PHOTOS` | `$BASE_DATA/data` | The top folder a library may be scanned from: scan directories must be inside it. The Windows standalone app uses your home folder unless you pass `--photos`. |
+| `PHOTOS` | `$BASE_DATA/data` | The top folder a library may be scanned from: scan directories must be inside it. <Since version="1.8.0" /> The Windows and Mac apps set none: there, folders in your home folder and on every other drive can be chosen (see [Windows](windows-standalone.md#photo-folder) and [Mac](macos.md#photo-folder)) unless you set it or pass `--photos`. Up to 1.7.0 they used your home folder. |
+
+### Windows and Mac app {#desktop-app}
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `LIBREPHOTOS_LANGUAGE` | _(the computer's language)_ | <Since version="1.8.0" /> The language of the tray menu or menu bar, the notifications, the message boxes and the start-up pages of the [Windows](windows-standalone.md#language) and [Mac](macos.md) apps: `en` or `de`. Any other value gets English. The language of LibrePhotos itself is in **Settings**. |
 
 ### Secret key
 
@@ -695,7 +707,7 @@ The same settings have environment variables, which set the first-run default in
 
 ### Removed variables
 
-<Since version="1.4.0" /> `DEFAULT_FAVORITE_MIN_RATING` no longer exists as a variable. Up to 1.3.0 it set the rating a photo needs to count as a favourite for users created afterwards (default `4`). It is now always `4`, and a value you set is ignored. Users who already exist keep their own value, which they change under Settings, in **Minimum image rating to interpret as favorite** (see [Settings](../user-guide/settings/index.md)). If your `.env` sets it, you can remove the line. A value other than `4` also made the models disagree with the database migrations; that no longer happens.
+<Since version="1.4.0" /> `DEFAULT_FAVORITE_MIN_RATING` no longer exists as a variable. Up to 1.3.0 it set the rating a photo needs to count as a favourite for users created afterwards (default `4`). It is now always `4`, and a value you set is ignored. Users who already exist keep their own value, which they change under Settings, in **Stars that make a favorite** (see [Settings](../user-guide/settings/index.md)). If your `.env` sets it, you can remove the line. A value other than `4` also made the models disagree with the database migrations; that no longer happens.
 
 ### Admin account variables
 
@@ -713,7 +725,7 @@ adminEmail=admin@example.com
 Whenever both `userName` and `userPass` are set, the entrypoint runs `createadmin` on **every** container start. All images do this the same way, including the single-container image:
 
 - On the first start it creates the superuser. The username is lower-cased, and `adminEmail` is used for the account. A blank `adminEmail` creates the account without an address; you can add one in the UI later.
-- On every later start the existing user's password is overwritten with `userPass`. Leaving `userPass` set therefore resets the admin password on each restart — a password you changed in the UI will not survive a `docker compose restart`. This is the same behaviour described under [How to change the admin password, when you can't log in](../user-guide/managing-users.md#how-to-change-the-admin-password-when-you-cant-log-in).
+- On every later start the existing user's password is overwritten with `userPass`. Leaving `userPass` set therefore resets the admin password on each restart: a password you changed in the UI will not survive a `docker compose restart`. This is the same behaviour described under [How to change the admin password, when you can't log in](../user-guide/managing-users.md#change-admin-password). <Since version="1.8.0" /> If several accounts have that name in different cases, it is the superuser's password that is set.
 - `adminEmail` is only applied when the account is first created; on later starts `createadmin` ignores it (and says so in the log when it differs), so the address you set in the UI stays. Releases up to 1.3.0 had the single-container image write `adminEmail` to the account on every start, clearing the address when `adminEmail` was blank.
 
 To stop the password from being reset, clear `userPass` (or `userName`): the entrypoint then skips `createadmin`. Releases up to 1.3.0 still ran it with only `userName` set, and it aborted on each start with "Admin password cannot be empty".

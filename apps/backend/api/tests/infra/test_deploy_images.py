@@ -530,11 +530,10 @@ class DeployImagesTest(SimpleTestCase):
         )
         self.assertEqual(first, second)
 
-    def test_backend_supports_graceful_shutdown(self):
-        """Backend compose/k8s configs give workers enough grace time and forward SIGTERM (#3183)."""
+    def test_backend_supports_graceful_shutdown(self) -> None:
         entrypoint = BACKEND_ENTRYPOINT.read_text(encoding="utf-8")
         self.assertNotIn("trap - TERM INT", entrypoint)
-        self.assertRegex(entrypoint, r"trap\s+\S+.*TERM")
+        self.assertIn("trap shutdown_backend TERM INT", entrypoint)
 
         for path in (
             "deploy/compose/docker-compose.yml",

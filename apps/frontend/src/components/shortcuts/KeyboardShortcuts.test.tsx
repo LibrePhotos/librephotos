@@ -141,6 +141,8 @@ describe("KeyboardShortcuts", () => {
 
     expect(dialog()?.textContent).toContain(i18n.t("shortcuts.title"));
     expect(dialog()?.textContent).toContain(i18n.t("topmenu.jobs"));
+    expect(dialog()?.textContent).toContain(i18n.t("shortcuts.onaface"));
+    expect(dialog()?.textContent).toContain(i18n.t("shortcuts.faceconfirm"));
     await press("g");
     await press("s");
     expect(stubs.navigate).not.toHaveBeenCalled();

@@ -1,6 +1,6 @@
 # metadata
 
-TLA+ models of the photo editor's versions and renditions, the rating write-back, the one file claim of every write to a photo's file, whole-row saves racing user edits, and the delta-sync feed.
+TLA+ models of the photo editor's versions and renditions, the rating write-back, the one file claim of every write to a photo's file, the edits that wait for an external drive, whole-row saves racing user edits, and the delta-sync feed.
 
 Run one model from this folder:
 
@@ -52,7 +52,31 @@ EditorVersions checks `NoStaleRendition`, `ReadyHasFile`, `VersionMonotonic`, `L
 - #16 (fixed): up to 1.7.0 `render_again` and `rotate_edit` loaded the recipe without a lock and stored it back, overwriting a save the user made meanwhile. They now store only on the version they loaded and load again otherwise; `_mark_unrenderable` (a file the edit cannot be rendered from) marks only that version failed. The regression tests are in `apps/backend/api/tests/editing/test_edit_races.py` and, with two PostgreSQL connections, `test_edit_races_postgres.py`.
 - #21 (fixed): up to 1.7.0 the render task was queued in `on_commit`, so a web process that died after the commit left the rendition pending forever. The task is now a row written in the save's transaction, and `fail_lost_renditions` ends a rendition whose task is gone.
 - #25 (fixed): up to 1.7.0 an older save's `_after_store` that ran after a newer version's rendition was marked ready removed that rendition's file, so the row said "ready" with no file. With the task queued in the transaction this happens even with one save (`EditorVersionsReadyHasFileUnguarded`), so `_after_store` now holds the row lock and keeps a ready rendition; on Postgres the lock waits for the render's ready update to commit, on SQLite both are IMMEDIATE transactions. The same check keeps a newer save's preview from a late reset's cleanup (tests only).
-- Not modelled: a cleanup that fails after the commit (a robust `on_commit` callback: it is logged and leaves only earlier files, the save stands), the preview file, a revert (`reset_edit`), the user's two tabs saving on top of each other (each save is the user's choice; a base version for the editor client is a separate change).
+- Not modelled: a cleanup that fails after the commit (a robust `on_commit` callback: it is logged and leaves only earlier files, the save stands), the preview file, a revert (`reset_edit`). Two tabs saving on top of each other are `EditorBaseVersion` below.
+
+## EditorBaseVersion
+
+Promise: a save never replaces an edit version that its user did not choose to replace: the version the editor opened on, or the one a 409 named and they answered with **Replace with mine**. Two editors (two tabs, or a tab and another client) and a rotation or `render_again` write the same `PhotoEdit` row.
+
+| Action | Code |
+|---|---|
+| `Open(t)` | the web editor loads `GET /api/photos/<id>/edit/`; its `version` is the base (`useEditorPersistence` `baseVersion`) |
+| `Send(t)` | Save: `PUT` with `base_version` (`BaseCheck`) |
+| `Store(t)` | `save_edit` -> `_store` under the row lock (`select_for_update` / `BEGIN IMMEDIATE`): another stored version is a 409 `edit_moved_on` naming it (`EditMovedOn`), else the recipe is stored, version + 1 |
+| `Rotate` | `rotate_edit` or `render_again`: a new version under the lock |
+| `Replace(t)` | the dialog's **Replace with mine**: the save again, on the version the 409 named (`ReplaceOnSeen`) |
+| `KeepEditing(t)` | the dialog's **Keep editing**: the base stays the version the editor opened on, so the next Save gets the 409 again (`AdoptOnAsk` moves it on the 409 already) |
+
+Constants: `Tabs = {t1, t2}`, `MaxVer = 4`.
+
+| Config | BaseCheck | ReplaceOnSeen | AdoptOnAsk | Kind | Expected |
+|---|---|---|---|---|---|
+| EditorBaseVersion | TRUE | TRUE | FALSE | current code | ok |
+| EditorBaseVersionNoBase | FALSE | TRUE | FALSE | mutation (the web editor up to 1.7.0) | NoUnseenOverwrite |
+| EditorBaseVersionBlindReplace | TRUE | FALSE | FALSE | mutation | NoUnseenOverwrite |
+| EditorBaseVersionKeepAdopts | TRUE | TRUE | TRUE | mutation (the first version of this fix) | NoUnseenOverwrite |
+
+The regression tests are `apps/backend/api/tests/editing/test_edit_base_version.py` and the conflict tests in `apps/frontend/src/components/editor/PhotoEditor.test.tsx`. Older clients that send no `base_version` still overwrite; the model's promise holds for the web editor.
 
 ## RatingWriteBack
 
@@ -85,7 +109,7 @@ Promises: a rescan never takes away the rating the user gave last (`NoRevert`); 
 
 Constants: `Ratings`, `MaxEdits` (rating edits plus restores), `CanLose` (writes may be lost), `MaxLost`, `Workers`, `KeepsEdits`, `Tries`, `LiveExpiry`, `Stall`, `MaxExpiries` (how many live claims may end), `Restores`, `LibraryWrites`, `Fix`: `"none"` (the code up to 1.7.0), `"remember"` (record the written rating), `"edited"` (a rating edited since the last read wins), `"pending"` (the fix proposed with the finding), `"counters"` (the first fix: the mark is `rating_edits_written` differing from `rating_edits`, cleared without a lock), `"claimed"` (an earlier version of the fix: the counters, a fixed-lease claim and a rewrite after an edit that came during the write), `"fenced"` (the code: the claim renewed before each write for as long as ExifTool may take, the record fenced on the claim, a job that finds the photo claimed queued again for the claim's end, a job that writes nothing once the write is no longer pending, a library write that marks the write pending first, an hourly sweep, a restore that claims the photo and saves the rating and the counters in one statement), `"fenced_unmarked"`, `"fenced_split_restore"` and `"fenced_unfenced_record"` (mutations, see above and below), `"unclaimed"` (mutation: `"claimed"` without the claim), `"counters_read_only"` (mutation: the scan checks the mark at its read only).
 
-Every config uses `Ratings = {0, 2, 5}`, `MaxEdits = 3` (2 in the liveness configs and `RatingWriteBackCodeLostLiveExpiry`, which stay within the checker's ten minutes) and `Tries = 3`. Unless the table says otherwise, `LiveExpiry = Stall = Restores = LibraryWrites = FALSE`, `MaxExpiries = 0` and `MaxLost = 0`. The liveness configs run `FairSpec` (weak fairness on every job step, the sweep and the restore) and check `WriteLands`; the others run `Spec` and check `NoRevert`, plus `FileMatchesWhenSettled` where the table says so. One worker is not enough: an older job can write after a newer one, and the proposed mark, the first fix and the rewrite loop without the claim all fail with two.
+Every config but `RatingWriteBackCodeForeign` (`Ratings = {0, 2, -1}`: a rating another app stored, set again by a revert in the edit history, `edits.revert_to`) uses `Ratings = {0, 2, 5}`, `MaxEdits = 3` (2 in the liveness configs and `RatingWriteBackCodeLostLiveExpiry`, which stay within the checker's ten minutes) and `Tries = 3`. Unless the table says otherwise, `LiveExpiry = Stall = Restores = LibraryWrites = FALSE`, `MaxExpiries = 0` and `MaxLost = 0`. The liveness configs run `FairSpec` (weak fairness on every job step, the sweep and the restore) and check `WriteLands`; the others run `Spec` and check `NoRevert`, plus `FileMatchesWhenSettled` where the table says so. One worker is not enough: an older job can write after a newer one, and the proposed mark, the first fix and the rewrite loop without the claim all fail with two.
 
 | Config | Fix | CanLose | Workers | KeepsEdits | Other | Kind | Expected | Finding |
 |---|---|---|---|---|---|---|---|---|
@@ -93,6 +117,7 @@ Every config uses `Ratings = {0, 2, 5}`, `MaxEdits = 3` (2 in the liveness confi
 | RatingWriteBackCodeLost | "fenced" | TRUE | {1, 2} | TRUE | `FileMatchesWhenSettled` | current code, lost writes | ok | #13 fixed |
 | RatingWriteBackCodeSkipped | "fenced" | TRUE | {1, 2} | FALSE | `LiveExpiry`, `MaxExpiries = 1` | current code, skipped writes | ok | |
 | RatingWriteBackCodeRestore | "fenced" | FALSE | {1, 2} | TRUE | `Restores`, `FileMatchesWhenSettled` | current code, restores | ok | |
+| RatingWriteBackCodeForeign | "fenced" | FALSE | {1, 2} | TRUE | `Restores`, `FileMatchesWhenSettled` | current code, a rating outside 0 to 5 | ok | |
 | RatingWriteBackCodeLiveness | "fenced" | TRUE | {1, 2} | TRUE | `MaxEdits = 2`, `LiveExpiry`, `MaxExpiries = 1`, `MaxLost = 1`, `WriteLands` | current code, liveness | ok | |
 | RatingWriteBackCodeLivenessRestore | "fenced" | TRUE | {1, 2} | TRUE | `MaxEdits = 2`, `Restores`, `MaxLost = 1`, `WriteLands` | current code, liveness with restores | ok | |
 | RatingWriteBackCodeLibrary | "fenced" | FALSE | {1, 2} | TRUE | `LibraryWrites` | current code, Write metadata to files and write-back off | ok | |
@@ -209,6 +234,48 @@ Every config uses `Ratings = {0, 3, 5}`, `Captions = {"a", "b"}` and `MaxEdits =
 
 - #1 (fixed): up to 1.7.0 the scan's whole-row `photo.save()` wrote back the stale `timestamp` and location columns it loaded, reverting a capture date or location the user set meanwhile. The regression tests are `apps/backend/api/tests/scanning/test_scan_keeps_concurrent_user_edits.py` and `apps/backend/api/tests/places/test_geolocate_keeps_concurrent_moves.py`; the `RowLostUpdateScanWholeRow*`, `RowLostUpdateDate*` and `RowLostUpdateGeoUnconditional` mutations keep the old and the half-way behaviour failing.
 - #3 (fixed): up to 1.7.0 `store_generated_caption`, `store_tags` and `apply_user_caption` saved the whole `captions_json` they loaded, so a caption or tag job wiped (or brought back) a user caption typed during its sidecar call, and a user caption save wiped a generated caption stored meanwhile (GeneratedSurvives, the same lost update the other way round). On PostgreSQL READ COMMITTED the second `select_for_update` waits for the first transaction and then reads its commit; on SQLite the IMMEDIATE transaction takes the write lock before the read. The regression tests are `apps/backend/api/tests/metadata/test_caption_jobs_keep_concurrent_edits.py` and, with two connections, `test_caption_lock_postgres.py`; the `RowLostUpdateCaptionWholeDict_*` mutations keep the old behaviour failing, and the `RowLostUpdateCaptionNoLock_*` mutations show that the re-read alone is not enough: without the row lock both promises fail at depth 7.
+
+## WaitingWrite
+
+Promise: an edit is written only into the files of the drive with the photos, never into a file of the same name on another drive (`StrangerUntouched`), and an edit made while that drive is away is written when it is back (`NothingForgotten`, `WrittenWhenBack`). A retry does not turn a photo twice (`WrittenOnce`).
+
+Last confirmed against the code of the PR that added it (`apps/backend/api/photos/right_drive.py`, `apps/backend/api/metadata/waiting_writes.py`).
+
+| Action | Backend |
+|---|---|
+| `Edit` | `queue_field_write` in `apps/backend/api/metadata/jobs.py`, queued with the commit of the edit |
+| `StartTask` | `write_photo_fields`: `_write_each` loads up to 500 photos |
+| `StartRetry` | `retry_waiting_writes`: the same, and `_write_waiting` reads the token (`waiting_write`); a turn's row is deleted here |
+| `Claim` | `write_holding_file`: `claim_file` reads `WRITTEN_COLUMNS` again |
+| `Check` | `refuse_wrong_drive` in `waiting_writes.py` (`on_wrong_drive` in `right_drive.py`) |
+| `Write` | `write_metadata`; on a drive that was pulled out meanwhile the write fails and `noticing_a_drive_pulled_out` asks again |
+| `Away` | `write_when_back`: the row gets a new token and no failures |
+| `Adopt` | `_adopt_written_orientation`: the database takes the turn over that the file has now |
+| `Refused` | ExifTool refuses the write: `count_waiting_failure`, for a turn after `wait_again` |
+| `End` | `end_waiting`, after the file claim was released |
+| `Kill` | the worker dies, the queue gives the task to another one |
+| `Sweep` | `write_waiting_edits`, hourly, and at once when the drive watch finds the drive (`write_what_waited_for_the_drive`) |
+| `Swap` | somebody changes the drive |
+
+Constants: `Guard` (the drive is checked before the write), `Keeps` (a refused write leaves a row), `Token` (a retry deletes only the row it read), `AwayIsAFailure` (a drive that is away counts as a failed attempt), `GivesUpAfter` (`WAITING_WRITE_MAX_FAILURES`, 2 here and 5 in the code), `MaxFails` (how many retries ExifTool refuses), `ReadsInClaim` (the value is read again in the claim), `Once` (the field is a turn written into the media file, which is not the same when it is written twice), `EndsFirst` (the row is deleted before the write).
+
+Every config uses two workers, `MaxKills = 1`, `MaxFails = 1` and `GivesUpAfter = 2`, except `WaitingWriteTurn` with `MaxKills = 0`.
+
+| Config | MaxEdits | MaxSwaps | Changed | Kind | Expected |
+|---|---|---|---|---|---|
+| WaitingWrite | 3 | 4 | | current code | ok |
+| WaitingWriteNoGuard | 2 | 3 | `Guard = FALSE` | mutation (up to 1.7.0) | StrangerUntouched |
+| WaitingWriteDropped | 2 | 3 | `Keeps = FALSE` | mutation (up to 1.7.0) | NothingForgotten |
+| WaitingWriteNoToken | 2 | 3 | `Token = FALSE` | mutation | NothingForgotten |
+| WaitingWriteAwayIsAFailure | 2 | 3 | `AwayIsAFailure = TRUE` | mutation | NothingForgotten |
+| WaitingWriteLoadedBefore | 2 | 3 | `ReadsInClaim = FALSE` | mutation | NothingForgotten |
+| WaitingWriteTurn | 2 | 3 | `Once = TRUE`, `EndsFirst = TRUE` | current code, a turn | ok |
+| WaitingWriteTurnKilled | 1 | 3 | the same, with a kill | current code, a turn | ok, without `NothingForgotten` and `WrittenWhenBack` |
+| WaitingWriteTurnTwice | 1 | 3 | `Once = TRUE`, `EndsFirst = FALSE` | mutation | WrittenOnce |
+
+A turn goes on top of the orientation the file has, so it must not be written twice, and only the database says that the file has it already. A worker killed between the file and the database therefore must not find the row again: it is deleted before the write. Killed before the write, the turn stays in LibrePhotos and out of the file, so the configurations with a kill do not check `NothingForgotten` for it. A turn that landed before a kill is still written twice by its own task delivered again, or by the task of a second turn, as up to 1.7.0: with `Once` only retries are killed, and those configurations have one edit.
+
+What the model leaves out: the sweep's limit of 5000 rows, after which it queues itself for the rows behind the last one; how a drive is recognised (`scanning/ScanOtherDrive` and `scanning/DriveSwitch`), another drive that takes the place of the right one between the check and the end of the write (the check is at most a second old, and one drive is pulled out and the next one mounted in that time), and the setting being turned off, which ends the waiting. Ratings and keywords have their own pending state (`RatingWriteBack`, `FileClaim`): a drive that is away does not count as a failure there either, and their sweeps leave photos on such a drive out.
 
 ## SyncFeed
 

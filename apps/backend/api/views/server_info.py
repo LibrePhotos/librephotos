@@ -11,12 +11,23 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.drf.request_user import request_user
+from api.models import User
 from api.runtime import binaries
 from api.serializers.server import (
     ApiHelpSerializer,
     ImageTagSerializer,
     StorageStatsSerializer,
 )
+
+
+def _measured_folder(user: User) -> str:
+    library = user.scan_directory
+    if settings.LIBRARY_ON_ANY_DRIVE and library and os.path.isdir(library):
+        return library
+    if not os.path.isdir(settings.DATA_ROOT):
+        return settings.BASE_DATA
+    return settings.DATA_ROOT
 
 
 class StorageStatsView(APIView):
@@ -27,7 +38,7 @@ class StorageStatsView(APIView):
         import shutil
 
         total_storage, used_storage, free_storage = shutil.disk_usage(
-            settings.DATA_ROOT
+            _measured_folder(request_user(request))
         )
         return Response(
             {

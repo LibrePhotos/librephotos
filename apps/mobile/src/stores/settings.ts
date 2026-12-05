@@ -101,8 +101,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     set(patch);
     const { theme, locale, thumbCapBytes, albumSort } = get();
     const prefs: Preferences = { theme, locale, thumbCapBytes, albumSort };
-    // Fire-and-forget like the server URL: this session already uses the
-    // in-memory value; the write only has to land before the next cold start.
     void preferencesStorage.set(PREFERENCES_KEY, JSON.stringify(prefs));
   };
 
@@ -111,17 +109,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     // Synchronous hydration: the store starts from what was saved, so nothing
     // renders in the default theme / language first.
     ...parsePreferences(preferencesStorage.getSync(PREFERENCES_KEY)),
-    setServerUrl: url => {
-      const normalized = normalizeServerUrl(url);
-      set({ serverUrl: normalized });
-      // Fire-and-forget: the in-memory value is what this session uses; the write
-      // only has to win before the next cold start.
-      void serverStorage.set(normalized);
-    },
+    setServerUrl: url => set({ serverUrl: normalizeServerUrl(url) }),
     async hydrateServerUrl() {
-      const stored = await serverStorage.get();
-      if (stored) set({ serverUrl: stored });
-      return stored;
+      const stored = get().serverUrl ?? (await serverStorage.get());
+      const serverUrl = get().serverUrl ?? stored;
+      if (serverUrl) set({ serverUrl });
+      return serverUrl;
     },
     setTheme: theme => setPreference({ theme }),
     setLocale: locale => setPreference({ locale }),

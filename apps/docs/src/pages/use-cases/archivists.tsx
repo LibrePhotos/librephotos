@@ -1,5 +1,6 @@
 import React, { type ReactNode } from "react";
 import Link from "@docusaurus/Link";
+import { chooserFor } from "@site/src/data/whichProgram";
 import UseCasePage, { type UseCase } from "./_shared/UseCasePage";
 
 const USE_CASE: UseCase = {
@@ -278,7 +279,7 @@ const USE_CASE: UseCase = {
       </>
     ),
     actions: [
-      { label: "Install LibrePhotos", to: "/docs/installation", filled: true },
+      { label: "Install LibrePhotos", to: chooserFor("find"), filled: true },
       { label: "First steps", to: "/docs/user-guide/first-steps" },
       { label: "Metadata and XMP", to: "/docs/user-guide/exif-data" },
     ],

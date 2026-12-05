@@ -36,8 +36,23 @@ on:
       - 'apps/backend/scripts/build_standalone.py'
       - 'apps/backend/scripts/smoke_standalone.py'
       - 'apps/backend/scripts/smoke_update.py'
+      - 'apps/backend/scripts/smoke_home_network.py'
       - 'apps/backend/librephotos_standalone.py'
       - 'apps/backend/librephotos/standalone.py'
+      - 'apps/backend/librephotos/first_start.py'
+      - 'apps/backend/librephotos/instance_lock.py'
+      - 'apps/backend/app_texts/**'
+      - 'apps/backend/librephotos/app_texts.py'
+      - 'apps/backend/librephotos/autostart.py'
+      - 'apps/backend/librephotos/ways_to_open.py'
+      - 'apps/backend/librephotos/file_manager.py'
+      - 'apps/backend/librephotos/tray.py'
+      - 'apps/backend/librephotos/startup_page.py'
+      - 'apps/backend/librephotos/web_port.py'
+      - 'apps/backend/librephotos/home_network.py'
+      - 'apps/backend/librephotos/owner_check.py'
+      - 'apps/backend/librephotos/windows_owner.py'
+      - 'apps/backend/librephotos/windows_prompts.py'
       - 'apps/backend/librephotos/updater.py'
       - 'apps/backend/librephotos/installation.py'
       - 'apps/backend/librephotos/move_to_installed.py'
@@ -58,8 +73,23 @@ on:
       - 'apps/backend/scripts/build_standalone.py'
       - 'apps/backend/scripts/smoke_standalone.py'
       - 'apps/backend/scripts/smoke_update.py'
+      - 'apps/backend/scripts/smoke_home_network.py'
       - 'apps/backend/librephotos_standalone.py'
       - 'apps/backend/librephotos/standalone.py'
+      - 'apps/backend/librephotos/first_start.py'
+      - 'apps/backend/librephotos/instance_lock.py'
+      - 'apps/backend/app_texts/**'
+      - 'apps/backend/librephotos/app_texts.py'
+      - 'apps/backend/librephotos/autostart.py'
+      - 'apps/backend/librephotos/ways_to_open.py'
+      - 'apps/backend/librephotos/file_manager.py'
+      - 'apps/backend/librephotos/tray.py'
+      - 'apps/backend/librephotos/startup_page.py'
+      - 'apps/backend/librephotos/web_port.py'
+      - 'apps/backend/librephotos/home_network.py'
+      - 'apps/backend/librephotos/owner_check.py'
+      - 'apps/backend/librephotos/windows_owner.py'
+      - 'apps/backend/librephotos/windows_prompts.py'
       - 'apps/backend/librephotos/updater.py'
       - 'apps/backend/librephotos/installation.py'
       - 'apps/backend/librephotos/move_to_installed.py'
@@ -198,6 +228,9 @@ jobs:
           python -m pip install -U pip wheel
           pip install -r requirements.txt -r requirements.standalone.txt
           pip install --no-deps -r requirements.nodeps.txt
+      - name: Open the port for other devices next to this computer's own
+        working-directory: apps/backend
+        run: python scripts/smoke_home_network.py
       - name: Install Inno Setup
         shell: pwsh
         run: |
@@ -242,6 +275,7 @@ jobs:
         run: |
           ./librephotos.exe --help
           ./librephotos.exe --data-dir "$RUNNER_TEMP/librephotos-check" manage check
+          ./librephotos.exe --data-dir "$RUNNER_TEMP/librephotos-check" manage shell -c "from librephotos import windows_prompts; print('Windows Hello says', windows_prompts.Prompts().hello_availability())"
       # Runs the zip users download: the server, the job cluster, every sidecar
       # that needs no model, a scan of three photos and the shutdown (#2319).
       - name: Smoke test
