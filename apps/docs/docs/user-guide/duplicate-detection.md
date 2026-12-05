@@ -69,18 +69,14 @@ Once detection is complete, duplicates appear as groups on the **Organizing → 
 
 - Each group shows preview thumbnails of the duplicate photos
 - Badges indicate the **type** (exact copy or visual duplicate) and **review status**
-- **Potential savings** shows how much storage you'd free by keeping only one copy
+- **Potential space savings** shows how much storage you'd free by keeping only one copy
 
 #### Filtering Results {#filtering-results}
 
 Use the filters at the top to narrow down results:
 
-- **Status**: Pending review, Resolved, Dismissed, or All
+- **Review status**: Pending review, Resolved, Dismissed, or All
 - **Type**: Exact Copies or Visual Duplicates
-
-:::note
-Dismissing a group unlinks its photos, which drops it below the two-photo minimum the list requires. As a result the **Dismissed** filter currently returns no groups, even though the **Dismissed (N)** tab still counts them.
-:::
 
 #### Resolving a Duplicate Group {#resolving-a-duplicate-group}
 
@@ -98,8 +94,8 @@ Click on a duplicate group to open the review modal:
 
 #### Other Actions {#other-actions}
 
-- **"Not duplicates"** — Dismiss the group if the photos aren't actually duplicates. The group's status changes to **Dismissed** and it is listed under the **Dismissed** filter with its photos. Detection does not offer these photos again; a group that gains a new photo (a further copy found later) goes back to **Pending**. Dismissing a resolved group first takes the photos its resolution trashed out of the trash. <Since version="1.7.0" /> Up to 1.6.0, dismissing unlinked the photos, so a dismissed group was listed nowhere and the next detection offered the same photos again.
-- **"Revert & restore photos"** — For **resolved** groups only: undo the resolution, restore the photos that resolving moved to the trash, and set the group back to **Pending**. A photo of the group that you trashed yourself, before or after resolving, stays in the trash. Dismissed groups can't be reverted. <Since version="1.7.0" /> Up to 1.6.0, reverting restored every photo of the group that was in the trash.
+- **"Not duplicates"** — Dismiss the group if the photos aren't actually duplicates. The group's status changes to **Dismissed** and it is listed under the **Dismissed** filter with its photos. Detection does not offer these photos again; a group that gains a new photo (a further copy found later) goes back to **Pending review**. Dismissing a resolved group first takes the photos its resolution trashed out of the trash. <Since version="1.7.0" /> Up to 1.6.0, dismissing unlinked the photos, so a dismissed group was listed nowhere and the next detection offered the same photos again.
+- **"Revert & restore photos"** — For **resolved** groups only: undo the resolution, restore the photos that resolving moved to the trash, and set the group back to **Pending review**. A photo of the group that you trashed yourself, before or after resolving, stays in the trash. Dismissed groups can't be reverted. <Since version="1.7.0" /> Up to 1.6.0, reverting restored every photo of the group that was in the trash.
 - **Delete group** — Remove the duplicate group record entirely.
 
 ### Batch Operations {#batch-operations}
