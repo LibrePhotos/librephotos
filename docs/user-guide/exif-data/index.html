@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.08af1e7a.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.813fcba1.js" defer="defer"></script>
 <script src="/assets/js/main.2b3c47f1.js" defer="defer"></script>
 </head>
 <body>
@@ -109,8 +109,9 @@ LibrePhotos reads and writes <code>IMG_2.xmp</code>, and the other app keeps its
 so its owner, permissions, ACL and extended attributes stay as you or the other app set them. Up to
 1.6.0 every write replaced the sidecar with a new file and copied the old mode bits onto it. On a
 share governed by ACLs, such as a Synology shared folder, the mode bits read <code>000</code>, so the sidecar
-lost its ACL and only root could open it. A write into the photo or video itself (<code>Save to media file</code>) still goes to a new file that replaces the old one, so a crash mid-write cannot damage the
-photo.</p>
+lost its ACL and only root could open it. A write into the photo or video itself
+(<strong>Save to media file</strong>) still goes to a new file that replaces the old one, so a crash mid-write
+cannot damage the photo.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="sidecars-in-a-download">Sidecars in a download<a href="#sidecars-in-a-download" class="hash-link" aria-label="Direct link to Sidecars in a download" title="Direct link to Sidecars in a download" translate="no">​</a></h3>
 <p><a class="since_Hom5" data-since="1.4.0" data-released="true" href="/blog/1-4-0">New in 1.4.0</a> A zip download of photos also holds the XMP sidecars next to their files,
 so the edits saved to a sidecar travel with the photo and another app reads them from the
@@ -227,9 +228,9 @@ regions of its file. <code>XMP-MP:RegionInfoMP</code> (Windows Photo Gallery) an
 never changed.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="writing-the-edits-of-a-whole-library">Writing the edits of a whole library<a href="#writing-the-edits-of-a-whole-library" class="hash-link" aria-label="Direct link to Writing the edits of a whole library" title="Direct link to Writing the edits of a whole library" translate="no">​</a></h3>
 <p><a class="since_Hom5" data-since="1.4.0" data-released="true" href="/blog/1-4-0">New in 1.4.0</a> <strong>Write edits to files</strong> writes an edit when you make it. The edits you made
-before turning it on are only in LibrePhotos; <strong>Write now</strong> under the setting (Settings → Metadata
-Options, see <a class="" href="/docs/user-guide/settings/#metadata-options">Settings</a>) writes them as a <strong>Write Metadata to
-Files</strong> job, with the same writes a live edit makes. Only a value that says something is written:</p>
+before turning it on are only in LibrePhotos; <strong>Write now</strong> under the setting (Settings → Photos →
+Advanced, see <a class="" href="/docs/user-guide/settings/#metadata-options">Settings</a>) writes them as a <strong>Write metadata to
+files</strong> job, with the same writes a live edit makes. Only a value that says something is written:</p>
 <table><thead><tr><th>Kind (<code>types</code>)</th><th>Photos it writes</th></tr></thead><tbody><tr><td><code>ratings</code></td><td>Rated 1 to 5 stars; a rating of 0 is not written.</td></tr><tr><td><code>dates</code></td><td>A date you set by hand.</td></tr><tr><td><code>rotations</code></td><td>Turned in LibrePhotos.</td></tr><tr><td><code>captions</code></td><td>A caption you wrote; a generated caption is never written.</td></tr><tr><td><code>locations</code></td><td>A position you set; a position read from the file is already there.</td></tr><tr><td><code>keywords</code></td><td>With tags: each tag is added to the keywords.</td></tr><tr><td><code>face_tags</code></td><td>With faces that are not deleted, named or not. Only with <strong>Write the names of people into your photo files</strong> on.</td></tr></tbody></table>
 <p>A photo with none of them is not touched, so an unrated library does not get a sidecar per photo. The
 job writes in batches of 200 photos, each through one ExifTool process; it shows its progress in the job
@@ -265,7 +266,7 @@ or removed) and a category you picked (photo, screenshot, document) stay. The sc
 values it read from the file, and writes the location, the date and its screenshot flag only if the
 photo still has the location, date and category it started from. The place lookup after a scan does
 the same: a photo you moved while its old position was being looked up keeps the new place. Up to
-1.7.0, such an edit was undone by the scan. The OCR and <strong>Classify Media</strong> jobs can still change the
+1.7.0, such an edit was undone by the scan. The OCR and <strong>Classify media categories</strong> jobs can still change the
 category of a photo you corrected while they ran.</p>
 <p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> A caption you type, change or clear while a job that generates captions
 or finds things works on the photo stays too, and a generated caption the job stores while you save
