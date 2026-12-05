@@ -8,7 +8,7 @@ sidebar_position: 7
 
 <Since version="1.8.0" /> The **Faces** page explains it once, above the faces; choose **Got it** to close the explanation. **How naming people works** in the page's **⋯** menu shows it again. It is remembered in this browser.
 
-1. Choose **Add a name** below a face under **Suggestions** and type who it is. If there is no such face yet, choose the tag on a face under **Not recognised yet**. LibrePhotos shows the step that fits your faces.
+1. Under **Suggestions**, choose **Add a name** where a group of faces has its name (above an open group, below a folded one), and type who it is. If there is no such group yet, choose the tag on a face under **Not recognised yet**. LibrePhotos shows the step that fits your faces.
 2. Choose **Find more photos of these people** (**Find more photos** on a phone). LibrePhotos looks for the same people in all your photos.
 3. Look through **Suggestions**. Choose the green check mark if the name is right. If not, open the **⋮** menu on the face and say who it is.
 

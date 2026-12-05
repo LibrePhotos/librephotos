@@ -52,7 +52,7 @@ beforeEach(() => localStorage.clear());
 describe("the guide to naming people", () => {
   it("names the buttons and the tab as the page does", async () => {
     const { container } = await renderInMantine(<Page />);
-    expect(container.textContent).toContain('Under "Suggestions", choose "Add a name" below a face');
+    expect(container.textContent).toContain('Under "Suggestions", choose "Add a name" where a group of faces has its name');
     expect(container.textContent).toContain('Choose "Find more photos of these people"');
     expect(container.textContent).toContain('Look through "Suggestions"');
   });
@@ -64,7 +64,7 @@ describe("the guide to naming people", () => {
 
     const everywhere = { inferred: [CLUSTER], unknown: [REST] };
     const { container: groups } = await renderInMantine(<Page found={everywhere} />);
-    expect(groups.textContent).toContain('choose "Add a name" below a face');
+    expect(groups.textContent).toContain('choose "Add a name" where a group of faces has its name');
     const { container: onTab } = await renderInMantine(<Page found={everywhere} activeTab="unknown" />);
     expect(onTab.textContent).toContain("choose the tag on a face");
 
