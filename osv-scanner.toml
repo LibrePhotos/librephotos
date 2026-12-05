@@ -27,3 +27,8 @@ reason = "apps/desktop/src-tauri/Cargo.lock: zvariant_derive 5 (unmaintained not
 id = "RUSTSEC-2026-0543"
 effectiveUntil = 2027-03-01T00:00:00Z
 reason = "apps/desktop/src-tauri/Cargo.lock: chrono (unmaintained notice) is listed only as an optional dependency of serde_with that no crate enables, so it is never compiled. Cargo keeps optional dependencies in the lockfile; drop this entry once serde_with stops declaring it."
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+effectiveUntil = 2027-03-01T00:00:00Z
+reason = "package-lock.json: glob 7.2.3 comes only from jest 29 (@jest/reporters, jest-config, jest-runtime, test-exclude) used by the apps/mobile tests. The fix exists only in glob 14, which jest 29 cannot use. Dev-only, never shipped. Drop this entry when apps/mobile moves to jest 30."
