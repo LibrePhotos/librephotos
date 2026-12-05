@@ -882,5 +882,605 @@
   "theme.tags.tagsPageTitle": {
     "message": "Tags",
     "description": "The title of the tag list page"
+  },
+  "roadmap.filter.all": {
+    "message": "Alles"
+  },
+  "roadmap.filter.feature": {
+    "message": "Funktionen"
+  },
+  "roadmap.filter.install": {
+    "message": "Installationswege"
+  },
+  "roadmap.track.feature": {
+    "message": "Funktion"
+  },
+  "roadmap.track.install": {
+    "message": "Installation"
+  },
+  "roadmap.status.inProgress": {
+    "message": "In Arbeit"
+  },
+  "roadmap.status.beta": {
+    "message": "Beta"
+  },
+  "roadmap.status.planned": {
+    "message": "Geplant"
+  },
+  "roadmap.next.title": {
+    "message": "Das kommt als Nächstes"
+  },
+  "roadmap.shipped.title": {
+    "message": "Veröffentlicht"
+  },
+  "roadmap.link.issue": {
+    "message": "Issue #{number}"
+  },
+  "roadmap.link.pr": {
+    "message": "Pull Request #{number}"
+  },
+  "roadmap.link.docs": {
+    "message": "So funktioniert es"
+  },
+  "roadmap.next.lead": {
+    "message": "Keine Termine, nur der Stand jedes Teils. Jeder Eintrag verweist auf das Issue, den Pull Request oder die Dokumentation, wo die Arbeit stattfindet."
+  },
+  "roadmap.next.done": {
+    "message": "Fertig, in der nächsten Version"
+  },
+  "roadmap.next.done.lead": {
+    "message": "Übernommen und dokumentiert. Das kommt mit dem nächsten Update zu dir."
+  },
+  "roadmap.next.readDocs": {
+    "message": "Dokumentation lesen"
+  },
+  "roadmap.planned.title": {
+    "message": "In Arbeit und geplant"
+  },
+  "roadmap.planned.lead": {
+    "message": "Wird gerade gebaut, wird getestet oder ist beschlossen und wartet."
+  },
+  "roadmap.shipped.lead": {
+    "message": "Die Meilensteine jeder Version, die neueste zuerst. Die Versionsnummer öffnet die Versionshinweise, der Titel den Teil der Dokumentation, der es erklärt."
+  },
+  "roadmap.filter.label": {
+    "message": "Anzeigen"
+  },
+  "roadmap.facts.latest": {
+    "message": "Neueste Version"
+  },
+  "roadmap.facts.milestones": {
+    "message": "Veröffentlichte Meilensteine"
+  },
+  "roadmap.title": {
+    "message": "Fahrplan"
+  },
+  "roadmap.description": {
+    "message": "Was LibrePhotos Version für Version veröffentlicht hat und was als Nächstes kommt: neue Funktionen und neue Wege, es zu installieren, von Docker bis zur Windows-App, dem Desktop-Viewer und den App-Stores."
+  },
+  "roadmap.eyebrow": {
+    "message": "Fahrplan"
+  },
+  "roadmap.heading": {
+    "message": "Was LibrePhotos heute kann und was als Nächstes kommt."
+  },
+  "roadmap.lead": {
+    "message": "Funktionen und neue Wege, LibrePhotos zu bekommen, von Docker und dem einzelnen Container bis zur Windows-App, dem Desktop-Viewer und den App-Stores. Veröffentlichte Arbeit stammt aus den Versionshinweisen. Was als Nächstes kommt, verweist auf die Arbeit selbst."
+  },
+  "roadmap.help.title": {
+    "message": "Hilf mit zu entscheiden, was als Nächstes kommt"
+  },
+  "roadmap.help.lead": {
+    "message": "Gib den Issues, die du am meisten willst, einen Daumen nach oben, oder eröffne eines für das, was fehlt. Die Versionshinweise sagen, wann welches Stück ankommt."
+  },
+  "roadmap.help.issues": {
+    "message": "Offene Issues"
+  },
+  "roadmap.help.releaseNotes": {
+    "message": "Versionshinweise"
+  },
+  "viewer.installingIt": {
+    "message": "Installation"
+  },
+  "viewer.shot.timeline": {
+    "message": "Die Bibliothek des LibrePhotos Viewers im dunklen Modus: eine Seitenleiste mit Fotos, Ordnern, LibrePhotos und Einstellungen, oben ein Suchfeld und eine Zeitleiste mit Fotos, nach Tagen gruppiert, die neuesten zuerst"
+  },
+  "viewer.shot.raw": {
+    "message": "Ein RAW-Foto im Nikon-Format NEF von Serpentinen an einem Bergpass, im Viewer geöffnet. Der Infobereich zeigt die Bildbeschreibung, eine Bewertung mit fünf Sternen, die Kamera NIKON D750 mit 50 mm, f/1.8 und 1/640 s, die XMP-Sidecar-Datei, in die die Bearbeitungen gehen, und die Schlagwörter"
+  },
+  "viewer.shot.info": {
+    "message": "Ein Foto eines Rotfuchses im Viewer, der Infobereich ist geöffnet: Bildbeschreibung, Bewertung, Aufnahmedatum, Dateidetails, Ordner, die Sidecar-Datei neben dem Foto (XMP) mit dem Dateinamen red-fox.jpg.xmp und die Schlagwörter fox, wildlife und animals"
+  },
+  "viewer.shot.search": {
+    "message": "Die Bibliothek, durchsucht nach dem Wort nature: 11 passende Fotos auf diesem Computer, nach Tagen gruppiert, eines davon als RAW markiert"
+  },
+  "viewer.shot.zoom": {
+    "message": "Das Foto des Rotfuchses auf 100 Prozent vergrößert, einzelne Haare des Fells sind zu sehen. Unten läuft der Filmstreifen mit den anderen Fotos des Ordners"
+  },
+  "viewer.storeCta": {
+    "message": "Im Microsoft Store holen"
+  },
+  "viewer.features.more": {
+    "message": "So funktioniert es"
+  },
+  "viewer.hero.eyebrow": {
+    "message": "Windows und macOS · Kostenlos · Open Source"
+  },
+  "viewer.hero.title": {
+    "message": "LibrePhotos Viewer, das Programm, um Fotos aus deinen eigenen Ordnern anzusehen."
+  },
+  "viewer.hero.lead": {
+    "message": "Öffne RAW-Fotos von Kameras, HEIC, AVIF und JPEG XL. Bewerte und beschrifte sie in XMP-Sidecar-Dateien, die andere Foto-Apps lesen. Durchstöbere deine Ordner als Zeitleiste, die du durchsuchen kannst. Kein Konto, kein Import, keine Cloud."
+  },
+  "viewer.hero.download": {
+    "message": "Installationsprogramm und Mac-Download"
+  },
+  "viewer.hero.note": {
+    "message": "Eine Vorschau auf die LibrePhotos-Desktop-App. {since} Sie arbeitet allein und mit deinem {server}, wenn du einen betreibst."
+  },
+  "viewer.hero.note.server": {
+    "message": "LibrePhotos-Server"
+  },
+  "viewer.feature.raw.title": {
+    "message": "RAW-Fotos von Kameras, mit eigenem Decoder"
+  },
+  "viewer.feature.raw.body": {
+    "message": "RAW-Dateien von Canon, Nikon, Sony, Fujifilm, Olympus, Panasonic, Pentax, Samsung, DNG und mehr öffnen sich wie jedes andere Foto. Du musst kein Codec-Paket installieren."
+  },
+  "viewer.feature.raw.point1": {
+    "message": "Der Viewer zeigt die Vorschau, die die Kamera in der Datei gespeichert hat. Wenn du hineinzoomst, entwickelt er die Sensordaten selbst."
+  },
+  "viewer.feature.raw.point2": {
+    "message": "Der Infobereich nennt Kamera, Objektiv und Belichtung und weitere Werte aus der Datei, zum Beispiel den Weißabgleich."
+  },
+  "viewer.feature.raw.point3": {
+    "message": "Auch JPEG XL hat einen eigenen Decoder. HEIC, HEIF und AVIF öffnen sich über die Bild-Codecs von Windows oder macOS."
+  },
+  "viewer.feature.sidecars.title": {
+    "message": "Bearbeitungen, die andere Foto-Apps lesen können"
+  },
+  "viewer.feature.sidecars.body": {
+    "message": "Markiere Favoriten, vergib Sterne und ändere die Bildbeschreibung, die Schlagwörter und das Aufnahmedatum. Standardmäßig wird die Fotodatei selbst nie verändert."
+  },
+  "viewer.feature.sidecars.point1": {
+    "message": "Die Bearbeitungen kommen in eine XMP-Sidecar-Datei neben dem Foto. LibrePhotos, digiKam und darktable lesen diese Datei. Eine Lightroom-Sidecar-Datei, die schon da ist, wird aktualisiert."
+  },
+  "viewer.feature.sidecars.point2": {
+    "message": "Alles andere in einer vorhandenen Sidecar-Datei, zum Beispiel Einstellungen anderer Apps, bleibt erhalten."
+  },
+  "viewer.feature.sidecars.point3": {
+    "message": "Du kannst auch in JPEG-Dateien schreiben, ohne sie neu zu komprimieren. Oder du behältst die Bearbeitungen nur in der App."
+  },
+  "viewer.feature.timeline.title": {
+    "message": "Eine Zeitleiste deiner eigenen Ordner, und Suche"
+  },
+  "viewer.feature.timeline.body": {
+    "message": "Füge die Ordner hinzu, die du schon hast. Nichts wird kopiert oder verschoben: Die Bibliothek zeigt ihre Fotos und Videos, die neuesten zuerst, nach Tagen gruppiert. Sie zieht mit, wenn du Dateien hinzufügst, änderst, umbenennst oder löschst."
+  },
+  "viewer.feature.timeline.point1": {
+    "message": "Suche nach Dateiname, Ordner, Datum, Kamera, Objektiv, Format, Bildbeschreibung oder Schlagwort, zum Beispiel march 2023 canon."
+  },
+  "viewer.feature.timeline.point2": {
+    "message": "Jedes Wort muss passen. Mit ein paar Wörtern grenzt du die Treffer also schnell ein."
+  },
+  "viewer.feature.timeline.point3": {
+    "message": "Klicke auf ein Foto, um es zu öffnen. Mit den Pfeiltasten gehst du durch dieselbe Liste."
+  },
+  "viewer.feature.viewing.title": {
+    "message": "Gemacht, um einen Ordner durchzusehen"
+  },
+  "viewer.feature.viewing.body": {
+    "message": "Doppelklicke im Explorer oder Finder auf ein Foto. Der Viewer öffnet es und zeigt den Rest seines Ordners als Filmstreifen am unteren Rand."
+  },
+  "viewer.feature.viewing.point1": {
+    "message": "Zoome mit dem Mausrad, passe mit 0 an das Fenster an und sieh mit 1 jeden Pixel bei 100 %. Fotos über 24 Megapixel werden in Kacheln gezeichnet. So bleibt das Zoomen flüssig."
+  },
+  "viewer.feature.viewing.point2": {
+    "message": "Drehe JPEG- und TIFF-Dateien über ihre Ausrichtungsmarke, ohne sie neu zu komprimieren."
+  },
+  "viewer.feature.viewing.point3": {
+    "message": "Diashow, Vollbild und Kopieren in die Zwischenablage. Mit Delete (Entf) kommt die Datei in den Papierkorb."
+  },
+  "viewer.features.title": {
+    "message": "Das kann er"
+  },
+  "viewer.features.lead": {
+    "message": "Ein Viewer für die Fotos, die eine Kamera macht, eine Bibliothek der Ordner, in denen sie liegen, und Bearbeitungen, die in Standarddateien bleiben statt in der Datenbank einer einzigen App."
+  },
+  "viewer.features.shotNote": {
+    "message": "Die Bildschirmfotos zeigen eine Demo-Bibliothek mit Beispielfotos."
+  },
+  "viewer.server.eyebrow": {
+    "message": "Optional"
+  },
+  "viewer.server.title": {
+    "message": "Arbeitet mit deinem LibrePhotos-Server zusammen"
+  },
+  "viewer.server.lead": {
+    "message": "Die App funktioniert ohne Server. Wenn du zu Hause {librephotos} betreibst, melde dich an, dann kann der Viewer mehr."
+  },
+  "viewer.server.backup": {
+    "message": "Deine Bibliotheksordner sichern"
+  },
+  "viewer.server.backup.body": {
+    "message": "Jedes Foto und Video, das der Server noch nicht hat, wird hochgeladen, neue auch, sobald sie da sind. Fotos werden an ihrem Inhalt erkannt, die schon auf dem Server liegen, werden also übersprungen."
+  },
+  "viewer.server.found": {
+    "message": "Sehen, was der Server gefunden hat"
+  },
+  "viewer.server.found.body": {
+    "message": "Bei einem Foto, das auf dem Server liegt, zeigt der Infobereich die Personen darauf, seine Alben, den Ortsnamen und die Dinge, die der Server gefunden hat."
+  },
+  "viewer.server.search": {
+    "message": "In beidem suchen"
+  },
+  "viewer.server.search.body": {
+    "message": "Die Suche des Servers läuft neben der lokalen und findet Personen, Dinge, Orte und Bildbeschreibungen. Wähle Alle, Dieser Computer oder LibrePhotos."
+  },
+  "viewer.server.edits": {
+    "message": "Bearbeitungen kommen auf dem Server an"
+  },
+  "viewer.server.edits.body": {
+    "message": "Bewertungen, Bildbeschreibungen, Schlagwörter und Daten, die du änderst, werden auch an den Server geschickt. Änderungen ohne Verbindung warten und werden gesendet, sobald er wieder antwortet."
+  },
+  "viewer.server.more": {
+    "message": "Einen Server verbinden und Sicherung"
+  },
+  "viewer.privacy.title": {
+    "message": "Deine Fotos bleiben auf deinem Computer"
+  },
+  "viewer.privacy.lead": {
+    "message": "Du musst dich nirgends anmelden. Die App liest deine Fotos dort, wo sie liegen, und geht nur für zwei Dinge ins Internet, die du selbst einschaltest."
+  },
+  "viewer.privacy.fact1": {
+    "message": "Keine Telemetrie, keine Analyse, keine Werbung und kein Konto bei uns."
+  },
+  "viewer.privacy.fact2": {
+    "message": "Deine Fotos, deine Bibliothek und deine Bearbeitungen bleiben auf deinem Computer."
+  },
+  "viewer.privacy.fact3": {
+    "message": "Sie verbindet sich nur mit einem LibrePhotos-Server, bei dem du dich anmeldest, und mit OpenStreetMap, wenn du die Karte in den Einstellungen einschaltest."
+  },
+  "viewer.privacy.fact4": {
+    "message": "Das LibrePhotos-Projekt erhält keine Daten von der App."
+  },
+  "viewer.privacy.more": {
+    "message": "Datenschutzerklärung lesen"
+  },
+  "viewer.formats.photos": {
+    "message": "Fotos"
+  },
+  "viewer.formats.photos.note": {
+    "message": "Werden direkt geöffnet."
+  },
+  "viewer.formats.raw": {
+    "message": "RAW-Fotos von Kameras"
+  },
+  "viewer.formats.raw.items": {
+    "message": "CR2, CR3, NEF, ARW, RAF, ORF, RW2, PEF, SRW, DNG und mehr"
+  },
+  "viewer.formats.raw.note": {
+    "message": "Werden vom eigenen RAW-Decoder der App entschlüsselt."
+  },
+  "viewer.formats.jxl.note": {
+    "message": "Werden vom eigenen Decoder der App entschlüsselt."
+  },
+  "viewer.formats.heic": {
+    "message": "HEIC, HEIF und AVIF"
+  },
+  "viewer.formats.heic.note": {
+    "message": "Über die Codecs des Systems. Unter Windows braucht HEIC die HEIF-Bilderweiterungen und die HEVC-Videoerweiterungen, AVIF die AV1-Videoerweiterung, jeweils aus dem Microsoft Store. Auf einem Mac braucht AVIF macOS 13 oder neuer."
+  },
+  "viewer.formats.videos": {
+    "message": "Videos"
+  },
+  "viewer.formats.videos.note": {
+    "message": "Werden im Viewer abgespielt."
+  },
+  "viewer.formats.title": {
+    "message": "Unterstützte Formate"
+  },
+  "viewer.formats.lead": {
+    "message": "Die vollständige Liste mit jeder Kameramarke steht unter {guide}."
+  },
+  "viewer.formats.lead.link": {
+    "message": "Fotos ansehen"
+  },
+  "viewer.download.store.body": {
+    "message": "Windows 10 und 11. Windows installiert und aktualisiert sie, und du brauchst dafür keine Administratorrechte."
+  },
+  "viewer.download.windows": {
+    "message": "Windows-Installationsprogramm"
+  },
+  "viewer.download.windows.body": {
+    "message": "64-Bit-Windows 10 oder 11, von GitHub. Das Installationsprogramm ist noch nicht signiert. Windows bittet dich deshalb vielleicht, mit „Weitere Informationen“ und „Trotzdem ausführen“ zu bestätigen."
+  },
+  "viewer.download.windows.cta": {
+    "message": "Installationsprogramm herunterladen"
+  },
+  "viewer.download.mac": {
+    "message": "Mac-Datenträgerabbild"
+  },
+  "viewer.download.mac.body": {
+    "message": "macOS 12 oder neuer, Apple Silicon und Intel, von GitHub. Die App ist signiert und von Apple geprüft (notarisiert). macOS fragt deshalb nur einmal, ob du eine App aus dem Internet öffnen möchtest."
+  },
+  "viewer.download.mac.cta": {
+    "message": "Für Mac herunterladen"
+  },
+  "viewer.download.title": {
+    "message": "Herunterladen"
+  },
+  "viewer.download.lead": {
+    "message": "Kostenlos und quelloffen unter der MIT-Lizenz. Das Installationsprogramm und das Datenträgerabbild hängen ab {since} an jeder LibrePhotos-Version. {installing} nennt die Schritte und die Prüfsummen."
+  },
+  "viewer.download.englishOnly": {
+    "message": "Die App gibt es nur auf Englisch. Ohne LibrePhotos-Server sucht sie nicht danach, was auf einem Foto zu sehen ist, zum Beispiel ein Hund, ein Strand oder eine Person."
+  },
+  "viewer.download.linux": {
+    "message": "Für Linux gibt es noch keine Version. Wenn du die App selbst bauen willst, siehe {development} und den {source}."
+  },
+  "viewer.download.linux.development": {
+    "message": "Entwicklung: Desktop-App"
+  },
+  "viewer.download.linux.source": {
+    "message": "Quellcode"
+  },
+  "viewer.faq.server": {
+    "message": "Brauche ich einen LibrePhotos-Server?"
+  },
+  "viewer.faq.server.answer": {
+    "message": "Nicht zum Ansehen, nicht zum Ändern von Angaben und nicht zum Suchen nach Dateiname, Ordner, Datum, Kamera, Bildbeschreibung und Schlagwort. Du brauchst einen, um danach zu suchen, was auf einem Foto zu sehen ist oder wer darauf ist, und für die Sicherung."
+  },
+  "viewer.faq.copy": {
+    "message": "Kopiert oder verschiebt er meine Fotos?"
+  },
+  "viewer.faq.copy.answer": {
+    "message": "Nein. Die Bibliothek liest deine Ordner dort, wo sie liegen. Wenn du einen Ordner aus der Bibliothek entfernst, bleiben die Dateien unberührt. Standardmäßig kommen deine Bearbeitungen in eine kleine Sidecar-Datei neben jedem Foto, das Foto selbst wird nicht verändert."
+  },
+  "viewer.faq.pixels": {
+    "message": "Kann er die Bildpunkte bearbeiten, zum Beispiel zuschneiden oder die Belichtung ändern?"
+  },
+  "viewer.faq.pixels.answer": {
+    "message": "Nein. Er ändert die Angaben zu einem Foto: Favorit, Bewertung, Bildbeschreibung, Schlagwörter und Aufnahmedatum. Die einzige Änderung am Foto selbst ist das Drehen: JPEG- und TIFF-Dateien über ihre Ausrichtungsmarke, PNG- und BMP-Dateien werden verlustfrei neu gespeichert. Videos lassen sich noch nicht bearbeiten."
+  },
+  "viewer.faq.default": {
+    "message": "Wird er zu meinem Standardprogramm für Fotos?"
+  },
+  "viewer.faq.default.answer": {
+    "message": "Nur, wenn du ihn dazu machst. Die Installation ändert nie, welche App deine Fotos öffnet. Wähle unter Windows {setDefault} im Menü des Viewers. Auf einem Mac nimmst du im Finder {getInfo}. {installing} nennt die Schritte."
+  },
+  "viewer.faq.default.setDefault": {
+    "message": "Set as default photo viewer (als Standardprogramm für Fotos festlegen)"
+  },
+  "viewer.faq.default.getInfo": {
+    "message": "Informationen"
+  },
+  "viewer.faq.heic": {
+    "message": "Warum öffnet sich ein HEIC- oder AVIF-Foto unter Windows nicht?"
+  },
+  "viewer.faq.heic.answer": {
+    "message": "Die App zeigt diese Fotos über die Bild-Codecs von Windows. HEIC braucht die HEIF-Bilderweiterungen und die HEVC-Videoerweiterungen, AVIF die AV1-Videoerweiterung, alle aus dem Microsoft Store. Viele PCs haben sie schon."
+  },
+  "viewer.faq.finished": {
+    "message": "Ist er fertig?"
+  },
+  "viewer.faq.finished.answer": {
+    "message": "Er ist eine Vorschau: Was er kann und wie er aussieht, kann sich noch ändern. Deine Bearbeitungen stehen in Standard-XMP-Sidecar-Dateien. Andere Apps können sie also lesen, egal was mit dieser App passiert."
+  },
+  "viewer.faq.cost": {
+    "message": "Was kostet er?"
+  },
+  "viewer.faq.cost.answer": {
+    "message": "Nichts. Er ist kostenlose Open-Source-Software unter der MIT-Lizenz, ohne Abo und ohne Werbung. LibrePhotos ist unabhängig und wird von den Menschen bezahlt, die es nutzen. Wenn du das Projekt unterstützt, bleibt das so."
+  },
+  "viewer.faq.title": {
+    "message": "Fragen"
+  },
+  "viewer.faq.lead": {
+    "message": "Weitere Antworten stehen im {guide}."
+  },
+  "viewer.faq.lead.link": {
+    "message": "Leitfaden zur Desktop-App"
+  },
+  "viewer.title": {
+    "message": "LibrePhotos Viewer für Windows und Mac"
+  },
+  "viewer.description": {
+    "message": "LibrePhotos Viewer ist ein kostenloses Open-Source-Programm zum Ansehen von Fotos mit Bibliothek für Windows und macOS. RAW-Fotos von Kameras mit eigenem Decoder, HEIC und AVIF, XMP-Sidecar-Dateien, die digiKam und darktable lesen, eine Zeitleiste deiner eigenen Ordner und Suche. Kein Konto, kein Import, keine Cloud."
+  },
+  "useCases.notFor.phones": {
+    "message": "Haushalte, in denen das Handy im Mittelpunkt steht"
+  },
+  "useCases.notFor.phones.body": {
+    "message": "Wenn du vor allem die automatische Sicherung von jedem Handy der Familie brauchst, hat LibrePhotos dafür noch keine eigene veröffentlichte App."
+  },
+  "useCases.notFor.phones.detail": {
+    "message": "Die offizielle App ist nicht veröffentlicht, und die UhuruPhotos-App eines anderen Entwicklers für Android ist in der Beta. Siehe {mobile}."
+  },
+  "useCases.notFor.phones.detail.link": {
+    "message": "Mobile Apps"
+  },
+  "useCases.notFor.organisations": {
+    "message": "Schulen, Redaktionen und Firmen"
+  },
+  "useCases.notFor.organisations.body": {
+    "message": "Organisationen, die mehrere Bearbeiter an einer Sammlung, Rollen über Administrator und Benutzer hinaus, Anmeldung mit zwei Faktoren oder Speicherkontingente brauchen, vermissen das heute."
+  },
+  "useCases.notFor.organisations.detail": {
+    "message": "Jedes Foto hat einen Besitzer ({issue}). Ein Vereinsarchiv, das über ein gemeinsames Konto läuft, kann funktionieren. Siehe die {archivists}."
+  },
+  "useCases.notFor.organisations.detail.link": {
+    "message": "Seite für Archivare"
+  },
+  "useCases.notFor.e2e": {
+    "message": "Ende-zu-Ende-Verschlüsselung"
+  },
+  "useCases.notFor.e2e.body": {
+    "message": "Der Server liest deine Fotos, um Vorschaubilder zu erstellen, Gesichter zu finden und sie zu durchsuchen. Wer den Server betreibt, kann sie also sehen."
+  },
+  "useCases.notFor.e2e.detail": {
+    "message": "LibrePhotos hat keine Ende-zu-Ende-Verschlüsselung. Betreibe es auf Geräten, denen du vertraust."
+  },
+  "useCases.title": {
+    "message": "Für wen"
+  },
+  "useCases.description": {
+    "message": "Für wen LibrePhotos gedacht ist: Fotografen, Archive und Familienforschung, Familien und Selbst-Hoster. Was es heute für jede Gruppe leistet und für wen es noch nicht gedacht ist."
+  },
+  "useCases.eyebrow": {
+    "message": "Für wen"
+  },
+  "useCases.heading": {
+    "message": "Für wen LibrePhotos gedacht ist und was es heute für sie tut."
+  },
+  "useCases.lead": {
+    "message": "LibrePhotos ist ein selbst betriebener Fotoserver für die Bibliothek, die du schon hast. Diese Seiten betrachten es aus der Sicht von vier Arten von Menschen, die es nutzen: mit den Problemen, die sie mitbringen, den Funktionen, die darauf antworten, und dem, was es noch nicht kann."
+  },
+  "useCases.groupCta": {
+    "message": "LibrePhotos für {group}"
+  },
+  "useCases.notFor.title": {
+    "message": "Für wen es noch nicht gedacht ist"
+  },
+  "useCases.notFor.lead": {
+    "message": "Wenn wir das jetzt sagen, sparst du dir später einen Umzug. Jedes dieser Dinge kann sich ändern. Der Issue-Tracker und die Versionshinweise sagen, wann."
+  },
+  "useCases.unsure.title": {
+    "message": "Noch unsicher?"
+  },
+  "useCases.unsure.lead": {
+    "message": "Der Funktionsvergleich stellt LibrePhotos neben fünfzehn andere Foto-Apps, Funktion für Funktion, und nennt, was jede nicht hat."
+  },
+  "useCases.unsure.compare": {
+    "message": "Funktionen vergleichen"
+  },
+  "useCases.unsure.install": {
+    "message": "LibrePhotos installieren"
+  },
+  "useCases.photographers.name": {
+    "message": "Fotografen"
+  },
+  "useCases.photographers.audience": {
+    "message": "Fotografen"
+  },
+  "useCases.photographers.summary": {
+    "message": "Hobby- und Semiprofi-Fotografen, die in RAW fotografieren, in digiKam, darktable oder Lightroom bewerten und Schlagwörter vergeben und die Bibliothek auf einem eigenen Server haben wollen."
+  },
+  "useCases.photographers.point1": {
+    "message": "RAW+JPEG-Paare werden als ein Foto gezeigt"
+  },
+  "useCases.photographers.point2": {
+    "message": "Bewertungen, Schlagwörter und Bildbeschreibungen werden aus XMP-Sidecar-Dateien gelesen und, wenn du willst, zurückgeschrieben"
+  },
+  "useCases.photographers.point3": {
+    "message": "Suche nach Kamera, Objektiv, Blende, ISO und Brennweite"
+  },
+  "useCases.archivists.name": {
+    "message": "Archive und Familienforschung"
+  },
+  "useCases.archivists.audience": {
+    "message": "Archivare und Familienforscher"
+  },
+  "useCases.archivists.summary": {
+    "message": "Menschen, die ein Familienarchiv, eine Sammlung zur Ortsgeschichte oder die Fotos eines Vereins pflegen. Die Dateien sollen dort bleiben, wo sie sind, und das Wissen soll in den Dateien bleiben."
+  },
+  "useCases.archivists.point1": {
+    "message": "Ordner werden dort erfasst, wo sie liegen, nichts wird umsortiert"
+  },
+  "useCases.archivists.point2": {
+    "message": "Datum, Bildbeschreibung, Ort, Rechte und benannte Gesichter in Standard-XMP"
+  },
+  "useCases.archivists.point3": {
+    "message": "Gesichter, Orte und der Text auf eingescannten Dokumenten werden durchsuchbar"
+  },
+  "useCases.families.name": {
+    "message": "Familien"
+  },
+  "useCases.families.audience": {
+    "message": "Familien"
+  },
+  "useCases.families.summary": {
+    "message": "Haushalte, die zu Hause einen Ort für die Fotos von allen wollen, mit einem Konto für jede Person und einem Teilen, über das jede Person selbst entscheidet."
+  },
+  "useCases.families.point1": {
+    "message": "Ein Konto und eine Bibliothek für jede Person"
+  },
+  "useCases.families.point2": {
+    "message": "Ein Album, eine Person oder eine ganze Bibliothek miteinander teilen"
+  },
+  "useCases.families.point3": {
+    "message": "Gesichter, Orte, Ereignisse und Erinnerungen, die für dich gemacht werden"
+  },
+  "useCases.selfHosters.name": {
+    "message": "Selbst-Hoster und Homelab-Nutzer"
+  },
+  "useCases.selfHosters.audience": {
+    "message": "Selbst-Hoster und Homelab-Nutzer"
+  },
+  "useCases.selfHosters.summary": {
+    "message": "Menschen, die ihre eigenen Dienste betreiben und einen Fotoserver wollen, der Fotos, Gesichter und Suche auf der eigenen Hardware hält."
+  },
+  "useCases.selfHosters.point1": {
+    "message": "Maschinelles Lernen läuft auf deinem Server, Ortsnamen standardmäßig ohne Internet"
+  },
+  "useCases.selfHosters.point2": {
+    "message": "Docker, Kubernetes, Unraid oder ein Windows-Programm, SQLite oder PostgreSQL"
+  },
+  "useCases.selfHosters.point3": {
+    "message": "Single Sign-on mit OpenID Connect, eine REST-API und Verwaltungsbefehle"
+  },
+  "useCase.nav.problems": {
+    "message": "Probleme und Antworten"
+  },
+  "useCase.nav.day": {
+    "message": "Ein Tag mit LibrePhotos"
+  },
+  "useCase.nav.notYet": {
+    "message": "Noch nicht"
+  },
+  "useCase.nav.start": {
+    "message": "Loslegen"
+  },
+  "useCase.nav.faq": {
+    "message": "Fragen"
+  },
+  "useCase.eyebrow": {
+    "message": "Für wen"
+  },
+  "useCase.hero.start": {
+    "message": "Loslegen"
+  },
+  "useCase.hero.helps": {
+    "message": "So hilft es"
+  },
+  "useCase.nav.label": {
+    "message": "Auf dieser Seite"
+  },
+  "useCase.problems.title": {
+    "message": "Kommt dir das bekannt vor?"
+  },
+  "useCase.day.title": {
+    "message": "Ein Tag mit LibrePhotos"
+  },
+  "useCase.gaps.title": {
+    "message": "Was LibrePhotos noch nicht für dich tut"
+  },
+  "useCase.start.title": {
+    "message": "Loslegen"
+  },
+  "useCase.faq.title": {
+    "message": "Fragen"
+  },
+  "useCase.others.title": {
+    "message": "Weitere Anwendungsfälle"
+  },
+  "useCase.others.all": {
+    "message": "Alle Anwendungsfälle"
+  },
+  "useCase.credits": {
+    "message": "Die Bildschirmfotos zeigen eine Beispielbibliothek. Beispielfotos von Unsplash und anderen, siehe die {credits}."
+  },
+  "useCase.credits.link": {
+    "message": "Bildnachweise"
   }
 }
