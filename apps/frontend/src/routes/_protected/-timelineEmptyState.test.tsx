@@ -27,6 +27,7 @@ const stubs = vi.hoisted(() => ({
   emptyTimeline: { data: [], isLoading: false, refetch: () => {} },
   emptyRecent: { data: { results: [], date: null }, status: "success" },
   preparation: undefined as LibraryPreparation | undefined,
+  upload: "ready" as "off" | "no_scan_directory" | "ready",
   scan: vi.fn<() => void>(),
   // The timeline's filter reads the URL; a bare "/" is the saved default.
   search: {},
@@ -70,6 +71,7 @@ vi.mock("../../api_client/jobs/hooks", () => ({
   useLibraryPreparationQuery: () => ({ data: stubs.preparation, isLoading: false, failureCount: 0 }),
   useScanPhotosMutation: () => ({ mutate: stubs.scan, isPending: false }),
 }));
+vi.mock("../../components/upload/useCanUpload", () => ({ useCanUpload: () => stubs.upload }));
 // Pulls in the slideshow and its lightbox, which these tests never open.
 vi.mock("../../components/memories/MemoriesStrip", () => ({ MemoriesStrip: () => null }));
 vi.mock("../../components/photolist/PhotoListView", () => ({
@@ -132,6 +134,99 @@ describe.each([
     stubs.auth = { access: { is_admin: true } };
     stubs.user = { scan_directory: "" };
     expect((await renderRoute(path)).actionLink).toBe("/library");
+  });
+});
+
+const WATCHED = [
+  [
+    "/_protected/",
+    "emptystate.photos.description",
+    "Photos you copy into your photo folder appear here by themselves.",
+  ],
+  [
+    "/_protected/photos",
+    "emptystate.photos.description",
+    "Photos you copy into your photo folder appear here by themselves.",
+  ],
+  [
+    "/_protected/recent",
+    "emptystate.recent.description",
+    "Photos you copy into your photo folder appear here by themselves.",
+  ],
+  [
+    "/_protected/videos",
+    "emptystate.videos.description",
+    "Videos you copy into your photo folder appear here by themselves.",
+  ],
+  [
+    "/_protected/screenshots",
+    "emptystate.screenshots.description",
+    "Screenshots you copy into your photo folder appear here by themselves.",
+  ],
+  [
+    "/_protected/documents",
+    "emptystate.documents.description",
+    "Photos of receipts, letters and other paper that you copy into your photo folder appear here by themselves. You can also mark a photo as a document in its details.",
+  ],
+] as const;
+
+const idle = (watch: Partial<NonNullable<LibraryPreparation["watch"]>> | undefined): LibraryPreparation => ({
+  scan: { state: "idle", current: 0, target: 0, last_finished_job: "a" },
+  folder_problem: null,
+  recognition: { state: "ready", current: 0, target: 0 },
+  download: null,
+  watch: watch && { on: true, network: false, limited: false, looked_at: null, ...watch },
+});
+
+describe.each(WATCHED)("the empty %s list of a watched library", (path, scanDescription, copied) => {
+  beforeEach(() => {
+    stubs.auth = { access: { is_admin: true } };
+    stubs.user = { scan_directory: "/photos/mara", photo_count: 2 };
+    stubs.upload = "ready";
+  });
+
+  it("says what copied into the photo folder appears there by itself", async () => {
+    stubs.preparation = idle({});
+
+    const config = await renderRoute(path);
+
+    expect(config.description).toBe(copied);
+    expect(config.actionLink).toBe("/library");
+  });
+
+  it("says how long it can take when the folders are looked at only now and then", async () => {
+    stubs.preparation = idle({ limited: true });
+    expect((await renderRoute(path)).description).toBe(
+      `${copied} This can take up to an hour. To see them sooner, click Look for new photos now in Library.`
+    );
+
+    stubs.preparation = idle({ network: true });
+    expect((await renderRoute(path)).description).toBe(
+      `${copied} From a folder on a network drive this can take up to 6 hours. To see them sooner, click Look for new photos now in Library.`
+    );
+  });
+
+  it("tells a user who cannot reach the photo folder to upload", async () => {
+    stubs.auth = { access: { is_admin: false } };
+    stubs.preparation = idle({ network: true });
+
+    const description = (await renderRoute(path)).description;
+
+    expect(description).toContain("upload appear here by themselves.");
+    expect(description).not.toContain("photo folder");
+
+    stubs.upload = "off";
+    expect((await renderRoute(path)).description).toBe(
+      `${copied} From a folder on a network drive this can take up to 6 hours. To see them sooner, click Look for new photos now in Library.`
+    );
+  });
+
+  it("asks for a scan while the watch is off, and on a server without one", async () => {
+    stubs.preparation = { ...idle(undefined), watch: { on: false, network: false, limited: false, looked_at: null } };
+    expect((await renderRoute(path)).description).toBe(i18n.t(scanDescription));
+
+    stubs.preparation = idle(undefined);
+    expect((await renderRoute(path)).description).toBe(i18n.t(scanDescription));
   });
 });
 

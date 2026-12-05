@@ -86,6 +86,7 @@ vi.mock("../../api_client/jobs/hooks", () => ({
   useRescanPhotosMutation: () => stubs.noopMutation,
   useScanNextcloudPhotosMutation: () => stubs.noopMutation,
   useScanPhotosMutation: () => stubs.noopMutation,
+  useLibraryPreparationQuery: () => ({ data: undefined }),
   useWorkerQuery: () => ({ data: stubs.worker }),
 }));
 vi.mock("../../api_client/photos/hooks", () => ({ useDeleteMissingPhotosMutation: () => stubs.noopMutation }));

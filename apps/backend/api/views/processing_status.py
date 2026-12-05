@@ -43,7 +43,8 @@ class LibraryPreparationView(APIView):
     @extend_schema(
         description="What is still being done before the caller's photos can be "
         "seen and found: reading the library, downloading the models once, "
-        "recognising the photos. Reads job rows only, so it can be polled.",
+        "recognising the photos, and whether new photos appear by themselves. Reads "
+        "job rows and one record of the watch only, so it can be polled.",
         responses=LibraryPreparationSerializer,
     )
     def get(self, request: Request, format: str | None = None) -> Response:

@@ -28,7 +28,7 @@ function OnlyPhotos() {
   // Pig reports the day groups on screen; their placeholders name the pages still to load.
   const getAlbums = useDateAlbumDayPages({ photosetType: Photoset.PHOTOS });
 
-  const emptyAction = useScanEmptyStateAction(t("emptystate.photos.description"), groups.length === 0);
+  const emptyAction = useScanEmptyStateAction(t("emptystate.photos.description"), groups.length === 0, "photos");
   const emptyStateConfig: EmptyStateConfig = useMemo(
     () => ({ icon: <Photo size={40} />, title: t("emptystate.photos.title"), ...emptyAction }),
     [t, emptyAction]

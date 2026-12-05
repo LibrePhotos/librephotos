@@ -15,11 +15,13 @@ sidebar_position: 12
 
 LibrePhotos waits until a copy is finished. Thousands of photos from a camera card become a few scans, not thousands. A scan that is already running is never disturbed: LibrePhotos remembers what is new and goes on after it.
 
+<Since version="1.8.0" /> The **Scan library** row in **Library** says that new and changed photos appear by themselves, whether a folder is on a network drive, whether LibrePhotos can only look once an hour (see [below](#too-few-folders)), and when it last looked through your folders by itself. Its button is then called **Look for new photos now**: it starts the same scan as **Scan**, for when you do not want to wait. The empty timeline and the empty **Photos**, **Videos**, **Screenshots**, **Documents** and **Recently added** pages say that what you copy into your photo folder appears there by itself, and how long it can take when your folders are only looked at now and then. A user who is not an admin and can upload is told that what they upload appears there. A page you have open shows new photos without a reload.
+
 **While LibrePhotos was closed** it cannot notice anything. So it compares your folders with your library once after every start, when your computer is not busy, and once a day while it runs. It reads only names, sizes and dates for this, not your photos.
 
-**When you delete photos** in a folder, LibrePhotos marks them as [missing](./missing-photos.md) a little later. Nothing is removed from your library by itself: the photos stay with their albums and people until you remove them. A photo you moved to another folder of your library is found at its new place and is not missing, also while it is still being copied for up to 2 minutes; a longer copy can show it as missing until the copy is done. While a drive is unplugged or another drive took its place, nothing on it is marked missing. When most of your photos look deleted at once, nothing is marked either; a **Scan** then says why.
+**When you delete photos** in a folder, LibrePhotos marks them as [missing](./missing-photos.md) a little later. Nothing is removed from your library by itself: the photos stay with their albums and people until you remove them. A photo you moved to another folder of your library is found at its new place and is not missing, also while it is still being copied for up to 2 minutes; a longer copy can show it as missing until the copy is done. While a drive is unplugged or another drive took its place, nothing on it is marked missing. When most of your photos look deleted at once, nothing is marked either; **Look for new photos now** then says why.
 
-**Photos that are only in the cloud** (OneDrive, iCloud Drive, Dropbox) stay there. LibrePhotos does not download them by itself. They appear once they are on your computer, for example after "Always keep on this device". The button **Scan** does read them, and so downloads them.
+**Photos that are only in the cloud** (OneDrive, iCloud Drive, Dropbox) stay there. LibrePhotos does not download them by itself. They appear once they are on your computer, for example after "Always keep on this device". The button **Look for new photos now** does read them, and so downloads them.
 
 ### How fast it is {#by-themselves-places}
 
@@ -31,7 +33,7 @@ LibrePhotos waits until a copy is finished. Thousands of photos from a camera ca
 | Docker Desktop on Windows or a Mac, and some other special mounts | Notices them at once when the system tells it, and looks every hour as well |
 | A library with linked folders (symbolic links) | Notices the folders that are not linked at once, and looks at all of them every hour |
 
-A network drive does not tell LibrePhotos about changes that another computer makes. So LibrePhotos looks by itself, and leaves the drive alone in between so that it can sleep. Is 6 hours too long for you? Click **Scan**, or set a [schedule](#scan-on-a-schedule).
+A network drive does not tell LibrePhotos about changes that another computer makes. So LibrePhotos looks by itself, and leaves the drive alone in between so that it can sleep. Is 6 hours too long for you? Click **Look for new photos now**, or set a [schedule](#scan-on-a-schedule).
 
 A USB drive can be ejected at any time. LibrePhotos lets go of it when Windows asks. When you plug it in again, LibrePhotos looks for new photos on it.
 
