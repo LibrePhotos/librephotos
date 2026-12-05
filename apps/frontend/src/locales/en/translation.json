@@ -116,7 +116,7 @@
     "rescanphotosdescription": "Rescan all files",
     "missingphotos": "Missing photos",
     "missingphotosbutton": "Remove missing photos",
-    "missingphotosdescription": "On every scan LibrePhotos will check if the files are still in the same location or if they have been moved. If they are missing, then they get marked as such.",
+    "missingphotosdescription": "LibrePhotos marks a photo as missing when its file is no longer where it was, and finds a moved file at its new place. Every scan checks this. While new photos appear by themselves, LibrePhotos also checks it by itself.",
     "eventsalbums": "Event albums",
     "eventalbumsgenerate": "Generate event albums",
     "eventsalbumsdescription": "The backend server will first group photos by time taken. If two consecutive photos are taken within 12 hours of each other, the two photos are considered to be from the same event. After groups are put together in this way, it automatically generates a title for this album.",
