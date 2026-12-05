@@ -578,6 +578,17 @@ class ShowInFolderTest(SimpleTestCase):
             smoke.check_explorer_selects(app, MagicMock())
         return [call.args[1]["id"] for call in show.call_args_list]
 
+    def test_only_asked_for_it_checks_what_explorer_selects(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with (
+                patch.object(smoke, "run_checks") as run_checks,
+                patch.object(smoke, "clean_up"),
+                patch("sys.stdout"),
+            ):
+                smoke.main(["--from-source", "--work-dir", tmp, "--explorer"])
+
+        self.assertEqual({"explorer": True}, run_checks.call_args.kwargs)
+
     def test_explorer_selects_each_photo_every_time(self):
         names = [*smoke.SAMPLE_NAMES] * smoke.EXPLORER_ROUNDS
         self.assertEqual(self.explorer_selects(names), names)
@@ -718,6 +729,7 @@ class MainTest(SimpleTestCase):
         app, program, tag = run_checks.call_args.args
         self.assertIsNone(program)
         self.assertIsNone(tag)
+        self.assertEqual({"explorer": False}, run_checks.call_args.kwargs)
         self.assertEqual(str(smoke.ENTRY_SCRIPT), app.launcher[-1])
 
     def test_a_manage_command_that_fails_says_why(self):

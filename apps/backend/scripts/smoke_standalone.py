@@ -770,7 +770,9 @@ def clean_up(app: App) -> None:
     app.close_log()
 
 
-def run_checks(app: App, program: Path | None, tag: str | None) -> None:
+def run_checks(
+    app: App, program: Path | None, tag: str | None, explorer: bool = False
+) -> None:
     web_port, *sidecar_ports = free_ports(1 + len(SERVICES))
     ports = dict(zip(SERVICES, sidecar_ports, strict=True))
     api = Api(f"http://127.0.0.1:{web_port}")
@@ -786,7 +788,7 @@ def run_checks(app: App, program: Path | None, tag: str | None) -> None:
     if program is not None:
         check_process_names(program, services)
     scan_samples(app, api, user_id)
-    if os.name == "nt":
+    if explorer:
         check_explorer_selects(app, api)
     else:
         check_show_in_folder(api)
@@ -813,6 +815,11 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
         action="store_true",
         help="run librephotos_standalone.py with this Python instead of a build",
     )
+    parser.add_argument(
+        "--explorer",
+        action="store_true",
+        help="check what File Explorer selects (Windows, on your own desktop)",
+    )
     args = parser.parse_args(argv)
     if (args.program is None) == (not args.from_source):
         parser.error("give either a program folder or zip, or --from-source")
@@ -833,7 +840,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         launcher = [str(program / EXECUTABLE)]
     app = App(launcher, layout, dict(os.environ))
     try:
-        run_checks(app, program, args.tag)
+        run_checks(app, program, args.tag, explorer=args.explorer)
     except (
         SmokeError,
         OSError,
