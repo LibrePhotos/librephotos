@@ -150,9 +150,9 @@ LibrePhotos reads and writes `IMG_2.xmp`, and the other app keeps its own file.
 so its owner, permissions, ACL and extended attributes stay as you or the other app set them. Up to
 1.6.0 every write replaced the sidecar with a new file and copied the old mode bits onto it. On a
 share governed by ACLs, such as a Synology shared folder, the mode bits read `000`, so the sidecar
-lost its ACL and only root could open it. A write into the photo or video itself (`Save to media
-file`) still goes to a new file that replaces the old one, so a crash mid-write cannot damage the
-photo.
+lost its ACL and only root could open it. A write into the photo or video itself
+(**Save to media file**) still goes to a new file that replaces the old one, so a crash mid-write
+cannot damage the photo.
 
 ### Sidecars in a download {#sidecars-in-a-download}
 
@@ -308,9 +308,9 @@ never changed.
 ### Writing the edits of a whole library {#writing-the-edits-of-a-whole-library}
 
 <Since version="1.4.0" /> **Write edits to files** writes an edit when you make it. The edits you made
-before turning it on are only in LibrePhotos; **Write now** under the setting (Settings → Metadata
-Options, see [Settings](./settings/index.md#metadata-options)) writes them as a **Write Metadata to
-Files** job, with the same writes a live edit makes. Only a value that says something is written:
+before turning it on are only in LibrePhotos; **Write now** under the setting (Settings → Photos →
+Advanced, see [Settings](./settings/index.md#metadata-options)) writes them as a **Write metadata to
+files** job, with the same writes a live edit makes. Only a value that says something is written:
 
 | Kind (`types`) | Photos it writes |
 | --- | --- |
@@ -373,7 +373,7 @@ or removed) and a category you picked (photo, screenshot, document) stay. The sc
 values it read from the file, and writes the location, the date and its screenshot flag only if the
 photo still has the location, date and category it started from. The place lookup after a scan does
 the same: a photo you moved while its old position was being looked up keeps the new place. Up to
-1.7.0, such an edit was undone by the scan. The OCR and **Classify Media** jobs can still change the
+1.7.0, such an edit was undone by the scan. The OCR and **Classify media categories** jobs can still change the
 category of a photo you corrected while they ran.
 
 <Since version="1.8.0" /> A caption you type, change or clear while a job that generates captions
