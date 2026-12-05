@@ -19,7 +19,7 @@ Most people install LibrePhotos on the computer where their photos are. You need
 | --- | --- | --- |
 | Windows PC | [LibrePhotos for Windows](windows-standalone.md) | An installer, like other programs. |
 | Mac with an Apple chip (M1 or newer) | [LibrePhotos for Mac](macos.md) <Since version="1.7.0" /> | An app for the Applications folder. |
-| Mac with an Intel chip | [LibrePhotos Viewer](/viewer), or [Docker](#docker) | LibrePhotos itself does not run on these Macs. The Viewer does, but it cannot search by what is in a photo. |
+| Mac with an Intel chip | [LibrePhotos Viewer](/viewer), or [Docker](#docker) | The Mac program does not run on these Macs. The Viewer does, but it cannot search by what is in a photo. |
 
 ### Which chip does my Mac have? {#mac-chip}
 

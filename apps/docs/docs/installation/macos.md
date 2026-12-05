@@ -93,7 +93,7 @@ starts** was called **Open at Login**, there was no **Help**, and the items of *
 
 Click the LibrePhotos icon in the menu bar and choose **Quit LibrePhotos**.
 
-<Since version="1.8.0" /> You can also quit it in your browser. Click your picture at the top right of LibrePhotos
+<Since version="1.8.0" /> You can also quit it in your browser. Click the round button with your initials at the top right of LibrePhotos
 and choose **Quit LibrePhotos**:
 
 <Screenshot id="account-menu" />
@@ -137,7 +137,8 @@ photos on it.
 
 You can unplug the drive afterwards. You can still look through your photos and search them, because LibrePhotos
 keeps smaller copies of them on your Mac. Nothing is deleted. When you plug the drive in again, LibrePhotos notices
-it and adds your new photos by itself, also when the drive got another name, such as "Photos 1". See [Photos on an
+it and adds your new photos by itself. When the drive got another name, such as "Photos 1", LibrePhotos switches to it
+by itself or asks you once: **Your photos are now on Photos 1**, with **Use this folder**. See [Photos on an
 external drive](../user-guide/library.md#external-drive).
 
 ### Why does macOS ask whether LibrePhotos may open a folder? {#privacy-prompts}

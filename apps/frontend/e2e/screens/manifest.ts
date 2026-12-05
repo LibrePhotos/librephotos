@@ -151,13 +151,13 @@ export const SHOTS: readonly ShotSpec[] = [
   },
   {
     id: "search-results",
-    alt: "Search results for dog: the photos that show a dog, found by what is in them, with the Dog tag above them",
-    route: "/search/dog",
-    waitFor: page => main(page).getByRole("heading", { name: "Results for “dog”" }),
+    alt: "Search results for mountain: three photos with mountains in them, found by what is in them, with the Mountain tag above them",
+    route: "/search/mountain",
+    waitFor: page => main(page).getByRole("heading", { name: "Results for “mountain”" }),
   },
   {
     id: "account-menu",
-    alt: "The account menu, opened from the picture at the top right: Profile, Settings, Admin area, Log out and, in the Windows and Mac programs, Quit LibrePhotos",
+    alt: "The account menu, opened from the round button with your initials at the top right: Profile, Settings, Admin area, Log out and, in the Windows and Mac programs, Quit LibrePhotos",
     route: "/",
     prepare: async page => {
       await page.getByRole("button", { name: /^Account menu/ }).click();
