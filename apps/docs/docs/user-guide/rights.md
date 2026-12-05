@@ -41,7 +41,7 @@ the photo's edit history and, with [Write edits to files](./exif-data.md#what-li
 written to the file or its sidecar.
 
 A photo without any rights says so. If you set [default rights](#default-rights-for-your-photos),
-the section offers **Use my default**, which fills in the photo's empty fields from it.
+the section offers **Use my default rights**, which fills in the photo's empty fields from it.
 
 ## The rights of many photos {#the-rights-of-many-photos}
 
@@ -122,5 +122,5 @@ With [Write edits to files](./exif-data.md#what-librephotos-writes) on, a change
 Lightroom, digiKam and other apps read these tags, so the license travels with the photo. A copyright
 or creator is written on one line: line breaks become spaces.
 
-A rescan keeps the rights you set in LibrePhotos, like your other edits, and **Restore from file**
-takes them from the file again (see [How a rescan treats your edits](./exif-data.md#how-a-rescan-treats-your-edits)).
+A rescan keeps the rights you set in LibrePhotos, like your other edits, and restoring the photo
+from its file through the metadata API takes them from the file again (see [How a rescan treats your edits](./exif-data.md#how-a-rescan-treats-your-edits)).

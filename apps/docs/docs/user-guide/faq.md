@@ -224,11 +224,11 @@ If you don't care about live migration and moving VMs between nodes, the much ea
 
 Select your VM and then Hardware tab.
 
-![Select your VM and then Hardware tab](../../static/img/135711616-14903f44-2bdc-4830-82e9-a29562f75762.png)
+![Select your VM and then Hardware tab](/img/135711616-14903f44-2bdc-4830-82e9-a29562f75762.png)
 
 Then double-click on Processors or select it and click Edit:
 
-![Then double-click on Processors or select it and click Edit](../../static/img/135711657-3cdc2600-2368-440c-af75-00313c8c8997.png)
+![Then double-click on Processors or select it and click Edit](/img/135711657-3cdc2600-2368-440c-af75-00313c8c8997.png)
 
 ### error decoding 'Volumes[0]': invalid spec: :/data: empty section between colons / "The "scanDirectory" variable is not set. Defaulting to a blank string." {#error-decoding-volumes0-invalid-spec-data-empty-section-between-colons--the-scandirectory-variable-is-not-set-defaulting-to-a-blank-string}
 
