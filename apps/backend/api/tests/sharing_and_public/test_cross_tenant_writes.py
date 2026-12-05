@@ -693,6 +693,32 @@ class CrossTenantWriteTest(TestCase):
             ("delete", f"/api/albums/user/{self.v_album.pk}/", None),
             (
                 "post",
+                "/api/albums/user/merge/",
+                {
+                    "target_album_id": self.v_album.pk,
+                    "source_album_ids": [self.a_album.pk],
+                },
+            ),
+            (
+                "post",
+                "/api/albums/user/merge/",
+                {
+                    "target_album_id": self.a_album.pk,
+                    "source_album_ids": [self.v_album.pk],
+                },
+            ),
+            (
+                "post",
+                "/api/albums/user/bulk-delete/",
+                {"album_ids": [self.v_album.pk]},
+            ),
+            (
+                "post",
+                "/api/albums/user/bulk-delete/",
+                {"album_ids": [self.a_album.pk, self.v_album.pk]},
+            ),
+            (
+                "post",
                 "/api/useralbum/share",
                 {
                     "shared": True,

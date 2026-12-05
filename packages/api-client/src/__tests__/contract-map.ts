@@ -68,6 +68,11 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   AlbumMember: { schema: S.AlbumMember, components: ["AlbumMember"] },
   AlbumMemberSwitches: { schema: S.AlbumMemberSwitches, components: ["AlbumMemberSwitches"] },
   AlbumPhotosChanged: { schema: S.AlbumPhotosChanged, components: ["AlbumPhotosChanged"] },
+  AlbumUserMergeResponse: { schema: S.AlbumUserMergeResponse, components: ["AlbumUserMergeResponse"] },
+  AlbumUserBulkDeleteResponse: {
+    schema: S.AlbumUserBulkDeleteResponse,
+    components: ["AlbumUserBulkDeleteResponse"],
+  },
   AlbumComment: { schema: S.AlbumComment, components: ["AlbumComment"] },
   PersonSharing: { schema: S.PersonSharing, components: ["PersonSharing"] },
   PersonSharePendingPage: { schema: S.PersonSharePendingPage, components: ["PersonSharePendingPage"] },

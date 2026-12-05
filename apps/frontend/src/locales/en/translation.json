@@ -2550,7 +2550,23 @@
     "newalbumincollection": "It goes into the collection {{name}}.",
     "share": "Share",
     "addphotos": "Add photos",
-    "clicktorename": "Click to rename"
+    "clicktorename": "Click to rename",
+    "selectalbum": "Select {{title}}",
+    "merge": "Merge",
+    "mergetitle": "Merge albums",
+    "mergeintolabel": "Merge into",
+    "mergeexplanation_one": "The photos and shared members of the selected album move to the album you choose. The selected album is then deleted.",
+    "mergeexplanation_other": "The photos and shared members of the {{count}} selected albums move to the album you choose. The selected albums are then deleted.",
+    "mergetargetrequired": "Choose the album to merge into",
+    "mergefailed": "Could not merge the albums",
+    "bulkdeletetitle_one": "Delete {{count}} album?",
+    "bulkdeletetitle_other": "Delete {{count}} albums?",
+    "bulkdeletemessage_one": "This album will be deleted. Its photos and videos stay in your library.",
+    "bulkdeletemessage_other": "These {{count}} albums will be deleted. Their photos and videos stay in your library.",
+    "selectedcount_one": "{{count}} album selected",
+    "selectedcount_other": "{{count}} albums selected",
+    "mergeinto": "Merge into...",
+    "clearselection": "Clear selection"
   },
   "albumcollections": {
     "title": "Collections",
@@ -3096,7 +3112,13 @@
     "setrights_other": "Set the rights of {{count}} photos.",
     "setrightskept_one": "{{count}} photo kept its own.",
     "setrightskept_other": "{{count}} photos kept their own.",
-    "setrightsnone": "Nothing changed."
+    "setrightsnone": "Nothing changed.",
+    "mergealbums_one": "Merged {{count}} album",
+    "mergealbums_other": "Merged {{count}} albums",
+    "mergealbumstitle": "Albums merged",
+    "deletealbumsbulk_one": "Deleted {{count}} album",
+    "deletealbumsbulk_other": "Deleted {{count}} albums",
+    "deletealbumsbulktitle": "Albums deleted"
   },
   "rules": {
     "1": "Local time from DATE_TIME_ORIGINAL Exif tag",

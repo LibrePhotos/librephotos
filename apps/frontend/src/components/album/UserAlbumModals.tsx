@@ -1,16 +1,18 @@
-import type { CreateUserAlbumResponse } from "@librephotos/api-client";
-import { Button, Group, Modal, Stack, Text, TextInput } from "@mantine/core";
+import type { CreateUserAlbumResponse, UserAlbumInfo } from "@librephotos/api-client";
+import { Button, Group, Modal, Select, Stack, Text, TextInput } from "@mantine/core";
 import { schemaResolver, useForm } from "@mantine/form";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import {
+  useBulkDeleteUserAlbumsMutation,
   useCreateUserAlbumMutation,
   useDeleteUserAlbumMutation,
+  useMergeUserAlbumsMutation,
   useRenameUserAlbumMutation,
 } from "../../api_client/albums/hooks";
 import { MutationErrorAlert } from "../common/MutationErrorAlert";
 import { DIALOG_SIZE } from "../modals/dialogSize";
-import { makeAlbumTitleSchema } from "./UserAlbumModals.schema";
+import { makeAlbumTitleSchema, makeMergeTargetSchema } from "./UserAlbumModals.schema";
 
 type AlbumModalProps = Readonly<{
   opened: boolean;
@@ -187,6 +189,124 @@ export function DeleteUserAlbumModal({ opened, onClose, albumId, albumTitle, onD
             }
           >
             {t("useralbum.deletealbum")}
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
+type MergeUserAlbumsProps = Readonly<{
+  opened: boolean;
+  onClose: () => void;
+  sourceIds: string[];
+  albums: UserAlbumInfo[];
+  onMerged: () => void;
+}>;
+
+function MergeUserAlbumsForm({ onClose, sourceIds, albums, onMerged }: Omit<MergeUserAlbumsProps, "opened">) {
+  const { t } = useTranslation();
+  const mergeUserAlbums = useMergeUserAlbumsMutation({ reportsErrors: true });
+  const form = useForm({
+    initialValues: { targetId: "" },
+    validate: schemaResolver(makeMergeTargetSchema(t), { sync: true }),
+    validateInputOnChange: ["targetId"],
+  });
+  const choices = albums
+    .filter(album => !sourceIds.includes(`${album.id}`))
+    .map(album => ({ value: `${album.id}`, label: album.title }));
+
+  return (
+    <form
+      onSubmit={form.onSubmit(({ targetId }) => {
+        mergeUserAlbums.mutate(
+          { targetId, sourceIds },
+          {
+            onSuccess: () => {
+              onClose();
+              onMerged();
+            },
+          }
+        );
+      })}
+    >
+      <Stack>
+        <Text>{t("useralbum.mergeexplanation", { count: sourceIds.length })}</Text>
+        <Select
+          data-autofocus
+          label={t("useralbum.mergeintolabel")}
+          placeholder={t("useralbum.albumplaceholder")}
+          data={choices}
+          searchable
+          {...form.getInputProps("targetId")}
+        />
+        {mergeUserAlbums.isError && (
+          <MutationErrorAlert title={t("useralbum.mergefailed")} error={mergeUserAlbums.error} />
+        )}
+        <Group justify="flex-end">
+          <Button variant="light" onClick={onClose}>
+            {t("cancel")}
+          </Button>
+          <Button type="submit" disabled={!form.isValid()} loading={mergeUserAlbums.isPending}>
+            {t("useralbum.merge")}
+          </Button>
+        </Group>
+      </Stack>
+    </form>
+  );
+}
+
+export function MergeUserAlbumsModal({ opened, ...props }: MergeUserAlbumsProps) {
+  const { t } = useTranslation();
+  return (
+    <Modal size={DIALOG_SIZE.sm} opened={opened} onClose={props.onClose} title={t("useralbum.mergetitle")}>
+      <MergeUserAlbumsForm {...props} />
+    </Modal>
+  );
+}
+
+type BulkDeleteProps = Readonly<{
+  opened: boolean;
+  onClose: () => void;
+  ids: string[];
+  onDeleted: () => void;
+}>;
+
+export function BulkDeleteUserAlbumsModal({ opened, onClose, ids, onDeleted }: BulkDeleteProps) {
+  const { t } = useTranslation();
+  const deleteUserAlbums = useBulkDeleteUserAlbumsMutation({ reportsErrors: true });
+  return (
+    <Modal
+      size={DIALOG_SIZE.sm}
+      opened={opened}
+      onClose={onClose}
+      title={t("useralbum.bulkdeletetitle", { count: ids.length })}
+    >
+      <Stack>
+        <Text>{t("useralbum.bulkdeletemessage", { count: ids.length })}</Text>
+        {deleteUserAlbums.isError && (
+          <MutationErrorAlert title={t("useralbum.deletefailed")} error={deleteUserAlbums.error} />
+        )}
+        <Group justify="flex-end">
+          <Button variant="light" onClick={onClose} data-autofocus>
+            {t("cancel")}
+          </Button>
+          <Button
+            color="red"
+            loading={deleteUserAlbums.isPending}
+            onClick={() =>
+              deleteUserAlbums.mutate(
+                { ids },
+                {
+                  onSuccess: () => {
+                    onClose();
+                    onDeleted();
+                  },
+                }
+              )
+            }
+          >
+            {t("delete")}
           </Button>
         </Group>
       </Stack>

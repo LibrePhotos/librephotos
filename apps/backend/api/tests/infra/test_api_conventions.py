@@ -119,6 +119,8 @@ ROUTER_VERBS: dict[str, set[str]] = {
         "PATCH partial_update",
         "DELETE destroy",
         "PUT collections",
+        "POST merge",
+        "POST bulk_delete",
     },
     "api/albums/collections": {
         "GET list",
