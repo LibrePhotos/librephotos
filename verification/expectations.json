@@ -1600,6 +1600,29 @@
     },
     {
       "spec": "scanning/LibraryWatch.tla",
+      "config": "scanning/LibraryWatchBlocking.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "InTheEnd"
+      },
+      "mutation": "The first version of the code: the checks of a file that is still being written count as waiting checks, so a recording that is never done holds up every new photo in all other folders"
+    },
+    {
+      "spec": "scanning/LibraryWatch.tla",
+      "config": "scanning/LibraryWatchCounted.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "InTheEnd"
+      },
+      "mutation": "A check asks for no check of a folder whose check is already at work: that one may have listed the folder before the last write, and the file is never checked again"
+    },
+    {
+      "spec": "scanning/LibraryWatch.tla",
+      "config": "scanning/LibraryWatchHog.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LibraryWatch.tla",
       "config": "scanning/LibraryWatchHasty.cfg",
       "expect": {
         "status": "liveness",

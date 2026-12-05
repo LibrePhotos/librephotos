@@ -208,6 +208,38 @@ class WaitingTest(WatchedLibraryCase):
 
         self.assertEqual(self.known_files(), [self.path("a.jpg")])
 
+    def test_a_file_that_is_never_done_holds_up_no_other_check(self):
+        self.picture("recording", "a.jpg")
+        with patch.object(library_check, "being_written", return_value=True):
+            self.check(rounds=1)
+            for _ in range(4):
+                self.assertFalse(library_check.check_waiting(self.user.pk))
+                self.assertEqual(self.open_checks().count(), 1)
+                self.work(rounds=1)
+
+        self.assertFalse(self.scans().exists())
+
+    def test_a_long_copy_keeps_one_check_at_a_time(self):
+        self.picture("done", "a.jpg")
+        self.picture("copying", "b.jpg")
+        copying = self.path("copying")
+
+        def still_copied(path):
+            return path.startswith(copying)
+
+        counts = []
+        with patch.object(library_check, "being_written", side_effect=still_copied):
+            self.check(rounds=1)
+            for _ in range(8):
+                counts.append(self.open_checks().count())
+                self.work(rounds=1)
+
+        self.assertEqual(max(counts), 1)
+        self.assertEqual(self.known_files(), [self.path("done", "a.jpg")])
+
+    def test_the_pause_before_another_check_is_at_most_a_minute(self):
+        self.assertEqual(max(library_check.UNSETTLED_PAUSES).total_seconds(), 60)
+
     def test_a_date_in_the_future_does_not_wait_for_ever(self):
         path = self.picture("a.jpg")
         future = time.time() + 10_000
@@ -274,6 +306,28 @@ class WaitingTest(WatchedLibraryCase):
         self.check()
 
         self.assertEqual(self.scans().count(), 1)
+        self.assertEqual(self.known_files(), [self.path("a.jpg")])
+
+
+class OnlyTheFoldersOfTheCheckTest(WatchedLibraryCase):
+    def test_only_the_library_folders_of_the_check_are_asked(self):
+        second = os.path.join(self.root, "second")
+        os.makedirs(second)
+        create_test_library_folder(self.user, second)
+        self.picture("a.jpg")
+        problem = library_check.library_root_problem
+        others = library_check.OtherDrives
+
+        with (
+            patch.object(
+                library_check, "library_root_problem", side_effect=problem
+            ) as judged,
+            patch.object(library_check, "OtherDrives", side_effect=others) as drives,
+        ):
+            self.check(folders=[self.library], rounds=1)
+
+        self.assertEqual([c.args[1] for c in judged.call_args_list], [self.library])
+        self.assertEqual(drives.call_args.args[1], [self.library])
         self.assertEqual(self.known_files(), [self.path("a.jpg")])
 
 
@@ -345,6 +399,23 @@ class NoEndlessWorkTest(WatchedLibraryCase):
             self.work(rounds=1)
 
         self.assertEqual(self.look().given_up, [])
+
+    def test_a_broken_picture_is_tried_again_after_a_day(self):
+        self.check()
+        self.check()
+        self.assertEqual(self.scans().count(), 1)
+        a_day_ago = timezone.now() - library_check.TRY_GIVEN_UP_AGAIN
+        LibraryLook.objects.update(retried_at=a_day_ago)
+
+        self.check(folders=[self.library])
+        self.assertEqual(self.scans().count(), 1)
+        self.check()
+        self.assertEqual(self.scans().count(), 2)
+        self.check()
+
+        self.assertEqual(self.scans().count(), 2)
+        self.assertEqual(len(self.look().given_up), 1)
+        self.assertGreater(self.look().retried_at, a_day_ago)
 
     def test_a_cancelled_scan_is_not_started_again(self):
         new = self.picture("a.jpg")

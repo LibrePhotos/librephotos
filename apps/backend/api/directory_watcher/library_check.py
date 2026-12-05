@@ -7,6 +7,7 @@ import uuid
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from hashlib import blake2b
 from typing import NamedTuple
 
 from constance import config as site_config
@@ -22,7 +23,12 @@ from api.directory_watcher.scan_jobs import (
     scan_photos,
 )
 from api.drf.exceptions import JobAlreadyRunning
-from api.jobs.queue import enqueue_job, enqueue_task_at, open_dedupe_keys
+from api.jobs.queue import (
+    enqueue_job,
+    enqueue_task_at,
+    open_dedupe_keys,
+    waiting_dedupe_keys,
+)
 from api.models import LibraryLook, LongRunningJob, Photo, User
 from api.photos.paths import excluded_folders, is_valid_path, library_roots
 from api.runtime.being_written import being_written
@@ -33,7 +39,8 @@ logger = logging.getLogger(__name__)
 FILES_PER_SCAN = 10_000
 QUIET_SECONDS = 10.0
 BUSY_PAUSE = timedelta(seconds=30)
-UNSETTLED_PAUSES = tuple(timedelta(seconds=s) for s in (15, 30, 60, 120, 300, 600))
+UNSETTLED_PAUSES = tuple(timedelta(seconds=s) for s in (15, 30, 60))
+TRY_GIVEN_UP_AGAIN = timedelta(hours=20)
 
 HOLDS_A_CHECK = (
     *LongRunningJob.SCAN_JOB_TYPES,
@@ -45,6 +52,11 @@ HOLDS_A_CHECK = (
 
 def check_key(user_id: int) -> str:
     return f"library-check:{user_id}:"
+
+
+def unsettled_key(user_id: int, folder: str) -> str:
+    named = blake2b(folder.encode(errors="surrogatepass"), digest_size=8)
+    return f"library-unsettled:{user_id}:{named.hexdigest()}:"
 
 
 def check_waiting(user_id: int) -> bool:
@@ -63,6 +75,7 @@ def request_check(
     attempt: int = 0,
     pause: timedelta = timedelta(0),
 ) -> None:
+    key = unsettled_key(user.pk, places.folders[0]) if attempt else check_key(user.pk)
     enqueue_task_at(
         check_library,
         user,
@@ -71,8 +84,23 @@ def request_check(
         after_job,
         attempt,
         at=timezone.now() + pause,
-        dedupe_key=f"{check_key(user.pk)}{uuid.uuid4().hex}",
+        dedupe_key=f"{key}{uuid.uuid4().hex}",
     )
+
+
+def _check_again(user: User, places: Places, attempt: int, pause: timedelta) -> None:
+    for folder in places.folders:
+        if not waiting_dedupe_keys(unsettled_key(user.pk, folder)):
+            request_check(user, Places([folder], []), "", attempt, pause)
+
+
+def _request_again(
+    user: User, places: Places, after_job: str, attempt: int, pause: timedelta
+) -> None:
+    if attempt:
+        _check_again(user, places, attempt, pause)
+    else:
+        request_check(user, places, after_job, attempt, pause)
 
 
 @dataclass
@@ -96,23 +124,23 @@ def check_library(
         return
     places = Places(folders, trees)
     if library_busy(user):
-        request_check(user, places, after_job, attempt, BUSY_PAUSE)
+        _request_again(user, places, after_job, attempt, BUSY_PAUSE)
         return
-    roots = _readable_roots(user)
+    roots = _readable_roots(user, places)
     whole = set(library_roots(user)) == set(roots).intersection(trees)
     look, _ = LibraryLook.objects.get_or_create(owner=user)
-    tried = _tried(look, after_job)
+    retry = whole and _retry_due(look.retried_at)
+    tried = _tried(look, after_job, retry)
     found = _compare(user, _surveys(user, roots, places), tried)
     forget = whole and found.complete
     given_up = tried.given_up & found.wanted if forget else tried.given_up
     given_up |= tried.finished & found.wanted
-    if not _start_scan(look, found, given_up, places):
-        request_check(user, places, "", attempt, BUSY_PAUSE)
+    if not _start_scan(look, found, Kept(given_up, retry), places):
+        _request_again(user, places, "", attempt, BUSY_PAUSE)
         return
-    if found.unsettled:
+    if found.unsettled and not found.paths:
         pause = UNSETTLED_PAUSES[min(attempt, len(UNSETTLED_PAUSES) - 1)]
-        unsettled = Places(sorted(found.unsettled), [])
-        request_check(user, unsettled, "", attempt + 1, pause)
+        _check_again(user, Places(sorted(found.unsettled), []), attempt + 1, pause)
     if whole and not found.paths:
         LibraryLook.objects.owned_by(user).update(
             looked_at=timezone.now(), has_links=found.has_links
@@ -144,11 +172,17 @@ def library_busy(user: User) -> bool:
     return jobs.running().owned_by(user).filter(job_type__in=HOLDS_A_CHECK).exists()
 
 
-def _readable_roots(user: User) -> list[str]:
-    others = OtherDrives(user)
-    return [
+def _readable_roots(user: User, places: Places) -> list[str]:
+    asked = [*places.folders, *places.trees]
+    roots = [
         root
         for root in library_roots(user)
+        if any(is_valid_path(place, root) for place in asked)
+    ]
+    others = OtherDrives(user, roots)
+    return [
+        root
+        for root in roots
         if not others.hold(root) and library_root_problem(user, root) is None
     ]
 
@@ -198,7 +232,13 @@ class Tried:
     skipped: set[str]
 
 
-def _tried(look: LibraryLook, after_job: str) -> Tried:
+def _retry_due(retried_at: datetime | None) -> bool:
+    return retried_at is None or timezone.now() - retried_at >= TRY_GIVEN_UP_AGAIN
+
+
+def _tried(look: LibraryLook, after_job: str, retry: bool) -> Tried:
+    if retry:
+        return Tried(set(), set(), set())
     given_up = set(look.given_up)
     trying = set(look.trying)
     job = LongRunningJob.objects.filter(job_id=look.trying_job).first()
@@ -220,13 +260,20 @@ def _came_through(job: LongRunningJob) -> bool:
     return job.finished and (counted_all or not job.failed)
 
 
-def _start_scan(
-    look: LibraryLook, found: Found, given_up: set[str], places: Places
-) -> bool:
+class Kept(NamedTuple):
+    given_up: set[str]
+    retry: bool
+
+
+def _start_scan(look: LibraryLook, found: Found, kept: Kept, places: Places) -> bool:
     user = look.owner
+    changes: dict[str, object] = {}
+    if kept.given_up != set(look.given_up):
+        changes["given_up"] = sorted(kept.given_up)
+    if kept.retry:
+        changes["retried_at"] = timezone.now()
     try:
         with transaction.atomic():
-            job_id = ""
             if found.paths:
                 job = enqueue_job(
                     user,
@@ -237,12 +284,13 @@ def _start_scan(
                     prerequisites=missing_models_prerequisites(user),
                     scan_files=found.paths,
                 )
-                job_id = job.job_id
-                request_check(user, places, job_id, pause=BUSY_PAUSE)
+                request_check(user, places, job.job_id, pause=BUSY_PAUSE)
+                changes |= {"trying": found.trying, "trying_job": job.job_id}
                 logger.info("Scanning %d new or changed files", len(found.paths))
-            LibraryLook.objects.filter(pk=look.pk, back_at=look.back_at).update(
-                given_up=sorted(given_up), trying=found.trying, trying_job=job_id
-            )
+            if changes:
+                LibraryLook.objects.filter(pk=look.pk, back_at=look.back_at).update(
+                    **changes
+                )
     except JobAlreadyRunning:
         return False
     return True

@@ -45,14 +45,14 @@ An admin finds the switch **New photos appear by themselves** in **Account menu 
 
 ### "New photos appear only once an hour" {#too-few-folders}
 
-This message is under the switch when a Linux system allows too few watched folders. LibrePhotos needs one watch for each folder. Until then it looks at your folders every hour. Raise the limit on the computer that runs LibrePhotos (for Docker: on the host, not in the container):
+This message is under the switch when a Linux system allows too few watched folders. LibrePhotos needs one watch for each folder, also for a new folder long after the start, such as one a camera import makes. Until then it looks at your folders every hour. Folders you never open count too: on a Synology NAS every photo folder has an `@eaDir` folder with one more folder for each photo, so it can need more watches than your photos. Raise the limit on the computer that runs LibrePhotos (for Docker: on the host, not in the container):
 
 ```bash
 echo fs.inotify.max_user_watches=524288 | sudo tee /etc/sysctl.d/90-inotify.conf
 sudo sysctl --system
 ```
 
-LibrePhotos tries again within the hour.
+LibrePhotos tries again every 5 minutes, so new photos appear by themselves a few minutes after you raised the limit.
 
 ## Scan on a schedule
 

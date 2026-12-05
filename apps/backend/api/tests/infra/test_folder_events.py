@@ -1,14 +1,22 @@
 import errno
+import logging
 import os
 import shutil
+import sys
 import tempfile
 import threading
 import time
-from unittest import TestCase
+from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
 from api.runtime import folder_events
-from api.runtime.folder_events import TooManyFoldersError, watch_folder
+from api.runtime.folder_events import (
+    INOTIFY_LOGGER,
+    UNABLE_TO_WATCH,
+    OutOfWatches,
+    TooManyFoldersError,
+    watch_folder,
+)
 
 PATIENCE_SECONDS = 20.0
 
@@ -153,3 +161,56 @@ class FolderEventsTest(TestCase):
                 self.assertRaises(TooManyFoldersError),
             ):
                 watch_folder(self.root, self.hints)
+
+
+def unable_to_watch(path, message=UNABLE_TO_WATCH):
+    return logging.LogRecord(
+        INOTIFY_LOGGER,
+        logging.WARNING,
+        __file__,
+        1,
+        message,
+        (os.fsencode(path), OSError(errno.ENOSPC, "inotify watch limit reached")),
+        None,
+    )
+
+
+class OutOfWatchesTest(TestCase):
+    def setUp(self):
+        self.root = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        self.out = OutOfWatches(self.root)
+
+    def test_a_new_folder_that_cannot_be_watched_ends_the_watch(self):
+        below = os.path.join(self.root, "2026", "@eaDir")
+
+        with self.assertLogs(folder_events.logger, "WARNING") as logs:
+            kept = self.out.filter(unable_to_watch(below))
+
+        self.assertFalse(kept)
+        self.assertTrue(self.out.reached)
+        self.assertNotIn(self.root, logs.output[0])
+
+    def test_other_folders_and_other_news_are_left_alone(self):
+        for record in (
+            unable_to_watch(self.root + "2"),
+            unable_to_watch(os.path.join(self.root, "a"), "Something else %r: %s"),
+        ):
+            with self.subTest(record.msg):
+                self.assertTrue(self.out.filter(record))
+        self.assertFalse(self.out.reached)
+
+    @skipUnless(sys.platform == "linux", "only inotify runs out of watches later")
+    def test_a_watch_out_of_watches_ends_and_lets_go_of_the_log(self):
+        events = watch_folder(self.root, HeardHints())
+        self.assertTrue(events.alive())
+
+        logging.getLogger(INOTIFY_LOGGER).warning(
+            UNABLE_TO_WATCH,
+            os.fsencode(os.path.join(self.root, "new")),
+            OSError(errno.ENOSPC, "inotify watch limit reached"),
+        )
+
+        self.assertFalse(events.alive())
+        events.stop()
+        self.assertEqual(logging.getLogger(INOTIFY_LOGGER).filters, [])

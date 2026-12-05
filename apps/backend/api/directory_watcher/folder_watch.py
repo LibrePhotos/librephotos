@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import logging
+import ntpath
 import os
+import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 import psutil
@@ -22,7 +24,7 @@ from api.directory_watcher.library_check import (
 )
 from api.directory_watcher.library_survey import never_watched
 from api.models import LibraryLook, User
-from api.photos.paths import library_roots
+from api.photos.paths import excluded_folders, library_roots
 from api.runtime.drives import drive_places, on_another_drive
 from api.runtime.folder_events import (
     FolderEvents,
@@ -35,7 +37,9 @@ logger = logging.getLogger(__name__)
 
 HOUR = 3600.0
 TICK_SECONDS = 5.0
+SWITCHED_OFF_TICK_SECONDS = 60.0
 RETRY_SECONDS = 60.0
+LIMITED_RETRY_SECONDS = 300.0
 SETTLE_SECONDS = 60.0
 LONGEST_WAIT_SECONDS = 600.0
 IDLE_PERCENT = 50.0
@@ -50,7 +54,7 @@ LOOK_EVERY = {
 TRY_AGAIN_AFTER = {
     Place.LOCAL: RETRY_SECONDS,
     Place.VIRTUAL: HOUR,
-    Place.LIMITED: HOUR,
+    Place.LIMITED: LIMITED_RETRY_SECONDS,
     Place.NETWORK: 6 * HOUR,
     Place.AWAY: RETRY_SECONDS,
 }
@@ -64,6 +68,7 @@ class _Root:
     look_at: float = 0.0
     looked_at: float | None = None
     was_away: bool = False
+    drive: str = ""
 
 
 @dataclass
@@ -91,9 +96,14 @@ class FolderWatch:
         self._idle = idle
         self._drives: tuple[str, ...] = ()
         self._libraries: dict[int, _Library] = {}
+        self._on = True
+
+    def tick(self) -> float:
+        return TICK_SECONDS if self._on else SWITCHED_OFF_TICK_SECONDS
 
     def look(self) -> None:
-        if not site_config.LIBRARY_WATCH:
+        self._on = bool(site_config.LIBRARY_WATCH)
+        if not self._on:
             self.stop()
             return
         self._follow_drives()
@@ -118,8 +128,10 @@ class FolderWatch:
         self._drives = drives
         for library in self._libraries.values():
             for path, root in library.roots.items():
-                if root.events is not None and not on_another_drive(path):
+                drive = drive_entry(path, drives)
+                if drive == root.drive:
                     continue
+                root.drive = drive
                 root.tried_at = float("-inf")
                 if root.events is not None:
                     _close(root)
@@ -142,7 +154,8 @@ class FolderWatch:
             for path in library.roots.keys() - set(roots):
                 _close(library.roots.pop(path))
             for path in roots:
-                library.roots.setdefault(path, _Root())
+                if path not in library.roots:
+                    library.roots[path] = _Root(drive=drive_entry(path, self._drives))
 
     def _follow_root(self, library: _Library, path: str, root: _Root) -> None:
         if root.events is not None and root.events.alive():
@@ -179,14 +192,16 @@ class FolderWatch:
         place = self._place(path)
         if place is Place.NETWORK:
             return place
-        hints = FolderHints(path, never_watched(path), library.batch)
+        left_out = [*never_watched(path), *excluded_folders(library.user)]
+        hints = FolderHints(path, left_out, library.batch)
         try:
             root.events = self._watch(path, hints)
         except TooManyFoldersError:
             logger.warning(
                 "The system allows too few watched folders for this library."
-                " New photos are looked for every hour instead. Raise"
-                " fs.inotify.max_user_watches to notice them at once."
+                " New photos are looked for every hour, and the watch is tried"
+                " again every 5 minutes. Raise fs.inotify.max_user_watches to"
+                " notice them at once."
             )
             return Place.LIMITED
         except Exception:
@@ -241,6 +256,22 @@ def _pause(path: str, place: Place, has_links: bool) -> float:
     return LOOK_EVERY[Place.VIRTUAL if has_links else place]
 
 
+def drive_entry(path: str, drives: Iterable[str], system: str = sys.platform) -> str:
+    if system == "win32":
+        letter = ntpath.splitdrive(path)[0][:1].upper()
+        return next((d for d in drives if d.split(" ", 1)[0] == letter), "")
+    holding = [d for d in drives if _holds(_mount_of(d, system), path)]
+    return max(holding, key=lambda d: len(_mount_of(d, system)), default="")
+
+
+def _mount_of(entry: str, system: str) -> str:
+    return entry.rsplit(" ", 1)[0] if system == "darwin" else entry
+
+
+def _holds(mount: str, path: str) -> bool:
+    return path == mount or path.startswith(mount.rstrip("/") + "/")
+
+
 def _close(root: _Root) -> None:
     if root.events is not None:
         root.events.stop()
@@ -250,13 +281,13 @@ def _close(root: _Root) -> None:
 def run(stopping: threading.Event, watch: FolderWatch | None = None) -> None:
     watch = watch or FolderWatch()
     try:
-        while not stopping.wait(TICK_SECONDS):
+        while not stopping.wait(watch.tick()):
             try:
                 watch.look()
             except Exception:
                 logger.exception("Could not look after the watched folders")
             finally:
-                connection.close()
+                connection.close_if_unusable_or_obsolete()
     finally:
         watch.stop()
         connection.close()

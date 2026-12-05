@@ -1,6 +1,9 @@
+import ntpath
 import os
+import sys
 import threading
 import time
+from unittest import TestCase
 from unittest.mock import patch
 
 from constance.test import override_config
@@ -9,9 +12,13 @@ from api.directory_watcher import event_batch, folder_watch, library_check
 from api.directory_watcher.event_places import Place, mounted_place
 from api.directory_watcher.folder_watch import (
     HOUR,
+    LIMITED_RETRY_SECONDS,
     RETRY_SECONDS,
     SETTLE_SECONDS,
+    SWITCHED_OFF_TICK_SECONDS,
+    TICK_SECONDS,
     FolderWatch,
+    drive_entry,
 )
 from api.directory_watcher.mount_watch import Mount
 from api.jobs.pool import Pool, PoolSettings
@@ -82,6 +89,13 @@ class FolderWatchCase(WatchedLibraryCase):
         self.pass_seconds(SETTLE_SECONDS + 30)
         self.handed_over()
 
+    def own_drive(self, name):
+        if sys.platform == "win32":
+            return f"{ntpath.splitdrive(self.library)[0][:1].upper()} {name}"
+        if sys.platform == "darwin":
+            return f"{self.library} {name}"
+        return {"volume-1": self.root, "volume-2": self.library}[name]
+
 
 class FolderWatchTest(FolderWatchCase):
     def test_it_watches_first_and_looks_for_what_it_missed_after_a_while(self):
@@ -136,6 +150,26 @@ class FolderWatchTest(FolderWatchCase):
 
         self.assertEqual(self.handed_over(), [([self.library], [])])
 
+    def test_a_file_still_being_written_holds_up_no_other_folder(self):
+        self.watch_settled()
+        recording = library_check.Places([self.path("recording")], [])
+        library_check.request_check(self.user, recording, attempt=1)
+        self.started[0][1].hints.came_or_went(self.path("a", "a.jpg"))
+
+        self.pass_seconds(60)
+
+        self.assertIn(([self.path("a")], []), self.handed_over())
+
+    def test_a_left_out_folder_is_not_handed_over(self):
+        self.user.excluded_folders = [self.path("private")]
+        self.user.save()
+        self.watch_settled()
+        self.started[0][1].hints.came_or_went(self.path("private", "a.jpg"))
+
+        self.pass_seconds(60)
+
+        self.assertEqual(self.handed_over(), [])
+
     def test_the_switch_turns_it_off_and_on(self):
         self.watch_settled()
         with override_config(LIBRARY_WATCH=False):
@@ -145,6 +179,27 @@ class FolderWatchTest(FolderWatchCase):
         self.watch.look()
 
         self.assertEqual(self.living(), [self.library])
+
+    def test_with_the_switch_off_it_looks_once_a_minute_and_keeps_its_connection(
+        self,
+    ):
+        waits = []
+
+        class Stopping:
+            def wait(self, seconds):
+                waits.append(seconds)
+                return len(waits) > 3
+
+        with (
+            override_config(LIBRARY_WATCH=False),
+            patch.object(folder_watch, "connection") as connection,
+        ):
+            folder_watch.run(Stopping(), FolderWatch(idle=lambda: False))
+
+        off = SWITCHED_OFF_TICK_SECONDS
+        self.assertEqual(waits, [TICK_SECONDS, off, off, off])
+        self.assertEqual(connection.close_if_unusable_or_obsolete.call_count, 3)
+        connection.close.assert_called_once()
 
     def test_a_dead_watch_is_started_again_and_followed_by_a_look(self):
         self.watch_settled()
@@ -189,8 +244,7 @@ class FolderWatchTest(FolderWatchCase):
         self.assertEqual(self.handed_over(), [])
 
         os.rename(self.library + "-away", self.library)
-        self.drives = ("C", "E")
-        self.pass_seconds(SETTLE_SECONDS + 30)
+        self.pass_seconds(RETRY_SECONDS + SETTLE_SECONDS + 30)
 
         self.assertEqual(self.living(), [self.library])
         self.assertEqual(self.look().places, {self.library: "local"})
@@ -224,6 +278,38 @@ class FolderWatchTest(FolderWatchCase):
 
         self.assertEqual(len(self.started), 1)
         self.assertEqual(self.handed_over(), [])
+
+    def test_only_a_change_of_its_own_drive_starts_its_watch_again(self):
+        time_machine = (
+            "/Volumes/com.apple.TimeMachine.localsnapshots/Backups.backupdb/Mac"
+            "/2026-12-05-101010/Data /dev/disk3s5"
+        )
+        self.drives = (self.own_drive("volume-1"),)
+        with patch.object(folder_watch, "on_another_drive", return_value=True):
+            self.watch_settled()
+            LibraryLook.objects.update(given_up=["a"])
+            for other in ("E volume-2", "/mnt/card", time_machine):
+                self.drives = (self.own_drive("volume-1"), other)
+                self.pass_seconds(300)
+            self.assertEqual(len(self.started), 1)
+            self.assertEqual(self.look().given_up, ["a"])
+
+            self.drives = (self.own_drive("volume-2"),)
+            self.pass_seconds(SETTLE_SECONDS + 30)
+
+        self.assertEqual(len(self.started), 2)
+        self.assertEqual(self.living(), [self.library])
+        self.assertEqual(self.look().given_up, [])
+
+    def test_a_watch_that_ran_out_of_folders_ends_up_limited(self):
+        self.watch_settled()
+        self.refusal = TooManyFoldersError("limit")
+        self.started[0][1].living = False
+
+        with self.assertLogs(folder_watch.logger, "WARNING"):
+            self.pass_seconds(RETRY_SECONDS + 10)
+
+        self.assertEqual(self.look().places, {self.library: "limited"})
 
 
 class PlacesWithoutEventsTest(FolderWatchCase):
@@ -269,7 +355,7 @@ class PlacesWithoutEventsTest(FolderWatchCase):
 
         self.assertEqual(self.looks_within(5), 5)
 
-    def test_too_many_folders_are_looked_at_every_hour_and_tried_again(self):
+    def test_too_many_folders_are_looked_at_every_hour_and_tried_again_soon(self):
         self.refusal = TooManyFoldersError("limit")
         with self.assertLogs(folder_watch.logger, "WARNING") as logs:
             self.watch_settled()
@@ -278,7 +364,7 @@ class PlacesWithoutEventsTest(FolderWatchCase):
         self.assertEqual(self.look().places, {self.library: "limited"})
 
         self.refusal = None
-        self.pass_seconds(HOUR)
+        self.pass_seconds(LIMITED_RETRY_SECONDS)
 
         self.assertEqual(self.living(), [self.library])
         self.assertEqual(self.look().places, {self.library: "local"})
@@ -351,3 +437,27 @@ class RealWatchTest(WatchedLibraryCase):
         folder_watch.run(stopping, watch)
 
         self.assertEqual(watch._libraries, {})
+
+
+class DriveEntryTest(TestCase):
+    def test_a_windows_folder_belongs_to_its_letter(self):
+        drives = ("C volume-1", "E volume-2", "Z")
+        self.assertEqual(drive_entry(r"e:\Photos", drives, "win32"), "E volume-2")
+        self.assertEqual(drive_entry(r"Z:\Photos", drives, "win32"), "Z")
+        self.assertEqual(drive_entry(r"\\nas\photos", drives, "win32"), "")
+
+    def test_a_mac_folder_belongs_to_the_volume_that_holds_it(self):
+        drives = (
+            "/Volumes/My /dev/disk6s1",
+            "/Volumes/My Photos /dev/disk5s1",
+            "/Volumes/com.apple.TimeMachine.localsnapshots/Data /dev/disk3s5",
+        )
+        photos = "/Volumes/My Photos/2026"
+        self.assertEqual(drive_entry(photos, drives, "darwin"), drives[1])
+        self.assertEqual(drive_entry("/Users/me/Pictures", drives, "darwin"), "")
+
+    def test_a_linux_folder_belongs_to_the_deepest_mount(self):
+        drives = ("/mnt", "/mnt/usb", "/mnt/usb2")
+        self.assertEqual(drive_entry("/mnt/usb/photos", drives, "linux"), "/mnt/usb")
+        self.assertEqual(drive_entry("/mnt/other", drives, "linux"), "/mnt")
+        self.assertEqual(drive_entry("/data/photos", drives, "linux"), "")

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import errno
+import logging
 import os
 import sys
 from collections.abc import Callable, Sequence
@@ -26,10 +27,37 @@ if TYPE_CHECKING:
 READ_SECONDS = 1.0
 STOP_SECONDS = 10.0
 MAC_LATENCY_SECONDS = 1.0
+INOTIFY_LOGGER = "watchdog.observers.inotify"
+UNABLE_TO_WATCH = "Unable to watch %r: %s"
+
+logger = logging.getLogger(__name__)
 
 
 class TooManyFoldersError(Exception):
     pass
+
+
+class OutOfWatches(logging.Filter):
+    def __init__(self, folder: str) -> None:
+        super().__init__()
+        self._folder = folder
+        self.reached = False
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args if isinstance(record.args, tuple) else ()
+        path = args[0] if args else None
+        if record.msg != UNABLE_TO_WATCH or not isinstance(path, (bytes, str)):
+            return True
+        if not _inside(os.fsdecode(path), self._folder):
+            return True
+        if not self.reached:
+            logger.warning("The system allows too few watched folders for a new folder")
+        self.reached = True
+        return False
+
+
+def _inside(path: str, folder: str) -> bool:
+    return path == folder or path.startswith(os.path.join(folder, ""))
 
 
 class Hints(Protocol):
@@ -225,6 +253,15 @@ else:
                     self._hints.came_or_went(self._spelled.path(event.dest_path))
 
     def _watch(root: str, hints: Hints) -> FolderEvents:
+        out = OutOfWatches(os.path.realpath(root))
+        inotify = logging.getLogger(INOTIFY_LOGGER)
+        inotify.addFilter(out)
         emitter = _LinuxEvents(root, hints)
-        emitter.start()
-        return FolderEvents(emitter)
+        try:
+            emitter.start()
+        except BaseException:
+            inotify.removeFilter(out)
+            raise
+        return FolderEvents(
+            emitter, lambda: not out.reached, lambda: inotify.removeFilter(out)
+        )

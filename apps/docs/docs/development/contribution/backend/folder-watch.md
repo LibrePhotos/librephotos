@@ -25,23 +25,23 @@ So nothing depends on the order, the number or the kind of events. A repeated ev
 
 The thread runs in the pool process of `manage.py run_workers`. `Pool.watch_folders` starts it, and starts it again within 10 seconds when it ended. There is one pool per installation, in Docker and in the Windows and Mac program, and it is the process that does not serve requests. There is no database lock for it on purpose: PgBouncer breaks session locks, and a second watch would only queue the same compare twice.
 
-`folder_watch` is imported when the thread starts, so an installation with the switch off pays nothing for it.
+`folder_watch` is imported when the thread starts. With the switch off the thread reads the switch once a minute and keeps its database connection (`close_if_unusable_or_obsolete`), so an installation with the switch off pays one small query a minute.
 
 ### From events to a check
 
-A batch is handed over when nothing happened for 10 seconds, or after 5 minutes of steady work, so a copy of thousands of photos becomes a few scans. It holds at most 1,000 places; after that it is the whole library folder. It is not handed over while a check of that user waits or while a scan, a folder change, a content check or the emptying of the trash runs. It keeps collecting then.
+A batch is handed over when nothing happened for 10 seconds, or after 5 minutes of steady work, so a copy of thousands of photos becomes a few scans. It holds at most 1,000 places; after that it is the whole library folder. It is not handed over while a check of that user waits or while a scan, a folder change, a content check or the emptying of the trash runs. It keeps collecting then. The check of a file that is still being written does not count (see below), so a recording that is never done holds up nothing else.
 
-Events that cannot matter are dropped at once: hidden files, files with other extensions, the program's own data.
+Events that cannot matter are dropped at once: hidden files, files with other extensions, the program's own data, the subfolders a user left out.
 
 ### The check
 
 `check_library` lists the folders with `os.scandir`, which gives name, size and time without opening a file, and compares them with the record of the last read (`File.indexed_mtime_ns` and `indexed_sidecar_mtimes`, see [Scan grouping](./scan-grouping.md)). The groups that differ go into one job **Scan photos**, at most 10,000 files, and a second check is queued in the same transaction to run after it. That check finds the rest, and what changed while the scan ran.
 
-- **Still being copied.** A file that changed in the last 10 seconds, or that another program has open for writing (Windows), is left for a later check: after 15 seconds, then 30, up to 10 minutes.
+- **Still being copied.** A file that changed in the last 10 seconds, or that another program has open for writing (Windows), is left for a later check of its folder: after 15 seconds, then 30, then every minute. That check has a key of its own for each folder (`unsettled_key`) and is not a waiting check (`check_waiting`). A check asks for it only when none of that folder is queued (`waiting_dedupe_keys`): one that is already at work may have listed the folder before the last write. A check that starts a scan asks for none; the check after the scan does, so a long copy keeps one chain of checks.
 - **Our own writes.** `record_own_write` updates the record in the same step as the write, so a rating written into a file compares as unchanged.
-- **Broken files.** A file that a scan has tried and that still differs is put into `LibraryLook.given_up` by its name, size and time, and is tried again when one of them changes. So is a scan the user cancelled. Without this, one broken picture would start scans for ever.
-- **A drive that was away.** A scan that ran while a drive was unplugged proves nothing about its files. `LibraryLook.back_at` is the last return of a drive; what was tried before it does not count, and the list is cleared.
-- **A folder that is not there.** Each library folder is judged for itself, with `OtherDrives` and `library_root_problem`. One that is unplugged, unmounted or on another drive is left out; a new photo in a folder that is there comes in all the same.
+- **Broken files.** A file that a scan has tried and that still differs is put into `LibraryLook.given_up` by its name, size and time, and is tried again when one of them changes. So is a scan the user cancelled. Without this, one broken picture would start scans for ever. A look at the whole library tries them again once a day (`LibraryLook.retried_at`), so a file on a share that never comes back as a drive is not given up for good.
+- **A drive that was away.** A scan that ran while a drive was unplugged proves nothing about its files. `LibraryLook.back_at` is the last return of a drive; what was tried before it does not count, and the list is cleared. Only a folder whose own drive changed is watched again: `drive_places()` is compared entry by entry (`drive_entry`), so plugging in a card, or a Time Machine snapshot that macOS mounts under `/Volumes`, leaves the other drives alone.
+- **A folder that is not there.** Each library folder that holds a place of the check is judged for itself, with `OtherDrives` and `library_root_problem`; the others are not asked, so a check of a local folder neither wakes a NAS nor waits for a dead mapped drive. One that is unplugged, unmounted or on another drive is left out; a new photo in a folder that is there comes in all the same.
 - **Only in the cloud.** Files with `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`, `RECALL_ON_OPEN` or `OFFLINE` (Windows) or `SF_DATALESS` (macOS) are passed by. A scan by hand reads them, and the cloud program then downloads them.
 - **Left out.** Hidden folders, the skip patterns, the subfolders a user left out, the program's own data, and in the desktop program `~/Library` and `AppData`.
 
@@ -56,10 +56,12 @@ Events say nothing about the time LibrePhotos was closed. So 60 seconds after a 
 | `local` | a fixed or removable disk; on Linux a known local file system | yes | once a day, for an external drive only when it comes back |
 | `virtual` | anything else, such as `fuse.*`, `9p` or `virtiofs` of Docker Desktop, or a share mounted inside a local library | yes, not trusted | every hour |
 | `network` | a remote drive or UNC path, `cifs`, `nfs`, ... | no | every 6 hours |
-| `limited` | inotify refused (`ENOSPC`, `EMFILE`) | no | every hour, and the watch is tried again; `library_watch_limited` shows the notice in Site settings |
+| `limited` | inotify refused (`ENOSPC`, `EMFILE`) | no | every hour, and the watch is tried again every 5 minutes; `library_watch_limited` shows the notice in Site settings |
 | `away` | the folder is not there | no | none; tried again every minute |
 
 A library with linked folders gets a look every hour, because events do not follow links. A network share is not asked between two looks, so a NAS can sleep.
+
+inotify can also run out after the start, for a new folder such as a camera import. `watchdog` then only logs `Unable to watch` and goes on without that folder. `OutOfWatches` in `folder_events.py` is a filter on that logger: it takes the line (it names a path), ends the watch, and the watch starts again as `limited`, with the notice.
 
 ### Ejecting a drive on Windows
 
@@ -96,6 +98,6 @@ Up to 1.7.0 the walk of a scan asked Windows three times about every file; it no
 
 ## Tests and the model
 
-`verification/scanning/LibraryWatch.tla` checks that every change is in the library in the end and that it comes to rest, with writes at any moment, lost events, an unplugged drive and a kill at any step. Seven configurations break one rule each and fail.
+`verification/scanning/LibraryWatch.tla` checks that every change is in the library in the end and that it comes to rest, with writes at any moment, lost events, an unplugged drive and a kill at any step. It has two kinds of checks that may run at the same time, the one of a hand-over or after a scan and the one of a file still being written, and another folder whose file is never done. Nine configurations break one rule each and fail.
 
 `api/tests/infra/test_folder_events.py` makes, renames and deletes real files. `.github/workflows/folder-events.yml` runs it on Windows, macOS and Linux, on x64 and arm64, and on Windows also ejects a virtual disk that is being watched.

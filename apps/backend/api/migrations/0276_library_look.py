@@ -23,6 +23,7 @@ class Migration(migrations.Migration):
                 ('given_up', models.JSONField(blank=True, default=list)),
                 ('trying', models.JSONField(blank=True, default=list)),
                 ('trying_job', models.CharField(blank=True, default='', max_length=36)),
+                ('retried_at', models.DateTimeField(blank=True, null=True)),
             ],
         ),
     ]

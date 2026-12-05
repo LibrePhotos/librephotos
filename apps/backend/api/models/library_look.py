@@ -19,6 +19,7 @@ class LibraryLook(models.Model):
     given_up = models.JSONField(default=list, blank=True)
     trying = models.JSONField(default=list, blank=True)
     trying_job = models.CharField(max_length=36, blank=True, default="")
+    retried_at = models.DateTimeField(null=True, blank=True)
 
     objects = LibraryLookQuerySet.as_manager()
 

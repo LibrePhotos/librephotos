@@ -9,8 +9,8 @@ from api.photos.paths import is_valid_path
 
 
 class OtherDrives:
-    def __init__(self, user: User) -> None:
-        drives = library_drives(user)
+    def __init__(self, user: User, roots: Iterable[str] | None = None) -> None:
+        drives = library_drives(user, roots)
         held = drives is not None and not missing_photos_limit_off()
         self.places = drives.other_drives() if drives is not None and held else []
 
