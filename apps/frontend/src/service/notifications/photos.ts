@@ -77,6 +77,7 @@ function downloadNotFound(count: number) {
 
 const FOLDER_PROBLEMS: Partial<Record<string, ParseKeys>> = {
   drive_not_connected: "showinfolder.drivenotconnected",
+  another_drive: "showinfolder.anotherdrive",
   file_missing: "showinfolder.filemissing",
   folder_unreadable: "directorypicker.unreadable",
   folder_blocked_by_macos: "directorypicker.blockedbymacos",

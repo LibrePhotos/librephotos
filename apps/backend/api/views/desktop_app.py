@@ -25,6 +25,11 @@ from api.models import Photo, User
 from api.photos import show_in_folder
 from api.photos.allowed_folders import no_access_problem, problem_detail
 from api.photos.library_drives import library_drives
+from api.photos.right_drive import (
+    ANOTHER_DRIVE,
+    DRIVE_NOT_CONNECTED,
+    drive_problem_text,
+)
 from api.photos.show_in_folder import Outcome
 from api.runtime import desktop_app, start_with_computer
 from api.serializers.desktop_app import (
@@ -35,10 +40,14 @@ from api.serializers.desktop_app import (
     StartWithComputerRequest,
 )
 from api.updates.install import running_job
-from api.views.missing_file import DRIVE_NOT_CONNECTED, missing_file
+from api.views.missing_file import missing_file
 
 NOT_SUPPORTED = "This LibrePhotos is not the desktop program."
 NOT_IN_LIBRARY = "The photo's file is not in a folder of your library."
+DRIVE_PROBLEMS = {
+    Outcome.DRIVE_AWAY: DRIVE_NOT_CONNECTED,
+    Outcome.ANOTHER_DRIVE: ANOTHER_DRIVE,
+}
 
 logger = logging.getLogger(__name__)
 
@@ -66,8 +75,9 @@ def _refusal(outcome: Outcome, photo: Photo) -> APIException:
         return Throttled(wait=show_in_folder.LATEST_SECONDS)
     if outcome is Outcome.FILE_MISSING:
         return missing_file(photo)
-    if outcome is Outcome.DRIVE_AWAY:
-        return NotFound(DRIVE_NOT_CONNECTED, code="drive_not_connected")
+    if outcome in DRIVE_PROBLEMS:
+        code = DRIVE_PROBLEMS[outcome]
+        return NotFound(drive_problem_text(code, "photo"), code=code)
     if outcome is Outcome.NOT_READABLE:
         return PermissionDenied(problem_detail(no_access_problem(), "The folder"))
     return Conflict("The folder could not be opened.", code="not_opened")
@@ -157,7 +167,7 @@ class ShowInFolderView(APIView):
         " selected, together with the photo's other files in that folder. Only for"
         " the photo's owner, with a bearer token, and from a browser on the same"
         " computer (403 otherwise). 202 while the drive has not answered. 404"
-        " drive_not_connected or file_missing; 403 folder_unreadable or"
+        " drive_not_connected, another_drive or file_missing; 403 folder_unreadable or"
         " folder_blocked_by_macos when LibrePhotos may not read the folder; 409"
         " not_in_library, not_opened, or not_supported outside the desktop"
         " program; 429 also while several drives have not answered yet.",

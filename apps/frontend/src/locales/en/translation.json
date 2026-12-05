@@ -3860,6 +3860,7 @@
     "failedtitle": "The folder was not opened",
     "failed": "Something went wrong. Try again.",
     "drivenotconnected": "The drive with this photo is not connected. Plug it in and try again.",
+    "anotherdrive": "This looks like another drive, not the one with your photos. Plug in the drive with your photos and try again. If you copied them to a new drive, scan your photos once.",
     "filemissing": "The file of this photo is not where it was. If you moved it to another folder of your library, scan your photos. LibrePhotos then finds it again.",
     "notinlibrary": "The file of this photo is in a folder that no longer belongs to your library.",
     "toomany": "You opened many folders in a short time. Wait a minute and try again.",

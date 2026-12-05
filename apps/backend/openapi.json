@@ -9395,7 +9395,7 @@
     "/api/photos/{photo_id}/show-in-folder/": {
       "post": {
         "operationId": "api_photos_show_in_folder_create",
-        "description": "**Show in Finder** and **Show in File Explorer** of the desktop program: opens the folder of the photo's original file with the file selected, together with the photo's other files in that folder. Only for the photo's owner, with a bearer token, and from a browser on the same computer (403 otherwise). 202 while the drive has not answered. 404 drive_not_connected or file_missing; 403 folder_unreadable or folder_blocked_by_macos when LibrePhotos may not read the folder; 409 not_in_library, not_opened, or not_supported outside the desktop program; 429 also while several drives have not answered yet.",
+        "description": "**Show in Finder** and **Show in File Explorer** of the desktop program: opens the folder of the photo's original file with the file selected, together with the photo's other files in that folder. Only for the photo's owner, with a bearer token, and from a browser on the same computer (403 otherwise). 202 while the drive has not answered. 404 drive_not_connected, another_drive or file_missing; 403 folder_unreadable or folder_blocked_by_macos when LibrePhotos may not read the folder; 409 not_in_library, not_opened, or not_supported outside the desktop program; 429 also while several drives have not answered yet.",
         "parameters": [
           {
             "in": "path",

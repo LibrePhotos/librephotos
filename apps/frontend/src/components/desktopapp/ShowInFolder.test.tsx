@@ -109,6 +109,7 @@ describe("Show in Finder and Show in File Explorer", () => {
 
   it.each([
     [refused(404, "drive_not_connected"), "The drive with this photo is not connected. Plug it in and try again."],
+    [refused(404, "another_drive"), "This looks like another drive, not the one with your photos."],
     [refused(404, "file_missing"), "If you moved it to another folder of your library, scan your photos."],
     [refused(403, "folder_unreadable"), "LibrePhotos may not read this folder. Check its permissions."],
     [refused(403, "folder_blocked_by_macos"), "System Settings > Privacy & Security > Files and Folders"],

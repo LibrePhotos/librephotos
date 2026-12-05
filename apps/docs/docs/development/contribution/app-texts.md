@@ -115,7 +115,8 @@ sidecars. It looks at the drive and calls the file manager in a thread of its ow
 drive can take a long time to answer. After `ANSWER_SECONDS` the request answers 202 and the folder opens when the
 drive does; at most `AT_ONCE` requests wait like that (one more is answered with 429), and a folder that would open later than `LATEST_SECONDS` after
 the click does not open any more. A file that is there only counts when its drive is the one LibrePhotos knows
-(`LibraryDrives.away`): another stick can have the same letter and a file of the same name.
+(`LibraryDrives.away`): another stick can have the same letter and a file of the same name. That is answered with
+404 `another_drive` and the text of `api/photos/right_drive.py`, an unplugged drive with 404 `drive_not_connected`.
 
 `librephotos/file_manager.py` is the only place that talks to the system:
 

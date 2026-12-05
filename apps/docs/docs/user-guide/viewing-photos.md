@@ -358,7 +358,7 @@ Good to know:
 - A photo you [edited](./editing-photos.md) shows its original. The edit is not a file of its own; save it with **Download edited**.
 - When a photo has several files in that folder, such as a RAW next to its JPEG, they are all selected.
 - It also works for a photo in the trash: its file stays in its folder until the trash is emptied.
-- When the photo is on a drive that is not connected, LibrePhotos says so. Plug the drive in and try again (see [The drive with your photos is not connected](#drive-not-connected)).
+- When the photo is on a drive that is not connected, LibrePhotos says so. Plug the drive in and try again (see [The drive with your photos is not connected](#drive-not-connected)). When another drive is there in its place, even one with a file of the same name, LibrePhotos says *This looks like another drive, not the one with your photos.*
 - When the file is not where it was and you moved it to another folder of your library, scan your photos. LibrePhotos then finds it again.
 - When LibrePhotos may not read the folder, it says so, and on a Mac where to allow it.
 - A photo from your [Nextcloud](./library.md#nextcloud-integration) shows the copy LibrePhotos downloaded.

@@ -222,14 +222,16 @@ class FileNotFoundTest(ShowInFolderTestCase):
         self.another_stick_under_the_letter()
         os.remove(photo.main_file.path)
         answer = open_in(self.client, photo.pk)
-        self.assert_refused(answer, 404, "drive_not_connected")
+        self.assert_refused(answer, 404, "another_drive")
 
     def test_another_stick_with_a_file_of_the_same_name(self):
         photo = self.photo("IMG_1.jpg")
         self.another_stick_under_the_letter()
         Path(photo.main_file.path).write_bytes(b"someone else's picture")
         answer = open_in(self.client, photo.pk)
-        self.assert_refused(answer, 404, "drive_not_connected")
+        self.assert_refused(answer, 404, "another_drive")
+        self.assertIn("another drive", answer.json()["errors"][0]["message"])
+        self.assertEqual(self.opened, [])
 
     def test_the_stick_the_library_is_on(self):
         photo = self.photo("IMG_1.jpg")

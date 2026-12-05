@@ -26,6 +26,7 @@ class Outcome(Enum):
     WAITING = "waiting"
     BUSY = "busy"
     DRIVE_AWAY = "drive_away"
+    ANOTHER_DRIVE = "another_drive"
     NOT_READABLE = "not_readable"
     FILE_MISSING = "file_missing"
     FAILED = "failed"
@@ -93,8 +94,10 @@ def _problem_with(path: str, drives: LibraryDrives | None) -> Outcome | None:
     problem = _reading_problem(path)
     if problem is not None:
         return problem
-    is_away = drives is not None and drives.away(path) is not None
-    return Outcome.DRIVE_AWAY if is_away else None
+    away = drives.away(path) if drives is not None else None
+    if away is None:
+        return None
+    return Outcome.ANOTHER_DRIVE if away.connected else Outcome.DRIVE_AWAY
 
 
 def _show(
