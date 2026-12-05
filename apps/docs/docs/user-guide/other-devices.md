@@ -8,9 +8,9 @@ This page is for the [Windows app](../installation/windows-standalone.md) and th
 
 <Since version="1.8.0" /> The Windows and Mac apps only open on the computer they run on until you say otherwise. Up to 1.7.0 that needed a command, and a start at login ignored it.
 
-## Without a password {#without-a-password}
+## Do I need a password? {#without-a-password}
 
-As long as LibrePhotos only opens on your computer, you need no password. Open LibrePhotos and you see your photos.
+No, as long as LibrePhotos only opens on your computer. Open LibrePhotos and you see your photos.
 
 Anyone who uses your account on this computer can see your photos. Other accounts on the same computer cannot: LibrePhotos only lets in the window it opened itself.
 
@@ -22,9 +22,9 @@ If LibrePhotos shows **Open your photos** instead of your photos, for example in
 
 A password cannot be taken away again once you have one.
 
-## Let your computer ask each time {#ask-each-time}
+## Can my computer ask who I am instead? {#ask-each-time}
 
-LibrePhotos can ask for what you use for your computer anyway: your PIN, face, fingerprint or password in Windows, Touch ID or the password on a Mac. You need no password for LibrePhotos.
+Yes. LibrePhotos can ask for what you use for your computer anyway: your PIN, face, fingerprint or password in Windows, Touch ID or the password on a Mac. You need no password for LibrePhotos.
 
 Click **Let Windows ask who I am each time** (on a Mac **Let my Mac ask who I am each time**) when LibrePhotos asks for your name, or turn it on later in **Account menu > Profile**. Your computer asks at once, so that you know it works.
 
@@ -43,13 +43,15 @@ If your account in Windows has no password, Windows has nothing to ask for, and 
 
 As soon as you have a password for LibrePhotos, for example for your phone, you sign in with that, and your computer no longer asks.
 
-## Opening LibrePhotos on your phone {#open-for-others}
+## How do I open LibrePhotos on my phone? {#open-for-others}
 
 On the computer where LibrePhotos runs:
 
 1. Open **Account menu > Admin area**. Under **Phone and other devices**, click **Show how**.
 2. Choose a password if you have none. You also type it on your phone.
 3. Click **Open it for other devices**. Windows or your Mac may ask about the network. Click **Allow**.
+
+![The page Phone and other devices: For now, LibrePhotos only opens on this computer. Also use it on my phone or with my family. Phones and computers in your home network can open LibrePhotos then. Your password protects your photos. Your photos, albums and names all stay. A button: Open it for other devices.](/img/guide/phone-and-other-devices.webp)
 
 Your photos, albums and names all stay. Phones and computers in your home network can open LibrePhotos now, and your password protects your photos.
 
@@ -65,7 +67,7 @@ It stays like this. LibrePhotos is open for other devices again whenever it runs
 
 Give every family member [an account](./managing-users.md) and [share your photos with them](./sharing.md#sharing-photos-in-a-family).
 
-## If your phone cannot open it {#trouble}
+## Why can't my phone open it? {#trouble}
 
 - Check that your phone uses your normal Wi-Fi, not mobile data and not a guest Wi-Fi.
 - **Windows, the network**: open **Settings > Network & internet**, then **Wi-Fi** or **Ethernet** and your network. Choose **Private network**. With **Public network**, Windows lets nobody in.
@@ -75,13 +77,13 @@ Give every family member [an account](./managing-users.md) and [share your photo
 
 This is for your home network. LibrePhotos answers over plain HTTP, so do not use it in a café or hotel, and do not open the port to the internet.
 
-## Only this computer again {#only-this-computer}
+## How do I close it to other devices again? {#only-this-computer}
 
 Open **Phone and other devices** on the computer and click **Only this computer again**. Other devices can no longer open LibrePhotos from then on. Your password stays, and so do the accounts of other people.
 
 Do this before you take the computer to another network, for example in a hotel. Otherwise LibrePhotos is open for the devices there too, and only the passwords protect your photos.
 
-## If you forgot your password {#forgotten-password}
+## I forgot my password {#forgotten-password}
 
 On the computer where LibrePhotos runs, open LibrePhotos. Under **Forgot your password?**, click **Choose a new one on this computer**. Windows or your Mac then asks if it is you:
 
@@ -102,7 +104,7 @@ If the sign-in page names a command instead, another program is in the way of a 
 
 For Docker, see [How to change the admin password](./managing-users.md#change-admin-password).
 
-## Started with `--host` {#host}
+## For administrators: started with `--host` {#host}
 
 `run --host 0.0.0.0` still works as before and needs no choice on the page, which then says that LibrePhotos was started with an address of its own. To let the page decide, start LibrePhotos without `--host`. Sign-in without a password does not work with `--host`: if you have no password yet, the sign-in page on the computer asks you to choose one first.
 
