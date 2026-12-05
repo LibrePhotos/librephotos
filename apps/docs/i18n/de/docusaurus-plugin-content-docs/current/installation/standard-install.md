@@ -67,7 +67,7 @@ Während das Backend die Datenbank aktualisiert, zeigt die Web-App „LibrePhoto
 
 :::caution Kommst du von 2025w44 oder älter?
 
-Versionen nach 1.1.0 können eine Datenbank von vor 2026w10 nicht direkt aktualisieren. Gehe zuerst über 1.1.0, wie unter [Aktualisieren von einer Version vor 2026w10](upgrading.md#old-releases) beschrieben.
+Versionen nach 1.1.0 können eine Datenbank von vor 2026w10 nicht direkt aktualisieren. Aktualisiere zuerst auf 1.1.0, wie unter [Aktualisieren von einer Version vor 2026w10](upgrading.md#old-releases) beschrieben.
 
 :::
 

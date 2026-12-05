@@ -84,7 +84,7 @@ Bildschirm. Klicke darauf, um sein Menü zu sehen:
 
 Gibt es ein Update, hat das Menü auch einen Eintrag dafür, siehe [Wie aktualisiere ich?](#updating)
 
-<Since version="1.8.0" /> Bis 1.7.0 hieß **Meine Fotos öffnen** **LibrePhotos öffnen**, **Beim Start des Computers öffnen**
+<Since version="1.8.0" /> Bis 1.7.0 hieß **Meine Fotos öffnen** **Open LibrePhotos** (LibrePhotos öffnen), **Beim Start des Computers öffnen**
 hieß **Open at Login** (Bei der Anmeldung öffnen), es gab kein **Hilfe**, und die Einträge von **Mehr** standen im Menü selbst.
 
 ## Wie beende ich LibrePhotos? {#quitting}
@@ -112,7 +112,7 @@ verschwand das Symbol sofort.
 Browser.
 
 <Since version="1.8.0" /> Das geht auch, während LibrePhotos schon offen ist oder gerade startet. Öffnest du es, während
-es beendet wird, beendet es sich zu Ende und startet dann wieder. Bis 1.7.0 passierte nichts, wenn du die laufende
+es sich gerade beendet, beendet es sich erst ganz und startet dann wieder. Bis 1.7.0 passierte nichts, wenn du die laufende
 App noch einmal geöffnet hast.
 
 <Since version="1.8.0" /> Öffnest du ein Lesezeichen von LibrePhotos, während es geschlossen ist, sagt die Seite **LibrePhotos ist
@@ -176,7 +176,7 @@ Ist keine Seite offen, sagt eine Meldung dasselbe.
 
 Startet es trotzdem nicht, steht der Grund in einer Datei namens `console.log`:
 
-1. Wähle im Finder in der Menüleiste oben **Gehe zu > Gehe zu Ordner ...**.
+1. Wähle im Finder in der Menüleiste oben **Gehe zu > Gehe zum Ordner …**.
 2. Füge `~/Library/Application Support/LibrePhotos/logs` ein und drücke die Return-Taste.
 3. Öffne `console.log`. Der Grund steht nahe am Ende. Hast du LibrePhotos seitdem noch einmal geöffnet,
    steht er in `console.previous.log`.
@@ -246,7 +246,7 @@ Alben, Namen von Personen und Favoriten, steht in seinem Datenordner. Time Machi
 Für eine eigene Kopie:
 
 1. Beende LibrePhotos.
-2. Wähle im Finder **Gehe zu > Gehe zu Ordner ...**, füge `~/Library/Application Support` ein und drücke die Return-Taste.
+2. Wähle im Finder **Gehe zu > Gehe zum Ordner …**, füge `~/Library/Application Support` ein und drücke die Return-Taste.
 3. Kopiere den Ordner **LibrePhotos**, zum Beispiel auf ein externes Laufwerk.
 
 Der Ordner `db` und `protected_media/secret.key` darin sind die Teile, die du nicht zurückbekommst, indem du deine Fotos
@@ -260,7 +260,7 @@ noch einmal liest.
    Server.app-old**, ziehe es auch in den Papierkorb.
 
 Deine Fotos in deinen eigenen Ordnern werden nicht angerührt. Deine Bibliothek bleibt im Datenordner, damit LibrePhotos sie
-wiederfindet, wenn du es später installierst. Um auch die Bibliothek zu löschen: Wähle im Finder **Gehe zu > Gehe zu Ordner ...**, füge
+wiederfindet, wenn du es später installierst. Um auch die Bibliothek zu löschen: Wähle im Finder **Gehe zu > Gehe zum Ordner …**, füge
 `~/Library/Application Support` ein und drücke die Return-Taste, und ziehe dann den Ordner **LibrePhotos** in den Papierkorb.
 
 Es gibt auch [ein Deinstallationsprogramm für das Terminal](#uninstaller).
@@ -418,13 +418,11 @@ LibrePhotos gemachte Änderungen nicht.
 
 ### Intel-Macs und der Mac App Store {#limits}
 
-Es gibt keinen Build für Intel-Macs: ONNX Runtime, das die Modelle für maschinelles Lernen ausführt, und die RAW-
-Decoder- und Kryptografie-Pakete, die LibrePhotos nutzt, veröffentlichen dafür keine Pakete mehr.
+Es gibt keinen Build für Intel-Macs: ONNX Runtime, das die Modelle für maschinelles Lernen ausführt, und die RAW-Decoder- und Kryptografie-Pakete, die LibrePhotos nutzt, veröffentlichen dafür keine Pakete mehr.
 
 LibrePhotos Server ist nicht im Mac App Store und ist dort auch nicht geplant. Apps dort müssen in
 Apples Sandbox laufen. Sie lässt eine App nur Ordner lesen, die du jedes Mal in ihrem eigenen Dialog wählst, Apps können sich nicht
-selbst aktualisieren, und sie dürfen die Modelle für maschinelles Lernen nach der Installation nicht herunterladen. Der ffmpeg-
-Build, den LibrePhotos mitliefert, steht unter der GPL, und die Bedingungen des App Store erlauben die GPL nicht.
+selbst aktualisieren, und sie dürfen die Modelle für maschinelles Lernen nach der Installation nicht herunterladen. Der ffmpeg-Build, den LibrePhotos mitliefert, steht unter der GPL, und die Bedingungen des App Store erlauben die GPL nicht.
 
 ### Selbst bauen {#building-it-yourself}
 

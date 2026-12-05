@@ -95,7 +95,7 @@ docker-compose up -d
 
 `docker-compose pull` allein lädt nur die neuen Images herunter. Die Container laufen weiter mit den alten, bis sie neu erstellt werden. Hole die Images also und bring danach den Stack wieder hoch.
 
-Ist deine Installation auf 2025w44 oder älter, gehe zuerst über die Version 1.1.0. Siehe [Aktualisieren von einer Version vor 2026w10](upgrading.md#old-releases).
+Ist deine Installation auf 2025w44 oder älter, aktualisiere zuerst auf 1.1.0, siehe [Aktualisieren von einer Version vor 2026w10](upgrading.md#old-releases).
 
 Kommst du von 1.2.1 oder älter, starte nach dem Update einmal die Bereinigung der Vorschaubilder. Siehe [Nach dem Update von 1.2.1 oder älter](upgrading.md#strip-thumbnail-metadata).
 
