@@ -285,6 +285,8 @@ export const authKeys = {
   firstTimeSetup: () => [...authRoot, "firstTimeSetup"] as const,
   setupStep: () => [...authRoot, "setupStep"] as const,
   ssoConfig: () => [...authRoot, "ssoConfig"] as const,
+  ownComputer: () => [...authRoot, "ownComputer"] as const,
+  otherDevices: () => [...authRoot, "otherDevices"] as const,
 };
 
 const duplicateRoot = ["duplicates"] as const;

@@ -11,6 +11,7 @@ New here? Begin with [First steps](first-steps.md).
 ## Getting started
 
 - [First steps](first-steps.md) — what to do right after your first login.
+- [Phone and other devices](other-devices.md): open LibrePhotos on your phone, with or without a password on your own computer.
 - [Viewing photos](viewing-photos.md) — photo views, the lightbox, and the photo details sidebar.
 - [Upload](upload.md) — adding photos through the web interface.
 - [Search](search.md) — finding photos with spotlight, semantic, and text search.

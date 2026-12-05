@@ -60,6 +60,8 @@ Every way to sign in finds an account whatever the case of the username: the tok
 
 <Since version="1.8.0" /> `GET /api/firsttimesetup/` also says what runs there: `installation` is `windows_installed`, `windows_zip`, `macos` or `server` (Docker and source).
 
+<Since version="1.8.0" /> The endpoints under `/api/own-computer/` belong to the Windows and Mac apps and their use [without a password](../development/contribution/backend/without-password.md). They are for the sign-in page on the computer that runs LibrePhotos, not for scripts: an account without a password has no API access except through the window the program opened. Docker answers `409 not_supported`.
+
 Code that makes or renames an account calls `hold_signups()` in its transaction, then `is_taken()` and `new_username()` from `api/accounts/usernames.py`; the model is `verification/auth/UsernameCase.tla`.
 
 ### Revoke a refresh token (logout)
@@ -180,6 +182,9 @@ Every API error (a status of 400 or above) has the same JSON body:
 | `cursor_expired`      | 410    | `/api/sync/*`                                               | <Since version="1.8.0" /> The cursor was issued more than 90 days ago, older than the deletion log (up to 1.7.0: its last row was modified then); pull again without one. |
 | `weak_password`       | 400    | `/api/auth/password/reset/confirm/`                         | The password validators refused the new password; the link is still good.                                                                   |
 | `invalid_reset_link`  | 400    | `/api/auth/password/reset/confirm/`                         | The link was used already, expired or was mangled.                                                                                          |
+| `not_this_computer`   | 403    | `POST /api/own-computer/*` | <Since version="1.8.0" /> The request did not come directly from the computer that runs LibrePhotos. |
+| `key_refused`         | 403    | `POST /api/own-computer/enter/` | <Since version="1.8.0" /> The key of the window was used, is too old, or a password is needed by now. |
+| `password_first`      | 409    | `POST /api/own-computer/devices/`, endpoints that create a user | <Since version="1.8.0" /> The first account has no password yet. It needs one before anybody else gets in. |
 | `model_downloading`   | 503    | `/api/photosedit/generateim2txt/`                           | The captioning model is being downloaded; retry after the `Retry-After` seconds.                                                            |
 | `email_send_failed`   | 502    | `/api/email-config/test/`                                   | The mail server refused the test email; `message` is its own answer.                                                                        |
 | `job_start_failed`    | 500    | job endpoints (`/api/scanphotos/`, `/api/trainfaces/`, ...) | The background job could not be queued.                                                                                                     |

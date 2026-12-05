@@ -121,7 +121,7 @@ keeps the data folder.
    <Since version="1.4.0" /> Up to 1.3.0 the browser only opened after the first migrations.
    Windows 11 may put a new icon behind the **^** arrow (**Show hidden icons**) next to the clock;
    drag it from there onto the taskbar to keep it in view.
-6. Say what you would like to do, type your name and choose a password, see
+6. Say what you would like to do and type your name, see
    [The first questions](../user-guide/first-steps.md#first-time-setup-wizard). Then choose the folder
    with your photos, see [Choosing your photo folder](#photo-folder). LibrePhotos starts to read it
    right away.
@@ -339,6 +339,7 @@ only it and what is in it can be chosen.
 | Thumbnails, profile pictures, machine learning models | `%LOCALAPPDATA%\LibrePhotos\protected_media` |
 | Logs | `%LOCALAPPDATA%\LibrePhotos\logs` (tray: **More** > **Open logs**) |
 | <Since version="1.8.0" /> The port it uses when 8000 is taken | `%LOCALAPPDATA%\LibrePhotos\web-port.json` (see [Using another port](#using-another-port)) |
+| <Since version="1.8.0" /> What opens LibrePhotos in your browser without a password; new at every start | `%LOCALAPPDATA%\LibrePhotos\open.key` (see [Without a password](../user-guide/other-devices.md#without-a-password)) |
 | Photos | Stay where they are, see [Choosing your photo folder](#photo-folder) (`--photos D:\Pictures` allows only that folder) |
 
 To open the data folder, choose **More** > **Open data folder** in the tray menu, or type
@@ -454,32 +455,22 @@ of the next scan with the reason only in `console.log`.
 
 ### Other devices {#other-devices}
 
-LibrePhotos only answers on this PC unless you start it with another address. A phone, a tablet or
-another computer in your home network needs that:
+<Since version="1.8.0" /> LibrePhotos only opens on this PC until you let others in. For a phone, a
+tablet or another computer in your home network:
 
-1. Finish the first-time setup in the browser on this PC first. Until there is an admin account,
-   whoever opens LibrePhotos first creates it.
-2. Open **Settings > Network & internet**, then **Wi-Fi** or **Ethernet** and your network. Choose
-   **Private network**, and write down the **IPv4 address** further down on the same page.
-3. [Quit LibrePhotos](#quitting). If LibrePhotos starts when you sign in to Windows, turn that off first,
-   with **Start when the computer starts** in the tray menu or in **Settings > Apps > Startup**: that
-   start does not use the new address.
-4. Right-click the desktop, choose **New > Shortcut**, paste this line and finish the steps. (For the
-   zip, use the path of your own `librephotos.exe`.)
+1. Open **Account menu > Admin area** on this PC. Under **Phone and other devices**, click **Show
+   how**.
+2. Choose a password if you have none, and click **Open it for other devices**. When Windows asks about
+   the network, click **Allow**; it may want an administrator password.
+3. Point the camera of your phone at the code on the page, and sign in with your name and password.
 
-   ```
-   "%LOCALAPPDATA%\Programs\LibrePhotos\librephotos\librephotos.exe" run --host 0.0.0.0
-   ```
+It stays that way, also when LibrePhotos starts with Windows. If the phone cannot connect, the network
+is often set to **Public network** in Windows; [Phone and other devices](../user-guide/other-devices.md)
+says how to change that, how to close LibrePhotos for other devices again and what to do when you forgot
+your password.
 
-5. Start LibrePhotos with this shortcut from now on. When Windows asks about the network, click
-   **Allow**; it may want an administrator password. If you clicked **Cancel**, tick LibrePhotos under
-   **Windows Security > Firewall & network protection > Allow an app through firewall**.
-6. On the phone, open `http://<IPv4 address>:8000/` in the browser and sign in with your name and
-   password. If it stops working later, look the address up again: it can change.
-
-Give every family member [an account](../user-guide/managing-users.md) and [share your photos with
-them](../user-guide/sharing.md#sharing-photos-in-a-family). This is for your home network only:
-LibrePhotos answers over plain HTTP, so do not open the port to the internet.
+Up to 1.7.0 this needed a shortcut with `run --host 0.0.0.0`, and the start with Windows ignored it.
+Such a shortcut still works.
 
 ## Updating {#updating}
 

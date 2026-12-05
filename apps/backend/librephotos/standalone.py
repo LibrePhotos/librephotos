@@ -42,8 +42,10 @@ from typing import TYPE_CHECKING, Any
 from librephotos import (
     app_texts,
     first_start,
+    home_network,
     installation,
     instance_lock,
+    open_key,
     release_layout,
     root_watch,
     startup_page,
@@ -66,6 +68,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 APP_DIR_NAME = "LibrePhotos"
+PASSWORD_FRAGMENT = "password"
 # The port the message about a taken one suggests instead (#2323).
 ALTERNATIVE_PORT = 8080
 # Set by the root process when it runs without a console: where its own output
@@ -680,7 +683,10 @@ class Startup:
         self.phase = startup_page.PhaseHolder()
         self.lock: instance_lock.InstanceLock | None = None
         self.claim: web_port.Claim | None = None
+        self.holds_own_address = False
         self.url: str | None = None
+        self.keys: open_key.OpenKeys | None = None
+        self.home_network: home_network.HomeNetwork | None = None
         self.fresh = False
         self.failed = False
         self.start_again = False
@@ -782,7 +788,13 @@ class Startup:
 
     def _open_browser(self, url: str) -> None:
         self.page_asked()
-        webbrowser.open(url)
+        self.open_window(url)
+
+    def open_window(self, url: str) -> bool:
+        network = self.home_network
+        closed = network is not None and not network.is_open
+        key = self.keys.issue() if self.keys is not None and closed else None
+        return webbrowser.open(open_key.window_url(url, key))
 
     def page_asked(self) -> None:
         self._page_asked_at = time.monotonic()
@@ -1259,9 +1271,62 @@ def _take_address(host: str, port: int | None, data_dir: str, startup: Startup) 
     startup.set_waiting_phase(startup_page.STARTING)
     startup.claim = claim_port(host, port, data_dir)
     url = web_address(host, startup.claim.port)
+    listen_to_this_computer(host, startup.claim, data_dir, startup)
     if startup.lock is not None:
         startup.lock.publish(url)
     return url
+
+
+def listen_to_this_computer(
+    host: str, claim: web_port.Claim, data_dir: str, startup: Startup
+) -> None:
+    startup.holds_own_address = is_desktop_program() and claim.hold_own_address()
+    if not startup.holds_own_address or not web_port.is_loopback(host):
+        open_key.forget_secret(data_dir)
+        return
+    startup.home_network = home_network.HomeNetwork(claim.port)
+    startup.keys = open_key.OpenKeys.begin(data_dir)
+
+
+def is_desktop_program() -> bool:
+    return sys.platform in ("win32", "darwin")
+
+
+def offer_own_computer(url: str, startup: Startup) -> None:
+    claim = startup.claim
+    if claim is None or not startup.holds_own_address:
+        return
+    own_url = web_port.own_url(claim.port)
+    from api.runtime import own_computer
+
+    own_computer.register(
+        own_computer.OwnComputer(
+            keys=startup.keys,
+            other_devices=startup.home_network,
+            open_window=lambda: startup.open_window(url),
+            open_password_window=lambda token: webbrowser.open(
+                f"{own_url}#{PASSWORD_FRAGMENT}={token}"
+            ),
+            home_address=lambda: home_network.address_for_others(url),
+        )
+    )
+
+
+def reopen_for_others() -> None:
+    from django.db import connections
+
+    from api.accounts.own_computer import reopen
+    from api.runtime import own_computer
+
+    own = own_computer.current()
+    if own is None:
+        return
+    try:
+        reopen(own)
+    except Exception:
+        logger.exception("Other devices cannot connect")
+    finally:
+        connections.close_all()
 
 
 def _start_services(startup: Startup) -> None:
@@ -1302,6 +1367,7 @@ def _start_server(url: str, startup: Startup) -> None:
         )
     )
     startup.use_server(server)
+    offer_own_computer(url, startup)
     offer_desktop_app(startup)
     Path(workers_stop_file()).unlink(missing_ok=True)
     cluster = subprocess.Popen(
@@ -1323,7 +1389,8 @@ def _wait_for_other_instance(
         other = instance_lock.holder_url(data_dir)
         if other is not None and _already_running(other):
             if open_browser or startup.open_wanted:
-                webbrowser.open(other)
+                key = open_key.key_of_running_program(data_dir)
+                webbrowser.open(open_key.window_url(other, key))
             return None
         if not told:
             told = True
@@ -1437,6 +1504,8 @@ def _serve(
     finally:
         stopped.set()
         startup.show_closing()
+        if startup.home_network is not None:
+            startup.home_network.stop()
         _shutdown(cluster)
         if startup.release_job_on_exit:
             _release_job()
@@ -1480,6 +1549,7 @@ def _say_when_running(
     startup.free_port()
     first_start.finish(os.environ["BASE_DATA"])
     startup.status(STATUS_RUNNING)
+    reopen_for_others()
     startup.announce_move()
     from api.directory_watcher import drive_watch
 

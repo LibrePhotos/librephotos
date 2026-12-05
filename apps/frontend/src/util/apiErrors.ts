@@ -4,7 +4,9 @@ import { notification } from "../service/notifications";
 import { folderProblemText } from "./folderProblem";
 
 export const savingProblem = (error: ApiError): string | null =>
-  folderProblemText(i18n.t, error.serverCode) ?? error.serverMessage;
+  error.serverCode === "password_first"
+    ? i18n.t("devices.password_first")
+    : (folderProblemText(i18n.t, error.serverCode) ?? error.serverMessage);
 
 /**
  * Report a failed user save.

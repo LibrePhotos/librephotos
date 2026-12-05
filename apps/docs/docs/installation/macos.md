@@ -65,7 +65,7 @@ browser. The first start sets up the database, which takes a minute or two. The 
 1.7.0 it said "LibrePhotos is updating"). If it says something else, see [If it does not
 start](#if-it-does-not-start). Then:
 
-1. Say what you would like to do, type your name and choose a password, see
+1. Say what you would like to do and type your name, see
    [The first questions](../user-guide/first-steps.md#first-time-setup-wizard).
 2. Choose the folder with your photos, for example **Pictures** or a folder on an external drive, see
    [Choosing your photo folder](#photo-folder). LibrePhotos starts to read it right away. The machine learning models are downloaded once, into the data folder.
@@ -157,29 +157,21 @@ Settings > Privacy & Security > Files and Folders** and turn the folder on for *
 
 ### Other devices {#other-devices}
 
-LibrePhotos only answers on this Mac unless you start it with another address. A phone, a tablet or
-another computer in your home network needs that:
+<Since version="1.8.0" /> LibrePhotos only opens on this Mac until you let others in. For a phone, a
+tablet or another computer in your home network:
 
-1. Finish the first-time setup in the browser on this Mac first. Until there is an admin account,
-   whoever opens LibrePhotos first creates it.
-2. In the menu bar menu, turn off **Start when the computer starts** if it is on: that start does not use the new
-   address. Then choose **Quit LibrePhotos**. While LibrePhotos runs, the next step does nothing.
-3. Open **Terminal**, paste this line, press Return and leave the window open:
+1. Open **Account menu > Admin area** on this Mac. Under **Phone and other devices**, click **Show
+   how**.
+2. Choose a password if you have none, and click **Open it for other devices**. If macOS asks whether
+   **LibrePhotos Server** may accept incoming network connections, click **Allow**.
+3. Point the camera of your phone at the code on the page, and sign in with your name and password.
 
-   ```bash
-   "/Applications/LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server" run --host 0.0.0.0
-   ```
+It stays that way, also with **Start when the computer starts**. [Phone and other
+devices](../user-guide/other-devices.md) says what to do when the phone cannot connect, how to close it
+again and what to do when you forgot your password.
 
-   If macOS asks whether **LibrePhotos Server** may accept incoming network connections, click
-   **Allow**. Start LibrePhotos this way from now on.
-4. On the phone, open `http://<IP address>:8000/` in the browser and sign in with your name and
-   password. The IP address is in **System Settings > Network**, in the **Details** of your connection.
-   If it stops working later, look the address up again: it can change. `http://<your-mac-name>.local:8000/`
-   works on many devices too.
-
-Give every family member [an account](../user-guide/managing-users.md) and [share your photos with
-them](../user-guide/sharing.md#sharing-photos-in-a-family). This is for your home network only:
-LibrePhotos answers over plain HTTP, so do not open the port to the internet.
+Up to 1.7.0 this needed `run --host 0.0.0.0` in a Terminal (see [Running a
+command](#running-a-command)), and **Open at Login** ignored it. That command still works.
 
 ### Where things go {#where-things-go}
 
@@ -189,6 +181,7 @@ LibrePhotos answers over plain HTTP, so do not open the port to the internet.
 | The database, thumbnails, models, secret key | `~/Library/Application Support/LibrePhotos` |
 | Logs (`console.log`, `update.log`, ...) | `~/Library/Application Support/LibrePhotos/logs` |
 | <Since version="1.8.0" /> The port it uses when 8000 is taken | `web-port.json` in the data folder (see [Using another port](#using-another-port)) |
+| <Since version="1.8.0" /> What opens LibrePhotos in your browser without a password; new at every start | `open.key` in the data folder (see [Without a password](../user-guide/other-devices.md#without-a-password)) |
 | Start when the computer starts | `~/Library/LaunchAgents/com.librephotos.server.plist` |
 | Your photos | where they are; LibrePhotos does not move or copy them |
 
@@ -240,7 +233,7 @@ To choose the port yourself, for example for a bookmark that must never change:
 ```
 
 LibrePhotos never replaces a port you gave: when it is taken, LibrePhotos says so and does not start.
-With `--host 0.0.0.0` (for the [phone app](#other-devices)) and no `--port`, it always uses 8000, because
+With `--host 0.0.0.0` and no `--port`, it always uses 8000, because
 the other devices have that address.
 
 The services have ports of their own on this Mac, from 8001 up; the `SIDECAR_PORT_*` variables in

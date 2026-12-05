@@ -120,6 +120,47 @@ describe("single sign-on config", () => {
   });
 });
 
+describe("the program on the own computer", () => {
+  const root = "https://demo.example.com/api/own-computer/";
+
+  it("reads how to get in", async () => {
+    const { client, requests } = fakeServer({ here: true, entry: "window" });
+    await expect(endpoints.fetchOwnComputer(client)).resolves.toEqual({ here: true, entry: "window" });
+    expect(defined(requests[0]).url).toBe(root);
+  });
+
+  it("asks the program for a window, which answers without a key", async () => {
+    const { client, requests } = fakeServer({ opened: true });
+    await expect(endpoints.openOwnWindow(client, "password")).resolves.toEqual({ opened: true });
+    expect(defined(requests[0])).toEqual({ url: `${root}open/`, method: "POST", body: { page: "password" } });
+  });
+
+  it("exchanges the window's key for the tokens of a sign-in", async () => {
+    const tokens = { refresh: "r1", access: "a1" };
+    const { client, requests } = fakeServer(tokens);
+    await expect(endpoints.enterOwnComputer(client, "1.2.3")).resolves.toEqual(tokens);
+    expect(defined(requests[0])).toEqual({ url: `${root}enter/`, method: "POST", body: { key: "1.2.3" } });
+  });
+
+  it("reads and changes whether other devices can connect", async () => {
+    const answer = {
+      state: "home_network",
+      can_change: true,
+      address: "http://192.168.1.20:8000",
+      needs_password: false,
+    };
+    const { client, requests } = fakeServer(answer);
+    await expect(endpoints.fetchOtherDevices(client)).resolves.toEqual(answer);
+    await endpoints.saveOtherDevices(client, { allow: true, password: "a new one" });
+    await endpoints.saveOtherDevices(client, { allow: false });
+    expect(requests.map(request => [request.url, request.method, request.body])).toEqual([
+      [`${root}devices/`, "GET", undefined],
+      [`${root}devices/`, "POST", { allow: true, password: "a new one" }],
+      [`${root}devices/`, "POST", { allow: false }],
+    ]);
+  });
+});
+
 describe("password reset", () => {
   const answer = { status: true, message: "If an account exists for that email, a reset link has been sent." };
 

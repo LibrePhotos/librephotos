@@ -5,6 +5,7 @@ import type { TFunction } from "i18next";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks";
+import { readOpenKey } from "../../util/storage";
 import { AuthCard } from "../auth/AuthCard";
 import { SetupEnd } from "./SetupEnd";
 import { SetupFolderStep } from "./SetupFolderStep";
@@ -19,14 +20,21 @@ type Props = Readonly<{
   onComplete: () => void;
 }>;
 
-function heading(t: TFunction, screen: SetupScreen, isThisComputer: boolean, isReading: boolean) {
+type Shown = Readonly<{ isThisComputer: boolean; isWithout: boolean; isReading: boolean }>;
+
+function heading(t: TFunction, screen: SetupScreen, { isThisComputer, isWithout, isReading }: Shown) {
   if (screen === "goal") {
     return {
       title: t("setup.goal_title"),
       description: isThisComputer ? t("setup.goal_here") : t("setup.goal_server"),
     };
   }
-  if (screen === "name") return { title: t("setup.name_title"), description: t("setup.name_text") };
+  if (screen === "name") {
+    return {
+      title: t("setup.name_title"),
+      description: isWithout ? t("setup.name_text_without") : t("setup.name_text"),
+    };
+  }
   if (screen === "folder") return { title: t("setup.folder_title"), description: t("setup.folder_text") };
   return isReading
     ? { title: t("setup.end_reading_title"), description: t("setup.end_reading_text") }
@@ -41,6 +49,9 @@ export function FirstTimeSetup({ resumeAt, onComplete }: Props): React.JSX.Eleme
   const { screen, setScreen, finish, isSaving } = useSetupSteps(resumeAt);
   const [goal, setGoal] = useSetupGoal();
   const [isReading, setIsReading] = useState(false);
+  const [wantsPassword, setWantsPassword] = useState(false);
+  const canGoWithout = goal === "find" && isThisComputer && readOpenKey() !== null;
+  const isWithout = canGoWithout && !wantsPassword;
   const [typed, setTyped] = useState(NOTHING_TYPED);
   const title = useRef<HTMLHeadingElement>(null);
   const announced = useRef(screen);
@@ -65,7 +76,7 @@ export function FirstTimeSetup({ resumeAt, onComplete }: Props): React.JSX.Eleme
     <AuthCard
       wide
       titleRef={title}
-      {...heading(t, screen, isThisComputer, isReading)}
+      {...heading(t, screen, { isThisComputer, isWithout, isReading })}
       top={
         <Text size="sm" c="dimmed" ta="center">
           {question < 0
@@ -78,6 +89,7 @@ export function FirstTimeSetup({ resumeAt, onComplete }: Props): React.JSX.Eleme
       {screen === "name" && (
         <SetupNameStep
           goal={goal}
+          choice={{ canGoWithout, isWithout, onChange: setWantsPassword }}
           typed={typed}
           onBack={values => {
             setTyped(values);

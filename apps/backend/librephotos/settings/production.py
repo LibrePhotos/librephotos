@@ -551,6 +551,13 @@ CONSTANCE_CONFIG = {
         " that was set up without it.",
         str,
     ),
+    "OTHER_DEVICES": (
+        False,
+        "Written by Phone and other devices in the Windows and Mac programs, not a"
+        " setting: whether other devices in the home network may connect. Docker"
+        " never reads it.",
+        bool,
+    ),
     "MAP_API_PROVIDER": (
         env_str("MAP_API_PROVIDER", "exiftool"),
         "Map Provider",

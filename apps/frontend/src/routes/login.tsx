@@ -2,9 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import React, { useState } from "react";
 import { useIsFirstTimeSetupQuery, usePendingSetup } from "../api_client/auth";
 import { SESSION_EXPIRED } from "../api_client/session";
-import { LoginForm } from "../components/auth/LoginForm";
+import { SignIn } from "../components/auth/SignIn";
 import { useSessionExpiredNotice } from "../components/auth/useSessionExpiredNotice";
 import { FirstTimeSetup } from "../components/setup/FirstTimeSetup";
+import { isLoopbackName } from "../components/setup/useInstallation";
 import { isStringEmpty } from "../util/stringUtils";
 
 /**
@@ -103,13 +104,13 @@ function Login(): React.JSX.Element {
     );
   }
 
-  if (setup === "none" && isChecking) {
+  if (setup === "none" && (isChecking || (isLoading && isLoopbackName(window.location.hostname)))) {
     return <div className="login-page" />;
   }
 
   return (
     <div className="login-page">
-      <LoginForm redirect={redirect} />
+      <SignIn redirect={redirect} />
     </div>
   );
 }

@@ -14,6 +14,7 @@ on:
       - 'apps/backend/scripts/smoke_standalone.py'
       - 'apps/backend/scripts/smoke_installer.py'
       - 'apps/backend/scripts/smoke_macos.py'
+      - 'apps/backend/scripts/smoke_home_network.py'
       - 'apps/backend/scripts/ffmpeg/**'
       - 'apps/backend/scripts/build_ffmpeg_wheel.py'
       - 'apps/backend/macos/**'
@@ -27,6 +28,7 @@ on:
       - 'apps/backend/librephotos/ways_to_open.py'
       - 'apps/backend/librephotos/startup_page.py'
       - 'apps/backend/librephotos/web_port.py'
+      - 'apps/backend/librephotos/home_network.py'
       - 'apps/backend/librephotos/updater.py'
       - 'apps/backend/librephotos/tray.py'
       - 'apps/backend/librephotos/macos_app.py'
@@ -46,6 +48,7 @@ on:
       - 'apps/backend/scripts/build_standalone.py'
       - 'apps/backend/scripts/macos_bundle.py'
       - 'apps/backend/scripts/smoke_macos.py'
+      - 'apps/backend/scripts/smoke_home_network.py'
       - 'apps/backend/scripts/ffmpeg/**'
       - 'apps/backend/macos/**'
       - 'apps/backend/librephotos/standalone.py'
@@ -57,6 +60,7 @@ on:
       - 'apps/backend/librephotos/ways_to_open.py'
       - 'apps/backend/librephotos/startup_page.py'
       - 'apps/backend/librephotos/web_port.py'
+      - 'apps/backend/librephotos/home_network.py'
       - 'apps/backend/librephotos/updater.py'
       - 'apps/backend/librephotos/tray.py'
       - 'apps/backend/librephotos/macos_app.py'
@@ -157,6 +161,9 @@ jobs:
           for tool in (["ffmpeg", "-hide_banner", "-version"], ["ffprobe", "-hide_banner", "-version"], ["exiftool", "-ver"]):
               print(subprocess.run(tool, capture_output=True, text=True, check=True).stdout.splitlines()[0])
           PY
+      - name: Open the port for other devices next to this computer's own
+        working-directory: apps/backend
+        run: python scripts/smoke_home_network.py
       - name: Smoke test from source
         working-directory: apps/backend
         run: python scripts/smoke_standalone.py --from-source --work-dir "$RUNNER_TEMP/librephotos-source-smoke"
