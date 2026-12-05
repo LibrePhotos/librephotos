@@ -5,9 +5,9 @@ import type { FaceCell, FaceSelection, GridCell } from "./useVirtualizedGrid";
 import { isLoadedFace, selectionOf } from "./useVirtualizedGrid";
 
 /** The selected faces, the shift-click anchor, and the list (`scope`) they were picked in. */
-type SelectionState = Readonly<{ scope: string; faces: FaceSelection[]; anchor: FaceCell | null }>;
+type SelectionState = Readonly<{ scope: string; faces: FaceSelection[]; anchor: FaceCell | null; version: number }>;
 
-const emptyIn = (scope: string): SelectionState => ({ scope, faces: [], anchor: null });
+const emptyIn = (scope: string, version: number): SelectionState => ({ scope, faces: [], anchor: null, version });
 
 /** A shift-click range: faces already selected leave it, the others (and the anchor) join it. */
 function withRange(prev: FaceSelection[], faces: FaceSelection[], anchor: FaceCell | null): FaceSelection[] {
@@ -32,18 +32,20 @@ const toggled = (prev: FaceSelection[], face: FaceSelection) =>
  * faces that are no longer shown.
  */
 export function useFaceSelection(getFacesInRange: (start: FaceCell, end: FaceCell) => GridCell[], scope = "") {
-  const [state, setState] = useState<SelectionState>(() => emptyIn(scope));
+  const [state, setState] = useState<SelectionState>(() => emptyIn(scope, 0));
   if (state.scope !== scope) {
-    // Adjusted while rendering, not in an effect, so no render shows the other list's selection
-    setState(emptyIn(scope));
+    setState(emptyIn(scope, state.version + 1));
   }
-  const current = state.scope === scope ? state : emptyIn(scope);
+  const current = state.scope === scope ? state : emptyIn(scope, state.version + 1);
 
-  const setSelectedFaces = useCallback((faces: FaceSelection[]) => setState(prev => ({ ...prev, faces })), []);
+  const setSelectedFaces = useCallback(
+    (faces: FaceSelection[]) => setState(prev => ({ ...prev, faces, version: prev.version + 1 })),
+    []
+  );
 
-  const addToSelection = useCallback((faces: readonly FaceSelection[], inScope: string) => {
+  const addToSelection = useCallback((faces: readonly FaceSelection[], atVersion: number) => {
     setState(prev =>
-      prev.scope === inScope ? { ...prev, faces: uniqBy([...prev.faces, ...faces], face => face.face_id) } : prev
+      prev.version === atVersion ? { ...prev, faces: uniqBy([...prev.faces, ...faces], face => face.face_id) } : prev
     );
   }, []);
 
@@ -58,9 +60,9 @@ export function useFaceSelection(getFacesInRange: (start: FaceCell, end: FaceCel
         if (prev.anchor && e.shiftKey) {
           // Every paged-in face, with or without its crop; placeholders have no real id yet
           const range = getFacesInRange(cell, prev.anchor).filter(isLoadedFace).map(selectionOf);
-          return { ...prev, faces: withRange(prev.faces, range, prev.anchor), anchor: cell };
+          return { ...prev, faces: withRange(prev.faces, range, prev.anchor), anchor: cell, version: prev.version + 1 };
         }
-        return { ...prev, faces: toggled(prev.faces, selectionOf(cell)), anchor: cell };
+        return { ...prev, faces: toggled(prev.faces, selectionOf(cell)), anchor: cell, version: prev.version + 1 };
       });
     },
     [getFacesInRange]
@@ -68,11 +70,11 @@ export function useFaceSelection(getFacesInRange: (start: FaceCell, end: FaceCel
 
   return {
     selectedFaces: current.faces,
+    selectionVersion: current.version,
     setSelectedFaces,
     addToSelection,
     dropFaces,
     handleCellClick,
-    // Also forget the shift-click anchor, which may not be on screen any more
-    clearSelection: useCallback(() => setState(prev => emptyIn(prev.scope)), []),
+    clearSelection: useCallback(() => setState(prev => emptyIn(prev.scope, prev.version + 1)), []),
   };
 }

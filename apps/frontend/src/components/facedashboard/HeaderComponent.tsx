@@ -200,7 +200,7 @@ export function HeaderComponent({
         name={name}
         compact={!open || narrow}
         selectCount={selectCount}
-        loading={groupLoads?.loading.get(cell.id)}
+        loading={groupLoads?.loadOf(cell.id)}
         checked={checked}
         indeterminate={selectedCount > 0 && !checked}
         checkShown={checked || selectedFaces.length > 0}

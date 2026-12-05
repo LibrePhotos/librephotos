@@ -68,18 +68,20 @@ export function useFaceLightbox({
   const close = useCallback(() => {
     const item = items.find(candidate => candidate.id === shownId);
     setShown(null);
+    requestPages([]);
     if (item && !item.isTemp) {
       const faceId = item.face.id;
       window.requestAnimationFrame(() => focusFace(faceId));
     }
-  }, [items, shownId, focusFace]);
+  }, [items, shownId, focusFace, requestPages]);
 
   const onAnswer = useCallback(
     (item: FaceItem, answer: FaceAnswer) => {
       setShown(null);
+      requestPages([]);
       answerFace(actions, tab, item, answer);
     },
-    [actions, tab]
+    [actions, tab, requestPages]
   );
 
   const extrasOf = useCallback(

@@ -143,8 +143,8 @@ export function FaceDashboard() {
     groupId,
     search.person,
   ]);
-  const { selectedFaces, handleCellClick, clearSelection, setSelectedFaces, addToSelection, dropFaces } =
-    useFaceSelection(gridUtils.getFacesInRange, selectionScope);
+  const faceSelection = useFaceSelection(gridUtils.getFacesInRange, selectionScope);
+  const { selectedFaces, handleCellClick, clearSelection, setSelectedFaces, dropFaces } = faceSelection;
   const selectionActions = useSelectedFaceActions(selectedFaces, dropFaces, faceActions);
 
   // Initialize the virtualized grid
@@ -179,7 +179,8 @@ export function FaceDashboard() {
     faceActions,
     selectedFaces,
     dropFaces,
-    addToSelection,
+    selectionVersion: faceSelection.selectionVersion,
+    addToSelection: faceSelection.addToSelection,
     selection: selectionActions,
     requestPages: requestViewerPages,
     facesOf,

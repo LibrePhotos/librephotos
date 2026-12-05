@@ -12,7 +12,7 @@ import type { FaceSelection } from "./useVirtualizedGrid";
 export type GroupLoad = "select" | "confirm";
 
 export type GroupLoads = Readonly<{
-  loading: ReadonlyMap<number, GroupLoad>;
+  loadOf: (groupId: number) => GroupLoad | undefined;
   pendingFaceIds: ReadonlySet<number>;
   selectAll: (group: CompletePersonFace) => void;
   confirmAll: (group: CompletePersonFace) => void;
@@ -24,24 +24,38 @@ type Options = Readonly<{
   scope: string;
   faceActions: Pick<FaceActionsState, "pendingFaceIds" | "sendMark" | "sentSince">;
   facesOf: (page: Omit<FaceGroupPage, "page">, faceCount: number) => Promise<PersonFace[]>;
-  addToSelection: (faces: readonly FaceSelection[], scope: string) => void;
+  selectionVersion: number;
+  addToSelection: (faces: readonly FaceSelection[], atVersion: number) => void;
   confirmFaces: (faceIds: readonly number[], personName: string) => void;
 }>;
 
+type Run = { kind: GroupLoad; cancelled: boolean };
+
 const loadedFacesOf = (group: CompletePersonFace) => (group.faces.some(face => face.isTemp) ? null : group.faces);
 
-export function useGroupLoads(options: Options): GroupLoads {
-  const [loading, setLoading] = useState<ReadonlyMap<number, GroupLoad>>(() => new Map());
-  const busy = useRef(new Set<number>());
+const keyOf = (scope: string, groupId: number) => JSON.stringify([scope, groupId]);
 
-  const finish = (groupId: number) => {
-    busy.current.delete(groupId);
-    setLoading(prev => new Map([...prev].filter(([id]) => id !== groupId)));
+export function useGroupLoads(options: Options): GroupLoads {
+  const [loading, setLoading] = useState<ReadonlyMap<string, GroupLoad>>(() => new Map());
+  const busy = useRef(new Map<string, Run>());
+
+  const finish = (key: string, run: Run) => {
+    if (busy.current.get(key) !== run) return;
+    busy.current.delete(key);
+    setLoading(prev => new Map([...prev].filter(([loadKey]) => loadKey !== key)));
   };
 
   const load = useCallbackRef((group: CompletePersonFace, kind: GroupLoad) => {
-    if (busy.current.has(group.id)) return;
-    const { tab, method, scope, faceActions } = options;
+    const { tab, method, scope, faceActions, selectionVersion } = options;
+    const key = keyOf(scope, group.id);
+    const running = busy.current.get(key);
+    if (running) {
+      if (running.kind === "select" && kind === "select") {
+        running.cancelled = true;
+        finish(key, running);
+      }
+      return;
+    }
     const answered = new Set(faceActions.pendingFaceIds);
     const mark = faceActions.sendMark();
     const unanswered = (faces: readonly PersonFace[]) => {
@@ -58,7 +72,7 @@ export function useGroupLoads(options: Options): GroupLoads {
       } else {
         options.addToSelection(
           open.map(face => ({ face_id: face.id, face_url: face.face_url ?? null, group_id: group.id })),
-          scope
+          selectionVersion
         );
       }
     };
@@ -67,29 +81,33 @@ export function useGroupLoads(options: Options): GroupLoads {
       done(loaded);
       return;
     }
-    busy.current.add(group.id);
-    setLoading(prev => new Map(prev).set(group.id, kind));
+    const run: Run = { kind, cancelled: false };
+    busy.current.set(key, run);
+    setLoading(prev => new Map(prev).set(key, kind));
     void options.facesOf(groupRequestOf(group.id, tab, method), group.faces.length).then(
       faces => {
-        finish(group.id);
+        if (run.cancelled) return;
+        finish(key, run);
         done(faces);
       },
       () => {
-        finish(group.id);
+        if (run.cancelled) return;
+        finish(key, run);
         if (kind === "confirm") notification.confirmAllFailed(group.name);
         else notification.selectAllFailed(group.name);
       }
     );
   });
 
+  const { scope } = options;
   const pendingFaceIds = options.faceActions.pendingFaceIds;
   return useMemo(
     () => ({
-      loading,
+      loadOf: groupId => loading.get(keyOf(scope, groupId)),
       pendingFaceIds,
       selectAll: group => load(group, "select"),
       confirmAll: group => load(group, "confirm"),
     }),
-    [loading, pendingFaceIds, load]
+    [loading, scope, pendingFaceIds, load]
   );
 }

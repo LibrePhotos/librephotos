@@ -28,7 +28,8 @@ type Options = Readonly<{
   faceActions: Pick<FaceActionsState, "actions" | "pendingFaceIds" | "sendMark" | "sentSince">;
   selectedFaces: readonly FaceSelection[];
   dropFaces: (faceIds: readonly number[]) => void;
-  addToSelection: (faces: readonly FaceSelection[], scope: string) => void;
+  selectionVersion: number;
+  addToSelection: (faces: readonly FaceSelection[], atVersion: number) => void;
   selection: ReturnType<typeof useSelectedFaceActions>;
   requestPages: (pages: FaceGroupPage[]) => void;
   facesOf: (page: Omit<FaceGroupPage, "page">, faceCount: number) => Promise<PersonFace[]>;
@@ -110,6 +111,7 @@ export function useFaceAnswers(options: Options) {
     scope,
     faceActions,
     facesOf: options.facesOf,
+    selectionVersion: options.selectionVersion,
     addToSelection: options.addToSelection,
     confirmFaces: selection.confirmFaces,
   });

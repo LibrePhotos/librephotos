@@ -53,32 +53,35 @@ let confirmFaces: ReturnType<typeof vi.fn<(faceIds: readonly number[], personNam
 let sent: number[];
 let selected: readonly FaceSelection[];
 let loads: GroupLoads | undefined;
+let selection: ReturnType<typeof useFaceSelection> | undefined;
 
 const noRange = (): GridCell[] => [];
 
-function Host({ pending }: Readonly<{ pending: ReadonlySet<number> }>) {
-  const selection = useFaceSelection(noRange, "inferred");
+function Host({ pending, scope }: Readonly<{ pending: ReadonlySet<number>; scope: string }>) {
+  const faceSelection = useFaceSelection(noRange, scope);
   const groupLoads = useGroupLoads({
     tab: "inferred",
     method: "clustering",
-    scope: "inferred",
+    scope,
     faceActions: {
       pendingFaceIds: pending,
       sendMark: () => sent.length,
       sentSince: mark => sent.slice(mark),
     },
     facesOf,
-    addToSelection: selection.addToSelection,
+    selectionVersion: faceSelection.selectionVersion,
+    addToSelection: faceSelection.addToSelection,
     confirmFaces,
   });
-  selected = selection.selectedFaces;
+  selected = faceSelection.selectedFaces;
+  selection = faceSelection;
   loads = groupLoads;
   return (
     <HeaderComponent
       cell={ANNA}
       style={{}}
-      selectedFaces={selection.selectedFaces}
-      setSelectedFaces={selection.setSelectedFaces}
+      selectedFaces={faceSelection.selectedFaces}
+      setSelectedFaces={faceSelection.setSelectedFaces}
       onToggleCollapse={() => {}}
       coverUrl={undefined}
       takeFocus={false}
@@ -120,11 +123,11 @@ afterEach(async () => {
   container.remove();
 });
 
-async function render(pending: ReadonlySet<number> = new Set()) {
+async function render(pending: ReadonlySet<number> = new Set(), scope = "inferred") {
   await act(async () =>
     root.render(
       <MantineProvider>
-        <Host pending={pending} />
+        <Host pending={pending} scope={scope} />
       </MantineProvider>
     )
   );
@@ -182,6 +185,33 @@ describe("Select all on a group whose faces are not all loaded (#3265)", () => {
     expect(selected.map(face => face.face_id)).toEqual([103]);
   });
 
+  it.each([
+    ["picks another face", () => defined(selection).setSelectedFaces([{ face_id: 999, face_url: null }]), [999]],
+    ["clears the selection", () => defined(selection).clearSelection(), []],
+  ])("adds nothing when the user %s before the faces arrive", async (_what, change, expected) => {
+    const later = answerLater();
+    await render();
+
+    await act(async () => checkbox().click());
+    await act(async () => change());
+    await later.answer(ALL);
+
+    expect(selected.map(face => face.face_id)).toEqual(expected);
+  });
+
+  it("stops loading on a second click of the check box, and selects nothing", async () => {
+    const later = answerLater();
+    await render();
+
+    await act(async () => checkbox().click());
+    await act(async () => checkbox().click());
+    expect(container.querySelector('[role="status"]')).toBeNull();
+    await later.answer(ALL);
+
+    expect(facesOf).toHaveBeenCalledOnce();
+    expect(selected).toEqual([]);
+  });
+
   it("selects nothing and says so when the faces do not load", async () => {
     const later = answerLater();
     await render();
@@ -203,12 +233,26 @@ describe("Confirm all on a group whose faces are not all loaded (#3265)", () => 
       defined(loads).confirmAll(ANNA);
       defined(loads).confirmAll(ANNA);
     });
-    expect(defined(loads).loading.get(ANNA.id)).toBe("confirm");
+    expect(defined(loads).loadOf(ANNA.id)).toBe("confirm");
     await later.answer(ALL);
 
     expect(facesOf).toHaveBeenCalledOnce();
     expect(confirmFaces.mock.calls).toEqual([[[101, 102, 103], "Anna"]]);
-    expect(defined(loads).loading.size).toBe(0);
+    expect(defined(loads).loadOf(ANNA.id)).toBeUndefined();
+  });
+
+  it("keeps the same person on another tab apart", async () => {
+    answerLater();
+    await render();
+    await act(async () => defined(loads).confirmAll(ANNA));
+
+    answerLater();
+    await render(new Set(), "labeled");
+    expect(defined(loads).loadOf(ANNA.id)).toBeUndefined();
+    await act(async () => defined(loads).confirmAll(ANNA));
+
+    expect(facesOf).toHaveBeenCalledTimes(2);
+    expect(defined(loads).loadOf(ANNA.id)).toBe("confirm");
   });
 
   it("leaves out the faces that are pending or were answered after the click", async () => {

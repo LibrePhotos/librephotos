@@ -87,7 +87,7 @@ async function renderHeader(tab: FacesTab, cell: CompletePersonFace) {
           takeFocus={false}
           onFocused={vi.fn<() => void>()}
           groupLoads={{
-            loading: new Map(),
+            loadOf: () => undefined,
             pendingFaceIds: new Set(),
             selectAll: vi.fn<GroupLoads["selectAll"]>(),
             confirmAll: vi.fn<GroupLoads["confirmAll"]>(),
