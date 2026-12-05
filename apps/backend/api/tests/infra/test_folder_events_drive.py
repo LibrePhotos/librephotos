@@ -44,7 +44,7 @@ class EjectTest(TestCase):
         folder = tempfile.mkdtemp()
         self.disk = os.path.join(folder, "drive.vhdx")
         self.letter = next(x for x in LETTERS if not os.path.exists(f"{x}:\\"))
-        self.addCleanup(self.diskpart, "detach vdisk")
+        self.addCleanup(self.diskpart, "detach vdisk", check=False)
         self.diskpart(
             "attach vdisk",
             "create partition primary",
@@ -55,7 +55,7 @@ class EjectTest(TestCase):
         self.library = rf"{self.letter}:\photos"
         os.mkdir(self.library)
 
-    def diskpart(self, *commands, create=False):
+    def diskpart(self, *commands, create=False, check=True):
         script = [f'select vdisk file="{self.disk}"', *commands]
         if create:
             script.insert(0, f'create vdisk file="{self.disk}" maximum=100')
@@ -68,7 +68,8 @@ class EjectTest(TestCase):
             capture_output=True,
             check=False,
         )
-        self.assertEqual(done.returncode, 0, done.stdout)
+        if check:
+            self.assertEqual(done.returncode, 0, done.stdout)
 
     def can_be_locked(self):
         for _ in range(20):
@@ -77,12 +78,16 @@ class EjectTest(TestCase):
             time.sleep(0.5)
         return False
 
+    def why_not_locked(self):
+        there = os.path.exists(self.library)
+        return f"error {ctypes.get_last_error()}, library there: {there}"
+
     def locked(self):
-        kernel = ctypes.WinDLL("kernel32")
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel.CreateFileW.restype = ctypes.c_void_p
         volume = ctypes.c_void_p(
             kernel.CreateFileW(
-                *(f"\\.\\{self.letter}:", READ_AND_WRITE, SHARE_ALL, None),
+                *(f"\\\\.\\{self.letter}:", READ_AND_WRITE, SHARE_ALL, None),
                 *(OPEN_EXISTING, 0, None),
             )
         )
@@ -106,7 +111,7 @@ class EjectTest(TestCase):
         events = self.watch()
         self.assertTrue(events.alive())
 
-        self.assertTrue(self.can_be_locked())
+        self.assertTrue(self.can_be_locked(), self.why_not_locked())
 
         self.assertFalse(events.alive())
 
@@ -117,7 +122,7 @@ class EjectTest(TestCase):
         self.assertFalse(self.can_be_locked())
 
         events.stop()
-        self.assertTrue(self.can_be_locked())
+        self.assertTrue(self.can_be_locked(), self.why_not_locked())
 
 
 class HintsNobodyReads:

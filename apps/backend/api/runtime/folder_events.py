@@ -160,7 +160,7 @@ elif sys.platform == "darwin":
                 if event.is_root_changed:
                     self.stop()
                 elif (
-                    event.is_must_scan_sub_dirs
+                    event.must_scan_subdirs
                     or event.is_user_dropped
                     or event.is_kernel_dropped
                 ):
@@ -173,7 +173,7 @@ elif sys.platform == "darwin":
     class _Native(Protocol):
         path: str
         is_root_changed: bool
-        is_must_scan_sub_dirs: bool
+        must_scan_subdirs: bool
         is_user_dropped: bool
         is_kernel_dropped: bool
         is_created: bool
