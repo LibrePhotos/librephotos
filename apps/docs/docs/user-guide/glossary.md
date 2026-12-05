@@ -121,7 +121,9 @@ again. See [Library Management](./library.md#library-actions).
 ## Scan {#scan}
 
 LibrePhotos looking through your photo folder for new and changed files, and reading them: it makes small pictures,
-and finds dates, places, faces and things. <Since version="1.8.0" /> New photos mostly appear by themselves, without a
+and finds dates, places, faces and things.
+
+<Since version="1.8.0" /> New photos mostly appear by themselves, without a
 scan you start, see [New photos by themselves](./auto-scan.md). To start one, open **Account menu > Library** and click
 **Look for new photos now**, or **Scan** when an admin switched that off.
 

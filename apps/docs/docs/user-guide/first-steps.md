@@ -101,8 +101,9 @@ themselves while LibrePhotos reads them. You can close the window: LibrePhotos g
 
 ![The Photos page when the drive is not connected: The drive with your photos is not connected. Plug it in, or choose another folder. A Try again button.](/img/guide/drive-not-connected.webp)
 
-**When can I search?** Your photos show up first. Searching for what is in them, such as "dog on the beach", people,
-and the text in photos follow once LibrePhotos has the download it needs. Until then the search page says that your
+**When can I search?** Your photos show up first. Searching for what is in them, such as "dog on the beach", and
+for people follows once LibrePhotos has the download it needs. Searching for the text in photos only works once an
+admin turns on [text recognition](./text-recognition.md#enabling); it is off at first. Until then the search page says that your
 photos are still being prepared, and how far it is. Without an internet connection the search page says so and offers
 **Try again**; your photos are on the photos page either way.
 
@@ -120,7 +121,8 @@ folder and have the same name. See [Stacks & file variants](./stacks-and-file-va
 ### How do new photos get in? {#how-to-start-a-scan}
 
 <Since version="1.8.0" /> Copy them into your photo folder. After about half a minute they appear by themselves. You
-do not have to click anything. This is on in the Windows and Mac programs. Photos you move, rename or delete in your
+do not have to click anything. On a network drive it can take some hours, see
+[How fast it is](./auto-scan.md#by-themselves-places). This is on in the Windows and Mac programs. Photos you move, rename or delete in your
 folder are noticed by themselves too. A photo you delete from your folder is marked
 [missing](./missing-photos.md): it stays in LibrePhotos, with its albums and people, until you remove it.
 See [New photos by themselves](./auto-scan.md#by-themselves).
@@ -158,8 +160,10 @@ of your people. You can still move and zoom it. Click **Upload** to save it.
 ### The photo folder in Docker {#docker-photo-folder}
 
 In Docker your photos are under `/data`, unless you changed the default `docker-compose.yml`. That is the folder you
-set as `scanDirectory` in your `.env` file. In Docker, new photos appear by themselves in a new installation; after
-an update from 1.7.0 or older, switch on **New photos appear by themselves** in **Admin area > Site settings**.
+set as `scanDirectory` in your `.env` file.
+
+<Since version="1.8.0" /> In Docker, new photos appear by themselves in a new installation. After an update from
+1.7.0 or older, switch on **New photos appear by themselves** in **Admin area > Site settings**.
 
 On a server, the first person to open the page becomes the admin, so answer the questions right after the
 installation.

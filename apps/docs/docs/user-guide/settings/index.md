@@ -160,7 +160,7 @@ These switches decide what public links show. Photo links always use them, inclu
 - `Share captions`: show photo descriptions.
 - `Share detected faces`: show the people recognised in photos.
 
-#### Your photos in the public gallery {#public-gallery-user}
+#### Public gallery {#public-gallery-user}
 
 <Since version="1.5.0" /> While the admin has the [public gallery](../sharing.md#public-gallery) open, a **Public gallery** card follows: `Show my public photos in the public gallery` (off by default) puts your public photos on the server's front page next to everyone else's. Next to it, **What visitors see of your photos** lists what the gallery shows, from the switches above.
 
