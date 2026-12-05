@@ -8,7 +8,7 @@ The viewer can change five details of a picture: whether it is a favourite, its 
 
 Videos cannot be edited yet.
 
-![The desktop viewer after editing a picture: a toast says the date was saved, and the Info panel shows the new caption, five stars, the date taken, and keywords saved next to the photo in an XMP sidecar](../../../static/img/shots/desktop/editing-details.webp)
+![The desktop viewer after editing a picture: a toast says the date was saved, and the Info panel shows the new caption, five stars, the date taken, and keywords saved next to the photo in an XMP sidecar](/img/shots/desktop/editing-details.webp)
 
 ## Favourite and rating {#favourite-and-rating}
 
