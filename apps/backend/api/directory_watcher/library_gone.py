@@ -3,6 +3,8 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Collection, Iterator, Sequence
+from datetime import datetime
+from enum import Enum
 
 from django.db import transaction
 from django.db.models import Q
@@ -26,9 +28,21 @@ HOLDS_A_CHECK = (
 )
 
 
+class Marked(Enum):
+    ALL = "all"
+    HELD = "held"
+    LATER = "later"
+
+
 def library_busy(user: User) -> bool:
     jobs = LongRunningJob.objects
     return jobs.running().owned_by(user).filter(job_type__in=HOLDS_A_CHECK).exists()
+
+
+def _busy_since(user: User, began: datetime) -> bool:
+    jobs = LongRunningJob.objects.owned_by(user).filter(job_type__in=HOLDS_A_CHECK)
+    since = Q(queued_at__gte=began) | Q(finished_at__gte=began)
+    return library_busy(user) or jobs.filter(since).exists()
 
 
 def gone_files(
@@ -69,9 +83,10 @@ def _looked_at(path: str, folders: set[str], trees: set[str]) -> bool:
     return True
 
 
-def mark_missing(user: User, paths: Sequence[str]) -> bool:
+def mark_missing(user: User, paths: Sequence[str], began: datetime) -> Marked:
     whole = plan_removal(user, paths)
     marked = 0
+    outcome = Marked.ALL
     for start in range(0, len(paths), FILES_AT_ONCE):
         part = paths[start : start + FILES_AT_ONCE]
         fits = whole.problem is not None or len(part) == len(paths)
@@ -79,12 +94,13 @@ def mark_missing(user: User, paths: Sequence[str]) -> bool:
         if plan.problem is not None:
             logger.warning("Files look deleted, but nothing was marked missing")
             logger.debug("Nothing was marked missing: %s", plan.problem)
+            outcome = Marked.HELD
             break
         with transaction.atomic():
             lock_users([user.pk])
-            if library_busy(user):
-                return False
+            if _busy_since(user, began):
+                return Marked.LATER
             marked += detach_removed(plan)
     if marked:
         logger.info("Marked %d deleted files missing", marked)
-    return True
+    return outcome

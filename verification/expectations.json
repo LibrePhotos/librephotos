@@ -1726,6 +1726,15 @@
       "mutation": "Nobody asks after the listing whether the folder is still there on its own drive: another drive was listed, the own one is back before the photo is asked for, and a moved photo is marked missing"
     },
     {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGoneSplit.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverWhileMoved"
+      },
+      "mutation": "A check that waits for a copy being written checks the folder of what is gone again by itself: that folder alone shows the file gone, and a photo moved by copying is marked missing before its copy is written"
+    },
+    {
       "spec": "scanning/PhotosBeforeModels.tla",
       "config": "scanning/PhotosBeforeModels.cfg",
       "expect": "ok"

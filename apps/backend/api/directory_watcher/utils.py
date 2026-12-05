@@ -302,8 +302,12 @@ class DirectoryWalk:
                         "skipping %s: neither a file nor a directory (broken symlink?)",
                         entry.path,
                     )
+                    self.pass_by(entry)
         finally:
             self.ancestors.discard(identity)
+
+    def pass_by(self, entry: Entry) -> None:
+        return None
 
 
 def walk_files(

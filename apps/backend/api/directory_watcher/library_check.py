@@ -15,12 +15,14 @@ from django.db import transaction
 from django.utils import timezone
 
 from api.directory_watcher.library_gone import (
+    Marked,
     gone_files,
     library_busy,
     mark_missing,
 )
 from api.directory_watcher.library_survey import LibrarySurvey, holds_a_photo
 from api.directory_watcher.missing_guard import library_root_problem
+from api.directory_watcher.mount_watch import MountWatch
 from api.directory_watcher.other_drives import OtherDrives
 from api.directory_watcher.scan_jobs import (
     KnownPaths,
@@ -52,8 +54,10 @@ def check_key(user_id: int) -> str:
     return f"library-check:{user_id}:"
 
 
-def unsettled_key(user_id: int, folder: str) -> str:
-    named = blake2b(folder.encode(errors="surrogatepass"), digest_size=8)
+def unsettled_key(user_id: int, places: Places) -> str:
+    named = blake2b(digest_size=8)
+    for place in (*sorted(places.folders), "", *sorted(places.trees)):
+        named.update(place.encode(errors="surrogatepass") + b"\0")
     return f"library-unsettled:{user_id}:{named.hexdigest()}:"
 
 
@@ -73,7 +77,7 @@ def request_check(
     attempt: int = 0,
     pause: timedelta = timedelta(0),
 ) -> None:
-    key = unsettled_key(user.pk, places.folders[0]) if attempt else check_key(user.pk)
+    key = unsettled_key(user.pk, places) if attempt else check_key(user.pk)
     enqueue_task_at(
         check_library,
         user,
@@ -87,9 +91,17 @@ def request_check(
 
 
 def _check_again(user: User, places: Places, attempt: int, pause: timedelta) -> None:
-    for folder in places.folders:
-        if not waiting_dedupe_keys(unsettled_key(user.pk, folder)):
-            request_check(user, Places([folder], []), "", attempt, pause)
+    if not waiting_dedupe_keys(unsettled_key(user.pk, places)):
+        request_check(user, places, "", attempt, pause)
+
+
+def _wait_for_writes(user: User, found: Found, places: Places, attempt: int) -> None:
+    pause = UNSETTLED_PAUSES[min(attempt, len(UNSETTLED_PAUSES) - 1)]
+    if found.gone:
+        _check_again(user, places, attempt + 1, pause)
+        return
+    for folder in sorted(found.unsettled):
+        _check_again(user, Places([folder], []), attempt + 1, pause)
 
 
 def _request_again(
@@ -110,6 +122,7 @@ class Found:
     gone: list[str] = field(default_factory=list)
     has_links: bool = False
     complete: bool = True
+    unlisted: bool = False
 
 
 def check_library(
@@ -121,6 +134,7 @@ def check_library(
 ) -> None:
     if not site_config.LIBRARY_WATCH or not user.is_active or not user.scan_directory:
         return
+    began = timezone.now()
     places = Places(folders, trees)
     if library_busy(user):
         _request_again(user, places, after_job, attempt, BUSY_PAUSE)
@@ -139,17 +153,31 @@ def check_library(
     if not _start_scan(look, found, Kept(given_up, retry, _ended(look)), places):
         _request_again(user, places, "", attempt, BUSY_PAUSE)
         return
-    if found.unsettled and not found.paths:
-        pause = UNSETTLED_PAUSES[min(attempt, len(UNSETTLED_PAUSES) - 1)]
-        waiting = found.unsettled | set(map(os.path.dirname, found.gone))
-        _check_again(user, Places(sorted(waiting), []), attempt + 1, pause)
-    elif found.gone and not found.paths and not mark_missing(user, found.gone):
+    if found.paths:
+        return
+    marked = _settle(user, found, places, attempt, began)
+    if marked is Marked.LATER:
         _request_again(user, places, "", attempt, BUSY_PAUSE)
         return
-    if whole and not found.paths:
+    if whole:
         LibraryLook.objects.owned_by(user).update(
             looked_at=timezone.now(), has_links=found.has_links
         )
+    if whole and marked is Marked.ALL and not found.unlisted:
+        watch = MountWatch(user, library_roots(user))
+        watch.check([])
+        watch.remember()
+
+
+def _settle(
+    user: User, found: Found, places: Places, attempt: int, began: datetime
+) -> Marked:
+    if found.unsettled:
+        _wait_for_writes(user, found, places, attempt)
+        return Marked.HELD
+    if found.gone:
+        return mark_missing(user, found.gone, began)
+    return Marked.ALL
 
 
 def _compare(
@@ -171,6 +199,7 @@ def _compare(
                 found.paths += paths
                 found.trying.append(fingerprint)
         found.has_links |= survey.follows_links
+        found.unlisted |= bool(survey.skipped)
         found.gone += gone_files(user, survey, places.folders, places.trees)
     return found
 

@@ -50,10 +50,10 @@ Events that cannot matter are dropped at once: hidden files, files with other ex
 A recorded file of a compared folder that is not in its listing is gone (`library_gone.gone_files`). It is marked missing (`mark_missing`) with the rules of the scan's missing-file check, never removed:
 
 - **New files first.** While the check found new or changed files, nothing is marked: the scan runs first, and the check after it compares again. So a file moved inside the library is found at its new place before its old place counts as deleted.
-- **Only when the listing is sound.** Nothing is marked when a folder could not be listed (a drive that left for a moment), or when a library folder is no longer there on its own drive after the listing (`_on_roots_still_there`).
-- **The guards of the scan.** `removed_paths.plan_removal` asks for each file itself, then for the drive (`MountWatch`, `LibraryDrives`) and the missing photos limit. When one of them says no, nothing is marked and the reason goes to the log.
-- **Not during a scan.** The files are marked in parts of 500, each under the user's lock, and only while no scan, move, content check or emptying of the trash runs. Otherwise the check comes again in 30 seconds.
-- **Still being copied.** A file moved by copying waits for its copy: the folders of the gone files are compared again with the unsettled ones.
+- **Only when the listing is sound.** Nothing is marked when a folder could not be listed (a drive that left for a moment, or a linked folder whose target is not there), or when a library folder is no longer there on its own drive after the listing (`_on_roots_still_there`).
+- **The guards of the scan.** `removed_paths.plan_removal` asks for each file itself, then for the drive (`MountWatch`, `LibraryDrives`) and the missing photos limit, over everything the check found gone at once. When one of them says no, nothing is marked and the reason goes to the log. A whole look in which nothing was held back remembers the mounts and drives of the library, as a scan's missing-file check does, so a share that is down at the next start is known as one.
+- **Not during a scan.** The files are marked in parts of 500, each under the user's lock, and only while no scan, move, content check or emptying of the trash runs, and when none was queued or ended since the check began. Otherwise the check comes again in 30 seconds.
+- **Still being copied.** A file moved by copying waits for its copy: while a file is still being written and another one is gone, nothing is marked and the same places are compared again as one check (`_wait_for_writes`), so the folder a file was copied from is never compared by itself and the limit always counts everything gone.
 
 `verification/scanning/LibraryWatchGone.tla` models it.
 

@@ -1,9 +1,12 @@
 import os
 import shutil
+import sys
 import time
 from unittest.mock import patch
 
 from constance.test import override_config
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from api.directory_watcher import (
@@ -11,13 +14,20 @@ from api.directory_watcher import (
     library_gone,
     library_survey,
     missing_guard,
+    mount_watch,
+    removed_paths,
 )
 from api.directory_watcher.library_check import Places
+from api.directory_watcher.mount_watch import Mount
 from api.directory_watcher.utils import SkippedDirectory
-from api.models import LongRunningJob, Photo
+from api.models import LongRunningJob, Photo, QueuedTask
 from api.photos import files as photo_files
-from api.tests.scanning.library_watch import WatchedLibraryCase
+from api.photos.paths import library_roots
+from api.tests.scanning.library_watch import WatchedLibraryCase, write_picture
 from api.tests.utils import create_test_job
+
+if sys.platform == "win32":
+    import _winapi
 
 
 class DeletedFilesCase(WatchedLibraryCase):
@@ -32,6 +42,19 @@ class DeletedFilesCase(WatchedLibraryCase):
     def missing(self):
         lost = Photo.objects.owned_by(self.user).filter(main_file__missing=True)
         return sorted(lost.values_list("main_file__path", flat=True))
+
+    def note_marks(self):
+        marked = []
+        mark = library_check.mark_missing
+
+        def note(user, paths, began):
+            marked.extend(paths)
+            return mark(user, paths, began)
+
+        patcher = patch.object(library_check, "mark_missing", note)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return marked
 
 
 class DeletedFilesTest(DeletedFilesCase):
@@ -99,14 +122,9 @@ class DeletedFilesTest(DeletedFilesCase):
         photo = Photo.objects.get(files__path=self.deleted)
         os.makedirs(self.path("sorted"))
         os.rename(self.deleted, self.path("sorted", "b.jpg"))
-        marked = []
+        marked = self.note_marks()
 
-        def note(user, paths):
-            marked.extend(paths)
-            return True
-
-        with patch.object(library_check, "mark_missing", note):
-            self.check(folders=[self.path("trip"), self.path("sorted")])
+        self.check(folders=[self.path("trip"), self.path("sorted")])
 
         self.assertEqual(marked, [])
         photo.refresh_from_db()
@@ -117,15 +135,46 @@ class DeletedFilesTest(DeletedFilesCase):
         shutil.move(self.deleted, self.path("sorted", "b.jpg"))
         os.utime(self.path("sorted", "b.jpg"), (time.time(), time.time()))
         places = Places([self.path("trip"), self.path("sorted")], [])
+        marked = self.note_marks()
 
         with patch.object(library_check, "QUIET_SECONDS", 1000.0):
             library_check.request_check(self.user, places)
-            self.work(rounds=1)
+            self.work(rounds=3)
+            self.assertEqual(QueuedTask.objects.open().count(), 1)
         self.assertEqual(self.missing(), [])
         self.work()
 
+        self.assertEqual(marked, [])
         self.assertEqual(self.missing(), [])
         self.assertIn(self.path("sorted", "b.jpg"), self.known_files())
+
+    def test_the_limit_holds_across_folders_while_a_copy_is_written(self):
+        self.picture("other", "d.jpg", color="white")
+        self.check()
+        for gone in (self.deleted, self.below, self.path("other", "d.jpg")):
+            os.remove(gone)
+        self.picture("new", "e.jpg", color="black")
+
+        with (
+            override_config(SCAN_MISSING_MAX_FRACTION=0.5),
+            patch.object(missing_guard, "MISSING_PHOTOS_FLOOR", 1),
+        ):
+            with patch.object(library_check, "QUIET_SECONDS", 1000.0):
+                self.check(rounds=3)
+            self.work()
+
+        self.assertEqual(self.missing(), [])
+        self.assertIn(self.path("new", "e.jpg"), self.known_files())
+
+    def test_a_check_that_waits_and_is_held_up_keeps_its_folders(self):
+        places = Places([], library_roots(self.user))
+
+        library_check.request_check(self.user, places, attempt=2)
+        create_test_job(self.user, LongRunningJob.JOB_SCAN_PHOTOS)
+        self.work(rounds=1)
+
+        waiting = QueuedTask.objects.open().get()
+        self.assertEqual(waiting.args[2], places.trees)
 
 
 class NothingIsMarkedTest(DeletedFilesCase):
@@ -223,3 +272,102 @@ class NothingIsMarkedTest(DeletedFilesCase):
         LongRunningJob.objects.running().delete()
         self.work()
         self.assertEqual(self.missing(), [self.deleted])
+
+    def test_while_a_scan_has_come_and_gone_meanwhile(self):
+        os.remove(self.deleted)
+        planned = library_gone.plan_removal
+
+        def scan_comes_and_goes(user, paths):
+            plan = planned(user, paths)
+            create_test_job(
+                user,
+                LongRunningJob.JOB_SCAN_PHOTOS,
+                started_at=timezone.now(),
+                finished=True,
+                finished_at=timezone.now(),
+            )
+            return plan
+
+        with patch.object(library_gone, "plan_removal", scan_comes_and_goes):
+            self.check(rounds=1)
+        self.assertEqual(self.missing(), [])
+
+        self.work()
+        self.assertEqual(self.missing(), [self.deleted])
+
+
+def link_folder(target, link):
+    if sys.platform == "win32":
+        _winapi.CreateJunction(target, link)
+    else:
+        os.symlink(target, link, target_is_directory=True)
+
+
+def unlink_folder(link):
+    if sys.platform == "win32":
+        os.rmdir(link)
+    else:
+        os.remove(link)
+
+
+class LinkedFolderTest(DeletedFilesCase):
+    def setUp(self):
+        super().setUp()
+        self.usb = os.path.join(self.root, "usb")
+        write_picture(os.path.join(self.usb, "d.jpg"), "white")
+        link_folder(self.usb, self.path("usb"))
+        self.check()
+        self.assertIn(self.path("usb", "d.jpg"), self.known_files())
+        shutil.rmtree(self.usb)
+
+    def test_nothing_is_marked_while_its_target_is_not_there(self):
+        os.remove(self.deleted)
+
+        self.check()
+        self.check(folders=[self.path("usb")])
+
+        self.assertEqual(self.missing(), [])
+
+    def test_its_photos_are_marked_once_the_link_is_gone(self):
+        unlink_folder(self.path("usb"))
+
+        self.check()
+
+        self.assertEqual(self.missing(), [self.path("usb", "d.jpg")])
+
+
+class SharesTest(DeletedFilesCase):
+    def test_a_share_that_is_down_after_a_start_is_recognised(self):
+        nas = self.path("nas")
+        self.picture("nas", "d.jpg", color="white")
+        table = [
+            Mount(self.library, "8:1", "ext4", "/dev/sda1"),
+            Mount(nas, "0:61", "nfs4", "nas:/photos"),
+        ]
+        with patch.object(mount_watch, "read_mount_table", return_value=table):
+            self.check()
+        self.assertIn(self.path("nas", "d.jpg"), self.known_files())
+        shutil.rmtree(nas)
+        os.makedirs(nas)
+
+        with patch.object(mount_watch, "read_mount_table", return_value=table[:1]):
+            self.check()
+
+        self.assertEqual(self.missing(), [])
+
+
+class NamedPathsTest(DeletedFilesCase):
+    def test_the_named_paths_are_looked_up_a_few_at_a_time(self):
+        gone = sorted([self.kept, self.deleted, self.below])
+        for path in gone:
+            os.remove(path)
+
+        with (
+            patch.object(removed_paths, "_BATCH", 1),
+            CaptureQueriesContext(connection) as queries,
+        ):
+            plan = removed_paths.plan_removal(self.user, gone)
+
+        self.assertEqual(len(plan.gone), 3)
+        most = max(sum(path in query["sql"] for path in gone) for query in queries)
+        self.assertEqual(most, 1)
