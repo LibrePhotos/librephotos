@@ -17,6 +17,7 @@ WAIT_SECONDS = 60
 def video(source, image_hash):
     return SimpleNamespace(
         image_hash=image_hash,
+        owner_id=None,
         video_length=10,
         video_color_transfer="bt709",
         main_file=SimpleNamespace(path=source),

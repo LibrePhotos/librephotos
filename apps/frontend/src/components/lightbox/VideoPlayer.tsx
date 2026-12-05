@@ -153,9 +153,9 @@ export const VideoPlayer = memo(function VideoPlayer({
       case "permission":
         return isAdmin ? t("lightbox.videoerror.permissionadmin") : t("lightbox.videoerror.permissionuser");
       case "driveaway":
-        return t("lightbox.videoerror.driveaway");
+      case "anotherdrive":
       case "missing":
-        return t("lightbox.videoerror.missing");
+        return t(`lightbox.videoerror.${errorKind}`);
       case "format":
         // Nothing converts this clip for this viewer: a motion photo's clip is
         // served as it is, and a visitor without an account always gets the
@@ -254,7 +254,7 @@ export const VideoPlayer = memo(function VideoPlayer({
   };
 
   if (hasError) {
-    const color = errorKind === "driveaway" ? "orange" : "red";
+    const color = errorKind === "driveaway" || errorKind === "anotherdrive" ? "orange" : "red";
     return (
       <div
         style={{

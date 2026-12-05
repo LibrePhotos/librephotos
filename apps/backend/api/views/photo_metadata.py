@@ -32,6 +32,7 @@ from api.metadata.raw import MainFileMissingError, raw_metadata
 from api.metadata.reader import MetadataReadError
 from api.models import Photo
 from api.models.photo_metadata import MetadataEdit, PhotoMetadata
+from api.photos.right_drive import on_wrong_drive
 from api.serializers.photo_metadata import (
     BulkMetadataQuery,
     BulkMetadataSummaries,
@@ -221,6 +222,8 @@ class PhotoMetadataViewSet(PaginatedViewMixin, ViewSet):
         photo = self._get_photo(request, photo_id, write=True)
         if photo.main_file is None:
             raise ValidationError({"photo": "The photo has no file to restore from."})
+        if on_wrong_drive(photo.owner_id, photo.main_file.path):
+            raise missing_file(photo)
         edits.revert_all(photo, request_user(request))
         return self._response(photo)
 
@@ -240,7 +243,8 @@ class RawMetadataView(APIView):
             "Every tag of the photo's main file and of each XMP sidecar, grouped "
             "by ExifTool group, read now with ExifTool (print conversion on). "
             "Owner only (404 otherwise). 404 file_missing when the file is not "
-            "on disk, drive_not_connected when its drive is not connected, 502 when "
+            "on disk, drive_not_connected when its drive is not connected, "
+            "another_drive when another drive is there in its place, 502 when "
             "ExifTool cannot read it."
         ),
         responses={200: RawMetadataSerializer},

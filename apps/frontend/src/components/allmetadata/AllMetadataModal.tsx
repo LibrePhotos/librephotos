@@ -4,7 +4,7 @@ import { useMediaQuery, useViewportSize } from "@mantine/hooks";
 import { IconAlertCircle } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { DRIVE_NOT_CONNECTED } from "../../api_client/media/mediaUrl";
+import { driveProblem } from "../../api_client/media/mediaUrl";
 import { useRawPhotoMetadataQuery } from "../../api_client/photos/hooks/useRawPhotoMetadataQuery";
 import { PageLoader } from "../common/PageLoader";
 import { MetadataFiles } from "./MetadataFiles";
@@ -32,10 +32,10 @@ function tableHeightFor(viewportHeight: number, isPhone: boolean): number {
 function ReadError({ error, onRetry, retrying }: Readonly<{ error: Error; onRetry: () => void; retrying: boolean }>) {
   const { t } = useTranslation();
   const code = error instanceof ApiError ? error.serverCode : null;
-  const driveAway = code === DRIVE_NOT_CONNECTED;
-  const missing = driveAway || code === "file_missing";
+  const drive = driveProblem(code);
+  const missing = drive !== null || code === "file_missing";
   const serverMessage = (error instanceof ApiError && error.serverMessage) || t("toasts.requestfailed");
-  const message = driveAway ? t("allmetadata.driveaway") : serverMessage;
+  const message = drive ? t(`allmetadata.${drive}`) : serverMessage;
   return (
     <Alert
       color="red"

@@ -23,6 +23,7 @@ from api.metadata.reader import (
     sidecar_files_for_photo,
 )
 from api.metadata.takeout import takeout_metadata_for
+from api.photos.right_drive import on_wrong_drive
 
 if TYPE_CHECKING:
     from api.models.photo import Photo
@@ -168,7 +169,11 @@ def date_rule_outcomes(photo: Photo) -> list[RuleOutcome]:
 
     Raises ``MetadataFileMissingError`` when the file is not on disk and
     ``MetadataReadError`` when the exif service cannot read it."""
-    if photo.main_file is None or not os.path.isfile(photo.main_file.path):
+    if (
+        photo.main_file is None
+        or not os.path.isfile(photo.main_file.path)
+        or on_wrong_drive(photo.owner_id, photo.main_file.path)
+    ):
         raise MetadataFileMissingError("the file is not on disk")
     return datetime_rules.evaluate_rules(*_rule_inputs(photo))
 

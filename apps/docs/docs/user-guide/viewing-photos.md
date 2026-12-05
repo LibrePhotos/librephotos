@@ -532,6 +532,8 @@ This applies to you and to anyone you share a video with who signs in. Visitors 
 
 <Since version="1.8.0" /> When you plug the drive in again, [LibrePhotos finds it by itself](./library.md#external-drive). LibrePhotos keeps smaller copies of your photos on your computer. So you can look through them and search them while your external drive is unplugged. The original files are only on the drive. Without the drive you cannot play a video, zoom into the original, edit a photo or see all its metadata. LibrePhotos then says that the drive is not connected. Plug it in and click **Try again** or **Retry**. Nothing was deleted.
 
+When another drive is there in its place, LibrePhotos says *This looks like another drive, not the one with your photos.* Plug in the drive with your photos. If you copied your photos to a new drive, [scan your photos](./library.md#scan-photos-file-system) once. When all of them are on the new drive, LibrePhotos uses it from then on.
+
 ### HDR Videos
 
 Most phones record video in HDR by default: iPhones in Dolby Vision, most Android phones in HLG. Wherever LibrePhotos converts such a video — the gallery thumbnails, and playback whenever it is converted (see [Videos your browser cannot play](#videos-your-browser-cannot-play)) — it maps the picture down to ordinary SDR colours, so it looks like itself instead of washed out and grey.
