@@ -6,6 +6,7 @@ from allauth.socialaccount.models import SocialAccount
 from constance import config as site_config
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from api.accounts import own_computer as own_rules
@@ -119,12 +120,15 @@ class QuitTest(OwnComputerTestCase):
     def setUp(self):
         super().setUp()
         self.quit = MagicMock()
+        self.autostart = MagicMock(is_on=MagicMock(return_value=False))
         desktop_app.register(
             desktop_app.DesktopApp(
                 platform="windows",
                 quit=self.quit,
                 is_closing=lambda: False,
                 opens_with=lambda: "start_menu",
+                started_at=timezone.now(),
+                autostart=self.autostart,
             )
         )
         self.addCleanup(desktop_app.register, None)
@@ -137,12 +141,26 @@ class QuitTest(OwnComputerTestCase):
         self.assertEqual(202, mine.post("/api/desktop-app/quit/").status_code)
         self.quit.assert_called_once_with()
 
+    def test_the_person_without_a_password_says_if_it_starts_with_the_computer(self):
+        self.make_owner()
+        mine = self.signed_in(self.enter())
+
+        answer = mine.post(
+            "/api/desktop-app/start-with-computer/", {"on": True}, format="json"
+        )
+
+        self.assertEqual(200, answer.status_code)
+        self.autostart.set.assert_called_once_with(True)
+
     def test_nobody_else_on_the_computer_can(self):
         self.make_owner()
 
         self.assertEqual(401, self.client.get("/api/desktop-app/").status_code)
-        self.assertEqual(401, self.client.post("/api/desktop-app/quit/").status_code)
+        for action in ("quit", "start-with-computer"):
+            answer = self.client.post(f"/api/desktop-app/{action}/")
+            self.assertEqual(401, answer.status_code)
         self.quit.assert_not_called()
+        self.autostart.set.assert_not_called()
 
 
 class FirstAccountTest(OwnComputerTestCase):

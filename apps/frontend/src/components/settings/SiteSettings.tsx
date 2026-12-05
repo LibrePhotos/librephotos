@@ -16,6 +16,7 @@ import { CONTROL_SPAN, LABEL_SPAN, MissingPhotosLimitSetting, SkipPatternsSettin
 import { SettingsCard } from "./SettingsCard";
 import { SectionLink } from "./SettingsSection";
 import { SsoSettingsGroup } from "./SsoSettings";
+import { StartWithComputerSetting } from "./StartWithComputerSetting";
 import { TrashRetentionSetting } from "./TrashRetentionSetting";
 import { UpdateCheckSetting } from "./UpdateCheckSetting";
 import { useSiteSettingDraft } from "./useSiteSettingDraft";
@@ -224,6 +225,7 @@ function SiteSettingsForm({ settings }: Readonly<{ settings: SiteSettingsValues 
             onChange={event => void autoCreateUserDirectory.commit(event.currentTarget.checked)}
             checked={autoCreateUserDirectory.value}
           />
+          <StartWithComputerSetting />
           <UpdateCheckSetting />
           <ParallelWorkersSetting />
           <NoticeSiteSettings />

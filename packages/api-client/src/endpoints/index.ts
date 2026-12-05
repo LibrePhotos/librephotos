@@ -2400,6 +2400,11 @@ export async function quitDesktopApp(client: ApiClient, force: boolean): Promise
   return parseResponse(S.DesktopApp, res, "quit desktop app");
 }
 
+export async function startWithComputer(client: ApiClient, on: boolean | null): Promise<S.DesktopApp> {
+  const res = await client.post<unknown>("/desktop-app/start-with-computer/", { on });
+  return parseResponse(S.DesktopApp, res, "start with computer");
+}
+
 /** Disk space where the server keeps its data (bytes). */
 export async function fetchStorageStats(client: ApiClient): Promise<S.StorageStats> {
   const res = await client.get<unknown>("/storagestats/");

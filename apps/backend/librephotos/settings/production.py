@@ -544,6 +544,13 @@ CONSTANCE_CONFIG = {
         " chose Not now), so nobody is asked again.",
         bool,
     ),
+    "START_WITH_COMPUTER_ASKED": (
+        False,
+        "Written by the one-time question of the Windows and Mac apps, not a"
+        " setting: whether an admin answered if LibrePhotos opens by itself when"
+        " the computer starts, so nobody is asked again.",
+        bool,
+    ),
     "FIRST_SETUP_STEP": (
         "",
         "Written by the first-time setup, not a setting: the step the first admin"

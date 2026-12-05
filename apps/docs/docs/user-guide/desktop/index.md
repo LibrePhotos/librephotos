@@ -38,6 +38,8 @@ On Windows, the simplest way is to get [LibrePhotos Viewer from the Microsoft St
 2. Run it. Windows may show **Windows protected your PC**, because the installer is not signed yet: click **More info**, then **Run anyway**.
 3. Choose who the app is for. **Install just for me** needs no administrator rights and installs into `%LOCALAPPDATA%\Programs\LibrePhotos Viewer`. **Install for anyone using this computer** asks an administrator and installs into `C:\Program Files\LibrePhotos Viewer`. Either way **LibrePhotos Viewer** is added to the Start menu.
 
+<Since version="1.8.0" /> The icon of the Viewer has black lines on white. LibrePhotos itself, the program that shows your photos in the browser, has white lines on black. Up to 1.7.0 both had the same icon.
+
 Started without a picture, the app opens the library. Started with a file (or with a picture double-clicked once the app is your default viewer), it opens that picture.
 
 The installer never changes which app opens your pictures; you choose. To make LibrePhotos Viewer the viewer Windows opens pictures with:

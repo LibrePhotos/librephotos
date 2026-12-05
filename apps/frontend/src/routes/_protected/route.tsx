@@ -2,6 +2,7 @@ import { AppShell } from "@mantine/core";
 import { createFileRoute, Navigate, Outlet } from "@tanstack/react-router";
 import React from "react";
 import { useIsAuthenticatedQuery, usePendingSetup } from "../../api_client/auth";
+import { DesktopAppExtras } from "../../components/desktopapp/DesktopAppExtras";
 import { ErrorReportingPrompt } from "../../components/errorReports/ErrorReportingPrompt";
 import { LoggedOutHome } from "../../components/gallery/LoggedOutHome";
 import { PhotoDriveNotice } from "../../components/libraryfolders/PhotoDriveNotice";
@@ -46,6 +47,7 @@ function AppShellProtected() {
       <SpotlightProvider />
       {/* One dialog of the prompts below at a time, none opening by itself while files upload. */}
       <PromptQueueProvider>
+        <DesktopAppExtras />
         {/* Asks an admin once about error reporting (#2938). */}
         <ErrorReportingPrompt />
         <PhotoDriveNotice />

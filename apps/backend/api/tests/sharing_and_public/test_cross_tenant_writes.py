@@ -142,6 +142,7 @@ NOT_PHOTO_SCOPED = {
         "reads no rows and takes no ids"
     ),
     "api/desktop-app/quit/": "admin-only, stops the desktop program",
+    "api/desktop-app/start-with-computer/": "admin-only, changes this computer's start",
     "api/updates/skip/": "admin-only, instance-wide update check state",
     "api/updates/snooze/": "admin-only, instance-wide update check state",
     "api/updates/install/": "admin-only, downloads the newest release (#2788)",

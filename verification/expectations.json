@@ -8767,6 +8767,61 @@
       "mutation": "The download's thread starts before Downloading is shown (the code before 1.8.0): a download that fails at once says could not be installed first and Downloading last"
     },
     {
+      "spec": "platform/WindowKey.tla",
+      "config": "platform/WindowKey.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/WindowKey.tla",
+      "config": "platform/WindowKeyBrokenRanOutForgets.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "WindowOpens"
+      },
+      "mutation": "A sign-in that ran out in an old tab takes the key of the window LibrePhotos just opened, as Log out does"
+    },
+    {
+      "spec": "platform/WindowKey.tla",
+      "config": "platform/WindowKeyBrokenLogoutKeeps.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "LoggedOutStaysOut"
+      },
+      "mutation": "Log out in one tab leaves the key of another: it signs in again by itself"
+    },
+    {
+      "spec": "platform/StartWithComputer.tla",
+      "config": "platform/StartWithComputer.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/StartWithComputer.tla",
+      "config": "platform/StartWithComputerBrokenMarkFirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "YesNotLost"
+      },
+      "mutation": "The answer is stored before the computer's entry is written: a LibrePhotos that ends in between has forgotten the Yes and never asks again"
+    },
+    {
+      "spec": "platform/StartWithComputer.tla",
+      "config": "platform/StartWithComputerBrokenNoForgotten.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AskedOnce"
+      },
+      "mutation": "No is not stored: the question comes back at every start"
+    },
+    {
+      "spec": "platform/StartWithComputer.tla",
+      "config": "platform/StartWithComputerBrokenNoTurnsOff.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysOn"
+      },
+      "mutation": "No turns the entry off instead of leaving it: closing the question in a second tab undoes the Yes of the first"
+    },
+    {
       "spec": "platform/StartFailure.tla",
       "config": "platform/StartFailure.cfg",
       "expect": "ok"

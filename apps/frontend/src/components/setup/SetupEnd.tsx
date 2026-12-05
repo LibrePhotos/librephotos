@@ -5,6 +5,7 @@ import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { useDesktopAppQuery } from "../../api_client/server";
 import { signInNames } from "../devices/signInNames";
 import { ADMIN_SECTIONS } from "../settings/sectionIds";
 import classes from "./FirstTimeSetup.module.css";
@@ -39,8 +40,9 @@ function Hint({ icon: Icon, title, children }: HintProps) {
   );
 }
 
-function openAgain(t: TFunction, { kind, isThisComputer }: InstallationPlace): string {
+function openAgain(t: TFunction, { kind, isThisComputer }: InstallationPlace, hasDesktopIcon: boolean): string {
   if (kind === "server" || !isThisComputer) return t("setup.reopen_server", { address: window.location.origin });
+  if (hasDesktopIcon) return t("setup.reopen_desktop_icon");
   return t(`setup.reopen_${kind}`);
 }
 
@@ -64,13 +66,14 @@ function OtherDevices({ place: { kind, isThisComputer }, onLeave }: OtherDevices
 export function SetupEnd({ user, goal, isReading, onOpen, onLeave }: Props) {
   const { t } = useTranslation();
   const place = useInstallation();
+  const { data: app } = useDesktopAppQuery({ enabled: place.isThisComputer && user?.is_superuser === true });
   return (
     <Stack gap="lg">
       <Hint icon={IconSearch} title={t("setup.search_title")}>
         {t("setup.search_text")}
       </Hint>
       <Hint icon={IconAppWindow} title={t("setup.reopen_title")}>
-        {openAgain(t, place)}
+        {openAgain(t, place, app?.opens_with === "desktop_icon")}
       </Hint>
       {user ? (
         <Hint icon={IconKey} title={t("setup.sign_in_title")}>

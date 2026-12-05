@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it.
 
 ## BackupPrune
 
@@ -421,6 +421,45 @@ Promises (`apps/backend/api/views/desktop_app.py`, `librephotos/standalone.py` `
 | QuitFromPageBrokenLateStatus | mutation: a late status replaces Closing... | TrayTells |
 | QuitFromPageBrokenLostAnswer | mutation: only the answer to the quit counts | liveness SaysClosed |
 | QuitFromPageBrokenNoQuestion | mutation: a running job is not asked about | StopsWorkOnlyAfterYes |
+
+## WindowKey
+
+Promises (`apps/frontend/src/api_client/session.ts`, `ownWindow.ts`, `components/auth/useOpenKeyEntry.ts`): the window LibrePhotos opens with a key shows the photos (`WindowOpens`), and so does a tab from before that waited on **LibrePhotos is closed** and loads again at the same moment (`TabGoesOn`). After **Log out** no unused key signs anybody in again (`LoggedOutStaysOut`).
+
+| Action | Code |
+|---|---|
+| `Load` | the page starts: `takeWindowAddress`, `followOtherTabs`, and the app or the sign-in page by the cookies |
+| `RanOut` | `expireSession`: where the computer asks each time, the sign-in from before this start is refused |
+| `LogOut` | `beginLogout`, `useLogoutMutation` |
+| `Enter` | `useOpenKeyEntry`, `POST /api/own-computer/enter/`, `beginSession` |
+| `Hear` | `sessionChangedElsewhere`: only `loggedOut` takes the key; a change of the person shown loads the page again |
+
+Simplified: a tab hears the other before it uses its key.
+
+| Config | Kind | Expected |
+|---|---|---|
+| WindowKey | code | ok |
+| WindowKeyBrokenRanOutForgets | mutation: a sign-in that ran out takes the key too | liveness WindowOpens |
+| WindowKeyBrokenLogoutKeeps | mutation: Log out leaves the key | LoggedOutStaysOut |
+
+## StartWithComputer
+
+Promises (`apps/backend/api/runtime/start_with_computer.py`, `api/views/desktop_app.py`; `apps/frontend/src/components/desktopapp`): whether LibrePhotos opens by itself when the computer starts is asked once, whatever the answer is (`AskedOnce`); what was turned on stays on until somebody turns it off, also when the same question is still open in another tab (`StaysOn`); a Yes is not taken as answered before it is done (`YesNotLost`).
+
+| Action | Code |
+|---|---|
+| `Open` | `should_ask` in `GET /api/desktop-app/`; `DesktopAppExtras`, one dialog at a time through the prompt queue |
+| `Yes`, `Set`, `Mark` | `POST /api/desktop-app/start-with-computer/` with `on: true`: `answer` writes the entry, then `START_WITH_COMPUTER_ASKED`, also when the computer refuses the entry |
+| `No` | the same request with `on: null`, for No and for closing the dialog: the entry stays as it is |
+| `Toggle` | `Tray._toggle_autostart`; `StartWithComputerSetting` with `on: true` or `on: false` |
+| `Crash` | LibrePhotos ends between the two writes |
+
+| Config | Kind | Expected |
+|---|---|---|
+| StartWithComputer | code | ok |
+| StartWithComputerBrokenMarkFirst | mutation: stored before it is done | YesNotLost |
+| StartWithComputerBrokenNoForgotten | mutation: No is not stored | AskedOnce |
+| StartWithComputerBrokenNoTurnsOff | mutation: No turns the entry off | StaysOn |
 
 ## UpdateNotice
 

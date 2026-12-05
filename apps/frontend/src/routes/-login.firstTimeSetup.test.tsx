@@ -15,6 +15,7 @@ type User = {
   last_name: string;
   scan_directory: string;
   has_password?: boolean;
+  is_superuser?: boolean;
 };
 
 const stubs = vi.hoisted(() => ({
@@ -35,6 +36,7 @@ const stubs = vi.hoisted(() => ({
   askUserAgain: vi.fn<() => Promise<{ data: User | undefined; isSuccess: boolean }>>(),
   isFirstTimeSetup: true,
   installation: "server" as Installation,
+  opensWith: null as string | null,
   pendingStep: null as SetupStep | null,
   chooseFolder: undefined as ((folder: string) => void) | undefined,
   shownFolder: undefined as string | undefined,
@@ -62,6 +64,12 @@ vi.mock("../api_client/auth", () => ({
   useEnterOwnComputerMutation: () => ({ mutate: stubs.enter, isPending: false }),
   useLoginMutation: () => ({ mutate: stubs.login, isPending: false }),
   useSignUpMutation: () => ({ mutate: stubs.signup, isPending: false }),
+}));
+vi.mock("../api_client/server", async importOriginal => ({
+  ...(await importOriginal<typeof import("../api_client/server")>()),
+  useDesktopAppQuery: ({ enabled }: { enabled: boolean }) => ({
+    data: enabled ? { opens_with: stubs.opensWith } : undefined,
+  }),
 }));
 vi.mock("../api_client/jobs", () => ({
   useScanPhotosMutation: () => ({ mutate: stubs.startScan, isPending: false }),
@@ -131,6 +139,7 @@ beforeEach(() => {
   stubs.navigate.mockResolvedValue();
   stubs.isFirstTimeSetup = true;
   stubs.installation = "server";
+  stubs.opensWith = null;
   stubs.pendingStep = null;
   stubs.currentUser = undefined;
   stubs.userFailed = false;
@@ -417,6 +426,7 @@ describe("without a password", () => {
     await act(async () => defined(root).unmount());
     writeOpenKey("a.good.key");
     stubs.installation = "server";
+    stubs.opensWith = null;
     await reachName();
 
     expect(container.querySelector('input[name="password"]')).not.toBeNull();
@@ -537,6 +547,18 @@ describe("the end", () => {
   ] as const)("knows how %s is opened", async (installation, text) => {
     await reachEnd("Find my photos", installation);
     shows(text);
+  });
+
+  it("names the icon on the desktop when there is one", async () => {
+    stubs.opensWith = "desktop_icon";
+    stubs.signup.mockImplementation((_variables, options) => {
+      stubs.currentUser = { ...HEINZ, is_superuser: true };
+      options.onSuccess?.({ username: "heinz" });
+    });
+    await reachEnd("Find my photos", "windows_installed");
+
+    shows("Double-click the LibrePhotos icon on your desktop. That also works when LibrePhotos is already open.");
+    showsNot("Open the Start menu");
   });
 
   it("has a hint about the phone for the one who wants it", async () => {

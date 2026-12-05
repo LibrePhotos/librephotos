@@ -137,21 +137,31 @@ def autostart_value() -> object:
         return None
 
 
-def shortcut(path: Path) -> tuple[str, str]:
+def shortcut_properties(path: Path) -> list[str]:
     quoted = str(path).replace("'", "''")
     script = (
+        "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
         "$s = (New-Object -ComObject WScript.Shell).CreateShortcut('"
         + quoted
-        + "'); $s.TargetPath; $s.Arguments"
+        + "'); $s.TargetPath; $s.Arguments; $s.Description"
     )
     completed = subprocess.run(
         ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=True,
     )
-    lines = [*completed.stdout.splitlines(), "", ""]
-    return lines[0].strip(), lines[1].strip()
+    lines = [line.strip() for line in completed.stdout.splitlines()]
+    return [*lines, "", "", ""][:3]
+
+
+def shortcut(path: Path) -> tuple[str, str]:
+    target, arguments, _ = shortcut_properties(path)
+    return target, arguments
+
+
+def shortcut_comment(path: Path) -> str:
+    return shortcut_properties(path)[2]
 
 
 def check(condition: object, message: str) -> None:
@@ -438,16 +448,15 @@ def check_installed(version: str, where: str = "") -> None:
     )
     check(values["QuietUninstallString"], "no QuietUninstallString")
     check(not machine_wide_entry(), "an uninstall entry for all users was written")
-    check_shortcut(program, where)
+    for path in (start_menu_shortcut(), desktop_shortcut()):
+        check_shortcut(path, program, where)
     check(autostart_value() is None, "autostart is on although nobody chose it")
-    check(not desktop_shortcut().exists(), "a desktop shortcut nobody chose")
 
 
-def check_shortcut(program: Path, where: str) -> None:
-    path = start_menu_shortcut()
-    check(path.is_file(), f"no Start menu shortcut at {path}")
+def check_shortcut(path: Path, program: Path, where: str) -> None:
+    check(path.is_file(), f"no shortcut at {path}")
     target, arguments = shortcut(path)
-    step(f"Start menu shortcut: {target} {arguments}")
+    step(f"{path}: {target} {arguments}")
     check(
         os.path.normcase(target) == os.path.normcase(str(program / EXECUTABLE)),
         f"the shortcut starts {target}",
@@ -626,6 +635,21 @@ def ports_environment(base: dict[str, str], source: str) -> tuple[dict[str, str]
     return environment, web_port
 
 
+def check_start_with_computer(instance: Instance) -> None:
+    step("opening by itself when the computer starts, from the web app")
+    program = str(installed_program() / EXECUTABLE).lower()
+    for on in (True, False):
+        changed = instance.api.json(
+            "POST", "/api/desktop-app/start-with-computer/", json={"on": on}
+        )
+        check(
+            isinstance(changed, dict) and changed.get("starts_with_computer") is on,
+            f"the web app says {changed!r}",
+        )
+        command = str(autostart_value() or "").lower()
+        check((program in command) == on, f"the computer starts {command!r}")
+
+
 def fresh_install(context: Context) -> None:
     setup = context.feed.folder(context.version) / SETUP_NAME.format(
         version=context.version
@@ -650,6 +674,7 @@ def fresh_install(context: Context) -> None:
     )
     scan_samples(app, instance.api, user_id)
     check(len(instance.photos()) >= 3, "the scanned photos are missing")
+    check_start_with_computer(instance)
     check_refused_while_running(setup, context.logs / "setup-refused.log")
     check(instance.ready(), "the refused Setup stopped LibrePhotos")
     context.fresh = (instance, app)
@@ -725,6 +750,7 @@ def uninstall(context: Context, data: Path) -> None:
         "the uninstaller to finish",
     )
     check(not start_menu_shortcut().exists(), "the Start menu shortcut is left")
+    check(not desktop_shortcut().exists(), "the icon on the desktop is left")
     check(autostart_value() is None, "the autostart entry is left")
     check(not install_dir().exists(), f"{install_dir()} is left")
     check((data / "db").is_dir(), f"the data folder {data} was deleted")

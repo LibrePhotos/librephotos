@@ -5,13 +5,22 @@ import { apiClient } from "../../api";
 import { mutationErrorMeta, type MutationErrorOptions } from "../../mutationErrors";
 import { reportClosedByUser } from "../backendTrouble";
 
-export const useDesktopAppQuery = ({ enabled }: { enabled: boolean }) =>
+export const useDesktopAppQuery = ({ enabled, fresh = false }: { enabled: boolean; fresh?: boolean }) =>
   useQuery({
     queryKey: serverKeys.desktopApp(),
     queryFn: () => endpoints.fetchDesktopApp(apiClient),
     staleTime: Infinity,
+    refetchOnMount: fresh ? "always" : true,
     enabled: enabled && shareReach(window.location.href) === "computer",
   });
+
+export const useStartWithComputerMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (on: boolean | null) => endpoints.startWithComputer(apiClient, on),
+    onSuccess: (app: DesktopApp) => queryClient.setQueryData(serverKeys.desktopApp(), app),
+  });
+};
 
 export const useQuitDesktopAppMutation = (options: MutationErrorOptions = {}) => {
   const queryClient = useQueryClient();

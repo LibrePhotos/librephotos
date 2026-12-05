@@ -51,6 +51,7 @@ from smoke_installer import (
 from smoke_standalone import (
     ADMIN_USERNAME,
     SAMPLE_NAMES,
+    Api,
     App,
     Layout,
     SmokeError,
@@ -756,6 +757,14 @@ def wait_all_gone(timeout: float, what: str) -> None:
     wait_until(lambda: not app_processes(), timeout, what)
 
 
+def start_with_computer(api: Api, on: bool) -> None:
+    changed = api.json("POST", "/api/desktop-app/start-with-computer/", json={"on": on})
+    check(
+        isinstance(changed, dict) and changed.get("starts_with_computer") is on,
+        f"opening at login is not {on}: {changed!r}",
+    )
+
+
 def quit_from_the_web_app(context: Context) -> None:
     step("quitting from the account menu of the web app")
     context.app.open()
@@ -764,11 +773,19 @@ def quit_from_the_web_app(context: Context) -> None:
     api = context.instance.api
     offered = api.json("GET", "/api/desktop-app/")
     step(f"the web app knows {offered}")
+    expected = {
+        "available": True,
+        "platform": "macos",
+        "opens_with": "applications",
+        "starts_with_computer": False,
+    }
     check(
-        offered
-        == {"available": True, "platform": "macos", "opens_with": "applications"},
+        isinstance(offered, dict) and expected.items() <= offered.items(),
         "Quit LibrePhotos is not offered, or says the wrong place to open it again",
     )
+    for on in (True, False):
+        start_with_computer(api, on)
+        check(agent_path().exists() == on, f"the login item is not {on}")
     response = api.request("POST", "/api/desktop-app/quit/", json={"force": True})
     check(response.status_code == 202, f"quit answered {response.status_code}")
     wait_all_gone(
