@@ -52,14 +52,23 @@ loaded and not on its way (`AnswersLiveFaces`), a confirm names each face after 
 | `Refresh` | the list is fetched again and the answered faces leave it |
 | `BarAnswer(kind)` | `FaceAnswerBar.tsx` (buttons, `C`, `X`) through `extrasOf`: answerable only while `liveIds` holds the entry and the face is not pending; the face leaves the selection (`useFaceAnswers.ts`) |
 | `ConfirmSelection` | `confirmPlan.ts` plus `useSelectedFaceActions.confirm`: one request per person, faces without a suggested name stay selected |
+| `Focus(f)` | the arrow keys or a click put the focus on a loaded face of the grid (`useFaceFocus.ts`) |
+| `KeyAnswer(kind)` | `C` or `X` on the focused face (`useFaceKeys.ts`): ignored while the face is pending; the focus stays on the face until the refresh takes it out of the list |
+| `ConfirmAllClick` | Confirm all on Anna's group (`useGroupLoads.ts`): notes the pending faces and, from then on, every face answered |
+| `ConfirmAllLoad` | the pages of the group arrive, read from the server's list at that moment (`facesOf`) |
+| `ConfirmAllSend` | one request for the loaded faces, without the pending faces and the faces noted since the click |
 
-| Config | ById | CheckLive | OwnGroup | KeepRest | Kind | Expected |
-|---|---|---|---|---|---|---|
-| FaceAnswers | TRUE | TRUE | TRUE | TRUE | current code | ok |
-| FaceAnswersByIndex | FALSE | TRUE | TRUE | TRUE | mutation: the place in the list instead of the face | AnswersWhatIsShown |
-| FaceAnswersNoLiveCheck | TRUE | FALSE | TRUE | TRUE | mutation: no check that the face is still there | AnswersLiveFaces |
-| FaceAnswersOneName | TRUE | TRUE | FALSE | TRUE | mutation: one name for the whole selection | ConfirmsOwnPerson |
-| FaceAnswersClearsSelection | TRUE | TRUE | TRUE | FALSE | mutation: an answer clears the selection | KeepsRestOfSelection |
+Every configuration sets the constants to TRUE but the one its mutation names.
+
+| Config | Constant set to FALSE | Kind | Expected |
+|---|---|---|---|
+| FaceAnswers | none | current code | ok |
+| FaceAnswersByIndex | ById | mutation: the place in the list instead of the face | AnswersWhatIsShown |
+| FaceAnswersNoLiveCheck | CheckLive | mutation: no check that the face is still there | AnswersLiveFaces |
+| FaceAnswersOneName | OwnGroup | mutation: one name for the whole selection | ConfirmsOwnPerson |
+| FaceAnswersClearsSelection | KeepRest | mutation: an answer clears the selection | KeepsRestOfSelection |
+| FaceAnswersKeyOnPending | KeyPendingCheck | mutation: `C` and `X` act on a pending face | AnswersLiveFaces |
+| FaceAnswersConfirmAllStale | SkipAnswered | mutation: Confirm all sends faces answered since the click | AnswersLiveFaces |
 
 ## ChecklistSave
 

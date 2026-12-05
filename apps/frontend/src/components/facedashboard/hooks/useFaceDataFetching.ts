@@ -2,8 +2,9 @@ import type { FaceAnalysisMethod, IncompletePersonFaceListRequest } from "@libre
 import { faceKeys } from "@librephotos/api-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { queryClient } from "../../../api_client/api";
-import type { CompletePersonFaceList } from "../../../api_client/faces";
+import type { CompletePersonFaceList, PersonFaceList } from "../../../api_client/faces";
 import { fetchFaces, useFetchIncompleteFacesQuery } from "../../../api_client/faces";
+import { uniqBy } from "../../../util/helpers";
 import { isUnknownGroup, type FacesPersonOrder, type FacesRouteOrder, type FacesTab } from "../facesTab";
 import { orderPeople } from "../personOrder";
 
@@ -111,15 +112,17 @@ export function useFaceDataFetching(
     [listRefreshCount, activeList]
   );
 
-  // Fetch detailed face data when groups change
+  const [viewerPages, requestViewerPages] = useState<FaceGroupPage[]>([]);
+  const pages = useMemo(() => uniqBy([...viewerPages, ...groups], page => JSON.stringify(page)), [viewerPages, groups]);
+
   useEffect(() => {
-    if (!groups.length) return undefined;
+    if (!pages.length) return undefined;
 
     let cancelled = false;
 
     (async () => {
       // TODO(sickelap): find a better way to do this
-      for (const element of groups) {
+      for (const element of pages) {
         if (cancelled) return;
 
         const incompleteParams = incompleteParamsOf(element, params);
@@ -187,11 +190,11 @@ export function useFaceDataFetching(
     return () => {
       cancelled = true;
     };
-  }, [groups, orderBy, minConfidence, analysisMethod, params, listRefreshCount]);
+  }, [pages, orderBy, minConfidence, analysisMethod, params, listRefreshCount]);
 
-  const faceIdsOf = useCallback(
-    async (page: Omit<FaceGroupPage, "page">, faceCount: number): Promise<number[]> => {
-      const ids: number[] = [];
+  const facesOf = useCallback(
+    async (page: Omit<FaceGroupPage, "page">, faceCount: number): Promise<PersonFaceList> => {
+      const faces: PersonFaceList = [];
       for (let number = 1; (number - 1) * PAGE_SIZE < faceCount; number += 1) {
         const queryParams = {
           person: page.person,
@@ -206,15 +209,16 @@ export function useFaceDataFetching(
           queryKey: faceKeys.personFacePage(queryParams),
           queryFn: () => fetchFaces(queryParams),
         });
-        ids.push(...data.map(face => face.id));
+        faces.push(...data);
       }
-      return ids;
+      return faces;
     },
     [orderBy, minConfidence]
   );
 
   return {
-    faceIdsOf,
+    facesOf,
+    requestViewerPages,
     lists,
     fetchingLabeledFacesList,
     fetchingInferredFacesList,

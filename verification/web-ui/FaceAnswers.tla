@@ -1,16 +1,22 @@
 ----------------------------- MODULE FaceAnswers -----------------------------
 EXTENDS Naturals, Sequences, FiniteSets
 
-CONSTANTS ById, CheckLive, OwnGroup, KeepRest
+CONSTANTS ById, CheckLive, OwnGroup, KeepRest, KeyPendingCheck, SkipAnswered
 
 Faces == {1, 2, 3}
 Order == <<1, 2, 3>>
 Person == [f \in Faces |-> IF f = 1 THEN "anna" ELSE IF f = 2 THEN "peter" ELSE "nobody"]
 None == 0
 
-VARIABLES list, loaded, shown, seen, sel, pending, gone, log, dropped
+VARIABLES list, loaded, shown, seen, sel, pending, gone, log, dropped, focus, taken, all, skip, fetched
 
-vars == <<list, loaded, shown, seen, sel, pending, gone, log, dropped>>
+vars == <<list, loaded, shown, seen, sel, pending, gone, log, dropped, focus, taken, all, skip, fetched>>
+
+ui == <<focus, taken, all, skip, fetched>>
+
+AnnaFaces == {f \in Faces : Person[f] = "anna"}
+
+Skipped(answered) == IF all = "idle" THEN skip ELSE skip \cup answered
 
 InList(f) == \E i \in 1..Len(list) : list[i] = f
 Pos(f) == CHOOSE i \in 1..Len(list) : list[i] = f
@@ -30,12 +36,14 @@ Init ==
   /\ sel \in SUBSET loaded
   /\ shown = None /\ seen = None
   /\ pending = {} /\ gone = {} /\ log = {} /\ dropped = {}
+  /\ focus = None /\ taken = {} /\ all = "idle" /\ skip = {} /\ fetched = {}
 
 Open(f) ==
   /\ shown = None /\ InList(f) /\ f \in loaded
   /\ shown' = IF ById THEN f ELSE Pos(f)
   /\ seen' = f
   /\ UNCHANGED <<list, loaded, sel, pending, gone, log, dropped>>
+  /\ UNCHANGED ui
 
 Step ==
   /\ shown /= None /\ Target /= None /\ InList(Target)
@@ -44,37 +52,45 @@ Step ==
        /\ shown' = IF ById THEN list[j] ELSE j
        /\ seen' = list[j]
   /\ UNCHANGED <<list, loaded, sel, pending, gone, log, dropped>>
+  /\ UNCHANGED ui
 
 Look ==
   /\ shown /= None /\ Target /= None /\ seen /= Target
   /\ seen' = Target
   /\ UNCHANGED <<list, loaded, shown, sel, pending, gone, log, dropped>>
+  /\ UNCHANGED ui
 
 Close ==
   /\ shown /= None
   /\ shown' = None /\ seen' = None
   /\ UNCHANGED <<list, loaded, sel, pending, gone, log, dropped>>
+  /\ UNCHANGED ui
 
 Load(f) ==
   /\ f \notin loaded
   /\ loaded' = loaded \cup {f}
   /\ UNCHANGED <<list, shown, seen, sel, pending, gone, log, dropped>>
+  /\ UNCHANGED ui
 
 Server(f) ==
   /\ f \in pending
   /\ pending' = pending \ {f}
-  /\ \E took \in BOOLEAN : gone' = IF took THEN gone \cup {f} ELSE gone
-  /\ UNCHANGED <<list, loaded, shown, seen, sel, log, dropped>>
+  /\ \E took \in BOOLEAN :
+       /\ gone' = IF took THEN gone \cup {f} ELSE gone
+       /\ taken' = IF took THEN taken \cup {f} ELSE taken
+  /\ UNCHANGED <<list, loaded, shown, seen, sel, log, dropped, focus, all, skip, fetched>>
 
 Elsewhere(f) ==
   /\ f \notin gone /\ f \notin pending
   /\ gone' = gone \cup {f}
   /\ UNCHANGED <<list, loaded, shown, seen, sel, pending, log, dropped>>
+  /\ UNCHANGED ui
 
 Refresh ==
   /\ \E i \in 1..Len(list) : list[i] \in gone
   /\ list' = SelectSeq(list, LAMBDA f : f \notin gone)
-  /\ UNCHANGED <<loaded, shown, seen, sel, pending, gone, log, dropped>>
+  /\ focus' = IF focus \in gone THEN None ELSE focus
+  /\ UNCHANGED <<loaded, shown, seen, sel, pending, gone, log, dropped, taken, all, skip, fetched>>
 
 BarAnswer(kind) ==
   LET t == Target IN
@@ -86,7 +102,8 @@ BarAnswer(kind) ==
   /\ sel' = IF KeepRest THEN sel \ {t} ELSE {}
   /\ dropped' = dropped \cup (sel \ (sel' \cup {t}))
   /\ shown' = None /\ seen' = None
-  /\ UNCHANGED <<list, loaded, gone>>
+  /\ skip' = Skipped({t})
+  /\ UNCHANGED <<list, loaded, gone, focus, taken, all, fetched>>
 
 ConfirmSelection ==
   LET named == {f \in sel : Person[f] /= "nobody" /\ f \notin pending}
@@ -97,17 +114,58 @@ ConfirmSelection ==
                          seen |-> f, live |-> TRUE] : f \in named}
   /\ pending' = pending \cup named
   /\ sel' = sel \ named
-  /\ UNCHANGED <<list, loaded, shown, seen, gone, dropped>>
+  /\ skip' = Skipped(named)
+  /\ UNCHANGED <<list, loaded, shown, seen, gone, dropped, focus, taken, all, fetched>>
+
+Focus(f) ==
+  /\ shown = None /\ InList(f) /\ f \in loaded
+  /\ focus' = f
+  /\ UNCHANGED <<list, loaded, shown, seen, sel, pending, gone, log, dropped, taken, all, skip, fetched>>
+
+KeyAnswer(kind) ==
+  LET t == focus IN
+  /\ shown = None /\ t /= None /\ InList(t) /\ t \in loaded
+  /\ KeyPendingCheck => t \notin pending
+  /\ kind = "confirm" => Person[t] /= "nobody"
+  /\ log' = log \cup {[face |-> t, as |-> IF kind = "confirm" THEN Person[t] ELSE "reject",
+                       seen |-> t, live |-> Live(t)]}
+  /\ pending' = pending \cup {t}
+  /\ sel' = sel \ {t}
+  /\ skip' = Skipped({t})
+  /\ UNCHANGED <<list, loaded, shown, seen, gone, dropped, focus, taken, all, fetched>>
+
+ConfirmAllClick ==
+  /\ all = "idle"
+  /\ all' = "loading"
+  /\ skip' = pending
+  /\ UNCHANGED <<list, loaded, shown, seen, sel, pending, gone, log, dropped, focus, taken, fetched>>
+
+ConfirmAllLoad ==
+  /\ all = "loading"
+  /\ all' = "loaded"
+  /\ fetched' = AnnaFaces \ gone
+  /\ UNCHANGED <<list, loaded, shown, seen, sel, pending, gone, log, dropped, focus, taken, skip>>
+
+ConfirmAllSend ==
+  LET sends == (fetched \ pending) \ (IF SkipAnswered THEN skip ELSE {}) IN
+  /\ all = "loaded"
+  /\ log' = log \cup {[face |-> f, as |-> "anna", seen |-> f, live |-> f \notin pending /\ f \notin taken] : f \in sends}
+  /\ pending' = pending \cup sends
+  /\ all' = "idle" /\ skip' = {} /\ fetched' = {}
+  /\ UNCHANGED <<list, loaded, shown, seen, sel, gone, dropped, focus, taken>>
 
 Next ==
-  \/ \E f \in Faces : Open(f) \/ Load(f) \/ Server(f) \/ Elsewhere(f)
+  \/ \E f \in Faces : Open(f) \/ Load(f) \/ Server(f) \/ Elsewhere(f) \/ Focus(f)
   \/ Step \/ Look \/ Close \/ Refresh \/ ConfirmSelection
-  \/ \E kind \in {"confirm", "reject"} : BarAnswer(kind)
+  \/ ConfirmAllClick \/ ConfirmAllLoad \/ ConfirmAllSend
+  \/ \E kind \in {"confirm", "reject"} : BarAnswer(kind) \/ KeyAnswer(kind)
 
 Spec == Init /\ [][Next]_vars
 
 TypeOK ==
   /\ sel \subseteq Faces /\ pending \subseteq Faces /\ gone \subseteq Faces /\ dropped \subseteq Faces
+  /\ focus \in Faces \cup {None} /\ taken \subseteq gone /\ all \in {"idle", "loading", "loaded"}
+  /\ skip \subseteq Faces /\ fetched \subseteq AnnaFaces
   /\ Len(list) <= 3
 
 AnswersWhatIsShown == \A r \in log : r.seen = r.face

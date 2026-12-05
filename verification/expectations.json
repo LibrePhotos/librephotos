@@ -7721,6 +7721,24 @@
       "mutation": "An answer in the lightbox clears the whole selection instead of only the face it answered"
     },
     {
+      "spec": "web-ui/FaceAnswers.tla",
+      "config": "web-ui/FaceAnswersKeyOnPending.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AnswersLiveFaces"
+      },
+      "mutation": "C and X on a face whose answer is still on its way: the focus stays on it until the server answers, so C, C sends two answers"
+    },
+    {
+      "spec": "web-ui/FaceAnswers.tla",
+      "config": "web-ui/FaceAnswersConfirmAllStale.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AnswersLiveFaces"
+      },
+      "mutation": "Confirm all sends every face it loaded, also the ones answered since the click whose answer the server took after the pages were read"
+    },
+    {
       "spec": "web-ui/ListSelection.tla",
       "config": "web-ui/ListSelection.cfg",
       "expect": "ok"

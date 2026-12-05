@@ -31,6 +31,7 @@ import { GroupActions } from "./GroupActions";
 import { groupName } from "./groupName";
 import classes from "./HeaderComponent.module.css";
 import { useFocusOnMount } from "./hooks/useFocusOnMount";
+import type { GroupLoads } from "./hooks/useGroupLoads";
 import { isLoadedFace, selectionOf } from "./hooks/useVirtualizedGrid";
 import type { FaceSelection } from "./hooks/useVirtualizedGrid";
 
@@ -53,7 +54,7 @@ type Props = {
   onFocused: () => void;
   /** "Add a name" on a cluster: label all of its faces. Without it a cluster shows its own name. */
   onNameGroup?: (faces: FaceSelection[]) => void;
-  onConfirmAll?: (group: CompletePersonFace) => void;
+  groupLoads?: GroupLoads;
 };
 
 const routeApi = getRouteApi("/_protected/faces");
@@ -69,7 +70,7 @@ export function HeaderComponent({
   takeFocus,
   onFocused,
   onNameGroup,
-  onConfirmAll,
+  groupLoads,
 }: Readonly<Props>) {
   const narrow = useCompactToolbar();
   const { tab: activeTab } = routeApi.useSearch();
@@ -113,22 +114,18 @@ export function HeaderComponent({
     showRenameDialog();
   }
 
-  // Faces that have not been paged in yet carry their index as id, so acting on them would hit
-  // whatever real faces happen to have those ids
   const loadedFaces = cell.faces.filter(isLoadedFace);
-  // Read from the selection, so it agrees with the faces however they were picked
-  const selectedOfGroup = loadedFaces.filter(face => selectedFaces.some(selected => selected.face_id === face.id));
-  const checked = loadedFaces.length > 0 && selectedOfGroup.length === loadedFaces.length;
+  const loadedIds = new Set(loadedFaces.map(face => face.id));
+  const ofGroup = (selected: FaceSelection) => selected.group_id === cell.id || loadedIds.has(selected.face_id);
+  const selectedCount = selectedFaces.filter(ofGroup).length;
+  const selectCount = groupLoads ? cell.faces.length : loadedFaces.length;
+  const pendingCount = loadedFaces.filter(face => groupLoads?.pendingFaceIds.has(face.id)).length;
+  const checked = selectedCount > 0 && selectedCount >= selectCount - pendingCount;
 
   const handleClick = () => {
-    if (!checked) {
-      const facesToAdd = loadedFaces.map(selectionOf);
-      const merged = uniqBy([...selectedFaces, ...facesToAdd], el => el.face_id);
-      setSelectedFaces(merged);
-    } else {
-      const remainingFaces = selectedFaces.filter(i => loadedFaces.filter(j => j.id === i.face_id).length === 0);
-      setSelectedFaces(remainingFaces);
-    }
+    if (checked) setSelectedFaces(selectedFaces.filter(selected => !ofGroup(selected)));
+    else if (groupLoads) groupLoads.selectAll(cell);
+    else setSelectedFaces(uniqBy([...selectedFaces, ...loadedFaces.map(selectionOf)], face => face.face_id));
   };
 
   // The Deleted tab (#127): the person's faces leave the tab, so they leave the selection too
@@ -202,11 +199,13 @@ export function HeaderComponent({
         tab={activeTab}
         name={name}
         compact={!open || narrow}
+        selectCount={selectCount}
+        loading={groupLoads?.loading.get(cell.id)}
         checked={checked}
-        indeterminate={selectedOfGroup.length > 0 && !checked}
+        indeterminate={selectedCount > 0 && !checked}
         checkShown={checked || selectedFaces.length > 0}
         onToggleSelect={handleClick}
-        onConfirmAll={onConfirmAll && (() => onConfirmAll(cell))}
+        onConfirmAll={groupLoads && (() => groupLoads.confirmAll(cell))}
         onRestoreAll={restoreAll}
       />
       {hasPersonMenu(activeTab, cell) && (

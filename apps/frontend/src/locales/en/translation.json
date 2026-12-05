@@ -2709,6 +2709,7 @@
     "selectall_other": "Select all {{count, number}}",
     "selectallof_one": "Select {{count, number}} face of {{name}}",
     "selectallof_other": "Select all {{count, number}} faces of {{name}}",
+    "loadingfacesof": "Loading the faces of {{name}}",
     "confirmallcount_one": "Confirm {{count, number}}",
     "confirmallcount_other": "Confirm all {{count, number}}",
     "confirmallas_one": "Confirm {{count, number}} as {{name}}",
@@ -3124,7 +3125,8 @@
     "setrightskept_one": "{{count}} photo kept its own.",
     "setrightskept_other": "{{count}} photos kept their own.",
     "setrightsnone": "Nothing changed.",
-    "confirmallfailed": "Could not load all faces of {{name}}. Nothing was confirmed."
+    "confirmallfailed": "Could not load all faces of {{name}}. Nothing was confirmed. Try again.",
+    "selectallfailed": "Could not load all faces of {{name}}. Nothing was selected. Try again."
   },
   "rules": {
     "1": "Local time from DATE_TIME_ORIGINAL Exif tag",

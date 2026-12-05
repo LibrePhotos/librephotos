@@ -76,7 +76,8 @@ export function FaceDashboard() {
     fetchingLabeledFacesList,
     fetchingInferredFacesList,
     fetchingDeletedFacesList,
-    faceIdsOf,
+    facesOf,
+    requestViewerPages,
     listsVersion,
   } = useFaceDataFetching(
     groups,
@@ -142,11 +143,9 @@ export function FaceDashboard() {
     groupId,
     search.person,
   ]);
-  const { selectedFaces, handleCellClick, clearSelection, setSelectedFaces, dropFaces } = useFaceSelection(
-    gridUtils.getFacesInRange,
-    selectionScope
-  );
-  const selectionActions = useSelectedFaceActions(selectedFaces, dropFaces, faceActions.track);
+  const { selectedFaces, handleCellClick, clearSelection, setSelectedFaces, addToSelection, dropFaces } =
+    useFaceSelection(gridUtils.getFacesInRange, selectionScope);
+  const selectionActions = useSelectedFaceActions(selectedFaces, dropFaces, faceActions);
 
   // Initialize the virtualized grid
   // Only pass scrollTo for programmatic scrolling (tab switches), not tabPositions
@@ -180,9 +179,10 @@ export function FaceDashboard() {
     faceActions,
     selectedFaces,
     dropFaces,
+    addToSelection,
     selection: selectionActions,
-    requestPages: setGroups,
-    faceIdsOf,
+    requestPages: requestViewerPages,
+    facesOf,
   });
   const { lightbox } = answers;
   const selectionToolbar = useSelectionToolbar({
@@ -304,7 +304,7 @@ export function FaceDashboard() {
             onToggleCollapse={handleToggleCollapse}
             faceActions={answers.actions}
             onKey={answers.onKey}
-            onConfirmAll={answers.confirmAll}
+            groupLoads={answers.groupLoads}
             pendingFaceIds={faceActions.pendingFaceIds}
             showScrubber={personOrder === "name"}
             onNameGroup={nameGroup}

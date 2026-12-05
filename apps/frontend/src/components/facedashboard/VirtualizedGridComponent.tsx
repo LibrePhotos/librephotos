@@ -18,6 +18,7 @@ import { faceRowHeights, faceRowKinds, layoutWidthOf } from "./faceGridRows";
 import type { FaceGridLayout } from "./faceGridRows";
 import type { FacesTab } from "./facesTab";
 import { HeaderComponent } from "./HeaderComponent";
+import type { GroupLoads } from "./hooks/useGroupLoads";
 import { usePeopleCovers } from "./hooks/usePeopleCovers";
 import type { FaceCell, FaceSelection, GridCell, GridRows } from "./hooks/useVirtualizedGrid";
 import { isLoadedFace } from "./hooks/useVirtualizedGrid";
@@ -50,7 +51,7 @@ type VirtualizedGridComponentProps = {
   /** "Add a name" on a cluster: label all of its faces (the dashboard's Label faces dialog). */
   onNameGroup?: (faces: FaceSelection[]) => void;
   onKey: FaceKeyHandler;
-  onConfirmAll?: (group: CompletePersonFace) => void;
+  groupLoads?: GroupLoads;
 };
 
 const NO_SCROLL_POSITIONS: ScrollerData[] = [];
@@ -79,7 +80,7 @@ export function VirtualizedGridComponent({
   showScrubber,
   onNameGroup,
   onKey,
-  onConfirmAll,
+  groupLoads,
 }: VirtualizedGridComponentProps) {
   const rows = getCellContentsForTab(activeTab);
   // Rows of tiles and the slices of open groups (faceGridRows.ts)
@@ -114,10 +115,10 @@ export function VirtualizedGridComponent({
         takeFocus={focusPerson === cell.id}
         onFocused={focusTaken}
         onNameGroup={onNameGroup}
-        onConfirmAll={onConfirmAll}
+        groupLoads={groupLoads}
       />
     ),
-    [selectedFaces, setSelectedFaces, toggleCollapse, ownCovers, focusPerson, focusTaken, onNameGroup, onConfirmAll]
+    [selectedFaces, setSelectedFaces, toggleCollapse, ownCovers, focusPerson, focusTaken, onNameGroup, groupLoads]
   );
 
   const selectedIds = useMemo(() => new Set(selectedFaces.map(face => face.face_id)), [selectedFaces]);

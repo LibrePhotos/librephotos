@@ -11,6 +11,7 @@ import { FaceAnswerBar } from "./FaceAnswerBar";
 import type { FaceAnswer } from "./FaceAnswerBar";
 import { faceLightboxItems } from "./faceLightboxItems";
 import { CONFIRM_ALL_ASK_ABOVE, GroupActions } from "./GroupActions";
+import type { GroupLoad } from "./hooks/useGroupLoads";
 import type { FaceCell } from "./hooks/useVirtualizedGrid";
 import { SelectionToolbar } from "./SelectionToolbar";
 
@@ -160,13 +161,20 @@ describe("the selection toolbar (#3265)", () => {
 });
 
 describe("a group's header buttons (#3265)", () => {
-  async function renderGroup(cell: CompletePersonFace, onConfirmAll: () => void, compact = false) {
+  async function renderGroup(
+    cell: CompletePersonFace,
+    onConfirmAll: () => void,
+    compact = false,
+    loading: GroupLoad | undefined = undefined
+  ) {
     await render(
       <GroupActions
         cell={cell}
         tab="inferred"
         name={cell.name}
         compact={compact}
+        selectCount={cell.faces.length}
+        loading={loading}
         checked={false}
         indeterminate={false}
         checkShown={false}
@@ -204,6 +212,24 @@ describe("a group's header buttons (#3265)", () => {
     await click(buttonNamed(`Confirm all ${count}`));
 
     expect(onConfirmAll).toHaveBeenCalledOnce();
+  });
+
+  it("shows Confirm all busy while it loads the faces, and a second click sends nothing", async () => {
+    const onConfirmAll = vi.fn<() => void>();
+    await renderGroup(ANNA, onConfirmAll, false, "confirm");
+
+    const button = defined(labelled("Confirm all 5 as Anna"));
+    await click(button);
+
+    expect(button.hasAttribute("data-loading")).toBe(true);
+    expect(onConfirmAll).not.toHaveBeenCalled();
+  });
+
+  it("says it is loading the faces Select all picks", async () => {
+    await renderGroup(ANNA, noop, false, "select");
+
+    expect(container.querySelector('[role="status"]')?.getAttribute("aria-label")).toBe("Loading the faces of Anna");
+    expect(container.querySelector('input[type="checkbox"]')?.getAttribute("aria-busy")).toBe("true");
   });
 });
 

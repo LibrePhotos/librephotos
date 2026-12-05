@@ -10,6 +10,7 @@ type Options = Readonly<{
   tab: FacesTab;
   rows: GridRows;
   selectedFaces: readonly FaceSelection[];
+  pendingFaceIds: ReadonlySet<number>;
   actions: FaceActionHandlers;
   confirmSelection: () => void;
   rejectSelection: () => void;
@@ -38,7 +39,7 @@ export function useFaceKeys(options: Options): FaceKeyHandler {
       showFace(face);
       return;
     }
-    if (!group || (key !== "c" && key !== "x")) return;
+    if (!group || (key !== "c" && key !== "x") || options.pendingFaceIds.has(face.id)) return;
     const answers = answersFor(tab, group);
     const inSelection = selectedFaces.length > 1 && selectedFaces.some(selected => selected.face_id === face.id);
     event.preventDefault();

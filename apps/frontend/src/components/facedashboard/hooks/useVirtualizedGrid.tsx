@@ -56,17 +56,18 @@ function pageNeededBy(cell: GridCell): { page: number; person: number } | null {
   return { page: Math.ceil((cell.id + 1) / PAGE_SIZE), person: cell.person };
 }
 
+export function groupRequestOf(person: number, tab: FacesTab, method: FaceAnalysisMethod): Omit<FaceGroupPage, "page"> {
+  return {
+    person: tab === FacesTab.enum.unknown ? 0 : person,
+    inferred: tab === FacesTab.enum.inferred || tab === FacesTab.enum.unknown,
+    method,
+    deleted: tab === FacesTab.enum.deleted,
+  };
+}
+
 export function pageRequestOf(cell: GridCell, tab: FacesTab, method: FaceAnalysisMethod): FaceGroupPage | null {
   const needed = pageNeededBy(cell);
-  return (
-    needed && {
-      page: needed.page,
-      person: tab === FacesTab.enum.unknown ? 0 : needed.person,
-      inferred: tab === FacesTab.enum.inferred || tab === FacesTab.enum.unknown,
-      method,
-      deleted: tab === FacesTab.enum.deleted,
-    }
-  );
+  return needed && { page: needed.page, ...groupRequestOf(needed.person, tab, method) };
 }
 
 // Custom hook to manage grid functionality

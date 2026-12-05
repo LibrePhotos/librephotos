@@ -1,5 +1,6 @@
 import type React from "react";
 import { useCallback, useState } from "react";
+import { uniqBy } from "../../../util/helpers";
 import type { FaceCell, FaceSelection, GridCell } from "./useVirtualizedGrid";
 import { isLoadedFace, selectionOf } from "./useVirtualizedGrid";
 
@@ -40,6 +41,12 @@ export function useFaceSelection(getFacesInRange: (start: FaceCell, end: FaceCel
 
   const setSelectedFaces = useCallback((faces: FaceSelection[]) => setState(prev => ({ ...prev, faces })), []);
 
+  const addToSelection = useCallback((faces: readonly FaceSelection[], inScope: string) => {
+    setState(prev =>
+      prev.scope === inScope ? { ...prev, faces: uniqBy([...prev.faces, ...faces], face => face.face_id) } : prev
+    );
+  }, []);
+
   // The faces an action was sent for leave the selection once the server took it; a failure keeps them
   const dropFaces = useCallback((faceIds: readonly number[]) => {
     setState(prev => ({ ...prev, faces: prev.faces.filter(face => !faceIds.includes(face.face_id)) }));
@@ -62,6 +69,7 @@ export function useFaceSelection(getFacesInRange: (start: FaceCell, end: FaceCel
   return {
     selectedFaces: current.faces,
     setSelectedFaces,
+    addToSelection,
     dropFaces,
     handleCellClick,
     // Also forget the shift-click anchor, which may not be on screen any more

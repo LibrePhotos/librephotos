@@ -31,8 +31,10 @@ function makeSpies() {
   };
 }
 
-function Faces({ tab, selectedFaces }: Readonly<{ tab: FacesTab; selectedFaces: FaceSelection[] }>) {
-  const onKey = useFaceKeys({ tab, rows: [FACES], selectedFaces, actions: spies, ...spies });
+type FacesProps = Readonly<{ tab: FacesTab; selectedFaces: FaceSelection[]; pendingFaceIds: ReadonlySet<number> }>;
+
+function Faces({ tab, selectedFaces, pendingFaceIds }: FacesProps) {
+  const onKey = useFaceKeys({ tab, rows: [FACES], selectedFaces, pendingFaceIds, actions: spies, ...spies });
   return (
     <>
       {FACES.map(cell => (
@@ -63,8 +65,12 @@ afterEach(async () => {
   container.remove();
 });
 
-async function render(tab: FacesTab = "inferred", selectedFaces: FaceSelection[] = []) {
-  await act(async () => root.render(<Faces tab={tab} selectedFaces={selectedFaces} />));
+async function render(
+  tab: FacesTab = "inferred",
+  selectedFaces: FaceSelection[] = [],
+  pendingFaceIds: ReadonlySet<number> = new Set()
+) {
+  await act(async () => root.render(<Faces tab={tab} selectedFaces={selectedFaces} pendingFaceIds={pendingFaceIds} />));
 }
 
 const button = (text: string) =>
@@ -139,6 +145,32 @@ describe("the keys on a face (#3265)", () => {
     await press(button("face 1"), "c", { repeat: true });
 
     expect(spies.confirm).not.toHaveBeenCalled();
+  });
+
+  it("ignores C and X on a face whose answer the server has not taken yet, so C, C sends one answer", async () => {
+    await render("inferred", [], new Set([2]));
+
+    await press(button("face 2"), "c");
+    await press(button("face 2"), "x");
+
+    expect(spies.confirm).not.toHaveBeenCalled();
+    expect(spies.rejectMatch).not.toHaveBeenCalled();
+    expect(spies.answered).not.toHaveBeenCalled();
+  });
+
+  it("ignores C and X on a pending face of the selection too", async () => {
+    const selection = [
+      { face_id: 1, face_url: null },
+      { face_id: 2, face_url: null },
+    ];
+    await render("inferred", selection, new Set([1]));
+
+    await press(button("face 1"), "c");
+    await press(button("face 1"), "x");
+    await press(button("face 2"), "c");
+
+    expect(spies.rejectSelection).not.toHaveBeenCalled();
+    expect(spies.confirmSelection).toHaveBeenCalledOnce();
   });
 
   it("confirms nothing where nothing is a suggestion", async () => {

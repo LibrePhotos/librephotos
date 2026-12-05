@@ -14,6 +14,7 @@ import type { CompletePersonFace } from "../../api_client/faces/types";
 import i18n from "../../i18n";
 import type { FacesTab } from "./facesTab";
 import { HeaderComponent } from "./HeaderComponent";
+import type { GroupLoads } from "./hooks/useGroupLoads";
 
 type HeaderProps = React.ComponentProps<typeof HeaderComponent>;
 
@@ -85,7 +86,12 @@ async function renderHeader(tab: FacesTab, cell: CompletePersonFace) {
           coverUrl={undefined}
           takeFocus={false}
           onFocused={vi.fn<() => void>()}
-          onConfirmAll={vi.fn<HeaderProps["onConfirmAll"] & object>()}
+          groupLoads={{
+            loading: new Map(),
+            pendingFaceIds: new Set(),
+            selectAll: vi.fn<GroupLoads["selectAll"]>(),
+            confirmAll: vi.fn<GroupLoads["confirmAll"]>(),
+          }}
         />
       </MantineProvider>
     );

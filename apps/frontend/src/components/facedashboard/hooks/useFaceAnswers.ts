@@ -2,8 +2,7 @@ import type { FaceAnalysisMethod } from "@librephotos/api-client";
 import { useCallbackRef } from "@mantine/hooks";
 import { useMemo } from "react";
 import type { MouseEvent, RefObject } from "react";
-import type { CompletePersonFace } from "../../../api_client/faces/types";
-import { notification } from "../../../service/notifications";
+import type { CompletePersonFace, PersonFace } from "../../../api_client/faces/types";
 import { confirmPlan } from "../confirmPlan";
 import { answersFor } from "../faceActionRules";
 import type { FaceActionHandlers } from "../faceActionRules";
@@ -14,6 +13,7 @@ import type { FaceGroupPage } from "./useFaceDataFetching";
 import { useFaceFocus } from "./useFaceFocus";
 import { useFaceKeys } from "./useFaceKeys";
 import { useFaceLightbox } from "./useFaceLightbox";
+import { useGroupLoads } from "./useGroupLoads";
 import type { useSelectedFaceActions } from "./useSelectedFaceActions";
 import type { FaceCell, FaceSelection, GridRows } from "./useVirtualizedGrid";
 
@@ -25,12 +25,13 @@ type Options = Readonly<{
   rows: GridRows;
   container: RefObject<HTMLElement | null>;
   scrollToFace: (faceId: number) => void;
-  faceActions: Pick<FaceActionsState, "actions" | "pendingFaceIds">;
+  faceActions: Pick<FaceActionsState, "actions" | "pendingFaceIds" | "sendMark" | "sentSince">;
   selectedFaces: readonly FaceSelection[];
   dropFaces: (faceIds: readonly number[]) => void;
+  addToSelection: (faces: readonly FaceSelection[], scope: string) => void;
   selection: ReturnType<typeof useSelectedFaceActions>;
   requestPages: (pages: FaceGroupPage[]) => void;
-  faceIdsOf: (page: Omit<FaceGroupPage, "page">, faceCount: number) => Promise<number[]>;
+  facesOf: (page: Omit<FaceGroupPage, "page">, faceCount: number) => Promise<PersonFace[]>;
 }>;
 
 function groupOfFace(groups: readonly CompletePersonFace[], faceId: number): CompletePersonFace | undefined {
@@ -39,7 +40,7 @@ function groupOfFace(groups: readonly CompletePersonFace[], faceId: number): Com
 
 export function useFaceAnswers(options: Options) {
   const { tab, method, scope, groups, rows, container, scrollToFace, faceActions, selectedFaces, dropFaces } = options;
-  const { selection, requestPages, faceIdsOf } = options;
+  const { selection, requestPages } = options;
   const { focusFace, answered } = useFaceFocus(container, scrollToFace, groups);
   const plain = faceActions.actions;
 
@@ -92,6 +93,7 @@ export function useFaceAnswers(options: Options) {
     tab,
     rows,
     selectedFaces,
+    pendingFaceIds: faceActions.pendingFaceIds,
     actions,
     confirmSelection,
     rejectSelection: selection.rejectSelected,
@@ -102,11 +104,14 @@ export function useFaceAnswers(options: Options) {
 
   const showClick = useCallbackRef((_event: MouseEvent, face: FaceCell) => lightbox.show(face.id));
 
-  const confirmAll = useCallbackRef((group: CompletePersonFace) => {
-    void faceIdsOf({ person: group.id, inferred: true, method, deleted: false }, group.faces.length).then(
-      faceIds => selection.confirmFaces(faceIds, group.name),
-      () => notification.confirmAllFailed(group.name)
-    );
+  const groupLoads = useGroupLoads({
+    tab,
+    method,
+    scope,
+    faceActions,
+    facesOf: options.facesOf,
+    addToSelection: options.addToSelection,
+    confirmFaces: selection.confirmFaces,
   });
 
   const only = selectedFaces.length === 1 ? selectedFaces[0] : undefined;
@@ -114,5 +119,5 @@ export function useFaceAnswers(options: Options) {
   const single: SingleFace | null =
     only && onlyGroup ? { answers: answersFor(tab, onlyGroup), showPhoto: () => lightbox.show(only.face_id) } : null;
 
-  return { actions, lightbox, plan, single, confirmSelection, onKey, showClick, confirmAll };
+  return { actions, lightbox, plan, single, confirmSelection, onKey, showClick, groupLoads };
 }

@@ -28,6 +28,10 @@ function confirmAllFailed(name: string) {
   toast.error(i18n.t("toasts.confirmallfailed", { name }));
 }
 
+function selectAllFailed(name: string) {
+  toast.error(i18n.t("toasts.selectallfailed", { name }));
+}
+
 function rescanFacesFailed() {
   toast.error(i18n.t("toasts.rescanfacesfailed"), { title: i18n.t("toasts.rescanfacestitle") });
 }
@@ -126,6 +130,7 @@ function keepNewerFaceLabels(numberOfFaces: number) {
 export const faces = {
   addFacesToPerson,
   confirmAllFailed,
+  selectAllFailed,
   deleteFaces,
   detectFacesAgain,
   detectFacesAgainFailed,
