@@ -18,6 +18,7 @@ spec:
       labels:
         app: backend
     spec:
+      terminationGracePeriodSeconds: 35
       containers:
       - name: backend
         image: backend-placeholder
