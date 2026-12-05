@@ -17,7 +17,11 @@ const USE_CASE: UseCase = {
       Standardinstallation aufbaut, stehen unten, jeweils mit dem Schalter, der sie ausschaltet.
     </>
   ),
-  hero: { kind: "app", id: "admin-site-settings" },
+  hero: {
+    kind: "app",
+    id: "admin-site-settings",
+    alt: "Die Administration mit den Seiteneinstellungen: Schalter für die Benutzerregistrierung, Uploads, die Nextcloud-Integration, einen Ordner für jeden neuen Benutzer und die Suche nach neuen Versionen",
+  },
   problemsLead: (
     <>
       Was Leute, die ihre Dienste selbst betreiben, fragen, bevor sie einen Fotoserver installieren, und was
@@ -50,7 +54,7 @@ const USE_CASE: UseCase = {
             Modell-Downloads von Hugging Face, oder keine, wenn du die Modelle von Hand hineinkopierst.
           </li>
           <li>
-            Eine tägliche Prüfung auf github.com nach der neuesten Version, die nichts über deinen Server sendet.
+            Eine tägliche Prüfung auf github.com, ob es eine neue Version gibt. Sie sendet nichts über deinen Server.
             Schalte sie in den Seiteneinstellungen aus oder mit <code>UPDATE_CHECK=false</code>.
           </li>
           <li>
@@ -151,18 +155,17 @@ const USE_CASE: UseCase = {
       ],
     },
     {
-      said: "Mein Foto-Share ist kostbar. Ich binde ihn lieber nur lesbar ein.",
-      title: "Nur lesbar funktioniert, mit bekannten Grenzen",
+      said: "Meine Fotofreigabe ist mir heilig. Ich binde sie lieber schreibgeschützt ein.",
+      title: "Schreibgeschützt geht, mit bekannten Grenzen",
       body: (
         <p>
-          LibrePhotos erfasst eine nur lesbare Bibliothek. Das Zurückschreiben von Metadaten, Uploads und das Löschen von
-          Dateien brauchen Schreibzugriff. Schlägt das Schreiben von Metadaten fehl, bleibt die Änderung in LibrePhotos
-          und es sagt es auch. Uploads und Löschungen scheitern heute mit weniger hilfreichen Fehlern.
+          LibrePhotos erfasst eine schreibgeschützte Bibliothek. Das Zurückschreiben von Metadaten, Uploads und das Löschen von
+          Dateien brauchen Schreibzugriff. Schlägt das Schreiben von Metadaten fehl, bleibt die Änderung in LibrePhotos, und LibrePhotos sagt dir das. Uploads und Löschungen scheitern heute mit weniger hilfreichen Fehlern.
         </p>
       ),
       links: [
         {
-          label: "Warum das Scan-Verzeichnis nicht nur lesbar eingebunden ist",
+          label: "Warum das Scan-Verzeichnis nicht schreibgeschützt eingebunden ist",
           to: "/docs/user-guide/faq#why-is-the-scan-directory-not-mounted-read-only",
         },
       ],
@@ -175,7 +178,7 @@ const USE_CASE: UseCase = {
       title: "Einen Container starten",
       body: (
         <p>
-          Du fügst den Dienst für den einzelnen Container zu deiner Compose-Datei hinzu, bindest den Foto-Share als{" "}
+          Du fügst den Dienst für den einzelnen Container zu deiner Compose-Datei hinzu, bindest die Fotofreigabe als{" "}
           <code>/data</code> ein und startest ihn. Die Ersteinrichtung fragt, was du tun möchtest, nach deinem Namen und
           einem Passwort und nach dem Ordner mit deinen Fotos.
         </p>
@@ -311,7 +314,7 @@ const USE_CASE: UseCase = {
     },
     {
       q: "Gibt es eine bezahlte Version?",
-      a: <p>Nein. LibrePhotos steht unter der MIT-Lizenz, ohne bezahlte Stufe und ohne Lizenzschlüssel.</p>,
+      a: <p>Nein. LibrePhotos steht unter der MIT-Lizenz, ohne kostenpflichtige Version und ohne Lizenzschlüssel.</p>,
     },
   ],
 };

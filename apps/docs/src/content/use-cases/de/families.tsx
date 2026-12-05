@@ -17,7 +17,11 @@ const USE_CASE: UseCase = {
       ermittelt.
     </>
   ),
-  hero: { kind: "app", id: "timeline" },
+  hero: {
+    kind: "app",
+    id: "timeline",
+    alt: "Zeitleiste einer Beispielbibliothek: die Reihe mit Erinnerungen, darunter die Fotos nach Tagen gruppiert, die neuesten zuerst, mit dem Ort jedes Tages",
+  },
   problemsLead: (
     <>
       Worauf Familien stoßen und was LibrePhotos dagegen tut. Eins vorab: LibrePhotos hat noch keine eigene
@@ -38,7 +42,7 @@ const USE_CASE: UseCase = {
       links: [
         { label: "Mehrere Benutzer verwalten", to: "/docs/user-guide/managing-users" },
         { label: "Hochladen", to: "/docs/user-guide/upload" },
-        { label: "Scan nach Zeitplan", to: "/docs/user-guide/auto-scan#scan-on-a-schedule" },
+        { label: "Nach Zeitplan scannen", to: "/docs/user-guide/auto-scan#scan-on-a-schedule" },
       ],
     },
     {
@@ -62,7 +66,7 @@ const USE_CASE: UseCase = {
       body: (
         <p>
           Gib jemandem <strong>Kann Fotos hinzufügen</strong> bei einem Album, und er fügt Fotos aus seiner eigenen
-          Bibliothek hinzu. Nichts wird kopiert, jedes Foto bleibt das seines Besitzers, und jeder im Album kann
+          Bibliothek hinzu. Nichts wird kopiert, jedes Foto gehört weiter seinem Besitzer, und jeder im Album kann
           kommentieren und liken.
         </p>
       ),
@@ -111,7 +115,7 @@ const USE_CASE: UseCase = {
       title: "Erinnerungen, Ereignisse und ein Jahresrückblick",
       body: (
         <p>
-          Die Leiste mit den Erinnerungen über der Zeitleiste zeigt, was du an diesem Tag in früheren Jahren aufgenommen
+          Die Reihe mit Erinnerungen über der Zeitleiste zeigt, was du an diesem Tag in früheren Jahren aufgenommen
           hast. Ereignisse fassen einen Ausflug zu einem Album zusammen, das nach Zeit und Ort benannt ist. Um
           Weihnachten kann sich jeder im <strong>Jahresrückblick</strong> sein Jahr in Fotos ansehen.
         </p>
@@ -155,7 +159,7 @@ const USE_CASE: UseCase = {
       <>
         <p>
           Bis die offizielle App veröffentlicht ist, kann jeder in der Familie LibrePhotos im Browser seines Handys oder
-          Tablets öffnen. Das Layout passt sich dem Bildschirm an, mit den wichtigsten Seiten in einer Leiste unten.
+          Tablets öffnen. Die Seite passt sich dem Bildschirm an, mit den wichtigsten Seiten in einer Leiste unten.
         </p>
         <p>
           Für die Sicherung von einem Android-Handy kann die App UhuruPhotos eines anderen Entwicklers zu LibrePhotos
@@ -163,8 +167,13 @@ const USE_CASE: UseCase = {
         </p>
       </>
     ),
-    shot: { kind: "app", id: "timeline", phone: true },
-    links: [{ label: "Mobile Apps", to: "/docs/user-guide/mobile" }],
+    shot: {
+      kind: "app",
+      id: "timeline",
+      phone: true,
+      alt: "Zeitleiste einer Beispielbibliothek: die Reihe mit Erinnerungen, darunter die Fotos nach Tagen gruppiert, die neuesten zuerst, mit dem Ort jedes Tages, auf einem Handy",
+    },
+    links: [{ label: "Handy-Apps", to: "/docs/user-guide/mobile" }],
   },
   dayLead: "Ein Samstag in einem Haushalt mit einem gemeinsamen Server.",
   day: [
@@ -174,7 +183,7 @@ const USE_CASE: UseCase = {
       body: (
         <p>
           Die Fotos, die du gestern Abend vom Handy kopiert hast, sind in der Zeitleiste: Der stündliche Scan hat sie in
-          deinem Ordner gefunden. Die Leiste mit den Erinnerungen zeigt dasselbe Wochenende vor drei Jahren.
+          deinem Ordner gefunden. Die Reihe mit Erinnerungen zeigt dasselbe Wochenende vor drei Jahren.
         </p>
       ),
     },
@@ -222,7 +231,7 @@ const USE_CASE: UseCase = {
       ),
     },
     {
-      title: "Keine gemeinsam besessene Bibliothek",
+      title: "Keine Bibliothek, die mehreren gehört",
       body: (
         <>
           Jedes Foto hat einen Besitzer. Eine geteilte Bibliothek, die mehrere Leute ändern, ist noch nicht möglich (
@@ -254,7 +263,7 @@ const USE_CASE: UseCase = {
       <>
         <p>
           Installiere LibrePhotos auf einem Computer zu Hause: dem PC oder Mac der Familie, einem NAS oder einem kleinen
-          Heimserver mit Docker. Ein NAS, das eingeschaltet bleibt, lässt alle jederzeit ansehen.
+          Heimserver mit Docker. Mit einem NAS, das eingeschaltet bleibt, können alle jederzeit Fotos ansehen.
         </p>
         <p>Lege dann für jede Person ein Konto an und gib jeder einen Ordner.</p>
       </>
@@ -278,7 +287,7 @@ const USE_CASE: UseCase = {
         <p>
           Nein. LibrePhotos lehnt ein Scan-Verzeichnis ab, das sich mit dem eines anderen Benutzers überschneidet. Nimm
           ein Familienkonto für einen gemeinsamen Ordner oder teile zwischen persönlichen Bibliotheken. Siehe{" "}
-          <Link to="/docs/user-guide/faq#can-two-users-share-one-photo-folder">die FAQ</Link>.
+          <Link to="/docs/user-guide/faq#can-two-users-share-one-photo-folder">Fragen und Antworten</Link>.
         </p>
       ),
     },
@@ -308,7 +317,7 @@ const USE_CASE: UseCase = {
       a: (
         <p>
           Nur, wenn du sie teilst. Jeder sieht seine eigene Bibliothek und das, was andere mit ihm geteilt haben. Melden
-          sich dagegen alle mit einem gemeinsamen Login an, sieht jeder alles.
+          sich dagegen alle mit einem gemeinsamen Konto an, sieht jeder alles.
         </p>
       ),
     },
@@ -316,7 +325,7 @@ const USE_CASE: UseCase = {
       q: "Was kostet es?",
       a: (
         <p>
-          Nichts. LibrePhotos ist Open Source unter der MIT-Lizenz, ohne bezahlte Stufe. Du bezahlst den Computer und die
+          Nichts. LibrePhotos ist Open Source unter der MIT-Lizenz, ohne kostenpflichtige Version. Du bezahlst den Computer und die
           Festplatten, auf denen es läuft.
         </p>
       ),

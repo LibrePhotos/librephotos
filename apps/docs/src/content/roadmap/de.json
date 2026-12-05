@@ -1,7 +1,7 @@
 {
   "viewer-mac-app-store": {
     "title": "LibrePhotos Viewer im Mac App Store",
-    "body": "Dieselbe App in Apples Sandbox. Die CI baut bei jedem Lauf das Paket für den App Store. Der Eintrag im Store kommt als Nächstes."
+    "body": "Dieselbe App in Apples Sandbox. Das Paket für den App Store wird schon bei jeder Änderung automatisch gebaut. Als Nächstes kommt der Eintrag im Store."
   },
   "uhuruphotos": {
     "title": "UhuruPhotos für Android",
@@ -41,7 +41,7 @@
   },
   "desktop-viewer": {
     "title": "LibrePhotos Viewer für Windows und Mac",
-    "body": "Ein Foto-Betrachter für den Desktop, der allein und mit deinem Server funktioniert: ein Installationsprogramm für Windows, ein Disk-Image für den Mac."
+    "body": "Ein Foto-Betrachter für den Desktop, der für sich allein und mit deinem Server funktioniert: ein Installationsprogramm für Windows, ein Disk-Image für den Mac."
   },
   "viewer-microsoft-store": {
     "title": "LibrePhotos Viewer im Microsoft Store",
@@ -61,7 +61,7 @@
   },
   "fresh-look": {
     "title": "Ein frischer Look",
-    "body": "Ein ruhigeres Design auf jeder Seite, auch auf Handys, und große Tage, die schnell und ohne Springen laden."
+    "body": "Ein ruhigeres Design auf jeder Seite, auch auf Handys, und Tage mit vielen Fotos, die schnell und ohne Springen laden."
   },
   "rewind": {
     "title": "Dein Jahr in Fotos",
@@ -81,7 +81,7 @@
   },
   "scrubber-styles": {
     "title": "Stile für die Bildlaufleiste",
-    "body": "Die Bildlaufleiste der Zeitleiste reicht bis zur Kopfzeile und gibt es in Stilen mit Griff und mit Dichte."
+    "body": "Die Bildlaufleiste der Zeitleiste reicht bis zur Kopfzeile. Es gibt sie in zwei Stilen: Einfach und Fotodichte."
   },
   "windows-updates": {
     "title": "Updates aus der Windows-App",
@@ -97,7 +97,7 @@
   },
   "search-filters": {
     "title": "Suchfilter",
-    "body": "Grenze eine Suche nach Personen, Kamera, Belichtung, Bewertung, Aufnahmetag, Ort und Datei ein."
+    "body": "Grenze eine Suche nach Personen, Kamera, Belichtung, Bewertung, Aufnahmedatum, Ort und Datei ein."
   },
   "google-takeout": {
     "title": "Importe aus Google Takeout",
@@ -125,7 +125,7 @@
   },
   "captions": {
     "title": "Bildbeschreibungen, die Personen und Orte nennen",
-    "body": "Ein kleines Modell für Bild und Sprache schreibt Bildbeschreibungen mit dem, wer auf dem Foto ist und wo es aufgenommen wurde."
+    "body": "Ein kleines Modell, das Bilder und Sprache versteht, schreibt Bildbeschreibungen. Sie nennen, wer auf dem Foto ist und wo es aufgenommen wurde."
   },
   "single-sign-on": {
     "title": "Single Sign-on",
@@ -144,7 +144,7 @@
     "body": "InsightFace mit ArcFace-Embeddings ordnet Gesichter genauer zu."
   },
   "face-tag-writeback": {
-    "title": "Gesichts-Tags in Sidecar-Dateien geschrieben",
+    "title": "Gesichtsmarkierungen in Sidecar-Dateien geschrieben",
     "body": "Benannte Gesichter werden als standardisierte XMP-Gesichtsbereiche geschrieben, die andere Foto-Apps lesen."
   },
   "stacks": {

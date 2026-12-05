@@ -22,7 +22,11 @@ const USE_CASE: UseCase = {
       XMP-Sidecar-Dateien mit. Was du in LibrePhotos änderst, kann dorthin zurückgeschrieben werden.
     </>
   ),
-  hero: { kind: "app", id: "lightbox" },
+  hero: {
+    kind: "app",
+    id: "lightbox",
+    alt: "Ein Foto in der Fotoansicht mit seinem Infobereich: Bildbeschreibung, Personen, Datum, Datei, der Ort auf einer Karte, Tags, Rechte und die Alben, in denen es ist",
+  },
   problemsLead: (
     <>
       Typische Probleme, so gesagt, wie Fotografen sie sagen, und was LibrePhotos dagegen tut. Jede Antwort verweist
@@ -81,7 +85,7 @@ const USE_CASE: UseCase = {
       ],
     },
     {
-      said: "Ich sortiere mit Sternen aus, nicht mit einem einzelnen Herz.",
+      said: "Ich sortiere mit Sternen aus, nicht mit einem einzelnen Herzen.",
       title: "Bewerte mit einem bis fünf Sternen",
       body: (
         <p>
@@ -99,8 +103,8 @@ const USE_CASE: UseCase = {
       body: (
         <p>
           Die Suchfilter grenzen die Ergebnisse nach Kamerahersteller, Kamera und Objektiv ein, nach ISO, Blende und
-          Brennweite, nach Bewertung und nach dem Tag der Aufnahme. <strong>Alle Metadaten</strong> in der Fotoansicht
-          listet jeden Metadaten-Tag auf, den ExifTool in der Datei und ihren Sidecar-Dateien findet, auch die
+          Brennweite, nach Bewertung und nach dem Aufnahmedatum. <strong>Alle Metadaten</strong> in der Fotoansicht
+          listet jedes Metadaten-Tag auf, den ExifTool in der Datei und ihren Sidecar-Dateien findet, auch die
           Herstellernotizen.
         </p>
       ),
@@ -114,7 +118,7 @@ const USE_CASE: UseCase = {
       title: "Stapel und Duplikate",
       body: (
         <p>
-          Serienaufnahmen werden an den Dateinamen, den Aufnahmezeiten und den Serienbild-Tags der Kamera erkannt und
+          Serienaufnahmen werden an den Dateinamen, den Aufnahmezeiten und den Serienmarkierungen der Kamera erkannt und
           als ein Stapel gezeigt. Die Duplikaterkennung findet exakte Kopien und Fotos, die sich sehr ähnlich sehen,
           und lässt dich jede Gruppe prüfen, bevor etwas in den Papierkorb kommt.
         </p>
@@ -166,13 +170,13 @@ const USE_CASE: UseCase = {
       <>
         <p>
           Die Desktop-App öffnet JPEG-, HEIC-, AVIF-, JPEG-XL- und Kamera-RAW-Dateien aus dem Explorer oder dem Finder
-          und lässt dich sie bewerten, beschreiben und mit Schlagwörtern versehen. Diese Änderungen speichert sie
+          Du kannst sie dort bewerten, beschreiben und mit Schlagwörtern versehen. Diese Änderungen speichert sie
           standardmäßig in einer XMP-Sidecar-Datei neben dem Bild. So sehen digiKam, darktable und der
-          LibrePhotos-Server sie ebenfalls. Sie funktioniert ohne Server, und wenn du dich anmeldest, kann sie deine
+          LibrePhotos-Server sie ebenfalls. Die App funktioniert ohne Server, und wenn du dich anmeldest, kann sie deine
           Ordner dorthin sichern.
         </p>
         <p>
-          Sie ist eine Vorschau für Windows und macOS. Die Downloads findest du auf der Seite von{" "}
+          Die App ist eine Vorschau für Windows und macOS. Die Downloads findest du auf der Seite von{" "}
           <ViewerLink>LibrePhotos Viewer</ViewerLink>.
         </p>
       </>
@@ -229,8 +233,7 @@ const USE_CASE: UseCase = {
       title: "Objektive vergleichen",
       body: (
         <p>
-          Eine Suche mit dem Objektivfilter und einem Blendenbereich listet jede Aufnahme mit diesem Objektiv bei
-          offener Blende, über Jahre von Ordnern hinweg.
+          Eine Suche mit dem Objektivfilter und einem Blendenbereich listet jede Aufnahme mit diesem Objektiv bei offener Blende, in den Ordnern vieler Jahre.
         </p>
       ),
     },
@@ -249,7 +252,7 @@ const USE_CASE: UseCase = {
   gaps: [
     {
       title: "Keine Farbmarkierungen und keine Markierungen für Behalten und Ablehnen",
-      body: "Fotos haben eine Bewertung und einen Favoriten, sonst nichts. Farbmarkierungen aus anderen Programmen werden nicht gelesen.",
+      body: "Fotos haben eine Bewertung und können Favorit sein, sonst nichts. Farbmarkierungen aus anderen Programmen werden nicht gelesen.",
     },
     {
       title: "Schlagwort-Hierarchien werden eingeebnet",
@@ -263,7 +266,7 @@ const USE_CASE: UseCase = {
     },
     {
       title: "Zurückschreiben braucht Schreibzugriff",
-      body: "Es ist standardmäßig aus, und in eine Bibliothek, die nur lesbar eingebunden ist, kann nicht geschrieben werden: Die Änderungen bleiben dann in LibrePhotos.",
+      body: "Es ist standardmäßig aus, und in eine Bibliothek, die schreibgeschützt eingebunden ist, kann nicht geschrieben werden: Die Änderungen bleiben dann in LibrePhotos.",
     },
     {
       title: "Der Editor ist kein RAW-Entwickler",

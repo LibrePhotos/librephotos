@@ -334,6 +334,10 @@ function skeleton(text, fileName) {
       out.push({ key: fixed ? `string ${JSON.stringify(node.text)}` : "string", line });
       return;
     }
+    if (ts.isPropertyAssignment(node) && propertyName(node, sourceFile) === "alt" && ts.isStringLiteral(node.initializer)) {
+      strings.push({ text: node.initializer.text, line });
+      return;
+    }
     if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node) || ts.isNumericLiteral(node)) {
       out.push({ key: `${ts.SyntaxKind[node.kind]} ${node.text}`, line });
       return;

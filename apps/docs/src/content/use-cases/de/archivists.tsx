@@ -16,7 +16,11 @@ const USE_CASE: UseCase = {
       du über jedes Foto herausfindest, in Standard-XMP neben die Datei schreiben.
     </>
   ),
-  hero: { kind: "app", id: "albums" },
+  hero: {
+    kind: "app",
+    id: "albums",
+    alt: "Die Seite Alben: deine eigenen Alben, die Personen und Sammlungen von Dingen, Tags, Orten, Ereignissen und Ordnern",
+  },
   problemsLead: (
     <>
       Die Fragen, die Sammlungen aufwerfen, und wie LibrePhotos jede beantwortet. Jede Antwort verweist auf die Seite
@@ -26,7 +30,7 @@ const USE_CASE: UseCase = {
   problems: [
     {
       said: "Die Ordnerstruktur ist das Archiv. Kein Programm darf sie umbauen.",
-      title: "Dort erfasst, wo es liegt, nach Ordnern durchsucht",
+      title: "Erfasst, wo es liegt, und Ordner für Ordner anzusehen",
       body: (
         <p>
           Ein Scan liest deine Ordner und verschiebt, benennt oder überschreibt nie eine Datei. Die Ansicht{" "}
@@ -48,14 +52,14 @@ const USE_CASE: UseCase = {
         <p>
           <strong>Ohne Zeitstempel</strong> listet jedes Foto auf, das kein Datum hat. Wähle einen Karton voll Scans aus,
           und <strong>Datum und Uhrzeit ändern…</strong> setzt für alle dasselbe Datum oder verschiebt eine Gruppe um
-          denselben Betrag. Datumsregeln bestimmen, aus welchem Tag oder welchem Teil des Dateinamens ein Datum
+          denselben Betrag. Datumsregeln bestimmen, aus welchem Metadaten-Tag oder welchem Teil des Dateinamens ein Datum
           genommen wird.
         </p>
       ),
       links: [
         { label: "Ohne Zeitstempel", to: "/docs/user-guide/viewing-photos#without-timestamp" },
         {
-          label: "Das Datum vieler Fotos ändern",
+          label: "Datum vieler Fotos ändern",
           to: "/docs/user-guide/viewing-photos#changing-the-date-of-many-photos",
         },
         { label: "Datumsregeln", to: "/docs/user-guide/settings/date-rules" },
@@ -80,7 +84,7 @@ const USE_CASE: UseCase = {
           to: "/docs/user-guide/face-recognition#add-a-face-the-scan-missed",
         },
         {
-          label: "Gesichts-Tags in deine Dateien schreiben",
+          label: "Gesichtsmarkierungen in deine Dateien schreiben",
           to: "/docs/user-guide/face-recognition#writing-face-tags-to-your-files",
         },
       ],
@@ -129,7 +133,7 @@ const USE_CASE: UseCase = {
         </p>
       ),
       links: [
-        { label: "Einen Ort von Hand festlegen", to: "/docs/user-guide/places#setting-a-location-manually" },
+        { label: "Einen Standort von Hand festlegen", to: "/docs/user-guide/places#setting-a-location-manually" },
         { label: "Orte", to: "/docs/user-guide/places" },
       ],
     },
@@ -203,7 +207,7 @@ const USE_CASE: UseCase = {
       title: "Die Gesichter benennen",
       body: (
         <p>
-          In der Übersicht der Gesichter liegen die neuen Gesichter neben den Personen, die du letzte Woche benannt hast.
+          Auf der Seite Gesichter liegen die neuen Gesichter neben den Personen, die du letzte Woche benannt hast.
           Du bestätigst die Treffer und benennst das eine neue Gesicht, das deine Tante erkannt hat.
         </p>
       ),
@@ -239,7 +243,7 @@ const USE_CASE: UseCase = {
       ),
     },
   ],
-  gapsLead: "Dinge, die eine Sammlung braucht und die LibrePhotos heute nicht bietet.",
+  gapsLead: "Dinge, die eine Sammlung brauchen kann und die LibrePhotos heute nicht bietet.",
   gaps: [
     {
       title: "Keine ungefähren Datumsangaben",
@@ -258,7 +262,7 @@ const USE_CASE: UseCase = {
     },
     {
       title: "Flache Schlagwörter",
-      body: "Schlagwort-Hierarchien behalten nur ihre letzte Ebene, und es gibt keinen kontrollierten Wortschatz und keinen Thesaurus.",
+      body: "Schlagwort-Hierarchien behalten nur ihre letzte Ebene, und es gibt kein kontrolliertes Vokabular und keinen Thesaurus.",
     },
     {
       title: "Titel werden gelesen, nicht geschrieben",
