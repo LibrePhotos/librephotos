@@ -104,7 +104,7 @@ const USE_CASE: UseCase = {
         <p>
           Die Suchfilter grenzen die Ergebnisse nach Kamerahersteller, Kamera und Objektiv ein, nach ISO, Blende und
           Brennweite, nach Bewertung und nach dem Aufnahmedatum. <strong>Alle Metadaten</strong> in der Fotoansicht
-          listet jedes Metadaten-Tag auf, den ExifTool in der Datei und ihren Sidecar-Dateien findet, auch die
+          listet jedes Metadaten-Tag auf, das ExifTool in der Datei und ihren Sidecar-Dateien findet, auch die
           Herstellernotizen.
         </p>
       ),

@@ -159,7 +159,7 @@ const USE_CASE: UseCase = {
       <>
         <p>
           Bis die offizielle App veröffentlicht ist, kann jeder in der Familie LibrePhotos im Browser seines Handys oder
-          Tablets öffnen. Die Seite passt sich dem Bildschirm an, mit den wichtigsten Seiten in einer Leiste unten.
+          Tablets öffnen. Die Ansicht passt sich dem Bildschirm an, mit den wichtigsten Seiten in einer Leiste unten.
         </p>
         <p>
           Für die Sicherung von einem Android-Handy kann die App UhuruPhotos eines anderen Entwicklers zu LibrePhotos
