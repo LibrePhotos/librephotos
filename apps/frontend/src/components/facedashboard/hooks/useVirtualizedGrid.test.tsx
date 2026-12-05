@@ -49,7 +49,6 @@ function Harness() {
     lists,
     noop,
     noop,
-    noop,
     undefined,
     noop,
     false,
@@ -77,7 +76,7 @@ describe("faces grid sizing", () => {
   });
 });
 
-type SectionInfos = Parameters<Parameters<typeof useVirtualizedGrid>[4]>[0];
+type SectionInfos = Parameters<Parameters<typeof useVirtualizedGrid>[3]>[0];
 
 // A person whose faces have not been paged in yet: placeholders with their index as the id
 const unloadedPerson = (id: number, faceCount: number) => ({
@@ -110,7 +109,6 @@ describe("paging in the faces a fold reveals", () => {
     grid = useVirtualizedGrid(
       FacesTab.enum.labeled,
       { labeled: people, inferred: [], unknown: [], deleted: [] },
-      noop,
       noop,
       onSectionChange,
       undefined,

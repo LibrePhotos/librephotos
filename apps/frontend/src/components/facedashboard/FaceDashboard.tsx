@@ -1,5 +1,5 @@
 import { Box, Group, RemoveScroll, Stack } from "@mantine/core";
-import { useCallbackRef, useDebouncedCallback, useDisclosure } from "@mantine/hooks";
+import { useDebouncedCallback, useDisclosure, useMergedRef } from "@mantine/hooks";
 import { getRouteApi } from "@tanstack/react-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,24 +10,25 @@ import { ModalPersonEdit } from "../modals/ModalPersonEdit";
 import { PageHeader } from "../PageHeader";
 import { useContentBoxSize } from "../virtual/useContentBoxSize";
 import { FaceActionDialogs } from "./FaceActionDialogs";
+import { FACE_KEYS_HINT_ID } from "./FaceComponent";
 import { isFoldable } from "./faceGridRows";
 import type { FacesTabLists } from "./facesCounters";
 import { FacesEmptyState } from "./FacesEmptyState";
 import type { FacesTab } from "./facesTab";
 import toolbarClasses from "./FacesToolbar.module.css";
-import { faceVideoStart, withFaceVideoStart } from "./faceVideoStart";
-import type { FaceVideoStart } from "./faceVideoStart";
 import { HeaderButtons } from "./HeaderButtons";
 import { useCollapsedPersons } from "./hooks/useCollapsedPersons";
 import { useFaceActions } from "./hooks/useFaceActions";
+import { useFaceAnswers } from "./hooks/useFaceAnswers";
 import { useFaceDataFetching } from "./hooks/useFaceDataFetching";
 import type { FaceGroupPage } from "./hooks/useFaceDataFetching";
 import { useFaceSelection } from "./hooks/useFaceSelection";
 import { useSelectedFaceActions } from "./hooks/useSelectedFaceActions";
+import { useSelectionToolbar } from "./hooks/useSelectionToolbar";
 import { useTabScrollPositions } from "./hooks/useTabScrollPositions";
 import { useTabScrollRequest } from "./hooks/useTabScrollRequest";
 import { useVirtualizedGrid } from "./hooks/useVirtualizedGrid";
-import type { FaceCell, FaceSelection, GridCell } from "./hooks/useVirtualizedGrid";
+import type { FaceSelection, GridCell } from "./hooks/useVirtualizedGrid";
 import { NamingGuide, useNamingGuide } from "./NamingGuide";
 import { TabComponent } from "./TabComponent";
 import { VirtualizedGridComponent } from "./VirtualizedGridComponent";
@@ -70,18 +71,13 @@ export function FaceDashboard() {
   const { scrollTo, onScrolled } = useTabScrollRequest(activeTab, tabPositions);
   const [groups, setGroups] = useState<FaceGroupPage[]>([]);
 
-  // Simple lightbox state management
-  const [lightboxOpen, { open: openLightbox, close: hideLightbox }] = useDisclosure(false);
-  const [lightboxImageId, setLightboxImageId] = useState("");
-  // Opened from a face in a later frame of a video: the video starts there (#2762).
-  const [lightboxStart, setLightboxStart] = useState<FaceVideoStart | null>(null);
-
   const {
     lists,
     fetchingLabeledFacesList,
     fetchingInferredFacesList,
     fetchingDeletedFacesList,
-    idx2hash,
+    facesOf,
+    requestViewerPages,
     listsVersion,
   } = useFaceDataFetching(
     groups,
@@ -94,35 +90,9 @@ export function FaceDashboard() {
     search.person
   );
 
-  const showLightbox = useCallback(
-    (imageId: string, isValid: boolean) => {
-      if (isValid) {
-        setLightboxImageId(imageId);
-        openLightbox();
-      }
-    },
-    [openLightbox]
-  );
-
-  const closeLightbox = useCallback(() => {
-    hideLightbox();
-    setLightboxImageId("");
-  }, [hideLightbox]);
-
   // Confirm, Not this person, Label as… and Delete on one face (#599)
   const faceActions = useFaceActions();
   const { clearPending } = faceActions;
-
-  // Event handlers. One function for the dashboard's lifetime: the faces are memoized, and a new
-  // handler on every list change would draw each face on screen again after every edit.
-  const handleShowClick = useCallbackRef((event: React.MouseEvent, item: FaceCell) => {
-    // Like idx2hash: the server never sends a face without its photo.
-    const photoId = item.photo ?? "";
-    const index = idx2hash.findIndex(image => image.id === photoId);
-    setLightboxStart(faceVideoStart(lists[activeTab], item));
-    showLightbox(photoId, index >= 0);
-  });
-  const lightboxItems = useMemo(() => withFaceVideoStart(idx2hash, lightboxStart), [idx2hash, lightboxStart]);
 
   // Debounced localStorage save - doesn't trigger re-renders, just persists position
   // A save still pending when the dashboard closes is made then (lodash's debounce made it 300 ms later).
@@ -173,11 +143,9 @@ export function FaceDashboard() {
     groupId,
     search.person,
   ]);
-  const { selectedFaces, handleCellClick, clearSelection, setSelectedFaces, dropFaces } = useFaceSelection(
-    gridUtils.getFacesInRange,
-    selectionScope
-  );
-  const selectionActions = useSelectedFaceActions(selectedFaces, dropFaces, faceActions.track);
+  const faceSelection = useFaceSelection(gridUtils.getFacesInRange, selectionScope);
+  const { selectedFaces, handleCellClick, clearSelection, setSelectedFaces, dropFaces } = faceSelection;
+  const selectionActions = useSelectedFaceActions(selectedFaces, dropFaces, faceActions);
 
   // Initialize the virtualized grid
   // Only pass scrollTo for programmatic scrolling (tab switches), not tabPositions
@@ -186,7 +154,6 @@ export function FaceDashboard() {
     activeTab,
     lists,
     handleCellClick,
-    handleShowClick,
     setGroups,
     scrollTo ?? undefined, // Only pass when we want to programmatically scroll
     handleGridScroll,
@@ -198,6 +165,40 @@ export function FaceDashboard() {
     collapsedPersons,
     listsVersion
   );
+
+  const gridBox = useRef<HTMLDivElement>(null);
+  const gridRef = useMergedRef(ref, gridBox);
+  const answers = useFaceAnswers({
+    tab: activeTab,
+    method: analysisMethod,
+    scope: selectionScope,
+    groups: lists[activeTab],
+    rows: virtualGrid.getCellContentsForTab(activeTab),
+    container: gridBox,
+    scrollToFace: virtualGrid.scrollToFace,
+    faceActions,
+    selectedFaces,
+    dropFaces,
+    selectionVersion: faceSelection.selectionVersion,
+    addToSelection: faceSelection.addToSelection,
+    selection: selectionActions,
+    requestPages: requestViewerPages,
+    facesOf,
+  });
+  const { lightbox } = answers;
+  const selectionToolbar = useSelectionToolbar({
+    tab: activeTab,
+    selectedFaces,
+    plan: answers.plan,
+    single: answers.single,
+    confirm: answers.confirmSelection,
+    clear: clearSelection,
+    name: () => {
+      setLabelTarget(null);
+      openModalPersonEdit();
+    },
+    selection: selectionActions,
+  });
 
   const handleToggleCollapse = useCallback(
     (personId: number) => toggleCollapsed(activeTab, personId),
@@ -229,10 +230,6 @@ export function FaceDashboard() {
     }
   }, [activeTab, clearPending]);
 
-  const handleLightboxImageChange = useCallback((imageId: string) => {
-    setLightboxImageId(imageId);
-  }, []);
-
   // Check if the current tab has any faces
   const fetchingByTab: Record<FacesTab, boolean> = {
     labeled: fetchingLabeledFacesList,
@@ -254,7 +251,7 @@ export function FaceDashboard() {
   }, [activeTab, allCollapsed, foldable, setCollapsedForTab]);
 
   return (
-    <RemoveScroll enabled={lightboxOpen}>
+    <RemoveScroll enabled={lightbox.shownId !== null}>
       <Stack h={`calc(100vh - ${TOP_MENU_HEIGHT}px)`} gap="xs">
         <PageHeader title={t("sidemenu.facerecognition")} />
         {/* One toolbar row: the tabs, then Sort, Filter and the tools, or what to do with a selection */}
@@ -266,17 +263,7 @@ export function FaceDashboard() {
             lists={lists}
           />
           <HeaderButtons
-            selectMode={selectedFaces.length > 0}
-            selectedFaces={selectedFaces}
-            changeSelectMode={clearSelection}
-            addFaces={() => {
-              if (selectedFaces.length === 0) return;
-              setLabelTarget(null);
-              openModalPersonEdit();
-            }}
-            deleteFaces={selectionActions.deleteSelected}
-            notThisPerson={selectionActions.rejectSelected}
-            restoreFaces={selectionActions.restoreSelected}
+            selection={selectionToolbar(false)}
             allCollapsed={allCollapsed}
             toggleAllCollapsed={toggleAllCollapsed}
             canCollapse={foldable.length > 0}
@@ -299,7 +286,7 @@ export function FaceDashboard() {
           />
         ) : (
           <VirtualizedGridComponent
-            containerRef={ref}
+            containerRef={gridRef}
             gridRef={virtualGrid.gridRef}
             gridHeight={virtualGrid.gridHeight}
             getCellContentsForTab={virtualGrid.getCellContentsForTab}
@@ -309,19 +296,25 @@ export function FaceDashboard() {
             scrollPosition={virtualGrid.scrollPosition}
             onScroll={virtualGrid.onScroll}
             handleCellClick={virtualGrid.handleCellClick}
-            handleShowClick={virtualGrid.handleShowClick}
+            handleShowClick={answers.showClick}
             selectMode={virtualGrid.selectMode}
             selectedFaces={virtualGrid.selectedFaces}
             setSelectedFaces={virtualGrid.setSelectedFaces}
             activeTab={activeTab}
             layout={virtualGrid.layout}
             onToggleCollapse={handleToggleCollapse}
-            faceActions={faceActions.actions}
+            faceActions={answers.actions}
+            onKey={answers.onKey}
+            groupLoads={answers.groupLoads}
             pendingFaceIds={faceActions.pendingFaceIds}
             showScrubber={personOrder === "name"}
             onNameGroup={nameGroup}
           />
         )}
+        {selectionToolbar(true)}
+        <span id={FACE_KEYS_HINT_ID} hidden>
+          {t("facesdashboard.keyshint")}
+        </span>
         <ModalPersonEdit
           isOpen={modalPersonEditOpen}
           onRequestClose={closeModalPersonEdit}
@@ -329,14 +322,15 @@ export function FaceDashboard() {
           onPersonChosen={personName => selectionActions.label(labelTarget ?? selectedFaces, personName)}
         />
         <FaceActionDialogs state={faceActions} />
-        {lightboxOpen && (
+        {lightbox.shownId !== null && (
           <Lightbox
             isPublic={false}
-            idx2hash={lightboxItems}
-            selectedImage={lightboxImageId}
-            onChangedIndex={() => {}}
-            onCloseRequest={closeLightbox}
-            onImageChange={handleLightboxImageChange}
+            idx2hash={lightbox.items}
+            selectedImage={lightbox.shownId}
+            extrasOf={lightbox.extrasOf}
+            onChangedIndex={lightbox.onChangedIndex}
+            onCloseRequest={lightbox.close}
+            onImageChange={lightbox.onImageChange}
           />
         )}
       </Stack>

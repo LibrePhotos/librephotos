@@ -502,7 +502,7 @@ On a photo someone shared with you, the page shows the photo, its date and the n
 | `g` then `j` | My jobs |
 | `?` | The list of keyboard shortcuts |
 
-The account menu shows the same keys next to its pages, and **Keyboard shortcuts** in it opens the list. The keys do nothing while you type in a field or while a dialog or the photo viewer is open: the viewer has its own keys, listed below, where `g` toggles fullscreen.
+The account menu shows the same keys next to its pages, and **Keyboard shortcuts** in it opens the list. <Since version="1.8.0" /> The list also has the [keys on a face](./face-recognition.md#keys-on-a-face) of the Faces page. The keys do nothing while you type in a field or while a dialog or the photo viewer is open: the viewer has its own keys, listed below, where `g` toggles fullscreen.
 
 ## Keyboard Shortcuts
 
@@ -527,6 +527,8 @@ The account menu shows the same keys next to its pages, and **Keyboard shortcuts
 | `s` | Start / stop slideshow |
 | `t` | Select text in the photo / stop selecting it (only on your own photos where [text was recognised](./text-recognition.md#selecting-text-in-the-photo-viewer)) |
 | `Ctrl` + `c` (`⌘` + `c` on macOS) | Copy the photo to the clipboard (still images only; when text is selected, the browser copies the text instead) |
+
+<Since version="1.8.0" /> Opened from a face on the Faces page, `c` and `x` answer for that face: see [Check a face on its photo](./face-recognition.md#check-a-face-on-its-photo).
 
 The `f`, `0`-`5`, `h`, `a`, `p` and `d` shortcuts act on the current photo and are disabled on public (unauthenticated) album pages. `f` does nothing in stars mode and `0`-`5` do nothing in favorites mode.
 

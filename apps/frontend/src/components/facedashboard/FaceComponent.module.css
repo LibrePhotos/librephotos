@@ -75,51 +75,56 @@
   color: light-dark(var(--mantine-color-gray-6), var(--mantine-color-dark-2));
 }
 
-/*
- * Shown on hover and while anything in the face has keyboard focus, so tabbing reaches them;
- * always shown where there is no hover (touch screens).
- */
-.actions {
-  opacity: 0;
-  transition: opacity 120ms ease;
-
-  .box:hover &,
-  .box:focus-within &,
-  &[data-menu-opened] {
-    opacity: 1;
-  }
-
-  @media (hover: none) {
-    opacity: 1;
-  }
-}
-
 .menuButton {
   position: absolute;
   top: 6px;
   left: 6px;
-
-  /* Always shown on a touch screen: a small glyph on a scrim, so a grid of faces is not a grid of
-   * buttons (a long press opens the menu too). Two classes: Mantine sizes the button with one. */
-  @media (hover: none) {
-    .actions & {
-      top: 4px;
-      left: 4px;
-      width: 24px;
-      min-width: 24px;
-      height: 24px;
-      min-height: 24px;
-      border: 0;
-      background-color: var(--app-scrim-black-40);
-      color: var(--mantine-color-white);
-    }
-  }
 }
 
-.confirmButton {
+.showButton {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+.answers {
   position: absolute;
   right: 6px;
   bottom: 6px;
+  display: flex;
+  gap: 4px;
+}
+
+.nameButton {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+}
+
+.tick {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--mantine-color-white);
+  background-color: var(--mantine-primary-color-filled);
+  color: var(--mantine-color-white);
+  pointer-events: none;
+}
+
+@media (hover: none) {
+  .menuButton,
+  .answers {
+    display: none;
+  }
+
+  .box:not([data-selected="true"]) .showButton {
+    display: none;
+  }
 }
 
 .nameButton {
@@ -143,4 +148,9 @@
   font-size: 11px;
   line-height: 16px;
   pointer-events: none;
+  transition: bottom 120ms ease;
+
+  &[data-raised] {
+    bottom: 40px;
+  }
 }

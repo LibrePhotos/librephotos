@@ -1,0 +1,11 @@
+.bar {
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background-color: var(--app-scrim-black-65);
+  border-top: 1px solid var(--app-scrim-white-10);
+  color: var(--mantine-color-white);
+}
+
+.inner {
+  max-width: 960px;
+  margin-inline: auto;
+}

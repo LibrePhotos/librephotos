@@ -118,7 +118,7 @@ describe("issue #860 - the grid of people", () => {
   });
 });
 
-type OnSectionChange = Parameters<typeof useVirtualizedGrid>[4];
+type OnSectionChange = Parameters<typeof useVirtualizedGrid>[3];
 
 describe("issue #860 - pages a collapsed dashboard loads", () => {
   beforeAll(() => {
@@ -132,7 +132,6 @@ describe("issue #860 - pages a collapsed dashboard loads", () => {
       grid = useVirtualizedGrid(
         FacesTab.enum.inferred,
         { labeled: [], inferred: PEOPLE, unknown: [], deleted: [] },
-        () => {},
         () => {},
         onSectionChange,
         undefined,
@@ -209,6 +208,7 @@ describe("issue #860 - folded groups", () => {
             faceActions={actions}
             pendingFaceIds={new Set()}
             showScrubber={showScrubber}
+            onKey={() => {}}
           />
         </MantineProvider>
       )
