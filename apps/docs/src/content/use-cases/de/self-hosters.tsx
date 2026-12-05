@@ -37,7 +37,7 @@ const USE_CASE: UseCase = {
         </p>
       ),
       links: [
-        { label: "Offline nutzen", to: "/docs/user-guide/offline-setup" },
+        { label: "Nutzung ohne Internet", to: "/docs/user-guide/offline-setup" },
         { label: "Ortsnamen offline", to: "/docs/user-guide/places#offline-place-names-with-exiftool" },
       ],
     },
@@ -83,7 +83,7 @@ const USE_CASE: UseCase = {
       ),
       links: [
         { label: "Installation", to: "/docs/installation" },
-        { label: "Ein einzelner Container", to: "/docs/installation/unified-deployment" },
+        { label: "Installation mit einem einzigen Container", to: "/docs/installation/unified-deployment" },
         { label: "Unraid", to: "/docs/installation/unraid" },
       ],
     },
@@ -147,7 +147,7 @@ const USE_CASE: UseCase = {
       links: [
         { label: "API-Authentifizierung", to: "/docs/user-guide/api-authentication" },
         { label: "Verwaltungsbefehle", to: "/docs/user-guide/library#management-commands" },
-        { label: "Automatischer Scan", to: "/docs/user-guide/auto-scan" },
+        { label: "Neue Fotos von selbst", to: "/docs/user-guide/auto-scan" },
       ],
     },
     {
@@ -257,13 +257,13 @@ const USE_CASE: UseCase = {
       </>
     ),
     actions: [
-      { label: "Ein einzelner Container", to: "/docs/installation/unified-deployment", filled: true },
+      { label: "Installation mit einem einzigen Container", to: "/docs/installation/unified-deployment", filled: true },
       { label: "Alle Installationswege", to: "/docs/installation" },
       { label: "Umgebungsvariablen", to: "/docs/installation/environment-variables" },
     ],
     note: (
       <>
-        Willst du später ein Upgrade machen? Lies zuerst <Link to="/docs/installation/upgrading">Upgrade</Link>.
+        Willst du später aktualisieren? Lies zuerst <Link to="/docs/installation/upgrading">Aktualisieren</Link>.
       </>
     ),
   },
@@ -285,7 +285,7 @@ const USE_CASE: UseCase = {
         <p>
           Ja. Lade die Modelle einmal herunter und lege sie von Hand ab, lass die Ortsnamen bei ExifTool, stelle{" "}
           <strong>Kartenkacheln</strong> auf <strong>Keine</strong> und schalte die Prüfung auf neue Versionen aus.{" "}
-          <Link to="/docs/user-guide/offline-setup">Offline nutzen</Link> listet die Schritte auf.
+          Die Seite <Link to="/docs/user-guide/offline-setup">Nutzung ohne Internet</Link> listet die Schritte auf.
         </p>
       ),
     },
@@ -303,7 +303,7 @@ const USE_CASE: UseCase = {
       q: "Kann ich es unter Windows ohne Docker betreiben?",
       a: (
         <p>
-          Ja, mit dem <Link to="/docs/installation/windows-standalone">eigenständigen Windows-Programm</Link>: ein
+          Ja, mit <Link to="/docs/installation/windows-standalone">LibrePhotos für Windows</Link>: ein
           Ordner mit dem Server, der Web-App und den Modellen, und SQLite als Datenbank. Es ist für die Bibliothek einer
           Person auf ihrem eigenen PC gedacht.
         </p>

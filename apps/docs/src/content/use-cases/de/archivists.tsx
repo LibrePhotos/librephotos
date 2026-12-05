@@ -289,11 +289,11 @@ const USE_CASE: UseCase = {
     actions: [
       { label: "LibrePhotos installieren", to: chooserFor("find"), filled: true },
       { label: "Erste Schritte", to: "/docs/user-guide/first-steps" },
-      { label: "Metadaten und XMP", to: "/docs/user-guide/exif-data" },
+      { label: "Exif-Daten", to: "/docs/user-guide/exif-data" },
     ],
     note: (
       <>
-        Für einen Server ohne Internetzugang siehe <Link to="/docs/user-guide/offline-setup">Offline nutzen</Link>.
+        Für einen Server ohne Internetzugang siehe <Link to="/docs/user-guide/offline-setup">Nutzung ohne Internet</Link>.
       </>
     ),
   },
@@ -324,8 +324,8 @@ const USE_CASE: UseCase = {
       q: "Läuft es ganz ohne Internetverbindung?",
       a: (
         <p>
-          Ja, sobald die Modelle da sind: Lade sie einmal herunter und kopiere sie hinüber, wie es{" "}
-          <Link to="/docs/user-guide/offline-setup">Offline nutzen</Link> beschreibt. Ortsnamen kommen standardmäßig aus
+          Ja, sobald die Modelle da sind: Lade sie einmal herunter und kopiere sie hinüber, wie die Seite{" "}
+          <Link to="/docs/user-guide/offline-setup">Nutzung ohne Internet</Link> es beschreibt. Ortsnamen kommen standardmäßig aus
           einer Datenbank auf deinem Server, und die Kartenkacheln lassen sich ausschalten.
         </p>
       ),

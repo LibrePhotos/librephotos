@@ -130,7 +130,7 @@ const USE_CASE: UseCase = {
           Datumsangaben, Orte und Beschreibungen mit, die nur Google Fotos kannte.
         </p>
       ),
-      links: [{ label: "Einen Export von Google Takeout importieren", to: "/docs/user-guide/google-takeout" }],
+      links: [{ label: "Einen Google-Takeout-Export importieren", to: "/docs/user-guide/google-takeout" }],
     },
     {
       said: "Manche Fotos gehen sonst niemanden etwas an.",
