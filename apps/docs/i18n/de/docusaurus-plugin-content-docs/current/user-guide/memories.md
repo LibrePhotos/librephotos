@@ -6,9 +6,9 @@ sidebar_position: 5
 
 # Erinnerungen
 
-**Erinnerungen** beantwortet die Frage „Was habe ich vor einem Jahr heute gemacht?“. Sie sammelt die Fotos, die du in jedem früheren Jahr um dieses Datum herum aufgenommen hast. Du kannst sie als Diashow abspielen.
+Die Seite **Erinnerungen** beantwortet die Frage „Was habe ich vor einem Jahr heute gemacht?“. Sie sammelt die Fotos, die du in jedem früheren Jahr um dieses Datum herum aufgenommen hast. Du kannst sie als Diashow abspielen.
 
-Öffne sie über **Alle ansehen** in der Reihe mit Erinnerungen über der Zeitleiste, über **Erinnerungen** im Auswahlmenü im Titel der Seite **Fotos** oder indem du „Erinnerungen“ (oder „an diesem Tag“, „vor Jahren“) in die [Schnellsuche](./search.md) eintippst. <Since version="1.6.0" /> Damit sie nur einen Klick entfernt ist, heftest du sie an: **Seitenleiste anpassen** unter den Seiten der Seitenleiste. Dann setzt du den Haken bei **Erinnerungen**.
+Öffne sie über **Alle ansehen** in der Reihe mit Erinnerungen über der Zeitleiste, über **Erinnerungen** im Auswahlmenü im Titel der Seite **Fotos** oder indem du „Erinnerungen“ in die [Schnellsuche](./search.md) eintippst (die Schnellsuche kennt auch die englischen Wörter „on this day“ und „years ago“). <Since version="1.6.0" /> Damit sie nur einen Klick entfernt ist, heftest du sie an: **Seitenleiste anpassen** unter den Seiten der Seitenleiste. Dann setzt du den Haken bei **Erinnerungen**.
 
 ---
 
@@ -66,6 +66,6 @@ Wählst du eine andere Erinnerung, beginnt ihre Diashow immer am Anfang.
 
 ## Wenn die Seite leer ist {#when-the-page-is-empty}
 
-Siehst du *„Noch keine Erinnerungen“*, reicht deine Bibliothek nicht mehr als ein Jahr zurück. Erinnerungen schauen nur auf **frühere** Jahre. Das ist bei einer frisch gescannten Bibliothek mit neuen Fotos normal. Es erscheint auch, wenn alle infrage kommenden Fotos herausgefiltert wurden. Ein Tag, der nur Screenshots enthält, ist ein Beispiel dafür.
+Siehst du *„Noch keine Erinnerungen“*, geht deine Bibliothek nicht weiter als ein Jahr zurück. Erinnerungen schauen nur auf **frühere** Jahre. Das ist bei einer frisch gescannten Bibliothek mit neuen Fotos normal. Es erscheint auch, wenn alle infrage kommenden Fotos herausgefiltert wurden. Ein Tag, der nur Screenshots enthält, ist ein Beispiel dafür.
 
 Du musst nichts erzeugen oder einplanen. Erinnerungen werden berechnet, wenn du die Seite öffnest. Neu gescannte Fotos erscheinen deshalb sofort.

@@ -42,7 +42,7 @@ Fang an zu tippen, um deine ganze Bibliothek zu durchsuchen:
 - **Benutzeralben**: Suche nach deinen Albumnamen
 - **Freier Text**: Suche nach Bildbeschreibungen und Metadaten
 
-Wähle „Suche nach [dein Suchbegriff]“, um eine vollständige Suche zu starten und alle passenden Ergebnisse zu sehen.
+Wähle *Nach „[dein Suchbegriff]“ suchen*, um eine vollständige Suche zu starten und alle passenden Ergebnisse zu sehen.
 
 #### Navigation {#navigation}
 
@@ -61,7 +61,7 @@ Einstellungen und Profil haben außerdem Stichwort-Abkürzungen. Wenn du etwas w
 Starte häufige Aktionen direkt aus der Schnellsuche:
 
 - **Fotos scannen** / **Alle Fotos erneut scannen**: Startet einen Foto-Scan
-- **Train face recognition** (Gesichtserkennung trainieren) / **Gesichter in Fotos erkennen**: Startet die Gesichtserkennung
+- **Weitere Fotos dieser Personen finden** / **Gesichter in Fotos erkennen**: Startet die Gesichtserkennung
 - **Ereignisalben erstellen**: Gruppiert Fotos zu Ereignissen
 - **Fehlende Fotos entfernen**: Räumt fehlende Dateien auf
 - **Dunkelmodus umschalten**: Wechselt zwischen hellem und dunklem Modus
@@ -98,7 +98,7 @@ Mit eingeschalteter [semantischen Suche](#semantic-search) (das ist der Standard
 
 Die beiden Größen-Reihenfolgen listen die Treffer nach Dateigröße als eine flache Liste auf. Sie werden nicht nach Tagen gruppiert. So findest du, was am meisten Platz braucht. Sie brauchen einen Suchbegriff oder einen Filter. Auf der Suchseite ohne beides bleibt die Seite Entdecken. In einer Größen-Reihenfolge zeigt jede Kachel die Größe der Datei. Eine Datei, deren Größe noch nicht bekannt ist, zeigt keine Größe und steht am Ende. Es werden höchstens die 1.000 größten oder kleinsten Treffer aufgelistet. Gibt es mehr, sagt die Anzahl unter dem Titel das, zum Beispiel *4.250 Fotos · 1.000 größte angezeigt*. <Since version="1.8.0" /> Solange es mehr gibt, bietet die Auswahlleiste **Geladene Fotos auswählen** statt **Alle auswählen** an. Sie zeigt *1.000 von 4.250 ausgewählt*. Eine Aktion wie **In den Papierkorb verschieben** nimmt dann nur die Fotos, die aufgelistet sind. Bis 1.7.0 nahm **Alle auswählen** bei einem Filter ohne Wörter auch die Treffer mit, die nicht aufgelistet waren. Dieselbe Sortierung gibt es auf der [Seite Videos](./viewing-photos.md#videos-only).
 
-In der Schnittstelle ist die Reihenfolge der Parameter `sort` von `GET /api/photos/searchlist/`. Der Standard, `relevance`, listet die besten Treffer zuerst, wenn die semantische Suche eingeschaltet ist. Ist sie ausgeschaltet, listet er die neuesten zuerst. `sort=newest` und `sort=oldest` ordnen dieselben Treffer nach Datum (bei ausgeschalteter semantischer Suche nach Tagen gruppiert). `sort=largest` und `sort=smallest` liefern eine flache Liste `results` mit höchstens 1.000 Fotos, unabhängig von der Einstellung der semantischen Suche. Dazu kommt `count` mit der Anzahl aller Treffer. Bei eingeschalteter semantischer Suche liefern auch Filter ohne Wörter `count`, weil sie höchstens 5.000 Fotos auflisten.
+In der Schnittstelle bestimmt der Parameter `sort` von `GET /api/photos/searchlist/` die Reihenfolge. Der Standard, `relevance`, listet die besten Treffer zuerst, wenn die semantische Suche eingeschaltet ist. Ist sie ausgeschaltet, listet er die neuesten zuerst. `sort=newest` und `sort=oldest` ordnen dieselben Treffer nach Datum (bei ausgeschalteter semantischer Suche nach Tagen gruppiert). `sort=largest` und `sort=smallest` liefern eine flache Liste `results` mit höchstens 1.000 Fotos, unabhängig von der Einstellung der semantischen Suche. Dazu kommt `count` mit der Anzahl aller Treffer. Bei eingeschalteter semantischer Suche liefern auch Filter ohne Wörter `count`, weil sie höchstens 5.000 Fotos auflisten.
 
 ## Suchfilter {#search-filters}
 
@@ -139,7 +139,7 @@ Die Filter sind Abfrageparameter von `GET /api/photos/searchlist/`. Sie lassen s
 | `rating_min` | mit mindestens so vielen Sternen (1 bis 5) |
 | `taken_after`, `taken_before` | am oder nach bzw. am oder vor diesem Tag (`2024-03-01`) aufgenommen |
 | `has_location` | mit GPS-Koordinaten (`true`) oder ohne sie (`false`, dieselben Fotos wie die Seite **Ohne Ort**) |
-| `file_type` | deren Hauptdatei ein `image` oder ein `video` ist, oder die eine RAW-Datei haben (`raw`, die Fotos mit dem RAW-Abzeichen) |
+| `file_type` | deren Hauptdatei ein `image` oder ein `video` ist, oder die eine RAW-Datei haben (`raw`, die Fotos mit der RAW-Markierung) |
 | `extension` | deren Hauptdatei diese Endung hat, zum Beispiel `cr3` oder `.heic` |
 | `person` | auf denen diese Person zu sehen ist. Wiederhole den Parameter für mehrere Personen (`person=3&person=7`), um die Fotos zu finden, auf denen alle zusammen sind |
 
@@ -155,17 +155,17 @@ Die Massenaktionen nehmen dieselben Parameter in ihrer `query` für „Alle ausw
 
 Die semantische Suche nutzt KI (CLIP-Einbettungen), um Fotos nach ihrer Bedeutung zu finden und nicht nur nach genau passendem Text. Sie versteht das Konzept hinter deiner Suche. Diese Treffer werden zu den normalen Textergebnissen hinzugefügt und ersetzen sie nicht. Eine Suche liefert also beides: die Fotos, deren Bildbeschreibungen oder Metadaten deine Wörter enthalten, und die Fotos, die einfach so aussehen, wie du es beschrieben hast. Deshalb enthält ein Ergebnis nicht unbedingt jedes Wort deiner Suche.
 
-Wenn du etwa „Sonnenuntergang am Strand“ suchst, findest du Fotos, die wie ein Sonnenuntergang am Strand aussehen. Dabei kommen diese Wörter vielleicht in keinen Metadaten oder Bildbeschreibungen vor.
+Wenn du etwa „Sonnenuntergang am Strand“ suchst, findest du Fotos, die wie ein Sonnenuntergang am Strand aussehen. Dabei findest du sie auch, wenn keines dieser Wörter in den Metadaten oder der Bildbeschreibung des Fotos vorkommt.
 
 ### So werden Ergebnisse sortiert {#how-results-are-ranked}
 
 <Since version="1.7.0" /> Mit eingeschalteter semantischer Suche liest LibrePhotos deine Wörter in drei Schritten:
 
-1. **Datum, Personen und Orte werden zu Filtern.** Ein Jahr (`2022`), ein Monat oder eine Jahreszeit mit oder ohne Jahr (`October 2026`, `summer 2022`, `Dezember 2020`), *dieses Jahr* oder *letztes Jahr*, der Name einer Person, die du benannt hast, und der Name eines deiner [Orte](./places.md) oder eines Ortes, dem ein Foto zugeordnet wurde (`Berlin`, `Provence`, `Zurich`), grenzen die Ergebnisse auf diese Fotos ein. `sea in France` sucht nach *sea* unter den Fotos, die in Frankreich aufgenommen wurden. `Halloween 2022` sucht nach *Halloween* unter den Fotos von 2022. Eine Anfrage, die nur aus einem Datum, einer Person oder einem Ort besteht, listet diese Fotos auf. Die neuesten stehen zuerst, Fotos ohne Datum ganz am Ende. Viele Fotos haben keinen Ort, weil die meisten Kameras keinen aufnehmen. Deshalb kommen die Fotos eines Ortes zuerst. Dieselbe Suche ohne den Ort folgt darauf. So findet `beach in Tenerife` auch die Strandfotos einer Kamera ohne GPS, nur weiter unten. Hat der Ort in den Ergebnissen schon 10 Fotos oder mehr, fügt die zweite Suche nur die Fotos hinzu, die zu den Wörtern passen. Oder sie fügt Fotos hinzu, die deutlich besser nach Bedeutung passen als die übliche Grenze. So zeigt `lake in Zurich` ohne einen See-Foto aus Zürich die Fotos aus Zürich und einige nahe Treffer von anderswo. Es werden nicht hundert Seen aufgelistet.
+1. **Datum, Personen und Orte werden zu Filtern.** Ein Jahr (`2022`), ein Monat oder eine Jahreszeit mit oder ohne Jahr (`October 2026`, `summer 2022`, `Dezember 2020`), *dieses Jahr* oder *letztes Jahr*, der Name einer Person, die du benannt hast, und der Name eines deiner [Orte](./places.md) oder eines Ortes, dem ein Foto zugeordnet wurde (`Berlin`, `Provence`, `Zurich`), grenzen die Ergebnisse auf diese Fotos ein. `sea in France` sucht nach *sea* unter den Fotos, die in Frankreich aufgenommen wurden. `Halloween 2022` sucht nach *Halloween* unter den Fotos von 2022. Eine Anfrage, die nur aus einem Datum, einer Person oder einem Ort besteht, listet diese Fotos auf. Die neuesten stehen zuerst, Fotos ohne Datum ganz am Ende. Viele Fotos haben keinen Ort, weil die meisten Kameras keinen aufnehmen. Deshalb kommen die Fotos eines Ortes zuerst. Dieselbe Suche ohne den Ort folgt darauf. So findet `beach in Tenerife` auch die Strandfotos einer Kamera ohne GPS, nur weiter unten. Hat der Ort in den Ergebnissen schon 10 Fotos oder mehr, fügt die zweite Suche nur die Fotos hinzu, die zu den Wörtern passen. Oder sie fügt Fotos hinzu, die deutlich besser nach Bedeutung passen als die übliche Grenze. So zeigt `lake in Zurich` ohne ein Seefoto aus Zürich die Fotos aus Zürich und einige nahe Treffer von anderswo. Es werden nicht hundert Seen aufgelistet.
 2. **Der Rest wird als Wörter gesucht.** Jedes Wort muss als ganzes Wort vorkommen. Eine Mehrzahl zählt mit: `dogs` findet *dog*. Wo das Wort vorkommt, bestimmt sein Gewicht. Der Name einer Person zählt am meisten, dann der Ort, die Dinge und deine Tags, die Bildbeschreibungen, der Text im Foto und zuletzt alles andere, etwa der Dateipfad. So findet `car` keinen Ordner namens *cards* mehr. Ein Foto von *Berlin* steht über einem, dessen Pfad den Namen enthält.
 3. **Der Rest wird auch nach Bedeutung gesucht**, mit dem CLIP-Modell. Wörter in einer anderen Sprache werden in den übersetzten Namen der Dinge nachgeschlagen, die LibrePhotos erkennt. Das sind dieselben Übersetzungen, die die Seite Dinge zeigt. So sucht `Strand`, `plage` oder `spiaggia` nach *beach*. Das Originalwort trifft weiterhin Bildbeschreibungen und Text in dieser Sprache. <Since version="1.7.0" /> Das Modell liest die Wörter zweimal: so wie du sie eingegeben hast und als *ein Foto von …*. Es sucht nach Fotos, die zu beiden passen. Eine einzige Formulierung übersieht Fotos, die die andere findet.
 
-Beide Listen werden nach Rang zusammengeführt (reziproker Rangfusion). Ein Foto, das in beiden weit oben steht, kommt zuerst. Ein Foto, das nur auf einem Weg gefunden wurde, erscheint trotzdem. Treffer nach Bedeutung, deren Ähnlichkeit zur Anfrage sehr gering ist, fallen weg.
+Beide Listen werden nach Rang zusammengeführt (Reciprocal Rank Fusion). Ein Foto, das in beiden weit oben steht, kommt zuerst. Ein Foto, das nur auf einem Weg gefunden wurde, erscheint trotzdem. Treffer nach Bedeutung, deren Ähnlichkeit zur Anfrage sehr gering ist, fallen weg.
 
 <Since version="1.7.0" /> Eine Bibliothek, die dir jemand [geteilt hat](./sharing.md#a-library-shared-with-you) und die du in deiner Zeitleiste siehst, wird genauso durchsucht. Nach Bedeutung immer, nach Wörtern nur in dem, was der Besitzer teilt. Dinge werden immer geteilt. Orte, Namen von Personen, Bildbeschreibungen und Kameras nur mit ihren Schaltern. Ihre Treffer werden zusammen mit deinen eingeordnet. Ein besserer Treffer aus ihrer Bibliothek kommt also vor einem schwächeren aus deiner. Bis 1.6.0 kamen sie nach allen deinen eigenen Treffern und wurden nur nach Wörtern gesucht.
 
@@ -182,7 +182,7 @@ Sie arbeitet mit CLIP-Einbettungen, die LibrePhotos beim Scan für deine Fotos b
 Schaltest du die Einstellung ein, startet außerdem ein Job im Hintergrund. Er berechnet CLIP-Einbettungen für alle Fotos, die noch keine haben. Danach baut er den Ähnlichkeitsindex. Semantische Ergebnisse erscheinen erst, wenn dieser Job fertig ist. Das kann bei einer großen Bibliothek, die noch nie eingebettet wurde, eine Weile dauern. Der Dienst für Bildähnlichkeit speichert den Index auf der Festplatte unter `protected_media/similarity/`. Er übersteht deshalb einen Neustart dieses Dienstes. Bei jedem Start des Backend-Containers wird er automatisch neu aufgebaut. Die erste Suche nach einer Pause kann einen Moment dauern, weil das CLIP-Modell erneut geladen wird. Danach sind die Suchen schnell.
 
 :::tip
-Damit die semantische Suche funktioniert, muss der Job **CLIP embedding** (CLIP-Embedding-Berechnung) abgeschlossen sein. Er läuft automatisch beim Scannen der Fotos. Du kannst ihn auch von der Seite Bibliothek aus von Hand starten.
+Damit die semantische Suche funktioniert, muss der Job **CLIP-Embeddings berechnen** abgeschlossen sein. Er läuft automatisch beim Scannen der Fotos. Du kannst ihn auch von der Seite Bibliothek aus von Hand starten.
 :::
 
 ### Welches Modell sucht {#which-model-searches}
@@ -190,7 +190,7 @@ Damit die semantische Suche funktioniert, muss der Job **CLIP embedding** (CLIP-
 Ein Modell macht aus Fotos und Anfragen Einbettungen und erkennt die Dinge auf deinen Fotos: [OpenCLIP](https://huggingface.co/laion/CLIP-ViT-B-32-DataComp.XL-s13B-b90K) ViT-B/32. LAION hat es auf DataComp-XL trainiert, es steht unter der MIT-Lizenz. Die Erkennung der Dinge eines Fotos liefert die Sucheinbettung im selben Durchlauf. Ein Scan führt also pro Foto ein Bildmodell aus. In den Einstellungen gibt es nichts auszuwählen.
 
 :::note Upgrade auf 1.3.0
-Versionen bis 1.2.x suchten mit CLIP ViT-B/32 und erkannten die Dinge mit einem anderen Modell. Nach dem Upgrade berechnet ein Job **CLIP-Einbettungen berechnen** jedes Foto im Hintergrund mit OpenCLIP neu. Er gibt ihm dabei neue Dinge aus demselben Durchlauf. Nichts wird vorher gelöscht. Während er läuft, decken semantische Suche und ähnliche Fotos die bisher umgewandelten Fotos ab. Der Index holt nach den ersten 2.000 Fotos auf und danach jedes Mal, wenn sich die Zahl der umgewandelten Fotos verdoppelt. So wird eine große Bibliothek beim Neuaufbau nicht ausgebremst. Bis 1.4.0 holte er alle 2.000 Fotos auf. Die Alben der Dinge füllen sich wieder, wenn die Fotos erneut verarbeitet werden. Das passiert nur einmal.
+Versionen bis 1.2.x suchten mit CLIP ViT-B/32 und erkannten die Dinge mit einem anderen Modell. Nach dem Upgrade berechnet ein Job **CLIP-Embeddings berechnen** jedes Foto im Hintergrund mit OpenCLIP neu. Er gibt ihm dabei neue Dinge aus demselben Durchlauf. Nichts wird vorher gelöscht. Während er läuft, decken semantische Suche und ähnliche Fotos die bisher umgewandelten Fotos ab. Der Index holt nach den ersten 2.000 Fotos auf und danach jedes Mal, wenn sich die Zahl der umgewandelten Fotos verdoppelt. So wird eine große Bibliothek beim Neuaufbau nicht ausgebremst. Bis 1.4.0 holte er alle 2.000 Fotos auf. Die Alben der Dinge füllen sich wieder, wenn die Fotos erneut verarbeitet werden. Das passiert nur einmal.
 :::
 
 ### So funktioniert es {#how-it-works}

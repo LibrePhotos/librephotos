@@ -15,10 +15,10 @@ Du kannst Fotos und Videos auch von deinem Computer auf jede Seite der App ziehe
 <Since version="1.4.0" /> Du kannst direkt in eines deiner eigenen Alben hochladen. Neue Fotos landen dann im Album, ohne dass du sie danach noch hinzufügen musst:
 
 - Öffne auf der Seite des Albums das **⋮** rechts im Seitenkopf und wähle **In dieses Album hochladen…**. Dann wählst du die Dateien aus.
-- Oder ziehe Dateien auf die Seite des Albums. Die Einblendung sagt dann *Ablegen, um hinzuzufügen zu* und nennt den Namen des Albums.
+- Oder ziehe Dateien auf die Seite des Albums. Die Einblendung sagt dann *Ablegen, um zu … hinzuzufügen* mit dem Namen des Albums.
 - Ein leeres Album zeigt eine Ablagefläche mit einer Schaltfläche **Fotos hochladen**. Unter **Meine Alben** kannst du mit **Neues Album** ein leeres Album erstellen, in das du hochlädst (siehe [Alben](./albums.md#creating-user-albums)).
 
-Die Dateien gehen wie gewohnt in deinen Upload-Ordner und in deine Bibliothek. Sobald jede Datei importiert ist, wird sie dem Album hinzugefügt. Die Upload-Karte nennt das Album (*Wird zu Porto 2025 hinzugefügt*). Ist alles fertig, sagt sie, wie viele Dateien hinzugefügt wurden, mit einem Link **Album öffnen**. Eine Datei, die schon in deiner Bibliothek ist, wird nicht erneut hochgeladen. Sie wird aber dem Album hinzugefügt. Ihre Zeile sagt *Schon in deiner Bibliothek: zum Album hinzugefügt*.
+Die Dateien gehen wie gewohnt in deinen Upload-Ordner und in deine Bibliothek. Sobald jede Datei importiert ist, wird sie dem Album hinzugefügt. Die Upload-Karte nennt das Album (*Wird zu Porto 2025 hinzugefügt*). Ist alles fertig, sagt sie, wie viele Dateien hinzugefügt wurden, mit einem Link **Album öffnen**. Eine Datei, die schon in deiner Bibliothek ist, wird nicht erneut hochgeladen. Sie wird aber dem Album hinzugefügt. Ihre Zeile sagt *Bereits in deiner Bibliothek: zum Album hinzugefügt*.
 
 Ein gesperrtes Album nimmt keine Uploads an. Sein Menüpunkt sagt dir, warum. Dateien, die du auf seiner Seite ablegst, gehen nur in deine Bibliothek. Wird ein Album gesperrt oder gelöscht, während sein Upload läuft, gehen die restlichen Dateien nur in deine Bibliothek. Ihre Zeilen sagen das. Nur deine eigenen Alben nehmen Uploads an, nicht Alben, die andere mit dir teilen.
 
@@ -44,11 +44,11 @@ Während Dateien hochgeladen werden, zeigt eine Karte unten rechts ihre Liste mi
 
 <Since version="1.5.0" /> Das Senden der Dateien ist nur die erste Hälfte. Danach erstellt der Server ihre Vorschaubilder, liest ihre Daten und sucht nach Dingen, Orten und Gesichtern. Die Karte zeigt auch das an. Sie sagt also nicht mehr *Upload abgeschlossen*, bevor deine Fotos in der Zeitleiste sind:
 
-- **Deine Uploads werden verarbeitet** mit *12/40 fertig*: Der Balken wird zweifarbig. Grün zeigt die fertigen Fotos, blau die hochgeladenen, die noch verarbeitet werden. Die Zeile jeder Datei wechselt von *Wird hochgeladen* zu *Wird verarbeitet* und dann zu *Fertig*. Eine fertige Zeile zeigt das Vorschaubild des Fotos. Die Zahl enthält auch Uploads aus der Handy-App, die gleichzeitig gemacht wurden. Der Server importiert sie zusammen. Die Zeitleiste füllt sich, sobald Fotos fertig sind. Du musst nicht neu laden.
+- **Deine Uploads werden verarbeitet** mit *12/40 bereit*: Der Balken wird zweifarbig. Grün zeigt die fertigen Fotos, blau die hochgeladenen, die noch verarbeitet werden. Die Zeile jeder Datei wechselt von *Wird hochgeladen* zu *Wird verarbeitet* und dann zu *Bereit*. Eine Zeile mit dem Status *Bereit* zeigt das Vorschaubild des Fotos. Die Zahl enthält auch Uploads aus der Handy-App, die gleichzeitig gemacht wurden. Der Server importiert sie zusammen. Die Zeitleiste füllt sich, sobald Fotos fertig sind. Du musst nicht neu laden.
 - **Suche und Gesichter werden aktualisiert**: Jedes Foto ist in der Zeitleiste. Der Server macht sie jetzt nach Inhalt durchsuchbar und gruppiert ihre Gesichter.
-- **38 Fotos fertig**, mit der Anzahl der hochgeladenen Dateien und der Anzahl derer, die schon in deiner Bibliothek waren.
+- **38 Fotos bereit**, mit der Anzahl der hochgeladenen Dateien und der Anzahl derer, die schon in deiner Bibliothek waren.
 
-Eine Datei, die der Server nicht lesen konnte (ein nicht unterstütztes RAW-Format, eine beschädigte Datei), sagt *Nicht importiert* in ihrer eigenen Zeile. Dazu kommen der Grund und ein Link zu **Meine Jobs**. Ein Foto, das in deiner Bibliothek ist, bei dem aber ein späterer Schritt fehlgeschlagen ist (zum Beispiel das Finden von Gesichtern), ist *Fertig*. Ein Hinweis nennt den Schritt. Macht der Server zwei Minuten lang keinen Fortschritt, etwa weil gerade ein Scan läuft, sagt die Karte das. Deine Dateien sind sicher. Sie werden verarbeitet, sobald der Server sie erreicht.
+Eine Datei, die der Server nicht lesen konnte (ein nicht unterstütztes RAW-Format, eine beschädigte Datei), sagt *Nicht importiert* in ihrer eigenen Zeile. Dazu kommen der Grund und ein Link zu **Meine Jobs**. Ein Foto, das in deiner Bibliothek ist, bei dem aber ein späterer Schritt fehlgeschlagen ist (zum Beispiel das Finden von Gesichtern), ist *Bereit*. Ein Hinweis nennt den Schritt. Macht der Server zwei Minuten lang keinen Fortschritt, etwa weil gerade ein Scan läuft, sagt die Karte das. Deine Dateien sind sicher. Sie werden verarbeitet, sobald der Server sie erreicht.
 
 Du kannst die Karte schließen, während der Server arbeitet. Solange Uploads importiert werden, aus diesem Browser oder aus der Handy-App, zeigt der Ring um dein Profilbild das. Außerdem gibt es im Kontomenü den Abschnitt **Deine Uploads werden importiert** mit derselben Zahl. Das läuft neben anderen Jobs, deshalb bleibt **Scannen** verfügbar. Es kann nicht abgebrochen werden. Eine leere Zeitleiste sagt *Deine Uploads werden importiert*, statt dich zum Scannen aufzufordern. Bis 1.4.0 sagte die Karte *Upload abgeschlossen*, sobald die Dateien gesendet waren. Die Zeitleiste wurde neu geladen, bevor die Fotos Vorschaubilder hatten.
 
@@ -77,9 +77,9 @@ Wie hochgeladen wird, hängt davon ab, ob für den Benutzer ein Fotoordner einge
 #### Wenn kein Fotoordner eingerichtet ist: {#when-scan-directory-is-not-configured}
 Uploads werden blockiert, und auf die Festplatte wird nichts geschrieben.
 
-- Hat dein Konto keinen Fotoordner, ist die Schaltfläche zum Hochladen deaktiviert. Ihr Hinweis lautet *„Scan directory not configured - contact administrator“* (Kein Fotoordner eingerichtet, wende dich an den Administrator). Dateien, die du in die App ziehst, werden nicht hochgeladen. Die Einblendung sagt *Hochladen ist noch nicht eingerichtet*.
+- Hat dein Konto keinen Fotoordner, ist die Schaltfläche zum Hochladen deaktiviert. Ihr Hinweis lautet *„Scan-Verzeichnis nicht eingerichtet – wende dich an die Administration“*. Dateien, die du in die App ziehst, werden nicht hochgeladen. Die Einblendung sagt *Hochladen ist noch nicht eingerichtet*.
 - Ist ein Fotoordner gesetzt, der Pfad existiert auf dem Server aber nicht, bleibt die Schaltfläche aktiv. Der Upload wird jedoch abgelehnt, sobald der letzte Teil gesendet ist.
-- In beiden Fällen antwortet die Schnittstelle mit HTTP 400 und sagt, was zu tun ist. Es wird keine Datei gespeichert. Liegt der Ordner auf einer Festplatte, die nicht angeschlossen ist, lautet die Meldung: *„Das Laufwerk mit deinen Fotos ist nicht angeschlossen. Schließe es an und versuche es erneut.“* <Since version="1.8.0" />
+- In beiden Fällen antwortet die Schnittstelle mit HTTP 400 und sagt, was zu tun ist. Es wird keine Datei gespeichert. Liegt der Ordner auf einer Festplatte, die nicht angeschlossen ist, lautet die Meldung: *„The drive with your photos is not connected. Plug it in and try again.“* (Die Festplatte mit deinen Fotos ist nicht angeschlossen. Schließe sie an und versuche es erneut.) <Since version="1.8.0" />
 
 ### Voraussetzungen für den Upload {#prerequisites-for-upload}
 
@@ -111,7 +111,7 @@ Nach dem Upload kannst du die hochgeladenen Fotos auf zwei Wegen scannen:
 ### Fehlerbehebung {#troubleshooting}
 
 #### Die Schaltfläche zum Hochladen ist ausgegraut {#upload-button-is-greyed-out}
-**Ursache**: Für dein Konto ist kein Fotoordner eingerichtet. Wenn du mit der Maus auf die Schaltfläche zeigst, erscheint *„Scan directory not configured - contact administrator“* (Kein Fotoordner eingerichtet, wende dich an den Administrator).
+**Ursache**: Für dein Konto ist kein Fotoordner eingerichtet. Wenn du mit der Maus auf die Schaltfläche zeigst, erscheint *„Scan-Verzeichnis nicht eingerichtet – wende dich an die Administration“*.
 **Lösung**: Bitte einen Administrator, deinen Fotoordner einzurichten (siehe [So richtest du den Fotoordner ein](#how-to-configure-scan-directory)).
 
 #### Hochladen schlägt mit „Scan directory does not exist“ fehl (Der Fotoordner existiert nicht) {#upload-fails-with-scan-directory-does-not-exist}

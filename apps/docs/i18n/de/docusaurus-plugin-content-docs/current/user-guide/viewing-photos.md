@@ -16,7 +16,7 @@ Die Schaltflächen rechts im Seitenkopf, etwa die Medienart, **Sortieren**, **Fi
 
 ### Zeitleiste (Start) {#timeline-home}
 
-Die Standardansicht. Sie zeigt alle deine Fotos nach Datum gruppiert, vom neuesten zum ältesten. Mit der **Scroll-Leiste** am rechten Rand springst du schnell zu jedem Datum. Klicke darauf oder ziehe sie, um dich durch große Bibliotheken zu bewegen.
+Die Standardansicht. Sie zeigt alle deine Fotos nach Datum gruppiert, vom neuesten zum ältesten. Mit der **Bildlaufleiste** am rechten Rand springst du schnell zu jedem Datum. Klicke darauf oder ziehe sie, um dich durch große Bibliotheken zu bewegen.
 
 #### Neueste oder älteste zuerst {#photo-order}
 
@@ -62,7 +62,7 @@ Solange ein Filter aktiv ist, ist die Schaltfläche hervorgehoben und zeigt die 
 
 **Als Standard speichern** legt fest, dass die Zeitleiste jedes Mal mit dem aktuellen Filter erscheint. So kannst du zum Beispiel Screenshots dauerhaft ausblenden. **Auf Standard zurücksetzen** bringt dich zu deinem gespeicherten Standard zurück. Ein gespeicherter Standard gilt nur für die Hauptzeitleiste. Favoriten, Screenshots, Videos, Ausgeblendet, Papierkorb, Alben, Ordner, Suche, Personen, Orte und öffentliche Seiten werden davon nie gefiltert.
 
-Wenn du auf einer gefilterten Zeitleiste alle Fotos auswählst, werden nur die angezeigten ausgewählt. Wenn du danach **Alle auswählen** und **In den Papierkorb verschieben** nutzt, erreicht das nie die Screenshots oder Dokumente, die der Filter ausblendet.
+Wenn du auf einer gefilterten Zeitleiste alle Fotos auswählst, werden nur die angezeigten ausgewählt. Nutzt du also **Alle auswählen** und danach **In den Papierkorb verschieben**, erreicht das nie die Screenshots oder Dokumente, die der Filter ausblendet.
 
 ### Favoriten {#favorites}
 
@@ -76,7 +76,7 @@ Die Meldung nach einer Änderung (Favoriten, Ausblenden, Archivieren, **Öffentl
 
 <Since version="1.4.0" /> Stelle **Wie du deine besten Fotos markierst** auf **Sterne** in den [Einstellungen](./settings/index.md#metadata-options). Dann bewertest du Fotos mit 1 bis 5 Sternen, statt Favoriten zu markieren:
 
-- In der Fotoansicht ersetzen fünf Sterne den Favoriten-Stern in der Werkzeugleiste. Auf der [Fotoseite](#photo-page) ersetzt die Kachel **Bewertung** die Kachel **Favorisieren**. Klicke auf einen Stern, um die Bewertung festzulegen. Klicke auf die aktuelle Bewertung erneut, um sie zu entfernen, oder drücke `1` bis `5` (`0` entfernt sie). Bei einem Foto, das dir jemand geteilt hat, zeigen die Sterne die Bewertung des Besitzers und lassen sich nicht ändern.
+- In der Fotoansicht ersetzen fünf Sterne den Favoriten-Stern in der Werkzeugleiste. Auf der [Fotoseite](#photo-page) ersetzt die Kachel **Bewertung** die Kachel **Favorit**. Klicke auf einen Stern, um die Bewertung festzulegen. Klicke auf die aktuelle Bewertung erneut, um sie zu entfernen, oder drücke `1` bis `5` (`0` entfernt sie). Bei einem Foto, das dir jemand geteilt hat, zeigen die Sterne die Bewertung des Besitzers und lassen sich nicht ändern.
 - In der Übersicht zeigt ein bewertetes Foto seine Bewertung, etwa **4 ★**, in der rechten oberen Ecke. Unbewertete Fotos zeigen nichts.
 - Um mehrere Fotos zu bewerten, wähle sie aus und klicke im Menü der Auswahlaktionen auf **Bewertung festlegen**. **Bewertung festlegen** ist nach **Alle auswählen** nicht verfügbar. Wähle die Fotos dann einzeln aus.
 
@@ -114,7 +114,7 @@ Ein Foto kann gleichzeitig ausgeblendet und archiviert sein. Dann gilt es als au
 
 ### Kürzlich hinzugefügt {#recently-added}
 
-Zeigt nur deinen letzten Import: die Fotos, deren Datum *hinzugefügt* auf denselben Kalendertag fällt wie das zuletzt hinzugefügte Foto in deiner Bibliothek. Sie erscheinen in einem einzigen flachen Raster unter der Zeile **„Added on …“** (Hinzugefügt am …) im Seitenkopf. Es gibt keine Gruppierung nach Tagen. Ältere Importe sind hier nicht aufgelistet. Um deine ganze Bibliothek durchzublättern, nutze die Zeitleiste. Mit einem [Medienfilter](#media-filter) zeigt die Seite den letzten Tag, an dem ein passendes Foto hinzugefügt wurde, zum Beispiel den letzten Tag, an dem du Videos importiert hast.
+Zeigt nur deinen letzten Import: die Fotos, deren Datum *hinzugefügt* auf denselben Kalendertag fällt wie das zuletzt hinzugefügte Foto in deiner Bibliothek. Sie erscheinen in einem einzigen flachen Raster unter der Zeile **„Hinzugefügt am …“** im Seitenkopf. Es gibt keine Gruppierung nach Tagen. Ältere Importe sind hier nicht aufgelistet. Um deine ganze Bibliothek durchzublättern, nutze die Zeitleiste. Mit einem [Medienfilter](#media-filter) zeigt die Seite den letzten Tag, an dem ein passendes Foto hinzugefügt wurde, zum Beispiel den letzten Tag, an dem du Videos importiert hast.
 
 ### Nur Fotos {#photos-only}
 
@@ -140,7 +140,7 @@ Zeigt nur Videodateien. Alle Standbilder werden herausgefiltert.
 <Since version="1.4.0" /> Das gilt für die beschriftete Medien-Schaltfläche, ihre Auswahl **Nur Dokumente** und den Filter auf den Seiten Papierkorb, Kürzlich hinzugefügt, Ohne Zeitstempel, Ohne Ort und Ordner.
 :::
 
-Die Seiten Favoriten, Ausgeblendet, Papierkorb, Kürzlich hinzugefügt, Ohne Zeitstempel, Ohne Ort, In keinem Album und Suchergebnisse sowie die Seiten für Alben, Personen, Orte, Dinge, Tags und Ordner haben im Seitenkopf eine Medien-Schaltfläche. Sie zeigt an, was die Seite zeigt: **Alle Medien**, **Nur Fotos**, **Nur Videos**, **Nur Screenshots** oder **Nur Dokumente**. Klicke darauf, um eine andere Auswahl zu treffen. Solange ein Filter aktiv ist, ist die Schaltfläche hervorgehoben. Der Seitenkopf zeigt, was die Seite zeigt. Daneben bringt dich **Alle anzeigen** zurück zu allen Medien. Auf dem Handy ist die Schaltfläche ein Symbol mit einem Punkt, solange ein Filter aktiv ist.
+Die Seiten Favoriten, Ausgeblendet, Papierkorb, Kürzlich hinzugefügt, Ohne Zeitstempel, Ohne Ort, In keinem Album und Suchergebnisse sowie die Seiten für Alben, Personen, Orte, Dinge, Tags und Ordner haben im Seitenkopf eine Medien-Schaltfläche. Sie nennt, was die Seite zeigt: **Alle Medien**, **Nur Fotos**, **Nur Videos**, **Nur Screenshots** oder **Nur Dokumente**. Klicke darauf, um eine andere Auswahl zu treffen. Solange ein Filter aktiv ist, ist die Schaltfläche hervorgehoben. Der Seitenkopf zeigt, was die Seite zeigt. Daneben bringt dich **Alle anzeigen** zurück zu allen Medien. Auf dem Handy ist die Schaltfläche ein Symbol mit einem Punkt, solange ein Filter aktiv ist.
 
 Deine Wahl steht in der Adresse der Seite, zum Beispiel `?media=videos`. Sie bleibt also beim Neuladen erhalten, und du kannst die Seite als Lesezeichen speichern. Jede Seite beginnt mit allen Medien. Der gespeicherte Standard des [Zeitleistenfilters](#filtering-the-timeline) gilt hier nie.
 
@@ -150,15 +150,15 @@ Wenn du auf einer gefilterten Liste alle Fotos auswählst, werden nur die angeze
 
 Fotos, die in ihren EXIF-Metadaten kein Datum und keine Uhrzeit haben. Hilfreich, um Fotos mit fehlendem Zeitstempel zu finden und zu korrigieren.
 
-<Since version="1.4.0" /> Um ihnen ein Datum zu geben, wähle sie aus und klicke im Menü der Auswahlaktionen auf **Edit info** (Infos bearbeiten) → **Datum und Uhrzeit ändern…**. Danach klicke auf **Festlegen** (siehe [Datum vieler Fotos ändern](#changing-the-date-of-many-photos)).
+<Since version="1.4.0" /> Um ihnen ein Datum zu geben, wähle sie aus und klicke im Menü der Auswahlaktionen auf **Infos bearbeiten → Datum und Uhrzeit ändern…**. Danach klicke auf **Festlegen** (siehe [Datum vieler Fotos ändern](#changing-the-date-of-many-photos)).
 
 ### Ohne Ort {#without-location}
 
 <Since version="1.4.0" />
 
-Fotos ohne GPS-Koordinaten, die am längsten hinzugefügten zuerst. Öffne ein Foto und lege den Ort im Abschnitt [Ort](#location) der Seitenleiste mit Details fest. Sobald es Koordinaten hat, verschwindet es aus dieser Ansicht. Ein Foto, dessen Koordinaten sich nicht in einen Ortsnamen umwandeln ließen, hat trotzdem einen Ort. Deshalb steht es hier nicht.
+Fotos ohne GPS-Koordinaten, die zuerst hinzugefügten zuerst. Öffne ein Foto und lege den Ort im Abschnitt [Ort](#location) der Seitenleiste mit Details fest. Sobald es Koordinaten hat, verschwindet es aus dieser Ansicht. Ein Foto, dessen Koordinaten sich nicht in einen Ortsnamen umwandeln ließen, hat trotzdem einen Ort. Deshalb steht es hier nicht.
 
-Um vielen Fotos denselben Ort zu geben, wähle sie aus und klicke im Menü der Auswahlaktionen auf **Edit info** (Infos bearbeiten) → **Ort festlegen…** (siehe [Ort für viele Fotos festlegen](./places.md#setting-the-location-of-many-photos)). **Alle auswählen** erreicht jedes Foto der Seite, nicht nur die bisher geladenen. Die Seite hat den [Medienfilter](#media-filter).
+Um vielen Fotos denselben Ort zu geben, wähle sie aus und klicke im Menü der Auswahlaktionen auf **Infos bearbeiten → Ort festlegen…** (siehe [Ort für viele Fotos festlegen](./places.md#setting-the-location-of-many-photos)). **Alle auswählen** erreicht jedes Foto der Seite, nicht nur die bisher geladenen. Die Seite hat den [Medienfilter](#media-filter).
 
 ### In keinem Album {#not-in-an-album}
 
@@ -216,15 +216,15 @@ Die Werkzeugleiste oben beginnt mit dem Zurück-Pfeil (**Schließen**). Er bring
 - **Text im Foto auswählen** - Legt den erkannten Text über das Foto, damit du ihn markieren und kopieren kannst. Sie erscheint nur bei deinen eigenen Fotos, bei denen die [Texterkennung](./text-recognition.md) Text gefunden hat.
 - **Freigabelink** (Teilen-Symbol) - Erstellt einen widerrufbaren Link zu diesem einen Foto und zeigt ihn mit einer Kopierschaltfläche an. Dazu kommen **Link ersetzen** und **Widerrufen**. Das Symbol ist grün, solange das Foto einen gültigen Link hat. Das macht das Foto nicht öffentlich. Siehe [Widerrufbare Fotolinks](./sharing.md#revocable-photo-links).
 - **Bearbeiten** - <Since version="1.7.0" /> Öffnet den [Fotoeditor](./editing-photos.md), um das Foto zuzuschneiden, gerade zu richten und anzupassen. Nur für deine eigenen Standbilder. Die Schaltfläche ist hervorgehoben, wenn du das Foto schon bearbeitet hast.
-- **Favorisieren** (Stern-Symbol) - Markiert das Foto als Favorit oder entfernt die Markierung. Im Sternemodus ist das eine Reihe von fünf Sternen (siehe [Fotos mit Sternen bewerten](#rating-photos-with-stars)).
-- **Infofeld anzeigen** / **Infofeld ausblenden** - Zeigt oder versteckt die Seitenleiste mit Fotodetails.
+- **Favorisieren** (Stern-Symbol, Tooltip *Zu Favoriten hinzufügen*) - Markiert das Foto als Favorit oder entfernt die Markierung. Im Sternemodus ist das eine Reihe von fünf Sternen (siehe [Fotos mit Sternen bewerten](#rating-photos-with-stars)).
+- **Infobereich einblenden** / **Infobereich ausblenden** - Zeigt oder versteckt die Seitenleiste mit Fotodetails.
 - **Foto löschen** (Papierkorb-Symbol) - Verschiebt das Foto in den Papierkorb. Liegt es schon im Papierkorb, heißt die Schaltfläche **Foto wiederherstellen**.
 - **Weitere Aktionen** (⋮) - Ein Menü mit dem Rest:
   - **Herunterladen** - <Since version="1.8.0" /> Speichert die Datei des Fotos auf deinem Computer, unter ihrem eigenen Namen. Nur für deine eigenen Fotos. Siehe [Fotos herunterladen](#downloading-photos).
   - **Im Explorer anzeigen** (Windows) / **Im Finder anzeigen** (Mac) - <Since version="1.8.0" /> Öffnet den Ordner mit der Datei des Fotos, und die Datei ist ausgewählt. Siehe [Die Datei eines Fotos in seinem Ordner zeigen](#show-in-folder).
   - **Vergrößern** / **Verkleinern** - Vergrößert das Bild. Nur für Standbilder, nicht für Videos. Siehe [Im Original hineinzoomen](#zooming-into-the-original).
-  - **Diashow** / **Diashow beenden** - Startet oder beendet eine automatische Diashow. Während sie läuft, zeigt die Werkzeugleiste ihre Bedienelemente. Dort wählst du in einem Auswahlmenü das Intervall (3, 5, 10, 15 oder 30 Sekunden). Fotos bleiben so lange stehen, Videos und Live Photos laufen bis zum Ende. Danach hört die Diashow nach dem letzten Foto auf. <Since version="1.8.0" /> Die Zeit eines Fotos beginnt, sobald es auf dem Bildschirm ist, spätestens nach 15 Sekunden. Eine lange Zeitleiste läuft weiter, während die nächsten Fotos laden. Ein Video, das der Browser nicht von selbst startet, wie es Browser bei einer Seite aus einem Link tun, wird so lange gezeigt wie ein Foto, bis du auf Abspielen drückst. Wenn du den Fotoeditor öffnest, endet die Diashow. Bis 1.7.0 konnte ein langsames Foto übersprungen werden, bevor du es gesehen hast. Die Diashow konnte mitten in einer Zeitleiste stoppen oder bei einem Video stehen bleiben.
-  - **Wandanzeige** - <Since version="1.7.0" /> Einstellungen für einen Bildschirm, der die Diashow lange laufen lässt, etwa einen Bilderrahmen oder ein Tablet. Sie gelten nur, solange die Diashow läuft. Sie werden im Browser gespeichert, sodass jeder Bildschirm seine eigenen hat:
+  - **Diashow** / **Diashow beenden** - Startet oder beendet eine automatische Diashow. Während sie läuft, zeigt die Werkzeugleiste ihre Bedienelemente. Dort wählst du in einem Auswahlmenü das Intervall (3, 5, 10, 15 oder 30 Sekunden). Fotos bleiben so lange stehen, Videos und Live Photos laufen bis zum Ende. Danach hört die Diashow nach dem letzten Foto auf. <Since version="1.8.0" /> Die Zeit eines Fotos beginnt, sobald es auf dem Bildschirm ist, spätestens nach 15 Sekunden. Eine lange Zeitleiste läuft weiter, während die nächsten Fotos laden. Ein Video, das der Browser nicht von selbst startet, wie es Browser bei einer Seite aus einem Link tun, wird so lange wie ein Foto gezeigt, es sei denn, du drückst auf Abspielen. Wenn du den Fotoeditor öffnest, endet die Diashow. Bis 1.7.0 konnte ein langsames Foto übersprungen werden, bevor du es gesehen hast. Die Diashow konnte mitten in einer Zeitleiste stoppen oder bei einem Video stehen bleiben.
+  - **Bilderrahmen-Anzeige** - <Since version="1.7.0" /> Einstellungen für einen Bildschirm, der die Diashow lange laufen lässt, etwa einen Bilderrahmen oder ein Tablet. Sie gelten nur, solange die Diashow läuft. Sie werden im Browser gespeichert, sodass jeder Bildschirm seine eigenen hat:
     - **Bildschirm wach halten** (standardmäßig an) - Hält den Bildschirm an, während die Diashow läuft, auch in den Schlafzeiten, damit er rechtzeitig aufwachen kann.
     - **Nach Zeitplan schlafen** (standardmäßig aus) - Zwischen **Schlafen ab** und **Aufwachen um** wird der Bildschirm schwarz und die Diashow pausiert. So werden nachts keine Fotos geladen und kein Video abgespielt. Ein Zeitraum, der über Mitternacht läuft, etwa 23:00 bis 07:00 Uhr, funktioniert. Sind beide Zeiten gleich, schläft der Bildschirm nicht. Eine orange Notiz unter den Zeiten sagt dir das. Während er schläft, zeigt eine Bewegung der Maus oder ein Berühren des Bildschirms einige Sekunden lang *Schläft bis 7:00 · Zum Aufwecken klicken oder tippen*. Danach ist der Bildschirm wieder schwarz. Um ihn früher zu wecken, tippe oder klicke auf den schwarzen Bildschirm oder drücke `s`. Das beendet die Diashow.
     - **Schutz vor Einbrennen** (standardmäßig aus) - Verschiebt das Foto und die Werkzeugleiste alle zwei Minuten um einige Pixel. So brennen sich feste Teile eines OLED- oder Plasmabildschirms nicht ein.
@@ -237,11 +237,11 @@ Die Werkzeugleiste oben beginnt mit dem Zurück-Pfeil (**Schließen**). Er bring
   - **90° gegen den Uhrzeigersinn drehen** / **90° im Uhrzeigersinn drehen** - Dreht das Foto um 90° in eine der beiden Richtungen (siehe [Fotos drehen](#rotating-photos)).
   - **Datei erneut scannen** und **Gesichter erneut erkennen** unter **Dateien** (siehe [Bibliotheksverwaltung](./library.md) und [Gesichtserkennung](./face-recognition.md#detect-faces-again-in-some-photos-or-a-folder)).
 
-Jeder Eintrag im Menü zeigt seinen Tastenkürzel (siehe [Tastenkürzel](#keyboard-shortcuts)). Auf dem Handy liegen **Freigabelink**, die Schaltfläche des Infofelds und **Foto löschen** in einer Leiste unten am Bildschirm statt oben.
+Jeder Eintrag im Menü zeigt sein Tastenkürzel (siehe [Tastenkürzel](#keyboard-shortcuts)). Auf dem Handy liegen **Freigabelink**, die Schaltfläche des Infobereichs und **Foto löschen** in einer Leiste unten am Bildschirm statt oben.
 
 <Since version="1.6.0" /> Bis 1.5.x hatten Zoom, Diashow, Kopieren, Vollbild, Ausblenden, Archivieren und die Drehungen auf einem breiten Bildschirm eigene Schaltflächen in der Werkzeugleiste. Die Freigabelink-Schaltfläche war ein Globus.
 
-Die Schaltflächen für Freigabelink, Favorit, Löschen, Ausblenden, Archivieren und Drehen erscheinen nur, wenn du angemeldet bist. Auf einer öffentlichen oder geteilten Album-Seite zeigt die Werkzeugleiste im ⋮ nur Zoom, Diashow, Wandanzeige, Kopieren und Vollbild. Dazu kommen die Schaltfläche des Infofelds und der Zurück-Pfeil.
+Die Schaltflächen für Freigabelink, Favorit, Löschen, Ausblenden, Archivieren und Drehen erscheinen nur, wenn du angemeldet bist. Auf einer öffentlichen oder geteilten Album-Seite zeigt die Werkzeugleiste im ⋮ nur Zoom, Diashow, Bilderrahmen-Anzeige, Kopieren und Vollbild. Dazu kommen die Schaltfläche des Infobereichs und der Zurück-Pfeil.
 
 Um Fotos mit anderen Benutzern zu teilen, wähle sie in der Übersicht aus und klicke im ⋮ (**Fotoaktionen**) auf **Teilen**.
 
@@ -257,7 +257,7 @@ Mit einem Download gibst du ein Foto weiter: Du speicherst es und schickst es da
   - Ein Foto mit mehreren Dateien (eine RAW-Datei neben ihrer JPEG, das Video eines Live Photos, eine XMP-Begleitdatei) kommt als ZIP-Datei mit allen.
   - Mehr als ein Foto kommt immer als ZIP-Datei.
 
-<Since version="1.8.0" /> LibrePhotos sagt dir, wenn eine Datei fehlt, zum Beispiel weil die Festplatte mit deinen Fotos nicht angeschlossen ist. Fehlen einige Dateien, sagt es, wie viele Dateien die ZIP-Datei enthält: *Die ZIP-Datei hat 18 von 20 Dateien.* Wenn keine einzige gefunden wird, wird nichts heruntergeladen, und es fragt, ob die Festplatte angeschlossen ist. Die Auftragsliste nennt die Dateien.
+<Since version="1.8.0" /> LibrePhotos sagt dir, wenn eine Datei fehlt, zum Beispiel weil die Festplatte mit deinen Fotos nicht angeschlossen ist. Fehlen einige Dateien, sagt es, wie viele Dateien die ZIP-Datei enthält: *Die ZIP-Datei hat 18 von 20 Dateien.* Wenn keine einzige gefunden wird, wird nichts heruntergeladen, und es fragt, ob die Festplatte angeschlossen ist. Die Jobliste nennt die Dateien.
 
 Bis 1.7.0 hatte das offene Foto keinen **Herunterladen**-Befehl, außer du hattest es bearbeitet. Ein einzelnes ausgewähltes Foto kam ebenfalls als ZIP-Datei. Fehlende Dateien wurden ohne Hinweis weggelassen.
 
@@ -270,7 +270,7 @@ Ein kleiner Hinweis unten links am Foto sagt dir, was du gerade siehst, solange 
 - **Original wird geladen**, solange die Datei unterwegs ist. Bis dahin bleibt die Version in Anzeigegröße auf dem Bildschirm.
 - **Original · 6000 × 4000**, sobald das Original angezeigt wird. Nach zwei Sekunden wird daraus nur noch **Original**. Die Fotoansicht behält das Original, bis du zu einem anderen Foto wechselst.
 - **Vorschau** mit dem Grund, wenn der Browser das Original nicht zeigen kann: bei RAW-, HEIC-, TIFF- und JPEG-XL-Dateien und bei Fotos, die du mit den Drehschaltflächen gedreht hast. Die Datei selbst wird dabei nicht gedreht. Der Link **Original** daneben lädt die Datei herunter.
-- **Das Original konnte nicht geladen werden** mit **Erneut versuchen**, wenn das Laden fehlgeschlagen ist.
+- **Das Original wurde nicht geladen** mit **Erneut versuchen**, wenn das Laden fehlgeschlagen ist.
 - <Since version="1.8.0" /> **Das Laufwerk mit diesem Foto ist nicht angeschlossen** mit **Erneut versuchen**, wenn das Foto auf einer externen Festplatte liegt, die nicht angeschlossen ist. Schließe sie an und klicke auf **Erneut versuchen**.
 
 <Since version="1.7.0" /> Bei einem Foto, das du [bearbeitet](./editing-photos.md) hast, lädt das Hineinzoomen das bearbeitete Bild in voller Größe, und der Hinweis sagt das: **Das bearbeitete Foto wird geladen**, danach **Bearbeitet · 3000 × 2000**. Danach wird daraus nur noch **Bearbeitet**. Solange der Server es noch erstellt, steht dort **Vorschau** mit *Das bearbeitete Foto wird noch in voller Größe vorbereitet*. Dann gibt es keinen Link **Original**. Die Originaldatei findest du im ⋮ der Fotoansicht unter **Original herunterladen**.
@@ -279,7 +279,7 @@ Fotos, die nicht größer sind als die Version in Anzeigegröße, brauchen nicht
 
 ### 360°-Fotokugeln {#photo-spheres}
 
-<Since version="1.5.0" /> Eine Fotokugel ist ein 360°-Panorama. Sie entsteht im Modus Photo Sphere oder Panorama 360 deines Handys, mit einer 360°-Kamera (Ricoh Theta, Insta360, GoPro Max) oder mit einem Zusammensetzungsprogramm. Sie wird als ein Bild gespeichert, das doppelt so breit wie hoch ist. LibrePhotos markiert eine Fotokugel in der Übersicht mit einem Abzeichen **360°** in der rechten unteren Ecke der Kachel. Die Fotoansicht zeigt sie flach wie jedes andere Foto, bis du die 360°-Ansicht anforderst:
+<Since version="1.5.0" /> Eine Fotokugel ist ein 360°-Panorama. Sie entsteht im Modus Photo Sphere oder Panorama 360 deines Handys, mit einer 360°-Kamera (Ricoh Theta, Insta360, GoPro Max) oder mit einem Zusammensetzungsprogramm. Sie wird als ein Bild gespeichert, das doppelt so breit wie hoch ist. LibrePhotos markiert eine Fotokugel in der Übersicht mit einer Markierung **360°** in der rechten unteren Ecke der Kachel. Die Fotoansicht zeigt sie flach wie jedes andere Foto, bis du die 360°-Ansicht anforderst:
 
 - Drücke die Schaltfläche **360°-Ansicht** in der Werkzeugleiste oder `v`. Das Foto wird zu einer Kugel, in deren Mitte du stehst. Ziehe (oder wische), um dich umzusehen, und zoome mit zwei Fingern oder dem Scrollrad. Mit der Tastatur drehen die Pfeiltasten die Ansicht, und `+` und `-` zoomen. Solange die Ansicht an ist, springen die Pfeiltasten deshalb nicht zum nächsten Foto. Nutze dafür die Pfeile an den Seiten oder die Vorschauleiste, oder beende die Ansicht vorher.
 - Die Leiste unten an der Kugel hat **Verkleinern**, **Vergrößern** und **Nach vorne ausrichten**. Letzteres dreht die Ansicht zurück in die Richtung, in die die Kamera beim Aufnehmen zeigte.
@@ -289,9 +289,9 @@ Die Ansicht lädt die Originaldatei, damit die Kugel beim Zoomen scharf bleibt. 
 
 Die 360°-Ansicht braucht WebGL. In einem Browser ohne WebGL bleibt die Schaltfläche sichtbar, aber ausgegraut. Wenn du mit der Maus darauf zeigst oder sie anwählst, sagt sie das. Lässt sich ein Foto nicht als Kugel zeigen, kehrt die Fotoansicht zum flachen Foto zurück und sagt dir das.
 
-**Welche Fotos Fotokugeln sind**: Die Prüfung liest die Panorama-Informationen, die das Format Photo Sphere von Google in die Datei schreibt (`GPano:ProjectionType` ist `equirectangular`, siehe [Was LibrePhotos liest](./exif-data.md#what-librephotos-reads)). Handys, 360°-Kameras und die meisten Zusammensetzungsprogramme schreiben das hinein. Ein Foto ohne diese Angabe gilt als Kugel, wenn es genau doppelt so breit wie hoch ist und mindestens 6000 Pixel breit ist. So sieht eine zusammengesetzte Kugel ohne diese Angabe aus. Schmalere Fotos bleiben flach, weil manche Handys Fotos aufnehmen, die doppelt so breit wie hoch sind. Flache Panoramen (`cylindrical`) und 360°-Videos zeigt die Fotoansicht nicht.
+**Welche Fotos Fotokugeln sind**: Der Scan liest die Panorama-Informationen, die das Format Photo Sphere von Google in die Datei schreibt (`GPano:ProjectionType` ist `equirectangular`, siehe [Was LibrePhotos liest](./exif-data.md#what-librephotos-reads)). Handys, 360°-Kameras und die meisten Zusammensetzungsprogramme schreiben das hinein. Ein Foto ohne diese Angabe gilt als Kugel, wenn es genau doppelt so breit wie hoch ist und mindestens 6000 Pixel breit ist. So sieht eine zusammengesetzte Kugel ohne diese Angabe aus. Schmalere Fotos bleiben flach, weil manche Handys Fotos aufnehmen, die doppelt so breit wie hoch sind. Flache Panoramen (`cylindrical`) und 360°-Videos zeigt die Fotoansicht nicht.
 
-Fotokugeln, die du vor 1.5.0 hinzugefügt hast, werden erkannt, wenn sie erneut gescannt werden. Führe nach dem Update einmal eine **Erneute Prüfung** aus. Du findest sie auf der [Bibliotheksseite](./library.md#library-actions) im Menü neben **Scannen**.
+Fotokugeln, die du vor 1.5.0 hinzugefügt hast, werden erkannt, wenn sie erneut gescannt werden. Führe nach dem Update einmal **Erneut scannen** aus. Du findest sie auf der [Bibliotheksseite](./library.md#library-actions) im Menü neben **Scannen**.
 
 ### Fotos drehen {#rotating-photos}
 
@@ -309,7 +309,7 @@ Die Drehung in LibrePhotos ist **nicht zerstörend**:
 Deine Einstellung **Änderungen in Dateien schreiben** (Einstellungen → Fotos → Erweitert) legt fest, ob die Drehung auch die Datei auf der Festplatte erreicht. Es gibt drei Möglichkeiten, keinen einfachen Ein-Aus-Schalter:
 
 - **Aus**, der Standard: Nur die Datenbank und die Vorschaubilder von LibrePhotos werden aktualisiert. Die Datei auf der Festplatte bleibt Byte für Byte gleich.
-- **In Begleitdatei speichern**: Das Original bleibt unberührt. Die neue Ausrichtung wird als `XMP-tiff:Orientation` in die XMP-Begleitdatei des Fotos geschrieben, für jedes Bildformat. Apps, die die Ausrichtung aus einer Begleitdatei lesen, etwa digiKam, zeigen das Foto gleich gedreht (darktable ignoriert sie). Der Wert bezieht sich auf das Bild, wie es in der Datei gespeichert ist. Bei einem HEIC- oder AVIF-Foto beginnt er bei der eigenen Drehung der Datei (ihrem `irot` und `imir`), nicht bei der EXIF-Ausrichtung. Die beiden können sich widersprechen.
+- **In Sidecar-Datei speichern**: Das Original bleibt unberührt. Die neue Ausrichtung wird als `XMP-tiff:Orientation` in die XMP-Begleitdatei des Fotos geschrieben, für jedes Bildformat. Apps, die die Ausrichtung aus einer Begleitdatei lesen, etwa digiKam, zeigen das Foto gleich gedreht (darktable ignoriert sie). Der Wert bezieht sich auf das Bild, wie es in der Datei gespeichert ist. Bei einem HEIC- oder AVIF-Foto beginnt er bei der eigenen Drehung der Datei (ihrem `irot` und `imir`), nicht bei der EXIF-Ausrichtung. Die beiden können sich widersprechen.
 - **In Mediendatei speichern**: Bei JPEG-, PNG-, TIFF- und WebP-Dateien schreibt LibrePhotos die neue EXIF-Ausrichtung in das Original. Dann zeigt jeder Betrachter die Drehung. HEIC, AVIF, RAW und die anderen Formate werden nicht umgeschrieben. Ihre Betrachter ignorieren dieses Feld. Die Drehung bleibt deshalb in LibrePhotos.
 
 <Since version="1.4.0" /> Bis 1.3.0 erreichte eine Drehung nie die Begleitdatei. **In Mediendatei speichern** schrieb bei HEIC-, AVIF- und RAW-Originalen eine falsche EXIF-Ausrichtung hinein, oft die entgegengesetzte Drehung. Dabei wurde der eigene Wert der Kamera ersetzt. Die Vorschaubilder von LibrePhotos waren davon nicht betroffen. Zeigt eine andere App so eine Datei falsch herum, stelle die Ausrichtung dort ein oder mit `exiftool -Orientation=...`.
@@ -320,7 +320,7 @@ Die Seitenleiste zeigt genaue Angaben zum aktuellen Foto und bietet schnellen Zu
 
 <Screenshot id="lightbox" />
 
-<Since version="1.4.0" /> Während du das Datum, die Bildbeschreibung, die Tags oder den Ort bearbeitest, steht unter dem Editor in grauer Schrift, wo die Änderung gespeichert wird: **Nur in LibrePhotos gespeichert** oder **In LibrePhotos gespeichert und in die Begleitdatei geschrieben** (oder **in die Fotodatei**). Das richtet sich nach deiner Einstellung [Änderungen in Dateien schreiben](./settings/index.md#metadata-options). Der Link **Einstellungen** darunter öffnet sie. Alle vier Varianten werden in Dateien geschrieben.
+<Since version="1.4.0" /> Während du das Datum, die Bildbeschreibung, die Tags oder den Ort bearbeitest, steht unter dem Editor in grauer Schrift, wo die Änderung gespeichert wird: **Nur in LibrePhotos gespeichert** oder **In LibrePhotos gespeichert und in die Sidecar-Datei geschrieben** (oder **in die Fotodatei**). Das richtet sich nach deiner Einstellung [Änderungen in Dateien schreiben](./settings/index.md#metadata-options). Der Link **Einstellungen** darunter öffnet sie. Alle vier (Datum, Bildbeschreibung, Tags und Ort) werden in Dateien geschrieben.
 
 ### Ungespeicherte Änderungen {#unsaved-changes}
 
@@ -336,7 +336,7 @@ Zeigt, wann das Foto aufgenommen wurde. Bei Bedarf kannst du auf die Schaltfläc
 
 ### Datum vieler Fotos ändern {#changing-the-date-of-many-photos}
 
-<Since version="1.4.0" /> Eine Kamera mit falscher Uhr, oder eine, die auf Sommerzeit steht, verschiebt eine ganze Reise um denselben Betrag. Um das zu korrigieren, wähle die Fotos in der Übersicht aus (oder **Alle auswählen**). Öffne das Menü der Auswahlaktionen (⋮) und wähle **Edit info** (Infos bearbeiten) → **Datum und Uhrzeit ändern…**. Der Dialog hat drei Reiter:
+<Since version="1.4.0" /> Eine Kamera mit falscher Uhr, oder eine, die auf Sommerzeit steht, verschiebt eine ganze Reise um denselben Betrag. Um das zu korrigieren, wähle die Fotos in der Übersicht aus (oder **Alle auswählen**). Öffne das Menü der Auswahlaktionen (⋮) und wähle **Infos bearbeiten → Datum und Uhrzeit ändern…**. Der Dialog hat drei Reiter:
 
 - **Verschieben** verschiebt jedes ausgewählte Foto um denselben Betrag. Ihre Reihenfolge und der Abstand zwischen ihnen bleiben also gleich. Wähle **Früher** oder **Später** und gib Tage, Stunden, Minuten und Sekunden ein. Oder klicke auf **1 h früher** oder **1 h später**. Eine Zeile erklärt die Verschiebung ("1 Stunde, 30 Minuten früher"). Eine Tabelle zeigt das älteste und das neueste ausgewählte Foto, jeweils jetzt und nach der Verschiebung. **Verschieben** bleibt ausgegraut, bis der Betrag größer als null ist. Fotos ohne Datum bleiben unverändert. Der Dialog sagt, wie viele es sind.
 - **Festlegen** gibt jedem ausgewählten Foto dasselbe Datum und dieselbe Uhrzeit. Du wählst sie mit denselben Feldern für Tag und Uhrzeit wie im Editor [Zeitstempel](#timestamp). Das nutzt du für Scans und Fotos ohne Datum. Die Fotos teilen sich dann eine Zeit. Ihre Reihenfolge in der Zeitleiste geht dabei verloren.
@@ -349,7 +349,7 @@ Wenn du speicherst, sagt eine Meldung, wie viele Fotos ihr neues Datum bekommen 
 <Since version="1.8.0" /> Wenn LibrePhotos als Programm für [Windows](../installation/windows-standalone.md) oder [Mac](../installation/macos.md) läuft, kannst du von einem Foto direkt zu seiner Datei gehen. Wähle **Im Explorer anzeigen** unter Windows oder **Im Finder anzeigen** auf dem Mac. Der Ordner öffnet sich, und die Datei ist ausgewählt. So kannst du sie kopieren, verschicken oder mit einem anderen Programm öffnen. Du findest die Aktion
 
 - im ⋮ des offenen Fotos,
-- im Infofeld des Fotos, unter dem Dateinamen, und auf seiner [Fotoseite](#photo-page), unter dem Ordner,
+- im Infobereich des Fotos, unter dem Dateinamen, und auf seiner [Fotoseite](#photo-page), unter dem Ordner,
 - im ⋮ der Übersicht, unter **Dateien**, wenn genau ein Foto ausgewählt ist.
 
 Gut zu wissen:
@@ -358,10 +358,10 @@ Gut zu wissen:
 - Ein Foto, das du [bearbeitet](./editing-photos.md) hast, zeigt das Original. Die Bearbeitung ist keine eigene Datei. Speichere sie mit **Bearbeitete Fassung herunterladen**.
 - Hat ein Foto mehrere Dateien in diesem Ordner, etwa eine RAW-Datei neben ihrer JPEG, sind alle ausgewählt.
 - Die Aktion funktioniert auch bei einem Foto im Papierkorb. Seine Datei bleibt in ihrem Ordner, bis der Papierkorb geleert wird.
-- Liegt das Foto auf einer Festplatte, die nicht angeschlossen ist, sagt LibrePhotos das. Schließe die Festplatte an und versuche es erneut (siehe [Das Laufwerk mit deinen Fotos ist nicht angeschlossen](#drive-not-connected)). Ist an ihrer Stelle eine andere Festplatte angeschlossen, auch eine mit einer Datei gleichen Namens, sagt LibrePhotos *Das sieht nach einer anderen Festplatte aus, nicht nach der mit deinen Fotos.*
+- Liegt das Foto auf einer Festplatte, die nicht angeschlossen ist, sagt LibrePhotos das. Schließe die Festplatte an und versuche es erneut (siehe [Die Festplatte mit deinen Fotos ist nicht angeschlossen](#drive-not-connected)). Ist an ihrer Stelle eine andere Festplatte angeschlossen, auch eine mit einer Datei gleichen Namens, sagt LibrePhotos *Das sieht nach einer anderen Festplatte aus, nicht nach der mit deinen Fotos.*
 - Liegt die Datei nicht mehr dort, wo sie war, weil du sie in einen anderen Ordner deiner Bibliothek verschoben hast, scanne deine Fotos. LibrePhotos findet sie dann wieder.
 - Darf LibrePhotos den Ordner nicht lesen, sagt es das. Auf einem Mac sagt es außerdem, wo du den Zugriff erlaubst.
-- Ein Foto aus deinem [Nextcloud](./library.md#nextcloud-integration) zeigt die Kopie, die LibrePhotos heruntergeladen hat.
+- Ein Foto aus deiner [Nextcloud](./library.md#nextcloud-integration) zeigt die Kopie, die LibrePhotos heruntergeladen hat.
 
 Im Ordner wird nichts verändert, und die Datei wird nicht geöffnet.
 
@@ -380,7 +380,7 @@ Eine Zeile, zu der das Foto nichts hat, fehlt. Ohne Objektivnamen gehören Blend
 
 ### Dateivarianten {#file-variants}
 
-Hat ein Foto mehrere Dateivarianten (etwa RAW+JPEG-Paare, Live Photos mit eingebettetem Video oder bearbeitete Kopien), zeigt die Dateizeile einen Schalter **+N Formate**. Er listet sie mit Typ-Markierungen auf (JPG, RAW, VIDEO, META). Ein Download aus der Übersicht enthält immer alle Dateivarianten des Fotos, in einer ZIP-Datei. Dafür gibt es keine eigene Option (siehe [Fotos herunterladen](#downloading-photos)). Das einzige Kontrollkästchen im Download-Dialog, **„Alle Fotos aus Stapeln einschließen“**, legt fest, ob die anderen Fotos aus demselben *Stapel* (Serienaufnahmen, Belichtungsreihen, manuelle Stapel) dazukommen. Fotos mit RAW-Dateivarianten zeigen ein RAW-Abzeichen.
+Hat ein Foto mehrere Dateivarianten (etwa RAW+JPEG-Paare, Live Photos mit eingebettetem Video oder bearbeitete Kopien), zeigt die Dateizeile einen Schalter **+N Formate**. Er listet sie mit Typ-Markierungen auf (JPG, RAW, VIDEO, META). Ein Download aus der Übersicht enthält immer alle Dateivarianten des Fotos, in einer ZIP-Datei. Dafür gibt es keine eigene Option (siehe [Fotos herunterladen](#downloading-photos)). Das einzige Kontrollkästchen im Download-Dialog, **„Alle Fotos aus Stapeln einschließen“**, legt fest, ob die anderen Fotos aus demselben *Stapel* (Serienaufnahmen, Belichtungsreihen, manuelle Stapel) dazukommen. Fotos mit RAW-Dateivarianten zeigen eine RAW-Markierung.
 
 Mehr zu Dateivarianten und Stapeln findest du unter [Stapel und Dateivarianten](./stacks-and-file-variants.md).
 
@@ -388,7 +388,7 @@ Mehr zu Dateivarianten und Stapeln findest du unter [Stapel und Dateivarianten](
 
 <Since version="1.3.0" />
 
-LibrePhotos erkennt beim Scannen Screenshots. Dokumente (Quittungen, Briefe, Formulare) erkennt es an ihrem Text. Der Auftrag **Medienkategorien zuordnen** (er steht auf der Seite Jobs) prüft beides für die ganze Bibliothek erneut. Die Kategorie ist das Abzeichen am Ende der Dateinamenszeile in [Dateiinfos und Kamerainfos](#file--camera-info). Ist sie falsch, klicke auf das Abzeichen und wähle **Foto**, **Screenshot** oder **Dokument**. Das Menü sagt auch, ob die Kategorie **Automatisch erkannt** oder **Von dir festgelegt** ist. Und es zeigt, wo das Foto mit deinem gespeicherten [Zeitleistenfilter](#filtering-the-timeline) erscheint. Eine Meldung mit **Rückgängig** bestätigt die Änderung. Das gilt auch, wenn du die Fotoansicht schon geschlossen oder zu einem anderen Foto gewechselt hast. Wenn du eine erkannte Kategorie rückgängig machst, übergibt das Element sie wieder den Erkennungsfunktionen. Videos bekommen das Abzeichen nur, wenn sie fälschlich markiert wurden. Sie lassen sich nur auf **Foto** zurücksetzen.
+LibrePhotos erkennt beim Scannen Screenshots. Dokumente (Quittungen, Briefe, Formulare) erkennt es an ihrem Text. Der Job **Medienkategorien zuordnen** (er steht auf der Seite Jobs) prüft beides für die ganze Bibliothek erneut. Die Kategorie ist die Markierung am Ende der Dateinamenszeile in [Dateiinfos und Kamerainfos](#file--camera-info). Ist sie falsch, klicke auf die Markierung und wähle **Foto**, **Screenshot** oder **Dokument**. Das Menü sagt auch, ob die Kategorie **Automatisch erkannt** oder **Von dir festgelegt** ist. Und es zeigt, wo das Foto mit deinem gespeicherten [Zeitleistenfilter](#filtering-the-timeline) erscheint. Eine Meldung mit **Rückgängig** bestätigt die Änderung. Das gilt auch, wenn du die Fotoansicht schon geschlossen oder zu einem anderen Foto gewechselt hast. Wenn du eine erkannte Kategorie rückgängig machst, gibt LibrePhotos das Foto wieder an die automatische Erkennung zurück. Videos bekommen die Markierung nur, wenn sie fälschlich markiert wurden. Sie lassen sich nur auf **Foto** zurücksetzen.
 
 Eine Kategorie, die du festgelegt hast, bleibt erhalten. Ein erneuter Scan der Bibliothek oder ein erneutes Zuordnen der Medienkategorien überschreibt sie nie. Die Steuerung erscheint nur bei deinen eigenen Fotos.
 
@@ -412,16 +412,16 @@ Zeigt die Gesichter, die im Foto erkannt wurden. Du kannst:
 
 Die automatisch erstellte oder von Hand eingegebene Bildbeschreibung des Fotos. Du kannst:
 
-- die Dinge ansehen, die OpenCLIP erkannt hat. Sie stehen als grüne Abzeichen unter **Dinge**. Klicke auf eines, um danach zu suchen.
+- die Dinge ansehen, die OpenCLIP erkannt hat. Sie stehen als grüne Markierungen unter **Dinge**. Klicke auf eines, um danach zu suchen.
 - die Bildbeschreibung von Hand bearbeiten. Tippe `#`, um Vorschläge für Album-Tags zu Dingen zu sehen.
 - mit der Vorschlagsschaltfläche eine neue Bildbeschreibung per KI erstellen,
 - die Schaltfläche **KI-Vorschlag** nutzen, um schnell eine maschinell erstellte Bildbeschreibung einzufügen.
 
 ### Tags {#tags}
 
-Deine eigenen Tags für das Foto, als türkisfarbene Abzeichen. Dieser Bereich erscheint in der Seitenleiste immer, wenn du angemeldet bist. Sind keine Tags gesetzt, steht dort **Keine Tags**. Klicke auf die Stift-Schaltfläche, um einen Editor zu öffnen. Dort fügst du Tags hinzu oder entfernst sie. Trenne mehrere Einträge mit einem Komma. Vorhandene Tags werden als Vorschläge angeboten, und die Tags, die mit deiner Eingabe beginnen, stehen oben. Dann speichert der Haken, und das X bricht ab. Ein Klick auf ein Tag-Abzeichen öffnet das Album dieses Tags.
+Deine eigenen Tags für das Foto, als türkisfarbene Markierungen. Dieser Bereich erscheint in der Seitenleiste immer, wenn du angemeldet bist. Sind keine Tags gesetzt, steht dort **Tags hinzufügen**. Klicke auf die Stift-Schaltfläche, um einen Editor zu öffnen. Dort fügst du Tags hinzu oder entfernst sie. Trenne mehrere Einträge mit einem Komma. Vorhandene Tags werden als Vorschläge angeboten, und die Tags, die mit deiner Eingabe beginnen, stehen oben. Dann speichert der Haken, und das X bricht ab. Ein Klick auf eine Tag-Markierung öffnet das Album dieses Tags.
 
-Tags kommen auch aus der Fotodatei. Beim Scannen wird jedes Schlagwort, das darin steht (XMP `Subject`, IPTC `Keywords`, die Namen aus `PersonInImage` und die letzte Ebene jedes `HierarchicalSubject`-Schlagworts, auch in `.xmp`-Begleitdateien), zu einem Tag. Diese Tags tragen ein kleines Datei-Symbol. Fährst du mit der Maus darüber oder wählst du sie aus, steht dort **Aus den Schlagwörtern der Datei**. Du bearbeitest sie wie jeden anderen Tag. Steht [Änderungen in Dateien schreiben](./settings/index.md#metadata-options) auf **Aus**, ändert das Entfernen hier die Datei nicht. Ein erneuter Scan fügt den Tag dann wieder hinzu, und der Editor sagt dir das. Ist eine Begleitdatei oder die Mediendatei gewählt, werden deine Änderungen an den Tags in die Schlagwörter der Datei geschrieben (siehe [EXIF-Daten](./exif-data.md#what-librephotos-writes)). <Since version="1.4.0" /> Ein entfernter Tag bleibt entfernt. Bis 1.3.0 standen die Schlagwörter der Datei in einem eigenen Bereich **Schlagwörter** unter den Tags.
+Tags kommen auch aus der Fotodatei. Beim Scannen wird jedes Schlagwort, das darin steht (XMP `Subject`, IPTC `Keywords`, die Namen aus `PersonInImage` und die letzte Ebene jedes `HierarchicalSubject`-Schlagworts, auch in `.xmp`-Begleitdateien), zu einem Tag. Diese Tags tragen ein kleines Datei-Symbol. Fährst du mit der Maus darüber oder wählst du sie aus, steht dort **Aus den Schlüsselwörtern der Datei**. Du bearbeitest sie wie jeden anderen Tag. Steht [Änderungen in Dateien schreiben](./settings/index.md#metadata-options) auf **Aus**, ändert das Entfernen hier die Datei nicht. Ein erneuter Scan fügt den Tag dann wieder hinzu, und der Editor sagt dir das. Ist eine Begleitdatei oder die Mediendatei gewählt, werden deine Änderungen an den Tags in die Schlagwörter der Datei geschrieben (siehe [EXIF-Daten](./exif-data.md#what-librephotos-writes)). <Since version="1.4.0" /> Ein entfernter Tag bleibt entfernt. Bis 1.3.0 standen die Schlagwörter der Datei in einem eigenen Bereich **Schlagwörter** unter den Tags.
 
 Das sind nicht dieselben wie die Liste **Dinge** unter der Bildbeschreibung. Die kommt von OpenCLIP und lässt sich hier nicht bearbeiten.
 
@@ -465,7 +465,7 @@ Neben dem Foto steht der Seitentitel (unter dem Foto auf dem Handy). Er ist das 
 
 Unter dem Titel stehen die Aktionen des Fotos als beschriftete Schaltflächen:
 
-- **Favorisieren**: Markiert das Foto als Favorit oder entfernt die Markierung. Die Schaltfläche ist gelb, solange es ein Favorit ist. Im Sternemodus ist es eine breitere Kachel **Bewertung** mit fünf Sternen. Sie funktionieren wie in der Fotoansicht (siehe [Fotos mit Sternen bewerten](#rating-photos-with-stars)).
+- **Favorit**: Markiert das Foto als Favorit oder entfernt die Markierung. Die Schaltfläche ist gelb, solange es ein Favorit ist. Im Sternemodus ist es eine breitere Kachel **Bewertung** mit fünf Sternen. Sie funktionieren wie in der Fotoansicht (siehe [Fotos mit Sternen bewerten](#rating-photos-with-stars)).
 - **Teilen**: Erstellt einen widerrufbaren Link zu diesem Foto, wie **Freigabelink** in der Fotoansicht (siehe [Widerrufbare Fotolinks](./sharing.md#revocable-photo-links)). Die Schaltfläche ist grün, solange das Foto einen gültigen Link hat.
 - **Album**: Fügt das Foto einem deiner Alben oder einem neuen Album hinzu.
 - <Since version="1.7.0" /> **Bearbeiten**: Öffnet den [Fotoeditor](./editing-photos.md) für dieses Foto. Nur für Standbilder.
@@ -477,12 +477,12 @@ Ein Foto im Papierkorb, ausgeblendet oder archiviert, zeigt das über diesen Sch
 Danach hat jeder Bereich eine Karte mit denselben Editoren wie die [Seitenleiste mit Fotodetails](#photo-details-sidebar):
 
 - **Personen**: Die Gesichter im Foto. Wenn du mit der Maus auf ein Gesicht zeigst, wird es im Foto markiert. Du kannst ein Gesicht benennen, einen vorgeschlagenen Namen bestätigen, es als „Nicht diese Person“ markieren, es löschen oder ein von der Erkennung übersehenes Gesicht markieren. Dafür gibt es die Schaltfläche oben auf der Karte.
-- **Bildbeschreibung**: Deine Bildbeschreibung, mit den **Dinge**, die im Foto gefunden wurden, darunter.
+- **Bildbeschreibung**: Deine Bildbeschreibung, darunter die Liste **Dinge**, die im Foto gefunden wurden.
 - **Tags**: Deine Tags. Tags aus den Schlagwörtern der Datei sind markiert.
 - **Ort**: Die Adresse und eine Karte. Der Stift öffnet **Ort wählen**.
 - Die Zeile mit den Koordinaten des **Ortes**, mit Kopierschaltfläche und Höhe, ist dieselbe wie im Abschnitt [Ort](#location).
 - **Kamera**: Kamera und Objektiv, mit Blende, Belichtungszeit, Brennweite (und der Brennweite im Kleinbildformat), ISO und Belichtungskorrektur, dazu dieselbe Liste **Mehr anzeigen** wie in der Seitenleiste.
-- **Datei**: Der Dateiname (er öffnet das Original), die Abmessungen, Megapixel und Größe (bei einem Video Dauer und Codec), das Kategorie-Abzeichen ([Kategorie](#category)), die anderen Formate des Fotos mit je einer Download-Schaltfläche, der Ordner unter deinem Bibliotheksordner, Kopien der Datei und ihr Stapel.
+- **Datei**: Der Dateiname (er öffnet das Original), die Abmessungen, Megapixel und Größe (bei einem Video Dauer und Codec), die Kategorie-Markierung ([Kategorie](#category)), die anderen Formate des Fotos mit je einer Download-Schaltfläche, der Ordner unter deinem Bibliotheksordner, Kopien der Datei und ihr Stapel.
 - **Alben** und **Ähnliche Fotos**, wenn es welche gibt.
 
 Angaben, die ein Foto noch nicht hat, erscheinen nicht als leere Karten. Sie sind Schaltflächen in einer Karte **Details hinzufügen**: **Bildbeschreibung hinzufügen**, **Tags hinzufügen**, **Ort hinzufügen**, **Gesicht markieren**. Jede öffnet sofort ihren Editor.
@@ -542,7 +542,7 @@ Im Video springen geht nicht, solange ein Video noch für die Wiedergabe umgewan
 
 ### Videos, die dein Browser nicht abspielen kann {#videos-your-browser-cannot-play}
 
-Nicht jeder Browser spielt jedes Video ab. H.265 (HEVC), in dem viele Handys aufnehmen, läuft in Safari, und in Chrome und Edge auf einem Rechner mit passender Hardware. In Firefox oder in Chrome ohne diese Hardware läuft es nicht. Ältere Kameraformate wie MPEG-2 oder Motion JPEG laufen nirgends.
+Nicht jeder Browser spielt jedes Video ab. H.265 (HEVC), in dem die meisten Handys aufnehmen, läuft in Safari, und in Chrome und Edge auf einem Rechner mit passender Hardware. In Firefox oder in Chrome ohne diese Hardware läuft es nicht. Ältere Kameraformate wie MPEG-2 oder Motion JPEG laufen nirgends.
 
 LibrePhotos fragt deinen Browser bei jedem Video, ob er es abspielen kann. Wenn ja, bekommst du das Original in voller Auflösung. Wenn nein, wird das Video beim Abspielen für dich in H.264 umgewandelt, höchstens 720 Zeilen hoch. Die umgewandelte Kopie wird für das nächste Mal behalten. Wie umgewandelte Kopien gespeichert werden, steht unter [Videos in den Einstellungen](./settings/index.md#experimental-options). Ein Video, das dein Browser abspielen zu können meint, bei dem das Decodieren aber fehlschlägt, wird genauso und automatisch umgewandelt. Für all das brauchst du **Jedes Video vor dem Abspielen umwandeln** nicht.
 
@@ -552,7 +552,7 @@ Das gilt für dich und für jeden, dem du ein Video teilst und der sich anmeldet
 <Since version="1.3.0" /> Bei 1.2.1 und älteren Versionen brauchte ein Video, das dein Browser nicht abspielen konnte, die Einstellung **Jedes Video vor dem Abspielen umwandeln**.
 :::
 
-### Das Laufwerk mit deinen Fotos ist nicht angeschlossen {#drive-not-connected}
+### Die Festplatte mit deinen Fotos ist nicht angeschlossen {#drive-not-connected}
 
 <Since version="1.8.0" /> Wenn du die Festplatte wieder anschließt, [findet LibrePhotos sie von selbst](./library.md#external-drive). LibrePhotos behält kleinere Kopien deiner Fotos auf deinem Computer. So kannst du sie durchsehen und durchsuchen, während deine externe Festplatte abgezogen ist. Die Originaldateien liegen nur auf der Festplatte. Ohne Festplatte kannst du kein Video abspielen, nicht ins Original zoomen, kein Foto bearbeiten und nicht alle seine Metadaten sehen. LibrePhotos sagt dann, dass die Festplatte nicht angeschlossen ist. Schließe sie an und klicke auf **Erneut versuchen** oder **Wiederholen**. Es wurde nichts gelöscht.
 
@@ -562,8 +562,8 @@ Ist an ihrer Stelle eine andere Festplatte angeschlossen, sagt LibrePhotos *Das 
 
 Die meisten Handys nehmen Video standardmäßig in HDR auf: iPhones in Dolby Vision, die meisten Android-Handys in HLG. Überall, wo LibrePhotos so ein Video umwandelt, also bei den Vorschaubildern der Galerie und bei der Wiedergabe, sobald es umgewandelt wird (siehe [Videos, die dein Browser nicht abspielen kann](#videos-your-browser-cannot-play)), rechnet es das Bild auf gewöhnliche SDR-Farben herunter. Es sieht dann aus wie es selbst, statt blass und grau.
 
-In der Fotoübersicht trägt ein HDR-Video neben seiner Dauer das Abzeichen **HDR**. Ob ein Video HDR ist, wird einmal ermittelt, wenn der Scan es hinzufügt. Das passiert zusammen mit seinem Codec und dem Pixelformat. Videos, die schon vorher in deiner Bibliothek waren, prüft der Auftrag **Videos analysieren**. Er läuft nach deinem nächsten Scan von selbst. Er baut die Vorschaubilder der HDR-Videos neu auf. Dazu kommen Videos mit 10 Bit oder 4:2:2. So werden Vorschaubilder, die blass aussahen oder nicht abspielbar waren, dann korrigiert. Siehe [Auftragssystem](./job-system.md#probe-videos).
+In der Fotoübersicht trägt ein HDR-Video neben seiner Dauer die Markierung **HDR**. Ob ein Video HDR ist, wird einmal ermittelt, wenn der Scan es hinzufügt. Das passiert zusammen mit seinem Codec und dem Pixelformat. Videos, die schon vorher in deiner Bibliothek waren, prüft der Auftrag **Videos analysieren**. Er läuft nach deinem nächsten Scan von selbst. Er baut die Vorschaubilder der HDR-Videos neu auf. Dazu kommen Videos mit 10 Bit oder 4:2:2. So werden Vorschaubilder, die blass aussahen oder nicht abspielbar waren, dann korrigiert. Siehe [Auftragssystem](./job-system.md#probe-videos).
 
 :::note
-Das HDR-Abzeichen, die Prüfung beim Scan und **Videos analysieren** gibt es neu in 1.3.0. Die Versionen 1.2.0 und 1.2.1 bildeten HDR-Videos schon auf SDR ab. Sie konnten aber Himmel und Lichter zu einem flachen Weiß machen. Ältere Versionen wandelten sie blass und grau um.
+Die HDR-Markierung, die Prüfung beim Scan und **Videos analysieren** gibt es neu in 1.3.0. Die Versionen 1.2.0 und 1.2.1 bildeten HDR-Videos schon auf SDR ab. Sie konnten aber Himmel und Lichter zu einem flachen Weiß machen. Ältere Versionen wandelten sie blass und grau um.
 :::

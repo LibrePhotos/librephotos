@@ -19,7 +19,7 @@ LibrePhotos wartet, bis eine Kopie fertig ist. Tausende Fotos von einer Kameraka
 
 **Während LibrePhotos geschlossen war**, kann es nichts bemerken. Deshalb vergleicht es deine Ordner nach jedem Start einmal mit deiner Bibliothek, wenn dein Computer nicht beschäftigt ist. Während es läuft, passiert das einmal am Tag. Dafür liest es nur Namen, Größen und Datumsangaben, nicht deine Fotos.
 
-**Wenn du Fotos in einem Ordner löschst**, markiert LibrePhotos sie kurz danach als [fehlend](./missing-photos.md). Von selbst wird nichts aus deiner Bibliothek entfernt. Die Fotos bleiben mit ihren Alben und Personen, bis du sie entfernst. Ein Foto, das du in einen anderen Ordner deiner Bibliothek verschoben hast, findet LibrePhotos an seinem neuen Platz. Es gilt dann nicht als fehlend. Das gilt auch, solange es bis zu 2 Minuten lang noch kopiert wird. Dauert das Kopieren länger, kann es bis zum Ende als fehlend erscheinen. Solange eine Festplatte abgezogen ist oder eine andere Festplatte an ihrer Stelle steckt, wird nichts auf ihr als fehlend markiert. Sieht fast alles deiner Fotos auf einmal gelöscht aus, wird ebenfalls nichts markiert. **Jetzt nach neuen Fotos suchen** sagt dann, warum.
+**Wenn du Fotos in einem Ordner löschst**, markiert LibrePhotos sie kurz danach als [fehlend](./missing-photos.md). Von selbst wird nichts aus deiner Bibliothek entfernt. Die Fotos bleiben mit ihren Alben und Personen, bis du sie entfernst. Ein Foto, das du in einen anderen Ordner deiner Bibliothek verschoben hast, findet LibrePhotos an seinem neuen Platz. Es gilt dann nicht als fehlend. Das gilt auch, solange es bis zu 2 Minuten lang noch kopiert wird. Dauert das Kopieren länger, kann es bis zum Ende als fehlend erscheinen. Solange eine Festplatte abgezogen ist oder eine andere Festplatte an ihrer Stelle steckt, wird nichts auf ihr als fehlend markiert. Wenn die meisten deiner Fotos auf einmal gelöscht aussehen, wird ebenfalls nichts markiert. **Jetzt nach neuen Fotos suchen** sagt dann, warum.
 
 **Fotos, die nur in der Cloud liegen** (OneDrive, iCloud Drive, Dropbox), bleiben dort. LibrePhotos lädt sie nicht von selbst herunter. Sie erscheinen, sobald sie auf deinem Computer sind, etwa nach „Immer auf diesem Gerät behalten“. Die Schaltfläche **Jetzt nach neuen Fotos suchen** liest sie dagegen und lädt sie daher herunter.
 
@@ -39,7 +39,7 @@ Ein USB-Laufwerk kann jederzeit abgezogen werden. LibrePhotos gibt es frei, wenn
 
 ### Ein- oder ausschalten {#switch-it-on-or-off}
 
-Ein Administrator findet den Schalter **Neue Fotos erscheinen von selbst** (**New photos appear by themselves**) unter **Kontomenü > Administration > Seiteneinstellungen**. Der Schalter gilt für alle Benutzer.
+Ein Administrator findet den Schalter **Neue Fotos erscheinen von selbst** unter **Kontomenü > Administration > Seiteneinstellungen**. Der Schalter gilt für alle Benutzer.
 
 - Er ist im Programm für Windows und Mac eingeschaltet, auch nach einem Update.
 - Er ist bei einer neuen Docker-Installation eingeschaltet.
@@ -47,7 +47,7 @@ Ein Administrator findet den Schalter **Neue Fotos erscheinen von selbst** (**Ne
 
 ### „Neue Fotos erscheinen nur einmal pro Stunde“ {#too-few-folders}
 
-Diese Meldung steht unter dem Schalter, wenn ein Linux-System zu wenige beobachtete Ordner erlaubt. LibrePhotos braucht für jeden Ordner eine Beobachtung, auch für einen neuen Ordner, der lange nach dem Start entsteht, etwa einen, den ein Kameraimport anlegt. Bis dahin sieht es nur jede Stunde in deine Ordner. Auch Ordner, die du nie öffnest, zählen mit. Auf einem Synology-NAS hat jeder Fotoordner einen Ordner `@eaDir`, mit einem weiteren Ordner für jedes Foto. Deshalb braucht es vielleicht mehr Beobachtungen als du Fotos hast. Erhöhe das Limit auf dem Computer, auf dem LibrePhotos läuft (bei Docker auf dem Host, nicht im Container):
+Diese Meldung steht unter dem Schalter, wenn ein Linux-System zu wenige beobachtete Ordner erlaubt. LibrePhotos braucht für jeden Ordner eine Beobachtung, auch für einen neuen Ordner, der lange nach dem Start entsteht, etwa einen, den ein Kameraimport anlegt. Bis dahin sieht es nur jede Stunde in deine Ordner. Auch Ordner, die du nie öffnest, zählen mit. Auf einem Synology-NAS hat jeder Fotoordner einen Ordner `@eaDir`, mit einem weiteren Ordner für jedes Foto. Deshalb kann es mehr Beobachtungen brauchen, als du Fotos hast. Erhöhe das Limit auf dem Computer, auf dem LibrePhotos läuft (bei Docker auf dem Host, nicht im Container):
 
 ```bash
 echo fs.inotify.max_user_watches=524288 | sudo tee /etc/sysctl.d/90-inotify.conf
@@ -83,16 +83,16 @@ Ein Benutzer, dessen Fotoordner nicht existiert oder dessen Nextcloud-Adresse ni
 
 Die Uhrzeit, die du eingibst, gilt in der Zeitzone des Servers. Die Zeile nennt sie. Die Docker-Images laufen mit UTC. **Täglich** um `03:00` heißt also 03:00 UTC. Das ist im Sommer 05:00 in Berlin und 23:00 am Abend davor in New York. Die Statuszeile zeigt den nächsten Lauf in deiner eigenen Zeitzone. So kannst du prüfen, was du eingestellt hast.
 
-Ein **benutzerdefinierter** Lauf, der in einer vollen Warteschlange nach Mitternacht warten musste, zählt weiterhin als Lauf für den Tag, an dem er fällig war.
+Ein Lauf mit **Benutzerdefiniert**, der in einer vollen Warteschlange nach Mitternacht warten musste, zählt weiterhin als Lauf für den Tag, an dem er fällig war.
 
 ### Die Statuszeile {#the-status-line}
 
 Unter der Einstellung sagt eine Zeile, was der letzte Lauf gemacht hat und wann der nächste kommt. Zum Beispiel:
 
-- _Last run Oct 14, 2026, 3:00 AM: 3 libraries scanned. Next run Oct 15, 2026, 3:00 AM._ (Letzter Lauf: 14. Okt. 2026, 3:00: 3 Bibliotheken gescannt. Nächster Lauf: 15. Okt. 2026, 3:00.)
-- _Still scanning: anna._ (Noch am Scannen: anna.) Die Scans dieses Laufs warten noch oder laufen.
-- _Skipped bob: a scan was still running._ (Bob übersprungen: Ein Scan lief noch.)
-- _Could not scan carla; see Worker logs._ (Carla konnte nicht gescannt werden, siehe Worker-Protokolle.) Ihre Bibliothek konnte nicht gescannt werden, oder ihr Scan ist fehlgeschlagen. Der Job in **Worker-Protokolle** sagt, warum. Etwa, dass der Fotoordner nicht eingebunden zu sein scheint (siehe [Fehlende Fotos](./missing-photos.md#when-a-scan-asks-is-the-library-mounted)).
+- _Letzter Durchlauf 14.10.2026, 03:00: 3 Bibliotheken gescannt. Nächster Durchlauf 15.10.2026, 03:00._
+- _Scan läuft noch: anna._ Die Scans dieses Laufs warten noch oder laufen.
+- _bob übersprungen: Ein Scan lief noch._
+- _carla konnte nicht gescannt werden; siehe Worker-Protokolle._ Ihre Bibliothek konnte nicht gescannt werden, oder ihr Scan ist fehlgeschlagen. Der Job in **Worker-Protokolle** sagt, warum. Etwa, dass der Fotoordner nicht eingebunden zu sein scheint (siehe [Fehlende Fotos](./missing-photos.md#when-a-scan-asks-is-the-library-mounted)).
 
 ### Warum ein Scan jede Stunde günstig ist {#why-a-scan-every-hour-is-cheap}
 
@@ -106,7 +106,7 @@ Ein Scan, der keinen Fortschritt mehr macht, etwa weil ein Worker abgestürzt is
 
 <Since version="1.4.0" />
 
-Auf den meisten Computern erscheinen neue Dateien [von selbst](#by-themselves). Dafür brauchst du nichts davon. Wenn etwas außerhalb von LibrePhotos schon weiß, welche Dateien neu sind, etwa ein Synchronisationsprogramm, ein Skript für Kameraupload oder ein Ordnerbeobachter, kann es sie stattdessen melden. Sie erscheinen dann binnen Sekunden nach dem Aufruf:
+Auf den meisten Computern erscheinen neue Dateien [von selbst](#by-themselves). Du musst dafür nichts tun. Wenn etwas außerhalb von LibrePhotos schon weiß, welche Dateien neu sind, etwa ein Synchronisationsprogramm, ein Skript für Kameraupload oder ein Ordnerbeobachter, kann es sie stattdessen melden. Sie erscheinen dann binnen Sekunden nach dem Aufruf:
 
 ```bash
 curl -u myuser:mypassword -H 'Content-Type: application/json' \
@@ -114,7 +114,7 @@ curl -u myuser:mypassword -H 'Content-Type: application/json' \
   "http://localhost:3000/api/scan-files/"
 ```
 
-`POST /api/scan-files/` nimmt bis zu 1.000 Pfade entgegen, **so wie LibrePhotos sie sieht**. Im Container ist das der Scan-Ordner deines Benutzers, etwa `/data/...`, nicht der Ordner auf dem Host. Die Anmeldung läuft wie bei jedem anderen Endpunkt mit deinem Benutzerpasswort über Basic-Auth oder mit einem JWT-Zugriffstoken (siehe [API-Authentifizierung](./api-authentication.md)). Ein Skript, das tagelang läuft, ist mit Basic-Auth einfacher, weil ein Zugriffstoken nach 5 Minuten abläuft. Nutze HTTPS oder rufe es von demselben Rechner aus auf.
+`POST /api/scan-files/` nimmt bis zu 1.000 Pfade entgegen, **so wie LibrePhotos sie sieht**. Im Container ist das der Fotoordner deines Benutzers, etwa `/data/...`, nicht der Ordner auf dem Host. Die Anmeldung läuft wie bei jedem anderen Endpunkt mit deinem Benutzerpasswort über Basic-Auth oder mit einem JWT-Zugriffstoken (siehe [API-Authentifizierung](./api-authentication.md)). Ein Skript, das tagelang läuft, ist mit Basic-Auth einfacher, weil ein Zugriffstoken nach 5 Minuten abläuft. Nutze HTTPS oder rufe es von demselben Rechner aus auf.
 
 Der Aufruf startet einen Job **Fotos scannen** für diese Dateien und antwortet sofort:
 
@@ -122,11 +122,11 @@ Der Aufruf startet einen Job **Fotos scannen** für diese Dateien und antwortet 
 {"status": true, "job_id": "…", "job_ids": ["…"], "file_count": 2, "removed_count": 0, "ignored_paths": []}
 ```
 
-- Eine Datei wird gelesen, wenn sie neu oder geändert ist, wie bei einem **Scannen**. Ihre Dinge, Orte und Gesichter folgen danach, wie nach jedem Scan.
-- <Since version="1.5.0" /> Ein Pfad kann auch ein Ordner sein. Seine Dateien und die seiner Unterordner werden gescannt. So wird ein Ordner, der in einem Stück in die Bibliothek kopiert oder verschoben wurde, mit einem einzigen Pfad aufgenommen. Versteckte Ordner und Ordner, die einem Muster zum Überspringen in den Seiteneinstellungen entsprechen, bleiben außen vor, wie bei einem **Scannen**. Ein Ordner zählt in `file_count` als ein Pfad. Ein Unterordner, der nicht gelesen werden kann, steht in den Fehlern des Jobs und hält den Scan nicht auf.
+- Eine Datei wird gelesen, wenn sie neu oder geändert ist, wie bei einem Klick auf **Scannen**. Ihre Dinge, Orte und Gesichter folgen danach, wie nach jedem Scan.
+- <Since version="1.5.0" /> Ein Pfad kann auch ein Ordner sein. Seine Dateien und die seiner Unterordner werden gescannt. So wird ein Ordner, der in einem Stück in die Bibliothek kopiert oder verschoben wurde, mit einem einzigen Pfad aufgenommen. Versteckte Ordner und Ordner, die einem Muster zum Überspringen in den Seiteneinstellungen entsprechen, bleiben außen vor, wie bei einem Klick auf **Scannen**. Ein Ordner zählt in `file_count` als ein Pfad. Ein Unterordner, der nicht gelesen werden kann, steht in den Fehlern des Jobs und hält den Scan nicht auf.
 - Gescannt werden nur vorhandene Dateien und Ordner innerhalb deines Fotoordners oder Upload-Ordners. Pfade, die nicht existieren, und alles außerhalb deiner Bibliothek stehen in `ignored_paths`. Bleibt in keiner der beiden Listen ein Pfad übrig, ist die Antwort ein 400 mit dem Code `no_files_to_scan`.
 - Läuft gerade ein Scan von dir, lautet die Antwort 409 (`job_already_running`) mit der `job_id` dieses Jobs. Dann wird nichts eingereiht und nichts verändert. Sende die Pfade später erneut. Der nächste geplante Scan nimmt die Dateien ebenfalls auf.
-- Ein solcher Scan zählt nie als Scan der ganzen Bibliothek, mit dem der nächste **Scannen** vergleicht. So kann er nicht dazu führen, dass ein späterer Scan eine Datei übersieht.
+- Ein solcher Scan zählt nie als Scan der ganzen Bibliothek, mit dem der nächste Scan vergleicht. So kann er nicht dazu führen, dass ein späterer Scan eine Datei übersieht.
 
 ### LibrePhotos über gelöschte Dateien informieren {#tell-librephotos-about-deleted-files}
 
@@ -143,7 +143,7 @@ curl -u myuser:mypassword -H 'Content-Type: application/json' \
 - Ein entfernter Pfad muss innerhalb deiner Bibliothek liegen und darf nicht mehr existieren. Er nennt die Datei eines deiner Fotos an diesem Pfad. Gibt es dort keine, gilt jede Datei deiner Fotos darunter. Ein Ordner, der gelöscht oder weggeschoben wurde, ist also ein einziger Pfad. `removed_count` in der Antwort sagt, wie viele Dateien als fehlend markiert wurden. Pfade, die noch existieren, außerhalb deiner Bibliothek liegen oder zu keiner deiner Dateien gehören, stehen in `ignored_paths`.
 - Eine Datei, deren exakte Kopie noch in deiner Bibliothek ist, wird nicht als fehlend markiert. Die Kopie übernimmt sie, wie bei einem Scan.
 - Eine Datei, die innerhalb der Bibliothek verschoben wurde, steht mit ihrem alten Pfad in `removed_paths` und mit ihrem neuen in `paths`, wie oben. Das Foto behält seine Alben, Gesichter und Bearbeitungen. Der Scan findet dieselbe Datei an ihrem neuen Platz und gibt sie dem Foto zurück.
-- Es gelten die Prüfungen der Fehlende-Dateien-Prüfung des Scans. Sieht dein Fotoordner so aus, als wäre er nicht eingebunden, oder würden mehr Fotos alle ihre Dateien verlieren, als die Grenze für fehlende Fotos in den Seiteneinstellungen erlaubt, ist die Antwort ein 409 mit dem Code `library_unavailable`. Die Meldung sagt, warum, und es wird nichts verändert. Sende die Pfade erneut, wenn die Bibliothek wieder da ist. <Since version="1.8.0" /> Das gilt auch für eine entfernte Datei, die nicht gelesen werden kann, oder für eine Datei auf einer Festplatte oder Freigabe in deiner Bibliothek, die nicht eingebunden zu sein scheint (siehe [Wenn eine Freigabe in der Bibliothek wegfällt](./missing-photos.md#when-a-share-in-your-library-drops)).
+- Es gelten die Prüfungen, die der Scan vor dem Markieren fehlender Dateien macht. Sieht dein Fotoordner so aus, als wäre er nicht eingebunden, oder würden mehr Fotos alle ihre Dateien verlieren, als die Grenze für fehlende Fotos in den Seiteneinstellungen erlaubt, ist die Antwort ein 409 mit dem Code `library_unavailable`. Die Meldung sagt, warum, und es wird nichts verändert. Sende die Pfade erneut, wenn die Bibliothek wieder da ist. <Since version="1.8.0" /> Das gilt auch für eine entfernte Datei, die nicht gelesen werden kann, oder für eine Datei auf einer Festplatte oder Freigabe in deiner Bibliothek, die nicht eingebunden zu sein scheint (siehe [Wenn eine Freigabe in der Bibliothek wegfällt](./missing-photos.md#when-a-share-in-your-library-drops)).
 - `paths` und `removed_paths` sind absichtlich getrennte Listen. Ein Tippfehler in `paths` wird ignoriert. Er wird nie als „diese Datei ist weg“ gelesen.
 
 ### Ein Ordnerbeobachter {#a-folder-watcher}

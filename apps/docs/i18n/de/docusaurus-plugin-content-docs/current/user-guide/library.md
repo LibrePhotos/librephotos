@@ -23,7 +23,7 @@ Nach einem Scan oder einem Upload arbeitet LibrePhotos eine Weile an den neuen F
 
 | Schritt | Was noch fehlt |
 | --- | --- |
-| **Vorschaubilder** | Fotos ohne Vorschaubild oder deren Vorschaubild noch keine Größe hat. Solche Fotos zeigen ein graues Quadrat oder fehlen in der Zeitleiste. **Jetzt ausführen** liest ihre Dateien erneut (wie ein [erneuter Scan](#rescan-some-photos)), und das tut auch der nächste **Scannen**. <Since version="1.7.0" /> Wird eine Vorschaubild-Datei von der Festplatte gelöscht, bevor das Foto seine Größe bekommen hat, wird sie auf die gleiche Weise neu erstellt. Bis 1.6.0 hat jeder Scan das auch als Fehler protokolliert. |
+| **Vorschaubilder** | Fotos ohne Vorschaubild oder deren Vorschaubild noch keine Größe hat. Solche Fotos zeigen ein graues Quadrat oder fehlen in der Zeitleiste. **Jetzt ausführen** liest ihre Dateien erneut (wie ein [erneuter Scan](#rescan-some-photos)), und das tut auch der nächste Scan. <Since version="1.7.0" /> Wird eine Vorschaubild-Datei von der Festplatte gelöscht, bevor das Foto seine Größe bekommen hat, wird sie auf die gleiche Weise neu erstellt. Bis 1.6.0 hat jeder Scan das auch als Fehler protokolliert. |
 | **Dinge** | Fotos, die noch nicht auf Dinge geprüft wurden (nur, wenn [Dinge](./feature-toggles.md) eingeschaltet sind). |
 | **Suche** | Fotos ohne Suchdaten für das aktuelle Suchmodell. |
 | **Orte** | Fotos mit GPS-Position, deren Ortsname noch nicht nachgeschlagen wurde (nur, wenn die Ortssuche eingeschaltet ist). |
@@ -36,9 +36,9 @@ Die Überschrift sagt, wie viele Schritte fertig sind. **Jetzt ausführen** star
 
 Wenn alle Schritte fertig sind, ist die Karte nur noch eine Zeile: „Alle N Fotos sind verarbeitet“. **Details anzeigen** öffnet die Zeilen wieder. Eine Bibliothek ohne Fotos hat keine Karte.
 
-<Since version="1.5.1" /> Ein Gesichtsbereich, der aus deinen Dateien importiert wurde und in dem das Gesichtsmodell kein Gesicht findet, bleibt eine Personenmarkierung ohne Erkennungsdaten. So wird er nie mit einem Fremden gruppiert. **Daten für die Gesichtszuordnung** zählt solche Bereiche nicht als noch offen. Die Zeile sagt „N Gesichtsbereiche ohne Gesichtstreffer (als Personenmarkierungen behalten)“. Das steht auch in der einzelnen Zeile, wenn alles andere fertig ist. LibrePhotos fragt das Gesichtsmodell für sie nicht erneut, bis ein Administrator in den Seiteneinstellungen ein anderes **Modell für Gesichtserkennung** wählt. Oder du drückst neben dieser Zeile auf **Erneut versuchen**. Das fragt noch einmal und führt dann den Schritt aus. Bis 1.5.0 zählten sie für immer als offen. Jeder Lauf fragte erneut, und bei genug davon wurde der Job als fehlgeschlagen angezeigt.
+<Since version="1.5.1" /> Ein Gesichtsbereich, der aus deinen Dateien importiert wurde und in dem das Gesichtsmodell kein Gesicht findet (oder ein Rahmen, den du um etwas gezeichnet hast, das das Modell nicht als Gesicht erkennt), bleibt eine Personenmarkierung ohne Erkennungsdaten. So wird er nie mit einem Fremden gruppiert. **Daten für die Gesichtszuordnung** zählt solche Bereiche nicht als noch offen. Die Zeile sagt „N Gesichtsbereiche ohne passendes Gesicht (als Personen-Tags behalten)“. Das steht auch in der einzelnen Zeile, wenn alles andere fertig ist. LibrePhotos fragt das Gesichtsmodell für sie nicht erneut, bis ein Administrator in den Seiteneinstellungen ein anderes **Modell für Gesichtserkennung** wählt. Oder du drückst neben dieser Zeile auf **Erneut versuchen**. Das fragt noch einmal und führt dann den Schritt aus. Bis 1.5.0 zählten sie für immer als offen. Jeder Lauf fragte erneut, und bei genug davon wurde der Job als fehlgeschlagen angezeigt.
 
-Wenn deine Fotos nur aus Uploads stammen (du hast keinen Scan-Ordner), zählen Fotos, die vor LibrePhotos 1.4.0 hochgeladen wurden und keine Gesichter haben, als nicht auf Gesichter geprüft. Das gilt, bis ein Gesichtsscan sie einmal angesehen hat. Drücke dafür bei **Gesichtserkennung** auf **Jetzt ausführen**. Die Zeile sagt das.
+Wenn deine Fotos nur aus Uploads stammen (du hast keinen Fotoordner), zählen Fotos, die vor LibrePhotos 1.4.0 hochgeladen wurden und keine Gesichter haben, als nicht auf Gesichter geprüft. Das gilt, bis ein Gesichtsscan sie einmal angesehen hat. Drücke dafür bei **Gesichtserkennung** auf **Jetzt ausführen**. Die Zeile sagt das.
 
 Für Skripte: Die Karte liest `GET /api/library/processing-status/`. **Jetzt ausführen** ist `POST /api/library/processing-status/run/` mit dem Schlüssel des Schritts, zum Beispiel `{"stage": "places"}` (Schlüssel: `thumbnails`, `things`, `search`, `places`, `face_detection`, `face_recognition`, `text`, `captions`). Ein ausgeschalteter Schritt ergibt eine 403. Ein Schritt, dessen Job schon läuft, ergibt eine 409, die den Job nennt.
 
@@ -48,7 +48,7 @@ Für Skripte: Die Karte liest `GET /api/library/processing-status/`. **Jetzt aus
 
 ### Fotos scannen (Dateisystem) {#scan-photos-file-system}
 
-Klicke in der Zeile **Bibliothek scannen** auf **Scannen**. Dann durchsucht LibrePhotos deinen eingerichteten Scan-Ordner nach neuen Fotos. <Since version="1.8.0" /> Solange [neue Fotos von selbst erscheinen](./auto-scan.md#by-themselves), heißt die Schaltfläche **Jetzt nach neuen Fotos suchen**. Sie startet denselben Scan. Der Scan läuft so ab:
+Klicke in der Zeile **Bibliothek scannen** auf **Scannen**. Dann durchsucht LibrePhotos deinen eingerichteten Fotoordner nach neuen Fotos. <Since version="1.8.0" /> Solange [neue Fotos von selbst erscheinen](./auto-scan.md#by-themselves), heißt die Schaltfläche **Jetzt nach neuen Fotos suchen**. Sie startet denselben Scan. Der Scan läuft so ab:
 
 1. Er findet neue Bild- und Videodateien.
 2. Er fasst zusammengehörige Dateien zusammen (RAW+JPEG-Paare, Live Photos) als [Dateivarianten](./stacks-and-file-variants.md). Eine RAW-Datei und eine JPEG mit gleichem Namen im selben Ordner werden ein Foto mit einer RAW-Variante. Dafür gibt es keine Einstellung.
@@ -63,15 +63,15 @@ Der Scan importiert Bilder, Videos, RAW-Dateien und XMP-Begleitdateien. Andere D
 
 <Since version="1.8.0" /> Eine leere Datei (0 Byte) wird nie importiert, egal welche Endung sie hat. Eine Datei, die wie ein Foto, ein Video oder eine Begleitdatei aussieht, etwa eine leere `.dng`, `.cr3` oder `.xmp`, wird abgelehnt. Sie steht wie eine leere `.jpg` in den Fehlern des Scan-Jobs. Bis 1.7.0 wurde eine leere RAW-Datei oder XMP-Begleitdatei allein wegen ihrer Endung importiert.
 
-Ein **Scannen** verarbeitet neue und geänderte Dateien. Außerdem verarbeitet er jedes Foto, dessen Metadaten beim letzten Mal nicht gelesen werden konnten. Das passiert zum Beispiel, wenn der EXIF-Dienst gerade neu startete oder eine Zeitüberschreitung hatte. Ein solches Foto steht in den Fehlern des Jobs. Der nächste Scan liest es erneut, auch wenn sich die Datei nicht geändert hat. <Since version="1.4.0" /> Bis 1.3.0 hat nur ein **Erneutes Scannen** diese Fotos erneut gelesen. Nach dem Update liest der erste **Scannen** auch die Fotos, die frühere Scans ohne Metadaten gelassen haben.
+Ein Scan verarbeitet neue und geänderte Dateien. Außerdem verarbeitet er jedes Foto, dessen Metadaten beim letzten Mal nicht gelesen werden konnten. Das passiert zum Beispiel, wenn der EXIF-Dienst gerade neu startete oder eine Zeitüberschreitung hatte. Ein solches Foto steht in den Fehlern des Jobs. Der nächste Scan liest es erneut, auch wenn sich die Datei nicht geändert hat. <Since version="1.4.0" /> Bis 1.3.0 hat nur ein **Erneutes Scannen** diese Fotos erneut gelesen. Nach dem Update liest der erste Scan auch die Fotos, die frühere Scans ohne Metadaten gelassen haben.
 
-<Since version="1.4.0" /> Ein Ordner, den LibrePhotos nicht lesen darf, etwa ein `lost+found`-Ordner von root oder der Papierkorb eines NAS, wird übersprungen. Der Rest der Bibliothek wird trotzdem gescannt. Der Scan endet dann als teilweiser Fehler, und sein Job nennt den Ordner und den Grund. Weil die Fotos in diesem Ordner nicht angesehen wurden, prüft dieser Scan nicht auf [fehlende Fotos](./missing-photos.md). Kann der Scan-Ordner selbst nicht gelesen werden, schlägt der Scan fehl.
+<Since version="1.4.0" /> Ein Ordner, den LibrePhotos nicht lesen darf, etwa ein `lost+found`-Ordner von root oder der Papierkorb eines NAS, wird übersprungen. Der Rest der Bibliothek wird trotzdem gescannt. Der Scan endet dann als teilweiser Fehler, und sein Job nennt den Ordner und den Grund. Weil die Fotos in diesem Ordner nicht angesehen wurden, prüft dieser Scan nicht auf [fehlende Fotos](./missing-photos.md). Kann der Fotoordner selbst nicht gelesen werden, schlägt der Scan fehl.
 
 Um alle vorhandenen Fotos erneut zu verarbeiten, öffne das Auswahlmenü neben **Scannen** (das Dreieck) und wähle **Erneut scannen**.
 
 ### Bibliotheksordner {#library-folders}
 
-<Since version="1.5.0" /> Eine Bibliothek kann aus mehr als einem Ordner bestehen. Die Karte **Bibliotheksordner** über **Fotos** listet sie auf. Dazu gehören der Scan-Ordner (markiert als **Hauptordner**), die weiteren Ordner, die ein Administrator hinzugefügt hat, und der Upload-Ordner, wenn er außerhalb von ihnen liegt. Jede Zeile sagt, wie viele deiner Fotos darin liegen. Ihr Menü (⋮) öffnet den Ordner auf der Seite Ordner. Ein **Scannen** liest jeden Ordner der Bibliothek.
+<Since version="1.5.0" /> Eine Bibliothek kann aus mehr als einem Ordner bestehen. Die Karte **Bibliotheksordner** über **Fotos** listet sie auf. Dazu gehören der Fotoordner (markiert als **Hauptordner**), die weiteren Ordner, die ein Administrator hinzugefügt hat, und der Upload-Ordner, wenn er außerhalb von ihnen liegt. Jede Zeile sagt, wie viele deiner Fotos darin liegen. Ihr Menü (⋮) öffnet den Ordner auf der Seite Ordner. Ein Scan liest jeden Ordner der Bibliothek.
 
 Administratoren fügen einen Ordner mit **Ordner hinzufügen** unter der Liste hinzu. Entfernen geht über **Entfernen…** im Menü des Ordners. Siehe [Mehrere Bibliotheksordner pro Benutzer](./managing-users.md#several-library-folders-per-user). Andere Benutzer sehen hier ihre Ordner und bitten einen Administrator um Änderungen.
 
@@ -79,18 +79,18 @@ Ein Ordner, der gerade nicht gelesen werden kann, etwa einer auf einer Festplatt
 
 ### Fotos auf einer externen Festplatte {#external-drive}
 
-<Since version="1.8.0" /> Das gilt für das Programm für [Windows](../installation/windows-standalone.md) und [Mac](../installation/macos.md). Du darfst die Festplatte mit deinen Fotos abziehen. Du kannst deine Fotos trotzdem durchsehen und durchsuchen, siehe [Das Laufwerk mit deinen Fotos ist nicht angeschlossen](./viewing-photos.md#drive-not-connected).
+<Since version="1.8.0" /> Das gilt für das Programm für [Windows](../installation/windows-standalone.md) und [Mac](../installation/macos.md). Du darfst die Festplatte mit deinen Fotos abziehen. Du kannst deine Fotos trotzdem durchsehen und durchsuchen, siehe [Die Festplatte mit deinen Fotos ist nicht angeschlossen](./viewing-photos.md#drive-not-connected).
 
 **Wenn du die Festplatte anschließt**, bemerkt LibrePhotos sie nach wenigen Sekunden und scannt sie einmal nach neuen Fotos. Du musst nichts anklicken. Der Fortschritt ist derselbe wie bei jedem Scan. LibrePhotos scannt die Festplatte auch, wenn das Programm startet und die Festplatte angeschlossen ist. Nach einem Scan wartet es fünf Minuten, bevor der nächste kommt. So startet ein lockeres Kabel nicht Scan um Scan.
 
 **Wenn die Festplatte einen anderen Buchstaben oder Namen hat.** Windows gibt der Festplatte manchmal den Buchstaben F: statt E:. Ein Mac nennt sie vielleicht „Photos 1“. LibrePhotos findet deine Fotos trotzdem:
 
-- Ist es die Festplatte, die LibrePhotos kennt, wechselt es von selbst und sagt *Deine Festplatte ist jetzt F:*. Deine Alben, Personen und Bewertungen bleiben erhalten. Mit **Ordner ändern** kannst du einen anderen Ordner wählen.
+- Ist es die Festplatte, die LibrePhotos kennt, wechselt es von selbst und sagt *Deine Fotofestplatte ist jetzt F:*. Deine Alben, Personen und Bewertungen bleiben erhalten. Mit **Ordner ändern** kannst du einen anderen Ordner wählen.
 - Ist sich LibrePhotos nicht sicher, fragt es nach: *Deine Fotos liegen jetzt auf F:*. Klicke dann auf **Diesen Ordner verwenden**.
 - Ist es eine andere Festplatte mit einer Kopie deiner Fotos, etwa einem Backup, sagt LibrePhotos das. Es wechselt nie von selbst. Fehlen auf ihr einige Fotos, sagt es, wie viele. Nutzt du so eine Kopie, markiert der nächste Scan diese Fotos als fehlend.
-- Sind zwei angeschlossene Festplatten deine Fotos, wählst du eine aus.
+- Haben zwei angeschlossene Festplatten deine Fotos, wählst du eine aus.
 
-Die Festplatte, die LibrePhotos kennt, wird auch wiedergefunden, nachdem du auf einem anderen Computer einige Fotos in andere Ordner verschoben hast. Jede andere Festplatte braucht die Fotos in denselben Ordnern wie vorher. LibrePhotos folgt einer Bibliothek auf einem Netzlaufwerk nicht zu einem anderen Buchstaben. Wählst du den Ordner nach einem Buchstabenwechsel neu. LibrePhotos wartet, bis es mit anderer Arbeit an deinen Fotos fertig ist. Haben mehrere Personen ihre Fotos auf der Festplatte, werden entweder alle umgestellt oder niemand. Die Meldungen richten sich an Administratoren.
+Die Festplatte, die LibrePhotos kennt, wird auch wiedergefunden, nachdem du auf einem anderen Computer einige Fotos in andere Ordner verschoben hast. Jede andere Festplatte braucht die Fotos in denselben Ordnern wie vorher. LibrePhotos folgt einer Bibliothek auf einem Netzlaufwerk nicht zu einem anderen Buchstaben. Wähle den Ordner neu, wenn du den Buchstaben änderst. LibrePhotos wartet, bis es mit anderer Arbeit an deinen Fotos fertig ist. Haben mehrere Personen ihre Fotos auf der Festplatte, werden entweder alle umgestellt oder niemand. Die Meldungen richten sich an Administratoren.
 
 **Wenn du Fotos bearbeitest, während die Festplatte fehlt.** Deine Bewertungen, Tags, Bildbeschreibungen, Daten und Orte werden sofort in LibrePhotos gespeichert. Hast du [Änderungen in Dateien schreiben](./settings/index.md#metadata-options) eingeschaltet, schreibt LibrePhotos sie in die Dateien, sobald die Festplatte zurück ist. Du musst nichts tun. Verschieben und Umbenennen von Dateien braucht die Festplatte. Schließe sie dann an und versuche es erneut.
 
@@ -110,7 +110,7 @@ LibrePhotos erkennt eine Festplatte an der Nummer und dem Namen, die sie beim Fo
 
 Einen Bibliotheksordner selbst kannst du nicht ausschließen. Bitte einen Administrator, ihn zu entfernen. Ebenso wenig kannst du einen Ordner ausschließen, der deinen Upload-Ordner enthält. Ausgeschlossene Ordner ändern nur deine eigene Bibliothek. Dieselben Ordner bleiben in den Bibliotheken anderer.
 
-Es läuft immer nur ein Job, für alle Benutzer zusammen. Solange einer läuft, sind die Jobschaltflächen auf dieser Seite ausgegraut. Ein Hinweis darüber sagt das. Er nennt den Job und verlinkt auf die Job-Liste, wenn es dein Job ist (oder du Administrator bist). Andernfalls steht dort „Der Job eines anderen Benutzers läuft“. <Since version="1.4.0" /> Fahre mit der Maus über eine ausgegraute Schaltfläche oder wähle sie mit der Tabulatortaste an, um zu sehen, warum sie nicht verfügbar ist.
+Es läuft immer nur ein Job, für alle Benutzer zusammen. Solange einer läuft, sind die Jobschaltflächen auf dieser Seite ausgegraut. Ein Hinweis darüber sagt das. Er nennt den Job und verlinkt auf die Job-Liste, wenn es dein Job ist (oder du Administrator bist). Andernfalls steht dort „Ein Job eines anderen Benutzers läuft“. <Since version="1.4.0" /> Fahre mit der Maus über eine ausgegraute Schaltfläche oder wähle sie mit der Tabulatortaste an, um zu sehen, warum sie nicht verfügbar ist.
 
 :::note
 KI-*Bildbeschreibungen* werden beim Scannen nicht erstellt. Sie entstehen für jedes Foto einzeln, wenn du sie anforderst. Öffne ein Foto, zeige das Detailfeld, und klicke auf das Zauberstab-Symbol im Abschnitt **Bildbeschreibung**. Siehe [Bildbeschreibungen](./image-captioning.md).
@@ -145,9 +145,9 @@ Ist ein einzelnes Foto falsch (ein schlechtes Vorschaubild, ein Datum, das nicht
 - **Mehrere Fotos**: Wähle sie aus, öffne das **⋮** (Fotoaktionen) und wähle **Dateien erneut scannen** in der Gruppe **Dateien**. Es sind höchstens 1.000 Fotos auf einmal. Nach **Alle auswählen** wählst du die Fotos einzeln aus.
 - **Ein Foto**: Öffne in der Fotoansicht das **⋮** (**Weitere Aktionen**) rechts in der Werkzeugleiste und wähle **Datei erneut scannen**. Auf der Seite des Fotos steht es unter **Mehr**.
 
-Ein erneuter Scan liest jede Datei des Fotos neu, auch wenn sie sich nicht geändert hat. Das sind die Hauptdatei, ihre [Varianten](./stacks-and-file-variants.md) und ihre Begleitdateien. Er erstellt die Vorschaubilder neu (die alten bleiben, wenn das misslingt), liest die Metadaten und das Datum und prüft den Hash der Datei. Was du in LibrePhotos geändert hast, bleibt: ein Datum, das du von Hand festgelegt hast, ein Ort, den du gesetzt hast, Bildbeschreibungen und Alben (für jedes Feld siehe [Wie ein erneuter Scan deine Bearbeitungen behandelt](./exif-data.md#how-a-rescan-treats-your-edits)). Die folgenden Jobs für Dinge, Orte und Gesichter sehen sich nur das Neue an, wie nach einem **Scannen**. Ein erneuter Scan erkennt die Gesichter deshalb nicht neu. Dafür nutze **Gesichter erneut erkennen** daneben (siehe [Gesichtserkennung](./face-recognition.md#detect-faces-again-in-some-photos-or-a-folder)).
+Ein erneuter Scan liest jede Datei des Fotos neu, auch wenn sie sich nicht geändert hat. Das sind die Hauptdatei, ihre [Varianten](./stacks-and-file-variants.md) und ihre Begleitdateien. Er erstellt die Vorschaubilder neu (die alten bleiben, wenn das misslingt), liest die Metadaten und das Datum und prüft den Hash der Datei. Was du in LibrePhotos geändert hast, bleibt: ein Datum, das du von Hand festgelegt hast, ein Ort, den du gesetzt hast, Bildbeschreibungen und Alben (für jedes Feld siehe [Wie ein erneuter Scan deine Bearbeitungen behandelt](./exif-data.md#how-a-rescan-treats-your-edits)). Die folgenden Jobs für Dinge, Orte und Gesichter sehen sich nur das Neue an, wie nach einem Scan. Ein erneuter Scan erkennt die Gesichter deshalb nicht neu. Dafür nutze **Gesichter erneut erkennen** daneben (siehe [Gesichtserkennung](./face-recognition.md#detect-faces-again-in-some-photos-or-a-folder)).
 
-Die Aktionen gibt es nur für deine eigenen Fotos, nicht für Fotos, die dir jemand geteilt hat. Wie jeder Job wartet ein erneuter Scan, während ein anderer Job läuft. Er ist nie der Vergleich, mit dem der nächste **Scannen** die Bibliothek abgleicht. Eine Datei, die woanders in der Bibliothek geändert wurde, wird deshalb trotzdem beim nächsten Scan aufgenommen.
+Die Aktionen gibt es nur für deine eigenen Fotos, nicht für Fotos, die dir jemand geteilt hat. Wie jeder Job wartet ein erneuter Scan, während ein anderer Job läuft. Er ist nie der Vergleich, mit dem der nächste Scan die Bibliothek abgleicht. Eine Datei, die woanders in der Bibliothek geändert wurde, wird deshalb trotzdem beim nächsten Scan aufgenommen.
 
 ### Scanfortschritt {#scan-progress}
 
@@ -157,9 +157,9 @@ Den Fortschritt eines Scans siehst du im [Job-System](./job-system.md). Der Scan
 
 <Since version="1.4.0" />
 
-Du kannst deine eigenen Fotos in einen anderen Ordner deiner Bibliothek verschieben, ohne LibrePhotos zu verlassen. Wähle die Fotos aus und klicke im Menü der Fotoaktionen (⋮) auf **Infos bearbeiten → In Ordner verschieben…**. Oder öffne ein Foto und wähle **Weitere Aktionen → In Ordner verschieben…**.
+Du kannst deine eigenen Fotos in einen anderen Ordner deiner Bibliothek verschieben, ohne LibrePhotos zu verlassen. Wähle die Fotos aus und klicke im Menü der Fotoaktionen (⋮) auf **Mehr → In Ordner verschieben…**. Oder öffne ein Foto und wähle **Weitere Aktionen → In Ordner verschieben…**.
 
-Der Dialog zeigt die Ordner deiner Bibliothek: deinen Scan-Ordner und, wenn er woanders liegt, deinen Upload-Ordner. Ordner, die der Scan überspringt (versteckte Ordner und die, die zu den Mustern zum Überspringen passen), werden nicht angezeigt. Fotos kannst du nicht außerhalb deiner Bibliothek verschieben. Wähle einen Ordner im Baum oder tippe seinen vollständigen Pfad ein. **Neuer Ordner** legt einen Ordner im gewählten Ordner an. Er wird erst angelegt, wenn die Fotos verschoben werden.
+Der Dialog zeigt die Ordner deiner Bibliothek: deinen Fotoordner und, wenn er woanders liegt, deinen Upload-Ordner. Ordner, die der Scan überspringt (versteckte Ordner und die, die zu den Mustern zum Überspringen passen), werden nicht angezeigt. Fotos kannst du nicht außerhalb deiner Bibliothek verschieben. Wähle einen Ordner im Baum oder tippe seinen vollständigen Pfad ein. **Neuer Ordner** legt einen Ordner im gewählten Ordner an. Er wird erst angelegt, wenn die Fotos verschoben werden.
 
 Bevor du verschiebst, sagt der Dialog, wie viele Fotos und Dateien umziehen und welche Fotos an ihrem Platz bleiben:
 
@@ -197,7 +197,7 @@ Der Dialog listet die Ordner, in die die Fotos kommen, wie viele Fotos jeder bek
 
 <Since version="1.5.0" />
 
-Du kannst deinen eigenen Fotos Dateinamen geben, die aus ihrem Aufnahmedatum gebildet werden. Ein Beispiel ist `20250601_233000.jpg` statt `IMG_4711.jpg`. So findest du sie leichter und kannst sie außerhalb von LibrePhotos teilen. Wähle die Fotos aus und klicke im Menü der Fotoaktionen (⋮) auf **Infos bearbeiten → Dateien umbenennen…**. Oder öffne ein Foto und wähle **Weitere Aktionen → Dateien umbenennen…**.
+Du kannst deinen eigenen Fotos Dateinamen geben, die aus ihrem Aufnahmedatum gebildet werden. Ein Beispiel ist `20250601_233000.jpg` statt `IMG_4711.jpg`. So findest du sie leichter und kannst sie außerhalb von LibrePhotos teilen. Wähle die Fotos aus und klicke im Menü der Fotoaktionen (⋮) auf **Mehr → Dateien umbenennen…**. Oder öffne ein Foto und wähle **Weitere Aktionen → Dateien umbenennen…**.
 
 Wähle eine Vorlage (**Datum und Uhrzeit**, **Datum, Uhrzeit und alter Name**, **Datum und alter Name**). Oder schreibe deinen eigenen Namen mit diesen Platzhaltern. Die Schaltflächen unter dem Feld setzen einen Platzhalter an die Stelle des Cursors:
 
@@ -231,7 +231,7 @@ Die Anbindung ist standardmäßig aus. Der Abschnitt **Nextcloud** auf der Seite
 
 1. Finde auf der Seite Bibliothek den Abschnitt **Nextcloud**.
 2. Gib die Adresse deines Nextcloud-Servers, deinen Benutzernamen und dein Passwort ein.
-3. Speichere deine Änderungen, wenn das Fenster **Änderungen speichern** erscheint (klicke auf **Aktualisieren**). Die Zeile **Status** oben im Abschnitt Nextcloud zeigt dann ein grünes Abzeichen **Verbunden**. Solange die Verbindung nicht eingerichtet ist, im Aufbau oder fehlgeschlagen ist, steht dort **Zugangsdaten fehlen**, **Wird verbunden** oder **Getrennt**.
+3. Speichere deine Änderungen, wenn das Fenster **Änderungen speichern** erscheint (klicke auf **Aktualisieren**). Die Zeile **Status** oben im Abschnitt Nextcloud zeigt dann eine grüne Markierung **Verbunden**. Solange die Verbindung nicht eingerichtet ist, im Aufbau oder fehlgeschlagen ist, steht dort **Zugangsdaten fehlen**, **Wird verbunden** oder **Getrennt**.
 4. Klicke auf **Durchsuchen** (Ordner-Symbol), um den Ordner deiner Nextcloud-Fotos auszuwählen.
 
 Ein Nextcloud-Scan erscheint als Job **Fotos scannen**. Er zählt die neuen und geänderten Dateien, die er importiert. Wenn er fertig ist, startet er dieselben Folgeaufträge wie ein lokaler Scan: Tags, Orte, Sucheinbettungen und Gesichter. <Since version="1.5.0" /> Bis 1.4.0 zeigte der Job schon nach dem ersten Foto „fertig“. Die importierten Fotos bekamen Tags, Orte und Gesichter erst beim nächsten lokalen Scan.
@@ -280,9 +280,9 @@ Das solltest du wissen:
 
 Klicke im Abschnitt **Nextcloud** auf **Scannen**. Dann werden Fotos aus deinem eingerichteten Nextcloud-Ordner heruntergeladen und gescannt. Die Dateien werden vor der Verarbeitung in `nextcloud_media/<username>/` auf dem lokalen Dateisystem kopiert. <Since version="1.8.0" /> Jedes Konto hat einen eigenen Ordner und behält ihn, auch wenn es umbenannt wird. Gibt es schon einen Ordner mit diesem Namen, heißt der neue `nextcloud_media/<username>~<number>/`.
 
-Nach dem Update auf 1.8.0 behalten die meisten Konten den Ordner, den sie haben. Wenn LibrePhotos nicht erkennen kann, wessen Dateien darin liegen, legt der nächste **Scannen** einen neuen Ordner an und lädt alles noch einmal herunter. Plane dafür Speicherplatz ein. Die meisten Fotos, die schon in deiner Bibliothek sind, erscheinen nicht doppelt. Die [Erkennung von Duplikaten](./duplicate-detection.md) findet die, die doppelt sind. Der alte Ordner bleibt, wie er ist. Ein Administrator kann ihn löschen, wenn niemand mehr Fotos darin hat. Fotos, die früher daraus importiert wurden, können noch auf ihn zeigen.
+Nach dem Update auf 1.8.0 behalten die meisten Konten den Ordner, den sie haben. Wenn LibrePhotos nicht erkennen kann, wessen Dateien darin liegen, legt der nächste Scan einen neuen Ordner an und lädt alles noch einmal herunter. Plane dafür Speicherplatz ein. Die meisten Fotos, die schon in deiner Bibliothek sind, erscheinen nicht doppelt. Die [Erkennung von Duplikaten](./duplicate-detection.md) findet die, die doppelt sind. Der alte Ordner bleibt, wie er ist. Ein Administrator kann ihn löschen, wenn niemand mehr Fotos darin hat. Fotos, die früher daraus importiert wurden, können noch auf ihn zeigen.
 
-<Since version="1.8.0" /> Diese Downloads gehören dem Benutzer, aus dessen Nextcloud sie stammen. Ein Bibliotheksscan importiert sie nie, auch dann nicht, wenn sein Scan-Ordner `nextcloud_media` enthält (zum Beispiel wenn der Scan-Ordner auf das Datenverzeichnis gesetzt ist). Ein Scan-Ordner, Upload-Ordner oder Bibliotheksordner innerhalb von `nextcloud_media` wird abgelehnt. Eine symbolische Verknüpfung nach `nextcloud_media` wird ebenfalls nicht hineinverfolgt. Bis 1.7.0 ging ein Scan des Datenordners in den Download-Ordner von Nextcloud hinein.
+<Since version="1.8.0" /> Diese Downloads gehören dem Benutzer, aus dessen Nextcloud sie stammen. Ein Bibliotheksscan importiert sie nie, auch dann nicht, wenn sein Fotoordner `nextcloud_media` enthält (zum Beispiel wenn der Fotoordner auf das Datenverzeichnis gesetzt ist). Ein Fotoordner, Upload-Ordner oder Bibliotheksordner innerhalb von `nextcloud_media` wird abgelehnt. Eine symbolische Verknüpfung nach `nextcloud_media` wird ebenfalls nicht hineinverfolgt. Bis 1.7.0 ging ein Scan des Datenordners in den Download-Ordner von Nextcloud hinein.
 
 <Since version="1.5.0" /> Wird ein Download durch einen Verbindungsfehler, eine Zeitüberschreitung oder eine unvollständige Antwort unterbrochen, versucht LibrePhotos ihn insgesamt bis zu dreimal. Vor dem zweiten Versuch wartet es eine Sekunde, vor dem dritten zwei Sekunden. Jeder Versuch beginnt von vorn. Unvollständige Downloads werden entfernt. Eine vorhandene lokale Kopie wird erst ersetzt, wenn der neue Download fertig ist. Schlagen alle drei Versuche fehl, schlägt der Scan-Job fehl. Behebe dann die Verbindung zu Nextcloud und starte **Scannen** erneut. Fehler bei Zertifikat, Anmeldung und lokalem Dateisystem werden nicht wiederholt.
 
@@ -323,11 +323,11 @@ Die Seite Bibliothek bietet schnellen Zugriff auf übliche Wartungsaktionen:
 | **Text erkennen** (Auswahlmenü) | **Text für alle Fotos neu erkennen** | Den Text auf jedem Foto neu lesen |
 | **Datumsregeln auf vorhandene Fotos anwenden** | **Anwenden** | <Since version="1.4.0" /> Das Datum jedes Fotos mit deinen aktuellen [Datumsregeln](./settings/date-rules.md#applying-the-rules) erneut lesen. Ein Datum, das du von Hand festgelegt hast, bleibt. |
 
-Erkennt LibrePhotos Fotos, die nicht mehr auf der Festplatte liegen, erscheint neben der Überschrift **Fotos** ein rotes Abzeichen **N Fehlende Fotos**. Klicke darauf, um den Dialog **Fehlende Fotos entfernen** zu öffnen. Bestätige dort, dass diese Einträge aus der Datenbank entfernt werden. Das Abzeichen ist ausgeblendet, wenn nichts fehlt.
+Erkennt LibrePhotos Fotos, die nicht mehr auf der Festplatte liegen, erscheint neben der Überschrift **Fotos** eine rote Markierung **N Fehlende Fotos**. Klicke darauf, um den Dialog **Fehlende Fotos entfernen** zu öffnen. Bestätige dort, dass diese Einträge aus der Datenbank entfernt werden. Die Markierung ist ausgeblendet, wenn nichts fehlt.
 
 ## Dienstverwaltung {#service-management}
 
-LibrePhotos läuft mit mehreren Hintergrunddiensten für maschinelles Lernen. Administratoren können sie im **Administrationsbereich** überwachen und steuern:
+LibrePhotos läuft mit mehreren Hintergrunddiensten für maschinelles Lernen. Administratoren können sie in der **Administration** überwachen und steuern:
 
 | Dienst | Beschreibung |
 |---------|-------------|
@@ -363,7 +363,7 @@ Die Statistiken werden in der Oberfläche nicht angezeigt. Lade die JSON-Datei h
 
 ### Speicheranzeige {#storage-display}
 
-Eine Karte **Speicher** unten in der Seitenleiste zeigt einen Balken für die Festplatte, auf der dein LibrePhotos-Datenordner liegt (`/data` in der Standard-Docker-Einrichtung). Darunter steht `<used> of <total> used`. Der Balken wird bei 75 % orange und bei 90 % rot. Er zeigt, wie voll der ganze Datenträger ist. Dazu gehören also auch das Betriebssystem und alles andere auf derselben Festplatte, nicht nur deine Fotos.
+Eine Karte **Speicherplatz** unten in der Seitenleiste zeigt einen Balken für die Festplatte, auf der dein LibrePhotos-Datenordner liegt (`/data` in der Standard-Docker-Einrichtung). Darunter steht `<used> of <total> used`. Der Balken wird bei 75 % orange und bei 90 % rot. Er zeigt, wie voll der ganze Datenträger ist. Dazu gehören also auch das Betriebssystem und alles andere auf derselben Festplatte, nicht nur deine Fotos.
 
 ### Serverprotokolle {#server-logs}
 
@@ -371,7 +371,7 @@ Der Administrationsbereich zeigt ein Feld **Serverprotokolle** mit den neuesten 
 
 ### Image-Version {#image-version}
 
-Unten in der Seitenleiste steht die Version als **Version: _tag_** (`dev`, wenn `IMAGE_TAG` nicht gesetzt ist). Daneben stehen die Links **Dokumentation** und **Unterstütze uns**. Fährst du mit der Maus darüber, siehst du den Git-Hash des Backends.
+Unten in der Seitenleiste steht die Version als **Version: _tag_** (`dev`, wenn `IMAGE_TAG` nicht gesetzt ist). Daneben stehen die Links **Dokumentation** und **Unterstütze uns**. Fährst du mit der Maus über die Version, siehst du den Git-Hash des Backends.
 
 ## Verwaltungsbefehle {#management-commands}
 
