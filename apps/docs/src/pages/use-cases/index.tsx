@@ -2,6 +2,7 @@ import React, { type ReactNode } from "react";
 import clsx from "clsx";
 import Link from "@docusaurus/Link";
 import Layout from "@theme/Layout";
+import { CHOOSER_PATH } from "@site/src/data/whichProgram";
 import { ChevronIcon, GROUPS } from "./_shared/groups";
 import styles from "./use-cases.module.css";
 
@@ -111,7 +112,7 @@ export default function UseCases(): ReactNode {
               <Link className={clsx(styles.button, styles.buttonFilled)} to="/docs/user-guide/features">
                 Compare features
               </Link>
-              <Link className={clsx(styles.button, styles.buttonDefault)} to="/docs/installation">
+              <Link className={clsx(styles.button, styles.buttonDefault)} to={CHOOSER_PATH}>
                 Install LibrePhotos
               </Link>
             </div>
