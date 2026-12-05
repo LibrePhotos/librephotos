@@ -52,7 +52,7 @@ Das solltest du erwarten:
 
 - **Stadtebene.** Ein Foto bekommt die nächste Stadt oder den nächsten Stadtteil (Städte mit mindestens 2.000 Einwohnern), dazu den Bezirk, die Region und das Land. Zum Beispiel *Zermatt, Visp District, Valais, Switzerland*. Straßen-, Park- oder Sehenswürdigkeitennamen gibt es nicht. Willst du sie, wähle Nominatim oder einen kommerziellen Anbieter. Ein Name, der auf mehreren Ebenen vorkommt, wird nur einmal angezeigt. Lissabon heißt deshalb *Lisbon, Portugal*.
 - **Namen auf Englisch oder in lateinischer Schrift.** Die Namen kommen von GeoNames und sind für alle Benutzer gleich (*Germany*, *Tokyo*). Sie stehen nicht in der Sprache des jeweiligen Landes.
-- **Nichts innerhalb von 50 km heißt kein Ort.** Ein Foto, das mehr als 50 km von jeder Stadt entfernt ist (offenes Meer, ein großer Nationalpark, die Antarktis), behält seine Position und bleibt auf der Karte. Es bekommt aber keinen Ortsnamen und kommt in kein Album für Orte. Lieber gar keinen Ort als der Name einer weit entfernten Stadt.
+- **Nichts innerhalb von 50 km heißt kein Ort.** Ein Foto, das mehr als 50 km von jeder Stadt entfernt ist (offenes Meer, ein großer Nationalpark, die Antarktis), behält seine Position und bleibt auf der Karte. Es bekommt aber keinen Ortsnamen und kommt in kein Album für Orte. Das ist besser als der Name einer weit entfernten Stadt.
 - **Grenzen.** Die Datenbank kennt Städte, keine Grenzen. Ein Foto nahe einer Grenze kann den Namen einer Stadt jenseits der Grenze bekommen. Auf dem Kilimandscharo liegt die nächste Stadt zum Beispiel in Kenia.
 - **Ortssuche im Standort-Auswahlfenster** nutzt weiterhin Nominatim, weil ExifTool keine Adressen suchen kann. Gesendet wird nur der Text, den du tippst, nie die Position eines Fotos. Auf einem Server ohne Internetzugang schlägt die Suche fehl. Klicken auf die Karte und Einfügen von Koordinaten funktionieren aber trotzdem.
 
@@ -90,7 +90,7 @@ LibrePhotos zeichnet Karten mit **MapLibre GL**. Standardmäßig kommt der Karte
 - glatte, hochwertige Vektorkarten
 - schnelles Zeichnen und Zoomen
 - keinen API-Schlüssel für die Kartenanzeige
-- Funktion offline, sobald die Kacheln zwischengespeichert sind
+- Funktioniert offline, sobald die Kacheln zwischengespeichert sind
 
 Administratoren können unter **Administration → Seiteneinstellungen → Kartenkacheln** ändern, woher die Kacheln kommen. Das Feld steht direkt unter der Auswahl des Kartenanbieters. Es gibt drei Möglichkeiten:
 
@@ -116,24 +116,24 @@ Die Seite Orte (`/album/places`) zeigt deine Fotos auf einer interaktiven Karte.
 - **Eine höhere Karte**: Ziehe den Griff unter der Karte nach unten, um sie höher zu machen (bis 560 Pixel). Oder setze den Fokus darauf und nutze die Pfeiltasten. Die Seite merkt sich die Höhe.
 - **Heatmap**: <Since version="1.7.0" /> Der Schalter **Kartenansicht** unten links auf der Karte (auf einer eigenen weißen Fläche, damit er auf jeder Karte lesbar ist) macht aus den Markierungen eine Dichtekarte. Je mehr Fotos an einer Stelle entstanden sind, desto kräftiger ist die Farbe (auf einer dunklen Karte heller). Jeder Fotostandort zählt einzeln und nicht als Teil einer Gruppe. Er wird nach der Zahl der Fotos gewichtet. Die Wärme bleibt also beim Zoomen gleich und ist von der ganzen Welt bis zu einer Straße sichtbar. Herausgezoomt zeigt sich jeder Ort als weicher Fleck. Nur echte Ballungen erreichen die dunkelste Farbe. Stark hineingezoomt in eine Stadt fließen nahe Stellen zu einer Fläche zusammen. Wechselst du zur Heatmap, schließt sich die offene Karte eines Ortes. Wechsle zurück zu **Gruppen**, um Orte wieder zu zählen und zu öffnen. Die Seite merkt sich deine Wahl.
 
-Bis 1.4.0 zeichnete die Karte eine Markierung pro Ortsname, in der Mitte dieses Ortes. Ein Foto erschien deshalb einmal für seine Straße, einmal für seine Stadt und einmal für seine Region. Eine Gruppe zählte Ortsnamen statt Fotos, und die Markierungen lagen in der Mitte eines Kreises, wo kein Foto aufgenommen wurde.
+Bis 1.4.0 zeichnete die Karte eine Markierung pro Ortsname, in der Mitte dieses Ortes. Ein Foto erschien deshalb einmal für seine Straße, einmal für seine Stadt und einmal für seine Region. Eine Gruppe zählte Ortsnamen statt Fotos, und die Markierungen lagen in der Mitte eines Landkreises, wo kein Foto aufgenommen wurde.
 
 Die Karte und ihre Zahlen zeigen nur deine eigenen Fotos. Ausgeblendete Fotos und Fotos im Papierkorb fehlen. Fotos, die andere Benutzer mit dir geteilt haben, sind nicht auf der Karte.
 
 ## Deine Orte {#your-places}
 
-<Since version="1.5.0" /> Benenne die Orte, die dir wichtig sind, zum Beispiel *Zuhause*, *Büro* oder *Omas Haus*. LibrePhotos ordnet jedes Foto, das dort aufgenommen wurde, unter diesem Namen ein. Der Kartenanbieter nennt die Straße, wie er will.
+<Since version="1.5.0" /> Benenne die Orte, die dir wichtig sind, zum Beispiel *Zuhause*, *Büro* oder *Omas Haus*. LibrePhotos ordnet jedes Foto, das dort aufgenommen wurde, unter diesem Namen ein. Das gilt egal, wie der Kartenanbieter die Straße nennt.
 
 ### Einen Ort hinzufügen {#adding-a-place}
 
-1. Öffne **Alben → Orte** und klicke über der Karte auf **Ort hinzufügen** (**Add place**). Die Karte wird größer, damit du Platz zum Zeichnen hast.
+1. Öffne **Alben → Orte** und klicke über der Karte auf **Ort hinzufügen**. Die Karte wird größer, damit du Platz zum Zeichnen hast.
 2. Klicke auf die Karte an die Stelle des Ortes. Um diese Stelle erscheint ein Kreis. Ist die Karte zu klein, zoomt sie hinein. Klicke woanders hin, um den Kreis zu verschieben.
 3. Ziehe den weißen Punkt am Rand des Kreises oder den Schieber **Radius**, bis der Kreis die Größe des Ortes hat: von 25 m (ein Haus) bis 2 km (ein Dorf).
-4. Tippe einen **Name**, wähle ein Symbol und lass **Namen in Ereignistiteln verwenden** eingeschaltet. Dann heißen Ereignisse, die dort stattfinden, „Sonntag zu Hause“ und nicht „Sonntag in München“.
+4. Gib unter **Name** einen Namen ein, wähle ein Symbol und lass **Namen in Ereignistiteln verwenden** eingeschaltet. Dann heißen Ereignisse, die dort stattfinden, „Sonntag zu Hause“ und nicht „Sonntag in München“.
 5. Während du zeichnest, zeigt der Editor an, wie viele deiner Fotos im Kreis aufgenommen wurden, und die neuesten paar. Überlappt der Kreis einen anderen deiner Orte, zeigt er an, wie viele Fotos in beiden liegen.
 6. Klicke auf **Ort speichern**. Die Fotos, die drinnen aufgenommen wurden, werden sofort unter dem Ort eingeordnet.
 
-Deine Orte erscheinen als blaue Kreise mit ihrem Namen auf der Karte. Sie stehen unter **Deine Orte** über den Orten im Ausschnitt, egal welchen Teil der Karte du ansiehst. Klicke auf einen Ort, um seine Seite zu öffnen. Dort siehst du seine Fotos nach Tagen und seinen Kreis auf einer kleinen Karte. **Ort bearbeiten** (**Edit place**) öffnet dort wieder den Editor auf der Karte Orte. **⋮ → Ort löschen** (**Delete place**) löscht ihn. Beim Löschen eines Ortes bleiben seine Fotos und ihre Ortsnamen vom Kartenanbieter erhalten.
+Deine Orte erscheinen als blaue Kreise mit ihrem Namen auf der Karte. Sie stehen unter **Deine Orte** über den Orten im Ausschnitt, egal welchen Teil der Karte du ansiehst. Klicke auf einen Ort, um seine Seite zu öffnen. Dort siehst du seine Fotos nach Tagen und seinen Kreis auf einer kleinen Karte. **Ort bearbeiten** öffnet dort wieder den Editor auf der Karte Orte. **⋮ → Ort löschen** löscht ihn. Beim Löschen eines Ortes bleiben seine Fotos und ihre Ortsnamen vom Kartenanbieter erhalten.
 
 ### Welche Fotos in einem Ort sind {#which-photos-are-in-a-place}
 
@@ -184,49 +184,49 @@ Sobald deine Fotos Standortdaten haben:
 
 Wenn ein Foto keine GPS-Daten hat oder den falschen Standort, kannst du ihn von Hand festlegen:
 
-1. Öffne das Foto und suche die Zeile mit dem Standort in der Infoleiste.
+1. Öffne das Foto und suche die Zeile mit dem Standort im Infobereich.
 2. Klicke auf den Stift (**Ort aktualisieren**) daneben. Dann öffnet sich der Dialog **Ort wählen**.
-3. Lege die Position fest. Du kannst einen Ortsnamen suchen. Du kannst Koordinaten wie `48.8566, 2.3522` in das Suchfeld einfügen und **Koordinaten verwenden** (**Use coordinates**) wählen. Du kannst auf die Markierung auf der Karte klicken oder sie ziehen. Oder du klickst auf den Fadenkreuz-Knopf, um den aktuellen Standort deines Browsers zu nutzen.
-4. Prüfe den Ortsnamen unter der Karte. Das ist der Name, den das Foto beim Speichern bekommt. Steht dort **Ortsnamen nicht verfügbar** (**Place name unavailable**), hat der Server für diese Stelle keinen Namen. Die Koordinaten werden trotzdem gespeichert. Die Anzeige sagt das auch, wenn die Ortsnamen auf dem Server ausgeschaltet sind.
+3. Lege die Position fest. Du kannst einen Ortsnamen suchen. Du kannst Koordinaten wie `48.8566, 2.3522` in das Suchfeld einfügen und **Koordinaten 48.8566, 2.3522 verwenden** wählen. Du kannst auf die Markierung auf der Karte klicken oder sie ziehen. Oder du klickst auf den Fadenkreuz-Knopf, um den aktuellen Standort deines Browsers zu nutzen.
+4. Prüfe den Ortsnamen unter der Karte. Das ist der Name, den das Foto beim Speichern bekommt. Steht dort **Ortsname nicht verfügbar**, hat der Server für diese Stelle keinen Namen. Die Koordinaten werden trotzdem gespeichert. Die Anzeige sagt das auch, wenn die Ortsnamen auf dem Server ausgeschaltet sind.
 5. Klicke auf **Speichern**.
 
-Das Foto wird sofort umgekehrt geokodiert und den passenden Alben für Orte hinzugefügt. Ein neuer Scan ist nicht nötig. Der Stift wird bei öffentlich geteilten Fotos nicht angezeigt. Sind Karten in den Seiteneinstellungen ausgeschaltet, ist der Kartenbereich ausgeblendet. Die Suche nach Ortsnamen, eingefügte Koordinaten und „meinen aktuellen Standort verwenden“ funktionieren trotzdem. <Since version="1.5.0" /> Bis 1.4.0 fand die Suche nach Ortsnamen nichts, wenn der Kartenanbieter OpenCage, Mapbox oder MapTiler war.
+Das Foto wird sofort umgekehrt geokodiert und den passenden Alben für Orte hinzugefügt. Ein neuer Scan ist nicht nötig. Der Stift wird bei öffentlich geteilten Fotos nicht angezeigt. Sind Karten in den Seiteneinstellungen ausgeschaltet, ist der Kartenbereich ausgeblendet. Die Suche nach Ortsnamen, eingefügte Koordinaten und „Meinen aktuellen Standort verwenden“ funktionieren trotzdem. <Since version="1.5.0" /> Bis 1.4.0 fand die Suche nach Ortsnamen nichts, wenn der Kartenanbieter OpenCage, Mapbox oder MapTiler war.
 
-Ein Foto ohne Standort öffnet den Dialog mit dem nächsten Foto mit Standort, das im selben Tag aufgenommen wurde. Gibt es keins, zeigt der Dialog eine Weltkarte. Der Browser fragt nur nach deiner Position, wenn du auf den Fadenkreuz-Knopf klickst. <Since version="1.4.0" /> Bis 1.3.0 fragte er gleich beim Öffnen des Dialogs und begann ohne Erlaubnis in Paris.
+Bei einem Foto ohne Standort öffnet sich der Dialog dort, wo das zeitlich nächste Foto mit Standort aufgenommen wurde, das innerhalb eines Tages davor oder danach entstand. Gibt es keins, zeigt der Dialog eine Weltkarte. Der Browser fragt nur nach deiner Position, wenn du auf den Fadenkreuz-Knopf klickst. <Since version="1.4.0" /> Bis 1.3.0 fragte er gleich beim Öffnen des Dialogs und begann ohne Erlaubnis in Paris.
 
-<Since version="1.4.0" /> Über dem Suchfeld zeigt **Von einem zeitnah aufgenommenen Foto übernehmen** bis zu 20 deiner Fotos mit Standort, die im selben Tag wie dieses aufgenommen wurden. Das nächstliegende steht zuerst. Jedes zeigt seinen Ort und wie lange vor oder nach der Aufnahme es entstand. Klicke auf eines, um die Markierung auf seinen Standort zu setzen. Sein Ortsname wird sofort angezeigt. Das ist praktisch für Kamerafotos, die neben einem Handy entstanden sind, das GPS aufgezeichnet hat.
+<Since version="1.4.0" /> Über dem Suchfeld zeigt **Von einem zeitnah aufgenommenen Foto übernehmen** bis zu 20 deiner Fotos mit Standort, die innerhalb eines Tages davor oder danach aufgenommen wurden. Das nächstliegende steht zuerst. Jedes zeigt seinen Ort und wie lange vor oder nach der Aufnahme es entstand. Klicke auf eines, um die Markierung auf seinen Standort zu setzen. Sein Ortsname wird sofort angezeigt. Das ist praktisch für Kamerafotos, die neben einem Handy entstanden sind, das GPS aufgezeichnet hat.
 
 ### Den Standort vieler Fotos festlegen {#setting-the-location-of-many-photos}
 
-<Since version="1.4.0" /> Fotos von einer Kamera ohne GPS, Scans und Screenshots brauchen oft denselben Standort. Wähle sie in der Zeitleiste oder auf einer Fotoseite aus (oder nutze **Alle auswählen**). Öffne dann das Menü **⋮** (Fotoaktionen) und wähle **Info bearbeiten → Ort festlegen…** (**Set location…**):
+<Since version="1.4.0" /> Fotos von einer Kamera ohne GPS, Scans und Screenshots brauchen oft denselben Standort. Wähle sie in der Zeitleiste oder auf einer Fotoseite aus (oder nutze **Alle auswählen**). Öffne dann das Menü **⋮** (Fotoaktionen) und wähle **Infos bearbeiten → Ort festlegen…**:
 
-1. Der Dialog sagt, wie viele der ausgewählten Fotos schon einen Standort haben. Standardmäßig bekommen nur die Fotos **ohne Standort** den neuen. Wähle **Alle N Fotos**, um auch die anderen zu ersetzen. Der Dialog nennt dann die Orte, die ersetzt würden. Haben alle ausgewählten Fotos einen Standort, ersetzt das Speichern alle, und der Dialog sagt das.
-2. Wähle die Stelle wie bei einem einzelnen Foto: suchen, Koordinaten einfügen, auf die Karte klicken, den aktuellen Standort nutzen oder auf ein Foto unter **Von einem zeitnah aufgenommenen Foto übernehmen** klicken. Das sind deine Fotos mit Standort, die im selben Tag wie die Auswahl entstanden.
-3. Klicke auf **Standort für N Fotos festlegen** (**Set location for N photos**).
+1. Der Dialog sagt, wie viele der ausgewählten Fotos schon einen Standort haben. Standardmäßig ist **Nur die _N_ Fotos ohne Standort** gewählt, nur diese bekommen den neuen. Wähle **Alle _N_ Fotos, ihre _M_ Standorte werden ersetzt**, um auch die anderen zu ersetzen. Der Dialog nennt dann die Orte, die ersetzt würden. Haben alle ausgewählten Fotos einen Standort, ersetzt das Speichern alle, und der Dialog sagt das.
+2. Wähle die Stelle wie bei einem einzelnen Foto: suchen, Koordinaten einfügen, auf die Karte klicken, den aktuellen Standort nutzen oder auf ein Foto unter **Von einem zeitnah aufgenommenen Foto übernehmen** klicken. Das sind deine Fotos mit Standort, die innerhalb eines Tages davor oder danach entstanden.
+3. Klicke auf **Standort für _N_ Fotos festlegen**.
 
-Der Ortsname wird einmal für alle nachgeschlagen. Jedes Foto bekommt die Position, seine Alben für Orte und die Suche nach dem Standort. Außerdem bekommt es einen eigenen Eintrag im Bearbeitungsverlauf. Die Bestätigung sagt, wie viele Fotos den Standort bekommen haben und wie viele ihren eigenen behalten haben. Lässt sich der Ortsname nicht nachschlagen, werden die Koordinaten trotzdem gespeichert, und die Bestätigung sagt das. Ist [Änderungen in Dateien schreiben](./settings/index.md#metadata-options) eingeschaltet, wird der neue Standort in einem einzigen Hintergrundauftrag in die Fotodateien oder Sidecar-Dateien geschrieben. Um den Standort von Fotos zu entfernen, nutze bei jedem Foto **Standort entfernen** (**Remove location**).
+Der Ortsname wird einmal für alle nachgeschlagen. Jedes Foto bekommt die Position, seine Alben für Orte und die Suche nach dem Standort. Außerdem bekommt es einen eigenen Eintrag im Bearbeitungsverlauf. Die Bestätigung sagt, wie viele Fotos den Standort bekommen haben und wie viele ihren eigenen behalten haben. Lässt sich der Ortsname nicht nachschlagen, werden die Koordinaten trotzdem gespeichert, und die Bestätigung sagt das. Ist [Änderungen in Dateien schreiben](./settings/index.md#metadata-options) eingeschaltet, wird der neue Standort in einem einzigen Hintergrundauftrag in die Fotodateien oder Sidecar-Dateien geschrieben. Um den Standort von Fotos zu entfernen, nutze bei jedem Foto **Standort entfernen**.
 
 ### Einen Standort entfernen {#removing-a-location}
 
-<Since version="1.4.0" /> Hat ein Foto einen falschen Standort (ein Handy, das eine alte GPS-Position wiederverwendet hat, oder ein Scan, der die Position des Scanners übernommen hat), öffne den Dialog **Ort wählen** und klicke auf **Standort entfernen** (**Remove location**). Bestätige dann. Das Foto verschwindet von der Karte, aus seinen Alben für Orte und aus der Suche nach dem Standort. Ein erneuter Scan bringt den Standort nicht zurück. Lege im selben Dialog wieder einen Standort fest. Ist [Änderungen in Dateien schreiben](./settings/index.md#metadata-options) auf **In Mediendatei speichern** gestellt, wird der Standort auch aus der Fotodatei entfernt. Bei **In Sidecar-Datei speichern** wird er aus der Sidecar-Datei entfernt. Ein Standort, der in der Fotodatei selbst steht, bleibt dort. Bei **Aus** bleibt die Fotodatei unverändert. Der Dialog sagt, welche Regel gilt. **Standort entfernen** erscheint nur bei Fotos, die einen Standort haben.
+<Since version="1.4.0" /> Hat ein Foto einen falschen Standort (ein Handy, das eine alte GPS-Position wiederverwendet hat, oder ein Scan, der die Position des Scanners übernommen hat), öffne den Dialog **Ort wählen** und klicke auf **Standort entfernen**. Bestätige dann. Das Foto verschwindet von der Karte, aus seinen Alben für Orte und aus der Suche nach dem Standort. Ein erneuter Scan bringt den Standort nicht zurück. Lege im selben Dialog wieder einen Standort fest. Ist [Änderungen in Dateien schreiben](./settings/index.md#metadata-options) auf **In Mediendatei speichern** gestellt, wird der Standort auch aus der Fotodatei entfernt. Bei **In Sidecar-Datei speichern** wird er aus der Sidecar-Datei entfernt. Ein Standort, der in der Fotodatei selbst steht, bleibt dort. Bei **Aus** bleibt die Fotodatei unverändert. Der Dialog sagt, welche Regel gilt. **Standort entfernen** erscheint nur bei Fotos, die einen Standort haben.
 
-Lässt sich für die neue Position kein Ortsname finden (die umgekehrte Geokodierung ist ausgeschaltet, der Anbieter scheitert oder begrenzt die Anfragen, oder die Stelle hat keine Adresse, zum Beispiel auf offenem Meer), werden die neuen Koordinaten trotzdem gespeichert. Das Foto verliert dann seinen bisherigen Ort. Es verlässt seine alten Alben für Orte, wird über den alten Ortsnamen nicht mehr gefunden, und die Infoleiste zeigt die Koordinaten statt eines Ortsnamens. Ist die Suche fehlgeschlagen, sagt ein Hinweis, dass der Ortsname nicht nachgeschlagen werden konnte. Hat die Suche funktioniert, aber es gibt an dieser Stelle keinen Ort, sagt das die Bestätigung. <Since version="1.4.0" /> Bis 1.3.0 behielt das Foto in diesem Fall den alten Ortsnamen und die alten Alben. Der Dialog meldete dann einfach Erfolg.
+Lässt sich für die neue Position kein Ortsname finden (die umgekehrte Geokodierung ist ausgeschaltet, der Anbieter scheitert oder begrenzt die Anfragen, oder die Stelle hat keine Adresse, zum Beispiel auf offenem Meer), werden die neuen Koordinaten trotzdem gespeichert. Das Foto verliert dann seinen bisherigen Ort. Es verlässt seine alten Alben für Orte, wird über den alten Ortsnamen nicht mehr gefunden, und der Infobereich zeigt die Koordinaten statt eines Ortsnamens. Ist die Suche fehlgeschlagen, sagt ein Hinweis, dass der Ortsname nicht nachgeschlagen werden konnte. Hat die Suche funktioniert, aber es gibt an dieser Stelle keinen Ort, sagt das die Bestätigung. <Since version="1.4.0" /> Bis 1.3.0 behielt das Foto in diesem Fall den alten Ortsnamen und die alten Alben. Der Dialog meldete dann einfach Erfolg.
 
 ## Fehlersuche {#troubleshooting}
 
 ### Der Reiter Orte ist leer {#places-tab-is-empty}
 
-1. **Prüfe, ob die Fotos GPS-Daten haben**: Öffne die Infoleiste eines Fotos und suche nach GPS-Koordinaten.
+1. **Prüfe, ob die Fotos GPS-Daten haben**: Öffne den Infobereich eines Fotos und suche nach GPS-Koordinaten.
 2. **Suche nach neuen Fotos**: Hast du kürzlich Fotos hinzugefügt, starte auf der Seite Bibliothek einen **Scan**.
 3. **Prüfe den Geokodierungsanbieter**: Stelle sicher, dass er unter **Administration → Seiteneinstellungen** richtig eingerichtet ist. Ein kommerzieller Anbieter mit fehlendem oder ungültigem API-Schlüssel scheitert stillschweigend. Der Scan meldet Erfolg, aber es werden keine Ortsnamen gespeichert.
-4. **Scanne nach der Korrektur des Anbieters erneut**: Gehe zu **Bibliothek → Bibliothek scannen** und klicke auf **Scannen**. Der anschließende Auftrag zur Geokodierung sucht jeden Ort für Fotos, die noch keinen Ortsnamen haben. Dazu gehören auch die, deren Suche vorher fehlschlug. Nicht dabei sind Fotos, bei denen der Anbieter keinen Ort gefunden hat, etwa auf offenem Meer. <Since version="1.4.0" /> Bis 1.3.0 wurden nur Fotos nachgeschlagen, die seit dem letzten Geolokalisierungslauf hinzugekommen waren. Deshalb war ein vollständiges **Erneut scannen** nötig.
+4. **Scanne nach der Korrektur des Anbieters erneut**: Gehe zu **Bibliothek → Bibliothek scannen** und klicke auf **Scannen**. Der anschließende Auftrag zur Geokodierung sucht für jedes Foto einen Ort, dessen Position noch keinen Ortsnamen hat. Dazu gehören auch Fotos, deren Suche vorher fehlschlug. Fotos, bei denen der Anbieter keinen Ort gefunden hat, etwa auf offenem Meer, gehören nicht dazu. <Since version="1.4.0" /> Bis 1.3.0 wurden nur Fotos nachgeschlagen, die seit dem letzten Geolokalisierungslauf hinzugekommen waren. Deshalb war ein vollständiges **Erneut scannen** nötig.
 5. **Gib der Geokodierung Zeit**: Die Geokodierung läuft nach dem Scan als Hintergrundauftrag. Mit Nominatim kann das bei einer großen Bibliothek dauern. Die Orte werden auch nach der Meldung „fertig“ des Scans noch ergänzt. Warte, bevor du erneut scannst.
 
 ### Manche Fotos zeigen keinen Standort {#some-photos-dont-show-locations}
 
 - Nicht alle Geräte speichern GPS-Daten in den Fotos.
-- Fotos in Innenräumen haben oft keine genauen GPS-Daten.
-- Manche Kameras müssen GPS ausdrücklich eingeschaltet bekommen.
+- Fotos in Innenräumen haben möglicherweise keine genauen GPS-Daten.
+- Bei manchen Kameras muss GPS ausdrücklich eingeschaltet werden.
 - Prüfe, ob die Standortdienste beim Aufnehmen des Fotos eingeschaltet waren.
 
 Ein erneuter Scan kann keine Koordinaten hinzufügen, die nie in der Datei waren. Um ein solches Foto selbst zu platzieren, siehe [Einen Standort von Hand festlegen](#setting-a-location-manually).
@@ -242,7 +242,7 @@ Ein erneuter Scan kann keine Koordinaten hinzufügen, die nie in der Datei waren
 ## Datenschutz {#privacy-considerations}
 
 - GPS-Koordinaten in Fotos können sensible Standortdaten verraten.
-- Wenn du Fotos teilst und Datenschutz dir wichtig ist, entferne die EXIF-Daten.
+- Wenn du Fotos teilst und Datenschutz dir wichtig ist, überlege, die EXIF-Daten zu entfernen.
 - LibrePhotos hält deine Standortdaten innerhalb deiner Installation privat.
 - Beim Öffnen einer Karte werden Kacheln für den Bereich um deine Fotos geladen. Dadurch erfährt der gewählte Kachelanbieter ungefähr, wo deine Fotos entstanden sind. Die kleine Karte in den Fotoinformationen ist stark hineingezoomt. Deshalb verraten die angefragten Kacheln die Stelle dieses Fotos ziemlich genau.
 - Du steuerst das mit **Kartenkacheln** unter **Administration → Seiteneinstellungen**: *PhotoPrism* (Standard, Kacheln von `cdn.photoprism.app` und `maps.photoprism.app`), *OpenStreetMap* (Kacheln von `tile.openstreetmap.org`, was die Daten nur zu einem anderen Anbieter verschiebt und sie nicht verbirgt), oder *Keine*, um die Kartenanzeige ganz abzuschalten. Dann gehen keine Anfragen an Kachelanbieter von Dritten.

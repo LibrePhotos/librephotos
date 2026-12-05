@@ -24,12 +24,12 @@ Die Seite **Personen** zeigt jede Person als runden Kreis mit ihrem Titelgesicht
 
 Auf der Seite einer Person ist rechts neben der Überschrift eine Schaltfläche **⋮** (**Personenaktionen**):
 
-- **Umbenennen** ändert den Namen der Person. Hat schon eine andere Person diesen Namen, bietet das Feld stattdessen **Zusammenführen mit** an (siehe unten).
+- **Umbenennen** ändert den Namen der Person. Hat schon eine andere Person diesen Namen, bietet das Feld stattdessen **Mit _Name_ zusammenführen** an (siehe unten).
 - **Geburtsdatum hinzufügen…** (**Geburtsdatum…**, sobald es eins gibt) legt das Geburtsdatum der Person fest, ändert es oder entfernt es (siehe unten).
 - **Gruppen…** ordnet die Person deinen Personengruppen zu (siehe unten).
 - **Zusammenführen mit…** führt diese Person mit einer anderen Person zusammen, die du aus deinen Personen wählst. Danach öffnet sich die Seite dieser Person.
 - **Gesichter prüfen** öffnet die [Seite Gesichter](./face-recognition.md#open-the-face-dashboard) auf dem Reiter **Benannt**. Dort siehst du nur die Gesichter dieser Person. Entferne den Chip der Person in der Werkzeugleiste, um wieder die Gesichter aller Personen zu sehen.
-- **Person löschen** entfernt die Person aus den Personen und bringt dich dorthin zurück. Die Fotos bleiben in deiner Bibliothek. Die Gesichter, die mit dieser Person markiert waren, werden wieder zu unbekannten Gesichtern. Dort kannst du sie erneut benennen.
+- **Person löschen** entfernt die Person aus den Personen und bringt dich dorthin zurück. Die Fotos bleiben in deiner Bibliothek. Die Gesichter, die diesen Namen hatten, werden wieder zu unbekannten Gesichtern. Dort kannst du sie erneut benennen.
 
 Ein Foto, das unter der falschen Person erscheint, kannst du von der Seite dieser Person entfernen. Wähle es aus (oder mehrere), öffne das **⋮**-Menü der Auswahl und wähle unter **Albumaktionen** die Option **Von dieser Person entfernen**. Nach der Bestätigung werden die Gesichter dieser Person auf diesen Fotos wieder zu unbekannten Gesichtern auf der Seite [Gesichter](./face-recognition.md). Die Fotos verschwinden von der Seite der Person. Sie bleiben in deiner Bibliothek und in allen Alben. Das funktioniert bei Fotos, die du einzeln ausgewählt hast, nicht nach **Alle auswählen**. Schreibst du Gesichtsmarkierungen in deine Dateien, werden die Dateien ebenfalls aktualisiert.
 
@@ -37,9 +37,9 @@ Ein Foto, das unter der falschen Person erscheint, kannst du von der Seite diese
 
 <Since version="1.5.0" /> Eine Person kann ein Geburtsdatum haben. Lege es mit **Geburtsdatum hinzufügen…** im **⋮**-Menü der Person fest. Oder klicke auf die Zeile unter ihrem Namen, sobald es eins gibt. Der Dialog hat auch **Geburtsdatum entfernen**. Ein Datum in der Zukunft wird abgelehnt. Der Dialog warnt, wenn einige Fotos der Person älter sind als das Datum. Das sind oft ein falsches Datum oder ein falsches Gesicht.
 
-Mit einem Geburtsdatum zeigt die Seite der Person unter ihrem Namen „Born _date_ · _N_ years old“ (Geboren _Datum_ · _N_ Jahre alt). Bei jedem Tag steht neben dem Datum ihr Alter, zum Beispiel „Age 6“ (Alter 6), „4 months“ (4 Monate) oder „Newborn“ (Neugeboren). Fotos ohne Datum oder von vor der Geburt zeigen kein Alter. Eine Person ohne Geburtsdatum sieht wie bisher aus.
+Mit einem Geburtsdatum zeigt die Seite der Person unter ihrem Namen „Geboren am _Datum_ · _N_ Jahre alt“. Bei jedem Tag steht neben dem Datum ihr Alter, zum Beispiel „6 Jahre“, „4 Monate“ oder „Neugeboren“. Fotos ohne Datum oder von vor der Geburt zeigen kein Alter. Eine Person ohne Geburtsdatum sieht wie bisher aus.
 
-Nur du siehst ein Geburtsdatum. Es gehört nicht zu geteilten Alben, öffentlichen Links oder dem, was andere Benutzer an einem Foto sehen. Auch das [Training der Gesichter](./face-recognition.md#train-faces) nutzt es: Es schlägt einer Person nie ein Gesicht auf einem Foto vor, das vor ihrem Geburtsdatum aufgenommen wurde.
+Nur du siehst ein Geburtsdatum. Es gehört nicht zu geteilten Alben, öffentlichen Links oder dem, was andere Benutzer an einem Foto sehen. Auch das [Training der Gesichter](./face-recognition.md#train-faces) nutzt es: Eine Person wird nie für ein Gesicht auf einem Foto vorgeschlagen, das vor ihrem Geburtsdatum aufgenommen wurde.
 
 #### Gruppen von Personen {#groups-of-people}
 
@@ -47,7 +47,7 @@ Gruppen fassen Personen zusammen, zum Beispiel „Familie“, „Arbeit“ oder 
 
 - Um eine Person in Gruppen zu legen, öffne das **⋮** auf ihrer Kachel auf der Seite Personen (oder auf ihrer Seite) und wähle **Gruppen…**. Setze einen Haken bei den Gruppen, zu denen sie gehört. Jeder Haken wird sofort gespeichert. Tippe unter der Liste einen Namen ein und klicke auf **Hinzufügen**, um eine neue Gruppe mit dieser Person anzulegen.
 - Um nur eine Gruppe zu zeigen, nutze den Gruppenknopf in der Kopfzeile der Personen. Dort steht **Alle Personen**, bis du eine wählst. Auf dem Handy findest du ihn im **⋮** der Kopfzeile unter **Gruppen**. Die Liste zeigt jede Gruppe mit der Anzahl ihrer Personen. Die Seite merkt sich die Wahl in ihrer Adresse. Mit **Zurück** von einer Person kommst du deshalb zur selben Gruppe zurück.
-- **Gruppen verwalten…** ganz unten in dieser Liste benennt Gruppen um, löscht sie und legt neue an. Eine gelöschte Gruppe behält ihre Personen.
+- **Gruppen verwalten…** ganz unten in dieser Liste benennt Gruppen um, löscht sie und legt neue an. Beim Löschen einer Gruppe bleiben ihre Personen erhalten.
 
 Führst du zwei Personen zusammen, tritt die Person, mit der du zusammenführst, jeder Gruppe bei, in der die andere Person war. Die [Seite Gesichter](./face-recognition.md#browse-people) hat dieselbe Auswahl unter **Gruppen** im **Filter**. Dort kannst du immer einen Kreis nach dem anderen benennen.
 
@@ -55,7 +55,7 @@ Führst du zwei Personen zusammen, tritt die Person, mit der du zusammenführst,
 
 #### Zwei Personen zusammenführen {#merging-two-people}
 
-Dieselbe Person kann unter zwei Namen auftauchen. Zum Beispiel durch einen Tippfehler, einen Spitznamen oder zwei Gesichtsgruppen, die du getrennt benannt hast. Zwei Personen können nicht denselben Namen haben. Gibst du einer Person einen Namen, den schon jemand anderes hat, dann sind es dieselbe Person. Im Dialog zum Umbenennen (auf der Seite Personen, auf der Seite der Person oder auf der Seite Gesichter) steht dann **Zusammenführen mit** und dieser Name, statt **Umbenennen**. Auf der Seite einer Person macht **Zusammenführen mit…** im **⋮**-Menü dasselbe mit einer Person, die du aus einer Liste wählst.
+Dieselbe Person kann unter zwei Namen auftauchen. Zum Beispiel durch einen Tippfehler, einen Spitznamen oder zwei Gesichtsgruppen, die du getrennt benannt hast. Zwei Personen können nicht denselben Namen haben. Gibst du einer Person einen Namen, den schon jemand anderes hat, ist es dieselbe Person. Im Dialog zum Umbenennen (auf der Seite Personen, auf der Seite der Person oder auf der Seite Gesichter) steht dann **Mit _Name_ zusammenführen** statt **Umbenennen**. Auf der Seite einer Person macht **Zusammenführen mit…** im **⋮**-Menü dasselbe mit einer Person, die du aus einer Liste wählst.
 
 Bevor etwas geändert wird, bestätigst du das Zusammenführen. Danach passiert Folgendes:
 
@@ -63,11 +63,11 @@ Bevor etwas geändert wird, bestätigst du das Zusammenführen. Danach passiert 
 - Die zusammengeführte Person verschwindet aus den Personen.
 - Die Person, mit der du zusammengeführt hast, behält ihren Namen und ihr Titelfoto.
 
-Ein Zusammenführen kann nicht rückgängig gemacht werden. Schreibst du Gesichtsmarkierungen in deine Dateien, werden die Dateien der verschobenen Fotos im Hintergrund aktualisiert. Der Gesichtsklassifikator übernimmt die zusammengeführten Markierungen beim nächsten Lauf von [Weitere Fotos dieser Personen finden](./face-recognition.md#train-faces).
+Ein Zusammenführen kann nicht rückgängig gemacht werden. Schreibst du Gesichtsmarkierungen in deine Dateien, werden die Dateien der verschobenen Fotos im Hintergrund aktualisiert. Der Gesichtsklassifikator übernimmt die zusammengeführten Benennungen beim nächsten Lauf von [Weitere Fotos dieser Personen finden](./face-recognition.md#train-faces).
 
-<Since version="1.8.0" /> Auch der Server hält sich an eine Person pro Name. Ein Umbenennen auf einen Namen, den schon eine andere deiner Personen hat, wird abgelehnt. Zwei Gesichtsmarkierungen oder Scans, die im selben Moment eine neue Person anlegen, ergeben eine Person, nicht zwei. Beim Update auf 1.8.0 werden Personen, die schon denselben Namen haben, so zusammengeführt, wie es **Zusammenführen mit** tun würde. Es bleibt die Person, die mit jemandem geteilt ist. Ist keine geteilt, bleibt die mit den meisten Gesichtern. Ist auch das gleich, bleibt die älteste. Sie behält ihren Namen, ihr Cover, ihr Geburtsdatum und ihre Freigaben und übernimmt die Gesichter und Gruppen der anderen. Wie bei **Zusammenführen mit** gehen auch die Freigaben der anderen verloren. Hast du nur eine der anderen mit jemandem geteilt, teile die behaltene Person mit diesem Menschen erneut.
+<Since version="1.8.0" /> Auch der Server hält sich an eine Person pro Name. Ein Umbenennen auf einen Namen, den schon eine andere deiner Personen hat, wird abgelehnt. Zwei Benennungen oder Scans, die im selben Moment eine neue Person anlegen, ergeben eine Person, nicht zwei. Beim Update auf 1.8.0 werden Personen, die schon denselben Namen haben, so zusammengeführt, wie es **Mit _Name_ zusammenführen** tun würde. Es bleibt die Person, die mit jemandem geteilt ist. Ist keine geteilt, bleibt die mit den meisten Gesichtern. Ist auch das gleich, bleibt die älteste. Sie behält ihren Namen, ihr Cover, ihr Geburtsdatum und ihre Freigaben und übernimmt die Gesichter und Gruppen der anderen. Wie bei **Mit _Name_ zusammenführen** gehen auch die Freigaben der anderen verloren. Hast du nur eine der anderen mit jemandem geteilt, teile die behaltene Person mit diesem Menschen erneut.
 
-<Since version="1.4.0" /> Bis 1.3.0 konnten zwei Personen nicht zusammengeführt werden. Die Seite einer Person hatte kein Menü. Ein Foto ließ sich nur auf der Seite Gesichter von einer Person entfernen. Die Seite einer gelöschten oder unbekannten Person zeigte dauerhaft „Loading“ statt „Person not found“ (Person nicht gefunden).
+<Since version="1.4.0" /> Bis 1.3.0 konnten zwei Personen nicht zusammengeführt werden. Die Seite einer Person hatte kein Menü. Ein Foto ließ sich nur auf der Seite Gesichter von einer Person entfernen. Die Seite einer gelöschten oder unbekannten Person zeigte dauerhaft „Wird geladen…“ statt „Person nicht gefunden“.
 
 ### Ereignisse {#events}
 
@@ -85,11 +85,11 @@ Ereignistitel folgen der Sprache, die du für die Web-App gewählt hast. „Wedn
 
 Das Titelbild eines Ereignisses auf der Seite **Ereignisse** ist das erste Foto. Du kannst es mit **Ereignisaktionen** (⋮) → **Als Cover festlegen…** auf der Seite des Ereignisses ändern (siehe [Albumcover festlegen](#setting-an-album-cover)). Führst du **Ereignisalben erstellen** erneut aus, bleibt deine Wahl erhalten. Ereignisse werden an Ort und Stelle aktualisiert und bekommen nur neue Fotos dazu. Entstehen durch neue Fotos aus zwei Ereignissen eines, behält das zusammengeführte Ereignis das Cover des älteren. Hatte das ältere keins, nimmt es das des anderen. **Alle Ereignisalben löschen** (Administration, **Verwaltungswerkzeuge**) entfernt die Wahl zusammen mit den Ereignissen. Ein Cover, das du später ausblendest oder in den Papierkorb verschiebst, wird wieder durch das erste Foto ersetzt.
 
-<Since version="1.8.0" /> Ein Cover, das du wählst, während **Ereignisalben erstellen** oder **Ereignistitel neu erstellen** läuft, bleibt erhalten. Die Wahl eines Covers setzt nie einen älteren Titel zurück. Ein Ereignis, das du während eines dieser Läufe löschst, bleibt gelöscht, und der Lauf endet. Bis 1.7.0 konnte der Lauf die Wahl rückgängig machen. Die Wahl konnte einen neuen Titel rückgängig machen, und das Löschen eines Ereignisses während des Laufs konnte den Lauf scheitern lassen oder das Ereignis zurückbringen.
+<Since version="1.8.0" /> Ein Cover, das du wählst, während **Ereignisalben erstellen** oder **Ereignistitel neu erstellen** läuft, bleibt erhalten. Die Wahl eines Covers setzt nie einen älteren Titel zurück. Ein Ereignis, das du während eines dieser Läufe löschst, bleibt gelöscht, und der Lauf wird trotzdem fertig. Bis 1.7.0 konnte der Lauf die Wahl rückgängig machen. Die Wahl konnte einen neuen Titel rückgängig machen, und das Löschen eines Ereignisses während des Laufs konnte den Lauf scheitern lassen oder das Ereignis zurückbringen.
 
 ### Ordner {#folders}
 
-Die Seite **Ordner** listet die Ordner deines Scan-Verzeichnisses. Jede Kachel zeigt das neueste Foto im Ordner oder darunter (nach dem Aufnahmedatum). In der Ecke steht ein kleines Ordnersymbol, damit Ordner nicht wie Alben aussehen. Ausgeblendete Fotos, Fotos im Papierkorb und Fotos anderer Benutzer werden nie als Titelbild eines Ordners verwendet. Die Liste **Alle Unterordner** auf der Seite eines Ordners zeigt neben jedem Ordner dasselbe Foto.
+Die Seite **Ordner** listet die Ordner in deinem Fotoordner. Jede Kachel zeigt das neueste Foto im Ordner oder darunter (nach dem Aufnahmedatum). In der Ecke steht ein kleines Ordnersymbol, damit Ordner nicht wie Alben aussehen. Ausgeblendete Fotos, Fotos im Papierkorb und Fotos anderer Benutzer werden nie als Titelbild eines Ordners verwendet. Die Liste **Alle Unterordner** auf der Seite eines Ordners zeigt neben jedem Ordner dasselbe Foto.
 
 <Since version="1.4.0" /> Bis 1.3.0 zeigte jeder Ordner dasselbe Ordnersymbol.
 
@@ -98,19 +98,19 @@ Die Seite **Ordner** listet die Ordner deines Scan-Verzeichnisses. Jede Kachel z
 ### Alben für Orte {#places-albums}
 Automatisch erstellte Alben, die auf den GPS-Standortdaten deiner Fotos beruhen.
 
-Die Karte **Orte** unter **Sammlungen** auf der Seite Alben zeigt eine kleine Karte, die deine Orte einpasst. Hast du noch keine, zeigt sie die ganze Welt. Klicke auf die Karte, um die [Seite Orte](./places.md#the-places-page) zu öffnen. <Since version="1.4.0" /> Bis 1.3.0 zeigte die Karte immer die ganze Welt.
+Die Kachel **Orte** unter **Sammlungen** auf der Seite Alben zeigt eine kleine Karte, die deine Orte einpasst. Hast du noch keine, zeigt sie die ganze Welt. Klicke auf die Kachel, um die [Seite Orte](./places.md#the-places-page) zu öffnen. <Since version="1.4.0" /> Bis 1.3.0 zeigte die Kachel immer die ganze Welt.
 
-### Schlagwörter {#tags}
-Alben für **deine eigenen Tags**. Das sind die Schlagwörter, die du selbst eintippst. Im Gegensatz dazu stehen die Dinge, die OpenCLIP erkennt. Jeder Tag bekommt ein Album. Die Karte **Tags** unter **Sammlungen** auf der Seite Alben öffnet die Liste aller Tags, jeweils mit Anzahl der Fotos. Tags kommen auch aus deinen Dateien. Schlüsselwörter, die in einem XMP-`Subject` oder IPTC-`Keywords` eines Fotos stehen (auch in `.xmp`-Sidecar-Dateien, so werden Tags aus Lightroom oder digiKam übernommen), werden beim Scan zu Tags. Wie du sie vergibst, steht unten unter [Fotos taggen](#tagging-photos). Wie du Fotos nach Tag findest, steht unter [Suche](./search.md).
+### Tags {#tags}
+Alben für **deine eigenen Tags**. Das sind die Schlagwörter, die du selbst eintippst. Im Gegensatz dazu stehen die Dinge, die OpenCLIP erkennt. Jeder Tag bekommt ein Album. Die Kachel **Tags** unter **Sammlungen** auf der Seite Alben öffnet die Liste aller Tags, jeweils mit Anzahl der Fotos. Tags kommen auch aus deinen Dateien. Schlagwörter, die in einem XMP-`Subject` oder IPTC-`Keywords` eines Fotos stehen (auch in `.xmp`-Sidecar-Dateien, so werden Tags aus Lightroom oder digiKam übernommen), werden beim Scan zu Tags. Wie du sie vergibst, steht unten unter [Fotos taggen](#tagging-photos). Wie du Fotos nach Tag findest, steht unter [Suche](./search.md).
 
 ### Dinge-Alben {#things-albums}
 Automatisch erstellte Alben, die auf erkannten Objekten und Szenen in deinen Fotos beruhen. Dinge-Alben werden nach dem gerade aktiven **Tagging-Modell** (einstellbar in den Seiteneinstellungen) gefiltert. Es erscheinen nur Dinge des gewählten Modells. Wechselst du das Modell, werden deine vorhandenen Dinge nicht gelöscht. Es werden aber auch keine Dinge mit dem neuen Modell erkannt. Solange es für dieses Modell noch keine Dinge gibt, wirkt der Bereich Dinge leer.
 
-<Since version="1.5.0" /> Um die Dinge in deinen Fotos noch einmal zu finden, öffne **Kontomenü > Bibliothek**. Klicke im Bereich **Dinge** neben **Finden** auf den Pfeil und wähle **Dinge für alle Fotos neu finden**. Es wird vorher gefragt, denn bei einer großen Bibliothek läuft das stundenlang. Jedes Foto wird mit der aktuellen Liste der Dinge neu beschriftet. Die Dinge-Alben folgen. Deine eigenen Tags, Schlüsselwörter und Bildbeschreibungen bleiben, wie sie sind. **Finden** allein erfasst nur Fotos, die noch keine Dinge haben. Das macht ein Scan ohnehin selbst. Jeder Benutzer startet es für seine eigenen Fotos. Alben, die aus `#hashtags` in deinen Bildbeschreibungen entstehen, werden immer angezeigt, egal welches Modell aktiv ist.
+<Since version="1.5.0" /> Um die Dinge in deinen Fotos noch einmal zu finden, öffne **Kontomenü > Bibliothek**. Klicke im Bereich **Dinge** neben **Finden** auf den Pfeil und wähle **Dinge für alle Fotos neu finden**. Es wird vorher gefragt, denn bei einer großen Bibliothek läuft das stundenlang. Jedes Foto wird mit der aktuellen Liste der Dinge neu beschriftet. Die Dinge-Alben folgen. Deine eigenen Tags, Schlagwörter und Bildbeschreibungen bleiben, wie sie sind. **Finden** allein erfasst nur Fotos, die noch keine Dinge haben. Das macht ein Scan ohnehin selbst. Jeder Benutzer startet es für seine eigenen Fotos. Alben, die aus `#hashtags` in deinen Bildbeschreibungen entstehen, werden immer angezeigt, egal welches Modell aktiv ist.
 
 <Since version="1.6.0" /> Ein Foto bekommt weniger Dinge und deutlich weniger falsche. Es sind höchstens fünf, und jedes nur, wenn das Modell für diese Art von Ding sicher genug ist. Personen und Bildarten (Screenshot, Chat, Mem, Diagramm, Zeichnung) zählen schon bei wenigen Prozent. Aktivitäten, Sportarten und Anlässe brauchen fast Gewissheit, denn das Modell rät sie meist nur. Bis 1.5.x bekam ein Foto bis zu zehn Dinge aus einer längeren Liste. Die meisten waren falsch oder sagten wenig, etwa „teenager“, „meditating“, „bachelor party“ oder „receipt“ bei einem Chat-Screenshot. Fotos behalten ihre alten Dinge, bis du **Dinge für alle Fotos neu finden** ausführst.
 
-<Since version="1.5.0" /> Dinge werden in der Sprache angezeigt, die du unter **Einstellungen > Sprache und Aussehen > Sprache** gewählt hast. Das gilt für die Dinge-Alben, die Infoleiste des Fotos und die Wortwolke der Statistiken, soweit diese Sprache übersetzt ist. Ein Ding ohne Übersetzung wird auf Englisch angezeigt. Fährst du in der Infoleiste oder der Wortwolke über ein übersetztes Ding, siehst du sein englisches Wort. Die Suche findet Dinge nur über ihr englisches Wort. Nach *Strand* findest du nichts, nach *beach* schon. Klickst du auf ein Ding, sucht LibrePhotos automatisch nach seinem englischen Wort. Deine eigenen Wörter (siehe unten) und Hashtag-Alben zeigen sich so, wie du sie geschrieben hast.
+<Since version="1.5.0" /> Dinge werden in der Sprache angezeigt, die du unter **Einstellungen > Sprache und Aussehen > Sprache** gewählt hast. Das gilt für die Dinge-Alben, der Infobereich des Fotos und die Wortwolke der Statistiken, soweit diese Sprache übersetzt ist. Ein Ding ohne Übersetzung wird auf Englisch angezeigt. Fährst du im Infobereich oder in der Wortwolke über ein übersetztes Ding, siehst du sein englisches Wort. Die Suche findet Dinge nur über ihr englisches Wort. Nach *Strand* findest du nichts, nach *beach* schon. Klickst du auf ein Ding, sucht LibrePhotos automatisch nach seinem englischen Wort. Deine eigenen Wörter (siehe unten) und Hashtag-Alben zeigen sich so, wie du sie geschrieben hast.
 
 #### LibrePhotos neue Dinge beibringen {#teaching-librephotos-new-things}
 
@@ -132,19 +132,19 @@ Das solltest du wissen:
 
 ## Alben-Listen sortieren {#sorting-album-lists}
 
-**Meine Alben**, **Ereignisse**, **Dinge**, **Orte**, **Personen**, **Tags** und **Ordner** haben einen Knopf **Sortieren** rechts in der Kopfzeile. Auf dem Handy oder wenn die Kopfzeile [zu schmal für die Namen ist](./viewing-photos.md#header-buttons), ist es ein Symbol (bei **Personen** steht er im **⋮** der Kopfzeile). Der Knopf nennt die aktuelle Reihenfolge, zum Beispiel **Sortieren: Name** (Sortieren: Name). Klicke darauf und wähle:
+**Meine Alben**, **Ereignisse**, **Dinge**, **Orte**, **Personen**, **Tags** und **Ordner** haben einen Knopf **Sortieren** rechts in der Kopfzeile. Auf dem Handy oder wenn die Kopfzeile [zu schmal für die Namen ist](./viewing-photos.md#header-buttons), ist es ein Symbol (bei **Personen** steht er im **⋮** der Kopfzeile). Der Knopf nennt die aktuelle Reihenfolge, zum Beispiel **Sortierung: Name**. Klicke darauf und wähle:
 
 - unter **Sortieren nach**, wonach sortiert wird;
 - unter **Reihenfolge**, in welche Richtung: **A bis Z** oder **Z bis A** für Namen, **Meiste zuerst** oder **Wenigste zuerst** für Zahlen, **Neueste zuerst** oder **Älteste zuerst** für Daten;
-- **Auf Standard zurücksetzen**, um zur üblichen Reihenfolge der Seite zurückzukehren. Die Option erscheint nur, solange du eine andere Reihenfolge nutzt. Dann hat auch der Knopf eine farbige Hintergrundfarbe.
+- **Auf Standard zurücksetzen**, um zur üblichen Reihenfolge der Seite zurückzukehren. Die Option erscheint nur, solange du eine andere Reihenfolge nutzt. Dann hat auch der Knopf einen farbigen Hintergrund.
 
 | Seite | Übliche Reihenfolge | Weitere Reihenfolgen |
 | --- | --- | --- |
-| Meine Alben | Name, A bis Z | Anzahl der Fotos; Aufnahmedatum |
-| Ereignisse | Aufnahmedatum, neueste zuerst | Name; Anzahl der Fotos |
-| Dinge, Tags, Ordner | Name, A bis Z | Anzahl der Fotos |
-| Orte | Größe des Ortes, größter zuerst (zuerst Länder, dann die Orte mit den meisten Fotos) | Name; Anzahl der Fotos |
-| Personen | Name, A bis Z | Anzahl der Gesichter |
+| Meine Alben | Name, A bis Z | Anzahl Fotos; Aufnahmedatum |
+| Ereignisse | Aufnahmedatum, neueste zuerst | Name; Anzahl Fotos |
+| Dinge, Tags, Ordner | Name, A bis Z | Anzahl Fotos |
+| Orte | Größe des Orts, größte zuerst (zuerst Länder, dann die Orte mit den meisten Fotos) | Name; Anzahl Fotos |
+| Personen | Name, A bis Z | Anzahl Gesichter |
 
 **Aufnahmedatum** bei Meine Alben ist der Zeitpunkt des ältesten Fotos im Album. Nicht der Zeitpunkt, an dem du das Album angelegt hast. Fotos im Papierkorb oder ausgeblendete Fotos zählen nicht. Alben ohne datiertes Foto stehen ganz hinten. Personen werden nach der Anzahl ihrer Gesichter sortiert, also der Zahl unter jedem Namen auf der Seite Personen. Namen werden so sortiert, wie Menschen sie lesen: „Album 2“ kommt vor „Album 10“. Groß- und Kleinschreibung spielen keine Rolle.
 
@@ -172,7 +172,7 @@ Bei einem Ereignis markiert die Auswahl das Cover, das gerade genutzt wird. Sie 
 <Since version="1.8.0" /> Das Cover eines eigenen Albums ist immer ein Foto, das im Album zu sehen ist. Ein Cover, das du ausblendest, in den Papierkorb verschiebst oder aus dem Album nimmst, wird auf der Karte des Albums durch das erste Foto des Albums ersetzt. Das gilt für dich, für Personen, mit denen du das Album geteilt hast, und für den öffentlichen Link. Stellst du das Foto wieder her oder legst es zurück, kommt das Cover zurück. Ein Cover festzulegen, das nicht im Album ist oder ausgeblendet oder im Papierkorb ist, wird abgelehnt. Bis 1.7.0 behielt die Karte so ein Cover. Die Personen, mit denen du das Album geteilt hattest, konnten dann Datum, Bewertung und Ausblendung dieses Fotos sehen.
 
 :::tip
-Die Coverauswahl lädt Fotos in Paketen zu je 50, damit alles schneller geht. Klicke auf „Mehr Fotos laden“ („Load more photos“), um weitere Fotos zu sehen, wenn dein Album groß ist.
+Die Coverauswahl lädt Fotos in Paketen zu je 50, damit alles schneller geht. Klicke auf „50 weitere Fotos laden“, um weitere Fotos zu sehen, wenn dein Album groß ist.
 :::
 
 ### Methode 2: Schnellauswahl (Abkürzung) {#method-2-quick-selection-shortcut}
@@ -180,18 +180,18 @@ Die Coverauswahl lädt Fotos in Paketen zu je 50, damit alles schneller geht. Kl
 Wenn du schon weißt, welches Foto du willst:
 
 1. Öffne das Album.
-2. **Wähle genau ein Foto aus.** Klicke rechts in der Kopfzeile auf **Auswählen** und dann auf das Foto. Oder fahre mit der Maus darüber und klicke auf das Kästchen oben links. Außerhalb des Auswahlmodus öffnet ein einfacher Klick auf ein Foto es in der Großansicht, statt es auszuwählen.
+2. **Wähle genau ein Foto aus.** Klicke rechts in der Kopfzeile auf **Auswählen** und dann auf das Foto. Oder fahre mit der Maus darüber und klicke auf das Kästchen oben links. Außerhalb des Auswahlmodus öffnet ein einfacher Klick auf ein Foto es in der Fotoansicht, statt es auszuwählen.
 3. Klicke auf das Dreipunkt-Menü (⋮) in der Auswahlleiste.
-4. Klicke auf „Albumcover festlegen“ („Set album cover“).
+4. Klicke auf „Albumcover festlegen“.
 5. Das ausgewählte Foto wird sofort zum Cover.
 
 :::note
-„Als Cover festlegen…“ („Set as cover…“) und „Albumcover festlegen“ („Set album cover“) erscheinen nur bei einem Personenalbum, einem eigenen Album oder einem Ereignis. Auf anderen Seiten wie der Zeitleiste, bei Dingen oder Orten sind sie nicht zu sehen. Das Cover von Ordnern ist immer das neueste Foto.
+„Als Cover festlegen…“ und „Albumcover festlegen“ erscheinen nur bei einem Personenalbum, einem eigenen Album oder einem Ereignis. Auf anderen Seiten wie der Zeitleiste, bei Dingen oder Orten sind sie nicht zu sehen. Das Cover von Ordnern ist immer das neueste Foto.
 :::
 
 <Since version="1.4.0" /> Bis 1.3.0 konnte das Cover eines Ereignisses nicht geändert werden.
 
-<Since version="1.4.0" /> Bis 1.3.0 hieß die Coverauswahl im ⋮ der Auswahlleiste „Albumcover festlegen“ („Set album cover“), auch wenn nichts ausgewählt war.
+<Since version="1.4.0" /> Bis 1.3.0 war die Coverauswahl der Eintrag „Album-Cover festlegen“ im ⋮ der Auswahlleiste, wenn nichts ausgewählt war.
 
 ---
 
@@ -201,9 +201,9 @@ Wenn du schon weißt, welches Foto du willst:
 
 <Since version="1.4.0" /> Klicke auf **Meine Alben** auf **Neues Album** (auf dem Handy das **+**). Gib ihm einen Titel, den noch keins deiner Alben hat, und klicke auf **Album erstellen**. Das neue Album öffnet sich sofort. Es ist leer und zeigt eine Ablagezone. Lege Fotos und Videos dort ab oder klicke auf **Fotos hochladen**, um sie [in das Album hochzuladen](./upload.md#uploading-into-an-album). Du kannst es auch wie unten aus deiner Bibliothek füllen.
 
-Zeigt **Meine Alben** eine Sammlung (siehe [Alben in Sammlungen ordnen](#grouping-albums-into-collections)), kommt das neue Album in diese Sammlung. Das Fenster sagt das. Hast du aus **Alle** oder **In keiner Sammlung** angelegt, ist es in keiner Sammlung und steht unter **In keiner Sammlung**.
+Zeigt **Meine Alben** eine Sammlung (siehe [Alben in Sammlungen ordnen](#grouping-albums-into-collections)), kommt das neue Album in diese Sammlung. Das Fenster sagt das. Hast du es unter **Alle** oder **In keiner Sammlung** angelegt, gehört es zu keiner Sammlung und steht unter **In keiner Sammlung**.
 
-Leere Alben bleiben auf **Meine Alben** mit einer Kachel „No cover“ („Kein Cover“). Das gilt auch, wenn du das letzte Foto aus einem Album entfernst. (Bis 1.3.0 war ein Album ohne Fotos dort ausgeblendet.)
+Leere Alben bleiben auf **Meine Alben** mit einer Kachel ohne Cover. Das gilt auch, wenn du das letzte Foto aus einem Album entfernst. (Bis 1.3.0 war ein Album ohne Fotos dort ausgeblendet.)
 
 ### Aus ausgewählten Fotos {#from-photos-you-select}
 
@@ -251,7 +251,7 @@ Sobald du eine Sammlung hast, zeigt **Meine Alben** unter der Kopfzeile eine Rei
 4. Um eine neue Sammlung anzulegen, tippe ihren Namen unter **Neue Sammlung** ein und klicke auf **Hinzufügen**. Sie wird angelegt, und das Album kommt hinein.
 5. Klicke auf **Fertig**.
 
-<Since version="1.8.0" /> Schnelle Haken werden nacheinander gespeichert. Das Album landet deshalb genau in den Sammlungen, die angehakt sind. Scheitert ein Speichern, springt die Liste zurück zu dem, was gespeichert ist. Das schließt Haken ein, die während des Speicherns gesetzt wurden. Setze sie dann erneut. Die Liste **Gruppen…** einer Person funktioniert genauso. Bis 1.7.0 konnten zwei schnelle Haken ein Kästchen angehakt lassen, das nie gespeichert wurde. Ein Kästchen, das während **Hinzufügen** eine Sammlung anlegte, ließ sich wieder abhaken.
+<Since version="1.8.0" /> Schnelle Haken werden nacheinander gespeichert. Das Album landet deshalb genau in den Sammlungen, die angehakt sind. Scheitert ein Speichern, springt die Liste zurück zu dem, was gespeichert ist. Das schließt Haken ein, die während des Speicherns gesetzt wurden. Setze sie dann erneut. Die Liste **Gruppen…** einer Person funktioniert genauso. Bis 1.7.0 konnten zwei schnelle Haken ein Kästchen angehakt lassen, das nie gespeichert wurde, und ein Kästchen, das du angehakt hast, während **Hinzufügen** eine Sammlung anlegte, konnte wieder abgehakt werden.
 
 ### Sammlungen umbenennen und löschen {#renaming-and-deleting-collections}
 
@@ -297,11 +297,11 @@ Du kannst ein Album öffentlich mit jedem teilen, über einen eindeutigen Link. 
 
 Schaltest du **„Öffentliches Teilen“** aus, wirst du vorher gefragt. Denn dann wird der Link endgültig widerrufen. Die alte Adresse funktioniert nie wieder. Schaltest du das Teilen wieder ein, entsteht ein neuer Link. Wer den alten Link hatte, braucht den neuen.
 
-Ist ein Album öffentlich, erscheint es unter **Teilen → Links**. Dort kannst du den Link kopieren, ihn öffnen oder den Teilen-Dialog wieder öffnen, um die Einstellungen zu ändern. Alben, die noch nicht öffentlich sind, stehen dort nicht.
+Ist ein Album öffentlich, erscheint es unter **Teilen → Öffentliche Links**. Dort kannst du den Link kopieren, ihn öffnen oder den Teilen-Dialog wieder öffnen, um die Einstellungen zu ändern. Alben, die noch nicht öffentlich sind, stehen dort nicht.
 
-Die Standardeinstellungen für den Datenschutz neuer öffentlicher Links legst du unter **Einstellungen → Teilen → Erweitert → Was deine öffentlichen Links zeigen** fest (What your public links show).
+Die Standardeinstellungen für den Datenschutz neuer öffentlicher Links legst du unter **Einstellungen → Teilen → Erweitert → Was deine öffentlichen Links zeigen** fest.
 
-Öffentliche Alben sind unter `/public/s/{slug}` erreichbar. Sie enthalten eine Großansicht mit derselben Bedienung wie die Hauptanwendung.
+Öffentliche Alben sind unter `/public/s/{slug}` erreichbar. Sie enthalten eine Fotoansicht mit derselben Bedienung wie die Hauptanwendung.
 
 ---
 
@@ -323,22 +323,22 @@ Jeder Tag im Feld wird jedem Foto der Auswahl zugewiesen. Taggen fügt nur hinzu
 **Alle auswählen** funktioniert auch: Ist die ganze Ansicht ausgewählt, werden die Tags allem zugewiesen, was die aktuelle Ansicht enthält, egal mit welchen Filtern (einschließlich der Auswahl Fotos / Videos). Ausgenommen sind nur Fotos, bei denen du das Häkchen entfernt hast. Das ist eine einzige Anfrage für die ganze Bibliothek und nicht eine pro Foto. Deshalb bleibt es auch bei einer großen Bibliothek schnell.
 
 :::note
-`t` wird statt Strg+T verwendet, weil Browser Strg+T für das Öffnen eines neuen Tabs reservieren. Eine Webseite kann diese Tastenkombination nicht abfangen.
+`t` wird statt Ctrl+T verwendet, weil Browser Ctrl+T für das Öffnen eines neuen Tabs reservieren. Eine Webseite kann diese Tastenkombination nicht abfangen.
 :::
 
 ### Ein einzelnes Foto taggen {#tagging-one-photo}
 
-Öffne ein Foto und nutze den Bereich **Tags** der [Seitenleiste](./viewing-photos.md). Der Stift-Knopf öffnet denselben Editor mit Komma-Trennung. Hier fügst du hinzu und entfernst zugleich: Was du im Feld stehen lässt, hat das Foto am Ende. Klicke auf ein Tag-Schild, um zum Album dieses Tags zu springen. Ein Tag, der aus den Schlagwörtern der Datei stammt, hat dort ein kleines Dateisymbol. Siehe [Tags](./viewing-photos.md#tags).
+Öffne ein Foto und nutze den Bereich **Tags** der [Seitenleiste](./viewing-photos.md). Der Stift-Knopf öffnet denselben Editor mit Komma-Trennung. Hier fügst du hinzu und entfernst zugleich: Was du im Feld stehen lässt, hat das Foto am Ende. Klicke auf die Markierung eines Tags, um zum Album dieses Tags zu springen. Ein Tag, der aus den Schlagwörtern der Datei stammt, hat dort ein kleines Dateisymbol. Siehe [Tags](./viewing-photos.md#tags).
 
 ### Tags umbenennen, zusammenführen und löschen {#renaming-merging-and-deleting-tags}
 
-Klicke auf der Seite Alben auf die Karte **Tags** unter **Sammlungen**. Das Dreipunkt-Menü bei jedem Tag bietet:
+Klicke auf der Seite Alben auf die Kachel **Tags** unter **Sammlungen**. Das Dreipunkt-Menü bei jedem Tag bietet:
 
 - **Umbenennen**: Der Tag behält seine Fotos.
 - **Zusammenführen**: Wähle einen anderen Tag, der in diesen übergeht. Seine Fotos wandern herüber, und er wird gelöscht.
 - **Löschen**: Entfernt den Tag. Deine Fotos bleiben unverändert.
 
-<Since version="1.8.0" /> Eine Tag-Änderung, die läuft, während jemand anderes dieselben Tags ändert, wartet darauf. Ein Foto, das einem Tag während dessen Zusammenführen zugefügt wird, landet im Tag, mit dem du zusammenführst. Oder das Hinzufügen scheitert, weil dieser Tag nicht mehr existiert. Ein Umbenennen, während Fotos hinzugefügt werden, behält die Anzahl der Fotos des Tags. Und ein Tag, der gerade weggeführt wurde, lässt sich nicht mehr umbenennen. Das scheitert, statt ihn leer zurückzuholen. Bis 1.7.0 konnten zwei Tags, die gleichzeitig ineinander zusammengeführt wurden, beide verschwinden. Ein Foto, das während eines Zusammenführens hinzugefügt wurde, konnte seinen Tag verlieren.
+<Since version="1.8.0" /> Eine Tag-Änderung, die läuft, während jemand anderes dieselben Tags ändert, wartet darauf. Ein Foto, das einem Tag während dessen Zusammenführen zugefügt wird, landet im Tag, mit dem du zusammenführst. Oder das Hinzufügen scheitert, weil dieser Tag nicht mehr existiert. Ein Umbenennen, während Fotos hinzugefügt werden, behält die Anzahl der Fotos des Tags. Und ein Tag, der gerade in einen anderen zusammengeführt wurde, lässt sich nicht mehr umbenennen. Das scheitert, statt ihn leer zurückzuholen. Bis 1.7.0 konnten zwei Tags, die gleichzeitig ineinander zusammengeführt wurden, beide verschwinden. Ein Foto, das während eines Zusammenführens hinzugefügt wurde, konnte seinen Tag verlieren.
 
 <Since version="1.4.0" /> Ist [Änderungen in Dateien schreiben](./settings/index.md#metadata-options) eingeschaltet, werden Tags als Schlagwörter in die Dateien geschrieben. Ein Umbenennen, Zusammenführen oder Löschen ändert deshalb im Hintergrund auch das Schlagwort in den Dateien jedes Fotos mit diesem Tag. Das Taggen einer Auswahl oder eines einzelnen Fotos schreibt genauso.
 
@@ -349,7 +349,7 @@ Tags gehören jedem Benutzer einzeln. Zwei Konten können je einen Tag namens `h
 Ein Tag bleibt, auch wenn seine Fotos weg sind. Verschiebst du das letzte Foto mit diesem Tag in den Papierkorb, blendest es aus oder löschst es, bleibt der Tag bestehen. Er steht dann weiter in der Liste Tags, mit einer Platzhalterkachel. So kannst du ihn noch umbenennen oder löschen. Seine eigene Seite sagt dir, dass er leer ist. Das ist so gewollt. Du willst vielleicht einen Tag anlegen, bevor etwas ihn trägt. Und das Löschen von Fotos soll nie stillschweigend Tags löschen.
 
 :::caution
-Ein Tag, den du in LibrePhotos hinzufügst, wird noch nicht in die Bilddatei zurückgeschrieben. Ein Tag, der aus den Schlagwörtern einer Datei *stammt*, bleibt in dieser Datei. Neue Tags leben aber nur in der Datenbank von LibrePhotos.
+Ein Tag, den du in LibrePhotos hinzufügst, wird nur dann in die Bilddatei zurückgeschrieben, wenn [Änderungen in Dateien schreiben](./settings/index.md#metadata-options) eingeschaltet ist. Sonst lebt er nur in der Datenbank von LibrePhotos. Ein Tag, der aus den Schlagwörtern einer Datei *stammt*, bleibt in dieser Datei.
 :::
 
 ---
@@ -371,8 +371,8 @@ Das entfernt die Fotos nur aus dem Album. Die Originalfotos bleiben in deiner Bi
 
 <Since version="1.3.0" />
 
-Öffne in der Liste der eigenen Alben das Dreipunkt-Menü eines Albums und wähle **Album sperren**. Auf der Seite des Albums steht derselbe Eintrag im **⋮** rechts in der Kopfzeile. In der Liste zeigt ein Schloss-Symbol gesperrte Alben. Auf der Seite des Albums steht nach dem Titel das graue Schild **Gesperrt**. Wähle **Album entsperren** in denselben Menüs, um wieder Änderungen zu erlauben.
+Öffne in der Liste der eigenen Alben das Dreipunkt-Menü eines Albums und wähle **Album sperren**. Auf der Seite des Albums steht derselbe Eintrag im **⋮** rechts in der Kopfzeile. In der Liste zeigt ein Schloss-Symbol gesperrte Alben. Auf der Seite des Albums steht nach dem Titel die graue Markierung **Gesperrt**. Wähle **Album entsperren** in denselben Menüs, um wieder Änderungen zu erlauben.
 
-Sperren verhindert, dass Fotos ins Album kommen oder aus dem Album entfernt werden. Gesperrte Alben sind im Auswahlfenster „Zu Album hinzufügen“ deaktiviert. **Fotos entfernen** ist im Auswahlmenü eines gesperrten Albums deaktiviert. Dort steht, dass das Album gesperrt ist und zuerst entsperrt werden muss. Die Sperre schützt, welche Fotos im Album sind, nicht die Fotos selbst. Du kannst sie trotzdem favorisieren, ausblenden, teilen, taggen oder löschen. Du kannst das Album umbenennen, sein Cover ändern und das Teilen des Albums verwalten.
+Sperren verhindert, dass Fotos ins Album kommen oder aus dem Album entfernt werden. Gesperrte Alben sind im Auswahlfenster „Zum Album hinzufügen“ deaktiviert. **Fotos entfernen** ist im Auswahlmenü eines gesperrten Albums deaktiviert. Dort steht, dass das Album gesperrt ist und zuerst entsperrt werden muss. Die Sperre schützt, welche Fotos im Album sind, nicht die Fotos selbst. Du kannst sie trotzdem favorisieren, ausblenden, teilen, taggen oder löschen. Du kannst das Album umbenennen, sein Cover ändern und das Teilen des Albums verwalten.
 
 Die Schnittstelle erzwingt die Sperre der Album-Mitgliedschaft. Sie schützt die zugrunde liegenden Fotos nicht vor Änderungen an anderer Stelle in deiner Bibliothek. Und sie verhindert nicht, dass das Album selbst gelöscht wird.

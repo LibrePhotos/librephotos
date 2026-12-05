@@ -12,9 +12,9 @@ Bei einer neuen Installation ist die Texterkennung ausgeschaltet. Eine Administr
 
 ## Datenschutz: was das Einschalten bedeutet {#privacy}
 
-Wenn eine Administration ein Modell wählt, bittet LibrePhotos sie um eine Bestätigung. Die Überschrift lautet **Texterkennung liest alles** (Text recognition reads everything):
+Wenn eine Administration ein Modell wählt, bittet LibrePhotos sie um eine Bestätigung. Die Überschrift lautet **Texterkennung liest alles**:
 
-> Die Texterkennung speichert den gesamten lesbaren Text jedes Fotos als Klartext in der Datenbank. Dazu gehören Dokumente, Quittungen, Briefe und Ausweise, die zufällig in deiner Bibliothek liegen. Größere Modelle sind genauer, brauchen aber pro Foto mehr Zeit und Speicher.
+> Die Texterkennung speichert den gesamten lesbaren Text jedes Fotos als Klartext in der Datenbank. Dazu gehören auch Dokumente, Quittungen, Briefe und Ausweise, die sich zufällig in deiner Bibliothek befinden. Größere Modelle sind genauer, brauchen aber mehr Zeit und Arbeitsspeicher pro Foto.
 
 Einiges solltest du wissen, bevor du sie einschaltest:
 
@@ -25,30 +25,30 @@ Einiges solltest du wissen, bevor du sie einschaltest:
 
 ## Einschalten {#enabling}
 
-Eine Administration schaltet die Texterkennung unter **Kontomenü > Administration** ein. Dort findest du unter **Seiteneinstellungen** das Feld **Modell für Texterkennung (OCR)** (Text recognition (OCR) model):
+Eine Administration schaltet die Texterkennung unter **Kontomenü > Administration** ein. Dort findest du unter **Seiteneinstellungen** das Feld **Modell für Texterkennung (OCR)**:
 
 | Modell | Download | Wann du es wählst |
 | --- | --- | --- |
-| **Keine** (None) | | Die Texterkennung ist ausgeschaltet. Das ist die Voreinstellung. |
+| **Keine** | | Die Texterkennung ist ausgeschaltet. Das ist die Voreinstellung. |
 | **PP-OCRv6 Tiny** (am schnellsten) | etwa 6 MB | Ältere oder schwache Geräte, oder wenn Tempo wichtiger ist als jedes Wort. |
 | **PP-OCRv6 Small** | etwa 26 MB | Ein Ausgleich zwischen Tempo und Genauigkeit. |
 | **PP-OCRv6 Medium** (am genauesten) | etwa 100 MB | Kleingedrucktes und schwierige Fotos, wenn der Rechner genug Speicher und Zeit hat. |
 
-Wenn du ein Modell wählst, erscheint die oben [beschriebene](#privacy) Bestätigung. **Abbrechen** behält die vorherige Wahl. Nach einem Klick auf **Speichern** (**Save**) passiert Folgendes:
+Wenn du ein Modell wählst, erscheint die oben [beschriebene](#privacy) Bestätigung. **Abbrechen** behält die vorherige Wahl. Nach einem Klick auf **Speichern** passiert Folgendes:
 
-- Ein Auftrag **Modelle herunterladen** (**Download models**) lädt das Modell, falls es noch nicht auf dem Server liegt.
-- Der Dienst `ocr` startet innerhalb von etwa einer Minute, ohne Neustart. Du siehst ihn unter **Dienste** (**Services**) in der Administration (siehe [Dienstverwaltung](./library.md#service-management)).
+- Ein Auftrag **Modelle herunterladen** lädt das Modell, falls es noch nicht auf dem Server liegt.
+- Der Dienst `ocr` startet innerhalb von etwa einer Minute, ohne Neustart. Du siehst ihn unter **Dienste** in der Administration (siehe [Dienstverwaltung](./library.md#service-management)).
 
 Zu diesem Zeitpunkt wird noch nichts gelesen. Jeder Benutzer startet das Lesen von der Seite Bibliothek aus, wie im Folgenden beschrieben.
 
 ## Text aus deinen Fotos erkennen {#extracting-text}
 
-Öffne **Kontomenü > Bibliothek**. Unter der Überschrift **Text Recognition** (Texterkennung) findest du die Zeile **Extract Text** (Text erkennen):
+Öffne **Kontomenü > Bibliothek**. Unter der Überschrift **Texterkennung** findest du die Zeile **Text erkennen**:
 
-- **Erkennen** (**Extract**) liest die Fotos, die noch nicht gelesen sind. Beim ersten Mal sind das alle deine Fotos. Danach liest es die Fotos, die noch keinen Text haben: neue und solche, die ein früherer Lauf nicht lesen konnte. <Since version="1.5.0" /> Bis 1.4.0 las es nur die Fotos, die seit dem letzten Lauf hinzugekommen waren. Deshalb konnte ein Foto, das fehlschlug oder dessen Vorschaubild noch nicht fertig war, für immer übersprungen werden.
-- Der Pfeil neben **Erkennen** öffnet **Text für alle Fotos neu erkennen** (**Extract text again for all photos**). Das liest jedes Foto noch einmal, auch die, die schon Text haben.
+- **Erkennen** liest die Fotos, die noch nicht gelesen sind. Beim ersten Mal sind das alle deine Fotos. Danach liest es die Fotos, die noch keinen Text haben: neue und solche, die ein früherer Lauf nicht lesen konnte. <Since version="1.5.0" /> Bis 1.4.0 las es nur die Fotos, die seit dem letzten Lauf hinzugekommen waren. Deshalb konnte ein Foto, das fehlschlug oder dessen Vorschaubild noch nicht fertig war, für immer übersprungen werden.
+- Der Pfeil neben **Erkennen** öffnet **Text für alle Fotos neu erkennen**. Das liest jedes Foto noch einmal, auch die, die schon Text haben.
 
-Beides startet einen Auftrag **Text erkennen (OCR)** (**Extract text (OCR)**). Du verfolgst ihn unter **Kontomenü > Meine Jobs** (**My jobs**). Der Auftrag liest nur Fotos, keine Videos. Jeder Benutzer führt ihn für seine eigenen Fotos aus. Auf einem gemeinsam genutzten Server muss also jeder Benutzer selbst auf **Erkennen** klicken.
+Beides startet einen Auftrag **Text erkennen (OCR)**. Du verfolgst ihn unter **Kontomenü > Meine Jobs**. Der Auftrag liest nur Fotos, keine Videos. Jeder Benutzer führt ihn für seine eigenen Fotos aus. Auf einem gemeinsam genutzten Server muss also jeder Benutzer selbst auf **Erkennen** klicken.
 
 <Since version="1.5.0" /> Solange ein Modell gewählt ist, startet der Auftrag auch von selbst nach einem Scan und ein paar Minuten nach einem Upload. Er liest die Fotos, die noch keinen Text haben. Wählst du ein Modell, liest LibrePhotos deshalb nach dem nächsten Scan oder Upload deine ganze Bibliothek, nach und nach. Bis 1.4.0 lief er nur, wenn du auf **Erkennen** geklickt hast.
 
@@ -70,7 +70,7 @@ Wie lange es dauert, hängt vom Gerät und davon ab, wie viel Text ein Foto enth
 
 <Since version="1.8.0" /> Eine Seite mit mehr Text, als der Dienst in einer halben Minute liest, wird in mehreren Schritten gelesen. So läuft eine dichte Seite auf einem langsamen Server nicht in das Zeitlimit eines Fotos (drei Minuten). Wird das Foto gedreht oder seine Datei zwischen zwei Schritten geändert, fängt die Seite von vorne an, höchstens dreimal. Danach zählt das Foto als fehlgeschlagen. Das Abbrechen des Auftrags stoppt ihn auch zwischen zwei Schritten einer Seite.
 
-Ist kein Modell gewählt, sind die Knöpfe deaktiviert. Administratoren sehen dann „Choose a text recognition model in the admin area to enable this.“ (Wähle in der Administration ein Modell für die Texterkennung, um dies zu aktivieren.). Andere Benutzer sehen „Text recognition is turned off on this server. Ask your administrator to choose a text recognition model.“ (Die Texterkennung ist auf diesem Server ausgeschaltet. Bitte deine Administration, ein Modell für die Texterkennung zu wählen.).
+Ist kein Modell gewählt, sind die Knöpfe deaktiviert. Administratoren sehen dann „Wähle in der Administration ein Texterkennungsmodell, um dies zu aktivieren.“ Andere Benutzer sehen „Die Texterkennung ist auf diesem Server ausgeschaltet. Bitte deinen Administrator, ein Texterkennungsmodell zu wählen.“
 
 ## Nach Text suchen {#searching-for-text}
 
@@ -80,19 +80,19 @@ Mit PostgreSQL (den Docker-Installationen) wird der Text Wort für Wort abgeglic
 
 ## Text in der Fotoansicht markieren {#selecting-text-in-the-photo-viewer}
 
-Hat LibrePhotos auf einem deiner Fotos Text gefunden, zeigt die Fotoansicht einen zusätzlichen Knopf in der Werkzeugleiste: **Text im Foto auswählen (T)** (Select text in photo (T)). Klicke darauf oder drücke `t`. Dann liegt der erkannte Text über dem Foto. Du kannst ihn mit der Maus markieren und wie Text auf einer Webseite kopieren. Drücke `t` noch einmal oder klicke auf **Textauswahl beenden (T)** (Stop selecting text (T)), um zum normalen Foto zurückzukehren.
+Hat LibrePhotos auf einem deiner Fotos Text gefunden, zeigt die Fotoansicht einen zusätzlichen Knopf in der Werkzeugleiste: **Text im Foto auswählen (T)**. Klicke darauf oder drücke `t`. Dann liegt der erkannte Text über dem Foto. Du kannst ihn mit der Maus markieren und wie Text auf einer Webseite kopieren. Drücke `t` noch einmal oder klicke auf **Textauswahl beenden (T)**, um zum normalen Foto zurückzukehren.
 
 Der Knopf erscheint nur bei deinen eigenen Fotos und nur, wenn auf ihnen Text gefunden wurde.
 
 ## Dokumente {#documents}
 
-LibrePhotos nutzt den erkannten Text zusammen mit den Dingen, die es im Foto sieht (dieselben Bezeichnungen wie in den Dinge-Alben). So findet es Dokumente: Quittungen, Briefe, Formulare und Buchseiten. Ein Foto wird als **Dokument** (Document) markiert, wenn es ein Ding wie eine Quittung, eine Rechnung oder eine Buchseite zeigt. Das gilt auch, wenn zwei Hinweise zusammenkommen, zum Beispiel viel Text, ein Betrag neben einem Wort wie „total“ (Summe), oder ein Ding wie eine Speisekarte oder ein Whiteboard. Der Auftrag **Text erkennen (OCR)** prüft das für jedes Foto, das er liest. Danach kannst du Dokumente mit der Schaltfläche **Filter** aus der Zeitleiste ausblenden (siehe [Zeitleiste filtern](./viewing-photos.md#filtering-the-timeline)). Du kannst sie auf der Seite **Dokumente** durchsehen oder in einer Liste wie Favoriten oder einem Album **Nur Dokumente** (Documents only) über den [Medienknopf](./viewing-photos.md#media-filter) wählen.
+LibrePhotos nutzt den erkannten Text zusammen mit den Dingen, die es im Foto sieht (dieselben Bezeichnungen wie in den Dinge-Alben). So findet es Dokumente: Quittungen, Briefe, Formulare und Buchseiten. Ein Foto wird als **Dokument** markiert, wenn es ein Ding wie eine Quittung, eine Rechnung oder eine Buchseite zeigt. Das gilt auch, wenn zwei Hinweise zusammenkommen, zum Beispiel viel Text, ein Betrag neben einem Wort wie „total“ (Summe), oder ein Ding wie eine Speisekarte oder ein Whiteboard. Der Auftrag **Text erkennen (OCR)** prüft das für jedes Foto, das er liest. Danach kannst du Dokumente mit der Schaltfläche **Filter** aus der Zeitleiste ausblenden (siehe [Zeitleiste filtern](./viewing-photos.md#filtering-the-timeline)). Du kannst sie auf der Seite **Dokumente** durchsehen oder in einer Liste wie Favoriten oder einem Album **Nur Dokumente** über den [Medienknopf](./viewing-photos.md#media-filter) wählen.
 
 Ohne Texterkennung hat LibrePhotos nichts, woran es sich halten kann. Dann wird kein Foto als Dokument erkannt. Du kannst Fotos trotzdem selbst als Dokumente markieren. Siehe [Kategorie](./viewing-photos.md#category).
 
 ## Wieder ausschalten {#turning-it-off}
 
-Setze **Modell für Texterkennung (OCR)** zurück auf **Keine** (None). Der Dienst `ocr` wird innerhalb von etwa einer Minute nicht mehr gestartet. **Erkennen** ist für alle deaktiviert.
+Setze **Modell für Texterkennung (OCR)** zurück auf **Keine**. Der Dienst `ocr` wird innerhalb von etwa einer Minute nicht mehr gestartet. **Erkennen** ist für alle deaktiviert.
 
 Das stoppt nur das Lesen neuen Textes. <Since version="1.8.0" /> Text, den ein Auftrag in diesem Moment liest, wird ebenfalls nicht gespeichert. **Der Text, der schon gelesen wurde, bleibt in der Datenbank, und die Suche findet ihn weiter.** Wenn du die Texterkennung aus Datenschutzgründen ausgeschaltet hast, bedenke das. LibrePhotos hat bisher keinen Knopf, um den gespeicherten Text zu löschen.
 

@@ -272,7 +272,7 @@ Up to 1.4.0, only the first frame of a video was read. After updating, the next 
 
 In the **People** list of the sidebar, a face from a later frame has a time button next to its name: click it to play the video from there. If the video is being converted while it plays (see [Seeking in videos](./viewing-photos.md#seeking-in-videos)), the player cannot jump ahead; the note then says where the face is and that the video can only play from the start.
 
-A face from a later frame has its thumbnail and embedding from the scan, since the frame itself is not kept: **Train faces** does not encode it again, a thumbnail that went missing is not cut again, and **Write the names of people into your photo files** does not write it into the video as a face region, because its box is in another frame than the one other apps would show.
+A face from a later frame has its thumbnail and embedding from the scan, since the frame itself is not kept: **Find more photos of these people** does not encode it again, a thumbnail that went missing is not cut again, and **Write the names of people into your photo files** does not write it into the video as a face region, because its box is in another frame than the one other apps would show.
 
 <Since version="1.4.0" /> Up to 1.3.0, a photo with even one face region was not given to the detector at all, so the other people in it were never found, not even by **Re-scan faces**. Run **Re-scan faces** once after updating to find them.
 

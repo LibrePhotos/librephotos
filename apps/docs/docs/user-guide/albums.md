@@ -172,7 +172,7 @@ On an event, the picker marks the cover in use and starts with **Automatic**, wh
 <Since version="1.8.0" /> A user album's cover is always a photo the album shows. A cover you hide, move to the trash or take out of the album is replaced by the album's first photo on its card, for you, for the people you shared it with and on its public link, and comes back when you restore it or put it back. Setting a cover that is not in the album, or is hidden or in the trash, is refused. Up to 1.7.0, the card kept such a cover, and the people you shared the album with could see that photo's date, rating and hidden state on it.
 
 :::tip
-The cover picker loads photos in batches of 50 for better performance. Click "Load more photos" to see additional photos if your album is large.
+The cover picker loads photos in batches of 50 for better performance. Click "Load 50 more photos" to see additional photos if your album is large.
 :::
 
 ### Method 2: Quick Selection (Shortcut) {#method-2-quick-selection-shortcut}
@@ -203,7 +203,7 @@ If you already know which photo you want to use:
 
 If **My albums** is showing one collection (see [Grouping albums into collections](#grouping-albums-into-collections)), the new album goes into that collection, and the dialog says so. Made from **All** or **Not in a collection**, it is in no collection and shows under **Not in a collection**.
 
-Empty albums stay on **My albums** with a *No cover* tile, also when you remove the last photo from an album. (Up to 1.3.0, an album without photos was hidden there.)
+Empty albums stay on **My albums** with a placeholder tile instead of a cover, also when you remove the last photo from an album. (Up to 1.3.0, an album without photos was hidden there.)
 
 ### From photos you select {#from-photos-you-select}
 
@@ -297,7 +297,7 @@ You can share albums publicly with anyone via a unique link, without requiring t
 
 Turning **"Public sharing"** off asks first, because it revokes the link for good: the old address never works again, and turning sharing back on creates a new one. Anyone you gave the old link to needs the new one.
 
-Once an album is public, it appears under **Sharing → Links**, where you can copy the link, open it, or reopen the sharing dialog to change its settings. Albums that are not yet public are not listed there.
+Once an album is public, it appears under **Sharing → Public links**, where you can copy the link, open it, or reopen the sharing dialog to change its settings. Albums that are not yet public are not listed there.
 
 Default privacy settings for new public links can be configured in **Settings → Sharing → Advanced → What your public links show**.
 
@@ -349,7 +349,7 @@ Tags are per user: two accounts can each have a tag called `holiday` without see
 A tag outlives its photos. Trashing, hiding or deleting the last photo that carried a tag leaves the tag in place: it stays in the Tags list with a placeholder tile so you can still rename or delete it, and its own page tells you it is empty. That is deliberate — you may well want to create a tag before anything carries it, and deleting photos should never silently delete tags.
 
 :::caution
-A tag you add in LibrePhotos is not written back into the image file yet. A tag that *came* from a file's keywords stays in that file, but new tags live only in LibrePhotos' database.
+A tag you add in LibrePhotos is written back into the image file only when [Write edits to files](./settings/index.md#metadata-options) is on. Otherwise it lives only in the LibrePhotos database. A tag that *came* from a file's keywords stays in that file.
 :::
 
 ---

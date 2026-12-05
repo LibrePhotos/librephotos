@@ -51,13 +51,13 @@ Dieses Verfahren hält den Speicherbedarf auch bei hunderttausenden Fotos in Gre
 
 ### Duplikate finden {#finding-duplicates}
 
-1. Öffne **Organisieren → Doppelte Fotos**: Wähle im Auswahlmenü neben dem Titel der Seite **Fotos** unter **Organisieren** den Eintrag **Duplikate**. Solange Duplikate auf deine Prüfung warten, öffnet die Karte **_N_ duplicates to review** (_N_ Duplikate zu prüfen) unten in der Seitenleiste dieselbe Seite.
+1. Öffne **Organisieren → Doppelte Fotos**: Wähle im Auswahlmenü neben dem Titel der Seite **Fotos** unter **Organisieren** den Eintrag **Duplikate**. Solange Duplikate auf deine Prüfung warten, öffnet die Karte **_N_ Duplikate zu prüfen** unten in der Seitenleiste dieselbe Seite.
 2. Öffne das Auswahlmenü **Erkennungsoptionen** und wähle, wonach gesucht werden soll. Tu das *bevor* du die Erkennung startest. Der Knopf zum Erkennen startet sofort mit den Optionen, die gerade eingestellt sind:
    - **Exakte Dateikopien (identischer Inhalt)**: findet Dateien, die Byte für Byte gleich sind
    - **Visuelle Duplikate (ähnliche Bilder)**: findet visuell ähnliche Fotos
    - **Visuelle Empfindlichkeit**: Streng (weniger Treffer, höhere Sicherheit), Normal oder Großzügig (mehr Treffer, kann auch Fehlalarme enthalten). Diese Option erscheint nur, wenn *Visuelle Duplikate* eingeschaltet ist.
    - **Ausstehende Duplikate entfernen**: löscht vorhandene wartende Gruppen, bevor die Erkennung läuft. <Since version="1.8.0" /> Eine Gruppe, die du während des Entfernens auflöst, bleibt aufgelöst. Sie behält ihre Schaltfläche **Rückgängig machen & Fotos wiederherstellen**. Bis 1.7.0 konnte sie zusammen mit den wartenden gelöscht werden.
-3. Klicke auf **„Duplikate erkennen“** („Detect duplicates“). Die Erkennung startet sofort mit den Optionen, die du gewählt hast.
+3. Klicke auf **Duplikate erkennen**. Die Erkennung startet sofort mit den Optionen, die du gewählt hast.
 
 Die Erkennungsoptionen werden zwischen den Läufen nicht gespeichert. Stelle sie deshalb jedes Mal neu ein. Die Standardwerte für **Visuelle Empfindlichkeit** und **Ausstehende Duplikate entfernen** kommen aus **Einstellungen → Fotos → Erweitert → Doppelte Fotos**. Dort heißen sie **Wie ähnlich sich zwei Fotos sein müssen** und **Jede Suche mit einer leeren Liste beginnen**. Du kannst sie dort ändern. Die Kästchen *Exakte Dateikopien* und *Visuelle Duplikate* sind immer von Anfang an eingeschaltet.
 
@@ -68,19 +68,15 @@ Die Erkennung läuft als Hintergrundauftrag. Den Fortschritt kannst du im [Auftr
 Sobald die Erkennung fertig ist, erscheinen Duplikate als Gruppen auf der Seite **Organisieren → Doppelte Fotos**:
 
 - Jede Gruppe zeigt Vorschaubilder der doppelten Fotos.
-- Abzeichen zeigen die **Art** (exakte Kopie oder visuelles Duplikat) und den **Prüfstatus**.
-- **Mögliche Einsparung** zeigt, wie viel Speicher du freigeben würdest, wenn du nur eine Kopie behältst.
+- Markierungen zeigen die **Art** (exakte Kopie oder visuelles Duplikat) und den **Prüfstatus**.
+- **Mögliche Speicherersparnis** zeigt, wie viel Speicher du freigeben würdest, wenn du nur eine Kopie behältst.
 
 #### Ergebnisse filtern {#filtering-results}
 
 Nutze die Filter oben, um die Ergebnisse einzugrenzen:
 
-- **Status**: **Zur Prüfung ausstehend** (Pending review), **Aufgelöst**, **Verworfen** oder **Alle**
-- **Typ** (Type): **Exakte Kopien** (Exact Copies) oder **Visuelle Duplikate** (Visual Duplicates)
-
-:::note
-Wenn du eine Gruppe verwirfst, werden ihre Fotos gelöst. Damit fällt sie unter die Mindestgröße von zwei Fotos, die die Liste verlangt. Deshalb liefert der Filter **Verworfen** im Moment keine Gruppen, obwohl der Reiter **Verworfen (N)** sie noch zählt.
-:::
+- **Prüfstatus**: **Prüfung ausstehend**, **Aufgelöst**, **Verworfen** oder **Alle**
+- **Typ**: **Exakte Kopien** oder **Visuelle Duplikate**
 
 #### Eine Duplikatgruppe auflösen {#resolving-a-duplicate-group}
 
@@ -88,8 +84,8 @@ Klicke auf eine Duplikatgruppe, um das Prüffenster zu öffnen:
 
 1. Jedes Foto wird mit seiner **Auflösung**, **Dateigröße**, **Kamera**, **Datum** und seinem **Dateipfad** gezeigt.
 2. Das Foto mit der höchsten Auflösung ist automatisch als das vorausgewählt, das behalten wird.
-3. Der Knopf des vorausgewählten Fotos heißt **„Behalten“** („Keep this“). Jedes andere Foto hat einen Knopf **„Auswählen“** („Select“). Um ein anderes Foto zu behalten, klicke auf seinen Knopf **„Auswählen“**. Dann wird der Knopf dieses Fotos zu **„Behalten“**.
-4. Klicke auf **„Ausgewählte behalten, andere in den Papierkorb“** („Keep selected & trash others“). Die anderen Fotos werden in den Papierkorb verschoben.
+3. Der Knopf des vorausgewählten Fotos heißt **„Behalten“**. Jedes andere Foto hat einen Knopf **„Auswählen“**. Um ein anderes Foto zu behalten, klicke auf seinen Knopf **„Auswählen“**. Dann wird der Knopf dieses Fotos zu **„Behalten“**.
+4. Klicke auf **„Auswahl behalten, Rest in den Papierkorb“**. Die anderen Fotos werden in den Papierkorb verschoben.
 5. Der Status der Gruppe wird zu **Aufgelöst**.
 
 <Since version="1.7.0" /> Exakte Kopien haben dasselbe Bild. Deshalb können zwei Fotos einer Gruppe denselben Bild-Hash haben. Das Foto, das du auswählst, ist das, das behalten wird. Bis 1.6.0 scheiterte das Behalten einer dieser Kopien mit „Something went wrong on the server“ (Auf dem Server ist ein Fehler aufgetreten). Wenn man eine auswählte, wurden außerdem beide markiert. Für Skripte nimmt `POST /api/duplicates/{id}/resolve/` die ID des Fotos als `keep_photo_id` entgegen. `keep_photo_hash` funktioniert weiterhin und behält das erste der Fotos mit diesem Hash. <Since version="1.8.0" /> Es behält das erste davon, das nicht im Papierkorb liegt. Wird also die visuelle Gruppe nach der exakten Gruppe über den Hash aufgelöst, bleibt die Kopie erhalten, die die exakte Gruppe behalten hat. Nur wenn alle Fotos mit diesem Hash im Papierkorb liegen, antwortet es mit `409` und `kept_photo_in_trash`. Bis 1.7.0 nahm es das erste Foto mit diesem Hash, auch wenn es im Papierkorb lag.
@@ -98,9 +94,9 @@ Klicke auf eine Duplikatgruppe, um das Prüffenster zu öffnen:
 
 #### Weitere Aktionen {#other-actions}
 
-- **„Keine Duplikate“** („Not duplicates“): Verwirft die Gruppe, wenn die Fotos gar keine Duplikate sind. Der Status der Gruppe wird zu **Verworfen** und sie erscheint unter dem Filter **Verworfen** mit ihren Fotos. Die Erkennung bietet diese Fotos nicht noch einmal an. Eine Gruppe, die ein neues Foto bekommt (eine weitere Kopie, die später gefunden wird), wird wieder **Ausstehend**. Beim Verwerfen einer aufgelösten Gruppe werden zuerst die Fotos aus dem Papierkorb geholt, die ihre Auflösung dorthin verschoben hat. <Since version="1.7.0" /> Bis 1.6.0 löste das Verwerfen die Fotos von der Gruppe. Eine verworfene Gruppe stand deshalb nirgends, und die nächste Erkennung bot dieselben Fotos wieder an.
-- **„Revert & restore photos“** („Rückgängig machen & Fotos wiederherstellen“): Nur für **aufgelöste** Gruppen. Macht die Auflösung rückgängig, stellt die Fotos wieder her, die das Auflösen in den Papierkorb verschoben hat, und setzt die Gruppe wieder auf **Ausstehend**. Ein Foto der Gruppe, das du selbst in den Papierkorb verschoben hast, vor oder nach dem Auflösen, bleibt im Papierkorb. Verworfene Gruppen können nicht zurückgesetzt werden. <Since version="1.7.0" /> Bis 1.6.0 stellte das Zurücksetzen jedes Foto der Gruppe wieder her, das im Papierkorb lag.
-- **Gruppe löschen** (Delete group): Entfernt den Eintrag der Duplikatgruppe komplett.
+- **„Keine Duplikate“**: Verwirft die Gruppe, wenn die Fotos gar keine Duplikate sind. Der Status der Gruppe wird zu **Verworfen** und sie erscheint unter dem Filter **Verworfen** mit ihren Fotos. Die Erkennung bietet diese Fotos nicht noch einmal an. Eine Gruppe, die ein neues Foto bekommt (eine weitere Kopie, die später gefunden wird), wird wieder **Prüfung ausstehend**. Beim Verwerfen einer aufgelösten Gruppe werden zuerst die Fotos aus dem Papierkorb geholt, die ihre Auflösung dorthin verschoben hat. <Since version="1.7.0" /> Bis 1.6.0 löste das Verwerfen die Fotos von der Gruppe. Eine verworfene Gruppe stand deshalb nirgends, und die nächste Erkennung bot dieselben Fotos wieder an.
+- **„Rückgängig machen & Fotos wiederherstellen“**: Nur für **aufgelöste** Gruppen. Macht die Auflösung rückgängig, stellt die Fotos wieder her, die das Auflösen in den Papierkorb verschoben hat, und setzt die Gruppe wieder auf **Prüfung ausstehend**. Ein Foto der Gruppe, das du selbst in den Papierkorb verschoben hast, vor oder nach dem Auflösen, bleibt im Papierkorb. Verworfene Gruppen können nicht zurückgesetzt werden. <Since version="1.7.0" /> Bis 1.6.0 stellte das Zurücksetzen jedes Foto der Gruppe wieder her, das im Papierkorb lag.
+- **Gruppe löschen**: Entfernt den Eintrag der Duplikatgruppe komplett.
 
 ### Massenaktionen {#batch-operations}
 

@@ -51,7 +51,7 @@ When viewing a photo that has file variants:
 Stacks group different but related captures together. Unlike file variants (same shot, different format), stacks contain separate photos that belong together logically.
 
 :::note
-Once photos are stacked, only the stack's cover photo appears in your timeline — the other photos stay in your library but are collapsed behind the stack. Open the stack to reach them, use **Set Cover** to change which one is shown, or **Unstack** to bring them all back.
+Once photos are stacked, only the stack's cover photo appears in your timeline — the other photos stay in your library but are collapsed behind the stack. Open the stack to reach them, use **Set as cover** to change which one is shown, or **Unstack** to bring them all back.
 :::
 
 ### Stack Types {#stack-types}

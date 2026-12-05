@@ -12,9 +12,9 @@ Dateivarianten stehen für denselben Moment in verschiedenen Dateiformaten. Stat
 
 ### RAW-und-JPEG-Paare {#rawjpeg-pairs}
 
-Wenn du im RAW-und-JPEG-Modus fotografierst, erzeugt deine Kamera für jede Aufnahme zwei Dateien (zum Beispiel `IMG_001.CR2` und `IMG_001.jpg`). LibrePhotos fasst diese beim Scannen automatisch zusammen. In der Zeitleiste siehst du dann ein Foto mit einer **RAW-Kennzeichnung** (RAW badge). Sie zeigt, dass eine RAW-Variante vorhanden ist.
+Wenn du im RAW-und-JPEG-Modus fotografierst, erzeugt deine Kamera für jede Aufnahme zwei Dateien (zum Beispiel `IMG_001.CR2` und `IMG_001.jpg`). LibrePhotos fasst diese beim Scannen automatisch zusammen. In der Zeitleiste siehst du dann ein Foto mit einer **RAW-Markierung**. Sie zeigt, dass eine RAW-Variante vorhanden ist.
 
-Das passiert, sobald beide Dateien im selben Ordner liegen und den gleichen Namen haben, etwa `IMG_001.CR2` und `IMG_001.jpg`. Dafür gibt es keine Einstellung. Beide Dateien bleiben in deiner Bibliothek, als ein Foto mit einer RAW-Variante. Eine RAW-Datei in einem anderen Ordner, zum Beispiel auf einer zweiten Speicherkarte, wird ein eigenes Foto. Der Schalter **RAW+JPEG-Paare stapeln**, den Version 1.2.1 und älter auf der Seite Bibliothek und im Ersteinrichtungs-Dialog zeigten, hatte keine Wirkung. Seit 1.3.0 ist er entfernt.
+Das passiert, sobald beide Dateien im selben Ordner liegen und den gleichen Namen haben, etwa `IMG_001.CR2` und `IMG_001.jpg`. Dafür gibt es keine Einstellung. Beide Dateien bleiben in deiner Bibliothek, als ein Foto mit einer RAW-Variante. Eine RAW-Datei in einem anderen Ordner, zum Beispiel auf einer zweiten Speicherkarte, wird ein eigenes Foto. Der Schalter **Stack RAW+JPEG pairs** (RAW+JPEG-Paare stapeln), den Version 1.2.1 und älter auf der Seite Bibliothek und im Ersteinrichtungs-Dialog zeigten, hatte keine Wirkung. Seit 1.3.0 ist er entfernt.
 
 <Since version="1.7.0" /> Der [Fotoeditor](./editing-photos.md#raw-files) arbeitet mit der Hauptdatei des Fotos. Ein RAW-und-JPEG-Paar wird deshalb über seine JPEG-Datei bearbeitet. Eine RAW-Datei, die ein eigenes Foto ist, wird über ihre RAW-Daten bearbeitet.
 
@@ -40,8 +40,8 @@ Nach jedem Scan läuft automatisch ein Auftrag **Dateivarianten reparieren**. Er
 
 Wenn du ein Foto mit Dateivarianten ansiehst:
 
-- Ein **RAW-Kennzeichen** (RAW badge) erscheint auf der Vorschau im Fotoraster.
-- In der Seitenleiste der Großansicht erscheint neben dem Dateinamen (neben Maßen und Dateigröße) bei einem Foto mit weiteren Formaten der Link **+N Format(e)** (**+N format(s)**). Beim Aufklappen erscheinen die Nicht-Hauptvarianten, jede mit einem Formatkennzeichen (**JPG**, **RAW**, **VIDEO**, **META** oder **FILE**).
+- Eine **RAW-Markierung** erscheint auf der Vorschau im Fotoraster.
+- In der Seitenleiste der Fotoansicht erscheint neben dem Dateinamen (neben Maßen und Dateigröße) bei einem Foto mit weiteren Formaten der Link **+N Formate**. Beim Aufklappen erscheinen die Nicht-Hauptvarianten, jede mit einer Formatmarkierung (**JPG**, **RAW**, **VIDEO**, **META** oder **FILE**).
 - Wenn du Fotos aus dem Raster herunterlädst, werden automatisch alle Dateivarianten jedes Fotos in einer ZIP-Datei mitgeliefert. <Since version="1.8.0" /> Ein einzelnes Foto, das nur eine Datei hat, kommt als diese Datei. Siehe [Fotos herunterladen](./viewing-photos.md#downloading-photos). <Since version="1.4.0" /> Dazu gehören auch deren XMP-Sidecar-Dateien. Siehe [Sidecar-Dateien im Download](./exif-data.md#sidecars-in-a-download).
 
 <Since version="1.8.0" /> Jede Datei wird nur einmal aufgeführt. Bis 1.7.0 konnte auf einer PostgreSQL-Datenbank ein und dieselbe Sidecar-Datei oder ein Bewegungsclip zweimal angehängt werden, wenn zwei Scans oder Uploads zusammentrafen. Dann zeigte die Liste sie zweimal. Das Update entfernt, was doppelt vorhanden ist. Dabei geht kein Foto, keine Freigabe und keine Datei auf dem Datenträger verloren.
@@ -51,16 +51,16 @@ Wenn du ein Foto mit Dateivarianten ansiehst:
 Stapel fassen verschiedene, aber zusammengehörige Aufnahmen zusammen. Anders als Dateivarianten (dieselbe Aufnahme, anderes Format) enthalten Stapel eigenständige Fotos, die inhaltlich zusammengehören.
 
 :::note
-Sind Fotos gestapelt, erscheint in deiner Zeitleiste nur das Titelfoto des Stapels. Die anderen Fotos bleiben in deiner Bibliothek, sind aber hinter dem Stapel eingeklappt. Öffne den Stapel, um an sie zu kommen. Mit **Als Cover festlegen** (**Set Cover**) änderst du, welches Foto gezeigt wird. Mit **Stapel auflösen** (**Unstack**) holst du sie alle zurück.
+Sind Fotos gestapelt, erscheint in deiner Zeitleiste nur das Titelfoto des Stapels. Die anderen Fotos bleiben in deiner Bibliothek, sind aber hinter dem Stapel eingeklappt. Öffne den Stapel, um an sie zu kommen. Mit **Als Cover festlegen** änderst du, welches Foto gezeigt wird. Mit **Stapel auflösen** holst du sie alle zurück.
 :::
 
 ### Stapelarten {#stack-types}
 
 | Art | Beschreibung | Erkennung |
 |------|-------------|-----------|
-| **Burst** (Serie) | Eine schnelle Folge von Fotos im Serienmodus | Automatisch (regelbasiert: standardmäßig EXIF-Serien- und Sequenzmarkierungen sowie Dateinamensmuster) |
-| **Bracket** (Belichtungsreihe) | Belichtungsreihen für HDR | Vorbehalten: Sie werden im Moment nicht erstellt. Es gibt keine Erkennung für Belichtungsreihen, und **Stapel erstellen** erzeugt immer einen manuellen Stapel |
-| **Manual** (manuell) | Beliebige Fotos, die du zusammenfassen willst | Manuell |
+| **Serienaufnahme** | Eine schnelle Folge von Fotos im Serienmodus | Automatisch (regelbasiert: standardmäßig EXIF-Serien- und Sequenzmarkierungen sowie Dateinamensmuster) |
+| **Belichtungsreihe** | Belichtungsreihen für HDR | Vorbehalten: Sie werden im Moment nicht erstellt. Es gibt keine Erkennung für Belichtungsreihen, und **Stapel erstellen** erzeugt immer einen manuellen Stapel |
+| **Manueller Stapel** | Beliebige Fotos, die du zusammenfassen willst | Manuell |
 
 ### Automatische Stapelerkennung {#automatic-stack-detection}
 
@@ -74,7 +74,7 @@ Die beiden EXIF-Regeln bilden eine Serie aus aufeinanderfolgenden Bildern dersel
 
 <Since version="1.4.0" /> Bis 1.3.0 fassten diese Regeln Bilder nach ganzen Sekunden zusammen. Ein Canon-Foto im Dauerauslösermodus ließ **Stapel erkennen** scheitern. Führe **Stapel erkennen** erneut aus, um vorhandene Serien neu zu gruppieren.
 
-Der Dateizähler einer Kamera (`IMG_0001`, `DSC_0815`) oder eine Kopie beim Herunterladen (`photo (1)`) macht standardmäßig keine Serie. Jede Kamera nummeriert ihre Dateien. Eine Dateinamensregel mit Zählermuster (`sequence_suffix`, `bracketed_sequence`, `iphone_burst`) oder mit einem eigenen Muster trifft sie trotzdem. Dann müssen die Bilder aber auch von derselben Kamera kommen, um eins zählen und innerhalb des Intervalls der Regel aufeinanderfolgen (standardmäßig 2 Sekunden).
+Der Dateizähler einer Kamera (`IMG_0001`, `DSC_0815`) oder eine Kopie beim Herunterladen (`photo (1)`) macht standardmäßig keine Serie. Jede Kamera nummeriert ihre Dateien. Eine Dateinamensregel mit Zählermuster (`sequence_suffix`, `bracketed_sequence`, `iphone_burst`) oder mit einem eigenen Muster trifft sie trotzdem. Dann müssen die Bilder aber auch von derselben Kamera kommen, fortlaufend um eins hochzählen und innerhalb des Intervalls der Regel aufeinanderfolgen (standardmäßig 2 Sekunden).
 
 <Since version="1.4.0" /> Bis 1.3.0 fasste die Standardregel für Dateinamen jede Datei `IMG_xxxx` eines Ordners zu einer Serie zusammen. Führe **Stapel erkennen** erneut aus, um vorhandene Serien neu zu gruppieren.
 
@@ -85,42 +85,42 @@ Verfügbar, aber **standardmäßig ausgeschaltet** sind diese weichen Kriterien.
 
 Öffne **Einstellungen** und darin **Erweitert** unter **Fotos**. Dort kannst du mit **Kurz hintereinander aufgenommene Fotos** diese Regeln einschalten, ausschalten, umsortieren, hinzufügen oder entfernen. Dazu gehören auch zusätzliche Voreinstellungen, etwa eine lockerere Zeitstempelregel mit 5 Sekunden oder ein eigenes Dateinamensmuster. Änderungen gelten beim nächsten Lauf von **Stapel erkennen**.
 
-Du startest die Erkennung von Stapeln auf der Seite **Organisieren → Fotostapel**, indem du auf **„Fotostapel erkennen“** („Detect photo stacks“) klickst und die Arten wählst, nach denen gesucht werden soll.
+Du startest die Erkennung von Stapeln auf der Seite **Organisieren → Fotostapel**, indem du auf **Fotostapel erkennen** klickst und die Arten wählst, nach denen gesucht werden soll.
 
 ### Die Seite Organisieren {#the-organizing-page}
 
-Die Seite **Organisieren** ist deine zentrale Stelle für Stapel und Duplikate. Du öffnest sie über das Auswahlmenü neben dem Titel der Seite **Fotos** unter **Organisieren** (**Duplikate** oder **Stapel**). Sie hat zwei Reiter, **Doppelte Fotos** (Duplicate photos) und **Fotostapel** (Photo stacks):
+Die Seite **Organisieren** ist deine zentrale Stelle für Stapel und Duplikate. Du öffnest sie über das Auswahlmenü neben dem Titel der Seite **Fotos** unter **Organisieren** (**Duplikate** oder **Stapel**). Sie hat zwei Reiter, **Doppelte Fotos** und **Fotostapel**:
 
 #### Reiter Stapel {#stacks-tab}
 
 - Alle erkannten Stapel durchsehen
-- Nach Stapelart filtern. Das Auswahlmenü bietet **Alle Arten** (All types) und jede Art, von der du tatsächlich Stapel hast
+- Nach Stapelart filtern. Das Auswahlmenü bietet **Alle Arten** und jede Art, von der du tatsächlich Stapel hast
 - Klicke auf einen Stapel, um das **Stapelfenster** zu öffnen. Es zeigt alle Fotos der Gruppe mit Details (Auflösung, Dateigröße, Kamera, Datum)
 - **Als Cover festlegen**: Wähle, welches Foto den Stapel in der Zeitleiste vertritt
-- **Stapel auflösen** (**Unstack photos**): Hebt die Gruppierung auf. Vorher wird gefragt. Die Fotos bleiben in deiner Bibliothek. Ein Serien- oder Belichtungsreihen-Stapel kommt bei der nächsten Erkennung zurück. Ein manueller Stapel muss dagegen von Hand neu erstellt werden
-- **In voller Größe anzeigen** (**View full size**): Durchblättere die Fotos des Stapels in der großen Fotoansicht
+- **Stapel auflösen**: Hebt die Gruppierung auf. Vorher wird gefragt. Die Fotos bleiben in deiner Bibliothek. Ein Serien- oder Belichtungsreihen-Stapel kommt bei der nächsten Erkennung zurück. Ein manueller Stapel muss dagegen von Hand neu erstellt werden
+- **In voller Größe anzeigen**: Durchblättere die Fotos des Stapels in der großen Fotoansicht
 
 #### Manuelle Stapel erstellen {#creating-manual-stacks}
 
 1. Wähle mehrere Fotos aus einer beliebigen Ansicht aus.
 2. Öffne das Menü der Auswahlaktionen (Dreipunkt-Menü).
-3. Klicke auf **„Stapel erstellen“** („Create stack“).
+3. Klicke auf **Stapel erstellen**.
 4. Die ausgewählten Fotos werden zu einem manuellen Stapel zusammengefasst. In der Zeitleiste bleibt nur das Titelfoto sichtbar.
 
 #### Stapel verwalten {#managing-stacks}
 
 Im Menü der Auswahlaktionen kannst du außerdem:
 
-- **Stapel zusammenführen** (**Merge stacks**): Mehrere Stapel zu einem machen
-- **Stapel auflösen** (**Break apart stacks**): Entfernt die ausgewählten Fotos aus jedem manuellen Stapel, zu dem sie gehören. Ein Stapel wird automatisch gelöscht, wenn weniger als 2 Fotos übrig bleiben.
+- **Stapel zusammenführen**: Mehrere Stapel zu einem machen
+- **Stapel auflösen**: Entfernt die ausgewählten Fotos aus jedem manuellen Stapel, zu dem sie gehören. Ein Stapel wird automatisch gelöscht, wenn weniger als 2 Fotos übrig bleiben.
 
 <Since version="1.8.0" /> Änderungen an einem Stapel von zwei Tabs oder Geräten im selben Moment laufen nacheinander ab. Bis 1.7.0 konnte ein Foto, das hinzugefügt wurde, während der Stapel zusammengeführt oder gelöscht wurde, in gar keinem Stapel landen. Ein Stapel aus Fotos, die in mehreren manuellen Stapeln sind, führt diese Stapel zusammen. Bis 1.7.0 waren danach manche seiner Fotos in zwei Stapeln.
 
-### Stapel in der Großansicht {#stacks-in-the-lightbox}
+### Stapel in der Fotoansicht {#stacks-in-the-lightbox}
 
 Wenn du ein Foto ansiehst, das zu einem Stapel gehört:
 
 - Der Bereich **Stapel** in der Seitenleiste zeigt Vorschaubilder der anderen Fotos im Stapel.
 - Klicke auf ein Vorschaubild, um zu diesem Foto zu wechseln.
-- Klicke auf **„Ganzen Stapel anzeigen“** (**View full stack**), um das Stapelfenster zu öffnen.
-- Ist ein Foto in mehreren Stapeln, werden sie in einer Ziehharmonika nach Art gruppiert angezeigt.
+- Klicke auf **Ganzen Stapel ansehen**, um das Stapelfenster zu öffnen.
+- Ist ein Foto in mehreren Stapeln, werden sie in aufklappbaren Abschnitten nach Art gruppiert angezeigt.
