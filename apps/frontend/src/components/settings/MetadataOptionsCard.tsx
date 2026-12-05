@@ -1,7 +1,7 @@
-import { RatingMode, type User } from "@librephotos/api-client";
-import { Flex, Group, Input, Radio, SegmentedControl, Select, Stack, Title } from "@mantine/core";
+import type { User } from "@librephotos/api-client";
+import { Flex, Group, Radio, Select, Stack, Title } from "@mantine/core";
 import React from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { useFetchTimezonesQuery } from "../../api_client/settings";
 import { listFields, WRITTEN_FIELDS, type WriteMode } from "./metadataWrite";
 import { SettingsCard } from "./SettingsCard";
@@ -51,7 +51,7 @@ export function MetadataOptionsCard({ user, saved, onChange }: MetadataOptionsCa
   return (
     <SettingsCard>
       <Title order={4} mb={16}>
-        <Trans i18nKey="settings.metadata" />
+        {t("usersettings.photos.files")}
         <SectionLink />
       </Title>
       <Flex align="flex-start" direction="column" gap="md">
@@ -59,19 +59,9 @@ export function MetadataOptionsCard({ user, saved, onChange }: MetadataOptionsCa
           <WriteEditsChoice user={user} onChange={onChange} />
           <WriteExistingEditsRow saved={saved} edited={user} />
         </Stack>
-        <Input.Wrapper
-          label={t("settings.ratingstyle")}
-          description={t(`settings.ratingstyledescription.${user.rating_mode}`)}
-        >
-          <SegmentedControl<RatingMode>
-            mt="xs"
-            value={user.rating_mode}
-            onChange={value => onChange({ rating_mode: value })}
-            data={RatingMode.options.map(mode => ({ value: mode, label: t(`settings.ratingstyleoptions.${mode}`) }))}
-          />
-        </Input.Wrapper>
         <Radio.Group
-          label={t("settings.favoriteminimum")}
+          label={t("usersettings.photos.favoritestars")}
+          description={t("usersettings.photos.favoritestarshint")}
           value={user.favorite_min_rating?.toString()}
           onChange={value => onChange({ favorite_min_rating: Number(value) })}
         >
@@ -84,10 +74,10 @@ export function MetadataOptionsCard({ user, saved, onChange }: MetadataOptionsCa
           </Group>
         </Radio.Group>
         <Select
-          label={t("defaulttimezone")}
-          description={t("timezoneexplain")}
+          label={t("usersettings.photos.timezone")}
+          description={t("usersettings.photos.timezonehint")}
           value={user.default_timezone}
-          placeholder={t("defaulttimezone")}
+          placeholder={t("usersettings.photos.timezone")}
           searchable
           allowDeselect={false}
           onChange={value => onChange({ default_timezone: value ?? "UTC" })}

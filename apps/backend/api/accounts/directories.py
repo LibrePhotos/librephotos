@@ -201,6 +201,8 @@ def claim_directories(user: User, fields: Iterable[str], spell: ResolvedPaths) -
     stored = _stored_directories(user)
     for field in fields:
         value = getattr(user, field, "")
+        if field == "scan_directory" and not value:
+            refuse_to_leave_folders(user)
         if field not in DIRECTORY_LABELS or not value:
             continue
         label = DIRECTORY_LABELS[field]
@@ -212,6 +214,14 @@ def claim_directories(user: User, fields: Iterable[str], spell: ResolvedPaths) -
             if field == "scan_directory":
                 raise
             raise ValidationError({field: error.detail}) from error
+
+
+def refuse_to_leave_folders(user: User) -> None:
+    if not user._state.adding and LibraryFolder.objects.owned_by(user).exists():
+        raise ValidationError(
+            {"scan_directory": "Remove the further folders of this library first."},
+            code="further_folders_first",
+        )
 
 
 def _stored_directories(user: User) -> User:

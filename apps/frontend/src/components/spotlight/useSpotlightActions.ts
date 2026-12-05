@@ -34,7 +34,8 @@ import { useAuth } from "../../hooks/useAuth";
 import { notification } from "../../service/notifications";
 import { SearchOptionType, useSearch, type SearchOption } from "../../service/useSearch";
 import { MediaThumbnail } from "../common/MediaThumbnail";
-import { buildNavigationActions, iconProps, SPOTLIGHT_ICON_SIZE } from "./navigationActions";
+import { buildNavigationActions } from "./navigationActions";
+import { iconProps, SPOTLIGHT_ICON_SIZE } from "./spotlightIcons";
 
 // Also the width of every action's left section, see Spotlight.tsx
 export const AVATAR_SIZE = 28;

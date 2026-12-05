@@ -461,6 +461,7 @@ export const settingsKeys = {
   emailConfig: () => [...settingsRoot, "emailConfig"] as const,
   predefinedBurstRules: () => [...settingsRoot, "predefinedBurstRules"] as const,
   predefinedRules: () => [...settingsRoot, "predefinedRules"] as const,
+  userSettingDefaults: () => [...settingsRoot, "userSettingDefaults"] as const,
   dateRuleOptions: () => [...settingsRoot, "dateRuleOptions"] as const,
   /** What the saved date rules read from one photo ("Why this date?"). */
   dateRulesTest: (photoId: string) => [...settingsRoot, "dateRulesTest", photoId] as const,

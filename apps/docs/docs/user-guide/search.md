@@ -54,7 +54,7 @@ Quickly jump to any page in LibrePhotos:
 - Sharing, Name people (the Faces page), Statistics, and its sub-pages Place tree, Word clouds, Timeline, Social graph and Similar faces
 - Settings, Profile, Library, Admin area
 
-Settings and Profile also expose keyword shortcuts: typing something like `password`, `language`, `clustering`, `metadata` or `llm` surfaces entries such as Change password, Change language, Face recognition settings, Metadata settings and Caption context settings, each of which opens the matching Settings or Profile page.
+Settings and Profile also expose keyword shortcuts: typing something like `password`, `language`, `clustering`, `metadata` or `caption` surfaces entries such as Change password, Change language, People settings, Files, favorites and time zone, and Captions. <Since version="1.8.0" /> Each one opens the part of the page it names, also when that part is under **Advanced**. Up to 1.7.0 it opened the top of the page.
 
 #### Actions
 
@@ -173,9 +173,9 @@ Both lists are merged by rank (reciprocal rank fusion): a photo high on both com
 
 It works from CLIP embeddings, which LibrePhotos computes for your photos during a scan, plus a similarity index built from those embeddings. To change it:
 
-1. Go to **Settings**
-2. Find the **Semantic search max results** setting
-3. Pick **Top 100**, **Top 50**, or **Top 10** — the most matches by meaning a search adds — or **Disabled** to search by words only, with the results grouped by date.
+1. Go to **Settings** and open **Advanced** under **People, things and search**
+2. Find the **Photos that only look like what you searched for** setting
+3. Pick **Up to 100**, **Up to 50**, or **Up to 10** — the most matches by meaning a search adds — or **None** to search by words only, with the results grouped by date.
 
 Turning the setting on also queues a background job that computes CLIP embeddings for any photos that do not have one yet and then builds the similarity index. Semantic results only start appearing once that job has finished, which can take a while on a large library that has never been embedded. The image-similarity service keeps the index on disk under `protected_media/similarity/`, so it survives a restart of that service, and it is rebuilt automatically each time the backend container starts. The first query after a while without searches can take a moment while the CLIP model loads again, after which queries are fast.
 

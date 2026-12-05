@@ -1,7 +1,3 @@
-/**
- * #2305: Show users what's new after an update, in Site Settings, and Show what's new after updates
- * on the user's own Settings page (Interface card). Each is hidden for a server that does not send it.
- */
 import type { SiteSettingsUpdate, User } from "@librephotos/api-client";
 import React from "react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +15,9 @@ const stubs = vi.hoisted(() => ({
 }));
 
 vi.mock("../../api_client/settings/hooks", () => ({ useGetSettingsQuery: () => ({ data: stubs.settings }) }));
+vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => ({ latestLocation: { hash: "" }, subscribe: () => () => {} }),
+}));
 vi.mock("./useSaveSiteSettings", () => ({ useSaveSiteSettings: () => stubs.save }));
 
 const switchIn = (container: HTMLElement) =>

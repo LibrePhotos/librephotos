@@ -58,6 +58,7 @@ const mocks = vi.hoisted(() => {
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("../../service/notifications", () => ({ notification: { error: mocks.error, success: mocks.success } }));
 vi.mock("../../api_client/api", () => ({ ApiError: mocks.ApiError }));
+vi.mock("./MissingEmailCard", () => ({ MissingEmailCard: () => <div data-testid="missing-email" /> }));
 vi.mock("../../api_client/settings/hooks/useEmailConfig", () => ({
   // One object, as React Query hands out: a new one per render would reset the form every render.
   useGetEmailConfigQuery: () => mocks.configQuery,
@@ -129,6 +130,14 @@ async function clearSecretFailingWith(error: unknown) {
   await askToClearSecret();
   await click(dialogButton("confirmdialog.clearsecret.confirm"));
 }
+
+describe("EmailSettings once mails can be sent", () => {
+  it("asks for missing addresses outside of its own form", () => {
+    const card = container.querySelector('[data-testid="missing-email"]');
+    expect(card).not.toBeNull();
+    expect(card?.closest("form")).toBeNull();
+  });
+});
 
 describe("EmailSettings remove the stored credential", () => {
   it("asks first and removes nothing yet", async () => {

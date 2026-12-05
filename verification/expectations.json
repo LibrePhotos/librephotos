@@ -6610,6 +6610,29 @@
       "mutation": "A full save of a row loaded before another request moved the library writes the old folder back next to the one another user now holds"
     },
     {
+      "spec": "auth/MainFolderRemoved.tla",
+      "config": "auth/MainFolderRemoved.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/MainFolderRemoved.tla",
+      "config": "auth/MainFolderRemovedBrokenNoCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFolderWithoutMain"
+      },
+      "mutation": "The photo folder is removed without looking for further folders, which then belong to a library no scan reads"
+    },
+    {
+      "spec": "auth/MainFolderRemoved.tla",
+      "config": "auth/MainFolderRemovedBrokenStaleAdd.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFolderWithoutMain"
+      },
+      "mutation": "Adding a further folder goes by the photo folder read before the lock, which another request has removed since"
+    },
+    {
       "spec": "auth/ScanDirChange.tla",
       "config": "auth/ScanDirChange.cfg",
       "expect": "ok"

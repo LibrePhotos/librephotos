@@ -60,9 +60,9 @@ Only a face that is clearly the same one is labelled along: one that has no name
 
 By default, labelling a face only updates the LibrePhotos database — your image files are not touched.
 
-If you enable **Settings → Face options → Write face tags to image files**, then every time you label a face LibrePhotos also writes the face's region and the person's name into the photo as XMP MWG-RS region tags. This makes your face data portable to other photo managers such as Lightroom, digiKam and XnView.
+If you enable **Settings → People, things and search → Advanced → Write the names of people into your photo files**, then every time you label a face LibrePhotos also writes the face's region and the person's name into the photo as XMP MWG-RS region tags. This makes your face data portable to other photo managers such as Lightroom, digiKam and XnView.
 
-The switch only takes effect together with **Settings → Metadata → Write edits to files**, which decides where the tags go:
+The switch only takes effect together with **Settings → Photos → Advanced → Write edits to files**, which decides where the tags go:
 
 - **Save to sidecar**: the regions go into the photo's `.xmp` sidecar file; the original image is left unchanged.
 - **Save to media file**: the regions are written into the original image file itself.
@@ -99,7 +99,7 @@ A few things worth knowing:
 - <Since version="1.8.0" /> **A photo that changes while you draw is not labelled.** If the file was replaced, or the photo rotated or edited (in another tab, for example) before the face was saved, LibrePhotos says that the picture changed. The photo is loaded again; draw the box once more on what you see now. Up to 1.7.0 the name was saved on the spot of the old picture.
 - **The photo needs a thumbnail.** Boxes are measured against the photo's big thumbnail, so a photo that has not been fully processed yet cannot take a face.
 
-If **Settings → Face options → Write face tags to image files** is enabled, a face you add by hand is written into the photo (or its sidecar) as an XMP region just like any other, so the work is portable to other photo managers.
+If **Settings → People, things and search → Advanced → Write the names of people into your photo files** is enabled, a face you add by hand is written into the photo (or its sidecar) as an XMP region just like any other, so the work is portable to other photo managers.
 
 ## Find more photos of the people you named {#train-faces}
 
@@ -159,7 +159,7 @@ Sometimes the face recognition might find a face that is not actually a face. To
 
 <Since version="1.5.0" /> Up to 1.4.0, deleted faces were still grouped by clustering, so a painting or a pattern you deleted could still merge or split the clusters of real faces.
 
-If **Write face tags to image files** is on, deleting faces also takes them out of the files: each affected photo's face regions are written again from the faces it has left, in a background job, and the deleted person's name is removed from the photo's keywords. Deleting the last face of a photo clears its regions, including ones another photo manager such as digiKam wrote and LibrePhotos imported: the media file loses `XMP-mwg-rs:RegionInfo`, and with **Save to sidecar** the sidecar gets an empty region list, which hides the regions still stored in the original. A name you also added to the photo as a tag stays a keyword. Only XMP MWG regions are changed: Microsoft Photo regions (`XMP-MP:RegionInfo`) and digiKam's `People/…` entries in `XMP-digiKam:TagsList` stay in the file. <Since version="1.4.0" /> Up to 1.3.0, deleting a face left its region and name in the file.
+If **Write the names of people into your photo files** is on, deleting faces also takes them out of the files: each affected photo's face regions are written again from the faces it has left, in a background job, and the deleted person's name is removed from the photo's keywords. Deleting the last face of a photo clears its regions, including ones another photo manager such as digiKam wrote and LibrePhotos imported: the media file loses `XMP-mwg-rs:RegionInfo`, and with **Save to sidecar** the sidecar gets an empty region list, which hides the regions still stored in the original. A name you also added to the photo as a tag stays a keyword. Only XMP MWG regions are changed: Microsoft Photo regions (`XMP-MP:RegionInfo`) and digiKam's `People/…` entries in `XMP-digiKam:TagsList` stay in the file. <Since version="1.4.0" /> Up to 1.3.0, deleting a face left its region and name in the file.
 
 A face that was saved twice on the same photo (two overlapping boxes, for example from an old scan and from face regions read from the file) can be cleaned up for the whole instance by an admin with [Remove duplicate faces](./job-system.md#remove-duplicate-faces).
 
@@ -179,7 +179,7 @@ The **Deleted** tab lists every face you deleted, grouped by the person each fac
 - click the restore button next to a person's name to restore all of that person's faces, or
 - choose **Restore face** in a face's ⋮ menu.
 
-A restored face goes back to its person (or to the unknown faces), counts for that person again and is found by search under their name. If **Write face tags to image files** is on, the face's region and the person's name are written to the photo again.
+A restored face goes back to its person (or to the unknown faces), counts for that person again and is found by search under their name. If **Write the names of people into your photo files** is on, the face's region and the person's name are written to the photo again.
 
 ## Re-scan faces
 
@@ -222,7 +222,7 @@ Photos that already carry XMP `RegionInfo` face regions in the file or its XMP s
 
 <Since version="1.7.0" /> A photo whose file is no longer known, for example one whose file was removed while the face scan ran, gets the faces the detector finds in its thumbnail; its face regions are not read. Up to 1.6.0 such a photo failed the face scan and was tried again on every run.
 
-<Since version="1.5.0" /> The detector saves every face it finds unless you set a **Minimum face size** under [Settings](./settings/index.md#face-options) → Face options: faces lower than that share of the photo's shorter side are then skipped on new scans. Face regions from the file are always kept.
+<Since version="1.5.0" /> The detector saves every face it finds unless you set a **Leave out small faces** size under [Settings](./settings/index.md#face-options) → People, things and search → Advanced: faces lower than that share of the photo's shorter side are then skipped on new scans. Face regions from the file are always kept.
 
 ### Faces in videos {#faces-in-videos}
 
@@ -236,7 +236,7 @@ Up to 1.4.0, only the first frame of a video was read. After updating, the next 
 
 In the **People** list of the sidebar, a face from a later frame has a time button next to its name: click it to play the video from there. If the video is being converted while it plays (see [Seeking in videos](./viewing-photos.md#seeking-in-videos)), the player cannot jump ahead; the note then says where the face is and that the video can only play from the start.
 
-A face from a later frame has its thumbnail and embedding from the scan, since the frame itself is not kept: **Train faces** does not encode it again, a thumbnail that went missing is not cut again, and **Write face tags to image files** does not write it into the video as a face region, because its box is in another frame than the one other apps would show.
+A face from a later frame has its thumbnail and embedding from the scan, since the frame itself is not kept: **Train faces** does not encode it again, a thumbnail that went missing is not cut again, and **Write the names of people into your photo files** does not write it into the video as a face region, because its box is in another frame than the one other apps would show.
 
 <Since version="1.4.0" /> Up to 1.3.0, a photo with even one face region was not given to the detector at all, so the other people in it were never found, not even by **Re-scan faces**. Run **Re-scan faces** once after updating to find them.
 
@@ -262,11 +262,11 @@ Older versions of LibrePhotos used dlib with 128-dimension encodings. When you u
 
 Clustering solves the issue of a system, which has no labelled persons yet. Users can get clusters they can name instead of going through a lot of faces and naming them. Clustering is stable, which means that you will get the same clusters out, when you put the same data in. Labels are not fed into the clustering algorithm itself — the encodings are grouped the same way no matter which faces you have already named. They do change the clusters that come out of it, though: any group that contains at least one labelled face is split into one cluster per labelled person, instead of producing a new unknown cluster for you to name.
 
-If you want to change how the grouping itself is done, add images, delete wrong faces, or change the clustering settings under **[Settings](./settings/index.md) → Face options**:
+If you want to change how the grouping itself is done, add images, delete wrong faces, or change the clustering settings under **[Settings](./settings/index.md#face-options) → People, things and search → Advanced**:
 
-- **Minimum cluster size** (default **Auto**) — the smallest group the algorithm will treat as a cluster. **Auto** also applies when the stored value is 0 or 1, and grows from 2 to 4, 8 and 16 as your library passes 1,000, 10,000 and 100,000 encoded faces.
-- **Minimum samples** (default **1**) — how conservative clustering is; a higher value is more conservative and leaves more faces unclustered.
-- **Cluster selection epsilon** (default **0.95**, shown as "Normal") — how readily nearby clusters are merged; a higher value merges more clusters together. Clustering compares face encodings scaled to length 1, so two faces are 0 to 2 apart and two photos of one person about 0.9. **Small** to **Very high** (0.9 to 1.05) merge more and more of one person's clusters; **Very high** can also put look-alikes, such as siblings, into one cluster.
+- **Faces that make a group** (default **Auto**) — the smallest group the algorithm will treat as a cluster. **Auto** also applies when the stored value is 0 or 1, and grows from 2 to 4, 8 and 16 as your library passes 1,000, 10,000 and 100,000 encoded faces.
+- **How strict the groups are** (default **1**) — how conservative clustering is; a higher value is more conservative and leaves more faces unclustered.
+- **Join groups that look like the same person** (default **0.95**, shown as "Normal") — how readily nearby clusters are merged; a higher value merges more clusters together. Clustering compares face encodings scaled to length 1, so two faces are 0 to 2 apart and two photos of one person about 0.9. **Small** to **Very high** (0.9 to 1.05) merge more and more of one person's clusters; **Very high** can also put look-alikes, such as siblings, into one cluster.
 
 Steps which could be done to improve clustering are combining very similar faces from e.g. a serial recording or photo shoot, to prevent from too many small images to be clustered.
 

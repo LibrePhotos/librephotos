@@ -402,7 +402,7 @@ python manage.py build_similarity_index
 # owner's "Write edits to files" setting says (users with it Off are skipped;
 # --sidecar or --media-file overrides it for the one user named with --user;
 # --types limits what is written, --dry-run only counts). The same writes as
-# Settings > Metadata Options > Write now.
+# Settings > Photos > Advanced > Write now.
 python manage.py save_metadata
 
 # Start all ML services (individual services are managed from the Admin Area)

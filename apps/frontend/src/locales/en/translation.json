@@ -22,8 +22,7 @@
     "lastnameplaceholder": "Last name",
     "email": "Email",
     "emailplaceholder": "Email",
-    "language": "Select a language",
-    "languagedescription": "Also names the things LibrePhotos finds in your photos, where a translation exists. Search still finds things by their English name.",
+    "language": "Language",
     "german": "German",
     "english": "English",
     "catalan": "Catalan",
@@ -58,7 +57,6 @@
     "turkish": "Turkish",
     "updateaccountinformation": "Update profile settings",
     "cancel": "Cancel",
-    "scandirectory": "Scan directory",
     "nextcloudheader": "Nextcloud",
     "credentials": "Credentials",
     "credentialspopup": "Your Nextcloud log in password",
@@ -158,41 +156,20 @@
     "daterulesoffer": "Photos scanned from now on use them. Apply them to the photos already in your library too? A date you set by hand is never changed.",
     "daterulesofferbutton": "Apply to existing photos",
     "daterulesofferdismiss": "Dismiss",
-    "scanoptions": "Scanning options",
-    "sceneconfidence": "Scene confidence",
     "confidencelevel": "Confidence level",
     "confidencepercent": "{{percent}} sure",
-    "confidence": {
-      "high": "High",
-      "standard": "Standard",
-      "low": "Low",
-      "none": "None"
-    },
-    "semanticsearchheader": "Semantic search max results",
     "semanticsearch": {
-      "placeholder": "Semantic search results",
-      "top100": "Top 100",
-      "top50": "Top 50",
-      "top10": "Top 10",
-      "top0": "Disabled",
-      "description": "How many photos a search adds because they look like the search text. Disabled searches by text only."
+      "placeholder": "Semantic search results"
     },
     "semanticsearchupdate": "Update",
     "favorite": "Favorite options",
-    "favoriteminimum": "Minimum image rating to interpret as favorite",
-    "ratingstyle": "Rating style",
     "ratingstyleoptions": {
       "favorite": "Favorites",
       "stars": "Stars"
     },
-    "ratingstyledescription": {
-      "favorite": "Mark photos with a favorite star. Adding a favorite sets the photo's rating to the minimum rating below; removing a favorite sets it to 0, which also clears a star rating the photo had.",
-      "stars": "Rate photos with 1 to 5 stars in the photo viewer (keys 0 to 5) and in the selection menu. A rating only changes when you set it. The minimum rating below still decides which photos are favorites."
-    },
     "favoriteoption": {
       "placeholder": "Minimum rating"
     },
-    "metadata": "Metadata options",
     "sync": "Write edits to files",
     "writeeditsdescription": "Copies your edits into your files, so other apps see them.",
     "favoritesyncoptions": {
@@ -264,28 +241,16 @@
       "stay": "Stay on page",
       "leave": "Leave without saving"
     },
-    "experimentaloptions": "Experimental options",
-    "transcodevideo": "Always transcode videos",
-    "publicsharingdefaults": "Public sharing defaults",
-    "publicsharingdefaultsdesc": "What public links show. Photo links always use these settings, including links you already created. Album links use them unless the album's link settings override them.",
     "on": "On",
     "off": "Off",
     "experimentalupdate": "Update",
-    "interface": "Interface",
-    "slideshowinterval": "Default slideshow interval",
-    "slideshowintervaldesc": "The default time to display each image before advancing in slideshow mode",
     "showwhatsnew": "Show what's new after updates",
     "showwhatsnewdesc": "After LibrePhotos is updated, a small card shows the highlights of the new version once. Account menu > What's new shows them at any time.",
-    "duplicatesensitivity": "Duplicate detection sensitivity",
-    "duplicatesensitivityhelp": "Changes how similar two photos have to be to count as duplicates. Strict only matches near-identical photos, loose matches more photos but may report false positives.",
     "sensitivity": {
       "strict": "Strict",
       "normal": "Normal",
       "loose": "Loose"
     },
-    "duplicateclearexisting": "Clear existing pending duplicates",
-    "duplicateclearexistinghelp": "When enabled, duplicates that are still pending review are removed before a new detection run starts.",
-    "configdatetime": "Date and time parsing rules",
     "configdatetime_add_title": "Choose a new rule to add",
     "configdatetime_add_description": "Choose a rule, that will parse the date from a certain field or attribute.",
     "configdatetime_search_placeholder": "Find rules by name or type...",
@@ -312,14 +277,9 @@
     "unreadable_rule": "Unrecognised rule, kept as saved (entry {{position}} of the saved list)",
     "reset_to_defaults": "Reset to defaults",
     "burst": {
-      "title": "Burst detection rules",
-      "description": "Configure how burst sequences are detected. Hard criteria use EXIF data and filename patterns (reliable), while soft criteria use timestamp proximity and visual similarity (estimation).",
-      "hard_criterion": "Hard",
-      "soft_criterion": "Soft",
       "enabled": "Enabled",
       "rule": "Rule",
       "add_rule_title": "Add burst detection rule",
-      "add_rule_description": "Choose a rule to detect burst sequences. Hard criteria are more reliable but may miss some bursts. Soft criteria can catch more bursts but may group unrelated photos.",
       "search_placeholder": "Search rules by name or type...",
       "rule_interval": "Interval: {{ms}}ms",
       "rule_same_camera": "same camera required",
@@ -327,16 +287,10 @@
       "rule_custom_pattern": "Custom pattern: {{pattern}}",
       "rule_pattern_type": "Pattern type: {{type}}"
     },
-    "face_options": "Face options",
-    "min_face_size": "Minimum face size",
-    "min_face_size_help": "Skips faces smaller than this share of the photo's shorter side, like strangers far in the background. Applies to photos scanned from now on: faces found already stay, and face regions saved in the file or drawn by hand are always kept.",
-    "min_face_size_off_caption": "Every face the model finds is kept.",
     "min_face_size_caption": "Skips faces under {{percent}} of the shorter side: under {{pixels}} px on a 1080 px tall photo.",
     "min_face_size_example": "Example photo with five faces of different sizes. The faces new scans would skip have a dashed red box.",
     "min_face_size_kept": "Kept",
     "min_face_size_skipped": "Skipped on new scans",
-    "min_cluster_size": "Minimum cluster size",
-    "min_cluster_size_help": "Changes how clusters form. A smaller value results in more clusters being formed.",
     "size": {
       "auto": "Auto",
       "small": "Small",
@@ -345,17 +299,6 @@
       "veryhigh": "Very high",
       "off": "Off"
     },
-    "min_samples": "Minimum samples",
-    "min_samples_help": "Changes how conservative clusters are. A smaller value means less conservative.",
-    "cluster_selection_epsilon": "Cluster selection epsilon",
-    "cluster_selection_epsilon_help": "Merges clusters whose faces are this close. Higher values merge more of one person's clusters; Very High can also join look-alikes, such as siblings.",
-    "save_face_tags_to_disk": "Write face tags to image files",
-    "save_face_tags_to_disk_help": "When you name a face, the name and the face area are written as XMP region tags and the name is added to the keywords, in the sidecar or the photo file as chosen under \"Write edits to files\". Lightroom, digiKam and XnView can read them.",
-    "save_face_tags_to_disk_needs_sync": "Needs \"Save to sidecar\" or \"Save to media file\" under \"Write edits to files\". While that is Off, LibrePhotos does not write to your files.",
-    "captioncontext": "Caption context",
-    "captioncontextenable": "Tell the captioning model what LibrePhotos knows about a photo",
-    "addperson": "Use the names of recognised people in captions",
-    "addlocation": "Mention where the photo was taken in captions",
     "all_rules_in_use": "All rules are already in use",
     "no_rules_match": "No rules match your search",
     "add_rule_named": "Add rule: {{name}}",
@@ -365,7 +308,6 @@
     "transcodevideodescription": "Usually not needed: videos your browser cannot play are converted automatically. Turning this on converts every video, at no more than 720p.",
     "slideshowseconds_one": "{{count}} second",
     "slideshowseconds_other": "{{count}} seconds",
-    "duplicatedetection": "Duplicate detection",
     "scanhelp": "How scanning works",
     "scanhelpheading": "Scan processes new and changed files, and Rescan processes every file again. Both run these tasks:",
     "generate": "Generate",
@@ -375,18 +317,12 @@
     "configdatetime_order_hint": "Rules are tried from top to bottom, and the first one that finds a date is used. Drag a rule to change the order.",
     "configdatetime_manual_hint": "A date you set by hand in a photo's info panel always wins over these rules. Remove it there to hand the photo back to the rules.",
     "togglecolorscheme": "Toggle color scheme",
-    "sceneconfidencedescription": "How sure the tagging model has to be before it adds a tag. Lower values add more tags, and more wrong ones.",
-    "scandirectoryreadonly": "Change it in the user list of the Admin area.",
     "copyscandirectory": "Copy path",
     "scandirectorycopied": "Path copied",
     "changephoto": "Change photo",
     "danish": "Danish",
     "nextcloudaddressfirst": "Enter the Nextcloud server address first",
-    "usersharing": "Sharing with users",
-    "usersharingdesc": "What the users you share photos and albums with see. They always see each photo's date, place and things.",
     "sharepeoplenames": "Show the names of people on photos you share",
-    "sharepeoplenamesdesc": "Only the people you named. Unnamed faces and suggestions are never shown. Public links use the switches under Public sharing defaults.",
-    "changescandirectories": "Change scan directories in the Admin area",
     "galleryTitle": "Public gallery",
     "galleryDescription": "Anyone who opens this server's address sees the public photos of everyone who takes part, without signing in.",
     "galleryMembersDescription": "Every signed-in user of this server sees the public photos of everyone who takes part. The admin may open it to visitors without an account later.",
@@ -403,8 +339,8 @@
     "galleryAlways": "Always",
     "galleryShown": "Shown",
     "galleryHidden": "Hidden",
-    "galleryNever": "Never shown: file names and folders, the exact spot on the gallery's lists, people you did not name, hidden, archived and private photos, albums, tags, favorites and ratings. The switches above decide the rest.",
-    "galleryUndated": "Without dates, your photos are listed together under Without timestamp, in no particular order."
+    "galleryUndated": "Without dates, your photos are listed together under Without timestamp, in no particular order.",
+    "changephotofolders": "Change photo folders in the Admin area"
   },
   "checkfilecontents": {
     "title": "Check file contents",
@@ -674,8 +610,6 @@
     }
   },
   "metadata": "Metadata options",
-  "defaulttimezone": "Default timezone",
-  "timezoneexplain": "Used by date rules that say \"in user default timezone\" (for example video creation times, which cameras store in UTC) and to decide which day Memories counts as today. It does not change how dates are displayed. Run Rescan after changing it to re-date existing photos.",
   "sync": "Write edits to files",
   "favoritesyncoptions": {
     "off": "Off",
@@ -1415,12 +1349,10 @@
       "unknowntitle": "Video unavailable",
       "unknown": "The video could not be loaded. It may be missing, unsupported, or unavailable.",
       "formattitle": "This video cannot be played in your browser",
-      "format": "The file arrived intact, so this is a format your browser cannot decode. Turning on \"Always transcode videos\" in your settings will convert it as it plays.",
+      "formatconvert": "The file arrived intact, so this is a format your browser cannot decode. Turning on \"Convert every video before it plays\" in your settings will convert it as it plays.",
       "formatconverted": "Your browser cannot decode this video, and converting it for playback failed too. The server log has the reason the conversion stopped.",
       "driveawaytitle": "The drive with this video is not connected",
       "driveaway": "Plug it in to open the video. Nothing was deleted.",
-      "anotherdrivetitle": "This looks like another drive, not the one with your photos",
-      "anotherdrive": "Plug in the drive with your photos to open the video. If you copied them to a new drive, scan your photos once. Nothing was deleted.",
       "missingtitle": "The file of this video was not found",
       "missing": "It was moved, renamed or deleted since the last scan, or its drive or network folder is not connected.",
       "permissiontitle": "The server cannot read this file",
@@ -1445,7 +1377,9 @@
       "copy": "Copy this report",
       "copied": "Copied",
       "copyheading": "LibrePhotos - this video could not be played",
-      "formatnoconversion": "The file arrived intact, so this is a format your browser cannot decode, and it cannot be converted for playback here. Try opening it in a different browser."
+      "formatnoconversion": "The file arrived intact, so this is a format your browser cannot decode, and it cannot be converted for playback here. Try opening it in a different browser.",
+      "anotherdrivetitle": "This looks like another drive, not the one with your photos",
+      "anotherdrive": "Plug in the drive with your photos to open the video. If you copied them to a new drive, scan your photos once. Nothing was deleted."
     },
     "category": {
       "change": "Category: {{category}}. Change category",
@@ -1824,7 +1758,16 @@
     "saved": "Email settings saved",
     "savefailed": "The email settings could not be saved.",
     "secretcleared": "Stored credential removed",
-    "errorport": "Enter a port number greater than 0."
+    "errorport": "Enter a port number greater than 0.",
+    "missing": {
+      "title": "Add your own email address",
+      "text": "Your own account has no email address. Without one, \"{{link}}\" cannot send you an email. Add it, then send a test email.",
+      "save": "Save address",
+      "erroraddress": "Enter an email address, for example anna@example.org.",
+      "signinagain": "To add an address, you have to sign in again first. You can do that in your profile.",
+      "others_one": "{{count, number}} other account has no email address. \"Forgot password?\" cannot help that person by email.",
+      "others_other": "{{count, number}} other accounts have no email address. \"Forgot password?\" cannot help these people by email."
+    }
   },
   "search": {
     "search": "Search",
@@ -1884,21 +1827,21 @@
       "socialGraph": "Go to Social graph",
       "faceClusters": "Go to Similar faces",
       "admin": "Go to Admin area",
-      "scanSettings": "Scan options",
-      "scanSettingsDesc": "Scene confidence, semantic search settings",
-      "metadataSettings": "Metadata settings",
-      "metadataSettingsDesc": "Sync to disk, timezone, favorites",
-      "faceSettings": "Face recognition settings",
-      "faceSettingsDesc": "Recognition model, clustering options",
-      "llmSettings": "Caption context settings",
-      "llmSettingsDesc": "Who and where appears in generated captions",
       "changeLanguage": "Change language",
       "changeLanguageDesc": "Change the interface language",
       "changePassword": "Change password",
       "changePasswordDesc": "Update your account password",
       "changeAvatar": "Change avatar",
       "changeAvatarDesc": "Update your profile picture",
-      "filterphotos": "Filter photos"
+      "filterphotos": "Filter photos",
+      "thingsSettingsDesc": "How many things LibrePhotos names, and how many photos a search shows",
+      "filesSettingsDesc": "Write your changes into your files, stars, time zone, rights",
+      "datesSettingsDesc": "Where the date of a photo comes from",
+      "duplicatesSettingsDesc": "How alike two photos must be",
+      "peopleSettings": "People settings",
+      "peopleSettingsDesc": "How faces are put into groups",
+      "captionSettingsDesc": "Whether a caption says who and where",
+      "sharingSettingsDesc": "Dates, places, names and captions behind a public link"
     },
     "actions": {
       "scanPhotos": "Scan photos",
@@ -2119,7 +2062,8 @@
     "errorusernamecannotbeblank": "User name cannot be blank",
     "errorinvalidemail": "Enter a valid email address",
     "saveandtrash_one": "Save and move {{count}} photo to the trash",
-    "saveandtrash_other": "Save and move {{count}} photos to the trash"
+    "saveandtrash_other": "Save and move {{count}} photos to the trash",
+    "errorfurtherfolders": "This library has further folders. Remove those first, in the Admin area: Users > Modify > Library folders."
   },
   "libraryfolders": {
     "title": "Library folders",
@@ -2135,7 +2079,7 @@
     "open": "Open in Folders",
     "remove": "Remove…",
     "add": "Add folder",
-    "mainfirst": "Set the scan directory first: it is the library's main folder.",
+    "mainfirst": "Choose the photo folder first. It is the main folder of the library.",
     "none": "No library folders yet.",
     "addtitle": "Add a folder to {{username}}'s library",
     "addexplanation": "Pick a folder on the server. It may not overlap a folder of another user's library or one this library already has. The next scan reads it.",
@@ -2149,7 +2093,7 @@
     "removetrash_other": "Also move its {{count}} photos to {{username}}'s trash",
     "removeconfirm": "Remove folder",
     "dialogheader": "Library folders",
-    "dialoghint": "Further folders that scans read besides the scan directory. Adding or removing one applies right away.",
+    "dialoghint": "More folders whose photos LibrePhotos shows, besides the photo folder. Adding or removing one applies right away.",
     "leaveout": "Leave out subfolders…",
     "leftoutcount_one": "{{count}} subfolder left out",
     "leftoutcount_other": "{{count}} subfolders left out",
@@ -2163,16 +2107,16 @@
     "truncated": "Only the first 500 folders are listed."
   },
   "modalscandirectoryedit": {
-    "header": "Set the scan directory for user",
-    "explanation1": "When the user",
-    "explanation2": "clicks on the 'scan photos' button, photos in the directory that you specify here will be imported under the user's account",
-    "notset": "not set",
     "update": "Update",
     "mustspecifypath": "You must specify a scan directory",
     "uploadlocation": "Photos uploaded through the web interface or the mobile app are stored in {{path}}",
     "uploadfolder": "Upload folder",
-    "uploadfolderexplanation": "Optional. Where photos uploaded through the web interface or the mobile app are saved. Leave empty to use the uploads folder inside the scan directory.",
-    "uploadfolderdefault": "Default: the uploads folder inside the scan directory"
+    "uploadfolderexplanation": "Optional. Where photos are saved that are uploaded in the browser or with the phone app. Leave it empty to use the uploads folder inside the photo folder.",
+    "uploadfolderdefault": "Default: the uploads folder inside the photo folder",
+    "title": "Photo folder of {{username}}",
+    "text": "LibrePhotos shows {{username}} the photos in this folder.",
+    "nofolder": "No folder yet. Choose one below.",
+    "removed": "Once you save, LibrePhotos no longer looks for new photos in the folder. The photos {{username}} already sees stay, and nothing in the folder is deleted."
   },
   "sitesettings": {
     "header": "Allow user registration",
@@ -4462,7 +4406,15 @@
     "peryear": "{{price}} / year",
     "thankyou": {
       "title": "Your library is ready",
-      "done": "LibrePhotos finished scanning your photos, finding faces and places and writing captions.",
+      "read": "LibrePhotos has read your photos.",
+      "lookedfor": "It also looked for {{list}} in them.",
+      "found": {
+        "people": "people",
+        "places": "places",
+        "things": "things",
+        "text": "written text"
+      },
+      "captions": "It wrote a sentence about your photos.",
       "photos": "photos and videos",
       "people": "people recognised",
       "places": "places on the map",
@@ -5080,6 +5032,10 @@
       "missing": "It has to download something for this once. Until then, search cannot find all of your photos.",
       "download": "Download now",
       "failed": "It has to download something for this once, and that did not work. Until then, search cannot find all of your photos. Check the internet connection, then try again."
+    },
+    "list": {
+      "fills": "LibrePhotos is still reading your photos. What belongs on this page appears by itself.",
+      "comeback": "LibrePhotos is still reading your photos. Come back to this page when it is done."
     }
   },
   "setup": {
@@ -5203,5 +5159,109 @@
     "cannot_open": "Other devices cannot connect. Another program may be in the way. Restart this computer and try again.",
     "password_saved": "Your password is saved.",
     "password_first": "Choose a password for yourself first. Open Phone and other devices in the Admin area."
+  },
+  "usersettings": {
+    "advanced": "Advanced",
+    "changed": "Different from the standard: {{settings}}",
+    "look": {
+      "title": "Language and look",
+      "languagehint": "Also used for the names of the things LibrePhotos finds in your photos.",
+      "scheme": "Light or dark",
+      "schemehint": "Only for this device.",
+      "schemeauto": "Like the device",
+      "slideshow": "Time per photo in a slideshow"
+    },
+    "account": {
+      "title": "Account and photo folder",
+      "profile": "Your name, picture, email address and password are in your profile.",
+      "openprofile": "Open profile",
+      "folderhint": "LibrePhotos shows the photos in this folder and in the folders inside it.",
+      "nofolder": "No folder chosen yet",
+      "choosefolder": "Choose a folder",
+      "otherfolder": "Choose another folder",
+      "otherfolderkeeps": "The photos LibrePhotos already shows stay.",
+      "removefolder": "Stop using this folder",
+      "removetitle": "Stop using this folder?",
+      "removemessage": "LibrePhotos no longer looks for new photos there. You also cannot add photos from the browser or the phone app until you choose another folder. The photos LibrePhotos already shows stay, and nothing in the folder is deleted.",
+      "removeconfirm": "Stop using it",
+      "folderremoved": "LibrePhotos no longer uses the folder.",
+      "folderfromadmin": "Whoever looks after this LibrePhotos has chosen a folder for you.",
+      "nofolderfromadmin": "You have no folder yet. Ask whoever looks after this LibrePhotos to choose one for you.",
+      "changeinsettings": "You can choose another one in Settings."
+    },
+    "photos": {
+      "title": "Photos",
+      "about": "Dates, duplicates, videos, rights, and whether your changes are also written into your files. Most people never need these.",
+      "rating": "How you mark your best photos",
+      "ratinghint": {
+        "favorite": "One click makes a photo a favorite. Taking the mark away also clears the stars another program gave the photo.",
+        "stars": "Give a photo 1 to 5 stars. Photos with {{stars}} or more stars are your favorites."
+      },
+      "files": "Files, favorites and time zone",
+      "favoritestars": "Stars that make a favorite",
+      "favoritestarshint": "Photos with at least this many stars are on the Favorites page. A new favorite gets this many stars.",
+      "timezone": "Time zone",
+      "timezonehint": "Used for videos and photos that do not say in which time zone they were taken, and to know which day is today for Memories. Photos you already have keep their date until you choose Apply under Dates on the Library page.",
+      "dates": "How LibrePhotos finds the date of a photo",
+      "series": "Photos taken in quick succession",
+      "serieshint": "LibrePhotos can put photos taken in one go into one stack, so that you see them as one. These rules decide which photos belong together. A reliable rule reads what the camera noted. A guess compares times and pictures and can be wrong.",
+      "seriesaddhint": "A reliable rule reads what the camera noted, but can miss some series. A guess finds more, and can put photos together that have nothing to do with each other.",
+      "seriessure": "Reliable",
+      "seriesguess": "Guess",
+      "duplicates": "Duplicate photos",
+      "alike": "How alike two photos must be",
+      "alikehint": "Preset for the search for duplicates. Strict only finds photos that are almost the same. Loose finds more, and sometimes photos that are no duplicates.",
+      "forgetunchecked": "Start each search with an empty list",
+      "forgetuncheckedhint": "Duplicates you have not decided about yet are taken off the list before LibrePhotos searches again. No photo is deleted.",
+      "videos": "Videos",
+      "convertvideos": "Convert every video before it plays"
+    },
+    "recognition": {
+      "title": "People, things and search",
+      "about": "How many things and people LibrePhotos finds, and what a search shows. The standard is right for most people.",
+      "text": "LibrePhotos can find the same person in many photos. You only tell it who it is.",
+      "namepeople": "Name people",
+      "thingsandsearch": "Things and search",
+      "things": "How many things LibrePhotos names in a photo",
+      "thingshint": "Things are, for example, beach or dog. With more names a search finds more photos, and more names are wrong. This is for new photos. For all others, choose Find things again for all photos on the Library page.",
+      "thingschoices": {
+        "sure": "Only sure ones",
+        "standard": "Standard",
+        "more": "More",
+        "all": "All"
+      },
+      "lookalikes": "Photos that only look like what you searched for",
+      "lookalikeshint": "A search also compares the pictures with your words, so that it finds a photo nobody described. This is how many of these it shows.",
+      "lookalikeschoices": {
+        "upto": "Up to {{number}}",
+        "none": "None"
+      },
+      "people": "People",
+      "smallfaces": "Leave out small faces",
+      "smallfaceshint": "Leaves out faces that are small in the photo, like strangers in the background. The number is the size of the face compared with the shorter side of the photo. This is for photos read from now on. Faces found earlier stay, and so do faces that are saved in the file or that you drew yourself.",
+      "smallfacesoff": "Every face that is found is kept.",
+      "groupsize": "Faces that make a group",
+      "groupsizehint": "A small number makes more groups, also of people you hardly know.",
+      "strictness": "How strict the groups are",
+      "strictnesshint": "A higher number only groups faces that clearly look alike. More faces are then left without a group.",
+      "joining": "Join groups that look like the same person",
+      "joininghint": "Higher joins more groups. Very high can also mix up people who look alike, such as siblings.",
+      "nametags": "Write the names of people into your photo files",
+      "nametagshint": "When you name a face, the name and the place of the face are also saved in the photo file or next to it, as chosen under \"Write edits to files\". Programs like Lightroom, digiKam and XnView can read them.",
+      "nametagsneedfiles": "First choose \"Save to sidecar\" or \"Save to media file\" under \"Write edits to files\" in the Photos part. Until then LibrePhotos does not write to your files.",
+      "captions": "Captions",
+      "captionsknow": "Use what LibrePhotos knows about a photo",
+      "captionsknowhint": "LibrePhotos can write a sentence about a photo. With this, the sentence can also say what LibrePhotos knows about it.",
+      "captionspeople": "Say who is in the photo",
+      "captionsplace": "Say where the photo was taken",
+      "groupshint": "LibrePhotos puts faces that look alike and have no name into one group, so that you can name them in one go. The next three options decide how. They count from the next time LibrePhotos sorts the faces."
+    },
+    "sharing": {
+      "about": "What people see who open a link you made.",
+      "nameshint": "The people you share photos with always see the date, the place and the things in a photo. With this they also see the names you gave to people. Faces without a name are never shown.",
+      "links": "What your public links show",
+      "linkshint": "A public link works without an account. Links to a photo always follow these switches, also links you made earlier. A link to an album follows them unless you set something else for that album.",
+      "gallerynever": "Never shown: file names and folders, the exact spot on the gallery's lists, people you did not name, hidden, archived and private photos, albums, tags, favorites and ratings. The switches under Sharing, Advanced decide the rest."
+    }
   }
 }
