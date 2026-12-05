@@ -66,6 +66,7 @@ from api.models import Photo, PhotoEdit
 from api.models.photo_edit import default_recipe_json
 from api.models.thumbnail import thumbnail_file_paths
 from api.photos.file_removal import lock_shown_edits, remove_files_named_after
+from api.photos.right_drive import on_wrong_drive
 from api.sharing.copies import delete_copies
 from api.thumbnails import render as thumbnails
 
@@ -147,7 +148,11 @@ def editable_file(photo: Photo) -> str:
     if photo.video:
         raise NotEditableError(photo.image_hash)
     main_file = photo.main_file
-    if main_file is None or not os.path.isfile(main_file.path):
+    if (
+        main_file is None
+        or not os.path.isfile(main_file.path)
+        or on_wrong_drive(photo.owner_id, main_file.path)
+    ):
         raise FileMissingError(photo.image_hash)
     return main_file.path
 

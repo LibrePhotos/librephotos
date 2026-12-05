@@ -90,7 +90,7 @@ def in_use() -> OSError:
 class PortUnavailableMessageTest(SimpleTestCase):
     def message(self, owner, error):
         with patch("api.runtime.ports.port_owner", return_value=owner):
-            return standalone.port_unavailable_message(8000, error)
+            return str(standalone.port_unavailable_message(8000, error))
 
     def test_names_the_program_holding_the_port(self):
         message = self.message(PortOwner(1234, "python.exe"), in_use())
@@ -124,7 +124,7 @@ class PortUnavailableMessageTest(SimpleTestCase):
 
     def test_the_suggested_port_is_never_the_taken_one(self):
         with patch("api.runtime.ports.port_owner", return_value=None):
-            message = standalone.port_unavailable_message(8080, in_use())
+            message = str(standalone.port_unavailable_message(8080, in_use()))
         self.assertIn("--port 8081", message)
 
 
@@ -167,7 +167,7 @@ class PreflightTest(SimpleTestCase):
         self.assertEqual(raised.exception.code, 1)
         teed.assert_not_called()
         report.assert_called_once()
-        self.assertIn(f"Port {port}", report.call_args.args[0])
+        self.assertIn(f"Port {port}", str(report.call_args.args[0]))
 
 
 class ServerExitTest(SimpleTestCase):
@@ -210,7 +210,7 @@ class ServerExitTest(SimpleTestCase):
         ):
             standalone.main(["run"])
         self.assertEqual(raised.exception.code, 1)
-        self.assertIn("LibrePhotos could not start", report.call_args.args[0])
+        self.assertIn("LibrePhotos could not start", str(report.call_args.args[0]))
 
     def test_a_stop_after_a_successful_start_is_left_alone(self) -> None:
         def run(sockets: list[socket.socket]) -> None:

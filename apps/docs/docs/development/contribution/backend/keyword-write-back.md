@@ -43,7 +43,8 @@ retry them (`write_pending_ratings`, `write_pending_keywords`, scheduled by
 `start_job_cleanup_service`). A rating job that finds the file claimed marks the rating pending before
 it queues its retry: the holder may be a keyword or caption write, which does not write the rating.
 The other fields have no pending marker: a write ExifTool refuses for another reason (a read-only file)
-is logged, as before.
+is logged, as before. Only a write that waits for an external drive leaves a row and is repeated
+([Nothing is written to another drive](./library-places.md#nothing-is-written-to-another-drive)).
 
 ## Pending keywords
 
@@ -67,6 +68,9 @@ Because the names wait in the database, a retry carries no names, and the per-ph
 per photo, and the holder of the claim writes the names of both. A write that fails counts in
 `keyword_write_failures`, and the sweep leaves a photo alone after five failures in a row until its next
 tag edit. A retry for an owner who turned **Write edits to files** `Off` ends the pending write.
+<Since version="1.8.0" /> An external drive that is not connected, or another drive under its letter, does
+not count as a failure: the names stay pending, and the sweep leaves the photo out until the drive is back
+(see [Nothing is written to another drive](./library-places.md#nothing-is-written-to-another-drive)).
 
 ## Rescans
 

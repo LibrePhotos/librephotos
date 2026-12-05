@@ -35,6 +35,7 @@ from api.models.long_running_job import JobCancelledError, LongRunningJob
 from api.models.photo_stack import PhotoStack
 from api.models.stack_locks import lock_stacks
 from api.models.user import User
+from api.photos.right_drive import on_wrong_drive
 from api.stacks.burst_rules import (
     BurstDetectionRule,
     BurstRuleTypes,
@@ -194,6 +195,8 @@ def _detect_bursts_hard_criteria(
 
         # Get EXIF tags for this photo
         try:
+            if on_wrong_drive(photo.owner_id, photo.main_file.path):
+                raise MetadataReadError("the drive with this photo is not connected")
             exif_values = get_metadata(
                 photo.main_file.path,
                 required_tags,

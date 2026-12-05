@@ -29,6 +29,7 @@ from api.directory_watcher.file_handlers import (
     UNCOMPARABLE,
     rekey_replaced_file,
 )
+from api.directory_watcher.other_drives import OtherDrives, swapped_meanwhile
 from api.directory_watcher.scan_jobs import scan_photos
 from api.jobs.queue import enqueue_followup
 from api.models import Face, File, LongRunningJob, Photo, User
@@ -145,6 +146,7 @@ class _Checker:
         self.result = result
         self.seen: set[str] = set()
         self.owners: dict[str, User | None] = {}
+        self.others: dict[int, OtherDrives] = {}
 
     def _owner(self, file_hash: str) -> User | None:
         """The user whose id the stored hash carries (``calculate_hash``)."""
@@ -160,7 +162,10 @@ class _Checker:
     def check(self, user: User, file_hash: str, path: str) -> None:
         """Read one file and count what became of it under ``user``."""
         self.seen.add(file_hash)
-        outcome = self._outcome(file_hash, path)
+        if user.pk not in self.others:
+            self.others[user.pk] = OtherDrives(user)
+        away = self.others[user.pk].hold(path)
+        outcome = "missing" if away else self._outcome(file_hash, path)
         self.result.count(user.pk, "checked")
         if outcome is not None:
             self.result.count(user.pk, outcome)
@@ -180,6 +185,8 @@ class _Checker:
             return "unreadable"
         if content_hash(disk_hash) == content_hash(file_hash):
             return "unchanged"
+        if swapped_meanwhile(owner, [path]):
+            return "missing"
         return self._rekey(owner, file_hash, path, disk_hash)
 
     def _rekey(

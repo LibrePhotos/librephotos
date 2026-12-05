@@ -64,6 +64,7 @@ from api.tests.utils import (
     create_test_person,
     create_test_tag,
     create_test_user,
+    queued_pieces,
 )
 
 SIDECAR = User.SaveMetadata.SIDECAR_FILE
@@ -85,7 +86,7 @@ def run_now(func, *args):
 def run_write_metadata_job(user, types):
     """The "Write metadata to files" job (#2287), its batches run at once."""
     job = create_test_job(user, LongRunningJob.JOB_WRITE_METADATA)
-    with patch("api.metadata.library_write.enqueue_task", side_effect=run_now):
+    with queued_pieces(run_now):
         write_library_metadata(user, types, job_id=job.job_id)
     job.refresh_from_db()
     return job

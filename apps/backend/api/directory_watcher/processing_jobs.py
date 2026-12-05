@@ -43,10 +43,10 @@ from api.jobs.queue import (
     Task,
     enqueue_group,
     enqueue_job,
-    enqueue_task,
+    enqueue_pieces,
     enqueue_unique_followups,
 )
-from api.jobs.worker import checkpoint
+from api.jobs.worker import LeaseLostError, WorkerStoppingError, checkpoint
 from api.mime import CV2_DECODABLE_EXTENSIONS, extension
 from api.models import CountedJobItem, Face, LongRunningJob, Photo, User
 from api.models.album_thing import AlbumThing
@@ -57,6 +57,7 @@ from api.models.photo_ocr import PhotoOcr
 from api.models.task_queue import HEAVY_QUEUE
 from api.photos.loaded_picture import still_the_loaded_picture
 from api.photos.paths import folder_path_q
+from api.photos.right_drive import on_wrong_drive
 from api.runtime import sidecars
 from api.runtime.features import feature_enabled
 from api.runtime.ml_models import (
@@ -142,6 +143,7 @@ def generate_face_embeddings(
     )
     if lrj is None:
         return
+    queued = job_id is not None
     job_id = lrj.job_id
 
     try:
@@ -159,11 +161,17 @@ def generate_face_embeddings(
             _encode_face(face, job_id)
             if heartbeat is not None:
                 heartbeat()
+            if idx + 1 < len(face_ids):
+                checkpoint()
 
         lrj.complete()
 
     except JobSupersededError:
         lrj.cancel()
+        raise
+    except WorkerStoppingError, LeaseLostError:
+        if not queued:
+            lrj.cancel()
         raise
     except Exception as err:
         logger.exception("An error occurred: ")
@@ -254,10 +262,12 @@ def _queue_per_photo_tasks(
     The queue gets primary keys, not pickled ``Photo`` instances: the payload
     stays small and the worker works on the row as it is when the task runs.
     """
-    for idx, photo_id in enumerate(photo_ids):
-        if _scan_cancelled(idx, job_id, cancelled_message):
-            return
-        enqueue_task(task, photo_id, job_id, **task_kwargs)
+    queued = enqueue_pieces(
+        job_id,
+        (Task(task, (photo_id, job_id), task_kwargs) for photo_id in photo_ids),
+    )
+    if not queued:
+        logger.info(cancelled_message)
 
 
 def _photo_for_task(photo_id: UUID | Photo, job_id: UUID | str) -> Photo | None:
@@ -510,8 +520,8 @@ def ocr_image_source(photo: Photo) -> str | None:
     Returns ``None`` when neither source is available.
     """
     main_file = photo.main_file
-    if main_file and main_file.path:
-        if extension(main_file.path) in CV2_DECODABLE_EXTENSIONS:
+    if main_file and extension(main_file.path) in CV2_DECODABLE_EXTENSIONS:
+        if not on_wrong_drive(photo.owner_id, main_file.path):
             return main_file.path
     try:
         return photo.thumbnail.thumbnail_big.path
@@ -1206,6 +1216,7 @@ def scan_faces(
             for start in range(0, len(listed), FACE_SCAN_CHUNK)
         ]
         enqueue_group(
+            lrj.job_id,
             [
                 Task(scan_faces_chunk, (lrj.job_id, chunk, index, full_scan))
                 for index, chunk in enumerate(chunks)

@@ -5,9 +5,17 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../i18n";
 import { defined } from "../util/defined.test-utils";
+import { writeOpenKey } from "../util/storage";
 
 type Created = { username: string };
-type User = { id: number; username: string; first_name: string; last_name: string; scan_directory: string };
+type User = {
+  id: number;
+  username: string;
+  first_name: string;
+  last_name: string;
+  scan_directory: string;
+  has_password?: boolean;
+};
 
 const stubs = vi.hoisted(() => ({
   component: undefined as React.ComponentType | undefined,
@@ -18,6 +26,7 @@ const stubs = vi.hoisted(() => ({
         options: { onSuccess?: (created: Created) => void; onError?: (error: unknown) => void }
       ) => void
     >(),
+  enter: vi.fn<(key: string, options: { onSuccess?: () => void; onError?: () => void }) => void>(),
   login: vi.fn<(variables: unknown, options: { onSuccess?: () => void }) => void>(),
   startScan: vi.fn<(variables: undefined, options: { onSuccess?: () => void }) => void>(),
   saveStep: vi.fn<(step: SetupStep | null, options: { onSuccess?: (answer: SetupStepResponse) => void }) => void>(),
@@ -50,6 +59,7 @@ vi.mock("../api_client/auth", () => ({
   useInstallationQuery: () => ({ data: stubs.installation }),
   usePendingSetup: () => ({ step: stubs.pendingStep, isChecking: false }),
   useSaveSetupStepMutation: () => ({ mutate: stubs.saveStep, isPending: false }),
+  useEnterOwnComputerMutation: () => ({ mutate: stubs.enter, isPending: false }),
   useLoginMutation: () => ({ mutate: stubs.login, isPending: false }),
   useSignUpMutation: () => ({ mutate: stubs.signup, isPending: false }),
 }));
@@ -57,7 +67,7 @@ vi.mock("../api_client/jobs", () => ({
   useScanPhotosMutation: () => ({ mutate: stubs.startScan, isPending: false }),
 }));
 vi.mock("../api_client/settings", () => ({ useGetSettingsQuery: () => ({ data: undefined }) }));
-vi.mock("../components/auth/LoginForm", () => ({ LoginForm: () => <p>the sign-in page</p> }));
+vi.mock("../components/auth/SignIn", () => ({ SignIn: () => <p>the sign-in page</p> }));
 vi.mock("../api_client/user/hooks", () => ({
   useCurrentUserSelfDetailsQuery: () => ({
     data: stubs.currentUser,
@@ -104,6 +114,9 @@ beforeEach(() => {
     stubs.currentUser = HEINZ;
     options.onSuccess?.({ username: "heinz" });
   });
+  sessionStorage.clear();
+  stubs.enter.mockReset();
+  stubs.enter.mockImplementation((_key, options) => options.onSuccess?.());
   stubs.login.mockReset();
   stubs.login.mockImplementation((_variables, options) => options.onSuccess?.());
   stubs.saveDirectory.mockReset();
@@ -302,6 +315,98 @@ describe("the name", () => {
   });
 });
 
+describe("without a password", () => {
+  beforeEach(() => {
+    stubs.installation = "windows_installed";
+    writeOpenKey("a.good.key");
+  });
+
+  async function reachName(goal = "Find my photos") {
+    await renderSetup();
+    await chooseGoal(goal);
+    await press("Continue");
+  }
+
+  it("only the name is asked, and the end says so", async () => {
+    stubs.signup.mockImplementation((_variables, options) => {
+      stubs.currentUser = { ...HEINZ, has_password: false };
+      options.onSuccess?.({ username: "heinz" });
+    });
+    await reachName();
+    shows("LibrePhotos opens your photos on this computer without a password.");
+    shows("Anyone who uses your account on this computer can see your photos. A password does not change that.");
+    shows("Give other people their own account in Windows.");
+    expect([...container.querySelectorAll("input")].map(input => input.name)).toEqual(["name"]);
+    await answerName({ name: "Heinz Müller" });
+
+    expect(stubs.signup).toHaveBeenCalledWith(
+      { first_name: "Heinz", last_name: "Müller", open_key: "a.good.key" },
+      expect.anything()
+    );
+    expect(stubs.enter).toHaveBeenCalledWith("a.good.key", expect.anything());
+    expect(stubs.login).not.toHaveBeenCalled();
+    await press("Continue without a folder");
+    shows("You need no password on this computer.");
+    showsNot("You also need your password.");
+  });
+
+  it("one can still be chosen", async () => {
+    await reachName();
+    await press("I want a password");
+    await answerName();
+
+    expect(stubs.signup).toHaveBeenCalledWith(
+      { first_name: "Heinz", last_name: "Müller", password: "strandhund" },
+      expect.anything()
+    );
+    expect(stubs.enter).not.toHaveBeenCalled();
+  });
+
+  it("is not for the phone and the family", async () => {
+    await reachName("on my phone");
+    expect(container.querySelector('input[name="password"]')).not.toBeNull();
+    showsNot("I do not want a password");
+    await press("Back");
+    await chooseGoal("my family");
+    await press("Continue");
+
+    expect(container.querySelector('input[name="password"]')).not.toBeNull();
+  });
+
+  it("is not for a page the program did not open, and not for a server", async () => {
+    sessionStorage.clear();
+    await reachName();
+    expect(container.querySelector('input[name="password"]')).not.toBeNull();
+    await act(async () => defined(root).unmount());
+    writeOpenKey("a.good.key");
+    stubs.installation = "server";
+    await reachName();
+
+    expect(container.querySelector('input[name="password"]')).not.toBeNull();
+  });
+
+  it("a key that is too old asks for a password and keeps the name", async () => {
+    const { ApiError } = await import("../api_client/api");
+    stubs.signup.mockImplementation((_variables, options) =>
+      options.onError?.(new ApiError("refused", 400, null, "/user/", { errors: [{ code: "password_needed" }] }))
+    );
+    await reachName();
+    await answerName({ name: "Heinz Müller" });
+
+    shows("This window is too old to go on without a password.");
+    expect([...container.querySelectorAll("input")].map(input => input.value)).toEqual(["Heinz Müller", ""]);
+    showsNot("I do not want a password");
+  });
+
+  it("leads to the sign-in page when the key was refused after the account was made", async () => {
+    stubs.enter.mockImplementation((_key, options) => options.onError?.());
+    await reachName();
+    await answerName({ name: "Heinz Müller" });
+
+    shows("the sign-in page");
+  });
+});
+
 describe("the folder", () => {
   it("is saved and read before the setup ends", async () => {
     const order: string[] = [];
@@ -401,7 +506,7 @@ describe("the end", () => {
     await reachEnd("on my phone", "macos");
 
     shows("For now, LibrePhotos only opens on this computer.");
-    expect(links()).toEqual(["https://docs.librephotos.com/docs/installation/macos#other-devices"]);
+    expect(links()).toEqual(["/devices"]);
   });
 
   it("has a hint about accounts for a family, and the settings of a server", async () => {

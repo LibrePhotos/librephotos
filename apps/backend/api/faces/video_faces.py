@@ -28,6 +28,7 @@ from api.faces import extractor
 from api.faces.geometry import box_in_picture, min_face_height
 from api.lazy_import import LazyModule
 from api.models.cluster import unit_length
+from api.photos.right_drive import on_wrong_drive
 from api.video import frames
 
 if TYPE_CHECKING:
@@ -110,6 +111,8 @@ def frame_times(seconds: float | None) -> list[float]:
 def frame_faces(photo: Photo) -> list[FrameFace]:
     times = frame_times(video_seconds(photo.video_length))
     if not times or photo.main_file is None:
+        return []
+    if on_wrong_drive(photo.owner_id, photo.main_file.path):
         return []
     return _faces_in_frames(photo, times)
 

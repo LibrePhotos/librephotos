@@ -21,10 +21,6 @@ Only fixed values leave this server: the three statuses, the reason codes
 ``E001`` / ``E002`` / ``unknown`` and the release. The requests are anonymous,
 so no exception text, path or database detail is ever part of an answer.
 
-Standard library only, imported by nothing that needs Django: the entrypoint
-starts it before anything else, and the Nuitka build compiles it in with the
-page below as a string (no data files).
-
     python -m librephotos.startup_page serve --port 8001 --status-file F [--serve-frontend]
     python -m librephotos.startup_page set --status-file F updating
     python -m librephotos.startup_page set --status-file F failed --reason-from command_migrate.log
@@ -51,6 +47,8 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
+from librephotos import app_texts
+from librephotos.app_texts import Text
 from librephotos.env import env_str
 
 STARTING = "starting"
@@ -168,63 +166,49 @@ def clean_version(version: str | None) -> str | None:
 
 DOCS = "https://docs.librephotos.com/docs/installation/upgrading"
 
-# The web app's texts (apps/frontend/src/locales/en/translation.json,
-# backendStatus.*), so both screens say the same; a test keeps them equal.
-TEXTS: dict[str, dict[str, str]] = {
+GONE = "gone"
+
+PageText = dict[str, str | Text]
+SHARED_TEXTS: dict[str, PageText] = {
     UPDATING: {
-        "title": "LibrePhotos is updating",
-        "text": "Your photos are safe. This can take a few minutes on large "
-        "libraries. This page reloads by itself.",
-        "tab": "Updating · LibrePhotos",
+        "title": Text("page.updating.title"),
+        "text": Text("page.updating.text"),
+        "tab": Text("page.updating.tab"),
     },
     STARTING: {
-        "title": "LibrePhotos is starting",
-        "text": "LibrePhotos is starting its services. This usually takes a few "
-        "seconds, and this page reloads by itself.",
-        "tab": "Starting · LibrePhotos",
+        "title": Text("page.starting.title"),
+        "text": Text("page.starting.text"),
+        "tab": Text("page.starting.tab"),
     },
     "E001": {
-        "title": "This LibrePhotos is too old to update in one step",
-        "text": "Your photos and settings are unchanged. Install version 1.1.0 "
-        "first, start it once, then update again.",
-        "details": "The database is older than LibrePhotos 2026w10, the oldest "
-        "release this version can update from (reason code E001).",
+        "title": Text("page.E001.title"),
+        "text": Text("page.E001.text"),
+        "details": Text("page.E001.details"),
         "docs": f"{DOCS}#old-releases",
-        "tab": "Update failed · LibrePhotos",
+        "tab": Text("page.update_failed_tab"),
     },
     "E002": {
-        "title": "This database belongs to a newer LibrePhotos",
-        "text": "Your photos and settings are unchanged. The database was already "
-        "updated by a newer release. Install that release or a newer one again.",
-        "details": "A newer LibrePhotos release has already updated this database, "
-        "and this older release cannot run on it (reason code E002).",
+        "title": Text("page.E002.title"),
+        "text": Text("page.E002.text"),
+        "details": Text("page.E002.details"),
         "docs": f"{DOCS}#downgrade",
-        "tab": "Update failed · LibrePhotos",
+        "tab": Text("page.update_failed_tab"),
     },
     UNKNOWN: {
-        "title": "The update could not finish",
-        "text": "LibrePhotos did not start. Your photos are unchanged. The reason "
-        "is in the logs folder: command_migrate.log (Docker) or console.log "
-        "(Windows app).",
-        "details": "The database update stopped with an error. The log named "
-        "above says which step failed and why.",
+        "title": Text("page.unknown.title"),
+        "text": Text("page.unknown.text"),
+        "details": Text("page.unknown.details"),
         "docs": f"{DOCS}#updating-screen",
-        "tab": "Update failed · LibrePhotos",
+        "tab": Text("page.update_failed_tab"),
     },
 }
-SLOW_TEXT = (
-    "Still working? Large libraries can take longer. If nothing changes for an "
-    "hour, ask the person who set up LibrePhotos to look at the log."
-)
-
-
-GONE = "gone"
-GONE_TEXTS = {
-    "title": "LibrePhotos does not answer",
-    "text": "It may be restarting. This page goes on by itself as soon as "
-    "LibrePhotos answers again. If nothing changes for a few minutes, ask the "
-    "person who set up LibrePhotos to look at it.",
-    "tab": "No answer · LibrePhotos",
+SERVER_TEXTS: dict[str, PageText] = {
+    **SHARED_TEXTS,
+    GONE: {
+        "title": Text("page.gone.title"),
+        "text": Text("page.gone.text"),
+        "tab": Text("page.gone.tab"),
+    },
 }
 
 DOCS_PAGES = {
@@ -235,10 +219,7 @@ USUAL_LOGS = {
     "win32": "%LOCALAPPDATA%\\LibrePhotos\\logs",
     "darwin": "~/Library/Application Support/LibrePhotos/logs",
 }
-OPEN_AGAIN = (
-    "Open LibrePhotos again, the same way you opened it before. "
-    "This page then goes on by itself."
-)
+OPEN_AGAIN = Text("page.open_again")
 PATIENCE = 24
 APP_PATIENCE = 3
 
@@ -249,81 +230,98 @@ class App:
     usual_logs: bool = True
 
     @property
+    def docs_page(self) -> str:
+        return DOCS_PAGES.get(self.platform, DOCS_PAGES["win32"])
+
+    @property
     def help_page(self) -> str:
-        page = DOCS_PAGES.get(self.platform, DOCS_PAGES["win32"])
-        return f"{page}#if-it-does-not-start"
+        return f"{self.docs_page}#if-it-does-not-start"
 
     @property
-    def bin(self) -> str:
-        return "Recycle Bin" if self.platform == "win32" else "Trash"
+    def bin(self) -> Text:
+        windows = self.platform == "win32"
+        return Text("page.bin_windows" if windows else "page.bin_macos")
 
     @property
-    def log_hint(self) -> str:
-        folder = USUAL_LOGS.get(self.platform) if self.usual_logs else None
-        where = (
-            f"in this folder: {folder}"
-            if folder
-            else "in the folder named logs, inside your LibrePhotos data folder"
+    def log_hint(self) -> Text:
+        usual = USUAL_LOGS.get(self.platform) if self.usual_logs else None
+        folder = (
+            Text("page.log_usual").format(path=usual)
+            if usual
+            else Text("page.log_moved")
         )
-        return (
-            f"What went wrong is written in the file console.log, {where}. If you "
-            "have opened LibrePhotos again since then, look at "
-            "console.previous.log in the same folder."
-        )
+        return Text("page.log_hint").format(folder=folder)
 
 
-def _app_failure(app: App, title: str, text: str) -> dict[str, str]:
+def _app_failure(app: App, title: Text, text: Text) -> PageText:
     return {
         "title": title,
         "text": text,
         "details": app.log_hint,
         "docs": app.help_page,
-        "guide": "Get help",
-        "tab": "Did not start · LibrePhotos",
+        "guide": Text("page.get_help"),
+        "tab": Text("page.app_failed_tab"),
     }
 
 
-def page_texts(app: App | None) -> dict[str, dict[str, str]]:
-    if app is None:
-        return {**TEXTS, GONE: GONE_TEXTS}
+def _app_texts(app: App) -> dict[str, PageText]:
     return {
-        **TEXTS,
+        **SHARED_TEXTS,
         SETUP: {
-            "title": "LibrePhotos is getting ready",
-            "text": "This is the first start. It takes a minute or two. "
-            "LibrePhotos then opens here by itself.",
-            "tab": "Getting ready · LibrePhotos",
+            "title": Text("page.setup.title"),
+            "text": Text("page.setup.text"),
+            "tab": Text("page.setup.tab"),
         },
         UNKNOWN: _app_failure(
             app,
-            "LibrePhotos could not start",
-            f"Your photos are safe. {OPEN_AGAIN} If the same thing happens again, "
-            "restart the computer and try once more.",
+            Text("page.app_unknown.title"),
+            Text("page.app_unknown.text").format(open_again=OPEN_AGAIN),
         ),
         DISK_FULL: _app_failure(
             app,
-            "There is not enough free space on this computer",
-            "Your photos are safe. LibrePhotos needs more free space to start. "
-            f"Delete things you no longer need and empty the {app.bin}. {OPEN_AGAIN}",
+            Text("page.app_disk_full.title"),
+            Text("page.app_disk_full.text").format(bin=app.bin, open_again=OPEN_AGAIN),
         ),
         PORTS: _app_failure(
-            app,
-            "Another program is in the way",
-            "Your photos are safe. Another program on this computer uses something "
-            "that LibrePhotos needs. Restart the computer. Then open LibrePhotos "
-            "before you open other programs.",
+            app, Text("page.app_ports.title"), Text("page.app_ports.text")
         ),
         GONE: {
-            "title": "LibrePhotos is not open any more",
-            "text": "It was closed, or it stopped by itself. Your photos are safe. "
-            f"{OPEN_AGAIN} If it stops by itself again, restart the computer and "
-            "try once more.",
+            "title": Text("page.app_gone.title"),
+            "text": Text("page.app_gone.text").format(open_again=OPEN_AGAIN),
             "details": app.log_hint,
             "docs": app.help_page,
-            "guide": "Get help",
-            "tab": "Not open · LibrePhotos",
+            "guide": Text("page.get_help"),
+            "tab": Text("page.app_gone.tab"),
         },
     }
+
+
+def _page_language(app: App | None) -> str:
+    return app_texts.ENGLISH if app is None else app_texts.language()
+
+
+def page_texts(app: App | None) -> dict[str, dict[str, str]]:
+    language = _page_language(app)
+    states = SERVER_TEXTS if app is None else _app_texts(app)
+    return {
+        state: {
+            name: text.in_language(language) if isinstance(text, Text) else text
+            for name, text in texts.items()
+        }
+        for state, texts in states.items()
+    }
+
+
+def page_words(app: App | None) -> dict[str, str]:
+    words = {
+        "guide": Text("page.upgrade_guide"),
+        "updating": Text("page.updating_for").format(time="{time}"),
+        "waiting": Text("page.waiting_for").format(time="{time}"),
+        "soon": Text("page.under_a_minute"),
+        "minutes": Text("page.minutes").format(count="{count}"),
+    }
+    language = _page_language(app)
+    return {name: text.in_language(language) for name, text in words.items()}
 
 
 def _texts_key(current: Phase) -> str:
@@ -378,6 +376,7 @@ summary{cursor:pointer}
 _SCRIPT = """
 (function () {
   var TEXTS = JSON.parse(document.getElementById("texts").textContent);
+  var WORDS = JSON.parse(document.getElementById("words").textContent);
   var body = document.body;
   var since = Date.now();
   var unanswered = 0;
@@ -398,7 +397,7 @@ _SCRIPT = """
     if (t.docs) {
       document.getElementById("details").textContent = t.details;
       document.getElementById("code").textContent = name;
-      document.getElementById("guide").textContent = t.guide || "Open the upgrade guide";
+      document.getElementById("guide").textContent = t.guide || WORDS.guide;
       document.getElementById("guide").href = t.docs;
     }
     document.getElementById("main").setAttribute("role", stopped ? "alert" : "status");
@@ -406,9 +405,9 @@ _SCRIPT = """
   function tick() {
     var minutes = Math.floor((Date.now() - since) / 60000);
     document.getElementById("slow").hidden = minutes < 15 || body.dataset.state === "stopped";
+    var time = minutes < 1 ? WORDS.soon : WORDS.minutes.replace("{count}", minutes);
     document.getElementById("elapsed").textContent =
-      (body.dataset.name === "updating" ? "Updating for " : "Waiting for ") +
-      (minutes < 1 ? "less than a minute" : minutes + " min");
+      WORDS[body.dataset.name === "updating" ? "updating" : "waiting"].replace("{time}", time);
   }
   function noAnswer() {
     unanswered += 1;
@@ -458,7 +457,7 @@ CONTENT_SECURITY_POLICY = (
 )
 
 _PAGE = """<!doctype html>
-<html lang="en">
+<html lang="{language}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -481,46 +480,52 @@ _PAGE = """<!doctype html>
 <a id="guide" class="guide" href="{docs}">{guide}</a>
 <details><summary>{summary}</summary>
 <p id="details">{details}</p>
-<p>Reason code: <code id="code">{code}</code></p>
+<p>{reason_code} <code id="code">{code}</code></p>
 </details>
 </div>
 </main>
 <script type="application/json" id="texts">{texts}</script>
+<script type="application/json" id="words">{words}</script>
 <script>{script}</script>
 </body>
 </html>
 """
 
 
+def _json_block(value: object) -> str:
+    return json.dumps(value).replace("</", "<\\/")
+
+
 def render_page(current: Phase, app: App | None = None) -> str:
     failed = current["status"] == FAILED
     all_texts = page_texts(app)
+    words = page_words(app)
+    language = _page_language(app)
     name = _texts_key(current)
     if name not in all_texts:
         name = UNKNOWN if failed else current["status"]
     texts = all_texts[name]
     code = name if failed else ""
+    summary = Text("page.server_details" if app is None else "page.app_details")
     values = {
+        "language": language.replace("_", "-"),
         "tab": texts["tab"],
         "name": name,
         "state": "stopped" if failed else "waiting",
         "reason": code,
         "patience": str(PATIENCE if app is None else APP_PATIENCE),
-        "guide": texts.get("guide", "Open the upgrade guide"),
-        "summary": (
-            "For the person who runs this server" if app is None else "More details"
-        ),
+        "guide": texts.get("guide", words["guide"]),
+        "summary": summary.in_language(language),
         "role": "alert" if failed else "status",
         "title": texts["title"],
         "text": texts["text"],
-        "slow": SLOW_TEXT,
+        "slow": Text("page.slow").in_language(language),
         "docs": texts.get("docs", DOCS),
         "details": texts.get("details", ""),
+        "reason_code": Text("page.reason_code").in_language(language),
         "code": code,
     }
     escaped = {name: html.escape(value) for name, value in values.items()}
-    # "</" cannot end the JSON block early: json.dumps escapes no "/", so do it here.
-    texts_json = json.dumps(all_texts).replace("</", "<\\/")
     return _PAGE.format(
         **escaped,
         waiting_hidden=" hidden" if failed else "",
@@ -528,7 +533,8 @@ def render_page(current: Phase, app: App | None = None) -> str:
         logo=_LOGO,
         style=_STYLE,
         script=_SCRIPT,
-        texts=texts_json,
+        texts=_json_block(all_texts),
+        words=_json_block(words),
     )
 
 

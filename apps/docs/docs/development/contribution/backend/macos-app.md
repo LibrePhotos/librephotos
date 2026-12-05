@@ -159,7 +159,7 @@ quit between the two left a prepared app without a marker, which every later try
 
 The move to an installed version is a Windows matter (`Moves` stays off on macOS).
 
-## Open at Login
+## Start when the computer starts
 
 `librephotos/login_item.py` writes `~/Library/LaunchAgents/com.librephotos.server.plist`, which runs
 `open -g -a <app> --args run --no-browser` at login and names the bundle in `AssociatedBundleIdentifiers`
@@ -190,7 +190,8 @@ framework, works with an ad hoc signature, and `launchctl` can prove it in CI.
   answer on both once 8000 is free;
 - **failure** <Since version="1.8.0" />: a start that fails shows the failure on its page, ends once the page was read, and
   does not block the next start;
-- **quit**: SIGTERM ends every process and uvicorn shuts down cleanly; the quit Apple Event (where the
+- **quit**: SIGTERM ends every process and uvicorn shuts down cleanly; <Since version="1.8.0" /> so does **Quit
+  LibrePhotos** of the web app, which must know that the app is in the Applications folder; the quit Apple Event (where the
   runner lets `osascript` send it); `kill -9` of the root ends its children;
 - **uninstall**: `uninstall.sh` quits the app and removes it, its rollback and the login item, and keeps the
   library;

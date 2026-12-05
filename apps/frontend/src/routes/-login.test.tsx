@@ -46,6 +46,10 @@ vi.mock("@tanstack/react-query", async importOriginal => ({
 vi.mock("../api_client/auth", () => ({
   useIsAuthenticatedQuery: () => ({ data: stubs.isAuthenticated }),
   useIsFirstTimeSetupQuery: () => ({ data: false, isLoading: false }),
+  useInstallationQuery: () => ({ data: "server" }),
+  useOwnComputerQuery: () => ({ data: undefined, isLoading: false }),
+  useEnterOwnComputerMutation: () => stubs.noopMutation,
+  useOpenOwnWindowMutation: () => stubs.noopMutation,
   // The hook navigates after a successful sign-in; the page only tells it where.
   useLoginMutation: (options: unknown) => {
     stubs.loginOptions(options);

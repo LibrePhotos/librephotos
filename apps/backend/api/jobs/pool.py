@@ -348,8 +348,10 @@ class Pool:
         for slot, process in self.processes.items():
             if process.pid is None:
                 continue
+            give_back: Callable[[str, str], object] = store.requeue_worker
             if process.is_alive():
                 logger.warning("worker %s did not stop in time; killing it", slot)
+                give_back = store.put_back_of_worker
                 kill_tree(process.pid)
                 process.join(5)
             if process.is_alive():
@@ -358,7 +360,7 @@ class Pool:
                 )
                 continue
             try:
-                store.requeue_worker(
+                give_back(
                     self.worker_name(slot, process.pid), "the workers were stopped"
                 )
             except Exception:

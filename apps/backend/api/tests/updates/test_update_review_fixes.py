@@ -280,7 +280,7 @@ class CrossDriveTest(SimpleTestCase):
         ):
             self.assertEqual(updater.finish_update(request, notify), 1)
         launch.assert_called_once_with(old, request)
-        self.assertIn("Updating LibrePhotos failed", notify.call_args.args[0])
+        self.assertIn("Updating LibrePhotos failed", str(notify.call_args.args[0]))
         self.assertIn("ValueError", (root / "update.log").read_text())
 
     def test_recovery_falls_back_to_librephotos_old(self):

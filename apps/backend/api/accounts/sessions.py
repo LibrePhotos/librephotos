@@ -24,6 +24,8 @@ from api.accounts.tokens import (
 from api.drf.exceptions import Conflict
 from api.models import User
 
+MIN_PASSWORD_LENGTH = 3
+
 
 def set_new_password(user: User, raw_password: str) -> bool:
     if check_password(raw_password, user.password):

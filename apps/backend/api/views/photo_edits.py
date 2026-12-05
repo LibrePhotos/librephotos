@@ -83,7 +83,8 @@ class PhotoEditView(APIView):
             "this answers; the full-size rendition is rendered afterwards (rendition "
             "pending). 400 not_editable for a video, not_decodable for a file that "
             "is not a picture; 404 file_missing when the file is not on disk, "
-            "drive_not_connected when its drive is not connected; 409 "
+            "drive_not_connected when its drive is not connected, another_drive "
+            "when another drive is there in its place; 409 "
             "edit_moved_on when base_version is not the stored version."
         ),
         request=PhotoEditUpdateRequest,
@@ -143,7 +144,8 @@ class PhotoEditSourceView(APIView):
             "upright picture reduced for the editor's preview. Revalidated by ETag. "
             "400 not_editable for a video, not_decodable for a file that is not a "
             "picture; 404 file_missing when the file is not on disk, "
-            "drive_not_connected when its drive is not connected."
+            "drive_not_connected when its drive is not connected, another_drive "
+            "when another drive is there in its place."
         ),
         responses={
             (200, "application/octet-stream"): OpenApiResponse(

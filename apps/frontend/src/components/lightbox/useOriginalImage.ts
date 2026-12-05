@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DRIVE_NOT_CONNECTED, probeMedia } from "../../api_client/media/mediaUrl";
+import { driveProblem, probeMedia, type DriveProblem } from "../../api_client/media/mediaUrl";
 import type { PixelSize } from "./originalZoom";
 
-export type OriginalImageStatus = "idle" | "loading" | "loaded" | "failed" | "driveaway";
+export type OriginalImageStatus = "idle" | "loading" | "loaded" | "failed" | DriveProblem;
 
 export type OriginalImage = {
   status: OriginalImageStatus;
@@ -51,11 +51,11 @@ export function useOriginalImage(url: string | null, wanted: boolean): OriginalI
     };
     image.onerror = () => {
       if (inflight.current?.image !== image) return;
-      const fail = (status: "failed" | "driveaway") => {
+      const fail = (status: "failed" | DriveProblem) => {
         if (inflight.current?.image === image) setResult({ url, status, size: null });
       };
       probeMedia(url).then(
-        answer => fail(answer.mediaError === DRIVE_NOT_CONNECTED ? "driveaway" : "failed"),
+        answer => fail(driveProblem(answer.mediaError) ?? "failed"),
         () => fail("failed")
       );
     };

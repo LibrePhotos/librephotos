@@ -43,6 +43,22 @@ describe("createPromptQueue", () => {
     expect(queue.turn("whatsNewCard")).toBe(false);
   });
 
+  it("shows the card about the photo drive before What's new's, also while files upload", async () => {
+    const queue = createPromptQueue(false);
+    queue.want("whatsNewCard", true);
+    queue.want("photoDriveCard", true);
+    await Promise.resolve();
+    expect(queue.turn("photoDriveCard")).toBe(true);
+
+    queue.setQuiet(true);
+    await Promise.resolve();
+    expect(queue.turn("whatsNewCard")).toBe(false);
+
+    queue.want("photoDriveCard", false);
+    await Promise.resolve();
+    expect(queue.turn("whatsNewCard")).toBe(true);
+  });
+
   it("ranks the prompts that became due together, whichever registered first", async () => {
     const queue = createPromptQueue(true);
     queue.want("errorReporting", true);

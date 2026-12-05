@@ -285,6 +285,8 @@ export const authKeys = {
   firstTimeSetup: () => [...authRoot, "firstTimeSetup"] as const,
   setupStep: () => [...authRoot, "setupStep"] as const,
   ssoConfig: () => [...authRoot, "ssoConfig"] as const,
+  ownComputer: () => [...authRoot, "ownComputer"] as const,
+  otherDevices: () => [...authRoot, "otherDevices"] as const,
 };
 
 const duplicateRoot = ["duplicates"] as const;
@@ -426,9 +428,11 @@ export const serverKeys = {
   logs: (lines: number) => [...serverRoot, "logs", lines] as const,
   stats: () => [...serverRoot, "stats"] as const,
   storageStats: () => [...serverRoot, "storageStats"] as const,
+  photoDrive: () => [...serverRoot, "photoDrive"] as const,
   /** The update check's result (admins, #2311). */
   updates: () => [...serverRoot, "updates"] as const,
   parallelWorkers: () => [...serverRoot, "parallelWorkers"] as const,
+  desktopApp: () => [...serverRoot, "desktopApp"] as const,
 };
 
 const errorReportRoot = ["errorReports"] as const;

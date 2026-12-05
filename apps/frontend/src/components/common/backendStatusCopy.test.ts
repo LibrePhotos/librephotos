@@ -12,8 +12,24 @@ describe("statusScreen", () => {
     ["failed", "E042", "failed.unknown"],
     ["failed", null, "failed.unknown"],
   ] as const)("%s with reason %s is %s", (state, reasonCode, screen) => {
-    expect(statusScreen({ state, reasonCode, version: null })).toBe(screen);
+    const readiness = { state, reasonCode, version: null };
+    expect(statusScreen({ readiness, desktopApp: null, since: 0 }, 60_000)).toBe(screen);
+    const closable = { opensWith: "dock", closedByUser: false };
+    expect(statusScreen({ readiness, desktopApp: closable, since: 0 }, 29_000)).toBe(screen);
   });
+
+  it.each([
+    ["unreachable", true, 0, "closed"],
+    ["unreachable", false, 30_000, "closed"],
+    ["starting", true, 60_000, "starting"],
+    ["failed", true, 60_000, "failed.unknown"],
+  ] as const)(
+    "the desktop program: %s, closed by the user %s, after %i ms is %s",
+    (state, closedByUser, now, screen) => {
+      const readiness = { state, reasonCode: null, version: null };
+      expect(statusScreen({ readiness, desktopApp: { opensWith: "dock", closedByUser }, since: 0 }, now)).toBe(screen);
+    }
+  );
 });
 
 describe("supportDetails", () => {

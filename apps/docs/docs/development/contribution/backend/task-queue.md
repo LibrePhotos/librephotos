@@ -113,6 +113,14 @@ run, `geocode` while none runs. The count and the claim share the transaction; o
 requeues the task of a worker it saw die at once; any supervisor requeues a `running` row whose lease
 ran out (a host that went away) within a minute. A requeued task with `attempts >= max_attempts` becomes
 `failed`, so a photo that kills its worker every time stops after three tries instead of looping.
+
+**Quitting costs no attempt.** <Since version="1.8.0" /> When the workers are asked to stop, a task ends at its next
+`checkpoint()` (between two photos, or two pieces of a download) and is put back as if it had not been tried
+(`store.put_back`); its job starts again with the next worker and goes on with what is left. A worker that reaches no
+checkpoint within `STOP_GRACE_SECONDS` is killed, and that does not count either (`store.put_back_of_worker`). A worker that
+crashes by itself meanwhile does count. Up to 1.7.0 a killed worker's attempt counted, so a long job failed when LibrePhotos
+was closed for the third time while it ran.
+
 The supervisor's warning about a worker that died (killed for memory by the system, say) names the task
 it was running, and is a warning, not an error report.
 
@@ -178,10 +186,10 @@ the job in the same transaction:
   memory watchdog's `EXIT_MEMORY`, or from `Pool.shutdown` after its kill) and the job left no trace (no
   other task with its `job_id`, no counted item, `CountedJobItem`): the row's `started_at` is cleared, so
   the retry's `LongRunningJob.claim` succeeds and the work starts again from the beginning.
-- It left a trace: the head was killed part way through queuing its pieces (`scan_photos` queues one
-  task per file group, each its own commit) or through counting items itself. Running it again would
-  reset the progress and the items counted already would never count again, and leaving it would stop
-  the job short of its target, so the job is failed ("... before it had queued all of the job's work").
+- It left a trace: the head was killed while it counted items itself. Running it again would reset the
+  progress and the items counted already would never count again, and leaving it would stop the job short
+  of its target, so the job is failed ("... before it had queued all of the job's work"). A head that
+  queues pieces leaves no trace until all of them are queued (`enqueue_pieces`, below).
 - Its lease expired on a host that cannot see the holder (`requeue_expired` of another host): the head
   may still be running, so the job is failed ("its worker went away (lease expired)"). The retry gets
   `None`, its chained step is cancelled, and the stalled head's `complete()`, `set_result()` and
@@ -192,9 +200,8 @@ A takeover starts the job over: the reopen also clears its `result` and its prog
 first attempt's counts do not carry into the second.
 
 A head that returned has let go of its job, so a kill between its return and the end of its row leaves
-the job to its pieces. A kill after its last commit and before it returns counts as cut short: Scan
-Faces queues all its chunks in one `enqueue_group` transaction, so a kill in that short window fails a
-job whose work was all queued. Up to 1.7.0 every retry got `None` and returned, its chained step ran, and the job
+the job to its pieces. A head that queues pieces lets go in the transaction that queues them, so from then
+on losing it changes nothing. Up to 1.7.0 every retry got `None` and returned, its chained step ran, and the job
 stayed running, refusing a new start with `job_already_running`, until the stuck-job cleanup failed it
 after `STUCK_JOB_HOURS`.
 
@@ -303,7 +310,18 @@ manage.py run_workers  (supervisor: one per host or container)
   <Since version="1.8.0" /> A prerequisite whose function is already queued or running is not queued again:
   the chain waits behind the open task. `store.lock_open` locks its row until the chain is written, so the
   task cannot end in between and leave the chain waiting for good.
-- **Group barrier.** `enqueue_group(tasks, then=step)` writes a `taskgroup` with `total = len(tasks)`, the
+- **All pieces or none.** <Since version="1.8.0" /> A head that splits its job into pieces (the scan's file groups
+  and sidecars, the photos of Add Geolocation, Generate Tags, Generate Captions and Extract Text, the batches of
+  Apply date rules and Write metadata to files) queues them with `enqueue_pieces(job_id, pieces)`. The pieces go
+  into a temporary table first, 5,000 at a time, which holds no lock of the database. One transaction then locks the
+  job row, stops if the job was cancelled or ended, copies the pieces into the queue with one `INSERT ... SELECT` and
+  lets go of the job. A head that is stopped before that leaves no trace, so it starts again; after that everything
+  is queued. On SQLite the write lock is held for about 1 second for 100,000 pieces and 5 seconds for 500,000
+  (measured on a busy laptop; preparing them takes five times as long, without the lock), and another writer waited
+  that long at most. Up to 1.7.0 each piece was its own commit, about 150 a second: LibrePhotos closed in the middle
+  of it failed the scan, and the files that were not queued yet stayed out until the next scan. Pieces now start
+  when all of them are queued. A test of such a job replaces the queue with `queued_pieces` (`api/tests/utils.py`).
+- **Group barrier.** `enqueue_group(job_id, tasks, then=step)` writes a `taskgroup` with `total = len(tasks)`, the
   members, and the follow-up as `waiting`. Whenever a member ends (succeeded, failed after its last
   attempt, or cancelled), the same transaction runs `UPDATE api_taskgroup SET ended = ended + 1` and
   reads it back; the transaction that brings `ended` to `total` sets `fired` and queues the follow-up.

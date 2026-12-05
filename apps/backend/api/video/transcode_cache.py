@@ -41,6 +41,7 @@ from typing import IO, TYPE_CHECKING
 
 from django.conf import settings
 
+from api.photos.right_drive import on_wrong_drive
 from api.runtime import binaries
 from api.video import color
 from api.video.no_metadata import NO_METADATA
@@ -536,6 +537,8 @@ def ensure_cached(
     source = photo.main_file.path if photo.main_file else None
     final = final_path(photo.image_hash)
     if not source or not final or os.path.isfile(final):
+        return False
+    if on_wrong_drive(photo.owner_id, source):
         return False
 
     root = _root()

@@ -29,6 +29,7 @@ from api.tests.utils import (
     create_test_job,
     create_test_photo,
     create_test_user,
+    queued_pieces,
 )
 
 
@@ -64,7 +65,7 @@ class GenerateTagsFullScanTest(TestCase):
         )
 
     def _queued(self, **kwargs):
-        with patch.object(processing_jobs, "enqueue_task") as enqueue:
+        with queued_pieces() as enqueue:
             generate_tags(self.user, self.job_id, **kwargs)
         return {call.args[1]: call.kwargs["force"] for call in enqueue.call_args_list}
 

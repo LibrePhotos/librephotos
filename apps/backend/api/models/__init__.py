@@ -53,6 +53,7 @@ from api.models.upgrade_task_state import UpgradeTaskState
 from api.models.upload_followup_state import UploadFollowupState
 from api.models.user import User
 from api.models.user_place import UserPlace
+from api.models.waiting_write import WaitingWrite
 
 __all__ = [
     "AlbumAuto",
@@ -107,6 +108,7 @@ __all__ = [
     "UpgradeTaskState",
     "UploadFollowupState",
     "User",
+    "WaitingWrite",
     "UserPlace",
     "WorkerProcess",
     "File",

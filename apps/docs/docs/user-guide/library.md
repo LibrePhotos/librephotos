@@ -75,6 +75,27 @@ Admins add a folder with **Add folder** under the list and remove one with **Rem
 
 A folder that cannot be read right now, such as one on a disk that is unplugged, shows **Not found**. Scans skip it and go on with the rest of the library, list it in the job's errors, and do not mark its photos [missing](./missing-photos.md): they come back as they were when the disk does.
 
+### Photos on an external drive {#external-drive}
+
+<Since version="1.8.0" /> This is for the [Windows](../installation/windows-standalone.md) and [Mac](../installation/macos.md) program. You can leave the drive with your photos unplugged. You can still look through your photos and search them, see [The drive with your photos is not connected](./viewing-photos.md#drive-not-connected).
+
+**When you plug the drive in**, LibrePhotos notices it after a few seconds and scans it once for new photos. You do not have to click anything. The progress is the one of every scan. It also scans the drive when the program starts and the drive is connected. After a scan it waits five minutes before the next one, so a loose cable does not start one scan after another.
+
+**When the drive has another letter or name.** Windows may give the drive the letter F: instead of E:, and a Mac may call it "Photos 1". LibrePhotos finds your photos there:
+
+- If it is the drive LibrePhotos knows, it switches by itself and says *Your photo drive is now F:*. Your albums, people and ratings stay. **Change folder** lets you choose another folder.
+- If LibrePhotos cannot be sure, it asks: *Your photos are now on F:*. Click **Use this folder**.
+- If it is another drive with a copy of your photos, for example a backup, it says so and never switches by itself. When some photos are not on it, it says how many. If you use such a copy, the next scan marks those photos missing.
+- If two connected drives have your photos, you choose one.
+
+The drive it knows is found again also after you moved some photos to other folders on another computer. Any other drive needs the photos in the same folders as before. LibrePhotos does not follow a library on a network drive to another letter. Choose the folder again when you change the letter. It waits until it is done with other work on your photos. When several people have their photos on the drive, all of them are switched, or nobody. The messages are for admins.
+
+**When you edit photos while the drive is away.** Your ratings, tags, captions, dates and places are kept in LibrePhotos at once. If you turned on [Write edits to files](./settings/index.md#metadata-options), LibrePhotos writes them to the files when the drive is back. You do not have to do anything. Moving and renaming files needs the drive: plug it in and try again.
+
+LibrePhotos knows a drive by the number and the name it got when it was formatted. It reads them while the drive is connected and keeps them on your computer. It writes nothing to your drive.
+
+**When another drive has the letter or name of your photo drive**, for example a camera card, LibrePhotos does not scan it. It does not add its pictures, and your own photos stay as they are, also when the pictures have the same names. It does not show, change, move or download them as yours. The scan button then says *This looks like another drive, not the one with your photos. Plug in the drive with your photos and try again.* If it is your photo drive all the same, see [When an external drive is unplugged](./missing-photos.md#when-an-external-drive-is-unplugged).
+
 ### Leaving subfolders out
 
 <Since version="1.5.0" /> You can leave folders inside your library folders out of your library, for example the trips of a relative in a shared family folder. Choose **Leave out subfolders…** in a folder's menu (⋮): the dialog shows its subfolders with a checkbox each and how many of your photos are in them. Untick a folder to leave it, and everything in it, out; open a folder with the arrow to get to the folders inside it. **Save** applies the change to every folder at once.
