@@ -1,18 +1,6 @@
 import type { User as UserDetails } from "@librephotos/api-client";
 import { userKeys } from "@librephotos/api-client";
-import {
-  Alert,
-  Button,
-  Group,
-  PasswordInput,
-  Radio,
-  Select,
-  SimpleGrid,
-  Stack,
-  Text,
-  TextInput,
-  Title,
-} from "@mantine/core";
+import { Alert, Button, Group, PasswordInput, Radio, SimpleGrid, Stack, Text, TextInput, Title } from "@mantine/core";
 import { schemaResolver, useForm } from "@mantine/form";
 import { useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useEffectEvent, useState } from "react";
@@ -24,7 +12,7 @@ import { reportUserSaveError } from "../../util/apiErrors";
 import { PageHeader } from "../PageHeader";
 import { SettingsPageFrame } from "../SettingsPageFrame";
 import { AskEachTimeCard } from "./AskEachTimeCard";
-import { LANGUAGE_OPTIONS } from "./languageOptions";
+import { LanguageSelect } from "./LanguageSelect";
 import { PasswordEntry } from "./PasswordEntry";
 import { makeProfileSchema, type ProfileValues } from "./Profile.schema";
 import { ProfileAvatar } from "./ProfileAvatar";
@@ -50,7 +38,7 @@ const EDITABLE_FIELDS = ["first_name", "last_name", "email", "public_sharing", "
 export function Profile() {
   const { data: auth } = useAccessToken();
   const { data: userSelfDetails } = useFetchUserSelfDetailsQuery(auth?.access?.user_id ?? "");
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const form = useForm<ProfileValues>({
     // A cached profile shows at once; the effect below follows it when it loads or changes.
     initialValues: valuesOf(userSelfDetails ?? { first_name: "", last_name: "", email: "", public_sharing: false }),
@@ -207,19 +195,7 @@ export function Profile() {
           {auth?.access?.is_admin ? <ScanDirectoryField path={userSelfDetails.scan_directory ?? ""} /> : null}
 
           <Group align="end" mb={10} mt={10}>
-            <Select
-              label={t("settings.language")}
-              description={t("settings.languagedescription")}
-              placeholder={t("settings.language")}
-              onChange={value => i18n.changeLanguage(value ?? "en")}
-              searchable
-              allowDeselect={false}
-              maxDropdownHeight={280}
-              // The detector stores the browser's code as is ("en-US", "de-DE"), which matches no
-              // option; resolvedLanguage is the bundle actually in use ("en", "de", "pt_BR").
-              value={i18n.resolvedLanguage ?? "en"}
-              data={LANGUAGE_OPTIONS.map(({ value, label }) => ({ value, label: t(label) }))}
-            />
+            <LanguageSelect />
             <Button component="a" href="https://hosted.weblate.org/engage/librephotos/" target="_blank" variant="light">
               {t("settings.helptranslating")}
             </Button>

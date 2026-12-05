@@ -89,7 +89,7 @@ Only admins see it. The card comes from a daily check that can be turned off; se
 
 Closing the card or opening **See what's new** counts as seen, on every browser and device of that user, so the card does not come back until the next update. **Account menu > What's new** and the version line at the bottom of the sidebar show the highlights again at any time (while a newer release is out, the version line takes admins to the [Update available card](#update-available) instead). Admins also see how many tasks the [Finish the upgrade card](#finish-the-upgrade) still has.
 
-The highlights are part of the app, so nothing is downloaded and nothing about your server is sent. They are in English for now. Someone who joins after an update does not get the card for that version, and installs that run the `dev` image never show it. Each user can turn the card off under **Settings** > **Interface**, and admins can turn it off for everyone under **Site settings** with **Show users what's new after an update**.
+The highlights are part of the app, so nothing is downloaded and nothing about your server is sent. They are in English for now. Someone who joins after an update does not get the card for that version, and installs that run the `dev` image never show it. Each user can turn the card off under **Settings** > **Language and look**, and admins can turn it off for everyone under **Site settings** with **Show users what's new after an update**.
 
 ## The Finish the upgrade card {#finish-the-upgrade}
 

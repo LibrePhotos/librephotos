@@ -12,7 +12,7 @@ from django.db import transaction
 from api.drf.exceptions import JobAlreadyRunning, QueueBusy
 from api.jobs.queue import reserve_job
 from api.models import LongRunningJob, Photo, User
-from api.models.pending_move import PendingMove
+from api.models.pending_move import PendingMove, PendingMoveFile
 from api.photos import pending_moves
 from api.photos.files import record_new_paths
 from api.photos.moves import scan_running
@@ -23,6 +23,7 @@ from api.photos.no_replace import (
     move_without_replacing,
     same_file,
 )
+from api.photos.right_drive import on_wrong_drive
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +74,9 @@ def _sweep_owner(owner: User, pending_ids: list[int], at_start: bool) -> int:
         return 0
     outcomes: Counter[Outcome] = Counter()
     for pending_id in pending_ids:
+        if _on_wrong_drive(owner, pending_id):
+            outcomes[Outcome.WAITING] += 1
+            continue
         try:
             outcomes[_sweep_one(pending_id, at_start)] += 1
         except Exception:
@@ -101,6 +105,15 @@ def _end(job: LongRunningJob, outcomes: Counter[Outcome]) -> None:
         )
     else:
         job.complete(result=result)
+
+
+def _on_wrong_drive(owner: User, pending_id: int) -> bool:
+    files = PendingMoveFile.objects.filter(move=pending_id)
+    return any(
+        on_wrong_drive(owner.pk, path)
+        for paths in files.values_list("source", "dest")
+        for path in paths
+    )
 
 
 def _sweep_one(pending_id: int, at_start: bool) -> Outcome:

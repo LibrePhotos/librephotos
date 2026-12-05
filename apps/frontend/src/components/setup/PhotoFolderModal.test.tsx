@@ -51,6 +51,16 @@ describe("the dialog for the photo folder", () => {
     expect(dialogButton("Read my photos")).toHaveProperty("disabled", true);
   });
 
+  it("says that the photos shown so far stay when the folder is replaced", async () => {
+    const keeps = i18n.t("usersettings.account.otherfolderkeeps");
+    expect(defined(openDialog()).textContent).not.toContain(keeps);
+
+    document.body.innerHTML = "";
+    await renderInMantine(<PhotoFolderModal opened onClose={onClose} isReplacing />);
+
+    expect(defined(openDialog()).textContent).toContain(keeps);
+  });
+
   it("saves the folder, starts reading and closes", async () => {
     await act(async () => defined(stubs.chooseFolder)("E:\\Fotos"));
     await click(dialogButton("Read my photos"));

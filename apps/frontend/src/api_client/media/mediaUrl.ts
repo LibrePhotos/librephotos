@@ -59,7 +59,16 @@ export async function fetchMedia(url: string, init: RequestInit = {}): Promise<R
   return response;
 }
 
-export const DRIVE_NOT_CONNECTED = "drive_not_connected";
+export type DriveProblem = "driveaway" | "anotherdrive";
+
+const DRIVE_PROBLEMS: Partial<Record<string, DriveProblem>> = {
+  drive_not_connected: "driveaway",
+  another_drive: "anotherdrive",
+};
+
+export function driveProblem(code: string | null): DriveProblem | null {
+  return (code !== null && DRIVE_PROBLEMS[code]) || null;
+}
 
 /** What a HEAD request for a media file answered: its status and the server's `X-Media-Error` reason. */
 export type MediaProbe = { status: number; mediaError: string | null };

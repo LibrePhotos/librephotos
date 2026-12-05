@@ -152,6 +152,7 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   SiteSsoProvider: { schema: S.SiteSsoProvider, components: ["SiteSsoProvider"] },
   TrashRetentionPreview: { schema: S.TrashRetentionPreview, components: ["TrashRetentionPreview"] },
   DateTag: { schema: S.DateTag, components: ["DateTag"] },
+  UserSettingDefaults: { schema: S.UserSettingDefaults, components: ["UserSettingDefaults"] },
   DateRuleOptions: { schema: S.DateRuleOptions, components: ["DateRuleOptionsResponse"] },
   DateRuleCheck: { schema: S.DateRuleCheck, components: ["DateRuleCheckResponse"] },
   DateRuleOutcome: { schema: S.DateRuleOutcome, components: ["RuleOutcome"] },

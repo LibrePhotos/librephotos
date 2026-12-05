@@ -5,28 +5,19 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAccessToken } from "../../api_client/auth";
 import { useApplyDateRules } from "../../api_client/jobs/hooks";
+import { useUserSettingDefaultsQuery } from "../../api_client/settings/hooks/useUserSettingDefaultsQuery";
 import { useFetchUserSelfDetailsQuery } from "../../api_client/user/hooks";
 import { PageHeader } from "../PageHeader";
 import { SettingsPageFrame } from "../SettingsPageFrame";
-import { ApplyDateRulesOffer } from "./ApplyDateRulesOffer";
-import { CaptionContextCard } from "./CaptionContextCard";
-import { ConfigBurstDetection } from "./ConfigBurstDetection";
-import { ConfigDateTime } from "./ConfigDateTime";
-import { DuplicateDetectionCard } from "./DuplicateDetectionCard";
-import { ExperimentalOptionsCard } from "./ExperimentalOptionsCard";
-import { FaceOptionsCard } from "./FaceOptionsCard";
+import { AccountCard } from "./AccountCard";
+import { changedSettings } from "./changedSettings";
 import { InterfaceCard } from "./InterfaceCard";
-import { MetadataOptionsCard } from "./MetadataOptionsCard";
-import { PublicGalleryCard } from "./PublicGalleryCard";
-import { PublicSharingDefaultsCard } from "./PublicSharingDefaultsCard";
-import { RightsDefaultCard } from "./RightsDefaultCard";
+import { PhotosArea } from "./PhotosArea";
+import { RecognitionArea } from "./RecognitionArea";
 import { SaveChangesDialog } from "./SaveChangesDialog";
-import { ScanOptionsCard } from "./ScanOptionsCard";
 import { SETTINGS_SECTIONS } from "./sectionIds";
 import { SectionNav } from "./SectionNav";
-import { SettingsCard } from "./SettingsCard";
-import { SettingsSection } from "./SettingsSection";
-import { UserSharingCard } from "./UserSharingCard";
+import { SharingArea } from "./SharingArea";
 import { useUserSettingsDraft } from "./useUserSettingsDraft";
 
 export function Settings() {
@@ -36,6 +27,7 @@ export function Settings() {
   const editedUserDetails = draft.user;
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const { data: defaults } = useUserSettingDefaultsQuery();
   // Saved date rules only apply to new scans: offer to apply them to the library too (#437).
   const [dateRulesSaved, setDateRulesSaved] = useState(false);
   const applyDateRules = useApplyDateRules();
@@ -53,71 +45,35 @@ export function Settings() {
   const edit = (patch: Partial<User>) => draft.edit(user => ({ ...user, ...patch }));
   const cardProps = { user: editedUserDetails, onChange: edit };
 
+  const changed = changedSettings(editedUserDetails, defaults);
+  const changedLabels = (area: keyof typeof changed) => changed[area].map(label => t(label));
+
   const sections = [
-    { id: SETTINGS_SECTIONS.scan, label: t("settings.scanoptions") },
-    { id: SETTINGS_SECTIONS.metadata, label: t("settings.metadata") },
-    { id: SETTINGS_SECTIONS.faces, label: t("settings.face_options") },
-    { id: SETTINGS_SECTIONS.datetime, label: t("settings.configdatetime") },
-    { id: SETTINGS_SECTIONS.burst, label: t("settings.burst.title") },
-    { id: SETTINGS_SECTIONS.experimental, label: t("settings.experimentaloptions") },
-    { id: SETTINGS_SECTIONS.captions, label: t("settings.captioncontext") },
+    { id: SETTINGS_SECTIONS.interface, label: t("usersettings.look.title") },
+    { id: SETTINGS_SECTIONS.account, label: t("usersettings.account.title") },
+    { id: SETTINGS_SECTIONS.photos, label: t("usersettings.photos.title") },
+    { id: SETTINGS_SECTIONS.recognition, label: t("usersettings.recognition.title") },
     { id: SETTINGS_SECTIONS.sharing, label: t("sidemenu.sharing") },
-    { id: SETTINGS_SECTIONS.interface, label: t("settings.interface") },
-    { id: SETTINGS_SECTIONS.duplicates, label: t("settings.duplicatedetection") },
   ];
 
   return (
     <SettingsPageFrame withSectionNav header={<PageHeader title={t("settings.header")} />}>
       <SectionNav sections={sections}>
         <Stack>
-          <SettingsSection id={SETTINGS_SECTIONS.scan}>
-            <ScanOptionsCard {...cardProps} />
-          </SettingsSection>
-          <SettingsSection id={SETTINGS_SECTIONS.metadata}>
-            <MetadataOptionsCard {...cardProps} saved={userSelfDetails} />
-            <RightsDefaultCard {...cardProps} saved={userSelfDetails} />
-          </SettingsSection>
-          <SettingsSection id={SETTINGS_SECTIONS.faces}>
-            <FaceOptionsCard {...cardProps} />
-          </SettingsSection>
-          <SettingsSection id={SETTINGS_SECTIONS.datetime}>
-            <SettingsCard>
-              <ConfigDateTime
-                value={editedUserDetails.datetime_rules}
-                onChange={value => edit({ datetime_rules: value || "[]" })}
-                notice={
-                  dateRulesSaved && (
-                    <ApplyDateRulesOffer onApply={applyDateRules.start} onClose={() => setDateRulesSaved(false)} />
-                  )
-                }
-              />
-            </SettingsCard>
-          </SettingsSection>
-          <SettingsSection id={SETTINGS_SECTIONS.burst}>
-            <SettingsCard>
-              <ConfigBurstDetection
-                value={editedUserDetails.burst_detection_rules}
-                onChange={value => edit({ burst_detection_rules: value })}
-              />
-            </SettingsCard>
-          </SettingsSection>
-          <SettingsSection id={SETTINGS_SECTIONS.experimental}>
-            <ExperimentalOptionsCard {...cardProps} />
-          </SettingsSection>
-          <SettingsSection id={SETTINGS_SECTIONS.captions}>
-            <CaptionContextCard {...cardProps} />
-          </SettingsSection>
-          <SettingsSection id={SETTINGS_SECTIONS.sharing}>
-            <UserSharingCard {...cardProps} />
-            <PublicSharingDefaultsCard {...cardProps} />
-            <PublicGalleryCard {...cardProps} />
-          </SettingsSection>
-          <SettingsSection id={SETTINGS_SECTIONS.interface}>
-            <InterfaceCard {...cardProps} />
-          </SettingsSection>
-          <SettingsSection id={SETTINGS_SECTIONS.duplicates}>
-            <DuplicateDetectionCard {...cardProps} />
-          </SettingsSection>
+          <InterfaceCard {...cardProps} />
+          <AccountCard user={userSelfDetails} />
+          <PhotosArea
+            {...cardProps}
+            saved={userSelfDetails}
+            changed={changedLabels("photos")}
+            dateRulesOffer={{
+              shown: dateRulesSaved,
+              onApply: applyDateRules.start,
+              onClose: () => setDateRulesSaved(false),
+            }}
+          />
+          <RecognitionArea {...cardProps} changed={changedLabels("recognition")} />
+          <SharingArea {...cardProps} changed={changedLabels("sharing")} />
         </Stack>
       </SectionNav>
       {/* A refused save keeps the edits and the prompt, so the edits can be fixed. */}

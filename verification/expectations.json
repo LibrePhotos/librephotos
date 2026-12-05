@@ -5970,6 +5970,75 @@
       "mutation": "A retry re-queued for the claim's end under the key <kind>:<photo id>:<claim end> (7ea89ad67): a retry that runs at that end by its worker's clock while the database still holds the claim queues itself again under its own key, which the queue drops, and a write without a pending marker (caption, location, rights, date, rotation, faces) is lost"
     },
     {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWrite.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWriteAwayIsAFailure.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingForgotten"
+      },
+      "mutation": "A retry that finds the drive away counts like a write ExifTool refuses, so an edit is given up while the drive lies in the drawer"
+    },
+    {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWriteDropped.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingForgotten"
+      },
+      "mutation": "A write refused because the drive is away leaves no WaitingWrite row, as before 1.8.0: the edit never reaches the file"
+    },
+    {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWriteLoadedBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingForgotten"
+      },
+      "mutation": "The retry writes the value it loaded before it claimed the file: an edit written directly in the meantime is overwritten with the older one for good"
+    },
+    {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWriteNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StrangerUntouched"
+      },
+      "mutation": "No check of the drive before the write, as before 1.8.0: the file of the same name on another drive is written"
+    },
+    {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWriteNoToken.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingForgotten"
+      },
+      "mutation": "The retry deletes the row whatever edit it stands for, also one that came to wait after its write"
+    },
+    {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWriteTurn.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWriteTurnKilled.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "metadata/WaitingWrite.tla",
+      "config": "metadata/WaitingWriteTurnTwice.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "WrittenOnce"
+      },
+      "mutation": "The row of a turn is deleted after the write, as for every other field: a worker killed between the file and the database turns the photo a second time"
+    },
+    {
       "spec": "organize/KeywordWriteBack.tla",
       "config": "organize/KeywordWriteBack.cfg",
       "expect": "ok"
@@ -6539,6 +6608,29 @@
         "name": "NoOverlap"
       },
       "mutation": "A full save of a row loaded before another request moved the library writes the old folder back next to the one another user now holds"
+    },
+    {
+      "spec": "auth/MainFolderRemoved.tla",
+      "config": "auth/MainFolderRemoved.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "auth/MainFolderRemoved.tla",
+      "config": "auth/MainFolderRemovedBrokenNoCheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFolderWithoutMain"
+      },
+      "mutation": "The photo folder is removed without looking for further folders, which then belong to a library no scan reads"
+    },
+    {
+      "spec": "auth/MainFolderRemoved.tla",
+      "config": "auth/MainFolderRemovedBrokenStaleAdd.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoFolderWithoutMain"
+      },
+      "mutation": "Adding a further folder goes by the photo folder read before the lock, which another request has removed since"
     },
     {
       "spec": "auth/ScanDirChange.tla",

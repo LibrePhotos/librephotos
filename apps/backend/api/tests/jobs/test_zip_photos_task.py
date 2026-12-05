@@ -80,6 +80,7 @@ class FakeStacks:
 class FakePhoto:
     def __init__(self, main_file=None, files=None, stacks=None):
         self.image_hash = "fakehash"
+        self.owner_id = None
         self.main_file = main_file
         self.files = FakeRelated(files)
         self.stacks = stacks if stacks is not None else FakeStacks()

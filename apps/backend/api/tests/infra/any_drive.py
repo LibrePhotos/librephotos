@@ -8,6 +8,7 @@ from unittest import mock
 
 from django.test import SimpleTestCase, override_settings
 
+from api.photos.right_drive import forget_drives
 from api.runtime.drives import Drive, DriveIdentity
 
 REAL_SCANDIR = os.scandir
@@ -34,6 +35,8 @@ class AnyDriveComputer:
         )
         settings.enable()
         test.addCleanup(settings.disable)
+        forget_drives()
+        test.addCleanup(forget_drives)
         for target, replacement in (
             ("api.photos.allowed_folders.connected_drives", self._drives),
             ("api.photos.allowed_folders.on_another_drive", self._on_a_drive),
@@ -41,6 +44,10 @@ class AnyDriveComputer:
             ("api.photos.library_drives.on_another_drive", self._on_a_drive),
             ("api.photos.library_drives.drive_of", self._drive_of),
             ("api.photos.library_drives.drive_identity", self._identity_of),
+            ("api.photos.right_drive.on_another_drive", self._on_a_drive),
+            ("api.photos.right_drive.drive_of", self._drive_of),
+            ("api.photos.right_drive.drive_identity", self._identity_of),
+            ("api.photos.right_drive.is_network_drive", self._is_network_drive),
             ("api.runtime.user_folders._locations", lambda home: {}),
             ("os.scandir", self._scandir),
             *self._more_doubles(),
@@ -94,6 +101,9 @@ class AnyDriveComputer:
 
     def _identity_of(self, drive: str) -> DriveIdentity | None:
         return self.identity
+
+    def _is_network_drive(self, drive: str) -> bool:
+        return False
 
     def _on_a_drive(self, path: str) -> bool:
         return path.startswith(self.mounts + os.sep)
@@ -156,6 +166,9 @@ class SeveralDrivesComputer(AnyDriveComputer):
             if drive.path not in self.locked
         ]
 
+    def _is_network_drive(self, drive: str) -> bool:
+        return drive in self.remote
+
     def _places_of_drives(self) -> tuple[str, ...]:
         names = sorted(os.listdir(self.mounts))
         return tuple(
@@ -168,4 +181,6 @@ class SeveralDrivesComputer(AnyDriveComputer):
 
     def _identity_of(self, drive: str) -> DriveIdentity | None:
         self.asked.append(drive)
-        return None if drive in self.locked else self.identities.get(drive)
+        if drive in self.locked or not os.path.isdir(drive):
+            return None
+        return self.identities.get(drive)

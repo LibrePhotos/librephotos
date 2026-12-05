@@ -11,6 +11,7 @@ import { FaceActions } from "./FaceActions";
 import classes from "./FaceComponent.module.css";
 import type { FacesTab } from "./facesTab";
 import { FaceTooltip } from "./FaceTooltip";
+import { groupName } from "./groupName";
 import type { FaceCell } from "./hooks/useVirtualizedGrid";
 import { faceImageUrl } from "./personCover";
 
@@ -122,7 +123,7 @@ function FaceComponentView({
           <UnstyledButton
             className={classes.faceButton}
             data-focus-key="face"
-            aria-label={faceLabel(t, cell, group?.name ?? cell.person_name ?? "")}
+            aria-label={faceLabel(t, cell, groupName(t, group ?? { name: cell.person_name ?? "" }))}
             aria-pressed={isSelected}
             onClick={e => handleClick(e, cell)}
             onFocus={openTooltip}

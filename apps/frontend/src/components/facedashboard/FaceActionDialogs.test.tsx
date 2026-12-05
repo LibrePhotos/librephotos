@@ -178,7 +178,7 @@ describe("per-face actions (#599)", () => {
 
   it("labels just this face with the person picked in Label faces", async () => {
     await run(s => s.actions.labelAs(INFERRED));
-    expect(document.body.textContent).toContain("Label selected 1 face(s) as…");
+    expect(document.body.textContent).toContain("Who is this?");
 
     await act(async () => buttonWithText("Ben").click());
 

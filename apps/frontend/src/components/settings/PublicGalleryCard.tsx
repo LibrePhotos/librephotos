@@ -5,8 +5,9 @@ import type { ParseKeys } from "i18next";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useGetSettingsQuery } from "../../api_client/settings/hooks";
+import { SETTINGS_SECTIONS } from "./sectionIds";
 import { SettingsCard } from "./SettingsCard";
-import { SectionLink } from "./SettingsSection";
+import { SectionLink, SettingsSection } from "./SettingsSection";
 import type { UserSettingsCardProps } from "./userSettingsCard";
 
 type Row = Readonly<{ label: ParseKeys; shown: boolean | "always" }>;
@@ -53,44 +54,46 @@ export function PublicGalleryCard({ user, onChange }: UserSettingsCardProps) {
   const defaults = user.public_sharing_defaults ?? PublicSharingDefaults.parse({});
 
   return (
-    <SettingsCard>
-      <Stack>
-        <Title order={4}>
-          {t("settings.galleryTitle")}
-          <SectionLink />
-        </Title>
-        <Text size="sm" c="dimmed">
-          {t(stage === "members" ? "settings.galleryMembersDescription" : "settings.galleryDescription")}{" "}
-          <Anchor component={Link} to="/public" size="sm">
-            {t("gallery.open")}
-          </Anchor>
-        </Text>
-        <Switch
-          label={t("settings.galleryOptIn")}
-          description={t("settings.galleryOptInDescription")}
-          checked={user.in_public_gallery ?? false}
-          onChange={event => onChange({ in_public_gallery: event.currentTarget.checked })}
-        />
-        <Stack gap={6}>
-          <Text fw={500} size="sm">
-            {t("settings.galleryPreviewTitle")}
+    <SettingsSection id={SETTINGS_SECTIONS.gallery}>
+      <SettingsCard>
+        <Stack>
+          <Title order={4}>
+            {t("settings.galleryTitle")}
+            <SectionLink />
+          </Title>
+          <Text size="sm" c="dimmed">
+            {t(stage === "members" ? "settings.galleryMembersDescription" : "settings.galleryDescription")}{" "}
+            <Anchor component={Link} to="/public" size="sm">
+              {t("gallery.open")}
+            </Anchor>
           </Text>
-          {galleryRows(defaults).map(row => (
-            <Group key={row.label} justify="space-between" wrap="nowrap" gap="xs">
-              <Text size="sm">{t(row.label)}</Text>
-              <RowBadge shown={row.shown} />
-            </Group>
-          ))}
-          <Text size="xs" c="dimmed">
-            {t("settings.galleryNever")}
-          </Text>
-          {!defaults.share_timestamps && (
-            <Text size="xs" c="dimmed">
-              {t("settings.galleryUndated")}
+          <Switch
+            label={t("settings.galleryOptIn")}
+            description={t("settings.galleryOptInDescription")}
+            checked={user.in_public_gallery ?? false}
+            onChange={event => onChange({ in_public_gallery: event.currentTarget.checked })}
+          />
+          <Stack gap={6}>
+            <Text fw={500} size="sm">
+              {t("settings.galleryPreviewTitle")}
             </Text>
-          )}
+            {galleryRows(defaults).map(row => (
+              <Group key={row.label} justify="space-between" wrap="nowrap" gap="xs">
+                <Text size="sm">{t(row.label)}</Text>
+                <RowBadge shown={row.shown} />
+              </Group>
+            ))}
+            <Text size="xs" c="dimmed">
+              {t("usersettings.sharing.gallerynever")}
+            </Text>
+            {!defaults.share_timestamps && (
+              <Text size="xs" c="dimmed">
+                {t("settings.galleryUndated")}
+              </Text>
+            )}
+          </Stack>
         </Stack>
-      </Stack>
-    </SettingsCard>
+      </SettingsCard>
+    </SettingsSection>
   );
 }

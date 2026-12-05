@@ -18,7 +18,7 @@ You can create, delete and manage users of your instance. You can change the sca
 
 <Since version="1.8.0" /> In the Django admin (`/api/django-admin/`) users cannot be added, a user's password hash and **Email trusted** are shown read-only, staff who are not superusers can neither open, change nor delete a superuser, only a superuser can change **Superuser status**, **Staff status**, groups and permissions of a user, and only a superuser can add, change or delete groups. Saving a user there writes only the fields you changed, and an e-mail address you change there is trusted for single sign-on. Failed sign-ins to the Django admin count like failed sign-ins to LibrePhotos, and its **Change password** page limits wrong old passwords like the profile does and signs you out everywhere else once the password changed.
 
-<Since version="1.5.0" /> The circular arrow next to a user's scan directory scans that user's library now, the same scan as the **Scan** button on their Library page: the job is theirs and shows in their job list. While it runs, the arrow shows its progress. So after you fix a user's scan path, you can scan it without signing in as them. On your own Library page, **Change scan directories in the Admin area** under **Scan library** leads to this table.
+<Since version="1.5.0" /> The circular arrow next to a user's scan directory scans that user's library now, the same scan as the **Scan** button on their Library page: the job is theirs and shows in their job list. While it runs, the arrow shows its progress. So after you fix a user's scan path, you can scan it without signing in as them. On your own Library page, **Change photo folders in the Admin area** under **Scan library** leads to this table. <Since version="1.8.0" /> Up to 1.7.0 this link was called **Change scan directories in the Admin area**.
 
 **Please note:**
 In LibrePhotos, the file system acts as the definitive source of photo organization. This means that folder structure dictates how photos are grouped and accessed within the application.
@@ -65,6 +65,8 @@ Scan directories of different users must not overlap. Every photo belongs to exa
 
 If your admin account already scans `/data` and you want to add more users, move the admin's photos into a subfolder such as `/data/admin`, set that as the admin's scan directory and run a scan. The moved photos are matched to their existing entries by their content, so ratings, faces and albums are kept; see [Missing Photos](./missing-photos.md) for how that relinking works.
 
+<Since version="1.8.0" /> **Stop using this folder**, under the folder list in the edit dialog, takes the folder away from the user once you save. The photos LibrePhotos already shows stay in their library and nothing in the folder is deleted, but LibrePhotos no longer looks for new photos there, and the user cannot upload. A scan that is running at that moment imports nothing more. A user with [further library folders](#several-library-folders-per-user) must give those up first. An admin finds the same button for their own folder under **Settings → Account and photo folder**. Up to 1.7.0 a folder could only be replaced by another one.
+
 ### Several library folders per user
 
 <Since version="1.5.0" /> A user's library can span more than one folder, for example a folder of their own and a shared family folder, or a second disk. The scan directory stays the user's main folder (uploads go below it unless an upload folder is set); further folders are added in the user edit dialog, under **Library folders**:
@@ -79,7 +81,7 @@ The rules for scan directories hold for every library folder: a folder may not b
 
 <Since version="1.8.0" /> The rules also hold when two admins change folders at the same time: the check and the change are made one at a time, so the second change is refused when it clashes with the first. Up to 1.7.0, two changes made at the same moment could both pass and leave two users with overlapping folders.
 
-**Remove…** in a folder's menu takes it out of the library. Its files stay on disk and its photos stay the user's, outside the library; tick **Also move its photos to the user's trash** to move them to the trash right after, as when the scan directory changes. The main folder cannot be removed; change the scan directory instead.
+**Remove…** in a folder's menu takes it out of the library. Its files stay on disk and its photos stay the user's, outside the library; tick **Also move its photos to the user's trash** to move them to the trash right after, as when the scan directory changes. The main folder is not removed here: choose another photo folder in the edit dialog, or **Stop using this folder** once the further folders are removed.
 
 <Since version="1.8.0" /> While its photos are moved to the trash, each one is checked again: if you add the folder back, set the scan directory back, or move photos into the library meanwhile, those photos stay. A photo that is being moved to another folder at that moment is left alone, too. The result of the job, in the job list, says how many photos went to the trash (`trashed_count`) and how many are still outside the library (`still_outside_count`). Up to 1.7.0, every photo that was outside when the job started went to the trash.
 

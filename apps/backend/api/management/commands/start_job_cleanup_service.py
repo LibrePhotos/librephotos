@@ -7,7 +7,11 @@ from api.editing.renditions import LOST_RENDITIONS_FUNC
 from api.jobs.cleanup import OLD_STUCK_JOBS_FUNC, STUCK_JOBS_FUNC
 from api.jobs.queue import ensure_schedule, remove_schedule
 from api.jobs.upload_import import SWEEP_FUNC
-from api.metadata.jobs import PENDING_KEYWORDS_FUNC, PENDING_RATINGS_FUNC
+from api.metadata.jobs import (
+    PENDING_KEYWORDS_FUNC,
+    PENDING_RATINGS_FUNC,
+    WAITING_WRITES_FUNC,
+)
 from api.models.task_queue import TaskSchedule
 from api.photos.move_sweep import PENDING_MOVES_FUNC
 from api.runtime.ml_models import ABANDONED_SWEEP_FUNC
@@ -54,6 +58,9 @@ class Command(BaseCommand):
 
         if ensure_schedule(PENDING_KEYWORDS_FUNC, schedule_type=TaskSchedule.HOURLY):
             logger.info("Scheduled the hourly write of pending keywords")
+
+        if ensure_schedule(WAITING_WRITES_FUNC, schedule_type=TaskSchedule.HOURLY):
+            logger.info("Scheduled the hourly write of edits that wait for a drive")
 
         if ensure_schedule(PENDING_MOVES_FUNC, schedule_type=TaskSchedule.HOURLY):
             logger.info("Scheduled the hourly pending move sweep")
