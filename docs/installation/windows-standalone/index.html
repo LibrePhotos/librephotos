@@ -5,8 +5,8 @@
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Windows standalone (no Docker) | LibrePhotos</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://docs.librephotos.com/img/social/default.jpg"><meta data-rh="true" name="twitter:image" content="https://docs.librephotos.com/img/social/default.jpg"><meta data-rh="true" property="og:url" content="https://docs.librephotos.com/docs/installation/windows-standalone"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" property="og:image:width" content="1200"><meta data-rh="true" property="og:image:height" content="630"><meta data-rh="true" property="og:image:type" content="image/jpeg"><meta data-rh="true" property="og:image:alt" content="LibrePhotos: self-hosted photo management"><meta data-rh="true" name="twitter:image:alt" content="LibrePhotos: self-hosted photo management"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Windows standalone (no Docker) | LibrePhotos"><meta data-rh="true" name="description" content="One folder with librephotos.exe: the server, the frontend and the machine learning services, without Docker or Python. Installing, updating, backing up, restoring and uninstalling, step by step."><meta data-rh="true" property="og:description" content="One folder with librephotos.exe: the server, the frontend and the machine learning services, without Docker or Python. Installing, updating, backing up, restoring and uninstalling, step by step."><link data-rh="true" rel="icon" href="/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://docs.librephotos.com/docs/installation/windows-standalone"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/installation/windows-standalone" hreflang="en"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/installation/windows-standalone" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Installation","item":"https://docs.librephotos.com/docs/installation/"},{"@type":"ListItem","position":2,"name":"Windows standalone (no Docker)","item":"https://docs.librephotos.com/docs/installation/windows-standalone"}]}</script><link rel="alternate" type="application/rss+xml" href="/blog/rss.xml" title="LibrePhotos RSS Feed">
 <link rel="alternate" type="application/atom+xml" href="/blog/atom.xml" title="LibrePhotos Atom Feed"><link rel="stylesheet" href="/assets/css/styles.562f3e34.css">
-<script src="/assets/js/runtime~main.6b7be4d2.js" defer="defer"></script>
-<script src="/assets/js/main.acb6d99d.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.697e2b7b.js" defer="defer"></script>
+<script src="/assets/js/main.48760ac4.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -93,7 +93,7 @@ up the database, the page says &quot;LibrePhotos is getting ready&quot; and turn
 <a class="since_Hom5" data-since="1.4.0" data-released="true" href="/blog/1-4-0">New in 1.4.0</a> Up to 1.3.0 the browser only opened after the first migrations.
 Windows 11 may put a new icon behind the <strong>^</strong> arrow (<strong>Show hidden icons</strong>) next to the clock;
 drag it from there onto the taskbar to keep it in view.</li>
-<li class="">Say what you would like to do, type your name and choose a password, see
+<li class="">Say what you would like to do and type your name, see
 <a class="" href="/docs/user-guide/first-steps#first-time-setup-wizard">The first questions</a>. Then choose the folder
 with your photos, see <a href="#photo-folder" class="">Choosing your photo folder</a>. LibrePhotos starts to read it
 right away.</li>
@@ -238,7 +238,7 @@ you started LibrePhotos with <code>--photos</code>.</p>
 Windows, <code>AppData</code> and the data folder of LibrePhotos itself. Use <code>--photos</code> to allow such a folder; then
 only it and what is in it can be chosen.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="where-things-go">Where things go<a href="#where-things-go" class="hash-link" aria-label="Direct link to Where things go" title="Direct link to Where things go" translate="no">​</a></h3>
-<table><thead><tr><th>What</th><th>Where</th></tr></thead><tbody><tr><td>Database</td><td><code>db</code> in the data folder, <code>%LOCALAPPDATA%\LibrePhotos\db</code> (<code>--data-dir</code> to move the whole data folder; keep it on a local drive, not a network drive, see <a class="" href="/docs/installation/upgrading#sqlite-malformed">A damaged SQLite database</a>)</td></tr><tr><td>Database backups made before an update</td><td><a class="since_Hom5" data-since="1.4.0" data-released="true" href="/blog/1-4-0">New in 1.4.0</a> <code>%LOCALAPPDATA%\LibrePhotos\db\backups</code> (see <a class="" href="/docs/installation/upgrading#sqlite-backups">Upgrading</a>)</td></tr><tr><td>Secret key</td><td><code>%LOCALAPPDATA%\LibrePhotos\protected_media\secret.key</code> (1.3.0 and older: <code>logs\secret.key</code>, see below)</td></tr><tr><td>Thumbnails, profile pictures, machine learning models</td><td><code>%LOCALAPPDATA%\LibrePhotos\protected_media</code></td></tr><tr><td>Logs</td><td><code>%LOCALAPPDATA%\LibrePhotos\logs</code> (tray: <strong>More</strong> &gt; <strong>Open logs</strong>)</td></tr><tr><td><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The port it uses when 8000 is taken</td><td><code>%LOCALAPPDATA%\LibrePhotos\web-port.json</code> (see <a href="#using-another-port" class="">Using another port</a>)</td></tr><tr><td>Photos</td><td>Stay where they are, see <a href="#photo-folder" class="">Choosing your photo folder</a> (<code>--photos D:\Pictures</code> allows only that folder)</td></tr></tbody></table>
+<table><thead><tr><th>What</th><th>Where</th></tr></thead><tbody><tr><td>Database</td><td><code>db</code> in the data folder, <code>%LOCALAPPDATA%\LibrePhotos\db</code> (<code>--data-dir</code> to move the whole data folder; keep it on a local drive, not a network drive, see <a class="" href="/docs/installation/upgrading#sqlite-malformed">A damaged SQLite database</a>)</td></tr><tr><td>Database backups made before an update</td><td><a class="since_Hom5" data-since="1.4.0" data-released="true" href="/blog/1-4-0">New in 1.4.0</a> <code>%LOCALAPPDATA%\LibrePhotos\db\backups</code> (see <a class="" href="/docs/installation/upgrading#sqlite-backups">Upgrading</a>)</td></tr><tr><td>Secret key</td><td><code>%LOCALAPPDATA%\LibrePhotos\protected_media\secret.key</code> (1.3.0 and older: <code>logs\secret.key</code>, see below)</td></tr><tr><td>Thumbnails, profile pictures, machine learning models</td><td><code>%LOCALAPPDATA%\LibrePhotos\protected_media</code></td></tr><tr><td>Logs</td><td><code>%LOCALAPPDATA%\LibrePhotos\logs</code> (tray: <strong>More</strong> &gt; <strong>Open logs</strong>)</td></tr><tr><td><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The port it uses when 8000 is taken</td><td><code>%LOCALAPPDATA%\LibrePhotos\web-port.json</code> (see <a href="#using-another-port" class="">Using another port</a>)</td></tr><tr><td><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> What opens LibrePhotos in your browser without a password; new at every start</td><td><code>%LOCALAPPDATA%\LibrePhotos\open.key</code> (see <a class="" href="/docs/user-guide/other-devices#without-a-password">Without a password</a>)</td></tr><tr><td>Photos</td><td>Stay where they are, see <a href="#photo-folder" class="">Choosing your photo folder</a> (<code>--photos D:\Pictures</code> allows only that folder)</td></tr></tbody></table>
 <p>To open the data folder, choose <strong>More</strong> &gt; <strong>Open data folder</strong> in the tray menu, or type
 <code>%LOCALAPPDATA%\LibrePhotos</code> into the address bar of File Explorer and press Enter.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="options">Options<a href="#options" class="hash-link" aria-label="Direct link to Options" title="Direct link to Options" translate="no">​</a></h3>
@@ -324,40 +324,21 @@ instead, for example <code>LibrePhotos.cmd</code>:</p>
 <p><a class="since_Hom5" data-since="1.4.0" data-released="true" href="/blog/1-4-0">New in 1.4.0</a> Up to 1.3.0, LibrePhotos started anyway, and the service failed for every photo
 of the next scan with the reason only in <code>console.log</code>.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="other-devices">Other devices<a href="#other-devices" class="hash-link" aria-label="Direct link to Other devices" title="Direct link to Other devices" translate="no">​</a></h3>
-<p>LibrePhotos only answers on this PC unless you start it with another address. A phone, a tablet or
-another computer in your home network needs that:</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> LibrePhotos only opens on this PC until you let others in. For a phone, a
+tablet or another computer in your home network:</p>
 <ol>
-<li class="">
-<p>Finish the first-time setup in the browser on this PC first. Until there is an admin account,
-whoever opens LibrePhotos first creates it.</p>
-</li>
-<li class="">
-<p>Open <strong>Settings &gt; Network &amp; internet</strong>, then <strong>Wi-Fi</strong> or <strong>Ethernet</strong> and your network. Choose
-<strong>Private network</strong>, and write down the <strong>IPv4 address</strong> further down on the same page.</p>
-</li>
-<li class="">
-<p><a href="#quitting" class="">Quit LibrePhotos</a>. If LibrePhotos starts when you sign in to Windows, turn that off first,
-with <strong>Start when the computer starts</strong> in the tray menu or in <strong>Settings &gt; Apps &gt; Startup</strong>: that
-start does not use the new address.</p>
-</li>
-<li class="">
-<p>Right-click the desktop, choose <strong>New &gt; Shortcut</strong>, paste this line and finish the steps. (For the
-zip, use the path of your own <code>librephotos.exe</code>.)</p>
-<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">&quot;%LOCALAPPDATA%\Programs\LibrePhotos\librephotos\librephotos.exe&quot; run --host 0.0.0.0</span><br></div></code></pre></div></div>
-</li>
-<li class="">
-<p>Start LibrePhotos with this shortcut from now on. When Windows asks about the network, click
-<strong>Allow</strong>; it may want an administrator password. If you clicked <strong>Cancel</strong>, tick LibrePhotos under
-<strong>Windows Security &gt; Firewall &amp; network protection &gt; Allow an app through firewall</strong>.</p>
-</li>
-<li class="">
-<p>On the phone, open <code>http://&lt;IPv4 address&gt;:8000/</code> in the browser and sign in with your name and
-password. If it stops working later, look the address up again: it can change.</p>
-</li>
+<li class="">Open <strong>Account menu &gt; Admin area</strong> on this PC. Under <strong>Phone and other devices</strong>, click <strong>Show
+how</strong>.</li>
+<li class="">Choose a password if you have none, and click <strong>Open it for other devices</strong>. When Windows asks about
+the network, click <strong>Allow</strong>; it may want an administrator password.</li>
+<li class="">Point the camera of your phone at the code on the page, and sign in with your name and password.</li>
 </ol>
-<p>Give every family member <a class="" href="/docs/user-guide/managing-users">an account</a> and <a class="" href="/docs/user-guide/sharing#sharing-photos-in-a-family">share your photos with
-them</a>. This is for your home network only:
-LibrePhotos answers over plain HTTP, so do not open the port to the internet.</p>
+<p>It stays that way, also when LibrePhotos starts with Windows. If the phone cannot connect, the network
+is often set to <strong>Public network</strong> in Windows; <a class="" href="/docs/user-guide/other-devices">Phone and other devices</a>
+says how to change that, how to close LibrePhotos for other devices again and what to do when you forgot
+your password.</p>
+<p>Up to 1.7.0 this needed a shortcut with <code>run --host 0.0.0.0</code>, and the start with Windows ignored it.
+Such a shortcut still works.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="updating">Updating<a href="#updating" class="hash-link" aria-label="Direct link to Updating" title="Direct link to Updating" translate="no">​</a></h2>
 <p>An update replaces the program folder and keeps the data folder: your photos, albums, people, users
 and settings are all still there afterwards. LibrePhotos can do it itself (<a href="#update-from-the-app" class="">Updating from
