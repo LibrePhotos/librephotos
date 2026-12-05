@@ -78,6 +78,7 @@ class _Library:
     roots: dict[str, _Root] = field(default_factory=dict)
     has_links: bool = False
     remembered: dict[str, str] = field(default_factory=dict)
+    left_out: list[str] = field(default_factory=list)
 
 
 class FolderWatch:
@@ -132,10 +133,7 @@ class FolderWatch:
                 if drive == root.drive:
                     continue
                 root.drive = drive
-                root.tried_at = float("-inf")
-                if root.events is not None:
-                    _close(root)
-                    root.place = Place.AWAY
+                _start_over(root)
 
     def _follow_libraries(self) -> None:
         users = User.objects.filter(is_active=True).exclude(scan_directory="")
@@ -150,6 +148,11 @@ class FolderWatch:
             library = self._libraries.setdefault(pk, _Library(user, Batch(self._now)))
             library.user = user
             library.has_links = pk in linked
+            left_out = excluded_folders(user)
+            if left_out != library.left_out:
+                library.left_out = left_out
+                for root in library.roots.values():
+                    _start_over(root)
             roots = library_roots(user)
             for path in library.roots.keys() - set(roots):
                 _close(library.roots.pop(path))
@@ -192,7 +195,7 @@ class FolderWatch:
         place = self._place(path)
         if place is Place.NETWORK:
             return place
-        left_out = [*never_watched(path), *excluded_folders(library.user)]
+        left_out = [*never_watched(path), *library.left_out]
         hints = FolderHints(path, left_out, library.batch)
         try:
             root.events = self._watch(path, hints)
@@ -270,6 +273,13 @@ def _mount_of(entry: str, system: str) -> str:
 
 def _holds(mount: str, path: str) -> bool:
     return path == mount or path.startswith(mount.rstrip("/") + "/")
+
+
+def _start_over(root: _Root) -> None:
+    root.tried_at = float("-inf")
+    if root.events is not None:
+        _close(root)
+        root.place = Place.AWAY
 
 
 def _close(root: _Root) -> None:

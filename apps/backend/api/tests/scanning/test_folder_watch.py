@@ -170,6 +170,20 @@ class FolderWatchTest(FolderWatchCase):
 
         self.assertEqual(self.handed_over(), [])
 
+    def test_a_folder_that_is_no_longer_left_out_is_watched_again(self):
+        self.user.excluded_folders = [self.path("private")]
+        self.user.save()
+        self.watch_settled()
+        self.user.excluded_folders = []
+        self.user.save()
+
+        self.watch.look()
+        self.started[-1][1].hints.came_or_went(self.path("private", "a.jpg"))
+        self.pass_seconds(30)
+
+        self.assertEqual(len(self.living()), 1)
+        self.assertIn(([self.path("private")], []), self.handed_over())
+
     def test_the_switch_turns_it_off_and_on(self):
         self.watch_settled()
         with override_config(LIBRARY_WATCH=False):

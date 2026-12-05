@@ -31,7 +31,7 @@ The thread runs in the pool process of `manage.py run_workers`. `Pool.watch_fold
 
 A batch is handed over when nothing happened for 10 seconds, or after 5 minutes of steady work, so a copy of thousands of photos becomes a few scans. It holds at most 1,000 places; after that it is the whole library folder. It is not handed over while a check of that user waits or while a scan, a folder change, a content check or the emptying of the trash runs. It keeps collecting then. The check of a file that is still being written does not count (see below), so a recording that is never done holds up nothing else.
 
-Events that cannot matter are dropped at once: hidden files, files with other extensions, the program's own data, the subfolders a user left out.
+Events that cannot matter are dropped at once: hidden files, files with other extensions, the program's own data, the subfolders a user left out. When that list changes, the user's watches start over.
 
 ### The check
 
