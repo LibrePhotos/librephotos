@@ -31,4 +31,4 @@ reason = "apps/desktop/src-tauri/Cargo.lock: chrono (unmaintained notice) is lis
 [[IgnoredVulns]]
 id = "GHSA-c6wh-w8c3-cv3g"
 effectiveUntil = 2027-03-01T00:00:00Z
-reason = "package-lock.json: glob 7.2.3 comes only from jest 29 (@jest/reporters, jest-config, jest-runtime, test-exclude) used by the apps/mobile tests. The fix exists only in glob 14, which jest 29 cannot use. Dev-only, never shipped. Drop this entry when apps/mobile moves to jest 30."
+reason = "package-lock.json: glob 7.2.3 comes only from jest 29 (@jest/reporters, jest-config, jest-runtime, test-exclude) used by the apps/mobile tests. The fix exists only in glob 14, which jest 29 cannot use. Dev-only, never shipped. Drop this entry once jest no longer pulls in a glob below 14."
