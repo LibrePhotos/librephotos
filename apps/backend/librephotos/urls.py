@@ -826,6 +826,7 @@ urlpatterns = [
     re_path(r"^api/predefinedrules/?$", user.PredefinedRulesView.as_view()),
     re_path(r"^api/defaultburstrules/?$", user.DefaultBurstRulesView.as_view()),
     re_path(r"^api/predefinedburstrules/?$", user.PredefinedBurstRulesView.as_view()),
+    path("api/user-setting-defaults/", user.UserSettingDefaultsView.as_view()),
     path("api/datetime-rules/options/", date_rules.DateRuleOptionsView.as_view()),
     path("api/datetime-rules/check/", date_rules.DateRuleCheckView.as_view()),
     path("api/datetime-rules/test/", date_rules.DateRulesTestView.as_view()),

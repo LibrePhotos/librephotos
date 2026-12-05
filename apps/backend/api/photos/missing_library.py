@@ -24,11 +24,12 @@ def missing_library(user: User, for_admin: bool) -> LibraryProblem | None:
             " to choose one.",
         )
     if os.path.exists(user.scan_directory):
-        return _another_drive(for_admin) if OtherDrives(user).hold(folder) else None
+        other = OtherDrives(user).hold(folder)
+        return _another_drive(_way_out(for_admin)) if other else None
     drives = library_drives(user)
     away = None if drives is None else drives.away(folder)
     if away is not None and away.connected:
-        return _another_drive(for_admin)
+        return _another_drive()
     if away is not None:
         return LibraryProblem(
             "drive_not_connected",
@@ -44,14 +45,17 @@ def missing_library(user: User, for_admin: bool) -> LibraryProblem | None:
     )
 
 
-def _another_drive(for_admin: bool) -> LibraryProblem:
+def _another_drive(way_out: str = "") -> LibraryProblem:
     return LibraryProblem(
         "another_drive",
         "This looks like another drive, not the one with your photos. Plug in the"
-        " drive with your photos and try again. If it is the right one, "
-        + (
-            "set the Missing photos limit in the Admin area to 100% for one scan."
-            if for_admin
-            else "ask your administrator."
-        ),
+        f" drive with your photos and try again.{way_out}",
+    )
+
+
+def _way_out(for_admin: bool) -> str:
+    return " If it is the right one, " + (
+        "set the Missing photos limit in the Admin area to 100% for one scan."
+        if for_admin
+        else "ask your administrator."
     )

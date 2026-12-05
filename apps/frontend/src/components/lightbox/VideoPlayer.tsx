@@ -153,18 +153,16 @@ export const VideoPlayer = memo(function VideoPlayer({
       case "permission":
         return isAdmin ? t("lightbox.videoerror.permissionadmin") : t("lightbox.videoerror.permissionuser");
       case "driveaway":
-        return t("lightbox.videoerror.driveaway");
+      case "anotherdrive":
       case "missing":
-        return t("lightbox.videoerror.missing");
+        return t(`lightbox.videoerror.${errorKind}`);
       case "format":
         // Nothing converts this clip for this viewer: a motion photo's clip is
         // served as it is, and a visitor without an account always gets the
         // original (any ?transcode=1 is ignored), so neither the setting nor
         // "the conversion failed" applies.
         if (!convertible || !auth?.access) return t("lightbox.videoerror.formatnoconversion");
-        // Already converted and still refused: advising a conversion would
-        // send the user to a switch that cannot help.
-        return src.includes("transcode=1") ? t("lightbox.videoerror.formatconverted") : t("lightbox.videoerror.format");
+        return t(`lightbox.videoerror.${src.includes("transcode=1") ? "formatconverted" : "formatconvert"}`);
       case "server":
         return t("lightbox.videoerror.server", { status: errorStatus ?? "" });
       case "session":
@@ -254,7 +252,7 @@ export const VideoPlayer = memo(function VideoPlayer({
   };
 
   if (hasError) {
-    const color = errorKind === "driveaway" ? "orange" : "red";
+    const color = errorKind === "driveaway" || errorKind === "anotherdrive" ? "orange" : "red";
     return (
       <div
         style={{

@@ -98,7 +98,7 @@ You can share one of your people, for example your child with the grandparents, 
 
 Face recognition can be wrong, and a wrong match would hand someone a photo that has nothing to do with the person. So the people you share with see a photo only when **both** of these are true:
 
-- **You labelled a face on it** with the person. A face that face recognition only suggested, or a face group such as *Unknown 012*, never counts. Only people you named can be shared.
+- **You labelled a face on it** with the person. A face that face recognition only suggested, or a face group such as *Unnamed person 12*, never counts. Only people you named can be shared.
 - **You approved it for sharing.** The photos you labelled before you first share the person are approved at once: that is what you chose to share. Photos you label afterwards wait, also when you turn a user off and on again. The person's page then says how many wait; **Review** shows them, each ticked, and the ticked ones are shared when you confirm. An unticked photo is kept back for good.
 
 Taking the label off, hiding or trashing a photo takes it away from them at once, and turning a user off in **Share…** ends their access to all of the person's photos.
@@ -141,7 +141,7 @@ You can share your whole library with another user, read-only. They see your pho
 |---|---|
 | Photos and videos, and their dates | Always |
 | **Location**: GPS position, place names, the map and Places | Only with the switch on |
-| **People names**: the face boxes and names of the people you named | Only with the switch on. Faces you have not named and face groups such as *Unknown 012* are never shown |
+| **People names**: the face boxes and names of the people you named | Only with the switch on. Faces you have not named and face groups such as *Unnamed person 12* are never shown |
 | **Camera information**: make, model, lens and exposure | Only with the switch on |
 | **Captions and descriptions**: your descriptions, generated captions and text found in photos | Only with the switch on. A generated caption can name the person and the place, so it also needs **Location** and **People names** |
 | **Download original files** | Only with the switch on. Off, a download is a full-size copy without the file's metadata |
@@ -195,7 +195,7 @@ When you share an album or a photo with another user, they see each shared photo
 The people on a photo are different, because a name is personal. The users you share with see people only if you allow it:
 
 - Open **Settings** and, under **Sharing with users**, turn on **Show the names of people on photos you share**. It is off by default.
-- Even then, they only see the people you named. Faces you have not named, face groups such as *Unknown 012* and the suggestions face recognition makes are never shown to them.
+- Even then, they only see the people you named. Faces you have not named, face groups such as *Unnamed person 12* and the suggestions face recognition makes are never shown to them.
 - The setting applies to everything you share with other users, albums and single photos alike.
 
 The sharing dialogs say the same in one sentence under the list of users.
@@ -287,12 +287,12 @@ The **Photo details** panel fine-tunes what information visitors can see when th
 | **Share photo timestamps** | Whether photo dates and times are visible. Without it, photos are not grouped by day and are listed in an order that says nothing about when they were taken. |
 | **Share location information** | Whether GPS coordinates and place names are shown |
 | **Share camera information** | Whether camera model, lens, focal length, aperture, ISO, and shutter speed are shown |
-| **Share captions** | Whether captions are visible: yours, and the tags. A caption written by the captioning model can name the person and the place (see [Caption context](./settings/index.md#caption-context)), so it is shown only when location information and detected faces are shared too. |
+| **Share captions** | Whether captions are visible: yours, and the tags. A caption written by the captioning model can name the person and the place (see [Captions](./settings/index.md#caption-context)), so it is shown only when location information and detected faces are shared too. |
 | **Share detected faces** | Whether the names of the people you named are displayed. Faces you have not named and face groups are never shown. |
 
 <Since version="1.5.0" /> A photo's [copyright, creator and license](./rights.md#on-public-pages) follow none of these settings: a photo with a license shows them on every public page, so visitors know what they may do with it. A photo without a license shows visitors none of them, not even a copyright or creator its file carries.
 
-Each of these settings can be toggled independently per album. When left unset, the **user-level defaults** from your settings are used; you can configure those in **Settings → Public sharing defaults**.
+Each of these settings can be toggled independently per album. When left unset, the **user-level defaults** from your settings are used; you can configure those in **Settings → Sharing → Advanced → What your public links show**.
 
 **All five are off by default** — both as the built-in fallback and as the initial value of your user-level defaults, following a privacy-first, opt-in approach. So on a brand-new public link, visitors don't see any of these per-photo details until you turn the relevant options on.
 
@@ -325,9 +325,9 @@ Besides sharing whole albums, you can make individual photos public without putt
 
 When you select photos individually, direct image links (`https://your-instance/media/photos/<hash>.jpg`) are copied to your clipboard so you can paste them straight away. In *select all* mode the photos are still made public, but no links are copied.
 
-These are raw image-file URLs, so they behave differently from public album links. There is no album page, no custom slug and no expiration — anyone with the link can open the image file directly. What it shows follows your **Settings → Public sharing defaults**: the original file only when all five details are shared, otherwise a copy without its metadata (see [Photo details](#photo-details)). If you need per-link controls, share a public album instead.
+These are raw image-file URLs, so they behave differently from public album links. There is no album page, no custom slug and no expiration — anyone with the link can open the image file directly. What it shows follows your **Settings → Sharing → Advanced → What your public links show**: the original file only when all five details are shared, otherwise a copy without its metadata (see [Photo details](#photo-details)). If you need per-link controls, share a public album instead.
 
-Public photos appear under the **Photos** tab of your **Public links** page, on your public profile at `https://your-instance/public/<username>`, and in your own [My Public Photos](./viewing-photos.md#my-public-photos) view. Your public profile shows the details your Public sharing defaults allow; without **Share photo timestamps** its photos are one group without a date instead of days.
+Public photos appear under the **Photos** tab of your **Public links** page, on your public profile at `https://your-instance/public/<username>`, and in your own [My Public Photos](./viewing-photos.md#my-public-photos) view. Your public profile shows the details your settings for public links allow; without **Share photo timestamps** its photos are one group without a date instead of days.
 
 To reverse this, select the photos again and choose **"Make private"** from the same menu.
 
@@ -352,8 +352,8 @@ Your active photo links are listed under the **Photos** tab of your **Public lin
 
 What a visitor with the link can see:
 
-- The photo as a large preview image (not the original file). For a video, the video itself, so it can be played: the original file only when all five Public sharing defaults are on, otherwise a copy without its metadata.
-- The photo details you allow in **Settings → Public sharing defaults** (date, location, camera, captions, people's names). Photo links have no per-link settings of their own.
+- The photo as a large preview image (not the original file). For a video, the video itself, so it can be played: the original file only when all five switches for public links are on, otherwise a copy without its metadata.
+- The photo details you allow in **Settings → Sharing → Advanced → What your public links show** (date, location, camera, captions, people's names). Photo links have no per-link settings of their own.
 
 What they cannot see: the original file of a photo, face thumbnails, any other photo, or anything that identifies the file's content hash. While the photo is hidden or in the trash, its link shows "not found" as well.
 
@@ -429,7 +429,7 @@ The gallery has four tabs:
 
 The chips above the tabs narrow the timeline, places and people to one photographer. The address keeps the tab and the filters, so a link shows the same view to anyone.
 
-What a visitor sees of each photo follows its owner's [Public sharing defaults](./settings/index.md#public-sharing-defaults), owner by owner, as on a photo link: the photo, its owner's name, and dates, town names, named people, camera details and captions only where the owner shares them. The gallery's lists never carry a photo's coordinates or address, even for owners who share their location. File names and folders, hidden, archived and private photos, albums, tags, favourites and ratings never show. A signed-in user sees the gallery exactly as a visitor does, their own photos included.
+What a visitor sees of each photo follows its owner's [settings for public links](./settings/index.md#public-sharing-defaults), owner by owner, as on a photo link: the photo, its owner's name, and dates, town names, named people, camera details and captions only where the owner shares them. The gallery's lists never carry a photo's coordinates or address, even for owners who share their location. File names and folders, hidden, archived and private photos, albums, tags, favourites and ratings never show. A signed-in user sees the gallery exactly as a visitor does, their own photos included.
 
 Search engines are asked not to index the gallery unless the admin allows it.
 

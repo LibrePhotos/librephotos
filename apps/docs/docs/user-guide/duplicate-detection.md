@@ -59,7 +59,7 @@ This approach keeps memory usage manageable even with hundreds of thousands of p
    - **Clear pending duplicates** — remove existing pending groups before detection runs. <Since version="1.8.0" /> A group you resolve while the clearing runs stays resolved, with its **Revert & restore photos**; up to 1.7.0 it could be deleted with the pending ones.
 3. Click **"Detect duplicates"**. Detection starts straight away using the options you selected.
 
-The Detection options aren't remembered between runs, so set them each time you detect. The default **Visual sensitivity** and **Clear pending duplicates** values come from **Settings → Duplicate detection** and can be changed there; the *Exact file copies* and *Visual duplicates* checkboxes always start enabled.
+The Detection options aren't remembered between runs, so set them each time you detect. The default **Visual sensitivity** and **Clear pending duplicates** values come from **Settings → Photos → Advanced → Duplicate photos** (there called **How alike two photos must be** and **Start each search with an empty list**) and can be changed there; the *Exact file copies* and *Visual duplicates* checkboxes always start enabled.
 
 Detection runs as a background job. You can monitor progress in the [Job System](./job-system.md).
 

@@ -36,7 +36,7 @@ export function FacesReviewLink({ group }: Readonly<{ group?: number }>) {
       data-waiting={waiting || undefined}
     >
       <IconFaceId size={ICON_SIZE.inline} aria-hidden />
-      {waiting ? t("personalbum.facestoreview", { count, shown }) : t("personalbum.reviewfaces")}
+      {waiting ? t("personalbum.facestoreview", { count, shown }) : t("personalbum.namepeople")}
       <IconChevronRight size={14} aria-hidden />
     </Anchor>
   );

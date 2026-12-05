@@ -53,6 +53,8 @@ class FakeVolumes:
         return None if name is None else DriveIdentity("1234ABCD", name)
 
     def mounted(self, root):
+        if self.kind(root) == REMOTE:
+            raise AssertionError("the server of a network drive was asked")
         return {"E:\\": "volume-1", "F:\\": "volume-2"}.get(root, "")
 
 
@@ -83,7 +85,7 @@ class WindowsDrivesTest(TestCase):
     def test_the_places_tell_two_drives_under_one_letter_apart(self):
         volumes = FakeVolumes(E=(FIXED, "Fotos"), F=(FIXED, "Fotos"), Z=(REMOTE, ""))
 
-        self.assertEqual(windows_places(volumes), ("E volume-1", "F volume-2", "Z "))
+        self.assertEqual(windows_places(volumes), ("E volume-1", "F volume-2", "Z"))
         self.assertEqual(volumes.asked_for_label, [])
 
     def test_a_locked_drive_and_an_empty_card_reader_are_silent(self):

@@ -10,10 +10,10 @@ from rest_framework.test import APIClient
 
 from api.accounts import directories
 from api.accounts.directories import auto_create_user_directory
-from api.models import LibraryFolder, User
+from api.models import LibraryFolder, Photo, User
 from api.photos import library_folders
 from api.serializers import user as user_serializers
-from api.tests.utils import create_test_user
+from api.tests.utils import create_test_photo, create_test_user
 
 
 def admin_client(admin):
@@ -159,6 +159,64 @@ class LibraryFolderClaimTest(FolderClaimTestBase):
 
         self.assertEqual("", self.stored(carol))
         self.assertEqual(candidate, self.stored(self.bob))
+
+
+class StopReadingTheFolderTest(FolderClaimTestBase):
+    def stop_reading(self):
+        return admin_client(self.admin).patch(
+            f"/api/manage/user/{self.alice.pk}/", {"scan_directory": ""}, format="json"
+        )
+
+    def add_family(self):
+        return admin_client(self.admin).post(
+            f"/api/manage/user/{self.alice.pk}/library-folders/",
+            {"path": self.family},
+            format="json",
+        )
+
+    def test_a_saved_folder_is_taken_out_and_its_photos_stay(self):
+        photo = create_test_photo(owner=self.alice)
+        answer = self.stop_reading()
+
+        self.assertEqual(200, answer.status_code, answer.content)
+        self.assertEqual("", self.stored(self.alice))
+        self.assertEqual(
+            [photo.pk],
+            list(Photo.visible.owned_by(self.alice).values_list("pk", flat=True)),
+        )
+
+    def test_the_folder_is_free_for_another_user_afterwards(self):
+        self.assertEqual(400, self.give_bob(self.alice_home).status_code)
+        self.stop_reading()
+        self.assertEqual(200, self.give_bob(self.alice_home).status_code)
+
+    def test_further_folders_have_to_go_first(self):
+        self.assertEqual(201, self.add_family().status_code)
+        answer = self.stop_reading()
+
+        self.assertEqual(400, answer.status_code, answer.content)
+        self.assertEqual("further_folders_first", answer.json()["errors"][0]["code"])
+        self.assertEqual(self.alice_home, self.stored(self.alice))
+
+    def test_a_folder_added_meanwhile_keeps_the_main_one(self):
+        competitor, ran = self.after_the_checks(self.add_family)
+        with competitor:
+            answer = self.stop_reading()
+
+        self.assertEqual(201, ran[0].status_code, ran[0].content)
+        self.assertEqual(400, answer.status_code, answer.content)
+        self.assertEqual(self.alice_home, self.stored(self.alice))
+
+    def test_no_folder_is_added_to_a_library_closed_meanwhile(self):
+        competitor, ran = self.competing(
+            "_reject_overlap_with_main_folders", self.stop_reading
+        )
+        with competitor:
+            answer = self.add_family()
+
+        self.assertEqual(200, ran[0].status_code, ran[0].content)
+        self.assertEqual(400, answer.status_code, answer.content)
+        self.assertFalse(LibraryFolder.objects.owned_by(self.alice).exists())
 
 
 def make_alias(target, alias):

@@ -42,6 +42,7 @@ from api.photos.known_photos import FileState, state_of
 from api.photos.library_drives import DriveAwayError, LibraryDrives, library_drives
 from api.photos.no_replace import NotHeldError, move_without_replacing
 from api.photos.paths import STAGED_FOR_DELETION_SUFFIX
+from api.photos.right_drive import on_wrong_drive
 
 if TYPE_CHECKING:
     from api.models.duplicate import Duplicate
@@ -690,6 +691,8 @@ def files_to_move(photo: Photo) -> list[str]:
     into ``protected_media``, is not part of the library folder and stays.
     """
     assert photo.main_file is not None
+    if on_wrong_drive(photo.owner_id, photo.main_file.path):
+        return []
     folder = path_key(photo_folder(photo))
     found: dict[str, str] = {}
     for file in [photo.main_file, *photo.files.all()]:
@@ -886,6 +889,8 @@ def move_photo_files(
             raise MoveError(f"the files of photo {photo.image_hash} are not on disk")
         if path_key(photo_folder(photo)) == path_key(target_dir):
             return MoveOutcome.UNCHANGED
+        if on_wrong_drive(photo.owner_id, target_dir):
+            raise MoveError("the drive with the target folder is not connected")
         journal = _begin(
             photo,
             sources,

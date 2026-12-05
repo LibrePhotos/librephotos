@@ -82,6 +82,6 @@ A scatter plot of every detected face in your library. Each dot is one face, pos
 - **Color** identifies the person; unlabeled faces are drawn as small gray dots
 - **Hover** over a dot to preview the face thumbnail and the person's name
 - **Click** a dot to open that photo in the lightbox
-- **Filter by person** — Click a name badge above the plot to highlight that person's faces and dim everyone else's. The badges list the people with the most detected faces, plus **All** to clear the filter and **Unknown** for faces not yet assigned to anyone (shown only when you have unlabeled faces). Click the active badge again to deselect.
+- **Filter by person** — Click a name badge above the plot to highlight that person's faces and dim everyone else's. The badges list the people with the most detected faces, plus **All** to clear the filter and **Not recognised yet** for faces not yet assigned to anyone (shown only when you have unlabeled faces). Click the active badge again to deselect.
 - **Summary** — The cards below the plot show how many people were identified and the total number of faces in the plot.
 - Useful for spotting clustering errors or finding unlabeled faces

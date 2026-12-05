@@ -122,7 +122,7 @@ beforeEach(() => {
 
 /** The modal renders into a portal, so everything below reads from the document. */
 function recentlyTaggedSection(): HTMLElement | null {
-  const heading = Array.from(document.querySelectorAll("h5")).find(h => h.textContent === "Recently tagged");
+  const heading = Array.from(document.querySelectorAll("h5")).find(h => h.textContent === "Recently named");
   const section = heading?.nextElementSibling;
   return section instanceof HTMLElement ? section : null;
 }
@@ -276,7 +276,7 @@ describe("issue 644 - recently tagged people in the face tagging popup", () => {
 
       const group = document.querySelector('[role="group"]');
       const heading = document.getElementById(group?.getAttribute("aria-labelledby") ?? "");
-      expect(heading?.textContent).toBe("Recently tagged");
+      expect(heading?.textContent).toBe("Recently named");
       const buttons = Array.from(group?.querySelectorAll("button") ?? []);
       expect(buttons.map(button => button.title)).toEqual(["Charlie", "Alice", "Bob"]);
       // Each button shows the person's face and name, so its accessible name starts with the name

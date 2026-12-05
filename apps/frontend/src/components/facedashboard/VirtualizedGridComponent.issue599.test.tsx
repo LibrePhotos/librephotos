@@ -137,18 +137,18 @@ describe("issue 599 - the faces grid's per-face buttons", () => {
   it("gives every loaded face a button and a menu named after its group, and placeholders none", () => {
     expect(labels("button[aria-label^='Face in']")).toEqual([
       "Face in Anna",
-      "Face in Unknown 001",
-      `Face in ${UNKNOWN_PERSON_NAME}`,
+      "Face in Unnamed person 1",
+      "Face in Not recognised yet",
     ]);
     expect(labels("button[aria-label^='Face actions']")).toHaveLength(3);
   });
 
   it("offers Confirm only on the named person's face", () => {
-    expect(labels("button[aria-label^='Confirm as']")).toEqual(["Confirm as Anna"]);
+    expect(labels("button[aria-label^='Yes, this is']")).toEqual(["Yes, this is Anna"]);
   });
 
   it("marks the faces an action was sent for", () => {
     expect(container.querySelectorAll("[data-pending]")).toHaveLength(1);
-    expect(container.querySelector("[data-pending] button[aria-label='Face in Unknown 001']")).not.toBeNull();
+    expect(container.querySelector("[data-pending] button[aria-label='Face in Unnamed person 1']")).not.toBeNull();
   });
 });
