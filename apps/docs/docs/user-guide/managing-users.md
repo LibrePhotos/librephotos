@@ -57,7 +57,7 @@ Nothing is merged or renamed. Rename one of the two to end the confusion.
 <Since version="1.5.0" /> When you point a user at another folder, their photos from the old folder stay theirs: nothing moves to another user. The edit dialog counts the user's photos outside the new folder and asks what to do with them before you save:
 
 - **Keep them in the user's library** (the default): nothing changes, as before.
-- **Move them to the user's trash**: after the save, a job (Trash Photos Outside the Library, shown in the job list) moves them to the user's trash. The files on disk are not touched, and the user can restore the photos from the trash until it is emptied. The Save button turns red and says how many photos it moves.
+- **Move them to the user's trash**: after the save, a job (Trash photos outside the library, shown in the job list) moves them to the user's trash. The files on disk are not touched, and the user can restore the photos from the trash until it is emptied. The Save button turns red and says how many photos it moves.
 
 Photos in the user's upload folder, in their further [library folders](#several-library-folders-per-user) and copies from their Nextcloud count as inside. If another user's scan directory holds the same files, that user's next scan adds them to their own library.
 

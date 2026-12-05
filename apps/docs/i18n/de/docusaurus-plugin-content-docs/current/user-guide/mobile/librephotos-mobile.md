@@ -1,0 +1,284 @@
+---
+title: "LibrePhotos Mobile"
+description: "Probiere die Offline-first-Handy-App von LibrePhotos aus (noch nicht veröffentlicht, aus dem Quellcode ausführen): erste Anmeldung, Ansehen ohne Verbindung, Sicherung der Kamerarolle, Synchronisierungsstatus, Erinnerungen und das Teilen-Ziel."
+sidebar_position: 3
+---
+
+**LibrePhotos Mobile** ist die offizielle App. Sie speichert eine lokale Kopie
+deiner Bibliothek auf dem Gerät, sodass du deine Fotos, Alben und Personen
+ganz ohne Verbindung ansehen kannst. Das Netzwerk wird nur gebraucht, um die App mit dem
+Server auf den neuesten Stand zu bringen und neue Fotos von deinem Handy zu sichern.
+
+Sie läuft auf Android und iOS.
+
+:::caution Noch nicht veröffentlicht
+LibrePhotos Mobile wurde noch nirgends veröffentlicht: Es gibt keinen Build im
+Google Play Store, im App Store, bei F-Droid oder in TestFlight, und auch keine `.apk` davon auf
+der Seite der Veröffentlichungen bei GitHub. Bis es so weit ist, kannst du sie nur aus
+dem Quellcode ausführen, wie unten beschrieben. Wenn du heute eine App willst, die du aus einem
+Store installieren kannst, siehe [UhuruPhotos](./index.md#uhuruphotos).
+:::
+
+## Die App ausprobieren {#trying-the-app}
+
+Die App liegt in
+[`apps/mobile/`](https://github.com/LibrePhotos/librephotos/tree/dev/apps/mobile)
+im LibrePhotos-Repository. Um sie auszuführen, brauchst du einen Computer mit
+[Node.js](https://nodejs.org/) 24 und einen Checkout des Repositorys:
+
+```bash
+git clone https://github.com/LibrePhotos/librephotos.git
+cd librephotos
+npm ci            # installs the app and the shared API client
+cd apps/mobile
+```
+
+Wähle dann einen von zwei Wegen, sie auf dein Handy zu bringen:
+
+- **Expo Go (am schnellsten).** Installiere die kostenlose App [Expo Go](https://expo.dev/go)
+  auf deinem Handy, führe auf dem Computer `npx expo start --go` aus und scanne den QR-Code,
+  den es ausgibt. Das Handy muss den Computer über das Netzwerk erreichen, und
+  Expo Go lädt die App von dort, lass `expo start` also laufen, solange du
+  die App benutzt. Das funktioniert auf Android und auf dem iPhone.
+- **Entwicklungs-Build (näher an einer echten Installation).** Führe auf Android, mit
+  Android Studio und einem Handy, das per USB angeschlossen ist (oder einem Emulator),
+  `npx expo run:android` aus. Es baut die App und installiert sie auf dem Gerät als
+  **LibrePhotos**. Die Sicherung im Hintergrund und das Teilen-Ziel verhalten sich in einem
+  Entwicklungs-Build am besten. Auf iOS braucht ein Entwicklungs-Build einen Mac mit Xcode und ein
+  kostenpflichtiges Apple-Developer-Konto.
+
+Die [Entwicklerdokumentation](../../development/contribution/mobile/index.md) und die
+[README der App](https://github.com/LibrePhotos/librephotos/tree/dev/apps/mobile#readme)
+beschreiben die Einrichtung genauer. Probleme und Rückmeldungen sind im
+[Issue-Tracker](https://github.com/LibrePhotos/librephotos/issues) mit dem Label
+`mobile` willkommen.
+
+## Erste Anmeldung {#first-login}
+
+Wenn du die App zum ersten Mal öffnest, wirst du als Erstes nach der **Adresse deines Servers** gefragt.
+Das ist eine selbst gehostete App, sie muss also wissen, wo dein
+LibrePhotos läuft.
+
+1. Gib im Feld **Server URL** (Adresse des Servers) dieselbe Adresse ein, mit der du LibrePhotos
+   in einem Browser erreichst, zum Beispiel `photos.example.com` oder `192.168.1.10:3000`. Das
+   Protokoll ist optional.
+2. Warte, bis die Verbindungsprüfung gelingt.
+3. Melde dich mit deinem LibrePhotos-**Benutzernamen und Passwort** an.
+
+<Since version="1.8.0" /> **Change password** (Passwort ändern) in den Einstellungen der App fragt zuerst nach deinem aktuellen Passwort, dann nach dem neuen, und meldet die App mit dem neuen Passwort neu an. Die App wartet mit allem anderen, bis sie das getan hat, höchstens eine Minute lang. Deine anderen Geräte und Browser werden abgemeldet. Schlägt die erneute Anmeldung fehl, sagt die App, dass sich das Passwort geändert hat, und bittet dich, dich anzumelden. Wenn du dich abmeldest, während die Änderung noch läuft, bist du endgültig abgemeldet: Die App meldet sich danach nicht selbst wieder an.
+
+Deine Anmeldung wird sicher auf dem Gerät gespeichert. Nach der ersten Anmeldung
+beginnt die App, im Hintergrund eine Kopie deiner Bibliothek herunterzuladen (siehe
+[Offline-Modus](#offline-mode)).
+
+<Since version="1.8.0" /> **Log out** (Abmelden) entfernt diese Kopie vom Handy, zusammen
+mit Änderungen, die du offline gemacht hast und die noch nicht gesendet wurden, der Warteschlange der Sicherung und den zwischengespeicherten
+Vorschaubildern. Es funktioniert auch offline: Die App sagt dann, dass der Server nicht
+informiert werden konnte, und die Anmeldung bleibt auf dem Server gültig, bis sie abläuft. Wird die App
+mitten in einer Abmeldung geschlossen, beendet sie die Abmeldung beim nächsten Start
+und informiert dann den Server. Ist der Server nicht erreichbar, sagt das der Anmeldebildschirm.
+Konnte etwas auf dem Handy nicht entfernt werden, sagt das der Anmeldebildschirm:
+Entweder versucht die App es beim Start noch einmal, oder, wenn das Handy nicht einmal die
+Abmeldung festhalten konnte, bittet sie dich, dich anzumelden und noch einmal abzumelden. Kann die App ihre Daten
+auf dem Handy nicht öffnen (zum Beispiel wenn der Speicher voll ist), zeigt sie eine Meldung mit
+**Retry** (Erneut versuchen), statt ewig zu laden.
+Wenn du dich bei einem anderen Konto oder einem anderen Server anmeldest, beginnst du mit einer leeren Kopie,
+und die Sicherung ist aus, bis du sie für dieses Konto einschaltest. Wenn der Server deine
+Sitzung beendet (nach 7 Tagen oder wenn das Refresh-Token widerrufen wurde), bleibt die Kopie für
+deine nächste Anmeldung, und ebenso die Änderungen, die du offline gemacht hast und die noch nicht gesendet wurden:
+Sie werden gesendet, sobald du dich wieder bei demselben Konto anmeldest. Ein Server, der neu startet oder nicht erreichbar ist, meldet
+dich nicht mehr ab.
+
+## Offline-Modus {#offline-mode}
+
+Nach der ersten Synchronisierung behält die App eine **lokale Spiegelkopie** deiner Bibliothek:
+Fotos, Alben, Personen und geteilte Elemente, zusammen mit Vorschaubildern für das Raster. Das
+heißt, du kannst die App im Flugmodus öffnen und trotzdem:
+
+- die ganze Zeitleiste ansehen und durch das Vorschaubild jedes Fotos scrollen,
+- Alben, Personen, Orte, Dinge und Tags öffnen,
+- Fotos zu Favoriten machen, ausblenden, in den Papierkorb legen oder wiederherstellen, bewerten, mit einer Bildbeschreibung versehen und Fotos zu Alben hinzufügen oder daraus entfernen.
+
+Änderungen, die du offline machst, werden sofort gespeichert und **in eine Warteschlange gestellt**. Sobald
+die App das nächste Mal online ist, sendet sie sie automatisch an den Server. Eine Sternebewertung wird
+in die Datei des Fotos oder in die XMP-Sidecar-Datei geschrieben, wenn
+[Änderungen in Dateien schreiben](../exif-data.md#what-librephotos-writes) an ist, genau wie ein Favorit,
+den du im Web setzt.
+
+<Since version="1.8.0" /> Die App sendet Änderungen aus der Warteschlange in der Reihenfolge, in der du sie
+gemacht hast, sodass die letzte Änderung, die du an einem Foto gemacht hast, die ist, die der Server behält. Sie
+versucht es so lange, wie das Handy offline ist oder der Server ausfällt oder aktualisiert wird, und wartet so lange, wie der Server es
+verlangt. Eine Änderung, die der Server ablehnt, wird mit einer Meldung verworfen, und das Foto zeigt wieder, was der Server hat. Eine
+Änderung, bei der der Server acht Mal hintereinander scheitert, bleibt auf dem Handy:
+**Sync status** (Synchronisierungsstatus) sagt dann, wie viele Änderungen nicht gesendet werden konnten, mit **Retry** (Erneut versuchen) und
+**Discard** (Verwerfen). Mit Retry werden sie noch einmal versucht (das tut die App auch bei jedem
+Start), und Discard verwirft sie und zeigt, was der Server hat. Bis dahin wartet eine
+spätere Änderung am selben Foto, Album oder an derselben Person hinter ihnen. Deine anderen
+Änderungen werden weiter gesendet. Eine Synchronisierung, die läuft, während du bearbeitest, macht die Bearbeitung auf dem Handy
+nicht mehr rückgängig: Fotos, Bildbeschreibungen, Alben und die Namen von
+Personen behalten deine Änderung, bis der Server sie hat. Wenn das Handy offline war,
+sendet die App, was wartet, spätestens etwa 15 Sekunden nachdem die Verbindung wieder da ist,
+solange sie geöffnet bleibt. Wenn du Fotos zu einem Album hinzufügst, werden nur die Fotos gesendet, sodass ein
+neuer Titel, den jemand dem Album im Web gegeben hat, erhalten bleibt.
+
+:::note[Sternebewertungen <Since version="1.3.0" />]
+Bis zu dieser Korrektur wurde eine Sternebewertung, die in der App gesetzt wurde, auf dem Handy gezeigt, erreichte aber nie den Server.
+Das Speichern von Bewertungen braucht einen Build der App, der die Korrektur enthält, und einen Server, der neuer ist als 1.2.1 (1.3.0 oder später). Ein älterer Server lehnt die
+Bewertung ab, und die App zeigt einen Fehler. Bewertungen, die vor der Korrektur gesetzt wurden, gibt es nur auf
+diesem Handy. Setze sie also noch einmal, sobald beides aktualisiert ist.
+:::
+
+Originale in voller Auflösung werden bei Bedarf geholt, wenn du ein Foto öffnest. Das
+Ansehen eines Originals braucht also eine Verbindung, außer es ist ein Foto, das schon auf
+deinem Gerät liegt.
+
+<Since version="1.8.0" /> Die Vorschaubilder für das Raster bleiben innerhalb der Cachegröße, die in den
+Einstellungen festgelegt ist, und wenn der Cache voll ist, entfernt die App die Vorschaubilder, die du am längsten
+nicht angesehen hast. **Clear cache** (Cache leeren) in den Einstellungen löscht die
+Vorschaubild-Dateien vom Handy, nicht nur die Liste der App darüber, und wartet auf
+ein Vorschaubild, das in diesem Moment gespeichert wird. Ein Vorschaubild, bei dem die App mitten im Speichern oder Entfernen beendet wurde, wird bei der
+nächsten Synchronisierung aufgeräumt, sodass keine Kachel im Raster leer bleibt, und ein Update der App behält den Cache.
+
+## Sicherung einrichten {#backup-setup}
+
+Die App kann neue Fotos und Videos aus der Kamerarolle deines Handys auf deinen
+LibrePhotos-Server sichern.
+
+1. Öffne den Tab **Backup** (Sicherung).
+2. Erteile den Zugriff auf die Fotobibliothek, wenn danach gefragt wird. Auf iOS kannst du den Zugriff auf alle
+   Fotos oder auf eine begrenzte Auswahl erteilen: Die App sichert, was sie sehen darf.
+3. Wähle, **welche Alben** gesichert werden sollen (zum Beispiel nur deine Kamerarolle).
+4. Lege die Bedingungen fest: Sichere **Wi-Fi only** (nur über WLAN) und/oder **Charging only** (nur während des Ladens).
+
+Die Sicherung braucht zwei Dinge, die ein Admin auf dem Server einrichtet:
+
+- **Uploads müssen erlaubt sein.** Der Schalter **Uploads erlauben** in der Administration
+  muss an sein. Dieser Schalter ist die maßgebliche Einstellung. Die Umgebungsvariable `ALLOW_UPLOAD`
+  liefert nur seinen anfänglichen Standardwert (siehe
+  [Umgebungsvariablen](../../installation/environment-variables.md)).
+- **Dein Konto braucht ein Scan-Verzeichnis**, das auf dem Server existiert. Hochgeladene
+  Dateien werden in dessen Ordner `uploads/web/` gespeichert oder im Ordner `web/` innerhalb
+  des Upload-Ordners, den ein Admin für dich festgelegt hat (siehe
+  [Upload-Ordner](../managing-users.md#upload-folder)). Siehe
+  [Den Fotoordner einer Person ändern](../first-steps.md#how-to-change-your-scan-directory).
+
+Fehlt eines von beiden, lehnt der Server den Upload ab.
+
+Der Tab Backup zeigt den Fortschritt und eine Warteschlange pro Element. Fotos, die schon auf dem Server sind
+(nach Inhalt abgeglichen, sodass Duplikate nie noch einmal hochgeladen werden), werden übersprungen. Die Markierung eines gesicherten
+Fotos wechselt von *ausstehend* auf *synchronisiert*, sobald der Server es bestätigt.
+Die Sicherung läuft im Hintergrund weiter, innerhalb der Grenzen, die das Betriebssystem deines Handys
+erlaubt. Die App im Vordergrund zu lassen ist der schnellste Weg, einen
+großen Rückstand abzubauen.
+
+<Since version="1.5.0" /> Nach einem Upload muss der Server noch die
+Vorschaubilder des Fotos erstellen, bevor es in deiner Zeitleiste erscheint. Bis die nächste Synchronisierung der App es holt, zählt der Tab Backup es als *wird auf dem Server verarbeitet*,
+seine Zeile in der Warteschlange sagt **Processing on server** (Wird auf dem Server verarbeitet), und seine Kachel im Raster zeigt eine Sanduhr
+statt des Upload-Pfeils. Der Tab Backup sagt erst, dass alles gesichert ist,
+wenn der Server fertig ist.
+
+<Since version="1.8.0" /> Wenn die App startet, wenn du den Tab **Backup** öffnest
+oder auf **Back up now** (Jetzt sichern) tippst, wenn das Handy eine Änderung an der Fotobibliothek meldet, während die App läuft (höchstens
+einmal alle zehn Minuten. Eine Änderung innerhalb von zehn Minuten nach dem letzten Vergleich
+wird verglichen, wenn sie um sind) und mindestens einmal am Tag, vergleicht der Scan der Sicherung
+jedes Foto auf dem Handy mit dem, das er gesichert hat. So bemerkt er ein Foto, das du
+auf dem Handy bearbeitet hast (die Bearbeitung behält das Datum des Fotos), auch eines, dessen Original
+nur in iCloud liegt, ein Foto, das du in ein anderes Album verschoben hast (Android meldet der App kein
+Verschieben), und ein Foto, das gelöscht wurde, während ein anderes zwischen zwei Scans hinzukam.
+Dazwischen sucht ein Scan nur nach neuen Fotos, höchstens einmal pro Minute, solange das
+Handy Änderungen meldet. Ein bearbeitetes Foto wird als neues Foto noch einmal
+auf dem Server gesichert, die Version, die vorher gesichert wurde, bleibt dort. Ein Foto in einem Album, das du
+von der Sicherung ausgeschlossen hast, wird nicht noch einmal gesichert. Bei einer großen Kamerarolle liest der
+Vergleich die Bibliothek in kleinen Schritten und macht dort weiter, wo er aufgehört hat, wenn
+die App geschlossen wird, auch bei Tausenden von Fotos, die dasselbe Datum haben oder keines.
+
+<Since version="1.8.0" /> Ändert sich das Änderungsdatum eines Fotos, dessen Original
+nur in iCloud liegt, lädt die App das Original einmal herunter, um zu sehen, ob sich das
+Foto selbst geändert hat. Auf iOS kann auch eine Änderung nur an seinen Metadaten, zum Beispiel es als
+Favorit zu markieren, das auslösen. Der Download wartet wie ein Upload auf **Wi-Fi only** und
+**Charging only**. Ist das Foto dasselbe, wird es nicht ein zweites Mal
+hochgeladen.
+
+<Since version="1.8.0" /> Ein Foto, das die App gesichert hat und das du dann auf dem Server gelöscht hast,
+bleibt gelöscht: Die App lädt es erst wieder hoch, nachdem du das Foto
+selbst auf dem Handy bearbeitest oder es mit LibrePhotos teilst. Wenn du den Server neu installiert oder
+aus einem alten Backup wiederhergestellt hast, melde dich in der App ab und wieder an, schalte dann
+die Sicherung ein und wähle deine Alben noch einmal: Das Handy prüft dann alle seine Fotos
+gegen den Server.
+
+<Since version="1.8.0" /> Direkt vor jedem Upload prüft die App deine Albumauswahl noch einmal und fragt das Handy, ob das Foto in einem Album ist, das du ausgeschlossen hast.
+Ein Foto, auf das das zutrifft oder das in keinem gewählten Album mehr ist, verlässt die Warteschlange,
+ohne hochgeladen zu werden, auch wenn es eingereiht wurde, bevor du die Auswahl geändert hast.
+Wähle sein Album wieder aus, dann wird es wieder eingereiht. Sagt das Handy nicht, in welchem
+Album ein Foto ist, wartet das Foto, während die anderen weitergehen: Der Tab Backup zeigt,
+wie viele warten, und die App fragt frühestens nach 15 Minuten noch einmal, mit ihrer
+nächsten Synchronisierung oder wenn du auf **Back up now** tippst. Ein Album auszuschließen hält
+ein Foto nicht auf, das schon gesendet wird. Und solange die App auf iOS nur die
+Fotos sehen darf, die du für sie ausgewählt hast, kann sie nicht sehen, in welchen Alben ein Foto ist, sodass
+nur Ausschlüsse zählen, von denen sie vorher erfahren hat.
+
+<Since version="1.8.0" /> **Wi-Fi only** gilt für den ganzen Upload: Die App
+prüft direkt vor dem Senden eines Fotos noch einmal und beendet den Upload, wenn das Handy
+das WLAN verlässt (oder das Ladegerät, bei **Charging only**). Der Tab Backup sagt
+*„Waiting for Wi-Fi“* (Warten auf WLAN), das Foto wird von vorn noch einmal gesendet, und ein
+so beendeter Upload zählt nicht als fehlgeschlagener Versuch. Ist das Handy wieder im
+WLAN, während die App offen ist, starten die wartenden Uploads innerhalb einer Minute, ohne
+die Fotobibliothek noch einmal zu scannen. Vorher warteten sie, bis die App das nächste Mal
+geöffnet wurde. Zwei Grenzen: Die App bemerkt den Wechsel aus dem WLAN einen Moment nachdem er
+geschehen ist, das Ende eines Fotos kann also noch über das Mobilfunknetz gehen. Und auf iOS kann ein Upload,
+der weiterläuft, während die App im Hintergrund ist, erst beendet werden, wenn die
+App wieder läuft.
+
+<Since version="1.8.0" /> Ein Foto, das der Server fünf Mal abgelehnt hat (zum Beispiel
+weil dein Konto kein Scan-Verzeichnis hat), wird nicht mehr bei jeder
+Synchronisierung noch einmal gesendet. Es bleibt als fehlgeschlagen in der Warteschlange, bis du im Tab Backup auf **Retry failed** (Fehlgeschlagene erneut versuchen) tippst.
+
+## Synchronisierungsstatus und Reparatur {#sync-status-and-repair}
+
+Öffne **Sync status** (aus den Einstellungen), um zu sehen, was die App tut:
+
+- die Zeit und das Ergebnis der letzten Synchronisierung,
+- wie viele Elemente hinzugefügt, aktualisiert oder entfernt wurden,
+- ein laufendes Protokoll, das du **exportieren** kannst, um es an einen Fehlerbericht anzuhängen.
+
+Weil die lokale Kopie wegwerfbar ist, kann sich die App aus einem schlechten
+Zustand immer erholen, indem sie **von Grund auf neu synchronisiert**. Wenn die Zahlen je vom Server abweichen, plant die
+App das automatisch ein, und du kannst es selbst auf dem Bildschirm Sync
+status auslösen. Eine erneute Synchronisierung verliert nie Daten vom Server: Sie baut nur die lokale
+Spiegelkopie neu auf.
+
+<Since version="1.8.0" /> Die automatische erneute Synchronisierung nach einer Abweichung der Zahlen
+entfernt auch die Fotos, Alben und Personen, die der Server nicht mehr hat, sodass die Abweichung
+nicht bei jeder Synchronisierung wieder gemeldet wird. Eine Änderung, die du machst, während eine Synchronisierung läuft, wird
+vor dem Rest dieser Synchronisierung gesendet, sie wartet also nicht auf eine lange erste Sicherung.
+Wenn der Server eine Änderung an einem Album oder einer Person ablehnt, liest die App die
+Alben oder Personen sofort noch einmal vom Server, sodass das Handy zeigt, was der
+Server hat.
+
+## Erinnerung an Erinnerungen {#memories-reminder}
+
+Die App kann dich an deine **Erinnerungen** erinnern: Fotos von diesem Tag in
+früheren Jahren. Schalte **Memories reminder** (Erinnerungs-Hinweis) in den Einstellungen ein und wähle eine Uhrzeit: An
+jedem Tag, der Erinnerungen hat, bekommst du zu dieser Uhrzeit eine lokale Benachrichtigung, die sagt,
+aus wie vielen früheren Jahren sie sind, und ein Tippen darauf öffnet die Erinnerungen. Tage
+ohne Erinnerungen bekommen keine Benachrichtigung.
+
+Die Hinweise werden zwei Wochen im Voraus auf dem Gerät geplant, aus den Fotos, die die
+App synchronisiert hat, sie funktionieren also ohne Push-Dienst. Sie werden neu geplant,
+wann immer du die App öffnest, nach jeder Synchronisierung und wenn du die Uhrzeit oder
+die Sprache der App änderst. Wird die App zwei Wochen lang nicht geöffnet oder synchronisiert,
+hören die Hinweise auf, bis sie es wird.
+
+## Teilen-Ziel {#share-target}
+
+LibrePhotos Mobile meldet sich als **Teilen-Ziel** an. Verwende in einer anderen App
+(Fotos, einem Browser, einer Nachrichten-App) das **Teilen**-Menü des Systems und wähle
+LibrePhotos, um Bilder in deine Bibliothek zu schicken. Auf Android funktioniert das in einem
+Entwicklungs-Build (nicht in Expo Go, das sich als eigene App anmeldet). Auf iOS wird die
+Erweiterung zum Teilen noch fertiggestellt.
+
+<Since version="1.8.0" /> Geteilte Fotos werden auch hochgeladen, wenn die Sicherung aus ist: Der
+Schalter **Backup** gilt nur für die Kamerarolle. Sie warten trotzdem auf WLAN oder
+das Ladegerät, wenn **Wi-Fi only** oder **Charging only** an ist. Dieselbe
+Datei noch einmal zu teilen, nachdem sie hochgeladen wurde, prüft sie noch einmal: Eine geänderte Datei wird
+hochgeladen, und eine unveränderte wird als schon auf dem Server angezeigt.

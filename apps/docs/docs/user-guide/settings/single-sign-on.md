@@ -205,12 +205,12 @@ A failed attempt returns to the login page with an explanation. The usual causes
 
 | Message | What to change |
 | --- | --- |
-| Account not known to LibrePhotos | Create the account, or turn on `OIDC_ALLOW_SIGNUP` |
-| Email address not verified | Verify the address at your identity provider |
-| More than one account uses this email address | Give each LibrePhotos account its own email address (or clear it on the ones that should not log in over SSO) |
-| The account with this email address has not been confirmed for single sign-on | Set the address in the user editor as an admin (see [Which addresses are trusted](#which-addresses-are-trusted)) |
-| Sign-in was cancelled at your identity provider | Nothing to fix: the user pressed Cancel or declined access. Try again |
-| Your identity provider could not complete the sign-in | Look in the server log for the line starting `SSO login via`; it names the reason (for example an expired login, or the provider refusing the client secret) |
-| This LibrePhotos account is turned off | The matching account is deactivated: turn it back on |
-| Public URL not configured | Set `FRONTEND_BASE_URL` |
+| That account is not known to LibrePhotos. Ask an administrator to create it, or to allow sign-ups over SSO. | Create the account, or turn on `OIDC_ALLOW_SIGNUP` |
+| Your identity provider has not verified that email address, so it cannot be used to sign in. | Verify the address at your identity provider |
+| More than one LibrePhotos account uses this email address. Ask an administrator to fix it. | Give each LibrePhotos account its own email address (or clear it on the ones that should not log in over SSO) |
+| The LibrePhotos account with this email address has not been confirmed for single sign-on. Ask an administrator to set the address in the user editor. | Set the address in the user editor as an admin (see [Which addresses are trusted](#which-addresses-are-trusted)) |
+| Sign-in was cancelled at your identity provider. | Nothing to fix: the user pressed Cancel or declined access. Try again |
+| Your identity provider could not complete the sign-in. Check the server logs for details. | Look in the server log for the line starting `SSO login via`; it names the reason (for example an expired login, or the provider refusing the client secret) |
+| This LibrePhotos account is turned off. Ask an administrator to turn it back on. | The matching account is deactivated: turn it back on |
+| Single sign-on is not fully configured: the administrator needs to set this server's public URL (FRONTEND_BASE_URL). | Set `FRONTEND_BASE_URL` |
 | Provider-side "invalid redirect URI" | The redirect URI at your provider must match the callback URL above exactly, including the trailing slash |
