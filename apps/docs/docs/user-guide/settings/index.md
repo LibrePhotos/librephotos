@@ -6,7 +6,7 @@ sidebar_position: 19
 
 There are three kinds of settings at the moment.
 
-## Profile
+## Profile {#profile}
 
 Open your profile settings with **Account menu > Profile** (on a phone, tap your picture at the right end of the bottom bar, then **Profile**).
 
@@ -19,7 +19,7 @@ Here you can change your name, photo, e-mail address, password and language. You
 - `Language` will change the settings
 - `Public sharing` will set if you can be found globally
 
-## Settings
+## Settings {#settings}
 
 These settings belong to you. They change what you see, and how LibrePhotos reads and saves your photos. Nobody else's LibrePhotos changes.
 
@@ -27,7 +27,7 @@ These settings belong to you. They change what you see, and how LibrePhotos read
 
 Under **Advanced**, the page lists what you set differently from the standard, for example **Different from the standard: Time zone**. So you can see it without opening the part. The standard is what a new account gets, and `GET /api/user-setting-defaults/` sends it.
 
-### Finding a section
+### Finding a section {#finding-a-section}
 
 <Since version="1.4.0" /> Both the Settings page and the Admin area have an **On this page** list. On a wide screen it sits to the right of the cards; on a phone or a narrow window it is a row of buttons under the top bar that scrolls sideways. The entry of the card you are looking at is highlighted, and picking one scrolls to its card.
 
@@ -42,7 +42,7 @@ You can also search: press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type what you want t
 - `Time per photo in a slideshow` is how long each photo stays in a slideshow. Default 5 seconds.
 - <Since version="1.5.0" /> `Show what's new after updates` After LibrePhotos is updated, a small **What's new** card shows the highlights of the new version once, in the corner of the first page you open. Turn it off to never see the card. **Account menu > What's new** shows the highlights at any time either way. Default `On`. See [The What's new card](../../installation/upgrading.md#whats-new).
 
-### Account and photo folder
+### Account and photo folder {#account-and-photo-folder}
 
 **Open profile** leads to your name, picture, email address and password ([Profile](#profile)).
 
@@ -58,7 +58,7 @@ You can also search: press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type what you want t
 
 Only an admin can choose folders. Other users read here whether a folder was chosen for them. See [Changing a user's photo folder](../managing-users.md#changing-a-users-scan-directory).
 
-### Photos
+### Photos {#photos}
 
 <Since version="1.4.0" /> `How you mark your best photos` picks how you rate photos on the web. Default `Favorites`.
 
@@ -82,7 +82,7 @@ The rest of this part is under **Advanced**.
 - `Time zone` is used by the [date rules](./date-rules) that say "in user default timezone" (for example video creation times, which cameras store in UTC, and file times), and to decide which day [Memories](../memories.md) counts as today. It does not change how dates are displayed, and LibrePhotos never writes it to your files. Changing it does not re-date photos already in your library: run **Rescan**, or <Since version="1.4.0" /> click **Apply** under **Dates** on the Library page afterwards ([Applying the rules](./date-rules.md#applying-the-rules)). Default `UTC`
 - <Since version="1.5.0" /> `Rights for your photos`, a card of its own, holds the creator, copyright notice (`{year}` becomes the year a photo was taken) and license your photos get when their files state none: new photos when they are scanned, the photos you already have when you click **Apply to my photos…**, which asks whether to fill in only what is missing or change every photo. See [Copyright and licenses](../rights.md#default-rights-for-your-photos).
 
-#### How LibrePhotos finds the date of a photo
+#### How LibrePhotos finds the date of a photo {#how-librephotos-finds-the-date-of-a-photo}
 
 A photo can say in several places when it was taken. These rules decide which one counts. See [Date rules](./date-rules).
 
@@ -112,7 +112,7 @@ The first time you play a video that is being converted, it is converted as it p
 
 Converted copies are kept under `protected_media/transcoded/` and cost somewhere between 10 and 20 MB per minute of video, depending on how much movement there is in it. The store is capped and prunes the videos you have not watched for longest; an administrator can change the ceiling, or turn the whole thing off, with [`TRANSCODE_CACHE_MAX_GB`](../../installation/environment-variables.md#cached-video-conversions).
 
-### People, things and search
+### People, things and search {#people-things-and-search}
 
 **Name people** opens the [page for naming people](../face-recognition.md). The rest of this part is under **Advanced**.
 
@@ -146,7 +146,7 @@ These switches tell the captioning model what LibrePhotos already knows about a 
 
 See [Image Captioning](../image-captioning.md) for the captioning model itself.
 
-### Sharing
+### Sharing {#sharing}
 
 `Show the names of people on photos you share`: the people you share photos with always see the date, the place and the things in a photo. With this on, they also see the names you gave to people. Default `Off`. The rest of this part is under **Advanced**.
 
@@ -166,11 +166,11 @@ These switches decide what public links show. Photo links always use them, inclu
 
 <Since version="1.5.0" /> Up to 1.4.0, these switches were not saved: after **Save Changes** they were off again on the next visit, and public links shared none of these details unless an album link turned them on.
 
-## Admin Area
+## Admin Area {#admin-area}
 
 These are settings that apply to the whole instance. Besides the panels below, the Admin area also hosts the **Services** and **Server logs** panels, documented in [Library Management](../library.md).
 
-## Site Settings
+## Site Settings {#site-settings}
 
 <Since version="1.8.0" /> A setting stays as you saved it. Up to 1.7.0, one changed for the first time in the very moment a background worker first read it could jump back to its default, and a switch turned on or off could be ignored for up to a minute. If a setting is not what you set it to, set it again once.
 
@@ -200,7 +200,7 @@ These are settings that apply to the whole instance. Besides the panels below, t
 
   Saving a new model queues a **Download models** job immediately (if the model pack is not already present). Only faces encoded *after* the switch use the new model — existing faces keep the embeddings they were created with. **Find more photos of these people** does not re-encode them; it only generates embeddings for faces that have none yet and then re-clusters. For this reason, choose a model before your first face scan: switching later leaves your library comparing embeddings produced by two different models. See [Face recognition](../face-recognition.md).
 
-### Public gallery
+### Public gallery {#public-gallery}
 
 <Since version="1.5.0" /> The **Public gallery** card decides who the [public gallery](../sharing.md#public-gallery) is open to: one page of the public photos of every user who takes part, at your server's address.
 
@@ -214,11 +214,11 @@ Opening it to more people first asks, with how many photos of how many users it 
 
 The gallery is rate limited per user and, without an account, per address by `PUBLIC_GALLERY_THROTTLE_RATE` (see [Rate limits](../../installation/environment-variables.md#sign-in-rate-limits)).
 
-### Features
+### Features {#features}
 
 <Since version="1.4.0" /> Below the Site settings card, the **Features** card has one switch per optional feature: Face detection, Face clustering, Image captioning, Things, Place names and Videos. Switch off what you do not need to make scans faster; what a feature already made (faces, names, captions, Things, place names) stays. A switch saves at once. A switch that the server's `FEATURE_*` environment variable turned off is disabled and marked **Locked**. For a feature that runs on a model, a line under the switch says whether the model is ready or shows its download. See [Feature Toggles](../feature-toggles.md#site-settings-switches).
 
-### Email (SMTP)
+### Email (SMTP) {#email-smtp}
 
 Below the Features card is an **Email (SMTP)** card that configures outgoing e-mail. Outgoing e-mail must be set up here, or the **Forgot your password?** flow silently does nothing (the server logs the failure but never reveals whether an address exists).
 
@@ -230,17 +230,17 @@ Below the Features card is an **Email (SMTP)** card that configures outgoing e-m
 - **Send test email** sends a test message to your own account's e-mail address to check the configuration end to end. It stays disabled until the configuration is valid.
 - <Since version="1.8.0" /> **Save** sends only the fields you changed, and the server writes only those. When the settings change on the server while the card is open (another admin saved), the fields you have not touched show the new values and yours stay as you typed them. So two admins changing different fields both keep their change. Up to 1.7.0 every save sent the whole card as it was when it loaded, and undid the other admin's change.
 
-## Admin Tools
+## Admin Tools {#admin-tools}
 
 - **Delete all auto created albums** removes every automatically generated event album in one step. Your photos are not affected.
 - **Download server stats** saves a `serverstats.json` report — see [Server Stats](../library.md#server-stats) for what it contains.
 - **Remove photo details from old thumbnails** starts a job that removes the location and other photo details from thumbnails made by LibrePhotos 1.2.1 or older. Your photos are not changed. While it runs, the row shows how far it got and links to the job. See [After upgrading from 1.2.1 or older](../../installation/upgrading.md#strip-thumbnail-metadata). <Since version="1.4.0" /> Up to 1.3.0, this tool was not in the Admin area.
 - **Look up place names again** asks the current Map provider for the place of every photo with a location, for every user, after a confirmation, for example after switching to ExifTool. Places albums under the old names end up empty. With an online provider it can take hours. See [Switching the provider](../places.md#switching-the-provider). <Since version="1.4.0" /> Up to 1.3.0, switching the provider never renamed photos already named.
 
-## Users
+## Users {#users}
 
 The admin can change here the photo folder, upload folder and password for users, or add new users to the system. Deleting a user keeps their photos and albums under a placeholder account, turns off their public links and removes nothing from disk. See [Managing users](../managing-users.md#deleting-a-user).
 
-### Worker Logs
+### Worker Logs {#worker-logs}
 
 Shows how far jobs are progressed. For more information, go [here](../job-system)

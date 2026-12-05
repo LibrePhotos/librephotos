@@ -50,7 +50,7 @@ Brotli-compressed `brob` box (the way most `.jxl` encoders write it). Up to 1.6.
 missing the Brotli decompressor ExifTool needs for such boxes, so `.jxl` files imported with no
 metadata.
 
-## What LibrePhotos reads
+## What LibrePhotos reads {#what-librephotos-reads}
 
 Where a field lists several tags, the first one the photo has is used.
 
@@ -86,9 +86,9 @@ Where a field lists several tags, the first one the photo has is used.
 as if the file did not have the tag. Rating, ISO, 35 mm focal length, width, height, orientation,
 bit depth and image number are whole numbers.
 
-## XMP sidecars
+## XMP sidecars {#xmp-sidecars}
 
-### Which sidecars are read
+### Which sidecars are read {#which-sidecars-are-read}
 
 A sidecar is an `.xmp` file next to the photo. LibrePhotos reads both naming conventions, in lower
 or upper case. For a photo `IMG_2.jpg`, from the highest priority down:
@@ -133,7 +133,7 @@ rather than the photo: the file size and bit depth (`File:` tags), and the width
 always come from the photo file, even when a RAW editor's sidecar holds the size of the RAW
 (`tiff:ImageWidth`, `tiff:ImageLength`).
 
-### Which sidecar is written
+### Which sidecar is written {#which-sidecar-is-written}
 
 With **Write edits to files** set to `Save to sidecar`, an edit goes to the sidecar of the photo
 file that already exists, so a digiKam or darktable sidecar is updated in place and keeps its other
@@ -154,7 +154,7 @@ lost its ACL and only root could open it. A write into the photo or video itself
 file`) still goes to a new file that replaces the old one, so a crash mid-write cannot damage the
 photo.
 
-### Sidecars in a download
+### Sidecars in a download {#sidecars-in-a-download}
 
 <Since version="1.4.0" /> A zip download of photos also holds the XMP sidecars next to their files,
 so the edits saved to a sidecar travel with the photo and another app reads them from the
@@ -165,7 +165,7 @@ download held only the sidecars a scan had found, and none that write-back had j
 <Since version="1.8.0" /> One photo with a sidecar is a ZIP file with both; one photo without a
 sidecar comes as the photo's file.
 
-## All metadata
+## All metadata {#all-metadata}
 
 <Since version="1.4.0" /> To see every tag a photo's file carries, not just the fields above, open
 **All metadata**: in the lightbox's info panel it is the link in the file row (next to the size),
@@ -194,7 +194,7 @@ sidecar value was or was not used, or which tag a camera writes a setting to.
 For API clients: the photo detail response no longer carries the `exif_json` field, which was
 always empty. The tags come from `GET /api/photos/{photo_id}/metadata/raw/` instead.
 
-## What LibrePhotos writes
+## What LibrePhotos writes {#what-librephotos-writes}
 
 With `Off`, the default, LibrePhotos never writes to your files. A scan never writes either: it
 only reads. With `Save to sidecar` or `Save to media file`, these edits are written after they are
@@ -224,7 +224,7 @@ Photos imported from [Nextcloud](./library.md#nextcloud-integration) are never w
 LibrePhotos works on a local copy, which the next scan replaces when the file changes on the
 server, and nothing is uploaded back. Their edits stay in LibrePhotos.
 
-### Formats
+### Formats {#formats}
 
 `Save to sidecar` works for every format, since the photo itself is never opened for writing.
 
@@ -237,7 +237,7 @@ rewritten for a rotation and keep it in LibrePhotos: libheif shows a HEIC or AVI
 and `imir` properties, and a RAW decoder ignores the tag, so a written tag would only replace the
 camera's own value.
 
-### Dates, rotations, captions and locations
+### Dates, rotations, captions and locations {#dates-rotations-captions-and-locations}
 
 A date is written as the local time LibrePhotos shows, without a UTC offset. Removing a date you
 set by hand (**Remove timestamp** in the date editor) removes `XMP-photoshop:DateCreated` again; in
@@ -256,7 +256,7 @@ altitude (`GPS:GPSAltitude`, `GPS:GPSAltitudeRef`), which belonged to the old po
 embedded `XMP-exif:GPSLatitude`/`GPSLongitude` that would disagree with the new one. In an MP4 or
 MOV the older copies `UserData:GPSCoordinates` and `ItemList:GPSCoordinates` go.
 
-### Tags and keywords
+### Tags and keywords {#tags-and-keywords}
 
 Tags are written as keywords, one change at a time: adding a tag adds that keyword (once, never
 twice), removing it removes that keyword, and the file's other keywords stay. Renaming, merging or
@@ -285,7 +285,7 @@ keyword stored in the photo file itself stays there, and an app that reads the f
 into LibrePhotos) sees it again. Removing the last keyword leaves the sidecar without a keyword
 list, so the photo file's keywords show again. Inside LibrePhotos the removal stays.
 
-### Face regions
+### Face regions {#face-regions}
 
 Writing faces needs both **Write the names of people into your photo files** (Settings → People, things and search → Advanced, off by
 default) and a sidecar or media file chosen under **Write edits to files**. Then labelling, adding,
@@ -305,7 +305,7 @@ hidden. A photo that has no faces in LibrePhotos at all (not scanned for faces y
 regions of its file. `XMP-MP:RegionInfoMP` (Windows Photo Gallery) and `XMP-digiKam:TagsList` are
 never changed.
 
-### Writing the edits of a whole library
+### Writing the edits of a whole library {#writing-the-edits-of-a-whole-library}
 
 <Since version="1.4.0" /> `Write edits to files` writes an edit when you make it. The edits you made
 before turning it on are only in LibrePhotos; **Write now** under the setting (Settings → Metadata
@@ -341,7 +341,7 @@ on (photos of users who have it `Off` are skipped), with the kinds each user's s
 `--types` limits the kinds, `--user` limits it to one user, `--sidecar` or `--media-file` overrides
 the setting for that one user, and `--dry-run` only counts.
 
-## How a rescan treats your edits
+## How a rescan treats your edits {#how-a-rescan-treats-your-edits}
 
 A **Rescan** reads every file again, and a scan reads a file again when it or its sidecar changed.
 
@@ -390,7 +390,7 @@ also when another app set it outside 0 to 5 (`-1` for rejected in Lightroom, dig
 Windows' scale), and writes it to the file or sidecar when **Write edits to files** is on. Up to 1.7.0 the revert was
 refused as an invalid value. A new star rating is still limited to 0 to 5.
 
-## Undoing write-back
+## Undoing write-back {#undoing-write-back}
 
 Turning **Write edits to files** back to `Off` stops further writes; it does not change back what
 was written. Your edits stay in LibrePhotos either way.
@@ -406,7 +406,7 @@ before you turn it on. To see what LibrePhotos changed in a file, compare
 `exiftool -G1 -a -s IMG_2.jpg` of the file and of its backup; LibrePhotos only touches the tags in
 the table under [What LibrePhotos writes](#what-librephotos-writes).
 
-## Writes that fail
+## Writes that fail {#writes-that-fail}
 
 A write ExifTool cannot make, for example into a read-only library, a damaged file or a format
 that cannot hold the tag, never undoes your edit: the rating, date, caption, location, tags, face

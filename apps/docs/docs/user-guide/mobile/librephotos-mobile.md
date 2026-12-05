@@ -19,7 +19,7 @@ the source code, as described below. If you want an app you can install from a
 store today, see [UhuruPhotos](./index.md#uhuruphotos).
 :::
 
-## Trying the app
+## Trying the app {#trying-the-app}
 
 The app lives in
 [`apps/mobile/`](https://github.com/LibrePhotos/librephotos/tree/dev/apps/mobile)
@@ -53,7 +53,7 @@ cover the setup in more detail. Problems and feedback are welcome on the
 [issue tracker](https://github.com/LibrePhotos/librephotos/issues) with the
 `mobile` label.
 
-## First login
+## First login {#first-login}
 
 When you first open the app you are asked for your **server address** before
 anything else — this is a self-hosted app, so it needs to know where your
@@ -89,7 +89,7 @@ your next sign-in, and so do the edits you made offline that were not sent yet:
 they are sent once you sign in to the same account again. A server that is restarting or out of reach no longer signs
 you out.
 
-## Offline mode
+## Offline mode {#offline-mode}
 
 After the first sync, the app keeps a **local mirror** of your library —
 photos, albums, people, and shared items — together with grid thumbnails. That
@@ -143,7 +143,7 @@ a thumbnail that is being saved at that moment. A thumbnail the app was killed
 in the middle of saving or removing is cleaned up the next time it syncs, so no
 grid tile stays blank, and an app update keeps the cache.
 
-## Backup setup
+## Backup setup {#backup-setup}
 
 The app can back up new photos and videos from your phone's camera roll to your
 LibrePhotos server.
@@ -241,7 +241,7 @@ app runs again.
 because your account has no Scan Directory) is no longer sent again on every
 sync. It stays in the queue as failed until you tap **Retry failed** on the Backup tab.
 
-## Sync status and repair
+## Sync status and repair {#sync-status-and-repair}
 
 Open **Sync status** (from Settings) to see what the app is doing:
 
@@ -263,7 +263,7 @@ When the server refuses a change to an album or a person, the app reads the
 albums or people from the server again right away, so the phone shows what the
 server holds.
 
-## Memories reminder
+## Memories reminder {#memories-reminder}
 
 The app can remind you about your **memories** — photos from this day in
 previous years. Turn on **Memories reminder** in Settings and pick a time: on
@@ -277,7 +277,7 @@ whenever you open the app, after each sync, and when you change the time or
 the app language. If the app is not opened or synced for two weeks, the
 reminders stop until it is.
 
-## Share target
+## Share target {#share-target}
 
 LibrePhotos Mobile registers as a **share target**. From another app —
 Photos, a browser, a messaging app — use the system **Share** sheet and pick

@@ -171,9 +171,9 @@ No. The [photo editor](editing-photos.md) stores your edit as a list of settings
 
 The answers below are for Docker, servers and other technical setups.
 
-### Proxmox - Scan always fails after importing few images
+### Proxmox - Scan always fails after importing few images {#proxmox---scan-always-fails-after-importing-few-images}
 
-#### Symptom
+#### Symptom {#symptom}
 
 Your scan crashes with a `Fatal Python error: Illegal instruction` on a Proxmox guest, usually after only a few images have been imported.
 
@@ -210,7 +210,7 @@ Current thread 0x00007fc998cf8640 (most recent call first):
   File "/usr/lib/python3.9/threading.py", line 912 in _bootstrap
 ```
 
-#### Solution:
+#### Solution: {#solution}
 
 This is a problem with proxmox, More specifically with the way the CPU was emulated. By default, QEMU in Proxmox uses its own CPU type kvm64, which has a reduced CPU flags set, to guaranteed that it works everywhere. This means that necessary flags like SSE and AVX are absent, which causes the Fatal Python error: Illegal instruction error.
 
@@ -220,7 +220,7 @@ To add the flags, edit the xxx.conf file located in /etc/pve/qemu-server/ where 
 
 If you don't care about live migration and moving VMs between nodes, the much easier option is to just change the CPU type to Host. With the Host option, the VM will match the CPU type of the host machine.
 
-#### Steps for Proxmox 6.4:
+#### Steps for Proxmox 6.4: {#steps-for-proxmox-64}
 
 Select your VM and then Hardware tab.
 
@@ -230,7 +230,7 @@ Then double-click on Processors or select it and click Edit:
 
 ![Then double-click on Processors or select it and click Edit](../../static/img/135711657-3cdc2600-2368-440c-af75-00313c8c8997.png)
 
-### error decoding 'Volumes[0]': invalid spec: :/data: empty section between colons / "The "scanDirectory" variable is not set. Defaulting to a blank string."
+### error decoding 'Volumes[0]': invalid spec: :/data: empty section between colons / "The "scanDirectory" variable is not set. Defaulting to a blank string." {#error-decoding-volumes0-invalid-spec-data-empty-section-between-colons--the-scandirectory-variable-is-not-set-defaulting-to-a-blank-string}
 
 This error usually means, that you forgot to rename the librephotos.env to .env
 
@@ -248,7 +248,7 @@ This is not yet handled gracefully for uploads and deletions, which means, you w
 
 No. Every photo belongs to exactly one user, so LibrePhotos refuses a scan directory that overlaps another user's. To share photos within a household, keep them in one library and share albums or photos from there, or let each person [share their whole library](sharing.md#sharing-your-whole-library) read-only with the others; [Sharing photos in a family](sharing.md#sharing-photos-in-a-family) compares the setups.
 
-### "could not resize shared memory segment ... No space left on device"
+### "could not resize shared memory segment ... No space left on device" {#could-not-resize-shared-memory-segment--no-space-left-on-device}
 
 A page fails now and then with "Something went wrong on the server", most often the Admin area, the statistics or the Things and Places lists, and the backend log shows:
 
@@ -272,12 +272,12 @@ services:
 
 To check it took effect, `docker exec db df -h /dev/shm` should show 256M.
 
-### Videos are not playing and showing a 404 error
+### Videos are not playing and showing a 404 error {#videos-are-not-playing-and-showing-a-404-error}
 
-#### Reason 1:
+#### Reason 1: {#reason-1}
 The video may be in a format your browser cannot decode, most often H.265 (HEVC) in Firefox, or in Chrome on a machine without a hardware decoder for it. LibrePhotos converts such a video for your browser as it plays, without any setting (see [Videos your browser cannot play](viewing-photos.md#videos-your-browser-cannot-play)). On 1.2.1 and older, enable "Always transcode videos" under Experimental Settings instead; it converts every video, so it is quite CPU heavy.
 
-#### Reason 2:
+#### Reason 2: {#reason-2}
 The issue could be caused by incorrect file permissions. You can resolve this by adjusting the permissions using the following commands:
 
 ```

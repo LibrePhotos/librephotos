@@ -8,9 +8,9 @@ LibrePhotos can display your photos on an interactive map based on their GPS coo
 
 <Screenshot id="places" />
 
-## How It Works
+## How It Works {#how-it-works}
 
-### 1. GPS Coordinates from Photos
+### 1. GPS Coordinates from Photos {#1-gps-coordinates-from-photos}
 
 When you take a photo with a GPS-enabled device (smartphone, camera with GPS, etc.), the location is stored in the photo's EXIF metadata as latitude and longitude coordinates. LibrePhotos reads these coordinates during the scan process:
 
@@ -21,7 +21,7 @@ The scan stores the position right away, also when reverse geocoding is turned o
 
 GPS edited in another program is picked up by the next scan: a photo you geotag in digiKam, darktable or a GPX tagger gets the new position and, once the geocoding job has run, its new place. When the GPS is removed from the file (for example with `exiftool -gps:all=` before sharing a folder), the photo loses its position, its place and its Places albums too. A location you set in LibrePhotos (see [Setting a Location Manually](#setting-a-location-manually)) is kept either way. Photos indexed before this change keep a position the file no longer has, because LibrePhotos cannot tell whether you set it; new GPS in their files still replaces it. <Since version="1.4.0" /> Up to 1.3.0 a scan never changed or removed a position once the photo had one.
 
-### 2. Reverse Geocoding
+### 2. Reverse Geocoding {#2-reverse-geocoding}
 
 GPS coordinates alone are just numbers. To show meaningful place names (like "Paris, France" or "Central Park, New York"), LibrePhotos uses **reverse geocoding** - a process that converts coordinates into human-readable addresses.
 
@@ -42,7 +42,7 @@ You can configure your preferred geocoding provider in **Admin area → Site set
 Choose **Nominatim** if you want street and point-of-interest names. It is free and needs no API key, but it receives the coordinates of your photos. To respect Nominatim's public terms of use, LibrePhotos limits itself to about one lookup per second for this provider, and that limit is shared across all background workers — adding more workers won't speed it up. The first scan of a large geotagged library will therefore take a while, and places keep filling in after the scan reports done. If you have tens of thousands of geotagged photos, a commercial provider with an API key geocodes far faster.
 :::
 
-#### Offline place names with ExifTool
+#### Offline place names with ExifTool {#offline-place-names-with-exiftool}
 
 <Since version="1.4.0" />
 
@@ -58,7 +58,7 @@ What to expect:
 
 Place names from ExifTool come from [GeoNames](https://www.geonames.org/) and are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-#### Switching the provider
+#### Switching the provider {#switching-the-provider}
 
 Switching the **Map provider** does not rename photos that already have a place: new photos, and photos whose position changes, get names from the new provider, so your Places albums mix the names of both.
 
@@ -70,7 +70,7 @@ Switching the **Map provider** does not rename photos that already have a place:
 - With ExifTool it takes minutes for a large library. With an online provider it takes about a second per photo (Nominatim's limit), so hours for tens of thousands of photos.
 - A photo whose lookup fails keeps its old place, and the next run tries it again.
 
-#### Place names in your language
+#### Place names in your language {#place-names-in-your-language}
 
 <Since version="1.5.0" /> Online providers name places in their own default language: English for some, the local name for Nominatim (*Wien* for Vienna, *Москва* for Moscow). To ask for another language, an admin picks it under **Admin area → Site settings → Place name language**, right below the Map provider. **Provider default**, the default, asks for no language, as before.
 
@@ -79,11 +79,11 @@ Switching the **Map provider** does not rename photos that already have a place:
 - The language applies to new lookups. Photos named already keep their names until you look them up again: after a change, the setting offers **Look up place names again**, the same job as in Admin tools (see [Switching the provider](#switching-the-provider)).
 - It is one language for the whole server. The `GEOCODE_LANGUAGE` environment variable sets it on the first set-up.
 
-#### Which name a photo is filed under
+#### Which name a photo is filed under {#which-name-a-photo-is-filed-under}
 
 Every provider answers several names, from the street or town up to the country. The day albums, memories, event titles and the map button of an event ("Zermatt on map") use the town (Zermatt, not the canton Valais); the place tree uses the country, the region and the town; the location timeline uses the country. <Since version="1.4.0" /> These read the level each name has. Up to 1.3.0 they took the name at a fixed position in the list, which named the region for some providers, and the place tree left out places with fewer than three names (*Lisbon, Portugal*). Photos geocoded before 1.4.0 keep the names they showed until you look the place names up again.
 
-### 3. Map Display
+### 3. Map Display {#3-map-display}
 
 LibrePhotos renders maps with **MapLibre GL**. By default the map background (the "tiles") comes from PhotoPrism's free tile server, which provides:
 
@@ -102,7 +102,7 @@ In dark mode every map is shown darkened: LibrePhotos inverts the light map in t
 
 This setting is global. Choosing **None** hides the map in every map view, including the Places page, album location maps, the photo-info mini-map, and the location picker. The initial value comes from the `MAP_TILE_PROVIDER` environment variable (default `photoprism`), but it is an admin-editable site setting thereafter, so you don't need to restart to change it.
 
-## The Places Page
+## The Places Page {#the-places-page}
 
 The Places page (`/album/places`) shows your photos on an interactive map, each where it was taken, and under the map the places (Places albums) that have a photo in the part of the world the map shows.
 
@@ -120,11 +120,11 @@ Up to 1.4.0 the map drew one marker per place name at the centre of that place: 
 
 The map and its counts only ever show your own photos. Hidden photos and photos in the trash are left out, and photos other users shared with you are not on it.
 
-## Your places
+## Your places {#your-places}
 
 <Since version="1.5.0" /> Name the places that matter to you, such as *Home*, *Office* or *Grandma's*, and LibrePhotos files every photo taken there under that name, whatever the map provider calls the street.
 
-### Adding a place
+### Adding a place {#adding-a-place}
 
 1. Open **Albums → Places** and click **Add place** above the map. The map grows so there is room to draw.
 2. Click the map where the place is. A circle appears around that spot; the map zooms in if it is too small to see. Click elsewhere to move it.
@@ -135,7 +135,7 @@ The map and its counts only ever show your own photos. Hidden photos and photos 
 
 Your places are drawn on the map as blue circles with their names, and listed under **Your places** above the places in view, whatever part of the map you look at. Click one to open its page with its photos by day and its circle on a small map; **Edit place** there opens the editor on the Places map again, and **⋮ → Delete place** deletes it. Deleting a place keeps its photos and their place names from the map provider.
 
-### Which photos are in a place
+### Which photos are in a place {#which-photos-are-in-a-place}
 
 - A photo is in a place when its position lies inside the circle. A photo inside two of your places is in the smaller one: a photo of the garden is in *Home*, not in the neighbourhood around it.
 - Photos join and leave on their own: when a scan finds a new or changed position in a file, and when you set or remove a location by hand (for one photo or many). Moving or resizing a place files your photos again. <Since version="1.8.0" /> These updates run one at a time for each user, so a photo whose location changes while a place is moved still ends up in the right place. Up to 1.7.0, such a photo could be left out of its place until the next change, and saving a place could fail with a server error.
@@ -144,13 +144,13 @@ Your places are drawn on the map as blue circles with their names, and listed un
 - An event mostly taken in one of your places (at least half of its photos) is called after it, such as "Sunday at Home" or "Saturday with Anna at Home", once its title is generated: new events right away, existing ones after **Regenerate event titles**. Turn **Use the name in event titles** off to keep the town in the title. The web app shows these titles; the mobile app still shows the town.
 - You can have up to 100 places.
 
-### Your places stay yours
+### Your places stay yours {#your-places-stay-yours}
 
 A place called *Home* tells where you live, so your places are private. Their names and circles are never shown to anyone else: not in albums or events you share, not in photos shared with other users (their **Shared with you** page groups them by the map provider's place names only), not on public links, and not in another user's search. The titles of shared events keep the town. Your places are not written to your photo files either.
 
-## Setting Up Places
+## Setting Up Places {#setting-up-places}
 
-### Step 1: Configure Map Providers (Optional)
+### Step 1: Configure Map Providers (Optional) {#step-1-configure-map-providers-optional}
 
 1. Go to **Admin area → Site settings**
 2. Select your preferred **Map provider** — this is the geocoding service used to turn coordinates into place names
@@ -158,7 +158,7 @@ A place called *Home* tells where you live, so your places are private. Their na
 4. Optionally, choose the **Map tiles** source directly below (PhotoPrism, OpenStreetMap, or None) — this controls the map background rather than geocoding
 5. Save the settings
 
-### Step 2: Scan Your Photos
+### Step 2: Scan Your Photos {#step-2-scan-your-photos}
 
 1. Click your avatar (top right) and choose **Library**
 2. In the **Scan library** card, click **Scan** to pick up newly added photos. If your photos are already indexed, open the dropdown next to the button and choose **Rescan** instead — a plain scan skips files that haven't changed
@@ -166,11 +166,11 @@ A place called *Home* tells where you live, so your places are private. Their na
 
 See [Library Management](./library.md) for the full list of Library page actions.
 
-### Step 3: View Your Places
+### Step 3: View Your Places {#step-3-view-your-places}
 
 Navigate to **Albums → Places** to see your photos on the map.
 
-## Features Enabled by Geolocation
+## Features Enabled by Geolocation {#features-enabled-by-geolocation}
 
 Once your photos have location data:
 
@@ -180,7 +180,7 @@ Once your photos have location data:
 - **Place tree**: Hierarchical view of all your locations
 - **Photo info**: Individual photos show their location on a mini-map (when map display is enabled), and you can set or correct a photo's location from there
 
-## Setting a Location Manually
+## Setting a Location Manually {#setting-a-location-manually}
 
 If a photo has no GPS data, or has the wrong location, you can set it by hand:
 
@@ -196,7 +196,7 @@ A photo without a location opens the dialog where the nearest geotagged photo ta
 
 <Since version="1.4.0" /> Above the search box, **Copy from a photo taken nearby in time** shows up to 20 of your photos that have a location and were taken within a day of this one, nearest first, each with its place and how long before or after it was taken. Click one to put the marker on its location; its place name is shown at once. Handy for camera photos taken next to a phone that recorded GPS.
 
-### Setting the location of many photos
+### Setting the location of many photos {#setting-the-location-of-many-photos}
 
 <Since version="1.4.0" /> Photos from a camera without GPS, scans and screenshots often need the same location. Select them on the timeline or any photo page (or use **Select all**), open the **⋮** photo actions menu and choose **Edit info → Set location…**:
 
@@ -206,15 +206,15 @@ A photo without a location opens the dialog where the nearest geotagged photo ta
 
 The place name is looked up once for all of them. Each photo gets the position, its place albums and location search, and its own entry in the edit history; the confirmation says how many photos got the location and how many kept their own. If the place name cannot be looked up, the coordinates are saved anyway and the confirmation says so. With [Write edits to files](./settings/index.md#metadata-options) on, the new location is written to the photo files or sidecars in one background job. To remove the location of photos, use **Remove location** on each photo.
 
-### Removing a location
+### Removing a location {#removing-a-location}
 
 <Since version="1.4.0" /> If a photo has a wrong location (a phone that reused a stale GPS fix, a scan that inherited the scanner's position), open the **Pick location** dialog and click **Remove location**, then confirm. The photo leaves the map, its place albums and location search, and a rescan does not bring the location back; set a location again in the same dialog. With [Write edits to files](./settings/index.md#metadata-options) set to `Save to media file`, the location is also removed from the photo file; with `Save to sidecar`, it is removed from the sidecar, and a location stored in the photo file itself stays there. With `Off` the photo file is not changed. The dialog says which applies. **Remove location** is only shown for a photo that has one.
 
 If no place name can be found for the new position (reverse geocoding is turned off, the provider fails or rate limits, or the spot has no address, such as open sea), the new coordinates are still saved. The photo then drops the place it had before: it leaves its old place albums, is no longer found by searching the old place name, and the info sidebar shows the coordinates instead of a place name. When the lookup failed, a notice says that the place name could not be looked up; when it worked but there is no place at that spot, the confirmation says so instead. <Since version="1.4.0" /> Up to 1.3.0, the photo kept the old place name and albums in that case, and the dialog reported a plain success.
 
-## Troubleshooting
+## Troubleshooting {#troubleshooting}
 
-### Places tab is empty
+### Places tab is empty {#places-tab-is-empty}
 
 1. **Check if photos have GPS data**: Open a photo's info panel and look for GPS coordinates
 2. **Scan for new photos**: If you recently added photos, run a **Scan** from the Library page
@@ -222,7 +222,7 @@ If no place name can be found for the new position (reverse geocoding is turned 
 4. **Scan again after fixing the provider**: Go to **Library → Scan library** and click **Scan**. The geocoding job after it looks up every photo whose position has no place name yet, including the ones whose lookup failed before, but not the ones where the provider found no place, such as open sea. <Since version="1.4.0" /> Up to 1.3.0 it only looked up photos added since the previous geolocation run, so a full **Rescan** was needed
 5. **Give geocoding time to finish**: Geocoding runs as a background job after the scan. With Nominatim on a large library this can take a while, and places keep filling in after the scan reports done — wait before re-scanning
 
-### Some photos don't show locations
+### Some photos don't show locations {#some-photos-dont-show-locations}
 
 - Not all devices embed GPS data in photos
 - Indoor photos may not have accurate GPS
@@ -231,7 +231,7 @@ If no place name can be found for the new position (reverse geocoding is turned 
 
 A rescan cannot add coordinates that were never in the file. To place such a photo yourself, see [Setting a Location Manually](#setting-a-location-manually).
 
-### Map tiles not loading
+### Map tiles not loading {#map-tiles-not-loading}
 
 - Check your internet connection
 - Check **Admin area → Site settings → Map tiles**. If it is set to **None**, maps are disabled on purpose
@@ -239,7 +239,7 @@ A rescan cannot add coordinates that were never in the file. To place such a pho
 - With **OpenStreetMap**, they come from `tile.openstreetmap.org` and `fonts.openmaptiles.org` instead
 - Ensure the relevant domains aren't blocked by your firewall or ad blocker. If the PhotoPrism domains are unreachable, switching **Map tiles** to **OpenStreetMap** (or **None** to hide the map) is an alternative
 
-## Privacy Considerations
+## Privacy Considerations {#privacy-considerations}
 
 - GPS coordinates in photos can reveal sensitive location information
 - When sharing photos, consider stripping EXIF data if privacy is a concern

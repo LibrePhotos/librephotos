@@ -13,7 +13,7 @@ password login.
 Username-and-password login keeps working alongside it. Turning SSO on does not
 take anyone's existing way of logging in away.
 
-## What you need before starting
+## What you need before starting {#what-you-need-before-starting}
 
 - **Your server's public URL**, set as the `FRONTEND_BASE_URL` environment
   variable (for example `https://photos.example.com`). This one is not optional.
@@ -26,7 +26,7 @@ take anyone's existing way of logging in away.
   configured, LibrePhotos will not create accounts over SSO, because it has no
   way to act on the provider's claim that an address is verified.
 
-## Registering LibrePhotos with your identity provider
+## Registering LibrePhotos with your identity provider {#registering-librephotos-with-your-identity-provider}
 
 Create a **confidential client** (one with a client secret) at your provider and
 give it this redirect URI:
@@ -41,7 +41,7 @@ https://your-librephotos-url/api/accounts/oidc/<provider_id>/login/callback/
 Note down the client ID, the client secret, and the provider's **issuer URL** (the
 one whose `/.well-known/openid-configuration` document describes it).
 
-## Telling LibrePhotos about the provider
+## Telling LibrePhotos about the provider {#telling-librephotos-about-the-provider}
 
 In the Django admin (`/api/django-admin/`), under **Social applications**, add one:
 
@@ -75,7 +75,7 @@ group lists the providers it finds, and warns under the switches when SSO cannot
 work yet: no provider attached to this site, no public URL
 (`FRONTEND_BASE_URL`), or, for sign-ups, no email set up.
 
-## How accounts are matched up
+## How accounts are matched up {#how-accounts-are-matched-up}
 
 On a first SSO login, LibrePhotos looks for an existing account whose email
 matches the one the provider reports:
@@ -122,7 +122,7 @@ elsewhere, not against someone who sits down at a browser that is still signed
 in to the provider. To close that gap too, have the provider ask for the
 password again, or keep its sessions short.
 
-### Which addresses are trusted
+### Which addresses are trusted {#which-addresses-are-trusted}
 
 <Since version="1.8.0" />
 
@@ -164,7 +164,7 @@ moment of the update:
 
 Accounts already linked to a provider keep signing in either way.
 
-## Using LDAP accounts
+## Using LDAP accounts {#using-ldap-accounts}
 
 LibrePhotos does not connect to an LDAP directory itself. Instead, point your
 identity provider at the directory and LibrePhotos at the provider: people then
@@ -199,7 +199,7 @@ ever signed in through the provider has no LibrePhotos password yet; they can se
 one with **Forgot your password?** on the login page (this needs email to be
 configured).
 
-## When something goes wrong
+## When something goes wrong {#when-something-goes-wrong}
 
 A failed attempt returns to the login page with an explanation. The usual causes:
 

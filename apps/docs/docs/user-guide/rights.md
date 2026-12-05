@@ -8,7 +8,7 @@ sidebar_position: 6.5
 say who made the photo and what others may do with it. LibrePhotos reads them from your files, lets
 you set them for one photo or many, and can give new photos your own default.
 
-## The licenses
+## The licenses {#the-licenses}
 
 A license is one of this fixed list. Each Creative Commons license links to its official deed on
 creativecommons.org, which explains it in full.
@@ -28,7 +28,7 @@ creativecommons.org, which explains it in full.
 There is no free-text license and no field for your own license link: a link to a license always
 goes to the deed above.
 
-## The rights of one photo
+## The rights of one photo {#the-rights-of-one-photo}
 
 Open a photo and the info panel (**i**) has a **Rights** section below the tags; the photo page has a
 **Rights** card. It shows the license with its marks and a link to its deed (**What … allows**), the
@@ -43,7 +43,7 @@ written to the file or its sidecar.
 A photo without any rights says so. If you set [default rights](#default-rights-for-your-photos),
 the section offers **Use my default**, which fills in the photo's empty fields from it.
 
-## The rights of many photos
+## The rights of many photos {#the-rights-of-many-photos}
 
 Select photos, open **Photo actions** (the **⋮** in the selection bar) and pick **Edit info → Set rights…**. The dialog shows the license, creator
 and copyright the selected photos share. Where they differ, the field says
@@ -57,7 +57,7 @@ Values a photo's file states are kept, so a photo that came with someone else's 
 When some of the selected photos have rights from their files, the dialog offers
 **Also change N photos whose rights come from their files** to replace those too.
 
-## Default rights for your photos
+## Default rights for your photos {#default-rights-for-your-photos}
 
 **Settings > Photos > Advanced > Rights for your photos** holds a creator, a copyright notice (with
 `{year}`) and a license, saved with your other settings.
@@ -72,7 +72,7 @@ When some of the selected photos have rights from their files, the dialog offers
   does not change photos that already have it, so a published photo is never relicensed behind your
   back.
 
-## On public pages
+## On public pages {#on-public-pages}
 
 A license is your deliberate statement of what others may do with a photo, so a public album, a
 [public photo](./sharing.md#making-individual-photos-public) and a
@@ -98,7 +98,7 @@ Visitors see a **License** section first in the photo's details (under the photo
 
 A photo without a license shows visitors no License section.
 
-## In your files
+## In your files {#in-your-files}
 
 LibrePhotos reads the rights from these tags, the first one a photo has:
 

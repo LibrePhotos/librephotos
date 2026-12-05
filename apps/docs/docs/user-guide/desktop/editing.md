@@ -10,26 +10,26 @@ Videos cannot be edited yet.
 
 ![The desktop viewer after editing a picture: a toast says the date was saved, and the Info panel shows the new caption, five stars, the date taken, and keywords saved next to the photo in an XMP sidecar](../../../static/img/shots/desktop/editing-details.webp)
 
-## Favourite and rating
+## Favourite and rating {#favourite-and-rating}
 
 - **Favourite**: the star in the top bar, or `F`. A favourite is a picture rated 4 stars or more, as in LibrePhotos: adding a favourite rates the picture 4 stars (unless it already has more), removing it sets the rating to 0. When you are connected to a server, the app uses your **Stars that make a favorite** from the server's settings instead of 4.
 - **Rating**: the five stars under **Rating** in the info panel, or `Ctrl+1` to `Ctrl+5`. Click the current rating again (or press `Ctrl+0`) to clear it.
 
-## Caption
+## Caption {#caption}
 
 Under **Caption** at the top of the info panel, click **Add a caption** or the pencil, type, and click the check mark (or press `Ctrl+Enter`). `Esc` or the cross leaves it unchanged. An empty caption removes it.
 
-## Keywords
+## Keywords {#keywords}
 
 Under **Keywords**, click **Add keywords** or the pencil. Type a keyword and press `Enter` (or a comma) to add it; the cross on a keyword removes it, and `Backspace` in the empty field removes the last one. The check mark saves the list. Keywords are what LibrePhotos calls tags: a server that scans the picture turns each keyword into a tag.
 
 The keywords shown are the picture's own keywords, together with the last part of each hierarchical keyword that Lightroom or digiKam wrote (`Places|France|Paris` shows as `Paris`). Removing such a keyword removes its hierarchical entry too.
 
-## Date taken
+## Date taken {#date-taken}
 
 Click the pencil next to the date under **Details**, pick the date and time, and click the check mark. The date is the local time the picture was taken, without a time zone, like the camera's own date. The picture moves to its new day in the library. The camera's original date in the file is kept: the new date is stored as the XMP date created, which LibrePhotos and other apps read before the camera's date.
 
-## Where edits are saved
+## Where edits are saved {#where-edits-are-saved}
 
 Where your edits go is set under **Where edits are saved** in [Settings](./settings.md#where-edits-are-saved). It works like the server's **Write edits to files** setting:
 
@@ -43,7 +43,7 @@ Each panel shows where its picture's edits go, under **Edits are saved** in **De
 
 <Since version="1.8.0" /> Saving a detail and rotating the same picture at the same moment no longer risks a damaged file: the app does one after the other. If another app changes the picture or its sidecar while the desktop app is saving into it, the app keeps the other app's version and shows a message instead of overwriting it; save the detail again.
 
-### The XMP sidecar
+### The XMP sidecar {#the-xmp-sidecar}
 
 The sidecar is the file LibrePhotos itself writes when **Write edits to files** is set to the sidecar, and the one digiKam and darktable use (Lightroom only reads `IMG_1234.xmp`, so it sees the app's edits when such a sidecar was there already):
 
@@ -62,11 +62,11 @@ The values are stored under the names LibrePhotos reads and writes:
 
 When a picture is opened, its details are read from the file and then from the sidecar, and the sidecar wins, as on the LibrePhotos server. So a picture you open from Explorer shows the rating and caption another app or another computer saved next to it, and a server that scans a folder with these sidecars picks the edits up.
 
-### In the library and the database
+### In the library and the database {#in-the-library-and-the-database}
 
 Pictures in your [library](./library.md) also keep their rating, favourite, caption and keywords in the app's database, so you can [search](./library.md#searching) by caption and keyword. Pictures opened from elsewhere get a row there too when you edit them. With **Only in this app** the database is the only place the edit is saved; reading the file again later does not undo it.
 
-## Pictures on your LibrePhotos server
+## Pictures on your LibrePhotos server {#pictures-on-your-librephotos-server}
 
 When you are [connected to a server](./server.md) and the picture is on it (the same file, recognised by its content), each edit is also sent to the server: the rating, the caption, the keywords (as tags) and the date taken. The server then shows the same as the app.
 

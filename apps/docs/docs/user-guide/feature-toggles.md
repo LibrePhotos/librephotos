@@ -4,7 +4,7 @@ description: "LibrePhotos feature toggles"
 sidebar_position: 20
 ---
 
-## LibrePhotos feature toggles
+## LibrePhotos feature toggles {#librephotos-feature-toggles}
 
 In some cases you might want to enable or disable certain LibrePhotos features to preserve hardware resources or make use of some more advanced features. You can do that by referring to the following table.
 
@@ -115,7 +115,7 @@ Turning off face detection, image captioning or Things also keeps the matching m
 
 <Since version="1.4.0" /> Turning off face detection or image captioning also skips their model downloads: the **Download models** job no longer fetches the face recognition model or the captioning model, and nothing after a scan waits for them. That saves the disk space, and an offline server no longer fails a download for a model it never uses. Turning the feature back on downloads the model then: saving the site settings starts the download, and so does the next scan or a click on "Generate caption". Models that were already downloaded stay on disk; delete their folder under `data_models/` by hand if you want the space back (see [Offline Usage](./offline-setup.md#step-2-place-the-models-in-the-correct-location) for where each one lives).
 
-### Site settings switches
+### Site settings switches {#site-settings-switches}
 
 <Since version="1.4.0" /> Every feature in the table except **Embedded media** also has a switch in the **Features** card, under **Account menu > Admin area > Site settings**, which an admin can flip without restarting anything. The two layers combine like this:
 
@@ -153,7 +153,7 @@ Face detection, image captioning and Things run on a machine learning model. Und
 The **Embedded media** switch is checked only the first time a file is imported. Enabling it on a library that has already been scanned extracts nothing for the photos that are already there, not even with **Rescan all photos**, which skips extraction for files it has already imported. Only files added afterwards are affected. Turning it off never removes clips that were already extracted; those stay on disk under `protected_media/embedded_media/`.
 :::
 
-#### Legend
+#### Legend {#legend}
 
 <table>
   <tr>

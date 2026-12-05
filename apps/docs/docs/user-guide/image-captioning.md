@@ -4,7 +4,7 @@ description: "What is image captioning and how do I use it?"
 sidebar_position: 9
 ---
 
-## What is image captioning?
+## What is image captioning? {#what-is-image-captioning}
 
 The goal of automatic image captioning is to understand the content of an image and then produce a coherent and contextually relevant sentence or phrase that describes what is happening in the image.
 
@@ -27,7 +27,7 @@ The job does not run by itself after a scan. When you have added new photos, cli
 
 The **Captions** section is only shown while captioning is on: the **Image captioning** switch in the [Features card](./feature-toggles.md#site-settings-switches) is on and `Captioning model` is not `None`. When the captioning model is not downloaded yet, the job downloads it first and then starts captioning.
 
-## Which model writes the captions?
+## Which model writes the captions? {#which-model-writes-the-captions}
 
 Captions come from [LFM2.5-VL](https://huggingface.co/LiquidAI/LFM2.5-VL-450M), a small vision-language model from Liquid AI that runs on ONNX Runtime like every other model in LibrePhotos. There is nothing to pick: the files (about 370 MB) are fetched with the other models while captioning is on. <Since version="1.4.0" /> With captioning turned off they are not downloaded; turning it on again downloads them when you save the site settings or ask for a caption. The model needs about 0.9 GB of RAM while it captions and takes a few seconds per photo on an older desktop CPU, under a second on a recent one.
 
@@ -35,7 +35,7 @@ It writes one natural sentence, for example "A rocket is taking off from a launc
 
 To turn automatic captioning off, set `Captioning model` to `None` in the `Admin area`; an administrator can also switch the feature off for the whole deployment with the `FEATURE_IMAGE_CAPTIONING` environment variable. The earlier captioning models (im2txt, BLIP, Florence-2 and Moondream) and the separate Mistral language model were retired; an install that had any of them selected is moved to LFM2.5-VL automatically.
 
-## Caption context: names and places
+## Caption context: names and places {#caption-context-names-and-places}
 
 A caption is better when it can say who is in the photo and where it was taken. LibrePhotos already knows both, from face recognition and reverse geocoding, and passes them to the captioning model in its prompt. Each user controls this in their own `Settings`, under **People, things and search → Advanced → Captions**:
 
