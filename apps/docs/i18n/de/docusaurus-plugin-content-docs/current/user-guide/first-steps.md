@@ -28,11 +28,11 @@ Tippe deinen Namen so ein, wie du ihn schreiben würdest, zum Beispiel **Heinz M
 
 - Möchtest du trotzdem gefragt werden? Klicke auf **Windows jedes Mal fragen lassen, wer ich bin** oder auf **Meinen Mac jedes Mal fragen lassen, wer ich bin**. Dann verwendest du die PIN, Touch ID oder das Passwort deines Computers und brauchst kein Passwort für LibrePhotos.
 - Für **Auch auf meinem Handy ansehen** und **Mit meiner Familie teilen** wählst du ein Passwort mit mindestens 3 Zeichen, weil andere Geräte LibrePhotos öffnen werden.
-- Hast du **Meine Fotos wiederfinden** gewählt und willst später dein Handy nutzen? Dann füge ein Passwort hinzu: siehe [Telefon und andere Geräte](./other-devices.md).
+- Hast du **Meine Fotos wiederfinden** gewählt und willst später dein Handy nutzen? Dann füge ein Passwort hinzu: siehe [Handy und andere Geräte](./other-devices.md).
 
 **Wie lautet mein Name zum Anmelden?** LibrePhotos bildet aus dem, was du eingetippt hast, einen kurzen Namen: den Vornamen in Kleinbuchstaben, wobei `ä`, `ö`, `ü` und `ß` als `ae`, `oe`, `ue` und `ss` geschrieben werden. Heinz Müller ergibt `heinz`. Ist der Name schon vergeben, ist es `heinz.mueller`, dann `heinz2`. Die letzte Seite zeigt ihn, ebenso **Profil** im Menü hinter der runden Schaltfläche mit deinen Initialen. Du kannst dich mit beiden Namen anmelden, siehe [Mit deinem Namen anmelden](./managing-users.md#sign-in-name).
 
-**Warum bin ich der Administrator?** Das Konto, das du hier anlegst, kümmert sich um dieses LibrePhotos: Es kann jede Einstellung ändern, die Fotoordner wählen und Konten für andere anlegen. In den Programmen für Windows und Mac bist das du, weil LibrePhotos nur auf deinem Computer öffnet. Die **Administration** im selben Menü hat diese Einstellungen. Du brauchst sie nicht, um deine Fotos anzusehen und zu durchsuchen.
+**Warum bin ich der Administrator?** Das Konto, das du hier anlegst, kümmert sich um dieses LibrePhotos: Es kann jede Einstellung ändern, die Fotoordner wählen und Konten für andere anlegen. In den Programmen für Windows und Mac bist das du, weil sich LibrePhotos nur auf deinem Computer öffnen lässt. Die **Administration** im selben Menü hat diese Einstellungen. Du brauchst sie nicht, um deine Fotos anzusehen und zu durchsuchen.
 
 ### Wo sind deine Fotos? {#photo-folder}
 
@@ -62,8 +62,8 @@ Wie du ein Foto findest, wie du LibrePhotos beim nächsten Mal öffnest und wie 
 - **Deine Fotos werden vorbereitet**: LibrePhotos hat noch kein Foto gelesen. Beim ersten Mal lädt es außerdem herunter, was es braucht, um zu erkennen, was auf deinen Fotos zu sehen ist (etwa 1 GB, nur einmal). Die Seite zeigt, wie weit das ist.
 - **Deine Fotos werden eingelesen**: Hier steht, wie viele Fotos von wie vielen gelesen sind. Die ersten erscheinen schon, während es weitergeht.
 - **Das Laufwerk mit deinen Fotos ist nicht angeschlossen**: Stecke es ein und klicke auf **Erneut versuchen**. Ein Netzlaufwerk, das nicht antwortet, meldet dasselbe nach etwa 15 Sekunden.
-- **Dein Fotoordner lässt sich nicht öffnen**: LibrePhotos darf ihn vielleicht nicht lesen. Der Text darunter sagt dir, was du erlauben musst. Auf dem Mac findest du das zum Beispiel unter **System Settings** (Systemeinstellungen) > **Privacy & Security** (Datenschutz & Sicherheit) > **Files and Folders** (Dateien und Ordner).
-- **Dein Fotoordner wurde nicht gefunden**: Den Ordner gibt es nicht mehr, zum Beispiel weil er umbenannt oder verschoben wurde.
+- **Dein Fotoordner lässt sich nicht öffnen**: LibrePhotos darf ihn nicht lesen. Der Text darunter sagt dir, was du erlauben musst. Auf dem Mac findest du das zum Beispiel unter **Systemeinstellungen > Datenschutz & Sicherheit > Dateien und Ordner**.
+- **Dein Fotoordner wurde nicht gefunden**: Diesen Ordner gibt es nicht, zum Beispiel weil er umbenannt wurde.
 - **Deine Fotos konnten nicht gelesen werden**: Etwas ist schiefgelaufen. **Erneut versuchen** startet noch einmal.
 
 ![Die Fotoseite, wenn das Laufwerk nicht angeschlossen ist: Das Laufwerk mit deinen Fotos ist nicht angeschlossen. Stecke es ein oder wähle einen anderen Ordner. Eine Schaltfläche Erneut versuchen.](/img/guide/drive-not-connected.webp)
@@ -82,9 +82,9 @@ Fotografierst du RAW und JPEG, behält LibrePhotos die beiden Dateien einer Aufn
 
 <Since version="1.8.0" /> Kopiere sie in deinen Fotoordner. Nach etwa einer halben Minute erscheinen sie von selbst. Du musst nichts anklicken. Auf einem Netzlaufwerk kann es einige Stunden dauern, siehe [Wie schnell das geht](./auto-scan.md#by-themselves-places). Das ist in den Programmen für Windows und Mac eingeschaltet. Fotos, die du in deinem Ordner verschiebst, umbenennst oder löschst, werden ebenfalls von selbst bemerkt. Ein Foto, das du aus deinem Ordner löschst, wird als [fehlend](./missing-photos.md) markiert. Es bleibt in LibrePhotos mit seinen Alben und Personen, bis du es entfernst. Siehe [Neue Fotos von selbst](./auto-scan.md#by-themselves).
 
-Willst du nicht warten? Öffne **Bibliothek** im Menü hinter der runden Schaltfläche mit deinen Initialen. Klicke in der Zeile **Bibliothek scannen** auf **Jetzt nach neuen Fotos suchen**. Hat ein Administrator das automatische Erscheinen neuer Fotos ausgeschaltet, heißt die Schaltfläche **Scannen**. Dann klickst du darauf, nachdem du Fotos hinzugefügt hast. Der Pfeil daneben öffnet **Erneut scannen**. Das liest jedes Foto noch einmal ein und dauert viel länger. Mehr dazu auf dieser Seite: [Bibliothek](./library.md).
+Willst du nicht warten? Öffne **Bibliothek** im Menü hinter der runden Schaltfläche mit deinen Initialen. Klicke in der Zeile **Bibliothek scannen** auf **Jetzt nach neuen Fotos suchen**. Hat ein Administrator das automatische Erscheinen neuer Fotos ausgeschaltet, heißt die Schaltfläche **Scannen**. Dann klickst du darauf, nachdem du Fotos hinzugefügt hast. Der Pfeil daneben öffnet **Erneut scannen**. Das liest jedes Foto noch einmal ein und dauert viel länger. Mehr dazu auf der Seite [Bibliothek](./library.md).
 
-### Bleibe ich angemeldet? {#staying-signed-in}
+### Wie bleibe ich angemeldet? {#staying-signed-in}
 
 <Since version="1.5.0" /> Das ist für dich, wenn du dich mit einem Passwort anmeldest. Auf der Anmeldeseite steht unter dem Passwortfeld das Kästchen **Angemeldet bleiben**.
 
@@ -109,7 +109,7 @@ In Docker liegen deine Fotos unter `/data`, es sei denn, du hast die Standard-`d
 
 <Since version="1.8.0" /> In Docker erscheinen neue Fotos bei einer Neuinstallation von selbst. Nach einem Update von 1.7.0 oder älter schalte unter **Administration > Seiteneinstellungen** den Punkt **Neue Fotos erscheinen von selbst** ein.
 
-Auf einem Server ist die erste Person, die die Seite öffnet, der Administrator. Beantworte die Fragen deshalb direkt nach der Installation.
+Auf einem Server wird die erste Person, die die Seite öffnet, zum Administrator. Beantworte die Fragen deshalb direkt nach der Installation.
 
 ### Fotoordner mehrerer Personen {#understanding-scan-directories}
 
@@ -141,8 +141,8 @@ Ein Administrator kann beide Laufzeiten von [Angemeldet bleiben](#staying-signed
 
 Der Nextcloud-Bereich auf der Seite **Bibliothek** ist ausgeblendet, bis ein Administrator unter **Administration > Seiteneinstellungen** den Punkt **Nextcloud-Integration aktivieren** einschaltet (siehe [Bibliotheksverwaltung](./library.md#enabling-the-integration)).
 
-Trage die Serveradresse, den Benutzernamen und das App-Passwort ein. Sobald die Verbindung funktioniert, wird das Abzeichen **Status** oben im Bereich grün und zeigt *Verbunden*. Klicke neben **Nextcloud-Scan-Verzeichnis** auf **Durchsuchen**, um einen Ordner in deinem Nextcloud-Konto auszuwählen. Klicke dann unten im Bereich auf die blaue Schaltfläche **Scannen** (die mit dem Nextcloud-Symbol). LibrePhotos kopiert die Fotos, Videos, RAW-Dateien und XMP-Sidecar-Dateien dieses Ordners auf seine eigene Festplatte und liest sie wie die Fotos in einem Ordner.
+Trage die Serveradresse, den Benutzernamen und das App-Passwort ein. Sobald die Verbindung funktioniert, wird die Anzeige **Status** oben im Bereich grün und zeigt *Verbunden*. Klicke neben **Nextcloud-Scan-Verzeichnis** auf **Durchsuchen**, um einen Ordner in deinem Nextcloud-Konto auszuwählen. Klicke dann unten im Bereich auf die blaue Schaltfläche **Scannen** (die mit dem Nextcloud-Symbol). LibrePhotos kopiert die Fotos, Videos, RAW-Dateien und XMP-Sidecar-Dateien dieses Ordners auf seine eigene Festplatte und liest sie wie die Fotos in einem Ordner.
 
 ### Bis 1.7.0 {#before-1-8-0}
 
-Die Fragen bestanden aus fünf Schritten: **Konto**, **Einstellungen**, **Fehler**, **Bibliothek** und **Worker**. Sie fragten nach einem Benutzernamen, einer E-Mail-Adresse und dem Namen. Sie endeten, wenn die Seite nach dem Anlegen des Kontos neu geladen wurde. Aktualisierst du, während sie offen sind, fragt LibrePhotos als Nächstes nach dem Ordner, oder die erste Seite bietet **Meinen Fotoordner wählen** an.
+Die Fragen bestanden aus fünf Schritten: **Konto**, **Einstellungen**, **Fehler**, **Bibliothek** und **Workers**. Sie fragten nach einem Benutzernamen, einer E-Mail-Adresse und dem Namen. Sie endeten, wenn die Seite nach dem Anlegen des Kontos neu geladen wurde. Aktualisierst du, während sie offen sind, fragt LibrePhotos als Nächstes nach dem Ordner, oder die erste Seite bietet **Meinen Fotoordner wählen** an.

@@ -9,9 +9,9 @@ sidebar_position: 16
 Ein Foto, das LibrePhotos kennt, dessen Datei aber nicht mehr dort liegt, wo sie war. LibrePhotos hat noch das kleine Vorschaubild, das Datum, die Personen und die Alben. Deshalb erscheint das Foto noch in deinen Fotos. Nur die Datei selbst ist weg. Das passiert, wenn:
 
 1. **du die Datei außerhalb von LibrePhotos gelöscht, verschoben oder umbenannt hast**, zum Beispiel im Explorer oder im Finder, oder
-2. **das Laufwerk oder der Netzwerkordner mit deinen Fotos nicht mehr da ist**, zum Beispiel weil ein Netzlaufwerk abgebrochen ist.
+2. **das Laufwerk oder der Netzwerkordner mit deinen Fotos nicht mehr da ist**, zum Beispiel weil die Verbindung zu einem Netzlaufwerk abgerissen ist.
 
-Ein externes Laufwerk, das du abziehst, macht deine Fotos in den Programmen für Windows und Mac nicht fehlend. Siehe [Mein externes Laufwerk ist abgezogen](#when-an-external-drive-is-unplugged).
+Ein externes Laufwerk, das du abziehst, führt in den Programmen für Windows und Mac nicht dazu, dass deine Fotos als fehlend gelten. Siehe [Mein externes Laufwerk ist abgezogen](#when-an-external-drive-is-unplugged).
 
 ## Warum behält LibrePhotos fehlende Fotos? {#why-does-librephotos-keep-missing-photos}
 
@@ -25,7 +25,7 @@ Weil die Datei oft wieder auftaucht: Ein Laufwerk wird wieder angesteckt, oder d
 
 - Ein Foto, das du in einen anderen Ordner deiner Bibliothek verschoben hast, wird an seinem neuen Platz gefunden und gilt nicht als fehlend. Während ein großes Kopieren noch läuft, kann ein Foto eine Weile als fehlend erscheinen, bis das Kopieren fertig ist.
 - Solange ein Laufwerk abgezogen ist oder ein anderes Laufwerk seinen Platz eingenommen hat, wird dort nichts als fehlend markiert.
-- Wenn auf einmal fast alle deine Fotos gelöscht aussehen, wird gar nichts markiert. So sieht es aus, wenn ein Laufwerk nicht da ist, deshalb wartet LibrePhotos.
+- Wenn die meisten deiner Fotos auf einmal gelöscht aussehen, wird ebenfalls nichts markiert. So sieht es aus, wenn ein Laufwerk nicht da ist, deshalb wartet LibrePhotos.
 
 Bis 1.7.0 markierte nur ein Scan Fotos als fehlend.
 
@@ -35,14 +35,14 @@ Ja. Jeder Scan deiner ganzen Bibliothek prüft deine Fotos, zum Beispiel **Jetzt
 
 ## Wie sehe ich, welche Fotos fehlen? {#how-to-identify-missing-photos}
 
-### Das Abzeichen auf der Seite Bibliothek {#missing-photos-badge}
+### Die Markierung auf der Seite Bibliothek {#missing-photos-badge}
 
-Öffne **Bibliothek** im Menü hinter der runden Schaltfläche mit deinen Initialen. Wenn Fotos fehlen, steht neben der Überschrift **Fotos** ein rotes Abzeichen mit ihrer Anzahl, etwa **1 fehlende Fotos**. Ohne fehlende Fotos gibt es kein Abzeichen. Zeige mit der Maus darauf, um zu lesen, wie LibrePhotos fehlende Fotos markiert.
+Öffne **Bibliothek** im Menü hinter der runden Schaltfläche mit deinen Initialen. Wenn Fotos fehlen, steht neben der Überschrift **Fotos** eine rote Markierung mit ihrer Anzahl, etwa **1 Fehlende Fotos**. Ohne fehlende Fotos gibt es keine Markierung. Zeige mit der Maus darauf, um zu lesen, wie LibrePhotos fehlende Fotos markiert.
 
-![Die Überschrift Fotos auf der Seite Bibliothek mit einem roten Abzeichen, 1 fehlende Fotos. Darunter der Text, der erscheint, wenn du mit der Maus darauf zeigst: LibrePhotos markiert ein Foto als fehlend, wenn seine Datei nicht mehr dort liegt, und findet eine verschobene Datei an ihrem neuen Platz. Jeder Scan prüft das. Während neue Fotos von selbst erscheinen, prüft LibrePhotos es auch von selbst.](/img/guide/missing-photos-badge.webp)
+![Die Überschrift Fotos auf der Seite Bibliothek mit einer roten Markierung, 1 Fehlende Fotos. Darunter der Text, der erscheint, wenn du mit der Maus darauf zeigst: LibrePhotos markiert ein Foto als fehlend, wenn seine Datei nicht mehr dort liegt, und findet eine verschobene Datei an ihrem neuen Platz. Jeder Scan prüft das. Während neue Fotos von selbst erscheinen, prüft LibrePhotos es auch von selbst.](/img/guide/missing-photos-badge.webp)
 
 :::caution
-Ein Klick auf das Abzeichen öffnet **Fehlende Fotos entfernen**. Das entfernt diese Fotos endgültig aus LibrePhotos. Zeige nur mit der Maus darauf, wenn du das wirklich willst.
+Ein Klick auf die Markierung öffnet **Fehlende Fotos entfernen**. Das entfernt diese Fotos endgültig aus LibrePhotos. Zeige deshalb nur mit der Maus darauf und klicke nicht, außer du willst genau das.
 :::
 
 ### In den Details des Fotos {#in-the-photo-details-view}
@@ -53,11 +53,11 @@ Ein fehlendes Foto sieht in deinen Fotos und Alben aus wie jedes andere. Nur sei
 
 <Since version="1.8.0" /> Nein. In den Programmen für [Windows](../installation/windows-standalone.md) und [Mac](../installation/macos.md) können deine Fotos auf einem externen Laufwerk liegen, und du kannst es in der Schublade aufbewahren. Solange es abgezogen ist, werden seine Fotos nicht als fehlend markiert, und **Fehlende Fotos entfernen** behält sie. Das gilt auch für einen Ordner, den du früher benutzt hast. Wählst du einen anderen Ordner und behältst die Fotos des alten, kann das Laufwerk mit dem alten Ordner abgezogen bleiben. Die Fotos auf deinen anderen Laufwerken werden wie üblich geprüft.
 
-Läuft ein Scan ohne das Laufwerk, endet er mit einem Hinweis wie „X:\ ist nicht angeschlossen, dort wurde nichts als fehlend markiert“. Außerdem sagt die Seite **Ordner**, dass das Laufwerk nicht angeschlossen ist. Stecke es ein, wenn du die Fotos selbst sehen oder neue hinzufügen möchtest.
+Läuft ein Scan ohne das Laufwerk, endet er mit einem Hinweis wie „X:\ is not connected; nothing was marked missing there“ (sinngemäß: X:\ ist nicht angeschlossen, dort wurde nichts als fehlend markiert). Außerdem sagt die Seite **Ordner**, dass das Laufwerk nicht angeschlossen ist. Stecke es ein, wenn du die Fotos selbst sehen oder neue hinzufügen möchtest.
 
 ### Ein anderes Laufwerk hat den Buchstaben meines Fotolaufwerks {#another-drive}
 
-Das passiert zum Beispiel, wenn du zuerst einen USB-Stick eingesteckt hast. LibrePhotos bemerkt das und markiert nichts als fehlend. Es sagt zum Beispiel: „E:\Fotos sieht nach einem anderen Laufwerk aus, nicht nach dem mit deinen Fotos. Dort wurde nichts als fehlend markiert. Stecke das Laufwerk mit deinen Fotos ein und scanne erneut.“ Es liest auch das andere Laufwerk nicht. Dessen Bilder kommen nicht zu deinen Fotos, und der Hinweis sagt „dort wurde nichts gescannt“.
+Das passiert zum Beispiel, wenn du zuerst einen USB-Stick eingesteckt hast. LibrePhotos bemerkt das und markiert nichts als fehlend. Es sagt zum Beispiel: „E:\Photos looks like another drive, not the one with your photos; nothing was marked missing there. Plug in the drive with your photos and scan again.“ (sinngemäß: E:\Fotos sieht nach einem anderen Laufwerk aus, nicht nach dem mit deinen Fotos. Dort wurde nichts als fehlend markiert. Stecke das Laufwerk mit deinen Fotos ein und scanne erneut.) Es liest auch das andere Laufwerk nicht. Dessen Bilder kommen nicht zu deinen Fotos, und die Meldung sagt „nothing was scanned there“ (sinngemäß: dort wurde nichts gescannt).
 
 LibrePhotos erkennt dein Laufwerk an der Nummer, die Windows oder macOS ihm beim Formatieren gegeben hat, und an seinem Namen. Beides merkt sich LibrePhotos, sobald ein Scan deine Fotos auf dem Laufwerk findet. Es bleibt auf deinem Computer in LibrePhotos gespeichert, und auf das Laufwerk wird nichts geschrieben. Steck deshalb nach einem Update das Laufwerk ein und mache einen Scan.
 
@@ -100,13 +100,13 @@ Bei jedem Scan und bei jedem Blick, den LibrePhotos von selbst wirft, vergleicht
 Nur wenn du sicher bist, dass die Dateien nicht zurückkommen:
 
 1. Öffne **Bibliothek** im Menü hinter der runden Schaltfläche mit deinen Initialen.
-2. Klicke auf das rote Abzeichen mit der Anzahl der fehlenden Fotos neben der Überschrift **Fotos**. Es ist nur da, wenn du fehlende Fotos hast.
+2. Klicke auf die rote Markierung mit der Anzahl der fehlenden Fotos neben der Überschrift **Fotos**. Sie ist nur da, wenn du fehlende Fotos hast.
 3. **Fehlende Fotos entfernen** sagt dir, wie viele Fotos gelöscht werden. Prüfe die Zahl und klicke dann auf **Bestätigen**.
 
-Das entfernt die Fotos endgültig aus LibrePhotos, mit ihren Details, kleinen Vorschaubildern, Gesichtern, Albumplätzen, Bewertungen und Bildbeschreibungen. Das lässt sich nicht rückgängig machen. Dasselbe steht im Suchfeld (<kbd>Ctrl</kbd>+<kbd>K</kbd>) als **Fehlende Fotos löschen**.
+Das entfernt die Fotos endgültig aus LibrePhotos, mit ihren Details, kleinen Vorschaubildern, Gesichtern, Albumzugehörigkeiten, Bewertungen und Bildbeschreibungen. Das lässt sich nicht rückgängig machen. Dasselbe steht im Suchfeld (<kbd>Ctrl</kbd>+<kbd>K</kbd>) als **Fehlende Fotos löschen**.
 
 :::caution
-Ist dein Laufwerk nur abgezogen? Dann sind seine Fotos nicht fehlend und bleiben erhalten. Fotos auf einem Netzlaufwerk, das abgebrochen ist, können allerdings fehlend aussehen. Prüfe deshalb, ob es wieder da ist, bevor du etwas entfernst.
+Ist dein Laufwerk nur abgezogen? Dann sind seine Fotos nicht fehlend und bleiben erhalten. Fotos auf einem Netzlaufwerk, bei dem die Verbindung abgerissen ist, können allerdings fehlend aussehen. Prüfe deshalb, ob es wieder da ist, bevor du etwas entfernst.
 :::
 
 ## Verwandte Seiten {#related-documentation}
@@ -125,46 +125,46 @@ Die Prüfung auf fehlende Dateien läuft am Ende eines Scans, wenn es ein **voll
 
 ### Fotos aus mehreren Dateien {#several-files}
 
-Ein Foto aus mehreren Dateien gilt nur dann als fehlend, wenn keine seiner eigenen Dateien mehr übrig ist. Eine Sidecar-Datei (`.xmp`) allein hält es nicht. <Since version="1.7.0" /> Ist die Hauptdatei eines RAW-und-JPEG-Paares oder eines Live-Fotos weg, die andere Datei aber noch da, übernimmt sie deren Platz, und das Foto gilt nicht als fehlend. Das passiert auch, wenn die Datei auf deinem Nextcloud-Server gelöscht wird. Die nächste Prüfung auf fehlende Dateien oder **Fehlende Fotos entfernen** erledigt es auch für ein Foto, das eine frühere Version als fehlend markiert hat. Eine Bearbeitung wird aus der Datei neu berechnet, die den Platz übernimmt. Ein Live-Foto, dessen Video den Platz übernimmt, verliert seine Bearbeitung, weil Videos nicht bearbeitet werden können. Kommt die Hauptdatei zurück, macht der nächste Scan sie wieder zur Hauptdatei, und ein Live-Foto erscheint wieder als Foto und nicht als Video. Bis 1.6.0 wurde so ein Foto beim zweiten **Fehlende Fotos entfernen** gelöscht, und ein Foto, von dem nur eine Sidecar-Datei übrig war, brauchte zwei Läufe.
+Ein Foto aus mehreren Dateien gilt nur dann als fehlend, wenn keine seiner eigenen Dateien mehr übrig ist. Eine Sidecar-Datei (`.xmp`) allein hält es nicht. <Since version="1.7.0" /> Ist die Hauptdatei eines RAW-und-JPEG-Paares oder eines Live Photo weg, die andere Datei aber noch da, übernimmt sie deren Platz, und das Foto gilt nicht als fehlend. Das passiert auch, wenn die Datei auf deinem Nextcloud-Server gelöscht wird. Die nächste Prüfung auf fehlende Dateien oder **Fehlende Fotos entfernen** erledigt es auch für ein Foto, das eine frühere Version als fehlend markiert hat. Eine Bearbeitung wird aus der Datei neu berechnet, die den Platz übernimmt. Ein Live Photo, dessen Video den Platz übernimmt, verliert seine Bearbeitung, weil Videos nicht bearbeitet werden können. Kommt die Hauptdatei zurück, macht der nächste Scan sie wieder zur Hauptdatei, und ein Live Photo erscheint wieder als Foto und nicht als Video. Bis 1.6.0 wurde so ein Foto beim zweiten **Fehlende Fotos entfernen** gelöscht, und ein Foto, von dem nur eine Sidecar-Datei übrig war, brauchte zwei Läufe.
 
-### Wenn ein Scan fragt: „Ist die Bibliothek eingebunden?“ {#when-a-scan-asks-is-the-library-mounted}
+### Wenn ein Scan fragt: „Is the library mounted?“ (Ist die Bibliothek eingebunden?) {#when-a-scan-asks-is-the-library-mounted}
 
 <Since version="1.4.0" /> Ist die Festplatte, die Netzfreigabe oder der Docker-Bind-Mount, der die Fotos enthält, verschwunden, der Ordner aber noch da, sieht der Scan-Ordner leer aus, und jedes Foto würde als fehlend markiert. LibrePhotos verweigert das. Der Scan-Job schlägt fehl, und nichts wird geändert, wenn:
 
 - der Scan-Ordner nicht existiert oder nicht gelesen werden kann,
 - der Scan-Ordner leer ist, obwohl der Benutzer Fotos darin hat, oder
-- die Prüfung auf fehlende Dateien ergibt, dass mehr als die **Grenze für fehlende Fotos** (in den [Seiteneinstellungen](./settings/index.md#site-settings), standardmäßig 50 %) der Fotos des Benutzers, und mehr als 100 Fotos, alle ihre Dateien verlieren würden. Der Fehler des Jobs sagt, wie viele es sind, zum Beispiel „4.812 von 5.003 Fotos würden als fehlend markiert. Nichts wurde geändert. Ist die Bibliothek eingebunden?“.
+- die Prüfung auf fehlende Dateien ergibt, dass mehr als die **Grenze für fehlende Fotos** (in den [Seiteneinstellungen](./settings/index.md#site-settings), standardmäßig 50 %) der Fotos des Benutzers, und mehr als 100 Fotos, alle ihre Dateien verlieren würden. Der Fehler des Jobs sagt, wie viele es sind, zum Beispiel „4,812 of 5,003 photos would be marked missing. Nothing was changed. Is the library mounted?“ (sinngemäß: 4.812 von 5.003 Fotos würden als fehlend markiert. Nichts wurde geändert. Ist die Bibliothek eingebunden?).
 
-Binde die Bibliothek wieder ein und führe den Scan noch einmal aus. Wurden die meisten Fotos wirklich absichtlich gelöscht, erhöhe die **Grenze für fehlende Fotos** auf den Anteil, den der Fehler nennt, oder auf 100 % (dann ist die Prüfung aus), scanne und stelle sie danach zurück. <Since version="1.8.0" /> Der Fehler sagt, welcher Wert reicht, zum Beispiel „... setze die Grenze für fehlende Fotos in den Seiteneinstellungen auf 97 % oder mehr und scanne erneut“. Bei einem leeren Scan-Ordner hilft nur 100 %.
+Binde die Bibliothek wieder ein und führe den Scan noch einmal aus. Wurden die meisten Fotos wirklich absichtlich gelöscht, erhöhe die **Grenze für fehlende Fotos** auf den Anteil, den der Fehler nennt, oder auf 100 % (dann ist die Prüfung aus), scanne und stelle sie danach zurück. <Since version="1.8.0" /> Der Fehler sagt, welcher Wert reicht, zum Beispiel „... set the missing photos limit in Site settings to 97% or more and scan again“ (sinngemäß: ... setze die Grenze für fehlende Fotos in den Seiteneinstellungen auf 97 % oder mehr und scanne erneut). Bei einem leeren Scan-Ordner hilft nur 100 %.
 
-Fotos absichtlich zu löschen funktioniert wie bisher: Dateien, die aus einem Ordner gelöscht werden, der noch da ist, werden als fehlend markiert, bis zur **Grenze für fehlende Fotos**. Das gilt auch für jede Datei eines Ordners oder der ganzen Bibliothek, während andere Dateien (etwa eine `notes.txt`) übrig bleiben.
+Fotos absichtlich zu löschen funktioniert wie bisher: Dateien, die aus einem Ordner gelöscht werden, der noch da ist, werden als fehlend markiert, bis zur **Grenze für fehlende Fotos**. Das gilt auch, wenn du alle Dateien eines Ordners oder der ganzen Bibliothek löschst, solange andere Dateien (etwa eine `notes.txt`) übrig bleiben.
 
-### Wenn eine Freigabe in der Bibliothek abbricht {#when-a-share-in-your-library-drops}
+### Wenn eine Freigabe in der Bibliothek wegfällt {#when-a-share-in-your-library-drops}
 
 <Since version="1.8.0" />
 
-Eine Bibliothek kann mehrere Festplatten oder Netzfreigaben enthalten, zum Beispiel einen eigenen Ordner und eine NAS-Freigabe, die darunter eingebunden ist (`/data/local` und `/data/nas`). Bricht eine davon ab, sehen die Dateien darauf gelöscht aus, obwohl sie noch auf der Freigabe liegen. LibrePhotos unterscheidet beides anhand der Einbindungen: Jede Prüfung auf fehlende Dateien merkt sich, welche Festplatten und Freigaben in der Bibliothek eingebunden sind und was sie sind (ihr Gerät und ihr Dateisystem-Typ, etwa `nfs4` oder `cifs`). Eine Freigabe, die es sich gemerkt hat, bleibt unberührt, wenn sie:
+Eine Bibliothek kann mehrere Festplatten oder Netzfreigaben enthalten, zum Beispiel einen eigenen Ordner und eine NAS-Freigabe, die darunter eingebunden ist (`/data/local` und `/data/nas`). Fällt eine davon weg, sehen die Dateien darauf gelöscht aus, obwohl sie noch auf der Freigabe liegen. LibrePhotos unterscheidet beides anhand der Einbindungen: Jede Prüfung auf fehlende Dateien merkt sich, welche Festplatten und Freigaben in der Bibliothek eingebunden sind und was sie sind (ihr Gerät und ihr Dateisystem-Typ, etwa `nfs4` oder `cifs`). Eine Freigabe, die es sich gemerkt hat, bleibt unberührt, wenn sie:
 
 - jetzt nicht eingebunden ist,
-- eingebunden ist, aber etwas anderes: Mit Docker zeigt eine Freigabe, die beim Start des Containers auf dem Host nicht eingebunden war, den eigenen Ordner des Hosts (oft mit einem Platzhalter wie `.mountpoint` oder `@eaDir` oder ein paar losen Dateien darin), auf einem anderen Gerät und Dateisystem. Oder die Freigabe des Servers exportiert einen anderen Ordner.
+- eingebunden ist, aber etwas anderes: Mit Docker zeigt eine Freigabe, die beim Start des Containers auf dem Host nicht eingebunden war, den eigenen Ordner des Hosts (oft mit einem Platzhalter wie `.mountpoint` oder `@eaDir` oder ein paar losen Dateien darin), auf einem anderen Gerät und Dateisystem. Oder der Server der Freigabe exportiert einen anderen Ordner.
 - nicht gelesen werden kann oder leer gelesen wird, obwohl Fotos darin sind.
 
-Eine Datei, die wegen eines anderen Fehlers als „keine solche Datei“ nicht gelesen werden kann (zum Beispiel eine Netzfreigabe, die abgelaufen ist), wird ebenfalls nie als fehlend markiert.
+Eine Datei, die wegen eines anderen Fehlers als „keine solche Datei“ nicht gelesen werden kann (zum Beispiel eine Netzfreigabe, die nicht rechtzeitig geantwortet hat), wird ebenfalls nie als fehlend markiert.
 
-Nichts auf einer solchen Freigabe wird als fehlend markiert. Der Rest der Bibliothek wird wie üblich geprüft, und der Job endet mit einer Warnung für jeden solchen Ordner, zum Beispiel „/data/nas sieht nicht eingebunden aus; dort wurde nichts als fehlend markiert“, „/data/nas ist jetzt von 8:1 ext4 /dev/sda1 eingebunden, nicht von 0:52 nfs4 nas:/photos; dort wurde nichts als fehlend markiert“ oder „/data/nas: Dateien, die nicht gelesen werden konnten, wurden nicht als fehlend markiert“. Die Warnung steht auf der Seite des Jobs (**Kontomenü > Meine Jobs**), und für Administratoren in der Tabelle **Worker-Protokolle** der Administration. Die Prüfung bemerkt auch eine Freigabe, die während des Laufs abbricht: Sie fragt die Einbindungen noch einmal ab, nachdem sie die Dateien angesehen hat.
+Nichts auf einer solchen Freigabe wird als fehlend markiert. Der Rest der Bibliothek wird wie üblich geprüft, und der Job endet mit einer Warnung für jeden solchen Ordner. Zum Beispiel „/data/nas looks unmounted; nothing was marked missing there“ (sinngemäß: /data/nas sieht nicht eingebunden aus, dort wurde nichts als fehlend markiert), „/data/nas is mounted from 8:1 ext4 /dev/sda1 now, not from 0:52 nfs4 nas:/photos; nothing was marked missing there“ (sinngemäß: /data/nas ist jetzt von 8:1 ext4 /dev/sda1 eingebunden, nicht von 0:52 nfs4 nas:/photos; dort wurde nichts als fehlend markiert) oder „/data/nas: files that could not be read were not marked missing“ (sinngemäß: /data/nas: Dateien, die nicht gelesen werden konnten, wurden nicht als fehlend markiert). Die Warnung steht auf der Seite des Jobs (**Kontomenü > Meine Jobs**), und für Administratoren in der Tabelle **Worker-Protokolle** der Administration. Die Prüfung bemerkt auch eine Freigabe, die während des Laufs wegfällt: Sie fragt die Einbindungen noch einmal ab, nachdem sie die Dateien angesehen hat.
 
-**Fehlende Fotos entfernen** führt dieselbe Prüfung vor jedem Stapel durch und behält die Fotos auf einer solchen Freigabe, mit der Warnung „... sieht nicht eingebunden aus; dort wurde nichts entfernt“. Es behält auch ein Foto, dessen Hauptdatei oder eine exakte Kopie davon wieder auf der Festplatte liegt. [Dem Server mitteilen, dass Dateien gelöscht wurden](./auto-scan.md#tell-librephotos-about-deleted-files) antwortet dagegen mit 409.
+**Fehlende Fotos entfernen** führt dieselbe Prüfung vor jedem Durchgang durch und behält die Fotos auf einer solchen Freigabe, mit der Warnung „... looks unmounted; nothing was removed there“ (sinngemäß: ... sieht nicht eingebunden aus; dort wurde nichts entfernt). Es behält auch ein Foto, dessen Hauptdatei oder eine exakte Kopie davon wieder auf der Festplatte liegt. [Dem Server mitteilen, dass Dateien gelöscht wurden](./auto-scan.md#tell-librephotos-about-deleted-files) antwortet dagegen mit 409.
 
-LibrePhotos lernt die Festplatten und Freigaben bei der ersten Prüfung auf fehlende Dateien nach dem Update auf 1.8.0. **Sorge dafür, dass jede Freigabe beim ersten Scan nach dem Update eingebunden ist.** Ist dann eine Freigabe nicht da, hinter einem Ordner, der nicht leer aussieht, wird sie so hingenommen, wie sie ist. Dann schützt sie nur die **Grenze für fehlende Fotos**. Kommt eine Freigabe als anderes Gerät zurück (eine NFS-Freigabe, die neu eingebunden wurde, eine USB-Festplatte, die an einen anderen Port gesteckt wurde), lernt LibrePhotos sie neu, sobald ein Scan mehr als die Hälfte der Fotos findet, die es dort schon kannte. Eine Freigabe, die innerhalb einer anderen eingebunden ist, zählt dabei für sich selbst. Dateien, die seitdem dort erschienen sind, oder ein paar Dateien, die zufällig in einem leeren Einbindungsordner liegen, zählen nicht. Eine Freigabe, auf der noch keine Fotos lagen, bekommt ihre neue Identität sofort.
+LibrePhotos lernt die Festplatten und Freigaben bei der ersten Prüfung auf fehlende Dateien nach dem Update auf 1.8.0. **Sorge dafür, dass jede Freigabe beim ersten Scan nach dem Update eingebunden ist.** Ist dann eine Freigabe nicht da, hinter einem Ordner, der nicht leer aussieht, wird sie so hingenommen, wie sie ist. Dann schützt nur noch die **Grenze für fehlende Fotos** ihre Fotos. Kommt eine Freigabe als anderes Gerät zurück (eine NFS-Freigabe, die neu eingebunden wurde, eine USB-Festplatte, die an einen anderen Port gesteckt wurde), lernt LibrePhotos sie neu, sobald ein Scan mehr als die Hälfte der Fotos findet, die es dort schon kannte. Eine Freigabe, die innerhalb einer anderen eingebunden ist, zählt dabei für sich selbst. Dateien, die seitdem dort erschienen sind, oder ein paar Dateien, die zufällig in einem leeren Einbindungsordner liegen, zählen nicht. Eine Freigabe, auf der noch keine Fotos lagen, bekommt ihre neue Identität sofort.
 
 Was du tun solltest:
 
 - Binde die Freigabe erneut ein und führe den Scan noch einmal aus. Die Fotos werden dort gefunden, wo sie waren, und nichts ist verloren.
-- Sagt die Warnung, die Freigabe sei von einem anderen Ort eingebunden, und es ist dieselbe Freigabe, die erneut eingebunden wurde, führe einen normalen Scan mit eingebundener Freigabe aus. Sie wird erkannt, sobald mehr als die Hälfte der Fotos dort gefunden wird. Wurden die meisten dieser Fotos gelöscht, während die Freigabe nicht da war, kann sie so nicht erkannt werden. Sie bleibt dann zurückgehalten, bis ein Scan mit der **Grenze für fehlende Fotos** auf 100 % läuft.
+- Sagt die Warnung, die Freigabe sei von einem anderen Ort eingebunden, und es ist dieselbe Freigabe, die erneut eingebunden wurde, führe einen normalen Scan mit eingebundener Freigabe aus. Sie wird erkannt, sobald mehr als die Hälfte der Fotos dort gefunden wird. Wurden die meisten dieser Fotos gelöscht, während die Freigabe nicht da war, kann sie so nicht erkannt werden. Sie bleibt dann ausgenommen, bis ein Scan mit der **Grenze für fehlende Fotos** auf 100 % läuft.
 - Sagt die Warnung, die Freigabe sei von einem anderen Ort eingebunden, und es ist wirklich eine andere Festplatte (die Fotos wurden auf eine andere Festplatte an derselben Stelle verschoben), stelle die **Grenze für fehlende Fotos** auf 100 %, führe einen Scan aus und stelle die Grenze zurück. Dieser Scan akzeptiert die neue Festplatte.
 - Ist die Freigabe endgültig weg und sollen ihre Fotos auch weg, stelle die **Grenze für fehlende Fotos** auf 100 %, führe einen Scan aus und stelle die Grenze zurück. Dieser Scan vergisst die Freigabe, ihre Fotos werden als fehlend markiert, und **Fehlende Fotos entfernen** löscht sie danach.
 
-Bis 1.7.0 wurde der Scan-Ordner nur beim Start des Jobs geprüft. Brach eine Freigabe während der Prüfung ab oder war eine Freigabe unterhalb des Scan-Ordners eingebunden, wurden ihre Fotos als fehlend markiert. **Fehlende Fotos entfernen** löschte sie dann.
+Bis 1.7.0 wurde der Scan-Ordner nur beim Start des Jobs geprüft. Fiel eine Freigabe während der Prüfung weg oder war eine Freigabe unterhalb des Scan-Ordners eingebunden, wurden ihre Fotos als fehlend markiert. **Fehlende Fotos entfernen** löschte sie dann.
 
 ### Docker und Netzwerkspeicher {#common-scenarios-and-solutions}
 

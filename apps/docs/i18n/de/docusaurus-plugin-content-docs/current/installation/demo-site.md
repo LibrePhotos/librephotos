@@ -6,7 +6,7 @@ sidebar_position: 15
 
 <Since version="1.7.0" />
 
-Eine Demo lässt Menschen LibrePhotos ansehen, bevor sie es installieren. Sie ist das normale Einzel-Container-Image mit ein paar Umgebungsvariablen: `DEMO_SITE=true` macht den ganzen Server zu einer reinen Ansicht. Die Dienste für maschinelles Lernen und die Hintergrundarbeiter bleiben aus, sodass der Container mit einem Bruchteil seines üblichen Speichers im Leerlauf läuft. Die Bibliothek wird einmal vorbereitet, mit eingeschaltetem maschinellem Lernen, und danach so bereitgestellt, wie sie ist.
+Eine Demo lässt Menschen LibrePhotos ansehen, bevor sie es installieren. Sie ist das normale Einzel-Container-Image mit ein paar Umgebungsvariablen: `DEMO_SITE=true` macht den ganzen Server zu einer reinen Ansicht. Die Dienste für maschinelles Lernen und die Hintergrund-Worker bleiben aus, sodass der Container mit einem Bruchteil seines üblichen Speichers im Leerlauf läuft. Die Bibliothek wird einmal vorbereitet, mit eingeschaltetem maschinellem Lernen, und danach so bereitgestellt, wie sie ist.
 
 Die offizielle Demo unter [demo.librephotos.app](https://demo.librephotos.app/) läuft so.
 
@@ -14,9 +14,9 @@ Die offizielle Demo unter [demo.librephotos.app](https://demo.librephotos.app/) 
 
 Besucher melden sich mit einem gemeinsamen Konto an. Die Anmeldeseite zeigt Name und Passwort dieses Kontos und bietet **Bei der Demo anmelden** an, sodass niemand etwas tippen muss.
 
-Sie können alles durchsehen, was das Konto hat: die Zeitleiste, Fotos und Videos, die Infoleiste mit ähnlichen Fotos, Personen, Orte, Ereignisse, Dinge, Alben, Suche und die Karte. Die App zeigt neben dem Kontomenü ein Abzeichen **Demo, nur ansehen** und blendet Upload, **Auswählen**, Bearbeiten, Teilen, Bewerten und Löschen aus.
+Sie können alles durchsehen, was das Konto hat: die Zeitleiste, Fotos und Videos, die Infoleiste mit ähnlichen Fotos, Personen, Orte, Ereignisse, Dinge, Alben, Suche und die Karte. Die App zeigt neben dem Kontomenü eine Markierung **Demo, nur ansehen** und blendet Upload, **Auswählen**, Bearbeiten, Teilen, Bewerten und Löschen aus.
 
-<Since version="1.8.0" /> Jede Seite einer Demo verlinkt die Seiten **Impressum** und **Datenschutz / Privacy** der LibrePhotos-Dokumentation: unter der Anmeldekarte, unten in der Seitenleiste, am Ende des Kontomenüs auf dem Telefon und in der Kopfzeile geteilter Seiten. Nach deutschem Recht sind sie auf jeder Seite der offiziellen Demo vorgeschrieben. Ein Server ohne `DEMO_SITE` zeigt keinen der beiden Links.
+<Since version="1.8.0" /> Jede Seite einer Demo verlinkt die Seiten **Impressum** und **Datenschutz** der LibrePhotos-Dokumentation: unter der Anmeldekarte, unten in der Seitenleiste, am Ende des Kontomenüs auf dem Handy und in der Kopfzeile geteilter Seiten. Nach deutschem Recht sind sie auf jeder Seite der offiziellen Demo vorgeschrieben. Ein Server ohne `DEMO_SITE` zeigt keinen der beiden Links.
 
 Der Server lehnt jede Änderung mit `403` und dem Fehlercode `demo_site_read_only` ab: Uploads, Scans, Bearbeitungen, Löschungen, Freigaben, Einstellungen, Benutzerverwaltung, Passwortänderungen und das Starten von Jobs, für jedes Konto, auch für Administratoren. Nur Anmelden, eine Anmeldung erneuern und Abmelden funktionieren weiter. Eine Änderung, die die Web-App irgendwo noch anbietet, wird mit einer Meldung beantwortet, dass die Demo nur zum Ansehen ist.
 
@@ -72,9 +72,9 @@ docker run -d --name demo --restart unless-stopped \
 
 | Variable | Warum |
 | --- | --- |
-| `DEMO_SITE=true` | Nur Ansicht, keine Hintergrundarbeiter, und von den Diensten für maschinelles Lernen nur der kleine Index für ähnliche Fotos ([Demo-Modus](environment-variables.md#demo-mode)). |
+| `DEMO_SITE=true` | Nur Ansicht, keine Hintergrund-Worker, und von den Diensten für maschinelles Lernen nur der kleine Index für ähnliche Fotos ([Demo-Modus](environment-variables.md#demo-mode)). |
 | `DEMO_USERNAME`, `DEMO_PASSWORD` | Das Konto, das die Anmeldeseite anbietet. Sein Passwort ist öffentlich. |
-| `DEMO_SERVICES` | Lass es ungesetzt: Standard ist `image_similarity`. Ohne diesen Dienst wartet jedes geöffnete Foto etwa eine Sekunde auf Ähnliche Fotos. `image_similarity,tags` bringt außerdem die Suche nach Bedeutung zurück, für etwa 1 GB mehr Speicher. Dann braucht das Demo-Konto die eingeschalteten semantischen Suchergebnisse in seinen Einstellungen. |
+| `DEMO_SERVICES` | Setze es nicht: Standard ist `image_similarity`. Ohne diesen Dienst wartet jedes geöffnete Foto etwa eine Sekunde auf Ähnliche Fotos. `image_similarity,tags` bringt außerdem die Suche nach Bedeutung zurück, für etwa 1 GB mehr Speicher. Dann müssen im Demo-Konto die semantischen Suchergebnisse in den Einstellungen eingeschaltet sein. |
 | `WEB_CONCURRENCY=2` | Ein Webserver-Prozess pro Kern. `1` spart etwa 170 MiB und beantwortet weniger Anfragen gleichzeitig (siehe unten). |
 | `NUM_PROXIES=1` | Hinter einem Reverse-Proxy (Traefik, Caddy, nginx). Sonst scheint jeder Besucher von der Adresse des Proxys zu kommen, und alle teilen sich ein Anmeldekontingent ([Anmelde-Ratenbegrenzung](environment-variables.md#sign-in-rate-limits)). Lass es auf `0`, wenn Besucher den Container direkt erreichen. |
 | `AUTH_THROTTLE_RATE=120/minute` | Besucher hinter einer Adresse (ein Klassenraum, eine Konferenz) melden sich alle beim selben Konto an. Der Standard von 10 pro Minute würde einige davon abweisen. |

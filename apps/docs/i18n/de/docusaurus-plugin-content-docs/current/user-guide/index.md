@@ -11,8 +11,8 @@ Neu hier? Beginne mit [Erste Schritte](first-steps.md).
 ## Erste Schritte {#getting-started}
 
 - [Erste Schritte](first-steps.md): Was du direkt nach dem ersten Anmelden tust.
-- [Telefon und andere Geräte](other-devices.md): LibrePhotos auf deinem Telefon öffnen, mit oder ohne Passwort auf deinem eigenen Computer.
-- [Fotos ansehen](viewing-photos.md): die Fotoansichten, die Fotoansicht zum Vergrößern und die Seitenleiste mit den Fotodetails.
+- [Handy und andere Geräte](other-devices.md): LibrePhotos auf deinem Handy öffnen, mit oder ohne Passwort auf deinem eigenen Computer.
+- [Fotos ansehen](viewing-photos.md): die Ansichten deiner Fotos, die große Fotoansicht und die Seitenleiste mit den Fotodetails.
 - [Hochladen](upload.md): Fotos über die Weboberfläche hinzufügen.
 - [Suche](search.md): Fotos finden mit Spotlight-, semantischer und Textsuche.
 
@@ -22,7 +22,7 @@ Neu hier? Beginne mit [Erste Schritte](first-steps.md).
 - [Orte](places.md): wie Standortangaben und die Karte der Orte funktionieren.
 - [Gesichtserkennung](face-recognition.md): Personen benennen und das Gesichter-Dashboard nutzen.
 - [Bildbeschreibungen](image-captioning.md): automatische Beschreibungen für deine Fotos.
-- [Stapel und Dateivarianten](stacks-and-file-variants.md): wie RAW- und JPEG-Paare, Live-Fotos und Serienaufnahmen zusammengefasst werden.
+- [Stapel und Dateivarianten](stacks-and-file-variants.md): wie RAW- und JPEG-Paare, Live Photos und Serienaufnahmen zusammengefasst werden.
 - [Teilen](sharing.md): Fotos und Alben mit anderen Benutzern oder über öffentliche Links teilen.
 
 ## Deine Bibliothek verwalten {#managing-your-library}
@@ -32,7 +32,7 @@ Neu hier? Beginne mit [Erste Schritte](first-steps.md).
 - [Fehlende Fotos](missing-photos.md): fehlende Fotos verstehen und entfernen.
 - [Erkennung von Duplikaten](duplicate-detection.md): doppelte Fotos finden und verwalten.
 - [Papierkorb](trash.md): wie der Papierkorb funktioniert.
-- [Statistiken](statistics.md): interaktive Auswertungen deiner Bibliothek.
+- [Statistiken und Datenvisualisierung](statistics.md): interaktive Auswertungen deiner Bibliothek.
 
 ## Dateien und Metadaten {#files--metadata}
 

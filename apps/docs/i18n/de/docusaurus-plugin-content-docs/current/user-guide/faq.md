@@ -21,7 +21,7 @@ Die meisten Antworten hier gelten für [LibrePhotos für Windows](../installatio
 **Dein Fotoordner lässt sich nicht öffnen.** LibrePhotos darf den Ordner nicht lesen. Der Text unter der Meldung sagt, warum. Klicke dann auf **Erneut versuchen**.
 
 - **Windows**: Sagt der Text, du sollst die Berechtigungen prüfen, klicke im Explorer mit der rechten Maustaste auf den Ordner und wähle **Eigenschaften**. Prüfe auf der Registerkarte **Sicherheit**, ob dein Windows-Konto ihn lesen darf. Sagt er, dass LibrePhotos den Ordner nicht öffnen kann, [wähle einen anderen Ordner](#change-folder): einen von deinen oder einen auf einem anderen Laufwerk.
-- **Mac**: Öffne **System Settings** (Systemeinstellungen) > **Privacy & Security** (Datenschutz & Sicherheit) > **Files and Folders** (Dateien und Ordner) und schalte den Ordner für **LibrePhotos Server** ein.
+- **Mac**: Öffne **Systemeinstellungen > Datenschutz & Sicherheit > Dateien und Ordner** und schalte den Ordner für **LibrePhotos Server** ein.
 
 **Dein Fotoordner wurde nicht gefunden.** Den Ordner gibt es nicht mehr, zum Beispiel weil du ihn umbenannt oder verschoben hast. [Wähle den Ordner erneut](#change-folder).
 
@@ -57,13 +57,13 @@ Mehr: [Fotos auf einem externen Laufwerk](library.md#external-drive) und [Das La
 
 ![Suchergebnisse für Berg, während LibrePhotos noch nicht fertig ist: Deine Fotos werden noch vorbereitet. LibrePhotos hat 21 von 38 Fotos angesehen. Die Suche kann noch nicht alle finden. Darunter die drei Fotos mit Bergen, die bisher gefunden wurden.](/img/guide/search-still-preparing.webp)
 
-**LibrePhotos kann deine Fotos noch nicht erkennen.** Dafür braucht LibrePhotos einmalig etwas zum Herunterladen, und das braucht das Internet. Klicke auf der Suchseite auf **Jetzt herunterladen** oder **Erneut versuchen**.
+**LibrePhotos kann deine Fotos noch nicht erkennen.** Dafür muss LibrePhotos einmalig etwas herunterladen, und dafür braucht es eine Internetverbindung. Klicke auf der Suchseite auf **Jetzt herunterladen** oder **Erneut versuchen**.
 
 **Probiere andere Wörter.** Einfache Wörter funktionieren am besten, etwa *Hund*, *Strand*, *Geburtstag* oder *Schnee*. Du kannst auch nach dem Namen einer Person suchen, die du benannt hast, nach einem Ort oder einer Jahreszahl, etwa *2019* oder *Paris*. Wörter in deiner Sprache funktionieren für die Dinge, die LibrePhotos erkennt. Mehr: [Suche](search.md).
 
 ## Ich habe mein Passwort vergessen {#forgotten-password}
 
-Auf deinem eigenen Computer brauchst du vielleicht keins: Solange LibrePhotos nur auf diesem Computer öffnet, öffnet es ohne Passwort.
+Auf deinem eigenen Computer brauchst du vielleicht keins: Solange sich LibrePhotos nur auf diesem Computer öffnen lässt, öffnet es sich ohne Passwort.
 
 Hast du ein Passwort festgelegt und es vergessen, öffne LibrePhotos auf dem Computer, auf dem es läuft. Klicke auf der Anmeldeseite auf **Einen neuen auf diesem Computer wählen**. Windows oder dein Mac fragt, ob du es bist, mit deiner PIN, deinem Fingerabdruck oder dem Passwort deines Computers. Dann tippst du ein neues Passwort ein. Siehe [Wenn du dein Passwort vergessen hast](other-devices.md#forgotten-password).
 
@@ -109,11 +109,11 @@ Nein, außer du bittest es darum. LibrePhotos speichert deine Bewertungen, Namen
 
 ## Wird LibrePhotos noch gepflegt? {#is-librephotos-still-maintained}
 
-Ja. Version 1.0.0 erschien im Juni 2026, und seitdem kommen alle paar Wochen neue Versionen. Jede Version wird im [Blog](/blog) und auf der [GitHub-Seite der Releases](https://github.com/LibrePhotos/librephotos/releases) beschrieben. Bewertungen und Vergleichsartikel, die vor 2026 geschrieben wurden, beschreiben oft eine ältere Version von LibrePhotos. Der [Funktionsvergleich](features.md) zeigt, was es heute kann.
+Ja. Version 1.0.0 erschien im Juni 2026, und seitdem kommen alle paar Wochen neue Versionen. Jede Version wird im [Blog](/blog) und auf der [GitHub-Seite der Releases](https://github.com/LibrePhotos/librephotos/releases) beschrieben. Testberichte und Vergleichsartikel, die vor 2026 geschrieben wurden, beschreiben oft eine ältere Version von LibrePhotos. Der [Funktionsvergleich](features.md) zeigt, was es heute kann.
 
 ## Gibt es eine App für das Handy? {#is-there-a-mobile-app}
 
-Noch keine offizielle. Die offizielle App, [LibrePhotos Mobile](mobile/librephotos-mobile.md), wird entwickelt und kann aus dem Quellcode ausprobiert werden. Bis sie veröffentlicht ist, ist [UhuruPhotos](https://uhuru.photos/) eine Drittanbieter-App für Android für LibrePhotos. Siehe [Mobile Apps](mobile/index.md). Du kannst LibrePhotos auch im Browser deines Handys öffnen, siehe [Telefon und andere Geräte](other-devices.md).
+Noch keine offizielle. Die offizielle App, [LibrePhotos Mobile](mobile/librephotos-mobile.md), wird entwickelt und kann aus dem Quellcode ausprobiert werden. Bis sie veröffentlicht ist, ist [UhuruPhotos](https://uhuru.photos/) eine Drittanbieter-App für Android für LibrePhotos. Siehe [Mobile Apps](mobile/index.md). Du kannst LibrePhotos auch im Browser deines Handys öffnen, siehe [Handy und andere Geräte](other-devices.md).
 
 ## Verändert das Bearbeiten eines Fotos meine Originaldatei? {#does-editing-a-photo-change-my-original-file}
 
@@ -166,7 +166,7 @@ Current thread 0x00007fc998cf8640 (most recent call first):
 
 #### Lösung: {#solution}
 
-Das ist ein Problem von Proxmox, genauer gesagt damit, wie die CPU emuliert wird. Standardmäßig nutzt QEMU in Proxmox einen eigenen CPU-Typ kvm64 mit einer reduzierten Menge an CPU-Flags, damit es überall läuft. Dadurch fehlen Flags wie SSE und AVX, was den Fehler Fatal Python error: Illegal instruction auslöst.
+Das Problem liegt bei Proxmox, genauer gesagt daran, wie die CPU emuliert wird. Standardmäßig nutzt QEMU in Proxmox einen eigenen CPU-Typ kvm64 mit einer reduzierten Menge an CPU-Flags, damit es überall läuft. Dadurch fehlen Flags wie SSE und AVX, was den Fehler Fatal Python error: Illegal instruction auslöst.
 
 Dagegen hilft entweder, die Datei .conf von Hand zu bearbeiten und die nötigen Flags beim CPU-Typ kvm64 hinzuzufügen, oder eine andere Methode der CPU-Emulation zu wählen.
 
@@ -184,7 +184,7 @@ Doppelklicke dann auf **Processors** oder wähle es aus und klicke auf **Edit**:
 
 ![Doppelklicke dann auf Processors oder wähle es aus und klicke auf Edit](/img/135711657-3cdc2600-2368-440c-af75-00313c8c8997.png)
 
-### Fehler beim Dekodieren von Volumes[0]: ungültige Angabe: :/data: leerer Abschnitt zwischen Doppelpunkten / „The "scanDirectory" variable is not set. Defaulting to a blank string.“ {#error-decoding-volumes0-invalid-spec-data-empty-section-between-colons--the-scandirectory-variable-is-not-set-defaulting-to-a-blank-string}
+### error decoding 'Volumes[0]': invalid spec: :/data: empty section between colons / „The "scanDirectory" variable is not set. Defaulting to a blank string.“ {#error-decoding-volumes0-invalid-spec-data-empty-section-between-colons--the-scandirectory-variable-is-not-set-defaulting-to-a-blank-string}
 
 Dieser Fehler bedeutet meist, dass du vergessen hast, die Datei librephotos.env in .env umzubenennen.
 
@@ -210,9 +210,9 @@ Eine Seite schlägt ab und zu mit „Something went wrong on the server“ fehl,
 psycopg.errors.DiskFull: could not resize shared memory segment "/PostgreSQL.…" to … bytes: No space left on device
 ```
 
-Deine Festplatte ist nicht voll. Postgres hält den gemeinsamen Speicher paralleler Abfragen in `/dev/shm`, und Docker gibt jedem Container dort nur 64 MB. Bei einer großen Bibliothek brauchen einige solche Abfragen gleichzeitig mehr, und die Abfrage, die zuletzt fragt, schlägt fehl. Dieselbe Seite funktioniert meist kurz darauf wieder.
+Deine Festplatte ist nicht voll. Postgres hält den gemeinsamen Speicher paralleler Abfragen in `/dev/shm`, und Docker gibt jedem Container dort nur 64 MB. Bei einer großen Bibliothek brauchen einige solche Abfragen gleichzeitig mehr, und die Abfrage, die zuletzt Speicher anfordert, schlägt fehl. Dieselbe Seite funktioniert meist kurz darauf wieder.
 
-<Since version="1.5.0" /> Die mitgelieferten Compose-Dateien geben dem Dienst `db` `shm_size: 256mb`, und das Kubernetes-Manifest hängt ein speichergestütztes `emptyDir` unter `/dev/shm` ein. Beides sind Obergrenzen: Speicher wird nur für das belegt, was Postgres wirklich reserviert. Eine kleine Bibliothek zahlt also nichts. Mit 1.5.0 musste die oben genannte Seite außerdem gar nicht mehr so viel gemeinsamen Speicher brauchen.
+<Since version="1.5.0" /> Die mitgelieferten Compose-Dateien geben dem Dienst `db` `shm_size: 256mb`, und das Kubernetes-Manifest hängt ein speichergestütztes `emptyDir` unter `/dev/shm` ein. Beides sind Obergrenzen: Speicher wird nur für das belegt, was Postgres wirklich reserviert. Bei einer kleinen Bibliothek kostet das also nichts. Seit 1.5.0 brauchen die oben genannten Seiten außerdem gar nicht mehr so viel gemeinsamen Speicher.
 
 <Since version="1.7.0" /> Ein Scan konnte einzelne Dateien mit derselben Meldung scheitern lassen („could not process file group ... could not resize shared memory segment“ in den Fehlern des Scan-Jobs). Der Grund war, dass die Suche nach dem Foto, zu dem eine Datei gehört, jedes Foto der Bibliothek mit jeder Datei verband. Jetzt wird jede Datei über ihren eigenen Index gesucht, und dafür braucht es keinen gemeinsamen Speicher. Dateien, die so fehlschlugen, werden beim nächsten Scan erneut gelesen.
 
@@ -224,7 +224,7 @@ services:
     shm_size: 256mb
 ```
 
-Um zu prüfen, ob es gewirkt hat, sollte `docker exec db df -h /dev/shm` 256M anzeigen.
+Zur Prüfung: `docker exec db df -h /dev/shm` sollte 256M anzeigen.
 
 ### Videos werden nicht abgespielt, und es erscheint ein 404-Fehler {#videos-are-not-playing-and-showing-a-404-error}
 
