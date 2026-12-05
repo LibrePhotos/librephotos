@@ -35,9 +35,7 @@ Every card also has its own link. Hover over a card's title and click the **#** 
 
 You can also search: press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type what you want to change, for example `time zone`, `captions` or `duplicate`. The result opens the right card.
 
-<a id="interface"></a>
-
-### Language and look
+### Language and look {#interface}
 
 - `Language` is the language of LibrePhotos in this browser. It is also used for the names of the [things](../search.md) LibrePhotos finds in your photos.
 - <Since version="1.8.0" /> `Light or dark` is the look of LibrePhotos on this device: light, dark, or like the device.
@@ -50,8 +48,13 @@ You can also search: press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type what you want t
 
 `Photo folder` is the folder whose photos LibrePhotos shows, with the folders inside it. An admin sees it here and can change it:
 
-- **Choose another folder** opens the folder list. The photos LibrePhotos already shows stay.
+- **Choose another folder** opens a window with the same list of folders as the first questions (see
+  [Where are your photos?](../first-steps.md#photo-folder)). Click the folder with your photos, then **Read my
+  photos**. LibrePhotos starts to read the new folder. The photos it already shows from the old folder stay, also while
+  the drive with the old folder is not connected.
 - <Since version="1.8.0" /> **Stop using this folder** asks first. After that, LibrePhotos no longer looks for new photos there, also not in a scan that is running. You also cannot add photos from the browser or the phone app until you choose another folder. The photos LibrePhotos already shows stay, and nothing in the folder is deleted. A library with [further folders](../library.md#library-folders) keeps its main folder until those are removed, under **Admin area > Users > Modify > Library folders**.
+
+![The window Choose another folder opens: Where are your photos? The photos LibrePhotos already shows stay. The list of folders with the drives Data (D:) and Photos (E:) and the other folders of Anna, the folder Photos chosen, and the buttons Cancel and Read my photos.](/img/guide/choose-another-folder.webp)
 
 Only an admin can choose folders. Other users read here whether a folder was chosen for them. See [Changing a user's photo folder](../managing-users.md#changing-a-users-scan-directory).
 
@@ -66,9 +69,7 @@ Up to 1.7.0, this was called `Rating style`.
 
 The rest of this part is under **Advanced**.
 
-<a id="metadata-options"></a>
-
-#### Files, favorites and time zone
+#### Files, favorites and time zone {#metadata-options}
 
 - `Write edits to files` copies some of your edits into your files, so other apps see them. Each option says what it writes. Default `Off`.
   - `Off`: edits stay in LibrePhotos. Your files are never changed.
@@ -85,9 +86,7 @@ The rest of this part is under **Advanced**.
 
 A photo can say in several places when it was taken. These rules decide which one counts. See [Date rules](./date-rules).
 
-<a id="set-burst-detection-rules"></a>
-
-#### Photos taken in quick succession
+#### Photos taken in quick succession {#set-burst-detection-rules}
 
 This is the ordered list of rules used when [stack detection](../stacks-and-file-variants.md) looks for burst sequences — photos taken in rapid succession.
 
@@ -98,18 +97,14 @@ Rules fall into two categories, shown as a **Reliable** or **Guess** badge (up t
 
 For each rule you can toggle it on or off, delete it, or drag it to reorder the list. **Add rule** opens a searchable catalogue of further rules — including `Filename Burst Suffix Only`, `Custom Filename Pattern` and a looser `Timestamp Proximity (Loose)` (about five seconds, any camera). **Reset to defaults** restores the default set. Each rule's parameters are fixed and shown for reference only; there is no parameter editor here.
 
-<a id="duplicate-detection"></a>
-
-#### Duplicate photos
+#### Duplicate photos {#duplicate-detection}
 
 These are your personal defaults for the **Detection options** dropdown on the Duplicates page. They pre-fill that dropdown before you click **Detect duplicates**, rather than running anything on their own. See [Duplicate detection](../duplicate-detection.md) for the review workflow.
 
 - `How alike two photos must be` is the **Visual sensitivity** there: `Strict` (fewest matches, most certain), `Normal` (the balanced default) or `Loose` (most matches, some of them wrong). Default `Normal`
 - `Start each search with an empty list` is **Clear pending duplicates** there: duplicates you have not decided about yet are taken off the list before a new search. No photo is deleted. Default `Off`
 
-<a id="experimental-options"></a>
-
-#### Videos
+#### Videos {#experimental-options}
 
 `Convert every video before it plays` converts every video to H.264 as you play it, including the ones your browser could have played as they are. You rarely need it: a video your browser cannot play is converted anyway, without this switch (see [Videos your browser cannot play](../viewing-photos.md#videos-your-browser-cannot-play)). Conversions are capped at 720 lines, so turning this on also means watching a 4K video at 720p.
 
@@ -121,17 +116,15 @@ Converted copies are kept under `protected_media/transcoded/` and cost somewhere
 
 **Name people** opens the [page for naming people](../face-recognition.md). The rest of this part is under **Advanced**.
 
-<a id="scan-confidence"></a>
-<a id="semantic-search"></a>
+#### Things and search {#scan-confidence}
 
-#### Things and search
+`How many things LibrePhotos names in a photo` sets how sure LibrePhotos must be before it names a thing, such as a beach or a dog. `Only sure ones` names fewer, `More` and `All` name more, and more of them wrong. It is for new photos. For all others, choose **Find things again for all photos** on the Library page. Default `Standard`. Up to 1.7.0, this was called `Confidence level`.
 
-- `How many things LibrePhotos names in a photo` sets how sure LibrePhotos must be before it names a thing, such as a beach or a dog. `Only sure ones` names fewer, `More` and `All` name more, and more of them wrong. It is for new photos. For all others, choose **Find things again for all photos** on the Library page. Default `Standard`. Up to 1.7.0, this was called `Confidence level`.
-- `Photos that only look like what you searched for` is how many photos a search adds because they look like the search text: up to 100, 50 or 10. `None` searches by text only. Default up to 100. For more information, see [Search](../search.md#enabling-semantic-search). <Since version="1.7.0" /> Up to 1.6.0 the default was `None`.
+##### Photos that only look like what you searched for {#semantic-search}
 
-<a id="face-options"></a>
+`Photos that only look like what you searched for` is how many photos a search adds because they look like the search text: up to 100, 50 or 10. `None` searches by text only. Default up to 100. For more information, see [Search](../search.md#enabling-semantic-search). <Since version="1.7.0" /> Up to 1.6.0 the default was `None`.
 
-#### People
+#### People {#face-options}
 
 LibrePhotos puts faces that look alike and have no name into one group, so that you can name them in one go ([face clustering](../face-recognition.md)). Most of these settings decide how. How sure a suggested match must be is set on the face dashboard with **Confidence** in its **Filter**, not here.
 
@@ -143,9 +136,7 @@ LibrePhotos puts faces that look alike and have no name into one group, so that 
 
 Up to 1.7.0, these were called `Minimum face size`, `Minimum cluster size`, `Minimum samples`, `Cluster selection epsilon` and `Write face tags to image files`.
 
-<a id="caption-context"></a>
-
-#### Captions
+#### Captions {#caption-context}
 
 These switches tell the captioning model what LibrePhotos already knows about a photo, so the caption can say who is in it and where it was taken. All are on by default.
 
@@ -159,9 +150,7 @@ See [Image Captioning](../image-captioning.md) for the captioning model itself.
 
 `Show the names of people on photos you share`: the people you share photos with always see the date, the place and the things in a photo. With this on, they also see the names you gave to people. Default `Off`. The rest of this part is under **Advanced**.
 
-<a id="public-sharing-defaults"></a>
-
-#### What your public links show
+#### What your public links show {#public-sharing-defaults}
 
 These switches decide what public links show. Photo links always use them, including links you already created, so turning one off hides that detail on every public photo link at once. Album links use them unless the album's own link settings override them. All are off by default.
 
@@ -171,7 +160,8 @@ These switches decide what public links show. Photo links always use them, inclu
 - `Share captions`: show photo descriptions.
 - `Share detected faces`: show the people recognised in photos.
 
-<a id="public-gallery-user"></a>
+#### Public gallery {#public-gallery-user}
+
 <Since version="1.5.0" /> While the admin has the [public gallery](../sharing.md#public-gallery) open, a **Public gallery** card follows: `Show my public photos in the public gallery` (off by default) puts your public photos on the server's front page next to everyone else's. Next to it, **What visitors see of your photos** lists what the gallery shows, from the switches above.
 
 <Since version="1.5.0" /> Up to 1.4.0, these switches were not saved: after **Save Changes** they were off again on the next visit, and public links shared none of these details unless an album link turned them on.
