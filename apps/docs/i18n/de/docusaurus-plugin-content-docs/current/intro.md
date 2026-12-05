@@ -30,7 +30,7 @@ nichts ändern. Du musst dafür nichts installieren.
 - [Fragen und Antworten](user-guide/faq.md): Antworten auf die Fragen, die am häufigsten gestellt werden.
 - [Benutzung](user-guide/index.md): alles, was du mit LibrePhotos tun kannst, Seite für Seite.
 
-## Für Admins und Entwickler {#administrators}
+## Für Administratoren und Entwickler {#administrators}
 
 - [Installation](installation/index.md) erklärt auch Docker, für ein NAS oder einen Server, den mehrere Leute nutzen.
 - [Entwicklung einrichten](development/index.md): LibrePhotos selbst bauen und mithelfen, es besser zu machen. Dieser
@@ -60,4 +60,4 @@ Dieser Teil ist für technisch Interessierte.
 - **Bildbeschreibungen:** [LFM2.5-VL](https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX), ein kleines Bild-Sprach-Modell, das auch die erkannten Personen und den Ort berücksichtigt
 - **Tags, Suche nach Inhalt und ähnliche Fotos:** [OpenCLIP](https://github.com/mlfoundations/open_clip) ViT-B/32, von LAION auf DataComp-XL trainiert ([Modellkarte](https://huggingface.co/laion/CLIP-ViT-B-32-DataComp.XL-s13B-b90K), MIT-Lizenz), ein Modell für alle drei, mit exakter Suche über die Embeddings (Skalarprodukt, numpy)
 - **Laufzeit für die Modelle:** Jedes Modell oben läuft mit [ONNX Runtime](https://onnxruntime.ai/), im Image gibt es kein PyTorch und kein llama.cpp
-- **Ortsnamen zu Koordinaten:** [die Geolocation-Datenbank von ExifTool](https://exiftool.org/geolocation.html) mit Ortsnamen von [GeoNames](https://www.geonames.org/) (Standard, ohne Internet), [Nominatim](https://nominatim.openstreetmap.org/) und andere Anbieter (Mapbox, MapTiler, OpenCage, TomTom)
+- **Ortsnamen aus GPS-Daten:** [die Geolocation-Datenbank von ExifTool](https://exiftool.org/geolocation.html) mit Ortsnamen von [GeoNames](https://www.geonames.org/) (Standard, ohne Internet), [Nominatim](https://nominatim.openstreetmap.org/) und andere Anbieter (Mapbox, MapTiler, OpenCage, TomTom)

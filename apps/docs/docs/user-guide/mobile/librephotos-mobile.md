@@ -157,7 +157,7 @@ LibrePhotos server.
 
 Backup needs two things an admin sets up on the server:
 
-- **Uploads must be enabled.** The `Allow uploads` switch in the admin area has
+- **Uploads must be enabled.** The **Allow uploads** switch in the admin area has
   to be on. That switch is the authoritative setting; the `ALLOW_UPLOAD`
   environment variable only supplies its initial default (see
   [Environment variables](../../installation/environment-variables.md)).

@@ -85,21 +85,21 @@ Uploads are blocked and nothing is written to disk.
 
 To use the upload feature properly, you **must** have:
 
-1. **Upload feature enabled**: Turn on `Allow uploads` in the admin area. Docker Compose users can pre-enable it by adding `allowUpload=true` to their `.env` before the first start — Compose passes it to the backend as `ALLOW_UPLOAD` (note the variable in `.env` is `allowUpload`, not `ALLOW_UPLOAD`)
+1. **Upload feature enabled**: Turn on **Allow uploads** in the admin area. Docker Compose users can pre-enable it by adding `allowUpload=true` to their `.env` before the first start. Compose passes it to the backend as `ALLOW_UPLOAD` (note the variable in `.env` is `allowUpload`, not `ALLOW_UPLOAD`)
 2. **Scan directory configured**: Every user must have a scan directory set up by an admin
 
 ### How to configure scan directory {#how-to-configure-scan-directory}
 
 1. **Admin users only**: Only admins can set scan directories for users
-2. **Access admin panel**: Click on your avatar (top right) → `Admin area`
-3. **Choose the folder**: open the user under Users and choose their `Photo folder`
+2. **Access admin panel**: Click on your avatar (top right) → **Admin area**
+3. **Choose the folder**: open the user under Users and choose their **Photo folder**
 4. **Verify path**: The directory must exist and be accessible to the container
 
 ### Activate / Deactivate the upload feature {#activate--deactivate-the-upload-feature}
 
 <Screenshot id="admin-site-settings" />
 
-You can activate / deactivate by navigating as an admin to the admin area and clicking on the `Allow uploads` switch. This switch is the authoritative setting. The `ALLOW_UPLOAD` environment variable (set through `allowUpload` in your `.env` for the Docker Compose deployment) only supplies the initial default: once a value has been saved to the database — by toggling the switch, or by the first-time setup wizard — the stored setting wins and the environment variable is ignored.
+You can activate / deactivate by navigating as an admin to the admin area and clicking on the **Allow uploads** switch. This switch is the authoritative setting. The `ALLOW_UPLOAD` environment variable (set through `allowUpload` in your `.env` for the Docker Compose deployment) only supplies the initial default: once a value has been saved to the database (by toggling the switch, or by the first-time setup wizard), the stored setting wins and the environment variable is ignored.
 
 ### Scanning uploaded photos {#scanning-uploaded-photos}
 
@@ -128,4 +128,4 @@ After upload, you can scan the uploaded photos in two ways:
 
 #### Upload button not visible {#upload-button-not-visible}
 **Cause**: Upload feature is disabled.
-**Solution**: Toggle `Allow uploads` on in the admin area. Note that the `allowUpload` environment variable only supplies the *default* value: once the setting has been saved from the admin area (or, up to 1.7.0, the first-time setup), the value lives in the database and changing the env var has no effect.
+**Solution**: Toggle **Allow uploads** on in the admin area. Note that the `allowUpload` environment variable only supplies the *default* value: once the setting has been saved from the admin area (or, up to 1.7.0, the first-time setup), the value lives in the database and changing the env var has no effect.

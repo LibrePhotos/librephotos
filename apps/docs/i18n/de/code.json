@@ -111,7 +111,7 @@
     "message": "führt die Modelle aus"
   },
   "home.tools.nominatim": {
-    "message": "Ortsnamen zu Koordinaten"
+    "message": "Ortsnamen aus GPS-Daten"
   },
   "home.community.github": {
     "message": "Quellcode, Fehlermeldungen und Pull Requests."
@@ -225,7 +225,7 @@
     "message": "Neu in {release}"
   },
   "whatsNew.admins": {
-    "message": "Für Admins"
+    "message": "Für Administratoren"
   },
   "whatsNew.readNotes": {
     "message": "Versionshinweise zu {release} lesen →"
@@ -517,6 +517,9 @@
   },
   "docs.englishOnly.untranslated": {
     "message": "Diese Seite ist noch nicht übersetzt. Hier ist die englische Fassung."
+  },
+  "englishOnly.blog": {
+    "message": "Den Blog gibt es nur auf Englisch."
   },
   "theme.ErrorPageContent.title": {
     "message": "Die Seite ist abgestürzt.",

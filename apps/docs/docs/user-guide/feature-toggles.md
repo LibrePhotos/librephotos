@@ -178,9 +178,9 @@ The **Embedded media** switch is checked only the first time a file is imported.
 
 Besides the Features card [above](#site-settings-switches), some features are switched by a model choice in the app, under **Account menu > Admin area > Site settings**. A change there takes effect without a restart.
 
-- **Captioning model**: `None` turns automatic captioning off. <Since version="1.4.0" /> It also keeps the captioning service stopped and the captioning model from being downloaded; picking the model again downloads it when you save. See [Image Captioning](./image-captioning.md). The `FEATURE_IMAGE_CAPTIONING` variable above switches it off for the whole deployment instead.
-- **Text recognition (OCR) model**: `None`, the default, keeps text recognition off and its service stopped. Text that was already read stays searchable. See [Text Recognition (OCR)](./text-recognition.md#turning-it-off).
-- **Map tiles**: `None (hide map)` hides the maps, so map backgrounds are never loaded from an outside server. See [Site settings](./settings/index.md#site-settings).
+- **Captioning model**: **None** turns automatic captioning off. <Since version="1.4.0" /> It also keeps the captioning service stopped and the captioning model from being downloaded; picking the model again downloads it when you save. See [Image Captioning](./image-captioning.md). The `FEATURE_IMAGE_CAPTIONING` variable above switches it off for the whole deployment instead.
+- **Text recognition (OCR) model**: **None**, the default, keeps text recognition off and its service stopped. Text that was already read stays searchable. See [Text Recognition (OCR)](./text-recognition.md#turning-it-off).
+- **Map tiles**: **None (hide map)** hides the maps, so map backgrounds are never loaded from an outside server. See [Site settings](./settings/index.md#site-settings).
 
 Single sign-on is not a feature toggle: it is switched on in the **Single sign-on** group of the same Site settings card, once an identity provider is set up. See [Single Sign-On](./settings/single-sign-on.md).
 
@@ -189,8 +189,8 @@ Single sign-on is not a feature toggle: it is switched on in the **Single sign-o
 <Since version="1.4.0" /> On a small server, or one without Internet access, you can turn off the machine learning you do not need. Set these in your `.env` (or the site settings switches above):
 
 - `FEATURE_FACE_DETECTION=false`: no face detection, no face recognition service, no face recognition model download.
-- `FEATURE_IMAGE_CAPTIONING=false` (or **Captioning model** `None`): no automatic captions, no captioning service, no captioning model download (about 370 MB).
+- `FEATURE_IMAGE_CAPTIONING=false` (or **Captioning model** **None**): no automatic captions, no captioning service, no captioning model download (about 370 MB).
 - `FEATURE_SCENE_CLASSIFICATION=false`: no tags for the Things albums.
-- Leave **Text recognition (OCR) model** at `None`, the default: no OCR service and no OCR model download.
+- Leave **Text recognition (OCR) model** at **None**, the default: no OCR service and no OCR model download.
 
 What still runs and is still downloaded: OpenCLIP ViT-B/32 (about 600 MB). It makes the embeddings behind semantic search and similar photos, so the `tags` service keeps running even with Things turned off, and there is no switch for it. The thumbnail, EXIF and similarity services also keep running; they hold no large models. There is no separate image without the machine learning runtime.

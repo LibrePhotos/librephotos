@@ -279,7 +279,7 @@ The remaining services — `exif`, `thumbnail`, `tags` and `image_similarity` �
 
 `ocr` has no environment variable either, but it is not always on: it follows the **OCR model** choice in Site settings, which ships with nothing selected. The service starts once a model is picked, and stops being started if the choice is set back to none — the watchdog re-reads the setting every minute, so neither direction needs a restart. A configuration the backend cannot read counts as a model being selected, so a database that is still starting can never take the service away.
 
-<Since version="1.4.0" /> `image_captioning` follows the **Captioning model** choice the same way: with `None` selected the service is not started and the model is not downloaded, even while `FEATURE_IMAGE_CAPTIONING` allows captioning.
+<Since version="1.4.0" /> `image_captioning` follows the **Captioning model** choice the same way: with **None** selected the service is not started and the model is not downloaded, even while `FEATURE_IMAGE_CAPTIONING` allows captioning.
 
 A skipped service is named once in the backend log at startup, so `docker logs backend` tells you why something is not running. The Admin area's **Services** list shows one as **Disabled** rather than as unhealthy, and offers no Start button for it.
 

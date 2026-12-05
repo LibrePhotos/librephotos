@@ -7,6 +7,7 @@ const { localizedDocLinks } = require("./src/remark/localized-doc-links");
 const { DEFAULT_LOCALE, LOCALES, localeBase, localeConfigs, sidebarItemsFor } = require("./src/i18n/locales");
 const { CHOICE_PARAM, CHOICE_VALUE } = require("./src/i18n/locale-redirect");
 
+const SITE_URL = "https://docs.librephotos.com";
 const DEVELOPMENT_START = "/docs/development/dev-install";
 
 // Code blocks sit on the app's surfaces: grey-0 in the light scheme, the raised near-black (dark-6
@@ -34,14 +35,14 @@ function createConfig() {
       ];
   const developmentLink = isDefaultLocale
     ? { to: DEVELOPMENT_START }
-    : { href: `pathname://${DEVELOPMENT_START}`, target: "_self" };
+    : { href: `${SITE_URL}${DEVELOPMENT_START}`, target: "_self" };
 
   const config = {
     title: "LibrePhotos",
     tagline: "A self-hosted open source photo management service.",
     favicon: "img/favicon.ico",
 
-    url: "https://docs.librephotos.com",
+    url: SITE_URL,
     baseUrl: "/",
 
     organizationName: "LibrePhotos",
@@ -72,6 +73,7 @@ function createConfig() {
             sidebarPath: require.resolve("./sidebars.js"),
             sidebarItemsGenerator: sidebarItemsFor(locale),
             beforeDefaultRemarkPlugins: localizedLinks,
+            editLocalizedFiles: true,
             remarkPlugins: [htmlTableStructure],
             editUrl:
               "https://github.com/LibrePhotos/librephotos/tree/dev/apps/docs/",

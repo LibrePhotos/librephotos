@@ -4,6 +4,8 @@ import Translate from "@docusaurus/Translate";
 import releases from "@site/src/data/releases.json";
 import styles from "./landing.module.css";
 
+const POST_LANGUAGE = "en";
+
 /** The release title without its "1.3.0: " prefix, which the label above it already says. */
 function headline(title: string, release: string): string {
   return title.startsWith(`${release}: `) ? title.slice(release.length + 2) : title;
@@ -27,8 +29,12 @@ export default function WhatsNew(): ReactNode {
           {"New in {release}"}
         </Translate>
       </p>
-      <h2 className={styles.whatsNewTitle}>{headline(latest.title, latest.release)}</h2>
-      <p className={styles.whatsNewLead}>{latest.summary}</p>
+      <h2 className={styles.whatsNewTitle} lang={POST_LANGUAGE}>
+        {headline(latest.title, latest.release)}
+      </h2>
+      <p className={styles.whatsNewLead} lang={POST_LANGUAGE}>
+        {latest.summary}
+      </p>
       <ul className={styles.whatsNewList}>
         {latest.highlights.map((h) => (
           <li key={h.id}>
@@ -38,8 +44,8 @@ export default function WhatsNew(): ReactNode {
                   <Translate id="whatsNew.admins">For admins</Translate>
                 </span>
               )}
-              <strong>{h.title}</strong>
-              <span>{h.body}</span>
+              <strong lang={POST_LANGUAGE}>{h.title}</strong>
+              <span lang={POST_LANGUAGE}>{h.body}</span>
             </Link>
           </li>
         ))}

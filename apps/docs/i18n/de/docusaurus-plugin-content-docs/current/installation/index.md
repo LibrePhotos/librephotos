@@ -53,8 +53,8 @@ und die Suche auch ohne Internetverbindung.
 
 ## Für ein NAS oder einen Server, mit Docker {#docker}
 
-Dieser Teil ist für Leute, die Docker kennen. Wähle ihn für einen Computer, der immer an ist, für mehrere Personen
-oder für einen Mac mit Intel-Chip. Es gibt zwei Varianten und Anleitungen für zwei Plattformen:
+Dieser Teil ist für Leute, die Docker kennen. Docker passt zu einem Computer, der immer an ist, zu mehreren Personen
+oder zu einem Mac mit Intel-Chip. Es gibt zwei Varianten und Anleitungen für zwei Plattformen:
 
 - [Ein einzelner Container](unified-deployment.md): ein Container, in dem alles steckt. Der einfachste Weg mit
   Docker, mit der eingebauten SQLite-Datenbank oder einer eigenen PostgreSQL, auch hinter deinem eigenen Reverse

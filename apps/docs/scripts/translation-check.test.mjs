@@ -104,8 +104,34 @@ describe("compareMarkdown", () => {
     assert.deepEqual(broken('title: "Fotos"', 'title: "Fotos"\nsidebar_label: "Fotos"').length, 1);
   });
 
-  it("fails on an em dash", () => {
+  it("fails on an em dash, also in the title and description", () => {
     assert.match(broken("Öffne **Einstellungen**", `Öffne ${DASH} **Einstellungen**`).join("\n"), /em dash on line/);
+    assert.match(
+      broken('title: "Fotos"', `title: "Fotos ${DASH} alle"`).join("\n"),
+      /em dash in the front matter title/,
+    );
+    assert.match(
+      broken('description: "Alles über Fotos."', `description: "Alles ${DASH} Fotos."`).join("\n"),
+      /em dash in the front matter description/,
+    );
+  });
+
+  it("fails on a changed bare web address", () => {
+    const source = `${SOURCE}\nSee https://example.com/a for more.\n`;
+    assert.deepEqual(compareMarkdown(source, `${GOOD}\nSiehe https://example.com/a für mehr.\n`), []);
+    assert.match(
+      compareMarkdown(source, `${GOOD}\nSiehe https://example.com/b für mehr.\n`).join("\n"),
+      /web address missing or changed: https:\/\/example.com\/a/,
+    );
+  });
+
+  it("compares props with nested braces", () => {
+    const source = `${SOURCE}\n<div style={{ display: "flex" }}>Text</div>\n`;
+    assert.deepEqual(compareMarkdown(source, `${GOOD}\n<div style={{ display: "flex" }}>Text</div>\n`), []);
+    assert.match(
+      compareMarkdown(source, `${GOOD}\n<div style={{ display: "grid" }}>Text</div>\n`).join("\n"),
+      /component or tag/,
+    );
   });
 });
 

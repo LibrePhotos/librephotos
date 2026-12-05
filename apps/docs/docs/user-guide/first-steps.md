@@ -203,8 +203,8 @@ An admin can change both lifetimes of [Remember me](#staying-signed-in), or remo
 
 ### Photos from a Nextcloud server {#how-to-import-photos-from-an-external-nextcloud-instance}
 
-The Nextcloud section of the **Library** page is hidden until an admin turns on `Admin area` > `Site settings` >
-`Enable Nextcloud integration` (see [Library Management](./library.md#enabling-the-integration)).
+The Nextcloud section of the **Library** page is hidden until an admin turns on **Admin area** > **Site settings** >
+**Enable Nextcloud integration** (see [Library Management](./library.md#enabling-the-integration)).
 
 Fill in the server address, username and app password. Once the connection works, the **Status** badge at the top of
 the section turns green and reads *Connected*. Click **Browse** next to **Nextcloud scan directory** to pick a folder

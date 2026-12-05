@@ -115,14 +115,19 @@ function linkTargets(prose) {
   return { links, images };
 }
 
+function webAddresses(prose) {
+  return [...prose.matchAll(/https?:\/\/[^\s<>()[\]"'`]+/g)].map((match) => match[0].replace(/[.,;:!?]+$/, ""));
+}
+
 function tags(prose) {
   const found = [];
-  const tag = /<(\/?)([A-Za-z][\w.:-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|\{[^{}]*\}))?)*)\s*(\/?)>/g;
+  const tag =
+    /<(\/?)([A-Za-z][\w.:-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\}))?)*)\s*(\/?)>/g;
   for (const match of prose.matchAll(tag)) {
     if (match[2].includes(":") && !match[3]) {
       continue;
     }
-    const attributes = [...match[3].matchAll(/([^\s=>/]+)(?:\s*=\s*("[^"]*"|'[^']*'|\{[^{}]*\}))?/g)]
+    const attributes = [...match[3].matchAll(/([^\s=>/]+)(?:\s*=\s*("[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\}))?/g)]
       .map(([, name, value]) =>
         FREE_ATTRIBUTES.has(name) ? `${name}=…` : value === undefined ? name : `${name}=${value}`,
       )
@@ -191,6 +196,12 @@ function emDashes(text, offset) {
     );
 }
 
+function frontMatterEmDashes(data) {
+  return Object.entries(data)
+    .filter(([key, value]) => FREE_FRONT_MATTER.has(key) && typeof value === "string" && value.includes(EM_DASH))
+    .map(([key]) => `em dash in the front matter ${key}: use a colon, a comma or a full stop`);
+}
+
 function markdownParts(text) {
   const { data, body, offset } = splitFrontMatter(text);
   const { blocks, prose: withInline } = splitCode(body);
@@ -202,6 +213,7 @@ function markdownParts(text) {
     code,
     prose: rest,
     ...linkTargets(rest),
+    urls: webAddresses(rest),
     ids: headingIds(rest),
     admonitions: admonitions(rest),
     tags: tags(rest),
@@ -224,8 +236,10 @@ export function compareMarkdown(sourceText, translationText) {
     ...compareBags("inline code", source.code, translation.code),
     ...compareBags("link target", source.links, translation.links),
     ...compareBags("image", source.images, translation.images),
+    ...compareBags("web address", source.urls, translation.urls),
     ...compareSequences("admonition", source.admonitions, translation.admonitions),
     ...compareBags("component or tag", source.tags, translation.tags),
+    ...frontMatterEmDashes(translation.data),
     ...emDashes(translation.prose, translation.offset),
   ];
 }

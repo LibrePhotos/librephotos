@@ -3,6 +3,8 @@ const CHOICE_PARAM = "locale";
 const CHOICE_VALUE = "chosen";
 const REVEAL_AFTER_MS = 3000;
 
+const ENGLISH_ONLY = ["docs/development"];
+
 function planLocale(page) {
   const params = new URLSearchParams(page.search);
   if (params.get(page.choiceParam) === page.choiceValue) {
@@ -10,12 +12,23 @@ function planLocale(page) {
     const rest = params.toString();
     return { store: page.locale, replace: `${page.path}${rest ? `?${rest}` : ""}${page.hash}` };
   }
-  if (page.stored || page.locale !== page.defaultLocale || !page.path.startsWith(page.baseUrl)) {
+  if (page.locale !== page.defaultLocale || !page.path.startsWith(page.baseUrl)) {
+    return {};
+  }
+  const rest = page.path.slice(page.baseUrl.length);
+  const under = (prefix) => rest === prefix || rest.startsWith(`${prefix}/`);
+  if (page.locales.some(under) || page.englishOnly.some(under)) {
     return {};
   }
   const robot = /bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i;
   if (page.webdriver || robot.test(page.userAgent)) {
     return {};
+  }
+  const target = (locale) => `${page.baseUrl}${locale}/${rest}${page.search}${page.hash}`;
+  if (page.stored) {
+    return page.stored !== page.defaultLocale && page.locales.includes(page.stored)
+      ? { redirect: target(page.stored) }
+      : {};
   }
   const preferred = page.languages
     .map((language) => language.toLowerCase().split("-")[0])
@@ -23,10 +36,7 @@ function planLocale(page) {
   if (!preferred || preferred === page.defaultLocale) {
     return {};
   }
-  return {
-    store: preferred,
-    redirect: `${page.baseUrl}${preferred}/${page.path.slice(page.baseUrl.length)}${page.search}${page.hash}`,
-  };
+  return { store: preferred, redirect: target(preferred) };
 }
 
 function applyLocalePlan(plan, site) {
@@ -67,6 +77,7 @@ function localeRedirectScript({ locale, defaultLocale, locales, baseUrl }) {
     defaultLocale,
     locales,
     baseUrl,
+    englishOnly: ENGLISH_ONLY,
     storageKey: STORAGE_KEY,
     choiceParam: CHOICE_PARAM,
     choiceValue: CHOICE_VALUE,
@@ -75,4 +86,4 @@ function localeRedirectScript({ locale, defaultLocale, locales, baseUrl }) {
   return `(${applyLocalePlan.toString()})(${planLocale.toString()}, ${JSON.stringify(site)});`;
 }
 
-module.exports = { CHOICE_PARAM, CHOICE_VALUE, STORAGE_KEY, localeRedirectScript, planLocale };
+module.exports = { CHOICE_PARAM, CHOICE_VALUE, ENGLISH_ONLY, STORAGE_KEY, localeRedirectScript, planLocale };

@@ -64,16 +64,20 @@ The site is English (`/`) and German (`/de/`). `yarn start --locale de` serves t
 `yarn build` builds both. Where things live:
 
 - German pages: `i18n/de/docusaurus-plugin-content-docs/current/<same path as in docs/>`. A page without a
-  German file shows the English page with a note (`src/theme/DocItem/Content`). `docs/development/` stays
-  English and is not in the German sidebar or search.
+  German file shows the English page with a note, `noindex` and a canonical link to the English page
+  (`src/components/EnglishFallback`). `docs/development/` stays English and is not in the German sidebar or
+  search. The blog and the pages listed in `src/i18n/englishPages.ts` (untranslated custom pages) get the
+  same treatment; remove a page from that list once its German text is in.
 - Strings of the pages and components: wrap them in `<Translate id="...">` or `translate({ id, message })`,
   then `yarn write-translations --locale de` adds the new ids to `i18n/de/code.json`.
 - Longer content in TSX: one file per language under `src/content/<area>/<locale>/`, picked with
   `useLocalized({ en, de })` (`src/i18n/useLocalized.ts`). The roadmap takes `src/content/roadmap/<locale>.json`.
 - Search: each language has its own index; the German one stems German words and also covers pages not
   translated yet.
-- Language: a first visit from a browser that prefers German goes to `/de/` once
-  (`src/i18n/locale-redirect.js`); a choice in the language menu is remembered. Crawlers are never redirected.
+- Language: the first visit from a browser that prefers German stores German and goes to `/de/`
+  (`src/i18n/locale-redirect.js`). From then on every English page follows the stored language, and a choice in
+  the language menu replaces it. A stored English never redirects; neither do German pages, `docs/development/`,
+  paths that already start with `/de/`, crawlers and automated browsers.
 
 Every heading below the page title carries an explicit id (`## Upload photos {#upload-photos}`), so links
 and anchors stay the same in every language. Add one to every new heading

@@ -25,7 +25,7 @@ Both start a **Generate captions** job, which you can follow under **Account men
 
 The job does not run by itself after a scan. When you have added new photos, click **Generate** again. It takes the time of one caption per photo (see below), so a library of 30,000 photos at about 2 seconds a photo keeps the job queue busy for around 17 hours; other jobs, such as a scan, wait until it has finished or you cancel it. A job that keeps making progress is not stopped by the [stuck-job check](./job-system.md#what-to-do-when-a-job-gets-stuck), however long it runs.
 
-The **Captions** section is only shown while captioning is on: the **Image captioning** switch in the [Features card](./feature-toggles.md#site-settings-switches) is on and `Captioning model` is not `None`. When the captioning model is not downloaded yet, the job downloads it first and then starts captioning.
+The **Captions** section is only shown while captioning is on: the **Image captioning** switch in the [Features card](./feature-toggles.md#site-settings-switches) is on and **Captioning model** is not **None**. When the captioning model is not downloaded yet, the job downloads it first and then starts captioning.
 
 ## Which model writes the captions? {#which-model-writes-the-captions}
 
@@ -33,14 +33,14 @@ Captions come from [LFM2.5-VL](https://huggingface.co/LiquidAI/LFM2.5-VL-450M), 
 
 It writes one natural sentence, for example "A rocket is taking off from a launch pad at night, with two tall metal towers flanking the launch site." Because it is a vision-language model it also takes instructions, which is what the caption context settings below use.
 
-To turn automatic captioning off, set `Captioning model` to `None` in the `Admin area`; an administrator can also switch the feature off for the whole deployment with the `FEATURE_IMAGE_CAPTIONING` environment variable. The earlier captioning models (im2txt, BLIP, Florence-2 and Moondream) and the separate Mistral language model were retired; an install that had any of them selected is moved to LFM2.5-VL automatically.
+To turn automatic captioning off, set **Captioning model** to **None** in the **Admin area**; an administrator can also switch the feature off for the whole deployment with the `FEATURE_IMAGE_CAPTIONING` environment variable. The earlier captioning models (im2txt, BLIP, Florence-2 and Moondream) and the separate Mistral language model were retired; an install that had any of them selected is moved to LFM2.5-VL automatically.
 
 ## Caption context: names and places {#caption-context-names-and-places}
 
-A caption is better when it can say who is in the photo and where it was taken. LibrePhotos already knows both, from face recognition and reverse geocoding, and passes them to the captioning model in its prompt. Each user controls this in their own `Settings`, under **People, things and search → Advanced → Captions**:
+A caption is better when it can say who is in the photo and where it was taken. LibrePhotos already knows both, from face recognition and reverse geocoding, and passes them to the captioning model in its prompt. Each user controls this in their own **Settings**, under **People, things and search → Advanced → Captions**:
 
-- **Use what LibrePhotos knows about a photo** turns the context on. Default `On`.
-- **Say who is in the photo** adds the recognised, named person to the prompt. The model is asked to use the name directly, as a friend tagging a photo would ("Grace in a simple gray shirt, standing against a blue background"). Only has an effect when the photo has a recognised, named person. Default `On`.
-- **Say where the photo was taken** adds the photo's geocoded location. Only has an effect when the photo has one. Default `On`.
+- **Use what LibrePhotos knows about a photo** turns the context on. Default **On**.
+- **Say who is in the photo** adds the recognised, named person to the prompt. The model is asked to use the name directly, as a friend tagging a photo would ("Grace in a simple gray shirt, standing against a blue background"). Only has an effect when the photo has a recognised, named person. Default **On**.
+- **Say where the photo was taken** adds the photo's geocoded location. Only has an effect when the photo has one. Default **On**.
 
 With the context switched off, the model is simply asked to describe the photo.

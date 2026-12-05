@@ -47,7 +47,7 @@ In the Django admin (`/api/django-admin/`), under **Social applications**, add o
 
 | Field | Value |
 | --- | --- |
-| Provider | `OpenID Connect` |
+| Provider | **OpenID Connect** |
 | Provider ID | the `<provider_id>` you used in the redirect URI |
 | Name | what the login button should say, if you add more than one provider |
 | Client id | from your provider |

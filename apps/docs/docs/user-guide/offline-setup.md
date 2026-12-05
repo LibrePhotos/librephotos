@@ -16,7 +16,7 @@ Manually download the necessary models from their respective URLs. Below is a li
    - `https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/tokenizer.json`
    - `https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/preprocess.json`
    - `https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/LICENSE`
-2. **lfm2_vl_450m** (Captioning; optional, not needed with `FEATURE_IMAGE_CAPTIONING=false` or **Captioning model** `None`)
+2. **lfm2_vl_450m** (Captioning; optional, not needed with `FEATURE_IMAGE_CAPTIONING=false` or **Captioning model** **None**)
    - `https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/vision_encoder_q4.onnx`
    - `https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/vision_encoder_q4.onnx_data`
    - `https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/embed_tokens_q4.onnx`

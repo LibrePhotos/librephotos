@@ -225,7 +225,7 @@ If you have a Nextcloud instance, you can scan photos directly from it without m
 
 ### Enabling the integration {#enabling-the-integration}
 
-The integration is off by default, and the **Nextcloud** section is hidden on the Library page until an admin turns it on. Open **Account menu > Admin area** → `Site settings` and enable the `Enable Nextcloud integration` switch. On a fresh install you can also pre-enable it by setting `nextcloudEnabled=true` in `librephotos.env` before the first start.
+The integration is off by default, and the **Nextcloud** section is hidden on the Library page until an admin turns it on. Open **Account menu > Admin area** → **Site settings** and enable the **Enable Nextcloud integration** switch. On a fresh install you can also pre-enable it by setting `nextcloudEnabled=true` in `librephotos.env` before the first start.
 
 ### Setup {#setup}
 

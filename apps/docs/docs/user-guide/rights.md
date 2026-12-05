@@ -113,7 +113,7 @@ left alone.
 
 With [Write edits to files](./exif-data.md#what-librephotos-writes) on, a change is written back:
 
-| Field | `Save to sidecar` | `Save to media file` |
+| Field | **Save to sidecar** | **Save to media file** |
 | --- | --- | --- |
 | Copyright | `XMP-dc:Rights` | `XMP-dc:Rights` and `EXIF:Copyright`, and `IPTC:CopyrightNotice` if the file already has IPTC data |
 | Creator | `XMP-dc:Creator` | `XMP-dc:Creator` and `EXIF:Artist`, and `IPTC:By-line` if the file already has IPTC data |
