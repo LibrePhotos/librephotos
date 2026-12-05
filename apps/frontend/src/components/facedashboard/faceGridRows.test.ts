@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { buildFaceGridRows, faceGridLayout, faceRowHeights, faceRowKinds, layoutWidthOf } from "./faceGridRows";
+import {
+  buildFaceGridRows,
+  faceGridLayout,
+  faceRowHeights,
+  faceRowKinds,
+  layoutWidthOf,
+  tileHeight,
+  tileWidth,
+} from "./faceGridRows";
 import type { GridRows } from "./hooks/useVirtualizedGrid";
 
 const group = (id: number, faceCount: number) => ({
@@ -18,52 +26,86 @@ const group = (id: number, faceCount: number) => ({
 });
 
 const NOTHING = new Set<number>();
-const THREE_COLUMNS = { columns: 3, faceSize: 100 };
+const DESKTOP = faceGridLayout(layoutWidthOf(1200));
+const PHONE = faceGridLayout(layoutWidthOf(366));
 const shape = (rows: GridRows) => rows.map(row => row.map(cell => ("name" in cell ? cell.name : "face")).join(","));
 
-describe("the faces grid's columns", () => {
-  it("fits as many 220px columns as the width holds, two faces filling each", () => {
-    // The desktop content width at 1440px, less a scrollbar's room: five columns of 227px
-    expect(faceGridLayout(layoutWidthOf(1200))).toEqual({ columns: 5, faceSize: 111 });
-    // A wide column does not show giant faces
-    expect(faceGridLayout(680)).toEqual({ columns: 2, faceSize: 128 });
+describe("the faces grid's sizes", () => {
+  it("fills the desktop width with one even grid of faces at least as large as the old pairs", () => {
+    expect(DESKTOP).toMatchObject({ width: 1184, columns: 10, faceSize: 112, tileFaceSize: 112, tileMinCells: 1 });
+    expect(DESKTOP.faceSize).toBeGreaterThanOrEqual(111);
   });
 
-  it("gives a phone two columns of smaller faces", () => {
-    expect(faceGridLayout(layoutWidthOf(366))).toEqual({ columns: 2, faceSize: 86 });
+  it("keeps four faces across a phone, as large as before in an open group", () => {
+    expect(PHONE).toMatchObject({ width: 366, columns: 4, faceSize: 86 });
+  });
+
+  it("fits two tiles of two faces side by side on a phone", () => {
+    expect(PHONE.tileMinCells).toBe(2);
+    expect(2 * tileWidth(PHONE, 2) + PHONE.groupGap).toBeLessThanOrEqual(PHONE.width);
+    expect(tileWidth(PHONE, 1)).toBe(tileWidth(PHONE, 2));
+  });
+
+  it("never lays an open group out wider than the grid, nor its faces past 128px", () => {
+    for (let width = 320; width <= 2600; width += 7) {
+      const layout = faceGridLayout(width);
+      const band = layout.columns * layout.faceSize + (layout.columns - 1) * 4 + 2 * (1 + layout.padding);
+      expect(band).toBeLessThanOrEqual(width);
+      expect(layout.faceSize).toBeLessThanOrEqual(128);
+      expect(layout.tileFaceSize).toBeLessThanOrEqual(layout.faceSize);
+    }
+  });
+
+  it("sizes a tile to its faces, so a small group leaves no empty place", () => {
+    expect([1, 2, 3, 4, 9].map(count => tileWidth(DESKTOP, count))).toEqual([138, 254, 370, 486, 486]);
   });
 });
 
 describe("the faces grid's rows", () => {
-  it("puts groups of up to four faces side by side as tiles, a column each", () => {
-    const groups = [group(1, 2), group(2, 1), group(3, 4), group(4, 2)];
-    const rows = buildFaceGridRows(groups, THREE_COLUMNS, NOTHING);
+  it("packs groups of up to four faces into rows of tiles as wide as the grid", () => {
+    const groups = [group(1, 2), group(2, 1), group(3, 4), group(4, 2), group(5, 3)];
+    const rows = buildFaceGridRows(groups, DESKTOP, NOTHING);
 
-    expect(shape(rows)).toEqual(["Group 1,face,face,Group 2,face,Group 3,face,face,face,face", "Group 4,face,face"]);
+    expect(shape(rows)).toEqual([
+      "Group 1,face,face,Group 2,face,Group 3,face,face,face,face,Group 4,face,face",
+      "Group 5,face,face,face",
+    ]);
     expect(faceRowKinds(rows)).toEqual(["tiles", "tiles"]);
   });
 
-  it("opens a group of more than four faces into a header and rows of faces, two a column", () => {
-    const rows = buildFaceGridRows([group(1, 2), group(2, 13), group(3, 1)], THREE_COLUMNS, NOTHING);
+  it("opens a group of more than four faces into a header and rows of its faces", () => {
+    const rows = buildFaceGridRows([group(1, 2), group(2, 23), group(3, 1)], DESKTOP, NOTHING);
 
-    expect(rows.map(row => row.length)).toEqual([3, 1, 6, 6, 1, 2]);
+    expect(rows.map(row => row.length)).toEqual([3, 1, 10, 10, 3, 2]);
     expect(faceRowKinds(rows)).toEqual(["tiles", "header", "faces", "faces", "lastFaces", "tiles"]);
   });
 
   it("folds a big group into a tile of its first four faces, between the other tiles", () => {
     const folded = new Set([2]);
-    const rows = buildFaceGridRows([group(1, 2), group(2, 9), group(3, 2)], THREE_COLUMNS, folded);
+    const rows = buildFaceGridRows([group(1, 2), group(2, 9), group(3, 2)], DESKTOP, folded);
 
     expect(shape(rows)).toEqual(["Group 1,face,face,Group 2,face,face,face,face,Group 3,face,face"]);
   });
 
-  it("makes a tiles row as tall as its tallest tile", () => {
-    const twoLines = buildFaceGridRows([group(1, 1), group(2, 3)], THREE_COLUMNS, NOTHING);
-    const oneLine = buildFaceGridRows([group(1, 1), group(2, 2)], THREE_COLUMNS, NOTHING);
+  it("gives every row the height the CSS draws it at", () => {
+    const rows = buildFaceGridRows([group(1, 1), group(2, 6), group(3, 4)], DESKTOP, NOTHING);
 
-    const [tall] = faceRowHeights(twoLines, THREE_COLUMNS);
-    const [short] = faceRowHeights(oneLine, THREE_COLUMNS);
-    // A second line of faces and the 4px above it
-    expect((tall ?? 0) - (short ?? 0)).toBe(104);
+    expect(faceRowKinds(rows)).toEqual(["tiles", "header", "lastFaces", "tiles"]);
+    expect(tileHeight(DESKTOP)).toBe(1 + 12 + 24 + 26 + 8 + 112 + 12 + 1);
+    expect(faceRowHeights(rows, DESKTOP)).toEqual([196 + 16, 1 + 12 + 32 + 8, 112 + 12 + 1 + 16, 196 + 16]);
+  });
+
+  it("puts 4px between an open group's lines of faces", () => {
+    const rows = buildFaceGridRows([group(1, 12)], PHONE, NOTHING);
+
+    expect(faceRowKinds(rows)).toEqual(["header", "faces", "faces", "lastFaces"]);
+    expect(faceRowHeights(rows, PHONE)).toEqual([1 + 8 + 32 + 8, 86 + 4, 86 + 4, 86 + 4 + 1 + 8]);
+  });
+
+  it("makes every tile in a row the same height, whatever its face count", () => {
+    const one = buildFaceGridRows([group(1, 1)], DESKTOP, NOTHING);
+    const four = buildFaceGridRows([group(1, 4)], DESKTOP, NOTHING);
+
+    expect(faceRowHeights(one, DESKTOP)).toEqual(faceRowHeights(four, DESKTOP));
   });
 });

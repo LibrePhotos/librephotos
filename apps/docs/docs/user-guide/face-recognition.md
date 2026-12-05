@@ -8,7 +8,7 @@ sidebar_position: 7
 
 <Since version="1.8.0" /> The **Faces** page explains it once, above the faces; choose **Got it** to close the explanation. **How naming people works** in the page's **⋯** menu shows it again. It is remembered in this browser.
 
-1. Under **Suggestions**, choose **Add a name** where a group of faces has its name (above an open group, below a folded one), and type who it is. If there is no such group yet, choose the tag on a face under **Not recognised yet**. LibrePhotos shows the step that fits your faces.
+1. Under **Suggestions**, choose **Add a name** where a group of faces has its name (at the top of the group's card), and type who it is. If there is no such group yet, choose the tag on a face under **Not recognised yet**. LibrePhotos shows the step that fits your faces.
 2. Choose **Find more photos of these people** (**Find more photos** on a phone). LibrePhotos looks for the same people in all your photos.
 3. Look through **Suggestions**. Choose the green check mark if the name is right, or the cross if it is not. On a phone, tap a face first.
 
@@ -120,7 +120,7 @@ Each tab shows how many faces it holds. Hover over a tab to see how many people 
 
 <Since version="1.8.0" /> On the Suggestions tab, a person who has a name shows **Select all _N_** and **Confirm all _N_** next to the name. Both take every face of the group, also the ones further down that are not loaded yet: **Select all _N_** selects all of them, and **Confirm all _N_** confirms all of them as that person. Above 100 faces Confirm all asks first. While the faces load, a spinner shows next to the check box, or on the green button. A second click on the green button does nothing. A second click on the check box stops Select all, and so does any change to the selection before the faces arrive. A face that is already on its way, or that you answered while the faces loaded, is left out, so no face is answered twice. On a phone, or in a folded group, the buttons are smaller: a check box and a green button with the number. Up to 1.7.0 the group's check mark confirmed only the faces loaded so far, and the check box had no text.
 
-Click a face to select it. To select every face from the last one you clicked up to another one, hold **Shift** and click the other face; the tooltip of a face says so. While faces are selected, they get a blue tick and the toolbar shows labelled buttons:
+Click a face to select it. To select every face from the last one you clicked up to another one, hold **Shift** and click the other face. A screen reader reads this hint with each face. While faces are selected, they get a blue tick and the toolbar shows labelled buttons:
 
 - **_N_ selected** with a cross clears the selection.
 - **Confirm _N_** (green) confirms each selected face as the person of its own group. With faces of several people selected, the button's tooltip says who gets which faces, for example "5 as Anna, 1 as Peter", and each person gets their faces in one request. A selected face whose group has no name (such as "Unnamed person 1" or "Not recognised yet") is not confirmed as anybody: it stays selected, and the toolbar says how many such faces there are.
@@ -138,6 +138,8 @@ On a phone or a narrow window, the selection buttons sit in a bar at the bottom 
 
 Each group starts with a row that shows the person's face, their name and how many faces they have. The face is the cover from the **People** page; a cluster such as "Unnamed person 1" uses its first face. Click the arrow next to the face to collapse the person: they shrink to a single tile with their face, name and face count, and collapsed people sit side by side. **Collapse all groups** in the toolbar's **⋯** (**More actions**) collapses every group at once, which turns the tab into a grid of people. A collapsed person loads none of their faces apart from the cover, so a large library opens faster this way. Click a tile to open that person's faces again. The Faces page remembers which people you collapsed, per tab.
 
+<Since version="1.8.0" /> Every group sits on a card of its own, so it is clear which faces belong to whom. An open group's card has the name row at the top and the faces below it, on one even grid. A group of up to four faces, and a folded group, is a smaller card: its name, face count and buttons on top, its faces in one row below, and the card only as wide as its faces. These small cards sit side by side in rows. Up to 1.7.0 the faces of an open group stood in pairs, and small groups had no card, so a name could look as if it belonged to the faces next to it.
+
 The **Sort** button in the toolbar (an icon on a phone) sets two orders. Under **Sort by**, **Surest first** or **Date** sorts the faces inside each group. Under **Order people**, **A–Z** sorts the people by name and **Most faces** puts the people with the most faces first. "Not recognised yet" always comes last. The letter scrubber on the right is only shown in **A–Z** order.
 
 <Since version="1.5.0" /> The third order, **Similar faces together**, puts groups whose faces look alike next to each other. It starts with the group with the most faces and then always takes the group that looks most like the last one, so the clusters of one person ("Unnamed person 14", "Unnamed person 87") usually end up in a row on the **Suggestions** tab, often right after that person's name if they are already named. Label them in one pass, or select several groups' faces at once. Groups without a cluster (for example faces that only training suggested) come after the others, by name. A library with more than 3,000 groups keeps name order in this view.
@@ -148,12 +150,14 @@ The **Sort** button in the toolbar (an icon on a phone) sets two orders. Under *
 
 <Since version="1.8.0" /> You can review faces one at a time, without selecting them first. Point at a face, or move to it with the **Tab** key, and its buttons appear:
 
-- **✓** (green, bottom right) is **Confirm as _name_**: it confirms the face as the person of its group, in one click. It is only there on the Suggestions tab, in the groups of people that have a name: a cluster such as "Unnamed person 1" names nobody, so there is nothing to confirm.
-- **✕** (bottom right) is **Not _name_**: it sends a wrongly matched face back to "Not recognised yet". In a cluster it reads **Move to "Not recognised yet"**, and on the Named tab it takes a name back.
+- **✓** (bottom right, green when you point at it) is **Confirm as _name_**: it confirms the face as the person of its group, in one click. It is only there on the Suggestions tab, in the groups of people that have a name: a cluster such as "Unnamed person 1" names nobody, so there is nothing to confirm.
+- **✕** (bottom right, red when you point at it) is **Not _name_**: it sends a wrongly matched face back to "Not recognised yet". In a cluster it reads **Move to "Not recognised yet"**, and on the Named tab it takes a name back.
 - The magnifier (top right) is **Show photo**: it opens the photo with this face boxed, see [Check a face on its photo](#check-a-face-on-its-photo).
 - **⋮** (top left) opens the face's menu with **Say who this is…**, **Show photo** and **Delete face**. A right click on the face opens it too.
 
-On the Not recognised yet tab, the tag button (**Say who this is…**) is always shown in the bottom-right corner. On the Deleted tab a face has **Restore face** and the magnifier. While faces are selected, a face keeps only the magnifier: the toolbar buttons act on the selection. A video's time in the corner moves up while the buttons are shown.
+The face you point at gets a blue ring, and the top and bottom edges darken a little so the buttons stand out; the face itself is not dimmed. After a short pause a tooltip above the face shows how sure the suggestion is and the photo's date, on one line.
+
+On the Not recognised yet tab, the tag button (**Say who this is…**) is shown in the bottom-right corner when you point at a face or move to it with the **Tab** key, and always on a touch screen. Up to 1.7.0 it was always shown. On the Deleted tab a face has **Restore face** and the magnifier. While faces are selected, a face keeps only the magnifier: the toolbar buttons act on the selection. A video's time stays in the bottom-left corner while the buttons are shown; on a small face, or with a long time, it then shows only its **▶**.
 
 On a phone or tablet there is no pointing, so the small buttons are not drawn: tap a face to select it, and the bar at the bottom of the screen asks about it (**Confirm as _name_**, **Not _name_**, **Show photo**), with buttons big enough for a thumb. A tap that scrolls the page selects nothing. Up to 1.7.0 the ✓ and ⋮ buttons were always shown on a touch screen, and a long press opened the menu.
 

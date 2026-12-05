@@ -86,8 +86,7 @@ function person(id: number, name: string, faceCount: number): CompletePersonFace
 }
 
 const ITEMS_PER_ROW = 4;
-// A phone's two columns at this width: four faces a row. Both have more faces than a tile shows
-const GRID_WIDTH = 450;
+const GRID_WIDTH = 366;
 const PEOPLE = [person(1, "Alice", 9), person(2, "Bob", 5)];
 const ALICE = defined(PEOPLE[0], "Alice");
 const LISTS = { labeled: PEOPLE, inferred: [], unknown: [], deleted: [] };

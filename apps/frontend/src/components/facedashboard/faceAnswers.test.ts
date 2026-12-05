@@ -96,12 +96,17 @@ describe("moving between faces with the arrow keys (#3265)", () => {
     expect(neighbourFace(OPEN, 1, "ArrowUp")).toBeUndefined();
   });
 
-  it("walks the two lines of folded tiles side by side", () => {
-    const tiles: GridRows = [[ANNA, face(1), face(2), face(3), PETER, face(6)]];
+  it("walks a row of tiles as one line of faces, from one group into the next", () => {
+    const tiles: GridRows = [
+      [ANNA, face(1), face(2), face(3), PETER, face(6)],
+      [PETER, face(7), face(8), face(9), face(10)],
+    ];
 
-    expect(neighbourFace(tiles, 2, "ArrowRight")?.id).toBe(6);
-    expect(neighbourFace(tiles, 2, "ArrowDown")?.id).toBe(3);
-    expect(neighbourFace(tiles, 3, "ArrowUp")?.id).toBe(1);
+    expect(neighbourFace(tiles, 3, "ArrowRight")?.id).toBe(6);
+    expect(neighbourFace(tiles, 6, "ArrowLeft")?.id).toBe(3);
+    expect(neighbourFace(tiles, 3, "ArrowDown")?.id).toBe(9);
+    expect(neighbourFace(tiles, 6, "ArrowDown")?.id).toBe(10);
+    expect(neighbourFace(tiles, 8, "ArrowUp")?.id).toBe(2);
   });
 
   it("skips the placeholders of pages not loaded yet", () => {

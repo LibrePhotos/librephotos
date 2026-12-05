@@ -1,33 +1,69 @@
-/*
- * The faces grid's rows (faceGridRows.ts has the sizes these add up to): borderless tiles in
- * columns 12px apart, faces 4px apart, and an open group's faces on the same columns.
- */
-.columns {
-  display: grid;
-  align-items: start;
-  column-gap: 12px;
+.row {
   box-sizing: border-box;
 }
 
-/* A group's faces, then its name and count under them */
-.tile {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
+.lastRow {
+  padding-bottom: var(--group-gap);
 }
 
-.faces {
+.band {
+  box-sizing: border-box;
+  height: 100%;
+  padding-inline: var(--group-padding);
+  border: 0 solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+  border-inline-width: 1px;
+  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+}
+
+.bandTop {
+  display: flex;
+  align-items: flex-start;
+  padding-top: var(--group-header-padding);
+  padding-bottom: 8px;
+  border-top-width: 1px;
+  border-start-start-radius: var(--mantine-radius-lg);
+  border-start-end-radius: var(--mantine-radius-lg);
+}
+
+.bandBottom {
+  padding-bottom: var(--group-padding);
+  border-bottom-width: 1px;
+  border-end-start-radius: var(--mantine-radius-lg);
+  border-end-end-radius: var(--mantine-radius-lg);
+}
+
+.sectionFaces {
   display: grid;
+  column-gap: 4px;
+  justify-items: center;
+}
+
+.tilesRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--group-gap);
+  box-sizing: border-box;
+  padding-bottom: var(--group-gap);
+}
+
+.tile {
+  flex: none;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: var(--group-header-padding) var(--group-padding) var(--group-padding);
+  overflow: visible;
+  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+}
+
+.tileFaces {
+  display: flex;
   gap: 4px;
+
+  &[data-centred] {
+    justify-content: center;
+  }
 }
 
 .faceCell {
   display: grid;
-}
-
-/* An open group's header line spans the row */
-.header {
-  display: flex;
-  align-items: flex-start;
 }

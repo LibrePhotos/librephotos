@@ -10,17 +10,17 @@ import type { FacesTab } from "./facesTab";
 import classes from "./FaceTooltip.module.css";
 
 type Props = Readonly<{
-  tooltipOpened: boolean;
+  tooltipOpened?: boolean;
   probability: number;
   timestamp?: string | null;
   children?: React.ReactNode;
   tab?: FacesTab;
-  hint?: string;
 }>;
 
 const routeApi = getRouteApi("/_protected/faces");
+const tooltipClassNames = { tooltip: classes.tooltip };
 
-export function FaceTooltip({ tooltipOpened, probability, timestamp, tab, hint, children = null }: Props) {
+export function FaceTooltip({ tooltipOpened, probability, timestamp, tab, children = null }: Props) {
   const locale = useFormatLocale();
   let activeTab: FacesTab | undefined;
   try {
@@ -35,26 +35,19 @@ export function FaceTooltip({ tooltipOpened, probability, timestamp, tab, hint, 
   const confidencePercentageLabel =
     activeTab === "inferred" ? t("settings.confidencepercent", { percent: formatPercent(probability, locale) }) : null;
 
-  // The face's timestamp is its photo's exif_timestamp: a wall clock, not an instant
   const photoTime = timestamp ? parsePhotoTimestamp(timestamp) : null;
-  const dateTimeLabel = photoTime?.isValid ? photoTime.toLocaleString(DateTime.DATETIME_MED) : null;
-
-  const tooltipIsEmpty = confidencePercentageLabel === null && dateTimeLabel === null && !hint;
-  const tooltipLabel = () => {
-    if (tooltipIsEmpty) {
-      return null;
-    }
-    return (
-      <div>
-        {confidencePercentageLabel}
-        <div>{dateTimeLabel}</div>
-        {hint && <div className={classes.hint}>{hint}</div>}
-      </div>
-    );
-  };
+  const dateLabel = photoTime?.isValid ? photoTime.toLocaleString(DateTime.DATE_MED) : null;
+  const label = [confidencePercentageLabel, dateLabel].filter(part => part !== null).join(" · ");
 
   return (
-    <Tooltip opened={tooltipOpened && !tooltipIsEmpty} label={tooltipLabel()} position="bottom" withArrow>
+    <Tooltip
+      opened={tooltipOpened === undefined ? undefined : tooltipOpened && label !== ""}
+      disabled={label === ""}
+      label={label}
+      position="top"
+      offset={8}
+      classNames={tooltipClassNames}
+    >
       {children}
     </Tooltip>
   );

@@ -1,6 +1,7 @@
 import { ActionIcon, Button, Checkbox, Loader, Tooltip } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconCheck as Check, IconRestore as Restore } from "@tabler/icons-react";
+import cx from "clsx";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import type { CompletePersonFace } from "../../api_client/faces/types";
@@ -44,7 +45,7 @@ function ConfirmAll({ cell, name, compact, loading, onConfirmAll }: Props & { on
         aria-label={label}
         loading={loading === "confirm"}
         onClick={confirm}
-        className={classes.groupButton}
+        className={cx(classes.groupButton, classes.confirmAll)}
       >
         {compact ? t("facesdashboard.count", { count }) : t("facesdashboard.confirmallcount", { count })}
       </Button>

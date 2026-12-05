@@ -192,42 +192,40 @@ export function HeaderComponent({
     </ActionIcon>
   );
 
-  const controls = (
-    <>
-      <GroupActions
-        cell={cell}
-        tab={activeTab}
-        name={name}
-        compact={!open || narrow}
-        selectCount={selectCount}
-        loading={groupLoads?.loadOf(cell.id)}
-        checked={checked}
-        indeterminate={selectedCount > 0 && !checked}
-        checkShown={checked || selectedFaces.length > 0}
-        onToggleSelect={handleClick}
-        onConfirmAll={groupLoads && (() => groupLoads.confirmAll(cell))}
-        onRestoreAll={restoreAll}
-      />
-      {hasPersonMenu(activeTab, cell) && (
-        // Its items open dialogs: handing focus back to the trigger took it from the dialog's input
-        <Menu position="bottom-end" returnFocus={false}>
-          <Menu.Target>
-            <ActionIcon ref={menuTrigger} variant="subtle" color="gray" size="sm" aria-label={t("moreactions")}>
-              <DotsVertical size={16} />
-            </ActionIcon>
-          </Menu.Target>
+  const groupActions = (
+    <GroupActions
+      cell={cell}
+      tab={activeTab}
+      name={name}
+      compact={!open || narrow}
+      selectCount={selectCount}
+      loading={groupLoads?.loadOf(cell.id)}
+      checked={checked}
+      indeterminate={selectedCount > 0 && !checked}
+      checkShown={checked || selectedFaces.length > 0}
+      onToggleSelect={handleClick}
+      onConfirmAll={groupLoads && (() => groupLoads.confirmAll(cell))}
+      onRestoreAll={restoreAll}
+    />
+  );
 
-          <Menu.Dropdown>
-            <Menu.Item leftSection={<Edit size={14} />} onClick={() => openRenameDialog(String(cell.id), cell.name)}>
-              {t("rename")}
-            </Menu.Item>
-            <Menu.Item leftSection={<Trash size={14} />} onClick={() => openDeleteDialog(String(cell.id))}>
-              {t("delete")}
-            </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
-      )}
-    </>
+  const personMenu = hasPersonMenu(activeTab, cell) && (
+    <Menu position="bottom-end" returnFocus={false}>
+      <Menu.Target>
+        <ActionIcon ref={menuTrigger} variant="subtle" color="gray" size="sm" aria-label={t("moreactions")}>
+          <DotsVertical size={16} />
+        </ActionIcon>
+      </Menu.Target>
+
+      <Menu.Dropdown>
+        <Menu.Item leftSection={<Edit size={14} />} onClick={() => openRenameDialog(String(cell.id), cell.name)}>
+          {t("rename")}
+        </Menu.Item>
+        <Menu.Item leftSection={<Trash size={14} />} onClick={() => openDeleteDialog(String(cell.id))}>
+          {t("delete")}
+        </Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
   );
 
   const dialogs = (
@@ -262,12 +260,14 @@ export function HeaderComponent({
     return (
       <div className={classes.tile} style={rowStyle}>
         <div className={classes.tileLine}>
-          {nameElement()}
-          {controls}
           {toggle}
+          <div className={classes.tileName}>{nameElement()}</div>
+          {personMenu}
         </div>
-        {/* count picks the plural form */}
-        <span className={classes.count}>{faceCount}</span>
+        <div className={classes.tileLine}>
+          <span className={cx(classes.count, classes.tileCount)}>{faceCount}</span>
+          {groupActions}
+        </div>
         {dialogs}
       </div>
     );
@@ -284,7 +284,8 @@ export function HeaderComponent({
         {/* count picks the plural form */}
         <span className={classes.count}>{faceCount}</span>
       </div>
-      {controls}
+      {groupActions}
+      {personMenu}
       {dialogs}
     </div>
   );
