@@ -39,7 +39,7 @@ Auf der Seite **Gesichter** benennst, prüfst und räumst du Gesichter auf.
 - Du kannst die Seite an die Seitenleiste heften. Klicke dazu unter den Seiten der Seitenleiste auf **Seitenleiste anpassen** und setze den Haken bei **Gesichter**. Die angeheftete Zeile zeigt, wie viele Gesichter auf deine Prüfung warten.
 - Drücke `Ctrl+K` (`Cmd+K` auf dem Mac) und tippe „Personen benennen“ ein.
 
-Auf dem Handy findest du Personen unten auf dem Reiter **Alben**. Bis 1.5.x öffnete man die Seite Gesichter über **Manage faces** (Gesichter verwalten) im Menü der Seite Personen.
+Auf dem Handy findest du Personen unten auf dem Reiter **Alben**. Bis 1.5.x öffnete man die Seite Gesichter über **Manage Faces** (Gesichter verwalten) im Menü der Seite Personen.
 
 ## Ein Gesicht benennen {#label-a-face}
 
@@ -81,7 +81,7 @@ Ein Gesicht, das die Gruppierung und die Klassifizierung noch keiner Person zuge
 
 Eine Zeile mit **Unbenannte Person 1** oder einer ähnlichen Nummer ist ein Gesicht, das die Gruppierung mit anderen ähnlichen zusammengefasst hat. Niemand hat die Gruppe benannt. Diese Bezeichnung ist der Name der Gruppe, nicht einer Person. Es gibt also nichts zu bestätigen und keinen Eintrag **Als … bestätigen**. Benenne ein solches Gesicht mit **Sag, wer das ist…**.
 
-## Ein Gesicht hinzufügen, das die Suche übersehen hat {#add-a-face-the-scan-missed}
+## Ein Gesicht hinzufügen, das der Scan übersehen hat {#add-a-face-the-scan-missed}
 
 Die Erkennung findet nicht jedes Gesicht. Jemand, der sich von der Kamera abwendet, ein Kind, ein Gesicht unter einem Hut oder mit Sonnenbrille, ein Gesicht, das zu klein oder zu verwischt ist, bekommt keinen Gesichtseintrag. Dann gibt es nichts zu benennen, und die Person erscheint nie auf dem Foto.
 
@@ -238,7 +238,7 @@ Gesichter erneut scannen auf der Seite Bibliothek sieht sich jedes Foto an. Bei 
 - **Einige Fotos**: Wähle sie aus, öffne das **⋮** (**Fotoaktionen**) und wähle **Gesichter erneut erkennen** in der Gruppe **Dateien** (bis zu 1.000 Fotos). In der Fotoansicht steht es im **⋮** nach den Drehknöpfen. Auf der Seite eines Fotos steht es unter **Mehr**.
 - **Ein Ordner**: Öffne auf der Seite des Ordners (du erreichst sie über **Ordner**) das **⋮** (**Ordneraktionen**) und wähle **Gesichter in diesem Ordner erneut erkennen**. Das gilt für den Ordner und seine Unterordner. Vorher fragt LibrePhotos nach und sagt, wie viele Fotos das sind.
 
-<Since version="1.5.0" /> Bei einem einzelnen Foto (aus der Fotoansicht oder von der Seite des Fotos) folgt der Bereich **Personen** des Fotos dem Scan. Während der Scan läuft, steht dort „Gesichter werden erneut gesucht…“. Danach markiert er die gefundenen Gesichter mit **Neu**, oder er sagt **Kein neues Gesicht gefunden**. Der Scan nutzt denselben Detektor wie vorher. Ein Gesicht, das er übersehen hat, bleibt also übersehen. Nutze dort **Gesicht einzeichnen**, um einen Rahmen um das Gesicht zu ziehen (siehe [Ein Gesicht hinzufügen, das die Suche übersehen hat](#add-a-face-the-scan-missed)).
+<Since version="1.5.0" /> Bei einem einzelnen Foto (aus der Fotoansicht oder von der Seite des Fotos) folgt der Bereich **Personen** des Fotos dem Scan. Während der Scan läuft, steht dort „Gesichter werden erneut gesucht…“. Danach markiert er die gefundenen Gesichter mit **Neu**, oder er sagt **Kein neues Gesicht gefunden**. Der Scan nutzt denselben Detektor wie vorher. Ein Gesicht, das er übersehen hat, bleibt also übersehen. Nutze dort **Gesicht einzeichnen**, um einen Rahmen um das Gesicht zu ziehen (siehe [Ein Gesicht hinzufügen, das der Scan übersehen hat](#add-a-face-the-scan-missed)).
 
 Das funktioniert wie Gesichter erneut scannen, nur für diese Fotos. Gefundene und benannte Gesichter bleiben, wie sie sind. Ein Gesicht, das du gelöscht hast, wird nicht wieder gefunden. Stelle es stattdessen auf dem Reiter **Gelöscht** wieder her. Die anderen Fotos bleiben unberührt. Der nächste Gesichtsscan nach einem Fotoscan prüft weiterhin jedes Foto, dessen Gesichter noch nicht gesucht wurden. Gescannt werden nur deine eigenen Fotos. Ein Ordner muss in deinem Fotoordner oder im Upload-Ordner liegen.
 

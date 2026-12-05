@@ -39,7 +39,7 @@ The **Faces** page is where you name, check and clean up faces.
 - Pin it to the sidebar: click **Customize sidebar** under the sidebar's pages and tick **Faces**. The pinned row shows how many faces wait for review.
 - Press `Ctrl+K` (`Cmd+K` on macOS) and type "Name people".
 
-On a phone, People is under the **Albums** tab at the bottom of the screen. Up to 1.5.x, the Faces page was opened with **Manage faces** in the People page's menu.
+On a phone, People is under the **Albums** tab at the bottom of the screen. Up to 1.5.x, the Faces page was opened with **Manage Faces** in the People page's menu.
 
 ## Label a face {#label-a-face}
 

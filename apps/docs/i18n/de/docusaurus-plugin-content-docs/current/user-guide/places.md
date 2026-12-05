@@ -200,7 +200,7 @@ Bei einem Foto ohne Standort öffnet sich der Dialog dort, wo das zeitlich näch
 
 <Since version="1.4.0" /> Fotos von einer Kamera ohne GPS, Scans und Screenshots brauchen oft denselben Standort. Wähle sie in der Zeitleiste oder auf einer Fotoseite aus (oder nutze **Alle auswählen**). Öffne dann das Menü **⋮** (Fotoaktionen) und wähle **Infos bearbeiten → Ort festlegen…**:
 
-1. Der Dialog sagt, wie viele der ausgewählten Fotos schon einen Standort haben. Standardmäßig ist **Nur die _N_ Fotos ohne Standort** gewählt, nur diese bekommen den neuen. Wähle **Alle _N_ Fotos, ihre _M_ Standorte werden ersetzt**, um auch die anderen zu ersetzen. Der Dialog nennt dann die Orte, die ersetzt würden. Haben alle ausgewählten Fotos einen Standort, ersetzt das Speichern alle, und der Dialog sagt das.
+1. Der Dialog sagt, wie viele der ausgewählten Fotos schon einen Standort haben. Standardmäßig ist **Nur die _N_ Fotos ohne Standort** gewählt. Nur diese bekommen den neuen. Wähle **Alle _N_ Fotos, ihre _M_ Standorte werden ersetzt**, um auch die anderen zu ersetzen. Der Dialog nennt dann die Orte, die ersetzt würden. Haben alle ausgewählten Fotos einen Standort, ersetzt das Speichern alle, und der Dialog sagt das.
 2. Wähle die Stelle wie bei einem einzelnen Foto: suchen, Koordinaten einfügen, auf die Karte klicken, den aktuellen Standort nutzen oder auf ein Foto unter **Von einem zeitnah aufgenommenen Foto übernehmen** klicken. Das sind deine Fotos mit Standort, die innerhalb eines Tages davor oder danach entstanden.
 3. Klicke auf **Standort für _N_ Fotos festlegen**.
 
