@@ -127,6 +127,12 @@
   }
 }
 
+.nameButton {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+}
+
 /* "▶ 0:42" on a face from a later frame of a video (#2762): where the video opens. */
 .videoTime {
   position: absolute;
