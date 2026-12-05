@@ -1,6 +1,6 @@
 # scanning
 
-TLA+ models of the scan: grouping exact copies into Photos, the lock order of grouping against a permanent delete, the missing-files check, a library drive that comes back under another letter, a scan while another drive has the letter of the library, the sidecar watchdog lease, the repair that merges a RAW photo into its JPEG, and the check of the files' contents.
+TLA+ models of the scan: grouping exact copies into Photos, the lock order of grouping against a permanent delete, the missing-files check, a library drive that comes back under another letter, a scan while another drive has the letter of the library, the watch that lets new photos appear by themselves, the sidecar watchdog lease, the repair that merges a RAW photo into its JPEG, and the check of the files' contents.
 
 Run one model from this folder:
 
@@ -224,6 +224,46 @@ Constants: `Files`, `Names` (the known files the other drive has a file of the s
 | ScanOtherDriveUnreadSwapped | accepted gap: no lasting identity, swapped during the scan | NothingForeign |
 
 `Names` is {1}, `MaxSwaps` 3, and 0 in ScanOtherDriveUnread, ScanOtherDriveBefore and ScanOtherDriveNamesOnly.
+
+## LibraryWatch
+
+Promise: every file that is added or changed in a library folder is in the library in the end, also when it was written while LibrePhotos was closed or the drive was in another computer, when events were lost, when a scan ran, and when LibrePhotos was killed at any step. And it comes to rest: neither a file that cannot be read nor LibrePhotos' own writes start one scan after another. Last confirmed against the code in the PR that added it.
+
+An event is only a hint that names a folder. `check_library` compares that folder with the library and scans what differs, so a late, repeated or wrong event does no harm, and a lost one only needs a look at the whole folder.
+
+| Action | Backend (`apps/backend/api/directory_watcher/` unless named) |
+|---|---|
+| `Write` | another program writes the file; a running watch notes its folder (`FolderHints`), or the whole library folder when the system lost events (`Hints.lost`) |
+| `Quiet` | the file has not changed for `QUIET_SECONDS` |
+| `Watch` | `folder_watch.FolderWatch._follow_root`: the events start first, then the look is planned; after a return `_note_return` sets `LibraryLook.back_at` and clears `given_up` |
+| `Look` | `_look_when_due` |
+| `HandOver` | `_hand_over`: `request_check`, when no main check waits (`check_waiting`) and no scan runs |
+| `Survey(k)` | `library_check.check_library` reads the folder (`library_survey.LibrarySurvey`) and what was tried (`_tried`); `k` is `main` (a hand-over or the check after a scan) or `again` (a folder whose file was still being written, `unsettled_key`), and both may run at the same time |
+| `Decide(k)` | the rest of `check_library`: `_start_scan` queues the scan and the main check after it and writes `given_up` and `trying` in one transaction, unless `back_at` moved meanwhile; a second scan is refused (`JobAlreadyRunning`) and the check queued again; without a scan, `_check_again` asks for an `again` check when none of the folder is queued (`waiting_dedupe_keys`) |
+| `ScanStart`, `ScanEnd` | `scan_jobs.scan_photos(scan_files=...)` and its file groups |
+| `OwnWrite` | a write of LibrePhotos into the file, recorded by `indexed_mtimes.record_own_write` |
+| `Leave`, `Return` | the drive is unplugged and plugged in |
+| `Kill` | Quit, crash or power cut; the task is handed out again (`jobs/QueueLease`) |
+
+Constants: `MaxWrites`, `MaxLeaves`, `MaxKills`, `MaxRaces` (own writes between `Survey` and `Decide`: each costs one scan for nothing) and `Design`. One of the versions of the file may be broken: a scan cannot read it. Another folder may hold a file that is never done (`Hog`), whose `again` check is always queued. The invariant `CheckAfterScan` says a scan is always followed by a main check.
+
+| Config | Design | Writes | Leaves | Kills | Races | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| LibraryWatch | code | 2 | 2 | 1 | 1 | current code | ok |
+| LibraryWatchHog | code | 2 | 1 | 0 | 0 | current code, with a file in another folder that is never done | ok |
+| LibraryWatchLookFirst | lookFirst | 1 | 0 | 0 | 0 | mutation (look, then start the events) | InTheEnd |
+| LibraryWatchLossy | lossy | 1 | 0 | 0 | 0 | mutation (lost events are ignored) | InTheEnd |
+| LibraryWatchHasty | hasty | 1 | 0 | 0 | 0 | mutation (a file still being written is forgotten) | InTheEnd |
+| LibraryWatchAbsent | absent | 1 | 1 | 0 | 0 | mutation (what an unplugged drive hid is given up) | InTheEnd |
+| LibraryWatchLate | late | 1 | 1 | 0 | 0 | mutation (a check that overlaps the return stores what it gives up) | InTheEnd |
+| LibraryWatchUnnoted | unnoted | 1 | 0 | 0 | 0 | mutation (own writes are not recorded) | AtRest |
+| LibraryWatchStubborn | stubborn | 1 | 0 | 0 | 0 | mutation (a broken file is never given up) | AtRest |
+| LibraryWatchBlocking | blocking | 1 | 0 | 0 | 0 | mutation (the checks of a file still being written count as waiting checks) | InTheEnd |
+| LibraryWatchCounted | counted | 2 | 1 | 0 | 0 | mutation (no check is asked for while one of the folder is at work) | InTheEnd |
+
+- `Absent` and `Late` were found by this model in the first version of the code. `Blocking` is that version's way to wait for a file still being written (a review found it); `Counted` was found by this model in the fix for it.
+- Two queued main checks are modelled as one: they compare the same.
+- Left out: the regular looks (once a day, every hour, every 6 hours), which only repeat `Look`; the daily retry of given-up files in a whole look, which only empties `givenUp` like a return; another drive under the same letter (ScanOtherDrive); a scan somebody starts by hand; a write that does not change the time of the file, which no scan notices.
 
 ## SidecarLease
 

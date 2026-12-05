@@ -33050,6 +33050,14 @@
           "features": {
             "$ref": "#/components/schemas/SiteFeatures"
           },
+          "library_watch": {
+            "type": "boolean",
+            "description": "Whether new photos appear by themselves. Staff only."
+          },
+          "library_watch_limited": {
+            "type": "boolean",
+            "description": "The system lets too few folders be watched (fs.inotify.max_user_watches), so new photos are looked for every hour. Staff only."
+          },
           "auto_scan": {
             "type": "string",
             "description": "off, hourly, daily or custom. Staff only."
@@ -33205,6 +33213,10 @@
             "maximum": 36500,
             "minimum": 0,
             "description": "Days a photo stays in the trash before it and its files are deleted for good; 0 keeps it until its owner empties the trash."
+          },
+          "library_watch": {
+            "type": "boolean",
+            "description": "New photos appear by themselves: photos added, changed or moved in the library folders are noticed without a scan."
           },
           "auto_scan": {
             "allOf": [

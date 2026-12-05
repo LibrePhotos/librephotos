@@ -1,16 +1,64 @@
 ---
-title: "Auto scan all folders"
-description: "Scan every library automatically, on a schedule set in Site settings or from a cron job on the host, or let a folder watcher name the new files"
+title: "New photos by themselves"
+description: "New photos in your folders appear by themselves. How this works on network drives and in Docker, how to switch it off, and how to scan on a schedule or from a script"
 sidebar_position: 12
 ---
 
-## Auto scan all folders
+## New photos appear by themselves {#by-themselves}
 
-LibrePhotos can scan every library by itself, so new photos show up without anyone clicking **Scan**. Admins set the schedule in the app ([below](#scan-on-a-schedule)); a cron job on the host [still works too](#with-a-cron-job-on-the-host).
+<Since version="1.8.0" /> Copy photos into your photo folder. After about half a minute LibrePhotos starts to read them. You do not have to click anything. This also works for:
+
+- new folders, with everything in them,
+- photos you move or rename. They keep their albums, people and ratings,
+- photos you change in another program,
+- a RAW file, a sidecar (`.xmp`) or the video of a Live Photo that comes later than its picture.
+
+LibrePhotos waits until a copy is finished. Thousands of photos from a camera card become a few scans, not thousands. A scan that is already running is never disturbed: LibrePhotos remembers what is new and goes on after it.
+
+**While LibrePhotos was closed** it cannot notice anything. So it compares your folders with your library once after every start, when your computer is not busy, and once a day while it runs. It reads only names, sizes and dates for this, not your photos.
+
+**When you delete photos** in a folder, the next **Scan** marks them as [missing](./missing-photos.md). Nothing is removed from your library by itself.
+
+**Photos that are only in the cloud** (OneDrive, iCloud Drive, Dropbox) stay there. LibrePhotos does not download them by itself. They appear once they are on your computer, for example after "Always keep on this device". The button **Scan** does read them, and so downloads them.
+
+### How fast it is {#by-themselves-places}
+
+| Where your photos are | What LibrePhotos does |
+| --- | --- |
+| A disk in your computer, or a USB drive | Notices them at once |
+| A network drive (NAS, SMB, NFS) | Looks every 6 hours, and after a start |
+| Docker on a Linux computer, photos on its own disk | Notices them at once |
+| Docker Desktop on Windows or a Mac, and some other special mounts | Notices them at once when the system tells it, and looks every hour as well |
+| A library with linked folders (symbolic links) | Notices the folders that are not linked at once, and looks at all of them every hour |
+
+A network drive does not tell LibrePhotos about changes that another computer makes. So LibrePhotos looks by itself, and leaves the drive alone in between so that it can sleep. Is 6 hours too long for you? Click **Scan**, or set a [schedule](#scan-on-a-schedule).
+
+A USB drive can be ejected at any time. LibrePhotos lets go of it when Windows asks. When you plug it in again, LibrePhotos looks for new photos on it.
+
+### Switch it on or off
+
+An admin finds the switch **New photos appear by themselves** in **Account menu > Admin area > Site settings**. It applies to everybody.
+
+- It is on in the Windows and Mac program, also after an update.
+- It is on in a new Docker installation.
+- It is off in a Docker installation you update to 1.8.0. Switch it on when you like.
+
+### "New photos appear only once an hour" {#too-few-folders}
+
+This message is under the switch when a Linux system allows too few watched folders. LibrePhotos needs one watch for each folder, also for a new folder long after the start, such as one a camera import makes. Until then it looks at your folders every hour. Folders you never open count too: on a Synology NAS every photo folder has an `@eaDir` folder with one more folder for each photo, so it can need more watches than your photos. Raise the limit on the computer that runs LibrePhotos (for Docker: on the host, not in the container):
+
+```bash
+echo fs.inotify.max_user_watches=524288 | sudo tee /etc/sysctl.d/90-inotify.conf
+sudo sysctl --system
+```
+
+LibrePhotos tries again every 5 minutes, so new photos appear by themselves a few minutes after you raised the limit.
 
 ## Scan on a schedule
 
 <Since version="1.4.0" />
+
+You need this only when photos do [not appear by themselves](#by-themselves) fast enough, for example on a network drive. The schedule works whether that switch is on or off.
 
 Open **Account menu > Admin area > Site settings** and pick a schedule under **Scan libraries automatically**:
 
@@ -56,7 +104,7 @@ A scan that stops making progress, for example because a worker died, is marked 
 
 <Since version="1.4.0" />
 
-A scheduled scan walks every folder. When something outside LibrePhotos already knows which files are new, such as a sync tool, a camera upload script or a folder watcher, it can name them instead, and they show up within seconds of the call:
+On most computers new files [appear by themselves](#by-themselves), and you need none of this. When something outside LibrePhotos already knows which files are new, such as a sync tool, a camera upload script or a folder watcher, it can name them instead, and they show up within seconds of the call:
 
 ```bash
 curl -u myuser:mypassword -H 'Content-Type: application/json' \

@@ -44,6 +44,8 @@ For scripts: the card reads `GET /api/library/processing-status/`, and **Run now
 
 ## Scanning
 
+<Since version="1.8.0" /> New photos in your folders [appear by themselves](./auto-scan.md#by-themselves), so you rarely need a scan. Start one when you do not want to wait, or when an admin switched that off.
+
 ### Scan Photos (File System)
 
 In the **Scan library** row, click **Scan** to scan your configured scan directory for new photos. The scan process:
