@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.83a2b9b6.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.08af1e7a.js" defer="defer"></script>
 <script src="/assets/js/main.2b3c47f1.js" defer="defer"></script>
 </head>
 <body>
@@ -51,7 +51,7 @@
 <p>Trigger common actions directly from the spotlight:</p>
 <ul>
 <li class=""><strong>Scan photos</strong> / <strong>Rescan all photos</strong> — Start a photo scan</li>
-<li class=""><strong>Train face recognition</strong> / <strong>Detect faces in photos</strong> — Run face recognition</li>
+<li class=""><strong>Find more photos of these people</strong> / <strong>Detect faces in photos</strong> — Run face recognition</li>
 <li class=""><strong>Generate event albums</strong> — Group photos into events</li>
 <li class=""><strong>Remove missing photos</strong> — Clean up missing files</li>
 <li class=""><strong>Toggle dark mode</strong> — Switch between light and dark mode</li>
@@ -114,7 +114,7 @@
 <p>Both lists are merged by rank (reciprocal rank fusion): a photo high on both comes first, and a photo found only one way still shows up. Matches by meaning whose similarity to the query is very low are left out.</p>
 <p><a class="since_Hom5" data-since="1.7.0" data-released="true" href="/blog/1-7-0">New in 1.7.0</a> A library someone <a class="" href="/docs/user-guide/sharing#a-library-shared-with-you">shares with you</a> and you show in your timeline is searched the same way: by meaning always, and by words only in what its owner shares (things always; places, people&#x27;s names, captions and cameras with their switches). Its matches are ranked together with yours, so a better match from their library comes before a weaker one of yours. Up to 1.6.0 they came after all of your own matches, by words only.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="enabling-semantic-search">Enabling Semantic Search<a href="#enabling-semantic-search" class="hash-link" aria-label="Direct link to Enabling Semantic Search" title="Direct link to Enabling Semantic Search" translate="no">​</a></h3>
-<p><a class="since_Hom5" data-since="1.7.0" data-released="true" href="/blog/1-7-0">New in 1.7.0</a> Semantic search is on by default, at <strong>Top 100</strong>, and the update turns it on for every user who had it off. Up to 1.6.0 it was off by default and its matches came back in no particular order.</p>
+<p><a class="since_Hom5" data-since="1.7.0" data-released="true" href="/blog/1-7-0">New in 1.7.0</a> Semantic search is on by default, at <strong>Up to 100</strong>, and the update turns it on for every user who had it off. Up to 1.6.0 it was off by default and its matches came back in no particular order.</p>
 <p>It works from CLIP embeddings, which LibrePhotos computes for your photos during a scan, plus a similarity index built from those embeddings. To change it:</p>
 <ol>
 <li class="">Go to <strong>Settings</strong> and open <strong>Advanced</strong> under <strong>People, things and search</strong></li>
