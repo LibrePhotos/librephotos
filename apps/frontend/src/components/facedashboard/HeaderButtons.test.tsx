@@ -9,8 +9,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
+import { NOTHING_TO_CONFIRM } from "./confirmPlan";
+import { FacesTab } from "./facesTab";
 import { HeaderButtons } from "./HeaderButtons";
 import type { FaceSelection } from "./hooks/useVirtualizedGrid";
+import { SelectionToolbar } from "./SelectionToolbar";
 
 const stubs = vi.hoisted(() => ({
   tab: "labeled" as string,
@@ -89,13 +92,25 @@ async function renderToolbar(
       // env="test": no transitions or portals, so the dialog renders in place
       <MantineProvider env="test">
         <HeaderButtons
-          selectMode={selectedFaces.length > 0}
-          selectedFaces={selectedFaces}
-          changeSelectMode={() => {}}
-          addFaces={() => {}}
-          deleteFaces={deleteFaces}
-          notThisPerson={() => {}}
-          restoreFaces={() => {}}
+          selection={
+            selectedFaces.length > 0 ? (
+              <SelectionToolbar
+                tab={FacesTab.parse(stubs.tab)}
+                count={selectedFaces.length}
+                plan={NOTHING_TO_CONFIRM}
+                docked={false}
+                single={null}
+                actions={{
+                  clear: () => {},
+                  confirm: () => {},
+                  reject: () => {},
+                  name: () => {},
+                  remove: deleteFaces,
+                  restore: () => {},
+                }}
+              />
+            ) : null
+          }
           allCollapsed
           toggleAllCollapsed={() => {}}
           canCollapse

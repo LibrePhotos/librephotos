@@ -1,0 +1,13 @@
+.count {
+  font-weight: 600;
+}
+
+.docked {
+  flex-shrink: 0;
+  margin-inline: 12px;
+  margin-bottom: 8px;
+}
+
+.dockedButtons > * {
+  flex: 1 1 auto;
+}

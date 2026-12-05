@@ -24,6 +24,10 @@ function detectFacesAgainFailed(message: string) {
   toast.error(message, { title: i18n.t("toasts.detectfacestitle") });
 }
 
+function confirmAllFailed(name: string) {
+  toast.error(i18n.t("toasts.confirmallfailed", { name }));
+}
+
 function rescanFacesFailed() {
   toast.error(i18n.t("toasts.rescanfacesfailed"), { title: i18n.t("toasts.rescanfacestitle") });
 }
@@ -121,6 +125,7 @@ function keepNewerFaceLabels(numberOfFaces: number) {
 
 export const faces = {
   addFacesToPerson,
+  confirmAllFailed,
   deleteFaces,
   detectFacesAgain,
   detectFacesAgainFailed,

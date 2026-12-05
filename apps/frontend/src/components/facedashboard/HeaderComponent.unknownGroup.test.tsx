@@ -85,6 +85,7 @@ async function renderHeader(tab: FacesTab, cell: CompletePersonFace) {
           coverUrl={undefined}
           takeFocus={false}
           onFocused={vi.fn<() => void>()}
+          onConfirmAll={vi.fn<HeaderProps["onConfirmAll"] & object>()}
         />
       </MantineProvider>
     );
@@ -95,7 +96,7 @@ async function renderHeader(tab: FacesTab, cell: CompletePersonFace) {
   };
   return {
     confirmAll: container.querySelector(
-      `button[aria-label="${i18n.t("facesdashboard.confirmall", { name: cell.name })}"]`
+      `button[aria-label="${i18n.t("facesdashboard.confirmallas", { count: cell.faces.length, name: cell.name })}"]`
     ),
     menu: container.querySelector("button[aria-haspopup=menu]"),
     text: container.textContent,

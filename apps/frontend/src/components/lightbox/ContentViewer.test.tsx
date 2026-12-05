@@ -657,3 +657,27 @@ describe("ContentViewer slideshow", () => {
     expect(onMoveNextRequest).toHaveBeenCalledOnce();
   });
 });
+
+describe("ContentViewer slot for the page", () => {
+  const REGION = { top: 10, bottom: 40, left: 20, right: 50 };
+
+  it("shows the page's footer under the photo", async () => {
+    await renderViewer({ footer: <div data-testid="page-footer">answers</div> });
+
+    expect(document.querySelector("[data-testid=page-footer]")?.textContent).toBe("answers");
+  });
+
+  it("boxes the page's region on a photo", async () => {
+    stubs.details = { data: { image_hash: "hb" }, isLoading: false };
+    await renderViewer({ region: REGION });
+
+    expect(defined(stubs.media.at(-1)).faceLocation).toEqual(REGION);
+  });
+
+  it("draws no box on a video, whose frames do not match the photo", async () => {
+    stubs.details = { data: { image_hash: "hb", video: true }, isLoading: false };
+    await renderViewer({ type: "video", region: REGION });
+
+    expect(defined(stubs.media.at(-1)).faceLocation).toBeNull();
+  });
+});

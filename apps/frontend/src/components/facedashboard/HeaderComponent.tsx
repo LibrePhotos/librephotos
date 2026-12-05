@@ -1,4 +1,4 @@
-import { ActionIcon, Avatar, Checkbox, Menu, Text, Tooltip, UnstyledButton } from "@mantine/core";
+import { ActionIcon, Avatar, Menu, Text, UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
   IconChevronDown as ChevronDown,
@@ -6,9 +6,7 @@ import {
   IconDotsVertical as DotsVertical,
   IconEdit as Edit,
   IconPencil as Pencil,
-  IconRestore as Restore,
   IconTrash as Trash,
-  IconUserCheck as UserCheck,
 } from "@tabler/icons-react";
 import { getRouteApi } from "@tanstack/react-router";
 import cx from "clsx";
@@ -19,15 +17,17 @@ import {
   useFetchPeopleAlbumsQuery,
   useRenamePersonAlbumMutation,
 } from "../../api_client/albums/hooks";
-import { useRestoreFacesMutation, useSetFacesPersonLabelMutation } from "../../api_client/faces/hooks";
+import { useRestoreFacesMutation } from "../../api_client/faces/hooks";
 import type { CompletePersonFace } from "../../api_client/faces/types";
 import { uniqBy } from "../../util/helpers";
 import { PersonRenameModal } from "../album/PersonRenameModal";
+import { useCompactToolbar } from "../common/useCompactToolbar";
 import { DeletePersonModal } from "./DeletePersonModal";
-import { canConfirmFace, canRestoreAll, hasPersonMenu, isNamedPerson } from "./faceActionRules";
+import { hasPersonMenu, isNamedPerson } from "./faceActionRules";
 import type { HeaderVariant } from "./FaceGridRow";
 import { isFoldable } from "./faceGridRows";
 import { isUnknownGroup } from "./facesTab";
+import { GroupActions } from "./GroupActions";
 import { groupName } from "./groupName";
 import classes from "./HeaderComponent.module.css";
 import { useFocusOnMount } from "./hooks/useFocusOnMount";
@@ -53,6 +53,7 @@ type Props = {
   onFocused: () => void;
   /** "Add a name" on a cluster: label all of its faces. Without it a cluster shows its own name. */
   onNameGroup?: (faces: FaceSelection[]) => void;
+  onConfirmAll?: (group: CompletePersonFace) => void;
 };
 
 const routeApi = getRouteApi("/_protected/faces");
@@ -68,7 +69,9 @@ export function HeaderComponent({
   takeFocus,
   onFocused,
   onNameGroup,
+  onConfirmAll,
 }: Readonly<Props>) {
+  const narrow = useCompactToolbar();
   const { tab: activeTab } = routeApi.useSearch();
   const { t } = useTranslation();
   const name = groupName(t, cell);
@@ -76,7 +79,6 @@ export function HeaderComponent({
   const [deleteDialogVisible, { open: showDeleteDialog, close: hideDeleteDialog }] = useDisclosure(false);
   const { mutate: renamePerson } = useRenamePersonAlbumMutation();
   const { mutate: deletePerson } = useDeletePersonAlbumMutation();
-  const { mutate: setFacesPersonLabel } = useSetFacesPersonLabelMutation();
   const { mutate: restoreFaces } = useRestoreFacesMutation();
   const { data: albums } = useFetchPeopleAlbumsQuery();
   const [personID, setPersonID] = useState("");
@@ -134,11 +136,6 @@ export function HeaderComponent({
     const faceIds = loadedFaces.map(face => face.id);
     restoreFaces({ faceIds });
     setSelectedFaces(selectedFaces.filter(selected => !faceIds.includes(selected.face_id)));
-  };
-
-  const confirmFacesAssociation = () => {
-    const facesToAddIDs = loadedFaces.map(i => i.id);
-    setFacesPersonLabel({ faceIds: facesToAddIDs, personName: cell.name });
   };
 
   const faceCount = t("facesdashboard.facescounter", { count: cell.faces.length });
@@ -200,41 +197,18 @@ export function HeaderComponent({
 
   const controls = (
     <>
-      <Checkbox
-        size="xs"
-        className={classes.groupCheck}
-        data-shown={checked || selectedFaces.length > 0 || undefined}
+      <GroupActions
+        cell={cell}
+        tab={activeTab}
+        name={name}
+        compact={!open || narrow}
         checked={checked}
         indeterminate={selectedOfGroup.length > 0 && !checked}
-        onChange={handleClick}
-        aria-label={t("facesdashboard.selectgroup", { name })}
+        checkShown={checked || selectedFaces.length > 0}
+        onToggleSelect={handleClick}
+        onConfirmAll={onConfirmAll && (() => onConfirmAll(cell))}
+        onRestoreAll={restoreAll}
       />
-      {canConfirmFace(activeTab, cell) && (
-        <Tooltip label={t("facesdashboard.confirmall", { name })}>
-          <ActionIcon
-            variant="subtle"
-            color="green"
-            size="sm"
-            aria-label={t("facesdashboard.confirmall", { name })}
-            onClick={() => confirmFacesAssociation()}
-          >
-            <UserCheck size={16} />
-          </ActionIcon>
-        </Tooltip>
-      )}
-      {canRestoreAll(activeTab, cell) && (
-        <Tooltip label={t("facesdashboard.restoreall", { name })}>
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            size="sm"
-            aria-label={t("facesdashboard.restoreall", { name })}
-            onClick={restoreAll}
-          >
-            <Restore size={16} />
-          </ActionIcon>
-        </Tooltip>
-      )}
       {hasPersonMenu(activeTab, cell) && (
         // Its items open dialogs: handing focus back to the trigger took it from the dialog's input
         <Menu position="bottom-end" returnFocus={false}>

@@ -6,6 +6,7 @@ import {
   useSetFacesPersonLabelMutation,
 } from "../../../api_client/faces";
 import { useSettleEach } from "../../../api_client/useSettleEach";
+import type { ConfirmPlan } from "../confirmPlan";
 import type { FaceActionsState } from "./useFaceActions";
 import type { FaceSelection } from "./useVirtualizedGrid";
 
@@ -50,10 +51,26 @@ export function useSelectedFaceActions(
         send(selectedFaces, (faceIds, callbacks) =>
           settleEach(setFacesPersonLabel, { faceIds, personName: UNKNOWN_PERSON_NAME }, callbacks)
         ),
+      confirm: (plan: ConfirmPlan) => {
+        for (const person of plan.people) {
+          const faces = selectedFaces.filter(face => person.faceIds.includes(face.face_id));
+          send(faces, (faceIds, callbacks) =>
+            settleEach(setFacesPersonLabel, { faceIds, personName: person.name }, callbacks)
+          );
+        }
+      },
+      confirmFaces: (faceIds: number[], personName: string) => {
+        if (faceIds.length === 0) return;
+        settleEach(
+          setFacesPersonLabel,
+          { faceIds, personName },
+          track(faceIds, () => dropFaces(faceIds))
+        );
+      },
       /** The Label faces dialog: the selection, or a cluster's faces ("Add a name"). */
       label: (faces: readonly FaceSelection[], personName: string) =>
         send(faces, (faceIds, callbacks) => settleEach(setFacesPersonLabel, { faceIds, personName }, callbacks)),
     }),
-    [send, selectedFaces, deleteFaces, restoreFaces, setFacesPersonLabel, settleEach]
+    [send, selectedFaces, deleteFaces, restoreFaces, setFacesPersonLabel, settleEach, track, dropFaces]
   );
 }

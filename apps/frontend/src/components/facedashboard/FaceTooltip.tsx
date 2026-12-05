@@ -7,6 +7,7 @@ import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { parsePhotoTimestamp } from "../../util/dateUtils";
 import { formatPercent } from "../../util/formatCount";
 import type { FacesTab } from "./facesTab";
+import classes from "./FaceTooltip.module.css";
 
 type Props = Readonly<{
   tooltipOpened: boolean;
@@ -14,11 +15,12 @@ type Props = Readonly<{
   timestamp?: string | null;
   children?: React.ReactNode;
   tab?: FacesTab;
+  hint?: string;
 }>;
 
 const routeApi = getRouteApi("/_protected/faces");
 
-export function FaceTooltip({ tooltipOpened, probability, timestamp, tab, children = null }: Props) {
+export function FaceTooltip({ tooltipOpened, probability, timestamp, tab, hint, children = null }: Props) {
   const locale = useFormatLocale();
   let activeTab: FacesTab | undefined;
   try {
@@ -37,7 +39,7 @@ export function FaceTooltip({ tooltipOpened, probability, timestamp, tab, childr
   const photoTime = timestamp ? parsePhotoTimestamp(timestamp) : null;
   const dateTimeLabel = photoTime?.isValid ? photoTime.toLocaleString(DateTime.DATETIME_MED) : null;
 
-  const tooltipIsEmpty = confidencePercentageLabel === null && dateTimeLabel === null;
+  const tooltipIsEmpty = confidencePercentageLabel === null && dateTimeLabel === null && !hint;
   const tooltipLabel = () => {
     if (tooltipIsEmpty) {
       return null;
@@ -46,6 +48,7 @@ export function FaceTooltip({ tooltipOpened, probability, timestamp, tab, childr
       <div>
         {confidencePercentageLabel}
         <div>{dateTimeLabel}</div>
+        {hint && <div className={classes.hint}>{hint}</div>}
       </div>
     );
   };

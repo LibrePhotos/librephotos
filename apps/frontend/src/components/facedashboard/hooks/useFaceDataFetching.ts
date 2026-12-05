@@ -1,6 +1,6 @@
 import type { FaceAnalysisMethod, IncompletePersonFaceListRequest } from "@librephotos/api-client";
 import { faceKeys } from "@librephotos/api-client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { queryClient } from "../../../api_client/api";
 import type { CompletePersonFaceList } from "../../../api_client/faces";
 import { fetchFaces, useFetchIncompleteFacesQuery } from "../../../api_client/faces";
@@ -111,18 +111,6 @@ export function useFaceDataFetching(
     [listRefreshCount, activeList]
   );
 
-  // Create hash mapping based on active tab - MEMOIZED
-  const idx2hash = useMemo(() => {
-    // face.photo is the UUID (Photo's primary key after migration 0099)
-    // face.photo_image_hash is the actual image hash needed for media URLs
-    return (
-      lists[activeTab]
-        .flatMap(person => person.faces)
-        // Placeholders keep their place with "" (the server never sends a face without its photo).
-        .map(face => ({ id: face.photo ?? "", image_hash: face.photo_image_hash || (face.photo ?? "") }))
-    );
-  }, [lists, activeTab]);
-
   // Fetch detailed face data when groups change
   useEffect(() => {
     if (!groups.length) return undefined;
@@ -201,12 +189,36 @@ export function useFaceDataFetching(
     };
   }, [groups, orderBy, minConfidence, analysisMethod, params, listRefreshCount]);
 
+  const faceIdsOf = useCallback(
+    async (page: Omit<FaceGroupPage, "page">, faceCount: number): Promise<number[]> => {
+      const ids: number[] = [];
+      for (let number = 1; (number - 1) * PAGE_SIZE < faceCount; number += 1) {
+        const queryParams = {
+          person: page.person,
+          page: number,
+          inferred: page.inferred,
+          orderBy: serverOrder(orderBy),
+          minConfidence: page.inferred ? minConfidence : undefined,
+          method: page.inferred ? page.method : undefined,
+          deleted: page.deleted || undefined,
+        };
+        const data = await queryClient.fetchQuery({
+          queryKey: faceKeys.personFacePage(queryParams),
+          queryFn: () => fetchFaces(queryParams),
+        });
+        ids.push(...data.map(face => face.id));
+      }
+      return ids;
+    },
+    [orderBy, minConfidence]
+  );
+
   return {
+    faceIdsOf,
     lists,
     fetchingLabeledFacesList,
     fetchingInferredFacesList,
     fetchingDeletedFacesList,
-    idx2hash,
     params,
     listsVersion,
   };
