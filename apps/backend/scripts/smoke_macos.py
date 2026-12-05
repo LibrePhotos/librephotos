@@ -59,6 +59,7 @@ from smoke_standalone import (
     check_migrations,
     check_perceptual_hash,
     check_service,
+    check_show_in_folder,
     describe,
     dump_logs,
     enabled_services,
@@ -86,6 +87,7 @@ ORPHAN_TIMEOUT_SECONDS = 90.0
 FINISH_TIMEOUT_SECONDS = 600.0
 UPDATE_TIMEOUT_SECONDS = 600.0
 SERVICE_TIMEOUT_SECONDS = 180.0
+FINDER_SECONDS = 3.0
 SCENARIOS = (
     "fresh",
     "update",
@@ -462,6 +464,9 @@ def fresh_install(context: Context) -> None:
         "the scanned photos are missing from the API",
     )
     step(f"the API lists {len(context.instance.photos())} photos with thumbnails")
+    check_show_in_folder(context.instance.api)
+    time.sleep(FINDER_SECONDS)
+    screenshot(context, "show-in-finder")
     browser_screenshots(context)
     codesign_verify(APP)
     check(not agent_path().exists(), "the login item is on although nobody chose it")

@@ -1859,7 +1859,7 @@ def offer_desktop_app(startup: Startup) -> None:
     from django.utils import timezone
 
     from api.runtime import desktop_app
-    from librephotos import ways_to_open
+    from librephotos import file_manager, ways_to_open
     from librephotos.autostart import ShownAutostart
 
     starts = autostart(startup.launch)
@@ -1873,6 +1873,9 @@ def offer_desktop_app(startup: Startup) -> None:
             ),
             started_at=timezone.now(),
             autostart=starts and ShownAutostart(starts, startup.refresh_tray),
+            show_files=lambda paths: file_manager.show_files(
+                paths, startup.main_thread
+            ),
         )
     )
 

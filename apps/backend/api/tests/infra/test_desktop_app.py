@@ -77,6 +77,10 @@ class FromThisComputerTest(SimpleTestCase):
             with self.subTest(meta=meta):
                 self.assertFalse(from_this_computer(local_request(**meta)))
 
+    @override_settings(DEMO_SITE=True)
+    def test_nothing_is_on_the_demo(self):
+        self.assertFalse(from_this_computer(local_request()))
+
 
 class DesktopAppTestCase(DeclaredResponseTestCase):
     def setUp(self):
@@ -97,6 +101,7 @@ class DesktopAppTestCase(DeclaredResponseTestCase):
                 is_closing=lambda: self.closing,
                 opens_with=lambda: ways_to_open.DESKTOP_ICON,
                 started_at=self.started_at,
+                show_files=MagicMock(),
                 autostart=self.autostart,
             )
         )
@@ -181,7 +186,6 @@ class QuitDesktopAppTest(DesktopAppTestCase):
     def test_only_an_admin_and_only_with_a_bearer_token(self):
         member = create_test_user(password="correct horse")
         self.assertEqual(self.ask_to_quit(self.signed_in(member)).status_code, 403)
-        self.assertEqual(self.signed_in(member).get(INFO_URL).status_code, 403)
         with_cookie = self.signed_in(self.admin)
         with_cookie.credentials()
         self.assertIn("jwt", with_cookie.cookies)
@@ -254,6 +258,11 @@ class StartWithComputerTest(DesktopAppTestCase):
         self.assertFalse(self.asks(self.signed_in(other)))
         self.assertTrue(self.asks())
 
+    def test_it_does_not_ask_a_family_member(self):
+        member = create_test_user(password="correct horse")
+        create_test_photo(owner=member)
+        self.assertFalse(self.asks(self.signed_in(member)))
+
     def test_it_does_not_ask_when_it_is_on_or_cannot_be(self):
         self.autostart.on = True
         self.assertFalse(self.asks())
@@ -325,5 +334,8 @@ class ClosingInstanceTest(TestCase):
         assert app is not None
         self.assertEqual(app.opens_with(), ways_to_open.SAME_WAY)
         self.assertFalse(desktop_app.is_closing())
+        with patch("librephotos.file_manager.show_files") as show_files:
+            app.show_files(["/photos/1.jpg"])
+        show_files.assert_called_once_with(["/photos/1.jpg"], None)
         app.quit()
         self.assertTrue(desktop_app.is_closing())

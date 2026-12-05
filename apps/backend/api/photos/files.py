@@ -56,13 +56,17 @@ GONE_ERRNOS = frozenset({errno.ENOENT, errno.ENOTDIR})
 UNREACHABLE_SHARE_WINERRORS = frozenset({53, 67})
 
 
+def says_gone(error: OSError) -> bool:
+    if getattr(error, "winerror", None) in UNREACHABLE_SHARE_WINERRORS:
+        return False
+    return error.errno in GONE_ERRNOS
+
+
 def on_disk(path: str) -> bool | None:
     try:
         os.stat(path)
     except OSError as error:
-        if getattr(error, "winerror", None) in UNREACHABLE_SHARE_WINERRORS:
-            return None
-        return False if error.errno in GONE_ERRNOS else None
+        return False if says_gone(error) else None
     except ValueError:
         return False
     return True

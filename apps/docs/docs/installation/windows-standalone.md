@@ -818,12 +818,16 @@ With `--zip`, the zip and `SHA256SUMS` are next to that folder.
 
 To check a build the way the release workflow does, run the zip on a fresh data folder: the script
 starts it on free ports, creates an admin, checks every background service that needs no model,
-scans three sample photos, then ends `librephotos.exe` and fails if any of its processes is left.
+scans three sample photos, asks it to show one of them in File Explorer <Since version="1.8.0" />, then ends `librephotos.exe` and fails if any of its processes is left.
 <Since version="1.8.0" /> It then starts it a second time in German and quits it the way the account menu does.
 
 ```powershell
 .\.venv\Scripts\python scripts\smoke_standalone.py build\standalone\librephotos-windows-x64.zip
 ```
+
+<Since version="1.8.0" /> With `--explorer` it shows each sample photo three times and fails unless File Explorer
+selects it. Run that on your own desktop: on a GitHub runner the script found no File Explorer selection to read, so there it only checks
+that the program says it showed the file.
 
 <Since version="1.7.0" /> The installer is built from that folder with [Inno Setup 6](https://jrsoftware.org/isinfo.php)
 (`ISCC.exe` in its usual place, or set `ISCC`); it lands next to the zip, and `--checksums` adds it

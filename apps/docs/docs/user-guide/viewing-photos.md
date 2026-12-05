@@ -221,6 +221,7 @@ The toolbar at the top starts with the back arrow (**Close**), which returns to 
 - **Delete photo** (trash icon) - Move the photo to trash. On a photo in the trash it is **Restore photo**.
 - **More actions** (⋮) - A menu with the rest:
   - **Download** - <Since version="1.8.0" /> Save the photo's file to your computer, under its own name. Your own photos only. See [Downloading photos](#downloading-photos).
+  - **Show in File Explorer** (Windows) / **Show in Finder** (Mac) - <Since version="1.8.0" /> Open the folder with the photo's file, with the file selected. See [Showing a photo's file in its folder](#show-in-folder).
   - **Zoom in** / **Zoom out** - Magnify the image. Still photos only, not videos. See [Zooming into the original](#zooming-into-the-original).
   - **Slideshow** / **Stop slideshow** - Start or stop an automatic slideshow. While it runs, the toolbar shows its controls, with a dropdown to choose the interval (3, 5, 10, 15 or 30 seconds). Photos are shown for that long, videos and Live Photos to their end, and it stops after the last one. <Since version="1.8.0" /> A photo's time starts when it is on screen (after 15 seconds at the latest), a long timeline goes on while its next photos are loading, and a video that the browser does not start by itself, as browsers do for a page opened from a link, is shown for as long as a photo unless you press play. Opening the photo editor ends the slideshow. Up to 1.7.0, a slow photo could be skipped before you saw it, and the slideshow could stop in the middle of a timeline or stand still at a video.
   - **Wall display** - <Since version="1.7.0" /> Settings for a screen that runs the slideshow for a long time, like a wall display or a tablet. They apply only while the slideshow plays, and they are saved in the browser, so every display keeps its own:
@@ -342,6 +343,27 @@ Shows when the photo was taken. You can click the edit button to modify the date
 - <Since version="1.7.0" /> **Convert** moves every selected photo's date from one time zone to another, for a camera left on home time on a trip. Pick the **From time zone** the dates are in (it starts on your default time zone from the [settings](./settings/index.md#metadata-options)) and the **To time zone** to give them. The same preview table shows the oldest and newest photo now and after the conversion, to the minute, with "—" until both zones are picked; the move can differ between photos when the zones' offsets differ between their dates, which a plain shift cannot express. A time that happens twice when the clocks go back is read as standard time. **Convert** stays greyed out until two different zones are picked, and photos without a date are left alone. The converted photos keep the To zone's UTC offset, so a photo whose recorded offset is not the From zone's (because the camera said so, or because you converted it already) is left alone too: converting the same photos again changes nothing.
 
 When you save, a message says how many photos got their new date, how many a shift or conversion skipped because they have no date, and how many a conversion skipped because they are already in another time zone. The new dates count as set by you: they win over the [date rules](./settings/date-rules.md), a rescan keeps them, and **Remove timestamp** in a photo's [Timestamp](#timestamp) editor hands that photo back to the rules. With [Write edits to files](./settings/index.md#metadata-options) on, LibrePhotos writes them to the photos' files or sidecars in the background, as `XMP:DateCreated`; a converted date carries its new UTC offset there (`2025:10:09 21:14:02+09:00`), so a rescan reads it in the To zone while the camera's own `EXIF:DateTimeOriginal` and `EXIF:OffsetTimeOriginal` stay as they were.
+
+### Showing a photo's file in its folder {#show-in-folder}
+
+<Since version="1.8.0" /> When LibrePhotos runs as the [Windows](../installation/windows-standalone.md) or [Mac](../installation/macos.md) program, you can go from a photo straight to its file: choose **Show in File Explorer** on Windows, or **Show in Finder** on a Mac. The folder opens with the file selected, so you can copy it, send it or open it with another program. You find it
+
+- in the ⋮ of the open photo,
+- in the photo's info panel, under the file name, and on its [photo page](#photo-page), under the folder,
+- in the ⋮ of the grid, under **Files**, when exactly one photo is selected.
+
+Good to know:
+
+- It is only there in a browser on the computer LibrePhotos runs on, and only for your own photos. A phone, another computer, a shared page and LibrePhotos in Docker do not have it. Use **Download** there.
+- A photo you [edited](./editing-photos.md) shows its original. The edit is not a file of its own; save it with **Download edited**.
+- When a photo has several files in that folder, such as a RAW next to its JPEG, they are all selected.
+- It also works for a photo in the trash: its file stays in its folder until the trash is emptied.
+- When the photo is on a drive that is not connected, LibrePhotos says so. Plug the drive in and try again (see [The drive with your photos is not connected](#drive-not-connected)). When another drive is there in its place, even one with a file of the same name, LibrePhotos says *This looks like another drive, not the one with your photos.*
+- When the file is not where it was and you moved it to another folder of your library, scan your photos. LibrePhotos then finds it again.
+- When LibrePhotos may not read the folder, it says so, and on a Mac where to allow it.
+- A photo from your [Nextcloud](./library.md#nextcloud-integration) shows the copy LibrePhotos downloaded.
+
+Nothing in the folder is changed, and the file is not opened.
 
 ### File & Camera Info
 
