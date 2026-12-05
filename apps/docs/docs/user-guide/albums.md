@@ -110,7 +110,7 @@ Automatically generated albums based on detected objects and scenes in your phot
 
 <Since version="1.6.0" /> A photo gets fewer things, and far fewer wrong ones: up to five, each only when the model is sure enough for its kind of thing. People and kinds of picture (screenshot, chat, meme, chart, drawing) count at a few percent, while activities, sports and occasions need near certainty, because the model mostly guesses those. Up to 1.5.x a photo got up to ten things from a longer list, and most of them were wrong or said little, such as "teenager", "meditating", "bachelor party" or "receipt" on a chat screenshot. Photos keep their old things until you run **Find things again for all photos**.
 
-<Since version="1.5.0" /> Things show in the language you picked under **Settings > Profile > Language**, in the Things albums, the photo's info panel and the statistics word cloud, as far as that language has been translated; a thing without a translation shows in English. Hover over a translated thing in the info panel or the word cloud to see its English word. Search still finds things by their English word only: searching *Strand* finds nothing, *beach* does. Clicking a thing searches for its English word for you. Your own words (below) and hashtag albums show as you wrote them.
+<Since version="1.5.0" /> Things show in the language you picked under **Settings > Language and look > Language**, in the Things albums, the photo's info panel and the statistics word cloud, as far as that language has been translated; a thing without a translation shows in English. Hover over a translated thing in the info panel or the word cloud to see its English word. Search still finds things by their English word only: searching *Strand* finds nothing, *beach* does. Clicking a thing searches for its English word for you. Your own words (below) and hashtag albums show as you wrote them.
 
 #### Teaching LibrePhotos new things
 
@@ -299,7 +299,7 @@ Turning **"Public sharing"** off asks first, because it revokes the link for goo
 
 Once an album is public, it appears under **Sharing → Links**, where you can copy the link, open it, or reopen the sharing dialog to change its settings. Albums that are not yet public are not listed there.
 
-Default privacy settings for new public links can be configured in **Settings → Public sharing defaults**.
+Default privacy settings for new public links can be configured in **Settings → Sharing → Advanced → What your public links show**.
 
 Public albums are accessible at `/public/s/{slug}` and include a lightbox viewer with the same navigation experience as the main app.
 

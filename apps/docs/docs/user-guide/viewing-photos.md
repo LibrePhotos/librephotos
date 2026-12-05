@@ -66,7 +66,7 @@ Selecting all photos on a filtered timeline selects only what it shows, so **Sel
 
 ### Favorites
 
-Photos you've marked as favorites. To favorite a photo, click the star icon in the lightbox toolbar (or press `f`), or use the selection actions menu. The star turns yellow once the photo's rating reaches the **Minimum image rating to interpret as favorite** value in your user settings.
+Photos you've marked as favorites. To favorite a photo, click the star icon in the lightbox toolbar (or press `f`), or use the selection actions menu. The star turns yellow once the photo's rating reaches the **Stars that make a favorite** value in your user settings.
 
 Removing a favorite sets the photo's rating to 0, which also clears a star rating it had (for example a 5-star rating imported from Lightroom or digiKam). If you rate with stars, switch to stars mode instead.
 
@@ -74,13 +74,13 @@ The message after a change (favorites, hiding, archiving, making photos public) 
 
 #### Rating photos with stars
 
-<Since version="1.4.0" /> Set **Rating style** to **Stars** in [Settings](./settings/index.md#metadata-options) to rate photos from 1 to 5 stars instead of marking favorites:
+<Since version="1.4.0" /> Set **How you mark your best photos** to **Stars** in [Settings](./settings/index.md#metadata-options) to rate photos from 1 to 5 stars instead of marking favorites:
 
 - In the photo viewer, five stars replace the favorite star in the toolbar, and on the [photo page](#photo-page) a **Rating** tile replaces **Favorite**. Click a star to set the rating, click the current rating again to clear it, or press `1` to `5` (`0` clears it). On a photo someone shared with you, the stars show the owner's rating and cannot be changed.
 - In the grid, a rated photo shows its rating, such as **4 ★**, in the top-right corner. Unrated photos show nothing.
 - To rate several photos, select them and choose **Set rating** from the selection actions menu. **Set rating** is not available after **Select all**: select the photos one by one instead.
 
-The rating is the same 0-5 rating that is read from and written to the file's metadata, so it matches what the mobile app and other photo tools show. Photos at or above **Minimum image rating to interpret as favorite** still appear on the Favorites page.
+The rating is the same 0-5 rating that is read from and written to the file's metadata, so it matches what the mobile app and other photo tools show. Photos at or above **Stars that make a favorite** still appear on the Favorites page.
 
 ### Hidden
 
@@ -305,7 +305,7 @@ Rotation in LibrePhotos is **non-destructive**:
 - <Since version="1.7.0" /> On a photo you [edited](./editing-photos.md), the rotation turns the edit, crop included, and is added to the edit's history.
 - <Since version="1.8.0" /> Quick clicks add up, and the viewer keeps showing the photo turned when you step to another one and back. Up to 1.7.0 one of two quick turns could disappear from the screen, and a photo you came back to was shown as it was before the turn until you reloaded the page. Only the screen was wrong: the server had made every turn.
 
-Your **Write edits to files** setting (Settings → Metadata) controls whether the rotation also reaches the filesystem. This is a three-way choice, not an on/off toggle:
+Your **Write edits to files** setting (Settings → Photos → Advanced) controls whether the rotation also reaches the filesystem. This is a three-way choice, not an on/off toggle:
 
 - **Off**, the default: only the LibrePhotos database and thumbnails are updated, and the file on disk stays byte-for-byte identical.
 - **Save to sidecar**: the original stays untouched and the new orientation is written to the photo's XMP sidecar as `XMP-tiff:Orientation`, for every image format. Apps that take the orientation from a sidecar, such as digiKam, show the photo turned the same way (darktable ignores it). The value is relative to the image as stored in the file: for a HEIC or AVIF photo it starts from the file's own rotation (its `irot` and `imir`), not from its EXIF Orientation, which can disagree.
@@ -514,18 +514,18 @@ The `f`, `0`-`5`, `h`, `a`, `p` and `d` shortcuts act on the current photo and a
 
 On macOS, `Ctrl` with the arrow keys is claimed by Mission Control for switching between desktops, so the one-minute jump may not reach the page there; `Shift` is unaffected.
 
-Seeking is unavailable while a video is still being converted for playback: the first time you play a video your browser cannot play as it is, or any video when you have **Always transcode videos** turned on in your settings. For as long as that conversion is running the browser is never told how long the video is or how to jump within it, so the player says so rather than ignoring the key.
+Seeking is unavailable while a video is still being converted for playback: the first time you play a video your browser cannot play as it is, or any video when you have **Convert every video before it plays** turned on in your settings. For as long as that conversion is running the browser is never told how long the video is or how to jump within it, so the player says so rather than ignoring the key.
 
 ### Videos your browser cannot play
 
 Not every browser plays every video. H.265 (HEVC), which most phones record in, plays in Safari, and in Chrome and Edge on a machine with a hardware decoder for it, but not in Firefox or in Chrome without one. Older cameras' formats, such as MPEG-2 or Motion JPEG, play nowhere.
 
-LibrePhotos asks your browser, for each video, whether it can play it. If it can, you get the original at full resolution. If it cannot, the video is converted to H.264 for you as it plays, capped at 720 lines, and kept for the next time you watch it (see [Experimental options](./settings/index.md#experimental-options) for how converted copies are stored). A video your browser says it can play but then fails to decode is converted the same way, automatically. You do not need **Always transcode videos** for any of this.
+LibrePhotos asks your browser, for each video, whether it can play it. If it can, you get the original at full resolution. If it cannot, the video is converted to H.264 for you as it plays, capped at 720 lines, and kept for the next time you watch it (see [Videos in the settings](./settings/index.md#experimental-options) for how converted copies are stored). A video your browser says it can play but then fails to decode is converted the same way, automatically. You do not need **Convert every video before it plays** for any of this.
 
 This applies to you and to anyone you share a video with who signs in. Visitors to a public album without an account are never served a conversion: they get the original, or a copy without its metadata unless every [Photo details](./sharing.md#photo-details) setting of the link is on.
 
 :::note
-<Since version="1.3.0" /> On 1.2.1 and older, a video your browser could not play needed **Always transcode videos**.
+<Since version="1.3.0" /> On 1.2.1 and older, a video your browser could not play needed **Convert every video before it plays**.
 :::
 
 ### The drive with your photos is not connected {#drive-not-connected}

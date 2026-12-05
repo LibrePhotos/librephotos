@@ -27,6 +27,7 @@ const stubs = vi.hoisted(() => ({
     error_reporting_asked: false,
     error_reporting_maintainers: true,
   },
+  scan: "idle",
   status: undefined as ProcessingStatus | undefined,
   rewind: undefined as Rewind | undefined,
   uploads: [] as unknown[],
@@ -42,6 +43,9 @@ vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
     useQuery<User>({ queryKey: userKeys.selfDetail("7"), queryFn: () => new Promise<User>(() => {}) }),
 }));
 vi.mock("../../api_client/settings/hooks", () => ({ useGetSettingsQuery: () => ({ data: stubs.settings }) }));
+vi.mock("../../api_client/jobs/hooks/useLibraryPreparation", () => ({
+  useLibraryPreparationQuery: () => ({ data: { scan: { state: stubs.scan } } }),
+}));
 vi.mock("../../api_client/jobs/hooks/useProcessingStatus", () => ({
   useProcessingStatusUntil: () => ({ data: stubs.status }),
 }));
@@ -50,6 +54,7 @@ vi.mock("../../api_client/stats/hooks/useRewindQuery", () => ({
 }));
 vi.mock("../../api_client/stats/hooks/useFetchCountStatsQuery", () => ({
   useFetchCountStatsQuery: () => ({
+    isFetchedAfterMount: true,
     data: { num_photos: 601, num_people: 3, num_places: 12, library_bytes: 2 * 1000 ** 3 },
   }),
 }));

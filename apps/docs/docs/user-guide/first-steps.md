@@ -60,6 +60,8 @@ Up to 1.7.0 the wizard had five steps (**Account**, **Settings**, **Errors**, **
 - **Your photo folder was not found**: there is no such folder, for example because it was renamed, or in Docker because the drive is not mounted.
 - **Your photos could not be read**: the scan failed. **Try again** starts it once more.
 
+Videos, Photos only, Screenshots, Documents, Recently added, the album pages and the page for faces say the same while the first scan runs, instead of asking for a scan. The photo pages fill by themselves; come back to the others when the scan is done.
+
 The scan does not wait for the models: photos show up first, and tags, people, text and search by description follow once the models are there. Until then the search page says that your photos are still being prepared and how far it is. If the models cannot be downloaded, for example without an internet connection, the search page says so and offers **Try again**; your photos are in the timeline either way. With **Parallel workers** set to **Gentle** there is only one worker, so your photos can have to wait until the download is through; the page shows the download then.
 
 Up to 1.7.0 the scan waited for the download, the timeline said "No photos yet" meanwhile, and new photos only showed after a reload.
@@ -78,7 +80,8 @@ The basic idea is this:
   - Only the admin user can change the "scan directory" of the users, including that of the admin themselves.
   - Normal users cannot change their own "scan directory"
   - Each user needs a scan directory of their own: it cannot be the same as, inside, or above another user's scan directory. To show the same photos to several users, [share them](./sharing.md) instead.
-  - Only the admin can find the page to control this: **Account menu > Admin area**
+  - Only the admin can find the page to control this: **Account menu > Admin area**. <Since version="1.8.0" /> Admins can change their own folder under **Settings > Account and photo folder**, too.
+  - <Since version="1.8.0" /> In the folder list, the arrow keys move between the folders. <kbd>Enter</kbd> chooses the marked one.
 - For scanning photos that reside in external Nextcloud instances
   - Any user can change their own Nextcloud endpoint, and choose a top level directory in the Nextcloud account.
 

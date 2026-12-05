@@ -59,7 +59,7 @@ When some of the selected photos have rights from their files, the dialog offers
 
 ## Default rights for your photos
 
-**Settings > Metadata > Rights for your photos** holds a creator, a copyright notice (with
+**Settings > Photos > Advanced > Rights for your photos** holds a creator, a copyright notice (with
 `{year}`) and a license, saved with your other settings.
 
 - **New photos** get them when they are scanned, for each field their file does not state. This is

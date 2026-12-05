@@ -37,10 +37,10 @@ To turn automatic captioning off, set `Captioning model` to `None` in the `Admin
 
 ## Caption context: names and places
 
-A caption is better when it can say who is in the photo and where it was taken. LibrePhotos already knows both, from face recognition and reverse geocoding, and passes them to the captioning model in its prompt. Each user controls this in their own `Settings`, under **Caption context**:
+A caption is better when it can say who is in the photo and where it was taken. LibrePhotos already knows both, from face recognition and reverse geocoding, and passes them to the captioning model in its prompt. Each user controls this in their own `Settings`, under **People, things and search → Advanced → Captions**:
 
-- **Tell the captioning model what LibrePhotos knows about a photo** turns the context on. Default `On`.
-- **Use the names of recognised people in captions** adds the recognised, named person to the prompt. The model is asked to use the name directly, as a friend tagging a photo would ("Grace in a simple gray shirt, standing against a blue background"). Only has an effect when the photo has a recognised, named person. Default `On`.
-- **Mention where the photo was taken in captions** adds the photo's geocoded location. Only has an effect when the photo has one. Default `On`.
+- **Use what LibrePhotos knows about a photo** turns the context on. Default `On`.
+- **Say who is in the photo** adds the recognised, named person to the prompt. The model is asked to use the name directly, as a friend tagging a photo would ("Grace in a simple gray shirt, standing against a blue background"). Only has an effect when the photo has a recognised, named person. Default `On`.
+- **Say where the photo was taken** adds the photo's geocoded location. Only has an effect when the photo has one. Default `On`.
 
 With the context switched off, the model is simply asked to describe the photo.

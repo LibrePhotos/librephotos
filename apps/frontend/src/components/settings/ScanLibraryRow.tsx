@@ -72,7 +72,7 @@ export function ScanLibraryRow({ busyReason, scanBlocked, onScan, onRescan }: Sc
             <Anchor fz="sm" renderRoot={props => <Link to="/admin" hash={ADMIN_SECTIONS.users} {...props} />}>
               <Group gap={4} component="span" wrap="nowrap">
                 <Adjustments size={14} />
-                {t("settings.changescandirectories")}
+                {t("settings.changephotofolders")}
               </Group>
             </Anchor>
           )}
