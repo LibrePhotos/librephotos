@@ -84,4 +84,4 @@ Wenn [Änderungen in Dateien schreiben](./exif-data.md#what-librephotos-writes) 
 
 Lightroom, digiKam und andere Apps lesen diese Tags, die Lizenz reist also mit dem Foto. Ein Copyright oder ein Urheber wird in einer Zeile geschrieben: Zeilenumbrüche werden zu Leerzeichen.
 
-Ein erneuter Scan behält die Rechte, die du in LibrePhotos festgelegt hast, wie deine anderen Änderungen. Stellst du das Foto über die Metadaten-API aus seiner Datei wieder her, holt das sie wieder aus der Datei (siehe [Wie ein erneuter Scan mit deinen Änderungen umgeht](./exif-data.md#how-a-rescan-treats-your-edits)).
+Ein erneuter Scan behält die Rechte, die du in LibrePhotos festgelegt hast, wie deine anderen Änderungen. Stellst du das Foto über die Metadaten-API aus seiner Datei wieder her, werden die Rechte wieder aus der Datei gelesen (siehe [Wie ein erneuter Scan mit deinen Änderungen umgeht](./exif-data.md#how-a-rescan-treats-your-edits)).
