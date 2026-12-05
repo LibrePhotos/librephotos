@@ -5,7 +5,7 @@
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Mac app (no Docker) | LibrePhotos</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://docs.librephotos.com/img/social/default.jpg"><meta data-rh="true" name="twitter:image" content="https://docs.librephotos.com/img/social/default.jpg"><meta data-rh="true" property="og:url" content="https://docs.librephotos.com/docs/installation/macos"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" property="og:image:width" content="1200"><meta data-rh="true" property="og:image:height" content="630"><meta data-rh="true" property="og:image:type" content="image/jpeg"><meta data-rh="true" property="og:image:alt" content="LibrePhotos: self-hosted photo management"><meta data-rh="true" name="twitter:image:alt" content="LibrePhotos: self-hosted photo management"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Mac app (no Docker) | LibrePhotos"><meta data-rh="true" name="description" content="LibrePhotos Server as a Mac app for Apple silicon: a disk image with the server, the frontend and the machine learning services, a menu bar icon and the built-in updater. Installing, updating, backing up and uninstalling, step by step."><meta data-rh="true" property="og:description" content="LibrePhotos Server as a Mac app for Apple silicon: a disk image with the server, the frontend and the machine learning services, a menu bar icon and the built-in updater. Installing, updating, backing up and uninstalling, step by step."><link data-rh="true" rel="icon" href="/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://docs.librephotos.com/docs/installation/macos"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/installation/macos" hreflang="en"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/installation/macos" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Installation","item":"https://docs.librephotos.com/docs/installation/"},{"@type":"ListItem","position":2,"name":"Mac app (no Docker)","item":"https://docs.librephotos.com/docs/installation/macos"}]}</script><link rel="alternate" type="application/rss+xml" href="/blog/rss.xml" title="LibrePhotos RSS Feed">
 <link rel="alternate" type="application/atom+xml" href="/blog/atom.xml" title="LibrePhotos Atom Feed"><link rel="stylesheet" href="/assets/css/styles.562f3e34.css">
-<script src="/assets/js/runtime~main.47be00b7.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.cc9e1be0.js" defer="defer"></script>
 <script src="/assets/js/main.48760ac4.js" defer="defer"></script>
 </head>
 <body>
@@ -22,9 +22,9 @@ your download</a>.</p></div></div>
 server, the web frontend, the job workers, every machine learning service, ExifTool and ffmpeg,
 compiled with <a href="https://nuitka.net/" target="_blank" rel="noopener noreferrer" class="">Nuitka</a>, so no Python, Docker or database server has to be
 installed. The database is SQLite, as in the <a class="" href="/docs/installation/unified-deployment">single container deployment</a>.
-You use LibrePhotos in your browser at <code>http://localhost:8000/</code> (or at <a href="#using-another-port" class="">another
+You use LibrePhotos in your browser at <code>http://127.0.0.1:8000/</code> (or at <a href="#using-another-port" class="">another
 address</a> when another program uses that one); the app itself is an icon in the
-menu bar and has no window and no Dock icon.</p>
+menu bar and has no window and no Dock icon of its own.</p>
 <p>It is a server: other devices on your network, such as a phone with a <a class="" href="/docs/user-guide/mobile/">mobile
 app</a>, can use it too once you <a href="#other-devices" class="">let them in</a>. If you only
 want to look at the pictures on your Mac, without a server, <a class="" href="/docs/user-guide/desktop/">LibrePhotos
@@ -39,6 +39,8 @@ under the GPL (version 2 or later), the same build the <a class="" href="/docs/i
 <li class="">Open <strong>LibrePhotos Server</strong> from Applications or Launchpad. The first time, see <a href="#first-start" class="">Opening it the
 first time</a>.</li>
 </ol>
+<p>To find it again quickly, drag <strong>LibrePhotos Server</strong> from the Applications folder into the Dock. A click on it opens
+your photos, also when LibrePhotos is open already.</p>
 <p>The app lives in <code>/Applications</code>. If you are not an administrator of your Mac, drag it into the
 <code>Applications</code> folder in your home folder (<code>~/Applications</code>) instead: the built-in updater needs to
 write next to the app, which a standard user cannot do in <code>/Applications</code>.</p>
@@ -54,7 +56,7 @@ tap yet, so install it from the file. The cask
 says <code>auto_updates true</code>: the app <a href="#update-from-the-app" class="">updates itself</a>, and <code>brew upgrade</code> leaves it
 alone.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="running-it">Running it<a href="#running-it" class="hash-link" aria-label="Direct link to Running it" title="Direct link to Running it" translate="no">​</a></h2>
-<p>Opening <strong>LibrePhotos Server</strong> starts the server and opens <code>http://localhost:8000/</code> in your
+<p>Opening <strong>LibrePhotos Server</strong> starts the server and opens <code>http://127.0.0.1:8000/</code> in your
 browser. The first start sets up the database, which takes a minute or two. The page says
 &quot;LibrePhotos is getting ready&quot; and turns into LibrePhotos by itself (<span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> up to
 1.7.0 it said &quot;LibrePhotos is updating&quot;). If it says something else, see <a href="#if-it-does-not-start" class="">If it does not
@@ -76,6 +78,9 @@ was no <strong>Help</strong>, and the items of <strong>More</strong> were in the
 as soon as LibrePhotos runs again. LibrePhotos asks first when it is still working on your photos or when photos
 are still being uploaded. Only an admin sees the item, and only in a browser on this Mac. Closing the browser does
 not quit LibrePhotos.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> When you open a bookmark of LibrePhotos while it is not open, the page says <strong>LibrePhotos is closed</strong> and
+how to open it, and goes on by itself once LibrePhotos runs (and you have confirmed that it is you, if your Mac asks each time). This works in a browser on this Mac in which an admin has
+opened LibrePhotos before; any other browser shows its own error page, as all of them did up to 1.7.0.</p>
 <p>Quitting stops the server, the workers and every
 service; so does logging out. <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The workers finish the photo they are on first, which can take up
 to half a minute while a job runs; the job goes on at the next start. The menu bar icon says <strong>Closing...</strong> until
@@ -147,8 +152,11 @@ command</a>), and <strong>Open at Login</strong> ignored it. That command still 
 <p>The app never writes into its own bundle, so its code signature stays valid. <code>--data-dir</code> chooses
 another data folder, for example on an external drive (see <a href="#running-a-command" class="">Running a command</a>).</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="open-at-login">Start when the computer starts<a href="#open-at-login" class="hash-link" aria-label="Direct link to Start when the computer starts" title="Direct link to Start when the computer starts" translate="no">​</a></h3>
-<p>Off unless you turn it on: choose <strong>Start when the computer starts</strong> in the menu bar menu (<span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> up to
-1.7.0 it was called <strong>Open at Login</strong>), or run</p>
+<p>Off unless you turn it on. <span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> When LibrePhotos is opened for the second time and has photos, it asks
+once: <strong>Open LibrePhotos by itself when the computer starts?</strong> You can change it at any time in the <strong>Admin area</strong> under
+<strong>Site settings</strong> (<strong>Open LibrePhotos by itself when this computer starts</strong>), or with <strong>Start when the computer starts</strong>
+in the menu bar menu (up to 1.7.0 it was called <strong>Open at Login</strong> and was the only way). The question and the switch are
+only shown to an admin, in a browser on this Mac. In Terminal it is</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token string" style="color:#e3116c">&quot;/Applications/LibrePhotos Server.app/Contents/MacOS/LibrePhotos Server&quot;</span><span class="token plain"> start-at-login on</span><br></div></code></pre></div></div>
 <p>(<code>off</code> turns it off, <code>status</code> says which). LibrePhotos then starts without opening the browser when
 you log in; open <strong>LibrePhotos Server</strong> when you want to see your photos. If LibrePhotos is already open when the login
