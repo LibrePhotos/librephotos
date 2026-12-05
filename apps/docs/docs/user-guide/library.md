@@ -11,7 +11,7 @@ The **Library** page is your central hub for managing your photo library. Open i
 At the top of the Library page, you'll see quick stats about your library:
 
 - **Photos** — Total number of photos and the number of distinct days they were taken on (undated photos are grouped into a single extra bucket)
-- **People** — Number of recognized people and of all faces detected; hover for a breakdown of inferred, labeled, and unknown faces
+- **People** — Number of recognized people and of all faces detected; hover for a breakdown of suggestions, named faces and faces not recognised yet
 - **Events** — Number of events (photos grouped by when they were taken)
 - **Places** — Number of places your photos were taken in
 
@@ -88,11 +88,13 @@ A folder that cannot be read right now, such as one on a disk that is unplugged,
 - If it is another drive with a copy of your photos, for example a backup, it says so and never switches by itself. When some photos are not on it, it says how many. If you use such a copy, the next scan marks those photos missing.
 - If two connected drives have your photos, you choose one.
 
-The drive it knows is found again also after you moved some photos to other folders on another computer. Any other drive needs the photos in the same folders as before. Network drives are left out: their letter never changes by itself. It waits until it is done with other work on your photos. When several people have their photos on the drive, all of them are switched, or nobody. The messages are for admins.
+The drive it knows is found again also after you moved some photos to other folders on another computer. Any other drive needs the photos in the same folders as before. LibrePhotos does not follow a library on a network drive to another letter. Choose the folder again when you change the letter. It waits until it is done with other work on your photos. When several people have their photos on the drive, all of them are switched, or nobody. The messages are for admins.
+
+**When you edit photos while the drive is away.** Your ratings, tags, captions, dates and places are kept in LibrePhotos at once. If you turned on [Write edits to files](./settings/index.md#metadata-options), LibrePhotos writes them to the files when the drive is back. You do not have to do anything. Moving and renaming files needs the drive: plug it in and try again.
 
 LibrePhotos knows a drive by the number and the name it got when it was formatted. It reads them while the drive is connected and keeps them on your computer. It writes nothing to your drive.
 
-**When another drive has the letter or name of your photo drive**, for example a camera card, LibrePhotos does not scan it. It does not add its pictures, and your own photos stay as they are, also when the pictures have the same names. The scan button then says *This looks like another drive, not the one with your photos. Plug in the drive with your photos and try again.* If it is your photo drive all the same, see [When an external drive is unplugged](./missing-photos.md#when-an-external-drive-is-unplugged).
+**When another drive has the letter or name of your photo drive**, for example a camera card, LibrePhotos does not scan it. It does not add its pictures, and your own photos stay as they are, also when the pictures have the same names. It does not show, change, move or download them as yours. The scan button then says *This looks like another drive, not the one with your photos. Plug in the drive with your photos and try again.* If it is your photo drive all the same, see [When an external drive is unplugged](./missing-photos.md#when-an-external-drive-is-unplugged).
 
 ### Leaving subfolders out
 
@@ -312,7 +314,7 @@ The Library page provides quick access to common maintenance actions:
 | **Scan library** (dropdown) | **Rescan** | Re-process all existing photos |
 | **Generate event albums** | **Generate** | Group photos into events by when they were taken |
 | **Regenerate event titles** | **Generate** | Regenerate the titles of existing events |
-| **Train faces** | **Train** | Run face clustering and classification |
+| **Find more photos of these people** | **Find** | Look for the people you named in all photos, and group the other faces that look alike |
 | **Rescan faces** | **Rescan** | Re-detect faces in all photos; for some photos or one folder see [Detect faces again](./face-recognition.md#detect-faces-again-in-some-photos-or-a-folder) |
 | **Nextcloud** | **Scan** | Scan photos from a connected Nextcloud instance |
 | **Extract Text** | **Extract** | Read the text on photos that have not been read yet (see [Text Recognition](./text-recognition.md#extracting-text)) |
@@ -400,7 +402,7 @@ python manage.py build_similarity_index
 # owner's "Write edits to files" setting says (users with it Off are skipped;
 # --sidecar or --media-file overrides it for the one user named with --user;
 # --types limits what is written, --dry-run only counts). The same writes as
-# Settings > Metadata Options > Write now.
+# Settings > Photos > Advanced > Write now.
 python manage.py save_metadata
 
 # Start all ML services (individual services are managed from the Admin Area)

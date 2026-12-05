@@ -94,8 +94,11 @@ async function renderHeader(tab: FacesTab, cell: CompletePersonFace) {
     container.remove();
   };
   return {
-    confirmAll: container.querySelector(`button[aria-label="${i18n.t("facesdashboard.explanationvalidate")}"]`),
+    confirmAll: container.querySelector(
+      `button[aria-label="${i18n.t("facesdashboard.confirmall", { name: cell.name })}"]`
+    ),
     menu: container.querySelector("button[aria-haspopup=menu]"),
+    text: container.textContent,
   };
 }
 
@@ -106,6 +109,12 @@ describe("the Unknown - Other group header", () => {
 
   it.each<FacesTab>(["inferred", "unknown"])("offers no rename or delete on the %s tab", async tab => {
     expect((await renderHeader(tab, OTHER)).menu).toBeNull();
+  });
+
+  it("is called like its tab, not by the server's name", async () => {
+    const { text } = await renderHeader("unknown", OTHER);
+    expect(text).toContain("Not recognised yet");
+    expect(text).not.toContain("Unknown - Other");
   });
 });
 

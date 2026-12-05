@@ -49,7 +49,7 @@ function OnlyVideos() {
     { skip: sizeSort }
   );
 
-  const emptyAction = useScanEmptyStateAction(t("emptystate.videos.description"));
+  const emptyAction = useScanEmptyStateAction(t("emptystate.videos.description"), flat.length === 0);
   const emptyStateConfig: EmptyStateConfig = useMemo(
     () => ({
       icon: <Video size={40} />,

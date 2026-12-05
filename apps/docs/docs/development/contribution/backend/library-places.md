@@ -85,11 +85,36 @@ With the **Missing photos limit** at 100% every drive is confirmed. `remember_dr
 
 `verification/scanning/ScanOtherDrive.tla` is the model.
 
+## Nothing is written to another drive
+
+A file with the name of a known photo can also be on a stranger's stick, so "the file is there" is not enough before LibrePhotos writes to it, moves it or shows it as the photo. `on_wrong_drive(owner_id, path)` (`api/photos/right_drive.py`) is the one question for that. It answers `True` when the drive of the path is not connected, or is another one than the [remembered drive](#which-drive-it-is). A full copy is another drive too, until a scan, the switch or the **Missing photos limit** at 100% accepts it. Without a remembered identity a known file with the known content decides.
+
+| Asked before | With the wrong drive |
+| --- | --- |
+| a write of metadata to the file or its sidecar (`refuse_wrong_drive` in `api/metadata/waiting_writes.py`) | `DriveNotConnectedError`; the edit stays in LibrePhotos and is written when the drive is back |
+| a move or a rename, and the folder to move to (`files_to_move`, `move_photo_files`, `resolve_target`, the sweep of interrupted moves) | the photo stays where it is and counts as failed, the folder is refused, an interrupted move waits |
+| the editor, the original, a ZIP file, a copy for others, all metadata, **Why this date?** and **Restore from file** | the answer names the drive, or the file counts as not found |
+| a thumbnail made from the original | the thumbnail fails as it does without the file |
+| text recognition (`ocr_image_source`) | it reads the big thumbnail |
+| face regions in the file, faces in the frames of a video, burst tags, the shutter speed read again, a video converted ahead of time | they are read as when the file cannot be read |
+
+**What the answer says.** `drive_problem(photo)` and `wrong_drive_code(owner_id, path)` give the code: `drive_not_connected` when no drive is there, `another_drive` when one is there but not the one with the photos. Media files carry it in `X-Media-Error`. The text for `another_drive` asks for the drive with the photos, and says to scan the photos once after they were copied to a new drive: the scan confirms a copy with all photos and remembers that drive (`remember_drives`). The web app has its own texts for both (`driveProblem` in `apps/frontend/src/api_client/media/mediaUrl.ts`).
+
+**What it costs.** With the mode off and for a file on the system drive it answers at once, without a query. For any other drive one look answers for all photos of a user for one second (`LOOK_SECONDS`): a few small queries (the user, the library folders, the remembered drives) and one question to the system for the kind of the drive. A network drive is left alone after that, so it costs those queries per second of use and its server is not asked. Any other drive is asked for its identity once per look. Where the content has to decide, that answer stays for a minute while the same volume is mounted (`CONFIRMED_SECONDS`). The answer is kept per process. Another drive that takes the place of the right one within that second is an accepted gap. A drive that is pulled out during a write is noticed, because the failed write asks again (`noticing_a_drive_pulled_out`).
+
+**Edits that wait.** Ratings and keywords have their own pending state. A drive that is away does not count as one of their five attempts. Every other field (date, caption, location, rights, rotation, face tags) leaves a `WaitingWrite` row (migration 0275), one per photo and field. The row holds no value: the write takes what the photo has when it runs. `write_waiting_edits` queues the rows whose drive is there, hourly, and at once when the drive watch finds the drive or switches to it (`write_what_waited_for_the_drive`, which runs the sweeps of ratings and keywords too). A run takes 5000 rows. A full run queues the next one, which goes on behind the last row, so a run never takes a row again and ends when the drive is away. The row goes away when its write was done, when the owner turned **Write edits to files** off, or after five writes that ExifTool refused on the right drive. Its token (`edit`) changes with each new refusal, so a retry never deletes the row of an edit that came to wait meanwhile.
+
+A job loads up to 500 photos at once, and the user can edit one of them before its turn comes. So `write_holding_file` reads the columns that are written (`WRITTEN_COLUMNS` in `api/metadata/file_claim.py`) again when it takes the file. Every other value is read by its writer after that.
+
+**A turn is written once.** In a media file a turn goes on top of the orientation the file has, so writing it twice turns the photo twice. `repeatable` (`api/metadata/photo_writer.py`) says so, and the retry deletes such a row before the write. It puts the row back when ExifTool refused (`wait_again`). When something fails after ExifTool wrote, the error is an `AfterTheWriteError`, and nothing waits. When the program is killed in between, the turn stays in LibrePhotos and may be missing in the file.
+
+`verification/metadata/WaitingWrite.tla` is the model.
+
 ## When the drive comes back
 
 `api/directory_watcher/drive_watch.py` is one thread in the web server of the desktop program (`standalone.py`, `_say_when_running`). It never starts in Docker or with `--photos`.
 
-`run` asks every 5 seconds which volumes are mounted where (`drive_places`): the letters with `GetVolumeNameForVolumeMountPointW` on Windows, `getfsstat` without waiting on macOS. The system answers this from memory, so no disk wakes up and no server is asked. It only looks further when the answer changed and stayed the same for one round. `DriveWatch.look` then reads the identity of the connected drives and looks at the libraries (`places_by_drive`).
+`run` asks every 5 seconds which volumes are mounted where (`drive_places`): the letters with `GetVolumeNameForVolumeMountPointW` on Windows (only the letter for a network drive, because that call waits about 20 seconds for a server that is off), `getfsstat` without waiting on macOS. The system answers this from memory, so no disk wakes up and no server is asked. It only looks further when the answer changed and stayed the same for one round. `DriveWatch.look` then reads the identity of the connected drives and looks at the libraries (`places_by_drive`).
 
 It does so again once a minute only while a switch has to wait for a job, a scan could not start, or the last look failed, for example because the drive was not ready. While a library drive is away, the minute question goes only to drives that have a letter but did not answer (`silent_drives`): one that BitLocker still locks, or an empty card reader. A card that is changed in a reader that keeps its letter is not noticed until the next change of drives, or a scan.
 

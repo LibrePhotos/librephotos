@@ -2,7 +2,7 @@ import type { CreatedFolder, DirTree } from "@librephotos/api-client";
 import { Box, Button, Grid, Group, Text, TextInput, Tree } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { IconFolderPlus } from "@tabler/icons-react";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { folderProblemText } from "../../util/folderProblem";
 import { DisabledReason } from "../common/DisabledReason";
@@ -42,6 +42,13 @@ function NewFolderButton({ parent, onClick }: Readonly<{ parent: string | null; 
       </Button>
     </DisabledReason>
   );
+}
+
+function chooseFocusedRow(event: KeyboardEvent<HTMLElement>) {
+  const item = event.target;
+  if (event.key !== "Enter" || !(item instanceof HTMLElement) || item.getAttribute("role") !== "treeitem") return;
+  event.preventDefault();
+  item.querySelector<HTMLElement>(":scope > [data-value]")?.click();
 }
 
 export function DirectoryPicker(props: DirectoryPickerProps) {
@@ -132,6 +139,7 @@ export function DirectoryPicker(props: DirectoryPickerProps) {
           data={folders.nodes}
           expandOnClick={false}
           allowRangeSelection={false}
+          onKeyDown={chooseFocusedRow}
           renderNode={row => (
             <FolderRow
               {...row}

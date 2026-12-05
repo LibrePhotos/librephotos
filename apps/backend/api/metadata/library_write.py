@@ -30,6 +30,7 @@ from api.directory_watcher.utils import (
 )
 from api.jobs.queue import Task, enqueue_pieces
 from api.metadata.photo_writer import (
+    FACE_TAGS,
     FIELD_WRITERS,
     keeps_edits,
     write_keywords,
@@ -101,9 +102,6 @@ WRITE_TYPES: dict[str, WriteType] = {
     ),
     "face_tags": WriteType(Q(faces__deleted=False), FIELD_WRITERS["face_tags"]),
 }
-
-#: Written only when the owner also has "Write face tags to image files" on.
-FACE_TAGS = "face_tags"
 
 
 def writable_types(user: User) -> list[str]:

@@ -128,7 +128,7 @@ Turning off face detection, image captioning or Things also keeps the matching m
 | Animated video previews | Animated previews, under Videos | `VIDEO_PREVIEWS_ENABLED` |
 | Face detection | Face detection | `FACE_DETECTION_ENABLED` |
 | Faces in videos | Faces in videos, under Face detection | `FACE_DETECTION_IN_VIDEOS_ENABLED` |
-| Face clustering | Face clustering | `FACE_CLUSTER_ENABLED` |
+| Face clustering | Grouping similar faces | `FACE_CLUSTER_ENABLED` |
 | Image captioning | Image captioning | `IMAGE_CAPTIONING_ENABLED` |
 | Reverse geocoding | Place names | `REVERSE_GEOCODING_ENABLED` |
 | Things (scene classification) | Things | `SCENE_CLASSIFICATION_ENABLED` |

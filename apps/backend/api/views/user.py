@@ -60,6 +60,7 @@ from api.serializers.user import (
     SetupStepSerializer,
     SignupUserSerializer,
     UserSerializer,
+    UserSettingDefaultsSerializer,
     with_user_relations,
 )
 from api.serving.directory_tree import (
@@ -146,6 +147,14 @@ class PredefinedBurstRulesView(APIView):
     def get(self, request: Request, format: str | None = None) -> Response:
         res = BURST_PREDEFINED_RULES_JSON
         return Response(res)
+
+
+class UserSettingDefaultsView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(responses=UserSettingDefaultsSerializer)
+    def get(self, request: Request, format: str | None = None) -> Response:
+        return Response(UserSettingDefaultsSerializer(User()).data)
 
 
 class RootPathTreeView(APIView):

@@ -16,7 +16,6 @@ import {
 import { PLACE_SORT } from "../../../components/album/albumSortConfigs";
 import { AlbumSortMenu } from "../../../components/album/AlbumSortMenu";
 import { useAlbumSort } from "../../../components/album/useAlbumSort";
-import { EmptyState } from "../../../components/common/EmptyState";
 import { ErrorState } from "../../../components/common/ErrorState";
 import { PageLoader } from "../../../components/common/PageLoader";
 import { useListFailure } from "../../../components/common/useListFailure";
@@ -30,6 +29,7 @@ import { PlacesMapSection } from "../../../components/places/PlacesMapSection";
 import { validatePlacesSearch } from "../../../components/places/placesSearch";
 import { addPlaceBlocked, usePlaceEditor } from "../../../components/places/usePlaceEditor";
 import { YourPlacesRow } from "../../../components/places/YourPlacesRow";
+import { LibraryEmptyState } from "../../../components/preparation/LibraryEmptyState";
 import { useAlbumListGridConfig } from "../../../hooks/useAlbumListGridConfig";
 import { PAGE_GUTTER_PX } from "../../../uiConstants";
 import { useMapStyle } from "../../../util/mapStyle";
@@ -136,7 +136,7 @@ function AlbumPlace({ height = 0 }: Props) {
       {listFailure ? (
         <ErrorState failure={listFailure} />
       ) : !hasPlaces && !editor ? (
-        <EmptyState
+        <LibraryEmptyState
           icon={<Map2 size={40} />}
           title={t("emptystate.places.title")}
           description={t("emptystate.places.description")}

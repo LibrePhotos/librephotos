@@ -1,11 +1,12 @@
 import type { PersonGroup } from "@librephotos/api-client";
-import { ActionIcon, Button, Group, Menu, Pill, Tooltip, useMantineTheme } from "@mantine/core";
-import { useDisclosure, useMediaQuery } from "@mantine/hooks";
+import { ActionIcon, Button, Group, Menu, Pill, Tooltip } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import {
   IconChevronsDown as ChevronsDown,
   IconChevronsUp as ChevronsUp,
   IconDots as Dots,
   IconFaceId as FaceId,
+  IconHelp as Help,
   IconRestore as Restore,
   IconTag as Tag,
   IconTrash as Trash,
@@ -19,6 +20,7 @@ import { useTrainFacesMutation } from "../../api_client/faces";
 import { ICON_SIZE, TOOLBAR_ACTION_SIZE, TOOLBAR_CONTROL_HEIGHT } from "../../uiConstants";
 import { DisabledReason } from "../common/DisabledReason";
 import { toolbarLook } from "../common/toolbarLook";
+import { useCompactToolbar } from "../common/useCompactToolbar";
 import { ConfirmModal } from "../modals/ConfirmModal";
 import { ConfidenceLegend } from "./ConfidenceLegend";
 import { TILE_FACES } from "./faceGridRows";
@@ -44,6 +46,7 @@ type Props = Readonly<{
   groupId: number | undefined;
   /** The name of the one person the page shows (a person page's "Review faces"), if any. */
   personFilter?: string;
+  showGuide: (() => void) | undefined;
 }>;
 
 const routeApi = getRouteApi("/_protected/faces");
@@ -89,13 +92,13 @@ export function HeaderButtons({
   personGroups,
   groupId,
   personFilter,
+  showGuide,
 }: Props) {
   const [deleteDialogOpen, { open: openDeleteDialog, close: closeDeleteDialog }] = useDisclosure(false);
   const navigate = useNavigate();
   const trainFacesMutation = useTrainFacesMutation();
   const { t } = useTranslation();
-  const theme = useMantineTheme();
-  const compact = useMediaQuery(`(max-width: ${theme.breakpoints.sm})`, undefined, { getInitialValueInEffect: false });
+  const compact = useCompactToolbar();
   const search = routeApi.useSearch();
   const { tab: activeTab, method: analysisMethod, orderBy, minConfidence, personOrder } = search;
   const collapseLabel = allCollapsed ? t("facesdashboard.expandall") : t("facesdashboard.collapseall");
@@ -129,9 +132,14 @@ export function HeaderButtons({
           <ToolbarAction label={t("facesdashboard.explanationadding")} onClick={addFaces}>
             <Tag size={ICON_SIZE.toolbar} />
           </ToolbarAction>
-          <ToolbarAction label={t("facesdashboard.notthisperson")} onClick={notThisPerson}>
-            <UserOff size={ICON_SIZE.toolbar} />
-          </ToolbarAction>
+          {activeTab !== "unknown" && (
+            <ToolbarAction
+              label={t("facesdashboard.rejectselected", { group: t("settings.unknown") })}
+              onClick={notThisPerson}
+            >
+              <UserOff size={ICON_SIZE.toolbar} />
+            </ToolbarAction>
+          )}
           <ToolbarAction label={t("facesdashboard.explanationdeleting")} onClick={openDeleteDialog} color="red">
             <Trash size={ICON_SIZE.toolbar} />
           </ToolbarAction>
@@ -171,8 +179,8 @@ export function HeaderButtons({
         compact={compact}
       />
       {/* The page's one action: tonal, labelled where there is room */}
-      <Tooltip label={t("facesdashboard.explanationtraining")}>
-        {compact ? (
+      <Tooltip label={t("facesdashboard.findmorehint", { tab: t("settings.inferred") })}>
+        {compact && personFilter !== undefined ? (
           <ActionIcon
             variant="light"
             radius="xl"
@@ -190,9 +198,10 @@ export function HeaderButtons({
             h={TOOLBAR_CONTROL_HEIGHT}
             leftSection={<FaceId size={ICON_SIZE.toolbar} />}
             loading={trainFacesMutation.isPending}
+            aria-label={t("facesdashboard.train")}
             onClick={() => trainFacesMutation.mutate()}
           >
-            {t("facesdashboard.train")}
+            {compact ? t("facesdashboard.trainshort") : t("facesdashboard.train")}
           </Button>
         )}
       </Tooltip>
@@ -215,6 +224,11 @@ export function HeaderButtons({
               {collapseLabel}
             </Menu.Item>
           </DisabledReason>
+          {showGuide && (
+            <Menu.Item leftSection={<Help size={ICON_SIZE.menu} />} onClick={showGuide}>
+              {t("facesdashboard.guide.title")}
+            </Menu.Item>
+          )}
           {/* How sure a suggestion is only means something for a suggestion */}
           {activeTab === "inferred" && (
             <>

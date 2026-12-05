@@ -7,7 +7,7 @@
  *
  * The leading "-" keeps the TanStack router plugin from treating this file as a route.
  */
-import type { ImportJob } from "@librephotos/api-client";
+import type { ImportJob, LibraryPreparation } from "@librephotos/api-client";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,7 +17,7 @@ import { defined } from "../../util/defined.test-utils";
 const stubs = vi.hoisted(() => ({
   components: {} as Record<string, React.ComponentType | undefined>,
   auth: undefined as { access: { is_admin: boolean } } | undefined,
-  user: undefined as { scan_directory: string } | undefined,
+  user: undefined as { scan_directory: string; photo_count?: number } | undefined,
   emptyStateConfig: undefined as
     | { title?: string; description: string; actionLink?: string; progress?: { current: number; target: number } }
     | undefined,
@@ -26,6 +26,8 @@ const stubs = vi.hoisted(() => ({
   // the routes' "flatten the groups" effect.
   emptyTimeline: { data: [], isLoading: false, refetch: () => {} },
   emptyRecent: { data: { results: [], date: null }, status: "success" },
+  preparation: undefined as LibraryPreparation | undefined,
+  scan: vi.fn<() => void>(),
   // The timeline's filter reads the URL; a bare "/" is the saved default.
   search: {},
 }));
@@ -64,8 +66,9 @@ vi.mock("../../components/upload/UploadContext", async importOriginal => ({
   ...(await importOriginal<typeof import("../../components/upload/UploadContext")>()),
   useOptionalUploadProcessing: () => ({ openImports: stubs.openImports }),
 }));
-vi.mock("../../components/preparation/useTimelinePreparation", () => ({
-  useTimelinePreparation: () => ({ preparing: undefined, firstScan: null, isChecking: false }),
+vi.mock("../../api_client/jobs/hooks", () => ({
+  useLibraryPreparationQuery: () => ({ data: stubs.preparation, isLoading: false, failureCount: 0 }),
+  useScanPhotosMutation: () => ({ mutate: stubs.scan, isPending: false }),
 }));
 // Pulls in the slideshow and its lightbox, which these tests never open.
 vi.mock("../../components/memories/MemoriesStrip", () => ({ MemoriesStrip: () => null }));
@@ -85,11 +88,13 @@ beforeAll(async () => {
   await import("./videos");
   await import("./screenshots");
   await import("./recent");
+  await import("./documents");
 }, 30_000);
 
 beforeEach(() => {
   stubs.emptyStateConfig = undefined;
   stubs.openImports = [];
+  stubs.preparation = undefined;
 });
 
 async function renderRoute(path: string) {
@@ -157,5 +162,52 @@ describe("the empty timeline while uploads are imported (#2739)", () => {
 
     expect(config.title).toBe(i18n.t("emptystate.importing.title"));
     expect(config.progress).toEqual({ current: 2, target: 5 });
+  });
+});
+
+const reading = (overrides: Partial<LibraryPreparation["scan"]> = {}): LibraryPreparation => ({
+  scan: { state: "running", current: 3, target: 8, last_finished_job: null, ...overrides },
+  folder_problem: null,
+  recognition: { state: "ready", current: 0, target: 0 },
+  download: null,
+});
+
+describe.each([
+  "/_protected/photos",
+  "/_protected/videos",
+  "/_protected/screenshots",
+  "/_protected/documents",
+  "/_protected/recent",
+])("the empty %s list and the first scan", path => {
+  beforeEach(() => {
+    stubs.auth = { access: { is_admin: true } };
+    stubs.user = { scan_directory: "/photos/mara", photo_count: 2 };
+  });
+
+  it("says that the photos are being read, and how far it is", async () => {
+    stubs.preparation = reading();
+    const config = await renderRoute(path);
+    expect(config.title).toBe("Reading your photos");
+    expect(config.description).toBe(
+      "LibrePhotos is still reading your photos. What belongs on this page appears by itself."
+    );
+    expect(config.progress).toMatchObject({ current: 3, target: 8 });
+    expect(config.actionLink).toBeUndefined();
+  });
+
+  it("says when the drive with the photos is not connected", async () => {
+    stubs.user = { scan_directory: "/photos/mara", photo_count: 0 };
+    stubs.preparation = {
+      ...reading({ state: "idle", current: 0, target: 0, last_finished_job: "a" }),
+      folder_problem: "drive_not_connected",
+    };
+    const config = await renderRoute(path);
+    expect(config.title).toBe("The drive with your photos is not connected");
+    expect(config.description).toContain("/photos/mara");
+  });
+
+  it("stays as it is during a later scan of a library with photos", async () => {
+    stubs.preparation = reading({ last_finished_job: "a" });
+    expect((await renderRoute(path)).actionLink).toBe("/library");
   });
 });

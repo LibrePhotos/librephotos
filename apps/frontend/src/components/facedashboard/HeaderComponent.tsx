@@ -28,6 +28,7 @@ import { canConfirmFace, canRestoreAll, hasPersonMenu, isNamedPerson } from "./f
 import type { HeaderVariant } from "./FaceGridRow";
 import { isFoldable } from "./faceGridRows";
 import { isUnknownGroup } from "./facesTab";
+import { groupName } from "./groupName";
 import classes from "./HeaderComponent.module.css";
 import { useFocusOnMount } from "./hooks/useFocusOnMount";
 import { isLoadedFace, selectionOf } from "./hooks/useVirtualizedGrid";
@@ -70,6 +71,7 @@ export function HeaderComponent({
 }: Readonly<Props>) {
   const { tab: activeTab } = routeApi.useSearch();
   const { t } = useTranslation();
+  const name = groupName(t, cell);
   const [renameDialogVisible, { open: showRenameDialog, close: hideRenameDialog }] = useDisclosure(false);
   const [deleteDialogVisible, { open: showDeleteDialog, close: hideDeleteDialog }] = useDisclosure(false);
   const { mutate: renamePerson } = useRenamePersonAlbumMutation();
@@ -151,11 +153,11 @@ export function HeaderComponent({
         <UnstyledButton
           ref={nameButton}
           className={classes.nameButton}
-          aria-label={t("facesdashboard.renameperson", { name: cell.name })}
-          title={cell.name}
+          aria-label={t("facesdashboard.renameperson", { name })}
+          title={name}
           onClick={() => openRenameDialog(String(cell.id), cell.name, nameButton.current)}
         >
-          <span className={classes.nameText}>{cell.name}</span>
+          <span className={classes.nameText}>{name}</span>
           <Pencil size={14} className={classes.pencil} aria-hidden />
         </UnstyledButton>
       );
@@ -164,8 +166,8 @@ export function HeaderComponent({
       return (
         <UnstyledButton
           className={cx(classes.nameButton, classes.placeholder)}
-          aria-label={t("facesdashboard.addnamefor", { name: cell.name })}
-          title={cell.name}
+          aria-label={t("facesdashboard.addnamefor", { name })}
+          title={name}
           onClick={() => onNameGroup?.(loadedFaces.map(selectionOf))}
         >
           <span className={classes.nameText}>{t("facesdashboard.addname")}</span>
@@ -174,8 +176,8 @@ export function HeaderComponent({
       );
     }
     return (
-      <Text component="span" className={classes.nameText} title={cell.name}>
-        {cell.name}
+      <Text component="span" className={classes.nameText} title={name}>
+        {name}
       </Text>
     );
   }
@@ -190,7 +192,7 @@ export function HeaderComponent({
       size="sm"
       onClick={onToggleCollapse}
       aria-expanded={open}
-      aria-label={t(open ? "facesdashboard.collapseperson" : "facesdashboard.expandperson", { name: cell.name })}
+      aria-label={t(open ? "facesdashboard.collapseperson" : "facesdashboard.expandperson", { name })}
     >
       {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
     </ActionIcon>
@@ -205,15 +207,15 @@ export function HeaderComponent({
         checked={checked}
         indeterminate={selectedOfGroup.length > 0 && !checked}
         onChange={handleClick}
-        aria-label={t("facesdashboard.selectgroup", { name: cell.name })}
+        aria-label={t("facesdashboard.selectgroup", { name })}
       />
       {canConfirmFace(activeTab, cell) && (
-        <Tooltip label={t("facesdashboard.explanationvalidate")}>
+        <Tooltip label={t("facesdashboard.confirmall", { name })}>
           <ActionIcon
             variant="subtle"
             color="green"
             size="sm"
-            aria-label={t("facesdashboard.explanationvalidate")}
+            aria-label={t("facesdashboard.confirmall", { name })}
             onClick={() => confirmFacesAssociation()}
           >
             <UserCheck size={16} />
@@ -221,12 +223,12 @@ export function HeaderComponent({
         </Tooltip>
       )}
       {canRestoreAll(activeTab, cell) && (
-        <Tooltip label={t("facesdashboard.restoreall", { name: cell.name })}>
+        <Tooltip label={t("facesdashboard.restoreall", { name })}>
           <ActionIcon
             variant="subtle"
             color="gray"
             size="sm"
-            aria-label={t("facesdashboard.restoreall", { name: cell.name })}
+            aria-label={t("facesdashboard.restoreall", { name })}
             onClick={restoreAll}
           >
             <Restore size={16} />
