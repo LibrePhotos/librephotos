@@ -92,7 +92,7 @@ Akzente und Groß- und Kleinschreibung spielen keine Rolle, in beide Richtungen.
 
 Der Kopfbereich der Suchergebnisse hat oben rechts außerdem eine Medien-Schaltfläche. Damit grenzt du die Ergebnisse auf Fotos, Videos, Screenshots oder Dokumente ein. Eine Schaltfläche **Filter** ist für alles andere da (siehe [Suchfilter](#search-filters)).
 
-Mit eingeschalteter [semantischen Suche](#semantic-search) (das ist der Standard) ist das Ergebnis eine einzige Liste mit den besten Treffern zuerst. Ist sie ausgeschaltet, sind die Ergebnisse nach Datum gruppiert, ähnlich wie in der Hauptzeitleiste.
+Mit eingeschalteter [semantischer Suche](#semantic-search) (das ist der Standard) ist das Ergebnis eine einzige Liste mit den besten Treffern zuerst. Ist sie ausgeschaltet, sind die Ergebnisse nach Datum gruppiert, ähnlich wie in der Hauptzeitleiste.
 
 <Since version="1.7.0" /> Die Schaltfläche **Sortieren** im Kopfbereich bestimmt die Reihenfolge der Ergebnisse: **Beste Treffer**, **Neueste zuerst**, **Älteste zuerst**, **Größte Dateien zuerst** oder **Kleinste Dateien zuerst**. Bei eingeschalteter semantischer Suche beginnt eine Suche mit Wörtern bei **Beste Treffer**. Sonst folgen die Ergebnisse deiner [Fotoreihenfolge](./viewing-photos.md#photo-order). Eine Sortierung, die du wählst, merkt sich dieser Browser. **Auf Standard zurücksetzen** bringt die Standardsortierung zurück. Bei eingeschalteter semantischer Suche kommen Fotos ohne Datum in beiden Datumsreihenfolgen ans Ende. Weil die Schaltfläche Sortieren entscheidet, haben die Ansichtsoptionen der Ergebnisse keine **Reihenfolge**.
 

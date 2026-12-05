@@ -79,7 +79,7 @@ Ein Ordner, der gerade nicht gelesen werden kann, etwa einer auf einer Festplatt
 
 ### Fotos auf einer externen Festplatte {#external-drive}
 
-<Since version="1.8.0" /> Das gilt für das Programm für [Windows](../installation/windows-standalone.md) und [Mac](../installation/macos.md). Du darfst die Festplatte mit deinen Fotos abziehen. Du kannst deine Fotos trotzdem durchsehen und durchsuchen, siehe [Die Festplatte mit deinen Fotos ist nicht angeschlossen](./viewing-photos.md#drive-not-connected).
+<Since version="1.8.0" /> Das gilt für das Programm für [Windows](../installation/windows-standalone.md) und [Mac](../installation/macos.md). Du darfst die Festplatte mit deinen Fotos abziehen. Du kannst deine Fotos trotzdem durchsehen und durchsuchen, siehe [Das Laufwerk mit deinen Fotos ist nicht angeschlossen](./viewing-photos.md#drive-not-connected).
 
 **Wenn du die Festplatte anschließt**, bemerkt LibrePhotos sie nach wenigen Sekunden und scannt sie einmal nach neuen Fotos. Du musst nichts anklicken. Der Fortschritt ist derselbe wie bei jedem Scan. LibrePhotos scannt die Festplatte auch, wenn das Programm startet und die Festplatte angeschlossen ist. Nach einem Scan wartet es fünf Minuten, bevor der nächste kommt. So startet ein lockeres Kabel nicht Scan um Scan.
 

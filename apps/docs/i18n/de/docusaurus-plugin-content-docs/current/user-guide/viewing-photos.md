@@ -358,7 +358,7 @@ Gut zu wissen:
 - Ein Foto, das du [bearbeitet](./editing-photos.md) hast, zeigt das Original. Die Bearbeitung ist keine eigene Datei. Speichere sie mit **Bearbeitete Fassung herunterladen**.
 - Hat ein Foto mehrere Dateien in diesem Ordner, etwa eine RAW-Datei neben ihrer JPEG, sind alle ausgewählt.
 - Die Aktion funktioniert auch bei einem Foto im Papierkorb. Seine Datei bleibt in ihrem Ordner, bis der Papierkorb geleert wird.
-- Liegt das Foto auf einer Festplatte, die nicht angeschlossen ist, sagt LibrePhotos das. Schließe die Festplatte an und versuche es erneut (siehe [Die Festplatte mit deinen Fotos ist nicht angeschlossen](#drive-not-connected)). Ist an ihrer Stelle eine andere Festplatte angeschlossen, auch eine mit einer Datei gleichen Namens, sagt LibrePhotos *Das sieht nach einer anderen Festplatte aus, nicht nach der mit deinen Fotos.*
+- Liegt das Foto auf einer Festplatte, die nicht angeschlossen ist, sagt LibrePhotos das. Schließe die Festplatte an und versuche es erneut (siehe [Das Laufwerk mit deinen Fotos ist nicht angeschlossen](#drive-not-connected)). Ist an ihrer Stelle eine andere Festplatte angeschlossen, auch eine mit einer Datei gleichen Namens, sagt LibrePhotos *Das sieht nach einer anderen Festplatte aus, nicht nach der mit deinen Fotos.*
 - Liegt die Datei nicht mehr dort, wo sie war, weil du sie in einen anderen Ordner deiner Bibliothek verschoben hast, scanne deine Fotos. LibrePhotos findet sie dann wieder.
 - Darf LibrePhotos den Ordner nicht lesen, sagt es das. Auf einem Mac sagt es außerdem, wo du den Zugriff erlaubst.
 - Ein Foto aus deiner [Nextcloud](./library.md#nextcloud-integration) zeigt die Kopie, die LibrePhotos heruntergeladen hat.
@@ -380,7 +380,7 @@ Eine Zeile, zu der das Foto nichts hat, fehlt. Ohne Objektivnamen gehören Blend
 
 ### Dateivarianten {#file-variants}
 
-Hat ein Foto mehrere Dateivarianten (etwa RAW+JPEG-Paare, Live Photos mit eingebettetem Video oder bearbeitete Kopien), zeigt die Dateizeile einen Schalter **+N Formate**. Er listet sie mit Typ-Markierungen auf (JPG, RAW, VIDEO, META). Ein Download aus der Übersicht enthält immer alle Dateivarianten des Fotos, in einer ZIP-Datei. Dafür gibt es keine eigene Option (siehe [Fotos herunterladen](#downloading-photos)). Das einzige Kontrollkästchen im Download-Dialog, **„Alle Fotos aus Stapeln einschließen“**, legt fest, ob die anderen Fotos aus demselben *Stapel* (Serienaufnahmen, Belichtungsreihen, manuelle Stapel) dazukommen. Fotos mit RAW-Dateivarianten zeigen eine RAW-Markierung.
+Hat ein Foto mehrere Dateivarianten (etwa RAW+JPEG-Paare, Live Photos mit eingebettetem Video oder bearbeitete Kopien), zeigt die Dateizeile einen Schalter **+N Formate**. Er listet sie mit Typ-Markierungen auf (JPG, RAW, VIDEO, META). Ein Download aus der Übersicht enthält immer alle Dateivarianten des Fotos, in einer ZIP-Datei. Dafür gibt es keine eigene Option (siehe [Fotos herunterladen](#downloading-photos)). Das einzige Kontrollkästchen im Download-Dialog, **„Alle Fotos aus Stapeln einbeziehen“**, legt fest, ob die anderen Fotos aus demselben *Stapel* (Serienaufnahmen, Belichtungsreihen, manuelle Stapel) dazukommen. Fotos mit RAW-Dateivarianten zeigen eine RAW-Markierung.
 
 Mehr zu Dateivarianten und Stapeln findest du unter [Stapel und Dateivarianten](./stacks-and-file-variants.md).
 
@@ -552,7 +552,7 @@ Das gilt für dich und für jeden, dem du ein Video teilst und der sich anmeldet
 <Since version="1.3.0" /> Bei 1.2.1 und älteren Versionen brauchte ein Video, das dein Browser nicht abspielen konnte, die Einstellung **Jedes Video vor dem Abspielen umwandeln**.
 :::
 
-### Die Festplatte mit deinen Fotos ist nicht angeschlossen {#drive-not-connected}
+### Das Laufwerk mit deinen Fotos ist nicht angeschlossen {#drive-not-connected}
 
 <Since version="1.8.0" /> Wenn du die Festplatte wieder anschließt, [findet LibrePhotos sie von selbst](./library.md#external-drive). LibrePhotos behält kleinere Kopien deiner Fotos auf deinem Computer. So kannst du sie durchsehen und durchsuchen, während deine externe Festplatte abgezogen ist. Die Originaldateien liegen nur auf der Festplatte. Ohne Festplatte kannst du kein Video abspielen, nicht ins Original zoomen, kein Foto bearbeiten und nicht alle seine Metadaten sehen. LibrePhotos sagt dann, dass die Festplatte nicht angeschlossen ist. Schließe sie an und klicke auf **Erneut versuchen** oder **Wiederholen**. Es wurde nichts gelöscht.
 
