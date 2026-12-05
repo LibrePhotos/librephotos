@@ -1,17 +1,17 @@
 ipdb==0.13.13
-ipython==9.18.1
+ipython==9.19.1
 Pygments==2.21.0
 prompt-toolkit==3.0.53
 pre-commit==4.7.0
-coverage==7.17.2
-Faker==40.44.0
+coverage==7.18.0
+Faker==40.69.0
 setuptools==84.2.1
 # Indirect dependencies, pinned to releases without known vulnerabilities:
 # virtualenv and filelock through pre-commit, anyio and idna through watchfiles.
-virtualenv==21.15.13
-filelock==4.3.1
+virtualenv==21.16.0
+filelock==4.3.3
 anyio==4.16.0
-idna==3.20
+idna==3.21
 pyfakefs==6.3.2
 # Development only: librephotos/settings/development.py adds them to
 # INSTALLED_APPS when they are installed (the DEBUG=1 image build installs this
@@ -25,7 +25,7 @@ ruff==0.15.22
 # Dead-code check (scripts/check_dead_code.py); lint-backend.yml installs this pin.
 vulture==2.16
 # Import contracts ([tool.importlinter] in pyproject.toml); lint-backend.yml installs this pin.
-import-linter==2.16
+import-linter==2.17
 # Type checking (scripts/typecheck.py). mypy stays below 2.4 because
 # djangorestframework-stubs 3.18.1 declares mypy<2.4.
 mypy==2.3.1
