@@ -1076,7 +1076,7 @@
     "message": "Zoome mit dem Mausrad, passe mit 0 an das Fenster an und sieh mit 1 jeden Pixel bei 100 %. Fotos über 24 Megapixel werden in Kacheln gezeichnet. So bleibt das Zoomen flüssig."
   },
   "viewer.feature.viewing.point2": {
-    "message": "Drehe JPEG- und TIFF-Dateien über ihre Ausrichtungs-Tag, ohne sie neu zu komprimieren."
+    "message": "Drehe JPEG- und TIFF-Dateien über ihr Ausrichtungs-Tag, ohne sie neu zu komprimieren."
   },
   "viewer.feature.viewing.point3": {
     "message": "Diashow, Vollbild und Kopieren in die Zwischenablage. Mit Delete (Entf) kommt die Datei in den Papierkorb."
@@ -1241,7 +1241,7 @@
     "message": "Kann er die Bildpunkte bearbeiten, zum Beispiel zuschneiden oder die Belichtung ändern?"
   },
   "viewer.faq.pixels.answer": {
-    "message": "Nein. Er ändert die Angaben zu einem Foto: Favorit, Bewertung, Bildbeschreibung, Schlagwörter und Aufnahmedatum. Die einzige Änderung am Foto selbst ist das Drehen: JPEG- und TIFF-Dateien über ihre Ausrichtungs-Tag, PNG- und BMP-Dateien werden verlustfrei neu gespeichert. Videos lassen sich noch nicht bearbeiten."
+    "message": "Nein. Er ändert die Angaben zu einem Foto: Favorit, Bewertung, Bildbeschreibung, Schlagwörter und Aufnahmedatum. Die einzige Änderung am Foto selbst ist das Drehen: JPEG- und TIFF-Dateien über ihr Ausrichtungs-Tag, PNG- und BMP-Dateien werden verlustfrei neu gespeichert. Videos lassen sich noch nicht bearbeiten."
   },
   "viewer.faq.default": {
     "message": "Wird er zu meinem Standardprogramm für Fotos?"
