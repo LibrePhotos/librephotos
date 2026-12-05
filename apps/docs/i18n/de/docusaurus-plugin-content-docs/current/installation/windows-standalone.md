@@ -17,7 +17,7 @@ LibrePhotos für Windows ist ein Programm für deinen eigenen PC. Es liest deine
 ist, und lässt dich in ihnen suchen, zum Beispiel nach „Hund“ oder „Strand“.
 
 Du benutzt LibrePhotos in deinem Webbrowser. Der Browser ist nur sein Fenster: Deine Fotos bleiben auf deinem PC,
-und LibrePhotos lädt sie nicht hoch. Das Programm selbst hat kein Fenster. Es hat ein kleines Symbol im Infobereich
+und LibrePhotos lädt sie nicht hoch. Das Programm selbst hat kein Fenster. Es hat ein kleines Symbol im Infobereich der Taskleiste
 unten rechts auf dem Bildschirm, siehe [Wo ist LibrePhotos?](#tray)
 
 Wenn du nur die Bilder in deinen Ordnern ansehen willst und nicht danach suchen, was auf ihnen zu sehen ist, reicht
@@ -74,7 +74,7 @@ eine Internetverbindung. Danach kannst du oben in das Suchfeld eintippen, was du
 
 ## Wo ist LibrePhotos? Ich sehe kein Fenster. {#tray}
 
-LibrePhotos läuft im Hintergrund. Sein Symbol ist im Infobereich, unten rechts auf dem Bildschirm neben der Uhr.
+LibrePhotos läuft im Hintergrund. Sein Symbol ist im Infobereich der Taskleiste, unten rechts auf dem Bildschirm neben der Uhr.
 Windows 11 versteckt ein neues Symbol vielleicht hinter dem Pfeil **^** (**Ausgeblendete Symbole anzeigen**). Ziehe es
 von dort auf die Taskleiste, damit du es im Blick behältst.
 
@@ -96,7 +96,7 @@ Fotos öffnen** hieß **Open LibrePhotos** (LibrePhotos öffnen), und die Punkte
 <Since version="1.4.0" /> Das Symbol erscheint, sobald LibrePhotos startet. Während es startet, sagt die erste Zeile
 seines Menüs, was es gerade macht: **Startet...**, nach einem Update **Datenbank wird aktualisiert (3 von 7)**,
 **Dienste werden gestartet...** und schließlich **LibrePhotos läuft**. Beim ersten Start nach einem Update zeigt
-Windows außerdem einen Hinweis, weil das Aktualisieren der Datenbank ein paar Minuten dauern kann.
+LibrePhotos außerdem eine Benachrichtigung, weil das Aktualisieren der Datenbank ein paar Minuten dauern kann.
 
 ## Wie beende ich LibrePhotos? {#quitting}
 
@@ -110,11 +110,11 @@ selbst weiter, sobald LibrePhotos wieder läuft. LibrePhotos fragt zuerst, wenn 
 wenn noch Fotos hochgeladen werden. Nur Admins, zum Beispiel die Person, die LibrePhotos eingerichtet hat, sehen den
 Eintrag, und nur in einem Browser auf diesem PC.
 
-**LibrePhotos beenden** im [Menü des Symbols im Infobereich](#tray) macht dasselbe. Bis 1.7.0 war das der einzige Weg.
+**LibrePhotos beenden** im [Menü des Symbols im Infobereich der Taskleiste](#tray) macht dasselbe. Bis 1.7.0 war das der einzige Weg.
 Den Browser zu schließen beendet LibrePhotos nicht.
 
 Das Beenden kann bis zu einer halben Minute dauern, während LibrePhotos an einem Foto arbeitet. Das Symbol im
-Infobereich sagt **Wird beendet...**, bis es fertig ist, und LibrePhotos macht mit dieser Arbeit beim nächsten Start
+Infobereich der Taskleiste sagt **Wird beendet...**, bis es fertig ist, und LibrePhotos macht mit dieser Arbeit beim nächsten Start
 weiter. <Since version="1.8.0" /> Bis 1.7.0 verschwand das Symbol sofort, während LibrePhotos noch beendet wurde.
 
 ## Wie öffne ich es wieder? {#opening-again}
@@ -145,7 +145,7 @@ fragt auch Windows nichts, bis du LibrePhotos selbst öffnest. Es fragt nicht no
 Installationsprogramm eingeschaltet hast.
 
 Du kannst es jederzeit ändern: in der **Administration** unter **Seiteneinstellungen** (**LibrePhotos beim Start
-dieses Computers von selbst öffnen**), im [Menü des Symbols im Infobereich](#tray) oder unter **Einstellungen > Apps >
+dieses Computers von selbst öffnen**), im [Menü des Symbols im Infobereich der Taskleiste](#tray) oder unter **Einstellungen > Apps >
 Autostart** in Windows. Die Frage und der Schalter werden nur einem Admin gezeigt, in einem Browser auf dem PC, auf dem
 LibrePhotos läuft.
 
@@ -153,7 +153,7 @@ LibrePhotos läuft.
 
 <Since version="1.8.0" /> Die Liste zeigt deinen Ordner Bilder, jedes angeschlossene Laufwerk mit seinem Namen, zum
 Beispiel **Photos (E:)**, deine Ordner Desktop, Dokumente und Downloads und darunter die anderen Ordner deines
-Benutzerordners unter **Other folders of** (Weitere Ordner von) und deinem Namen. Klicke auf den Ordner mit deinen
+Benutzerordners unter **Weitere Ordner von** und deinem Namen. Klicke auf den Ordner mit deinen
 Fotos. Die Ordner darin sind eingeschlossen. Klicke auf den Pfeil vor einem Ordner, um die Ordner darin zu sehen.
 
 ![Frage 3 von 3, Wo sind deine Fotos? Die Liste zeigt Bilder, die Laufwerke Data (D:) und Photos (E:), Desktop, Dokumente, Downloads und Weitere Ordner von Anna, mit dem Hinweis: Sind deine Fotos auf einem externen Laufwerk? Schließe es an. Es erscheint hier.](/img/guide/choose-photo-folder.webp)
@@ -175,8 +175,8 @@ Ordner mit deinen Fotos darauf.
 Du kannst das Laufwerk danach abziehen. Du kannst deine Fotos weiterhin durchsehen und durchsuchen, weil LibrePhotos
 kleinere Kopien von ihnen auf deinem PC aufbewahrt. Nichts wird gelöscht. Wenn du das Laufwerk wieder anschließt,
 bemerkt LibrePhotos das und fügt deine neuen Fotos von selbst hinzu. Wenn das Laufwerk einen anderen Buchstaben
-bekommen hat, zum Beispiel F: statt E:, wechselt LibrePhotos von selbst dorthin oder fragt dich einmal: **Your photos
-are now on F:** (Deine Fotos sind jetzt auf F:), mit **Diesen Ordner verwenden**. Siehe [Fotos auf einem externen
+bekommen hat, zum Beispiel F: statt E:, wechselt LibrePhotos von selbst dorthin oder fragt dich einmal: **Deine Fotos liegen
+jetzt auf F:**, mit **Diesen Ordner verwenden**. Siehe [Fotos auf einem externen
 Laufwerk](../user-guide/library.md#external-drive).
 
 ## Was ist, wenn es nicht startet? {#if-it-does-not-start}
@@ -228,7 +228,7 @@ solche Verknüpfung funktioniert weiterhin.
 
 ## Welche Sprache spricht es? {#language}
 
-<Since version="1.8.0" /> Das Menü im Infobereich, die Hinweise, die Meldungsfenster und die Seiten, die LibrePhotos
+<Since version="1.8.0" /> Das Menü im Infobereich der Taskleiste, die Benachrichtigungen, die Meldungsfenster und die Seiten, die LibrePhotos
 beim Start oder nach einem fehlgeschlagenen Start zeigt, benutzen die Anzeigesprache von Windows, bisher Englisch oder
 Deutsch. Jede andere Sprache bekommt Englisch. `LIBREPHOTOS_LANGUAGE=en` oder `=de` überschreibt das. Die Sprache von
 LibrePhotos selbst steht in den **Einstellungen**. Die Protokolle bleiben auf Englisch. Bis 1.7.0 gab es das alles nur
@@ -249,13 +249,13 @@ kann, ist 1.5.0: Um von 1.4.0 oder älter auf 1.5.0 zu kommen, aktualisiere einm
 1. [Sichere](#backing-up) die Datenbank, wenn du eine Kopie auf einem anderen Laufwerk haben willst. LibrePhotos legt
    selbst eine Kopie in `db\backups` an, bevor es die Datenbank aktualisiert.
 2. Öffne im Browser die **Administration** und klicke auf der Karte **Update verfügbar** auf **Update herunterladen**.
-   Oder klicke mit der rechten Maustaste auf das LibrePhotos-Symbol im Infobereich und wähle **LibrePhotos 1.5.0
+   Oder klicke mit der rechten Maustaste auf das LibrePhotos-Symbol im Infobereich der Taskleiste und wähle **LibrePhotos 1.5.0
    herunterladen**.
 3. LibrePhotos lädt die Version von GitHub herunter und läuft dabei weiter. Die Karte zeigt, wie weit es ist, und das
-   Menü im Infobereich sagt **1.5.0 wird heruntergeladen (42 %)**. Ein unterbrochener Download macht dort weiter, wo
+   Menü im Infobereich der Taskleiste sagt **1.5.0 wird heruntergeladen (42 %)**. Ein unterbrochener Download macht dort weiter, wo
    er aufgehört hat, wenn du es noch einmal versuchst.
-4. Wenn die Karte sagt, dass das Update heruntergeladen und geprüft ist (und ein Hinweis „LibrePhotos 1.5.0 ist
-   bereit“ sagt), klicke auf der Karte auf **Neu starten und aktualisieren**, oder wähle im Menü im Infobereich **Neu
+4. Wenn die Karte sagt, dass das Update heruntergeladen und geprüft ist (und eine Benachrichtigung „LibrePhotos 1.5.0 ist
+   bereit“ sagt), klicke auf der Karte auf **Neu starten und aktualisieren**, oder wähle im Menü im Infobereich der Taskleiste **Neu
    starten und auf 1.5.0 aktualisieren**. Wenn gerade ein Auftrag wie ein Scan läuft, fragt LibrePhotos zuerst. Der
    Auftrag geht nach dem Neustart weiter. <Since version="1.8.0" /> Bis 1.7.0 konnte ein langer Auftrag
    fehlschlagen, wenn LibrePhotos zum dritten Mal geschlossen wurde, während er lief.
@@ -280,15 +280,15 @@ gewohnt. Diese Versionen kennen nur die Zip-Datei, deshalb kommt das Update noch
 
 1. Öffne im Browser die **Administration**. Solange LibrePhotos aus einem entpackten Ordner läuft, ist dort eine Karte
    **Zum installierten Programm wechseln**. Klicke darauf auf **Zum installierten Programm wechseln** (oder klicke mit
-   der rechten Maustaste auf das LibrePhotos-Symbol im Infobereich und wähle **Zum installierten Programm
+   der rechten Maustaste auf das LibrePhotos-Symbol im Infobereich der Taskleiste und wähle **Zum installierten Programm
    wechseln**).
 2. LibrePhotos lädt das Installationsprogramm der Version, aus der es läuft, von GitHub in den Ordner `updates` des
    Datenordners herunter und prüft es mit den `SHA256SUMS` der Version, wie es ein Update prüft.
 3. Wenn die Karte sagt, dass das Installationsprogramm bereit ist, klicke auf **Neu starten und Wechsel abschließen**
-   (Infobereich: **Neu starten und Wechsel abschließen**).
+   (Infobereich der Taskleiste: **Neu starten und Wechsel abschließen**).
 4. LibrePhotos beendet sich, installiert sich ohne Fenster in `%LOCALAPPDATA%\Programs\LibrePhotos` und startet von
    dort mit denselben Optionen (`--data-dir`, `--port`, ...). Nach einer Minute lädt sich die Seite im Browser von
-   selbst neu, und ein Hinweis sagt, wo der alte Ordner ist.
+   selbst neu, und eine Benachrichtigung sagt, wo der alte Ordner ist.
 
 Was bleibt und was sich ändert:
 
@@ -324,7 +324,7 @@ aktualisiert hat, spiele die Datenbank von vorher zurück, wie bei [Zurückgehen
 
 **Die installierte Version:** Beende LibrePhotos, lade dann die neue
 [LibrePhotos-Setup.exe](https://github.com/LibrePhotos/librephotos/releases/latest/download/LibrePhotos-Setup.exe)
-herunter und führe sie aus. Sie behält deine Bibliothek und deine Einstellungen. Die Schritte unten sind für die
+herunter und führe sie aus. Sie behält deine Bibliothek und deine Auswahl. Die Schritte unten sind für die
 Zip-Datei.
 
 Die Schritte gehen davon aus, dass das Programm in `C:\Users\<you>\LibrePhotos-app\librephotos` liegt. Benutze deinen
@@ -333,10 +333,10 @@ eigenen Ordner, wenn es woanders liegt.
 1. [Sichere](#backing-up) die Datenbank. <Since version="1.4.0" /> Die neue Version legt auch selbst eine Kopie der
    Datenbank an, bevor sie sie ändert (siehe unten), aber eine Kopie auf einem anderen Laufwerk ist der sichere Weg
    zurück.
-2. [Beende LibrePhotos](#quitting) und warte, bis sein Symbol im Infobereich verschwindet. Das dauert ein paar
+2. [Beende LibrePhotos](#quitting) und warte, bis sein Symbol im Infobereich der Taskleiste verschwindet. Das dauert ein paar
    Sekunden.
 3. Lade die neue `librephotos-windows-x64.zip` von der [Seite mit den
-   Versionen](https://github.com/LibrePhotos/librephotos/releases) herunter und lies die Hinweise dieser Version: Manche
+   Versionen](https://github.com/LibrePhotos/librephotos/releases) herunter und lies die Versionshinweise dieser Version: Manche
    bitten dich, einmal nach dem Update etwas zu tun.
 4. Öffne im Explorer `C:\Users\<you>\LibrePhotos-app`, klicke mit der rechten Maustaste auf den Ordner `librephotos`,
    wähle **Umbenennen** und nenne ihn `librephotos-old`. Wenn Windows sagt, dass der Ordner in Benutzung ist,
@@ -364,12 +364,12 @@ aktualisiert, und es war nichts zu sehen, bis sich der Browser öffnete):
   neuesten Kopien bleiben erhalten. Wenn nicht genug freier Speicherplatz für die Kopie da ist, startet LibrePhotos
   nicht, und ein Meldungsfenster sagt, wie viel Platz du schaffen musst. Siehe [Automatische
   Sicherungen](upgrading.md#sqlite-backups).
-- Das Symbol im Infobereich sagt **Datenbank wird aktualisiert (3 von 7)**, solange es arbeitet, und ein Hinweis sagt,
+- Das Symbol im Infobereich der Taskleiste sagt **Datenbank wird aktualisiert (3 von 7)**, solange es arbeitet, und eine Benachrichtigung sagt,
   dass die Datenbank aktualisiert wird.
 - Nach einem Update von 1.3.0 oder älter verschiebt er den geheimen Schlüssel von `logs\secret.key` nach
   `protected_media\secret.key`.
 
-Wenn die neue Version nicht startet, sagt das Meldungsfenster, warum, und `console.log` im Protokollordner (Infobereich:
+Wenn die neue Version nicht startet, sagt das Meldungsfenster, warum, und `console.log` im Protokollordner (Infobereich der Taskleiste:
 **Mehr** > **Protokolle öffnen**) hat die Einzelheiten. Du kannst jederzeit zur alten Version [zurückgehen](#going-back).
 
 ### Woher weiß ich, dass es ein Update gibt? {#update-notifications}
@@ -378,14 +378,14 @@ Wenn die neue Version nicht startet, sagt das Meldungsfenster, warum, und `conso
 dabei gesendet wird, steht unter [Nach neuen Versionen suchen](environment-variables.md#update-check)). Wenn eine da
 ist und ihre `librephotos-windows-x64.zip` heruntergeladen werden kann:
 
-- Ein Windows-Hinweis sagt einmal pro Version „LibrePhotos 1.5.0 ist verfügbar“;
-- das Menü im Infobereich hat **LibrePhotos 1.5.0 herunterladen**, was [von LibrePhotos aus
+- Eine Windows-Benachrichtigung sagt einmal pro Version „LibrePhotos 1.5.0 ist verfügbar“;
+- das Menü im Infobereich der Taskleiste hat **LibrePhotos 1.5.0 herunterladen**, was [von LibrePhotos aus
   aktualisiert](#update-from-the-app) (wo LibrePhotos sich nicht selbst aktualisieren kann: **Update auf 1.5.0
   verfügbar...**, was diese Schritte öffnet);
 - Admins sehen oben in der Administration eine Karte **Update verfügbar**, mit **Update herunterladen** (oder **So
   aktualisierst du die Windows-App**), **Versionshinweise** und **Diese Version überspringen**.
 
-**Mehr** > **Nach Updates suchen** im Menü im Infobereich fragt sofort nach und antwortet mit einem Hinweis, auch wenn
+**Mehr** > **Nach Updates suchen** im Menü im Infobereich der Taskleiste fragt sofort nach und antwortet mit einer Benachrichtigung, auch wenn
 LibrePhotos aktuell ist. Eine Version, die du auf der Seite der Administration übersprungen hast, wird nicht noch
 einmal gemeldet. Die nächste schon. Um die Suche auszuschalten, schalte **Nach neuen Versionen suchen** unter
 **Administration > Seiteneinstellungen** aus.
@@ -420,7 +420,7 @@ angezeigt werden) und `avatars` (Profilbilder).
 
 ### Eine Sicherung machen {#making-a-backup}
 
-1. Klicke mit der rechten Maustaste auf das LibrePhotos-Symbol im Infobereich und wähle **Mehr** > **Datenordner
+1. Klicke mit der rechten Maustaste auf das LibrePhotos-Symbol im Infobereich der Taskleiste und wähle **Mehr** > **Datenordner
    öffnen**. (Ohne das Symbol: Tippe `%LOCALAPPDATA%\LibrePhotos` in die Adressleiste des Explorers und drücke die
    Eingabetaste.)
 2. Klicke wieder mit der rechten Maustaste auf das Symbol und wähle **LibrePhotos beenden**. Warte, bis es
@@ -442,7 +442,7 @@ angelegt. Sie helfen deshalb nach einem fehlgeschlagenen Update, aber nicht, wen
 
 ### Wie spiele ich eine Sicherung zurück? {#restoring}
 
-1. Beende LibrePhotos (Infobereich: **LibrePhotos beenden**).
+1. Beende LibrePhotos (Infobereich der Taskleiste: **LibrePhotos beenden**).
 2. Öffne den Datenordner (`%LOCALAPPDATA%\LibrePhotos`) und benenne den Ordner `db` in `db-broken` um.
 3. Kopiere den Ordner `db` aus deiner Sicherung in den Datenordner.
 4. Kopiere `secret.key` aus deiner Sicherung nach `protected_media` und ersetze damit den dortigen, und die Ordner
@@ -485,7 +485,7 @@ alten Datenbank. Der nächste Scan findet Fotos, die seitdem hinzugekommen sind.
 
 <Since version="1.7.0" /> Die installierte Version:
 
-1. Beende LibrePhotos (Infobereich: **LibrePhotos beenden**).
+1. Beende LibrePhotos (Infobereich der Taskleiste: **LibrePhotos beenden**).
 2. Öffne **Einstellungen > Apps > Installierte Apps**, klicke neben **LibrePhotos** auf **...** und wähle
    **Deinstallieren** (Windows 10: **Einstellungen > Apps**, klicke auf **LibrePhotos**, dann auf
    **Deinstallieren**).
@@ -498,7 +498,7 @@ alten Datenbank. Der nächste Scan findet Fotos, die seitdem hinzugekommen sind.
 Die Zip-Datei installiert nichts außerhalb ihres Ordners: keinen Eintrag im Startmenü, keinen Dienst und keine
 Einstellungen in der Registry. So entfernst du sie:
 
-1. Beende LibrePhotos (Infobereich: **LibrePhotos beenden**).
+1. Beende LibrePhotos (Infobereich der Taskleiste: **LibrePhotos beenden**).
 2. Lösche den Programmordner, zum Beispiel `C:\Users\<you>\LibrePhotos-app` (mit `librephotos` und einem eventuellen
    `librephotos-old` darin), und die Verknüpfungen, die du dorthin angelegt hast.
 3. Nur wenn du deine Bibliothek nicht behalten willst: Lösche den Datenordner, `%LOCALAPPDATA%\LibrePhotos` (oder den
@@ -519,7 +519,7 @@ Weise betreiben.
 Ein einziger Ordner, `librephotos\`, mit `librephotos.exe` und allem, was es braucht: dem API-Server, dem
 Web-Frontend, den Job-Workern, jedem Sidecar für maschinelles Lernen, ExifTool und ffmpeg. Das Backend ist mit
 [Nuitka](https://nuitka.net/) kompiliert, deshalb muss weder Python noch Docker noch ein Datenbankserver installiert
-sein. Die Datenbank ist SQLite, dieselbe Einrichtung wie bei der [Einzel-Container-Bereitstellung](unified-deployment.md)
+sein. Die Datenbank ist SQLite, dieselbe Einrichtung wie bei der [Installation mit einem einzigen Container](unified-deployment.md)
 mit ihrer internen Datenbank.
 
 ffmpeg ist der eigene, minimale Build von LibrePhotos, lizenziert unter der GPL (Version 2 oder neuer). Seine Lizenz
@@ -548,8 +548,8 @@ läuft ohne Installationsprogramm. Jede Version seit 1.2.0 hat sie unter **Asset
 [Seite mit den Versionen](https://github.com/LibrePhotos/librephotos/releases).
 
 <Since version="1.4.0" /> Dieselbe Zip-Datei gibt es auch als `librephotos-<version>-windows-x64.zip`, damit eine
-heruntergeladene Datei sagt, welche Version sie ist, neben `SHA256SUMS`, um [deinen Download zu
-prüfen](#checking-your-download). Eine neue Version wird erst zur neuesten, wenn ihre Windows-Zip-Datei angehängt ist,
+heruntergeladene Datei sagt, welche Version sie ist. Daneben liegt `SHA256SUMS`, mit der du [deinen Download
+prüfen](#checking-your-download) kannst. Eine neue Version wird erst zur neuesten, wenn ihre Windows-Zip-Datei angehängt ist,
 ein paar Stunden nach der Veröffentlichung. Bis dahin führt dieser Link zur vorherigen Version.
 
 1. Lade `librephotos-windows-x64.zip` herunter. Die Datei ist etwa 170 MB groß. Um sicher zu sein, dass sie vollständig
@@ -563,10 +563,10 @@ ein paar Stunden nach der Veröffentlichung. Bis dahin führt dieser Link zur vo
 4. Öffne `C:\Users\<you>\LibrePhotos-app\librephotos` und doppelklicke auf `librephotos.exe`. Windows zeigt vielleicht
    **Der Computer wurde durch Windows geschützt**, weil das Programm nicht signiert ist: Klicke auf **Weitere
    Informationen** und dann auf **Trotzdem ausführen**.
-5. Es öffnet sich kein Fenster: LibrePhotos läuft im Hintergrund mit einem Symbol im Infobereich (unten rechts), und
+5. Es öffnet sich kein Fenster: LibrePhotos läuft im Hintergrund mit einem Symbol im Infobereich der Taskleiste (unten rechts), und
    dein Browser öffnet `http://127.0.0.1:8000/`. Während der erste Start die Datenbank einrichtet, sagt die Seite
    „LibrePhotos wird vorbereitet“ und wird von selbst zu LibrePhotos (<Since version="1.8.0" /> bis 1.7.0 stand dort
-   „LibrePhotos is updating“ (LibrePhotos wird aktualisiert)). <Since version="1.4.0" /> Bis 1.3.0 öffnete sich der
+   „LibrePhotos is updating“, also LibrePhotos wird aktualisiert). <Since version="1.4.0" /> Bis 1.3.0 öffnete sich der
    Browser erst nach den ersten Migrationen. Windows 11 legt ein neues Symbol vielleicht hinter den Pfeil **^**
    (**Ausgeblendete Symbole anzeigen**) neben der Uhr. Ziehe es von dort auf die Taskleiste, damit du es im Blick
    behältst.
@@ -669,7 +669,7 @@ Was auf deiner Festplatte neben dem Programmordner passiert (zum Beispiel in `C:
 - `librephotos-old` bleibt: Es ist der Weg [zurück zur vorherigen Version](#going-back). Das `librephotos-old` des
   Updates davor wird gelöscht, aber erst, wenn die neue Version gestartet ist und antwortet, und nur, wenn es nichts
   außer dieser Version enthält: Alles, was du selbst hineingelegt hast, behält es dort. Ein Protokoll jedes Updates
-  steht in `update.log` im Protokollordner (Infobereich: **Mehr** > **Protokolle öffnen**).
+  steht in `update.log` im Protokollordner (Infobereich der Taskleiste: **Mehr** > **Protokolle öffnen**).
 
 LibrePhotos lädt nur von der Seite der LibrePhotos-Versionen auf github.com herunter, über HTTPS, und prüft die
 Zip-Datei mit der Datei `SHA256SUMS` derselben Version, so wie du es bei [Deinen Download
@@ -709,7 +709,7 @@ LibrePhotos-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
 | `/PHOTOS="D:\"` | Dasselbe für den einzigen Ordner, aus dem Fotos kommen dürfen (`--photos`) |
 | `/LOG="C:\Temp\setup.log"` | Schreibt ein Protokoll der Installation |
 
-Es endet mit 0, wenn LibrePhotos installiert ist. 7 heißt, es wurde nicht installiert, weil LibrePhotos läuft: Beende es
+Der Exit-Code ist 0, wenn LibrePhotos installiert ist. 7 heißt, es wurde nicht installiert, weil LibrePhotos läuft: Beende es
 und führe das Installationsprogramm noch einmal aus. <Since version="1.8.0" /> Wenn LibrePhotos sich gerade beendet,
 wartet das Installationsprogramm bis zu einer Minute darauf. Das Entfernen funktioniert genauso:
 `"%LOCALAPPDATA%\Programs\LibrePhotos\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`. Es behält den
@@ -718,7 +718,7 @@ Datenordner.
 ### Es noch einmal starten {#starting-again}
 
 Pro Datenordner läuft nur ein LibrePhotos. Wenn du es startest, während es läuft, öffnet das nur den Browser auf dem
-laufenden. <Since version="1.4.0" /> Ein Start, während der erste noch startet, zeigt den Hinweis „Einen Moment bitte“,
+laufenden. <Since version="1.4.0" /> Ein Start, während der erste noch startet, zeigt die Benachrichtigung „Einen Moment bitte“,
 wartet darauf und öffnet dann den Browser. Sonst passiert nichts (bis 1.7.0 stand dort „LibrePhotos is already
 starting“ (LibrePhotos startet schon)). Sobald der erste seine Startseite zeigt, öffnet ein zweiter Start den Browser
 sofort auf dieser Seite. <Since version="1.8.0" /> Ein Start, der fehlgeschlagen ist, blockiert den nächsten nicht
@@ -728,12 +728,12 @@ einen Fehler zeigen und die Hintergrunddienste der ersten Kopie beenden konnte.
 
 <Since version="1.8.0" /> Unter macOS und Linux hält auch jeder Hintergrundprozess von LibrePhotos den Datenordner, nicht
 nur der Hauptprozess. Wenn der Hauptprozess mit Gewalt beendet wurde (Sofort beenden, ein Absturz), wartet ein Start
-direkt danach mit demselben Hinweis, bis die alten Hintergrundprozesse angehalten haben (sie merken es innerhalb von
+direkt danach mit derselben Benachrichtigung, bis die alten Hintergrundprozesse beendet sind (sie merken es innerhalb von
 etwa einer halben Minute), und startet dann von selbst. Bis 1.7.0 startete er sofort und hat die Datenbank
 aktualisiert, während die alten Worker noch hineinschrieben. Unter Windows enden die alten Hintergrundprozesse wie
 bisher zusammen mit dem Hauptprozess.
 
-Wenn du es stattdessen aus einem Terminal startest, gibt es sein Protokoll dort aus, und Ctrl-C hält es an. `--no-tray`
+Wenn du es stattdessen aus einem Terminal startest, gibt es sein Protokoll dort aus, und Ctrl-C beendet es. `--no-tray`
 lässt das Symbol weg. Ohne Terminal geht diese Ausgabe nach `console.log` im Protokollordner. <Since version="1.4.0" />
 Das Protokoll des Starts davor bleibt als `console.previous.log` daneben erhalten, damit ein fehlgeschlagener Start
 auch nach einem neuen Versuch noch erklärt werden kann. Zu Befehlen siehe [Einen Befehl
@@ -745,13 +745,13 @@ Nur ein Admin sieht **LibrePhotos beenden** im Kontomenü, und nur in einem Brow
 läuft. Ein Handy oder ein anderer Computer kann es nicht schließen, und eine Seite, die LibrePhotos über einen Reverse
 Proxy erreicht, auch nicht.
 
-Das Beenden hält alles an: Die Worker und die Prozesse für maschinelles Lernen sind Kinder von `librephotos.exe` und
+Das Beenden stoppt alles: Die Worker und die Prozesse für maschinelles Lernen sind Kinder von `librephotos.exe` und
 gehen mit ihm unter, auch wenn es im Task-Manager beendet wird.
 
 <Since version="1.8.0" /> Beim Beenden lassen die Worker das Foto fertig werden, an dem sie gerade sind, bevor die
-Prozesse für maschinelles Lernen angehalten werden. Das kann bis zu einer halben Minute dauern, während ein Auftrag
+Prozesse für maschinelles Lernen beendet werden. Das kann bis zu einer halben Minute dauern, während ein Auftrag
 läuft. Der Auftrag geht beim nächsten Start weiter. In einem Terminal überspringt ein zweites Ctrl-C das Warten. Bis
-1.7.0 wurden zuerst die Prozesse für maschinelles Lernen angehalten, sodass das Beenden während **Gesichter scannen**
+1.7.0 wurden zuerst die Prozesse für maschinelles Lernen beendet, sodass das Beenden während **Gesichter scannen**
 den Auftrag mit „Face service unreachable“ (Der Gesichtsdienst ist nicht erreichbar) scheitern lassen konnte.
 
 ### Was die Prozesse sind {#what-the-processes-are}
@@ -761,12 +761,12 @@ Task-Managers, in `tasklist` und im Ressourcenmonitor, damit du sehen kannst, we
 
 | Prozess | Was er macht |
 |---|---|
-| `librephotos.exe` | Der, den du gestartet hast: Webserver und API. Ihn zu schließen hält alle anderen an. |
+| `librephotos.exe` | Der, den du gestartet hast: Webserver und API. Ihn zu schließen beendet alle anderen. |
 | `librephotos-jobs.exe` | Führt die Warteschlange der Hintergrundaufträge aus (Scans, Vorschaubilder, Aufträge für maschinelles Lernen). |
 | `librephotos-worker.exe` | Die Worker und Helfer der Auftragswarteschlange, standardmäßig zwei Worker. |
 | `librephotos-thumbnails.exe` | Vorschaubilder für RAW-Fotos. |
 | `librephotos-metadata.exe` | Liest und schreibt EXIF/XMP-Metadaten (ExifTool). |
-| `librephotos-faces.exe` | Gesichtserkennung und Wiedererkennung. |
+| `librephotos-faces.exe` | Gesichter finden und erkennen. |
 | `librephotos-similarity.exe` | Der Index für ähnliche Fotos. |
 | `librephotos-tags.exe` | Automatische Tags und die Bild- und Text-Embeddings für die semantische Suche. |
 | `librephotos-captions.exe` | Bildbeschreibungen. |
@@ -785,12 +785,12 @@ jeder Prozess erscheint einfach als `librephotos.exe`. Die Prozesse für maschin
 | Datenbanksicherungen vor einem Update | <Since version="1.4.0" /> `%LOCALAPPDATA%\LibrePhotos\db\backups` (siehe [Aktualisieren](upgrading.md#sqlite-backups)) |
 | Geheimer Schlüssel | `%LOCALAPPDATA%\LibrePhotos\protected_media\secret.key` (1.3.0 und älter: `logs\secret.key`, siehe unten) |
 | Vorschaubilder, Profilbilder, Modelle für maschinelles Lernen | `%LOCALAPPDATA%\LibrePhotos\protected_media` |
-| Protokolle | `%LOCALAPPDATA%\LibrePhotos\logs` (Infobereich: **Mehr** > **Protokolle öffnen**) |
+| Protokolle | `%LOCALAPPDATA%\LibrePhotos\logs` (Infobereich der Taskleiste: **Mehr** > **Protokolle öffnen**) |
 | <Since version="1.8.0" /> Der Port, den es benutzt, wenn 8000 belegt ist | `%LOCALAPPDATA%\LibrePhotos\web-port.json` (siehe [Einen anderen Port benutzen](#using-another-port)) |
 | <Since version="1.8.0" /> Was LibrePhotos ohne Passwort in deinem Browser öffnet, bei jedem Start neu | `%LOCALAPPDATA%\LibrePhotos\open.key` (siehe [Ohne Passwort](../user-guide/other-devices.md#without-a-password)) |
 | Fotos | Bleiben, wo sie sind, siehe [Deinen Fotoordner wählen](#photo-folder) (`--photos D:\Pictures` erlaubt nur diesen Ordner) |
 
-Um den Datenordner zu öffnen, wähle im Menü im Infobereich **Mehr** > **Datenordner öffnen**, oder tippe
+Um den Datenordner zu öffnen, wähle im Menü im Infobereich der Taskleiste **Mehr** > **Datenordner öffnen**, oder tippe
 `%LOCALAPPDATA%\LibrePhotos` in die Adressleiste des Explorers und drücke die Eingabetaste.
 
 ### Optionen {#options}
@@ -860,8 +860,8 @@ LibrePhotos zeigt seine Seiten auf Port 8000, seine Adresse ist also `http://127
 selbst gehostetes Werkzeug), nimmt LibrePhotos von selbst einen freien Port:
 
 - Es probiert zuerst 8020 bis 8039, dann 18020 bis 18039 und 28020 bis 28039. Der Browser, **Meine Fotos öffnen** am
-  Symbol im Infobereich und ein zweiter Start öffnen alle die richtige Adresse.
-- Beim ersten Mal sagt ein Hinweis „LibrePhotos hat eine neue Adresse“. Ein Lesezeichen mit Port 8000 öffnet das andere
+  Symbol im Infobereich der Taskleiste und ein zweiter Start öffnen alle die richtige Adresse.
+- Beim ersten Mal sagt eine Benachrichtigung „LibrePhotos hat eine neue Adresse“. Ein Lesezeichen mit Port 8000 öffnet das andere
   Programm, solange dieses läuft. Speichere ein neues Lesezeichen.
 - Der Port wird in `web-port.json` im Datenordner gespeichert, und LibrePhotos benutzt ihn wieder, wenn 8000 belegt
   ist. Sobald 8000 wieder frei ist, antwortet LibrePhotos auf 8000 und auf diesem Port, beide Lesezeichen
@@ -884,7 +884,7 @@ haben.
    ```
 
 3. Starte LibrePhotos von jetzt an mit dieser Verknüpfung. Der Browser und **Meine Fotos öffnen** am Symbol im
-   Infobereich benutzen dann Port 8080.
+   Infobereich der Taskleiste benutzen dann Port 8080.
 
 Jeder freie Port über 1024 funktioniert. Windows behält manche Portbereiche für Hyper-V, WSL oder Docker. Wenn die
 Meldung sagt, dass LibrePhotos den Port nicht benutzen kann, wähle einen anderen (`netsh interface ipv4 show
