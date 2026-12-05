@@ -113,14 +113,14 @@ Alle diese Funktionen sind standardmäßig an. Unter [Erweiterte Nutzung von doc
 
 Wenn du Gesichtserkennung, Bildbeschreibungen oder Dinge ausschaltest, startet auch der passende Dienst für maschinelles Lernen nicht, sein Modell wird also nie geladen und nie vom Watchdog neu gestartet. Daher kommt der Speicher, den diese Schalter tatsächlich sparen. (Seit 1.2.0. Bei 1.1.0 stoppen die Schalter die Verarbeitung, aber die Dienste starten trotzdem.)
 
-<Since version="1.4.0" /> Wenn du die Gesichtserkennung oder die Bildbeschreibungen ausschaltest, werden auch ihre Modell-Downloads übersprungen: Der Job **Modelle herunterladen** holt das Modell für die Gesichtserkennung und das Modell für Bildbeschreibungen nicht mehr, und nach einem Scan wartet nichts auf sie. Das spart Speicherplatz, und ein Server ohne Internet scheitert nicht mehr an einem Download für ein Modell, das er nie benutzt. Wenn du die Funktion wieder einschaltest, wird das Modell dann heruntergeladen: Das Speichern der Seiteneinstellungen startet den Download, ebenso der nächste Scan oder ein Klick auf „Generate caption“ (Bildbeschreibung erstellen). Modelle, die schon heruntergeladen wurden, bleiben auf dem Datenträger. Lösche ihren Ordner unter `data_models/` von Hand, wenn du den Platz zurückhaben willst (siehe [Offline-Nutzung](./offline-setup.md#step-2-place-the-models-in-the-correct-location), wo jedes liegt).
+<Since version="1.4.0" /> Wenn du die Gesichtserkennung oder die Bildbeschreibungen ausschaltest, werden auch ihre Modell-Downloads übersprungen: Der Job **Modelle herunterladen** holt das Modell für die Gesichtserkennung und das Modell für Bildbeschreibungen nicht mehr, und nach einem Scan wartet nichts auf sie. Das spart Speicherplatz, und ein Server ohne Internet scheitert nicht mehr an einem Download für ein Modell, das er nie benutzt. Wenn du die Funktion wieder einschaltest, wird das Modell dann heruntergeladen: Das Speichern der Seiteneinstellungen startet den Download, ebenso der nächste Scan oder ein Klick auf **Bildbeschreibung erstellen**. Modelle, die schon heruntergeladen wurden, bleiben auf dem Datenträger. Lösche ihren Ordner unter `data_models/` von Hand, wenn du den Platz zurückhaben willst (siehe [Offline-Nutzung](./offline-setup.md#step-2-place-the-models-in-the-correct-location), wo jedes liegt).
 
 ### Schalter in den Seiteneinstellungen {#site-settings-switches}
 
 <Since version="1.4.0" /> Jede Funktion in der Tabelle außer **Eingebettete Medien** hat auch einen Schalter in der Karte **Funktionen**, unter **Kontomenü > Administration > Seiteneinstellungen**, den ein Admin umlegen kann, ohne etwas neu zu starten. Die beiden Ebenen wirken so zusammen:
 
 - Eine Umgebungsvariable, die auf `false` steht, ist ein hartes Aus. Die Funktion bleibt aus, egal was die Seiteneinstellungen sagen, und ihr Schalter in der Karte Funktionen ist deaktiviert, mit einer Markierung **Gesperrt** und dem Namen der Variablen. Um die Funktion einzuschalten, ändere die Variable in deiner Compose-Datei oder `.env` und starte neu.
-- Solange die Umgebungsvariable eine Funktion erlaubt (der Standard), entscheidet ihr Schalter. Alle beginnen an.
+- Solange die Umgebungsvariable eine Funktion erlaubt (der Standard), entscheidet ihr Schalter. Anfangs sind alle an.
 
 | Funktion | Name in der Karte Funktionen | Seiteneinstellung |
 | --- | --- | --- |
@@ -141,7 +141,7 @@ Ein Schalter speichert, sobald du ihn umlegst, wie die anderen Seiteneinstellung
 
 Videos, die schon eine animierte Vorschau haben, behalten sie: Wenn du den Schalter ausschaltest, ändert sich auf dem Datenträger nichts. **Erneut scannen** (im Aufklappmenü neben **Scannen**) gibt jedem Video die Art von Vorschau, die der Schalter verlangt. Ein erneuter Scan, nachdem du den Schalter ausgeschaltet hast, löscht also die Clips und gibt ihren Platz frei, und einer, nachdem du ihn wieder eingeschaltet hast, kodiert die Clips noch einmal.
 
-<Since version="1.5.0" /> Bis 1.4.0 lud jedes Video im Bild seinen Clip, und die Standbilder wurden nur bei ausgeschaltetem Schalter gemacht.
+<Since version="1.5.0" /> Bis 1.4.0 lud jedes sichtbare Video seinen Clip, und die Standbilder wurden nur bei ausgeschaltetem Schalter gemacht.
 
 Bei eingeschaltetem Schalter macht ein Scan die beiden WebP-Standbilder auch. Das Raster zeigt das Standbild eines Videos mit seiner Länge, bis du den Zeiger darauf ruhen lässt (oder es mit der Tastatur erreichst): Erst dann lädt und spielt sein Clip, und er hält an, wenn du weitergehst. Eine Seite voller Videos lädt so kleine Bilder statt eines Videoplayers für jedes davon. Handys und Tablets zeigen das Standbild, weil es keinen Zeiger gibt, der ruhen könnte. Wenn auf deinem Gerät reduzierte Bewegung eingestellt ist, spielt das Raster die Clips nie ab. Die Videos, die vor 1.5.0 hinzugefügt wurden, bekommen ihre Standbilder vom Job [Video-Vorschaubilder erstellen](./job-system.md#make-video-posters), der nach dem Update von selbst läuft. Bis dahin spielen sie ihren Clip wie bisher ab.
 

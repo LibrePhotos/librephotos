@@ -18,7 +18,7 @@ LibrePhotos 1.3.0 und älter legen hier auch `secret.key` ab. Packe deshalb nich
 
 ⚠ Lösche diese Datei nicht, und gib sie nicht weiter.
 
-Django signiert jede Sitzung, jedes Anmelde-Token und jeden Link zum Zurücksetzen von Passwörtern mit einem geheimen Schlüssel. Außerdem verschlüsselt es damit das SMTP-Passwort, das in der **Administration** gespeichert ist. Beim ersten Start erzeugt LibrePhotos den Schlüssel und legt ihn in dieser Datei ab. Sie wird dann bei jedem Start benutzt: `/protected_media/secret.key` im Backend-Container, was die mitgelieferte Docker-Compose-Datei auf dem Host auf `${data}/protected_media/secret.key` abbildet (`%LOCALAPPDATA%\LibrePhotos\protected_media\secret.key` bei der [eigenständigen Windows-Version](../installation/windows-standalone.md)). Sichere sie zusammen mit dem Rest dieses Ordners.
+Django signiert jede Sitzung, jedes Anmelde-Token und jeden Link zum Zurücksetzen von Passwörtern mit einem geheimen Schlüssel. Außerdem verschlüsselt es damit das SMTP-Passwort, das in der **Administration** gespeichert ist. Beim ersten Start erzeugt LibrePhotos den Schlüssel und legt ihn in dieser Datei ab. Sie wird dann bei jedem Start benutzt: `/protected_media/secret.key` im Backend-Container, was die mitgelieferte Docker-Compose-Datei auf dem Host auf `${data}/protected_media/secret.key` abbildet (`%LOCALAPPDATA%\LibrePhotos\protected_media\secret.key` bei [LibrePhotos für Windows](../installation/windows-standalone.md)). Sichere sie zusammen mit dem Rest dieses Ordners.
 
 Wenn du sie löschst, wird ein neuer Schlüssel erzeugt: Jeder Benutzer wird abgemeldet, und das SMTP-Passwort muss neu eingegeben werden. Jeder, der eine Kopie der Datei hat, kann eine Anmeldung bei deiner Instanz fälschen.
 
@@ -32,7 +32,7 @@ Wenn du einen Avatar für einen Benutzer hochlädst, findest du ihn in diesem Or
 
 ### /square_thumbnails_small {#square_thumbnails_small}
 
-<Since version="1.7.0" /> Wird nicht mehr erzeugt oder angezeigt: Das Fotoraster zeigt beim Laden einen unscharfen Platzhalter, der aus dem Vorschaubild berechnet wird. Die Aufgabe **Die kleinen Vorschaubilder entfernen** auf der Karte [Upgrade abschließen](../installation/upgrading.md#finish-the-upgrade) löscht die Dateien dieses Ordners. Bis 1.6.0 waren das sehr kleine Vorschaubilder, nicht wirklich quadratisch, statisch oder animiert, die als unscharfe Vorschau angezeigt wurden, während die größeren geladen wurden.
+<Since version="1.7.0" /> Wird nicht mehr erzeugt oder angezeigt: Das Fotoraster zeigt beim Laden einen unscharfen Platzhalter, der aus dem Vorschaubild berechnet wird. Die Aufgabe **Die kleinen Vorschaubilder entfernen** auf der Karte [„Upgrade abschließen“](../installation/upgrading.md#finish-the-upgrade) löscht die Dateien dieses Ordners. Bis 1.6.0 waren das sehr kleine Vorschaubilder, nicht wirklich quadratisch, statisch oder animiert, die als unscharfe Vorschau angezeigt wurden, während die größeren geladen wurden.
 
 ### /square_thumbnails {#square_thumbnails}
 

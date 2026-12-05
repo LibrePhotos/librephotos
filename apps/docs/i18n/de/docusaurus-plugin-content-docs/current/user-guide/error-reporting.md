@@ -10,7 +10,7 @@ Wenn etwas kaputtgeht, speichert LibrePhotos einen Bericht über den Fehler auf 
 
 Sowohl das Backend (der Webserver und die Hintergrund-Worker) als auch die Web-App speichern ihre Fehler hier. Die Web-App gibt ihre Fehler an deinen Server weiter, nie direkt an einen Berichtsserver. <Since version="1.7.0" /> Ein Fehler, dessen Stack keine Zeile aus den eigenen Skripten der Web-App enthält, etwa einer, den eine Browser-Erweiterung auf der Seite auslöst, wird nicht gespeichert. Ebenso nicht ein Fehler eines Tabs, der während eines Upgrades offen war und einen Teil der alten Web-App nicht laden konnte: Der Tab [lädt sich stattdessen selbst neu](../installation/upgrading.md#open-pages). Er wird gespeichert, wenn das Neuladen eine Minute vorher nichts gebracht hat.
 
-Ein Problem mit einer deiner Dateien statt mit LibrePhotos ist eine Warnung im Protokoll und kein Bericht. <Since version="1.7.0" /> Dazu gehört ein Video, das ffmpeg gar nicht öffnen kann („Invalid data found when processing input“, auf Deutsch „Beim Verarbeiten der Eingabe wurden ungültige Daten gefunden“). Meistens ist es eine Aufnahme, die abbrach, bevor die Kamera oder das Handy sie fertig geschrieben hatte, oder eine Kopie, die auf halbem Weg stehen blieb: Der Scan führt es unter seinen fehlgeschlagenen Dateien auf, und das Video bekommt kein Vorschaubild, bis eine vollständige Kopie die Datei ersetzt.
+Ein Problem mit einer deiner Dateien statt mit LibrePhotos ist eine Warnung im Protokoll und kein Bericht. <Since version="1.7.0" /> Dazu gehört ein Video, das ffmpeg gar nicht öffnen kann: *„Invalid data found when processing input“* (Beim Verarbeiten der Eingabe wurden ungültige Daten gefunden). Meistens ist es eine Aufnahme, die abbrach, bevor die Kamera oder das Handy sie fertig geschrieben hatte, oder eine Kopie, die auf halbem Weg stehen blieb: Der Scan führt es unter seinen fehlgeschlagenen Dateien auf, und das Video bekommt kein Vorschaubild, bis eine vollständige Kopie die Datei ersetzt.
 
 <Since version="1.7.0" /> Die Windows-App speichert keinen Bericht mehr, wenn ein Browser seine Verbindung trennt, während der Server noch antwortet, zum Beispiel bei einem Tab, der geschlossen oder neu geladen wird, während die Seite lädt. Die Windows-Ereignisschleife von Python protokolliert das als „Exception in callback _ProactorBasePipeTransport._call_connection_lost()“ (Ausnahme im Callback ...) mit einem `ConnectionResetError` (WinError 10054) oder WinError 10022. Es war nichts falsch, und das Protokoll zeigt die Zeile trotzdem.
 
@@ -52,7 +52,7 @@ Ein Bericht ist ein [Sentry-Event](https://develop.sentry.dev/sdk/data-model/eve
 
 Bevor ein Bericht gespeichert wird, wird jeder Text darin bereinigt. Diese werden durch Platzhalter wie `<library>`, `<name>` oder `<email>` ersetzt:
 
-- Pfade unterhalb eines Bibliotheksordners, des Datenordners und des Medienordners, andere absolute Pfade und Home-Ordner;
+- Pfade unterhalb eines Bibliotheksordners, des Datenordners und des Medienordners, andere absolute Pfade und Benutzerordner;
 - die Dateinamen von Fotos, Videos, RAW- und Sidecar-Dateien;
 - Benutzernamen, Vor- und Nachnamen und E-Mail-Adressen von Benutzern und die Namen von Personen, Alben, Ereignissen und Tags;
 - E-Mail-Adressen, IP-Adressen, URLs und die Hostnamen dieses Servers.

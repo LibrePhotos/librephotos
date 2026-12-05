@@ -12,7 +12,7 @@ LibrePhotos liest diese JSON-Dateien beim Scan. Es ändert deine Fotos nie: Die 
 
 ## Einen Export importieren {#importing-an-export}
 
-1. Exportiere **Google Photos** (Google Fotos) aus [Google Takeout](https://takeout.google.com) und lade jede ZIP-Datei des Exports herunter.
+1. Exportiere **Google Fotos** aus [Google Takeout](https://takeout.google.com) und lade jede ZIP-Datei des Exports herunter.
 2. Entpacke sie alle in einen Ordner innerhalb deiner Bibliothek (der Fotoordner deines Benutzers, siehe [Bibliotheksverwaltung](./library.md)), zum Beispiel `Takeout`. Lass jede JSON-Datei neben ihrem Foto liegen: LibrePhotos findet die JSON-Datei über ihren Namen und ihren Ordner.
 3. Klicke auf der Seite **Bibliothek** auf **Scannen**.
 
@@ -51,4 +51,4 @@ Das Datum aus der JSON-Datei lesen zwei [Datumsregeln](./settings/date-rules.md#
 - „Google Takeout JSON capture time in UTC + figure out timezone using GPS coordinates“ (ID 20) (Aufnahmezeit aus der Google-Takeout-JSON-Datei in UTC, Zeitzone anhand der GPS-Koordinaten ermitteln);
 - „Google Takeout JSON capture time in user default timezone (can't find out actual timezone)“ (ID 21) (Aufnahmezeit aus der Google-Takeout-JSON-Datei in der Standard-Zeitzone des Benutzers, die tatsächliche Zeitzone lässt sich nicht ermitteln).
 
-Neue Konten haben sie. Nach dem Update bekommt sie auch ein Konto, dessen Regelliste noch die Standardliste seiner LibrePhotos-Version ist. Eine Liste, die du geändert hast (Regeln hinzugefügt, entfernt oder verschoben), bleibt so, wie du sie festgelegt hast: Füge die beiden Regeln mit **Regel hinzufügen** hinzu oder nutze **Auf Standard zurücksetzen**. Für Fotos, die du vorher gescannt hast, nutze [Datumsregeln auf vorhandene Fotos anwenden](./settings/date-rules.md#applying-the-rules) für die Daten oder **Erneut scannen** für Daten, Orte und Bildbeschreibungen.
+Neue Konten haben sie. Nach dem Update bekommt sie auch ein Konto, dessen Regelliste noch die Standardliste seiner LibrePhotos-Version ist. Eine Liste, die du geändert hast (Regeln hinzugefügt, entfernt oder verschoben), bleibt so, wie du sie festgelegt hast: Füge die beiden Regeln mit **Regel hinzufügen** hinzu oder nutze **Auf Standard zurücksetzen**. Für Fotos, die du vorher gescannt hast, nutze [Datumsregeln auf vorhandene Fotos anwenden](./settings/date-rules.md#applying-the-rules) für die Datumsangaben oder **Erneut scannen** für Datumsangaben, Orte und Bildbeschreibungen.

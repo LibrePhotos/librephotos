@@ -18,15 +18,15 @@ Weil das Original unverändert bleibt, kannst du den Editor jederzeit wieder öf
 - **Standbilder:** JPEG, PNG, HEIC, WebP und die anderen Bildformate, die LibrePhotos anzeigt, sowie RAW-Dateien (siehe [RAW-Dateien](#raw-files)).
 - **Keine Videos.**
 
-Der Editor läuft in deinem Browser und braucht WebGL 2. Das haben alle aktuellen Browser. In einem Browser ohne WebGL 2 bleibt die Bearbeiten-Schaltfläche sichtbar, tut aber nichts. Ihr Hinweistext sagt *This browser can't run the editor: it needs WebGL 2* (Dieser Browser kann den Editor nicht ausführen: Er braucht WebGL 2). Oft hilft es, in den Einstellungen des Browsers die Hardwarebeschleunigung einzuschalten.
+Der Editor läuft in deinem Browser und braucht WebGL 2. Das haben alle aktuellen Browser. In einem Browser ohne WebGL 2 bleibt die Bearbeiten-Schaltfläche sichtbar, tut aber nichts. Ihr Tooltip sagt *Dieser Browser kann den Editor nicht ausführen: Er braucht WebGL 2*. Oft hilft es, in den Einstellungen des Browsers die Hardwarebeschleunigung einzuschalten.
 
 ## Den Editor öffnen {#opening-the-editor}
 
-Öffne ein Foto in der [Fotoansicht](./viewing-photos.md#photo-viewer-lightbox) und klicke in der Werkzeugleiste auf die Bearbeiten-Schaltfläche neben **Freigabelink** (Hinweistext *Edit (E)*, auf Deutsch „Bearbeiten (E)“). Oder drücke `e`. Auf dem Handy ist die Schaltfläche in der Leiste am unteren Bildschirmrand. Auf der eigenen [Seite](./viewing-photos.md#photo-page) eines Fotos öffnet auch die Schaltfläche **Bearbeiten** unter dem Titel den Editor. Wenn du den Editor schließt, springt die Auswahl zurück auf die Bearbeiten-Schaltfläche.
+Öffne ein Foto in der [Fotoansicht](./viewing-photos.md#photo-viewer-lightbox) und klicke in der Werkzeugleiste auf die Bearbeiten-Schaltfläche neben **Freigabelink** (Tooltip *Bearbeiten (E)*). Oder drücke `e`. Auf dem Handy ist die Schaltfläche in der Leiste am unteren Bildschirmrand. Auf der eigenen [Seite](./viewing-photos.md#photo-page) eines Fotos öffnet auch die Schaltfläche **Bearbeiten** unter dem Titel den Editor. Wenn du den Editor schließt, liegt der Fokus wieder auf der Bearbeiten-Schaltfläche.
 
-Bei einem Foto, das du schon bearbeitet hast, ist die Schaltfläche hervorgehoben. Ihr Hinweistext sagt *Edit (E). This photo is edited* (Bearbeiten (E). Dieses Foto ist bearbeitet). In den Rastern gibt es keine Markierung für bearbeitete Fotos: Sie zeigen das bearbeitete Bild.
+Bei einem Foto, das du schon bearbeitet hast, ist die Schaltfläche hervorgehoben. Ihr Tooltip sagt *Bearbeiten (E). Dieses Foto ist bearbeitet*. In den Rastern gibt es keine Markierung für bearbeitete Fotos: Sie zeigen das bearbeitete Bild.
 
-Der Editor füllt das ganze Fenster. Die Leiste oben enthält den Zurück-Pfeil (*Close (Escape)*, auf Deutsch „Schließen (Escape)“), den Dateinamen, den Schalter **Einfach** | **Erweitert**, Rückgängig und Wiederholen, die Vergleichstasten, *Reset all edits* (Alle Bearbeitungen zurücksetzen), das **⋮** (*Weitere Aktionen*) und **Speichern**. Die Regler sind rechts, auf dem Handy unter dem Foto. Dort liegt der Modusschalter über den Reglern, und du kannst die Regler ausblenden, um mehr vom Foto zu sehen. Der Editor merkt sich in diesem Browser den Modus, den du zuletzt benutzt hast. Beide Modi ändern dieselbe Bearbeitung. Du kannst also jederzeit wechseln, ohne etwas zu verlieren.
+Der Editor füllt das ganze Fenster. Die Leiste oben enthält den Zurück-Pfeil (*Schließen (Escape)*), den Dateinamen, den Schalter **Einfach** | **Erweitert**, Rückgängig und Wiederholen, die Vergleichsschaltflächen, *Alle Bearbeitungen zurücksetzen*, das **⋮** (*Weitere Aktionen*) und **Speichern**. Die Regler sind rechts, auf dem Handy unter dem Foto. Dort liegt der Modusschalter über den Reglern, und du kannst die Regler ausblenden, um mehr vom Foto zu sehen. Der Editor merkt sich in diesem Browser den Modus, den du zuletzt benutzt hast. Beide Modi ändern dieselbe Bearbeitung. Du kannst also jederzeit wechseln, ohne etwas zu verlieren.
 
 Um genauer hinzusehen, scrolle oder ziehe mit zwei Fingern zum Zoomen. Ziehe, um dich im Bild zu bewegen. Mit einem Doppelklick wechselst du zwischen dem ganzen Foto und 100 %. In der Ecke des Fotos steht der Zoom, mit **Einpassen** und **100%**.
 
@@ -42,13 +42,13 @@ Der einfache Modus hat drei Reiter:
 
 **Automatisch** stellt das Licht des Fotos anhand seines Histogramms ein, als Ausgangspunkt, den du ändern kannst. Es liest das Foto so, wie du es zugeschnitten hast. Deshalb steht es nicht zur Verfügung, solange das Zuschneide-Werkzeug offen ist. **Helligkeit** deckt etwa zwei Blendenstufen in jede Richtung ab. Eine hellere oder dunklere Einstellung, die du im erweiterten Modus mit **Belichtung** gemacht hast, wird so angezeigt, wie sie ist, und der Regler geht von dort aus weiter. Wenn du einen Filter wählst, ersetzt er den Filter, den du vorher gewählt hast, statt dazuzukommen. **Original** nimmt ihn wieder weg. Ein Filter ändert den Zuschnitt nie.
 
-Ziehe unter **Zuschneiden und drehen** den Rahmen oder eine seiner Kanten oder Ecken über das Foto. Ist der Rahmen ausgewählt, bewegen ihn die Pfeiltasten, und `Shift` + eine Pfeiltaste bewegt ihn weiter. **Seitenverhältnis** sperrt den Rahmen auf **Frei** (keine Sperre), **Original** (die eigene Form des Fotos), 1:1, 5:4, 7:5, 3:2, 4:3, 16:9 oder 16:10. *Swap orientation* (Ausrichtung wechseln) dreht ein Verhältnis zwischen Querformat und Hochformat. **Begradigen** dreht das Foto um bis zu 45° in jede Richtung, zum Beispiel um einen Horizont auszurichten. Dabei wird der Zuschnitt kleiner, sodass keine leere Ecke zu sehen ist. Die Schaltflächen neben **Drehen und spiegeln** sind *Rotate left* (Nach links drehen), *Rotate right* (Nach rechts drehen), *Flip horizontally* (Horizontal spiegeln) und *Flip vertically* (Vertikal spiegeln). Verlasse den Reiter (oder drücke `Escape`), um das zugeschnittene Foto wieder zu sehen.
+Ziehe unter **Zuschneiden und drehen** den Rahmen oder eine seiner Kanten oder Ecken über das Foto. Ist der Rahmen ausgewählt, bewegen ihn die Pfeiltasten, und `Shift` + eine Pfeiltaste bewegt ihn weiter. **Seitenverhältnis** sperrt den Rahmen auf **Frei** (keine Sperre), **Original** (die eigene Form des Fotos), 1:1, 5:4, 7:5, 3:2, 4:3, 16:9 oder 16:10. *Ausrichtung wechseln* dreht ein Verhältnis zwischen Querformat und Hochformat. **Begradigen** dreht das Foto um bis zu 45° in jede Richtung, um einen Horizont auszurichten. Dabei wird der Zuschnitt kleiner, sodass keine leere Ecke zu sehen ist. Die Schaltflächen neben **Drehen und spiegeln** sind *Nach links drehen*, *Nach rechts drehen*, *Horizontal spiegeln* und *Vertikal spiegeln*. Verlasse den Reiter (oder drücke `Escape`), um das zugeschnittene Foto wieder zu sehen.
 
 Jeder Schieberegler zeigt seinen Wert in einem Feld, in das du tippen kannst. Mache einen Doppelklick auf einen Regler oder seinen Namen, um ihn auf den Anfangswert zurückzustellen.
 
 ## Erweiterter Modus {#advanced-mode}
 
-Der erweiterte Modus zeigt oben das Histogramm und die Regler in Bereichen, die du auf- und zuklappen kannst. Ein Bereich, den du geändert hast, hat eine Zurücksetzen-Schaltfläche (*Reset* und der Name des Bereichs). Sie setzt nur diesen Bereich zurück.
+Der erweiterte Modus zeigt oben das Histogramm und die Regler in Bereichen, die du auf- und zuklappen kannst. Ein Bereich, den du geändert hast, hat eine Zurücksetzen-Schaltfläche (der Name des Bereichs gefolgt von *zurücksetzen*). Sie setzt nur diesen Bereich zurück.
 
 | Bereich | Wofür er da ist |
 | --- | --- |
@@ -77,27 +77,27 @@ Der Verlauf wird mit der Bearbeitung gespeichert, bis zu den letzten 200 Schritt
 
 ## Vorher und nachher vergleichen {#comparing-before-and-after}
 
-- **Zum Vergleichen halten**: Halte die Vergleichstaste in der Leiste oben gedrückt (Hinweistext *Hold to see the photo before its adjustments, with its crop and rotation (\)*, auf Deutsch „Halten, um das Foto vor seinen Anpassungen zu sehen, mit Zuschnitt und Drehung“) oder die Taste `\`. Dann siehst du das Foto ohne seine Anpassungen. Zuschnitt und Drehung bleiben erhalten, du vergleichst also denselben Ausschnitt.
-- **Vorher und nachher nebeneinander**: Die Taste daneben, oder `y`, teilt das Foto in **Vorher** links und **Danach** rechts. Ziehe die Trennlinie oder bewege sie mit den Pfeiltasten. Die geteilte Ansicht gibt es nicht, solange du zuschneidest.
+- **Zum Vergleichen halten**: Halte die Vergleichsschaltfläche in der Leiste oben gedrückt (Tooltip *Halten, um das Foto ohne seine Anpassungen zu sehen, mit Zuschnitt und Drehung (\)*) oder die Taste `\`. Dann siehst du das Foto ohne seine Anpassungen. Zuschnitt und Drehung bleiben erhalten, du vergleichst also denselben Ausschnitt.
+- **Vorher und nachher nebeneinander**: Die Schaltfläche daneben, oder `y`, teilt das Foto in **Vorher** links und **Nachher** rechts. Ziehe die Trennlinie oder bewege sie mit den Pfeiltasten. Die geteilte Ansicht gibt es nicht, solange du zuschneidest.
 
 ## Speichern {#saving}
 
-Am Foto ändert sich nichts, bis du auf **Speichern** klickst. Während der Server speichert, sagt der Editor *Saving the edit…* (Die Bearbeitung wird gespeichert…) und nimmt keine Eingaben an, damit das Gespeicherte dem entspricht, was du siehst. Wenn der Server geantwortet hat, schließt sich der Editor, sagt *Edit saved* (Bearbeitung gespeichert), und du bist wieder in der Fotoansicht:
+Am Foto ändert sich nichts, bis du auf **Speichern** klickst. Während der Server speichert, sagt der Editor *Die Bearbeitung wird gespeichert…* und nimmt keine Eingaben an, damit das Gespeicherte dem entspricht, was du siehst. Wenn der Server geantwortet hat, schließt sich der Editor, sagt *Bearbeitung gespeichert*, und du bist wieder in der Fotoansicht:
 
 - Die Vorschaubilder und die Fotoansicht zeigen die Bearbeitung sofort.
-- Der Server erstellt das bearbeitete Bild im Hintergrund in voller Größe. Bei einem großen Foto oder einer RAW-Datei kann das ein paar Sekunden dauern. Bis es fertig ist, zeigt der Zoom die Version in Anzeigegröße, mit dem Hinweis *The edited photo is still being prepared at full size* (Das bearbeitete Foto wird noch in voller Größe vorbereitet).
+- Der Server erstellt das bearbeitete Bild im Hintergrund in voller Größe. Bei einem großen Foto oder einer RAW-Datei kann das ein paar Sekunden dauern. Bis es fertig ist, zeigt das Hineinzoomen die Version in Anzeigegröße, mit dem Hinweis *Das bearbeitete Foto wird noch in voller Größe vorbereitet*.
 
 Wenn das Speichern fehlschlägt, sagt der Editor warum und bleibt mit deinen Änderungen offen, sodass du es noch einmal versuchen kannst.
 
-<Since version="1.8.0" /> Wurde die Bearbeitung des Fotos woanders gespeichert, nachdem du den Editor geöffnet hast (in einem anderen Tab, in einem anderen Browser oder durch Drehen des Fotos), hält das Speichern an und fragt *Replace the edit saved elsewhere?* (Anderswo gespeicherte Bearbeitung ersetzen?). **Durch meine ersetzen** speichert deine Bearbeitung darüber. **Weiter bearbeiten** lässt beide, wie sie sind. So kannst du den Editor ohne Speichern schließen und noch einmal öffnen, um die andere Bearbeitung zu sehen. Klickst du stattdessen noch einmal auf **Speichern**, fragt es noch einmal. Bis 1.7.0 ersetzte das spätere Speichern die andere Bearbeitung und ihren Verlauf, ohne zu fragen.
+<Since version="1.8.0" /> Wurde die Bearbeitung des Fotos woanders gespeichert, nachdem du den Editor geöffnet hast (in einem anderen Tab, in einem anderen Browser oder durch Drehen des Fotos), hält das Speichern an und fragt *Anderswo gespeicherte Bearbeitung ersetzen?*. **Durch meine ersetzen** speichert deine Bearbeitung darüber. **Weiter bearbeiten** lässt beide, wie sie sind. So kannst du den Editor ohne Speichern schließen und noch einmal öffnen, um die andere Bearbeitung zu sehen. Klickst du stattdessen noch einmal auf **Speichern**, fragt es noch einmal. Bis 1.7.0 ersetzte das spätere Speichern die andere Bearbeitung und ihren Verlauf, ohne zu fragen.
 
-Wenn du den Editor schließt (oder `Escape` drückst, zurückgehst oder einem Link folgst), obwohl es ungespeicherte Änderungen gibt, fragt er *Save your changes?* (Änderungen speichern?): **Verwerfen** wirft sie weg, **Weiter bearbeiten** bleibt im Editor und **Speichern** speichert sie.
+Wenn du den Editor schließt (oder `Escape` drückst, zurückgehst oder einem Link folgst), obwohl es ungespeicherte Änderungen gibt, fragt er *Änderungen speichern?*: **Verwerfen** wirft sie weg, **Weiter bearbeiten** bleibt im Editor und **Speichern** speichert sie.
 
-*Reset all edits* (Alle Bearbeitungen zurücksetzen) in der Leiste oben (auf dem Handy im **⋮**) setzt in einem Schritt alle Regler zurück. Wie jeden Schritt kannst du es rückgängig machen. Es bleibt nur erhalten, wenn du speicherst.
+*Alle Bearbeitungen zurücksetzen* in der Leiste oben (auf dem Handy im **⋮**) setzt in einem Schritt alle Regler zurück. Wie jeden Schritt kannst du es rückgängig machen. Es bleibt nur erhalten, wenn du speicherst.
 
 ### Zum Original zurückkehren {#reverting-to-the-original}
 
-**Zum Original zurück...** im **⋮** des Editors entfernt die Bearbeitung endgültig: ihre Einstellungen, ihren Verlauf und die bearbeiteten Kopien. LibrePhotos fragt vorher nach (*Revert to the original?*, auf Deutsch „Zum Original zurückkehren?“). Während es zurückgeht, sagt der Editor *Reverting to the original…* (Es wird zum Original zurückgekehrt…). Danach zeigt das Foto überall wieder sein Original. Die Option wird angezeigt, sobald ein Foto eine gespeicherte Bearbeitung hat.
+**Zum Original zurück...** im **⋮** des Editors entfernt die Bearbeitung endgültig: ihre Einstellungen, ihren Verlauf und die bearbeiteten Kopien. LibrePhotos fragt vorher nach (*Zum Original zurückkehren?*). Während es zurückgeht, sagt der Editor *Zurück zum Original…*. Danach zeigt das Foto überall wieder sein Original. Die Option wird angezeigt, sobald ein Foto eine gespeicherte Bearbeitung hat.
 
 Wenn du ein bearbeitetes Foto mit den Dreh-Befehlen in der Fotoansicht drehst, dreht sich seine Bearbeitung mit, den Zuschnitt eingeschlossen, und die Drehung kommt in den Verlauf.
 
@@ -122,7 +122,7 @@ Wenn ein Foto eine RAW-Datei und ein JPEG derselben Aufnahme hat ([ein RAW+JPEG-
 
 ## Gesichter und erkannter Text {#faces-and-recognised-text}
 
-[Gesichter](./face-recognition.md) und ihre Rahmen folgen einem Zuschnitt, einer Drehung oder einer Spiegelung: Sie bleiben auf den Gesichtern. Ein weggeschnittenes Gesicht behält seinen Namen und kommt wieder, wenn du den Zuschnitt wieder erweiterst. Beim Zurückgehen zum Original kommen die Rahmen wieder dorthin, wo sie waren.
+Die Rahmen der [Gesichter](./face-recognition.md) folgen einem Zuschnitt, einer Drehung oder einer Spiegelung: Sie bleiben auf den Gesichtern. Ein weggeschnittenes Gesicht behält seinen Namen und kommt wieder, wenn du den Zuschnitt wieder erweiterst. Beim Zurückgehen zum Original kommen die Rahmen wieder dorthin, wo sie waren.
 
 Bei einem Foto, dessen Zuschnitt oder Drehung du geändert hast, wird **Text im Foto auswählen** nicht angeboten. Der im Foto gefundene Text bleibt aber durchsuchbar.
 

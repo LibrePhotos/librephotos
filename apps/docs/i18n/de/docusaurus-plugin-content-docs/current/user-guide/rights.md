@@ -8,7 +8,7 @@ sidebar_position: 6.5
 
 ## Die Lizenzen {#the-licenses}
 
-Eine Lizenz ist eine aus dieser festen Liste. Jede Creative-Commons-Lizenz verweist auf ihren offiziellen Lizenztext auf creativecommons.org, der sie vollständig erklärt.
+Eine Lizenz ist eine aus dieser festen Liste. Jede Creative-Commons-Lizenz verweist auf ihre offizielle Lizenzseite auf creativecommons.org, die sie vollständig erklärt.
 
 | Lizenz | Was andere tun dürfen |
 | --- | --- |
@@ -22,11 +22,11 @@ Eine Lizenz ist eine aus dieser festen Liste. Jede Creative-Commons-Lizenz verwe
 | **CC0 1.0** | Alles, ohne zu fragen oder dich zu nennen: Du verzichtest auf deine Rechte. |
 | **Gemeinfrei** (Public Domain Mark 1.0) | Alles: Das Foto ist frei von bekanntem Urheberrecht, zum Beispiel weil es sehr alt ist. |
 
-Es gibt keine Lizenz mit freiem Text und kein Feld für einen eigenen Lizenzlink: Ein Link zu einer Lizenz führt immer zu dem Lizenztext oben.
+Es gibt keine Lizenz mit freiem Text und kein Feld für einen eigenen Lizenzlink: Ein Link zu einer Lizenz führt immer zu der Lizenzseite oben.
 
 ## Die Rechte eines Fotos {#the-rights-of-one-photo}
 
-Öffne ein Foto. Der Info-Bereich (**i**) hat unter den Tags einen Bereich **Rechte**, und die Seite des Fotos hat eine Karte **Rechte**. Er zeigt die Lizenz mit ihren Symbolen und einen Link zu ihrem Lizenztext (**Was … erlaubt**), den Copyright-Vermerk und den Urheber. Ein Wert, der mit **Aus der Datei** markiert ist, steht in der Datei des Fotos. Die anderen wurden in LibrePhotos festgelegt.
+Öffne ein Foto. Der Infobereich (**i**) hat unter den Tags einen Bereich **Rechte**, und die Seite des Fotos hat eine Karte **Rechte**. Er zeigt die Lizenz mit ihren Symbolen und einen Link zu ihrer Lizenzseite (**Was … erlaubt**), den Copyright-Vermerk und den Urheber. Ein Wert, der mit **Aus der Datei** markiert ist, steht in der Datei des Fotos. Die anderen wurden in LibrePhotos festgelegt.
 
 Klicke auf den Stift, um sie zu bearbeiten: **Copyright** (zum Beispiel `© 2026 Anna Berger`), **Urheber** und **Lizenz**. Klicke dann auf das Häkchen zum Speichern. Ein leeres Feld entfernt den Wert. Jede Änderung wird im Bearbeitungsverlauf des Fotos festgehalten und, wenn [Änderungen in Dateien schreiben](./exif-data.md#what-librephotos-writes) an ist, in die Datei oder ihre Sidecar-Datei geschrieben.
 
@@ -57,8 +57,8 @@ Besucher sehen zuerst einen Bereich **Lizenz** in den Details des Fotos (bei ein
 
 - die Lizenz mit ihren Symbolen, den Copyright-Vermerk und den Urheber;
 - einen Satz dazu, was sie tun dürfen, und je eine Zeile für Teilen, Ändern und kommerzielle Nutzung, mit dem, was die Lizenz von ihnen verlangt (Namensnennung, dieselbe Lizenz für Bearbeitungen);
-- einen Link zum Lizenztext;
-- bei einer Lizenz, die eine Namensnennung verlangt, **So nennst du den Urheber**: eine Zeile, die den Urheber, die Seite und die Lizenz mit ihrem Lizenztext nennt, mit einer Kopieren-Schaltfläche (bei reinem HTTP, wo Browser das Kopieren nicht erlauben, kann die Zeile ausgewählt werden).
+- einen Link zur Lizenzseite;
+- bei einer Lizenz, die eine Namensnennung verlangt, **So nennst du den Urheber**: eine Zeile, die den Urheber, die Seite und die Lizenz mit ihrer Lizenzseite nennt, mit einer Kopieren-Schaltfläche (bei reinem HTTP, wo Browser das Kopieren nicht erlauben, kann die Zeile ausgewählt werden).
 
 Ein Foto ohne Lizenz zeigt Besuchern keinen Bereich Lizenz.
 
@@ -70,7 +70,7 @@ LibrePhotos liest die Rechte aus diesen Tags, dem ersten, den ein Foto hat:
 | --- | --- |
 | Copyright | `XMP:Rights`, `IPTC:CopyrightNotice`, `EXIF:Copyright` |
 | Urheber | `XMP:Creator`, `IPTC:By-line`, `EXIF:Artist` |
-| Lizenz | `XMP-cc:License`, dann `XMP-xmpRights:WebStatement`, wenn es ein Creative-Commons-Lizenztext ist. `XMP-xmpRights:Marked` auf wahr, ohne eins von beiden, ergibt **Alle Rechte vorbehalten** (in Lightroom „Copyrighted“) |
+| Lizenz | `XMP-cc:License`, dann `XMP-xmpRights:WebStatement`, wenn es eine Creative-Commons-Lizenzseite ist. `XMP-xmpRights:Marked` auf wahr, ohne eins von beiden, ergibt **Alle Rechte vorbehalten** (in Lightroom „Copyrighted“) |
 
 Ein `WebStatement`, das auf etwas anderes verweist, etwa auf deine eigene Seite zu den Rechten, ist keine Lizenz und bleibt unberührt.
 
@@ -80,8 +80,8 @@ Wenn [Änderungen in Dateien schreiben](./exif-data.md#what-librephotos-writes) 
 | --- | --- | --- |
 | Copyright | `XMP-dc:Rights` | `XMP-dc:Rights` und `EXIF:Copyright`, und `IPTC:CopyrightNotice`, wenn die Datei schon IPTC-Daten hat |
 | Urheber | `XMP-dc:Creator` | `XMP-dc:Creator` und `EXIF:Artist`, und `IPTC:By-line`, wenn die Datei schon IPTC-Daten hat |
-| Lizenz | `XMP-cc:License` und `XMP-xmpRights:WebStatement` (der Lizenztext), `XMP-xmpRights:UsageTerms` (der Name der Lizenz und ihr Lizenztext), `XMP-xmpRights:Marked` (wahr, falsch bei CC0 und der Public Domain Mark) | dasselbe |
+| Lizenz | `XMP-cc:License` und `XMP-xmpRights:WebStatement` (die Lizenzseite), `XMP-xmpRights:UsageTerms` (der Name der Lizenz und ihre Lizenzseite), `XMP-xmpRights:Marked` (wahr, falsch bei CC0 und der Public Domain Mark) | dasselbe |
 
 Lightroom, digiKam und andere Apps lesen diese Tags, die Lizenz reist also mit dem Foto. Ein Copyright oder ein Urheber wird in einer Zeile geschrieben: Zeilenumbrüche werden zu Leerzeichen.
 
-Ein erneuter Scan behält die Rechte, die du in LibrePhotos festgelegt hast, wie deine anderen Änderungen. **Restore from file** (aus der Datei wiederherstellen) holt sie wieder aus der Datei (siehe [Wie ein erneuter Scan mit deinen Änderungen umgeht](./exif-data.md#how-a-rescan-treats-your-edits)).
+Ein erneuter Scan behält die Rechte, die du in LibrePhotos festgelegt hast, wie deine anderen Änderungen. Stellst du das Foto über die Metadaten-API aus seiner Datei wieder her, holt das sie wieder aus der Datei (siehe [Wie ein erneuter Scan mit deinen Änderungen umgeht](./exif-data.md#how-a-rescan-treats-your-edits)).
