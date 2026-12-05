@@ -33,6 +33,7 @@ type Args = {
   thumbnailRevision: number | undefined;
   /** A face is about to be drawn: the hover box of a listed face would cover it. */
   onStartFace: () => void;
+  startsPaused?: boolean;
 };
 
 /**
@@ -41,7 +42,15 @@ type Args = {
  * browsing (unrotated, a video playing) from its first render. The slideshow is `held` while any
  * mode is on or an edit is unsaved: a slideshow step would then ask to discard it.
  */
-export function useViewerMode({ mainSrc, mainSrcHash, still, sphere, thumbnailRevision, onStartFace }: Args) {
+export function useViewerMode({
+  mainSrc,
+  mainSrcHash,
+  still,
+  sphere,
+  thumbnailRevision,
+  onStartFace,
+  startsPaused = false,
+}: Args) {
   const zoom = useLightboxZoom(mainSrc);
   const panorama = usePanoramaMode({ sphere, photoKey: mainSrc });
   const exitPanorama = panorama.exit;
@@ -52,7 +61,7 @@ export function useViewerMode({ mainSrc, mainSrcHash, still, sphere, thumbnailRe
   }, [onStartFace, exitPanorama]);
   const faceDrawing = useFaceDrawing(mainSrcHash, thumbnailRevision, startFace);
   const rotation = usePhotoRotation(mainSrcHash);
-  const [playing, updatePlaying] = useKeyedState(mainSrc, () => true);
+  const [playing, updatePlaying] = useKeyedState(mainSrc, () => !startsPaused);
   const setPlaying = useCallback(
     (next: SetStateAction<boolean>) => updatePlaying(current => (typeof next === "boolean" ? next : next(current))),
     [updatePlaying]

@@ -253,6 +253,13 @@ describe("the answer bar in the lightbox (#3265)", () => {
     ]);
   });
 
+  it("takes the keyboard focus that the last face's bar dropped, so it stays in the viewer", async () => {
+    (document.activeElement instanceof HTMLElement ? document.activeElement : null)?.blur();
+    await renderBar(true, vi.fn<(answered: typeof item, answer: FaceAnswer) => void>());
+
+    expect(document.activeElement?.getAttribute("role")).toBe("region");
+  });
+
   it("answers with C and X", async () => {
     const onAnswer = vi.fn<(answered: typeof item, answer: FaceAnswer) => void>();
     await renderBar(true, onAnswer);

@@ -7,7 +7,7 @@ import {
   IconUser as User,
   IconX as X,
 } from "@tabler/icons-react";
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { answersFor } from "./faceActionRules";
 import classes from "./FaceAnswerBar.module.css";
@@ -38,9 +38,14 @@ export function FaceAnswerBar({ item, tab, answerable, onAnswer }: Props) {
         ]
       : []
   );
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const active = document.activeElement;
+    if (active === null || active === document.body) root.current?.focus({ preventScroll: true });
+  }, []);
   const size = "md";
   return (
-    <div className={classes.bar} role="region" aria-label={t("facesdashboard.answerbar")}>
+    <div ref={root} tabIndex={-1} className={classes.bar} role="region" aria-label={t("facesdashboard.answerbar")}>
       <Group gap="sm" justify="center" wrap="wrap" className={classes.inner}>
         <Avatar src={item.face.image ? faceImageUrl(item.face.image) : null} radius="md" size={40} alt="">
           <User size={20} />
