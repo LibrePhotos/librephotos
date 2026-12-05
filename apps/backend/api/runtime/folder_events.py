@@ -4,6 +4,7 @@ import errno
 import logging
 import os
 import sys
+import threading
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Protocol
 
@@ -54,6 +55,35 @@ class OutOfWatches(logging.Filter):
             logger.warning("The system allows too few watched folders for a new folder")
         self.reached = True
         return False
+
+
+class HeardWarnings:
+    def __init__(self, name: str) -> None:
+        self._log = logging.getLogger(name)
+        self._lock = threading.Lock()
+        self._held = 0
+        self._kept = (logging.NOTSET, False)
+
+    def hold(self, listener: logging.Filter) -> None:
+        with self._lock:
+            if self._held == 0:
+                self._kept = (self._log.level, self._log.disabled)
+            self._held += 1
+            self._log.addFilter(listener)
+            self._log.disabled = False
+            if not self._log.isEnabledFor(logging.WARNING):
+                self._log.setLevel(logging.WARNING)
+
+    def release(self, listener: logging.Filter) -> None:
+        with self._lock:
+            if listener not in self._log.filters:
+                return
+            self._log.removeFilter(listener)
+            self._held -= 1
+            if self._held == 0:
+                level, disabled = self._kept
+                self._log.setLevel(level)
+                self._log.disabled = disabled
 
 
 def _inside(path: str, folder: str) -> bool:
@@ -252,16 +282,17 @@ else:
                 if event.dest_path:
                     self._hints.came_or_went(self._spelled.path(event.dest_path))
 
+    INOTIFY_WARNINGS = HeardWarnings(INOTIFY_LOGGER)
+
     def _watch(root: str, hints: Hints) -> FolderEvents:
         out = OutOfWatches(os.path.realpath(root))
-        inotify = logging.getLogger(INOTIFY_LOGGER)
-        inotify.addFilter(out)
+        INOTIFY_WARNINGS.hold(out)
         emitter = _LinuxEvents(root, hints)
         try:
             emitter.start()
         except BaseException:
-            inotify.removeFilter(out)
+            INOTIFY_WARNINGS.release(out)
             raise
         return FolderEvents(
-            emitter, lambda: not out.reached, lambda: inotify.removeFilter(out)
+            emitter, lambda: not out.reached, lambda: INOTIFY_WARNINGS.release(out)
         )

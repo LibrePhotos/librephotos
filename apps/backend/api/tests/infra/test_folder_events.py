@@ -13,6 +13,7 @@ from api.runtime import folder_events
 from api.runtime.folder_events import (
     INOTIFY_LOGGER,
     UNABLE_TO_WATCH,
+    HeardWarnings,
     OutOfWatches,
     TooManyFoldersError,
     watch_folder,
@@ -202,10 +203,11 @@ class OutOfWatchesTest(TestCase):
 
     @skipUnless(sys.platform == "linux", "only inotify runs out of watches later")
     def test_a_watch_out_of_watches_ends_and_lets_go_of_the_log(self):
+        inotify = quiet_logger(self, INOTIFY_LOGGER)
         events = watch_folder(self.root, HeardHints())
         self.assertTrue(events.alive())
 
-        logging.getLogger(INOTIFY_LOGGER).warning(
+        inotify.warning(
             UNABLE_TO_WATCH,
             os.fsencode(os.path.join(self.root, "new")),
             OSError(errno.ENOSPC, "inotify watch limit reached"),
@@ -213,4 +215,68 @@ class OutOfWatchesTest(TestCase):
 
         self.assertFalse(events.alive())
         events.stop()
-        self.assertEqual(logging.getLogger(INOTIFY_LOGGER).filters, [])
+        self.assertEqual(inotify.filters, [])
+        self.assertEqual((inotify.level, inotify.disabled), (logging.CRITICAL, True))
+
+
+def quiet_logger(test, name):
+    log = logging.getLogger(name)
+    kept = (log.level, log.disabled, log.filters[:])
+    switched_off = logging.root.manager.disable
+
+    def put_back():
+        log.setLevel(kept[0])
+        log.disabled = kept[1]
+        log.filters[:] = kept[2]
+        logging.disable(switched_off)
+
+    test.addCleanup(put_back)
+    logging.disable(logging.NOTSET)
+    log.setLevel(logging.CRITICAL)
+    log.disabled = True
+    return log
+
+
+class Heard(logging.Filter):
+    def __init__(self):
+        super().__init__()
+        self.records = []
+
+    def filter(self, record):
+        self.records.append(record.getMessage())
+        return False
+
+
+class HeardWarningsTest(TestCase):
+    def setUp(self):
+        self.log = quiet_logger(self, "librephotos.test.heard_warnings")
+        self.warnings = HeardWarnings(self.log.name)
+
+    def test_a_held_logger_lets_warnings_through_to_its_listener(self):
+        heard = Heard()
+        self.warnings.hold(heard)
+
+        self.log.warning("out of watches")
+
+        self.assertEqual(heard.records, ["out of watches"])
+
+    def test_the_logger_is_put_back_once_the_last_listener_lets_go(self):
+        first, second = Heard(), Heard()
+        self.warnings.hold(first)
+        self.warnings.hold(second)
+
+        self.warnings.release(first)
+        self.warnings.release(first)
+        self.log.warning("still heard")
+        self.warnings.release(second)
+
+        self.assertEqual(second.records, ["still heard"])
+        self.assertEqual(self.log.filters, [])
+        self.assertEqual((self.log.level, self.log.disabled), (logging.CRITICAL, True))
+
+    def test_a_logger_that_already_lets_warnings_through_keeps_its_level(self):
+        self.log.setLevel(logging.DEBUG)
+        self.log.disabled = False
+        self.warnings.hold(Heard())
+
+        self.assertEqual(self.log.level, logging.DEBUG)

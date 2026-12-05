@@ -61,7 +61,7 @@ Events say nothing about the time LibrePhotos was closed. So 60 seconds after a 
 
 A library with linked folders gets a look every hour, because events do not follow links. A network share is not asked between two looks, so a NAS can sleep.
 
-inotify can also run out after the start, for a new folder such as a camera import. `watchdog` then only logs `Unable to watch` and goes on without that folder. `OutOfWatches` in `folder_events.py` is a filter on that logger: it takes the line (it names a path), ends the watch, and the watch starts again as `limited`, with the notice.
+inotify can also run out after the start, for a new folder such as a camera import. `watchdog` then only logs `Unable to watch` and goes on without that folder. `OutOfWatches` in `folder_events.py` is a filter on that logger: it takes the line (it names a path), ends the watch, and the watch starts again as `limited`, with the notice. A logger filter only sees what the logger's level lets through, and `LOG_LEVEL` (`CRITICAL` in the test settings) can be above `WARNING`, so `HeardWarnings` lets that logger through `WARNING` while a watch holds it and puts its level back when the last watch ends. The handlers keep their own level, so nothing more is written to the log.
 
 ### Ejecting a drive on Windows
 
