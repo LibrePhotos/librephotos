@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import type { CompletePersonFace } from "../../api_client/faces/types";
 import { formatVideoTime } from "../../util/dateUtils";
 import type { FaceActionHandlers } from "./faceActionRules";
-import { FACE_BUTTON_SIZE, FaceActions } from "./FaceActions";
+import { bottomButtonsWidth, FaceActions } from "./FaceActions";
 import classes from "./FaceComponent.module.css";
 import type { FacesTab } from "./facesTab";
 import { FaceTooltip } from "./FaceTooltip";
@@ -46,14 +46,14 @@ export const FACE_KEYS_HINT_ID = "faces-keys-hint";
 export const FACE_SELECT_HINT_ID = "faces-select-hint";
 const FACE_HINT_IDS = `${FACE_KEYS_HINT_ID} ${FACE_SELECT_HINT_ID}`;
 const CORNER_INSET = 6;
-const ANSWERS_WIDTH = 2 * FACE_BUTTON_SIZE + 4;
 const BADGE_ROOM = 4;
 
-export function badgeCrowdsButtons(time: string, faceSize: number): boolean {
+export function badgeCrowdsButtons(time: string, faceSize: number, buttonsWidth: number): boolean {
+  if (buttonsWidth === 0) return false;
   const digits = time.replaceAll(/\D/g, "").length;
   const colons = time.length - digits;
   const width = 20 + digits * 6.2 + colons * 3;
-  return CORNER_INSET + width + BADGE_ROOM > faceSize - CORNER_INSET - ANSWERS_WIDTH;
+  return CORNER_INSET + width + BADGE_ROOM > faceSize - CORNER_INSET - buttonsWidth;
 }
 
 export const calculateProbabiltyColor = (labelProbability: number) => {
@@ -150,11 +150,12 @@ function FaceComponentView({
       data-pending={pending || undefined}
       data-unsure={unsure || undefined}
       data-menu-open={menuOpened || undefined}
+      data-naming={(tab === "unknown" && !selectMode) || undefined}
       w="100%"
       h="100%"
     >
       <div className={classes.face}>
-        <FaceTooltip probability={probability} timestamp={cell.timestamp}>
+        <FaceTooltip probability={probability} timestamp={cell.timestamp} position="bottom">
           <UnstyledButton
             ref={faceButton}
             className={classes.faceButton}
@@ -181,7 +182,13 @@ function FaceComponentView({
             )}
           </UnstyledButton>
         </FaceTooltip>
-        {typeof cell.video_time === "number" && <VideoTime seconds={cell.video_time} faceSize={entrySize} />}
+        {typeof cell.video_time === "number" && (
+          <VideoTime
+            seconds={cell.video_time}
+            faceSize={entrySize}
+            buttonsWidth={bottomButtonsWidth(tab, group, selectMode)}
+          />
+        )}
         {group && (
           <FaceActions
             face={cell}
@@ -202,13 +209,17 @@ function FaceComponentView({
   );
 }
 
-function VideoTime({ seconds, faceSize }: Readonly<{ seconds: number; faceSize: number }>) {
+function VideoTime({
+  seconds,
+  faceSize,
+  buttonsWidth,
+}: Readonly<{ seconds: number; faceSize: number; buttonsWidth: number }>) {
   const time = formatVideoTime(seconds);
   return (
     <span
       className={classes.videoTime}
       aria-hidden="true"
-      data-compact={badgeCrowdsButtons(time, faceSize) || undefined}
+      data-compact={badgeCrowdsButtons(time, faceSize, buttonsWidth) || undefined}
     >
       <IconPlayerPlayFilled size={10} />
       <span className={classes.videoTimeText}>{time}</span>

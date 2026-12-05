@@ -130,12 +130,17 @@
   }
 }
 
-.confirm:hover {
-  background-color: var(--mantine-color-green-8);
+.confirm {
+  background-color: light-dark(var(--mantine-color-green-7), var(--mantine-color-green-6));
+  box-shadow: 0 1px 3px var(--app-scrim-black-40);
+
+  &:hover {
+    background-color: light-dark(var(--mantine-color-green-8), var(--mantine-color-green-7));
+  }
 }
 
 .reject:hover {
-  background-color: var(--mantine-color-red-8);
+  background-color: var(--mantine-color-red-7);
 }
 
 .menuButton {
@@ -160,7 +165,7 @@
   right: 6px;
   bottom: 6px;
   display: flex;
-  gap: 4px;
+  gap: 6px;
 }
 
 .nameButton {
@@ -215,6 +220,10 @@
 }
 
 @media (hover: none) {
+  .box[data-naming] .videoTime[data-compact] .videoTimeText {
+    display: none;
+  }
+
   .menuButton,
   .answers {
     display: none;

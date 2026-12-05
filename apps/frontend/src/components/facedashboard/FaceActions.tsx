@@ -35,7 +35,17 @@ type Props = Readonly<{
   onMenuChange: (opened: boolean) => void;
 }>;
 
-export const FACE_BUTTON_SIZE = 24;
+const FACE_BUTTON_SIZE = 24;
+const ANSWER_BUTTON_SIZE = 28;
+const ANSWER_GAP = 6;
+
+export function bottomButtonsWidth(tab: FacesTab, group: CompletePersonFace | undefined, selectMode: boolean): number {
+  if (group === undefined || selectMode) return 0;
+  if (tab === "unknown") return FACE_BUTTON_SIZE;
+  const answers = answersFor(tab, group);
+  const count = [answers.restore, answers.reject !== null, answers.confirmAs !== null].filter(Boolean).length;
+  return count * ANSWER_BUTTON_SIZE + Math.max(0, count - 1) * ANSWER_GAP;
+}
 
 type ButtonProps = Readonly<{
   label: string;
@@ -43,18 +53,28 @@ type ButtonProps = Readonly<{
   focusKey: string;
   className: string | undefined;
   pending: boolean;
+  size?: number;
   onClick: (e: React.MouseEvent) => void;
   children: React.ReactNode;
 }>;
 
-function FaceButton({ label, hint, focusKey, className, pending, onClick, children }: ButtonProps) {
+function FaceButton({
+  label,
+  hint,
+  focusKey,
+  className,
+  pending,
+  size = FACE_BUTTON_SIZE,
+  onClick,
+  children,
+}: ButtonProps) {
   return (
     <Tooltip label={hint ? `${label} (${hint})` : label} withArrow>
       <ActionIcon
         className={cx(classes.action, className)}
         variant="transparent"
         radius="xl"
-        size={FACE_BUTTON_SIZE}
+        size={size}
         data-disabled={pending || undefined}
         aria-disabled={pending}
         data-focus-key={focusKey}
@@ -112,12 +132,12 @@ function FaceMenu({ face, group, actions, onShowPhoto, pending, menuOpened, onMe
 function AnswerButtons({ face, actions, pending, answers }: Props & { answers: FaceAnswers }) {
   const { t } = useTranslation();
   const labels = answerLabels(t, answers);
-  const common = { pending, className: undefined };
+  const common = { pending, className: undefined, size: ANSWER_BUTTON_SIZE };
   return (
     <div className={classes.answers}>
       {labels.restore && (
         <FaceButton {...common} label={labels.restore} focusKey="restore" onClick={() => actions.restore(face)}>
-          <Restore size={14} />
+          <Restore size={16} />
         </FaceButton>
       )}
       {labels.reject && (
@@ -129,7 +149,7 @@ function AnswerButtons({ face, actions, pending, answers }: Props & { answers: F
           focusKey="reject"
           onClick={() => actions.rejectMatch(face)}
         >
-          <X size={14} />
+          <X size={16} stroke={2.25} />
         </FaceButton>
       )}
       {labels.confirm && answers.confirmAs !== null && (
@@ -141,7 +161,7 @@ function AnswerButtons({ face, actions, pending, answers }: Props & { answers: F
           focusKey="confirm"
           onClick={() => actions.confirm(face, answers.confirmAs ?? "")}
         >
-          <Check size={16} />
+          <Check size={18} stroke={2.5} />
         </FaceButton>
       )}
     </div>

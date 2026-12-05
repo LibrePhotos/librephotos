@@ -274,6 +274,12 @@ describe("the answer bar in the lightbox (#3265)", () => {
     expect(onAnswer.mock.calls.map(call => call[1])).toEqual(["confirm", "reject"]);
   });
 
+  it("asks about the face and says which of the group's faces it is", async () => {
+    await renderBar(true, vi.fn<(answered: typeof item, answer: FaceAnswer) => void>());
+
+    expect(container.textContent).toContain("Is this Anna?·2 of 5");
+  });
+
   it("offers no answer for a face that left the list or is on its way", async () => {
     const onAnswer = vi.fn<(answered: typeof item, answer: FaceAnswer) => void>();
     await renderBar(false, onAnswer);
@@ -284,5 +290,6 @@ describe("the answer bar in the lightbox (#3265)", () => {
     );
     expect(onAnswer).not.toHaveBeenCalled();
     expect(container.textContent).toContain("This face is answered already.");
+    expect(container.textContent).not.toContain("Is this Anna?");
   });
 });
