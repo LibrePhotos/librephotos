@@ -98,7 +98,7 @@ You can share one of your people, for example your child with the grandparents, 
 
 Face recognition can be wrong, and a wrong match would hand someone a photo that has nothing to do with the person. So the people you share with see a photo only when **both** of these are true:
 
-- **You labelled a face on it** with the person. A face that face recognition only suggested, or a face group such as *Unknown 012*, never counts. Only people you named can be shared.
+- **You labelled a face on it** with the person. A face that face recognition only suggested, or a face group such as *Unnamed person 12*, never counts. Only people you named can be shared.
 - **You approved it for sharing.** The photos you labelled before you first share the person are approved at once: that is what you chose to share. Photos you label afterwards wait, also when you turn a user off and on again. The person's page then says how many wait; **Review** shows them, each ticked, and the ticked ones are shared when you confirm. An unticked photo is kept back for good.
 
 Taking the label off, hiding or trashing a photo takes it away from them at once, and turning a user off in **Share…** ends their access to all of the person's photos.
@@ -141,7 +141,7 @@ You can share your whole library with another user, read-only. They see your pho
 |---|---|
 | Photos and videos, and their dates | Always |
 | **Location**: GPS position, place names, the map and Places | Only with the switch on |
-| **People names**: the face boxes and names of the people you named | Only with the switch on. Faces you have not named and face groups such as *Unknown 012* are never shown |
+| **People names**: the face boxes and names of the people you named | Only with the switch on. Faces you have not named and face groups such as *Unnamed person 12* are never shown |
 | **Camera information**: make, model, lens and exposure | Only with the switch on |
 | **Captions and descriptions**: your descriptions, generated captions and text found in photos | Only with the switch on. A generated caption can name the person and the place, so it also needs **Location** and **People names** |
 | **Download original files** | Only with the switch on. Off, a download is a full-size copy without the file's metadata |
@@ -195,7 +195,7 @@ When you share an album or a photo with another user, they see each shared photo
 The people on a photo are different, because a name is personal. The users you share with see people only if you allow it:
 
 - Open **Settings** and, under **Sharing with users**, turn on **Show the names of people on photos you share**. It is off by default.
-- Even then, they only see the people you named. Faces you have not named, face groups such as *Unknown 012* and the suggestions face recognition makes are never shown to them.
+- Even then, they only see the people you named. Faces you have not named, face groups such as *Unnamed person 12* and the suggestions face recognition makes are never shown to them.
 - The setting applies to everything you share with other users, albums and single photos alike.
 
 The sharing dialogs say the same in one sentence under the list of users.

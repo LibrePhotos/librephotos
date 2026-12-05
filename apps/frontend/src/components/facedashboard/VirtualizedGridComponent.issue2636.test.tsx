@@ -153,7 +153,7 @@ describe("a face without a crop on the faces dashboard", () => {
       "Face in Anna (no face thumbnail)",
       "Face in Anna (no face thumbnail)",
     ]);
-    expect(faceButtons(UNKNOWN_PERSON_NAME)).toHaveLength(1);
+    expect(faceButtons("Not recognised yet")).toHaveLength(1);
     expect(container.querySelectorAll("button[aria-label^='Face actions']")).toHaveLength(4);
   });
 
@@ -180,7 +180,7 @@ describe("a face without a crop on the faces dashboard", () => {
 
   it("is part of a shift-click range", async () => {
     const [withImage] = faceButtons("Anna");
-    const [unknown] = faceButtons(UNKNOWN_PERSON_NAME);
+    const [unknown] = faceButtons("Not recognised yet");
     await act(async () => defined(withImage).click());
     await act(async () => defined(unknown).dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true })));
 

@@ -51,7 +51,7 @@ Quickly jump to any page in LibrePhotos:
 - Photos, Albums, My albums, People, Places, Things, Tags, Events, Folders
 - Memories, Favorites, Hidden, Archive, Videos, Screenshots, Documents, Trash, Recently added, Photos without timestamps, Photos without location, photos not in an album
 - <Since version="1.4.0" /> Filter photos: the search page with [filters](#search-filters) and no words
-- Sharing, Review faces (the face dashboard), Statistics, and its sub-pages Place tree, Word clouds, Timeline, Social graph and Face clusters
+- Sharing, Name people (the Faces page), Statistics, and its sub-pages Place tree, Word clouds, Timeline, Social graph and Similar faces
 - Settings, Profile, Library, Admin area
 
 Settings and Profile also expose keyword shortcuts: typing something like `password`, `language`, `clustering`, `metadata` or `caption` surfaces entries such as Change password, Change language, People settings, Files, favorites and time zone, and Captions. <Since version="1.8.0" /> Each one opens the part of the page it names, also when that part is under **Advanced**. Up to 1.7.0 it opened the top of the page.

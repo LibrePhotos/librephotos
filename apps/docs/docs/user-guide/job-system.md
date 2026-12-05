@@ -20,11 +20,11 @@ This job will look at all media files that already exist. It tries to find commo
 
 ### Regenerate Event Titles
 
-This will create a title for the event album based on the information of the media files in the event album. Since 1.3.0, titles leave out faces in "Unknown - Other" and no longer contain a double space where a part is missing. Run this job once to fix the titles of albums made by an older version. It also stores what each title is made of, so the web app can show it in your language. <Since version="1.4.0" /> Up to 1.3.0, titles were always English.
+This will create a title for the event album based on the information of the media files in the event album. Since 1.3.0, titles leave out faces in "Not recognised yet" and no longer contain a double space where a part is missing. Run this job once to fix the titles of albums made by an older version. It also stores what each title is made of, so the web app can show it in your language. <Since version="1.4.0" /> Up to 1.3.0, titles were always English.
 
-### Train Faces
+### Find more photos of the people you named {#train-faces}
 
-This will look at all faces and its groups and will give us a certainty value for the image in the group.
+Compares every face without a name with the people you named and with the groups of similar faces, and stores how sure it is. The results are the suggestions on the [Faces page](./face-recognition.md#train-faces). Up to 1.7.0 this job was called **Train Faces**; the Django admin still calls it that.
 
 ### Delete Missing Photos
 
@@ -70,7 +70,7 @@ Computes the numeric encoding for faces that have been detected but not yet enco
 
 Clusters the faces into known and unknown groups.
 
-<Since version="1.5.0" /> Uploads start it too, once enough new faces came in: at least 20, and at least 2% of all your faces. So that it does not renumber the "Unknown" groups while you work through them, it waits until 30 minutes after your last upload and 15 minutes after you last labelled, deleted or restored a face, runs at most once an hour, and waits while a scan, a face scan, **Train faces** or an upload of yours is still running. Any run, also one a scan or the **Train** button started, counts as the last one. Up to 1.4.0, faces of uploaded photos stayed among the unknown faces until you trained by hand.
+<Since version="1.5.0" /> Uploads start it too, once enough new faces came in: at least 20, and at least 2% of all your faces. So that it does not renumber the unnamed groups while you work through them, it waits until 30 minutes after your last upload and 15 minutes after you last labelled, deleted or restored a face, runs at most once an hour, and waits while a scan, a face scan, **Find more photos of these people** or an upload of yours is still running. Any run, also one a scan or the **Find** button started, counts as the last one. Up to 1.4.0, faces of uploaded photos stayed among the unknown faces until you trained by hand.
 
 ### Download Models
 
@@ -202,7 +202,7 @@ LibrePhotos checks every hour for jobs that have made no progress for a day and 
 
 <Since version="1.5.0" /> When LibrePhotos restarts while jobs run (an update, a changed compose file, a reboot, a worker killed for using too much memory), the work the old backend had already taken from the queue runs again about 10 minutes after the restart. A scan interrupted that way still reaches 100 % and starts its follow-up jobs. Up to 1.4.0, that work stayed in the queue for months: the scan stopped just short of 100 %, was marked failed a day later and never started its follow-ups.
 
-If a job is still running and you want to stop it, use the **Cancel** button in its `Worker logs` row or on its detail page, or the one under the progress bar in the account menu. A dialog asks first; **Keep running** leaves the job alone. Cancelling marks the job as cancelled and finished and removes any of its steps that are still waiting in the queue. Jobs check for cancellation as they go and stop at their next checkpoint, so it can take a few seconds before a running job actually stops; photos a scan already took off the queue are skipped. A model download or a download of selected photos still runs to the end. **Find similar faces** is the one exception while it rebuilds the face clusters: it finishes the rebuild, so you are not left without clusters, but it does not start **Train faces** afterwards. Cancelling frees the queue for a new job at once, so you do not need to remove the entry afterwards. <Since version="1.4.0" /> Up to 1.3.0, a cancelled scan kept importing the photos it had queued, and duplicate and stack detection, face training, search embeddings, file variant repair and event albums ran to the end. The next scan picks up what a cancelled or failed scan, tagging, geolocation or face scan left behind.
+If a job is still running and you want to stop it, use the **Cancel** button in its `Worker logs` row or on its detail page, or the one under the progress bar in the account menu. A dialog asks first; **Keep running** leaves the job alone. Cancelling marks the job as cancelled and finished and removes any of its steps that are still waiting in the queue. Jobs check for cancellation as they go and stop at their next checkpoint, so it can take a few seconds before a running job actually stops; photos a scan already took off the queue are skipped. A model download or a download of selected photos still runs to the end. **Find similar faces** is the one exception while it rebuilds the face clusters: it finishes the rebuild, so you are not left without clusters, but it does not start **Find more photos of these people** afterwards. Cancelling frees the queue for a new job at once, so you do not need to remove the entry afterwards. <Since version="1.4.0" /> Up to 1.3.0, a cancelled scan kept importing the photos it had queued, and duplicate and stack detection, face training, search embeddings, file variant repair and event albums ran to the end. The next scan picks up what a cancelled or failed scan, tagging, geolocation or face scan left behind.
 
 The **Remove** button only deletes the log entry from the database — it does **not** stop a running job. Use it for a job that has genuinely crashed (nothing is progressing and the logs show an ungraceful failure) so that the queue will accept new jobs again.
 

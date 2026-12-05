@@ -79,7 +79,7 @@ function removeFacesFromPerson(numberOfFaces: number, undo?: Undo) {
   toast.successCounted(
     "faces-unlabeled",
     numberOfFaces,
-    total => i18n.t("toasts.removefacestoperson", { count: total, numberOfFaces: total }),
+    total => i18n.t("toasts.facesmoved", { count: total, group: i18n.t("settings.unknown") }),
     { undo }
   );
 }
@@ -92,7 +92,8 @@ function rejectFacesFromPeople(names: readonly string[], numberOfFaces: number, 
   toast.successCounted(
     "faces-unlabeled",
     numberOfFaces,
-    total => i18n.t("toasts.removefacesnotsuggested", { names: listNames(names), count: total }),
+    total =>
+      i18n.t("toasts.facesrejected", { names: listNames(names), count: total, group: i18n.t("settings.unknown") }),
     { undo }
   );
 }
