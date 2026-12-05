@@ -110,7 +110,7 @@ gemacht hast, sodass die letzte Änderung, die du an einem Foto gemacht hast, di
 versucht es so lange, wie das Handy offline ist oder der Server ausfällt oder aktualisiert wird, und wartet so lange, wie der Server es
 verlangt. Eine Änderung, die der Server ablehnt, wird mit einer Meldung verworfen, und das Foto zeigt wieder, was der Server hat. Eine
 Änderung, bei der der Server acht Mal hintereinander scheitert, bleibt auf dem Handy:
-**Sync status** (Synchronisierungsstatus) sagt dann, wie viele Änderungen nicht gesendet werden konnten, mit **Retry** (Erneut versuchen) und
+**Sync status** (Synchronisierungsstatus) sagt dann, wie viele Änderungen nicht gesendet werden konnten, mit **Retry** und
 **Discard** (Verwerfen). Mit Retry werden sie noch einmal versucht (das tut die App auch bei jedem
 Start), und Discard verwirft sie und zeigt, was der Server hat. Bis dahin wartet eine
 spätere Änderung am selben Foto, Album oder an derselben Person hinter ihnen. Deine anderen
@@ -148,7 +148,7 @@ LibrePhotos-Server sichern.
 2. Erteile den Zugriff auf die Fotobibliothek, wenn danach gefragt wird. Auf iOS kannst du den Zugriff auf alle
    Fotos oder auf eine begrenzte Auswahl erteilen: Die App sichert, was sie sehen darf.
 3. Wähle, **welche Alben** gesichert werden sollen (zum Beispiel nur deine Kamerarolle).
-4. Lege die Bedingungen fest: Sichere **Wi-Fi only** (nur über WLAN) und/oder **Charging only** (nur während des Ladens).
+4. Lege die Bedingungen mit **Wi-Fi only** (nur über WLAN) und/oder **Charging only** (nur beim Laden) fest.
 
 Die Sicherung braucht zwei Dinge, die ein Admin auf dem Server einrichtet:
 
@@ -172,7 +172,7 @@ erlaubt. Die App im Vordergrund zu lassen ist der schnellste Weg, einen
 großen Rückstand abzubauen.
 
 <Since version="1.5.0" /> Nach einem Upload muss der Server noch die
-Vorschaubilder des Fotos erstellen, bevor es in deiner Zeitleiste erscheint. Bis die nächste Synchronisierung der App es holt, zählt der Tab Backup es als *wird auf dem Server verarbeitet*,
+Vorschaubilder des Fotos erstellen, bevor es in deiner Zeitleiste erscheint. Bis die nächste Synchronisierung der App es holt, zählt der Tab Backup es als *„processing on the server“* (wird auf dem Server verarbeitet),
 seine Zeile in der Warteschlange sagt **Processing on server** (Wird auf dem Server verarbeitet), und seine Kachel im Raster zeigt eine Sanduhr
 statt des Upload-Pfeils. Der Tab Backup sagt erst, dass alles gesichert ist,
 wenn der Server fertig ist.
@@ -201,7 +201,7 @@ hochgeladen.
 
 <Since version="1.8.0" /> Ein Foto, das die App gesichert hat und das du dann auf dem Server gelöscht hast,
 bleibt gelöscht: Die App lädt es erst wieder hoch, nachdem du das Foto
-selbst auf dem Handy bearbeitest oder es mit LibrePhotos teilst. Wenn du den Server neu installiert oder
+selbst auf dem Handy bearbeitet oder es mit LibrePhotos geteilt hast. Wenn du den Server neu installiert oder
 aus einem alten Backup wiederhergestellt hast, melde dich in der App ab und wieder an, schalte dann
 die Sicherung ein und wähle deine Alben noch einmal: Das Handy prüft dann alle seine Fotos
 gegen den Server.
@@ -267,7 +267,7 @@ Die Hinweise werden zwei Wochen im Voraus auf dem Gerät geplant, aus den Fotos,
 App synchronisiert hat, sie funktionieren also ohne Push-Dienst. Sie werden neu geplant,
 wann immer du die App öffnest, nach jeder Synchronisierung und wenn du die Uhrzeit oder
 die Sprache der App änderst. Wird die App zwei Wochen lang nicht geöffnet oder synchronisiert,
-hören die Hinweise auf, bis sie es wird.
+hören die Hinweise auf, bis sie wieder geöffnet oder synchronisiert wird.
 
 ## Teilen-Ziel {#share-target}
 

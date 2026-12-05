@@ -7,7 +7,7 @@ sidebar_position: 2
 LibrePhotos kann die Anmeldung an einen externen Identitätsanbieter abgeben, der
 **OpenID Connect** spricht: Keycloak, Authentik, Authelia, Zitadel, Okta, Google, Entra
 ID und so weiter. Ein Identitätsanbieter ist ein Dienst, der bestätigt, wer jemand ist.
-Nachdem der Anbieter bestätigt hat, wer jemand ist, stellt LibrePhotos
+Nachdem der Anbieter das bestätigt hat, stellt LibrePhotos
 seine eigene normale Sitzung aus, sodass sich alles danach genau so verhält wie bei einer
 Anmeldung mit Passwort.
 
@@ -127,7 +127,7 @@ Passwort fragen oder halte seine Sitzungen kurz.
 Der E-Mail-Adresse eines Kontos wird für SSO vertraut, wenn:
 
 - ein Admin sie festgelegt hat: im Benutzer-Editor (**Administration > Benutzer**), beim Anlegen
-  des Kontos (auch für Mitarbeiter, englisch *staff*) oder in der Django-Administration;
+  des Kontos (auch für Staff-Konten, also Mitarbeiter) oder in der Django-Administration;
 - es die eigene Adresse des ersten Admins ist, angegeben bei der Ersteinrichtung bis 1.7.0 oder mit
   `adminEmail` in Docker;
 - das Konto durch eine SSO-Anmeldung angelegt wurde oder eine frühere SSO-Anmeldung desselben
@@ -135,11 +135,11 @@ Der E-Mail-Adresse eines Kontos wird für SSO vertraut, wenn:
 
 Einer Adresse, die ein Benutzer in sein eigenes **Profil** eingibt, wird nicht vertraut, bis eines
 davon geschieht, und jede Änderung der Adresse im Profil, auch nur der Groß- und Kleinschreibung,
-nimmt das Vertrauen weg. Auch Registrierungen außer der des ersten Admins werden nicht vertraut.
+nimmt das Vertrauen weg. Auch den Adressen aus Registrierungen (außer der des ersten Admins) wird nicht vertraut.
 Die Ersteinrichtung fragt nicht mehr nach einer Adresse: Um den ersten Admin
 mit SSO zu verbinden, lege die Adresse in der Django-Administration fest. Um für eine Adresse zu bürgen, die ein Benutzer eingegeben hat, ändert ein Admin sie im Benutzer-Editor:
 Speichert ein Admin das Fenster mit der unveränderten Adresse, die der Benutzer eingegeben hat,
-vertraut das ihr nicht. Lösche sie also, speichere, gib sie wieder ein und speichere.
+wird ihr dadurch nicht vertraut. Lösche sie also, speichere, gib sie wieder ein und speichere.
 
 Adressen stimmen überein, wenn sie bis auf die Groß- und Kleinschreibung der Buchstaben A bis Z gleich sind.
 Andere Buchstaben müssen gleich sein: `straße@` und `strasse@` sind verschiedene
@@ -192,8 +192,8 @@ das Verzeichnis hat, und nur, wenn der Anbieter sagt, dass sie bestätigt ist (s
 LibrePhotos-Konto dieselbe E-Mail-Adresse wie im Verzeichnis oder schalte die Registrierung über
 SSO ein, damit eine erste Anmeldung das Konto anlegt.
 
-Die Handy-App meldet sich mit Benutzername und Passwort an, nicht mit SSO. Ein Benutzer, der sich nur
-je über den Anbieter angemeldet hat, hat noch kein LibrePhotos-Passwort. Er kann
+Die Handy-App meldet sich mit Benutzername und Passwort an, nicht mit SSO. Ein Benutzer, der sich bisher nur
+über den Anbieter angemeldet hat, hat noch kein LibrePhotos-Passwort. Er kann
 eins mit **Passwort vergessen?** auf der Anmeldeseite festlegen (dafür muss E-Mail
 eingerichtet sein).
 
@@ -206,9 +206,9 @@ Ein fehlgeschlagener Versuch führt mit einer Erklärung zur Anmeldeseite zurüc
 | Dieses Konto ist LibrePhotos nicht bekannt. Bitte einen Administrator, es zu erstellen oder Registrierungen über SSO zu erlauben. | Lege das Konto an oder schalte `OIDC_ALLOW_SIGNUP` ein |
 | Dein Identitätsanbieter hat diese E-Mail-Adresse nicht bestätigt, daher kann sie nicht zur Anmeldung verwendet werden. | Bestätige die Adresse bei deinem Identitätsanbieter |
 | Mehr als ein LibrePhotos-Konto verwendet diese E-Mail-Adresse. Bitte einen Administrator, das zu beheben. | Gib jedem LibrePhotos-Konto seine eigene E-Mail-Adresse (oder lösche sie bei denen, die sich nicht über SSO anmelden sollen) |
-| „The LibrePhotos account with this email address has not been confirmed for single sign-on. Ask an administrator to set the address in the user editor.“ (Das LibrePhotos-Konto mit dieser E-Mail-Adresse wurde für Single Sign-on nicht bestätigt. Bitte einen Administrator, die Adresse im Benutzer-Editor festzulegen.) | Lege die Adresse als Admin im Benutzer-Editor fest (siehe [Welchen Adressen vertraut wird](#which-addresses-are-trusted)) |
+| Das LibrePhotos-Konto mit dieser E-Mail-Adresse wurde für Single Sign-On nicht bestätigt. Bitte einen Administrator, die Adresse im Benutzer-Editor festzulegen. | Lege die Adresse als Admin im Benutzer-Editor fest (siehe [Welchen Adressen vertraut wird](#which-addresses-are-trusted)) |
 | Die Anmeldung wurde bei deinem Identitätsanbieter abgebrochen. | Nichts zu beheben: Der Benutzer hat auf Abbrechen gedrückt oder den Zugriff abgelehnt. Versuche es erneut |
 | Dein Identitätsanbieter konnte die Anmeldung nicht abschließen. Details findest du in den Serverprotokollen. | Suche im Serverprotokoll die Zeile, die mit `SSO login via` beginnt. Sie nennt den Grund (zum Beispiel eine abgelaufene Anmeldung oder dass der Anbieter das Client-Secret ablehnt) |
-| „This LibrePhotos account is turned off. Ask an administrator to turn it back on.“ (Dieses LibrePhotos-Konto ist ausgeschaltet. Bitte einen Administrator, es wieder einzuschalten.) | Das passende Konto ist deaktiviert: Schalte es wieder ein |
+| Dieses LibrePhotos-Konto ist ausgeschaltet. Bitte einen Administrator, es wieder einzuschalten. | Das passende Konto ist deaktiviert: Schalte es wieder ein |
 | Single Sign-On ist nicht vollständig eingerichtet: Der Administrator muss die öffentliche URL dieses Servers festlegen (FRONTEND_BASE_URL). | Lege `FRONTEND_BASE_URL` fest |
 | Anbieterseitig „invalid redirect URI“ (ungültige Weiterleitungs-URI) | Die Weiterleitungs-URI bei deinem Anbieter muss genau der Callback-URL oben entsprechen, auch mit dem Schrägstrich am Ende |

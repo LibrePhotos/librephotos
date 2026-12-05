@@ -196,7 +196,7 @@ SSO so that a first login creates the account.
 
 The mobile app logs in with a username and password, not with SSO. A user who only
 ever signed in through the provider has no LibrePhotos password yet; they can set
-one with **Forgot your password?** on the login page (this needs email to be
+one with **Forgot password?** on the login page (this needs email to be
 configured).
 
 ## When something goes wrong {#when-something-goes-wrong}
