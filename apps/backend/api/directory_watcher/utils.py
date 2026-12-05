@@ -176,7 +176,7 @@ class Entry(NamedTuple):
     def status(self) -> os.stat_result:
         return os.stat(self.path) if self.link else self.found.stat()
 
-    def is_hidden(self) -> bool:
+    def hidden(self) -> bool:
         if self.found.name.startswith("."):
             return True
         if not _IS_WINDOWS:
@@ -279,7 +279,7 @@ class DirectoryWalk:
         real_excluded = _touching(real_directory, self.real_excluded)
         try:
             for entry in entries:
-                if entry.is_hidden() or self._skipped_by_name(entry.path):
+                if entry.hidden() or self._skipped_by_name(entry.path):
                     continue
                 if any(is_valid_path(entry.path, folder) for folder in excluded):
                     continue

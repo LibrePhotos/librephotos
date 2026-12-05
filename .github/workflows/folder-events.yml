@@ -9,6 +9,7 @@ on:
       - 'apps/backend/api/tests/infra/test_folder_events*.py'
       - 'apps/backend/api/tests/infra/test_being_written.py'
       - 'apps/backend/requirements.txt'
+      - 'apps/backend/requirements.nodeps.txt'
       - '.github/workflows/folder-events.yml'
 
 permissions:

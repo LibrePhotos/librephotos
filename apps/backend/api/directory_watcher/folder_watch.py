@@ -169,7 +169,7 @@ class FolderWatch:
             root.was_away = True
         elif root.was_away or root.place is not Place.LOCAL or on_another_drive(path):
             root.was_away = False
-            LibraryLook.objects.filter(owner=library.user).update(
+            LibraryLook.objects.owned_by(library.user).update(
                 back_at=timezone.now(), given_up=[]
             )
 
