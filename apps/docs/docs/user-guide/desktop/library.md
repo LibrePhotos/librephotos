@@ -26,7 +26,7 @@ How the app reads and watches folders is described for developers in [Developmen
 
 ## Searching {#searching}
 
-Type in **Search the library** at the top. Every word must match the start of a word the picture is known by:
+Type in the search field at the top. Every word must match the start of a word the picture is known by:
 
 - its file name and extension (`IMG_2041`, `cr3`),
 - its kind (`raw`, `video`, `photo`),
