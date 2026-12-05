@@ -72,6 +72,7 @@ function ConfirmButton({
       radius="xl"
       leftSection={<Check size={ICON_SIZE.toolbar} />}
       aria-label={singleLabel ? label : `${label}: ${split}`}
+      data-wide={docked || undefined}
       onClick={onConfirm}
     >
       {label}
@@ -163,13 +164,11 @@ export function SelectionToolbar(props: Props) {
               )}
             </Group>
             {withoutName}
-            <Group gap="xs" className={classes.dockedButtons}>
-              {buttons}
-            </Group>
+            <div className={classes.dockedButtons}>{buttons}</div>
           </Stack>
         </FloatingCard>
       ) : (
-        <Group gap={4} wrap="nowrap" role="toolbar" aria-label={t("facesdashboard.selectiontools")}>
+        <Group gap={4} className={classes.inline} role="toolbar" aria-label={t("facesdashboard.selectiontools")}>
           {clear}
           {buttons}
           {withoutName}

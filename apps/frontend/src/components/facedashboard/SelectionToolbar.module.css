@@ -5,9 +5,25 @@
 .docked {
   flex-shrink: 0;
   margin-inline: 12px;
-  margin-bottom: 8px;
+  margin-bottom: calc(8px + var(--app-shell-footer-height, 0px));
 }
 
-.dockedButtons > * {
-  flex: 1 1 auto;
+.dockedButtons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+
+  & > * {
+    --button-padding-x: 8px;
+  }
+
+  & > [data-wide] {
+    grid-column: 1 / -1;
+  }
+}
+
+.inline {
+  & > button {
+    flex-shrink: 0;
+  }
 }

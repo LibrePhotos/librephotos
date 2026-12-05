@@ -210,10 +210,8 @@ export function ContentViewer({
             <ViewerDarkScope className={classes.viewer}>
               <div className={classes.column}>
                 <div className={classes.stage} data-info={lightboxSidebarShow || undefined} {...wallDisplay.stageProps}>
-                  {/* Preload images */}
                   <ImagePreloader prevSrc={prevSrcHash} mainSrc={mainSrcHash} nextSrc={nextSrcHash} />
 
-                  {/* Top toolbar */}
                   <LightboxControls
                     isPhotoDetailsLoading={isPhotoDetailsLoading}
                     photoDetail={photoDetails}
@@ -293,7 +291,6 @@ export function ContentViewer({
                     }
                   />
 
-                  {/* Bottom preview thumbnails */}
                   <ThumbnailNavigation
                     prevSrc={prevSrc}
                     prevSrcHash={prevSrcHash}

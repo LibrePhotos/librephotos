@@ -175,7 +175,7 @@ If the face is part of a selection, `C` and `X` answer for the whole selection. 
 
 #### Check a face on its photo {#check-a-face-on-its-photo}
 
-<Since version="1.8.0" /> **Show photo** opens the photo viewer with the face boxed, and a bar at the bottom asks about exactly that face: **Confirm as _name_** and **Not _name_** on the Suggestions tab, **Not _name_** on the Named tab, **Say who this is…** on the Not recognised yet tab and **Restore face** on the Deleted tab. `C` and `X` answer too. After an answer, the viewer closes and the focus is on the next face.
+<Since version="1.8.0" /> **Show photo** opens the photo viewer with the face boxed, and a bar at the bottom asks about exactly that face: **Confirm as _name_** and **Not _name_** on the Suggestions tab, **Not _name_** on the Named tab, **Say who this is…** on every tab but Deleted, and **Restore face** on the Deleted tab. `C` and `X` answer too. After an answer, the viewer closes and the focus is on the next face.
 
 The arrow keys and the thumbnails go from face to face of the list, not from photo to photo, so a photo with two faces in the list is shown twice, each time with its own face boxed. A face that someone answered in the meantime, or that left the list, says **This face is answered already.** instead of offering answers. Opening the viewer from a selection answers only the face shown and leaves the rest of the selection as it is.
 
