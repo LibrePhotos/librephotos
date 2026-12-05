@@ -21,7 +21,8 @@
 (*              (JobAlreadyRunning) and the check is queued again. What is   *)
 (*              still being written is checked again by "again", when no     *)
 (*              scan starts. What a scan has tried and what still differs is *)
-(*              given up (LibraryLook).                                      *)
+(*              given up (LibraryLook). A check without a scan forgets what  *)
+(*              the scan it saw tried, once that scan has ended.             *)
 (*  ScanStart, ScanEnd : scan_photos(scan_files=...) reads the file, or does *)
 (*              not find it, or cannot read it (Broken).                     *)
 (*  OwnWrite  : LibrePhotos writes into the file itself after the scan and   *)
@@ -174,6 +175,7 @@ Decide(k) ==
      /\ scan' = IF starts THEN "queued" ELSE scan
      /\ trying' = CASE busy -> trying
                     [] starts /\ keeps -> s[1]
+                    [] keeps /\ scan = "none" /\ trying \in sawGone[k] -> None
                     [] keeps -> trying
                     [] OTHER -> None
      /\ givenUp' = IF keeps /\ ~busy THEN gone ELSE givenUp

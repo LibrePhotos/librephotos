@@ -11,6 +11,7 @@ from django.utils import timezone
 from api.directory_watcher import library_check, library_survey
 from api.models import LibraryLook, LongRunningJob, Photo, QueuedTask
 from api.photos import indexed_mtimes
+from api.photos.files import detach_missing_files
 from api.tests.queue_recorder import run_queued
 from api.tests.scanning.library_watch import WatchedLibraryCase, write_picture
 from api.tests.utils import create_test_job, create_test_library_folder
@@ -124,6 +125,18 @@ class ChangedFilesTest(WatchedLibraryCase):
         self.assertEqual(self.new_scans(), 1)
         self.photo.refresh_from_db()
         self.assertNotEqual(self.photo.image_hash, before)
+
+    def test_a_file_restored_after_a_scan_by_hand_is_read_again(self):
+        away = os.path.join(self.root, "a.jpg")
+        shutil.move(self.photo_path, away)
+        detach_missing_files(self.photo)
+        self.check(folders=[self.library])
+
+        shutil.move(away, self.photo_path)
+        self.check(folders=[self.library])
+
+        restored = self.photo.files.filter(path=self.photo_path, missing=False)
+        self.assertTrue(restored.exists())
 
     def test_a_sidecar_that_arrives_later_is_read(self):
         with open(self.path("a.xmp"), "w", encoding="utf-8") as file:

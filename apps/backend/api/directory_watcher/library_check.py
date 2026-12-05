@@ -135,7 +135,7 @@ def check_library(
     forget = whole and found.complete
     given_up = tried.given_up & found.wanted if forget else tried.given_up
     given_up |= tried.finished & found.wanted
-    if not _start_scan(look, found, Kept(given_up, retry), places):
+    if not _start_scan(look, found, Kept(given_up, retry, _ended(look)), places):
         _request_again(user, places, "", attempt, BUSY_PAUSE)
         return
     if found.unsettled and not found.paths:
@@ -251,6 +251,11 @@ def _tried(look: LibraryLook, after_job: str, retry: bool) -> Tried:
     return Tried(given_up, set(), given_up)
 
 
+def _ended(look: LibraryLook) -> bool:
+    jobs = LongRunningJob.objects.filter(job_id=look.trying_job)
+    return not jobs.filter(finished=False, cancelled=False).exists()
+
+
 def _before_a_return(job: LongRunningJob, back_at: datetime | None) -> bool:
     return back_at is not None and (job.started_at or job.queued_at) < back_at
 
@@ -263,6 +268,7 @@ def _came_through(job: LongRunningJob) -> bool:
 class Kept(NamedTuple):
     given_up: set[str]
     retry: bool
+    ended: bool
 
 
 def _start_scan(look: LibraryLook, found: Found, kept: Kept, places: Places) -> bool:
@@ -287,10 +293,11 @@ def _start_scan(look: LibraryLook, found: Found, kept: Kept, places: Places) -> 
                 request_check(user, places, job.job_id, pause=BUSY_PAUSE)
                 changes |= {"trying": found.trying, "trying_job": job.job_id}
                 logger.info("Scanning %d new or changed files", len(found.paths))
+            rows = LibraryLook.objects.filter(pk=look.pk, back_at=look.back_at)
             if changes:
-                LibraryLook.objects.filter(pk=look.pk, back_at=look.back_at).update(
-                    **changes
-                )
+                rows.update(**changes)
+            if not found.paths and kept.ended and look.trying_job:
+                rows.filter(trying_job=look.trying_job).update(trying=[], trying_job="")
     except JobAlreadyRunning:
         return False
     return True
