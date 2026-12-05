@@ -4823,7 +4823,7 @@
               "type": "string",
               "default": ""
             },
-            "description": "date sorts by photo date first"
+            "description": "date: oldest photo first; newest: newest photo first, undated photos last"
           },
           {
             "name": "page",
