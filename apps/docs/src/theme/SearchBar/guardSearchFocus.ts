@@ -1,6 +1,5 @@
 const SEARCH_BOX = ".navbar__search";
 const SEARCH_INPUT = "navbar__search-input";
-const KEYBOARD_FOCUS_MS = 300;
 
 function isSearchInput(node: EventTarget | null): node is HTMLInputElement {
   return node instanceof HTMLInputElement && node.classList.contains(SEARCH_INPUT);
@@ -10,35 +9,38 @@ function isInsideSearch(node: EventTarget | null): boolean {
   return node instanceof Element && node.closest(SEARCH_BOX) !== null;
 }
 
-function movesFocus(event: KeyboardEvent): boolean {
-  return event.key === "Tab" || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k");
+function isWrappedByAutocomplete(input: Element): boolean {
+  return input.parentElement !== null && !input.parentElement.matches(SEARCH_BOX);
+}
+
+function searchIsReady(doc: Document): boolean {
+  const input = doc.querySelector(`input.${SEARCH_INPUT}`);
+  return input === null || isWrappedByAutocomplete(input);
 }
 
 export function guardSearchFocus(doc: Document): () => void {
-  let wanted = false;
-  let focusKeyAt = Number.NEGATIVE_INFINITY;
+  let leftWhileLoading = false;
 
   const onPointerDown = (event: PointerEvent) => {
-    wanted = isInsideSearch(event.target);
-  };
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (!movesFocus(event)) return;
-    focusKeyAt = event.timeStamp;
-    if (event.key === "Tab" && isSearchInput(doc.activeElement)) wanted = false;
+    leftWhileLoading = !isInsideSearch(event.target) && !searchIsReady(doc);
   };
   const onFocusIn = (event: FocusEvent) => {
     const { target } = event;
     if (!isSearchInput(target)) return;
-    if (event.timeStamp - focusKeyAt < KEYBOARD_FOCUS_MS) wanted = true;
-    if (!wanted) target.blur();
+    const refocusAfterLoad = leftWhileLoading && isWrappedByAutocomplete(target);
+    leftWhileLoading = false;
+    if (refocusAfterLoad) target.blur();
   };
+  const searchBecameReady = new MutationObserver(() => {
+    if (searchIsReady(doc)) leftWhileLoading = false;
+  });
 
   doc.addEventListener("pointerdown", onPointerDown, true);
-  doc.addEventListener("keydown", onKeyDown, true);
   doc.addEventListener("focusin", onFocusIn, true);
+  searchBecameReady.observe(doc.body, { childList: true, subtree: true });
   return () => {
     doc.removeEventListener("pointerdown", onPointerDown, true);
-    doc.removeEventListener("keydown", onKeyDown, true);
     doc.removeEventListener("focusin", onFocusIn, true);
+    searchBecameReady.disconnect();
   };
 }
