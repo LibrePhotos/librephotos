@@ -57,6 +57,11 @@ export function FaceDashboard() {
   const { collapsedPersons, toggleCollapsed, setCollapsedForTab } = useCollapsedPersons();
 
   const guide = useNamingGuide();
+  const toolbar = useRef<HTMLDivElement>(null);
+  const closeGuide = () => {
+    guide.hide();
+    toolbar.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+  };
 
   // State
   const [modalPersonEditOpen, { open: openModalPersonEdit, close: closeModalPersonEdit }] = useDisclosure(false);
@@ -238,6 +243,7 @@ export function FaceDashboard() {
   const isFetching = fetchingByTab[activeTab];
   const currentTabList = lists[activeTab];
   const hasFaces = currentTabList.length > 0;
+  const hasAnyFace = Object.values(lists).some(list => list.length > 0);
   const collapsedInActiveTab = collapsedPersons[activeTab];
   // Only a group with more faces than its tile shows folds
   const foldable = useMemo(() => currentTabList.filter(isFoldable), [currentTabList]);
@@ -252,7 +258,7 @@ export function FaceDashboard() {
       <Stack h={`calc(100vh - ${TOP_MENU_HEIGHT}px)`} gap="xs">
         <PageHeader title={t("sidemenu.facerecognition")} />
         {/* One toolbar row: the tabs, then Sort, Filter and the tools, or what to do with a selection */}
-        <Group px={PAGE_GUTTER_PX} justify="space-between" gap="xs" className={toolbarClasses.toolbar}>
+        <Group ref={toolbar} px={PAGE_GUTTER_PX} justify="space-between" gap="xs" className={toolbarClasses.toolbar}>
           <TabComponent
             fetchingLabeledFacesList={fetchingLabeledFacesList}
             fetchingInferredFacesList={fetchingInferredFacesList}
@@ -277,12 +283,12 @@ export function FaceDashboard() {
             personGroups={personGroups}
             groupId={groupId}
             personFilter={personFilterName(lists, search.person)}
-            showGuide={guide.show}
+            showGuide={hasAnyFace ? guide.show : undefined}
           />
         </Group>
-        {guide.shown && Object.values(lists).some(list => list.length > 0) && (
+        {guide.shown && hasAnyFace && (
           <Box px={PAGE_GUTTER_PX}>
-            <NamingGuide onClose={guide.hide} />
+            <NamingGuide activeTab={activeTab} lists={lists} onClose={closeGuide} />
           </Box>
         )}
         {!isFetching && !hasFaces ? (

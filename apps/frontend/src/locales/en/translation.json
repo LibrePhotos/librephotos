@@ -2724,7 +2724,8 @@
     "restoreface": "Restore face",
     "guide": {
       "title": "How naming people works",
-      "name": "Choose \"{{button}}\" under a face and type who it is.",
+      "namegroup": "Under \"{{tab}}\", choose \"{{button}}\" below a face and type who it is.",
+      "nameface": "Under \"{{tab}}\", choose the tag on a face (\"{{button}}\") and type who it is.",
       "find": "Choose \"{{button}}\". LibrePhotos looks for the same people in all your photos.",
       "check": "Look through \"{{tab}}\". Choose the green check mark if the name is right. If not, open the menu on the face and say who it is.",
       "close": "Got it"

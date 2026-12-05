@@ -99,55 +99,74 @@ export function FaceActions({
 }: Props) {
   const { t } = useTranslation();
   const showConfirm = !selectMode && canConfirmFace(tab, group);
+  const showName = !selectMode && tab === "unknown";
   const confirmLabel = t("facesdashboard.confirmface", { name: group.name });
   // Disabled in looks only: a native disabled button drops keyboard focus onto the page, and the
   // next face moves into this cell once the list refreshes, so focus should stay right here
   const inert = { "data-disabled": pending || undefined, "aria-disabled": pending };
 
   return (
-    <div className={classes.actions} data-menu-opened={menuOpened || undefined}>
-      <Menu
-        opened={menuOpened}
-        onChange={opened => onMenuChange(opened && !pending)}
-        position="bottom-start"
-        withinPortal
-      >
-        <Menu.Target>
+    <>
+      <div className={classes.actions} data-menu-opened={menuOpened || undefined}>
+        <Menu
+          opened={menuOpened}
+          onChange={opened => onMenuChange(opened && !pending)}
+          position="bottom-start"
+          withinPortal
+        >
+          <Menu.Target>
+            <ActionIcon
+              className={classes.menuButton}
+              variant="default"
+              radius="xl"
+              {...inert}
+              data-focus-key="menu"
+              aria-label={t("facesdashboard.faceactions", { name: groupName(t, group) })}
+            >
+              <DotsVertical size={16} />
+            </ActionIcon>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <FaceMenuItems face={face} group={group} tab={tab} actions={actions} selectMode={selectMode} {...rest} />
+          </Menu.Dropdown>
+        </Menu>
+        {showConfirm && (
+          <Tooltip label={confirmLabel} withArrow>
+            <ActionIcon
+              className={classes.confirmButton}
+              variant="filled"
+              color="green"
+              radius="xl"
+              size="lg"
+              {...inert}
+              data-focus-key="confirm"
+              aria-label={confirmLabel}
+              onClick={() => {
+                if (!pending) actions.confirm(face, group.name);
+              }}
+            >
+              <UserCheck size={20} />
+            </ActionIcon>
+          </Tooltip>
+        )}
+      </div>
+      {showName && (
+        <Tooltip label={t("facesdashboard.labelas")} withArrow>
           <ActionIcon
-            className={classes.menuButton}
+            className={classes.nameButton}
             variant="default"
             radius="xl"
             {...inert}
-            // The grid puts focus back on this control of the next face (VirtualGrid keepFocusedRowMounted)
-            data-focus-key="menu"
-            aria-label={t("facesdashboard.faceactions", { name: groupName(t, group) })}
-          >
-            <DotsVertical size={16} />
-          </ActionIcon>
-        </Menu.Target>
-        <Menu.Dropdown>
-          <FaceMenuItems face={face} group={group} tab={tab} actions={actions} selectMode={selectMode} {...rest} />
-        </Menu.Dropdown>
-      </Menu>
-      {showConfirm && (
-        <Tooltip label={confirmLabel} withArrow>
-          <ActionIcon
-            className={classes.confirmButton}
-            variant="filled"
-            color="green"
-            radius="xl"
-            size="lg"
-            {...inert}
-            data-focus-key="confirm"
-            aria-label={confirmLabel}
+            data-focus-key="name"
+            aria-label={t("facesdashboard.labelas")}
             onClick={() => {
-              if (!pending) actions.confirm(face, group.name);
+              if (!pending) actions.labelAs(face);
             }}
           >
-            <UserCheck size={20} />
+            <Tag size={16} />
           </ActionIcon>
         </Tooltip>
       )}
-    </div>
+    </>
   );
 }

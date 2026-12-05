@@ -8,8 +8,8 @@ sidebar_position: 7
 
 <Since version="1.8.0" /> The **Faces** page explains it once, above the faces; choose **Got it** to close the explanation. **How naming people works** in the page's **⋯** menu shows it again. It is remembered in this browser.
 
-1. Choose **Add a name** under a face and type who it is.
-2. Choose **Find more photos of these people**. LibrePhotos looks for the same people in all your photos.
+1. Choose **Add a name** below a face under **Suggestions** and type who it is. If there is no such face yet, choose the tag on a face under **Not recognised yet**. LibrePhotos shows the step that fits your faces.
+2. Choose **Find more photos of these people** (**Find more photos** on a phone). LibrePhotos looks for the same people in all your photos.
 3. Look through **Suggestions**. Choose the green check mark if the name is right. If not, open the **⋮** menu on the face and say who it is.
 
 ### The names up to 1.7.0
@@ -117,7 +117,7 @@ Each tab shows how many faces it holds. Hover over a tab to see how many people 
 
 <Since version="1.5.0" /> The Faces page leaves out the faces of photos the photo lists leave out: photos in the [trash](./trash.md), hidden photos and [missing photos](./missing-photos.md). They are not counted in the tabs either, and training does not use them. Restoring a photo from the trash brings its faces back. Up to 1.4.0, the Faces page still listed them, so the copies you moved to the trash from a duplicate group still had faces to label.
 
-To confirm a whole inferred group at once, click the green check-person icon next to the person's name; it appears on the Suggestions tab next to persons that already have a name. To confirm individual faces, select them and click the tag button in the toolbar to add them to the person. To reject faces, select them and click the person-off button in the toolbar (**Not this person: move to "Not recognised yet"**). While faces are selected, the toolbar starts with how many are selected; click it to clear the selection.
+To confirm a whole inferred group at once, click the green check-person icon next to the person's name; it appears on the Suggestions tab next to persons that already have a name. To confirm individual faces, select them and click the tag button in the toolbar to add them to the person. To reject faces, select them and click the person-off button in the toolbar (**Not this person: move to "Not recognised yet"**); it is not there on the Not recognised yet tab, where the faces already are. While faces are selected, the toolbar starts with how many are selected; click it to clear the selection.
 
 ### Browse people
 
@@ -136,6 +136,7 @@ The **Sort** button in the toolbar (an icon on a phone) sets two orders. Under *
 You can also review faces one at a time, without selecting them first. Point at a face (or move to it with the **Tab** key) and two buttons appear on it; on a phone or tablet they are always shown:
 
 - The round green check-person button in the bottom-right corner confirms the face as the person of its group, in one click. It is only there on the Suggestions tab, and only in the groups of people that have a name: a cluster such as "Unnamed person 1" names nobody, so there is nothing to confirm.
+- <Since version="1.8.0" /> The round button with a tag in the bottom-right corner, on the Not recognised yet tab, opens **Who is this?** for that face. It is always shown.
 - The ⋮ button in the top-left corner opens the face's menu (a right click on the face opens it too, and so does a long press on Android):
   - **Not _name_** sends a wrongly matched face back to "Not recognised yet". In a cluster it reads **Move to "Not recognised yet"**.
   - **Say who this is…** opens the **Who is this?** dialog for just this face, to give it the right person straight away.

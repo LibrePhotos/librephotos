@@ -194,6 +194,17 @@ describe("issue 599 - per-face actions", () => {
     expect(menuItems()).toEqual(["Say who this is…", "Show photo", "Delete face"]);
   });
 
+  it("names a face that is not recognised yet with one button on the face", async () => {
+    await renderFace({ of: group("Unknown - Other", "Unknown - Other"), tab: "unknown" });
+    await click(buttonLabelled("Say who this is…"));
+    expect(actions.labelAs).toHaveBeenCalledWith(FACE);
+
+    await renderFace();
+    expect(buttonLabelled("Say who this is…")).toBeNull();
+    await renderFace({ of: group("Unknown - Other", "Unknown - Other"), tab: "unknown", selectMode: true });
+    expect(buttonLabelled("Say who this is…")).toBeNull();
+  });
+
   it("has no Confirm on the Labeled tab, but can still undo a label", async () => {
     await renderFace({ tab: "labeled" });
 
