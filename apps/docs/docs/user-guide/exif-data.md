@@ -8,7 +8,7 @@ LibrePhotos reads a photo's metadata with [ExifTool](https://exiftool.org) when 
 photo: from the file itself and from the XMP sidecars next to it. What you change in LibrePhotos
 (a date, a caption, tags, a location, a rating, a rotation, the people on a photo) is stored in
 LibrePhotos' database. With **Settings → Photos → Advanced → Write edits to files** set to
-`Save to sidecar` or `Save to media file`, some of these edits are also written back, so other
+**Save to sidecar** or **Save to media file**, some of these edits are also written back, so other
 apps see them.
 
 The tag names on this page are ExifTool's. A family 0 group such as `XMP:` matches every XMP
@@ -50,7 +50,7 @@ Brotli-compressed `brob` box (the way most `.jxl` encoders write it). Up to 1.6.
 missing the Brotli decompressor ExifTool needs for such boxes, so `.jxl` files imported with no
 metadata.
 
-## What LibrePhotos reads
+## What LibrePhotos reads {#what-librephotos-reads}
 
 Where a field lists several tags, the first one the photo has is used.
 
@@ -86,9 +86,9 @@ Where a field lists several tags, the first one the photo has is used.
 as if the file did not have the tag. Rating, ISO, 35 mm focal length, width, height, orientation,
 bit depth and image number are whole numbers.
 
-## XMP sidecars
+## XMP sidecars {#xmp-sidecars}
 
-### Which sidecars are read
+### Which sidecars are read {#which-sidecars-are-read}
 
 A sidecar is an `.xmp` file next to the photo. LibrePhotos reads both naming conventions, in lower
 or upper case. For a photo `IMG_2.jpg`, from the highest priority down:
@@ -133,9 +133,9 @@ rather than the photo: the file size and bit depth (`File:` tags), and the width
 always come from the photo file, even when a RAW editor's sidecar holds the size of the RAW
 (`tiff:ImageWidth`, `tiff:ImageLength`).
 
-### Which sidecar is written
+### Which sidecar is written {#which-sidecar-is-written}
 
-With **Write edits to files** set to `Save to sidecar`, an edit goes to the sidecar of the photo
+With **Write edits to files** set to **Save to sidecar**, an edit goes to the sidecar of the photo
 file that already exists, so a digiKam or darktable sidecar is updated in place and keeps its other
 tags. When both `IMG_2.xmp` and `IMG_2.jpg.xmp` exist, the edit goes to `IMG_2.xmp`, the one that is
 read first (the backend log warns about it). When there is none, LibrePhotos creates
@@ -154,7 +154,7 @@ lost its ACL and only root could open it. A write into the photo or video itself
 file`) still goes to a new file that replaces the old one, so a crash mid-write cannot damage the
 photo.
 
-### Sidecars in a download
+### Sidecars in a download {#sidecars-in-a-download}
 
 <Since version="1.4.0" /> A zip download of photos also holds the XMP sidecars next to their files,
 so the edits saved to a sidecar travel with the photo and another app reads them from the
@@ -165,7 +165,7 @@ download held only the sidecars a scan had found, and none that write-back had j
 <Since version="1.8.0" /> One photo with a sidecar is a ZIP file with both; one photo without a
 sidecar comes as the photo's file.
 
-## All metadata
+## All metadata {#all-metadata}
 
 <Since version="1.4.0" /> To see every tag a photo's file carries, not just the fields above, open
 **All metadata**: in the lightbox's info panel it is the link in the file row (next to the size),
@@ -194,15 +194,15 @@ sidecar value was or was not used, or which tag a camera writes a setting to.
 For API clients: the photo detail response no longer carries the `exif_json` field, which was
 always empty. The tags come from `GET /api/photos/{photo_id}/metadata/raw/` instead.
 
-## What LibrePhotos writes
+## What LibrePhotos writes {#what-librephotos-writes}
 
-With `Off`, the default, LibrePhotos never writes to your files. A scan never writes either: it
-only reads. With `Save to sidecar` or `Save to media file`, these edits are written after they are
+With **Off**, the default, LibrePhotos never writes to your files. A scan never writes either: it
+only reads. With **Save to sidecar** or **Save to media file**, these edits are written after they are
 saved in LibrePhotos. An edit of many photos at once (a rating, **Change date and time…**, a
 location for a selection, renaming a tag) is written by a background job, so the files can lag the
 library by a moment.
 
-| Edit | `Save to sidecar` | `Save to media file` |
+| Edit | **Save to sidecar** | **Save to media file** |
 | --- | --- | --- |
 | Rating and favorite, also from the mobile app | `XMP-xmp:Rating` | `XMP-xmp:Rating`, and the EXIF `Rating` if the file has one |
 | Date and time | `XMP-photoshop:DateCreated` | `XMP-photoshop:DateCreated`; the camera's EXIF dates stay as they are |
@@ -224,11 +224,11 @@ Photos imported from [Nextcloud](./library.md#nextcloud-integration) are never w
 LibrePhotos works on a local copy, which the next scan replaces when the file changes on the
 server, and nothing is uploaded back. Their edits stay in LibrePhotos.
 
-### Formats
+### Formats {#formats}
 
-`Save to sidecar` works for every format, since the photo itself is never opened for writing.
+**Save to sidecar** works for every format, since the photo itself is never opened for writing.
 
-`Save to media file` needs a format ExifTool can write: JPEG, PNG, TIFF, WebP, HEIC, AVIF, JPEG XL,
+**Save to media file** needs a format ExifTool can write: JPEG, PNG, TIFF, WebP, HEIC, AVIF, JPEG XL,
 GIF, MP4, MOV and most RAW formats (CR2, CR3, NEF, ARW, DNG, ORF, RAF, RW2, ...). BMP, MKV, WebM,
 AVI and a few RAW formats cannot be written, and an edit of such a file stays in LibrePhotos (see
 [Writes that fail](#writes-that-fail)). A rotation reaches only JPEG, PNG, TIFF and WebP files,
@@ -237,7 +237,7 @@ rewritten for a rotation and keep it in LibrePhotos: libheif shows a HEIC or AVI
 and `imir` properties, and a RAW decoder ignores the tag, so a written tag would only replace the
 camera's own value.
 
-### Dates, rotations, captions and locations
+### Dates, rotations, captions and locations {#dates-rotations-captions-and-locations}
 
 A date is written as the local time LibrePhotos shows, without a UTC offset. Removing a date you
 set by hand (**Remove timestamp** in the date editor) removes `XMP-photoshop:DateCreated` again; in
@@ -256,7 +256,7 @@ altitude (`GPS:GPSAltitude`, `GPS:GPSAltitudeRef`), which belonged to the old po
 embedded `XMP-exif:GPSLatitude`/`GPSLongitude` that would disagree with the new one. In an MP4 or
 MOV the older copies `UserData:GPSCoordinates` and `ItemList:GPSCoordinates` go.
 
-### Tags and keywords
+### Tags and keywords {#tags-and-keywords}
 
 Tags are written as keywords, one change at a time: adding a tag adds that keyword (once, never
 twice), removing it removes that keyword, and the file's other keywords stay. Renaming, merging or
@@ -285,7 +285,7 @@ keyword stored in the photo file itself stays there, and an app that reads the f
 into LibrePhotos) sees it again. Removing the last keyword leaves the sidecar without a keyword
 list, so the photo file's keywords show again. Inside LibrePhotos the removal stays.
 
-### Face regions
+### Face regions {#face-regions}
 
 Writing faces needs both **Write the names of people into your photo files** (Settings → People, things and search → Advanced, off by
 default) and a sidecar or media file chosen under **Write edits to files**. Then labelling, adding,
@@ -305,9 +305,9 @@ hidden. A photo that has no faces in LibrePhotos at all (not scanned for faces y
 regions of its file. `XMP-MP:RegionInfoMP` (Windows Photo Gallery) and `XMP-digiKam:TagsList` are
 never changed.
 
-### Writing the edits of a whole library
+### Writing the edits of a whole library {#writing-the-edits-of-a-whole-library}
 
-<Since version="1.4.0" /> `Write edits to files` writes an edit when you make it. The edits you made
+<Since version="1.4.0" /> **Write edits to files** writes an edit when you make it. The edits you made
 before turning it on are only in LibrePhotos; **Write now** under the setting (Settings → Metadata
 Options, see [Settings](./settings/index.md#metadata-options)) writes them as a **Write Metadata to
 Files** job, with the same writes a live edit makes. Only a value that says something is written:
@@ -332,16 +332,16 @@ the next scan does not read those photos again for it (see
 
 `GET /api/savemetadata/` says what it would write now (the target and a count per kind), and
 `POST /api/savemetadata/` starts the job: `{"types": [...]}` picks kinds, and leaving it out writes
-everything your settings write. It answers 202 with the `job_id`, 400 while `Write edits to files` is
-`Off` or for a kind it does not know, and 409 while the job runs. Up to 1.3.0 it wrote the ratings of
+everything your settings write. It answers 202 with the `job_id`, 400 while **Write edits to files** is
+**Off** or for a kind it does not know, and 409 while the job runs. Up to 1.3.0 it wrote the ratings of
 every photo, 0 included, inside the request.
 
-`python manage.py save_metadata` makes the same writes for every user whose `Write edits to files` is
-on (photos of users who have it `Off` are skipped), with the kinds each user's settings write.
+`python manage.py save_metadata` makes the same writes for every user whose **Write edits to files** is
+on (photos of users who have it **Off** are skipped), with the kinds each user's settings write.
 `--types` limits the kinds, `--user` limits it to one user, `--sidecar` or `--media-file` overrides
 the setting for that one user, and `--dry-run` only counts.
 
-## How a rescan treats your edits
+## How a rescan treats your edits {#how-a-rescan-treats-your-edits}
 
 A **Rescan** reads every file again, and a scan reads a file again when it or its sidecar changed.
 
@@ -362,8 +362,8 @@ What a scan does to a value you edited in LibrePhotos:
 | Location | A position you set is kept. A position that came from the file follows the file: it moves when the file's position changes and is cleared when the file has none any more. |
 | Caption | Kept. A description in the file becomes the caption only when it is new or changed since it was last imported, and only while your caption is empty or still the one imported before. A caption you cleared stays cleared. |
 | Title, creator, copyright | Kept once you edited them through the metadata API, until you restore the photo from its file. |
-| Tags | Only a keyword the file did not have at the last scan becomes a tag, such as one another app added; a tag you removed stays removed, even where the file still carries the keyword. A first scan makes a tag of every keyword. <Since version="1.5.0" /> This holds with **Write edits to files** `Off` too; up to 1.4.0 every keyword of the file became a tag again there. The `keywords` of the metadata API (`PATCH /api/photos/{id}/metadata/`) set the photo's tags the same way: a keyword removed there stays removed. |
-| Rating | <Since version="1.5.0" /> Taken from the file only when the file's or sidecar's `Rating` changed since the last scan, also to 0; a rating or favorite you set in LibrePhotos stays while the file says the same. A file without a `Rating` changes nothing. On the first rescan after updating, a photo whose rating you changed in LibrePhotos keeps it. Up to 1.4.0, with `Off`, the file's rating replaced yours on every rescan. <Since version="1.8.0" /> While a rating you set waits to be written to the file, a rescan leaves the rating alone, and so it does when you rate the photo while the rescan reads it: the file may still hold an older rating that LibrePhotos wrote. Once the write is done, a rating another app sets is taken again. A write that failed leaves the rating to LibrePhotos until the next one succeeds; LibrePhotos tries it again every hour, up to five times in a row (after that, your next rating of the photo or **Write metadata to files** tries again, and until then a rescan does not take a rating another app writes to that file either), and ends it once you turn **Write edits to files** `Off`, also after the five tries; a rescan then keeps the rating you set in LibrePhotos. A write LibrePhotos skips (the local copy of a Nextcloud photo, which is never written) does not count as the file's rating. One job at a time writes a photo's rating, also with several workers; when you rate the photo again while its file is being written, that job writes it again with the new rating. Restoring the photo from its file ends a write that is still waiting; while a job writes the file, the restored rating is written to it after that job's write, and a rating you set while the restore reads the file wins over the file's. While **Write metadata to files** writes a rating, a rescan leaves that rating alone too. Up to 1.7.0, a rescan after rating a photo twice in a row could bring back the first rating. |
+| Tags | Only a keyword the file did not have at the last scan becomes a tag, such as one another app added; a tag you removed stays removed, even where the file still carries the keyword. A first scan makes a tag of every keyword. <Since version="1.5.0" /> This holds with **Write edits to files** **Off** too; up to 1.4.0 every keyword of the file became a tag again there. The `keywords` of the metadata API (`PATCH /api/photos/{id}/metadata/`) set the photo's tags the same way: a keyword removed there stays removed. |
+| Rating | <Since version="1.5.0" /> Taken from the file only when the file's or sidecar's `Rating` changed since the last scan, also to 0; a rating or favorite you set in LibrePhotos stays while the file says the same. A file without a `Rating` changes nothing. On the first rescan after updating, a photo whose rating you changed in LibrePhotos keeps it. Up to 1.4.0, with **Off**, the file's rating replaced yours on every rescan. <Since version="1.8.0" /> While a rating you set waits to be written to the file, a rescan leaves the rating alone, and so it does when you rate the photo while the rescan reads it: the file may still hold an older rating that LibrePhotos wrote. Once the write is done, a rating another app sets is taken again. A write that failed leaves the rating to LibrePhotos until the next one succeeds; LibrePhotos tries it again every hour, up to five times in a row (after that, your next rating of the photo or **Write metadata to files** tries again, and until then a rescan does not take a rating another app writes to that file either), and ends it once you turn **Write edits to files** **Off**, also after the five tries; a rescan then keeps the rating you set in LibrePhotos. A write LibrePhotos skips (the local copy of a Nextcloud photo, which is never written) does not count as the file's rating. One job at a time writes a photo's rating, also with several workers; when you rate the photo again while its file is being written, that job writes it again with the new rating. Restoring the photo from its file ends a write that is still waiting; while a job writes the file, the restored rating is written to it after that job's write, and a rating you set while the restore reads the file wins over the file's. While **Write metadata to files** writes a rating, a rescan leaves that rating alone too. Up to 1.7.0, a rescan after rating a photo twice in a row could bring back the first rating. |
 | Rotation | Kept. A sidecar's orientation is never read. |
 | Faces | The faces LibrePhotos has stay. A face region in the file that overlaps one of them is not added again. |
 
@@ -390,9 +390,9 @@ also when another app set it outside 0 to 5 (`-1` for rejected in Lightroom, dig
 Windows' scale), and writes it to the file or sidecar when **Write edits to files** is on. Up to 1.7.0 the revert was
 refused as an invalid value. A new star rating is still limited to 0 to 5.
 
-## Undoing write-back
+## Undoing write-back {#undoing-write-back}
 
-Turning **Write edits to files** back to `Off` stops further writes; it does not change back what
+Turning **Write edits to files** back to **Off** stops further writes; it does not change back what
 was written. Your edits stay in LibrePhotos either way.
 
 **Sidecar mode** never changes the photo files. To take LibrePhotos' writes back, delete the
@@ -406,7 +406,7 @@ before you turn it on. To see what LibrePhotos changed in a file, compare
 `exiftool -G1 -a -s IMG_2.jpg` of the file and of its backup; LibrePhotos only touches the tags in
 the table under [What LibrePhotos writes](#what-librephotos-writes).
 
-## Writes that fail
+## Writes that fail {#writes-that-fail}
 
 A write ExifTool cannot make, for example into a read-only library, a damaged file or a format
 that cannot hold the tag, never undoes your edit: the rating, date, caption, location, tags, face

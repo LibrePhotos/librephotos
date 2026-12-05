@@ -12,7 +12,7 @@ sidebar_position: 7
 2. Choose **Find more photos of these people** (**Find more photos** on a phone). LibrePhotos looks for the same people in all your photos.
 3. Look through **Suggestions**. Choose the green check mark if the name is right, or the cross if it is not. On a phone, tap a face first.
 
-### The names up to 1.7.0
+### The names up to 1.7.0 {#the-names-up-to-170}
 
 <Since version="1.8.0" /> The page says what it does in everyday words. Only the words changed: your names, suggestions and deleted faces are where they were, and links to the page still work.
 
@@ -41,13 +41,13 @@ The **Faces** page is where you name, check and clean up faces.
 
 On a phone, People is under the **Albums** tab at the bottom of the screen. Up to 1.5.x, the Faces page was opened with **Manage faces** in the People page's menu.
 
-## Label a face
+## Label a face {#label-a-face}
 
 To label a face, select it and click **Say who this is…** in the toolbar, or choose **Say who this is…** in the face's **⋮** menu. A dialog titled **Who is this?** will show up where you can either search for an already existing person or add a new person. We want to add a new person, so type the name into the **Name** field under **New person** and click **Add person** (the button stays disabled until you enter a name that does not already exist). Now the face is associated with the person.
 
 Above the list of people, **Recently named** shows the last ten people you labelled faces as, each as a small face with the name under it. Click one to label the faces as that person without searching for the name. The section hides while you type a name. While you type, the people whose names match are listed with the most faces first, then by name; with nothing typed, the list is in name order. <Since version="1.5.0" /> Up to 1.4.0, matches stayed in name order.
 
-### The same face in a burst or duplicate group
+### The same face in a burst or duplicate group {#the-same-face-in-a-burst-or-duplicate-group}
 
 <Since version="1.5.0" />
 
@@ -55,7 +55,7 @@ Burst frames, exposure brackets and duplicates are separate photos, so the same 
 
 Only a face that is clearly the same one is labelled along: one that has no name yet, at nearly the same place in the picture, and that looks nearly identical to the face you labelled. The other people in those frames, faces you already named or deleted, and a face you said is not that person (**Not _name_**) are left alone. A manual stack, and a duplicate group you dismissed as not duplicates, do not count. Sending a face to "Not recognised yet" only changes that face.
 
-### Writing face tags to your files
+### Writing face tags to your files {#writing-face-tags-to-your-files}
 
 By default, labelling a face only updates the LibrePhotos database — your image files are not touched.
 
@@ -69,11 +69,11 @@ The switch only takes effect together with **Settings → Photos → Advanced �
 
 <Since version="1.4.0" /> Up to 1.3.0, face tags were written into the original image file while synchronization was **Off**. If you had the switch on with synchronization **Off**, your originals may already carry face regions and person names; LibrePhotos does not remove them.
 
-## Change the label of a face
+## Change the label of a face {#change-the-label-of-a-face}
 
 To change a face to a new person, select it and click **Say who this is…** in the toolbar, or choose **Say who this is…** in its **⋮** menu. Search for the person you want it to change to and click on them. Now the face is associated with the new person.
 
-## Name a face from the photo itself
+## Name a face from the photo itself {#name-a-face-from-the-photo-itself}
 
 You do not have to go through the Faces page. Open a photo and look at the **People** section of the sidebar: it shows every face found in that photo as a small tile with the name under it, including the faces nothing has named yet. Hovering a tile draws a box around that face on the photo, so you can tell which face a tile belongs to.
 
@@ -81,7 +81,7 @@ A face the clustering and classification have not matched to anyone is shown as 
 
 A row labelled **Unnamed person 1** (or a similar number) is a face that clustering grouped together with others like it, without anybody naming the group. That label is the group's name, not a person's, so there is nothing to confirm and no **Confirm as …** item; name such a face with **Say who this is…**.
 
-## Add a face the scan missed
+## Add a face the scan missed {#add-a-face-the-scan-missed}
 
 The detector does not find every face. Someone turned away from the camera, a child, a face behind a hat or sunglasses, a face too small or too blurred — none of those get a face record, so there is nothing to label and the person never appears on the photo.
 
@@ -116,7 +116,7 @@ Each tab shows how many faces it holds. Hover over a tab to see how many people 
 
 <Since version="1.5.0" /> The Faces page leaves out the faces of photos the photo lists leave out: photos in the [trash](./trash.md), hidden photos and [missing photos](./missing-photos.md). They are not counted in the tabs either, and training does not use them. Restoring a photo from the trash brings its faces back. Up to 1.4.0, the Faces page still listed them, so the copies you moved to the trash from a duplicate group still had faces to label.
 
-### Answer many faces at once
+### Answer many faces at once {#answer-many-faces-at-once}
 
 <Since version="1.8.0" /> On the Suggestions tab, a person who has a name shows **Select all _N_** and **Confirm all _N_** next to the name. Both take every face of the group, also the ones further down that are not loaded yet: **Select all _N_** selects all of them, and **Confirm all _N_** confirms all of them as that person. Above 100 faces Confirm all asks first. While the faces load, a spinner shows next to the check box, or on the green button. A second click on the green button does nothing. A second click on the check box stops Select all, and so does any change to the selection before the faces arrive. A face that is already on its way, or that you answered while the faces loaded, is left out, so no face is answered twice. On a phone, or in a folded group, the buttons are smaller: a check box and a green button with the number. Up to 1.7.0 the group's check mark confirmed only the faces loaded so far, and the check box had no text.
 
@@ -132,7 +132,7 @@ With one face selected, the buttons ask about that face: **Confirm as _name_**, 
 
 On a phone or a narrow window, the selection buttons sit in a bar at the bottom of the screen, big enough for a thumb, and the bar also lists whose faces **Confirm** confirms.
 
-### Browse people
+### Browse people {#browse-people}
 
 <Since version="1.4.0" />
 
@@ -144,7 +144,7 @@ The **Sort** button in the toolbar (an icon on a phone) sets two orders. Under *
 
 <Since version="1.4.0" /> To label one circle of people at a time, open **Filter** and pick a group under **Groups** (it says **All people** until you pick one): the **Named** and **Suggestions** tabs then only show the people in that [group](./albums.md#groups-of-people), and the tab counts follow. **Manage groups…** under it renames, deletes and adds groups. The **Not recognised yet** tab has no people, so the field is hidden there.
 
-### Act on one face
+### Act on one face {#act-on-one-face}
 
 <Since version="1.8.0" /> You can review faces one at a time, without selecting them first. Point at a face, or move to it with the **Tab** key, and its buttons appear:
 
@@ -181,7 +181,7 @@ The arrow keys and the thumbnails go from face to face of the list, not from pho
 
 The box is drawn on photos. A video shows the bar without a box, because the face may be in a later frame; deleted faces have no box either. On a phone, the bar is hidden while the details panel covers the photo.
 
-#### "Not _name_" is remembered
+#### "Not _name_" is remembered {#not-_name_-is-remembered}
 
 <Since version="1.5.0" /> When you send a face back with **Not _name_** (or **Not this person** in the toolbar, or [**Remove from this person**](./albums.md) on a person's photos), LibrePhotos remembers that the face is not that person. **Find more photos of these people** never suggests them for that face again; it may suggest someone else, or leave the face in "Not recognised yet". The message after **Not _name_** says so, for example "Anna won't be suggested for this face again". To take it back, click **Undo** in that message, or label the face as that person yourself. When you [merge](./albums.md#merging-two-people) Anna into another person, the face is not suggested as the merged person either. Up to 1.4.0, the next training often suggested the same person again.
 
@@ -189,7 +189,7 @@ A face you acted on fades out and leaves the group once the list has refreshed.
 
 <Since version="1.4.0" /> A face whose thumbnail is missing (faces from old versions, or a thumbnail that could not be saved) shows a grey person icon instead of the face. It is a face like any other: you can select it, label it, open its photo with **Show photo** to see who it is, or delete it. The next face scan (see [Re-scan faces](#re-scan-faces)) cuts its thumbnail from the photo again.
 
-## Delete faces
+## Delete faces {#delete-faces}
 
 Sometimes the face recognition might find a face that is not actually a face. To remove it, select the face and click **Delete** in the toolbar, or choose **Delete face** in the face's ⋮ menu; a confirmation dialog appears first. The face is then hidden everywhere in LibrePhotos — it disappears from the Faces page, from the person's face list and from the photo's face list — and it is no longer used for training, clustering or classification. Note that hiding a face does not free disk space: the cropped face image and its embedding are kept, so the same region is not detected again on a later scan, and so the face can be [restored](#restore-deleted-faces).
 
@@ -199,7 +199,7 @@ If **Write the names of people into your photo files** is on, deleting faces als
 
 A face that was saved twice on the same photo (two overlapping boxes, for example from an old scan and from face regions read from the file) can be cleaned up for the whole instance by an admin with [Remove duplicate faces](./job-system.md#remove-duplicate-faces).
 
-## Undo a face action
+## Undo a face action {#undo-a-face-action}
 
 <Since version="1.4.0" />
 
@@ -207,7 +207,7 @@ The message that confirms a delete, a label (**Say who this is…**, **Confirm a
 
 <Since version="1.8.0" /> The 8 seconds start again with every face the message adds up, and the message stays while its **Undo** button has the keyboard focus. Undo leaves a face alone that you (or someone in another tab) labelled again since: when you label five faces as Anna, correct one of them to Ben and then undo Anna, Ben keeps his face, and a message says "1 face was named again since and stays as it is". When one of the faces cannot be put back, LibrePhotos says so and still puts back the others. Up to 1.7.0, the 8 seconds counted from the first face, Undo replaced newer labels too, and it stopped at the first face that failed.
 
-### Restore deleted faces
+### Restore deleted faces {#restore-deleted-faces}
 
 The **Deleted** tab lists every face you deleted, grouped by the person each face had; deleted faces that had no person are under "Not recognised yet". To bring faces back:
 
@@ -217,7 +217,7 @@ The **Deleted** tab lists every face you deleted, grouped by the person each fac
 
 A restored face goes back to its person (or to the unknown faces), counts for that person again and is found by search under their name. If **Write the names of people into your photo files** is on, the face's region and the person's name are written to the photo again.
 
-## Re-scan faces
+## Re-scan faces {#re-scan-faces}
 
 Re-scan faces looks through all your photos again and adds any face it finds that does not already have a face record. This will take a while, because it has to look up all the photos again.
 
@@ -229,7 +229,7 @@ Re-scan faces looks through all your photos again and adds any face it finds tha
 A re-scan will not bring back faces you removed with the delete face action. Deleting a face marks it as deleted but keeps its region on record, and the re-scan skips any newly detected face that overlaps an existing record — including deleted ones. To get a deleted face back, restore it from the **Deleted** tab (see [Restore deleted faces](#restore-deleted-faces)).
 :::
 
-### Detect faces again in some photos or a folder
+### Detect faces again in some photos or a folder {#detect-faces-again-in-some-photos-or-a-folder}
 
 <Since version="1.4.0" />
 
@@ -244,13 +244,13 @@ It works like Re-scan faces for those photos: faces already found and named stay
 
 <Since version="1.8.0" /> Rotating a photo moves the face boxes with it. Up to 1.7.0 the boxes stayed where they were before the rotation, so on a photo turned by a quarter they were drawn next to the faces. The update does not move those: **Rescan faces** finds the face again in its place, and you can delete the box beside it.
 
-## Workflow
+## Workflow {#workflow}
 
 After the first scan finished, go to the Faces page. Label a couple of faces per person. Then choose **Find more photos of these people**. Check the suggestions, confirm the right ones, and choose it again. You will get the best results if all the persons in the pictures are known and when every label has at least a couple of faces.
 
-## Pipeline
+## Pipeline {#pipeline}
 
-### Face Detection
+### Face Detection {#face-detection}
 
 Faces are detected with [InsightFace](https://github.com/deepinsight/insightface). Its detector (SCRFD) finds the faces in each photo and returns a bounding box for every face it sees. This replaced the older dlib detectors, so there is no longer a separate `hog` / `cnn` choice — a single detector is used for everyone.
 
@@ -278,11 +278,11 @@ A face from a later frame has its thumbnail and embedding from the scan, since t
 
 <Since version="1.4.0" /> Up to 1.3.0, the face regions of a HEIC or AVIF photo whose EXIF Orientation disagrees with the file's own rotation (for example one turned with **Save to media file** in an earlier version) were read from, and written to, the wrong part of the photo.
 
-### Face Quality
+### Face Quality {#face-quality}
 
 At the moment no matter, which detection methods we use, there will be face detected, which are not actually faces. The user has to manually delete these faces. In the future, we will have a new classifier, which determines if it is a face and how likely it is a face.
 
-### Face Recognition
+### Face Recognition {#face-recognition}
 
 Creates a 512-dimension [ArcFace](https://github.com/deepinsight/insightface) embedding for each detected face, which is what makes faces comparable to one another. You can choose which model is used in **Admin area → Site settings → Face recognition model**: smaller packs (like the default `buffalo_sc`) are faster and lighter, while larger packs (`buffalo_l`, `antelopev2`) are more accurate but use more memory.
 
@@ -294,7 +294,7 @@ Changing the model only affects faces that do not yet have an embedding. Faces t
 Older versions of LibrePhotos used dlib with 128-dimension encodings. When you upgrade to the ArcFace engine, those old encodings and the existing face clusters are cleared automatically because they are not compatible with the new 512-dimension embeddings. Just run **Find more photos of these people** / **Re-scan faces** once and your faces will be re-encoded with the new model.
 :::
 
-### Face Clustering
+### Face Clustering {#face-clustering}
 
 Clustering solves the issue of a system, which has no labelled persons yet. Users can get clusters they can name instead of going through a lot of faces and naming them. Clustering is stable, which means that you will get the same clusters out, when you put the same data in. Labels are not fed into the clustering algorithm itself — the encodings are grouped the same way no matter which faces you have already named. They do change the clusters that come out of it, though: any group that contains at least one labelled face is split into one cluster per labelled person, instead of producing a new unknown cluster for you to name.
 
@@ -306,10 +306,10 @@ If you want to change how the grouping itself is done, add images, delete wrong 
 
 Steps which could be done to improve clustering are combining very similar faces from e.g. a serial recording or photo shoot, to prevent from too many small images to be clustered.
 
-### Face Cluster Merging
+### Face Cluster Merging {#face-cluster-merging}
 
 We could train a classifier to merge faces, based on previous merge decisions, which could improve the clusters even more.
 
-### Face Classification
+### Face Classification {#face-classification}
 
 Classification matches unknown faces against already known persons. Unlike clustering (which groups all faces from scratch), classification respects your previous labelling input and only tries to match faces to people you've already identified. This makes it much more accurate for large datasets where most persons are already known. You can filter between cluster and classification results on the Faces page (**Everyone** or **People you named** in its **Filter**), and see the label probability for each inferred face. Classification probabilities are saved alongside clustering probabilities, so you can compare both approaches.

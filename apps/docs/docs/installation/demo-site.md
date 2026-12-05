@@ -10,7 +10,7 @@ A demo lets people look around LibrePhotos before they install it. It is the nor
 
 The official demo at [demo.librephotos.app](https://demo.librephotos.app/) runs this way.
 
-## What visitors can and cannot do
+## What visitors can and cannot do {#what-visitors-can-and-cannot-do}
 
 Visitors sign in with one shared account. The login page shows its name and password and offers **Sign in to the demo**, so nobody has to type them.
 
@@ -20,7 +20,7 @@ They can browse everything the account has: the timeline, photos and videos, the
 
 The server refuses every change with `403` and the error code `demo_site_read_only`: uploads, scans, edits, deletes, sharing, settings, user admin, password changes and job starts, for every account, admins included. Only signing in, refreshing a sign-in and signing out still work. A change the web app still offers somewhere is answered with a message saying the demo is view only.
 
-## 1. Prepare the library
+## 1. Prepare the library {#1-prepare-the-library}
 
 Use photos you may publish. Never use your own photos: everyone who opens the demo sees them, with their dates and places.
 
@@ -50,7 +50,7 @@ Sign in as the admin, open **Admin**, set the demo account's scan directory (`/d
 
 Make the demo account a normal user, not an admin: a demo admin could read the Admin pages.
 
-## 2. Run the demo
+## 2. Run the demo {#2-run-the-demo}
 
 Start the same image on the same volumes with demo mode on:
 
@@ -82,7 +82,7 @@ docker run -d --name demo --restart unless-stopped \
 
 The database stays SQLite: a demo only reads, and SQLite needs no second container.
 
-## How much it needs
+## How much it needs {#how-much-it-needs}
 
 Measured on a Hetzner CAX11 (2 Arm cores, 4 GB) with 38 sample photos, `DEMO_SITE=true` and the settings above:
 

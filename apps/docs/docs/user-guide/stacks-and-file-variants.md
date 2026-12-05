@@ -6,11 +6,11 @@ sidebar_position: 14
 
 LibrePhotos can automatically detect and group related photos together. There are two distinct concepts: **file variants** (same capture in different formats) and **stacks** (different captures grouped together).
 
-## File Variants
+## File Variants {#file-variants}
 
 File variants represent the same moment captured in different file formats. Instead of showing duplicate entries in your timeline, LibrePhotos treats them as a single photo with multiple files attached.
 
-### RAW+JPEG Pairs
+### RAW+JPEG Pairs {#rawjpeg-pairs}
 
 When you shoot in RAW+JPEG mode, your camera creates two files for each shot (e.g. `IMG_001.CR2` and `IMG_001.jpg`). LibrePhotos groups these automatically during scanning — you'll see one photo in your timeline with a **RAW badge** overlay indicating that a RAW variant is available.
 
@@ -18,11 +18,11 @@ This happens whenever both files are in the same folder and have the same name, 
 
 <Since version="1.7.0" /> The [photo editor](./editing-photos.md#raw-files) works on the photo's main file, so a RAW+JPEG pair is edited from its JPEG. A RAW file that is a photo of its own is edited from its RAW data.
 
-### Live Photos
+### Live Photos {#live-photos}
 
 Live Photos (common on iPhones) consist of a still image and a short video clip. LibrePhotos detects these and groups the image and video as file variants of a single photo.
 
-### How Scanning Groups Variants
+### How Scanning Groups Variants {#how-scanning-groups-variants}
 
 LibrePhotos uses a two-phase scan to group file variants:
 
@@ -36,7 +36,7 @@ After each scan, a **Repair file variants** job runs automatically. It looks for
 
 <Since version="1.8.0" /> A RAW photo with something of its own that the image photo lacks (an album, a tag, a rating, a caption you wrote, an edit, a named face, a manual stack, a category you corrected) is left as it is, and so is one that is the cover of an album, an event or a person. Remove that, or give it to the image photo too, and the next scan merges the two.
 
-### Viewing File Variants
+### Viewing File Variants {#viewing-file-variants}
 
 When viewing a photo that has file variants:
 
@@ -46,7 +46,7 @@ When viewing a photo that has file variants:
 
 <Since version="1.8.0" /> Each file is listed once. On a PostgreSQL database, up to 1.7.0, two scans or uploads that met the same sidecar or motion clip could attach it twice, and the list showed it twice. The update removes what is there twice; no photo, share or file on disk is lost.
 
-## Stacks
+## Stacks {#stacks}
 
 Stacks group different but related captures together. Unlike file variants (same shot, different format), stacks contain separate photos that belong together logically.
 
@@ -54,7 +54,7 @@ Stacks group different but related captures together. Unlike file variants (same
 Once photos are stacked, only the stack's cover photo appears in your timeline — the other photos stay in your library but are collapsed behind the stack. Open the stack to reach them, use **Set Cover** to change which one is shown, or **Unstack** to bring them all back.
 :::
 
-### Stack Types
+### Stack Types {#stack-types}
 
 | Type | Description | Detection |
 |------|-------------|-----------|
@@ -62,7 +62,7 @@ Once photos are stacked, only the stack's cover photo appears in your timeline �
 | **Bracket** | Exposure brackets for HDR | Reserved — not currently created; there is no bracket detection, and **Create stack** always makes a Manual stack |
 | **Manual** | Any photos you want to group together | Manual |
 
-### Automatic Stack Detection
+### Automatic Stack Detection {#automatic-stack-detection}
 
 Burst detection runs a list of rules stored per user. Enabled by default (hard criteria):
 
@@ -87,11 +87,11 @@ Open **Settings** and open **Advanced** under **Photos**, then use **Photos take
 
 You can trigger stack detection from the **Organizing → Photo stacks** page by clicking **"Detect photo stacks"** and choosing which types to detect.
 
-### The Organizing Page
+### The Organizing Page {#the-organizing-page}
 
 The **Organizing** page is your central hub for managing stacks and duplicates. Open it from the dropdown of the **Photos** page title, under **Organizing** (**Duplicates** or **Stacks**). It has two tabs, **Duplicate photos** and **Photo stacks**:
 
-#### Stacks Tab
+#### Stacks Tab {#stacks-tab}
 
 - Browse all detected stacks
 - Filter by stack type — the dropdown offers **All types** plus each type you actually have stacks of
@@ -100,14 +100,14 @@ The **Organizing** page is your central hub for managing stacks and duplicates. 
 - **Unstack photos** — Remove the grouping. It asks first: the photos stay in your library, a burst or bracket stack comes back with the next detection, but a manual stack has to be built again by hand
 - **View full size** — Browse stack photos in the full lightbox viewer
 
-#### Creating Manual Stacks
+#### Creating Manual Stacks {#creating-manual-stacks}
 
 1. Select multiple photos from any view
 2. Open the selection actions menu (three-dot menu)
 3. Click **"Create stack"**
 4. The selected photos are grouped into a manual stack, and only the cover photo remains visible in your timeline
 
-#### Managing Stacks
+#### Managing Stacks {#managing-stacks}
 
 From the selection actions menu, you can also:
 
@@ -116,7 +116,7 @@ From the selection actions menu, you can also:
 
 <Since version="1.8.0" /> Changes to one stack from two tabs or devices at the same moment happen one after the other. Up to 1.7.0 a photo added while the stack was merged or deleted could end up in no stack. A stack made of photos that are in several manual stacks brings those stacks together; up to 1.7.0 some of its photos were in two stacks afterwards.
 
-### Stacks in the Lightbox
+### Stacks in the Lightbox {#stacks-in-the-lightbox}
 
 When viewing a photo that belongs to a stack:
 

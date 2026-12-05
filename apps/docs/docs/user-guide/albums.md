@@ -10,12 +10,12 @@ LibrePhotos supports several types of albums to help you organize your photo lib
 
 <Screenshot id="albums" />
 
-## Album Types
+## Album Types {#album-types}
 
-### User Albums (My Albums)
+### User Albums (My Albums) {#user-albums-my-albums}
 Albums you create manually to organize photos however you like. You can add any photos to these albums. To keep many of them in order, group them into [collections](#grouping-albums-into-collections).
 
-### People Albums
+### People Albums {#people-albums}
 Automatically generated albums based on face recognition. Each recognized person gets their own album.
 
 The People page shows each person as a round picture of their cover face, the same face the Albums page shows; their name and number of faces sit under it. Choosing **Set as cover…** on a person's page also makes that person's face in the photo their cover face. A person whose face has no picture yet shows the whole cover photo instead, and a person without faces shows a placeholder. <Since version="1.4.0" /> Up to 1.3.0, the People page showed the whole cover photo for everyone.
@@ -33,7 +33,7 @@ A person's page has a **⋮** button (**Person actions**) at the right of its he
 
 A photo that shows up under the wrong person can be taken off them from the person's page: select it (or several), open the selection's **⋮** menu and choose **Remove from this person** under **Album actions**. After you confirm, the person's faces on those photos go back to the unknown faces of the [Faces page](./face-recognition.md), and the photos leave the person's page; they stay in your library and in any albums. This works on photos you selected one by one, not after **Select all**. If you write face tags to your files, the files are updated too.
 
-#### Birth date and age
+#### Birth date and age {#birth-date-and-age}
 
 <Since version="1.5.0" /> A person can have a birth date. Set it with **Add birth date…** in the person's **⋮** menu, or click the line under their name once there is one; the dialog also has **Remove birth date**. A date in the future is refused, and the dialog warns when some of the person's photos are older than the date, because those are often a wrong date or a wrong face.
 
@@ -41,7 +41,7 @@ With a birth date, the person's page shows "Born _date_ · _N_ years old" under 
 
 Only you see a birth date: it is not part of shared albums, public links or what other users see of a photo. [Face training](./face-recognition.md#train-faces) also uses it: it never suggests a person for a face on a photo taken before their birth date.
 
-#### Groups of people
+#### Groups of people {#groups-of-people}
 
 Groups gather people, for example "Family", "Work" or "Climbing club", so you can look at one circle at a time. A person can be in several groups, and only you see your groups.
 
@@ -53,7 +53,7 @@ When you merge two people, the person you merge into joins every group the merge
 
 <Since version="1.4.0" /> Up to 1.3.0, people could not be grouped.
 
-#### Merging two people
+#### Merging two people {#merging-two-people}
 
 The same person can end up under two names: a typo, a nickname, or two face groups you labelled separately. Two people cannot share a name, so giving a person a name that someone else already has means they are the same person: the rename dialog (on the People page, the person's page or the Faces page) shows **Merge into** followed by that name instead of **Rename**. On a person's page, **Merge into…** in the **⋮** menu does the same with a person you pick from a list.
 
@@ -69,7 +69,7 @@ A merge cannot be undone. If you write face tags to your files, the files of the
 
 <Since version="1.4.0" /> Up to 1.3.0, two people could not be merged, a person's page had no menu, a photo could only be taken off a person on the Faces page, and a deleted or unknown person's page said "Loading" for good instead of "Person not found".
 
-### Events
+### Events {#events}
 
 <Screenshot id="events" />
 
@@ -87,7 +87,7 @@ An event's cover on the **Events** page is its first photo until you pick anothe
 
 <Since version="1.8.0" /> A cover you pick while **Generate event albums** or **Regenerate event titles** runs is kept, picking a cover never puts back an older title, and an event you delete while either job runs stays deleted and the job finishes. Up to 1.7.0, the job could undo the pick, the pick could undo a new title, and deleting an event during the job could fail the job or bring the event back.
 
-### Folders
+### Folders {#folders}
 
 The **Folders** page lists the folders of your scan directory. Each tile shows the newest photo in the folder or below it (by the date it was taken), with a small folder badge in its corner so that folders do not look like albums. Hidden photos, photos in the trash and other users' photos are never a folder's cover. The **All subfolders** list on a folder's page shows the same photo next to each folder.
 
@@ -95,15 +95,15 @@ The **Folders** page lists the folders of your scan directory. Each tile shows t
 
 <Since version="1.7.0" /> A folder the server is not allowed to look into is left out of the list, and the other folders are still shown. On Windows that is, for example, the hidden `My Documents` link in a user's profile folder. Up to 1.6.0 such a folder made the whole page fail with "Error scanning directory".
 
-### Places Albums
+### Places Albums {#places-albums}
 Automatically generated albums based on the GPS location data in your photos.
 
 The **Places** card under **Collections** on the Albums page shows a small map zoomed to fit your places, or the whole world while you have none; click it to open the [Places page](./places.md#the-places-page). <Since version="1.4.0" /> Up to 1.3.0, the card always showed the whole world.
 
-### Tags
+### Tags {#tags}
 Albums for **your own tags** — the labels you type yourself, as opposed to the things OpenCLIP detects. Every tag gets an album, and the **Tags** card under **Collections** on the Albums page opens the list of them, each with a photo count. Tags also come in from your files: keywords stored in a photo's XMP `Subject` or IPTC `Keywords` (including `.xmp` sidecars, so tags applied in Lightroom or digiKam are picked up) become tags during a scan. See [Tagging photos](#tagging-photos) below for how to apply them, and [Search](./search.md) for finding photos by tag.
 
-### Things Albums
+### Things Albums {#things-albums}
 Automatically generated albums based on detected objects and scenes in your photos. Things Albums are filtered by the currently active **Tagging Model** (configurable in Site settings), so only things from the selected model are shown. Switching models does not delete your existing things, but it also does not detect things with the newly selected model — until things exist for that model, the Things section will look empty.
 
 <Since version="1.5.0" /> To find the things in your photos again, open **Account menu > Library** and, under the **Things** heading, click the arrow next to **Find** and choose **Find things again for all photos**. It asks first, because on a large library it runs for hours. Every photo is labelled again with the current list of things, and the Things albums follow; your own tags, keywords and captions stay as they are. **Find** alone covers only the photos that have no things yet, which a scan also does by itself. Each user runs it for their own photos. Albums created from `#hashtags` you typed into photo captions are always shown, regardless of the active model.
@@ -112,7 +112,7 @@ Automatically generated albums based on detected objects and scenes in your phot
 
 <Since version="1.5.0" /> Things show in the language you picked under **Settings > Language and look > Language**, in the Things albums, the photo's info panel and the statistics word cloud, as far as that language has been translated; a thing without a translation shows in English. Hover over a translated thing in the info panel or the word cloud to see its English word. Search still finds things by their English word only: searching *Strand* finds nothing, *beach* does. Clicking a thing searches for its English word for you. Your own words (below) and hashtag albums show as you wrote them.
 
-#### Teaching LibrePhotos new things
+#### Teaching LibrePhotos new things {#teaching-librephotos-new-things}
 
 <Since version="1.5.0" /> LibrePhotos finds things by comparing each photo with a list of about 500 words that ships with it (beach, dog, birthday cake, screenshot, ...). It needs no training to learn a new one: adding the word to the list is enough. An admin can add their own words, such as "tortoise", "sourdough" or "climbing wall":
 
@@ -130,7 +130,7 @@ Things to know:
 
 ---
 
-## Sorting album lists
+## Sorting album lists {#sorting-album-lists}
 
 **My albums**, **Events**, **Things**, **Places**, **People**, **Tags** and **Folders** have a **Sort** button at the right of their header; on a phone, or when the header is [too narrow for its names](./viewing-photos.md#header-buttons), it is an icon (on **People**, it is in the header's **⋮**). It names the current order, for example **Sort: Name**. Click it and pick:
 
@@ -154,11 +154,11 @@ Each page remembers its order in your browser, so going **Back** from an album r
 
 ---
 
-## Setting an Album Cover
+## Setting an Album Cover {#setting-an-album-cover}
 
 You can customize the cover image for **People Albums**, **User Albums** and **Events**. There are two ways to do this:
 
-### Method 1: Using the Cover Picker (Recommended)
+### Method 1: Using the Cover Picker (Recommended) {#method-1-using-the-cover-picker-recommended}
 
 1. Navigate to the album you want to customize (a person, a user album or an event)
 2. Click the **three-dot menu** (⋮) at the right of the album's header (**Album actions**, **Person actions** on a person's page, **Event actions** on an event's page)
@@ -175,7 +175,7 @@ On an event, the picker marks the cover in use and starts with **Automatic**, wh
 The cover picker loads photos in batches of 50 for better performance. Click "Load more photos" to see additional photos if your album is large.
 :::
 
-### Method 2: Quick Selection (Shortcut)
+### Method 2: Quick Selection (Shortcut) {#method-2-quick-selection-shortcut}
 
 If you already know which photo you want to use:
 
@@ -195,9 +195,9 @@ If you already know which photo you want to use:
 
 ---
 
-## Creating User Albums
+## Creating User Albums {#creating-user-albums}
 
-### An empty album
+### An empty album {#an-empty-album}
 
 <Since version="1.4.0" /> On **My albums**, click **New album** (the **+** on a phone), give it a title that none of your albums has, and click **Create album**. The new album opens right away. It is empty, and shows a drop zone: drop photos and videos on it, or click **Upload photos**, to [upload them into the album](./upload.md#uploading-into-an-album). You can also fill it from your library as below.
 
@@ -205,7 +205,7 @@ If **My albums** is showing one collection (see [Grouping albums into collection
 
 Empty albums stay on **My albums** with a *No cover* tile, also when you remove the last photo from an album. (Up to 1.3.0, an album without photos was hidden there.)
 
-### From photos you select
+### From photos you select {#from-photos-you-select}
 
 1. Select one or more photos from any view: click **Select** at the right of the page header (an icon on a phone or [in a narrow header](./viewing-photos.md#header-buttons)) and click the photos, or tick a photo's checkbox. The selection bar appears under the header while you select; its **✕** or the **Escape** key ends selecting and clears the selection. On a phone the bar only has the **+** and **⋮** buttons (favorite, share, download and move to trash are in the **⋮**), and menus open as a sheet from the bottom of the screen
 2. Click the **+** button (**Add to album or tags**) in the selection bar
@@ -216,7 +216,7 @@ Empty albums stay on **My albums** with a *No cover* tile, also when you remove 
 
 ---
 
-## Renaming and Deleting User Albums
+## Renaming and Deleting User Albums {#renaming-and-deleting-user-albums}
 
 On the **Albums** page, every User Album card has a **three-dot menu** (⋮) in its top-right corner. From it you can:
 
@@ -235,15 +235,15 @@ Deleting an album is permanent and cannot be undone, but it only removes the alb
 
 ---
 
-## Grouping albums into collections
+## Grouping albums into collections {#grouping-albums-into-collections}
 
 A collection is a label for albums, such as "Travel", "Family" or "2000s". An album can be in any number of collections, so a family trip from 2004 can be in "Travel", "Family" and "2000s" at once. Collections only group albums: an album stays an album, and deleting a collection never deletes its albums or photos.
 
-### Filtering My Albums
+### Filtering My Albums {#filtering-my-albums}
 
 Once you have a collection, **My albums** shows a row of chips under its header: **All**, one chip per collection with the number of albums in it, and **Not in a collection**. Click a chip to show only those albums; the header then says how many albums are in it. The chosen collection stays in the page address, so going **Back** from an album returns to the same filtered list.
 
-### Putting an album into collections
+### Putting an album into collections {#putting-an-album-into-collections}
 
 1. Open the album card's **⋮** menu on **My albums**, or the **⋮** (**Album actions**) at the right of the album's own header.
 2. Choose **Collections…**.
@@ -253,7 +253,7 @@ Once you have a collection, **My albums** shows a row of chips under its header:
 
 <Since version="1.8.0" /> Quick ticks are saved one after the other, so the album ends up in exactly the collections that are ticked. If a save fails, the list goes back to what is saved, including ticks made while it was being saved; tick them again. The **Groups…** list of a person works the same way. Up to 1.7.0 two quick ticks could leave a box ticked that was never saved, and a box ticked while **Add** created a collection could be unticked again.
 
-### Renaming and deleting collections
+### Renaming and deleting collections {#renaming-and-deleting-collections}
 
 Open the **⋮** at the end of the chip row and choose **Manage collections…** (while you have no collection yet, click **New collection** on **My albums** instead). The dialog lists your collections with their album counts:
 
@@ -271,7 +271,7 @@ Collections are private. When you share an album, the people you share it with s
 
 ---
 
-## Sharing Albums
+## Sharing Albums {#sharing-albums}
 
 User Albums can be shared with other users on your LibrePhotos instance, or publicly via a link. For full details on all sharing features, see the [Sharing guide](./sharing.md).
 
@@ -281,7 +281,7 @@ User Albums can be shared with other users on your LibrePhotos instance, or publ
 
 ---
 
-## Public Sharing via Link
+## Public Sharing via Link {#public-sharing-via-link}
 
 You can share albums publicly with anyone via a unique link, without requiring them to have an account on your LibrePhotos instance:
 
@@ -305,11 +305,11 @@ Public albums are accessible at `/public/s/{slug}` and include a lightbox viewer
 
 ---
 
-## Tagging photos
+## Tagging photos {#tagging-photos}
 
 Tags are yours to type: a place name, a project, "to print", whatever you sort by. A photo can carry any number of them.
 
-### Tagging a selection
+### Tagging a selection {#tagging-a-selection}
 
 Anywhere you can select photos — the timeline, a search result, a person, place, thing or user album, or a folder — you can tag the whole selection at once:
 
@@ -326,11 +326,11 @@ Every tag in the box is applied to every photo in the selection. Tagging is addi
 `t` is used instead of Ctrl+T because browsers reserve Ctrl+T for opening a new tab and a web page cannot intercept it.
 :::
 
-### Tagging one photo
+### Tagging one photo {#tagging-one-photo}
 
 Open a photo and use the **Tags** section of the [sidebar](./viewing-photos.md) — the pencil button opens the same comma-separated editor, and here it both adds and removes: whatever you leave in the box is what the photo ends up with. Click a tag badge to jump to that tag's album. A tag that came from the file's keywords carries a small file icon there; see [Tags](./viewing-photos.md#tags).
 
-### Renaming, merging and deleting tags
+### Renaming, merging and deleting tags {#renaming-merging-and-deleting-tags}
 
 On the Albums page, click the **Tags** card under **Collections**. The three-dot menu on any tag offers:
 
@@ -354,7 +354,7 @@ A tag you add in LibrePhotos is not written back into the image file yet. A tag 
 
 ---
 
-## Removing Photos from Albums
+## Removing Photos from Albums {#removing-photos-from-albums}
 
 To remove photos from a User Album:
 

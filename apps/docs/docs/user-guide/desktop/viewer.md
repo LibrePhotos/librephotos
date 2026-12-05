@@ -6,7 +6,7 @@ sidebar_position: 1
 
 The viewer shows one picture at a time, with the other pictures of its folder in a strip at the bottom (the filmstrip). Its top bar is laid out like the web app's photo viewer: **Library** and **Open** on the left, the file name, date taken and position in the middle, and the actions on the right.
 
-## Opening pictures
+## Opening pictures {#opening-pictures}
 
 - Double-click a picture in Explorer once the app is your default viewer, or open it with **Open with > LibrePhotos Viewer**. A second double-click while the app runs goes to the same window.
   On a Mac, use **Open With** → **LibrePhotos Viewer** in Finder, or drop the picture on the app's Dock icon.
@@ -16,7 +16,7 @@ The viewer shows one picture at a time, with the other pictures of its folder in
 
 The viewer opens what the app can show: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC and HEIF, AVIF, JPEG XL, camera RAW files (Canon, Nikon, Sony, Fujifilm, Olympus, Panasonic, Pentax, Samsung, DNG and more) and videos (MP4, MOV, WebM, MKV, AVI). Very large pictures (more than 24 megapixels) are drawn in tiles when you zoom in, so zooming stays smooth.
 
-## Moving around
+## Moving around {#moving-around}
 
 | Key | Does |
 | --- | --- |
@@ -30,7 +30,7 @@ The viewer opens what the app can show: JPEG, PNG, GIF, WebP, BMP, TIFF, HEIC an
 | `Esc` | Leave full screen, or fit the picture again |
 | `L` | Back to the library |
 
-## Actions
+## Actions {#actions}
 
 | Key | Does |
 | --- | --- |
@@ -49,7 +49,7 @@ The **⋮** menu holds the rest: **Show in folder**, **Add this folder to librar
 
 Favourites, ratings, captions, keywords and dates are explained in [Editing a picture's details](./editing.md).
 
-## The info panel
+## The info panel {#the-info-panel}
 
 `I` (or **Info** in the top bar) opens the panel on the right. From top to bottom, in the web app's order:
 
@@ -66,6 +66,6 @@ Favourites, ratings, captions, keywords and dates are explained in [Editing a pi
 
 Without a server the People, Albums and LibrePhotos parts are not shown; everything else works the same.
 
-### Location
+### Location {#location}
 
 A picture with a position shows its coordinates, a button to copy them, and **Open in map**, which opens the place on openstreetmap.org in your browser. The panel shows a small map as well when you turn on **Show a map from OpenStreetMap** in [Settings](./settings.md#maps). It is off at first, because the map pictures come from the internet and tell the map server roughly where your picture was taken. On a picture that is on your server, the place name the server found is shown above the coordinates.
