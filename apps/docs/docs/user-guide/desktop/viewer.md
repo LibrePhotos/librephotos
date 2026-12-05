@@ -59,9 +59,9 @@ Favourites, ratings, captions, keywords and dates are explained in [Editing a pi
 - **People**: who is in the picture, when it is on your LibrePhotos server and you are connected.
 - **Rating**: five stars.
 - **Details**: the date taken (with the pencil to change it), the file (size, pixels, format), the camera, lens and exposure, the location, the folder, and where your edits are saved.
+- **Metadata**: other values from the file, such as the white balance and the software that wrote it.
 - **Keywords**, with the pencil to change them.
 - **Albums**: the server albums the picture is in, and **Add to album**, when it is on your server and you are connected.
-- **Metadata**: other values from the file, such as the white balance and the software that wrote it.
 - **LibrePhotos**: whether the server has the picture, and the things it found in it. A picture that is not on the server yet has an **Upload to LibrePhotos** button.
 
 Without a server the People, Albums and LibrePhotos parts are not shown; everything else works the same.
