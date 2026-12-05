@@ -12,6 +12,8 @@ everystate -config <X>.cfg <Spec>.tla
 
 Last confirmed against the code at 0c8dafef0 plus the fix of 1.8.0 (`fix/race-trash`); DerivedFiles and OutsideLibrary at 2b0bc57f1, EditFiles at e0729769b, each plus their fixes.
 
+EmptyTrashCount at dbb4a29c2: the count endpoint only reads the trashed-photo queryset `empty_trash_job` already lists, and the web query only adds a cached read refreshed with the trash changes, so the removal, retention and select-all models keep describing the same write steps.
+
 ## RemoveGroups
 
 Promises (`apps/backend/api/photos/files.py` `remove_photo`, `sweep_staged_deletions`; user guide `trash.md`):
