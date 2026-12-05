@@ -487,13 +487,13 @@ describe("Library captions (#2211)", () => {
 
 describe("Library link to the Admin area (#2037)", () => {
   const adminLink = () =>
-    [...container.querySelectorAll("a")].find(link => link.textContent === "Change scan directories in the Admin area");
+    [...container.querySelectorAll("a")].find(link => link.textContent === "Change photo folders in the Admin area");
 
   it("is not there for a user who cannot open the Admin area", () => {
     expect(adminLink()).toBeUndefined();
   });
 
-  it("takes a superuser to the users table, where the scan directories are set", async () => {
+  it("takes a superuser to the users table, where the photo folders are set", async () => {
     mocks.user = { ...mocks.user, is_superuser: true };
     await act(async () => {
       root.render(

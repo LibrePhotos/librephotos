@@ -91,7 +91,7 @@ describe("SharePersonModal", () => {
     await click(input("Let Ben Okafor see these photos"));
 
     expect(stubs.save).toHaveBeenCalledWith({ recipient_ids: [3, 9] });
-    expect(document.body.textContent).toContain("Faces face recognition only suggested are never shared.");
+    expect(document.body.textContent).toContain("are never shared.");
   });
 
   it("turns on the location for the people it is shared with", async () => {

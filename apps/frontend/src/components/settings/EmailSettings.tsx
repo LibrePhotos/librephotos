@@ -26,6 +26,7 @@ import {
 import { notification } from "../../service/notifications";
 import { ConfirmModal } from "../modals/ConfirmModal";
 import { makeEmailSettingsSchema } from "./EmailSettings.schema";
+import { MissingEmailCard } from "./MissingEmailCard";
 import { ADMIN_SECTIONS } from "./sectionIds";
 import { SettingsCard } from "./SettingsCard";
 import { SectionLink, SettingsSection } from "./SettingsSection";
@@ -353,6 +354,7 @@ export function EmailSettings(): React.JSX.Element {
           confirmLabel={t("confirmdialog.clearsecret.confirm")}
         />
       </SettingsCard>
+      {config?.is_configured && <MissingEmailCard />}
     </SettingsSection>
   );
 }

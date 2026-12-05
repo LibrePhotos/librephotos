@@ -44,7 +44,6 @@ const EMPTY_VALUES: UserEditValues = {
 
 export function ModalUserEdit(props: Props) {
   const { isOpen, onRequestClose: closeModal, userList = [], createNew, userToEdit } = props;
-  const [scanDirectoryPlaceholder, setScanDirectoryPlaceholder] = useState("");
   const { t } = useTranslation();
   const { mutate: signup, isPending: isSigningUp } = useSignUpMutation({ reportsErrors: true });
   const { mutate: updateUser, isPending: isUpdating } = useManageUpdateUserMutation({ reportsErrors: true });
@@ -74,11 +73,6 @@ export function ModalUserEdit(props: Props) {
   // Reads the form at reset time; it is not a trigger (see below).
   const resetFromUser = useEffectEvent((user: Readonly<Partial<User>>) => {
     if (user) {
-      if (user.scan_directory) {
-        setScanDirectoryPlaceholder(user.scan_directory);
-      } else {
-        setScanDirectoryPlaceholder(t("modalscandirectoryedit.notset"));
-      }
       // Every field falls back to "": "Add new user" passes {}, and an
       // undefined value turned the inputs uncontrolled, so they kept showing
       // the last edited user while the form itself was empty.
@@ -96,16 +90,11 @@ export function ModalUserEdit(props: Props) {
         // A changed scan directory keeps the photos outside it unless the admin says otherwise.
         photos_outside: "keep",
       });
-    } else {
-      setScanDirectoryPlaceholder(t("modalscandirectoryedit.notset"));
     }
   });
-  // Reset the form only when a different user is opened (or the language changes, for the
-  // placeholder). `form` is a new object every render; as a trigger it would wipe the fields the
-  // admin is editing.
   useEffect(() => {
     resetFromUser(userToEdit);
-  }, [userToEdit, t]);
+  }, [userToEdit]);
 
   const change = useScanDirectoryChange({
     userId: createNew ? undefined : userToEdit.id,
@@ -116,22 +105,15 @@ export function ModalUserEdit(props: Props) {
   });
   const trashCount = photosToTrash(change, form.values.photos_outside);
 
-  useEffect(() => {
-    if (form.values.scan_directory) {
-      setScanDirectoryPlaceholder(form.values.scan_directory);
-    }
-  }, [form.values.scan_directory]);
-
   const validateAndClose = () => {
     const { email, username, first_name: firstName, last_name: lastName, scan_directory: scanDirectory } = form.values;
     // Locked fields hold no password (locking empties them); the schema checked unlocked ones.
     const password = createNew || form.values.changePassword ? form.values.password : "";
     const newUserData: Partial<User> = { ...userToEdit };
 
-    if (scanDirectory) {
+    if (scanDirectory || userToEdit.scan_directory) {
       newUserData.scan_directory = scanDirectory;
-    }
-    if (!newUserData.scan_directory) {
+    } else {
       delete newUserData.scan_directory;
     }
     // Sent only when the admin changed it ("" restores the default). A caller
@@ -251,7 +233,6 @@ export function ModalUserEdit(props: Props) {
           <UserFoldersSection
             form={form}
             uploadsAllowed={uploadsAllowed}
-            scanDirectoryPlaceholder={scanDirectoryPlaceholder}
             savedScanDirectory={userToEdit.scan_directory ?? undefined}
             savedUploadDirectory={userToEdit.upload_directory ?? undefined}
             isPathValid={isPathValid}

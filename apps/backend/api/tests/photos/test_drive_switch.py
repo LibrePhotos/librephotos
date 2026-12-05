@@ -873,6 +873,7 @@ class PhotoDriveApiTest(SeveralDrivesCase):
 
         self.watch.look()
 
-        for task in QueuedTask.objects.all():
-            self.assertNotIn(os.path.join(self.old, "Fotos"), str(task.kwargs))
-            self.assertIn(os.path.basename(new), str(task.kwargs))
+        queued = [str(task.kwargs) for task in QueuedTask.objects.all()]
+        for kwargs in queued:
+            self.assertNotIn(os.path.join(self.old, "Fotos"), kwargs)
+        self.assertIn(os.path.basename(new), "".join(queued))

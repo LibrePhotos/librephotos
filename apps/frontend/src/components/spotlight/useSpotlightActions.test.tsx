@@ -34,7 +34,7 @@ type StubState = {
 const stubs = vi.hoisted(() => {
   const state: StubState = { isAdmin: false, userDetailsPending: false, scanDirectory: "/photos", searchOptions: [] };
   return {
-    navigate: vi.fn<(options: { to: string }) => void>(),
+    navigate: vi.fn<(options: { to: string; hash?: string }) => void>(),
     scan: vi.fn<() => void>(),
     rescan: vi.fn<() => void>(),
     scanDirectoryRequired: vi.fn<() => void>(),
@@ -161,6 +161,20 @@ describe("Delete Missing Photos", () => {
 
     await act(async () => result.deleteMissingConfirm.close());
     expect(result.deleteMissingConfirm.opened).toBe(false);
+  });
+});
+
+describe("settings", () => {
+  it.each([
+    ["nav-settings-face", "settings-faces"],
+    ["nav-settings-metadata", "settings-metadata"],
+    ["nav-settings-sharing", "settings-links"],
+    ["nav-settings-folder", "settings-account"],
+    ["nav-profile-language", "settings-interface"],
+  ])("%s opens the part of the page it names", async (id, hash) => {
+    await render();
+    await trigger(id);
+    expect(stubs.navigate).toHaveBeenCalledWith({ to: "/settings", hash });
   });
 });
 

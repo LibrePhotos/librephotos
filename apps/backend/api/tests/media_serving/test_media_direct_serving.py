@@ -180,7 +180,7 @@ class GenerateResponseDirectDispatchTest(SimpleTestCase):
         overrider = override_settings(MEDIA_ROOT=self.media_root)
         overrider.enable()
         self.addCleanup(overrider.disable)
-        connected = patch("api.views.media.drive_is_away", return_value=False)
+        connected = patch("api.views.media.drive_problem", return_value=None)
         connected.start()
         self.addCleanup(connected.stop)
 

@@ -17,12 +17,9 @@ import {
   IconFolders,
   IconGraph,
   IconHeart,
-  IconLanguage,
-  IconLock,
   IconMap,
   IconMapPinOff,
   IconPhoto,
-  IconRobot,
   IconScreenshot,
   IconSettings,
   IconShare,
@@ -39,14 +36,12 @@ import {
 import type { useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import React from "react";
+import { settingsActions } from "./settingsActions";
+import { iconProps } from "./spotlightIcons";
 import type { SpotlightAction } from "./useSpotlightActions";
 
 type Translate = TFunction<"translation", undefined>;
 type Navigate = ReturnType<typeof useNavigate>;
-
-export const SPOTLIGHT_ICON_SIZE = 20;
-// Module-level so the action lists do not depend on a per-render object.
-export const iconProps = { size: SPOTLIGHT_ICON_SIZE, stroke: 1.5 };
 
 // The pages of the app.
 function pageActions(t: Translate, navigate: Navigate): SpotlightAction[] {
@@ -300,82 +295,25 @@ function statisticsActions(t: Translate, navigate: Navigate): SpotlightAction[] 
   ];
 }
 
-// The admin area, then the settings and profile entries found by what they change.
-function settingsActions(t: Translate, navigate: Navigate, isAdmin: boolean): SpotlightAction[] {
+function adminActions(t: Translate, navigate: Navigate, isAdmin: boolean): SpotlightAction[] {
+  if (!isAdmin) return [];
   return [
-    // The admin area is for superusers only, as in the profile menu
-    ...(isAdmin
-      ? [
-          {
-            id: "nav-admin",
-            label: t("spotlight.nav.admin"),
-            leftSection: React.createElement(IconShield, iconProps),
-            onClick: () => void navigate({ to: "/admin" }),
-            keywords: ["admin", "administration", "users", "site settings"],
-          },
-        ]
-      : []),
-    // Settings-focused navigation with helpful keywords
     {
-      id: "nav-settings-scan",
-      label: t("spotlight.nav.scanSettings"),
-      description: t("spotlight.nav.scanSettingsDesc"),
-      leftSection: React.createElement(IconSettings, iconProps),
-      onClick: () => void navigate({ to: "/settings" }),
-      keywords: ["scan", "confidence", "semantic search", "scene", "options"],
-    },
-    {
-      id: "nav-settings-metadata",
-      label: t("spotlight.nav.metadataSettings"),
-      description: t("spotlight.nav.metadataSettingsDesc"),
-      leftSection: React.createElement(IconSettings, iconProps),
-      onClick: () => void navigate({ to: "/settings" }),
-      keywords: ["metadata", "sync", "sidecar", "timezone", "favorite", "rating"],
-    },
-    {
-      id: "nav-settings-face",
-      label: t("spotlight.nav.faceSettings"),
-      description: t("spotlight.nav.faceSettingsDesc"),
-      leftSection: React.createElement(IconFaceId, iconProps),
-      onClick: () => void navigate({ to: "/settings" }),
-      keywords: ["face", "recognition", "cluster", "clustering", "unknown faces"],
-    },
-    {
-      id: "nav-settings-llm",
-      label: t("spotlight.nav.llmSettings"),
-      description: t("spotlight.nav.llmSettingsDesc"),
-      leftSection: React.createElement(IconRobot, iconProps),
-      onClick: () => void navigate({ to: "/settings" }),
-      keywords: ["caption", "context", "ai", "names", "places", "llm"],
-    },
-    {
-      id: "nav-profile-language",
-      label: t("spotlight.nav.changeLanguage"),
-      description: t("spotlight.nav.changeLanguageDesc"),
-      leftSection: React.createElement(IconLanguage, iconProps),
-      onClick: () => void navigate({ to: "/profile" }),
-      keywords: ["language", "locale", "translation", "english", "german", "french", "spanish"],
-    },
-    {
-      id: "nav-profile-password",
-      label: t("spotlight.nav.changePassword"),
-      description: t("spotlight.nav.changePasswordDesc"),
-      leftSection: React.createElement(IconLock, iconProps),
-      onClick: () => void navigate({ to: "/profile" }),
-      keywords: ["password", "security", "change password"],
-    },
-    {
-      id: "nav-profile-avatar",
-      label: t("spotlight.nav.changeAvatar"),
-      description: t("spotlight.nav.changeAvatarDesc"),
-      leftSection: React.createElement(IconUser, iconProps),
-      onClick: () => void navigate({ to: "/profile" }),
-      keywords: ["avatar", "profile picture", "photo"],
+      id: "nav-admin",
+      label: t("spotlight.nav.admin"),
+      leftSection: React.createElement(IconShield, iconProps),
+      onClick: () => void navigate({ to: "/admin" }),
+      keywords: ["admin", "administration", "users", "site settings"],
     },
   ];
 }
 
 /** The palette's Navigation group. */
 export function buildNavigationActions(t: Translate, navigate: Navigate, isAdmin: boolean): SpotlightAction[] {
-  return [...pageActions(t, navigate), ...statisticsActions(t, navigate), ...settingsActions(t, navigate, isAdmin)];
+  return [
+    ...pageActions(t, navigate),
+    ...statisticsActions(t, navigate),
+    ...adminActions(t, navigate, isAdmin),
+    ...settingsActions(t, navigate),
+  ];
 }

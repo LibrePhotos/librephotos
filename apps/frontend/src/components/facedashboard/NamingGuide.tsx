@@ -1,0 +1,68 @@
+import { Button, List, Stack, Title } from "@mantine/core";
+import React from "react";
+import { useTranslation } from "react-i18next";
+import { z } from "zod";
+import { STORAGE_KEYS, useStoredState } from "../../util/storage";
+import { Panel } from "../common/surfaces/Panel";
+import { useCompactToolbar } from "../common/useCompactToolbar";
+import { isNamedPerson } from "./faceActionRules";
+import type { FacesTabLists } from "./facesCounters";
+import { isUnknownGroup } from "./facesTab";
+import type { FacesTab } from "./facesTab";
+
+export function useNamingGuide() {
+  const [read, setRead] = useStoredState(STORAGE_KEYS.facesGuideRead, z.boolean(), false);
+  return { shown: !read, show: () => setRead(() => false), hide: () => setRead(() => true) };
+}
+
+type Props = Readonly<{ activeTab: FacesTab; lists: FacesTabLists; onClose: () => void }>;
+
+function NamingStep({ activeTab, lists }: Omit<Props, "onClose">) {
+  const { t } = useTranslation();
+  const hasUnknown = lists.unknown.length > 0;
+  const hasGroups = lists.inferred.some(group => !isNamedPerson(group) && !isUnknownGroup(group));
+  if (hasGroups && !(hasUnknown && activeTab === "unknown")) {
+    return (
+      <List.Item>
+        {t("facesdashboard.guide.namegroup", { tab: t("settings.inferred"), button: t("facesdashboard.addname") })}
+      </List.Item>
+    );
+  }
+  if (hasUnknown) {
+    return (
+      <List.Item>
+        {t("facesdashboard.guide.nameface", {
+          tab: t("settings.unknown"),
+          button: t("facesdashboard.explanationadding"),
+        })}
+      </List.Item>
+    );
+  }
+  return null;
+}
+
+export function NamingGuide({ activeTab, lists, onClose }: Props) {
+  const { t } = useTranslation();
+  const compact = useCompactToolbar();
+  return (
+    <Panel p="md" role="region" aria-label={t("facesdashboard.guide.title")}>
+      <Stack gap="xs" align="flex-start">
+        <Title order={2} size="h5">
+          {t("facesdashboard.guide.title")}
+        </Title>
+        <List type="ordered" size="sm" spacing={4}>
+          <NamingStep activeTab={activeTab} lists={lists} />
+          <List.Item>
+            {t("facesdashboard.guide.find", {
+              button: t(compact ? "facesdashboard.trainshort" : "facesdashboard.train"),
+            })}
+          </List.Item>
+          <List.Item>{t("facesdashboard.guide.check", { tab: t("settings.inferred") })}</List.Item>
+        </List>
+        <Button variant="default" size="xs" onClick={onClose}>
+          {t("facesdashboard.guide.close")}
+        </Button>
+      </Stack>
+    </Panel>
+  );
+}

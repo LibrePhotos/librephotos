@@ -47,7 +47,7 @@ Before the first file of a photo moves, `api/photos/pending_moves.py` `begin` co
 3. Otherwise, or when a forward move fails, roll back: move the moved files back to their sources, without replacing.
 4. Record the paths (forward to the destinations, or back to the sources for rows a rescan had already moved) in one transaction that deletes the row by its token.
 
-A row none of whose files is on disk (the library is not mounted) waits for the next run. When a move can be neither finished nor undone, or the record fails, the row stays, the error is logged, the sweep's job fails ("interrupted photo moves could not be finished or undone"), and the next hourly run tries again. One failing row never stops the others or the start. A photo with a pending move cannot be moved or renamed again until the row is gone.
+A row none of whose files is on disk (the library is not mounted) waits for the next run. So does one with a file or a target on an external drive that is not connected, or that another drive took the place of (`on_wrong_drive`). When a move can be neither finished nor undone, or the record fails, the row stays, the error is logged, the sweep's job fails ("interrupted photo moves could not be finished or undone"), and the next hourly run tries again. One failing row never stops the others or the start. A photo with a pending move cannot be moved or renamed again until the row is gone.
 
 The models are `verification/organize/MovePathRace.tla`, `MoveKill.tla` and `MoveClaim.tla`. They assume that a renew and the file step after it are not separated by a pause longer than the 10-minute lease.
 

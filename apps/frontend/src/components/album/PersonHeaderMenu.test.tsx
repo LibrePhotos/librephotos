@@ -179,7 +179,7 @@ describe("PersonHeaderMenu", () => {
       "Share…",
       "Groups…",
       "Merge into…",
-      "Review faces",
+      "Check the faces",
       "Delete person",
     ]);
   });
@@ -254,7 +254,7 @@ describe("PersonHeaderMenu", () => {
     await pick("personalbum.deleteperson");
 
     expect(document.body.textContent).toContain("Delete Anna Becker?");
-    expect(document.body.textContent).toContain("The 3 faces labelled Anna Becker go back to unknown faces");
+    expect(document.body.textContent).toContain("The 3 faces named Anna Becker have no name then.");
     const dialog = defined(document.body.querySelector('[role="dialog"]'), "the confirmation");
     const confirm = Array.from(dialog.querySelectorAll("button")).find(
       el => el.textContent?.trim() === "Delete person"

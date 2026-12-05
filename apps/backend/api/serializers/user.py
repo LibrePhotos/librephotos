@@ -59,7 +59,7 @@ from api.accounts.usernames import (
     accounts_named,
     is_taken,
     new_username,
-    taken_message,
+    taken_error,
     username_for,
 )
 from api.albums.timeline_filter import validate_default_timeline_filter
@@ -733,6 +733,35 @@ class UserSerializer(serializers.ModelSerializer):
             return None
 
 
+class UserSettingDefaultsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = (
+            "confidence",
+            "semantic_search_topk",
+            "favorite_min_rating",
+            "rating_mode",
+            "save_metadata_to_disk",
+            "default_timezone",
+            "default_license",
+            "default_creator",
+            "default_copyright",
+            "datetime_rules",
+            "burst_detection_rules",
+            "duplicate_sensitivity",
+            "duplicate_clear_existing",
+            "transcode_videos",
+            "min_face_size",
+            "min_cluster_size",
+            "min_samples",
+            "cluster_selection_epsilon",
+            "save_face_tags_to_disk",
+            "llm_settings",
+            "public_sharing_defaults",
+        )
+        read_only_fields = fields
+
+
 class PublicUserSerializer(serializers.ModelSerializer):
     public_photo_count = serializers.SerializerMethodField()
     public_photo_samples = serializers.SerializerMethodField()
@@ -777,7 +806,7 @@ class PublicUserSerializer(serializers.ModelSerializer):
 
 def refuse_taken(username: str, besides: User | None = None) -> None:
     if is_taken(username, besides):
-        raise ValidationError({"username": [taken_message()]})
+        raise ValidationError({"username": [taken_error()]})
 
 
 def is_abandoned_signup(user: User) -> bool:
@@ -856,7 +885,7 @@ class SignupUserSerializer(serializers.ModelSerializer):
     def validate_username(self, value: str) -> str:
         username = new_username(value)
         if not is_free_for_signup(username):
-            raise ValidationError(taken_message())
+            raise ValidationError(taken_error())
         return username
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
@@ -933,7 +962,7 @@ class SignupUserSerializer(serializers.ModelSerializer):
             )
         existing = accounts_named(username)
         if not is_free_for_signup(username):
-            raise ValidationError({"username": [taken_message()]})
+            raise ValidationError({"username": [taken_error()]})
         return existing[0] if existing else User()
 
 
@@ -1047,11 +1076,14 @@ class ManageUserSerializer(serializers.ModelSerializer):
     ) -> None:
         if new_scan_directory == instance.scan_directory:
             return
+        if not new_scan_directory:
+            instance.scan_directory = ""
+            logger.info("Removed the scan directory of user %s", instance.username)
+            return
         abs_new_scan_directory = normalize_scan_directory(
             new_scan_directory, user=instance, spell=spell
         )
-        if abs_new_scan_directory is None:
-            return
+        assert abs_new_scan_directory is not None
 
         instance.scan_directory = abs_new_scan_directory
         logger.info("Updated scan directory for user %s", instance.scan_directory)

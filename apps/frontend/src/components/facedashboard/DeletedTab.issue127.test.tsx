@@ -167,7 +167,7 @@ describe("a person's header on the Deleted tab", () => {
     const elsewhere = { face_id: 40, face_url: null };
     await renderHeader(ANNA, [{ face_id: 5, face_url: null }, elsewhere], setSelectedFaces);
 
-    expect(buttonLabelled(i18n.t("facesdashboard.explanationvalidate"))).toBeNull();
+    expect(buttonLabelled(i18n.t("facesdashboard.confirmall", { name: "Anna" }))).toBeNull();
     expect(container.querySelector("button[aria-haspopup=menu]")).toBeNull();
     await click(buttonLabelled("Restore every face of Anna"));
 
@@ -232,6 +232,7 @@ describe("the toolbar on the Deleted tab", () => {
         canCollapse
         personGroups={[]}
         groupId={undefined}
+        showGuide={() => {}}
       />
     );
   }

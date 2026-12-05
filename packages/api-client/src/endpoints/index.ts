@@ -1073,6 +1073,11 @@ export async function fetchPredefinedRules(client: ApiClient): Promise<ParsedEnt
   return parseEachResponse(S.DateTimeRule, decodeJsonString(res, context), context);
 }
 
+export async function fetchUserSettingDefaults(client: ApiClient): Promise<S.UserSettingDefaults> {
+  const res = await client.get<unknown>("/user-setting-defaults/");
+  return parseResponse(S.UserSettingDefaults, res, "standard settings");
+}
+
 /** The tags a custom date rule may read and check, and where custom rule ids start (#2272). */
 export async function fetchDateRuleOptions(client: ApiClient): Promise<S.DateRuleOptions> {
   const res = await client.get<unknown>("/datetime-rules/options/");
