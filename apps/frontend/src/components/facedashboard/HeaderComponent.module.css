@@ -7,40 +7,6 @@
   min-width: 0;
 }
 
-.tile {
-  display: grid;
-  grid-template-rows: 24px 26px;
-  flex: none;
-  height: 50px;
-  min-width: 0;
-}
-
-.tileLine {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
-.tileName {
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-@media (hover: hover) {
-  .tileName .nameButton:not(.placeholder, :hover, :focus-visible) .pencil {
-    display: none;
-  }
-}
-
-.tileCount {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* The cover face keeps its size when a long name squeezes the row */
 .cover {
   flex-shrink: 0;
@@ -127,8 +93,6 @@
 
   .row:hover &,
   .row:focus-within &,
-  .tile:hover &,
-  .tile:focus-within &,
   &:has(input[data-shown]) {
     opacity: 1;
   }

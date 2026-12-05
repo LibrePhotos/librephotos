@@ -126,7 +126,8 @@ async function renderTile(cell: CompletePersonFace, onExpand: () => void) {
     <HeaderComponent
       cell={cell}
       style={{}}
-      variant="tile"
+      card
+      expanded={false}
       selectedFaces={[]}
       setSelectedFaces={() => {}}
       onToggleCollapse={onExpand}

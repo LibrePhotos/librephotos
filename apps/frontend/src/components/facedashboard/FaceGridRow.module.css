@@ -1,3 +1,8 @@
+.row,
+.tilesRow {
+  --group-surface: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-6));
+}
+
 .row {
   box-sizing: border-box;
 }
@@ -12,13 +17,13 @@
   padding-inline: var(--group-padding);
   border: 0 solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
   border-inline-width: 1px;
-  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+  background-color: var(--group-surface);
 }
 
 .bandTop {
   display: flex;
   align-items: flex-start;
-  padding-top: var(--group-header-padding);
+  padding-top: var(--group-padding);
   padding-bottom: 8px;
   border-top-width: 1px;
   border-start-start-radius: var(--mantine-radius-lg);
@@ -35,7 +40,6 @@
 .sectionFaces {
   display: grid;
   column-gap: 4px;
-  justify-items: center;
 }
 
 .tilesRow {
@@ -50,18 +54,14 @@
   flex: none;
   gap: 8px;
   box-sizing: border-box;
-  padding: var(--group-header-padding) var(--group-padding) var(--group-padding);
+  padding: var(--group-padding);
   overflow: visible;
-  background-color: light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6));
+  background-color: var(--group-surface);
 }
 
 .tileFaces {
   display: flex;
   gap: 4px;
-
-  &[data-centred] {
-    justify-content: center;
-  }
 }
 
 .faceCell {

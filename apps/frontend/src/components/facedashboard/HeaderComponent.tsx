@@ -24,7 +24,6 @@ import { PersonRenameModal } from "../album/PersonRenameModal";
 import { useCompactToolbar } from "../common/useCompactToolbar";
 import { DeletePersonModal } from "./DeletePersonModal";
 import { hasPersonMenu, isNamedPerson } from "./faceActionRules";
-import type { HeaderVariant } from "./FaceGridRow";
 import { isFoldable } from "./faceGridRows";
 import { isUnknownGroup } from "./facesTab";
 import { GroupActions } from "./GroupActions";
@@ -38,11 +37,9 @@ import type { FaceSelection } from "./hooks/useVirtualizedGrid";
 type Props = {
   cell: CompletePersonFace;
   style: React.CSSProperties;
-  /**
-   * `tile`: the name and count under a tile's faces, with an Expand button when the group has more
-   * faces than the tile shows. `section` (the default): the header line of an open group.
-   */
-  variant?: HeaderVariant;
+  card?: boolean;
+  expanded?: boolean;
+  pinned?: boolean;
   setSelectedFaces: (faces: FaceSelection[]) => void;
   selectedFaces: readonly FaceSelection[];
   /** Folds an open group into a tile, or opens a tile into a section. */
@@ -62,7 +59,9 @@ const routeApi = getRouteApi("/_protected/faces");
 export function HeaderComponent({
   cell,
   style,
-  variant = "section",
+  card = false,
+  expanded = true,
+  pinned = false,
   setSelectedFaces,
   selectedFaces,
   onToggleCollapse,
@@ -147,6 +146,7 @@ export function HeaderComponent({
         <UnstyledButton
           ref={nameButton}
           className={classes.nameButton}
+          tabIndex={tabIndex}
           aria-label={t("facesdashboard.renameperson", { name })}
           title={name}
           onClick={() => openRenameDialog(String(cell.id), cell.name, nameButton.current)}
@@ -160,6 +160,7 @@ export function HeaderComponent({
       return (
         <UnstyledButton
           className={cx(classes.nameButton, classes.placeholder)}
+          tabIndex={tabIndex}
           aria-label={t("facesdashboard.addnamefor", { name })}
           title={name}
           onClick={() => onNameGroup?.(loadedFaces.map(selectionOf))}
@@ -176,19 +177,19 @@ export function HeaderComponent({
     );
   }
 
-  const open = variant === "section";
-  // Only a group with more faces than its tile shows can be opened, so only it folds back
-  const toggle = (open || isFoldable(cell)) && (
+  const tabIndex = pinned ? -1 : undefined;
+  const toggle = isFoldable(cell) && (
     <ActionIcon
-      ref={toggleRef}
+      ref={pinned ? undefined : toggleRef}
       variant="subtle"
       color="gray"
       size="sm"
+      tabIndex={tabIndex}
       onClick={onToggleCollapse}
-      aria-expanded={open}
-      aria-label={t(open ? "facesdashboard.collapseperson" : "facesdashboard.expandperson", { name })}
+      aria-expanded={expanded}
+      aria-label={t(expanded ? "facesdashboard.collapseperson" : "facesdashboard.expandperson", { name })}
     >
-      {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+      {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
     </ActionIcon>
   );
 
@@ -197,7 +198,8 @@ export function HeaderComponent({
       cell={cell}
       tab={activeTab}
       name={name}
-      compact={!open || narrow}
+      compact={card || narrow}
+      tabIndex={tabIndex}
       selectCount={selectCount}
       loading={groupLoads?.loadOf(cell.id)}
       checked={checked}
@@ -212,7 +214,14 @@ export function HeaderComponent({
   const personMenu = hasPersonMenu(activeTab, cell) && (
     <Menu position="bottom-end" returnFocus={false}>
       <Menu.Target>
-        <ActionIcon ref={menuTrigger} variant="subtle" color="gray" size="sm" aria-label={t("moreactions")}>
+        <ActionIcon
+          ref={menuTrigger}
+          variant="subtle"
+          color="gray"
+          size="sm"
+          tabIndex={tabIndex}
+          aria-label={t("moreactions")}
+        >
           <DotsVertical size={16} />
         </ActionIcon>
       </Menu.Target>
@@ -256,32 +265,12 @@ export function HeaderComponent({
     </>
   );
 
-  if (!open) {
-    return (
-      <div className={classes.tile} style={rowStyle}>
-        <div className={classes.tileLine}>
-          {toggle}
-          <div className={classes.tileName}>{nameElement()}</div>
-          {personMenu}
-        </div>
-        <div className={classes.tileLine}>
-          <span className={cx(classes.count, classes.tileCount)}>{faceCount}</span>
-          {groupActions}
-        </div>
-        {dialogs}
-      </div>
-    );
-  }
-
   return (
     <div className={classes.row} style={rowStyle}>
       {toggle}
-      {/* The name says who it is, so the face is decoration */}
       <Avatar src={coverUrl} alt="" radius="xl" size={32} className={classes.cover} />
-      {/* The name over its count, so a narrow header keeps room for the name */}
       <div className={classes.titles}>
         {nameElement()}
-        {/* count picks the plural form */}
         <span className={classes.count}>{faceCount}</span>
       </div>
       {groupActions}

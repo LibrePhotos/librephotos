@@ -112,9 +112,9 @@ describe("issue #860 - the grid of people", () => {
     expect(cellContents.map(names)).toEqual([["Anna"], ["Unknown 001"], ["face"], ["Unknown 002", "Bob"]]);
   });
 
-  it("covers a person with their own cover, a cluster with its first face", () => {
+  it("covers a person with their own cover, and leaves an unnamed cluster the placeholder", () => {
     expect(coverFaceUrl(ANNA, OWN_COVERS.get(ANNA.id))).toMatch(/\/media\/faces\/anna\.jpg$/);
-    expect(coverFaceUrl(LOADED_CLUSTER, undefined)).toMatch(/\/media\/faces\/31\.jpg$/);
+    expect(coverFaceUrl(LOADED_CLUSTER, undefined)).toBeUndefined();
     // Not paged in yet, and "Unknown - Other", which is no one: the avatar's placeholder
     expect(coverFaceUrl(CLUSTER, undefined)).toBeUndefined();
     expect(coverFaceUrl(UNKNOWN, "/media/faces/x.jpg")).toBeUndefined();

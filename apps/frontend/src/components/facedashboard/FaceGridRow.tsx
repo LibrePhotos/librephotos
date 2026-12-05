@@ -3,12 +3,12 @@ import React, { useMemo } from "react";
 import type { CompletePersonFace } from "../../api_client/faces/types";
 import { ContentCard } from "../common/surfaces/ContentCard";
 import classes from "./FaceGridRow.module.css";
-import { tileCells, tileWidth } from "./faceGridRows";
+import { cardWidths, isFoldable } from "./faceGridRows";
 import type { FaceGridLayout, FaceRowKind } from "./faceGridRows";
 import type { GridCell } from "./hooks/useVirtualizedGrid";
 import { isLoadedFace, isPersonCell } from "./hooks/useVirtualizedGrid";
 
-export type HeaderVariant = "tile" | "section";
+export type HeaderPlace = Readonly<{ card: boolean; expanded: boolean }>;
 
 type Props = Readonly<{
   kind: FaceRowKind;
@@ -16,7 +16,7 @@ type Props = Readonly<{
   layout: FaceGridLayout;
   style: React.CSSProperties;
   group: CompletePersonFace | undefined;
-  renderHeader: (group: CompletePersonFace, variant: HeaderVariant) => React.ReactNode;
+  renderHeader: (group: CompletePersonFace, place: HeaderPlace) => React.ReactNode;
   renderFace: (face: GridCell, group: CompletePersonFace | undefined) => React.ReactNode;
 }>;
 
@@ -52,32 +52,64 @@ function Faces({
   ));
 }
 
+const SECTION: HeaderPlace = { card: false, expanded: true };
+
 function GroupTile({
   tile,
+  width,
   layout,
   renderHeader,
   renderFace,
-}: Readonly<{ tile: Tile; layout: FaceGridLayout } & Pick<Props, "renderHeader" | "renderFace">>) {
-  const count = tile.faces.length;
-  const tileStyle = useMemo(() => ({ width: tileWidth(layout, count) }), [layout, count]);
-  const facesStyle = useMemo(() => ({ height: layout.tileFaceSize }), [layout.tileFaceSize]);
+}: Readonly<{ tile: Tile; width: number; layout: FaceGridLayout } & Pick<Props, "renderHeader" | "renderFace">>) {
+  const tileStyle = useMemo(() => ({ width }), [width]);
+  const facesStyle = useMemo(() => ({ height: layout.cardFaceSize }), [layout.cardFaceSize]);
+  const expanded = isFoldable(tile.group) && tile.faces.length === tile.group.faces.length;
+  const place = useMemo(() => ({ card: true, expanded }), [expanded]);
   return (
     <ContentCard className={classes.tile} style={tileStyle} data-group-id={tile.group.id}>
-      {renderHeader(tile.group, "tile")}
-      <div
-        className={classes.tileFaces}
-        style={facesStyle}
-        data-centred={count < tileCells(layout, count) || undefined}
-      >
-        <Faces faces={tile.faces} group={tile.group} size={layout.tileFaceSize} renderFace={renderFace} />
+      {renderHeader(tile.group, place)}
+      <div className={classes.tileFaces} style={facesStyle}>
+        <Faces faces={tile.faces} group={tile.group} size={layout.cardFaceSize} renderFace={renderFace} />
       </div>
     </ContentCard>
   );
 }
 
+function TilesRow({
+  cells,
+  layout,
+  style,
+  renderHeader,
+  renderFace,
+}: Readonly<{ cells: readonly GridCell[]; layout: FaceGridLayout; style: React.CSSProperties }> &
+  Pick<Props, "renderHeader" | "renderFace">) {
+  const tiles = useMemo(() => tilesOf(cells), [cells]);
+  const widths = useMemo(
+    () =>
+      cardWidths(
+        layout,
+        tiles.map(tile => tile.faces.length)
+      ),
+    [layout, tiles]
+  );
+  return (
+    <div style={style} className={classes.tilesRow}>
+      {tiles.map((tile, index) => (
+        <GroupTile
+          key={tile.group.id}
+          tile={tile}
+          width={widths[index] ?? 0}
+          layout={layout}
+          renderHeader={renderHeader}
+          renderFace={renderFace}
+        />
+      ))}
+    </div>
+  );
+}
+
 const spacingOf = (layout: FaceGridLayout) => ({
   "--group-padding": `${layout.padding}px`,
-  "--group-header-padding": `${layout.headerPadding}px`,
   "--group-gap": `${layout.groupGap}px`,
 });
 
@@ -86,7 +118,7 @@ export function FaceGridRow({ kind, cells, layout, style, group, renderHeader, r
   const rowStyle = useMemo(() => ({ ...style, ...spacingOf(layout) }), [style, layout]);
   const gridStyle = useMemo(
     () => ({
-      gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))`,
+      gridTemplateColumns: `repeat(${layout.columns}, ${layout.faceSize}px)`,
       gridAutoRows: `${layout.faceSize}px`,
     }),
     [layout.columns, layout.faceSize]
@@ -94,23 +126,13 @@ export function FaceGridRow({ kind, cells, layout, style, group, renderHeader, r
   switch (kind) {
     case "tiles":
       return (
-        <div style={rowStyle} className={classes.tilesRow}>
-          {tilesOf(cells).map(tile => (
-            <GroupTile
-              key={tile.group.id}
-              tile={tile}
-              layout={layout}
-              renderHeader={renderHeader}
-              renderFace={renderFace}
-            />
-          ))}
-        </div>
+        <TilesRow cells={cells} layout={layout} style={rowStyle} renderHeader={renderHeader} renderFace={renderFace} />
       );
     case "header":
       return (
         <div style={rowStyle} className={classes.row}>
-          <div className={cx(classes.band, classes.bandTop)} data-group-id={group?.id}>
-            {first && isPersonCell(first) ? renderHeader(first, "section") : null}
+          <div className={cx(classes.band, classes.bandTop)} data-group-id={group?.id} data-group-header={group?.id}>
+            {first && isPersonCell(first) ? renderHeader(first, SECTION) : null}
           </div>
         </div>
       );
