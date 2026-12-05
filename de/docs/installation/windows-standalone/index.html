@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="de" dir="ltr" class="docs-wrapper plugin-docs plugin-id-default docs-version-current docs-doc-page docs-doc-id-installation/windows-standalone" data-has-hydrated="false">
+<head>
+<meta charset="UTF-8">
+<meta name="generator" content="Docusaurus v3.10.2">
+<title data-rh="true">LibrePhotos for Windows | LibrePhotos</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://docs.librephotos.com/de/img/social/default.jpg"><meta data-rh="true" name="twitter:image" content="https://docs.librephotos.com/de/img/social/default.jpg"><meta data-rh="true" property="og:url" content="https://docs.librephotos.com/de/docs/installation/windows-standalone"><meta data-rh="true" property="og:locale" content="de"><meta data-rh="true" property="og:locale:alternate" content="en"><meta data-rh="true" name="docusaurus_locale" content="de"><meta data-rh="true" name="docsearch:language" content="de"><meta data-rh="true" property="og:image:width" content="1200"><meta data-rh="true" property="og:image:height" content="630"><meta data-rh="true" property="og:image:type" content="image/jpeg"><meta data-rh="true" property="og:image:alt" content="LibrePhotos: self-hosted photo management"><meta data-rh="true" name="twitter:image:alt" content="LibrePhotos: self-hosted photo management"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="LibrePhotos for Windows | LibrePhotos"><meta data-rh="true" name="description" content="LibrePhotos for Windows, step by step: installing, the first start, where the program is, quitting, your photo folder, updating, backing up and removing it. For administrators: the zip, commands, ports and files."><meta data-rh="true" property="og:description" content="LibrePhotos for Windows, step by step: installing, the first start, where the program is, quitting, your photo folder, updating, backing up and removing it. For administrators: the zip, commands, ports and files."><meta data-rh="true" name="robots" content="noindex"><link data-rh="true" rel="icon" href="/de/img/favicon.ico"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/installation/windows-standalone" hreflang="en"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/de/docs/installation/windows-standalone" hreflang="de"><link data-rh="true" rel="alternate" href="https://docs.librephotos.com/docs/installation/windows-standalone" hreflang="x-default"><link data-rh="true" rel="canonical" href="https://docs.librephotos.com/docs/installation/windows-standalone"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Installation","item":"https://docs.librephotos.com/de/docs/installation/"},{"@type":"ListItem","position":2,"name":"LibrePhotos for Windows","item":"https://docs.librephotos.com/de/docs/installation/windows-standalone"}]}</script><link rel="alternate" type="application/rss+xml" href="/de/blog/rss.xml" title="LibrePhotos RSS Feed">
+<link rel="alternate" type="application/atom+xml" href="/de/blog/atom.xml" title="LibrePhotos Atom Feed">
+
+
+
+
+<script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.7486551b.css">
+<script src="/de/assets/js/runtime~main.22366117.js" defer="defer"></script>
+<script src="/de/assets/js/main.e3fc4923.js" defer="defer"></script>
+</head>
+<body>
+<svg style="display: none;"><defs>
+<symbol id="theme-svg-external-link" viewBox="0 0 24 24"><path fill="currentColor" d="M21 13v10h-21v-19h12v2h-10v15h17v-8h2zm3-12h-10.988l4.035 4-6.977 7.07 2.828 2.828 6.977-7.07 4.125 4.172v-11z"/></symbol>
+</defs></svg>
+<script>!function(){var t=function(){try{return new URLSearchParams(window.location.search).get("docusaurus-theme")}catch(t){}}()||function(){try{return window.localStorage.getItem("theme")}catch(t){}}();document.documentElement.setAttribute("data-theme",t||(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")),document.documentElement.setAttribute("data-theme-choice",t||"system")}(),function(){try{const c=new URLSearchParams(window.location.search).entries();for(var[t,e]of c)if(t.startsWith("docusaurus-data-")){var a=t.replace("docusaurus-data-","data-");document.documentElement.setAttribute(a,e)}}catch(t){}}()</script><div id="__docusaurus"><link rel="preload" as="image" href="/de/brand/logo.png"><link rel="preload" as="image" href="/de/brand/logo-white.png"><div role="region" aria-label="Zum Hauptinhalt springen"><a class="skipToContent_fXgn" href="#__docusaurus_skipToContent_fallback">Zum Hauptinhalt springen</a></div><nav aria-label="Main" class="theme-layout-navbar navbar navbar--fixed-top"><div class="navbar__inner"><div class="theme-layout-navbar-left navbar__items"><button aria-label="Toggle navigation bar" aria-expanded="false" class="navbar__toggle clean-btn" type="button"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-miterlimit="10" stroke-width="2" d="M4 7h22M4 15h22M4 23h22"></path></svg></button><a class="navbar__brand" href="/de/"><div class="navbar__logo"><img src="/de/brand/logo.png" alt="LibrePhotos-Logo" class="themedComponent_mlkZ themedComponent--light_NVdE"><img src="/de/brand/logo-white.png" alt="LibrePhotos-Logo" class="themedComponent_mlkZ themedComponent--dark_xIcU"></div><b class="navbar__title text--truncate">LibrePhotos</b></a><a class="navbar__item navbar__link" href="/de/download">Herunterladen</a><a aria-current="page" class="navbar__item navbar__link navbar__link--active" href="/de/docs/intro">Anleitung</a><a href="https://docs.librephotos.com/docs/development/dev-install" target="_self" rel="noopener noreferrer" class="navbar__item navbar__link">Entwicklung (Englisch)<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a><div class="navbar__item dropdown dropdown--hoverable"><a href="#" aria-haspopup="true" aria-expanded="false" role="button" class="navbar__link">Für wen</a><ul class="dropdown__menu"><li><a class="dropdown__link" href="/de/use-cases">Übersicht</a></li><li><a class="dropdown__link" href="/de/use-cases/photographers">Fotografen</a></li><li><a class="dropdown__link" href="/de/use-cases/archivists">Archive und Familienforschung</a></li><li><a class="dropdown__link" href="/de/use-cases/families">Familien</a></li><li><a class="dropdown__link" href="/de/use-cases/self-hosters">Selbst-Hoster und Homelab</a></li><li><a class="dropdown__link" href="/de/viewer">LibrePhotos Viewer (Programm für den Computer)</a></li></ul></div><a class="navbar__item navbar__link navbar__wide" href="/de/roadmap">Fahrplan</a><a class="navbar__item navbar__link navbar__wide" href="/de/blog">Blog</a></div><div class="theme-layout-navbar-right navbar__items navbar__items--right"><div class="navbarSearchContainer_Bca1"><div class="navbar__search searchBarContainer_NW3z" dir="ltr"><svg aria-hidden="true" class="searchIcon_T3tP" focusable="false" viewBox="0 0 16 16"><path fill="currentColor" d="M6.02945 10.20327a4.17382 4.17382 0 1 1 4.17382-4.17382 4.15609 4.15609 0 0 1-4.17382 4.17382Zm9.69195 4.2199-4.8225-4.82338A5.88021 5.88021 0 0 0 12.058 6.02856 6.00467 6.00467 0 1 0 9.59979 10.8989l4.82338 4.82338a.89729.89729 0 0 0 1.29912 0 .89749.89749 0 0 0-.00087-1.29909Z"></path></svg><input placeholder="Suche" aria-label="Search" class="navbar__search-input searchInput_YFbd" value=""><div class="loadingRing_RJI3 searchBarLoadingRing_YnHq"><div></div><div></div><div></div><div></div></div></div></div><div class="navbar__item dropdown dropdown--hoverable dropdown--right"><a href="#" aria-haspopup="true" aria-expanded="false" role="button" class="navbar__link"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" class="iconLanguage_nlXk"><path fill="currentColor" d="M12.87 15.07l-2.54-2.51.03-.03c1.74-1.94 2.98-4.17 3.71-6.53H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"></path></svg>Deutsch</a><ul class="dropdown__menu"><li><a href="/docs/installation/windows-standalone?locale=chosen" target="_self" rel="noopener noreferrer" class="dropdown__link" lang="en">English</a></li><li><a href="/de/docs/installation/windows-standalone?locale=chosen" target="_self" rel="noopener noreferrer" class="dropdown__link dropdown__link--active" lang="de">Deutsch</a></li></ul></div><a href="https://demo.librephotos.app/" target="_blank" rel="noopener noreferrer" class="navbar__item navbar__link">Demo<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a><a href="https://github.com/LibrePhotos/librephotos" target="_blank" rel="noopener noreferrer" class="navbar__item navbar__link">GitHub<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a><a href="https://github.com/sponsors/derneuere" target="_blank" rel="noopener noreferrer" class="navbar__item navbar__link navbar__sponsor">Unterstützen<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a><div class="toggle_vylO colorModeToggle_DEke"><button class="clean-btn toggleButton_gllP toggleButtonDisabled_aARS" type="button" disabled="" title="system mode" aria-label="Umschalten zwischen dunkler und heller Ansicht (momentan system mode)"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="toggleIcon_g3eP lightToggleIcon_pyhR"><path fill="currentColor" d="M12,9c1.65,0,3,1.35,3,3s-1.35,3-3,3s-3-1.35-3-3S10.35,9,12,9 M12,7c-2.76,0-5,2.24-5,5s2.24,5,5,5s5-2.24,5-5 S14.76,7,12,7L12,7z M2,13l2,0c0.55,0,1-0.45,1-1s-0.45-1-1-1l-2,0c-0.55,0-1,0.45-1,1S1.45,13,2,13z M20,13l2,0c0.55,0,1-0.45,1-1 s-0.45-1-1-1l-2,0c-0.55,0-1,0.45-1,1S19.45,13,20,13z M11,2v2c0,0.55,0.45,1,1,1s1-0.45,1-1V2c0-0.55-0.45-1-1-1S11,1.45,11,2z M11,20v2c0,0.55,0.45,1,1,1s1-0.45,1-1v-2c0-0.55-0.45-1-1-1C11.45,19,11,19.45,11,20z M5.99,4.58c-0.39-0.39-1.03-0.39-1.41,0 c-0.39,0.39-0.39,1.03,0,1.41l1.06,1.06c0.39,0.39,1.03,0.39,1.41,0s0.39-1.03,0-1.41L5.99,4.58z M18.36,16.95 c-0.39-0.39-1.03-0.39-1.41,0c-0.39,0.39-0.39,1.03,0,1.41l1.06,1.06c0.39,0.39,1.03,0.39,1.41,0c0.39-0.39,0.39-1.03,0-1.41 L18.36,16.95z M19.42,5.99c0.39-0.39,0.39-1.03,0-1.41c-0.39-0.39-1.03-0.39-1.41,0l-1.06,1.06c-0.39,0.39-0.39,1.03,0,1.41 s1.03,0.39,1.41,0L19.42,5.99z M7.05,18.36c0.39-0.39,0.39-1.03,0-1.41c-0.39-0.39-1.03-0.39-1.41,0l-1.06,1.06 c-0.39,0.39-0.39,1.03,0,1.41s1.03,0.39,1.41,0L7.05,18.36z"></path></svg><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="toggleIcon_g3eP darkToggleIcon_wfgR"><path fill="currentColor" d="M9.37,5.51C9.19,6.15,9.1,6.82,9.1,7.5c0,4.08,3.32,7.4,7.4,7.4c0.68,0,1.35-0.09,1.99-0.27C17.45,17.19,14.93,19,12,19 c-3.86,0-7-3.14-7-7C5,9.07,6.81,6.55,9.37,5.51z M12,3c-4.97,0-9,4.03-9,9s4.03,9,9,9s9-4.03,9-9c0-0.46-0.04-0.92-0.1-1.36 c-0.98,1.37-2.58,2.26-4.4,2.26c-2.98,0-5.4-2.42-5.4-5.4c0-1.81,0.89-3.42,2.26-4.4C12.92,3.04,12.46,3,12,3L12,3z"></path></svg><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" class="toggleIcon_g3eP systemToggleIcon_QzmC"><path fill="currentColor" d="m12 21c4.971 0 9-4.029 9-9s-4.029-9-9-9-9 4.029-9 9 4.029 9 9 9zm4.95-13.95c1.313 1.313 2.05 3.093 2.05 4.95s-0.738 3.637-2.05 4.95c-1.313 1.313-3.093 2.05-4.95 2.05v-14c1.857 0 3.637 0.737 4.95 2.05z"></path></svg></button></div></div></div><div role="presentation" class="navbar-sidebar__backdrop"></div></nav><div id="__docusaurus_skipToContent_fallback" class="theme-layout-main main-wrapper mainWrapper_z2l0"><div class="docsWrapper_hBAB"><button aria-label="Zurück nach oben scrollen" class="clean-btn theme-back-to-top-button backToTopButton_sjWU" type="button"></button><div class="docRoot_UBD9"><aside class="theme-doc-sidebar-container docSidebarContainer_YfHR"><div class="sidebarViewport_aRkj"><div class="sidebar_njMd"><nav aria-label="Docs sidebar" class="menu thin-scrollbar menu_SIkG"><ul class="theme-doc-sidebar-menu menu__list"><li class="theme-doc-sidebar-item-link theme-doc-sidebar-item-link-level-1 menu__list-item"><a class="menu__link" href="/de/docs/intro"><span class="linkLabel_WmDU">Einführung</span></a></li><li class="theme-doc-sidebar-item-category theme-doc-sidebar-item-category-level-1 menu__list-item"><div class="menu__list-item-collapsible"><a class="categoryLink_byQd menu__link menu__link--sublist menu__link--active" href="/de/docs/installation/"><span class="categoryLinkLabel_W154">Installation</span></a><button aria-label="Collapse sidebar category &#x27;Installation&#x27;" aria-expanded="true" type="button" class="clean-btn menu__caret"></button></div><ul class="menu__list"><li class="theme-doc-sidebar-item-link theme-doc-sidebar-item-link-level-2 menu__list-item"><a class="menu__link menu__link--active" aria-current="page" tabindex="0" href="/de/docs/installation/windows-standalone"><span class="linkLabel_WmDU">LibrePhotos for Windows</span></a></li><li class="theme-doc-sidebar-item-link theme-doc-sidebar-item-link-level-2 menu__list-item"><a class="menu__link" tabindex="0" href="/de/docs/installation/macos"><span class="linkLabel_WmDU">LibrePhotos for Mac</span></a></li><li class="theme-doc-sidebar-item-link theme-doc-sidebar-item-link-level-2 menu__list-item"><a class="menu__link" tabindex="0" href="/de/docs/installation/unified-deployment"><span class="linkLabel_WmDU">Single container deployment</span></a></li><li class="theme-doc-sidebar-item-link theme-doc-sidebar-item-link-level-2 menu__list-item"><a class="menu__link" tabindex="0" href="/de/docs/installation/standard-install"><span class="linkLabel_WmDU">Standard Docker setup</span></a></li><li class="theme-doc-sidebar-item-link theme-doc-sidebar-item-link-level-2 menu__list-item"><a class="menu__link" tabindex="0" href="/de/docs/installation/unraid"><span class="linkLabel_WmDU">Unraid</span></a></li><li class="theme-doc-sidebar-item-link theme-doc-sidebar-item-link-level-2 menu__list-item"><a class="menu__link" tabindex="0" href="/de/docs/installation/upgrading"><span class="linkLabel_WmDU">Upgrading</span></a></li><li class="theme-doc-sidebar-item-link theme-doc-sidebar-item-link-level-2 menu__list-item"><a class="menu__link" tabindex="0" href="/de/docs/installation/environment-variables"><span class="linkLabel_WmDU">Advanced docker-compose usage</span></a></li><li class="theme-doc-sidebar-item-link theme-doc-sidebar-item-link-level-2 menu__list-item"><a class="menu__link" tabindex="0" href="/de/docs/installation/demo-site"><span class="linkLabel_WmDU">Running a public demo</span></a></li></ul></li><li class="theme-doc-sidebar-item-category theme-doc-sidebar-item-category-level-1 menu__list-item menu__list-item--collapsed"><div class="menu__list-item-collapsible"><a class="categoryLink_byQd menu__link menu__link--sublist" href="/de/docs/user-guide/"><span class="categoryLinkLabel_W154">Benutzung</span></a><button aria-label="Expand sidebar category &#x27;Benutzung&#x27;" aria-expanded="false" type="button" class="clean-btn menu__caret"></button></div></li></ul></nav></div></div></aside><main class="docMainContainer_TBSr"><div class="container padding-top--md padding-bottom--lg"><div class="row"><div class="col docItemCol_VOVn"><div class="docItemContainer_Djhp"><article><nav class="theme-doc-breadcrumbs breadcrumbsContainer_Z_bl" aria-label="Breadcrumbs"><ul class="breadcrumbs"><li class="breadcrumbs__item"><a aria-label="Home page" class="breadcrumbs__link" href="/de/"><svg viewBox="0 0 24 24" class="breadcrumbHomeIcon_YNFT"><path d="M10 19v-5h4v5c0 .55.45 1 1 1h3c.55 0 1-.45 1-1v-7h1.7c.46 0 .68-.57.33-.87L12.67 3.6c-.38-.34-.96-.34-1.34 0l-8.36 7.53c-.34.3-.13.87.33.87H5v7c0 .55.45 1 1 1h3c.55 0 1-.45 1-1z" fill="currentColor"></path></svg></a></li><li class="breadcrumbs__item"><a class="breadcrumbs__link" href="/de/docs/installation/"><span>Installation</span></a></li><li class="breadcrumbs__item breadcrumbs__item--active"><span class="breadcrumbs__link">LibrePhotos for Windows</span></li></ul></nav><div class="tocCollapsible_ETCw theme-doc-toc-mobile tocMobile_ITEo"><button type="button" class="clean-btn tocCollapsibleButton_TO0P">Auf dieser Seite</button></div><div class=""><div class="theme-admonition theme-admonition-info admonition_xJq3 alert alert--info"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 14 16"><path fill-rule="evenodd" d="M7 2.3c3.14 0 5.7 2.56 5.7 5.7s-2.56 5.7-5.7 5.7A5.71 5.71 0 0 1 1.3 8c0-3.14 2.56-5.7 5.7-5.7zM7 1C3.14 1 0 4.14 0 8s3.14 7 7 7 7-3.14 7-7-3.14-7-7-7zm1 3H6v5h2V4zm0 6H6v2h2v-2z"></path></svg></span>info</div><div class="admonitionContent_BuS1">Diese Seite ist noch nicht übersetzt. Hier ist die englische Fassung.</div></div></div><div lang="en"><div class="theme-doc-markdown markdown"><header><h1>LibrePhotos for Windows</h1></header><div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 12 16"><path fill-rule="evenodd" d="M6.5 0C3.48 0 1 2.19 1 5c0 .92.55 2.25 1 3 1.34 2.25 1.78 2.78 2 4v1h5v-1c.22-1.22.66-1.75 2-4 .45-.75 1-2.08 1-3 0-2.81-2.48-5-5.5-5zm3.64 7.48c-.25.44-.47.8-.67 1.11-.86 1.41-1.25 2.06-1.45 3.23-.02.05-.02.11-.02.17H5c0-.06 0-.13-.02-.17-.2-1.17-.59-1.83-1.45-3.23-.2-.31-.42-.67-.67-1.11C2.44 6.78 2 5.65 2 5c0-2.2 2.02-4 4.5-4 1.22 0 2.36.42 3.22 1.19C10.55 2.94 11 3.94 11 5c0 .66-.44 1.78-.86 2.48zM4 14h5c-.23 1.14-1.3 2-2.5 2s-2.27-.86-2.5-2z"></path></svg></span>Download</div><div class="admonitionContent_BuS1"><p><a class="since_Hom5" data-since="1.7.0" data-released="true" href="/de/blog/1-7-0">Neu in 1.7.0</a> <a href="https://github.com/LibrePhotos/librephotos/releases/latest/download/LibrePhotos-Setup.exe" target="_blank" rel="noopener noreferrer" class=""><strong>Download LibrePhotos for Windows</strong></a>
+(<code>LibrePhotos-Setup.exe</code>, for 64-bit Windows 10 and 11). It needs no administrator rights.</p><p>There is also a zip without an installer, see <a href="#running-it" class="">Running it from the zip</a>.</p></div></div>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-is-it">What is it?<a href="#what-is-it" class="hash-link" aria-label="Direkter Link zur What is it?" title="Direkter Link zur What is it?" translate="no">​</a></h2>
+<p>LibrePhotos for Windows is a program for your own PC. It reads your photos, recognises what is in them, and lets
+you search them, for example for &quot;dog&quot; or &quot;beach&quot;.</p>
+<p>You use LibrePhotos in your web browser. The browser is only its window: your photos stay on your PC, and
+LibrePhotos does not upload them. The program itself has no window. It has a small icon in the tray, at the bottom
+right of the screen, see <a href="#tray" class="">Where is LibrePhotos?</a></p>
+<p>If you only want to look at the pictures in your folders, and not search them by what is in them, <a class="" href="/de/docs/user-guide/desktop/">LibrePhotos
+Viewer</a> is enough. <a class="" href="/de/download">Which program do I need?</a> helps you choose.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="installing">How do I install it?<a href="#installing" class="hash-link" aria-label="Direkter Link zur How do I install it?" title="Direkter Link zur How do I install it?" translate="no">​</a></h2>
+<p><a class="since_Hom5" data-since="1.7.0" data-released="true" href="/de/blog/1-7-0">Neu in 1.7.0</a> The installer puts LibrePhotos into your own user account. It needs no administrator
+rights and changes nothing for the other users of the PC.</p>
+<ol>
+<li class="">Download <code>LibrePhotos-Setup.exe</code> (see above). It is about 110 MB.</li>
+<li class="">Double-click it. Windows may show <strong>Windows protected your PC</strong>, because the installer is not
+signed yet: click <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+<li class="">Choose how you want to open LibrePhotos. <strong>Put a LibrePhotos icon on the desktop</strong> is ticked,
+<strong>Open LibrePhotos by itself when the computer starts</strong> is not. Click <strong>Install</strong>.</li>
+<li class="">Leave <strong>Open LibrePhotos now</strong> ticked and click <strong>Finish</strong>. LibrePhotos opens in your browser, see <a href="#first-start" class="">What happens
+when I open it the first time?</a></li>
+</ol>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Up to 1.7.0 the desktop icon was off unless you ticked it, and the two choices were called
+<strong>Create a desktop shortcut</strong> and <strong>Start LibrePhotos when I sign in to Windows</strong>. The installer speaks the language
+of Windows, in English or German so far; up to 1.7.0 it was only in English.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="first-start">What happens when I open it the first time?<a href="#first-start" class="hash-link" aria-label="Direkter Link zur What happens when I open it the first time?" title="Direkter Link zur What happens when I open it the first time?" translate="no">​</a></h2>
+<p>LibrePhotos opens in your browser by itself. The first start takes a minute or two. The page says <strong>LibrePhotos is
+getting ready</strong> and turns into LibrePhotos when it is done. <span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Up to 1.7.0 it said
+&quot;LibrePhotos is updating&quot;.</p>
+<p><img decoding="async" loading="lazy" alt="The page LibrePhotos shows at its first start: LibrePhotos is getting ready. This is the first start. It takes a minute or two. LibrePhotos then opens here by itself." src="/de/assets/images/first-start-getting-ready-81966369f1eda1b2f84b53315d886faf.webp" width="800" height="350" class="img_ev3q"></p>
+<p>If the page says something else, see <a href="#if-it-does-not-start" class="">What if it does not start?</a></p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Then LibrePhotos asks three short questions:</p>
+<ol>
+<li class="">
+<p>What you would like to do with your photos.</p>
+</li>
+<li class="">
+<p>Your name. On your own PC you need no password, see <a class="" href="/de/docs/user-guide/other-devices#without-a-password">Do I need a
+password?</a></p>
+<p><img decoding="async" loading="lazy" alt="The second question: What is your name? LibrePhotos opens your photos on this computer without a password. A field with the name Anna, the link Let Windows ask who I am each time, and the buttons Back and Continue." src="/de/assets/images/first-start-name-6d2581c5dec20cc0efcaacc38c9e9e92.webp" width="600" height="520" class="img_ev3q"></p>
+</li>
+<li class="">
+<p>Where your photos are, see <a href="#photo-folder" class="">Which folder do I choose?</a></p>
+</li>
+</ol>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> LibrePhotos then reads your photos. The first ones appear after a few seconds, and the
+others follow by themselves. You can look at them while it reads. <a class="" href="/de/docs/user-guide/first-steps#first-time-setup-wizard">First
+steps</a> has more about the questions.</p>
+<p>To recognise what is in your photos, LibrePhotos downloads about 1 GB once. That needs an internet connection.
+After that you can type what you are looking for into the search box at the top:</p>
+<figure class="figure_iKIn"><div class="frame_DKgi"><img src="/de/img/shots/search-results-light.webp" alt="Search results for mountain: three photos with mountains in them, found by what is in them, with the Mountain tag above them" class="image_yt7U themedComponent_mlkZ themedComponent--light_NVdE" width="1600" height="1000" loading="lazy" decoding="async"><img src="/de/img/shots/search-results-dark.webp" alt="Search results for mountain: three photos with mountains in them, found by what is in them, with the Mountain tag above them" class="image_yt7U themedComponent_mlkZ themedComponent--dark_xIcU" width="1600" height="1000" loading="lazy" decoding="async"></div></figure>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="tray">Where is LibrePhotos? I see no window.<a href="#tray" class="hash-link" aria-label="Direkter Link zur Where is LibrePhotos? I see no window." title="Direkter Link zur Where is LibrePhotos? I see no window." translate="no">​</a></h2>
+<p>LibrePhotos runs in the background. Its icon is in the tray, at the bottom right of the screen next to the clock.
+Windows 11 may hide a new icon behind the <strong>^</strong> arrow (<strong>Show hidden icons</strong>). Drag it from there onto the taskbar
+to keep it in view.</p>
+<p>Click the icon to open your photos. Right-click it for its menu:</p>
+<table><thead><tr><th>Menu item</th><th>What it does</th></tr></thead><tbody><tr><td>The greyed first line</td><td>What LibrePhotos is doing</td></tr><tr><td><strong>Open my photos</strong> (also a plain click)</td><td>Opens LibrePhotos in your browser</td></tr><tr><td>An update, when there is one</td><td><a href="#update-from-the-app" class="">Updates from LibrePhotos</a></td></tr><tr><td><strong>Start when the computer starts</strong></td><td>Ticked when LibrePhotos starts by itself after you sign in to Windows</td></tr><tr><td><strong>Help</strong></td><td>Opens this page</td></tr><tr><td><strong>More</strong></td><td><strong>Check for updates</strong> (see <a href="#update-notifications" class="">How do I know there is an update?</a>), <strong>Open data folder</strong> and <strong>Open logs</strong></td></tr><tr><td><strong>Quit LibrePhotos</strong></td><td>See <a href="#quitting" class="">How do I quit LibrePhotos?</a></td></tr></tbody></table>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Up to 1.7.0 the menu had no <strong>Start when the computer starts</strong> and no <strong>Help</strong>, <strong>Open my photos</strong>
+was called <strong>Open LibrePhotos</strong>, and the items of <strong>More</strong> were in the menu itself.</p>
+<p><a class="since_Hom5" data-since="1.4.0" data-released="true" href="/de/blog/1-4-0">Neu in 1.4.0</a> The icon appears as soon as LibrePhotos starts. While it starts, the first line of its
+menu says what it is doing: <strong>Starting...</strong>, <strong>Updating the database (3 of 7)</strong> after an update, <strong>Starting
+services...</strong>, and finally <strong>LibrePhotos is running</strong>. The first start after an update also shows a notification,
+because updating the database can take a few minutes.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="quitting">How do I quit LibrePhotos?<a href="#quitting" class="hash-link" aria-label="Direkter Link zur How do I quit LibrePhotos?" title="Direkter Link zur How do I quit LibrePhotos?" translate="no">​</a></h2>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Click the round button with your initials at the top right of LibrePhotos and choose
+<strong>Quit LibrePhotos</strong>:</p>
+<figure class="figure_iKIn"><div class="frame_DKgi"><img src="/de/img/shots/account-menu-light.webp" alt="The account menu, opened from the round button with your initials at the top right: Profile, Settings, Admin area, Log out and, in the Windows and Mac programs, Quit LibrePhotos" class="image_yt7U themedComponent_mlkZ themedComponent--light_NVdE" width="240" height="416" loading="lazy" decoding="async"><img src="/de/img/shots/account-menu-dark.webp" alt="The account menu, opened from the round button with your initials at the top right: Profile, Settings, Admin area, Log out and, in the Windows and Mac programs, Quit LibrePhotos" class="image_yt7U themedComponent_mlkZ themedComponent--dark_xIcU" width="240" height="416" loading="lazy" decoding="async"></div></figure>
+<p>The page then says <strong>LibrePhotos is closed</strong> and how to open it again. Leave it open if you like: it goes on by
+itself as soon as LibrePhotos runs again. LibrePhotos asks first when it is still working on your photos or when
+photos are still being uploaded. Only admins, such as the person who set up LibrePhotos, see the item, and only in
+a browser on this PC.</p>
+<p><strong>Quit LibrePhotos</strong> in the <a href="#tray" class="">menu of the tray icon</a> does the same. Up to 1.7.0 that was the only way.
+Closing the browser does not quit LibrePhotos.</p>
+<p>Quitting can take up to half a minute while LibrePhotos is working on a photo. The tray icon says <strong>Closing...</strong>
+until it is done, and LibrePhotos goes on with that work at the next start. <span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Up to 1.7.0
+the icon disappeared at once, while LibrePhotos was still closing.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="opening-again">How do I open it again?<a href="#opening-again" class="hash-link" aria-label="Direkter Link zur How do I open it again?" title="Direkter Link zur How do I open it again?" translate="no">​</a></h2>
+<p>Double-click the LibrePhotos icon on your desktop, or open the Start menu, type <code>LibrePhotos</code> and press Enter. It
+opens your photos in the browser. This also works while LibrePhotos is open already. Opening it while it closes
+waits for that and then starts it.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="bookmark">What if I open a bookmark while LibrePhotos is closed?<a href="#bookmark" class="hash-link" aria-label="Direkter Link zur What if I open a bookmark while LibrePhotos is closed?" title="Direkter Link zur What if I open a bookmark while LibrePhotos is closed?" translate="no">​</a></h3>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> When you open a bookmark of LibrePhotos while it is not open, the page says <strong>LibrePhotos is closed</strong> and
+how to open it. Open LibrePhotos, and the page goes on by itself. If Windows asks who you are each time, confirm it in the window that opens; the old page goes on after that. This works in a browser on this PC in which an admin
+has opened LibrePhotos before; any other browser shows its own error page, as all of them did up to 1.7.0.</p>
+<p>If another program uses the address later, the browser shows that program, and the page of LibrePhotos is gone for good. After
+you uninstall LibrePhotos, the browser still says <strong>LibrePhotos is closed</strong> at the old address as long as nothing else uses
+it. Delete the bookmark, or the site data of <code>127.0.0.1</code> in the browser&#x27;s settings, to get rid of it.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="open-at-start">Should LibrePhotos start with my computer?<a href="#open-at-start" class="hash-link" aria-label="Direkter Link zur Should LibrePhotos start with my computer?" title="Direkter Link zur Should LibrePhotos start with my computer?" translate="no">​</a></h2>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> LibrePhotos does not open by itself unless you want it to. When it is opened for the second time and
+has photos, it asks once: <strong>Open LibrePhotos by itself when the computer starts?</strong> Choose <strong>Yes</strong> and LibrePhotos
+is ready as soon as you open it. It stays in the background and opens no window, so Windows asks nothing either
+until you open LibrePhotos yourself. It does not ask again,
+and not at all if you turned it on in the installer.</p>
+<p>You can change it at any time, in the <strong>Admin area</strong> under <strong>Site settings</strong> (<strong>Open LibrePhotos by itself when this
+computer starts</strong>), in the <a href="#tray" class="">menu of the tray icon</a>, or in <strong>Settings &gt; Apps &gt; Startup</strong> of Windows. The question
+and the switch are only shown to an admin, in a browser on the PC LibrePhotos runs on.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="photo-folder">Which folder do I choose?<a href="#photo-folder" class="hash-link" aria-label="Direkter Link zur Which folder do I choose?" title="Direkter Link zur Which folder do I choose?" translate="no">​</a></h2>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> The list shows your Pictures folder, every connected drive with its name, such as
+<strong>Photos (E:)</strong>, your Desktop, Documents and Downloads folders, and below them the other folders of your user
+folder under <strong>Other folders of</strong> and your name. Click the folder with your photos. The folders inside it are
+included. Click the arrow in front of a folder to see the folders inside it.</p>
+<p><img decoding="async" loading="lazy" alt="Question 3 of 3, Where are your photos? The list shows Pictures, the drives Data (D:) and Photos (E:), Desktop, Documents, Downloads and Other folders of Anna, with the hint: Are your photos on an external drive? Plug it in. It appears here." src="/de/assets/images/choose-photo-folder-1d3160c12202769baf33ace4e3441144.webp" width="600" height="780" class="img_ev3q"></p>
+<p>You can choose another folder later: click the round button with your initials, choose <strong>Settings</strong>, and under
+<strong>Account and photo folder</strong> click <strong>Choose another folder</strong>. It shows the same list. That also works while the
+drive with the old folder is not connected. Up to 1.7.0 only folders in your user folder could be chosen, unless you
+started LibrePhotos with <code>--photos</code>.</p>
+<p>A network drive appears once it has a drive letter (File Explorer → <strong>This PC</strong> → <strong>Map network drive</strong>). Folders
+on the system drive outside your user folder (<code>C:\Photos</code>), the folders of Windows and <code>AppData</code> are not offered,
+see <a href="#photos-option" class="">Folders LibrePhotos does not offer</a>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="external-drive">My photos are on an external drive<a href="#external-drive" class="hash-link" aria-label="Direkter Link zur My photos are on an external drive" title="Direkter Link zur My photos are on an external drive" translate="no">​</a></h3>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Plug the drive in. It appears in the list after a few seconds. Click the folder with your
+photos on it.</p>
+<p>You can unplug the drive afterwards. You can still look through your photos and search them, because LibrePhotos
+keeps smaller copies of them on your PC. Nothing is deleted. When you plug the drive in again, LibrePhotos notices
+it and adds your new photos by itself. When the drive got another letter, such as F: instead of E:, LibrePhotos
+switches to it by itself or asks you once: <strong>Your photos are now on F:</strong>, with <strong>Use this folder</strong>. See <a class="" href="/de/docs/user-guide/library#external-drive">Photos on
+an external drive</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="if-it-does-not-start">What if it does not start?<a href="#if-it-does-not-start" class="hash-link" aria-label="Direkter Link zur What if it does not start?" title="Direkter Link zur What if it does not start?" translate="no">​</a></h2>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> The page in your browser says what happened. Your photos are safe in all of
+these cases.</p>
+<table><thead><tr><th>The page says</th><th>What to do</th></tr></thead><tbody><tr><td><strong>LibrePhotos could not start</strong></td><td>Open LibrePhotos again, the way you opened it before. The same page then goes on by itself. If it says this again, restart the computer and try once more.</td></tr><tr><td><strong>LibrePhotos is not open any more</strong></td><td>It was closed, or it stopped by itself. Open LibrePhotos again.</td></tr><tr><td><strong>There is not enough free space on this computer</strong></td><td>Delete things you no longer need, empty the Recycle Bin, and open LibrePhotos again.</td></tr><tr><td><strong>Another program is in the way</strong></td><td>Restart the computer and open LibrePhotos before other programs. If it stays, see <a href="#using-another-port" class="">Using another port</a>.</td></tr></tbody></table>
+<p>If no page is open, a message box says the same. You can open LibrePhotos again without closing the
+box first.</p>
+<p>If it still does not start, the reason is in a file named <code>console.log</code>:</p>
+<ol>
+<li class="">Press <strong>Windows key + R</strong>.</li>
+<li class="">Paste <code>%LOCALAPPDATA%\LibrePhotos\logs</code> and press Enter. A folder opens.</li>
+<li class="">Open <code>console.log</code>. The reason is near the end. If you have opened LibrePhotos again since then,
+it is in <code>console.previous.log</code>.</li>
+</ol>
+<p>To ask for help, send the end of that file with your question. Read it first: it can hold names of
+your photos and folders.</p>
+<p>Up to 1.7.0, a page that was already open kept saying &quot;LibrePhotos is starting&quot; when the start
+failed or LibrePhotos was closed.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="other-devices">Can I see my photos on my phone?<a href="#other-devices" class="hash-link" aria-label="Direkter Link zur Can I see my photos on my phone?" title="Direkter Link zur Can I see my photos on my phone?" translate="no">​</a></h2>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> LibrePhotos only opens on this PC until you let others in. For a phone, a
+tablet or another computer in your home network:</p>
+<ol>
+<li class="">Open <strong>Account menu &gt; Admin area</strong> on this PC. Under <strong>Phone and other devices</strong>, click <strong>Show
+how</strong>.</li>
+<li class="">Choose a password if you have none, and click <strong>Open it for other devices</strong>. When Windows asks about
+the network, click <strong>Allow</strong>; it may want an administrator password.</li>
+<li class="">Point the camera of your phone at the code on the page, and sign in with your name and password.</li>
+</ol>
+<p>It stays that way, also when LibrePhotos starts with Windows. If the phone cannot connect, the network
+is often set to <strong>Public network</strong> in Windows; <a class="" href="/de/docs/user-guide/other-devices">Phone and other devices</a>
+says how to change that, how to close LibrePhotos for other devices again and what to do when you forgot
+your password.</p>
+<p>Up to 1.7.0 this needed a shortcut with <code>run --host 0.0.0.0</code>, and the start with Windows ignored it.
+Such a shortcut still works.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="language">Which language does it speak?<a href="#language" class="hash-link" aria-label="Direkter Link zur Which language does it speak?" title="Direkter Link zur Which language does it speak?" translate="no">​</a></h2>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> The tray menu, the notifications, the message boxes and the pages LibrePhotos shows while it starts or
+after a failed start use the display language of Windows, in English or German so far; any other language gets
+English. <code>LIBREPHOTOS_LANGUAGE=en</code> or <code>=de</code> overrides it. The language of LibrePhotos itself is in <strong>Settings</strong>.
+The logs stay in English. Up to 1.7.0 all of these were only in English. How to add a language:
+<a class="" href="/de/docs/development/contribution/app-texts">Texts outside the web app</a>.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="updating">How do I update?<a href="#updating" class="hash-link" aria-label="Direkter Link zur How do I update?" title="Direkter Link zur How do I update?" translate="no">​</a></h2>
+<p>An update replaces the program folder and keeps the data folder: your photos, albums, people, users
+and settings are all still there afterwards. LibrePhotos can do it itself (<a href="#update-from-the-app" class="">Updating from
+LibrePhotos</a>); <a href="#update-by-hand" class="">by hand</a> works for every release.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="update-from-the-app">How does LibrePhotos update itself?<a href="#update-from-the-app" class="hash-link" aria-label="Direkter Link zur How does LibrePhotos update itself?" title="Direkter Link zur How does LibrePhotos update itself?" translate="no">​</a></h3>
+<p><a class="since_Hom5" data-since="1.5.0" data-released="true" href="/de/blog/1-5-0">Neu in 1.5.0</a> When a newer release is out (see <a href="#update-notifications" class="">Knowing when there is an
+update</a>), LibrePhotos downloads it and restarts into it. The first release
+that can do this is 1.5.0: to get from 1.4.0 or older to 1.5.0, update <a href="#update-by-hand" class="">by hand</a>
+once.</p>
+<ol>
+<li class=""><a href="#backing-up" class="">Back up</a> the database if you want a copy on another drive. LibrePhotos makes a copy
+in <code>db\backups</code> itself before it updates the database.</li>
+<li class="">In the browser, open <strong>Admin area</strong> and click <strong>Download update</strong> on the <strong>Update available</strong>
+card. Or right-click the LibrePhotos icon in the tray and choose <strong>Download LibrePhotos 1.5.0</strong>.</li>
+<li class="">LibrePhotos downloads the release from GitHub while it keeps running. The card
+shows how far it got, and the tray menu says <strong>Downloading 1.5.0 (42 %)</strong>. An interrupted download
+continues where it stopped when you try again.</li>
+<li class="">When the card says the update is downloaded and checked (and a notification says &quot;LibrePhotos 1.5.0
+is ready&quot;), click <strong>Restart to update</strong> on the card, or choose <strong>Restart to update to 1.5.0</strong> in
+the tray menu. If a job such as a scan is running, LibrePhotos asks first; the job goes on
+after the restart. <span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Up to 1.7.0 a long job could fail when LibrePhotos was closed for
+the third time while it ran.</li>
+<li class="">LibrePhotos quits, puts the new release in place and starts it. After a minute or two (longer
+when the release updates the database) the browser page reloads by itself on the new release.</li>
+</ol>
+<p>If the new release does not start, nothing is deleted and a message box says where the old release
+is; <a href="#going-back" class="">Going back</a> has the steps.</p>
+<p>What an update does on your disk, how LibrePhotos checks the download, and when it cannot update itself: <a href="#update-on-disk" class="">What
+an update does</a>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="moving-to-the-installed-version">I use the zip. How do I move to the installed version?<a href="#moving-to-the-installed-version" class="hash-link" aria-label="Direkter Link zur I use the zip. How do I move to the installed version?" title="Direkter Link zur I use the zip. How do I move to the installed version?" translate="no">​</a></h3>
+<p><a class="since_Hom5" data-since="1.7.0" data-released="true" href="/de/blog/1-7-0">Neu in 1.7.0</a> A LibrePhotos you unzipped yourself can move to the installed version: a Start
+menu entry, an icon on the desktop, an optional start when you sign in, and <strong>Uninstall</strong> in Windows&#x27; Settings. Your library
+does not move: the installed version uses the same data folder, so your photos, albums, people,
+users and settings are all there.</p>
+<p>From 1.6.0 or 1.5.x, first <a href="#update-from-the-app" class="">update from LibrePhotos</a> to this release as usual:
+those releases only know the zip, so the update still arrives as a zip. Then:</p>
+<ol>
+<li class="">In the browser, open <strong>Admin area</strong>. While LibrePhotos runs from an unzipped folder, a <strong>Move to
+the installed version</strong> card is there. Click <strong>Move to the installed version</strong> on it (or
+right-click the LibrePhotos icon in the tray and choose <strong>Move to the installed version</strong>).</li>
+<li class="">LibrePhotos downloads the installer of the release it runs from GitHub into the
+<code>updates</code> folder of the data folder, and checks it against the release&#x27;s <code>SHA256SUMS</code>, as it
+checks an update.</li>
+<li class="">When the card says the installer is ready, click <strong>Restart to finish moving</strong> (tray: <strong>Restart
+to finish moving</strong>).</li>
+<li class="">LibrePhotos quits, installs itself into <code>%LOCALAPPDATA%\Programs\LibrePhotos</code> without any window
+and starts from there with the same options (<code>--data-dir</code>, <code>--port</code>, ...). After a minute the
+browser page reloads by itself, and a notification says where the old folder is.</li>
+</ol>
+<p>What stays and what changes:</p>
+<ul>
+<li class="">The folder you unzipped into (for example <code>C:\Users\&lt;you&gt;\LibrePhotos-app</code>, with <code>librephotos</code> and
+<code>librephotos-old</code> in it) stays as it was: it is the way back. Nothing runs from it any more. Delete
+it once everything works, together with the shortcuts you made to it.</li>
+<li class="">A shortcut to the old <code>librephotos.exe</code> that is still there (on the desktop, in the Startup
+folder, in Task Scheduler) starts the installed version instead.</li>
+<li class="">A data folder of your own (<code>--data-dir</code>) and the topmost photo folder (<code>--photos</code>) go into the new
+Start menu entry. Other options, such as <code>run --port 8080</code>, do not: add them to that shortcut as in
+<a href="#using-another-port" class="">Using another port</a>.</li>
+<li class="">If you opened LibrePhotos to your network (<code>run --host 0.0.0.0</code>), Windows Firewall asks once more,
+for the new program folder. The rule for the old folder can go: <strong>Windows Security &gt; Firewall &amp;
+network protection &gt; Allow an app through firewall</strong>.</li>
+<li class="">The downloaded installer is deleted after the move. Its log, <code>setup.log</code>, is next to <code>update.log</code>
+in the logs folder.</li>
+</ul>
+<p>If the installer fails, or the installed version does not start, LibrePhotos starts again from the
+old folder and a message box says why; <code>update.log</code> in the logs folder has the details, and the
+card offers the move again.</p>
+<p>Running <code>LibrePhotos-Setup.exe</code> yourself works too: quit the unzipped LibrePhotos first (the
+installer refuses while it runs), install, and start LibrePhotos from the Start menu. It uses the
+same data folder, so your library is there. Shortcuts to the old folder then still start the old
+release, which refuses to start once the installed version has updated the database: delete the
+old folder and its shortcuts.</p>
+<p>To go back to the unzipped copy, uninstall LibrePhotos (see <a href="#uninstalling" class="">Uninstalling</a>) and start
+<code>librephotos.exe</code> in the old folder again. If the installed version has updated the database in the
+meantime, put the database from before back as in <a href="#going-back" class="">Going back</a>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="update-by-hand">How do I update by hand?<a href="#update-by-hand" class="hash-link" aria-label="Direkter Link zur How do I update by hand?" title="Direkter Link zur How do I update by hand?" translate="no">​</a></h3>
+<p><strong>The installed version:</strong> quit LibrePhotos, then download and run the new
+<a href="https://github.com/LibrePhotos/librephotos/releases/latest/download/LibrePhotos-Setup.exe" target="_blank" rel="noopener noreferrer" class="">LibrePhotos-Setup.exe</a>.
+It keeps your library and your choices. The steps below are for the zip.</p>
+<p>The steps assume the program is in <code>C:\Users\&lt;you&gt;\LibrePhotos-app\librephotos</code>; use your own
+folder if it is somewhere else.</p>
+<ol>
+<li class="">
+<p><a href="#backing-up" class="">Back up</a> the database. <a class="since_Hom5" data-since="1.4.0" data-released="true" href="/de/blog/1-4-0">Neu in 1.4.0</a> The new release also makes a copy of the database itself
+before it changes it (see below), but a copy on another drive is the safe way
+back.</p>
+</li>
+<li class="">
+<p><a href="#quitting" class="">Quit LibrePhotos</a> and wait until its icon in the tray disappears, which takes a few
+seconds.</p>
+</li>
+<li class="">
+<p>Download the new <code>librephotos-windows-x64.zip</code> from the <a href="https://github.com/LibrePhotos/librephotos/releases" target="_blank" rel="noopener noreferrer" class="">releases
+page</a>, and read that release&#x27;s notes: some
+ask you to do something once after the update.</p>
+</li>
+<li class="">
+<p>In File Explorer, open <code>C:\Users\&lt;you&gt;\LibrePhotos-app</code>, right-click the <code>librephotos</code> folder,
+choose <strong>Rename</strong> and call it <code>librephotos-old</code>. If Windows says the folder is in use,
+LibrePhotos is still running: wait a moment and try again, or end <code>librephotos.exe</code> in Task
+Manager.</p>
+<p>Do not unzip the new release over the old folder instead. Files that are still in use cannot be
+replaced, and files the new release no longer has stay behind, so the folder can end up with a
+mix of both releases. The old folder is also your way back.</p>
+</li>
+<li class="">
+<p>Right-click the new zip, choose <strong>Extract All...</strong>, and extract it into
+<code>C:\Users\&lt;you&gt;\LibrePhotos-app</code> again. You now have a new <code>librephotos</code> folder next to
+<code>librephotos-old</code>. Shortcuts to <code>librephotos\librephotos.exe</code> keep working.</p>
+</li>
+<li class="">
+<p>Double-click <code>librephotos.exe</code> in the new <code>librephotos</code> folder, once. If the release brings
+database changes, the first start updates the database, and the browser shows &quot;LibrePhotos is
+updating&quot; meanwhile (<a class="" href="/de/docs/installation/upgrading#updating-screen">what the page says</a>). That can take a few
+minutes with a large library: wait, and do not start it again meanwhile.</p>
+</li>
+<li class="">
+<p>Check that LibrePhotos works: log in and open a few photos and albums. Then delete the
+<code>librephotos-old</code> folder. Keep it for a while if you might want to <a href="#going-back" class="">go back</a>.</p>
+</li>
+</ol>
+<p><a class="since_Hom5" data-since="1.4.0" data-released="true" href="/de/blog/1-4-0">Neu in 1.4.0</a> What the first start after an update does (up to 1.3.0 it only updated the
+database, and nothing showed until the browser opened):</p>
+<ul>
+<li class="">It copies the database into <code>db\backups</code> in the data folder before it changes anything. The copy
+is named after the new release and the time, and holds the database as the old release left it.
+The three newest copies are kept. If there is not
+enough free disk space for the copy, LibrePhotos does not start, and a message box says how much
+space to free. See <a class="" href="/de/docs/installation/upgrading#sqlite-backups">Automatic backups</a>.</li>
+<li class="">The tray icon says <strong>Updating the database (3 of 7)</strong> while it works, and a notification says
+that the database is being updated.</li>
+<li class="">After an update from 1.3.0 or older, it moves the secret key from <code>logs\secret.key</code> to
+<code>protected_media\secret.key</code>.</li>
+</ul>
+<p>If the new release does not start, the message box says why, and <code>console.log</code> in the logs folder
+(tray: <strong>More</strong> &gt; <strong>Open logs</strong>) has the details. You can always <a href="#going-back" class="">go back</a> to the old release.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="update-notifications">How do I know there is an update?<a href="#update-notifications" class="hash-link" aria-label="Direkter Link zur How do I know there is an update?" title="Direkter Link zur How do I know there is an update?" translate="no">​</a></h3>
+<p><a class="since_Hom5" data-since="1.5.0" data-released="true" href="/de/blog/1-5-0">Neu in 1.5.0</a> LibrePhotos asks GitHub once a day whether a newer release is out (see
+<a class="" href="/de/docs/installation/environment-variables#update-check">Checking for new releases</a> for what that sends). When one
+is, and its <code>librephotos-windows-x64.zip</code> can be downloaded:</p>
+<ul>
+<li class="">a Windows notification says &quot;LibrePhotos 1.5.0 is available&quot; once for that release;</li>
+<li class="">the tray menu has <strong>Download LibrePhotos 1.5.0</strong>, which <a href="#update-from-the-app" class="">updates from LibrePhotos</a>
+(where LibrePhotos cannot update itself: <strong>Update to 1.5.0 available...</strong>, which opens these steps);</li>
+<li class="">admins see an <strong>Update available</strong> card at the top of the Admin area, with <strong>Download update</strong>
+(or <strong>How to update the Windows app</strong>), <strong>Release notes</strong> and <strong>Skip this release</strong>.</li>
+</ul>
+<p><strong>More</strong> &gt; <strong>Check for updates</strong> in the tray menu asks at once and answers with a notification, also when
+LibrePhotos is up to date. A release skipped on the Admin page is not announced again; the next
+one is. To turn the check off, switch off <strong>Check for new releases</strong> in <strong>Admin area &gt; Site
+Settings</strong>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="upgrading-from-130-or-older">Upgrading from 1.3.0 or older<a href="#upgrading-from-130-or-older" class="hash-link" aria-label="Direkter Link zur Upgrading from 1.3.0 or older" title="Direkter Link zur Upgrading from 1.3.0 or older" translate="no">​</a></h3>
+<p><a class="since_Hom5" data-since="1.4.0" data-released="true" href="/de/blog/1-4-0">Neu in 1.4.0</a> Up to 1.3.0, LibrePhotos on Windows took the time on your PC&#x27;s clock for UTC when it
+recorded when a photo was added and when it checked whether a file had changed since the last scan.
+West of Greenwich (UTC minus some hours, as in the Americas) a normal scan could therefore skip a file
+you edited within those hours after a scan, and the places and faces of photos added shortly after an
+earlier run were not looked up. Run a full rescan once after the upgrade: on the <strong>Library</strong> page, in
+the <strong>Scan library</strong> section, click the arrow next to <strong>Scan</strong> and choose <strong>Rescan</strong> (or <strong>Rescan All
+Photos</strong> in the Ctrl+K command palette). East of Greenwich nothing was missed. Either way, the times
+in <strong>Recently added</strong> stay shifted by your UTC offset for photos added before the upgrade.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="backing-up">How do I back up my library?<a href="#backing-up" class="hash-link" aria-label="Direkter Link zur How do I back up my library?" title="Direkter Link zur How do I back up my library?" translate="no">​</a></h2>
+<p>The most complete backup is a copy of the whole data folder, <code>%LOCALAPPDATA%\LibrePhotos</code>. It can
+be many GB, mostly thumbnails and machine learning models, which LibrePhotos makes again by a
+rescan or downloads again. If that is too much, back up at least these two, which nothing can make
+again:</p>
+<table><thead><tr><th>What</th><th>Why</th></tr></thead><tbody><tr><td>The <code>db</code> folder</td><td>The database: users, albums, people and face names, favourites, ratings, captions, settings.</td></tr><tr><td><code>protected_media\secret.key</code> (1.3.0 and older: <code>logs\secret.key</code>)</td><td>Encrypts the saved email server password and Nextcloud app passwords, and signs every login. Without it, everyone has to log in again and those passwords have to be entered again.</td></tr></tbody></table>
+<p>Two small folders in <code>protected_media</code> are worth copying too: <code>faces</code> (the face pictures shown
+under People) and <code>avatars</code> (profile pictures).</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="making-a-backup">Making a backup<a href="#making-a-backup" class="hash-link" aria-label="Direkter Link zur Making a backup" title="Direkter Link zur Making a backup" translate="no">​</a></h3>
+<ol>
+<li class="">Right-click the LibrePhotos icon in the tray and choose <strong>More</strong> &gt; <strong>Open data folder</strong>. (Without the icon:
+type <code>%LOCALAPPDATA%\LibrePhotos</code> into the address bar of File Explorer and press Enter.)</li>
+<li class="">Right-click the icon again and choose <strong>Quit LibrePhotos</strong>. Wait until it disappears: a copy of
+the database made while LibrePhotos runs can be incomplete.</li>
+<li class="">Copy the <code>db</code> folder, with everything in it, to a safe place, for example an external drive:
+right-click <code>db</code>, choose <strong>Copy</strong>, open the target folder and press Ctrl+V. If there are files
+named <code>librephotos.sqlite3-wal</code> or <code>librephotos.sqlite3-shm</code> in it, they belong to the database
+and have to be copied too.</li>
+<li class="">Open <code>protected_media</code> and copy <code>secret.key</code> to the same safe place, and the <code>faces</code> and
+<code>avatars</code> folders if you want them. With 1.3.0 or older, <code>secret.key</code> is in <code>logs</code> instead.</li>
+<li class="">Start LibrePhotos again.</li>
+</ol>
+<p>For the complete backup, copy the whole <code>LibrePhotos</code> folder in step 3 instead, and skip step 4.</p>
+<p><a class="since_Hom5" data-since="1.4.0" data-released="true" href="/de/blog/1-4-0">Neu in 1.4.0</a> The automatic copies in <code>db\backups</code> are made on the same drive as the database,
+so they help after a failed update, but not when the drive fails. See <a class="" href="/de/docs/installation/upgrading#sqlite-backups">Automatic
+backups</a>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="restoring">How do I restore a backup?<a href="#restoring" class="hash-link" aria-label="Direkter Link zur How do I restore a backup?" title="Direkter Link zur How do I restore a backup?" translate="no">​</a></h3>
+<ol>
+<li class="">Quit LibrePhotos (tray: <strong>Quit LibrePhotos</strong>).</li>
+<li class="">Open the data folder (<code>%LOCALAPPDATA%\LibrePhotos</code>) and rename the <code>db</code> folder to <code>db-broken</code>.</li>
+<li class="">Copy the <code>db</code> folder from your backup into the data folder.</li>
+<li class="">Copy <code>secret.key</code> from your backup into <code>protected_media</code>, replacing the one there, and the
+<code>faces</code> and <code>avatars</code> folders if you backed them up. When you go back to 1.3.0 or older, copy
+<code>secret.key</code> into <code>logs</code> instead, as <code>logs\secret.key</code>: those releases look for it there.</li>
+<li class="">Start the release you made the backup with (or a newer one, which updates the database again).
+Releases after 1.3.0 refuse to start on a database a newer release has updated, see <a class="" href="/de/docs/installation/upgrading#downgrade">Going back
+to an older release</a>.</li>
+<li class="">When everything works, delete <code>db-broken</code>.</li>
+</ol>
+<p>To restore a complete backup, quit LibrePhotos, rename the <code>LibrePhotos</code> data folder to
+<code>LibrePhotos-broken</code>, and copy your backup in its place.</p>
+<p>To restore one of the automatic copies from <code>db\backups</code> instead, see <a class="" href="/de/docs/installation/upgrading#restore">Restoring a
+backup</a> on the Upgrading page.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="going-back">How do I go back to the previous release?<a href="#going-back" class="hash-link" aria-label="Direkter Link zur How do I go back to the previous release?" title="Direkter Link zur How do I go back to the previous release?" translate="no">​</a></h3>
+<p>The previous release is in <code>librephotos-old</code> next to the program folder, whether you updated <a href="#update-from-the-app" class="">from
+LibrePhotos</a> or <a href="#update-by-hand" class="">by hand</a>.</p>
+<ol>
+<li class="">Quit LibrePhotos.</li>
+<li class="">In <code>C:\Users\&lt;you&gt;\LibrePhotos-app</code> (the installed version: <code>%LOCALAPPDATA%\Programs\LibrePhotos</code>),
+rename the new <code>librephotos</code> folder to <code>librephotos-new</code>, and <code>librephotos-old</code> back to
+<code>librephotos</code>. <a class="since_Hom5" data-since="1.7.0" data-released="true" href="/de/blog/1-7-0">Neu in 1.7.0</a> <strong>Settings &gt; Apps &gt; Installed apps</strong> shows the version you went
+back to once it has started.</li>
+<li class="">If the new release updated the database, put the database from before the update back:
+<a href="#restoring" class="">your own backup</a>, or the newest automatic copy in <code>db\backups</code>, the one named after
+the new release (<a class="" href="/de/docs/installation/upgrading#restore">Restoring a backup</a>). An older release cannot run on the database a
+newer one has updated: releases after 1.3.0 refuse to start and say so, 1.3.0 and older start
+but fail later.</li>
+<li class="">When you go back to 1.3.0 or older and the new release moved the secret key, copy
+<code>protected_media\secret.key</code> to <code>logs\secret.key</code>.</li>
+<li class="">Start <code>librephotos.exe</code> in the <code>librephotos</code> folder.</li>
+</ol>
+<p>Changes made with the newer release (faces named, albums edited) are not in the old database. The
+next scan finds photos added since.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="uninstalling">How do I remove LibrePhotos?<a href="#uninstalling" class="hash-link" aria-label="Direkter Link zur How do I remove LibrePhotos?" title="Direkter Link zur How do I remove LibrePhotos?" translate="no">​</a></h2>
+<p><a class="since_Hom5" data-since="1.7.0" data-released="true" href="/de/blog/1-7-0">Neu in 1.7.0</a> The installed version:</p>
+<ol>
+<li class="">Quit LibrePhotos (tray: <strong>Quit LibrePhotos</strong>).</li>
+<li class="">Open <strong>Settings &gt; Apps &gt; Installed apps</strong>, click <strong>...</strong> next to <strong>LibrePhotos</strong> and choose
+<strong>Uninstall</strong> (Windows 10: <strong>Settings &gt; Apps</strong>, click <strong>LibrePhotos</strong>, then <strong>Uninstall</strong>).</li>
+<li class="">The uninstaller removes the program folder <code>%LOCALAPPDATA%\Programs\LibrePhotos</code> (with
+<code>librephotos-old</code> and any downloaded update in it), the Start menu and desktop shortcuts and the
+start at sign-in. Then it asks whether to delete your library in <code>%LOCALAPPDATA%\LibrePhotos</code>
+too; it keeps it unless you click <strong>Yes</strong>, and it never deletes a data folder of your own
+(<code>--data-dir</code>): delete that yourself if you do not want it any more, as in step 3 below.</li>
+</ol>
+<p>The zip installs nothing outside its folder: no Start menu entry, no service and no registry
+settings. To remove it:</p>
+<ol>
+<li class="">Quit LibrePhotos (tray: <strong>Quit LibrePhotos</strong>).</li>
+<li class="">Delete the program folder, for example <code>C:\Users\&lt;you&gt;\LibrePhotos-app</code> (with <code>librephotos</code>
+and any <code>librephotos-old</code> in it), and the shortcuts you made to it.</li>
+<li class="">Only if you do not want to keep your library: delete the data folder, <code>%LOCALAPPDATA%\LibrePhotos</code>
+(or the folder you gave with <code>--data-dir</code>). It holds the database, thumbnails, models and logs
+and can be many GB. <a href="#backing-up" class="">Back it up</a> first if you might want your albums, people and
+settings back: if you keep it, a later install picks up the library where you left it.</li>
+</ol>
+<p>Your photos in your own folders are not touched by any of this.</p>
+<h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="administrators">For administrators<a href="#administrators" class="hash-link" aria-label="Direkter Link zur For administrators" title="Direkter Link zur For administrators" translate="no">​</a></h2>
+<p>This part is for people who want to know how LibrePhotos for Windows works, or who run it in an unusual way.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-it-is">What it is<a href="#what-it-is" class="hash-link" aria-label="Direkter Link zur What it is" title="Direkter Link zur What it is" translate="no">​</a></h3>
+<p>A single folder, <code>librephotos\</code>, holding <code>librephotos.exe</code> and everything it needs: the API server,
+the web frontend, the job workers, every machine learning sidecar, ExifTool and ffmpeg. The backend
+is compiled with <a href="https://nuitka.net/" target="_blank" rel="noopener noreferrer" class="">Nuitka</a>, so no Python, Docker or database server has to be
+installed. The database is SQLite, the same setup as the <a class="" href="/de/docs/installation/unified-deployment">single container deployment</a>
+with its internal database.</p>
+<p>ffmpeg is LibrePhotos&#x27; own minimal build, licensed under the GPL (version 2 or later). Its license and the list of
+its components are in <code>ffmpeg_bin\LICENSE.txt</code> inside the folder, and its source code is on the release its wheel
+came from; see <a class="" href="/de/docs/development/contribution/backend/ffmpeg-build">The ffmpeg build</a>.</p>
+<p>It is meant for a library on your own PC, which others can also open from their phones in the same network (see
+<a href="#other-devices" class="">Can I see my photos on my phone?</a>). For a server that is always on, or for PostgreSQL, use one of
+the Docker deployments.</p>
+<p>LibrePhotos keeps two things apart:</p>
+<ul>
+<li class="">The <strong>program folder</strong>: the <code>librephotos</code> folder with <code>librephotos.exe</code>, from the installer
+(<code>%LOCALAPPDATA%\Programs\LibrePhotos\librephotos</code>) or from the zip. An update replaces it.</li>
+<li class="">The <strong>data folder</strong>, <code>%LOCALAPPDATA%\LibrePhotos</code>: the database (users, albums, people, settings),
+thumbnails, the machine learning models and the logs. An update keeps it, and every copy of the
+program uses the same one.</li>
+</ul>
+<p>Your photos stay in your own folders. LibrePhotos reads them there and never moves them into
+either folder.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="running-it">Running it from the zip<a href="#running-it" class="hash-link" aria-label="Direkter Link zur Running it from the zip" title="Direkter Link zur Running it from the zip" translate="no">​</a></h3>
+<p>The portable zip, <a href="https://github.com/LibrePhotos/librephotos/releases/latest/download/librephotos-windows-x64.zip" target="_blank" rel="noopener noreferrer" class=""><strong>librephotos-windows-x64.zip</strong></a>,
+runs without an installer. Every release since 1.2.0 carries it under <strong>Assets</strong> on the <a href="https://github.com/LibrePhotos/librephotos/releases" target="_blank" rel="noopener noreferrer" class="">releases
+page</a>.</p>
+<p><a class="since_Hom5" data-since="1.4.0" data-released="true" href="/de/blog/1-4-0">Neu in 1.4.0</a> The same zip is also there as <code>librephotos-&lt;version&gt;-windows-x64.zip</code>, so a
+downloaded file says which release it is, next to <code>SHA256SUMS</code> to <a href="#checking-your-download" class="">check your
+download</a>. A new release becomes the latest one only once its Windows zip
+is attached, a few hours after it is published; until then this link gives the previous release.</p>
+<ol>
+<li class="">Download <code>librephotos-windows-x64.zip</code>. It is about 170 MB. To be sure it arrived
+complete, <a href="#checking-your-download" class="">check it</a>.</li>
+<li class="">Open your <strong>Downloads</strong> folder, right-click <code>librephotos-windows-x64.zip</code> and choose <strong>Extract
+All...</strong>.</li>
+<li class="">In the box under <strong>Files will be extracted to this folder</strong>, replace the suggested path with a
+folder in your user folder, for example <code>C:\Users\&lt;you&gt;\LibrePhotos-app</code> (with your Windows user
+name instead of <code>&lt;you&gt;</code>), and click <strong>Extract</strong>. <a href="#choosing-a-folder" class="">Choosing a folder</a> says why.
+Windows creates the folder and puts a <code>librephotos</code> folder in it.</li>
+<li class="">Open <code>C:\Users\&lt;you&gt;\LibrePhotos-app\librephotos</code> and double-click <code>librephotos.exe</code>. Windows
+may show <strong>Windows protected your PC</strong>, because the program is not signed: click <strong>More info</strong>,
+then <strong>Run anyway</strong>.</li>
+<li class="">No window opens: LibrePhotos runs in the background with an icon in the notification area (the
+tray, bottom right), and your browser opens <code>http://127.0.0.1:8000/</code>. While the first start sets
+up the database, the page says &quot;LibrePhotos is getting ready&quot; and turns into LibrePhotos by itself
+(<span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> up to 1.7.0 it said &quot;LibrePhotos is updating&quot;).
+<a class="since_Hom5" data-since="1.4.0" data-released="true" href="/de/blog/1-4-0">Neu in 1.4.0</a> Up to 1.3.0 the browser only opened after the first migrations.
+Windows 11 may put a new icon behind the <strong>^</strong> arrow (<strong>Show hidden icons</strong>) next to the clock;
+drag it from there onto the taskbar to keep it in view.</li>
+<li class="">Say what you would like to do and type your name, see
+<a class="" href="/de/docs/user-guide/first-steps#first-time-setup-wizard">The first questions</a>. Then choose the folder
+with your photos, see <a href="#photo-folder" class="">Choosing your photo folder</a>. LibrePhotos starts to read it
+right away.</li>
+</ol>
+<p>The models for face recognition, tagging, captions and semantic search are downloaded once during
+the first-time setup, into the data folder; that needs an internet connection. <span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span>
+Your photos show up while the download runs. Up to 1.7.0 the first scan waited for it.</p>
+<p>To start LibrePhotos from the desktop next time, right-click <code>librephotos.exe</code> and choose <strong>Show
+more options</strong> → <strong>Send to</strong> → <strong>Desktop (create shortcut)</strong> (on Windows 10: <strong>Send to</strong> directly).</p>
+<p>If it cannot start, the page in your browser or a message box says what happened; see <a href="#if-it-does-not-start" class="">If it does
+not start</a>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="choosing-a-folder">Choosing a folder<a href="#choosing-a-folder" class="hash-link" aria-label="Direkter Link zur Choosing a folder" title="Direkter Link zur Choosing a folder" translate="no">​</a></h3>
+<p>Put the program folder in your own user folder, for example <code>C:\Users\&lt;you&gt;\LibrePhotos-app</code>.
+Windows lets you change files there without administrator rights, so an update is just unzipping,
+and LibrePhotos can create the extra process names it needs next to <code>librephotos.exe</code> (see <a href="#what-the-processes-are" class="">What
+the processes are</a>).</p>
+<p>Avoid these places:</p>
+<ul>
+<li class=""><code>C:\Program Files</code>: unzipping there, and every update after it, needs administrator rights, and
+every process shows up as <code>librephotos.exe</code>.</li>
+<li class="">The Desktop, Documents, or another folder OneDrive backs up: the program files then sync to the
+cloud.</li>
+<li class="">The folder <strong>Extract All...</strong> suggests, <code>Downloads\librephotos-windows-x64</code>: it works, but it is
+easily deleted when you tidy up Downloads, and you then end up with the program in
+<code>Downloads\librephotos-windows-x64\librephotos\</code>.</li>
+</ul>
+<p>Whichever folder you choose, the library is the same: the data folder does not depend on where the
+program is.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="checking-your-download">Checking your download<a href="#checking-your-download" class="hash-link" aria-label="Direkter Link zur Checking your download" title="Direkter Link zur Checking your download" translate="no">​</a></h3>
+<p><a class="since_Hom5" data-since="1.4.0" data-released="true" href="/de/blog/1-4-0">Neu in 1.4.0</a> Every release lists the SHA-256 checksums of its zips (<a class="since_Hom5" data-since="1.7.0" data-released="true" href="/de/blog/1-7-0">Neu in 1.7.0</a> and of
+its installers) in a file called <code>SHA256SUMS</code>, under <strong>Assets</strong> next to the zip. If the checksum of your download is the same, the
+file arrived complete and is the one the release build made. It does not say who made the build:
+the program is not signed yet.</p>
+<ol>
+<li class="">
+<p>Download <code>SHA256SUMS</code> from the same release as the zip, into the same folder (usually
+<strong>Downloads</strong>).</p>
+</li>
+<li class="">
+<p>Open that folder in File Explorer, click the address bar, type <code>powershell</code> and press Enter.</p>
+</li>
+<li class="">
+<p>Paste these lines into the blue window and press Enter:</p>
+<div class="language-powershell codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-powershell codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token variable" style="color:#36acaa">$zip</span><span class="token plain"> = </span><span class="token string" style="color:#e3116c">&quot;librephotos-windows-x64.zip&quot;</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain"></span><span class="token variable" style="color:#36acaa">$line</span><span class="token plain"> = </span><span class="token function" style="color:#d73a49">Select-String</span><span class="token plain"> </span><span class="token operator" style="color:#393A34">-</span><span class="token plain">Path SHA256SUMS </span><span class="token operator" style="color:#393A34">-</span><span class="token plain">SimpleMatch </span><span class="token operator" style="color:#393A34">-</span><span class="token plain">Pattern </span><span class="token string" style="color:#e3116c">&quot;  </span><span class="token string variable" style="color:#36acaa">$zip</span><span class="token string" style="color:#e3116c">&quot;</span><span class="token plain"> </span><span class="token punctuation" style="color:#393A34">|</span><span class="token plain"> </span><span class="token function" style="color:#d73a49">Select-Object</span><span class="token plain"> </span><span class="token operator" style="color:#393A34">-</span><span class="token plain">First 1</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain"></span><span class="token punctuation" style="color:#393A34">(</span><span class="token function" style="color:#d73a49">Get-FileHash</span><span class="token plain"> </span><span class="token variable" style="color:#36acaa">$zip</span><span class="token plain"> </span><span class="token operator" style="color:#393A34">-</span><span class="token plain">Algorithm SHA256</span><span class="token punctuation" style="color:#393A34">)</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">Hash </span><span class="token operator" style="color:#393A34">-eq</span><span class="token plain"> </span><span class="token variable" style="color:#36acaa">$line</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">Line</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">Split</span><span class="token punctuation" style="color:#393A34">(</span><span class="token string" style="color:#e3116c">&quot; &quot;</span><span class="token punctuation" style="color:#393A34">)</span><span class="token punctuation" style="color:#393A34">[</span><span class="token plain">0</span><span class="token punctuation" style="color:#393A34">]</span><br></div></code></pre></div></div>
+<p>For the installer (<code>LibrePhotos-Setup.exe</code>) or a file with the version in its name, put that
+name in the first line instead.</p>
+</li>
+</ol>
+<p><code>True</code> means the download is fine. <code>False</code> means the file is incomplete or not the release&#x27;s: delete
+it and download it again. You can also compare by eye: <code>Get-FileHash librephotos-windows-x64.zip</code>
+prints the <strong>Hash</strong>, and <code>SHA256SUMS</code> (open it with Notepad) has the same value in small letters
+in front of the file name.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="installer-details">What the installer does<a href="#installer-details" class="hash-link" aria-label="Direkter Link zur What the installer does" title="Direkter Link zur What the installer does" translate="no">​</a></h3>
+<p>The installer holds the whole program and downloads nothing while it installs. To be sure it arrived complete,
+<a href="#checking-your-download" class="">check it</a>.</p>
+<table><thead><tr><th>What</th><th>Where</th></tr></thead><tbody><tr><td>Program folder</td><td><code>%LOCALAPPDATA%\Programs\LibrePhotos\librephotos</code></td></tr><tr><td>Start menu entry</td><td><strong>LibrePhotos</strong> (and the icon on the desktop, unless you unticked it)</td></tr><tr><td>Start when you sign in</td><td>Only if you chose it: a <strong>LibrePhotos</strong> entry in <strong>Settings &gt; Apps &gt; Startup</strong></td></tr><tr><td>Entry in <strong>Settings &gt; Apps &gt; Installed apps</strong></td><td><strong>LibrePhotos</strong>, with its version and <strong>Uninstall</strong></td></tr><tr><td>Data folder</td><td>Unchanged: <code>%LOCALAPPDATA%\LibrePhotos</code>, the same one the zip uses</td></tr></tbody></table>
+<p>Running the installer of a newer release over an installed LibrePhotos updates it; quit LibrePhotos
+first (the installer says so if it still runs, and waits when it is just closing). <span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> The LibrePhotos Viewer may
+stay open; up to 1.7.0 the installer asked you to close it too. The release you had stays in
+<code>%LOCALAPPDATA%\Programs\LibrePhotos\librephotos-old</code>, as after an <a href="#update-from-the-app" class="">update from
+LibrePhotos</a>. Usually you do not need to: the installed LibrePhotos <a href="#update-from-the-app" class="">updates
+itself</a> the same way the zip does.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> An update leaves your choices as they are: a desktop icon you deleted does not come back, and
+LibrePhotos only opens by itself if it did before. The installer does not ask again.</p>
+<p>If you used the zip before, see <a href="#moving-to-the-installed-version" class="">Moving to the installed version</a>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="update-on-disk">What an update does<a href="#update-on-disk" class="hash-link" aria-label="Direkter Link zur What an update does" title="Direkter Link zur What an update does" translate="no">​</a></h3>
+<p>What happens on your disk, next to the program folder (for example in <code>C:\Users\&lt;you&gt;\LibrePhotos-app</code>):</p>
+<ul>
+<li class="">The download goes into <code>librephotos-1.5.0.partial</code> and is unpacked into <code>librephotos-1.5.0</code>. Nothing
+else changes until you restart; quitting LibrePhotos meanwhile is fine, and the next start knows
+the update is ready.</li>
+<li class="">On <strong>Restart to update</strong>, the old <code>librephotos</code> folder is renamed to <code>librephotos-old</code> and
+<code>librephotos-1.5.0</code> to <code>librephotos</code>. Shortcuts to <code>librephotos\librephotos.exe</code> keep working. The
+new release starts with the same options as the old one (<code>--data-dir</code>, <code>--port</code>, ...).</li>
+<li class=""><code>librephotos-old</code> stays: it is the way <a href="#going-back" class="">back to the previous release</a>. The
+<code>librephotos-old</code> of the update before is deleted, but only once the new release has started and
+answers, and only if it holds nothing but that release: anything you put into it yourself keeps
+it there. A log of each update is in <code>update.log</code> in the logs folder (tray: <strong>More</strong> &gt; <strong>Open logs</strong>).</li>
+</ul>
+<p>LibrePhotos only downloads from the LibrePhotos release page on github.com, over HTTPS, and checks
+the zip against the <code>SHA256SUMS</code> file of the same release, like <a href="#checking-your-download" class="">Checking your
+download</a> does by hand: a damaged download is deleted and not installed,
+and a release without <code>SHA256SUMS</code> cannot be installed this way. That proves the download is the
+file the release has; it does not prove who made the release. The release files are not signed
+yet: once the project has chosen how to sign them, LibrePhotos will also check a signature of
+<code>SHA256SUMS</code> before installing.</p>
+<p>LibrePhotos cannot update itself, and the card links <a href="#update-by-hand" class="">How do I update by hand?</a> instead, when it
+cannot replace its own folder:</p>
+<ul>
+<li class="">the program folder is somewhere it cannot write next to, such as <code>C:\Program Files</code> (see <a href="#choosing-a-folder" class="">Choosing
+a folder</a>);</li>
+<li class="">the data folder (<code>--data-dir</code>) is inside the program folder, which an update replaces;</li>
+<li class="">a photo folder is inside the program folder: the topmost photos folder (<code>--photos</code>), a user&#x27;s scan
+directory or upload folder, or a library folder. Keep your photos outside the program folder.</li>
+</ul>
+<p>With the installed version (see <a href="#installing" class="">Installing</a>) the same happens in
+<code>%LOCALAPPDATA%\Programs\LibrePhotos</code>: <code>librephotos-1.8.0</code> next to <code>librephotos</code>, and <code>librephotos-old</code>
+afterwards. The Start menu entry keeps starting <code>librephotos\librephotos.exe</code>, and <strong>Settings &gt; Apps &gt;
+Installed apps</strong> shows the new version once it has started.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="silent-install">Installing without questions<a href="#silent-install" class="hash-link" aria-label="Direkter Link zur Installing without questions" title="Direkter Link zur Installing without questions" translate="no">​</a></h3>
+<p>For a script, a deployment tool or the Microsoft Store, the installer runs without any window:</p>
+<div class="language-bat codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bat codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">LibrePhotos-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-</span><br></div></code></pre></div></div>
+<table><thead><tr><th>Option</th><th>What it does</th></tr></thead><tbody><tr><td><code>/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-</code></td><td>No window, no message box, no restart</td></tr><tr><td><code>/TASKS=&quot;desktopicon,autostart&quot;</code></td><td>The desktop icon and the start at sign-in. <code>/TASKS=&quot;&quot;</code> is neither of them. Without this option a first installation puts the icon on the desktop and leaves the start at sign-in as it is, and an update leaves both as they are. <code>autostart</code> also turns the start on again when it was switched off in <strong>Settings &gt; Apps &gt; Startup</strong>. Up to 1.7.0 both were off without it</td></tr><tr><td><code>/DATADIR=&quot;D:\LibrePhotos&quot;</code></td><td>The shortcuts and the start at sign-in use this data folder (<code>--data-dir</code>); kept for later installs</td></tr><tr><td><code>/PHOTOS=&quot;D:\&quot;</code></td><td>The same for the only folder photos may come from (<code>--photos</code>)</td></tr><tr><td><code>/LOG=&quot;C:\Temp\setup.log&quot;</code></td><td>Writes a log of the installation</td></tr></tbody></table>
+<p>It exits with 0 when LibrePhotos is installed. 7 means it did not install because LibrePhotos is
+running: quit it and run the installer again. <span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> When LibrePhotos is just closing, the installer waits for it, up to a
+minute. Uninstalling works the same way:
+<code>&quot;%LOCALAPPDATA%\Programs\LibrePhotos\unins000.exe&quot; /VERYSILENT /SUPPRESSMSGBOXES /NORESTART</code>. It
+keeps the data folder.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="starting-again">Starting it again<a href="#starting-again" class="hash-link" aria-label="Direkter Link zur Starting it again" title="Direkter Link zur Starting it again" translate="no">​</a></h3>
+<p>Only one LibrePhotos runs per data folder. Starting it again while it runs just opens the browser
+on the running one. <a class="since_Hom5" data-since="1.4.0" data-released="true" href="/de/blog/1-4-0">Neu in 1.4.0</a> A start while the first one is still starting shows the
+notification &quot;One moment, please&quot;, waits for it and then opens the browser; nothing
+else happens (up to 1.7.0 it said &quot;LibrePhotos is already starting&quot;). Once the first one shows its start-up page, a second start opens the browser on that
+page at once. <span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> A start that failed no longer blocks the next one while its message box is
+open; up to 1.7.0 the next start waited for that box, for up to ten minutes. Up to 1.3.0 a second start during the first one&#x27;s database update started a second
+copy, which could show an error and stop the first copy&#x27;s background services.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> On macOS and Linux every background process of LibrePhotos holds the data folder too, not
+only the main one. When the main process was ended by force (Force Quit, a crash), a start right after it waits,
+with the same notification, until the old background processes have stopped (they notice within about half a
+minute) and then starts by itself. Up to 1.7.0 it started at once and updated the database while the old workers
+still wrote to it. On Windows the old background processes end together with the main one, as before.</p>
+<p>Started from a terminal instead, it prints its log there and Ctrl-C stops it; <code>--no-tray</code> leaves the
+icon out. Without a terminal that output goes to <code>console.log</code> in the logs folder. <a class="since_Hom5" data-since="1.4.0" data-released="true" href="/de/blog/1-4-0">Neu in 1.4.0</a> The log of the
+start before is kept as <code>console.previous.log</code> next to it, so a failed start can
+still be explained after you tried again. For commands, see <a href="#running-a-command" class="">Running a command</a>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-quitting-does">What quitting does<a href="#what-quitting-does" class="hash-link" aria-label="Direkter Link zur What quitting does" title="Direkter Link zur What quitting does" translate="no">​</a></h3>
+<p>Only an admin sees <strong>Quit LibrePhotos</strong> in the account menu, and only in a browser on the PC LibrePhotos runs on. A phone or
+another computer cannot close it, and neither can a page that reaches LibrePhotos through a reverse proxy.</p>
+<p>Quitting stops everything: the workers and the machine learning processes are children of
+<code>librephotos.exe</code> and go down with it, also when it is ended from Task Manager.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Quitting lets the workers finish the photo they are on before it stops the machine learning
+processes, which can take up to half a minute while a job runs. The job goes on at the next start.
+In a terminal, a second Ctrl-C skips that wait.
+Up to 1.7.0 the machine learning processes stopped first, so quitting during <strong>Scan Faces</strong> could
+fail the job with &quot;Face service unreachable&quot;.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-the-processes-are">What the processes are<a href="#what-the-processes-are" class="hash-link" aria-label="Direkter Link zur What the processes are" title="Direkter Link zur What the processes are" translate="no">​</a></h3>
+<p>LibrePhotos runs as a handful of processes, each under its own name in Task Manager&#x27;s <strong>Details</strong>
+tab, <code>tasklist</code> and Resource Monitor, so you can see which part is busy:</p>
+<table><thead><tr><th>Process</th><th>What it does</th></tr></thead><tbody><tr><td><code>librephotos.exe</code></td><td>The one you started: web server and API. Closing it stops all the others.</td></tr><tr><td><code>librephotos-jobs.exe</code></td><td>Runs the background job queue (scans, thumbnails, machine learning jobs).</td></tr><tr><td><code>librephotos-worker.exe</code></td><td>The job queue&#x27;s workers and helpers; two workers by default.</td></tr><tr><td><code>librephotos-thumbnails.exe</code></td><td>Thumbnails for RAW photos.</td></tr><tr><td><code>librephotos-metadata.exe</code></td><td>Reads and writes EXIF/XMP metadata (ExifTool).</td></tr><tr><td><code>librephotos-faces.exe</code></td><td>Face detection and recognition.</td></tr><tr><td><code>librephotos-similarity.exe</code></td><td>The similar-photos index.</td></tr><tr><td><code>librephotos-tags.exe</code></td><td>Automatic tags, and the image and text embeddings for semantic search.</td></tr><tr><td><code>librephotos-captions.exe</code></td><td>Image captions.</td></tr><tr><td><code>librephotos-ocr.exe</code></td><td>Text recognition, once an OCR model is selected.</td></tr></tbody></table>
+<p>The extra names are hard links to <code>librephotos.exe</code> that are created next to it on the first start;
+they take no additional disk space. If the folder is read-only they cannot be created, and every
+process simply shows up as <code>librephotos.exe</code>. The machine learning processes only listen on
+<code>127.0.0.1</code>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="where-things-go">Where things go<a href="#where-things-go" class="hash-link" aria-label="Direkter Link zur Where things go" title="Direkter Link zur Where things go" translate="no">​</a></h3>
+<table><thead><tr><th>What</th><th>Where</th></tr></thead><tbody><tr><td>Database</td><td><code>db</code> in the data folder, <code>%LOCALAPPDATA%\LibrePhotos\db</code> (<code>--data-dir</code> to move the whole data folder; keep it on a local drive, not a network drive, see <a class="" href="/de/docs/installation/upgrading#sqlite-malformed">A damaged SQLite database</a>)</td></tr><tr><td>Database backups made before an update</td><td><a class="since_Hom5" data-since="1.4.0" data-released="true" href="/de/blog/1-4-0">Neu in 1.4.0</a> <code>%LOCALAPPDATA%\LibrePhotos\db\backups</code> (see <a class="" href="/de/docs/installation/upgrading#sqlite-backups">Upgrading</a>)</td></tr><tr><td>Secret key</td><td><code>%LOCALAPPDATA%\LibrePhotos\protected_media\secret.key</code> (1.3.0 and older: <code>logs\secret.key</code>, see below)</td></tr><tr><td>Thumbnails, profile pictures, machine learning models</td><td><code>%LOCALAPPDATA%\LibrePhotos\protected_media</code></td></tr><tr><td>Logs</td><td><code>%LOCALAPPDATA%\LibrePhotos\logs</code> (tray: <strong>More</strong> &gt; <strong>Open logs</strong>)</td></tr><tr><td><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> The port it uses when 8000 is taken</td><td><code>%LOCALAPPDATA%\LibrePhotos\web-port.json</code> (see <a href="#using-another-port" class="">Using another port</a>)</td></tr><tr><td><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> What opens LibrePhotos in your browser without a password; new at every start</td><td><code>%LOCALAPPDATA%\LibrePhotos\open.key</code> (see <a class="" href="/de/docs/user-guide/other-devices#without-a-password">Without a password</a>)</td></tr><tr><td>Photos</td><td>Stay where they are, see <a href="#photo-folder" class="">Choosing your photo folder</a> (<code>--photos D:\Pictures</code> allows only that folder)</td></tr></tbody></table>
+<p>To open the data folder, choose <strong>More</strong> &gt; <strong>Open data folder</strong> in the tray menu, or type
+<code>%LOCALAPPDATA%\LibrePhotos</code> into the address bar of File Explorer and press Enter.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="options">Options<a href="#options" class="hash-link" aria-label="Direkter Link zur Options" title="Direkter Link zur Options" translate="no">​</a></h3>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">librephotos.exe --help</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">librephotos.exe run --port 8080 --no-browser</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">librephotos.exe --data-dir D:\LibrePhotos --photos D:\Pictures</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">librephotos.exe --data-dir D:\LibrePhotos run --port 8080</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">librephotos.exe manage createadmin -u admin admin@example.com</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">librephotos.exe manage &lt;any manage.py command&gt;</span><br></div></code></pre></div></div>
+<p><code>--data-dir</code> and <code>--photos</code> belong to <code>librephotos.exe</code> itself, so they come before <code>run</code> or
+<code>manage</code>: <code>librephotos.exe run --data-dir D:\LibrePhotos</code> is refused, and after <code>manage</code> they are
+handed to the command, which does not know them.</p>
+<p>Two background workers run the scan, thumbnail and machine learning jobs. That suits a single-user PC;
+set <code>WORKER_CONCURRENCY</code> before starting <code>librephotos.exe</code> to use more (each worker is a full copy of
+the backend, a few hundred MB of RAM).</p>
+<p>The <a class="" href="/de/docs/installation/environment-variables">environment variables</a> of the Docker images work too, set in the
+console before starting <code>librephotos.exe</code>; the data directory options above only fill in <code>BASE_DATA</code>,
+<code>BASE_LOGS</code> when they are not set. <code>PHOTOS</code> is the same as <code>--photos</code>. A default <code>SECRET_KEY</code> is generated and kept in
+<code>protected_media\secret.key</code> in the data directory (releases after 1.3.0; 1.3.0 and older kept it in
+the logs directory, and a newer release moves it on its first start).</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="photos-option">Folders LibrePhotos does not offer<a href="#photos-option" class="hash-link" aria-label="Direkter Link zur Folders LibrePhotos does not offer" title="Direkter Link zur Folders LibrePhotos does not offer" translate="no">​</a></h3>
+<p>Not offered are folders on the system drive outside your user folder (<code>C:\Photos</code>), the folders of
+Windows, <code>AppData</code> and the data folder of LibrePhotos itself. Use <code>--photos</code> to allow such a folder; then
+only it and what is in it can be chosen.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="running-a-command">Running a command<a href="#running-a-command" class="hash-link" aria-label="Direkter Link zur Running a command" title="Direkter Link zur Running a command" translate="no">​</a></h3>
+<p>Some release notes ask you to run a command once after an update. <code>librephotos.exe</code> is a Windows
+program without a window of its own, so <code>cmd</code> and PowerShell do not wait for it; <code>start /wait</code> makes
+<code>cmd</code> wait and keeps the output in order:</p>
+<ol>
+<li class="">
+<p>Start the new release once, as usual, so that it updates the database. It may keep running
+while the command runs.</p>
+</li>
+<li class="">
+<p>Press <strong>Windows key + R</strong>, type <code>cmd</code> and press Enter.</p>
+</li>
+<li class="">
+<p>Go to the program folder (the quotes matter if the path has spaces):</p>
+<div class="language-bat codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bat codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">cd /d &quot;C:\Users\&lt;you&gt;\LibrePhotos-app\librephotos&quot;</span><br></div></code></pre></div></div>
+</li>
+<li class="">
+<p>Run the command, for example the thumbnail cleanup from <a class="" href="/de/docs/installation/upgrading#strip-thumbnail-metadata">Upgrading</a>:</p>
+<div class="language-bat codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bat codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">start /wait librephotos.exe manage strip_thumbnail_metadata</span><br></div></code></pre></div></div>
+<p>With another data folder, put <code>--data-dir</code> before <code>manage</code>:</p>
+<div class="language-bat codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bat codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">start /wait librephotos.exe --data-dir D:\LibrePhotos manage strip_thumbnail_metadata</span><br></div></code></pre></div></div>
+</li>
+</ol>
+<p>Piping works as well: <code>librephotos.exe manage strip_thumbnail_metadata | more</code>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="using-another-port">Using another port<a href="#using-another-port" class="hash-link" aria-label="Direkter Link zur Using another port" title="Direkter Link zur Using another port" translate="no">​</a></h3>
+<p>LibrePhotos shows its pages on port 8000, so its address is <code>http://127.0.0.1:8000/</code>.
+<span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> If another program already uses that port (a development server, another
+self-hosted tool), LibrePhotos takes a free port by itself:</p>
+<ul>
+<li class="">It tries 8020 to 8039 first, then 18020 to 18039 and 28020 to 28039. The browser, the tray icon&#x27;s
+<strong>Open my photos</strong> and a second start all open the right address.</li>
+<li class="">The first time, a notification says &quot;LibrePhotos has a new address&quot;. A bookmark with port 8000 opens
+the other program while that one runs; save a new bookmark.</li>
+<li class="">The port is written to <code>web-port.json</code> in the data folder, and LibrePhotos uses it again whenever 8000
+is taken. Once 8000 is free again, LibrePhotos answers on 8000 and on that port, so both bookmarks work.
+Delete the file while LibrePhotos is closed to forget the port.</li>
+</ul>
+<p>Up to 1.7.0, LibrePhotos did not start while another program used port 8000.</p>
+<p>If you want one fixed port, choose it yourself. LibrePhotos never replaces a port you gave: when it is
+taken, LibrePhotos does not start, and the message names the program that uses it and its process ID.
+With <code>--host 0.0.0.0</code> and no <code>--port</code> it always uses 8000, because other devices, such as the phone app,
+have that address.</p>
+<ol>
+<li class="">
+<p>Right-click <code>librephotos.exe</code> and choose <strong>Show more options</strong> → <strong>Create shortcut</strong> (on Windows
+10: <strong>Create shortcut</strong> directly).</p>
+</li>
+<li class="">
+<p>Right-click the new shortcut, choose <strong>Properties</strong>, and add <code> run --port 8080</code> to the end of
+<strong>Target</strong>, after the closing quote:</p>
+<div class="language-text codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-text codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">&quot;C:\Users\&lt;you&gt;\LibrePhotos-app\librephotos\librephotos.exe&quot; run --port 8080</span><br></div></code></pre></div></div>
+</li>
+<li class="">
+<p>Start LibrePhotos with that shortcut from now on. The browser and the tray icon&#x27;s <strong>Open my photos</strong>
+then use port 8080.</p>
+</li>
+</ol>
+<p>Any free port above 1024 works. Windows keeps some port ranges for Hyper-V, WSL or Docker; if the
+message says LibrePhotos cannot use the port, pick another one (<code>netsh interface ipv4 show excludedportrange protocol=tcp</code> lists the reserved ranges).</p>
+<p>The background services use ports 8002 to 8012 on <code>127.0.0.1</code>. If another program holds one of
+them, LibrePhotos does not start: the page says &quot;Another program is in the way&quot;, and <code>console.log</code> in
+the <a href="#if-it-does-not-start" class="">logs folder</a> lists each blocked port with the program holding it, for example <code>Port 8010 (exif): python.exe, process ID 4321</code>. Close that
+program, or move the service with its <code>SIDECAR_PORT_&lt;NAME&gt;</code> variable (the name in brackets, see
+<a class="" href="/de/docs/installation/environment-variables#internal-service-address">Environment variables</a>). Environment
+variables do not fit in a shortcut, so start LibrePhotos from a small <code>.cmd</code> file next to it
+instead, for example <code>LibrePhotos.cmd</code>:</p>
+<div class="language-bat codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bat codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">@echo off</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">set SIDECAR_PORT_EXIF=18010</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">start &quot;&quot; &quot;%~dp0librephotos.exe&quot;</span><br></div></code></pre></div></div>
+<p><a class="since_Hom5" data-since="1.4.0" data-released="true" href="/de/blog/1-4-0">Neu in 1.4.0</a> Up to 1.3.0, LibrePhotos started anyway, and the service failed for every photo
+of the next scan with the reason only in <code>console.log</code>.</p>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="building-it-yourself">Building it yourself<a href="#building-it-yourself" class="hash-link" aria-label="Direkter Link zur Building it yourself" title="Direkter Link zur Building it yourself" translate="no">​</a></h3>
+<div class="language-powershell codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-powershell codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">cd apps\backend</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">py </span><span class="token operator" style="color:#393A34">-</span><span class="token plain">3</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">14 </span><span class="token operator" style="color:#393A34">-</span><span class="token plain">m venv </span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">venv</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain"></span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">\</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">venv\Scripts\pip install </span><span class="token operator" style="color:#393A34">-</span><span class="token plain">r requirements</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">txt </span><span class="token operator" style="color:#393A34">-</span><span class="token plain">r requirements</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">standalone</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">txt</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain"></span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">\</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">venv\Scripts\pip install </span><span class="token operator" style="color:#393A34">--</span><span class="token plain">no-deps </span><span class="token operator" style="color:#393A34">-</span><span class="token plain">r requirements</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">nodeps</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">txt</span><br></div><div class="token-line" style="color:#393A34"><span class="token plain"></span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">\</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">venv\Scripts\python scripts\build_standalone</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">py </span><span class="token operator" style="color:#393A34">--</span><span class="token plain">zip</span><br></div></code></pre></div></div>
+<p>This builds the frontend (Node 24 and Yarn on PATH; <code>--skip-frontend</code> reuses <code>apps/frontend/dist</code>),
+collects the static files and compiles the backend; Nuitka needs Visual Studio&#x27;s C++ build tools and
+downloads the rest itself. Expect the first build to take well over an hour, later ones are much
+faster thanks to Nuitka&#x27;s cache. The result lands in <code>apps\backend\build\standalone\librephotos\</code>.
+With <code>--zip</code>, the zip and <code>SHA256SUMS</code> are next to that folder.</p>
+<p>To check a build the way the release workflow does, run the zip on a fresh data folder: the script
+starts it on free ports, creates an admin, checks every background service that needs no model,
+scans three sample photos, asks it to show one of them in File Explorer <span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span>, then ends <code>librephotos.exe</code> and fails if any of its processes is left.
+<span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> It then starts it a second time in German and quits it the way the account menu does.</p>
+<div class="language-powershell codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-powershell codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">\</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">venv\Scripts\python scripts\smoke_standalone</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">py build\standalone\librephotos-windows-x64</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">zip</span><br></div></code></pre></div></div>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> With <code>--explorer</code> it shows each sample photo three times and fails unless File Explorer
+selects it. Run that on your own desktop: on a GitHub runner the script found no File Explorer selection to read, so there it only checks
+that the program says it showed the file.</p>
+<p><a class="since_Hom5" data-since="1.7.0" data-released="true" href="/de/blog/1-7-0">Neu in 1.7.0</a> The installer is built from that folder with <a href="https://jrsoftware.org/isinfo.php" target="_blank" rel="noopener noreferrer" class="">Inno Setup 6</a>
+(<code>ISCC.exe</code> in its usual place, or set <code>ISCC</code>); it lands next to the zip, and <code>--checksums</code> adds it
+to <code>SHA256SUMS</code>:</p>
+<div class="language-powershell codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f8f9fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-powershell codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f8f9fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">\</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">venv\Scripts\python scripts\build_installer</span><span class="token punctuation" style="color:#393A34">.</span><span class="token plain">py </span><span class="token operator" style="color:#393A34">--</span><span class="token plain">checksums</span><br></div></code></pre></div></div>
+<p>How the installer, its updates and the move from the zip fit together, and what the Microsoft Store
+needs, is in <a class="" href="/de/docs/development/contribution/backend/windows-installer">The Windows installer</a>.</p></div></div><footer class="theme-doc-footer docusaurus-mt-lg"><div class="row margin-top--sm theme-doc-footer-edit-meta-row"><div class="col noPrint_WFHX"><a href="https://github.com/LibrePhotos/librephotos/tree/dev/apps/docs/docs/installation/windows-standalone.md" target="_blank" rel="noopener noreferrer" class="theme-edit-this-page"><svg fill="currentColor" height="20" width="20" viewBox="0 0 40 40" class="iconEdit_Z9Sw" aria-hidden="true"><g><path d="m34.5 11.7l-3 3.1-6.3-6.3 3.1-3q0.5-0.5 1.2-0.5t1.1 0.5l3.9 3.9q0.5 0.4 0.5 1.1t-0.5 1.2z m-29.5 17.1l18.4-18.5 6.3 6.3-18.4 18.4h-6.3v-6.2z"></path></g></svg>Diese Seite bearbeiten</a></div><div class="col lastUpdated_JAkA"></div></div></footer></article><nav class="docusaurus-mt-lg pagination-nav" aria-label="Dokumentation Seiten"><a class="pagination-nav__link pagination-nav__link--prev" href="/de/docs/installation/"><div class="pagination-nav__sublabel">Zurück</div><div class="pagination-nav__label">Installation</div></a><a class="pagination-nav__link pagination-nav__link--next" href="/de/docs/installation/macos"><div class="pagination-nav__sublabel">Weiter</div><div class="pagination-nav__label">LibrePhotos for Mac</div></a></nav></div></div><div class="col col--3"><div class="tableOfContents_bqdL thin-scrollbar theme-doc-toc-desktop"><ul class="table-of-contents table-of-contents__left-border"><li><a href="#what-is-it" class="table-of-contents__link toc-highlight">What is it?</a></li><li><a href="#installing" class="table-of-contents__link toc-highlight">How do I install it?</a></li><li><a href="#first-start" class="table-of-contents__link toc-highlight">What happens when I open it the first time?</a></li><li><a href="#tray" class="table-of-contents__link toc-highlight">Where is LibrePhotos? I see no window.</a></li><li><a href="#quitting" class="table-of-contents__link toc-highlight">How do I quit LibrePhotos?</a></li><li><a href="#opening-again" class="table-of-contents__link toc-highlight">How do I open it again?</a><ul><li><a href="#bookmark" class="table-of-contents__link toc-highlight">What if I open a bookmark while LibrePhotos is closed?</a></li></ul></li><li><a href="#open-at-start" class="table-of-contents__link toc-highlight">Should LibrePhotos start with my computer?</a></li><li><a href="#photo-folder" class="table-of-contents__link toc-highlight">Which folder do I choose?</a><ul><li><a href="#external-drive" class="table-of-contents__link toc-highlight">My photos are on an external drive</a></li></ul></li><li><a href="#if-it-does-not-start" class="table-of-contents__link toc-highlight">What if it does not start?</a></li><li><a href="#other-devices" class="table-of-contents__link toc-highlight">Can I see my photos on my phone?</a></li><li><a href="#language" class="table-of-contents__link toc-highlight">Which language does it speak?</a></li><li><a href="#updating" class="table-of-contents__link toc-highlight">How do I update?</a><ul><li><a href="#update-from-the-app" class="table-of-contents__link toc-highlight">How does LibrePhotos update itself?</a></li><li><a href="#moving-to-the-installed-version" class="table-of-contents__link toc-highlight">I use the zip. How do I move to the installed version?</a></li><li><a href="#update-by-hand" class="table-of-contents__link toc-highlight">How do I update by hand?</a></li><li><a href="#update-notifications" class="table-of-contents__link toc-highlight">How do I know there is an update?</a></li><li><a href="#upgrading-from-130-or-older" class="table-of-contents__link toc-highlight">Upgrading from 1.3.0 or older</a></li></ul></li><li><a href="#backing-up" class="table-of-contents__link toc-highlight">How do I back up my library?</a><ul><li><a href="#making-a-backup" class="table-of-contents__link toc-highlight">Making a backup</a></li><li><a href="#restoring" class="table-of-contents__link toc-highlight">How do I restore a backup?</a></li><li><a href="#going-back" class="table-of-contents__link toc-highlight">How do I go back to the previous release?</a></li></ul></li><li><a href="#uninstalling" class="table-of-contents__link toc-highlight">How do I remove LibrePhotos?</a></li><li><a href="#administrators" class="table-of-contents__link toc-highlight">For administrators</a><ul><li><a href="#what-it-is" class="table-of-contents__link toc-highlight">What it is</a></li><li><a href="#running-it" class="table-of-contents__link toc-highlight">Running it from the zip</a></li><li><a href="#choosing-a-folder" class="table-of-contents__link toc-highlight">Choosing a folder</a></li><li><a href="#checking-your-download" class="table-of-contents__link toc-highlight">Checking your download</a></li><li><a href="#installer-details" class="table-of-contents__link toc-highlight">What the installer does</a></li><li><a href="#update-on-disk" class="table-of-contents__link toc-highlight">What an update does</a></li><li><a href="#silent-install" class="table-of-contents__link toc-highlight">Installing without questions</a></li><li><a href="#starting-again" class="table-of-contents__link toc-highlight">Starting it again</a></li><li><a href="#what-quitting-does" class="table-of-contents__link toc-highlight">What quitting does</a></li><li><a href="#what-the-processes-are" class="table-of-contents__link toc-highlight">What the processes are</a></li><li><a href="#where-things-go" class="table-of-contents__link toc-highlight">Where things go</a></li><li><a href="#options" class="table-of-contents__link toc-highlight">Options</a></li><li><a href="#photos-option" class="table-of-contents__link toc-highlight">Folders LibrePhotos does not offer</a></li><li><a href="#running-a-command" class="table-of-contents__link toc-highlight">Running a command</a></li><li><a href="#using-another-port" class="table-of-contents__link toc-highlight">Using another port</a></li><li><a href="#building-it-yourself" class="table-of-contents__link toc-highlight">Building it yourself</a></li></ul></li></ul></div></div></div></div></main></div></div></div><footer class="theme-layout-footer footer"><div class="container container-fluid"><div class="row footer__links"><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Anleitung</div><ul class="footer__items clean-list"><li class="footer__item"><a class="footer__link-item" href="/de/download">Welches Programm brauche ich?</a></li><li class="footer__item"><a class="footer__link-item" href="/de/docs/intro">Anleitung</a></li><li class="footer__item"><a href="https://docs.librephotos.com/docs/development/dev-install" target="_self" rel="noopener noreferrer" class="footer__link-item">Entwicklung (Englisch)<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li></ul></div><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Gemeinschaft</div><ul class="footer__items clean-list"><li class="footer__item"><a href="https://discord.com/invite/xwRvtSDGWb" target="_blank" rel="noopener noreferrer" class="footer__link-item">Discord<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a href="https://github.com/sponsors/derneuere" target="_blank" rel="noopener noreferrer" class="footer__link-item">Auf GitHub unterstützen<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a href="https://www.paypal.com/donate/?hosted_button_id=5JWVM2UR4LM96" target="_blank" rel="noopener noreferrer" class="footer__link-item">Mit PayPal spenden<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li><li class="footer__item"><a href="https://www.youtube.com/channel/UCZJ2pk2BPKxwbuCV9LWDR0w" target="_blank" rel="noopener noreferrer" class="footer__link-item">Videos zur Entwicklung<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li></ul></div><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Mehr</div><ul class="footer__items clean-list"><li class="footer__item"><a class="footer__link-item" href="/de/blog">Blog</a></li><li class="footer__item"><a class="footer__link-item" href="/de/use-cases">Für wen</a></li><li class="footer__item"><a class="footer__link-item" href="/de/roadmap">Fahrplan</a></li><li class="footer__item"><a class="footer__link-item" href="/de/viewer">LibrePhotos Viewer</a></li><li class="footer__item"><a href="https://demo.librephotos.app/" target="_blank" rel="noopener noreferrer" class="footer__link-item">Demo<svg width="13.5" height="13.5" aria-label="(opens in new tab)" class="iconExternalLink_nPIU"><use href="#theme-svg-external-link"></use></svg></a></li></ul></div><div class="theme-layout-footer-column col footer__col"><div class="footer__title">Rechtliches</div><ul class="footer__items clean-list"><li class="footer__item"><a class="footer__link-item" href="/de/impressum">Impressum</a></li><li class="footer__item"><a class="footer__link-item" href="/de/datenschutz">Datenschutz</a></li></ul></div></div><div class="footer__bottom text--center"><div class="footer__copyright">Copyright © 2026 LibrePhotos. Built with Docusaurus.</div></div></div></footer></div>
+</body>
+</html>
