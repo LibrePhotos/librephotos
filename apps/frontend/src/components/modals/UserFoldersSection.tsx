@@ -1,5 +1,6 @@
-import { Space, Text, Title } from "@mantine/core";
+import { Alert, Button, Space, Text, Title } from "@mantine/core";
 import type { UseFormReturnType } from "@mantine/form";
+import { IconInfoCircle } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { LibraryFolderList } from "../libraryfolders/LibraryFolderList";
@@ -14,7 +15,6 @@ type Props = Readonly<{
   form: UseFormReturnType<UserEditValues>;
   /** The upload folder only matters while uploads are allowed on this server. */
   uploadsAllowed: boolean;
-  scanDirectoryPlaceholder: string;
   savedScanDirectory: string | undefined;
   savedUploadDirectory: string | undefined;
   isPathValid: boolean;
@@ -29,7 +29,7 @@ type Props = Readonly<{
 
 /** The user dialog's library folders: the scan directory, what a change does (#2036), the upload folder. */
 export function UserFoldersSection(props: Props) {
-  const { form, uploadsAllowed, scanDirectoryPlaceholder, change } = props;
+  const { form, uploadsAllowed, change } = props;
   const { t } = useTranslation();
   const username = form.values.username || "…";
   // Null without a scan directory: the backend refuses uploads then.
@@ -38,9 +38,9 @@ export function UserFoldersSection(props: Props) {
 
   return (
     <>
-      <Title order={5}>{t("modalscandirectoryedit.header")} </Title>
+      <Title order={5}>{t("modalscandirectoryedit.title", { username })}</Title>
       <Text size="sm" c="dimmed">
-        {t("modalscandirectoryedit.explanation1")} &quot;{username}&quot; {t("modalscandirectoryedit.explanation2")}
+        {t("modalscandirectoryedit.text", { username })}
       </Text>
       <Space h="md" />
       <DirectoryPicker
@@ -48,7 +48,7 @@ export function UserFoldersSection(props: Props) {
         onChange={next => form.setFieldValue("scan_directory", next)}
         onValidityChange={props.onPathValidity}
         savedValue={props.savedScanDirectory}
-        placeholder={scanDirectoryPlaceholder}
+        placeholder={t("modalscandirectoryedit.nofolder")}
         label={
           <Text fw="bold" span>
             {t("directorypicker.photofolder")}
@@ -60,6 +60,22 @@ export function UserFoldersSection(props: Props) {
           </Text>
         }
       />
+      {props.savedScanDirectory && form.values.scan_directory === props.savedScanDirectory ? (
+        <Button
+          variant="subtle"
+          color="gray"
+          size="compact-sm"
+          mt="xs"
+          onClick={() => form.setFieldValue("scan_directory", "")}
+        >
+          {t("usersettings.account.removefolder")}
+        </Button>
+      ) : null}
+      {props.savedScanDirectory && !form.values.scan_directory ? (
+        <Alert variant="light" mt="sm" icon={<IconInfoCircle size={18} />}>
+          <Text size="sm">{t("modalscandirectoryedit.removed", { username })}</Text>
+        </Alert>
+      ) : null}
       {change.changed && !change.countFailed && (
         <ScanDirectoryChangeNotice
           username={username}

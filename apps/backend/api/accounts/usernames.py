@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from django.contrib.auth import get_user_model
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db.models import Q
+from rest_framework.exceptions import ErrorDetail
 
 if TYPE_CHECKING:
     from api.models import User
@@ -129,3 +130,7 @@ def is_taken(username: str, besides: User | None = None) -> bool:
 
 def taken_message() -> str:
     return str(get_user_model()._meta.get_field("username").error_messages["unique"])
+
+
+def taken_error() -> ErrorDetail:
+    return ErrorDetail(taken_message(), code="unique")

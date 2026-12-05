@@ -83,7 +83,7 @@ Available but **disabled by default** (soft criteria — these estimate, and can
 - **Timestamp Proximity** — photos taken within a configurable interval of each other (2 seconds by default, measured to the sub-second) on the same camera
 - **Visual Similarity** — perceptual-hash comparison of consecutive photos
 
-Open **Settings** and use the **Burst detection rules** panel to enable, disable, reorder, add or remove these rules (including extra presets such as a looser 5-second timestamp rule or a custom filename pattern). Changes apply the next time you run **Detect stacks**.
+Open **Settings** and open **Advanced** under **Photos**, then use **Photos taken in quick succession** to enable, disable, reorder, add or remove these rules (including extra presets such as a looser 5-second timestamp rule or a custom filename pattern). Changes apply the next time you run **Detect stacks**.
 
 You can trigger stack detection from the **Organizing → Photo stacks** page by clicking **"Detect photo stacks"** and choosing which types to detect.
 

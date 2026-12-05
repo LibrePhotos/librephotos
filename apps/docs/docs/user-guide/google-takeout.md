@@ -31,7 +31,7 @@ You do not need to run a tool that copies the JSON values into the files first.
 
 | In LibrePhotos | From the JSON | When |
 | --- | --- | --- |
-| Date and time | `photoTakenTime` | When none of the file's own tags has a date. The JSON's time is in UTC and is shown in the time zone of the photo's position, or in your **Default timezone** when it has none (see [Date rules](#the-date-rules)). It wins over a date in the file name. |
+| Date and time | `photoTakenTime` | When none of the file's own tags has a date. The JSON's time is in UTC and is shown in the time zone of the photo's position, or in your **Time zone** when it has none (see [Date rules](#the-date-rules)). It wins over a date in the file name. |
 | Location | `geoData`, else `geoDataExif` | When the file has no GPS position. A position of `0, 0`, which Google writes for "no location", is ignored. The place name is then looked up as for any photo. |
 | Altitude | the altitude of the same position | With the location from the JSON. |
 | Caption | `description` | When the file has no description of its own (XMP, IPTC and EXIF come first). It becomes the caption as a description in the file does, see [How a rescan treats your edits](./exif-data.md#how-a-rescan-treats-your-edits). |
