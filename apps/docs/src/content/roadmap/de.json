@@ -1,0 +1,174 @@
+{
+  "viewer-mac-app-store": {
+    "title": "LibrePhotos Viewer im Mac App Store",
+    "body": "Dieselbe App in Apples Sandbox. Die CI baut bei jedem Lauf das Paket für den App Store. Der Eintrag im Store kommt als Nächstes."
+  },
+  "uhuruphotos": {
+    "title": "UhuruPhotos für Android",
+    "body": "Eine Android-App eines anderen Entwicklers für LibrePhotos, mit Sicherung der Kamerafotos. Sie ist in der Beta bei Google Play."
+  },
+  "preview-apk": {
+    "title": "Eine Vorschau-APK der neuen mobilen App",
+    "body": "Ein signiertes Android-Paket der offiziellen App, an jeder Version angehängt, damit du sie ausprobieren kannst, ohne sie selbst zu bauen."
+  },
+  "mobile-stores": {
+    "title": "Die mobile App bei Google Play und im App Store",
+    "body": "Die offizielle App mit automatischer Sicherung vom Handy, für Android und iPhone."
+  },
+  "viewer-linux": {
+    "title": "LibrePhotos Viewer für Linux",
+    "body": "Die Desktop-App läuft unter Windows und macOS. Linux-Pakete kommen als Nächstes."
+  },
+  "scheduled-backups": {
+    "title": "Datenbanksicherungen nach Zeitplan",
+    "body": "LibrePhotos kopiert seine Datenbank nach einem Zeitplan, den du festlegst, nicht nur vor einem Update."
+  },
+  "password-share-links": {
+    "title": "Freigabelinks mit Passwort",
+    "body": "Ein öffentlicher Link, der nach einem Passwort fragt, bevor er das Album oder Foto zeigt."
+  },
+  "photo-editor": {
+    "title": "Foto-Editor mit RAW",
+    "body": "Zuschneiden, Begradigen, Filter und Anpassungen, die das Original nie verändern, auch bei RAW-Dateien."
+  },
+  "hybrid-search": {
+    "title": "Hybride Suche",
+    "body": "Wörter und Bedeutung werden zusammen durchsucht, der beste Treffer zuerst, mit Datum, Personen und Orten als Filtern."
+  },
+  "server-mac-app": {
+    "title": "LibrePhotos-Server als Mac-App",
+    "body": "Betreibe den ganzen Server auf einem Mac ohne Docker, mit der eingebauten Update-Funktion, die auch die Windows-App hat."
+  },
+  "desktop-viewer": {
+    "title": "LibrePhotos Viewer für Windows und Mac",
+    "body": "Ein Foto-Betrachter für den Desktop, der allein und mit deinem Server funktioniert: ein Installationsprogramm für Windows, ein Disk-Image für den Mac."
+  },
+  "viewer-microsoft-store": {
+    "title": "LibrePhotos Viewer im Microsoft Store",
+    "body": "Die Desktop-App, von Windows installiert und aktualisiert, ohne Administratorrechte."
+  },
+  "windows-installer": {
+    "title": "Ein Installationsprogramm für den Windows-Server",
+    "body": "LibrePhotos-Setup.exe installiert den Server für dein Benutzerkonto, ohne Administratorrechte."
+  },
+  "expiring-links-qr": {
+    "title": "Foto-Links, die ablaufen, und QR-Codes",
+    "body": "Foto-Links können wie Album-Links ablaufen, und jeder öffentliche Link hat einen QR-Code."
+  },
+  "camera-statistics": {
+    "title": "Kameras, Objektive und eine Heatmap der Fotos pro Tag",
+    "body": "Neue Statistiken darüber, womit und wann du fotografierst."
+  },
+  "fresh-look": {
+    "title": "Ein frischer Look",
+    "body": "Ein ruhigeres Design auf jeder Seite, auch auf Handys, und große Tage, die schnell und ohne Springen laden."
+  },
+  "rewind": {
+    "title": "Dein Jahr in Fotos",
+    "body": "Der Jahresrückblick zeigt deinen fotoreichsten Tag und die Personen und Orte, die du am häufigsten fotografiert hast."
+  },
+  "error-reports": {
+    "title": "Fehlerberichte, die auf deinem Server bleiben",
+    "body": "Es wird nichts gesendet, bis du dich entscheidest, einen Bericht zu teilen."
+  },
+  "share-library": {
+    "title": "Deine ganze Bibliothek teilen",
+    "body": "Teile alles, eine Person oder ein Album mit einem anderen Benutzer."
+  },
+  "photos-on-the-map": {
+    "title": "Fotos auf der Karte",
+    "body": "Die Seite Orte zeigt deine Fotos auf einer Karte, mit eigenen Orten."
+  },
+  "scrubber-styles": {
+    "title": "Stile für die Bildlaufleiste",
+    "body": "Die Bildlaufleiste der Zeitleiste reicht bis zur Kopfzeile und gibt es in Stilen mit Griff und mit Dichte."
+  },
+  "windows-updates": {
+    "title": "Updates aus der Windows-App",
+    "body": "Die Windows-App lädt eine neue Version herunter und startet in ihr neu."
+  },
+  "any-gpu": {
+    "title": "Jede GPU, ein Image",
+    "body": "GPUs von Intel, AMD und NVIDIA lassen die Modelle im normalen Docker-Image und im einzelnen Container laufen."
+  },
+  "write-edits-to-files": {
+    "title": "Deine Änderungen, in deinen Dateien",
+    "body": "Tags, Bildbeschreibungen, Orte und Drehungen werden in das Foto oder seine Sidecar-Datei zurückgeschrieben."
+  },
+  "search-filters": {
+    "title": "Suchfilter",
+    "body": "Grenze eine Suche nach Personen, Kamera, Belichtung, Bewertung, Aufnahmetag, Ort und Datei ein."
+  },
+  "google-takeout": {
+    "title": "Importe aus Google Takeout",
+    "body": "Datumsangaben, Orte und Beschreibungen aus einem Export von Google Fotos werden beim Scan gelesen."
+  },
+  "openclip": {
+    "title": "Ein offenes Modell für Tags und Suche",
+    "body": "OpenCLIP findet Dinge auf deinen Fotos und treibt die semantische Suche in einem Durchgang an."
+  },
+  "timeline-filter": {
+    "title": "Filter für die Zeitleiste",
+    "body": "Zeige nur Fotos oder nur Videos und lass Screenshots und Dokumente aus der Zeitleiste heraus."
+  },
+  "videos-everywhere": {
+    "title": "Videos, die in jedem Browser laufen",
+    "body": "Ein Video, das dein Browser nicht abspielen kann, wird beim Abspielen umgewandelt."
+  },
+  "windows-app": {
+    "title": "Eine Windows-App",
+    "body": "Entpacke einen Download, und der ganze Server läuft unter Windows, ohne Docker."
+  },
+  "memories": {
+    "title": "Erinnerungen",
+    "body": "Die Fotos, die du in früheren Jahren um dieses Datum herum aufgenommen hast, als Diashow abgespielt."
+  },
+  "captions": {
+    "title": "Bildbeschreibungen, die Personen und Orte nennen",
+    "body": "Ein kleines Modell für Bild und Sprache schreibt Bildbeschreibungen mit dem, wer auf dem Foto ist und wo es aufgenommen wurde."
+  },
+  "single-sign-on": {
+    "title": "Single Sign-on",
+    "body": "Melde dich mit Keycloak, Authentik, Authelia oder einem anderen OpenID-Connect-Anbieter an."
+  },
+  "ocr": {
+    "title": "Textsuche in deinen Fotos",
+    "body": "Screenshots und Dokumente bekommen eine eigene Kategorie, und der Text darauf ist durchsuchbar."
+  },
+  "version-numbers": {
+    "title": "Nummerierte Versionen",
+    "body": "Versionen sind nummeriert statt nach der Woche benannt, damit sich Updates leichter nachvollziehen lassen."
+  },
+  "insightface": {
+    "title": "Eine neue Engine für die Gesichtserkennung",
+    "body": "InsightFace mit ArcFace-Embeddings ordnet Gesichter genauer zu."
+  },
+  "face-tag-writeback": {
+    "title": "Gesichts-Tags in Sidecar-Dateien geschrieben",
+    "body": "Benannte Gesichter werden als standardisierte XMP-Gesichtsbereiche geschrieben, die andere Foto-Apps lesen."
+  },
+  "stacks": {
+    "title": "Stapel, Dateivarianten und Duplikate",
+    "body": "RAW- und JPEG-Paare und Live Photos werden zu einem Foto, und Duplikate werden für dich gefunden."
+  },
+  "unified-image": {
+    "title": "Ein einzelner Container",
+    "body": "Ein Docker-Image mit allem darin, auch der Datenbank."
+  },
+  "public-album-links": {
+    "title": "Öffentliche Album-Links",
+    "body": "Teile ein Album über einen Link mit jedem."
+  },
+  "gpu-image": {
+    "title": "Ein Docker-Image mit GPU-Unterstützung",
+    "body": "Maschinelles Lernen auf NVIDIA-GPUs, bis 1.5.0 jede GPU ins normale Image brachte."
+  },
+  "motion-photos": {
+    "title": "Motion Photos",
+    "body": "LibrePhotos unterstützt die Motion Photos von Samsung- und Google-Handys."
+  },
+  "scrollbar-dates": {
+    "title": "Datumsangaben an der Bildlaufleiste",
+    "body": "Beim Scrollen der Zeitleiste siehst du, bei welchem Datum du bist."
+  }
+}

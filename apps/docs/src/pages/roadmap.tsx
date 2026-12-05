@@ -5,6 +5,7 @@ import Translate, { translate } from "@docusaurus/Translate";
 import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 import Layout from "@theme/Layout";
 import Since from "@site/src/components/Since";
+import de from "@site/src/content/roadmap/de.json";
 import releases from "@site/src/data/releases.json";
 import { sinceState, type SinceIndex } from "@site/src/data/releases";
 import {
@@ -38,7 +39,7 @@ const lookup: ReleaseLookup = (version) => {
   return entry ? { date: entry.date, permalink: entry.permalink } : null;
 };
 
-const ROADMAP_TEXT: Localized<RoadmapText> = { en: {} };
+const ROADMAP_TEXT: Localized<RoadmapText> = { en: {}, de };
 
 type Filter = "all" | Track;
 
