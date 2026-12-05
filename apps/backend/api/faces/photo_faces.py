@@ -40,6 +40,7 @@ from api.lazy_import import LazyModule
 from api.metadata.file_claim import file_free
 from api.metadata.reader import MetadataReadError, sidecar_files_for_photo
 from api.models.face import FaceQuerySet
+from api.photos.right_drive import on_wrong_drive
 from api.runtime.features import feature_enabled
 from api.thumbnails.face_turns import turn_frame
 
@@ -304,6 +305,8 @@ def read_face_regions(
     (``api.editing.faces.region_frame``): the regions are of the unedited one.
     """
     assert photo.main_file is not None
+    if on_wrong_drive(photo.owner_id, photo.main_file.path):
+        return None
     sidecar_files = sidecar_files_for_photo(photo)
     frame = region_frame(photo, thumbnail_path) or turn_frame(photo, thumbnail_path)
     if frame is not None:

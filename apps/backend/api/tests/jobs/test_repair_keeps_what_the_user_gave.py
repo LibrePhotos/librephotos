@@ -10,6 +10,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from api.directory_watcher.repair_jobs import repair_ungrouped_file_variants
+from api.metadata.waiting_writes import write_when_back
 from api.models import (
     AlbumUser,
     Duplicate,
@@ -133,6 +134,7 @@ GIFTS: dict[str, Callable[[Photo], None]] = {
     "metadata_edits": lambda photo: create_test_metadata_edit(
         photo, "timestamp", new_value="2020"
     ),
+    "waiting_writes": lambda photo: write_when_back(photo, "caption"),
     "metadata": _keywords_edited,
     "caption_instance": _captioned,
     "rating": _with(rating=5),

@@ -13,7 +13,7 @@ from api.directory_watcher.missing_guard import (
     missing_photos_limit_off,
 )
 from api.models import File, LibraryMount, Photo, User
-from api.photos.library_drives import AwayPlace, library_drives
+from api.photos.library_drives import AwayPlace, another_drive_notice, library_drives
 from api.photos.paths import folder_path_q, is_valid_path
 
 MOUNTINFO = "/proc/self/mountinfo"
@@ -296,11 +296,7 @@ class MountWatch:
     def _away_notice(away: AwayPlace, outcome: str) -> str:
         if not away.connected:
             return f"{away.place} is not connected; nothing was {outcome} there"
-        return (
-            f"{away.place} looks like another drive, not the one with your photos;"
-            f" nothing was {outcome} there. Plug in the drive with your photos and"
-            " scan again."
-        )
+        return another_drive_notice(away.place, outcome)
 
     def _held_notice(self, key: str, folder: str, outcome: str) -> str:
         if key not in self.changed:

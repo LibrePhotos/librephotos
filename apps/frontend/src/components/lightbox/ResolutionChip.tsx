@@ -3,6 +3,7 @@ import { useTimeout } from "@mantine/hooks";
 import { IconAlertTriangle, IconDownload, IconPhoto } from "@tabler/icons-react";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { DriveProblem } from "../../api_client/media/mediaUrl";
 import type { OriginalZoomPlan, PixelSize, PreviewReason } from "./originalZoom";
 import classes from "./ResolutionChip.module.css";
 import type { OriginalImageStatus } from "./useOriginalImage";
@@ -11,7 +12,7 @@ import type { OriginalImageStatus } from "./useOriginalImage";
 export type ChipState =
   | { kind: "loading" }
   | { kind: "original"; size: PixelSize | null }
-  | { kind: "failed" | "driveaway" }
+  | { kind: "failed" | DriveProblem }
   | { kind: "preview"; reason: PreviewReason };
 
 export function chipState(
@@ -26,9 +27,9 @@ export function chipState(
       return plan;
     case "load":
       if (original.status === "loaded") return { kind: "original", size: original.size };
-      return original.status === "failed" || original.status === "driveaway"
-        ? { kind: original.status }
-        : { kind: "loading" };
+      return original.status === "loading" || original.status === "idle"
+        ? { kind: "loading" }
+        : { kind: original.status };
   }
 }
 
@@ -102,10 +103,11 @@ function ChipContent({
       );
     case "failed":
     case "driveaway":
+    case "anotherdrive":
       return (
         <Group gap={6} wrap="nowrap">
           <IconAlertTriangle size={14} className={classes.warning} aria-hidden />
-          <Text size="xs">{state.kind === "driveaway" ? t("lightbox.original.driveaway") : failed}</Text>
+          <Text size="xs">{state.kind === "failed" ? failed : t(`lightbox.original.${state.kind}`)}</Text>
           <UnstyledButton className={classes.action} onClick={onRetry}>
             {t("lightbox.original.retry")}
           </UnstyledButton>

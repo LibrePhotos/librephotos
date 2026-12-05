@@ -122,6 +122,40 @@ export function writeNewBuildReloadTime(time: number): boolean {
   }
 }
 
+function tabValue(key: string) {
+  return {
+    read: (): string | null => {
+      try {
+        return sessionStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    write: (value: string): void => {
+      try {
+        sessionStorage.setItem(key, value);
+      } catch (e) {
+        console.error(`Error saving ${key} to sessionStorage:`, e);
+      }
+    },
+    forget: (): void => {
+      try {
+        sessionStorage.removeItem(key);
+      } catch (e) {
+        console.error(`Error removing ${key} from sessionStorage:`, e);
+      }
+    },
+  };
+}
+
+export const { read: readOpenKey, write: writeOpenKey, forget: forgetOpenKey } = tabValue("lp:open.key.v1");
+
+export const {
+  read: readWindowReset,
+  write: writeWindowReset,
+  forget: forgetWindowReset,
+} = tabValue("lp:window.reset.v1");
+
 /** Calls `listener` after each write to `key` made through writeStored or useStoredState. */
 export function subscribeStored(key: StorageKey, listener: Listener): () => void {
   const subscribers = listeners.get(key) ?? new Set<Listener>();

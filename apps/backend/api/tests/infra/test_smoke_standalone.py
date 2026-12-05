@@ -26,6 +26,8 @@ from api.runtime.replicas import MAX_REPLICAS, replica_port
 from api.runtime.sidecars import HIGHEST_PORT, SERVICES
 from api.tests.infra.deploy_files import repository_present
 from api.tests.stubs import load_backend_file, unique_module_name
+from librephotos import app_texts
+from librephotos.app_texts import LANGUAGE_ENV, Text
 from librephotos.standalone import PROCESS_NAMES
 
 smoke = load_backend_file(
@@ -500,6 +502,46 @@ class ShutdownTest(SimpleTestCase):
                 smoke.check_shutdown(app, None)
 
         survivor.kill.assert_called_once_with()
+
+
+class QuitTest(SimpleTestCase):
+    def api(self, available=True):
+        api = FakeApi(
+            {
+                ("GET", "/api/desktop-app/"): {"available": available},
+                ("POST", "/api/desktop-app/quit/"): {"available": True},
+            }
+        )
+        api.request = MagicMock(return_value=MagicMock(text=self.start_page()))
+        return api
+
+    def start_page(self):
+        with patch.object(app_texts._chosen, "language", "de"):
+            return Text("page.starting.title").shown
+
+    def quit(self, api):
+        app = MagicMock(environment={})
+        with (
+            patch.object(smoke.psutil, "Process") as process,
+            patch.object(smoke, "wait_ready"),
+        ):
+            process.return_value.children.return_value = []
+            smoke.check_quit(app, api, 8123)
+        return app
+
+    def test_it_starts_in_german_and_quits_from_the_web(self):
+        api = self.api()
+        app = self.quit(api)
+        app.start.assert_called_once_with(8123)
+        self.assertEqual(app.environment, {LANGUAGE_ENV: "de"})
+        self.assertEqual(
+            api.calls[-1], ("POST", "/api/desktop-app/quit/", {"json": {"force": True}})
+        )
+        app.process.wait.assert_called_once_with(timeout=smoke.QUIT_TIMEOUT_SECONDS)
+
+    def test_a_program_that_cannot_be_quit_fails(self):
+        with self.assertRaisesRegex(smoke.SmokeError, "not offered"):
+            self.quit(self.api(available=False))
 
 
 class LogsTest(SimpleTestCase):

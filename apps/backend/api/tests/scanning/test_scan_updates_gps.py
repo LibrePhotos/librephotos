@@ -27,7 +27,7 @@ from api.models.album_place import AlbumPlace
 from api.models.photo import Photo
 from api.models.photo_search import PhotoSearch
 from api.tests.metadata.exiftool_harness import RealExifToolTestCase
-from api.tests.utils import create_test_user
+from api.tests.utils import create_test_user, queued_pieces
 
 BERLIN = (52.52, 13.405)
 PARIS = (48.8566, 2.3522)
@@ -199,7 +199,7 @@ class ScanUpdatesGpsTest(RealExifToolTestCase):
 
     def queued_by_incremental_geolocation(self) -> list[object]:
         job_id = uuid.uuid4()
-        with patch.object(processing_jobs, "enqueue_task") as enqueue:
+        with queued_pieces() as enqueue:
             processing_jobs.add_geolocation(self.user, job_id, full_scan=False)
         return [call.args[1] for call in enqueue.call_args_list]
 

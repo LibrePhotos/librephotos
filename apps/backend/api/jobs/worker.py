@@ -275,7 +275,7 @@ class Worker:
             )
         except WorkerStoppingError as stopping:
             logger.info("worker %s: task %s paused (%s)", self.name, task.pk, stopping)
-            store.release(task, count_attempt=False)
+            store.put_back(task, str(stopping))
             self.running.drain = self.running.drain or str(stopping)
         except DatabaseError as error:
             self._database_failed(

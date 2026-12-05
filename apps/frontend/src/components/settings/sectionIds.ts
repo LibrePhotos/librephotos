@@ -25,6 +25,7 @@ export const ADMIN_SECTIONS = {
   update: "admin-update",
   move: "admin-move",
   upgrade: "admin-upgrade",
+  devices: "admin-devices",
   site: "admin-site",
   gallery: "admin-gallery",
   errors: "admin-errors",

@@ -13,7 +13,8 @@ from dataclasses import dataclass
 DEFAULT_PORT = 8000
 OTHER_PORTS = (*range(8020, 8040), *range(18020, 18040), *range(28020, 28040))
 RECORD_NAME = "web-port.json"
-LOOPBACK_ADDRESSES = ("127.0.0.1", "::1")
+OWN_ADDRESS = "127.0.0.1"
+LOOPBACK_ADDRESSES = (OWN_ADDRESS, "::1")
 ANSWER_TIMEOUT_SECONDS = 0.3
 HIGHEST_PORT = 65535
 
@@ -35,10 +36,26 @@ class Claim:
     def duplicates(self) -> list[socket.socket]:
         return [held.dup() for held in self.sockets]
 
+    def hold_own_address(self) -> bool:
+        address = (OWN_ADDRESS, self.port)
+        if any(held.getsockname() == address for held in self.sockets):
+            return True
+        try:
+            own = _listening_socket(socket.AF_INET, socket.SOCK_STREAM, 0, address)
+        except OSError as error:
+            logger.warning("Somebody else has %s:%s: %s", *address, error)
+            return False
+        self.sockets.append(own)
+        return True
+
     def close(self) -> None:
         for held in self.sockets:
             held.close()
         self.sockets = []
+
+
+def own_url(port: int) -> str:
+    return f"http://{OWN_ADDRESS}:{port}/"
 
 
 def is_loopback(host: str) -> bool:

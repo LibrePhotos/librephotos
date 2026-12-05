@@ -5,7 +5,9 @@ import { notification } from "../service/notifications";
 import { folderProblemText } from "./folderProblem";
 
 export const savingProblem = (error: ApiError): string | null =>
-  folderProblemText(i18n.t, error.serverCode) ?? error.serverMessage;
+  error.serverCode === "password_first"
+    ? i18n.t("devices.password_first")
+    : (folderProblemText(i18n.t, error.serverCode) ?? error.serverMessage);
 
 const ACCOUNT_PROBLEM_KEYS: Partial<Record<string, ParseKeys>> = {
   unique: "modaluseredit.errorusernameexists",

@@ -81,9 +81,34 @@ export async function requestPasswordReset(client: ApiClient, email: string): Pr
 export async function confirmPasswordReset(
   client: ApiClient,
   data: S.PasswordResetConfirmRequest
-): Promise<S.PasswordResetResponse> {
+): Promise<S.PasswordResetDone> {
   const res = await client.post<unknown>("/auth/password/reset/confirm/", data);
-  return parseResponse(S.PasswordResetResponse, res, "password reset confirm response");
+  return parseResponse(S.PasswordResetDone, res, "password reset confirm response");
+}
+
+export async function fetchOwnComputer(client: ApiClient): Promise<S.OwnComputer> {
+  const res = await client.get<unknown>("/own-computer/");
+  return parseResponse(S.OwnComputer, res, "own computer");
+}
+
+export async function openOwnWindow(client: ApiClient, page: S.OwnWindowPage): Promise<S.OpenedWindow> {
+  const res = await client.post<unknown>("/own-computer/open/", { page });
+  return parseResponse(S.OpenedWindow, res, "opened window");
+}
+
+export async function enterOwnComputer(client: ApiClient, key: string): Promise<S.LoginResponse> {
+  const res = await client.post<unknown>("/own-computer/enter/", { key });
+  return parseResponse(S.LoginResponse, res, "own computer sign-in");
+}
+
+export async function fetchOtherDevices(client: ApiClient): Promise<S.OtherDevices> {
+  const res = await client.get<unknown>("/own-computer/devices/");
+  return parseResponse(S.OtherDevices, res, "other devices");
+}
+
+export async function saveOtherDevices(client: ApiClient, data: S.OtherDevicesRequest): Promise<S.OtherDevices> {
+  const res = await client.post<unknown>("/own-computer/devices/", data);
+  return parseResponse(S.OtherDevices, res, "other devices");
 }
 
 /* ---- user -------------------------------------------------------------- */
@@ -2361,10 +2386,35 @@ export async function moveToInstalled(client: ApiClient): Promise<S.UpdateStatus
   return parseResponse(S.UpdateStatus, res, "move to the installed version");
 }
 
+export async function fetchDesktopApp(client: ApiClient): Promise<S.DesktopApp> {
+  const res = await client.get<unknown>("/desktop-app/");
+  return parseResponse(S.DesktopApp, res, "desktop app");
+}
+
+export async function quitDesktopApp(client: ApiClient, force: boolean): Promise<S.DesktopApp> {
+  const res = await client.post<unknown>("/desktop-app/quit/", { force });
+  return parseResponse(S.DesktopApp, res, "quit desktop app");
+}
+
 /** Disk space where the server keeps its data (bytes). */
 export async function fetchStorageStats(client: ApiClient): Promise<S.StorageStats> {
   const res = await client.get<unknown>("/storagestats/");
   return parseResponse(S.StorageStats, res, "storage stats");
+}
+
+export async function fetchPhotoDrive(client: ApiClient): Promise<S.PhotoDrive> {
+  const res = await client.get<unknown>("/photo-drive/");
+  return parseResponse(S.PhotoDrive, res, "photo drive");
+}
+
+export async function acceptPhotoDrive(client: ApiClient, path: string): Promise<S.PhotoDrive> {
+  const res = await client.post<unknown>("/photo-drive/", { path });
+  return parseResponse(S.PhotoDrive, res, "use the photos on a drive");
+}
+
+export async function dismissPhotoDriveNotice(client: ApiClient): Promise<S.PhotoDrive> {
+  const res = await client.delete<unknown>("/photo-drive/");
+  return parseResponse(S.PhotoDrive, res, "dismiss the photo drive notice");
 }
 
 /** Admin: the machine and every user's library. */

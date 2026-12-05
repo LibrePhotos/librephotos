@@ -23,17 +23,19 @@ from api.metadata.library_write import (
 )
 from api.metadata.reader import MetadataReadError
 from api.metadata.writer import MetadataWriteError
-from api.models import LongRunningJob, User
+from api.models import LongRunningJob, QueuedTask, User
 from api.models.photo import LocationSource
 from api.tests.queue_recorder import QueueRecorder
 from api.tests.utils import (
     api_error,
+    cancelled_while_queuing,
     create_test_face,
     create_test_file,
     create_test_job,
     create_test_photo,
     create_test_tag,
     create_test_user,
+    queued_pieces,
 )
 
 URL = "/api/savemetadata/"
@@ -46,7 +48,6 @@ DATE = datetime.datetime(2011, 11, 11, 11, 11, tzinfo=datetime.UTC)
 
 
 def _run_now(func, *args, **kwargs):
-    """``enqueue_task`` that runs the batch at once, as a worker would."""
     func(*args, **kwargs)
 
 
@@ -279,7 +280,7 @@ class WriteLibraryMetadataJobTest(TestCase):
     def run_job(self, types=("ratings",), user=None):
         user = user or self.user
         job = create_test_job(user, LongRunningJob.JOB_WRITE_METADATA)
-        with mock.patch.object(library_write, "enqueue_task", side_effect=_run_now):
+        with queued_pieces(_run_now):
             write_library_metadata(user, list(types), job_id=job.job_id)
         job.refresh_from_db()
         return job
@@ -314,9 +315,7 @@ class WriteLibraryMetadataJobTest(TestCase):
         with (
             MockWriters(),
             mock.patch.object(library_write, "BATCH_SIZE", 2),
-            mock.patch.object(
-                library_write, "enqueue_task", side_effect=_run_now
-            ) as enqueue,
+            queued_pieces(_run_now) as enqueue,
         ):
             job = create_test_job(self.user, LongRunningJob.JOB_WRITE_METADATA)
             write_library_metadata(self.user, ["ratings"], job_id=job.job_id)
@@ -348,26 +347,18 @@ class WriteLibraryMetadataJobTest(TestCase):
         self.assertEqual([], writers.calls)
         self.assertTrue(job.failed)
 
-    def test_a_cancelled_job_queues_no_more_batches(self):
+    def test_a_job_cancelled_while_it_queues_leaves_no_batch(self):
         for _ in range(3):
             create_test_photo(owner=self.user, rating=1)
         job = create_test_job(self.user, LongRunningJob.JOB_WRITE_METADATA)
 
-        def cancel_after_first(func, *args, **kwargs):
-            func(*args, **kwargs)
-            LongRunningJob.objects.get(pk=job.pk).cancel()
-
         with (
-            MockWriters() as writers,
             mock.patch.object(library_write, "BATCH_SIZE", 1),
-            mock.patch.object(
-                library_write, "enqueue_task", side_effect=cancel_after_first
-            ) as enqueue,
+            cancelled_while_queuing(job),
         ):
             write_library_metadata(self.user, ["ratings"], job_id=job.job_id)
 
-        self.assertEqual(1, enqueue.call_count)
-        self.assertEqual(1, len(writers.calls))
+        self.assertFalse(QueuedTask.objects.exists())
         job.refresh_from_db()
         self.assertTrue(job.cancelled)
 
@@ -376,7 +367,7 @@ class WriteLibraryMetadataJobTest(TestCase):
         job = create_test_job(self.user, LongRunningJob.JOB_WRITE_METADATA)
         job.cancel()
 
-        with mock.patch.object(library_write, "enqueue_task") as enqueue:
+        with queued_pieces() as enqueue:
             write_library_metadata(self.user, ["ratings"], job_id=job.job_id)
 
         enqueue.assert_not_called()
@@ -385,9 +376,7 @@ class WriteLibraryMetadataJobTest(TestCase):
         create_test_photo(owner=self.user, rating=1)
         job = create_test_job(self.user, LongRunningJob.JOB_WRITE_METADATA)
 
-        with mock.patch.object(
-            library_write, "enqueue_task", side_effect=RuntimeError("broker down")
-        ):
+        with queued_pieces(RuntimeError("broker down")):
             write_library_metadata(self.user, ["ratings"], job_id=job.job_id)
 
         job.refresh_from_db()

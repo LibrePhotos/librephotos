@@ -3,10 +3,6 @@
 Pins the CURRENT behaviour of ``generate_face_embeddings`` and
 ``add_geolocation`` before refactoring. Assertions describe what the code
 does today, including several quirks that are called out in comments.
-
-Everything heavy is mocked: ``generate_face_encoding`` never touches the face
-service, ``enqueue_task`` is patched so no worker runs, and no network or model
-file is used.
 """
 
 import uuid
@@ -21,8 +17,15 @@ from api.directory_watcher.processing_jobs import (
     add_geolocation,
     generate_face_embeddings,
 )
-from api.models import Face, LongRunningJob, Photo
-from api.tests.utils import create_test_face, create_test_photo, create_test_user
+from api.models import Face, LongRunningJob, Photo, QueuedTask
+from api.tests.utils import (
+    cancelled_while_queuing,
+    create_test_face,
+    create_test_job,
+    create_test_photo,
+    create_test_user,
+    queued_pieces,
+)
 
 
 def _job(job_id):
@@ -217,7 +220,7 @@ class AddGeolocationCharacterizationTest(TestCase):
     def test_queues_one_async_task_per_photo(self):
         photos = [create_test_photo(owner=self.user) for _ in range(3)]
 
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             add_geolocation(self.user, self.job_id)
 
         self.assertEqual(async_task.call_count, 3)
@@ -246,14 +249,14 @@ class AddGeolocationCharacterizationTest(TestCase):
         photo = create_test_photo(owner=self.user)
         photo.thumbnail.delete()
 
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             add_geolocation(self.user, self.job_id)
 
         self.assertEqual(async_task.call_count, 1)
         self.assertEqual(async_task.call_args.args[1], photo.pk)
 
     def test_no_photos_completes_job_with_zero_target(self):
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             add_geolocation(self.user, self.job_id)
 
         async_task.assert_not_called()
@@ -269,7 +272,7 @@ class AddGeolocationCharacterizationTest(TestCase):
         create_test_photo(owner=other)
         mine = create_test_photo(owner=self.user)
 
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             add_geolocation(self.user, self.job_id)
 
         self.assertEqual(async_task.call_count, 1)
@@ -297,7 +300,7 @@ class AddGeolocationCharacterizationTest(TestCase):
         new = create_test_photo(owner=self.user)
         Photo.objects.filter(pk=new.pk).update(added_on=now)
 
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             add_geolocation(self.user, self.job_id, full_scan=False)
 
         self.assertEqual(async_task.call_count, 1)
@@ -324,7 +327,7 @@ class AddGeolocationCharacterizationTest(TestCase):
         self._old_photo_at(52.5, 13.4, geocoded=(52.5, 13.4))  # unchanged
         self._old_photo_at(None, None, geocoded=(None, None))  # no position
 
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             add_geolocation(self.user, self.job_id, full_scan=False)
 
         self.assertEqual(
@@ -341,7 +344,7 @@ class AddGeolocationCharacterizationTest(TestCase):
         Photo.objects.filter(pk=old.pk).update(added_on=now - timedelta(hours=2))
         create_test_photo(owner=self.user)
 
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             add_geolocation(self.user, self.job_id, full_scan=True)
 
         self.assertEqual(async_task.call_count, 2)
@@ -352,7 +355,7 @@ class AddGeolocationCharacterizationTest(TestCase):
         old = create_test_photo(owner=self.user)
         Photo.objects.filter(pk=old.pk).update(added_on=now - timedelta(hours=2))
 
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             add_geolocation(self.user, self.job_id, full_scan=False)
 
         async_task.assert_not_called()
@@ -370,7 +373,7 @@ class AddGeolocationCharacterizationTest(TestCase):
         return old
 
     def _queued_photo_ids(self):
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             add_geolocation(self.user, self.job_id, full_scan=False)
         return [call.args[1] for call in async_task.call_args_list]
 
@@ -410,7 +413,7 @@ class AddGeolocationCharacterizationTest(TestCase):
         )  # never completed -> no cutoff
         create_test_photo(owner=self.user)
 
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             add_geolocation(self.user, self.job_id, full_scan=False)
 
         self.assertEqual(async_task.call_count, 1)
@@ -429,7 +432,7 @@ class AddGeolocationCharacterizationTest(TestCase):
         old = create_test_photo(owner=self.user)
         Photo.objects.filter(pk=old.pk).update(added_on=now - timedelta(hours=2))
 
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             add_geolocation(self.user, self.job_id, full_scan=False)
 
         self.assertEqual(async_task.call_count, 1)
@@ -449,48 +452,30 @@ class AddGeolocationCharacterizationTest(TestCase):
         old = create_test_photo(owner=self.user)
         Photo.objects.filter(pk=old.pk).update(added_on=now - timedelta(hours=2))
 
-        with patch.object(processing_jobs, "enqueue_task") as async_task:
+        with queued_pieces() as async_task:
             add_geolocation(self.user, self.job_id, full_scan=False)
 
         self.assertEqual(async_task.call_count, 1)
 
     # ---- cancellation / fatal error ----------------------------------
 
-    def test_cancelled_job_returns_before_queuing_any_task(self):
+    def test_a_job_cancelled_while_it_queues_leaves_no_task(self):
         create_test_photo(owner=self.user)
+        job = create_test_job(
+            self.user, LongRunningJob.JOB_ADD_GEOLOCATION, job_id=self.job_id
+        )
 
-        with (
-            patch.object(processing_jobs, "enqueue_task") as async_task,
-            patch.object(processing_jobs, "is_job_cancelled", return_value=True),
-        ):
+        with cancelled_while_queuing(job):
             add_geolocation(self.user, self.job_id)
 
-        async_task.assert_not_called()
-        job = _job(self.job_id)
-        # Target is already published; the row stays unfinished/unfailed.
-        self.assertEqual(job.progress_target, 1)
-        self.assertFalse(job.finished)
-        self.assertFalse(job.failed)
-
-    def test_cancellation_is_checked_once_for_a_small_batch(self):
-        create_test_photo(owner=self.user)
-        create_test_photo(owner=self.user)
-
-        with (
-            patch.object(processing_jobs, "enqueue_task"),
-            patch.object(
-                processing_jobs, "is_job_cancelled", return_value=False
-            ) as cancelled,
-        ):
-            add_geolocation(self.user, self.job_id)
-
-        self.assertEqual(cancelled.call_count, 1)
+        self.assertFalse(QueuedTask.objects.exists())
+        self.assertTrue(_job(self.job_id).cancelled)
 
     def test_unexpected_error_marks_job_failed_and_is_swallowed(self):
         create_test_photo(owner=self.user)
 
         with (
-            patch.object(processing_jobs, "enqueue_task") as async_task,
+            queued_pieces() as async_task,
             patch.object(
                 processing_jobs.db.connections,
                 "close_all",
@@ -509,9 +494,7 @@ class AddGeolocationCharacterizationTest(TestCase):
         create_test_photo(owner=self.user)
         create_test_photo(owner=self.user)
 
-        with patch.object(
-            processing_jobs, "enqueue_task", side_effect=RuntimeError("queue down")
-        ):
+        with queued_pieces(RuntimeError("queue down")):
             add_geolocation(self.user, self.job_id)
 
         job = _job(self.job_id)
@@ -527,7 +510,7 @@ class AddGeolocationCharacterizationTest(TestCase):
         )
         create_test_photo(owner=self.user)
 
-        with patch.object(processing_jobs, "enqueue_task"):
+        with queued_pieces():
             add_geolocation(self.user, self.job_id)
 
         self.assertEqual(

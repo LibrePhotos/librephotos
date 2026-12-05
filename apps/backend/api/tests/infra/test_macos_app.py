@@ -346,7 +346,7 @@ class StandaloneOnMacTest(SimpleTestCase):
             patch.object(standalone, "install_root", return_value=str(BINARY.parent)),
             patch("api.runtime.ports.port_owner", return_value=None),
         ):
-            message = standalone.port_unavailable_message(8000, None)
+            message = str(standalone.port_unavailable_message(8000, None))
             self.assertEqual(standalone.program_folder(), APP)
         self.assertIn(
             f"'{APP / 'Contents' / 'MacOS' / 'LibrePhotos Server'}' run --port 8080",
@@ -401,13 +401,15 @@ class StandaloneOnMacTest(SimpleTestCase):
             patch.object(login_item.os, "getuid", return_value=501, create=True),
         ):
             self.assertEqual(standalone.start_at_login("on", launch), 0)
-            self.assertTrue(standalone.login_item_enabled())
-            standalone.toggle_login_item(launch)
-            self.assertFalse(standalone.login_item_enabled())
-            standalone.toggle_login_item(launch)
-            self.assertTrue(standalone.login_item_enabled())
+            autostart = standalone.autostart(launch)
+            assert autostart is not None
+            self.assertTrue(autostart.is_on())
+            autostart.set(False)
+            self.assertFalse(autostart.is_on())
+            autostart.set(True)
+            self.assertTrue(autostart.is_on())
             self.assertEqual(standalone.start_at_login("off", launch), 0)
-            self.assertFalse(standalone.login_item_enabled())
+            self.assertFalse(autostart.is_on())
 
     @skipIf(os.name == "nt", "Windows shows its notification area icon")
     def test_no_menu_bar_without_the_main_thread_loop(self):

@@ -92,6 +92,7 @@ vi.mock("./ServerLogsCard", () => ({ ServerLogsCard: () => null }));
 vi.mock("./ServiceList", () => ({ ServiceList: () => null }));
 vi.mock("./SiteSettings", () => ({ SiteSettings: () => null }));
 vi.mock("./PublicGallerySetting", () => ({ PublicGallerySetting: () => null }));
+vi.mock("../devices/OtherDevicesCard", () => ({ OtherDevicesCard: () => null }));
 vi.mock("../errorReports/ErrorReportingCard", () => ({ ErrorReportingCard: () => null }));
 vi.mock("./StripThumbnailMetadataTool", () => ({ StripThumbnailMetadataTool: () => "strip-thumbnail-metadata-tool" }));
 vi.mock("./LookUpPlacesTool", () => ({ LookUpPlacesTool: () => "look-up-places-tool" }));
@@ -192,6 +193,7 @@ describe("AdminPage", () => {
 
     // admin-email is inside EmailSettings (mocked here); EmailSettings.test checks it.
     for (const id of [
+      "admin-devices",
       "admin-site",
       "admin-gallery",
       "admin-errors",
@@ -206,6 +208,7 @@ describe("AdminPage", () => {
     }
     const toc = defined(container.querySelector("nav"), "the section navigation");
     expect([...toc.querySelectorAll("a")].map(link => link.getAttribute("href"))).toEqual([
+      "#admin-devices",
       "#admin-site",
       "#admin-gallery",
       "#admin-errors",

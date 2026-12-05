@@ -35,8 +35,17 @@ from api.accounts.directories import (
     normalize_scan_directory,
 )
 from api.accounts.first_setup import INSTALLATION_KINDS, SETUP_STEPS, begin_setup
+from api.accounts.own_computer import (
+    chooses_first_password,
+    may_go_without_password,
+    refuse_second_account,
+)
 from api.accounts.permissions import may_create_account
-from api.accounts.sessions import save_user_fields, set_new_password
+from api.accounts.sessions import (
+    MIN_PASSWORD_LENGTH,
+    save_user_fields,
+    set_new_password,
+)
 from api.accounts.signup_lock import hold_signups
 from api.accounts.throttling import (
     current_password_throttles,
@@ -304,7 +313,7 @@ def require_current_password(
         return None
     if instance.has_usable_password():
         check_current_password(instance, current, request)
-    else:
+    elif not chooses_first_password(request, instance):
         require_recent_sign_in(request)
     signed_in = request.user
     return signed_in.password if isinstance(signed_in, User) else instance.password
@@ -626,6 +635,7 @@ class UserSerializer(serializers.ModelSerializer):
         )
         with transaction.atomic():
             hold_signups()
+            refuse_second_account()
             refuse_taken(validated_data["username"])
             if "scan_directory" in validated_data:
                 claim_directories(
@@ -818,6 +828,13 @@ def is_free_for_signup(username: str) -> bool:
 
 
 class SignupUserSerializer(serializers.ModelSerializer):
+    open_key = serializers.CharField(
+        write_only=True,
+        required=False,
+        max_length=200,
+        help_text="From the address of the window the Windows or Mac program opened",
+    )
+
     class Meta:
         model = User
         extra_kwargs = {
@@ -829,8 +846,10 @@ class SignupUserSerializer(serializers.ModelSerializer):
             },
             "password": {
                 "write_only": True,
-                "required": True,
-                "min_length": 3,  # configurable min password length?
+                "required": False,
+                "min_length": MIN_PASSWORD_LENGTH,
+                "help_text": "Left out: an account without a password, only for the"
+                " first account of the Windows or Mac program and with open_key",
             },
             "email": {"required": False},
             "first_name": {"required": True},
@@ -844,6 +863,7 @@ class SignupUserSerializer(serializers.ModelSerializer):
             "first_name",
             "last_name",
             "is_superuser",
+            "open_key",
         )
 
     def validate_username(self, value: str) -> str:
@@ -855,7 +875,16 @@ class SignupUserSerializer(serializers.ModelSerializer):
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         if "username" not in attrs and not attrs["first_name"]:
             raise ValidationError({"first_name": "Enter a name."}, code="blank")
+        key = attrs.pop("open_key", "")
+        if "password" not in attrs and not self._may_go_without_password(key):
+            raise ValidationError(
+                {"password": "Choose a password."}, code="password_needed"
+            )
         return attrs
+
+    def _may_go_without_password(self, key: str) -> bool:
+        request = self.context.get("request")
+        return request is not None and may_go_without_password(request, key)
 
     def create(self, validated_data: dict[str, Any]) -> User:
         # One INSERT, with the password already hashed. The row used to be
@@ -877,7 +906,12 @@ class SignupUserSerializer(serializers.ModelSerializer):
             # The first account is the admin. Asked under the lock: two first
             # sign-ups at once both saw no admin and both became one.
             should_be_superuser = not User.objects.filter(is_superuser=True).exists()
-            password = validated_data.pop("password")
+            password = validated_data.pop("password", None)
+            if password is None and not should_be_superuser:
+                raise ValidationError(
+                    {"password": "Choose a password."}, code="password_needed"
+                )
+            refuse_second_account()
             for field, value in validated_data.items():
                 setattr(user, field, value)
             user.set_password(password)
@@ -1074,6 +1108,10 @@ class PasswordResetResponseSerializer(serializers.Serializer[None]):
 
     status = serializers.BooleanField(help_text="Always true")
     message = serializers.CharField()
+
+
+class PasswordResetDoneSerializer(PasswordResetResponseSerializer):
+    username = serializers.CharField(help_text="The name to sign in with")
 
 
 def _reset_field(help_text: str) -> serializers.CharField:

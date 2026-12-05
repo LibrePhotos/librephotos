@@ -52,11 +52,14 @@ afterEach(async () => {
 });
 
 describe("useOriginalImage", () => {
-  it("says the drive is away when the server says so", async () => {
-    answers(404, "drive_not_connected");
+  it.each([
+    ["drive_not_connected", "driveaway"],
+    ["another_drive", "anotherdrive"],
+  ])("says what the server says about the drive (%s)", async (code, status) => {
+    answers(404, code);
     await show("/media/photos/a");
     await failLatest();
-    expect(shown?.status).toBe("driveaway");
+    expect(shown?.status).toBe(status);
   });
 
   it("only says it failed for any other answer, or none", async () => {
