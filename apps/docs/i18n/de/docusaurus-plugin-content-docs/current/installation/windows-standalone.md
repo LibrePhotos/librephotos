@@ -566,7 +566,7 @@ ein paar Stunden nach der Veröffentlichung. Bis dahin führt dieser Link zur vo
 5. Es öffnet sich kein Fenster: LibrePhotos läuft im Hintergrund mit einem Symbol im Infobereich der Taskleiste (unten rechts), und
    dein Browser öffnet `http://127.0.0.1:8000/`. Während der erste Start die Datenbank einrichtet, sagt die Seite
    „LibrePhotos wird vorbereitet“ und wird von selbst zu LibrePhotos (<Since version="1.8.0" /> bis 1.7.0 stand dort
-   „LibrePhotos is updating“, also LibrePhotos wird aktualisiert). <Since version="1.4.0" /> Bis 1.3.0 öffnete sich der
+   „LibrePhotos is updating“, auf Deutsch: LibrePhotos wird aktualisiert). <Since version="1.4.0" /> Bis 1.3.0 öffnete sich der
    Browser erst nach den ersten Migrationen. Windows 11 legt ein neues Symbol vielleicht hinter den Pfeil **^**
    (**Ausgeblendete Symbole anzeigen**) neben der Uhr. Ziehe es von dort auf die Taskleiste, damit du es im Blick
    behältst.
