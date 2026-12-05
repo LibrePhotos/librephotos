@@ -4,7 +4,7 @@ description: "Explore your photo library through interactive visualizations"
 sidebar_position: 10
 ---
 
-LibrePhotos includes a **Statistics** section with several interactive visualizations that help you explore patterns in your photo library. It is not in the sidebar: open it with **View statistics** at the top right of the **Library** page (**Account menu > Library**), or press `Ctrl+K` (`Cmd+K` on macOS) and search for "Statistics". You can also go straight to `/statistics`. The page starts with the same counts as the Library page, then a tab bar to switch between the six views: **Timeline** (where it opens), **Cameras**, **Place tree**, **Word clouds**, **Social graph** and **Face clusters**.
+LibrePhotos includes a **Statistics** section with several interactive visualizations that help you explore patterns in your photo library. It is not in the sidebar: open it with **View statistics** at the top right of the **Library** page (**Account menu > Library**), or press `Ctrl+K` (`Cmd+K` on macOS) and search for "Statistics". You can also go straight to `/statistics`. The page starts with the same counts as the Library page, then a tab bar to switch between the six views: **Timeline** (where it opens), **Cameras**, **Place tree**, **Word clouds**, **Social graph** and **Similar faces**.
 
 ## Place Tree {#place-tree}
 
@@ -75,7 +75,7 @@ A force-directed graph showing the relationships between people in your photos. 
 
 This is a fun way to see who shows up in photos together.
 
-## Face Clusters {#face-clusters}
+## Similar faces {#face-clusters}
 
 A scatter plot of every detected face in your library. Each dot is one face, positioned by a projection of its face embedding, so faces that look alike land close together — this gives you an overview of how well face recognition has separated people.
 

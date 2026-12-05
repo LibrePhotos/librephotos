@@ -61,7 +61,7 @@ Settings and Profile also expose keyword shortcuts: typing something like `passw
 Trigger common actions directly from the spotlight:
 
 - **Scan photos** / **Rescan all photos** — Start a photo scan
-- **Train face recognition** / **Detect faces in photos** — Run face recognition
+- **Find more photos of these people** / **Detect faces in photos** — Run face recognition
 - **Generate event albums** — Group photos into events
 - **Remove missing photos** — Clean up missing files
 - **Toggle dark mode** — Switch between light and dark mode
@@ -171,7 +171,7 @@ Both lists are merged by rank (reciprocal rank fusion): a photo high on both com
 
 ### Enabling Semantic Search {#enabling-semantic-search}
 
-<Since version="1.7.0" /> Semantic search is on by default, at **Top 100**, and the update turns it on for every user who had it off. Up to 1.6.0 it was off by default and its matches came back in no particular order.
+<Since version="1.7.0" /> Semantic search is on by default, at **Up to 100**, and the update turns it on for every user who had it off. Up to 1.6.0 it was off by default and its matches came back in no particular order.
 
 It works from CLIP embeddings, which LibrePhotos computes for your photos during a scan, plus a similarity index built from those embeddings. To change it:
 
