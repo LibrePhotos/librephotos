@@ -55,4 +55,4 @@ New here? Begin with [First steps](first-steps.md).
 ## Reference
 
 - [Feature comparison](features.md) — how LibrePhotos compares with other photo managers.
-- [FAQ](faq.md) — answers to common questions and problems.
+- [Questions and answers](faq.md): answers to common questions and problems.

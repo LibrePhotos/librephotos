@@ -11,20 +11,26 @@ Mac](../installation/macos.md). Answers for Docker and servers are under [For ad
 
 <Since version="1.8.0" /> The **Photos** page says what is going on. Look for one of these messages:
 
-**Getting your photos ready** or **Reading your photos.** LibrePhotos is still reading your photos. They appear by
-themselves. You do not have to wait on this page. The first time, LibrePhotos also downloads what it needs to
-recognise what is in your photos. The page shows how far that is.
+**Getting your photos ready**, **Looking for your photos** or **Reading your photos.** LibrePhotos is still reading
+your photos. They appear by themselves. You do not have to wait on this page. The first time, LibrePhotos also
+downloads what it needs to recognise what is in your photos. The page shows how far that is.
 
-![The Photos page while LibrePhotos reads the photos: Reading your photos. 21 of 38 photos are read. The others appear here by themselves. Below it, the photos that are already read.](/img/guide/reading-your-photos.webp)
+![The Photos page while LibrePhotos reads the photos: Reading your photos. 21 of 38 photos are read. The others appear here by themselves. Below it, the first days of photos that are already read.](/img/guide/reading-your-photos.webp)
 
 **The drive with your photos is not connected.** Plug the drive in and click **Try again**. See [My photos are on an
 external drive](#external-drive).
 
 ![The Photos page when the drive is not connected: The drive with your photos is not connected. Plug it in, or choose another folder. Your photo folder is E:\Photos. A Try again button.](/img/guide/drive-not-connected.webp)
 
-**Your photo folder cannot be opened.** LibrePhotos may not read the folder. On a Mac, open **System Settings >
-Privacy & Security > Files and Folders** and turn the folder on for **LibrePhotos Server**. Then click **Try
-again**.
+**Your photo folder cannot be opened.** LibrePhotos is not allowed to read the folder. The text below the message
+says why. Then click **Try again**.
+
+- **Windows**: if the text says to check the permissions, right-click the folder in File Explorer, choose
+  **Properties**, and check on the **Security** tab that your Windows account may read it. If it says that
+  LibrePhotos cannot open the folder, [choose another folder](#change-folder): one of yours or one on another
+  drive.
+- **Mac**: open **System Settings > Privacy & Security > Files and Folders** and turn the folder on for
+  **LibrePhotos Server**.
 
 **Your photo folder was not found.** The folder is not there any more, for example because you renamed or moved
 it. [Choose the folder again](#change-folder).
@@ -44,7 +50,7 @@ photos whose files are gone.
 
 ## How do I choose another photo folder? {#change-folder}
 
-1. Click your picture at the top right and choose **Settings**.
+1. Click the round button with your initials at the top right and choose **Settings**.
 2. Under **Account and photo folder**, click **Choose another folder**.
 3. Click the folder with your photos.
 
@@ -72,7 +78,7 @@ connected](viewing-photos.md#drive-not-connected).
 and looked at. Until then, the search page says **Your photos are still being prepared** and how far it is. The
 results fill in by themselves.
 
-![Search results for dog while LibrePhotos is not done yet: Your photos are still being prepared. LibrePhotos has looked at 21 of 38 photos. Search cannot find all of them yet. Below it, the photos of a dog found so far.](/img/guide/search-still-preparing.webp)
+![Search results for mountain while LibrePhotos is not done yet: Your photos are still being prepared. LibrePhotos has looked at 21 of 38 photos. Search cannot find all of them yet. Below it, the three photos with mountains found so far.](/img/guide/search-still-preparing.webp)
 
 **LibrePhotos cannot recognize your photos yet.** LibrePhotos has to download something once for this, and that
 needs the internet. Click **Download now** or **Try again** on the search page.
@@ -109,9 +115,9 @@ opens your photos in the browser.
 
 ## How do I quit LibrePhotos? {#quit}
 
-<Since version="1.8.0" /> Click your picture at the top right of LibrePhotos and choose **Quit LibrePhotos**. The
-page then says **LibrePhotos is closed**. Only an admin sees this, and only in a browser on the computer where
-LibrePhotos runs.
+<Since version="1.8.0" /> Click the round button with your initials at the top right of LibrePhotos and choose
+**Quit LibrePhotos**. The page then says **LibrePhotos is closed**. Only an admin sees this, and only in a browser
+on the computer where LibrePhotos runs.
 
 You can also click the LibrePhotos icon in the tray (Windows) or in the menu bar (Mac) and choose **Quit
 LibrePhotos**. Closing the browser does not quit LibrePhotos. See [Windows](../installation/windows-standalone.md#quitting)
