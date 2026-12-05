@@ -33,7 +33,7 @@ function NamingStep({ activeTab, lists }: Omit<Props, "onClose">) {
       <List.Item>
         {t("facesdashboard.guide.nameface", {
           tab: t("settings.unknown"),
-          button: t("facesdashboard.explanationadding"),
+          button: t("facesdashboard.labelas"),
         })}
       </List.Item>
     );
@@ -57,7 +57,7 @@ export function NamingGuide({ activeTab, lists, onClose }: Props) {
               button: t(compact ? "facesdashboard.trainshort" : "facesdashboard.train"),
             })}
           </List.Item>
-          <List.Item>{t("facesdashboard.guide.check", { tab: t("settings.inferred") })}</List.Item>
+          <List.Item>{t("facesdashboard.guide.checkanswers", { tab: t("settings.inferred") })}</List.Item>
         </List>
         <Button variant="default" size="xs" onClick={onClose}>
           {t("facesdashboard.guide.close")}

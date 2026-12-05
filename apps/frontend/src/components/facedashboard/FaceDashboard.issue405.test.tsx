@@ -164,7 +164,7 @@ async function renderHeader(
   };
 }
 
-type OnSectionChange = Parameters<typeof useVirtualizedGrid>[4];
+type OnSectionChange = Parameters<typeof useVirtualizedGrid>[3];
 type SectionRequest = Parameters<OnSectionChange>[0][number];
 
 function GridHost({
@@ -180,7 +180,6 @@ function GridHost({
     useVirtualizedGrid(
       FacesTab.enum.labeled,
       LISTS,
-      () => {},
       () => {},
       onSectionChange,
       undefined,
@@ -335,7 +334,7 @@ describe("issue #405 - fold/unfold person groups on the faces page", () => {
       selectAll?.click();
     });
 
-    expect(selections).toEqual([[{ face_id: 4711, face_url: "/media/faces/4711.jpg" }]]);
+    expect(selections).toEqual([[{ face_id: 4711, face_url: "/media/faces/4711.jpg", group_id: 1 }]]);
 
     await cleanup();
   });

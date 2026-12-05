@@ -2008,6 +2008,14 @@
       "title": "Remove the stored credential?",
       "message": "Most mail providers refuse to send without it, so password reset links stop arriving until you enter the password or API key again.",
       "confirm": "Remove credential"
+    },
+    "confirmall": {
+      "title_one": "Confirm {{count, number}} face as {{name}}?",
+      "title_other": "Confirm {{count, number}} faces as {{name}}?",
+      "message_one": "The face of this group will be named {{name}}. The notice that follows lets you undo it.",
+      "message_other": "All {{count, number}} faces of this group will be named {{name}}. The notice that follows lets you undo it.",
+      "confirm_one": "Confirm {{count, number}}",
+      "confirm_other": "Confirm all {{count, number}}"
     }
   },
   "joblist": {
@@ -2622,12 +2630,10 @@
     "oneperson": "One person",
     "numberoffaces": "{{number}} faces",
     "selectedfaces": "{{number}} selected",
-    "explanationadding": "Say who this is",
     "explanationdeleting": "Delete the selected faces",
     "findmorehint": "Looks in all your photos for the people you named. What it finds appears under \"{{tab}}\".",
     "train": "Find more photos of these people",
     "trainshort": "Find more photos",
-    "confirmall": "All of these are {{name}}",
     "rejectselected": "Not this person: move to \"{{group}}\"",
     "collapseperson": "Collapse {{name}}",
     "expandperson": "Expand {{name}}",
@@ -2661,7 +2667,7 @@
     "facein": "Face in {{name}}",
     "faceinnothumbnail": "Face in {{name}} (no face thumbnail)",
     "faceinvideo": "Face in {{name}}, at {{time}} in a video",
-    "confirmface": "Yes, this is {{name}}",
+    "confirmface": "Confirm as {{name}}",
     "faceactions": "Face actions ({{name}})",
     "notperson": "Not {{name}}",
     "movetogroup": "Move to \"{{group}}\"",
@@ -2684,7 +2690,6 @@
     "renameperson": "Rename {{name}}",
     "addname": "Add a name",
     "addnamefor": "Add a name for {{name}}",
-    "selectgroup": "Select every face of {{name}}",
     "restoreselected_one": "Restore {{count}} face",
     "restoreselected_other": "Restore {{count}} faces",
     "restoreexplanation": "Give the selected faces back to the person each one had",
@@ -2695,9 +2700,32 @@
       "namegroup": "Under \"{{tab}}\", choose \"{{button}}\" where a group of faces has its name, and type who it is.",
       "nameface": "Under \"{{tab}}\", choose the tag on a face (\"{{button}}\") and type who it is.",
       "find": "Choose \"{{button}}\". LibrePhotos looks for the same people in all your photos.",
-      "check": "Look through \"{{tab}}\". Choose the green check mark if the name is right. If not, open the menu on the face and say who it is.",
-      "close": "Got it"
-    }
+      "close": "Got it",
+      "checkanswers": "Look through \"{{tab}}\". Choose the green check mark if the name is right, or the cross if it is not. On a phone, tap a face first."
+    },
+    "selecthint": "Click to select",
+    "selectrangehint": "Click to select. To select every face up to this one, hold Shift and click.",
+    "keyshint": "Keys: C confirms, X says it is not this person, Space selects, P or Enter shows the photo, arrow keys move between faces.",
+    "selectall_one": "Select {{count, number}}",
+    "selectall_other": "Select all {{count, number}}",
+    "selectallof_one": "Select {{count, number}} face of {{name}}",
+    "selectallof_other": "Select all {{count, number}} faces of {{name}}",
+    "loadingfacesof": "Loading the faces of {{name}}",
+    "confirmallcount_one": "Confirm {{count, number}}",
+    "confirmallcount_other": "Confirm all {{count, number}}",
+    "confirmallas_one": "Confirm {{count, number}} as {{name}}",
+    "confirmallas_other": "Confirm all {{count, number}} as {{name}}",
+    "count": "{{count, number}}",
+    "confirmselected_one": "Confirm {{count, number}}",
+    "confirmselected_other": "Confirm {{count, number}}",
+    "confirmsplit_one": "{{count, number}} as {{name}}",
+    "confirmsplit_other": "{{count, number}} as {{name}}",
+    "notthisperson": "Not this person",
+    "withoutname_one": "{{count, number}} selected face has no suggested name. It is not confirmed and stays selected.",
+    "withoutname_other": "{{count, number}} selected faces have no suggested name. They are not confirmed and stay selected.",
+    "selectiontools": "Selected faces",
+    "answerbar": "This face",
+    "alreadyanswered": "This face is answered already."
   },
   "scan": "Scan",
   "socialgraph": "Social graph",
@@ -3097,7 +3125,9 @@
     "setrights_other": "Set the rights of {{count}} photos.",
     "setrightskept_one": "{{count}} photo kept its own.",
     "setrightskept_other": "{{count}} photos kept their own.",
-    "setrightsnone": "Nothing changed."
+    "setrightsnone": "Nothing changed.",
+    "confirmallfailed": "Could not load all faces of {{name}}. Nothing was confirmed. Try again.",
+    "selectallfailed": "Could not load all faces of {{name}}. Nothing was selected. Try again."
   },
   "rules": {
     "1": "Local time from DATE_TIME_ORIGINAL Exif tag",
@@ -4384,7 +4414,11 @@
     "then": "then",
     "adminsonly": "Admins",
     "thislist": "This list",
-    "note": "Shortcuts are ignored while you type in a field or a dialog is open. The photo viewer has its own keys, shown in its tooltips."
+    "note": "Shortcuts are ignored while you type in a field or a dialog is open. The photo viewer has its own keys, shown in its tooltips.",
+    "onaface": "On a face of the Faces page",
+    "faceconfirm": "Confirm the suggested name",
+    "faceselect": "Select or unselect the face",
+    "facemove": "Go to the next face"
   },
   "whatsnew": {
     "menu": "What's new",

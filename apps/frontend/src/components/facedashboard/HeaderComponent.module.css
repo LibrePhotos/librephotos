@@ -126,3 +126,12 @@
     opacity: 1;
   }
 }
+
+.groupButton {
+  flex-shrink: 0;
+}
+
+.groupCheckLabel {
+  white-space: nowrap;
+  font-size: 13px;
+}
