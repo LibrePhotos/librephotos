@@ -54,7 +54,7 @@ Nichts wird zusammengeführt oder umbenannt. Benenne eines der beiden um, um die
 
 <Since version="1.8.0" /> `manage.py createadmin <name> <email> --update` macht dasselbe für einen Superuser und wählt weiterhin einen Superuser vor einem Konto, das keiner ist. Bis 1.7.0 schlug es den Namen in Kleinbuchstaben nach, es konnte also bei zwei Superusern das Passwort eines anderen Kontos ändern als des Kontos, das du genannt hast.
 
-<Since version="1.8.0" /> Ein Album-Link auf einer öffentlichen Seite (`/public/Anna?album=...`) öffnet das Album mit dem Namen in beliebiger Schreibweise. Haben zwei Konten solche Namen, öffnet sich das Album nur auf der Seite des Kontos, dem es gehört. Die Überschrift lautet **Meine öffentlichen Fotos**, wenn du mit dem Konto angemeldet bist, das die Adresse nennt, in beliebiger Schreibweise. Bis 1.7.0 verglich die Seite den Namen genau, sodass ein Link in anderer Schreibweise die öffentlichen Fotos statt des Albums zeigte und deine eigene Seite in anderer Schreibweise **Öffentliche Fotos von** hieß.
+<Since version="1.8.0" /> Ein Album-Link auf einer öffentlichen Seite (`/public/Anna?album=...`) öffnet das Album mit dem Namen in beliebiger Schreibweise. Haben zwei Konten solche Namen, öffnet sich das Album nur auf der Seite des Kontos, dem es gehört. Die Überschrift **Meine öffentlichen Fotos** und die Aktionen für deine eigenen Fotos verlangen weiterhin, dass die Adresse deinen Benutzernamen genau schreibt, da ein anderes Konto denselben Namen in anderer Schreibweise haben kann. Bis 1.7.0 verglich auch der Album-Teil den Namen genau, sodass ein Link in anderer Schreibweise die öffentlichen Fotos statt des Albums zeigte.
 
 ### Das Scan-Verzeichnis eines Benutzers ändern {#changing-a-users-scan-directory}
 
