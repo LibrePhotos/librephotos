@@ -984,6 +984,9 @@ class Startup:
             threading.Thread(target=self.window.close, name="close-window").start()
         self.show_closing()
 
+    def stopped(self) -> None:
+        self._cancelled.set()
+
     def use_server(self, server: uvicorn.Server) -> None:
         with self._lock:
             self.server = server
@@ -1815,6 +1818,7 @@ def main(argv: list[str] | None = None) -> None:
 def run_app(args: argparse.Namespace, startup: Startup) -> None:
     try:
         run_server(args.host, args.port, not args.no_browser, not args.no_tray, startup)
+        startup.stopped()
     except StartupCancelledError:
         print("LibrePhotos was quit while it was starting", flush=True)
     except StartupError as error:

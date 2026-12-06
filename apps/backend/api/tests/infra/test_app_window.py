@@ -663,6 +663,13 @@ class StartupWindowTest(SimpleTestCase):
         startup.close()
         startup.window.close.assert_called_once_with()
 
+    def test_a_server_that_stops_by_itself_closes_the_window(self):
+        startup = self.startup()
+        args = standalone.parse_args(["run"])
+        with patch.object(standalone, "run_server"):
+            standalone.run_app(args, startup)
+        startup.window.close.assert_called_once_with()
+
     def test_a_failed_start_keeps_the_window_with_its_page(self):
         startup = self.startup()
         startup.close()
