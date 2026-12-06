@@ -59,7 +59,7 @@ When you first open the app you are asked for your **server address** before
 anything else — this is a self-hosted app, so it needs to know where your
 LibrePhotos lives.
 
-1. In the **Server** field, enter the same address you use to reach LibrePhotos
+1. In the **Server URL** field, enter the same address you use to reach LibrePhotos
    in a browser, for example `photos.example.com` or `192.168.1.10:3000`. The
    protocol is optional.
 2. Wait for the connection check to succeed.
@@ -153,7 +153,7 @@ LibrePhotos server.
    photos or a limited selection — the app backs up whatever it is allowed to
    see.
 3. Choose **which albums** to back up (for example only your Camera roll).
-4. Set the conditions: back up **on Wi-Fi only** and/or **only while charging**.
+4. Set the conditions with **Wi-Fi only** and/or **Charging only**.
 
 Backup needs two things an admin sets up on the server:
 

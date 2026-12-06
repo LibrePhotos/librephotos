@@ -188,9 +188,9 @@ Doppelklicke dann auf **Processors** oder wähle es aus und klicke auf **Edit**:
 
 Dieser Fehler bedeutet meist, dass du vergessen hast, die Datei librephotos.env in .env umzubenennen.
 
-### Warum ist der Scan-Ordner nicht schreibgeschützt eingebunden? {#why-is-the-scan-directory-not-mounted-read-only}
+### Warum ist das Scan-Verzeichnis nicht schreibgeschützt eingebunden? {#why-is-the-scan-directory-not-mounted-read-only}
 
-Du kannst den Scan-Ordner als schreibgeschützt festlegen. Dann stehen aber einige Funktionen nicht zur Verfügung. Betroffen sind:
+Du kannst das Scan-Verzeichnis als schreibgeschützt festlegen. Dann stehen aber einige Funktionen nicht zur Verfügung. Betroffen sind:
 
 - das Zurückschreiben von Metadaten in Mediendateien,
 - das Hochladen von Bildern,
@@ -200,7 +200,7 @@ Für Uploads und Löschungen ist das noch nicht sauber gelöst. Deshalb bekommst
 
 ### Können zwei Benutzer einen Fotoordner teilen? {#can-two-users-share-one-photo-folder}
 
-Nein. Jedes Foto gehört genau einem Benutzer. LibrePhotos lehnt deshalb einen Scan-Ordner ab, der sich mit dem eines anderen Benutzers überschneidet. Um Fotos im Haushalt zu teilen, behalte sie in einer Bibliothek und teile Alben oder Fotos von dort. Oder lass jede Person [ihre ganze Bibliothek](sharing.md#sharing-your-whole-library) schreibgeschützt mit den anderen teilen. [Fotos in der Familie teilen](sharing.md#sharing-photos-in-a-family) vergleicht die Einrichtungen.
+Nein. Jedes Foto gehört genau einem Benutzer. LibrePhotos lehnt deshalb ein Scan-Verzeichnis ab, das sich mit dem eines anderen Benutzers überschneidet. Um Fotos im Haushalt zu teilen, behalte sie in einer Bibliothek und teile Alben oder Fotos von dort. Oder lass jede Person [ihre ganze Bibliothek](sharing.md#sharing-your-whole-library) schreibgeschützt mit den anderen teilen. [Fotos in der Familie teilen](sharing.md#sharing-photos-in-a-family) vergleicht die Einrichtungen.
 
 ### „could not resize shared memory segment ... No space left on device“ {#could-not-resize-shared-memory-segment--no-space-left-on-device}
 

@@ -39,7 +39,8 @@ Promise: once no request of a face is in flight, a face shown on the tab has its
 Promises: an answer goes to the face the user sees (`AnswersWhatIsShown`), only to a face that is still in the list,
 loaded and not on its way (`AnswersLiveFaces`), a confirm names each face after the person of its own group and never
 "nobody" (`ConfirmsOwnPerson`), and an answer in the lightbox leaves the rest of the selection as it is
-(`KeepsRestOfSelection`). Faces 1, 2 and 3 are suggested as Anna, Peter and nobody.
+(`KeepsRestOfSelection`), and after an answer the lightbox moves on only to another face that is loaded and not on its
+way, or closes (`MovesToLiveFace`). Faces 1, 2 and 3 are suggested as Anna, Peter and nobody.
 
 | Action | Code |
 |---|---|
@@ -50,7 +51,7 @@ loaded and not on its way (`AnswersLiveFaces`), a confirm names each face after 
 | `Server(f)` | the server takes or refuses an answer; the face stops being pending |
 | `Elsewhere(f)` | another tab answers a face |
 | `Refresh` | the list is fetched again and the answered faces leave it |
-| `BarAnswer(kind)` | `FaceAnswerBar.tsx` (buttons, `C`, `X`) through `extrasOf`: answerable only while `liveIds` holds the entry and the face is not pending; the face leaves the selection (`useFaceAnswers.ts`) |
+| `BarAnswer(kind)` | `FaceAnswerBar.tsx` (buttons, `C`, `X`) through `extrasOf`: answerable only while `liveIds` holds the entry and the face is not pending; the face leaves the selection (`useFaceAnswers.ts`); the lightbox then shows `nextFaceItem` (`faceLightboxItems.ts`): the first later entry that is loaded and not pending, else the nearest earlier one, else it closes (`useFaceLightbox.ts` `onAnswer`) |
 | `ConfirmSelection` | `confirmPlan.ts` plus `useSelectedFaceActions.confirm`: one request per person, faces without a suggested name stay selected |
 | `Focus(f)` | the arrow keys or a click put the focus on a loaded face of the grid (`useFaceFocus.ts`) |
 | `KeyAnswer(kind)` | `C` or `X` on the focused face (`useFaceKeys.ts`): ignored while the face is pending; the focus stays on the face until the refresh takes it out of the list |
@@ -69,6 +70,7 @@ Every configuration sets the constants to TRUE but the one its mutation names.
 | FaceAnswersClearsSelection | KeepRest | mutation: an answer clears the selection | KeepsRestOfSelection |
 | FaceAnswersKeyOnPending | KeyPendingCheck | mutation: `C` and `X` act on a pending face | AnswersLiveFaces |
 | FaceAnswersConfirmAllStale | SkipAnswered | mutation: Confirm all sends faces answered since the click | AnswersLiveFaces |
+| FaceAnswersNextPending | NextLive | mutation: after an answer the lightbox may move on to a face whose answer is on its way | MovesToLiveFace |
 
 ## ChecklistSave
 

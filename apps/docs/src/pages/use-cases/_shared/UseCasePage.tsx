@@ -16,7 +16,7 @@ const CREDITS_URL = "https://github.com/LibrePhotos/librephotos/blob/dev/apps/do
 export type DocLink = { label: string; to: string };
 
 export type Shot =
-  | { kind: "app"; id: string; phone?: boolean; caption?: ReactNode }
+  | { kind: "app"; id: string; phone?: boolean; alt?: string; caption?: ReactNode }
   | { kind: "file"; src: string; alt: string; width: number; height: number; caption?: ReactNode };
 
 export type Problem = {
@@ -82,7 +82,7 @@ function ShotImage({ shot, eager }: { shot: Shot; eager?: boolean }): ReactNode 
     return (
       <ThemedImage
         sources={{ light, dark }}
-        alt={info.alt}
+        alt={shot.alt ?? info.alt}
         width={size.width}
         height={size.height}
         loading="lazy"
