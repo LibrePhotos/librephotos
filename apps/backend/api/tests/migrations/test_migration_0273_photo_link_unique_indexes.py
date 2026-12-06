@@ -105,6 +105,7 @@ class PhotoLinkUniqueIndexesTest(TestCase):
         delete.assert_not_called()
 
     def index_every_link(self, sql):
+        connection.check_constraints()
         for index, table, column in migration.UNIQUE_LINKS:
             with connection.cursor() as cursor:
                 cursor.execute(sql.format(index=index, table=table, column=column))
