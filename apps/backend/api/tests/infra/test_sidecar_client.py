@@ -132,6 +132,19 @@ class SidecarClientTest(SimpleTestCase):
         with patch("api.runtime.sidecars.os.getpid", return_value=-1):
             self.assertIsNot(sidecars.http.session(), first)
 
+    def test_the_raised_error_carries_the_sidecars_reason(self):
+        with _Server((500, '{"error": "LibRawFileUnsupportedError"}', 0)):
+            with self.assertRaises(requests.HTTPError) as caught:
+                sidecars.post("exif", "/get-tags", json={}, timeout=(1, 5))
+        self.assertTrue(str(caught.exception).startswith("500 Server Error"))
+        self.assertTrue(str(caught.exception).endswith(": LibRawFileUnsupportedError"))
+
+    def test_an_error_without_a_reason_is_raised_as_it_was(self):
+        with _Server((500, '{"error": ""}', 0)):
+            with self.assertRaises(requests.HTTPError) as caught:
+                sidecars.post("exif", "/get-tags", json={}, timeout=(1, 5))
+        self.assertTrue(str(caught.exception).endswith("/get-tags"))
+
 
 class ErrorDetailTest(SimpleTestCase):
     def test_falls_back_to_the_error_without_a_json_reason(self):

@@ -2,10 +2,12 @@ import {
   checkClaim,
   claimExistenceChecks,
   claimNextUpload,
+  forgetUploadProgress,
   markAbsent,
   markDone,
   markFailed,
   markSkipped,
+  refuseUpload,
   resetInFlightUploads,
   setFileHashes,
   setQueueState,
@@ -32,7 +34,7 @@ export type BackupStats = {
   error: string | null;
 };
 
-export const CHUNK_BYTES = 8 * 1024 * 1024;
+export const CHUNK_BYTES = 1_000_000;
 const CHECK_BATCH = 32;
 const CHECK_CONCURRENCY = 4;
 const UPLOAD_CONCURRENCY = 2;
@@ -214,6 +216,15 @@ function offsetOf(body: unknown): number | null {
   return typeof body.offset === "number" ? body.offset : null;
 }
 
+const STALE_UPLOAD_DETAILS = ["md5 checksum does not match", "already been marked as complete"];
+
+function uploadIsStale(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  if (error.status === 404 || error.status === 410) return true;
+  const detail = error.serverMessage ?? "";
+  return error.status === 400 && STALE_UPLOAD_DETAILS.some((stale) => detail.includes(stale));
+}
+
 async function prepare(job: ClaimedUpload, path: string, user: number) {
   const [now] = await statPaths([path]);
   if (!now) throw new Error(`${path} is gone`);
@@ -288,7 +299,10 @@ async function upload(job: ClaimedUpload, account: Account, signal: AbortSignal)
   form.append("md5", prep.md5);
   form.append("filename", name);
   form.append("device_modified_at", localIso(prep.mtime));
-  const done = await serverCall(() => endpoints.completeUpload(api, form));
+  const done = await serverCall(() => endpoints.completeUpload(api, form)).catch(async (error: unknown) => {
+    if (uploadIsStale(error)) await forgetUploadProgress(db, uploadClaim(job));
+    throw error;
+  });
   if (done.job_id) jobIds.push(done.job_id);
   uploadedFiles++;
   if (!done.photo_id) throw new Error("the server made no photo from this file");
@@ -320,6 +334,11 @@ export async function runUpload(job: ClaimedUpload): Promise<{ offline: boolean 
     else await markSkipped(db, claim);
     setError(null);
   } catch (error) {
+    if (!stop.signal.aborted && error instanceof ApiError && error.status === 413) {
+      console.warn(`[backup] ${job.uri ?? job.asset_id}: the server refused a part as too large (HTTP 413)`);
+      await refuseUpload(db, claim).catch(() => undefined);
+      return { offline };
+    }
     offline = !stop.signal.aborted && (await isUnreachable(error, client));
     if (stop.signal.aborted || offline) {
       await setQueueState(db, claim, "pending").catch(() => undefined);

@@ -542,8 +542,10 @@ class DeployImagesTest(SimpleTestCase):
         web_grace = re.search(r"--timeout-graceful-shutdown (\d+)", backend)
         assert web_grace is not None
         self.assertLessEqual(int(web_grace.group(1)), STOP_GRACE_SECONDS)
+        log_grace = re.search(r"\{ sleep (\d+); kill", backend)
+        assert log_grace is not None
 
-        needed = STOP_GRACE_SECONDS + 5
+        needed = STOP_GRACE_SECONDS + int(log_grace.group(1)) + 5
         for path in (
             "deploy/compose/docker-compose.yml",
             "deploy/compose/docker-compose.unified.yml",

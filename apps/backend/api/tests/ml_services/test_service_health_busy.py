@@ -37,7 +37,8 @@ class ProcessLookupTest(SimpleTestCase):
     def test_finds_the_sidecar_by_its_command_line(self):
         class Proc:
             def __init__(self, cmdline):
-                self.info = {"pid": 1, "cmdline": cmdline}
+                self.info = {"pid": 1, "name": "python"}
+                self.cmdline = lambda: cmdline
 
         with patch(
             "psutil.process_iter",

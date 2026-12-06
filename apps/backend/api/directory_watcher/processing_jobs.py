@@ -70,6 +70,7 @@ from api.runtime.planner_stats import refresh_planner_stats
 from api.search import semantic
 from api.search.semantic import OPENCLIP, TAG_THING_TYPE
 from api.thumbnails import render
+from api.thumbnails.unreadable import undecodable
 from api.video import color, transcode_cache
 
 logger = logging.getLogger(__name__)
@@ -298,7 +299,12 @@ def _count_photo(
 
 
 def _record_photo_error(photo: Photo, err: Exception) -> str:
-    logger.exception("An error occurred: ")
+    if undecodable(err):
+        logger.warning(
+            "photo %s: its picture cannot be read: %s", photo.image_hash, err
+        )
+    else:
+        logger.exception("An error occurred: ")
     return f"Photo {photo.image_hash}: {str(err)}\n{traceback.format_exc()}"
 
 

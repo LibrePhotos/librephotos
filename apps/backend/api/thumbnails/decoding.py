@@ -14,7 +14,9 @@ import pillow_heif
 import pillow_jxl  # noqa: F401  registers the JPEG XL plugin on import
 import pyvips
 import rawpy
-from PIL import EpsImagePlugin, Image, ImageFile, ImageOps
+from PIL import EpsImagePlugin, ExifTags, Image, ImageFile, ImageOps
+
+from api.thumbnails.unreadable import UnreadableImageError
 
 pillow_heif.register_heif_opener()
 pyvips.cache_set_max(0)
@@ -25,8 +27,21 @@ pyvips.cache_set_max(0)
 Image.MAX_IMAGE_PIXELS = 250_000_000
 
 
-def _pillow_decode(path: str) -> pyvips.Image:
+_SIDEWAYS_ORIENTATIONS = (5, 6, 7, 8)
+
+
+def _shrink_to_height(image: Image.Image, height: int) -> None:
+    orientation = image.getexif().get(ExifTags.Base.Orientation, 1)
+    if orientation in _SIDEWAYS_ORIENTATIONS:
+        image.thumbnail((height, _ANY))
+    else:
+        image.thumbnail((_ANY, height))
+
+
+def _pillow_decode(path: str, height: int | None = None) -> pyvips.Image:
     with Image.open(path) as image:
+        if height is not None:
+            _shrink_to_height(image, height)
         rgb = ImageOps.exif_transpose(image).convert("RGB")
         return pyvips.Image.new_from_array(np.asarray(rgb))
 
@@ -46,7 +61,7 @@ def _truncated_images_allowed() -> Iterator[None]:
             ImageFile.LOAD_TRUNCATED_IMAGES = previous
 
 
-def _pillow_to_vips(path: str) -> pyvips.Image:
+def _pillow_to_vips(path: str, height: int | None = None) -> pyvips.Image:
     """The file decoded by Pillow; one a few bytes short renders what is there.
 
     Phones and cameras leave such files, and libvips renders a truncated JPEG
@@ -55,10 +70,15 @@ def _pillow_to_vips(path: str) -> pyvips.Image:
     second try at a file that failed.
     """
     try:
-        return _pillow_decode(path)
-    except OSError:
-        with _truncated_images_allowed():
-            return _pillow_decode(path)
+        try:
+            return _pillow_decode(path, height)
+        except OSError:
+            with _truncated_images_allowed():
+                return _pillow_decode(path, height)
+    except (OSError, ValueError, Image.DecompressionBombError) as error:
+        if isinstance(error, OSError) and error.errno is not None:
+            raise
+        raise UnreadableImageError(f"no loader can decode {path}: {error}") from error
 
 
 def thumbnail(path: str, height: int) -> pyvips.Image:
@@ -75,7 +95,7 @@ def thumbnail(path: str, height: int) -> pyvips.Image:
         )
         return image.copy_memory()  # decode now, so an unsupported codec fails here
     except pyvips.Error:
-        return _pillow_to_vips(path).thumbnail_image(
+        return _pillow_to_vips(path, height).thumbnail_image(
             10000, height=height, size=pyvips.enums.Size.DOWN
         )
 
@@ -195,4 +215,6 @@ def can_decode(path: str) -> bool:
 
 
 def _pillow_can_load(image: Image.Image) -> bool:
+    if isinstance(image, ImageFile.StubImageFile):
+        return image._handler is not None
     return image.format != "EPS" or EpsImagePlugin.has_ghostscript()

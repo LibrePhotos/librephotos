@@ -28,6 +28,7 @@ Bei der Installation mit einem einzigen Container liefert ein einziger gemeinsam
    sudo docker run -d \
      --name librephotos \
      --restart unless-stopped \
+     --stop-timeout 35 \
      -p 3000:8001 \
      -v /home/yourusername/librephotos/db:/db \
      -v /home/yourusername/librephotos/protected_media:/protected_media \
@@ -46,6 +47,7 @@ Bei der Installation mit einem einzigen Container liefert ein einziger gemeinsam
 - **Datenbank**: Die SQLite-Datei wird automatisch im Ordner `/db` angelegt. <Since version="1.4.0" /> Bevor ein Update sie migriert, kopiert der Container sie nach `/db/backups` und behält die neuesten drei (siehe [Automatische Backups](upgrading.md#sqlite-backups)). <Since version="1.7.0" /> LibrePhotos führt außerdem das `ANALYZE` von SQLite selbst aus, beim Start und nach Scans, sobald die Bibliothek genug gewachsen ist. Ohne das konnte „Gesichter scannen“ bei einer großen Bibliothek für jedes gespeicherte Gesicht Sekunden dauern (siehe [Planer-Statistiken von SQLite](../development/contribution/backend/sqlite-planner-statistics.md))
 - **Wo `/db` liegt**: auf einer lokalen Festplatte des Rechners, auf dem der Container läuft, und nur dieser eine Container nutzt ihn. SQLite betreibt die Datenbank im Write-Ahead-Log-Modus und liest sie über eine Speicherabbildung. Dafür braucht es Dateisperren und gemeinsamen Speicher. Netzwerkfreigaben (NFS, SMB/CIFS) und manche Bind-Mounts (ein Ordner des Hosts bei Docker Desktop für macOS oder Windows, `/mnt/c` unter WSL) bieten das nicht zuverlässig. Dort, und wenn zwei Container oder zwei Hosts gleichzeitig dasselbe `/db` nutzen, kann die Datenbank beschädigt werden: Im Log steht dann `database disk image is malformed` (das Abbild der Datenbank auf dem Datenträger ist fehlerhaft). Nimm ein benanntes Docker-Volume oder einen lokalen Ordner. Oder nimm PostgreSQL (Option 2), wenn die Daten auf einer Freigabe liegen müssen. Um die Datenbank von Hand zu kopieren, halte zuerst den Container an. Kopiere dann `librephotos.sqlite3` zusammen mit den Dateien `-wal` und `-shm`. Siehe [Eine beschädigte SQLite-Datenbank](upgrading.md#sqlite-malformed)
 - **Updates**: <Since version="1.4.0" /> Während der Container die Datenbank aktualisiert, sagt die Seite „LibrePhotos wird aktualisiert“ und öffnet LibrePhotos von selbst, wenn sie fertig ist. Ein fehlgeschlagenes Update bleibt auf einer Seite stehen, die den Grund nennt. Der Container wird dann nicht neu gestartet (siehe [„LibrePhotos wird aktualisiert“](upgrading.md#updating-screen))
+- **Anhalten**: <Since version="1.8.0" /> `--stop-timeout 35` gibt dem Container 35 Sekunden zum Anhalten statt der 10 Sekunden, die Docker sonst wartet. So werden laufende Aufgaben fertig oder kommen wieder in die Warteschlange, und die letzten Zeilen landen in den Logs. Die Compose-Dateien stellen dasselbe mit `stop_grace_period` ein
 - **Fotos**: Du kannst deinen Fotoordner schreibgeschützt einbinden (`-v /path/to/photos:/data:ro`). Dann kannst du aber keine Fotos hochladen oder löschen, und Metadaten werden nicht mehr in die Dateien zurückgeschrieben. Sonst werden Uploads in einen Ordner `uploads/` innerhalb von `/data` geschrieben. Uploads sind standardmäßig eingeschaltet. Nutzt du `:ro`, übergib deshalb auch `-e ALLOW_UPLOAD=false` (oder schalte in den **Seiteneinstellungen** **Uploads erlauben** aus). Siehe [Warum ist der Scan-Ordner nicht schreibgeschützt eingebunden?](../user-guide/faq.md#why-is-the-scan-directory-not-mounted-read-only)
 
 ## 🗄️ Option 2: Externe PostgreSQL-Datenbank {#️-option-2-external-postgresql-database}
@@ -94,6 +96,7 @@ sudo docker run -d \
   --name librephotos \
   --network librephotos-net \
   --restart unless-stopped \
+  --stop-timeout 35 \
   -p 3000:8001 \
   -v /home/yourusername/librephotos/protected_media:/protected_media \
   -v /home/yourusername/librephotos/logs:/logs \
