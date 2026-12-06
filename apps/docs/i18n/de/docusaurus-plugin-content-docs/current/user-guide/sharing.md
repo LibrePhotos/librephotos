@@ -250,6 +250,7 @@ Unter dem Album-Link zeigt der Dialog auch einen **Diashow-Link**. Das ist diese
 - Der Diashow-Link ist der Album-Link mit einem anderen Start. Er zeigt dieselben Fotos und dieselben Fotodetails. Er läuft mit dem Album-Link ab und hört auf zu funktionieren, wenn du das öffentliche Teilen ausschaltest. Einen eigenen Link zum Widerrufen gibt es nicht.
 - Besucher haben keine LibrePhotos-Einstellungen. Ein Foto bleibt deshalb 5 Sekunden auf dem Bildschirm. In der Fotoansicht können sie den Abstand ändern, mit dem Abspielknopf oder `s` pausieren und mit den Pfeiltasten weiterblättern.
 - Die Diashow endet beim letzten Foto. Schließt man die Fotoansicht, erscheint das Fotoraster des Albums, und die Adresse wird wieder der einfache Album-Link.
+- <Since version="1.8.0" /> **Bilderrahmen-Anzeige** im ⋮-Menü hat **QR-Code anzeigen**, standardmäßig aus. Es zeigt in der Ecke einen wechselnden QR-Code. Wer ihn scannt, öffnet das aktuelle Foto des Albums auf dem Handy.
 - Verlangt das Gerät des Besuchers reduzierte Bewegung, werden die Fotos überblendet statt herangezoomt.
 
 Nur ganze Alben lassen sich als Diashow teilen. Für eine handverlesene Auswahl von Fotos gibt es keinen Diashow-Link. Lege die Fotos in ein Album und teile dieses.

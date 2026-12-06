@@ -83,8 +83,6 @@ export function useWallDisplay(slideshowArgs: SlideshowArgs) {
 
   return {
     slideshow,
-    settings,
-    isPublic: slideshowArgs.isPublic,
     asleep,
     wake,
     wakeAt: sleepEnd,

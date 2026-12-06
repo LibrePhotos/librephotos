@@ -106,6 +106,7 @@ export function ContentViewer({
   const next = { nextSrc, nextLoading, onMoveNextRequest };
   const wallDisplay = useWallDisplay({ startSlideshow, isPublic, type, mainSrc, held, ...next });
   const { slideshow } = wallDisplay;
+  const qrPhoto = { isPublic, id: mainSrc, hash: mainSrcHash, slug: publicAlbumSlug };
   // A drawn box is read against the layer's on-screen rect, which stays right
   // through zoom and pan but not through rotation: the rect of a rotated
   // rectangle is its bounding box, so the fractions would not line up.
@@ -127,9 +128,7 @@ export function ContentViewer({
 
   // Handle close - exit fullscreen first if active
   const handleClose = () => {
-    if (isFullscreen) {
-      document.exitFullscreen?.();
-    }
+    if (isFullscreen) document.exitFullscreen?.();
     onCloseRequest();
   };
 
@@ -309,7 +308,7 @@ export function ContentViewer({
                     onMoveNextRequest={onMoveNextRequest}
                     isPublic={isPublic}
                   />
-                  <SlideshowQrOverlay wall={wallDisplay} id={mainSrc} hash={mainSrcHash} slug={publicAlbumSlug} />
+                  <SlideshowQrOverlay wall={wallDisplay} photo={qrPhoto} />
                 </div>
                 {footer && <div className={classes.footer}>{footer}</div>}
               </div>
