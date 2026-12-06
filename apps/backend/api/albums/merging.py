@@ -77,12 +77,7 @@ def _merge_members(target: AlbumUser, incoming: dict[int, AlbumUserMember]) -> i
     return len(new_members) + upgraded
 
 
-def _merge_photos(owner: User, target: AlbumUser, sources: list[AlbumUser]) -> int:
-    contributors = set(
-        AlbumUserMember.objects.filter(
-            albumuser__in=sources, role=AlbumRole.CONTRIBUTOR
-        ).values_list("albumuser_id", "user_id")
-    )
+def _merge_photos(target: AlbumUser, sources: list[AlbumUser]) -> int:
     present = set(
         AlbumUserPhoto.objects.filter(albumuser=target).values_list(
             "photo_id", flat=True
@@ -91,15 +86,12 @@ def _merge_photos(owner: User, target: AlbumUser, sources: list[AlbumUser]) -> i
     links: list[AlbumUserPhoto] = []
     rows = (
         AlbumUserPhoto.objects.filter(albumuser__in=sources)
+        .vouching()
         .order_by("pk")
-        .values_list("albumuser_id", "photo_id", "added_by_id", "photo__owner_id")
+        .values_list("photo_id", "added_by_id")
     )
-    for album_id, photo_id, added_by_id, photo_owner_id in rows:
-        own = photo_owner_id == owner.pk
-        contributed = added_by_id == photo_owner_id and (
-            (album_id, added_by_id) in contributors
-        )
-        if photo_id in present or not (own or contributed):
+    for photo_id, added_by_id in rows:
+        if photo_id in present:
             continue
         present.add(photo_id)
         links.append(
@@ -126,7 +118,7 @@ def merge_user_albums(
     sources = [albums[pk] for pk in sorted(set(source_album_ids))]
     incoming = _incoming_members(sources)
     members_moved = _merge_members(target, incoming)
-    photos_moved = _merge_photos(user, target, sources)
+    photos_moved = _merge_photos(target, sources)
     for source in sources:
         source.delete()
     AlbumUser.objects.filter(pk=target.pk).update(last_modified=timezone.now())
