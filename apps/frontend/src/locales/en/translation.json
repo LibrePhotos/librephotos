@@ -1147,6 +1147,7 @@
       "nameface": "Name this face",
       "faceactions": "Actions for {{name}}",
       "faceactionsunnamed": "Actions for this face",
+      "suggestionconfidence": "Suggested name, {{percent}} sure",
       "submit": "Submit",
       "generate": "Generate",
       "cancel": "Cancel",
