@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import hashlib
 import logging
 import math
@@ -816,6 +817,14 @@ def _try_download(model: MlModel, failures: list[str]) -> None:
             DOWNLOAD_ATTEMPTS,
             type(error).__name__,
         )
+        failures.append(f"{model['name']}: {error}")
+    except OSError as error:
+        if error.errno != errno.ENOSPC:
+            logger.exception("Failed to download model %s", model["name"])
+        else:
+            logger.warning(
+                "Could not download model %s: the disk is full", model["name"]
+            )
         failures.append(f"{model['name']}: {error}")
     except Exception as error:
         logger.exception("Failed to download model %s", model["name"])
