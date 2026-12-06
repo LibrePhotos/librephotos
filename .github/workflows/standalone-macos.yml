@@ -35,6 +35,8 @@ on:
       - 'apps/backend/librephotos/updater.py'
       - 'apps/backend/librephotos/tray.py'
       - 'apps/backend/librephotos/macos_app.py'
+      - 'apps/backend/librephotos/macos_window.py'
+      - 'apps/backend/librephotos/app_window.py'
       - 'apps/backend/librephotos/login_item.py'
       - 'apps/backend/librephotos/release_layout.py'
       - 'apps/backend/librephotos/settings/standalone.py'
@@ -70,6 +72,8 @@ on:
       - 'apps/backend/librephotos/updater.py'
       - 'apps/backend/librephotos/tray.py'
       - 'apps/backend/librephotos/macos_app.py'
+      - 'apps/backend/librephotos/macos_window.py'
+      - 'apps/backend/librephotos/app_window.py'
       - 'apps/backend/librephotos/release_layout.py'
       - 'apps/backend/api/updates/**'
       - '.github/workflows/standalone-macos.yml'
@@ -351,7 +355,7 @@ jobs:
           python-version: "3.14"
       - name: Install what the smoke test needs
         run: |
-          python -m pip install psutil==7.2.2 requests==2.34.2 Pillow==13.0.0 playwright==1.65.2
+          python -m pip install psutil==7.2.2 requests==2.34.2 Pillow==13.0.0 playwright==1.65.2 pyobjc-framework-Quartz==13.1
           python -m playwright install chromium
       - uses: actions/download-artifact@v8
         if: env.REUSE_BUILD_FROM_RUN == ''
@@ -385,6 +389,7 @@ jobs:
           path: |
             ${{ runner.temp }}/librephotos-macos-smoke/logs
             ~/Library/Application Support/LibrePhotos/logs
+            ~/Library/Logs/DiagnosticReports
           if-no-files-found: warn
 
   release:

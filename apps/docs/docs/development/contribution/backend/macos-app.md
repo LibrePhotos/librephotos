@@ -142,6 +142,46 @@ root-watch thread noticed. Up to 1.7.0 only the root held a lock, so a start rig
 the old workers still wrote, for up to the half minute `root_watch` gives them. Model:
 `verification/platform/InstanceLock.tla`.
 
+## The window
+
+<Since version="1.8.0" /> `librephotos/app_window.py` decides where LibrePhotos opens. On macOS, with the menu bar
+running and WebKit importable, it is `macos_window.MacWindow`: one `NSWindow` with a `WKWebView` inside the AppKit
+process, built on the main thread through `MainThread.submit`. The first window switches the activation policy to
+Regular (Dock icon, main menu from `MAIN_MENU`), `windowWillClose_` switches it back to Accessory. The window is never
+released, so tray **Open my photos**, `applicationShouldHandleReopen:` and a second start (through the reopen event)
+show the same window: `present` loads only when the window shows no LibrePhotos page of the same origin or shows
+`/login`, so an open window keeps its place. After `Startup.quit`, `present` does nothing.
+
+The web view uses the default website data store (cookies survive restarts) and allows element full screen. Its
+delegates handle `target=_blank` and other websites (`NSWorkspace` opens them in the default browser), same-origin
+`/media/` links in a new window, `Content-Disposition: attachment` and types WebKit cannot show (all three become
+`WKDownload`s into `~/Downloads`, revealed in Finder), `<input type="file">` (`NSOpenPanel`) and `alert`, `confirm`
+and `prompt` (`NSAlert`). `Info.plist` sets `NSAllowsLocalNetworking`; a load refused by App Transport Security
+(-1022) and any exception while building the window fall back to the Chromium window below.
+
+PyObjC can call a WebKit completion handler only when it knows the block's signature, and the WebKit bindings do not
+name them for delegate methods written in Python: `register_block_arguments` registers them (`BLOCK_ARGUMENTS`) before
+the delegate class is made, and the class is a plain `NSObject` subclass: declared with the WebKit protocols, PyObjC
+took the handler's type from the protocol and dropped the block signature. Either way, the first navigation raised
+`cannot call block without a signature`, which AppKit turned into an uncaught exception that ended the app. Every delegate method runs through `CocoaScreen.safely`,
+so an exception there is logged and falls back to the browser instead of crossing into AppKit. A new delegate method
+with a handler gets its entry in `BLOCK_ARGUMENTS`.
+
+Elsewhere, and on macOS without WebKit, it is `app_window.ChromiumWindow`: Edge (App Paths in the registry, then the
+program folders), Chrome or Brave with `--app=<url> --user-data-dir=<data>/app-window --no-first-run
+--no-default-browser-check`, started detached (`CREATE_BREAKAWAY_FROM_JOB` on Windows, so the job object does not end
+it with LibrePhotos) and in the browser's own folder (a window that outlives a restart to update must not hold the program folder the update swaps). Chromium keeps one browser process per profile: a start while one runs hands its window over and
+exits within `HANDOVER_SECONDS`. Every started process is written to `app-window.json` at once (pid and start time),
+so a Quit right after a click still finds it; a click focuses a noted process with a window instead of starting
+another. `close` asks each noted process that is still the app window (same start time, same `--user-data-dir`) to
+close its windows (`WM_CLOSE`), and ends it after `CLOSE_SECONDS`. `Startup.quit` closes on its own thread,
+`Startup.close` closes again; only the program that holds the data folder's lock closes (`Startup.owns_window`), and without an Open of its own (a start with `--no-browser`) it closes the windows `app-window.json` names. A second start waits until its window settled before it exits, and a second start that raced a Quit asks again whether LibrePhotos runs and ends what
+it started. Without a browser, or with `run --browser-tab` or `LIBREPHOTOS_OPEN_IN=browser`, it is a tab through
+`webbrowser.open`. **Open in browser** in the tray always opens a tab. The start-up page names and serves `/favicon.ico` and
+`/icons/icon-192x192.png` from the web app's files (`startup_page.read_icons`, `img-src 'self'`), and Django serves
+`/icons/` too, so the title bar and the taskbar button show the LibrePhotos icon from the first page on. Models: `verification/platform/AppWindowMac.tla`
+and `AppWindowWindows.tla`.
+
 ## Updating an app bundle
 
 The updater (`api/updates`, `librephotos/updater.py`) works on the app as its program folder:
@@ -189,6 +229,10 @@ framework, works with an ad hoc signature, and `launchctl` can prove it in CI.
 - **reopen** <Since version="1.8.0" />: opens the app again while it starts, while it runs and while it quits, and checks
   with a recorded `BROWSER` which address each click opened and that one copy runs; then starts it through the
   launch agent, checks that no browser came, clicks, and waits for a real browser to load the page;
+- **window** <Since version="1.8.0" />: a start without `LIBREPHOTOS_OPEN_IN` opens one `WKWebView` window of the root
+  (counted with `CGWindowListCopyWindowInfo`), which loads the web app; the screenshot `app-window` of that window is
+  in the artifact. A click on the running app keeps one copy and one window, and quitting leaves no window. The
+  scenarios before and after it set `LIBREPHOTOS_OPEN_IN=browser` with their recorded `BROWSER`;
 - **port** <Since version="1.8.0" />: another program holds port 8000, so the app must start, open and reopen on 8020, and
   answer on both once 8000 is free;
 - **failure** <Since version="1.8.0" />: a start that fails shows the failure on its page, ends once the page was read, and

@@ -15,9 +15,12 @@ For Macs with an Apple chip (M1 or newer) and macOS 14 Sonoma or newer. [Which c
 LibrePhotos for Mac is an app called **LibrePhotos Server**. It keeps your photo library on your Mac. It reads
 your photos, recognises what is in them, and lets you search them, for example for "dog" or "beach".
 
-You use LibrePhotos in your web browser. The browser is only its window: your photos stay on your Mac, and
-LibrePhotos does not upload them. The app itself has no window and no icon in the Dock. It has a small icon in the
-menu bar at the top of the screen, see [Where is LibrePhotos?](#menu-bar).
+You use LibrePhotos in a window of its own. The window shows LibrePhotos the way a web browser does: your photos stay
+on your Mac, and LibrePhotos does not upload them. When you close the window, the app goes on running with a small
+icon in the menu bar at the top of the screen, see [Where is LibrePhotos?](#menu-bar).
+
+<Since version="1.8.0" /> Up to 1.7.0 LibrePhotos opened in your web browser, and the app had no window and no icon in
+the Dock, see [Why a window of its own?](#app-window)
 
 If you only want to look at the pictures in your folders, and not search them by what is in them, [LibrePhotos
 Viewer](../user-guide/desktop/index.md) is enough. [Which program do I need?](/download) helps you choose.
@@ -46,7 +49,7 @@ downloaded.
 
 ## What happens when I open it the first time? {#running-it}
 
-LibrePhotos opens in your browser by itself. The first start takes a minute or two. The page says **LibrePhotos is
+LibrePhotos opens by itself. The first start takes a minute or two. The page says **LibrePhotos is
 getting ready** and turns into LibrePhotos when it is done. <Since version="1.8.0" /> Up to 1.7.0 it said
 "LibrePhotos is updating".
 
@@ -78,7 +81,8 @@ LibrePhotos runs in the background. Its icon, the LibrePhotos logo, is in the me
 screen. Click it to see its menu:
 
 - At the top, in grey, what LibrePhotos is doing, for example **LibrePhotos is running**.
-- **Open my photos** opens LibrePhotos in your browser.
+- **Open my photos** opens the [window of LibrePhotos](#app-window), or brings it to the front.
+- <Since version="1.8.0" /> **Open in browser** opens LibrePhotos in a tab of your web browser instead.
 - **Start when the computer starts**, see [Should LibrePhotos start with my Mac?](#open-at-login)
 - **Help** opens this page.
 - **More** has **Check for updates**, **Open data folder** and **Open logs**.
@@ -89,11 +93,27 @@ When there is an update, the menu also has an item for it, see [How do I update?
 <Since version="1.8.0" /> Up to 1.7.0 **Open my photos** was called **Open LibrePhotos**, **Start when the computer
 starts** was called **Open at Login**, there was no **Help**, and the items of **More** were in the menu itself.
 
+## Why a window of its own? {#app-window}
+
+<Since version="1.8.0" /> LibrePhotos opens in a window of its own, made with the engine of Safari. While the window is
+open, LibrePhotos has an icon in the Dock and its own menus, **Edit**, **View** and **Window**: copy and paste, full
+screen and **Cmd+W** work as in other apps. The window remembers its size and place. Downloads go to your Downloads
+folder, and links to other websites open in your web browser.
+
+Closing the window does not quit LibrePhotos: the icon in the Dock goes away, and the icon in the menu bar stays.
+Click it, or open **LibrePhotos Server** again, to get the window back. **Cmd+Q** quits LibrePhotos while its window
+is in front.
+
+To use LibrePhotos in a tab of your browser once, choose **Open in browser** in the menu bar menu. To always get a tab,
+start the app with `run --browser-tab` or with the environment variable `LIBREPHOTOS_OPEN_IN` set to `browser`, see
+[Running a command](#running-a-command). If the window cannot open, LibrePhotos uses an app window of Microsoft Edge,
+Google Chrome or Brave, and without any of them a tab of your web browser.
+
 ## How do I quit LibrePhotos? {#quitting}
 
 Click the LibrePhotos icon in the menu bar and choose **Quit LibrePhotos**.
 
-<Since version="1.8.0" /> You can also quit it in your browser. Click the round button with your initials at the top right of LibrePhotos
+<Since version="1.8.0" /> You can also quit it in LibrePhotos itself. Click the round button with your initials at the top right of LibrePhotos
 and choose **Quit LibrePhotos**:
 
 <Screenshot id="account-menu" />
@@ -102,7 +122,7 @@ The page then says **LibrePhotos is closed** and how to open it again. LibrePhot
 working on your photos or when photos are still being uploaded. Only admins, such as the person who set up
 LibrePhotos, see the item, and only in a browser on this Mac.
 
-Closing the browser does not quit LibrePhotos. Logging out of your Mac does.
+Closing the window or the browser does not quit LibrePhotos. Logging out of your Mac does.
 
 Quitting can take up to half a minute while LibrePhotos is working on a photo. The menu bar icon says **Closing...**
 until it is done. LibrePhotos goes on with that work at the next start. <Since version="1.8.0" /> Up to 1.7.0 the
@@ -110,8 +130,8 @@ icon disappeared at once.
 
 ## How do I open it again? {#opening-again}
 
-Open **LibrePhotos Server** from Applications, Launchpad, Spotlight or the Dock. It opens your photos in the
-browser.
+Open **LibrePhotos Server** from Applications, Launchpad, Spotlight or the Dock. It opens the window with your
+photos, or brings it to the front.
 
 <Since version="1.8.0" /> This also works while LibrePhotos is already open, or while it starts. When you open it
 while it quits, it finishes quitting and then starts again. Up to 1.7.0 nothing happened when you opened the running
@@ -160,7 +180,7 @@ You can change it at any time:
 - in the menu bar menu, with **Start when the computer starts**, or
 - in the **Admin area** under **Site settings**, with **Open LibrePhotos by itself when this computer starts**.
 
-When it starts with your Mac, it does not open the browser. Open **LibrePhotos Server** when you want to see your
+When it starts with your Mac, it does not open its window. Open **LibrePhotos Server** when you want to see your
 photos. Up to 1.7.0 the menu item was called **Open at Login** and was the only way.
 
 ## What if it does not start? {#if-it-does-not-start}
@@ -307,6 +327,7 @@ stay in English. Up to 1.7.0 all of these were only in English. How to add a lan
 | Logs (`console.log`, `update.log`, ...) | `~/Library/Application Support/LibrePhotos/logs` |
 | <Since version="1.8.0" /> The port it uses when 8000 is taken | `web-port.json` in the data folder (see [Using another port](#using-another-port)) |
 | <Since version="1.8.0" /> What opens LibrePhotos in your browser without a password; new at every start | `open.key` in the data folder (see [Without a password](../user-guide/other-devices.md#without-a-password)) |
+| <Since version="1.8.0" /> The sign-in and website data of the [window](#app-window) | `~/Library/WebKit/com.librephotos.server` and `~/Library/HTTPStorages/com.librephotos.server`, kept by macOS for the app |
 | Start when the computer starts | `~/Library/LaunchAgents/com.librephotos.server.plist` |
 | Your photos | where they are; LibrePhotos does not move or copy them |
 
@@ -316,7 +337,7 @@ another data folder, for example on an external drive (see [Running a command](#
 **Start when the computer starts** is a launch agent, `~/Library/LaunchAgents/com.librephotos.server.plist`, which
 macOS lists under **System Settings > General > Login Items & Extensions** as **LibrePhotos Server**. It starts the
 app with the data folder it runs with. If LibrePhotos is already open when the login item runs, macOS counts that as
-opening it again, so the browser may open.
+opening it again, so the window may open.
 
 ### Running a command {#running-a-command}
 
@@ -327,12 +348,17 @@ cd "/Applications/LibrePhotos Server.app/Contents/MacOS"
 ./"LibrePhotos Server" --help
 ./"LibrePhotos Server" manage createadmin admin admin@example.com
 ./"LibrePhotos Server" --data-dir "/Volumes/Photos/LibrePhotos" run
+./"LibrePhotos Server" run --browser-tab
 ./"LibrePhotos Server" start-at-login on
 ```
 
 Quit the app from the menu bar first when you start it by hand, or use another data folder.
 `manage <command>` runs any `manage.py` command against the same data folder; options such as
 `--data-dir` come before `manage`. `start-at-login` takes `on`, `off` or `status`.
+
+<Since version="1.8.0" /> `run --browser-tab`, or the environment variable `LIBREPHOTOS_OPEN_IN=browser`, opens
+LibrePhotos in a tab of your web browser instead of [a window of its own](#app-window). To keep that for every start,
+run `launchctl setenv LIBREPHOTOS_OPEN_IN browser` and open the app again; it holds until you log out.
 
 Not offered in the list of folders are the folders of macOS, `~/Library` and the data folder of LibrePhotos itself.
 A folder in `~/Library` can still be typed, for example a cloud drive in `~/Library/CloudStorage`. To allow only one

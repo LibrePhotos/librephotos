@@ -984,6 +984,11 @@ if getattr(settings, "SERVE_FRONTEND", False):
             {"document_root": frontend_build_path},
         ),
         re_path(
+            r"^(?P<path>icons/icon-\d+x\d+\.png)$",
+            static_serve,
+            {"document_root": frontend_build_path},
+        ),
+        re_path(
             r"^(?P<path>logo-white\.png)$",
             static_serve,
             {"document_root": frontend_build_path},

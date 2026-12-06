@@ -9855,6 +9855,70 @@
       "mutation": "The Python signal handler quits too: it runs on the main thread while the click handler holds the lock, and the menu bar hangs for ever"
     },
     {
+      "spec": "platform/AppWindowMac.tla",
+      "config": "platform/AppWindowMac.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/AppWindowMac.tla",
+      "config": "platform/AppWindowMacBrokenNoReuse.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "OneWindow"
+      },
+      "mutation": "Open makes a new window instead of showing the one there is: a second click gives the Mac two LibrePhotos windows"
+    },
+    {
+      "spec": "platform/AppWindowMac.tla",
+      "config": "platform/AppWindowMacBrokenNoEndGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitLeavesNoWindow"
+      },
+      "mutation": "present ignores that end ran: an Open clicked just before Quit opens the window again while LibrePhotos quits"
+    },
+    {
+      "spec": "platform/AppWindowWindows.tla",
+      "config": "platform/AppWindowWindows.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "platform/AppWindowWindows.tla",
+      "config": "platform/AppWindowWindowsBrokenRecordLate.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitLeavesNothing"
+      },
+      "mutation": "The browser is written down only after the handover wait: a Quit within those seconds leaves its window running"
+    },
+    {
+      "spec": "platform/AppWindowWindows.tla",
+      "config": "platform/AppWindowWindowsBrokenNoRecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitLeavesNothing"
+      },
+      "mutation": "A second start does not ask again after it started the window: one that raced the Quit outlives the program"
+    },
+    {
+      "spec": "platform/AppWindowWindows.tla",
+      "config": "platform/AppWindowWindowsBrokenNoFinalClose.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitLeavesNothing"
+      },
+      "mutation": "Startup.close does not close again: a window a second start opened after the close thread ran, while the server still answered, stays"
+    },
+    {
+      "spec": "platform/AppWindowWindows.tla",
+      "config": "platform/AppWindowWindowsBrokenOpenerOnly.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "QuitLeavesNothing"
+      },
+      "mutation": "Quit closes only a window this program opened: after a start with --no-browser, the window a double-click opened stays"
+    },
+    {
       "spec": "web-ui/FolderPicker.tla",
       "config": "web-ui/FolderPicker.cfg",
       "expect": "ok"

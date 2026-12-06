@@ -210,6 +210,7 @@ def info_plist(version: str) -> dict[str, object]:
         "LSUIElement": True,
         "NSHighResolutionCapable": True,
         "NSHumanReadableCopyright": "LibrePhotos contributors, MIT License",
+        "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
         **USAGE_DESCRIPTIONS,
     }
 

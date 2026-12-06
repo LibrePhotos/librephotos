@@ -1,6 +1,6 @@
 # platform
 
-TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, which failures of the environment become error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, starting an upgrade task, model downloads, the sidecar watchdog, the face service's replicas, quitting the standalone app, its port, what a failed start leaves behind, two releases on one queue, the format of the stored passwords across releases, what follows from the site settings, and the update check's server id.
+TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, which failures of the environment become error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, starting an upgrade task, model downloads, the sidecar watchdog, the face service's replicas, quitting the standalone app, its port, what a failed start leaves behind, its own window on Windows and the Mac, two releases on one queue, the format of the stored passwords across releases, what follows from the site settings, and the update check's server id.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it. AppWindowMac and AppWindowWindows at 59552164b plus the PR that added them.
 
 ## BackupPrune
 
@@ -581,6 +581,52 @@ Promises (`apps/backend/librephotos/macos_app.py` `quit_on_signal`, `standalone.
 |---|---|---|
 | QuitSignal | code | ok |
 | QuitSignalBrokenHandlerQuits | mutation: the Python handler quits too; CI's Mac hung on it | NotStuck |
+
+## AppWindowMac
+
+Promises (`apps/backend/librephotos/macos_window.py` `MacWindow`, `standalone.py` `Startup.open`, `Startup.quit`, `Startup.close`): an Open from the menu bar, a Dock click or a double-click in Finder never makes a second LibrePhotos window (`OneWindow`); the Dock icon is there exactly while the window is (`DockFollowsWindow`); once Quit closed the window nothing opens it again (`QuitLeavesNoWindow`), and Quit ends the program with no window (`QuitEnds`); an Open before Quit shows the window (`OpenShows`).
+
+| Action | Code |
+|---|---|
+| `TrayOpen`, `DockReopen` | `Startup.open` from the menu bar's Open, the start's `arrive` or `applicationShouldHandleReopen`: the check of `cancelled`, then a thread |
+| `SecondStart` | a start from the Terminal while one runs: `_wait_for_other_instance` opens a browser tab (`AppWindow.show_for_other`) |
+| `Submit` | that thread: `MacWindow.show` submits `present` to the main thread |
+| `Present` | `MacWindow.present`: makes the window and sets the Regular policy, or shows the window it has |
+| `CloseWindow` | Cmd+W or the red button: `windowWillClose_`, `MacWindow.closed` sets the Accessory policy |
+| `Quit`, `End` | `Startup.quit` (menu bar, Cmd+Q through `applicationShouldTerminate`, the web app, a signal) submits `MacWindow.end` |
+| `Exit` | `Startup.close`, then `end_process` |
+
+Constants: `MaxOpens` clicks; `Reuse` (`present` shows the window it has), `EndGuard` (`present` does nothing after `end`).
+
+| Config | Kind | Expected |
+|---|---|---|
+| AppWindowMac | code | ok |
+| AppWindowMacBrokenNoReuse | mutation `Reuse = FALSE`: each Open makes a window | OneWindow |
+| AppWindowMacBrokenNoEndGuard | mutation `EndGuard = FALSE`: an Open clicked just before Quit opens the window again | QuitLeavesNoWindow |
+
+## AppWindowWindows
+
+Promises (`apps/backend/librephotos/app_window.py` `ChromiumWindow`, `AppWindow.show_for_other`, `standalone.py` `Startup.quit`, `Startup.close`, `_wait_for_other_instance`): a click adds at most one window (`OnePerClick`); after Quit no browser process of the profile `<data folder>/app-window` runs, also when a second start raced the Quit (`QuitLeavesNothing`); Quit ends the program (`QuitEnds`). Chromium keeps one browser process per profile, so a start while one runs hands its window to it and exits.
+
+| Action | Code |
+|---|---|
+| `TrayOpen`, `OpenRuns` | `Startup.open`, then on its thread `ChromiumWindow.show`: `bring_to_front` of a noted browser with a window, else `load` under the lock: nothing once `closed`, else `start_detached` and `remember` (writes `app-window.json` at once) |
+| `Settle` | `ChromiumWindow.settle` after `HANDOVER_SECONDS`: drops a browser that handed its window over or failed |
+| `SecondCheck`, `SecondLaunch`, `SecondRecheck` | a double-click while it runs: `_wait_for_other_instance` finds it answering, `show_for_other` shows or starts the window and notes it, then asks `_already_running` again and calls `end_launched` when the server stopped meanwhile |
+| `CloseWindow`, `BrowserEnds` | the person closes a window; the browser ends with its last one or stays in the background |
+| `Quit`, `QuitClose` | `Startup.quit` starts the thread of `AppWindow.close` in the program that holds the data folder's lock (`Startup.owns_window`): its `ChromiumWindow`, or one read from `app-window.json` when no Open ran (a start with `--no-browser`), sets `closed`, then `end_process` of every noted browser that is still the app window |
+| `ServerStops` | uvicorn stops answering |
+| `Exit` | `Startup.close` in `run_app`'s `finally` closes again, then the process ends; a server that stopped by itself (Ctrl-C) counts as a Quit there (`Startup.stopped`) |
+
+Constants: `MaxOpens` clicks, `MaxLaunch` browser starts; `RecordAtLaunch`, `Recheck`, `FinalClose`, `NotedClose` as above. `opened`: an Open of this program ran; the model starts without one, as a start with `--no-browser` does. Left out: a crash of LibrePhotos (the window stays and says LibrePhotos is not open, as a tab does), and a restart to update, which keeps the window on purpose (`handed_over`).
+
+| Config | Kind | Expected |
+|---|---|---|
+| AppWindowWindows | code | ok |
+| AppWindowWindowsBrokenRecordLate | mutation: noted only after the handover wait | QuitLeavesNothing |
+| AppWindowWindowsBrokenNoRecheck | mutation: a second start does not ask again | QuitLeavesNothing |
+| AppWindowWindowsBrokenNoFinalClose | mutation: `Startup.close` does not close again | QuitLeavesNothing |
+| AppWindowWindowsBrokenOpenerOnly | mutation `NotedClose = FALSE`: Quit closes only a window this program opened | QuitLeavesNothing |
 
 - 1: retrying a failed `migrate` backed up the half-migrated database each time and pruned, so the copy the docs say to restore was the half-migrated one, and after three retries none from before the update was left.
 - 2: one error raised in two processes made two new reports, and both were shared.
