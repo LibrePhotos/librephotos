@@ -55,6 +55,8 @@ services:
 
 Prüfe, ob der Treiber im Container angekommen ist: `docker compose exec backend ls /usr/share/vulkan/icd.d /etc/vulkan/icd.d` listet neben der von Mesa eine Datei `nvidia_icd` auf.
 
+<Since version="1.8.0" /> Das Image enthält jetzt `libXext`, eine Bibliothek, die der Vulkan-Treiber von NVIDIA (`libGLX_nvidia.so.0`) braucht. Bis 1.7.0 fehlte sie, sodass Vulkan den Treiber von NVIDIA nicht laden konnte, auch wenn das Toolkit ihn eingebunden hatte, und die Modelle liefen auf der CPU. Mit `VK_LOADER_DEBUG=error` am Dienst `backend` meldet der Vulkan-Loader dieser Versionen `libXext.so.6: cannot open shared object file` ([#3112](https://github.com/LibrePhotos/librephotos/issues/3112)).
+
 **Docker Desktop und WSL2 unter Windows:** Die Modelle laufen dort auf der CPU. Der Treiber von NVIDIA für WSL2 bringt CUDA in Linux-Container, aber keinen Vulkan-Treiber, und Vulkan von Mesa auf Direct3D 12 (Dozen) sieht die GPU, aber WebGPU akzeptiert sie nicht. LibrePhotos, das direkt unter Windows läuft, außerhalb von Docker, erreicht die GPU stattdessen über Direct3D 12.
 
 **Prüfe, ob es funktioniert:** Wenn ein Dienst für maschinelles Lernen sein erstes Modell auf der GPU gestartet hat, sagt das Backend-Protokoll das, einmal pro Dienst. Unter Linux meldet ONNX Runtime den Namen der GPU nicht, deshalb zeigt die Zeile den Hersteller, die PCI-IDs und den Steckplatz:

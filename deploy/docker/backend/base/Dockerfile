@@ -56,7 +56,7 @@ RUN curl -fsSL -o mesa.tar.xz "https://archive.mesa3d.org/mesa-${MESA_VERSION}.t
 FROM cgr.dev/chainguard/wolfi-base:latest@sha256:43f53fe2a02ba1a9484cc560ccf188da32f4a4b38055752514d78a3923ff05c8 AS runtime
 
 RUN sed -i 's/=.*//' /etc/apk/world && apk upgrade --no-cache && \
-    apk add --no-cache bash python-3.14 py3.14-pip perl libstdc++ vulkan-loader-libs mesa spirv-tools && \
+    apk add --no-cache bash python-3.14 py3.14-pip perl libstdc++ vulkan-loader-libs mesa spirv-tools libxext && \
     mkdir -p /usr/local/bin && \
     ln -sf /usr/bin/python3 /usr/local/bin/python
 
