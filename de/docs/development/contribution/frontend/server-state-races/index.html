@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.7486551b.css">
-<script src="/de/assets/js/runtime~main.32517b8b.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.754c98a0.js" defer="defer"></script>
 <script src="/de/assets/js/main.e3216d57.js" defer="defer"></script>
 </head>
 <body>
@@ -144,6 +144,13 @@ stays on screen, and the viewer asks for the photo at once and then again after 
 photo has another <code>thumbnail_revision</code>, the picture loads again and the turn ends; when it still has the old one after a
 minute, the turn ends without. A turn the server only makes after that minute is not shown until the photo is loaded
 again. After an error of the server (a 5xx) the turn ends at once, and the viewer asks in the same way.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> An answer with <code>picture_pending</code> says that a newer picture than the one the server has
+published is still being rendered, for example for a turn made on another device a moment later. The turn then stays
+on screen and the viewer asks for the photo in the same way, so the picture loads again once that render is published.
+A click while no other turn of the photo is on its way sends the photo&#x27;s <code>turn_state</code> as <code>from_turn_state</code>, and the
+answer&#x27;s <code>turn_state</code> replaces the one in the details, so that a turn from a view that is no longer current is refused
+(409 <code>turn_moved_on</code>) instead of being made on top of a turn the user has not seen. Clicks while a turn is on its way
+send none: the user sees the turns on screen and wants them added.</p>
 <p>The version has to outlive the viewer: a browser uses a picture it has already loaded on the page again without asking,
 so without the version a photo turned, left and opened again shows the old one. The slides beside the photo
 (<code>NeighbourMedia.tsx</code>) use the same version.</p>

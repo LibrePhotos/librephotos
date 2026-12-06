@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"en",defaultLocale:"en",locales:["en","de"],baseUrl:"/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/assets/css/styles.7486551b.css">
-<script src="/assets/js/runtime~main.3063d345.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.7ba65a78.js" defer="defer"></script>
 <script src="/assets/js/main.7a2dff43.js" defer="defer"></script>
 </head>
 <body>
@@ -123,6 +123,11 @@ that phone, so set them again once both are updated.</p></div></div>
 <p>Full-resolution originals are fetched on demand when you open a photo, so
 viewing an original still needs a connection unless it is a photo already on
 your device.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> Rotating a photo needs a connection. If the answer
+to a rotation is lost and you rotate the photo again, or the photo was turned
+on another device since you opened it, the app does not turn it a second time:
+it says the photo was already turned or changed and shows it as it is on the
+server. Up to 1.7.0 the second try turned the photo by 180°.</p>
 <p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The grid thumbnails stay within the cache size set in
 Settings, and when the cache is full the app removes the thumbnails you have
 not looked at for the longest time. <strong>Clear cache</strong> in Settings deletes the
@@ -236,8 +241,8 @@ back, for example a folder on a memory card you put back in, it is excluded agai
 <p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> <strong>Wi-Fi only</strong> holds for the whole upload: the app
 checks again right before a photo is sent and stops the upload when the phone
 leaves Wi-Fi (or the charger, with <strong>Charging only</strong>). The Backup tab says
-<em>Waiting for Wi-Fi</em>, the photo is sent again from the start, and an upload
-stopped this way does not count as a failed attempt. When the phone is back on
+<em>Waiting for Wi-Fi</em>, the photo continues later from the last part the server
+confirmed, and an upload stopped this way does not count as a failed attempt. When the phone is back on
 Wi-Fi while the app is open, the waiting uploads start within a minute, without
 scanning the photo library again; before, they waited for the next time the app
 was opened. Two limits: the app notices the move off Wi-Fi a moment after it
@@ -247,6 +252,18 @@ app runs again.</p>
 <p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> A photo the server rejected five times (for example
 because your account has no Scan Directory) is no longer sent again on every
 sync. It stays in the queue as failed until you tap <strong>Retry failed</strong> on the Backup tab.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Not released yet (comes after 1.7.0)</span> The app sends each photo and video in parts of at most
+1 MB, so uploads get through a reverse proxy with the default limit of nginx
+(<code>client_max_body_size 1m</code>), which the proxy of the LibrePhotos Docker setup
+keeps. When an upload stops (the app is closed, the phone leaves Wi-Fi, the
+connection drops), the next attempt continues from the last part the server
+confirmed instead of starting again. An upload the server dropped after a day
+starts again from the beginning, and so does a photo that changed on the phone
+in between. On iOS each part is its own background transfer: when iOS suspends
+the app, the part in flight can still finish, and the next part goes out when
+the app runs again. If the proxy refuses even one part as too large (HTTP 413),
+the app stops trying that photo and the Backup tab says so. Raise the proxy&#x27;s
+limit (<code>client_max_body_size</code> in nginx), for example to <code>2m</code>, then tap <strong>Retry failed</strong>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="sync-status-and-repair">Sync status and repair<a href="#sync-status-and-repair" class="hash-link" aria-label="Direct link to Sync status and repair" title="Direct link to Sync status and repair" translate="no">​</a></h2>
 <p>Open <strong>Sync status</strong> (from Settings) to see what the app is doing:</p>
 <ul>
