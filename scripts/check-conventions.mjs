@@ -36,9 +36,8 @@ const VERIFICATION_HINT = [
 ].join("\n");
 
 const LOCALES_HINT = [
-  "Weblate owns every language but English: add or change strings in apps/frontend/src/locales/en (and the mobile",
-  "app's en.ts) only. A maintainer's deliberate edit of another language carries a `Locale-edit: <reason>` trailer",
-  "in its commit message.",
+  "Weblate owns every language of the web app but English: add or change strings in apps/frontend/src/locales/en only.",
+  "A maintainer's deliberate edit of another language carries a `Locale-edit: <reason>` trailer in its commit message.",
 ].join("\n");
 
 function annotate(path, line, message) {

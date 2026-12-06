@@ -557,9 +557,7 @@ describe("locales", () => {
   it("tells translated locales from the English source", () => {
     assert.equal(isTranslatedLocale("apps/frontend/src/locales/de/translation.json"), true);
     assert.equal(isTranslatedLocale("apps/frontend/src/locales/en/translation.json"), false);
-    assert.equal(isTranslatedLocale("apps/mobile/src/i18n/locales/fr.ts"), true);
-    assert.equal(isTranslatedLocale("apps/mobile/src/i18n/locales/en.ts"), false);
-    assert.equal(isTranslatedLocale("apps/mobile/src/i18n/locales/index.ts"), false);
+    assert.equal(isTranslatedLocale("apps/mobile/src/i18n/locales/fr.ts"), false);
     assert.equal(isTranslatedLocale("apps/docs/i18n/de/code.json"), false);
   });
 

@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 
-const TRANSLATED = [/^apps\/frontend\/src\/locales\/(?!en\/)[^/]+\//, /^apps\/mobile\/src\/i18n\/locales\/(?!(?:en|index)\.)[^/]+$/];
+const TRANSLATED = [/^apps\/frontend\/src\/locales\/(?!en\/)[^/]+\//];
 const WEBLATE_COMMITTER = "hosted@weblate.org";
 const TRAILER = /^Locale-edit: \S.*$/m;
 
@@ -19,7 +19,7 @@ export function localeViolation(files, commits, { uncommitted = [] } = {}) {
 
 export function localeCommits(cwd, base, head) {
   const mergeBase = execFileSync("git", ["merge-base", base, head ?? "HEAD"], { cwd, encoding: "utf8" }).trim();
-  const paths = ["apps/frontend/src/locales", "apps/mobile/src/i18n/locales"];
+  const paths = ["apps/frontend/src/locales"];
   const log = execFileSync("git", ["log", "--format=%H%x1f%ce%x1f%s%x1f%B%x1e", `${mergeBase}..${head ?? "HEAD"}`, "--", ...paths], { cwd, encoding: "utf8" });
   return log
     .split("\x1e")
@@ -36,7 +36,7 @@ export function localeCommits(cwd, base, head) {
 }
 
 export function uncommittedLocales(cwd) {
-  const out = execFileSync("git", ["status", "--porcelain", "--", "apps/frontend/src/locales", "apps/mobile/src/i18n/locales"], { cwd, encoding: "utf8" });
+  const out = execFileSync("git", ["status", "--porcelain", "--", "apps/frontend/src/locales"], { cwd, encoding: "utf8" });
   return out
     .split("\n")
     .filter(Boolean)
