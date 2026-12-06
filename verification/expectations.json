@@ -3581,6 +3581,38 @@
       "mutation": "The count without the snapshot cutoff (the first version of this fix): a restore and a trash elsewhere that keep the number the same purge the newly trashed photo"
     },
     {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCount.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCountListed.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "EmptyDeletesConfirmed"
+      },
+      "mutation": "The count taken from the trash day lists (the code before 1.8.0): a trashed photo without a file is deleted but was not counted, and alone in the trash it hides the button"
+    },
+    {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCountNoPurgeRefresh.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountMatchesTrash"
+      },
+      "mutation": "Delete permanently on a selection without refreshing the trash count: the button keeps counting the deleted photos"
+    },
+    {
+      "spec": "trash/EmptyTrashCount.tla",
+      "config": "trash/EmptyTrashCountNoToggleRefresh.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "CountMatchesTrash"
+      },
+      "mutation": "A trash or restore in this tab without refreshing the trash count (a count key under the day lists the toggle patches in place)"
+    },
+    {
       "spec": "trash/DerivedFiles.tla",
       "config": "trash/DerivedFiles.cfg",
       "expect": "ok"
