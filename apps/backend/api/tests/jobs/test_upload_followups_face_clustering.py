@@ -320,7 +320,7 @@ class ClusteringMovesTheWatermarkTest(ClusterNewFacesTestBase):
     def test_a_face_added_while_it_clusters_stays_new(self):
         last = _add_faces(self.user, 5)
 
-        def add_a_face(user):
+        def add_a_face(user, watermark):
             _add_faces(self.user, 1)
             return ClusterPlan([], 1, 0)
 

@@ -13,6 +13,7 @@
             transaction; the faces may be labelled or deleted after it.
    Lock     create_all_clusters: the transaction under the clustering lock;
             with Locked, lock_rebuilt_rows locks every face the rebuild reads
+            that is still in the library
             (on SQLite the write transaction holds the database).
    Read     write_clusters -> api/faces/cluster_manager.py faces_to_file: the
             ids and people of the group's faces still there, PageSize faces a

@@ -6,10 +6,11 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 from django.db import connection
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 
 from api.faces import classify, cluster_manager
+from api.faces.clustering_gate import latest_face_id
 from api.models import Face, LongRunningJob
 from api.models.cluster import UNKNOWN_CLUSTER_ID, Cluster, unit_length
 from api.tests.utils import (
@@ -180,3 +181,45 @@ class TrainingTest(LargeLibraryTest):
         self.assertEqual(labelled, LABELLED)
         self.assertEqual(rows.ids, [self.anna.pk] * LABELLED + [unknown_person])
         self.assertEqual(rows.data()["encoding"].shape, (LABELLED + 1, DIMENSIONS))
+
+
+class EncodingRowsTest(SimpleTestCase):
+    def test_a_face_past_the_count_is_left_out_instead_of_growing_the_matrix(
+        self,
+    ) -> None:
+        rows = classify._EncodingRows(2)
+
+        for face_id in (1, 2, 3):
+            rows.add(face_id, np.ones(4))
+
+        self.assertEqual(rows.ids, [1, 2])
+        self.assertEqual(rows.data()["encoding"].shape, (2, 4))
+        assert rows.matrix is not None
+        self.assertEqual(rows.matrix.shape, (2, 4))
+
+
+class ReadingForClusteringTest(LargeLibraryTest):
+    def test_a_face_added_while_the_encodings_are_read_is_left_for_later(
+        self,
+    ) -> None:
+        watermark = latest_face_id(self.user)
+        real_pages = classify._encoding_pages
+        added: list[int] = []
+
+        def add_a_face_first(faces: object) -> object:
+            face = create_test_face(
+                photo=self.faces[0].photo,
+                encoding=np.ones(DIMENSIONS).tobytes().hex(),
+            )
+            added.append(face.pk)
+            return real_pages(faces)
+
+        with (
+            patch.object(classify, "ENCODING_PAGE", PAGE),
+            patch.object(classify, "_encoding_pages", side_effect=add_a_face_first),
+        ):
+            data = classify.collect_face_encodings(self.user, watermark)
+
+        self.assertEqual(data["id"], self.ids)
+        self.assertNotIn(added[0], data["id"])
+        self.assertEqual(data["encoding"].shape, (FACES, DIMENSIONS))

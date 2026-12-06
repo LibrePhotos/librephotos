@@ -27,6 +27,7 @@ from api.faces.classify import (
     known_encodings,
     unlabelled_pages,
 )
+from api.faces.clustering_gate import latest_face_id
 from api.models import Face, LongRunningJob, Person, Photo
 from api.models.cluster import Cluster
 from api.models.photo import restore_photos, trash_photos
@@ -56,7 +57,7 @@ class FaceSetup(TestCase):
     def learned_ids(self) -> set[int]:
         """Face ids clustering reads, and those training reads (labelled faces
         are keyed by their person, so they come back as the person's id)."""
-        return set(collect_face_encodings(self.user)["id"])
+        return set(collect_face_encodings(self.user, latest_face_id(self.user))["id"])
 
     def trained_unknown_ids(self) -> set[int]:
         return {

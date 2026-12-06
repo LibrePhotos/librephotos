@@ -241,7 +241,8 @@ class _EncodingRows:
             )
             return
         if len(self.ids) == len(self.matrix):
-            self.matrix = np.concatenate([self.matrix, np.empty_like(self.matrix)])
+            logger.debug("Skipping face %d: more faces than were counted", face_id)
+            return
         self.matrix[len(self.ids)] = encoding
         self.ids.append(face_id if key is None else key)
 
@@ -267,8 +268,8 @@ def _encoding_pages(
         after = page[-1][0]
 
 
-def collect_face_encodings(user: User) -> _FaceMatrix:
-    faces = Face.objects.owned_by(user).for_recognition()
+def collect_face_encodings(user: User, watermark: int) -> _FaceMatrix:
+    faces = Face.objects.owned_by(user).for_recognition().filter(id__lte=watermark)
     rows = _EncodingRows(faces.count())
     for page in _encoding_pages(faces):
         for face_id, _, encoding in page:
@@ -321,9 +322,9 @@ class ClusterPlan:
     target_count: int
 
 
-def plan_clusters(user: User) -> ClusterPlan:
+def plan_clusters(user: User, watermark: int) -> ClusterPlan:
     """Cluster the encodings of the user's faces; nothing is written."""
-    data = collect_face_encodings(user)
+    data = collect_face_encodings(user, watermark)
     target_count = len(data["id"])
     if target_count == 0:
         return ClusterPlan([], 1, 0)
@@ -385,7 +386,7 @@ def create_all_clusters(user: User, lrj: LongRunningJob | None = None) -> int:
     # Taken before the faces are read: a face added while the rebuild runs
     # is not in it, so the upload follow-ups count it as new (#2738).
     watermark = latest_face_id(user)
-    plan = plan_clusters(user)
+    plan = plan_clusters(user, watermark)
     if lrj is not None:
         lrj.stop_if_cancelled()
     with transaction.atomic():
@@ -468,10 +469,10 @@ def known_encodings(user: User) -> tuple[_EncodingRows, int]:
     faces = labelled_faces(user)
     clusters = Cluster.objects.owned_by(user).filter(person__kind=Person.KIND_CLUSTER)
     rows = _EncodingRows(faces.count() + clusters.count())
-    labelled_rows = faces.values_list("id", "person_id", "encoding")
-    for face_id, person_id, encoding in labelled_rows.iterator(ENCODING_PAGE):
-        assert person_id is not None
-        rows.add(face_id, stored_encoding(encoding), key=person_id)
+    for page in _encoding_pages(faces):
+        for face_id, person_id, encoding in page:
+            assert person_id is not None
+            rows.add(face_id, stored_encoding(encoding), key=person_id)
     labelled = len(rows.ids)
     for cluster_id, person_id, mean in clusters.order_by("pk").values_list(
         "pk", "person_id", "mean_face_encoding"
