@@ -30,7 +30,14 @@ const stubs = vi.hoisted(() => ({
   create: vi.fn<(name: string) => Promise<AlbumCollection>>(),
   rename: vi.fn<(params: RenameParams) => Promise<AlbumCollection>>(),
   remove: vi.fn<(params: DeleteParams, options?: { onSettled?: () => void }) => void>(),
+  refresh: vi.fn<() => Promise<readonly number[] | undefined>>(),
+  saveNotice: vi.fn<() => void>(),
 }));
+
+vi.mock("../../service/notifications", async importOriginal => {
+  const actual = await importOriginal<typeof import("../../service/notifications")>();
+  return { ...actual, notification: { ...actual.notification, saveUnconfirmed: stubs.saveNotice } };
+});
 
 vi.mock("../../api_client/albums/hooks", () => ({
   useFetchAlbumCollectionsQuery: () => ({
@@ -41,6 +48,7 @@ vi.mock("../../api_client/albums/hooks", () => ({
     refetch: () => Promise.resolve(),
   }),
   useSetUserAlbumCollectionsMutation: () => ({ mutateAsync: stubs.setCollections }),
+  useRefreshUserAlbumCollections: () => stubs.refresh,
   useCreateAlbumCollectionMutation: () => ({ mutateAsync: stubs.create, isPending: false }),
   useRenameAlbumCollectionMutation: () => ({ mutateAsync: stubs.rename, isPending: false }),
   useDeleteAlbumCollectionMutation: () => ({ mutate: stubs.remove, isPending: false }),
@@ -78,6 +86,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   stubs.collections = [family, travel];
   stubs.puts.length = 0;
+  stubs.refresh.mockReset().mockResolvedValue(undefined);
+  stubs.saveNotice.mockReset();
   stubs.setCollections.mockImplementation(
     ({ collectionIds }) =>
       new Promise<void>((resolve, reject) => stubs.puts.push({ ids: [...collectionIds], resolve, reject }))
@@ -209,19 +219,26 @@ describe("AlbumCollectionsModal", () => {
     await act(async () => defined(stubs.puts[0]).reject(new Error("offline")));
 
     expect(stubs.puts).toHaveLength(1);
+    expect(stubs.saveNotice).not.toHaveBeenCalled();
+    expect(stubs.refresh).not.toHaveBeenCalled();
     expect(checkbox("Travel").checked).toBe(true);
     expect(checkbox("Family").checked).toBe(false);
     expect(checkbox("City").checked).toBe(false);
   });
 
-  it("gives up on a save that never answers, shows the stored list and saves the next tick", async () => {
+  it("gives up on a save that never answers, says so, refetches and saves the next tick", async () => {
     vi.useFakeTimers();
     try {
+      stubs.refresh.mockResolvedValue([travel.id]);
       await renderChecklist();
       await click(checkbox("Family"));
       expect(stubs.puts).toHaveLength(1);
 
       await act(async () => vi.advanceTimersByTime(30_000));
+      expect(stubs.saveNotice).toHaveBeenCalledTimes(1);
+      expect(stubs.refresh).toHaveBeenCalledTimes(1);
+      await act(async () => Promise.resolve());
+
       expect(checkbox("Family").checked).toBe(false);
 
       await click(checkbox("Family"));
@@ -229,6 +246,35 @@ describe("AlbumCollectionsModal", () => {
         [3, 5],
         [3, 5],
       ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a newer tick when the timeout refetch answers while it is being saved", async () => {
+    vi.useFakeTimers();
+    try {
+      let answerRefresh: (ids: readonly number[]) => void = () => undefined;
+      stubs.refresh.mockImplementation(
+        () =>
+          new Promise<readonly number[]>(resolve => {
+            answerRefresh = resolve;
+          })
+      );
+      stubs.collections = [family, travel, city];
+      await renderChecklist();
+      await click(checkbox("Family"));
+      await act(async () => vi.advanceTimersByTime(30_000));
+
+      await click(checkbox("City"));
+      expect(stubs.puts.map(put => put.ids)).toEqual([
+        [3, 5],
+        [3, 5, 8],
+      ]);
+
+      await act(async () => answerRefresh([travel.id]));
+      expect(checkbox("Family").checked).toBe(true);
+      expect(checkbox("City").checked).toBe(true);
     } finally {
       vi.useRealTimers();
     }

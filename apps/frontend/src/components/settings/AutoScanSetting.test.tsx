@@ -17,7 +17,10 @@ const stubs = vi.hoisted(() => ({
   query: { data: undefined as Partial<SiteSettings> | undefined, dataUpdatedAt: 1 },
 }));
 
-vi.mock("../../api_client/settings/hooks", () => ({ useGetSettingsQuery: () => stubs.query }));
+vi.mock("../../api_client/settings/hooks", () => ({
+  useGetSettingsQuery: () => stubs.query,
+  useRefreshSiteSettings: () => () => Promise.resolve(),
+}));
 vi.mock("./useSaveSiteSettings", () => ({ useSaveSiteSettingsAsync: () => stubs.save }));
 
 const STATUS = {

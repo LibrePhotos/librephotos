@@ -66,6 +66,7 @@ vi.mock("../../api_client/albums/hooks", () => ({
     isLoading: false,
   }),
   useSetPersonGroupsMutation: () => ({ mutateAsync: stubs.setGroups }),
+  useRefreshPersonGroups: () => async () => [],
   useCreatePersonGroupMutation: () => ({ mutateAsync: vi.fn<(name: string) => Promise<void>>(), isPending: false }),
   useSetPersonAlbumCoverMutation: () => ({ mutate: stubs.setCover }),
 }));

@@ -37,6 +37,7 @@ vi.mock("./PhotoFolderRow", () => ({ PhotoFolderRow: () => null }));
 vi.mock("../../api_client/user/hooks", () => ({
   useFetchUserSelfDetailsQuery: () => ({ data: mocks.user }),
   useUpdateUserMutation: () => ({ mutateAsync: mocks.save, isPending: false }),
+  useRefreshUserSelfDetails: () => () => Promise.resolve(),
 }));
 vi.mock("../../api_client/jobs/hooks", () => ({
   useApplyDateRules: () => ({ start: mocks.applyDateRules, running: false }),

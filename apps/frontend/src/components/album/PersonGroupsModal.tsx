@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import {
   useCreatePersonGroupMutation,
   useFetchPersonGroupsQuery,
+  useRefreshPersonGroups,
   useSetPersonGroupsMutation,
 } from "../../api_client/albums/hooks";
 import { ICON_SIZE } from "../../uiConstants";
@@ -29,9 +30,12 @@ function Checklist({ person, onClose }: Omit<Props, "opened">) {
   const groupsQuery = useFetchPersonGroupsQuery();
   const listFailure = useListFailure(groupsQuery);
   const setGroups = useSetPersonGroupsMutation();
+  const refreshGroups = useRefreshPersonGroups(person.id);
   const createGroup = useCreatePersonGroupMutation({ reportsErrors: true });
-  const { checked, toggle, add } = useChecklistSave(person.group_ids, ids =>
-    setGroups.mutateAsync({ personId: person.id, groupIds: ids })
+  const { checked, toggle, add } = useChecklistSave(
+    person.group_ids,
+    ids => setGroups.mutateAsync({ personId: person.id, groupIds: ids }),
+    refreshGroups
   );
   const groups = groupsQuery.data ?? [];
 

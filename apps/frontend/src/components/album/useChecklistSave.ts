@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { notification } from "../../service/notifications";
 import { SAVE_TIMEOUT_MS, settleWithin } from "../../util/settleWithin";
 
 function toggled(ids: readonly number[], id: number): number[] {
@@ -9,7 +10,11 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
   return a.length === b.length && a.every(id => b.includes(id));
 }
 
-export function useChecklistSave(initial: readonly number[], put: (ids: number[]) => Promise<unknown>) {
+export function useChecklistSave(
+  initial: readonly number[],
+  put: (ids: number[]) => Promise<unknown>,
+  refresh?: () => Promise<readonly number[] | undefined>
+) {
   const [checked, setChecked] = useState<number[]>(() => [...initial]);
   const stored = useRef<number[]>([...initial]);
   const wanted = useRef<number[]>([...initial]);
@@ -19,10 +24,27 @@ export function useChecklistSave(initial: readonly number[], put: (ids: number[]
     if (sending.current || sameIds(wanted.current, stored.current)) return;
     const sent = wanted.current;
     sending.current = true;
+    let timedOut = false;
     void settleWithin(
       put(sent).then(() => true),
       SAVE_TIMEOUT_MS,
-      false
+      false,
+      () => {
+        timedOut = true;
+        notification.saveUnconfirmed();
+        const atTimeout = wanted.current;
+        void refresh?.().then(
+          fresh => {
+            if (!fresh) return;
+            stored.current = [...fresh];
+            if (sameIds(wanted.current, atTimeout)) {
+              wanted.current = [...fresh];
+              setChecked([...fresh]);
+            }
+          },
+          () => undefined
+        );
+      }
     ).then(saved => {
       sending.current = false;
       if (saved) {
@@ -30,8 +52,10 @@ export function useChecklistSave(initial: readonly number[], put: (ids: number[]
         flush();
         return;
       }
-      wanted.current = stored.current;
-      setChecked(stored.current);
+      if (!timedOut) {
+        wanted.current = stored.current;
+        setChecked(stored.current);
+      }
     });
   };
 

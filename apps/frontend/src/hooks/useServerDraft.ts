@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef } from "react";
+import { notification } from "../service/notifications";
 import { plainDataEqual } from "../util/helpers";
 import { SAVE_TIMEOUT_MS, settleWithin } from "../util/settleWithin";
 
@@ -59,13 +60,17 @@ type Options<T> = Readonly<{
   isEqual?: (a: T, b: T) => boolean;
   /** A refused save keeps the draft to fix (a form with a Save button) instead of showing the server's value. */
   keepOnFailure?: boolean;
+  refreshAfterTimeout?: () => unknown;
 }>;
 
 /**
  * Edits `server` through `draftReducer`. `commit` saves the draft (or the value given), and skips
  * the request when nothing changed; it resolves whether the value is stored.
  */
-export function useServerDraft<T>(server: T, { save, rebase, isEqual = Object.is, keepOnFailure = false }: Options<T>) {
+export function useServerDraft<T>(
+  server: T,
+  { save, rebase, isEqual = Object.is, keepOnFailure = false, refreshAfterTimeout }: Options<T>
+) {
   const [state, dispatch] = useReducer(draftReducer<T>, CLEAN);
   const lastSeq = useRef(0);
   const inFlight = useRef(0);
@@ -86,7 +91,10 @@ export function useServerDraft<T>(server: T, { save, rebase, isEqual = Object.is
     dispatch({ type: "save", draft: next, seq, server });
     inFlight.current += 1;
     const run = queue.current.then(async () => {
-      const stored = await settleWithin(save(next, known.current), SAVE_TIMEOUT_MS, false);
+      const stored = await settleWithin(save(next, known.current), SAVE_TIMEOUT_MS, false, () => {
+        notification.saveUnconfirmed();
+        void refreshAfterTimeout?.();
+      });
       if (stored) known.current = next;
       return stored;
     });

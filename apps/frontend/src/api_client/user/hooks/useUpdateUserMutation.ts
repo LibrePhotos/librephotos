@@ -1,10 +1,15 @@
 import { endpoints, folderKeys, userKeys, type User } from "@librephotos/api-client";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { notification } from "../../../service/notifications";
 import { apiClient, queryClient } from "../../api";
 import { mutationErrorMeta, type MutationErrorOptions } from "../../mutationErrors";
 
 export type UserUpdate = Partial<User> & Pick<User, "id"> & { current_password?: string };
+
+export const useRefreshUserSelfDetails = () => {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: userKeys.selfDetails() });
+};
 
 type UpdateUserOptions = MutationErrorOptions & {
   /** Skip the success toast, e.g. for the photo grid's debounced display preferences. */

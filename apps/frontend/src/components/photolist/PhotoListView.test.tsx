@@ -87,6 +87,7 @@ vi.mock("../../api_client/photos/hooks", () => ({
 vi.mock("../../api_client/user/hooks", () => ({
   useCurrentUserSelfDetailsQuery: () => ({ data: userHooks.self, isLoading: false }),
   useUpdateUserMutation: vi.fn(() => ({ mutateAsync: userHooks.mutate })),
+  useRefreshUserSelfDetails: () => () => Promise.resolve(),
 }));
 vi.mock("../../api_client/user/hooks/usePhotoOrder", () => ({
   useSetPhotoOrderMutation: () => ({ mutate: userHooks.setOrder }),

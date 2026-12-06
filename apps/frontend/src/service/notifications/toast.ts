@@ -131,7 +131,12 @@ async function undoInTurn(undos: ReadonlyArray<() => Promise<unknown>>): Promise
   }
 }
 
+function saveUnconfirmed() {
+  show("warning", i18n.t("toasts.saveunconfirmed"), { id: "save-unconfirmed" });
+}
+
 export const toast = {
+  saveUnconfirmed,
   success: (message: ReactNode, options?: ToastOptions) => show("success", message, options),
   info: (message: ReactNode, options?: ToastOptions) => show("info", message, options),
   warning: (message: ReactNode, options?: ToastOptions) => show("warning", message, options),

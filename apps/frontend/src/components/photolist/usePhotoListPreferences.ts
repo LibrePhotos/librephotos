@@ -1,6 +1,6 @@
 import type { PhotoOrder, User } from "@librephotos/api-client";
 import { useDebouncedCallback } from "@mantine/hooks";
-import { useUpdateUserMutation } from "../../api_client/user/hooks";
+import { useRefreshUserSelfDetails, useUpdateUserMutation } from "../../api_client/user/hooks";
 import { useSetPhotoOrderMutation } from "../../api_client/user/hooks/usePhotoOrder";
 import { useServerDraft } from "../../hooks/useServerDraft";
 import { plainDataEqual } from "../../util/helpers";
@@ -38,6 +38,7 @@ type PreferenceFields = Pick<User, "id" | "image_scale" | "text_alignment" | "he
 export const usePhotoListPreferences = (userSelfDetails: PreferenceFields | undefined) => {
   // Silent: the debounced grid preference saves would otherwise pop an "Update user" toast.
   const updateUser = useUpdateUserMutation({ silent: true });
+  const refreshUser = useRefreshUserSelfDetails();
   const setPhotoOrder = useSetPhotoOrderMutation();
   const userId = userSelfDetails?.id;
 
@@ -60,6 +61,7 @@ export const usePhotoListPreferences = (userSelfDetails: PreferenceFields | unde
           )
         : Promise.resolve(false),
     isEqual: plainDataEqual,
+    refreshAfterTimeout: refreshUser,
   });
   // Changes made within one pause are saved together.
   const flush = useDebouncedCallback(() => void draft.commit(), 500);

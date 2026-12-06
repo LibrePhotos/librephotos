@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   settingsQuery: {
     isLoading: false,
     dataUpdatedAt: 1,
+    refetch: () => Promise.resolve({}),
     data: {
       allow_registration: false,
       allow_upload: true,
@@ -31,8 +32,14 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock("../../api_client/settings/hooks", () => ({ useGetSettingsQuery: () => mocks.settingsQuery }));
+vi.mock("react-i18next", () => ({
+  initReactI18next: { type: "3rdParty", init: () => undefined },
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
+vi.mock("../../api_client/settings/hooks", () => ({
+  useGetSettingsQuery: () => mocks.settingsQuery,
+  useRefreshSiteSettings: () => mocks.settingsQuery.refetch,
+}));
 vi.mock("./useSaveSiteSettings", () => ({
   useSaveSiteSettingsAsync: () => mocks.save,
   useSaveSiteSettings: () => (input: SiteSettingsUpdate) => void mocks.save(input),

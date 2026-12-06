@@ -73,6 +73,7 @@ vi.mock("../../../api_client/albums/hooks", () => ({
   useRenamePersonAlbumMutation: () => ({ mutate: () => {} }),
   useDeletePersonAlbumMutation: () => ({ mutate: () => {} }),
   useFetchPersonGroupsQuery: () => ({ data: GROUPS, isLoading: false }),
+  useRefreshPersonGroups: () => async () => [],
   useSetPersonGroupsMutation: () => ({ mutate: () => {} }),
   useCreatePersonGroupMutation: () => ({ mutateAsync: () => Promise.resolve(), isPending: false }),
   useRenamePersonGroupMutation: () => ({ mutateAsync: () => Promise.resolve(), isPending: false }),
