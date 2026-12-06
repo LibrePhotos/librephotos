@@ -41,3 +41,6 @@ jobs:
       - name: verification change with every stateful change
         if: ${{ !cancelled() }}
         run: node scripts/check-conventions.mjs --only verification --base "$BASE_SHA"
+      - name: no translated locale edited outside Weblate
+        if: ${{ !cancelled() }}
+        run: node scripts/check-conventions.mjs --only locales --base "$BASE_SHA"

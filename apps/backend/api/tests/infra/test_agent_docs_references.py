@@ -57,10 +57,13 @@ def _docs() -> list[tuple[str, str]]:
     found = [
         (f"apps/backend/{name}", (BACKEND / name).read_text(encoding="utf-8"))
         for name in BACKEND_DOCS
+        if (BACKEND / name).is_file()
     ]
     if HAS_REPO:
         found += [
-            (name, (REPO / name).read_text(encoding="utf-8")) for name in REPO_DOCS
+            (name, (REPO / name).read_text(encoding="utf-8"))
+            for name in REPO_DOCS
+            if (REPO / name).is_file()
         ]
     return found
 
