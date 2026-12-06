@@ -4,13 +4,9 @@ description: "The desktop app's settings: where edits are saved (XMP sidecar, th
 sidebar_position: 5
 ---
 
-:::note Preview
-The [desktop app](./index.md) is not released yet.
-:::
-
 Open **Settings** in the library's sidebar. Settings are saved in the app's database on this computer.
 
-## Where edits are saved
+## Where edits are saved {#where-edits-are-saved}
 
 Where favourites, ratings, captions, keywords and dates you change in the viewer are saved:
 
@@ -20,22 +16,24 @@ Where favourites, ratings, captions, keywords and dates you change in the viewer
 
 The details are in [Where edits are saved](./editing.md#where-edits-are-saved).
 
-## Maps
+## Maps {#maps}
 
 **Show a map from OpenStreetMap** adds a small map to the location of a picture in the info panel. It is off at first: the map is loaded from `tile.openstreetmap.org`, which then learns roughly where your pictures were taken. When it is off, the panel shows the coordinates and **Open in map**, which opens the place in your browser.
 
-## Changes for the server
+## Changes for the server {#changes-for-the-server}
 
 How many of your edits wait to be sent to your LibrePhotos server, for pictures that are on it (see [Pictures on your LibrePhotos server](./editing.md#pictures-on-your-librephotos-server)). **Everything is sent** when none wait. Changes the server refused stay here; **Try again** sends them once more.
 
-## About and licences
+<Since version="1.8.0" /> A change the server keeps failing (a server error eight times in a row) and changes from before the update to 1.8.0 that the app cannot match to the account you are signed in to are listed as not sent; the app never sends the latter. **Discard** removes every change that is not going to be sent. Being offline, or a server that is down or busy, never counts toward giving up: those changes keep waiting, tried again less and less often, at least every 16 minutes.
+
+## About and licences {#about-and-licences}
 
 <Since version="1.7.0" />
 
 The last card, **About LibrePhotos Viewer**, shows the app's version and links to its **Source code** and its [privacy policy](./privacy.md).
 
-![The About LibrePhotos Viewer card at the bottom of Settings: the version, the MIT license, the Adobe DNG and Independent JPEG Group notices, and the Open-source licences, Source code and Privacy policy buttons](../../../static/img/shots/desktop/about-card.webp)
+![The About LibrePhotos Viewer card at the bottom of Settings: the version, the MIT license, the Adobe DNG and Independent JPEG Group notices, and the Open-source licences, Source code and Privacy policy buttons](/img/shots/desktop/about-card.webp)
 
 **Open-source licences** lists every open-source component the app is built with, each with its license text. The same list is the file `THIRD-PARTY-NOTICES.txt` in the app's install folder (on a Mac, inside the app: right-click it in Applications, **Show Package Contents**, `Contents/Resources`).
 
-![The Open-source licences dialog listing the components, their licenses and where their source is](../../../static/img/shots/desktop/open-source-licences.webp)
+![The Open-source licences dialog listing the components, their licenses and where their source is](/img/shots/desktop/open-source-licences.webp)

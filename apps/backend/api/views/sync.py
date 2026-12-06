@@ -1,32 +1,16 @@
-"""Mobile-v2 delta-sync endpoints (doc 04 §3-§5).
-
-Keyset-paginated pull feeds + a merged tombstone log, one endpoint per entity,
-uniform envelope::
-
-    {
-      "v": 1,
-      "items": [ ...flat summary rows... ],
-      "tombstones": [ "id", ... ],
-      "next_cursor": "<b64>" | null,   # null => caught up (stop looping)
-      "total": 123,                    # only on the seed request (no cursor)
-      "server_time": "<iso>"
-    }
-    410 { "error": "cursor_expired" } # cursor older than the tombstone horizon
-
-The client persists its durable cursor as the ``(last_modified, id)`` of the
-last item it has applied; ``next_cursor`` is only a loop-continuation token.
-"""
-
 import base64
 import binascii
 from collections import defaultdict
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any, TypeVar
 from uuid import UUID
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import models
 from django.db.models import Count, Exists, OuterRef, Q, QuerySet, Subquery
+from django.db.models.functions import Now
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import serializers
@@ -82,7 +66,7 @@ from api.serializers.sync_responses import (
 )
 from api.sharing.grants import GrantLookup
 
-ENVELOPE_VERSION = 1
+ENVELOPE_VERSION = 2
 
 # One ``.values()`` row of a feed.
 Row = dict[str, Any]
@@ -93,9 +77,97 @@ ViewT = TypeVar("ViewT", bound=APIView)
 # --------------------------------------------------------------------------- #
 # cursor helpers
 # --------------------------------------------------------------------------- #
-def encode_cursor(last_modified: datetime, pk: object) -> str:
-    raw = f"{last_modified.isoformat()}|{pk}"
-    return base64.urlsafe_b64encode(raw.encode()).decode()
+CURSOR_OVERLAP = timedelta(minutes=10)
+CURSOR_FORMAT = "2"
+
+
+@dataclass(frozen=True)
+class SyncCursor:
+    anchor: datetime
+    continuing: bool
+    after: datetime | None
+    after_pk: str | None
+
+    def encode(self) -> str:
+        after = "" if self.after is None else self.after.isoformat()
+        kind = "c" if self.continuing else "r"
+        raw = "|".join(
+            (CURSOR_FORMAT, kind, self.anchor.isoformat(), after, self.after_pk or "")
+        )
+        return base64.urlsafe_b64encode(raw.encode()).decode()
+
+    @classmethod
+    def decode(cls, token: str) -> SyncCursor:
+        raw = base64.urlsafe_b64decode(token.encode()).decode()
+        if not raw.startswith(f"{CURSOR_FORMAT}|"):
+            iso, pk = raw.split("|", 1)
+            last_modified = aware(iso)
+            return cls(last_modified, False, last_modified, pk)
+        _, kind, anchor, after, after_pk = raw.split("|")
+        if kind not in ("c", "r"):
+            raise ValueError(kind)
+        return cls(
+            aware(anchor),
+            kind == "c",
+            aware(after) if after else None,
+            after_pk or None,
+        )
+
+    def tombstones_since(self) -> datetime | None:
+        return None if self.continuing else self.anchor - CURSOR_OVERLAP
+
+    def expired(self, now: datetime) -> bool:
+        horizon = now - timedelta(days=DeletionLog.PRUNE_HORIZON_DAYS)
+        too_old = self.anchor - CURSOR_OVERLAP < horizon
+        return too_old or self.anchor > now + CURSOR_OVERLAP
+
+
+def aware(iso: str) -> datetime:
+    value = datetime.fromisoformat(iso)
+    if value.tzinfo is None:
+        raise ValueError(iso)
+    return value.astimezone(UTC)
+
+
+def invalid_cursor() -> ValidationError:
+    return ValidationError(
+        {"cursor": "The sync cursor is not valid."}, code="invalid_cursor"
+    )
+
+
+def database_now(user: User) -> datetime:
+    stamp = (
+        User.objects.filter(pk=user.pk)
+        .annotate(now=Now())
+        .values_list("now", flat=True)
+        .first()
+    )
+    if not isinstance(stamp, datetime) or stamp.tzinfo is None:
+        raise RuntimeError(f"The database clock gave {stamp!r}, not an aware time")
+    return stamp
+
+
+def read_cursor(token: str | None, now: datetime) -> SyncCursor | None:
+    if not token:
+        return None
+    try:
+        cursor = SyncCursor.decode(token)
+        expired = cursor.expired(now)
+    except (
+        ValueError,
+        TypeError,
+        OverflowError,
+        binascii.Error,
+        UnicodeDecodeError,
+    ) as error:
+        raise invalid_cursor() from error
+    if expired:
+        raise Gone(
+            "The sync cursor is older than the deletion log; pull again "
+            "without a cursor.",
+            code="cursor_expired",
+        )
+    return cursor
 
 
 def sync_feed(
@@ -107,13 +179,6 @@ def sync_feed(
             parameters=[SyncQuery], responses=page, description=description
         )
     )
-
-
-def decode_cursor(cursor: str) -> tuple[datetime, str]:
-    """Return (datetime, pk_str). Raises ValueError on a malformed cursor."""
-    raw = base64.urlsafe_b64decode(cursor.encode()).decode()
-    iso, pk = raw.split("|", 1)
-    return datetime.fromisoformat(iso), pk
 
 
 class BaseSyncView[ModelT: models.Model](APIView):
@@ -142,76 +207,77 @@ class BaseSyncView[ModelT: models.Model](APIView):
         return list(self.annotate(qs, user).values(*self.values_fields)[:limit])
 
     def _apply_keyset(
-        self,
-        qs: QuerySet[ModelT],
-        cursor_dt: datetime | None,
-        cursor_pk: str | None,
+        self, qs: QuerySet[ModelT], cursor: SyncCursor | None
     ) -> QuerySet[ModelT]:
-        if cursor_dt is None:
+        if cursor is None or cursor.after is None:
             return qs
+        if cursor.after_pk is None:
+            return qs.filter(last_modified__gte=cursor.after)
         return qs.filter(
-            Q(last_modified__gt=cursor_dt)
-            | (Q(last_modified=cursor_dt) & Q(**{f"{self.pk_field}__gt": cursor_pk}))
+            Q(last_modified__gt=cursor.after)
+            | (
+                Q(last_modified=cursor.after)
+                & Q(**{f"{self.pk_field}__gt": cursor.after_pk})
+            )
         )
 
-    def get_tombstones(self, user: User, cursor_dt: datetime | None) -> list[str]:
-        # On a seed pull the client starts empty, so tombstones are irrelevant.
-        if self.entity is None or cursor_dt is None:
+    def get_tombstones(self, user: User, since: datetime | None) -> list[str]:
+        if self.entity is None or since is None:
             return []
         return [
             str(eid)
             for eid in DeletionLog.objects.owned_by(user)
-            .filter(entity=self.entity, deleted_at__gt=cursor_dt)
+            .filter(entity=self.entity, deleted_at__gte=since)
             .values_list("entity_id", flat=True)
         ]
 
+    def _resume(
+        self, cursor: SyncCursor | None, rows: list[Row], anchor: datetime
+    ) -> SyncCursor:
+        after, after_pk = (cursor.after, cursor.after_pk) if cursor else (None, None)
+        if rows:
+            after, after_pk = rows[-1]["last_modified"], str(rows[-1][self.pk_field])
+        floor = anchor - CURSOR_OVERLAP
+        if after is not None and after >= floor:
+            after, after_pk = floor, None
+        return SyncCursor(anchor, False, after, after_pk)
+
     def get(self, request: Request) -> Response:
         user = request_user(request)
-
         params = parse_query(request, SyncQuery)
-        cursor = params.get("cursor") or None
-        cursor_dt = None
-        cursor_pk = None
-        if cursor:
-            try:
-                cursor_dt, cursor_pk = decode_cursor(cursor)
-            except (ValueError, binascii.Error, UnicodeDecodeError) as error:
-                raise ValidationError(
-                    {"cursor": "The sync cursor is not valid."}, code="invalid_cursor"
-                ) from error
-            horizon = timezone.now() - timedelta(days=DeletionLog.PRUNE_HORIZON_DAYS)
-            if cursor_dt < horizon:
-                # The mobile app re-seeds on this 410.
-                raise Gone(
-                    "The sync cursor is older than the deletion log; pull again "
-                    "without a cursor.",
-                    code="cursor_expired",
-                )
-
+        now = database_now(user)
+        cursor = read_cursor(params.get("cursor") or None, now)
         page_size = params["page_size"]
 
-        qs = self.scoped_queryset(user)
-        qs = self._apply_keyset(qs, cursor_dt, cursor_pk)
-        qs = qs.order_by("last_modified", self.pk_field)
-
-        rows = self._materialize(qs, page_size, user)
-
+        try:
+            qs = self._apply_keyset(self.scoped_queryset(user), cursor)
+        except (ValueError, DjangoValidationError) as error:
+            raise invalid_cursor() from error
+        rows = self._materialize(
+            qs.order_by("last_modified", self.pk_field), page_size, user
+        )
         items = self.serialize_page(rows, user)
 
-        # ``next_cursor`` is the last returned item's keyset value, so the
-        # client can both resume from it and keep looping until a request
-        # returns zero items (``next_cursor == null`` => caught up).
+        anchor = cursor.anchor if cursor is not None and cursor.continuing else now
         next_cursor = None
-        if rows:
+        if len(rows) == page_size:
             last = rows[-1]
-            next_cursor = encode_cursor(last["last_modified"], last[self.pk_field])
+            resume = SyncCursor(
+                anchor, True, last["last_modified"], str(last[self.pk_field])
+            )
+            next_cursor = resume.encode()
+        else:
+            resume = self._resume(cursor, rows, anchor)
 
         envelope: dict[str, object] = {
             "v": ENVELOPE_VERSION,
             "items": items,
-            "tombstones": self.get_tombstones(user, cursor_dt),
+            "tombstones": self.get_tombstones(
+                user, None if cursor is None else cursor.tombstones_since()
+            ),
             "next_cursor": next_cursor,
-            "server_time": timezone.now().isoformat(),
+            "resume_cursor": resume.encode(),
+            "server_time": now.isoformat(),
         }
         if cursor is None:
             envelope["total"] = self.scoped_queryset(user).count()
@@ -244,17 +310,14 @@ class SyncPhotosView(BaseSyncView[Photo]):
     def scoped_queryset(self, user: User) -> QuerySet[Photo]:
         return synced_photos(user)
 
-    def get_tombstones(self, user: User, cursor_dt: datetime | None) -> list[str]:
-        """The logged deletions and un-shares, and the photos shared with
-        ``user`` that their owner hid, trashed or removed since the cursor:
-        those leave the feed, and the change bumps ``last_modified``."""
-        tombstones = super().get_tombstones(user, cursor_dt)
-        if cursor_dt is None:
+    def get_tombstones(self, user: User, since: datetime | None) -> list[str]:
+        tombstones = super().get_tombstones(user, since)
+        if since is None:
             return tombstones
         withdrawn = (
             Photo.objects.shared_with(user)
             .exclude(shown_photo_q())
-            .filter(last_modified__gt=cursor_dt)
+            .filter(last_modified__gte=since)
             .values_list("pk", flat=True)
         )
         seen = set(tombstones)

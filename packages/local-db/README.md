@@ -108,12 +108,17 @@ The algorithm (`runMigrations`), to implement the same way in Rust:
 2. For each migration in array order whose tag is not applied: in ONE
    transaction, run its statements, then
    `INSERT INTO __local_db_migrations (tag, applied_at) VALUES (?, <ms epoch>)`.
-3. If anything fails: **wipe and rebuild**. Read every row of `outbox` and
-   `upload_queue`, drop every view, then every table except FTS shadow tables
-   (they go with their virtual table), recreate the bookkeeping table, apply all
-   migrations (recording each), and re-insert the saved rows with only the
-   columns that still exist (`INSERT OR IGNORE`). The remote mirror is
-   disposable; the app re-seeds it.
+3. If a migration's transaction fails and its tag is now recorded (another
+   connection applied it), go on. If anything else fails: **wipe and rebuild**.
+   Read every row of `outbox` and `upload_queue`, then in ONE transaction drop
+   every view, then every table except FTS shadow tables (they go with their
+   virtual table), recreate the bookkeeping table, apply all migrations
+   (recording each), and re-insert the saved rows with only the columns the
+   schema declares (`INSERT OR IGNORE`). The remote mirror is disposable; the
+   app re-seeds it.
+
+`runMigrations` runs once per executor at a time; a second call gets the
+running one.
 
 From Rust: `const MIGRATIONS: &str = include_str!("<path>/packages/local-db/migrations/migrations.json");`,
 parse with serde into `Vec<{ tag: String, statements: Vec<String> }>`, and
@@ -125,6 +130,10 @@ never shipped, so the history was squashed into one baseline; from now on
 migrations only append.
 
 ## Change hub
+
+A statement that empties a table carries a `WHERE` (`DELETE FROM t WHERE true`):
+without one SQLite truncates the table without calling the update hook, and
+the phone's live queries miss the change. `reset.test.ts` enforces it.
 
 `createChangeHub({ subscribe, defer? })` turns raw change events (one per row
 from SQLite's update hook) into a few flushes per second, scoped by table:
@@ -168,9 +177,14 @@ Queries (`src/queries/library.ts`, `upload-queue.ts`, `local-search.ts`):
 `setFolderBackup`, `knownFolderFiles`, and for the file seams `upsertWalkedFiles`
 (walk batches, watcher created/modified), `removeLocalPaths` (a path and
 everything below it), `renameLocalPaths` (files and folder prefixes; the row,
-its hash and upload state survive), `pendingMetadata` + `applyFileMetadata`
-(`FileMeta` batches; dated files sort by `takenMs`), `pendingHashes` +
-`setFileHashes` (MD5 + user id, the server's image hash),
+its hash and upload state survive; a rename from a path without a row keeps the
+target's row), `pendingMetadata` + `applyFileMetadata` (`FileMeta` batches;
+dated files sort by `takenMs`), `pendingHashes` + `setFileHashes` (MD5 + user
+id, the server's image hash); both passes get the version they claimed and
+store a result only for it (`claimed`: size and `modified_at`, plus
+`sidecar_modified_at` for metadata). A changed XMP sidecar
+(`WalkedFile.sidecarMs`, kept in `sidecar_modified_at`) only sets `meta_state`
+back to pending. A new row's id is its path unless a renamed row still holds it,
 `localTimelineDays`, `localTimelinePage`, `localAssetsByHash`, `localAssetByUri`,
 `searchLocalAssets`, `rebuildLocalSearch`, `enqueueBackups`, `requestUpload`,
 `claimExistenceChecks`, `claimNextUpload`, `setUploadProgress`, `markDone`,
@@ -180,6 +194,14 @@ checked again), `markFailed`, `resetInFlightUploads`, `localBackupCounts`, and
 `markHashUnreadable`, `libraryProgress`, `cancelFolderBackups` (backup turned
 off), `recordServerHas` (a single "the server has it" answer) and
 `switchFolderAccount` (hashes rebuilt for another server account).
+
+The writes that settle a claim (`markDone`, `markSkipped`, `markAbsent`,
+`markFailed`, `setQueueState`, `setUploadProgress`) take an asset id or an
+`UploadClaim` (`checkClaim(item)`, `uploadClaim(job)`): with a claim they write
+only the row that was claimed, still in the state it was claimed in and with the
+same `enqueued_at`. `switchFolderAccount` deletes the queue and the next
+`enqueueBackups` inserts new rows, so an answer of the account that was signed in
+before never lands on the new account's row.
 
 ### Edits of a file's own metadata
 
@@ -200,8 +222,16 @@ its reader learned the sidecar fields).
 
 `queries/outbox.ts` drives the `outbox` table for any client:
 `enqueueOutboxEntry` (with a `key`, a newer write replaces a waiting one: last
-write wins), `claimOutboxEntry` (atomic, oldest first), `completeOutboxEntry`,
-`retryOutboxEntry` (15 s x 2^attempts, at most 8 attempts), `rejectOutboxEntry`
+write wins), `claimOutboxEntry` (atomic, oldest first; with a scope
+`{ kind, match }` only keyed entries of that kind whose payload has those field
+values, such as the signed-in server and user), `completeOutboxEntry`,
+`retryOutboxEntry` (15 s x 2^attempts, at most 8 attempts; `countAttempt: false`
+for a failure that is not the entry's fault, such as being offline: no attempt is
+counted; `retries` counts it instead and doubles the wait up to
+16 minutes), `countStuckOutbox` / `discardStuckOutbox` (refused entries and those
+out of attempts), `rewriteOutboxEntry`
+(a new payload and key for an entry that is not in flight), `countOutboxWithError` and
+`discardOutboxWithError` (rejected entries of one kind with one error), `rejectOutboxEntry`
 (the server refused it; kept, not dropped), `requeueOutboxEntry`,
 `resetInflightOutbox`, `retryStuckOutbox` and `outboxCounts`.
 
@@ -213,3 +243,6 @@ npm run lint --workspace packages/local-db
 npm run test --workspace packages/local-db
 npm run db:check --workspace packages/local-db
 ```
+
+The package is stateful code (`verification/stateful-paths.json`): a change to it is formally verified with TLA+
+in the same PR, as the root `AGENTS.md` and `verification/README.md` describe.

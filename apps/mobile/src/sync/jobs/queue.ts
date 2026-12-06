@@ -13,8 +13,8 @@
  *      │                  ├──exhausted──▶ failed  (terminal, last_error kept)
  *      └───reclaim────────┘  (process died while running)
  */
-import { sql } from "drizzle-orm";
-import type { AppDatabase } from "@librephotos/local-db";
+import { sql, type SQL } from "drizzle-orm";
+import { runBatch, type AppDatabase } from "@librephotos/local-db";
 import {
   JOB_PRIORITY,
   MAX_JOB_ATTEMPTS,
@@ -24,6 +24,18 @@ import {
   type JobRow,
   type JobSpec,
 } from "./types";
+
+function enqueueJobSql(spec: JobSpec, now: number): SQL {
+  const key = spec.dedupeKey ?? dedupeKeyFor(spec);
+  const priority = spec.priority ?? JOB_PRIORITY[spec.kind];
+  const payload = spec.payload ? JSON.stringify(spec.payload) : null;
+  const notBefore = spec.notBefore ?? 0;
+  return sql`INSERT INTO job_queue (kind, dedupe_key, payload, state, priority, attempts, next_attempt_at, created_at)
+             SELECT ${spec.kind}, ${key}, ${payload}, 'pending', ${priority}, 0, ${notBefore}, ${now}
+             WHERE NOT EXISTS (
+               SELECT 1 FROM job_queue WHERE dedupe_key = ${key} AND state IN ('pending', 'running')
+             )`;
+}
 
 /**
  * Enqueue one job. Returns the new row id, or `null` when an identical live job
@@ -35,19 +47,7 @@ import {
  * exception, and the index makes it impossible to get wrong from elsewhere.
  */
 export async function enqueueJob(db: AppDatabase, spec: JobSpec, now = Date.now()): Promise<number | null> {
-  const key = spec.dedupeKey ?? dedupeKeyFor(spec);
-  const priority = spec.priority ?? JOB_PRIORITY[spec.kind];
-  const payload = spec.payload ? JSON.stringify(spec.payload) : null;
-  const notBefore = spec.notBefore ?? 0;
-
-  const row = await db.get<{ id: number } | undefined>(
-    sql`INSERT INTO job_queue (kind, dedupe_key, payload, state, priority, attempts, next_attempt_at, created_at)
-        SELECT ${spec.kind}, ${key}, ${payload}, 'pending', ${priority}, 0, ${notBefore}, ${now}
-        WHERE NOT EXISTS (
-          SELECT 1 FROM job_queue WHERE dedupe_key = ${key} AND state IN ('pending', 'running')
-        )
-        RETURNING id`
-  );
+  const row = await db.get<{ id: number } | undefined>(sql`${enqueueJobSql(spec, now)} RETURNING id`);
   return row?.id ?? null;
 }
 
@@ -82,12 +82,11 @@ export async function claimNextJob(db: AppDatabase, now = Date.now()): Promise<J
   return row ?? null;
 }
 
-/** Success: park the row as `done` and clear any stale error. */
-export async function completeJob(db: AppDatabase, id: number, now = Date.now()): Promise<void> {
-  await db.run(
-    sql`UPDATE job_queue SET state = 'done', finished_at = ${now}, last_error = NULL
-        WHERE id = ${id}`
-  );
+export async function completeJob(db: AppDatabase, id: number, now = Date.now(), chained: JobSpec[] = []): Promise<void> {
+  await runBatch(db, [
+    sql`UPDATE job_queue SET state = 'done', finished_at = ${now}, last_error = NULL WHERE id = ${id}`,
+    ...chained.map((spec) => enqueueJobSql(spec, now)),
+  ]);
 }
 
 export type FailOutcome = { state: "pending" | "failed"; retryAt: number | null };
@@ -237,7 +236,7 @@ export async function pruneJobs(db: AppDatabase, keep = 200): Promise<number> {
 
 /** Remove every live job (used by repair, which re-enqueues from a clean slate). */
 export async function clearJobs(db: AppDatabase): Promise<void> {
-  await db.run(sql`DELETE FROM job_queue`);
+  await db.run(sql`DELETE FROM job_queue WHERE true`);
 }
 
 /** One job row by id (tests + the status screen's in-flight detail). */

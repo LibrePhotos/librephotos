@@ -91,7 +91,8 @@ class AddFaceTest(AddFaceTestBase):
         self.assertEqual(response.data["face"]["face_id"], face.id)
 
     def test_adding_a_face_holds_back_the_follow_up_clustering(self, mock_encodings):
-        self._post()
+        with self.captureOnCommitCallbacks(execute=True):
+            self._post()
 
         state = UploadFollowupState.objects.get_owned(self.user, pk=self.user.pk)
         self.assertIsNotNone(state.last_face_label_at)

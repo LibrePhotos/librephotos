@@ -31,10 +31,10 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.tokens import RefreshToken
 
 from api.accounts.cookies import set_auth_cookies
 from api.accounts.public_url import is_internal_base_url, public_base_url
+from api.accounts.tokens import session_token_for
 from api.models.user import User
 from api.serializers.sso import SSOConfigSerializer
 
@@ -116,17 +116,7 @@ def oidc_callback(request: HttpRequest, provider_id: str) -> HttpResponseBase:
 
 
 def _mint_jwt_for(user: User) -> tuple[str, str]:
-    """Issue a LibrePhotos access/refresh pair with the standard custom claims.
-
-    Imported lazily from the root URLconf to reuse the exact claim logic the
-    password login uses without creating an import cycle at settings-load time.
-    """
-    from librephotos.urls import CustomTokenObtainPairSerializer
-
-    refresh = CustomTokenObtainPairSerializer.get_token(user)
-    # The serializer's token_class is RefreshToken (the stubs only say Token),
-    # and only RefreshToken has access_token.
-    assert isinstance(refresh, RefreshToken)
+    refresh = session_token_for(user)
     return str(refresh.access_token), str(refresh)
 
 

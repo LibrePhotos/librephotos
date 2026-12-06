@@ -2,6 +2,7 @@ import { Button, Center, Stack, Text, ThemeIcon } from "@mantine/core";
 import { IconCloudOff } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { folderProblemText } from "../../util/folderProblem";
 import { EmptyState } from "./EmptyState";
 import type { ListFailure } from "./useListFailure";
 
@@ -20,6 +21,7 @@ type ErrorStateProps = Readonly<{
  */
 export function ErrorState({ failure, compact = false }: ErrorStateProps) {
   const { t } = useTranslation();
+  const description = failure.description ?? folderProblemText(t, failure.code ?? null) ?? t("errorstate.description");
 
   if (!compact) {
     return (
@@ -28,7 +30,7 @@ export function ErrorState({ failure, compact = false }: ErrorStateProps) {
           icon={<IconCloudOff size={40} />}
           iconColor="red"
           title={t("errorstate.title")}
-          description={t("errorstate.description")}
+          description={description}
           actionLabel={t("errorstate.retry")}
           onAction={failure.onRetry}
           actionLoading={failure.retrying}
@@ -47,7 +49,7 @@ export function ErrorState({ failure, compact = false }: ErrorStateProps) {
           {t("errorstate.title")}
         </Text>
         <Text size="sm" c="dimmed" ta="center">
-          {t("errorstate.description")}
+          {description}
         </Text>
         <Button size="xs" variant="light" onClick={failure.onRetry} loading={failure.retrying}>
           {t("errorstate.retry")}

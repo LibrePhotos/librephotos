@@ -186,6 +186,38 @@ describe("Description", () => {
     expect(container.textContent).toContain("A beach");
   });
 
+  it("keeps a typed draft when the saved caption changes elsewhere, and says so", async () => {
+    const { container, root } = mount();
+    await render(root, photo("a", "Old"));
+    await clickLabelled(container, "Edit caption");
+    await type(container, " and mine");
+
+    await render(root, photo("a", "Theirs"));
+
+    expect(editorElement(container).value).toBe("Old and mine");
+    expect(container.textContent).toContain(i18n.t("lightbox.sidebar.captionChangedElsewhere"));
+
+    const useTheirs = defined(
+      Array.from(container.querySelectorAll("button")).find(
+        button => button.textContent === i18n.t("lightbox.sidebar.useSavedCaption")
+      )
+    );
+    await act(async () => useTheirs.click());
+    expect(editorElement(container).value).toBe("Theirs");
+    expect(container.textContent).not.toContain(i18n.t("lightbox.sidebar.captionChangedElsewhere"));
+  });
+
+  it("follows a caption changed elsewhere while the open editor holds no edit", async () => {
+    const { container, root } = mount();
+    await render(root, photo("a", "Old"));
+    await clickLabelled(container, "Edit caption");
+
+    await render(root, photo("a", "Theirs"));
+
+    expect(editorElement(container).value).toBe("Theirs");
+    expect(container.textContent).not.toContain(i18n.t("lightbox.sidebar.captionChangedElsewhere"));
+  });
+
   it("saves the draft, and writes nothing when the caption is unchanged", async () => {
     const { container, root } = mount();
     await render(root, photo("a", "Saved text"));

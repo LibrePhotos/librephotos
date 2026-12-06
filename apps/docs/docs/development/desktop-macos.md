@@ -6,8 +6,8 @@ sidebar_position: 8
 
 <Since version="1.7.0" />
 
-:::note Signed ad hoc until a maintainer has an Apple Developer account
-Both macOS builds are made and tested on every desktop CI run. Until the Apple certificates below are set up they are signed ad hoc: the disk image on a release opens only after the user allows it in System Settings, and nothing is uploaded to App Store Connect.
+:::note The disk image is signed and notarized, the App Store build is not published yet
+Both macOS builds are made and tested on every desktop CI run. The disk image on a release is signed with a Developer ID and notarized, from 1.7.0 on. The App Store settings below are not complete yet, so nothing is uploaded to App Store Connect.
 :::
 
 The [desktop app](./desktop.md) ships two ways on macOS, both from the same universal (`arm64` and `x86_64`) build:
@@ -62,11 +62,10 @@ In the sandbox `HOME` is the container, `~/Library/Containers/com.librephotos.vi
 
 ### No import between the two builds
 
-The Microsoft Store build imports the installer build's library once ([Desktop app: Microsoft Store package](./desktop-store.md#importing-the-installer-builds-library)); the Mac App Store build does not, for three reasons:
+The Microsoft Store build imports the installer build's library once ([Desktop app: Microsoft Store package](./desktop-store.md#importing-the-installer-builds-library)); the Mac App Store build does not, for two reasons:
 
 1. The sandbox cannot read the direct download's folder. The only ways in are Apple's container migration (`container-migration.plist`), which moves the files instead of copying them, so trying the App Store build once would empty the direct download's library, and a `temporary-exception` entitlement, which App Review asks to justify and usually refuses.
 2. The library would not work if it were copied: its folders were added without a security-scoped bookmark, so the sandboxed app could not read them, and the user has to pick each folder again anyway.
-3. Nothing has shipped for macOS yet, so there is no library to carry over.
 
 So the two builds have separate libraries, and the user guide says so. The direct download reads the container only if a user points it there; it never looks on its own.
 
@@ -75,7 +74,7 @@ So the two builds have separate libraries, and the user guide says so. The direc
 The sandbox lets the app read what the user opened or picked (`com.apple.security.files.user-selected.read-write`) and `~/Pictures` (`com.apple.security.assets.pictures.read-write`), nothing else:
 
 - **A picture opened from Finder** comes with access to that file only. When listing its folder fails with a permission error, `list_folder` returns just that file with `limited: true`, and the viewer shows **Show the whole folder**, which opens the folder dialog at that folder. Picking it grants the folder.
-- **Folders picked in the dialog** (library folders and **Show the whole folder**) are kept as security-scoped bookmarks (`com.apple.security.files.bookmarks.app-scope`) in `folder-access.json` by `folder_access.rs`, through `remember_folder`. At start-up, before the window loads, each bookmark is resolved and `startAccessingSecurityScopedResource` called, so the library's folders and their watchers keep working after a restart; a stale bookmark is renewed, one that no longer resolves is dropped. Outside the sandbox (`APP_SANDBOX_CONTAINER_ID` unset) nothing is stored.
+- **Folders picked in the dialog** (library folders and **Show the whole folder**) are kept as security-scoped bookmarks (`com.apple.security.files.bookmarks.app-scope`) in `folder-access.json` by `folder_access.rs`, through `remember_folder`. At start-up, before the window loads, each bookmark is resolved and `startAccessingSecurityScopedResource` called, so the library's folders and their watchers keep working after a restart; a stale bookmark is renewed. <Since version="1.8.0" /> One that does not resolve at a start (an unplugged drive, a refusal by macOS) is left out of that run but kept in the file, so it is tried again at the next start; picking the folder again replaces it. A failure counts only when the folder's volume is mounted (`Scope::volume_mounted`: `/Volumes/<name>` must be on another device than `/Volumes`, so a folder left behind by a drive that was pulled out is not a mounted volume; any other folder is on the startup disk), so a stale bookmark or revoked access counts and a drive that is not plugged in never does. The file keeps the count of failed starts and the time of the first one; a start that resolves the bookmark clears them. A bookmark is forgotten, with a line in the log, once it has failed at least 10 starts (`MAX_FAILED_STARTS`) and for at least 30 days (`FORGET_AFTER_MS`). The volume comes from the folder path that was saved, not from the bookmark's own resource values (`resourceValuesForKeys:fromBookmarkData:`): a volume mounted somewhere other than `/Volumes` counts as mounted, so a folder on it can be forgotten while it is disconnected, and the user picks it again. For folders on the startup disk or under `/Volumes`, the model `verification/desktop-io/FolderGrant.tla` checks that only revoked access is forgotten. Up to 1.7.0 it was dropped for good. Outside the sandbox (`APP_SANDBOX_CONTAINER_ID` unset) nothing is stored.
 - Moving a picture to the Trash uses `NSFileManager.trashItemAtURL` (trash's `NsFileManager` method) in both builds, instead of asking Finder over Apple Events, which the sandbox forbids and which would make the direct download ask for Automation permission.
 - Links (`open_external`) and **Show in Finder** (`reveal_in_folder`) run `/usr/bin/open`, which works from the sandbox.
 - Network: `com.apple.security.network.client`, for the server and the map tiles. The app opens no listening socket.
@@ -148,4 +147,4 @@ The `macos` job signs, notarizes and staples the disk image when the certificate
 
 ### Homebrew
 
-The cask for each release is the `librephotos-viewer-cask` artifact of the `macos-release` job: it installs `LibrePhotos Viewer.app` from the release's disk image, checks the SHA-256, follows new GitHub releases (`livecheck`) and zaps the app's folders. Homebrew's main tap only takes apps that pass Gatekeeper, so submit it to [homebrew/homebrew-cask](https://github.com/Homebrew/homebrew-cask) (`brew bump-cask-pr` after the first) only once the disk image is notarized. A tap of our own (`LibrePhotos/homebrew-tap`) could carry it earlier, but its users would still get the Gatekeeper prompt.
+The cask for each release is the `librephotos-viewer-cask` artifact of the `macos-release` job: it installs `LibrePhotos Viewer.app` from the release's disk image, checks the SHA-256, follows new GitHub releases (`livecheck`) and zaps the app's folders. Homebrew's main tap only takes apps that pass Gatekeeper, so submit it to [homebrew/homebrew-cask](https://github.com/Homebrew/homebrew-cask) (`brew bump-cask-pr` after the first). The disk image is notarized since 1.7.0; the cask is not submitted yet.

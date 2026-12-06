@@ -1,5 +1,8 @@
+import { getTableConfig } from "drizzle-orm/sqlite-core";
 import migrationsJson from "../migrations/migrations.json";
 import { rowsOf, rowsToObjects, type SqlExecutor, type SqlStatement, type SqlValue } from "./executor";
+import { META_ACCOUNT, META_LOGOUT_PENDING } from "./queries/app-meta";
+import { outbox, uploadQueue } from "./schema";
 
 export type Migration = { tag: string; statements: string[] };
 
@@ -8,6 +11,13 @@ export const MIGRATIONS: readonly Migration[] = migrationsJson;
 export const MIGRATIONS_TABLE = "__local_db_migrations";
 
 export const PRESERVED_TABLES = ["outbox", "upload_queue"] as const;
+
+const PRESERVED_COLUMNS: Record<(typeof PRESERVED_TABLES)[number], ReadonlySet<string>> = {
+  outbox: new Set(getTableConfig(outbox).columns.map((c) => c.name)),
+  upload_queue: new Set(getTableConfig(uploadQueue).columns.map((c) => c.name)),
+};
+
+export const PRESERVED_META_KEYS = [META_ACCOUNT, META_LOGOUT_PENDING] as const;
 
 export type MigrationResult = { applied: string[]; wiped: boolean };
 
@@ -29,10 +39,29 @@ async function appliedTags(executor: SqlExecutor): Promise<Set<string>> {
   return new Set(rowsOf(result).map((row) => String(row[0])));
 }
 
-export async function runMigrations(
-  executor: SqlExecutor,
-  opts: { migrations?: readonly Migration[]; now?: number; onWipe?: (error: unknown) => void } = {}
-): Promise<MigrationResult> {
+type MigrateOptions = { migrations?: readonly Migration[]; now?: number; onWipe?: (error: unknown) => void };
+
+const running = new WeakMap<SqlExecutor, Promise<MigrationResult>>();
+
+export function runMigrations(executor: SqlExecutor, opts: MigrateOptions = {}): Promise<MigrationResult> {
+  const current = running.get(executor);
+  if (current) return current;
+  const run = migrate(executor, opts).finally(() => running.delete(executor));
+  running.set(executor, run);
+  return run;
+}
+
+async function applyMigration(executor: SqlExecutor, migration: Migration, now: number): Promise<boolean> {
+  try {
+    await executor.batch(applyStatements(migration, now));
+    return true;
+  } catch (error) {
+    if ((await appliedTags(executor)).has(migration.tag)) return false;
+    throw error;
+  }
+}
+
+async function migrate(executor: SqlExecutor, opts: MigrateOptions): Promise<MigrationResult> {
   const migrations = opts.migrations ?? MIGRATIONS;
   const now = opts.now ?? Date.now();
   try {
@@ -41,8 +70,7 @@ export async function runMigrations(
     const applied: string[] = [];
     for (const migration of migrations) {
       if (done.has(migration.tag)) continue;
-      await executor.batch(applyStatements(migration, now));
-      applied.push(migration.tag);
+      if (await applyMigration(executor, migration, now)) applied.push(migration.tag);
     }
     return { applied, wiped: false };
   } catch (error) {
@@ -79,9 +107,32 @@ async function readRows(executor: SqlExecutor, table: string): Promise<Record<st
   }
 }
 
-async function columnsOf(executor: SqlExecutor, table: string): Promise<Set<string>> {
-  const result = await executor.exec(`SELECT name FROM pragma_table_info(?)`, [table], "all");
-  return new Set(rowsOf(result).map((row) => String(row[0])));
+async function preservedMeta(executor: SqlExecutor): Promise<SqlStatement[]> {
+  const keys = new Set<string>(PRESERVED_META_KEYS);
+  const rows = (await readRows(executor, "app_meta")).filter((row) => typeof row.key === "string" && keys.has(row.key));
+  return rows.map((row) =>
+    run("INSERT OR REPLACE INTO `app_meta` (key, value, updated_at) VALUES (?, ?, ?)", [
+      row.key ?? null,
+      row.value ?? null,
+      row.updated_at ?? null,
+    ])
+  );
+}
+
+function restoreStatements(preserved: { table: (typeof PRESERVED_TABLES)[number]; rows: Record<string, SqlValue>[] }[]): SqlStatement[] {
+  return preserved.flatMap(({ table, rows }) => {
+    const keep = PRESERVED_COLUMNS[table];
+    return rows.flatMap((row) => {
+      const cols = Object.keys(row).filter((c) => keep.has(c));
+      if (cols.length === 0) return [];
+      return [
+        run(
+          `INSERT OR IGNORE INTO \`${table}\` (${cols.map((c) => `\`${c}\``).join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`,
+          cols.map((c) => row[c] ?? null)
+        ),
+      ];
+    });
+  });
 }
 
 export async function wipeAndRebuild(
@@ -91,6 +142,7 @@ export async function wipeAndRebuild(
   const migrations = opts.migrations ?? MIGRATIONS;
   const now = opts.now ?? Date.now();
   const preserved = await Promise.all(PRESERVED_TABLES.map(async (t) => ({ table: t, rows: await readRows(executor, t) })));
+  const meta = await preservedMeta(executor);
   const objects = await schemaObjects(executor);
 
   const drops: SqlStatement[] = [
@@ -98,22 +150,5 @@ export async function wipeAndRebuild(
     ...objects.filter((o) => o.type === "table").map((o) => run(`DROP TABLE IF EXISTS \`${o.name}\``)),
   ];
   const rebuild = migrations.flatMap((m) => applyStatements(m, now));
-  await executor.batch([...drops, run(CREATE_BOOKKEEPING), ...rebuild]);
-
-  const restores: SqlStatement[] = [];
-  for (const { table, rows } of preserved) {
-    if (rows.length === 0) continue;
-    const keep = await columnsOf(executor, table);
-    for (const row of rows) {
-      const cols = Object.keys(row).filter((c) => keep.has(c));
-      if (cols.length === 0) continue;
-      restores.push(
-        run(
-          `INSERT OR IGNORE INTO \`${table}\` (${cols.map((c) => `\`${c}\``).join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`,
-          cols.map((c) => row[c] ?? null)
-        )
-      );
-    }
-  }
-  if (restores.length > 0) await executor.batch(restores);
+  await executor.batch([...drops, run(CREATE_BOOKKEEPING), ...rebuild, ...meta, ...restoreStatements(preserved)]);
 }

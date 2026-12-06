@@ -19,13 +19,16 @@ from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.fields import DateTimeField
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from api.accounts.usernames import active_account_named
 from api.drf.params import parse_query
 from api.drf.request_user import request_user
 from api.models import Photo, User
+from api.models.photo import database_now
 from api.serializers.days import (
     DayLayoutQuery,
     DayLayoutSerializer,
@@ -41,6 +44,7 @@ from api.serializers.photos import (
     with_person_video_time,
     with_photo_summary_relations,
 )
+from api.sharing.grants import LIBRARY_GRANTS
 from api.timeline.days import (
     StaleCursorError,
     Walk,
@@ -82,11 +86,7 @@ def public_view_owner(request: Request, username: str) -> User:
     (``public_sharing``) is off is a 404, except to that user themselves (the
     Public Links page lists their own public photos).
     """
-    owner = (
-        User.objects.filter(username=username, is_active=True).first()
-        if username
-        else None
-    )
+    owner = active_account_named(username) if username else None
     if owner is None:
         raise NotFound()
     requester = request.user
@@ -140,7 +140,12 @@ class DayViewSet(DayViewMixin):
     @extend_schema(parameters=[DayQuery], responses=DayListSerializer)
     def list(self, request: Request) -> Response:
         """The days of the view, newest (or oldest) first, then the undated group."""
-        return Response({"results": day_rows(self._view(self._params(DayQuery)))})
+        params = self._params(DayQuery)
+        snapshot_at = database_now() if params.get("in_trashcan") else None
+        answer: dict[str, object] = {"results": day_rows(self._view(params))}
+        if snapshot_at is not None:
+            answer["snapshot_at"] = DateTimeField().to_representation(snapshot_at)
+        return Response(answer)
 
     @extend_schema(parameters=[DAY_ID, DayPhotosQuery], responses=DayPhotosSerializer)
     @action(detail=True)
@@ -165,7 +170,11 @@ class DayViewSet(DayViewMixin):
         items = PhotoSummarySerializer(
             rows[:limit],
             many=True,
-            context={"request": request, "public": params["public"]},
+            context={
+                "request": request,
+                "public": params["public"],
+                LIBRARY_GRANTS: view.grants,
+            },
         ).data
         more = len(rows) > limit
         return Response({"items": items, "next": rows[limit - 1].pk if more else None})

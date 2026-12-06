@@ -23,6 +23,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, TypedDict
 from uuid import UUID
 
+from django.db import transaction
 from django.db.models import Q
 
 from api.duplicates.perceptual_hash import (
@@ -466,6 +467,15 @@ def detect_visual_duplicates(
     return duplicates_created
 
 
+def _clear_pending(user: User) -> int:
+    pending = Duplicate.objects.owned_by(user).filter(
+        review_status=Duplicate.ReviewStatus.PENDING
+    )
+    with transaction.atomic():
+        locked = list(pending.select_for_update().values_list("pk", flat=True))
+        return pending.filter(pk__in=locked).delete()[0]
+
+
 def batch_detect_duplicates(
     user: User,
     options: DuplicateDetectionOptions | None = None,
@@ -501,9 +511,7 @@ def batch_detect_duplicates(
     try:
         # Clear pending duplicates if requested
         if clear_pending:
-            cleared = Duplicate.objects.filter(
-                owner=user, review_status=Duplicate.ReviewStatus.PENDING
-            ).delete()[0]
+            cleared = _clear_pending(user)
             logger.info("Cleared %s pending duplicates for %s", cleared, user.username)
 
         total_found = 0

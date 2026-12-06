@@ -2,10 +2,17 @@
  * A photo's edit (non-destructive photo editing): its recipe and history, saved and deleted by the
  * photo's id, and the reduced source the editor's preview works on.
  */
-import { endpoints, photoGridKeys, photoKeys, type PhotoEdit, type PhotoEditUpdate } from "@librephotos/api-client";
+import {
+  ApiError,
+  endpoints,
+  photoGridKeys,
+  photoKeys,
+  type PhotoEdit,
+  type PhotoEditUpdate,
+} from "@librephotos/api-client";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { apiClient } from "../api";
-import { mutationErrorMeta, type MutationErrorOptions } from "../mutationErrors";
+import { mutationErrorMeta, reportSaveFailure, type MutationErrorOptions } from "../mutationErrors";
 
 /** A photo's edit; `photoId` undefined waits. A photo never edited answers the default recipe at version 0. */
 export const usePhotoEditQuery = (photoId: string | undefined) =>
@@ -36,17 +43,36 @@ function refreshEditedPhoto(queryClient: QueryClient) {
  * The mutation settles when the server has answered: the editor closes then, and the details and
  * grids it refreshes come in behind it.
  */
-export const useSavePhotoEditMutation = (options?: MutationErrorOptions) => {
+type SavePhotoEditOptions = Readonly<{ onMovedOn?: (stored: number) => void }>;
+
+export const useSavePhotoEditMutation = ({ onMovedOn }: SavePhotoEditOptions = {}) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ photoId, edit }: SavePhotoEditRequest) => endpoints.savePhotoEdit(apiClient, photoId, edit),
-    meta: mutationErrorMeta(options),
     onSuccess: (saved: PhotoEdit, { photoId }) => {
       queryClient.setQueryData(photoKeys.edit(photoId), saved);
       void refreshEditedPhoto(queryClient);
     },
+    onError: error => {
+      const stored = editMovedOnVersion(error);
+      if (stored !== null && onMovedOn) onMovedOn(stored);
+      else reportSaveFailure(error);
+    },
   });
 };
+
+function firstErrorEntry(body: unknown): unknown {
+  if (typeof body !== "object" || body === null || !("errors" in body)) return null;
+  const errors: unknown = body.errors;
+  return Array.isArray(errors) ? errors.at(0) : null;
+}
+
+function editMovedOnVersion(error: unknown): number | null {
+  if (!(error instanceof ApiError) || error.status !== 409 || error.serverCode !== "edit_moved_on") return null;
+  const entry = firstErrorEntry(error.body);
+  const version = typeof entry === "object" && entry !== null && "version" in entry ? Number(entry.version) : NaN;
+  return Number.isInteger(version) && version >= 0 ? version : null;
+}
 
 /**
  * Remove a photo's edit, history and rendition: the photo shows its original again. Like a save, it

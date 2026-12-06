@@ -11,7 +11,6 @@ import {
   cancelFolderBackups,
   searchLocalAssets,
   setFileHashes,
-  upsertLooseFile,
   type LibraryAssetRow,
   type LocalTimelineCursor,
 } from "@librephotos/local-db";
@@ -24,7 +23,7 @@ import { inTauri, type FileEntry, type FileKind } from "../ipc";
 import { wakeBackup } from "../server/backup";
 import { serverCall } from "../server/errors";
 import { client, serverUrl, signIn, signedInUser, signOut } from "../server/session";
-import { addRoot, removeRoot, rootOf, setRootsBackup, type LibraryProgress } from "./indexer";
+import { addRoot, removeRoot, rootOf, setRootsBackup, writeLooseFile, type LibraryProgress } from "./indexer";
 
 export type { LibraryProgress };
 
@@ -127,6 +126,7 @@ export function fileOf(row: LibraryAssetRow): LibraryFile {
     name: row.name ?? path.split(/[\\/]/).pop() ?? path,
     size: row.size_bytes ?? 0,
     modifiedMs: row.modified_at ?? 0,
+    sidecarMs: row.sidecar_modified_at,
     kind: kindOf(row.type),
     width: row.width,
     height: row.height,
@@ -245,14 +245,14 @@ async function localRow(path: string): Promise<{ row: LibraryAssetRow; md5: stri
   const [entry] = await statPaths([path]);
   if (!entry) throw new Error(`${path} is not a picture or video`);
   if (!row || row.size_bytes !== entry.size || row.modified_at !== entry.mtimeMs) {
-    await upsertLooseFile(db, entry);
+    await writeLooseFile(entry);
     row = await localAssetByUri(db, path);
   }
   if (!row) throw new Error(`${path} vanished`);
   const userId = signedInUser();
   if (row.hash || userId === null) return { row, md5: row.hash ? row.hash.slice(0, 32) : null };
   const md5 = await md5File(path);
-  await setFileHashes(db, [{ path, md5 }], userId);
+  await setFileHashes(db, [{ path, md5 }], userId, Date.now(), new Map([[path, { size_bytes: entry.size, modified_at: entry.mtimeMs }]]));
   return { row: (await localAssetByUri(db, path)) ?? row, md5 };
 }
 

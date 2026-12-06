@@ -16,6 +16,7 @@ import { escapeTargetsDialog } from "./escapeTarget";
 import type { LightboxControlsProps } from "./lightbox.types";
 import { useLightboxCommands, type LightboxCommands } from "./lightboxCommands";
 import type { MediaDisplayProps } from "./MediaDisplay";
+import { photoTurns } from "./photoTurns";
 import { createUnsavedDrafts, UnsavedDraftsContext, type UnsavedDrafts } from "./unsavedDrafts";
 import { DEFAULT_WALL_DISPLAY_SETTINGS } from "./wallDisplay";
 
@@ -86,9 +87,10 @@ vi.mock("../../api_client/faces", () => ({ useAddFaceMutation: () => ({ mutate: 
 vi.mock("../../api_client/photos/hooks", () => ({ useFetchPhotoDetailsQuery: () => stubs.details }));
 vi.mock("../../api_client/photos/hooks/useRotatePhotosMutation", () => ({
   useRotatePhotosMutation: () => ({
-    mutate: (request: { image_hash: string; clockwiseDegrees: number }) => stubs.rotate.push(request),
+    mutateAsync: async (request: { image_hash: string; clockwiseDegrees: number }) => stubs.rotate.push(request),
   }),
 }));
+vi.mock("../../api_client/photos/turnedPhoto", () => import("./turnedPhoto.test-utils"));
 vi.mock("../../api_client/user/hooks", () => ({ useCurrentUserSelfDetailsQuery: () => ({ data: undefined }) }));
 vi.mock("../../hooks/useCopyPhotoToClipboard", () => ({
   useCopyPhotoToClipboard: () => ({ supported: false, isCopying: false, copy: () => {} }),
@@ -116,6 +118,8 @@ afterEach(async () => {
   stubs.controls.length = 0;
   stubs.commands.length = 0;
   stubs.rotate.length = 0;
+  photoTurns.imageLoaded("hb");
+  photoTurns.snapped("hb");
   stubs.details = { data: undefined, isLoading: false };
   localStorage.removeItem(STORAGE_KEYS.lightboxWallDisplay);
 });
@@ -637,6 +641,7 @@ describe("ContentViewer slideshow", () => {
   async function slideshow(drafts?: UnsavedDrafts) {
     vi.useFakeTimers();
     const viewer = await renderViewer({ startSlideshow: true }, drafts);
+    await act(async () => defined(defined(stubs.media.at(-1)).onSettled)());
     const wait = (ms: number) => act(async () => vi.advanceTimersByTime(ms));
     return { ...viewer, wait };
   }
@@ -684,5 +689,29 @@ describe("ContentViewer slideshow", () => {
     await act(async () => vi.advanceTimersByTime(5000));
 
     expect(onMoveNextRequest).toHaveBeenCalledOnce();
+  });
+});
+
+describe("ContentViewer slot for the page", () => {
+  const REGION = { top: 10, bottom: 40, left: 20, right: 50 };
+
+  it("shows the page's footer under the photo", async () => {
+    await renderViewer({ footer: <div data-testid="page-footer">answers</div> });
+
+    expect(document.querySelector("[data-testid=page-footer]")?.textContent).toBe("answers");
+  });
+
+  it("boxes the page's region on a photo", async () => {
+    stubs.details = { data: { image_hash: "hb" }, isLoading: false };
+    await renderViewer({ region: REGION });
+
+    expect(defined(stubs.media.at(-1)).faceLocation).toEqual(REGION);
+  });
+
+  it("draws no box on a video, whose frames do not match the photo", async () => {
+    stubs.details = { data: { image_hash: "hb", video: true }, isLoading: false };
+    await renderViewer({ type: "video", region: REGION });
+
+    expect(defined(stubs.media.at(-1)).faceLocation).toBeNull();
   });
 });

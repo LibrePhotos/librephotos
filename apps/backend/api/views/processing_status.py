@@ -1,5 +1,3 @@
-"""The Library page's Processing status card (#2741): ``api.jobs.processing_status``."""
-
 from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
@@ -8,12 +6,14 @@ from rest_framework.views import APIView
 
 from api.drf.params import parse_body
 from api.drf.request_user import request_user
+from api.jobs.preparation import library_preparation, start_recognition
 from api.jobs.processing_status import (
     processing_status,
     retry_unmatched_faces,
     start_stage,
 )
 from api.serializers.job import JobStartedResponseSerializer
+from api.serializers.preparation import LibraryPreparationSerializer
 from api.serializers.processing_status import (
     ProcessingStatusSerializer,
     RunProcessingStageRequest,
@@ -35,6 +35,31 @@ class ProcessingStatusView(APIView):
     def get(self, request: Request, format: str | None = None) -> Response:
         status = processing_status(request_user(request))
         return Response(ProcessingStatusSerializer(status).data)
+
+
+class LibraryPreparationView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    @extend_schema(
+        description="What is still being done before the caller's photos can be "
+        "seen and found: reading the library, downloading the models once, "
+        "recognising the photos, and whether new photos appear by themselves. Reads "
+        "job rows and one record of the watch only, so it can be polled.",
+        responses=LibraryPreparationSerializer,
+    )
+    def get(self, request: Request, format: str | None = None) -> Response:
+        preparation = library_preparation(request_user(request))
+        return Response(LibraryPreparationSerializer(preparation).data)
+
+    @extend_schema(
+        description="Download the missing models again, then recognise the caller's "
+        "photos that are left: what a scan queues at its end. 409 "
+        "``job_already_running`` while one of these jobs runs.",
+        request=None,
+        responses=JobStartedResponseSerializer,
+    )
+    def post(self, request: Request, format: str | None = None) -> Response:
+        return start_recognition(request_user(request))
 
 
 class RunProcessingStageView(APIView):

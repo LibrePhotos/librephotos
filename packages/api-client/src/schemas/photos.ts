@@ -134,6 +134,7 @@ export const Photo = z.object({
   captions_json: z.record(z.string(), z.unknown()).nullish(),
   // "" when the thumbnail has not been made yet, never null.
   big_thumbnail_url: z.string(),
+  thumbnail_revision: z.number().int().nonnegative().optional(),
   // Optional: backends before 1.3 do not send it.
   square_thumbnail_url: z.string().optional(),
   small_square_thumbnail_url: z.string(),

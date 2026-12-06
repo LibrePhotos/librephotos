@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { driveProblem, probeMedia, type DriveProblem } from "../../api_client/media/mediaUrl";
 import type { PixelSize } from "./originalZoom";
 
-export type OriginalImageStatus = "idle" | "loading" | "loaded" | "failed";
+export type OriginalImageStatus = "idle" | "loading" | "loaded" | "failed" | DriveProblem;
 
 export type OriginalImage = {
   status: OriginalImageStatus;
@@ -11,7 +12,7 @@ export type OriginalImage = {
   retry: () => void;
 };
 
-type Result = { url: string; status: "loading" | "loaded" | "failed"; size: PixelSize | null };
+type Result = { url: string; status: Exclude<OriginalImageStatus, "idle">; size: PixelSize | null };
 type Inflight = { url: string; attempt: number; image: HTMLImageElement };
 
 function abandon(inflight: Inflight | null) {
@@ -50,7 +51,13 @@ export function useOriginalImage(url: string | null, wanted: boolean): OriginalI
     };
     image.onerror = () => {
       if (inflight.current?.image !== image) return;
-      setResult({ url, status: "failed", size: null });
+      const fail = (status: "failed" | DriveProblem) => {
+        if (inflight.current?.image === image) setResult({ url, status, size: null });
+      };
+      probeMedia(url).then(
+        answer => fail(driveProblem(answer.mediaError) ?? "failed"),
+        () => fail("failed")
+      );
     };
     image.src = url;
   }, [url, wanted, attempt]);

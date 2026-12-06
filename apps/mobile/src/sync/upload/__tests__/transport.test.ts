@@ -16,11 +16,16 @@ describe("parseCompleteResponse", () => {
   it.each([
     ["no photo (a sidecar)", '{"job_id": null, "photo_id": null}'],
     ["an older server's empty object", "{}"],
-    ["an empty body", ""],
-    ["a body that is not JSON", "<html>ok</html>"],
-    ["a JSON array", '["p1"]'],
     ["an empty id", '{"photo_id": ""}'],
   ])("is null for %s", (_label, body) => {
     expect(parseCompleteResponse(body)).toEqual({ photoId: null });
+  });
+
+  it.each([
+    ["an empty body", ""],
+    ["a captive portal's page", "<html>Sign in</html>"],
+    ["a JSON array", '["p1"]'],
+  ])("does not take %s for a completed upload", (_label, body) => {
+    expect(() => parseCompleteResponse(body)).toThrow("not LibrePhotos'");
   });
 });

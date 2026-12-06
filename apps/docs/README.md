@@ -44,7 +44,9 @@ Link previews: a link to a release post in Discord, Reddit, Mastodon or a chat a
 each card from the post's front matter: the version, the first three `highlights` titles (or the parts of
 the title after the version) and the dark copy of the post's first screenshot (else `timeline`). It renders
 only missing cards; pass a version (`node scripts/social-cards.mjs 1.7.0`) after changing a post, or
-`--all` after changing the design in `scripts/lib/social-cards.mjs`. Set `CHROME_PATH` if the browser is
+`--all` after changing the design in `scripts/lib/social-cards.mjs`. Every page also says the card is a 1200x630 JPEG
+(`og:image:width`, `og:image:height`, `og:image:type` in `docusaurus.config.js`), so a post that sets its own
+`image:` in front matter should use that size too. Set `CHROME_PATH` if the browser is
 not found. `check-release-posts.mjs` fails when a post has no card.
 
 ### Marking features that are not released yet
@@ -55,6 +57,39 @@ Docs deploy from `dev`, so a page can describe a feature before its release. Mar
 admonition title it works too (`:::note[Star ratings <Since version="1.3.0" />]`), but not alone there. It shows "Not released yet (comes after 1.3.0)" until the 1.4.0
 release post is merged and `releases.json` regenerated, then "New in 1.4.0" with a link to the post.
 A version that is not newer than the latest release and has no post fails the build.
+
+### Languages
+
+The site is English (`/`) and German (`/de/`). `yarn start --locale de` serves the German site;
+`yarn build` builds both. Where things live:
+
+- German pages: `i18n/de/docusaurus-plugin-content-docs/current/<same path as in docs/>`. A page without a
+  German file shows the English page with a note, `noindex` and a canonical link to the English page
+  (`src/components/EnglishFallback`). `docs/development/` stays English and is not in the German sidebar or
+  search. The blog and the pages listed in `src/i18n/englishPages.ts` (untranslated custom pages) get the
+  same treatment; remove a page from that list once its German text is in.
+- Strings of the pages and components: wrap them in `<Translate id="...">` or `translate({ id, message })`,
+  then `yarn write-translations --locale de` adds the new ids to `i18n/de/code.json`.
+- Longer content in TSX: one file per language under `src/content/<area>/<locale>/`, picked with
+  `useLocalized({ en, de })` (`src/i18n/useLocalized.ts`). The roadmap takes `src/content/roadmap/<locale>.json`.
+- Search: each language has its own index; the German one stems German words and also covers pages not
+  translated yet.
+- Language: the first visit from a browser that prefers German stores German and goes to `/de/`
+  (`src/i18n/locale-redirect.js`). From then on every English page follows the stored language, and a choice in
+  the language menu replaces it. A stored English never redirects; neither do German pages, `docs/development/`,
+  paths that already start with `/de/`, crawlers and automated browsers.
+
+Every heading below the page title carries an explicit id (`## Upload photos {#upload-photos}`), so links
+and anchors stay the same in every language. Add one to every new heading
+(`yarn write-heading-ids docs/<file>.md`).
+
+```
+$ node scripts/check-translation.mjs                 # all translations + heading ids (CI runs it)
+$ node scripts/check-translation.mjs i18n/de/...md   # one file
+```
+
+It fails when a translation changes a heading id, link, image, code, admonition type, component or prop
+or a front matter key other than `title`, `description` and `sidebar_label`, and on em dashes.
 
 ### Deployment
 

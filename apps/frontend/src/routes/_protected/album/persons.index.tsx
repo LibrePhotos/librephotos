@@ -28,6 +28,7 @@ import { usePeopleInGroup } from "../../../components/album/usePersonGroupFilter
 import { EmptyState } from "../../../components/common/EmptyState";
 import { ErrorState } from "../../../components/common/ErrorState";
 import { useListFailure } from "../../../components/common/useListFailure";
+import { LibraryEmptyState } from "../../../components/preparation/LibraryEmptyState";
 import { TileGrid } from "../../../components/virtual/TileGrid";
 import { useAlbumListGridConfig } from "../../../hooks/useAlbumListGridConfig";
 
@@ -140,7 +141,7 @@ function AlbumPeople() {
       {listFailure ? (
         <ErrorState failure={listFailure} />
       ) : !isFetching && !hasAlbums ? (
-        <EmptyState
+        <LibraryEmptyState
           icon={<Users size={40} />}
           title={t("emptystate.people.title")}
           description={t("emptystate.people.description")}

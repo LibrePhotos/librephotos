@@ -4,7 +4,7 @@
  * Thing/place/tag list rows are returned as-is (membership is fetched on tap,
  * doc 02 §1).
  */
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { isArray, parseJson } from "../guards";
 import type { AppDatabase } from "../types";
 import type { PhotoTileRow } from "./filters";
@@ -143,4 +143,13 @@ export async function placeAlbumsList(db: AppDatabase): Promise<NamedAlbumRow[]>
 
 export async function tagAlbumsList(db: AppDatabase): Promise<NamedAlbumRow[]> {
   return namedAlbums(db, "tag_album");
+}
+
+export function forgetTempAlbumSql(tempId: number): SQL[] {
+  if (tempId >= 0) return [];
+  const created = sql`EXISTS (SELECT 1 FROM outbox WHERE kind = 'album_create' AND json_extract(payload, '$.tempId') = ${tempId})`;
+  return [
+    sql`DELETE FROM user_album_photo WHERE album_id = ${tempId} AND NOT ${created}`,
+    sql`DELETE FROM user_album WHERE id = ${tempId} AND NOT ${created}`,
+  ];
 }

@@ -23,7 +23,7 @@ from api.directory_watcher import repair_jobs, scan_jobs
 from api.directory_watcher.file_handlers import handle_file_group, handle_new_image
 from api.duplicates import detection as duplicate_detection
 from api.faces import classify
-from api.models import File, LongRunningJob, Photo
+from api.models import File, LongRunningJob, Photo, QueuedTask
 from api.models.long_running_job import JobCancelledError
 from api.photos.media_files import get_or_create_file
 from api.search import embedding_jobs
@@ -116,11 +116,8 @@ class ScanCancelTest(CancelTestCase):
     def test_cancelled_scan_stops_queuing_file_groups(self):
         groups = [((self.tmpdir, f"IMG_{i}"), [f"IMG_{i}.jpg"]) for i in range(3)]
         self.cancel()
-        with patch.object(scan_jobs, "enqueue_task") as enqueue:
-            scan_jobs._queue_scan_work(
-                self.user, groups, ["IMG_9.xmp"], False, None, self.job_id
-            )
-        enqueue.assert_not_called()
+        scan_jobs._queue_scan_work(self.user, groups, ["IMG_9.xmp"], self.job_id)
+        self.assertFalse(QueuedTask.objects.exists())
 
 
 class DuplicateDetectionCancelTest(CancelTestCase):
@@ -295,6 +292,7 @@ class FaceJobsCancelTest(CancelTestCase):
         self.assert_cancelled()
 
 
+@patch("api.search.embedding_jobs.search_model_exists", new=lambda: True)
 class EmbeddingJobCancelTest(CancelTestCase):
     job_type = LongRunningJob.JOB_CALCULATE_CLIP_EMBEDDINGS
 

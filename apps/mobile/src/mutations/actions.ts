@@ -1,6 +1,11 @@
 import { sql, type SQL } from "drizzle-orm";
-import { getMetaNumber, META_FAVORITE_MIN_RATING, type AppDatabase } from "@librephotos/local-db";
-import { isRecord, parseJson } from "@/lib/guards";
+import {
+  capturePhotoEditBaseSql,
+  getMetaNumber,
+  META_FAVORITE_MIN_RATING,
+  setCachedCaptionSql,
+  type AppDatabase,
+} from "@librephotos/local-db";
 import { enqueueOutboxSql } from "./outbox";
 
 /** LibrePhotos default when the server threshold hasn't been synced yet. */
@@ -38,6 +43,7 @@ export async function favoritePhotos(
   const outboxId = await mutate(
     db,
     [
+      capturePhotoEditBaseSql(args.imageHashes),
       sql`UPDATE remote_photo SET is_favorite = ${args.favorite ? 1 : 0}, rating = ${rating}
           WHERE image_hash IN (${inList(args.imageHashes)})`,
     ],
@@ -53,7 +59,10 @@ export async function hidePhotos(
 ): Promise<MutationResult> {
   const outboxId = await mutate(
     db,
-    [sql`UPDATE remote_photo SET hidden = ${args.hidden ? 1 : 0} WHERE image_hash IN (${inList(args.imageHashes)})`],
+    [
+      capturePhotoEditBaseSql(args.imageHashes),
+      sql`UPDATE remote_photo SET hidden = ${args.hidden ? 1 : 0} WHERE image_hash IN (${inList(args.imageHashes)})`,
+    ],
     enqueueOutboxSql("hide", { imageHashes: args.imageHashes, hidden: args.hidden }, now)
   );
   return { outboxId };
@@ -67,6 +76,7 @@ export async function trashPhotos(
   const outboxId = await mutate(
     db,
     [
+      capturePhotoEditBaseSql(args.imageHashes),
       sql`UPDATE remote_photo SET in_trashcan = ${args.deleted ? 1 : 0}
           WHERE image_hash IN (${inList(args.imageHashes)})`,
     ],
@@ -84,6 +94,7 @@ export async function archivePhotos(
   const outboxId = await mutate(
     db,
     [
+      capturePhotoEditBaseSql(args.imageHashes),
       sql`UPDATE remote_photo SET archived = ${args.archived ? 1 : 0}
           WHERE image_hash IN (${inList(args.imageHashes)})`,
     ],
@@ -102,6 +113,7 @@ export async function ratePhoto(
   const outboxId = await mutate(
     db,
     [
+      capturePhotoEditBaseSql([args.imageHash]),
       sql`UPDATE remote_photo SET rating = ${args.rating}, is_favorite = ${isFavorite}
           WHERE image_hash = ${args.imageHash}`,
     ],
@@ -110,37 +122,14 @@ export async function ratePhoto(
   return { outboxId };
 }
 
-async function patchedDetail(
-  db: AppDatabase,
-  imageHash: string,
-  caption: string
-): Promise<{ photoId: string; payload: string } | null> {
-  const row = await db.get<{ photo_id: string; payload: string } | undefined>(
-    sql`SELECT d.photo_id AS photo_id, d.payload AS payload
-        FROM remote_photo rp JOIN remote_photo_detail d ON d.photo_id = rp.id
-        WHERE rp.image_hash = ${imageHash} LIMIT 1`
-  );
-  if (!row) return null;
-  try {
-    const parsed = parseJson(row.payload);
-    if (!isRecord(parsed)) return null;
-    const captions = isRecord(parsed.captions_json) ? parsed.captions_json : {};
-    const patched = { ...parsed, captions_json: { ...captions, user_caption: caption } };
-    return { photoId: row.photo_id, payload: JSON.stringify(patched) };
-  } catch {
-    return null;
-  }
-}
-
 export async function captionPhoto(
   db: AppDatabase,
   args: { imageHash: string; caption: string },
   now = Date.now()
 ): Promise<MutationResult> {
-  const patch = await patchedDetail(db, args.imageHash, args.caption);
   const outboxId = await mutate(
     db,
-    patch ? [sql`UPDATE remote_photo_detail SET payload = ${patch.payload} WHERE photo_id = ${patch.photoId}`] : [],
+    [setCachedCaptionSql(args.imageHash, args.caption, now)],
     enqueueOutboxSql("caption", { imageHash: args.imageHash, caption: args.caption }, now)
   );
   return { outboxId };

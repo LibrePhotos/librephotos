@@ -6,23 +6,31 @@ import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
 import { useAuthStore } from "@/stores/auth";
 import { useSettingsStore } from "@/stores/settings";
 import { useToastStore } from "@/stores/toasts";
+import { tokenStorage } from "@/lib/tokenStorage";
 import { getMemoriesNotifPrefs, setMemoriesNotifPrefs } from "@librephotos/local-db";
 import { rescheduleMemoriesReminders } from "@/features/memories/reminders";
 import SELF_USER from "../../../../../packages/api-client/src/__tests__/fixtures/user.json";
+import type { ApiClient } from "@librephotos/api-client";
 
 // Avoid pulling the expo-native sync chain (and real network) into the test.
 jest.mock("@/sync/run", () => ({ runSync: jest.fn<void, unknown[]>() }));
 jest.mock("@/features/memories/reminders", () => ({
   rescheduleMemoriesReminders: jest.fn(async () => true),
 }));
+let mockRenewalClient: ApiClient | undefined;
+jest.mock("@/lib/apiClient", () => ({
+  ...jest.requireActual<typeof import("@/lib/apiClient")>("@/lib/apiClient"),
+  renewalApiClient: () => mockRenewalClient,
+}));
 
-function client(onPatch?: (body: unknown) => void) {
+function client(onPatch?: (body: unknown) => void, signInStatus = 200) {
   return makeMockClient(async (url, init) => {
     if (url.includes("/user/1/") && init?.method === "PATCH") {
       onPatch?.(JSON.parse(String(init.body)));
       return jsonResponse({ ...SELF_USER, favorite_min_rating: 2 });
     }
     if (url.includes("/user/1/")) return jsonResponse({ ...SELF_USER, favorite_min_rating: 4 });
+    if (url.includes("/auth/token/obtain/")) return jsonResponse({ access: "new-access", refresh: "new-refresh" }, signInStatus);
     return jsonResponse({}, 404);
   });
 }
@@ -88,16 +96,84 @@ describe("SettingsScreen", () => {
     await waitFor(() => expect(body).toEqual({ favorite_min_rating: 2 }));
   });
 
-  it("changes the password", async () => {
+  it("changes the password with the current one and signs in again with the new one", async () => {
     let body: unknown;
-    const { getByTestId } = await renderWithDb(<SettingsScreen />, t.db, client((b) => (body = b)));
+    const onLoggedIn = jest.fn<Promise<void>, [string, string]>(async () => {});
+    useAuthStore.setState({ onLoggedIn });
+    const api = client((b) => (body = b));
+    mockRenewalClient = api;
+    const { getByTestId } = await renderWithDb(<SettingsScreen />, t.db, api);
     fireEvent.press(getByTestId("change-password"));
+    await settleDb();
+    fireEvent.changeText(getByTestId("current-password-prompt-input"), "oldsecret");
+    fireEvent.press(getByTestId("current-password-prompt-submit"));
     await settleDb();
     fireEvent.changeText(getByTestId("password-prompt-input"), "newsecret");
     await settleDb();
     fireEvent.press(getByTestId("password-prompt-submit"));
     await settleDb();
-    await waitFor(() => expect(body).toEqual({ password: "newsecret" }));
+    await waitFor(() => expect(body).toEqual({ password: "newsecret", current_password: "oldsecret" }));
+    await waitFor(() => expect(onLoggedIn).toHaveBeenCalledWith("new-access", "new-refresh"));
+  });
+
+  it("asks to sign in again when the new sign-in fails after the password changed", async () => {
+    const onLoggedOut = jest.fn<void, []>();
+    useAuthStore.setState({ onLoggedOut });
+    const api = client(undefined, 401);
+    mockRenewalClient = api;
+    const { getByTestId } = await renderWithDb(<SettingsScreen />, t.db, api);
+    fireEvent.press(getByTestId("change-password"));
+    await settleDb();
+    fireEvent.changeText(getByTestId("current-password-prompt-input"), "oldsecret");
+    fireEvent.press(getByTestId("current-password-prompt-submit"));
+    await settleDb();
+    fireEvent.changeText(getByTestId("password-prompt-input"), "newsecret");
+    fireEvent.press(getByTestId("password-prompt-submit"));
+    await settleDb();
+    await waitFor(() => expect(onLoggedOut).toHaveBeenCalled());
+    expect(useToastStore.getState().toasts.map((toast) => toast.message)).toContain(
+      "Password changed, please sign in again"
+    );
+  });
+
+  it("does not sign in again when a logout came during the password change", async () => {
+    const onLoggedIn = jest.fn<Promise<void>, [string, string]>(async () => {});
+    useAuthStore.setState({ onLoggedIn });
+    await tokenStorage.setTokens("old-access", "old-refresh");
+    let answerSignIn: (response: Response) => void = () => {};
+    const signInAnswered = new Promise<Response>((resolve) => {
+      answerSignIn = resolve;
+    });
+    let signInSent: () => void = () => {};
+    const signInStarted = new Promise<void>((resolve) => {
+      signInSent = resolve;
+    });
+    const api = makeMockClient(async (url, init) => {
+      if (url.includes("/user/1/") && init?.method === "PATCH") return jsonResponse(SELF_USER);
+      if (url.includes("/user/1/")) return jsonResponse(SELF_USER);
+      if (url.includes("/auth/token/obtain/")) {
+        signInSent();
+        return signInAnswered;
+      }
+      return jsonResponse({}, 404);
+    });
+    mockRenewalClient = api;
+    const { getByTestId } = await renderWithDb(<SettingsScreen />, t.db, api);
+    fireEvent.press(getByTestId("change-password"));
+    await settleDb();
+    fireEvent.changeText(getByTestId("current-password-prompt-input"), "oldsecret");
+    fireEvent.press(getByTestId("current-password-prompt-submit"));
+    await settleDb();
+    fireEvent.changeText(getByTestId("password-prompt-input"), "newsecret");
+    fireEvent.press(getByTestId("password-prompt-submit"));
+    await signInStarted;
+
+    await tokenStorage.logOutTokens();
+    answerSignIn(jsonResponse({ access: "new-access", refresh: "new-refresh" }));
+    await settleDb();
+
+    expect(onLoggedIn).not.toHaveBeenCalled();
+    expect(await tokenStorage.getRefreshToken()).toBeNull();
   });
 
   describe("memories reminder (#2746)", () => {

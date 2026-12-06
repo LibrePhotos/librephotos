@@ -4,7 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { notification } from "../../service/notifications";
 import { defined } from "../../util/defined.test-utils";
+import { ApiError } from "../apiError";
 
 const PHOTO_ID = "4f1c2d3e-0000-4000-8000-000000000001";
 const EDIT = {
@@ -95,6 +97,37 @@ describe("photo edit hooks", () => {
     expect(stubs.request).toHaveBeenCalledWith(`/photos/${PHOTO_ID}/edit/`, { method: "PUT", body: edit });
     expect(client.getQueryData(photoKeys.edit(PHOTO_ID))).toMatchObject({ version: 4 });
     expect(invalidated(invalidate)).toEqual([photoKeys.details(), photoGridKeys.all]);
+  });
+
+  it("reports a failed save also when the editor that sent it is gone", async () => {
+    const saveFailed = vi.spyOn(notification, "saveFailed").mockImplementation(() => undefined);
+    let refuse: (error: Error) => void = () => undefined;
+    stubs.request.mockReturnValue(new Promise((_resolve, reject) => (refuse = reject)));
+    const { result, unmount } = await renderHook(() => useSavePhotoEditMutation({ onMovedOn: () => undefined }));
+    const edit: PhotoEditUpdate = { settings: { version: 1 }, history: [], history_cursor: -1, base_version: 3 };
+    await act(async () => defined(result.current).mutate({ photoId: PHOTO_ID, edit }));
+    await unmount();
+
+    await act(async () => refuse(new ApiError("Bad Request", 400, "Not a picture")));
+
+    expect(saveFailed).toHaveBeenCalledWith("Not a picture");
+    saveFailed.mockRestore();
+  });
+
+  it("hands a 409 edit_moved_on with the stored version to the editor instead of a toast", async () => {
+    const saveFailed = vi.spyOn(notification, "saveFailed").mockImplementation(() => undefined);
+    const movedOn = vi.fn<(stored: number) => void>();
+    stubs.request.mockRejectedValue(
+      new ApiError("Conflict", 409, "Saved elsewhere", "", { errors: [{ code: "edit_moved_on", version: "5" }] })
+    );
+    const { result, unmount } = await renderHook(() => useSavePhotoEditMutation({ onMovedOn: movedOn }));
+    const edit: PhotoEditUpdate = { settings: { version: 1 }, history: [], history_cursor: -1, base_version: 3 };
+    await act(async () => defined(result.current).mutate({ photoId: PHOTO_ID, edit }));
+    await unmount();
+
+    expect(movedOn).toHaveBeenCalledWith(5);
+    expect(saveFailed).not.toHaveBeenCalled();
+    saveFailed.mockRestore();
   });
 
   it("settles a save or a delete when the server answers, without waiting for the refreshes", async () => {

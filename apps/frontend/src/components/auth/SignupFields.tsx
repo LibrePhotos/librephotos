@@ -3,7 +3,7 @@ import type { UseFormReturnType } from "@mantine/form";
 import React from "react";
 import { useTranslation } from "react-i18next";
 
-export type SignupValues = {
+type SignupValues = {
   username: string;
   password: string;
   first_name: string;
@@ -16,10 +16,6 @@ type Props = Readonly<{
   form: UseFormReturnType<SignupValues>;
 }>;
 
-/**
- * The fields of a new account, shared by /signup and first-time setup so both lay them out alike:
- * username and email, first and last name side by side, then the password twice.
- */
 export function SignupFields({ form }: Props): React.JSX.Element {
   const { t } = useTranslation();
   return (

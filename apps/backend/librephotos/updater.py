@@ -47,7 +47,8 @@ from typing import Protocol
 import psutil
 import requests
 
-from librephotos import release_layout
+from librephotos import instance_lock, release_layout
+from librephotos.app_texts import Text
 
 EXECUTABLE = "librephotos.exe"
 LAYOUT = release_layout.current()
@@ -68,27 +69,12 @@ LEFTOVER_TIMEOUT_SECONDS = 60.0
 READY_TIMEOUT_SECONDS = 30 * 60.0
 READY_POLL_SECONDS = 2.0
 
-MESSAGE_OLD_RUNNING = (
-    "LibrePhotos did not stop within five minutes, so the update was not "
-    "installed. The new release is ready in {staged}; choose Restart to update "
-    "again later."
-)
-MESSAGE_SWAP_FAILED = (
-    "LibrePhotos could not replace its program folder ({error}), so the update "
-    "was not installed and the release you had was started again. The new "
-    "release is ready in {staged}."
-)
-MESSAGE_FAILED = (
-    "Updating LibrePhotos failed ({error}). LibrePhotos was started again. If "
-    "it does not work, the release you had is in {rollback}; to go back to it, "
-    "see {url}"
-)
-MESSAGE_NOT_READY = (
-    "The new release of LibrePhotos did not start. The release you had is in "
-    "{rollback}. To go back to it, see {url}"
-)
+MESSAGE_OLD_RUNNING = Text("update.message.old_running")
+MESSAGE_SWAP_FAILED = Text("update.message.swap_failed")
+MESSAGE_FAILED = Text("update.message.failed")
+MESSAGE_NOT_READY = Text("update.message.not_ready")
 
-Notify = Callable[[str], None]
+Notify = Callable[[Text], None]
 
 
 class Relaunch(Protocol):
@@ -203,6 +189,10 @@ class FinishRequest:
     log: Path
     cwd: str
     relaunch: tuple[str, ...]
+    data_dir: Path | None = None
+
+    def ready(self) -> bool:
+        return anyone_ready(self.url, self.data_dir)
 
     @classmethod
     def from_arguments(cls, args: argparse.Namespace, staged: Path) -> FinishRequest:
@@ -383,24 +373,38 @@ def launch_release(folder: Path, request: Relaunch) -> Started:
     return process
 
 
+def start_again(folder: Path, launch: Launch) -> bool:
+    arguments = [argument for argument in launch.argv if argument != "--no-browser"]
+    command = relaunch_command(folder, arguments, launch.environ)
+    cwd = Path(launch.cwd) if os.path.isdir(launch.cwd) else folder.parent
+    return spawn_outside_job(command, launch.environ, cwd)
+
+
 def _answers_ready(url: str) -> bool:
     try:
-        return requests.get(f"{url}api/healthz/ready", timeout=5).status_code == 200
+        response = requests.get(f"{url}api/healthz/ready", timeout=5)
+        answer = response.json() if response.status_code == 200 else None
     except requests.RequestException:
         return False
+    return isinstance(answer, dict) and answer.get("status") == "ok"
+
+
+def anyone_ready(url: str, data_dir: Path | None) -> bool:
+    if _answers_ready(url):
+        return True
+    current = instance_lock.holder_url(str(data_dir)) if data_dir else None
+    return current is not None and current != url and _answers_ready(current)
 
 
 def wait_ready(
-    url: str,
+    ready: Callable[[], bool],
     process: Started,
     timeout: float,
     sleep: Callable[[float], None] = time.sleep,
 ) -> bool:
-    """Whether the started release answers ready before ``timeout``; False
-    as soon as it exits."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if _answers_ready(url):
+        if ready():
             return True
         if process.poll() is not None:
             return False
@@ -485,7 +489,7 @@ def recover(request: FinishRequest, log: Callable[[str], None]) -> None:
     """After an unexpected failure: unless a LibrePhotos answers already,
     start the release in the program folder, or else the one in
     ``librephotos-old``, so the user is not left without LibrePhotos."""
-    if _answers_ready(request.url):
+    if request.ready():
         return
     for folder in (request.old_dir, rollback_of(request.old_dir)):
         if LAYOUT.binary(folder).is_file():
@@ -531,7 +535,7 @@ def _finish(request: FinishRequest, notify: Notify, log: Log) -> int:
     discard_marker(plan.staged)
     process = launch_release(plan.current, request)
     log(f"started {LAYOUT.launcher(plan.current)} (process {process.pid})")
-    if not wait_ready(request.url, process, READY_TIMEOUT_SECONDS):
+    if not wait_ready(request.ready, process, READY_TIMEOUT_SECONDS):
         log("the new release did not become ready; nothing was deleted")
         notify(MESSAGE_NOT_READY.format(rollback=plan.rollback, url=going_back_url()))
         return 1

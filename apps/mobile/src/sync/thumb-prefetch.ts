@@ -10,15 +10,18 @@ import * as FileSystem from "expo-file-system/legacy";
 import { sql } from "drizzle-orm";
 import { mediaHeaders, squareThumbnailUrl } from "@librephotos/api-client";
 import type { AppDatabase } from "@librephotos/local-db";
+import { contentType, isMedia } from "@/lib/download";
+import { limited } from "@/lib/requests";
 import {
+  clearThumbs,
+  createThumbLock,
   DEFAULT_THUMB_CAP_BYTES,
+  evictForCap,
   getThumb,
-  lruCandidates,
   recordThumb,
-  removeThumb,
-  selectEvictions,
-  thumbCacheTotalBytes,
+  sweepThumbFiles,
   touchThumb,
+  type ThumbFiles,
 } from "./thumbs";
 
 const THUMB_DIR = `${FileSystem.cacheDirectory ?? ""}thumbs/`;
@@ -26,6 +29,37 @@ const THUMB_DIR = `${FileSystem.cacheDirectory ?? ""}thumbs/`;
 async function ensureDir(): Promise<void> {
   const info = await FileSystem.getInfoAsync(THUMB_DIR);
   if (!info.exists) await FileSystem.makeDirectoryAsync(THUMB_DIR, { intermediates: true });
+}
+
+export async function deleteThumbFiles(): Promise<void> {
+  await FileSystem.deleteAsync(THUMB_DIR, { idempotent: true });
+}
+
+const thumbFiles: ThumbFiles = {
+  dir: THUMB_DIR,
+  async list() {
+    const info = await FileSystem.getInfoAsync(THUMB_DIR);
+    if (!info.exists) return [];
+    return await FileSystem.readDirectoryAsync(THUMB_DIR);
+  },
+  async remove(path) {
+    await FileSystem.deleteAsync(path, { idempotent: true });
+  },
+};
+
+const withThumbLock = createThumbLock();
+
+let swept: Promise<unknown> | null = null;
+
+function sweepOnce(db: AppDatabase): Promise<unknown> {
+  swept ??= withThumbLock(() => sweepThumbFiles(db, thumbFiles)).catch(() => {
+    swept = null;
+  });
+  return swept;
+}
+
+export async function clearThumbCacheFiles(db: AppDatabase): Promise<void> {
+  await withThumbLock(() => clearThumbs(db, thumbFiles));
 }
 
 function pathFor(photoId: string): string {
@@ -44,7 +78,7 @@ export async function cachedThumbUri(db: AppDatabase, photoId: string, now = Dat
  * Prefetch one grid thumbnail. No-op if already cached. Enforces the LRU cap
  * (evicting oldest entries + their files) before recording the new entry.
  */
-export async function prefetchThumb(
+async function fetchThumb(
   db: AppDatabase,
   args: {
     photoId: string;
@@ -52,6 +86,7 @@ export async function prefetchThumb(
     serverAddress: string;
     accessToken: string | null;
     capBytes?: number;
+    signal?: AbortSignal;
   }
 ): Promise<string | null> {
   const now = Date.now();
@@ -61,8 +96,12 @@ export async function prefetchThumb(
   await ensureDir();
   const dest = pathFor(args.photoId);
   const url = squareThumbnailUrl(args.serverAddress, args.imageHash);
-  const result = await FileSystem.downloadAsync(url, dest, { headers: mediaHeaders(args.accessToken) });
-  if (result.status !== 200) {
+  const download = FileSystem.createDownloadResumable(url, dest, { headers: mediaHeaders(args.accessToken) });
+  const result = await limited(args.signal, (signal) => {
+    signal.addEventListener("abort", () => void download.cancelAsync().catch(() => undefined), { once: true });
+    return download.downloadAsync();
+  });
+  if (result?.status !== 200 || !isMedia(contentType(result))) {
     await FileSystem.deleteAsync(dest, { idempotent: true });
     return null;
   }
@@ -72,6 +111,10 @@ export async function prefetchThumb(
   await enforceCap(db, size, args.capBytes ?? DEFAULT_THUMB_CAP_BYTES, args.photoId);
   await recordThumb(db, { photoId: args.photoId, filePath: dest, sizeBytes: size, now });
   return dest;
+}
+
+export async function prefetchThumb(db: AppDatabase, args: Parameters<typeof fetchThumb>[1]): Promise<string | null> {
+  return await withThumbLock(() => fetchThumb(db, args));
 }
 
 /**
@@ -91,6 +134,7 @@ export async function prefetchNewThumbs(
   }
 ): Promise<number> {
   if (!args.serverAddress) return 0;
+  await sweepOnce(db);
   const limit = args.limit ?? 60;
   const rows = await db.all<{ id: string; image_hash: string }>(
     sql`SELECT rp.id AS id, rp.image_hash AS image_hash
@@ -113,6 +157,7 @@ export async function prefetchNewThumbs(
         serverAddress: args.serverAddress,
         accessToken: args.accessToken,
         capBytes: args.capBytes,
+        signal: args.signal,
       });
       if (uri) fetched += 1;
     } catch {
@@ -122,23 +167,11 @@ export async function prefetchNewThumbs(
   return fetched;
 }
 
-/** Evict least-recently-used thumbs (rows + files) to fit `incomingBytes`. */
 export async function enforceCap(
   db: AppDatabase,
   incomingBytes: number,
   capBytes: number,
   keepPhotoId?: string
 ): Promise<void> {
-  const total = await thumbCacheTotalBytes(db);
-  if (total + incomingBytes <= capBytes) return;
-  const victims = selectEvictions(
-    await lruCandidates(db),
-    capBytes,
-    incomingBytes,
-    keepPhotoId ? new Set([keepPhotoId]) : new Set()
-  );
-  for (const v of victims) {
-    await FileSystem.deleteAsync(v.file_path, { idempotent: true });
-    await removeThumb(db, v.photo_id);
-  }
+  await evictForCap(db, thumbFiles, incomingBytes, capBytes, keepPhotoId);
 }

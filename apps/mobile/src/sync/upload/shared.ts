@@ -10,11 +10,10 @@
  * (the shared URIs) is provided by the receiving screen.
  */
 import { sql, type SQL } from "drizzle-orm";
-import type { AppDatabase } from "@librephotos/local-db";
+import { SHARED_UPLOADS_ALBUM_ID, type AppDatabase } from "@librephotos/local-db";
 import { isRecord } from "@/lib/guards";
 
-/** Synthetic album that owns shared one-off uploads (selection 0 = not in the backup timeline). */
-export const SHARED_UPLOADS_ALBUM_ID = "__shared_uploads__";
+export { SHARED_UPLOADS_ALBUM_ID };
 
 export type SharedUploadItem = {
   /** Stable id for the asset (e.g. the content:// uri or a generated id). */
@@ -31,10 +30,6 @@ function ensureSharedAlbumSql(now: number): SQL {
              ON CONFLICT(id) DO NOTHING`;
 }
 
-/**
- * Enqueue shared items for upload. Idempotent per id (existing local_asset /
- * queue rows are left untouched). Returns the number of newly-queued items.
- */
 export async function enqueueSharedUploads(db: AppDatabase, items: SharedUploadItem[], now = Date.now()): Promise<number> {
   if (items.length === 0) return 0;
   const results = await db.batch([
@@ -44,7 +39,11 @@ export async function enqueueSharedUploads(db: AppDatabase, items: SharedUploadI
         sql`INSERT INTO local_asset (id, name, type, created_at, modified_at, uri, hash, hashed_at)
             VALUES (${item.id}, ${item.name ?? item.id}, ${item.type ?? "image"}, ${item.createdAt ?? now},
                     ${item.createdAt ?? now}, ${item.uri}, NULL, NULL)
-            ON CONFLICT(id) DO NOTHING
+            ON CONFLICT(id) DO UPDATE SET
+              name = excluded.name, type = excluded.type, uri = excluded.uri, modified_at = ${now},
+              hash = NULL, hashed_at = NULL, hash_state = NULL, uploaded_hash = NULL
+            WHERE NOT EXISTS (SELECT 1 FROM upload_queue uq
+                              WHERE uq.asset_id = local_asset.id AND uq.state IN ('pending', 'checking', 'uploading'))
             RETURNING id AS asset_id`
       ),
       db.all<{ asset_id: string; queued?: number }>(
@@ -55,7 +54,11 @@ export async function enqueueSharedUploads(db: AppDatabase, items: SharedUploadI
       db.all<{ asset_id: string; queued: number }>(
         sql`INSERT INTO upload_queue (asset_id, state, progress, attempts, enqueued_at)
             VALUES (${item.id}, 'pending', 0, 0, ${now})
-            ON CONFLICT(asset_id) DO NOTHING
+            ON CONFLICT(asset_id) DO UPDATE SET
+              state = 'pending', progress = 0, attempts = 0, last_error = NULL, next_attempt_at = NULL,
+              enqueued_at = excluded.enqueued_at, server_photo_id = NULL, server_ready_at = NULL,
+              upload_id = NULL, upload_offset = 0
+            WHERE upload_queue.state IN ('done', 'skipped_exists', 'failed')
             RETURNING asset_id, 1 AS queued`
       ),
     ]),

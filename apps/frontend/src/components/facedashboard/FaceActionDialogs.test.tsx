@@ -15,19 +15,25 @@ import { useFaceActions } from "./hooks/useFaceActions";
 import type { FaceActionsState } from "./hooks/useFaceActions";
 import type { FaceCell } from "./hooks/useVirtualizedGrid";
 
-type LabelMutate = ReturnType<typeof useSetFacesPersonLabelMutation>["mutate"];
-type DeleteMutate = ReturnType<typeof useDeleteFacesMutation>["mutate"];
+type LabelRequest = Parameters<ReturnType<typeof useSetFacesPersonLabelMutation>["mutateAsync"]>[0];
+type DeleteRequest = Parameters<ReturnType<typeof useDeleteFacesMutation>["mutateAsync"]>[0];
 
-const stubs = vi.hoisted(() => ({
-  label: vi.fn<LabelMutate>(),
-  remove: vi.fn<DeleteMutate>(),
-}));
+const stubs = vi.hoisted(() => {
+  const refusals: ((error: Error) => void)[] = [];
+  const pending = () => new Promise<never>((_resolve, reject) => refusals.push(reject));
+  return {
+    refusals,
+    pending,
+    label: vi.fn<(request: LabelRequest) => Promise<never>>(),
+    remove: vi.fn<(request: DeleteRequest) => Promise<never>>(),
+  };
+});
 
 vi.mock("../../api_client/urls", () => ({ serverAddress: "" }));
 vi.mock("../../api_client/faces", () => ({
-  useSetFacesPersonLabelMutation: () => ({ mutate: stubs.label }),
-  useDeleteFacesMutation: () => ({ mutate: stubs.remove }),
-  useRestoreFacesMutation: () => ({ mutate: () => {} }),
+  useSetFacesPersonLabelMutation: () => ({ mutateAsync: stubs.label }),
+  useDeleteFacesMutation: () => ({ mutateAsync: stubs.remove }),
+  useRestoreFacesMutation: () => ({ mutateAsync: stubs.pending }),
 }));
 vi.mock("../../api_client/albums/hooks", () => ({
   useFetchPeopleAlbumsQuery: () => ({
@@ -76,8 +82,9 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  stubs.label.mockReset();
-  stubs.remove.mockReset();
+  stubs.label.mockReset().mockImplementation(stubs.pending);
+  stubs.remove.mockReset().mockImplementation(stubs.pending);
+  stubs.refusals.length = 0;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -102,31 +109,28 @@ function buttonWithText(text: string): HTMLButtonElement {
   );
 }
 
-/** Fails the request the stub got last, as the server would. */
-function failLast(mutate: typeof stubs.label | typeof stubs.remove) {
-  const options = mutate.mock.calls.at(-1)?.[1];
-  // The hook only reads the error; the other arguments are the mutation's own
-  Reflect.apply(defined(options?.onError, "an onError"), undefined, [new Error("500"), undefined, undefined]);
+function failLast() {
+  defined(stubs.refusals.at(-1), "a request in flight")(new Error("500"));
 }
 
 describe("per-face actions (#599)", () => {
   it("confirms a face as the person and dims it until the list drops it", async () => {
     await run(s => s.actions.confirm(INFERRED, "Anna"));
 
-    expect(stubs.label).toHaveBeenCalledWith({ faceIds: [5], personName: "Anna" }, expect.anything());
+    expect(stubs.label).toHaveBeenCalledWith({ faceIds: [5], personName: "Anna" });
     expect(current().pendingFaceIds.has(5)).toBe(true);
   });
 
   it("sends a wrong match back to the unknown group by its shared name", async () => {
     await run(s => s.actions.rejectMatch(INFERRED));
 
-    expect(stubs.label).toHaveBeenCalledWith({ faceIds: [5], personName: UNKNOWN_PERSON_NAME }, expect.anything());
+    expect(stubs.label).toHaveBeenCalledWith({ faceIds: [5], personName: UNKNOWN_PERSON_NAME });
   });
 
   it("gives a face its buttons back when the request fails", async () => {
     await run(s => s.actions.confirm(INFERRED, "Anna"));
 
-    await act(async () => failLast(stubs.label));
+    await act(async () => failLast());
 
     expect(current().pendingFaceIds.has(5)).toBe(false);
   });
@@ -149,7 +153,7 @@ describe("per-face actions (#599)", () => {
 
     await act(async () => buttonWithText("Delete face").click());
 
-    expect(stubs.remove).toHaveBeenCalledWith({ faceIds: [5] }, expect.anything());
+    expect(stubs.remove).toHaveBeenCalledWith({ faceIds: [5] });
     expect(current().pendingFaceIds.has(5)).toBe(true);
     expect(current().deleteDialogOpened).toBe(false);
   });
@@ -167,18 +171,18 @@ describe("per-face actions (#599)", () => {
 
     await run(s => s.actions.remove(INFERRED));
     await act(async () => buttonWithText("Delete face").click());
-    await act(async () => failLast(stubs.remove));
+    await act(async () => failLast());
 
     expect(current().pendingFaceIds.has(5)).toBe(false);
   });
 
   it("labels just this face with the person picked in Label faces", async () => {
     await run(s => s.actions.labelAs(INFERRED));
-    expect(document.body.textContent).toContain("Label selected 1 face(s) as…");
+    expect(document.body.textContent).toContain("Who is this?");
 
     await act(async () => buttonWithText("Ben").click());
 
-    expect(stubs.label).toHaveBeenCalledWith({ faceIds: [5], personName: "Ben" }, expect.anything());
+    expect(stubs.label).toHaveBeenCalledWith({ faceIds: [5], personName: "Ben" });
     expect(current().labelDialogOpened).toBe(false);
   });
 });

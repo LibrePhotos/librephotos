@@ -58,6 +58,7 @@ const mocks = vi.hoisted(() => {
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("../../service/notifications", () => ({ notification: { error: mocks.error, success: mocks.success } }));
 vi.mock("../../api_client/api", () => ({ ApiError: mocks.ApiError }));
+vi.mock("./MissingEmailCard", () => ({ MissingEmailCard: () => <div data-testid="missing-email" /> }));
 vi.mock("../../api_client/settings/hooks/useEmailConfig", () => ({
   // One object, as React Query hands out: a new one per render would reset the form every render.
   useGetEmailConfigQuery: () => mocks.configQuery,
@@ -129,6 +130,14 @@ async function clearSecretFailingWith(error: unknown) {
   await askToClearSecret();
   await click(dialogButton("confirmdialog.clearsecret.confirm"));
 }
+
+describe("EmailSettings once mails can be sent", () => {
+  it("asks for missing addresses outside of its own form", () => {
+    const card = container.querySelector('[data-testid="missing-email"]');
+    expect(card).not.toBeNull();
+    expect(card?.closest("form")).toBeNull();
+  });
+});
 
 describe("EmailSettings remove the stored credential", () => {
   it("asks first and removes nothing yet", async () => {
@@ -259,21 +268,36 @@ describe("EmailSettings save", () => {
     expect(saveButton().disabled).toBe(true);
   });
 
-  it("sends every setting with the edits and leaves the stored credential alone", async () => {
+  it("sends only the edited settings and leaves the stored credential alone", async () => {
     await type(HOST, "smtp2.example.com");
     await type('input[type="number"]', "2525");
 
     const [payload] = await save();
 
-    expect(payload).toEqual({
-      provider: "custom",
-      from_email: "photos@example.com",
-      host: "smtp2.example.com",
-      port: 2525,
-      use_tls: true,
-      use_ssl: false,
-      username: "photos",
-    });
+    expect(payload).toEqual({ host: "smtp2.example.com", port: 2525 });
+  });
+
+  it("keeps another admin's change that arrives while editing, and sends only its own", async () => {
+    const stored = mocks.configQuery.data;
+    await type(HOST, "smtp2.example.com");
+
+    mocks.configQuery.data = { ...stored, from_email: "admin@example.com" };
+    try {
+      await act(async () => {
+        root.render(
+          <MantineProvider env="test">
+            <EmailSettings />
+          </MantineProvider>
+        );
+      });
+
+      expect(field(HOST).value).toBe("smtp2.example.com");
+      expect(field('input[placeholder="LibrePhotos <no-reply@example.org>"]').value).toBe("admin@example.com");
+      const [payload] = await save();
+      expect(payload).toEqual({ host: "smtp2.example.com" });
+    } finally {
+      mocks.configQuery.data = stored;
+    }
   });
 
   it("sends a typed credential and empties the field once it is saved", async () => {

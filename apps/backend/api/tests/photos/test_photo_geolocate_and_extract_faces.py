@@ -311,19 +311,19 @@ class GeolocateCharacterizationTest(TestCase):
 
     @patch(GEOCODER, return_value=GEO_RESULT)
     def test_columns_changed_while_the_job_held_the_row_are_kept(self, _rev):
+        before = Photo.objects.values("geolocation_json", "geocoded_lat").get(
+            pk=self.photo.pk
+        )
         geolocate_photo(self._changed_meanwhile())
         self.photo.refresh_from_db()
 
         self.assertEqual(self.photo.video_color_transfer, "smpte2084")
         self.assertEqual(self.photo.video_pixel_format, "yuv420p10le")
-        self.assertEqual(self.photo.geolocation_json, GEO_RESULT)
-        # The place is for the old position, so the new one is looked up next.
         self.assertEqual(
             (48.85, 2.35), (self.photo.exif_gps_lat, self.photo.exif_gps_lon)
         )
-        self.assertEqual(
-            (52.5, 13.4), (self.photo.geocoded_lat, self.photo.geocoded_lon)
-        )
+        self.assertEqual(before["geolocation_json"], self.photo.geolocation_json)
+        self.assertEqual(before["geocoded_lat"], self.photo.geocoded_lat)
         self.assertTrue(
             Photo.objects.filter(pk=self.photo.pk).filter(needs_geocoding()).exists()
         )

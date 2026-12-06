@@ -1,25 +1,19 @@
-/*
- * First-time setup's steps (FirstTimeSetup.tsx): each dot with its 12px label under it, the lines
- * between the dots level with their centres, so the three steps fit the 400px auth card.
- */
-.step {
-  flex-direction: column;
-  gap: 6px;
+.goal {
+  padding: var(--mantine-spacing-md);
 }
 
-.stepBody {
-  margin-inline-start: 0;
-  align-items: center;
+.goal[data-checked] {
+  border-color: var(--mantine-primary-color-filled);
+  background-color: var(--mantine-primary-color-light);
 }
 
-.stepLabel {
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
+.goalIcon {
+  flex: none;
+  color: var(--mantine-primary-color-filled);
 }
 
-.separator {
-  align-self: flex-start;
-  margin-top: calc(var(--stepper-icon-size) / 2 - 1px);
-  margin-inline: 8px;
+.goalText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

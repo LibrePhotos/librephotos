@@ -13,11 +13,13 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Callable, Collection
+from itertools import batched, islice
 from typing import TYPE_CHECKING
 
 from django.db import transaction
+from django.db.models import F, Q, QuerySet
 
-from api.jobs.queue import enqueue_task
+from api.jobs.queue import enqueue_task, has_open_tasks
 
 if TYPE_CHECKING:
     from api.models import Photo, User
@@ -110,7 +112,207 @@ def queue_keyword_write(
 
 def write_photo_ratings(photo_ids: list[uuid.UUID], use_sidecar: bool) -> int:
     """Write each photo's current rating to its file or sidecar; return the failures."""
-    return write_photo_fields(photo_ids, "rating", use_sidecar)
+    from api.metadata.photo_writer import FIELD_WRITERS
+    from api.metadata.rating_claim import end_rating_write_unwritten
+
+    return _write_where_owners_write(
+        photo_ids, "rating", FIELD_WRITERS["rating"], end_rating_write_unwritten
+    )
+
+
+def retry_rating_writes(photo_ids: list[uuid.UUID]) -> int:
+    from api.metadata.photo_writer import write_pending_rating
+    from api.metadata.rating_claim import end_rating_write_unwritten
+
+    return _write_where_owners_write(
+        photo_ids, "rating", write_pending_rating, end_rating_write_unwritten
+    )
+
+
+def retry_keyword_writes(photo_ids: list[uuid.UUID]) -> int:
+    from api.metadata.keyword_pending import end_keyword_write_unwritten
+    from api.metadata.photo_writer import write_unwritten_keywords
+
+    return _write_where_owners_write(
+        photo_ids, "keywords", write_unwritten_keywords, end_keyword_write_unwritten
+    )
+
+
+def retry_waiting_writes(photo_ids: list[uuid.UUID], field: str) -> int:
+    from functools import partial
+
+    from api.metadata.photo_writer import FACE_TAGS, face_tags_target, write_target
+    from api.metadata.waiting_writes import end_waiting_unwritten
+
+    return _write_where_owners_write(
+        photo_ids,
+        field,
+        partial(_write_waiting, field=field),
+        partial(end_waiting_unwritten, field=field),
+        face_tags_target if field == FACE_TAGS else write_target,
+    )
+
+
+def _write_waiting(photo: Photo, use_sidecar: bool, field: str) -> None:
+    from api.metadata.photo_writer import FIELD_WRITERS, repeatable
+    from api.metadata.waiting_writes import (
+        AfterTheWriteError,
+        DriveNotConnectedError,
+        count_waiting_failure,
+        end_waiting,
+        wait_again,
+        waiting_write,
+    )
+
+    waiting = waiting_write(photo, field)
+    if waiting is None:
+        return
+    once = not repeatable(field, use_sidecar)
+    if once:
+        end_waiting(photo, field, waiting.edit)
+    try:
+        FIELD_WRITERS[field](photo, use_sidecar)
+    except DriveNotConnectedError, AfterTheWriteError:
+        raise
+    except Exception:
+        if once:
+            wait_again(waiting)
+        count_waiting_failure(photo, field, waiting.edit)
+        raise
+    if not once:
+        end_waiting(photo, field, waiting.edit)
+
+
+def _write_where_owners_write(
+    photo_ids: list[uuid.UUID],
+    field: str,
+    write: Callable[[Photo, bool], None],
+    end_unwritten: Callable[[list[uuid.UUID]], None],
+    target_of: Callable[[User], bool | None] | None = None,
+) -> int:
+    from api.metadata.photo_writer import write_target
+    from api.models import Photo
+
+    targets: dict[bool | None, list[uuid.UUID]] = {}
+    for photo in Photo.objects.filter(id__in=photo_ids).select_related("owner"):
+        target = (target_of or write_target)(photo.owner)
+        targets.setdefault(target, []).append(photo.id)
+    failures = 0
+    for use_sidecar, ids in targets.items():
+        if use_sidecar is None:
+            end_unwritten(ids)
+        else:
+            failures += _write_each(ids, field, write, use_sidecar)
+    return failures
+
+
+PENDING_RATINGS_FUNC = "api.metadata.jobs.write_pending_ratings"
+PENDING_KEYWORDS_FUNC = "api.metadata.jobs.write_pending_keywords"
+WAITING_WRITES_FUNC = "api.metadata.jobs.write_waiting_edits"
+PENDING_WRITES_PER_RUN = 5000
+PENDING_WRITES_PER_TASK = 500
+
+
+def write_pending_ratings() -> int:
+    from api.metadata.photo_writer import RATING_WRITE_KEY_PREFIX
+    from api.metadata.rating_claim import RATING_WRITE_MAX_FAILURES
+    from api.models import Photo
+
+    if has_open_tasks(write_photo_ratings) or has_open_tasks(retry_rating_writes):
+        return 0
+    pending = Photo.objects.exclude(rating_edits=F("rating_edits_written")).filter(
+        _retried("rating_write_failures", RATING_WRITE_MAX_FAILURES)
+    )
+    return _queue_pending(pending, RATING_WRITE_KEY_PREFIX, retry_rating_writes)
+
+
+def write_pending_keywords() -> int:
+    from api.metadata.keyword_pending import KEYWORD_WRITE_MAX_FAILURES
+    from api.metadata.photo_writer import KEYWORD_WRITE_KEY_PREFIX
+    from api.models import Photo
+
+    if has_open_tasks(write_photo_keywords) or has_open_tasks(retry_keyword_writes):
+        return 0
+    pending = Photo.objects.filter(
+        _retried("keyword_write_failures", KEYWORD_WRITE_MAX_FAILURES),
+        unwritten_keywords__isnull=False,
+    )
+    return _queue_pending(pending, KEYWORD_WRITE_KEY_PREFIX, retry_keyword_writes)
+
+
+def write_waiting_edits(after: int = 0) -> int:
+    from api.models.waiting_write import WaitingWrite
+    from api.photos.right_drive import on_wrong_drive
+
+    if not after and has_open_tasks(retry_waiting_writes):
+        return 0
+    waiting = (
+        WaitingWrite.objects.filter(photo__main_file__isnull=False, pk__gt=after)
+        .order_by("pk")
+        .values_list(
+            *("pk", "field", "photo_id", "photo__owner_id", "photo__main_file__path"),
+            named=True,
+        )
+    )
+    here = (
+        row
+        for row in waiting.iterator()
+        if not on_wrong_drive(row.photo__owner_id, row.photo__main_file__path)
+    )
+    rows = list(islice(here, PENDING_WRITES_PER_RUN))
+    by_field: dict[str, list[uuid.UUID]] = {}
+    for row in rows:
+        by_field.setdefault(row.field, []).append(row.photo_id)
+    for field, photo_ids in by_field.items():
+        for chunk in batched(photo_ids, PENDING_WRITES_PER_TASK):
+            enqueue_task(retry_waiting_writes, list(chunk), field)
+    if len(rows) == PENDING_WRITES_PER_RUN:
+        enqueue_task(write_waiting_edits, rows[-1].pk)
+    return len(rows)
+
+
+def write_what_waited_for_the_drive() -> None:
+    from api.photos.right_drive import forget_drives
+
+    forget_drives()
+    write_pending_ratings()
+    write_pending_keywords()
+    write_waiting_edits()
+
+
+def _retried(failures: str, max_failures: int) -> Q:
+    from api.metadata.photo_writer import WRITE_BACK_MODES
+
+    return Q(**{f"{failures}__lt": max_failures}) | ~Q(
+        owner__save_metadata_to_disk__in=WRITE_BACK_MODES
+    )
+
+
+def _queue_pending(
+    pending: QuerySet[Photo],
+    kind: str,
+    retry: Callable[[list[uuid.UUID]], int],
+) -> int:
+    from api.jobs.queue import open_dedupe_keys
+    from api.metadata.file_claim import file_free, file_write_key_photo
+    from api.photos.right_drive import on_wrong_drive
+
+    waiting = {file_write_key_photo(kind, key) for key in open_dedupe_keys(f"{kind}:")}
+    photo_ids: list[uuid.UUID] = []
+    for photo_id, owner_id, path in (
+        pending.filter(file_free())
+        .order_by("id")
+        .values_list("id", "owner_id", "main_file__path")
+        .iterator()
+    ):
+        if str(photo_id) in waiting or on_wrong_drive(owner_id, path or ""):
+            continue
+        photo_ids.append(photo_id)
+        if len(photo_ids) == PENDING_WRITES_PER_RUN:
+            break
+    for start in range(0, len(photo_ids), PENDING_WRITES_PER_TASK):
+        enqueue_task(retry, photo_ids[start : start + PENDING_WRITES_PER_TASK])
+    return len(photo_ids)
 
 
 def write_photo_keywords(

@@ -6,11 +6,14 @@ scan_directory or upload_directory past the DATA_ROOT and overlap checks that
 /api/manage/user/ enforces.
 """
 
-from django.test import Client, TestCase
+from unittest import mock
+
+from django.test import Client, TestCase, TransactionTestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from api.accounts import deletion
 from api.models import (
     AlbumAuto,
     AlbumPlace,
@@ -27,6 +30,7 @@ from api.tests.utils import (
     create_test_album_place,
     create_test_album_thing,
     create_test_album_user,
+    create_test_library_share,
     create_test_photo,
     create_test_tag,
     create_test_user,
@@ -129,6 +133,29 @@ class DeleteUserEndpointTest(TestCase):
                     response = self.client.delete(f"{prefix}{target.id}/")
                     self.assertEqual(405, response.status_code)
                     self.assertTrue(User.objects.filter(id=target.id).exists())
+
+
+class DeleteUserRaceTest(TransactionTestCase):
+    def test_a_library_shared_with_them_meanwhile_goes_too(self):
+        user = create_test_user()
+        sharer = create_test_user()
+        real = deletion._lock_accounts
+        seen = []
+
+        def share_and_lock(*args):
+            if not seen:
+                create_test_library_share(owner=sharer, recipient=user)
+            seen.append(args)
+            real(*args)
+
+        client = APIClient()
+        client.force_authenticate(user=create_test_user(is_admin=True))
+        with mock.patch.object(deletion, "_lock_accounts", share_and_lock):
+            response = client.delete(f"/api/delete/user/{user.pk}/")
+
+        self.assertEqual(204, response.status_code)
+        self.assertEqual(2, len(seen))
+        self.assertFalse(User.objects.filter(pk=user.pk).exists())
 
 
 class DeleteUsersWithOverlappingAlbumsTest(TestCase):

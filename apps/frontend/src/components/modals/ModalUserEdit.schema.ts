@@ -5,12 +5,11 @@ import { passwordMessages } from "../settings/PasswordEntry.schema";
 import type { PhotosOutsideChoice } from "./ScanDirectoryChangeNotice";
 
 type UserEditContext = Readonly<{
+  savedUsername: string | undefined;
   /** The names of the other users; the edited user keeps their own. */
   otherUsernames: readonly string[];
   /** "Create user": a password is required, and there is no lock in front of it. */
   createNew: boolean;
-  /** The first-run setup requires a scan directory. */
-  firstTimeSetup: boolean;
   /** What the directory pickers report about the typed paths. */
   isPathValid: boolean;
   isUploadPathValid: boolean;
@@ -32,24 +31,24 @@ export type UserEditValues = {
 
 /** The admin's "Create user" / "Edit user" dialog. */
 export function makeUserEditSchema(t: TFunction, context: UserEditContext) {
-  const { otherUsernames, createNew, firstTimeSetup, isPathValid, isUploadPathValid } = context;
-  const missingPath = t("modalscandirectoryedit.pathdoesnotexist");
+  const { savedUsername, otherUsernames, createNew, isPathValid, isUploadPathValid } = context;
+  const unusablePath = t("directorypicker.unusable");
+  const freeUsername = uniqueName(otherUsernames, "");
   const fields = z.object({
     username: z
       .string()
       .min(1, { error: t("modaluseredit.errorusernamecannotbeblank") })
-      .pipe(uniqueName(otherUsernames, t("modaluseredit.errorusernameexists"))),
+      .refine(name => name === savedUsername || freeUsername.safeParse(name).success, {
+        error: t("modaluseredit.errorusernameexists"),
+      }),
     email: optionalEmail(t("modaluseredit.errorinvalidemail")),
     first_name: z.string(),
     last_name: z.string(),
     password: z.string(),
     passwordConfirm: z.string(),
     changePassword: z.boolean(),
-    scan_directory: z
-      .string()
-      .refine(path => !firstTimeSetup || path !== "", { error: t("modalscandirectoryedit.mustspecifypath") })
-      .refine(path => path === "" || isPathValid, { error: missingPath }),
-    upload_directory: z.string().refine(path => path === "" || isUploadPathValid, { error: missingPath }),
+    scan_directory: z.string().refine(path => path === "" || isPathValid, { error: unusablePath }),
+    upload_directory: z.string().refine(path => path === "" || isUploadPathValid, { error: unusablePath }),
     // What happens to the photos a changed scan directory leaves outside (#2036); not sent with the user.
     photos_outside: z.enum(["keep", "trash"]),
   });

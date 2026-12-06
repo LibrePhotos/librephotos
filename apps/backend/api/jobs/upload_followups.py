@@ -38,7 +38,7 @@ from datetime import datetime, timedelta
 from typing import Literal, TypedDict
 
 from constance import config as site_config
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from api.directory_watcher.processing_jobs import (
@@ -50,6 +50,7 @@ from api.faces.classify import cluster_all_faces
 from api.faces.clustering_gate import clustering_allowed_at, enough_new_faces
 from api.jobs.queue import enqueue_followup, next_scheduled_run, schedule_once_by
 from api.models import LongRunningJob, Photo, UploadFollowupState, User
+from api.models.long_running_job import JobSupersededError
 from api.models.upload_followup_state import UploadFollowupStateQuerySet
 from api.runtime.features import feature_enabled
 from api.search.embedding_jobs import (
@@ -124,11 +125,17 @@ def followup_status(user: User) -> FollowupStatus:
 
 def request_upload_followups(user: User, delay: timedelta = DEBOUNCE) -> None:
     """Photos were added for ``user``: run the follow-ups within ``delay``."""
-    _states(user).update(photos_added=True)
+    _states(user).update(
+        photos_added=True, photos_added_requests=F("photos_added_requests") + 1
+    )
     if FollowupLease.mark_dirty(user):
         # The run holding the lease loops once more when it is done.
         return
     schedule_upload_followups(user, timezone.now() + delay)
+
+
+class FollowupLeaseLostError(JobSupersededError):
+    pass
 
 
 class FollowupLease:
@@ -180,6 +187,12 @@ class FollowupLease:
         """Extend the lease; ``False`` once it expired or someone else took it."""
         return bool(self._held().update(lease_expires_at=timezone.now() + LEASE))
 
+    def beat(self) -> None:
+        if not self.renew():
+            raise FollowupLeaseLostError(
+                f"upload follow-ups of user {self.user.id} lost their lease"
+            )
+
     def release(self) -> bool:
         """Give the lease up unless a request came in; whether the run is done.
 
@@ -200,6 +213,13 @@ class FollowupLease:
         """Held and clean to free."""
         clean = self._held().filter(dirty=False)
         return bool(clean.update(lease_holder="", lease_expires_at=None))
+
+    def clear_photos_added(self, requests_seen: int) -> bool:
+        return bool(
+            self._held()
+            .filter(photos_added_requests=requests_seen)
+            .update(photos_added=False)
+        )
 
     def _go_again(self) -> bool:
         """Held and dirty to held and clean, renewed for one more pass."""
@@ -250,7 +270,7 @@ def rebuild_similarity_index(run: FollowupRun) -> None:
     if run.index_rebuilt or not run.photos_added:
         return
     run.index_rebuilt = True
-    build_image_similarity_index(run.user)
+    build_image_similarity_index(run.user, heartbeat=run.heartbeat)
 
 
 def encode_faces(run: FollowupRun) -> None:
@@ -313,28 +333,31 @@ FOLLOWUP_STEPS: tuple[FollowupStep, ...] = (
 )
 
 
-def _take_photos_added(user: User) -> bool:
-    """Clear ``photos_added`` before any work; whether it was set.
+_INDEX_STEPS = frozenset(
+    {embed_missing_photos.__name__, rebuild_similarity_index.__name__}
+)
 
-    Photos added during the pass set it again, and the request that does so
-    also marks the lease dirty, so the next pass sees them.
-    """
-    return bool(
+
+def _photos_added(user: User) -> tuple[bool, int]:
+    added, requests = (
         UploadFollowupState.objects.owned_by(user)
-        .filter(photos_added=True)
-        .update(photos_added=False)
+        .values_list("photos_added", "photos_added_requests")
+        .get()
     )
+    return added, requests
 
 
 def _run_pass(lease: FollowupLease) -> bool:
     """One pass over the steps; ``False`` when the lease was lost in between."""
     user = lease.user
-    run = FollowupRun(
-        user=user, photos_added=_take_photos_added(user), heartbeat=lease.renew
-    )
+    photos_added, requests_seen = _photos_added(user)
+    run = FollowupRun(user=user, photos_added=photos_added, heartbeat=lease.beat)
     for step in FOLLOWUP_STEPS:
         try:
             step(run)
+        except FollowupLeaseLostError:
+            logger.warning("upload follow-ups of user %s lost their lease", user.id)
+            return False
         except Exception:
             # One step failing (a sidecar down) must not cost the others.
             name = getattr(step, "__name__", repr(step))
@@ -343,6 +366,8 @@ def _run_pass(lease: FollowupLease) -> bool:
         if not lease.renew():
             logger.warning("upload follow-ups of user %s lost their lease", user.id)
             return False
+    if _INDEX_STEPS.isdisjoint(run.failed):
+        lease.clear_photos_added(requests_seen)
     return True
 
 

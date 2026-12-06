@@ -32,6 +32,7 @@ from api.tests.utils import (
     create_test_file,
     create_test_photo,
     create_test_user,
+    library_copy_name,
 )
 
 ALL_SWITCHES = dict.fromkeys(get_default_public_sharing_settings(), True)
@@ -45,12 +46,12 @@ class MediaRootMixin:
         settings_override.enable()
         self.addCleanup(settings_override.disable)
 
-    def copy_path(self, photo, extension):
+    def copy_path(self, photo):
         return os.path.join(
             self.media_root,
             COPIES_DIR,
             str(photo.owner_id),
-            f"{photo.image_hash}{extension}",
+            library_copy_name(photo),
         )
 
     def switch_on(self, owner, **switches):
@@ -106,9 +107,9 @@ class PublicStillTest(MediaRootMixin, TestCase):
         self.assertEqual(response["Content-Type"], "image/jpeg")
         self.assertEqual(
             response["X-Accel-Redirect"],
-            f"/protected_media/{COPIES_DIR}/{self.owner.pk}/{self.photo.image_hash}.jpg",
+            f"/protected_media/{COPIES_DIR}/{self.owner.pk}/{library_copy_name(self.photo)}",
         )
-        tags = _exiftool_json(self.copy_path(self.photo, ".jpg"))
+        tags = _exiftool_json(self.copy_path(self.photo))
         self.assertFalse(_has_gps(tags), tags)
         self.assertNotIn("SecretCam", json.dumps(tags))
 
@@ -207,7 +208,7 @@ class PublicVideoTest(MediaRootMixin, TestCase):
         response = APIClient().get(url)
         self.assertEqual(response.status_code, 200)
         response.close()
-        copy = self.copy_path(self.photo, ".mp4")
+        copy = self.copy_path(self.photo)
         self.assertTrue(os.path.exists(copy), url)
         self.assertFalse(_has_gps(_exiftool_json(copy)))
         delete_copies(self.photo.image_hash)
@@ -230,4 +231,4 @@ class PublicVideoTest(MediaRootMixin, TestCase):
         response = APIClient().get(f"/media/video/{self.photo.image_hash}")
         self.assertEqual(response.status_code, 200)
         response.close()
-        self.assertFalse(os.path.exists(self.copy_path(self.photo, ".mp4")))
+        self.assertFalse(os.path.exists(self.copy_path(self.photo)))

@@ -10,12 +10,14 @@ pixel transform is pinned, not just the method name that gets called.
 image files, no RAW service, no network.
 """
 
+import itertools
 import os
 from unittest import mock
 
 import pyvips
 from django.test import SimpleTestCase, override_settings
 
+from api.metadata.orientation import compose_orientation
 from api.thumbnails.render import (
     WEBP,
     _big_webp,
@@ -109,6 +111,24 @@ class ApplyLocalOrientationTests(SimpleTestCase):
             _pixels(apply_local_orientation(self.image, 5)),
             _pixels(apply_local_orientation(self.image, 7)),
         )
+
+
+class ComposeOrientationTests(SimpleTestCase):
+    def test_a_further_turn_is_applied_to_the_picture_as_it_is_shown(self):
+        picture = pyvips.Image.new_from_array([[1, 2, 3], [4, 5, 6]])
+        turns = {0: 1, 90: 6, 180: 3, 270: 8}
+        for current, angle, flip in itertools.product(
+            range(1, 9), turns, (False, True)
+        ):
+            with self.subTest(current=current, angle=angle, flip=flip):
+                expected = apply_local_orientation(
+                    apply_local_orientation(picture, current), turns[angle]
+                )
+                if flip:
+                    expected = apply_local_orientation(expected, 2)
+                composed = compose_orientation(current, angle, flip)
+                shown = apply_local_orientation(picture, composed)
+                self.assertEqual(shown.tolist(), expected.tolist())
 
 
 @override_settings(MEDIA_ROOT=MEDIA_ROOT)

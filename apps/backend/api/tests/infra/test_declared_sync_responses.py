@@ -28,8 +28,8 @@ from api.tests.utils import (
     create_test_photo,
     create_test_tag,
     create_test_user,
+    legacy_sync_cursor,
 )
-from api.views.sync import encode_cursor
 
 # Feed path -> the DeletionLog entity its tombstones come from (None: none).
 FEEDS = {
@@ -110,7 +110,8 @@ class SyncFeedResponsesTest(DeclaredResponseTestCase):
                 body = self.pull(path)
                 self.assertGreaterEqual(len(body["items"]), 2)
                 self.assertEqual(body["total"], len(body["items"]))
-                self.assertIsNotNone(body["next_cursor"])
+                self.assertIsNone(body["next_cursor"])
+                self.assertIsNotNone(body["resume_cursor"])
 
     def test_a_pull_from_a_cursor_with_tombstones(self) -> None:
         for entity in FEEDS.values():
@@ -124,11 +125,13 @@ class SyncFeedResponsesTest(DeclaredResponseTestCase):
                 self.assertEqual(1, len(first["items"]))
                 nxt = self.pull(path, cursor=first["next_cursor"])
                 self.assertNotIn("total", nxt)
-                self.assertEqual(["12"] if entity else [], nxt["tombstones"])
+                self.assertEqual([], nxt["tombstones"])
+                again = self.pull(path, cursor=nxt["resume_cursor"])
+                self.assertEqual(["12"] if entity else [], again["tombstones"])
         # Past the last row: no items, and the loop ends.
-        tomorrow = timezone.now() + datetime.timedelta(days=1)
+        soon = timezone.now() + datetime.timedelta(minutes=1)
         last = self.pull(
-            "/api/sync/photos/", cursor=encode_cursor(tomorrow, uuid.UUID(int=0))
+            "/api/sync/photos/", cursor=legacy_sync_cursor(soon, uuid.UUID(int=0))
         )
         self.assertEqual(([], None), (last["items"], last["next_cursor"]))
 

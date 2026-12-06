@@ -1,3 +1,4 @@
+import type { Photo } from "@librephotos/api-client";
 import {
   ActionIcon,
   Button,
@@ -11,20 +12,31 @@ import {
   TextInput,
   Tooltip,
 } from "@mantine/core";
-import { IconCheck as CheckIcon, IconCopy as CopyIcon, IconRefresh as RefreshIcon } from "@tabler/icons-react";
+import {
+  IconCheck as CheckIcon,
+  IconCopy as CopyIcon,
+  IconDownload,
+  IconRefresh as RefreshIcon,
+} from "@tabler/icons-react";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { LinkClosedError } from "../../api_client/linkWrites";
 import { usePhotoShareMutation } from "../../api_client/photos/hooks";
 import { shareAddress } from "../../api_client/urls";
+import { DisabledReason } from "../common/DisabledReason";
+import { downloadPhotoFile } from "../lightbox/downloadPhotoFile";
+import { photoToGiveAway, WAITING_REASONS } from "../lightbox/editedDownloads";
 import { DIALOG_SIZE } from "../modals/dialogSize";
 import { ConfirmPopover } from "./ConfirmPopover";
 import { isLinkExpired, linkExpiryCaption } from "./linkExpiry";
 import { LinkExpirySetting } from "./LinkExpirySetting";
 import { QrLinkButton } from "./QrLinkButton";
+import { ShareReachNote } from "./ShareReachNote";
 
 type Props = {
   /** The photo to share; the dialog is open while this is set. */
   photoId: string | null;
+  photo?: Photo | null;
   onClose: () => void;
 };
 
@@ -36,6 +48,7 @@ type Props = {
 type LinkState =
   | { status: "creating" }
   | { status: "failed" }
+  | { status: "revoked" }
   | { status: "shown"; url: string; expiresAt: string; replace: "idle" | "running" | "failed" };
 
 /** Create (or show) a photo's share link, with copy, replace and revoke.
@@ -44,19 +57,26 @@ type LinkState =
  * after an awaited request has lost the user's click, and Safari refuses it.
  * The copy button below writes during its own click, so it works everywhere.
  */
-export function PhotoShareLinkModal({ photoId, onClose }: Readonly<Props>) {
+export function PhotoShareLinkModal({ photoId, photo, onClose }: Readonly<Props>) {
   const { t } = useTranslation();
   return (
     <Modal size={DIALOG_SIZE.sm} opened={!!photoId} onClose={onClose} title={t("sharing.photoLink")}>
       {/* No focus ring at open: nothing is focused until Tab */}
       <FocusTrap.InitialFocus />
       {/* One body per opening, so its link state starts over for every photo. */}
-      {photoId && <ShareLinkBody key={photoId} photoId={photoId} onClose={onClose} />}
+      {photoId && (
+        <ShareLinkBody
+          key={photoId}
+          photoId={photoId}
+          photo={photo?.id === photoId ? photo : undefined}
+          onClose={onClose}
+        />
+      )}
     </Modal>
   );
 }
 
-function useLatestExpirySave(save: (expiresAt: string) => Promise<unknown>) {
+function useLatestExpirySave(save: (expiresAt: string) => Promise<unknown>, onLinkClosed: () => void) {
   const [failed, setFailed] = useState(false);
   const wanted = useRef<string | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -68,8 +88,9 @@ function useLatestExpirySave(save: (expiresAt: string) => Promise<unknown>) {
       if (wanted.current !== expiresAt) return;
       try {
         await save(expiresAt);
-      } catch {
-        if (wanted.current === expiresAt) setFailed(true);
+      } catch (error) {
+        if (error instanceof LinkClosedError) onLinkClosed();
+        else if (wanted.current === expiresAt) setFailed(true);
       }
     });
   };
@@ -77,13 +98,17 @@ function useLatestExpirySave(save: (expiresAt: string) => Promise<unknown>) {
   return { request, failed };
 }
 
-function ShareLinkBody({ photoId, onClose }: Readonly<{ photoId: string; onClose: () => void }>) {
+type BodyProps = Readonly<{ photoId: string; photo?: Photo; onClose: () => void }>;
+
+function ShareLinkBody({ photoId, photo, onClose }: BodyProps) {
   const { t } = useTranslation();
-  const { mutate, mutateAsync } = usePhotoShareMutation();
+  const { mutateAsync } = usePhotoShareMutation();
   const [link, setLink] = useState<LinkState>({ status: "creating" });
   const requested = useRef(false);
-  const expirySave = useLatestExpirySave(expiresAt =>
-    mutateAsync({ photoId, action: "enable", expiresAt: expiresAt || null })
+  const showRevoked = () => setLink({ status: "revoked" });
+  const expirySave = useLatestExpirySave(
+    expiresAt => mutateAsync({ photoId, action: "enable", expiresAt: expiresAt || null }),
+    showRevoked
   );
 
   useEffect(() => {
@@ -112,8 +137,9 @@ function ShareLinkBody({ photoId, onClose }: Readonly<{ photoId: string; onClose
         expiresAt,
         replace: share.url ? "idle" : "failed",
       });
-    } catch {
-      setLink({ status: "shown", url, expiresAt, replace: "failed" });
+    } catch (error) {
+      if (error instanceof LinkClosedError) showRevoked();
+      else setLink({ status: "shown", url, expiresAt, replace: "failed" });
     }
   };
 
@@ -137,19 +163,40 @@ function ShareLinkBody({ photoId, onClose }: Readonly<{ photoId: string; onClose
           {t("sharing.photoLinkFailed")}
         </Text>
       )}
+      {link.status === "revoked" && <Text size="sm">{t("sharing.linkRevokedElsewhere")}</Text>}
       {link.status === "shown" && (
         <ShownLink
           url={`${shareAddress}${link.url}`}
           expiresAt={link.expiresAt}
           replace={link.replace}
           expirySaveFailed={expirySave.failed}
+          photo={photo}
           onReplace={() => void replace(link.url, link.expiresAt)}
           onExpiryChange={expiresAt => setExpiry(link, expiresAt)}
-          onRevoke={() => mutate({ photoId, action: "disable" }, { onSuccess: onClose })}
+          onRevoke={() => void mutateAsync({ photoId, action: "disable" }).then(onClose, () => {})}
         />
       )}
     </Stack>
   );
+}
+
+function DownloadPhotoButton({ photo }: Readonly<{ photo: Photo }>) {
+  const { t } = useTranslation();
+  const shown = photoToGiveAway(photo);
+  const button = (
+    <Button
+      size="xs"
+      variant="default"
+      leftSection={<IconDownload size={14} />}
+      onClick={() => {
+        if (shown.kind === "ready") downloadPhotoFile(shown.file);
+      }}
+    >
+      {t("sharing.reach.download")}
+    </Button>
+  );
+  if (shown.kind === "ready") return button;
+  return <DisabledReason reason={t(WAITING_REASONS[shown.kind])}>{button}</DisabledReason>;
 }
 
 type ShownLinkProps = Readonly<{
@@ -157,12 +204,14 @@ type ShownLinkProps = Readonly<{
   expiresAt: string;
   replace: "idle" | "running" | "failed";
   expirySaveFailed: boolean;
+  photo?: Photo;
   onReplace: () => void;
   onExpiryChange: (expiresAt: string) => void;
   onRevoke: () => void;
 }>;
 
-function ShownLink({ url, expiresAt, replace, expirySaveFailed, onReplace, onExpiryChange, onRevoke }: ShownLinkProps) {
+function ShownLink(props: ShownLinkProps) {
+  const { url, expiresAt, replace, expirySaveFailed, photo, onReplace, onExpiryChange, onRevoke } = props;
   const { t } = useTranslation();
   const expired = isLinkExpired(expiresAt);
   return (
@@ -185,6 +234,9 @@ function ShownLink({ url, expiresAt, replace, expirySaveFailed, onReplace, onExp
         </CopyButton>
         <QrLinkButton url={url} position="right-start" warning={expired ? t("sharing.qrCodeExpired") : null} />
       </Group>
+      <ShareReachNote link={url} subject="photo">
+        {photo && <DownloadPhotoButton photo={photo} />}
+      </ShareReachNote>
       {expired && (
         <Text size="sm" c="orange">
           {t("sharing.linkExpiredHint", { expired: linkExpiryCaption(t, expiresAt) })}

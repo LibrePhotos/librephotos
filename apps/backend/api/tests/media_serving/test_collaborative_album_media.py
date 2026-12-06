@@ -28,6 +28,7 @@ from api.tests.utils import (
     create_test_file,
     create_test_photo,
     create_test_user,
+    library_copy_name,
 )
 
 
@@ -88,13 +89,13 @@ class ContributorOriginalTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response["X-Accel-Redirect"],
-            f"/protected_media/{COPIES_DIR}/{self.ben.pk}/{self.photo.image_hash}.jpg",
+            f"/protected_media/{COPIES_DIR}/{self.ben.pk}/{library_copy_name(self.photo)}",
         )
         copy = os.path.join(
             self.media_root,
             COPIES_DIR,
             str(self.ben.pk),
-            f"{self.photo.image_hash}.jpg",
+            library_copy_name(self.photo),
         )
         tags = json.dumps(_tags(copy))
         self.assertNotIn("GPSLatitude", tags)

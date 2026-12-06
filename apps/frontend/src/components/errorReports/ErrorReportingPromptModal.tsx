@@ -15,12 +15,6 @@ type Props = Readonly<{
   settings: Pick<SiteSettings, "error_reporting" | "error_reporting_own_server" | "error_reporting_maintainers">;
 }>;
 
-/**
- * The one-time question for an instance from before error reporting (#2938): the same few lines and
- * choices as the first-time setup, plus Not now. Every way out is saved on the server, which marks
- * the question answered; closing the dialog is Not now. With saved reports, it links to them, and
- * sharing asks first whether they go too.
- */
 export function ErrorReportingPromptModal({ settings }: Props) {
   const { t } = useTranslation();
   const save = useSaveSiteSettings();

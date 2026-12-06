@@ -291,6 +291,13 @@ describe("AlbumSlugSection links (#1457)", () => {
     expect(container.textContent).toContain("sharing.slideshowLinkDesc");
   });
 
+  it("says once that nobody else can open links made on localhost", async () => {
+    await render(albumWith({}));
+
+    const notes = [...container.querySelectorAll('[role="alert"]')].map(note => note.textContent);
+    expect(notes).toEqual(["sharing.reach.computerphotos"]);
+  });
+
   it("copies each link with its own button", async () => {
     await render(albumWith({}));
 

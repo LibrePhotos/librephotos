@@ -4,12 +4,20 @@ import uuid
 from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
+from django.db import transaction
 from django.db.models import Q, QuerySet
+from django.utils import timezone
 
 from api.jobs.queue import enqueue_followup
-from api.models.long_running_job import JobCancelledError, LongRunningJob
+from api.jobs.worker import LeaseLostError, WorkerStoppingError, checkpoint
+from api.models.long_running_job import (
+    JobCancelledError,
+    JobSupersededError,
+    LongRunningJob,
+)
 from api.models.photo import Photo
 from api.models.user import User
+from api.runtime.ml_models import SEARCH_MODEL_MISSING, search_model_exists
 from api.search.semantic import (
     OPENCLIP,
     create_clip_embeddings,
@@ -89,25 +97,47 @@ def store_clip_embeddings(objs: list[Photo], with_tags: bool = False) -> list[Ph
             )
             unreadable.append(obj)
             continue
-        obj.clip_embeddings = img_emb.tolist()
-        obj.clip_embeddings_magnitude = magnitude
-        obj.clip_embeddings_model = OPENCLIP
-        # Only these columns: ``obj`` was loaded before the sidecar call, and a
-        # whole-row save would put back whatever the rest of the row held then.
-        obj.save(
-            update_fields=[
-                "clip_embeddings",
-                "clip_embeddings_magnitude",
-                "clip_embeddings_model",
-                "last_modified",
-            ]
-        )
-        if photo_tags is not None:
-            try:
-                _store_tags_if_missing(obj, photo_tags)
-            except Exception:
-                logger.exception("Could not store the tags of %s", obj.image_hash)
+        if not _store_results(obj, img_emb.tolist(), magnitude, photo_tags):
+            logger.info(
+                "Embedding of %s dropped: its picture was replaced meanwhile",
+                obj.image_hash,
+            )
     return unreadable
+
+
+def _store_results(
+    photo: Photo,
+    embedding: list[float],
+    magnitude: float | None,
+    tags: Iterable[str] | None,
+) -> bool:
+    with transaction.atomic():
+        if not _store_embedding(photo, embedding, magnitude):
+            return False
+        if tags is None:
+            return True
+        try:
+            with transaction.atomic():
+                _store_tags_if_missing(photo, tags)
+        except Exception:
+            logger.exception("Could not store the tags of %s", photo.image_hash)
+    return True
+
+
+def _store_embedding(
+    photo: Photo, embedding: list[float], magnitude: float | None
+) -> bool:
+    stored = Photo.objects.filter(pk=photo.pk, image_hash=photo.image_hash).update(
+        clip_embeddings=embedding,
+        clip_embeddings_magnitude=magnitude,
+        clip_embeddings_model=OPENCLIP,
+        last_modified=timezone.now(),
+    )
+    if stored:
+        photo.clip_embeddings = embedding
+        photo.clip_embeddings_magnitude = magnitude
+        photo.clip_embeddings_model = OPENCLIP
+    return bool(stored)
 
 
 def _drop_earlier_embeddings(objs: Iterable[Photo]) -> None:
@@ -149,9 +179,11 @@ class _EmbedOptions(NamedTuple):
     heartbeat: Callable[[], object] | None = None
 
 
-def _rebuild_index_while_converting(user: User) -> None:
+def _rebuild_index_while_converting(
+    user: User, heartbeat: Callable[[], object] | None
+) -> None:
     try:
-        build_image_similarity_index(user)
+        build_image_similarity_index(user, heartbeat=heartbeat)
     except SimilarityIndexError as e:
         # The run goes on; the index is rebuilt again at its end.
         logger.error("Error rebuilding the similarity index mid-run: %s", e)
@@ -186,17 +218,19 @@ def batch_calculate_clip_embedding(
     missing = missing.select_related("thumbnail").order_by("pk")
     count = missing.count()
     lrj.update_progress(current=0, target=count)
+    if count and not search_model_exists():
+        lrj.fail(error=SEARCH_MODEL_MISSING)
+        return
 
     # Converting from an earlier model: the live index still holds its
     # embeddings, which OpenCLIP's queries cannot be compared with. Rebuild it
     # now (the converted photos, none at first) and as the run goes, so search
     # answers from OpenCLIP throughout.
     converting = missing.filter(clip_embeddings__isnull=False).exists()
-    if converting:
-        logger.info("re-embedding photos of user %s with %s", user.id, OPENCLIP)
-        _rebuild_index_while_converting(user)
-
     try:
+        if converting:
+            logger.info("re-embedding photos of user %s with %s", user.id, OPENCLIP)
+            _rebuild_index_while_converting(user, heartbeat)
         _embed_batches(
             user, lrj, missing, _EmbedOptions(converting, with_tags, heartbeat)
         )
@@ -206,11 +240,21 @@ def batch_calculate_clip_embedding(
         # from the photos converted so far, so it takes those in now.
         logger.info("Search embeddings job %s was cancelled", lrj.job_id)
         if converting:
-            _rebuild_index_while_converting(user)
+            _rebuild_index_while_converting(user, heartbeat)
         return
+    except JobSupersededError:
+        lrj.cancel()
+        raise
+    except WorkerStoppingError, LeaseLostError:
+        if job_id is None:
+            lrj.cancel()
+        raise
+    except Exception as error:
+        lrj.fail(error)
+        raise
 
     try:
-        build_image_similarity_index(user)
+        build_image_similarity_index(user, heartbeat=heartbeat)
     except Exception as e:
         # The embeddings are stored; only the index is stale. Say so rather
         # than report a job that left similar-photo search behind as done.
@@ -265,9 +309,11 @@ def _embed_batches(
         lrj.update_progress(current=done_count, target=count)
         if options.heartbeat is not None:
             options.heartbeat()
+        if done_count < count:
+            checkpoint()
         since_rebuild += len(objs)
         if options.converting and since_rebuild >= rebuild_after and done_count < count:
-            _rebuild_index_while_converting(user)
+            _rebuild_index_while_converting(user, options.heartbeat)
             since_rebuild = 0
             rebuild_after = max(INDEX_REBUILD_EVERY, done_count)
 

@@ -86,8 +86,7 @@ function person(id: number, name: string, faceCount: number): CompletePersonFace
 }
 
 const ITEMS_PER_ROW = 4;
-// A phone's two columns at this width: four faces a row. Both have more faces than a tile shows
-const GRID_WIDTH = 450;
+const GRID_WIDTH = 366;
 const PEOPLE = [person(1, "Alice", 9), person(2, "Bob", 5)];
 const ALICE = defined(PEOPLE[0], "Alice");
 const LISTS = { labeled: PEOPLE, inferred: [], unknown: [], deleted: [] };
@@ -127,7 +126,8 @@ async function renderTile(cell: CompletePersonFace, onExpand: () => void) {
     <HeaderComponent
       cell={cell}
       style={{}}
-      variant="tile"
+      card
+      expanded={false}
       selectedFaces={[]}
       setSelectedFaces={() => {}}
       onToggleCollapse={onExpand}
@@ -164,7 +164,7 @@ async function renderHeader(
   };
 }
 
-type OnSectionChange = Parameters<typeof useVirtualizedGrid>[4];
+type OnSectionChange = Parameters<typeof useVirtualizedGrid>[3];
 type SectionRequest = Parameters<OnSectionChange>[0][number];
 
 function GridHost({
@@ -180,7 +180,6 @@ function GridHost({
     useVirtualizedGrid(
       FacesTab.enum.labeled,
       LISTS,
-      () => {},
       () => {},
       onSectionChange,
       undefined,
@@ -335,7 +334,7 @@ describe("issue #405 - fold/unfold person groups on the faces page", () => {
       selectAll?.click();
     });
 
-    expect(selections).toEqual([[{ face_id: 4711, face_url: "/media/faces/4711.jpg" }]]);
+    expect(selections).toEqual([[{ face_id: 4711, face_url: "/media/faces/4711.jpg", group_id: 1 }]]);
 
     await cleanup();
   });

@@ -50,10 +50,52 @@ menu entry, the desktop shortcut, the `HKCU\...\Run` value and the uninstall ent
 Running a newer installer over an installed copy (`PrepareToInstall` in the script) renames `librephotos` to
 `librephotos-old` first, deleting an earlier `librephotos-old` that holds a release (`librephotos.exe` and
 `build_info.json`), or moving one that holds anything else to `librephotos-old.superseded-<time>`, and then
-copies the new release into an empty `librephotos`. It refuses while any `librephotos.exe` runs (WMI), unless
-it is given `/SKIPRUNNINGCHECK`. The uninstaller deletes `librephotos` and every `librephotos-*` folder,
-refuses while LibrePhotos runs, and only asks about the data folder (default **No**) when it is the default
+copies the new release into an empty `librephotos`. It refuses while the server runs from any folder, unless
+it is given `/SKIPRUNNINGCHECK`. <Since version="1.8.0" /> It asks WMI for the exact names of the server's programs
+(`librephotos.exe` and the ones in `PROCESS_NAMES` of `librephotos/standalone.py`; a test compares the two
+lists), so an open LibrePhotos Viewer (`librephotos-viewer.exe`) does not count. Up to 1.7.0 it matched
+`librephotos%.exe`. The uninstaller deletes `librephotos` and every `librephotos-*` folder,
+refuses while LibrePhotos runs (in its own folder), and only asks about the data folder (default **No**) when it is the default
 `%LOCALAPPDATA%\LibrePhotos` and the uninstall is not silent.
+
+<Since version="1.8.0" /> A LibrePhotos that is closing is not refused. `Startup.show_closing` creates the mutex
+`LibrePhotosClosing` (`mark_closing` in `librephotos/installation.py`), which Windows drops when the process ends. While it
+exists, Setup says "LibrePhotos is closing. One moment, please." and looks again every second, for up to a minute. The
+uninstaller waits the same way. Without the mutex both refuse at once. Up to 1.7.0 Setup refused in both cases, so quitting
+LibrePhotos and starting Setup right away ended in "LibrePhotos is running".
+
+## What the user chooses
+
+<Since version="1.8.0" /> A first installation asks one question, how the user wants to open LibrePhotos: the task `desktopicon`
+is ticked, `autostart` is not. Everything after that follows from what is there, not from remembered ticks
+(`UsePreviousTasks=no`):
+
+| | Desktop icon | Start with the computer |
+|---|---|---|
+| First installation | as ticked; also when silent | as ticked, pre-ticked when a `Run` value is there already; silent: as it is |
+| Update (the uninstall entry exists) | stays if it is there, does not come back if it is not | stays as it is, also when it was changed in LibrePhotos or in Windows |
+| `/TASKS=` or `/MERGETASKS=` given | as given | as given |
+
+`WantsDesktopIcon` and `WantsAutostart` decide that. An existing value is written again, so it names the installed
+program. The uninstaller removes the `Run` value only if it names its own program (`RemoveAutostart`, and no
+`uninsdeletevalue` in the script, which would not look).
+
+Windows keeps its own switch for the entry in `HKCU\...\Explorer\StartupApproved\Run`. A start that was switched off there
+counts as off: the first installation does not pre-tick it. Choosing it in Setup or with `/TASKS=autostart` deletes that
+switch, so the choice takes effect. An update that asks nothing leaves it alone.
+
+The texts are in the section `installer` of `app_texts/<language>.json`
+([Texts outside the web app](../app-texts.md)). `scripts/build_installer.py` turns them into an include file for Inno Setup;
+`installer.page.*` replaces Inno's own message of that name. Setup takes the language of Windows and asks nothing.
+
+## Icons
+
+<Since version="1.8.0" /> LibrePhotos and the LibrePhotos Viewer can both be installed, so they differ at a glance: LibrePhotos
+has white lines on black (`installer/librephotos.ico`, which the program and Setup use), the Viewer black lines on white
+(`apps/desktop/src-tauri/icons`). The Start menu entry describes itself as "Your photos on this computer, in your browser".
+Names, the `AppId` and the Store identity are as before. Up to 1.7.0 both had the same icon.
+
+## Where the library is
 
 `/DATADIR=` and `/PHOTOS=` put `--data-dir` and `--photos` into the shortcuts and the `Run` value and are
 remembered for later installs (`Inno Setup CodeFile: DataDir` in the uninstall entry).
@@ -104,9 +146,10 @@ build, on the runner (never on a developer's PC: it installs into the user profi
    feed served over HTTP on 127.0.0.1, with `SHA256SUMS`; `UPDATE_RELEASE_SOURCE` points the updater at it
    (plain HTTP only to this machine, `api.updates.download.release_source`);
 2. **fresh install**: silent install, the files, the uninstall entry (`DisplayVersion`, `Publisher`,
-   `DisplayIcon`, `InstallLocation`, nothing in `HKLM`), the Start menu shortcut, no autostart and no desktop
-   shortcut by default, `asInvoker` in the installer's manifest; then the installed copy starts, an admin is
-   created, three sample photos are scanned and listed;
+   `DisplayIcon`, `InstallLocation`, nothing in `HKLM`), the Start menu shortcut, the desktop icon, no autostart
+   by default (<Since version="1.8.0" /> up to 1.7.0 no desktop icon either), `asInvoker` in the installer's manifest; then the installed copy starts, an admin is
+   created, three sample photos are scanned and listed, and the start with the computer is turned on and off
+   through the API;
 3. **update in place**: the update check is told 98.0.1 is out (`UPDATE_CHECK_RESULT`), `install` and
    `restart` run through the API, and 98.0.1 must run from the same folder with `DisplayVersion` 98.0.1, the
    shortcut unchanged and 98.0.0 in `librephotos-old`;
@@ -118,7 +161,19 @@ build, on the runner (never on a developer's PC: it installs into the user profi
    with the same `--data-dir`, both old folders kept with nothing running from them, the move record
    written, the installer deleted; a start of the old copy hands over; the final uninstall keeps the data.
 
-It is a gate for pull requests and `continue-on-error` on releases until it has a record of passing runs, as
+<Since version="1.8.0" /> A program named `librephotos-viewer.exe` stays open during all of it, and a silent install is refused
+while the server runs. The **start** scenario holds port 8000 with another program (LibrePhotos must start on 8020),
+makes a start fail and leaves its message box open (the next start must work at once), and checks that both
+addresses answer once 8000 is free.
+
+<Since version="1.8.0" /> `.github/workflows/windows-installer.yml` is the quick check of the installer alone, about five minutes. It
+runs when the script, its texts or its build change, without the Nuitka build: `scripts/smoke_setup_choices.py` wraps a small
+stand-in program, goes through the table in [What the user chooses](#what-the-user-chooses) with real installations
+and uninstallations, checks that Setup refuses an open program and waits for a closing one, and photographs every page of
+Setup in each language. The pictures are in the run's artifact
+`setup-pages`. It writes to the user profile, so it also runs on the runner only.
+
+`standalone-windows.yml` is a gate for pull requests and `continue-on-error` on releases until it has a record of passing runs, as
 the Update smoke test was.
 
 ## Signing and the Microsoft Store
@@ -135,7 +190,7 @@ and [Store Policies](https://learn.microsoft.com/windows/apps/publish/store-poli
 | Clean uninstall (10.2.7), shown in **Installed apps** | Done |
 | Installer and **every PE file** signed with a certificate from the Microsoft Trusted Root Program | Waits on #2317: the hook is in place, no certificate yet |
 | Self-updating | Allowed: 10.2.5 (install and update only through the Store) covers games and Xbox products, and says it does not apply to 10.2.9 products. 10.2.2 (no code that changes the described functionality) is met by updating only to LibrePhotos' own releases, checked against `SHA256SUMS`. The Store does not update an EXE app; the next version is a new versioned URL in Partner Center |
-| Reasonable download time and install success rate (10.4.4) | About 450 MB |
+| Reasonable download time and install success rate (10.4.4) | About 110 MB |
 
 The signing hook: with the repository secrets `WINDOWS_SIGNING_CERTIFICATE` (a base64 PFX) and
 `WINDOWS_SIGNING_PASSWORD`, the workflow sets `WINDOWS_SIGN_ARGS` (the `signtool` arguments; `WINDOWS_SIGNTOOL`

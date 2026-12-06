@@ -48,6 +48,8 @@ jobs:
       # Front matter (zod), em dashes, required blocks, shot ids, releases.json in sync.
       - name: Check release posts
         run: node scripts/check-release-posts.mjs
+      - name: Check translations
+        run: node scripts/check-translation.mjs
       - name: Build website
         run: yarn build
       # learn_more links and their anchors, and every <Since> badge against releases.json.

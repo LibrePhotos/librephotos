@@ -485,7 +485,7 @@ describe("days with the timeline filter", () => {
       media: "photos",
       hide_screenshots: "true",
       person: "3",
-      username: "alice",
+      username: "Alice",
     });
     expect(day.pathname).toBe("/api/days/20240615/photos/");
     expect(Object.fromEntries(day.searchParams)).toEqual({ hide_documents: "true", after });
@@ -499,6 +499,15 @@ describe("days with the timeline filter", () => {
       { id: 20240615, date: "2024-06-15", location: "Berlin", numberOfItems: 42, incomplete: true, items: [] },
       { id: 1, date: null, location: "", numberOfItems: 3, incomplete: true, items: [] },
     ]);
+  });
+
+  it("reads the trash listing's snapshot time, and none for a listing without one", async () => {
+    const trash = await endpoints.fetchDayList(
+      fakeServer({ ...days, snapshot_at: "2026-12-01T10:00:00.123000Z" }).client
+    );
+    expect(trash.snapshotAt).toBe("2026-12-01T10:00:00.123000Z");
+    expect(trash.days).toHaveLength(2);
+    expect((await endpoints.fetchDayList(fakeServer(days).client)).snapshotAt).toBeNull();
   });
 
   it("reads a page of a day and the cursor of the next one", async () => {

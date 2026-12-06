@@ -8,6 +8,7 @@ sees the share in the list; anyone else gets a 404 for its id.
 import logging
 from typing import Any
 
+from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, status, viewsets
@@ -16,6 +17,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from api.accounts.user_locks import lock_users
 from api.drf.exceptions import Conflict
 from api.drf.pagination import DefaultPagination
 from api.drf.params import parse_body
@@ -62,6 +64,14 @@ def _changes_for(user: User, share: LibraryShare, data: dict[str, Any]) -> list[
     return list(data)
 
 
+def _refuse_a_second_share(user: User, recipient: User) -> None:
+    if LibraryShare.objects.owned_by(user).filter(recipient=recipient).exists():
+        raise Conflict(
+            "Your library is already shared with this user",
+            code="library_already_shared",
+        )
+
+
 class LibraryShareViewSet(
     mixins.ListModelMixin,
     mixins.CreateModelMixin,
@@ -96,12 +106,16 @@ class LibraryShareViewSet(
         user = request_user(request)
         data = parse_body(request, CreateLibraryShareRequest)
         recipient = _recipient(user, data.pop("recipient_id"))
-        if LibraryShare.objects.owned_by(user).filter(recipient=recipient).exists():
-            raise Conflict(
-                "Your library is already shared with this user",
-                code="library_already_shared",
-            )
-        share = LibraryShare.objects.create(owner=user, recipient=recipient, **data)
+        _refuse_a_second_share(user, recipient)
+        try:
+            with transaction.atomic():
+                lock_users([user.pk, recipient.pk])
+                share = LibraryShare.objects.create(
+                    owner=user, recipient=recipient, **data
+                )
+        except IntegrityError:
+            _refuse_a_second_share(user, recipient)
+            raise ValidationError({"recipient_id": "No such user"})
         logger.info("User %s shared their library with user %s", user.pk, recipient.pk)
         return Response(
             self.get_serializer(self._share(share.pk)).data,
@@ -117,7 +131,12 @@ class LibraryShareViewSet(
         for name in changed:
             setattr(share, name, data[name])
         if changed:
-            share.save(update_fields=changed)
+            try:
+                with transaction.atomic():
+                    lock_users([share.owner_id])
+                    share.save(update_fields=changed)
+            except LibraryShare.NotUpdated:
+                raise NotFound("No such library share")
         return Response(self.get_serializer(self._share(share.pk)).data)
 
     @extend_schema(responses={204: None})
@@ -128,6 +147,8 @@ class LibraryShareViewSet(
         share_id = share.pk
         # The owner's last share takes their copies along
         # (api.sharing.copies.forget_copies_after_last_share).
-        share.delete()
+        with transaction.atomic():
+            lock_users([share.owner_id])
+            share.delete()
         logger.info("User %s ended library share %s", user.pk, share_id)
         return Response(status=status.HTTP_204_NO_CONTENT)

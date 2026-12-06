@@ -15,7 +15,9 @@ The **LibrePhotos desktop app** (its window is called *LibrePhotos Viewer*) is t
 
 For an overview with screenshots and the downloads, see the [LibrePhotos Viewer page](/viewer).
 
-It works without a server. Everything you do to your own pictures stays on your computer and in the pictures' own files, so other photo apps (and the LibrePhotos server, if it scans the same folders) see it too. When you connect a server, the app also shows what the server knows about a picture, such as the people in it and its albums.
+It works without a server, but then it searches by file name, folder, date, camera, caption and keyword only, not by what is in a picture: finding a dog, a beach or a person takes a LibrePhotos server (see [Searching](./library.md#searching)). The app is in English only.
+
+Everything you do to your own pictures stays on your computer and in the pictures' own files, so other photo apps (and the LibrePhotos server, if it scans the same folders) see it too. When you connect a server, the app also shows what the server knows about a picture, such as the people in it and its albums.
 
 | Page | What it covers |
 | --- | --- |
@@ -26,7 +28,7 @@ It works without a server. Everything you do to your own pictures stays on your 
 | [Settings](./settings.md) | Where edits are saved, maps, changes waiting for the server |
 | [Privacy policy](./privacy.md) | What the app stores, what it sends and to whom |
 
-## Installing it
+## Installing it {#installing-it}
 
 <Since version="1.7.0" />
 
@@ -35,6 +37,8 @@ On Windows, the simplest way is to get [LibrePhotos Viewer from the Microsoft St
 1. Download [**librephotos-desktop-windows-x64-setup.exe**](https://github.com/LibrePhotos/librephotos/releases/latest/download/librephotos-desktop-windows-x64-setup.exe) from the latest release (64-bit Windows 10 or 11). The same file is there as `librephotos-desktop-<version>-windows-x64-setup.exe`, next to `SHA256SUMS-desktop` to check the download: in PowerShell, `Get-FileHash .\librephotos-desktop-windows-x64-setup.exe` must print the SHA-256 listed for it.
 2. Run it. Windows may show **Windows protected your PC**, because the installer is not signed yet: click **More info**, then **Run anyway**.
 3. Choose who the app is for. **Install just for me** needs no administrator rights and installs into `%LOCALAPPDATA%\Programs\LibrePhotos Viewer`. **Install for anyone using this computer** asks an administrator and installs into `C:\Program Files\LibrePhotos Viewer`. Either way **LibrePhotos Viewer** is added to the Start menu.
+
+<Since version="1.8.0" /> The icon of the Viewer has black lines on white. LibrePhotos itself, the program that shows your photos in the browser, has white lines on black. Up to 1.7.0 both had the same icon.
 
 Started without a picture, the app opens the library. Started with a file (or with a picture double-clicked once the app is your default viewer), it opens that picture.
 
@@ -47,7 +51,7 @@ To update, run the installer of the newer release; your library, settings and ed
 
 Linux builds don't exist yet. To build the app yourself, see [Development: Desktop app](../../development/desktop.md).
 
-### The Microsoft Store build
+### The Microsoft Store build {#the-microsoft-store-build}
 
 <Since version="1.7.0" /> Get it from the [Microsoft Store](https://apps.microsoft.com/detail/9PPB50KW4X52), or search for **LibrePhotos Viewer** in the Store app. The Store build is the same app; Windows installs, updates and removes it, and it needs no administrator rights.
 
@@ -56,13 +60,13 @@ Linux builds don't exist yet. To build the app yourself, see [Development: Deskt
 - **Both installed:** this works, but **Open with** lists LibrePhotos Viewer twice and only one of them runs at a time: a picture you open with the other one shows up in the one already running.
 - **Removing it** from **Settings** → **Apps** → **Installed apps** deletes the Store build's library, caches and settings with it. Your pictures and their sidecars stay.
 
-### On a Mac
+### On a Mac {#on-a-mac}
 
 <Since version="1.7.0" />
 
 1. Download [**librephotos-desktop-macos-universal.dmg**](https://github.com/LibrePhotos/librephotos/releases/latest/download/librephotos-desktop-macos-universal.dmg) from the latest release (macOS 12 or later, Apple silicon and Intel). The same file is there as `librephotos-desktop-<version>-macos-universal.dmg`, next to `SHA256SUMS-desktop-macos`: in Terminal, `shasum -a 256 ~/Downloads/librephotos-desktop-macos-universal.dmg` must print the SHA-256 listed for it.
 2. Open it and drag **LibrePhotos Viewer** onto **Applications**, then eject the disk image.
-3. Start LibrePhotos Viewer from Applications or Launchpad. Until the app is signed with an Apple Developer ID, macOS says it cannot check it for malicious software and offers only **Done**: open **System Settings** → **Privacy & Security**, scroll to **Security**, click **Open Anyway** next to LibrePhotos Viewer and confirm. macOS asks this once.
+3. Start LibrePhotos Viewer from Applications or Launchpad. The app is signed with the project's Apple Developer ID and notarized by Apple, so macOS only asks, the first time, whether you want to open an app from the internet: click **Open**.
 
 Installing never changes which app opens your pictures. To open a picture with the viewer, right-click it in Finder and choose **Open With** → **LibrePhotos Viewer**; dropping a picture on the app's Dock icon works too. To make it the app for a format, select a picture, choose **File** → **Get Info**, pick **LibrePhotos Viewer** under **Open with** and click **Change All**; macOS asks once per format. A picture you open while the app runs goes to the same window.
 
@@ -70,16 +74,17 @@ The first time you open a picture from your Desktop, Documents or Downloads fold
 
 To update, install the newer disk image the same way and replace the app. To remove the app, drag **LibrePhotos Viewer** from Applications to the Trash. macOS keeps the app's data; to remove it too, delete these folders (in Finder, **Go** → **Go to Folder**): `~/Library/Application Support/com.librephotos.viewer`, `~/Library/Caches/com.librephotos.viewer`, `~/Library/WebKit/com.librephotos.viewer`, `~/Library/HTTPStorages/com.librephotos.viewer`, `~/Library/Saved Application State/com.librephotos.viewer.savedState` and the file `~/Library/Preferences/com.librephotos.viewer.plist`. Your pictures and their sidecars are never in them.
 
-### The Mac App Store build
+### The Mac App Store build {#the-mac-app-store-build}
 
 <Since version="1.7.0" /> The app is being prepared for the Mac App Store and is not listed there yet. The App Store build is the same app in Apple's App Sandbox: the App Store installs and updates it, and it can only read the pictures and folders you give it.
 
 - **A picture you open from Finder** shows on its own at first, because the sandbox gives the app only that file. Click **Show the whole folder** and choose the folder (it is already selected) to see the other pictures in it; the app remembers the folder from then on. Pictures in your Pictures folder show their folder right away.
 - **Library folders** you add are remembered the same way.
+- <Since version="1.8.0" /> **A folder the app cannot open** at a start, for example on a drive that is not plugged in, stays remembered and is opened again at the next start. Leaving a drive or a network share that macOS shows under `/Volumes` disconnected does not make the app forget its folders. Any other folder that cannot be opened, also one on a drive mounted somewhere else, is forgotten after at least 10 starts and 30 days; all you have to do then is choose the folder again.
 - **Its data is separate** from the downloaded build's: it lives in `~/Library/Containers/com.librephotos.viewer`, and it starts with an empty library and signed out. Add your folders and sign in again; your edits are in the pictures' sidecars, so both builds see them. With both installed, Finder can open a picture with either; keep one.
 - **Removing it**: drag it from Applications to the Trash (or hold it in Launchpad and click the cross). Delete `~/Library/Containers/com.librephotos.viewer` to remove its data too.
 
-## Where the app keeps its data
+## Where the app keeps its data {#where-the-app-keeps-its-data}
 
 | What | Where |
 | --- | --- |

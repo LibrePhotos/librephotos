@@ -20,14 +20,16 @@ import { useSelectedFaceActions } from "./useSelectedFaceActions";
 import { useTabScrollRequest } from "./useTabScrollRequest";
 import type { FaceCell, GridCell } from "./useVirtualizedGrid";
 
-type Callbacks = { onSuccess?: () => void; onError?: () => void };
-type Sent = { request: unknown; callbacks: Callbacks };
+type Sent = { request: unknown; succeed: () => void; fail: () => void };
 
 const sent = vi.hoisted(() => [] as Sent[]);
 
 vi.mock("../../../api_client/faces", () => {
   const mutation = () => ({
-    mutate: (request: unknown, callbacks: Callbacks = {}) => sent.push({ request, callbacks }),
+    mutateAsync: (request: unknown) =>
+      new Promise<void>((resolve, reject) =>
+        sent.push({ request, succeed: resolve, fail: () => reject(new Error("refused")) })
+      ),
   });
   return {
     useDeleteFacesMutation: mutation,
@@ -74,7 +76,7 @@ const click = { shiftKey: false };
 function useDashboard(scope: string) {
   const selection = useFaceSelection(noRange, scope);
   const faceActions = useFaceActions();
-  const actions = useSelectedFaceActions(selection.selectedFaces, selection.dropFaces, faceActions.track);
+  const actions = useSelectedFaceActions(selection.selectedFaces, selection.dropFaces, faceActions);
   return { selection, faceActions, actions };
 }
 
@@ -97,7 +99,7 @@ describe("the selected faces' actions", () => {
     expect([...hook.current().faceActions.pendingFaceIds]).toEqual([1, 2]);
     expect(selectedIds(hook)).toEqual([1, 2]);
 
-    await act(async () => defined(sent[0]).callbacks.onError?.());
+    await act(async () => defined(sent[0]).fail());
     expect(selectedIds(hook)).toEqual([1, 2]);
     expect(hook.current().faceActions.pendingFaceIds.size).toBe(0);
   });
@@ -109,7 +111,7 @@ describe("the selected faces' actions", () => {
 
     // A face picked while the request ran stays selected
     await act(async () => hook.current().selection.handleCellClick(click, face(3)));
-    await act(async () => defined(sent[0]).callbacks.onSuccess?.());
+    await act(async () => defined(sent[0]).succeed());
     expect(selectedIds(hook)).toEqual([3]);
     expect(hook.current().faceActions.pendingFaceIds.size).toBe(0);
   });
@@ -117,7 +119,7 @@ describe("the selected faces' actions", () => {
   it("labels a cluster's faces without touching the selection", async () => {
     const hook = await selectTwo();
     await act(async () => hook.current().actions.label([{ face_id: 7, face_url: null }], "Anna"));
-    await act(async () => defined(sent[0]).callbacks.onSuccess?.());
+    await act(async () => defined(sent[0]).succeed());
 
     expect(defined(sent[0]).request).toEqual({ faceIds: [7], personName: "Anna" });
     expect(selectedIds(hook)).toEqual([1, 2]);
@@ -143,7 +145,7 @@ describe("a face's own action (#599)", () => {
     expect(hook.current().faceActions.pendingFaceIds.has(5)).toBe(true);
 
     // The face moved to Anna, on the same tab: it shows again, and must not stay dimmed
-    await act(async () => defined(sent[0]).callbacks.onSuccess?.());
+    await act(async () => defined(sent[0]).succeed());
     expect(hook.current().faceActions.pendingFaceIds.has(5)).toBe(false);
   });
 });

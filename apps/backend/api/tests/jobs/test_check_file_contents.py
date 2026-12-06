@@ -5,9 +5,10 @@ import os
 from unittest import mock
 
 from django.core.management import CommandError, call_command
+from django.utils import timezone
 from rest_framework.test import APIClient
 
-from api.directory_watcher import content_check
+from api.directory_watcher import content_check, scan_jobs
 from api.directory_watcher.content_check import (
     MAX_LISTED,
     CheckResult,
@@ -229,6 +230,31 @@ class QueueRescansTest(CheckFileContentsTestCase):
         enqueue.assert_not_called()
 
 
+class KilledCheckTest(CheckFileContentsTestCase):
+    def test_the_next_scan_reads_a_file_re_keyed_by_a_check_that_was_killed(self):
+        long_ago = 1_000_000_000
+        _write_image(self.path, 1)
+        os.utime(self.path, (long_ago, long_ago))
+        last_scan = create_test_job(
+            self.user,
+            LongRunningJob.JOB_SCAN_PHOTOS,
+            finished=True,
+            started_at=timezone.now(),
+        )
+        Photo.objects.update(metadata_read_at=timezone.now())
+        _replace_keeping_mtime(self.path, 2)
+
+        check_file_contents(self.user)
+
+        known = scan_jobs._known_paths([self.path])
+        self.assertTrue(
+            scan_jobs._changed_since_read(self.path, known[self.path], last_scan)
+        )
+        self.assertEqual(
+            [], scan_jobs._unrecorded_and_unchanged([self.path], known, last_scan)
+        )
+
+
 @mock.patch.object(content_check, "enqueue_followup")
 class CheckFileContentsJobTest(CheckFileContentsTestCase):
     def setUp(self):
@@ -294,6 +320,19 @@ class CheckFileContentsJobTest(CheckFileContentsTestCase):
             job = self._run()
 
         self.assertTrue(job.failed)
+
+    def test_an_error_after_some_files_still_rescans_what_was_re_keyed(self, enqueue):
+        _replace_keeping_mtime(self.path, 2)
+
+        def check_then_fail(*args, result, **kwargs):
+            check_file_contents(self.user, result=result)
+            raise RuntimeError("boom")
+
+        with mock.patch.object(content_check, "check_file_contents", check_then_fail):
+            job = self._run()
+
+        self.assertTrue(job.failed)
+        enqueue.assert_called_once()
 
     def test_a_cancelled_job_does_nothing(self, enqueue):
         job = create_test_job(

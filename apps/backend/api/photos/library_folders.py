@@ -16,9 +16,15 @@ from __future__ import annotations
 
 from typing import Literal, TypedDict
 
+from django.db import transaction
 from django.db.models import Count
 
-from api.accounts.directories import normalize_library_folder
+from api.accounts.directories import (
+    ResolvedPaths,
+    normalize_library_folder,
+    reject_library_folder_claim,
+)
+from api.accounts.library_lock import hold_library_folders
 from api.directory_watcher.missing_guard import library_root_problem
 from api.models import LibraryFolder, Photo, User
 from api.photos.paths import folder_path_q, library_roots
@@ -86,5 +92,16 @@ def library_folder_entries(user: User) -> list[LibraryFolderEntry]:
 
 def add_library_folder(user: User, path: str) -> LibraryFolder:
     """Add ``path`` to ``user``'s library; ``ValidationError`` when it cannot be."""
-    abs_path = normalize_library_folder(path, user)
-    return LibraryFolder.objects.create(owner=user, path=abs_path)
+    spell = ResolvedPaths()
+    abs_path = normalize_library_folder(path, user, spell)
+    with transaction.atomic():
+        hold_library_folders()
+        user.refresh_from_db(fields=["scan_directory", "upload_directory"])
+        reject_library_folder_claim(abs_path, user, spell)
+        return LibraryFolder.objects.create(owner=user, path=abs_path)
+
+
+def remove_library_folder(folder: LibraryFolder) -> None:
+    with transaction.atomic():
+        hold_library_folders()
+        folder.delete()

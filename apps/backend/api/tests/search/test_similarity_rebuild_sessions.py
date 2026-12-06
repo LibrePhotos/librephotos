@@ -233,7 +233,7 @@ class ClientSessionTest(TestCase):
         tokens = [
             call.kwargs["json"].get("rebuild_token") for call in post.call_args_list
         ]
-        self.assertEqual(tokens, [None, "t1", "t1"])
+        self.assertEqual(tokens, [None, "t1", "t1", "t1"])
 
     @patch("api.runtime.sidecars.http.post")
     def test_a_begin_answered_without_a_token_fails_the_rebuild(self, post):
@@ -269,6 +269,7 @@ class ClientSessionTest(TestCase):
                 {"status": False, "error": "expired", "code": "rebuild_not_open"},
                 status_code=409,
             ),
+            _reply({"status": True, "index_size": 0, "rebuild_token": "again"}),
             _reply({"status": True, "index_size": 1, "rebuild_token": "again"}),
             _reply({"status": True, "index_size": 2, "rebuild_token": "again"}),
             _reply({"status": True, "index_size": 3, "rebuild_token": "again"}),
@@ -283,7 +284,7 @@ class ClientSessionTest(TestCase):
         tokens = [
             call.kwargs["json"].get("rebuild_token") for call in post.call_args_list
         ]
-        self.assertEqual([None, "lost", None, "again", "again"], tokens)
+        self.assertEqual([None, "lost", None, "again", "again", "again"], tokens)
         self.assertEqual(3, size)
 
     @patch("api.runtime.sidecars.http.post")

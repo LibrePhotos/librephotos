@@ -151,6 +151,11 @@ class MovePhotosView(APIView):
                 "A scan of your library is running; move the photos after it.",
                 code="scan_running",
             )
+        if plan.photo_count <= moves.SYNC_MOVE_LIMIT and moves.files_busy(photos):
+            raise Conflict(
+                "A photo's file is being written; move the photos in a moment.",
+                code="file_busy",
+            )
         if "on_conflict" not in data:
             preview = moves.preview_move(plan)
             if preview.clashes:
@@ -165,6 +170,12 @@ class MovePhotosView(APIView):
             LongRunningJob.JOB_MOVE_PHOTOS,
             lambda: moves.move_photos(plan, chosen),
             moves.MoveResult.as_dict,
+        )
+        moves.requeue_busy_moves(
+            user,
+            result.busy,
+            {"folder": target, "folder_pattern": data.get("folder_pattern") or None},
+            chosen,
         )
         logger.info(
             "Moved %s photos for user %s (%s skipped, %s failed).",

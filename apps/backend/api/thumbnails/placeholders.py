@@ -73,7 +73,7 @@ def make_thumbhashes(
                 result.skipped += 1
             else:
                 made.append(thumbnail)
-        Thumbnail.objects.bulk_update(made, ["thumbhash"])
+        thumbnails_without_thumbhash().bulk_update(made, ["thumbhash"])
         Photo.objects.filter(pk__in=[thumbnail.photo_id for thumbnail in made]).update(
             last_modified=timezone.now()
         )

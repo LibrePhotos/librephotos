@@ -7,6 +7,8 @@ import { useLogoutMutation } from "../../api_client/auth";
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
 import { useAuth } from "../../hooks/useAuth";
 import { UserAvatar } from "../common/UserAvatar";
+import { QuitDesktopAppModal } from "../desktopapp/QuitDesktopAppModal";
+import { useQuitDesktopApp } from "../desktopapp/useQuitDesktopApp";
 import { LogoutWhileUploadingModal, useLogoutGuard, useOptionalUploadProcessing } from "../upload";
 import { AccountSheet } from "./AccountSheet";
 import classes from "./FooterMenu.module.css";
@@ -22,6 +24,7 @@ export function FooterMenu(): React.JSX.Element {
   const openImports = useOptionalUploadProcessing()?.openImports ?? [];
   const { mutate: logout } = useLogoutMutation();
   const { requestLogout, modalProps } = useLogoutGuard(() => logout());
+  const { canQuit, requestQuit, modalProps: quitModalProps } = useQuitDesktopApp(user);
   const [sheetOpened, { open: openSheet, close: closeSheet }] = useDisclosure(false);
 
   // Trash is a rare destination: on a phone it sits in the account menu, so the bar keeps the
@@ -120,8 +123,10 @@ export function FooterMenu(): React.JSX.Element {
         user={user}
         imports={openImports}
         onLogout={requestLogout}
+        onQuit={canQuit ? requestQuit : undefined}
       />
       <LogoutWhileUploadingModal {...modalProps} />
+      <QuitDesktopAppModal {...quitModalProps} />
     </Flex>
   );
 }

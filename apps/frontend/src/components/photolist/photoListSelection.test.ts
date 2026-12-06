@@ -41,7 +41,7 @@ describe("nextSelection", () => {
     expect(ids(run({ type: "addRange", items: [a, placeholder] }))).toEqual(["h1"]);
     expect(ids(run({ type: "selectLoaded", items: [a, b, placeholder] }))).toEqual(["h1", "h2"]);
     const all = run({ type: "selectAll", query: { favorite: true } }, { type: "toggle", item: placeholder });
-    expect(all).toEqual({ kind: "all", query: { favorite: true }, excluded: [] });
+    expect(all).toEqual({ kind: "all", query: { favorite: true }, excluded: [], unlisted: new Set() });
   });
 
   it("adds a range without picking a photo twice", () => {

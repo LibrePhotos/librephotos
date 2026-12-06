@@ -40,6 +40,7 @@
 import { sql } from "drizzle-orm";
 import {
   EMPTY_QUEUE_SUMMARY,
+  heldUploadCount,
   PROCESSING_ON_SERVER,
   queueSummary,
   type AppDatabase,
@@ -89,6 +90,7 @@ export type BackupBlocker =
   | { kind: "wifi_required" }
   | { kind: "charging_required" }
   | { kind: "failed"; count: number }
+  | { kind: "album_unknown"; count: number }
   /** A job the queue has stopped retrying — the only blocker that names itself. */
   | { kind: "job_failed"; count: number; message: string };
 
@@ -214,7 +216,7 @@ export async function backupState(db: AppDatabase, opts: BackupStateOptions): Pr
   const hasWork =
     counts.awaitingHash > 0 || queue.pending > 0 || inFlight > 0 || jobsActive(opts.jobs, "upload_asset");
 
-  const blocker = resolveBlocker(opts, counts, queue, hasWork);
+  const blocker = resolveBlocker(opts, counts, queue, hasWork, await heldUploadCount(db));
 
   return { stage: resolveStage(counts, queue, scan, inFlight, scanning), blocker, counts, queue, scan };
 }
@@ -229,7 +231,8 @@ function resolveBlocker(
   opts: BackupStateOptions,
   counts: BackupCounts,
   queue: QueueSummary,
-  hasWork: boolean
+  hasWork: boolean,
+  held: number
 ): BackupBlocker | null {
   // Ordered by how fundamental the obstacle is: no photos → no permission to
   // read them → the master switch → nothing chosen → the device gate → errors.
@@ -252,6 +255,7 @@ function resolveBlocker(
     };
   }
   if (queue.failed > 0) return { kind: "failed", count: queue.failed };
+  if (held > 0) return { kind: "album_unknown", count: held };
   return null;
 }
 
