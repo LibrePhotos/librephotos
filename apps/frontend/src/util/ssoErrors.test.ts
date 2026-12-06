@@ -21,6 +21,7 @@ describe("ssoErrorMessageKey", () => {
   it("maps the failures the identity provider reports", () => {
     expect(ssoErrorMessageKey("provider_cancelled")).toBe("login.sso.errorprovidercancelled");
     expect(ssoErrorMessageKey("provider_error")).toBe("login.sso.errorprovider");
+    expect(ssoErrorMessageKey("provider_unreachable")).toBe("login.sso.errorproviderunreachable");
   });
 
   it("still says something for a reason it does not know", () => {

@@ -1,6 +1,6 @@
 # platform
 
-TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, starting an upgrade task, model downloads, the sidecar watchdog, the face service's replicas, quitting the standalone app, its port, what a failed start leaves behind, two releases on one queue, the format of the stored passwords across releases, what follows from the site settings, and the update check's server id.
+TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, which failures of the environment become error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, starting an upgrade task, model downloads, the sidecar watchdog, the face service's replicas, quitting the standalone app, its port, what a failed start leaves behind, two releases on one queue, the format of the stored passwords across releases, what follows from the site settings, and the update check's server id.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it.
 
 ## BackupPrune
 
@@ -50,6 +50,30 @@ Promise (`apps/backend/api/error_reports/store.py` `save_event`, `background.py`
 | ErrorRepeatBroken | the code before 1.8.0 | OneReport | 2 |
 | ErrorRepeatBrokenUnlocked | mutation: no lock, fork reset kept | OneReport | 2 |
 | ErrorRepeatBrokenForkKeepsQueue | mutation: no fork reset | CountedOnce | |
+
+## ReportNoise
+
+Promises (`apps/backend/api/error_reports/capture.py` `_drop_noise`, `api/runtime/ml_models.py` `_try_download`, `api/views/sso.py` `_oidc_view`; docs `user-guide/error-reporting.md`, `user-guide/settings/single-sign-on.md`): a failure of the environment (the database host gone while Django connects, a model server that never answers, a sign-in provider that cannot be reached) never becomes an error report (`NoEnvironmentReport`); the user still learns why: the job fails with its message, the login page says the provider cannot be reached (`SaysWhy`); a failed query and an error page from the model server are still reported (`CodeErrorsReported`).
+
+| Action | Code |
+|---|---|
+| `DbDown` | a request or a worker's lease renewal fails in `get_new_connection` and logs the `OperationalError` |
+| `QueryFails` | a query on an open connection raises `OperationalError` |
+| `Attempt` | one try of `_fetch`, resumed with a `Range` header after a cut |
+| `Exhausted` | the last try failed: `_try_download` records the failure for the job's message; with `ExhaustedAsWarning` it logs a warning |
+| `HttpError` | the model server answers with an error status: logged with `logger.exception` |
+| `SsoLogin` | `openid_config` raises `requests.RequestException`; with `SsoRedirect` the view answers a redirect to `/login?sso_error=provider_unreachable` |
+| `Report` | the Sentry SDK hands an ERROR record to `_drop_noise` |
+
+Constants: `Attempts`, `FilterConnect` (drop an `OperationalError` raised in `get_new_connection`, anywhere in the exception chain), `FilterAllOperational` (drop every `OperationalError`), `ExhaustedAsWarning`, `SsoRedirect`.
+
+| Config | Kind | Expected | Finding |
+|---|---|---|---|
+| ReportNoise | code | ok | |
+| ReportNoiseBefore | the code before 1.8.0 | NoEnvironmentReport | |
+| ReportNoiseSsoError | mutation: no redirect, a server error | SaysWhy | |
+| ReportNoiseExhaustedError | mutation: an exhausted download logged as an error | NoEnvironmentReport | |
+| ReportNoiseDropsQueries | mutation: every `OperationalError` dropped | liveness | |
 
 ## InstanceLock
 

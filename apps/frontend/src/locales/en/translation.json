@@ -1712,6 +1712,7 @@
       "erroraccountinactive": "This LibrePhotos account is turned off. Ask an administrator to turn it back on.",
       "errorprovidercancelled": "Sign-in was cancelled at your identity provider.",
       "errorprovider": "Your identity provider could not complete the sign-in. Check the server logs for details.",
+      "errorproviderunreachable": "LibrePhotos could not reach your identity provider. Try again later, or sign in with your password.",
       "errorunknown": "Single sign-on failed. Please try again or use your password.",
       "errortitle": "Could not sign in with single sign-on"
     },
