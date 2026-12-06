@@ -309,6 +309,32 @@ off the phone of someone it is shared with.
 PostgreSQL only: on SQLite the transactions run one after the other. A contributor's photos against a change of role
 are faces/AlbumMembers.
 
+## AlbumMerge
+
+Promises (`apps/backend/api/albums/merging.py` `merge_user_albums`, `delete_user_albums`; user guide `albums.md`): merging or deleting albums in bulk never deadlocks with another bulk action, a contributor adding photos or a change of role (`CHECK_DEADLOCK`); a photo link only vouches in the target when its contributor's role in the album it came from let it vouch, so a link left behind by a viewer never shows again (`NoRevivedLink`); a photo a contributor added stays in the album it was merged into unless it was taken out or deleted on purpose (`AddKept`).
+
+| Action | Backend |
+|---|---|
+| `MemStep(m)` | `_lock_owned_albums`: `select_for_update` of the member rows of every album of the request, in album order (`MembersFirst`) |
+| `AlbStep(m)` | `_lock_owned_albums`: `select_for_update` of the albums in id order (`OneLock`; the first version locked the target, then the sources); an album gone meanwhile answers 404 |
+| `Move(m)` | `_merge_members` (the target's member rows; `take_out_contributions` of a viewer who becomes a contributor, `FreshUpgrade`), `_merge_photos` (with `VouchedOnly` the owner's photos and those a current contributor of that source added), `source.delete()` (the source's member rows); `del` deletes B |
+| `MergeCommit(m)` | the commit of the atomic block |
+| `AddLockMember`, `AddCheck`, `AddInsert`, `AddCommit` | `_add_photos` into A: `role_of(lock=True)`, the role check, the link insert (FOR KEY SHARE on the album row), the commit |
+| `RoleLockMember`, `RoleLockAlbum`, `RoleTakeOut` | `_set_role` from contributor to viewer in A: the member row lock, `take_out` (`lock_album`) of X's photos, the commit |
+
+Constants: `TwoMerges` (m2 merges B into A while m1 merges A into B), `WithDelete` (del deletes B), `WithAdd`, `WithRole`, and the switches above. X starts as nobody, a viewer or a contributor of each album, with a photo link in each album it is a member of (a viewer's is a link left behind).
+
+| Config | Kind | Expected |
+|---|---|---|
+| AlbumMerge | current code: two merges, a delete, an add and a change of role | ok |
+| AlbumMergeBrokenAlbumFirst | the first version's lock order, against an add | deadlock |
+| AlbumMergeBrokenAlbumFirstRole | the first version's lock order, against a change of role | deadlock |
+| AlbumMergeBrokenLockOrder | mutation `OneLock = FALSE` (the first version): two merges in opposite directions | deadlock |
+| AlbumMergeBrokenStale | mutation `VouchedOnly = FALSE` (the first version) | NoRevivedLink |
+| AlbumMergeBrokenUpgrade | mutation `FreshUpgrade = FALSE` (the first version) | NoRevivedLink |
+
+PostgreSQL only: on SQLite the transactions run one after the other. Comments and likes go with the album they were made in, so a merge drops those of the sources (user guide).
+
 ## PersonRecipients
 
 Promise: a person is shared with exactly the list the owner saved last.
