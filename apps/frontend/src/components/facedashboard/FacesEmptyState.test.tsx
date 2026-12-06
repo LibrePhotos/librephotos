@@ -16,6 +16,9 @@ type Navigate = (options: { to: string; search: Record<string, unknown> }) => Pr
 
 const stubs = vi.hoisted(() => ({ navigate: vi.fn<Navigate>(() => Promise.resolve()) }));
 
+vi.mock("../preparation/LibraryEmptyState", async () => ({
+  LibraryEmptyState: (await import("../common/EmptyState")).EmptyState,
+}));
 vi.mock("@tanstack/react-router", () => ({
   getRouteApi: () => ({ useSearch: () => ({ tab: "labeled", group: 3 }) }),
   useNavigate: () => stubs.navigate,

@@ -44,6 +44,7 @@ function ToolbarStub({ isSlideshowActive }: Readonly<{ isSlideshowActive: boolea
   );
 }
 
+vi.mock("../../api_client/photos/turnedPhoto", () => import("./turnedPhoto.test-utils"));
 vi.mock("./LightboxControls", () => ({ LightboxControls: ToolbarStub }));
 vi.mock("../editor/LazyPhotoEditor", () => ({
   LazyPhotoEditor: ({ photo, onClose }: { photo: Photo; onClose: () => void }) => (

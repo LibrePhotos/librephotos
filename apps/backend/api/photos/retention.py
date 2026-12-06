@@ -17,6 +17,7 @@ import logging
 from datetime import datetime, timedelta
 
 from constance import config as site_config
+from django.conf import settings
 from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
@@ -27,6 +28,7 @@ from api.photos.file_cleanup import remove_abandoned_staged_thumbnails
 from api.photos.files import Removal, remove_photos
 from api.photos.row_locks import lock_edits_and_photos
 from api.sharing.copies import remove_orphaned_copies
+from api.thumbnails.metadata import remove_abandoned_copies
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +54,7 @@ def cleanup_deleted_photos() -> None:
                 "Could not delete removed photo %s, skipping it.", photo.image_hash
             )
     remove_abandoned_staged_thumbnails()
+    remove_abandoned_copies(settings.MEDIA_ROOT)
     remove_orphaned_copies()
 
 
@@ -103,10 +106,13 @@ def empty_expired_trash() -> int:
     cutoff = timezone.now() - timedelta(days=days)
     removal = remove_photos(_trashed_before(cutoff), trashed_before=cutoff)
     logger.info(
-        "Trash retention (%s days): deleted %s photos, %s failed.",
+        "Trash retention (%s days): deleted %s photos, %s failed, %s kept because"
+        " their drive is not connected, %s because their files were not recognised.",
         days,
         removal.removed,
         len(removal.failed),
+        len(removal.drive_away),
+        len(removal.unrecognised),
     )
     return removal.removed
 
@@ -117,6 +123,8 @@ def _job_details(removal: Removal) -> dict[str, object]:
         "deleted": removal.removed,
         "failed_count": len(removal.failed),
         "failed": [photo.image_hash for photo in removal.failed[:MAX_JOB_ERRORS]],
+        "drive_away_count": len(removal.drive_away),
+        "unrecognised_count": len(removal.unrecognised),
     }
 
 

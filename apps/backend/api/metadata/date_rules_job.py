@@ -9,6 +9,7 @@ syncs to the phone again (``last_modified``).
 
 from __future__ import annotations
 
+import itertools
 import logging
 import uuid
 
@@ -20,7 +21,7 @@ from api.directory_watcher.utils import (
     item_key,
     update_batch_counter,
 )
-from api.jobs.queue import enqueue_task
+from api.jobs.queue import Task, enqueue_pieces
 from api.metadata import takeout
 from api.metadata.photo_datetime import reapply_date_rules
 from api.models import LongRunningJob, Photo, User
@@ -74,12 +75,13 @@ def reapply_date_rules_job(user: User, job_id: uuid.UUID | str | None = None) ->
         if not photo_ids:
             job.complete()
             return
-        for start in range(0, len(photo_ids), BATCH_SIZE):
-            if is_job_cancelled(job.job_id):
-                logger.info("job %s was cancelled", job.job_id)
-                return
-            batch = photo_ids[start : start + BATCH_SIZE]
-            enqueue_task(reapply_date_rules_batch, batch, job.job_id)
+        enqueue_pieces(
+            job.job_id,
+            (
+                Task(reapply_date_rules_batch, (list(batch), job.job_id))
+                for batch in itertools.batched(photo_ids, BATCH_SIZE, strict=False)
+            ),
+        )
     except Exception as error:
         logger.exception("job %s: could not apply the date rules", job.job_id)
         job.fail(error=error)

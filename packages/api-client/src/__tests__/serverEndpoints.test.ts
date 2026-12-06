@@ -207,6 +207,23 @@ describe("server", () => {
     expect(storage.free_storage).toBe(40);
   });
 
+  it("reads, uses and dismisses the drive with the photos", async () => {
+    const drive = {
+      watching: true,
+      switched_to: "",
+      offers: [{ path: "F:\\", name: "F:", another_drive: false, photos_not_there: 0 }],
+    };
+    const { client, requests } = fakeServer(drive);
+    expect(await endpoints.fetchPhotoDrive(client)).toEqual(drive);
+    await endpoints.acceptPhotoDrive(client, "F:\\");
+    await endpoints.dismissPhotoDriveNotice(client);
+    expect(requests.map(request => [request.method, request.url])).toEqual([
+      ["GET", `${API}/photo-drive/`],
+      ["POST", `${API}/photo-drive/`],
+      ["DELETE", `${API}/photo-drive/`],
+    ]);
+  });
+
   it("reads real server stats: no GPU gives empty strings, an empty library null minimums", async () => {
     const { client, requests } = fakeServer(serverStats);
     const stats = await endpoints.fetchServerStats(client);
@@ -392,6 +409,62 @@ describe("fetchBackendReadiness", () => {
   it.each([404, 500])("is ready on a %i", async status => {
     const { client } = fakeServer({ errors: [] }, status);
     expect(await endpoints.fetchBackendReadiness(client)).toEqual({ state: "ready" });
+  });
+});
+
+describe("the desktop program", () => {
+  const onWindows = {
+    available: true,
+    platform: "windows",
+    opens_with: "desktop_icon",
+    starts_with_computer: false,
+    ask_to_start_with_computer: true,
+  };
+
+  it("asks whether this is the desktop program on this computer", async () => {
+    const { client, requests } = fakeServer(onWindows);
+    expect(await endpoints.fetchDesktopApp(client)).toEqual(onWindows);
+    expect(defined(requests[0]).url).toBe(`${API}/desktop-app/`);
+  });
+
+  it("reads an installation that is not the desktop program", async () => {
+    const nothing = {
+      available: false,
+      platform: null,
+      opens_with: null,
+      starts_with_computer: null,
+      ask_to_start_with_computer: false,
+    };
+    expect(await endpoints.fetchDesktopApp(fakeServer(nothing).client)).toEqual(nothing);
+  });
+
+  it.each([false, true])("quits it (force: %s)", async force => {
+    const { client, requests } = fakeServer(onWindows, 202);
+    expect(await endpoints.quitDesktopApp(client, force)).toEqual(onWindows);
+    const request = defined(requests[0]);
+    expect(request.url).toBe(`${API}/desktop-app/quit/`);
+    expect(request.method).toBe("POST");
+    expect(request.body).toEqual({ force });
+  });
+
+  it.each([true, false, null])("answers whether it starts with the computer (%s)", async on => {
+    const { client, requests } = fakeServer(onWindows);
+    expect(await endpoints.startWithComputer(client, on)).toEqual(onWindows);
+    const request = defined(requests[0]);
+    expect(request.url).toBe(`${API}/desktop-app/start-with-computer/`);
+    expect(request.method).toBe("POST");
+    expect(request.body).toEqual({ on });
+  });
+
+  it.each([
+    [true, 200],
+    [false, 202],
+  ])("shows a photo in its folder (shown: %s)", async (shown, status) => {
+    const { client, requests } = fakeServer({ shown }, status);
+    expect(await endpoints.showInFolder(client, "a1")).toEqual({ shown });
+    const request = defined(requests[0]);
+    expect(request.url).toBe(`${API}/photos/a1/show-in-folder/`);
+    expect(request.method).toBe("POST");
   });
 });
 

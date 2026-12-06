@@ -20,7 +20,7 @@
 (*            the killed one's says running (ghost) until the stuck-job      *)
 (*            cleanup a day later.                                           *)
 (* FreshRead = FALSE: _next_selected does not drop the worker's copy first.  *)
-(* Left out: every scan also fetches missing models before it starts; the    *)
+(* Left out: every scan also fetches missing models beside it; the           *)
 (* property asks that the pick alone is enough. The setting's check inside   *)
 (* download_model is part of the pass that picked the model.                 *)
 EXTENDS Naturals

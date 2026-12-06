@@ -45,7 +45,7 @@ Promise: every resolve keeps a photo, so the photos two groups share keep at lea
 |---|---|
 | `View` | `POST /api/duplicates/<id>/resolve` -> `apps/backend/api/views/duplicates.py` `DuplicateResolveView` -> `_photo_to_keep`: by `keep_photo_id` that photo, in the trash or not; by `keep_photo_hash` the lowest-pk member with that hash out of the trash, else one in the trash (`p` and `q` share a hash) |
 | `Begin` | `transaction.atomic()` (SQLite: BEGIN IMMEDIATE takes the write lock) |
-| `Lock` | `apps/backend/api/models/duplicate.py` `Duplicate.resolve` -> `_lock`: with `Fix`, `select_for_update(no_key=True)` (FOR NO KEY UPDATE) of the group's photo rows in pk order, then of the group row; without it, the group row only |
+| `Lock` | `apps/backend/api/models/duplicate.py` `Duplicate.resolve` -> `_lock`: with `Fix`, `select_for_update(no_key=True)` (FOR NO KEY UPDATE) of the group's photos and the other photos of their stacks in pk order, then of those stacks (`lock_stacks`, see `organize/StackLocks`), then of the group row; without it, the group row only |
 | `Trash` | `Duplicate.resolve`: with `Fix`, `_is_live` refuses a kept photo in the trash (`KeptPhotoInTrashError`, 409 `kept_photo_in_trash`); then `_trash`: the group's other photos not in the trash yet -> `apps/backend/api/models/photo.py` `trash_photos` |
 | `Commit`, `Crash` | the commit, or a kill that rolls back |
 
@@ -303,4 +303,6 @@ Constants (TRUE since 1.8.0): `RekeyPeopleFirst`, `GivesBack` (`lock_people_and_
 | FaceLockOrderNoCover | {P, C} | CoverLater | mutation | HasACover |
 
 - The mutations that are the code before 1.8.0 deadlocked on PostgreSQL 17 as well (`api/tests/faces/test_face_races_postgres.py`).
+- `index_missing_photos`, which runs after the commit of `M`, locks the photos still there and then writes their search rows; it holds no person, so it is not a transaction of this model. A photo deleted meanwhile is left out.
+- Setting the recipients of a person and deleting an account also lock accounts. They are the transactions `people` and `owner` of sharing/AccountLocks, with a replaced file, a person delete and a clustering.
 - Not modelled: a re-key of one file that two photos of the same owner hold, which takes the second photo's people after the first one's faces.

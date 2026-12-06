@@ -79,9 +79,11 @@ export type EmptyStateConfig = {
   actionLabel?: string;
   actionLink?: string;
   onAction?: () => void;
+  actionLoading?: boolean;
   progress?: {
     current: number;
     target: number;
+    label?: string;
   };
   /** Framed as a place to drop files on (an empty album, #612). */
   dropZone?: boolean;

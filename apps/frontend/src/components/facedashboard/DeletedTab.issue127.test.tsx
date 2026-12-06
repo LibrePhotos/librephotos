@@ -14,13 +14,14 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { CompletePersonFace } from "../../api_client/faces/types";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
+import { NOTHING_TO_CONFIRM } from "./confirmPlan";
 import type { FaceActionHandlers } from "./faceActionRules";
 import { canRestoreAll, hasPersonMenu } from "./faceActionRules";
 import { FaceComponent } from "./FaceComponent";
-import type { FacesTab } from "./facesTab";
-import { HeaderButtons } from "./HeaderButtons";
+import { FacesTab } from "./facesTab";
 import { HeaderComponent } from "./HeaderComponent";
 import type { FaceCell, FaceSelection } from "./hooks/useVirtualizedGrid";
+import { SelectionToolbar } from "./SelectionToolbar";
 
 type RestoreMutate = (request: { faceIds: number[] }) => void;
 
@@ -167,7 +168,7 @@ describe("a person's header on the Deleted tab", () => {
     const elsewhere = { face_id: 40, face_url: null };
     await renderHeader(ANNA, [{ face_id: 5, face_url: null }, elsewhere], setSelectedFaces);
 
-    expect(buttonLabelled(i18n.t("facesdashboard.explanationvalidate"))).toBeNull();
+    expect(buttonLabelled(i18n.t("facesdashboard.confirmallas", { count: 2, name: "Anna" }))).toBeNull();
     expect(container.querySelector("button[aria-haspopup=menu]")).toBeNull();
     await click(buttonLabelled("Restore every face of Anna"));
 
@@ -183,8 +184,8 @@ describe("a person's header on the Deleted tab", () => {
   });
 });
 
-describe("a deleted face's menu", () => {
-  it("offers Restore face and Show photo, nothing else", async () => {
+describe("a deleted face's buttons", () => {
+  it("offer Restore face and Show photo, and no menu", async () => {
     const actions: { [K in keyof FaceActionHandlers]: ReturnType<typeof vi.fn<FaceActionHandlers[K]>> } = {
       confirm: vi.fn<FaceActionHandlers["confirm"]>(),
       rejectMatch: vi.fn<FaceActionHandlers["rejectMatch"]>(),
@@ -205,13 +206,14 @@ describe("a deleted face's menu", () => {
         isSelected={false}
         handleClick={() => {}}
         handleShowClick={() => {}}
+        onKey={() => {}}
       />
     );
-    await click(buttonLabelled("Face actions (Anna)"));
+    await act(async () => defined(container.querySelector<HTMLElement>("[data-face-id]"), "the face").focus());
 
-    const items = Array.from(container.querySelectorAll<HTMLButtonElement>("[role=menuitem]"));
-    expect(items.map(item => item.textContent)).toEqual(["Restore face", "Show photo"]);
-    await click(items[0]);
+    expect(buttonLabelled("Face actions (Anna)")).toBeNull();
+    expect(buttonLabelled("Show photo")).not.toBeNull();
+    await click(buttonLabelled("Restore face"));
     expect(actions.restore).toHaveBeenCalledWith(FACE);
   });
 });
@@ -219,19 +221,20 @@ describe("a deleted face's menu", () => {
 describe("the toolbar on the Deleted tab", () => {
   async function renderToolbar(selectedFaces: FaceSelection[], restoreFaces: () => void) {
     await render(
-      <HeaderButtons
-        selectMode={selectedFaces.length > 0}
-        selectedFaces={selectedFaces}
-        changeSelectMode={() => {}}
-        addFaces={() => {}}
-        deleteFaces={() => {}}
-        notThisPerson={() => {}}
-        restoreFaces={restoreFaces}
-        allCollapsed={false}
-        toggleAllCollapsed={() => {}}
-        canCollapse
-        personGroups={[]}
-        groupId={undefined}
+      <SelectionToolbar
+        tab={FacesTab.parse(stubs.tab)}
+        count={selectedFaces.length}
+        plan={NOTHING_TO_CONFIRM}
+        docked={false}
+        single={null}
+        actions={{
+          clear: () => {},
+          confirm: () => {},
+          reject: () => {},
+          name: () => {},
+          remove: () => {},
+          restore: restoreFaces,
+        }}
       />
     );
   }
@@ -247,18 +250,10 @@ describe("the toolbar on the Deleted tab", () => {
     );
 
     expect(buttonLabelled(i18n.t("facesdashboard.explanationdeleting"))).toBeNull();
-    expect(buttonLabelled(i18n.t("facesdashboard.explanationadding"))).toBeNull();
+    expect(buttonNamed(i18n.t("facesdashboard.labelas"))).toBeUndefined();
     await click(buttonNamed("Restore 2 faces"));
 
     expect(restoreFaces).toHaveBeenCalledTimes(1);
-  });
-
-  // The selection's actions only show once faces are selected, so no Restore that does nothing
-  it("offers Restore only once a face is selected", async () => {
-    await renderToolbar([], vi.fn<() => void>());
-
-    expect(buttonNamed("Restore")).toBeUndefined();
-    expect(buttonNamed("Restore 1 face")).toBeUndefined();
   });
 
   it("keeps add, not this person and delete on the other tabs", async () => {

@@ -29,6 +29,7 @@ import { Route as ProtectedAlbumUserIdRouteImport } from "./routes/_protected/al
 import { Route as ProtectedAlbumUserIndexRouteImport } from "./routes/_protected/album/user.index";
 import { Route as ProtectedArchivedRouteImport } from "./routes/_protected/archived";
 import { Route as ProtectedDeletedRouteImport } from "./routes/_protected/deleted";
+import { Route as ProtectedDevicesRouteImport } from "./routes/_protected/devices";
 import { Route as ProtectedDocumentsRouteImport } from "./routes/_protected/documents";
 import { Route as ProtectedFacesRouteImport } from "./routes/_protected/faces";
 import { Route as ProtectedFavoritesRouteImport } from "./routes/_protected/favorites";
@@ -72,6 +73,7 @@ import { Route as ProtectedVideosRouteImport } from "./routes/_protected/videos"
 import { Route as LoginRouteImport } from "./routes/login";
 import { Route as PasswordResetConfirmUidTokenRouteImport } from "./routes/password-reset.confirm.$uid.$token";
 import { Route as PasswordResetIndexRouteImport } from "./routes/password-reset.index";
+import { Route as PasswordResetProgramRouteImport } from "./routes/password-reset.program";
 import { Route as PublicUsersRouteImport } from "./routes/public/$users";
 import { Route as PublicIndexRouteImport } from "./routes/public/index";
 import { Route as PublicPSlugRouteImport } from "./routes/public/p.$slug";
@@ -116,6 +118,11 @@ const ProtectedArchivedRoute = ProtectedArchivedRouteImport.update({
 const ProtectedDeletedRoute = ProtectedDeletedRouteImport.update({
   id: "/deleted",
   path: "/deleted",
+  getParentRoute: () => ProtectedRouteRoute,
+} as any);
+const ProtectedDevicesRoute = ProtectedDevicesRouteImport.update({
+  id: "/devices",
+  path: "/devices",
   getParentRoute: () => ProtectedRouteRoute,
 } as any);
 const ProtectedDocumentsRoute = ProtectedDocumentsRouteImport.update({
@@ -201,6 +208,11 @@ const ProtectedVideosRoute = ProtectedVideosRouteImport.update({
 const PasswordResetIndexRoute = PasswordResetIndexRouteImport.update({
   id: "/password-reset/",
   path: "/password-reset/",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PasswordResetProgramRoute = PasswordResetProgramRouteImport.update({
+  id: "/password-reset/program",
+  path: "/password-reset/program",
   getParentRoute: () => rootRouteImport,
 } as any);
 const PublicIndexRoute = PublicIndexRouteImport.update({
@@ -442,6 +454,7 @@ export interface FileRoutesByFullPath {
   "/admin": typeof ProtectedAdminRouteWithChildren;
   "/archived": typeof ProtectedArchivedRoute;
   "/deleted": typeof ProtectedDeletedRoute;
+  "/devices": typeof ProtectedDevicesRoute;
   "/documents": typeof ProtectedDocumentsRoute;
   "/faces": typeof ProtectedFacesRoute;
   "/favorites": typeof ProtectedFavoritesRoute;
@@ -458,6 +471,7 @@ export interface FileRoutesByFullPath {
   "/settings": typeof ProtectedSettingsRoute;
   "/stacks": typeof ProtectedStacksRoute;
   "/videos": typeof ProtectedVideosRoute;
+  "/password-reset/program": typeof PasswordResetProgramRoute;
   "/public/$users": typeof PublicUsersRoute;
   "/password-reset/": typeof PasswordResetIndexRoute;
   "/public/": typeof PublicIndexRoute;
@@ -511,6 +525,7 @@ export interface FileRoutesByTo {
   "/signup": typeof SignupRoute;
   "/archived": typeof ProtectedArchivedRoute;
   "/deleted": typeof ProtectedDeletedRoute;
+  "/devices": typeof ProtectedDevicesRoute;
   "/documents": typeof ProtectedDocumentsRoute;
   "/faces": typeof ProtectedFacesRoute;
   "/favorites": typeof ProtectedFavoritesRoute;
@@ -527,6 +542,7 @@ export interface FileRoutesByTo {
   "/settings": typeof ProtectedSettingsRoute;
   "/stacks": typeof ProtectedStacksRoute;
   "/videos": typeof ProtectedVideosRoute;
+  "/password-reset/program": typeof PasswordResetProgramRoute;
   "/public/$users": typeof PublicUsersRoute;
   "/": typeof ProtectedIndexRoute;
   "/password-reset": typeof PasswordResetIndexRoute;
@@ -585,6 +601,7 @@ export interface FileRoutesById {
   "/_protected/admin": typeof ProtectedAdminRouteWithChildren;
   "/_protected/archived": typeof ProtectedArchivedRoute;
   "/_protected/deleted": typeof ProtectedDeletedRoute;
+  "/_protected/devices": typeof ProtectedDevicesRoute;
   "/_protected/documents": typeof ProtectedDocumentsRoute;
   "/_protected/faces": typeof ProtectedFacesRoute;
   "/_protected/favorites": typeof ProtectedFavoritesRoute;
@@ -601,6 +618,7 @@ export interface FileRoutesById {
   "/_protected/settings": typeof ProtectedSettingsRoute;
   "/_protected/stacks": typeof ProtectedStacksRoute;
   "/_protected/videos": typeof ProtectedVideosRoute;
+  "/password-reset/program": typeof PasswordResetProgramRoute;
   "/public/$users": typeof PublicUsersRoute;
   "/_protected/": typeof ProtectedIndexRoute;
   "/password-reset/": typeof PasswordResetIndexRoute;
@@ -660,6 +678,7 @@ export interface FileRouteTypes {
     | "/admin"
     | "/archived"
     | "/deleted"
+    | "/devices"
     | "/documents"
     | "/faces"
     | "/favorites"
@@ -676,6 +695,7 @@ export interface FileRouteTypes {
     | "/settings"
     | "/stacks"
     | "/videos"
+    | "/password-reset/program"
     | "/public/$users"
     | "/password-reset/"
     | "/public/"
@@ -729,6 +749,7 @@ export interface FileRouteTypes {
     | "/signup"
     | "/archived"
     | "/deleted"
+    | "/devices"
     | "/documents"
     | "/faces"
     | "/favorites"
@@ -745,6 +766,7 @@ export interface FileRouteTypes {
     | "/settings"
     | "/stacks"
     | "/videos"
+    | "/password-reset/program"
     | "/public/$users"
     | "/"
     | "/password-reset"
@@ -802,6 +824,7 @@ export interface FileRouteTypes {
     | "/_protected/admin"
     | "/_protected/archived"
     | "/_protected/deleted"
+    | "/_protected/devices"
     | "/_protected/documents"
     | "/_protected/faces"
     | "/_protected/favorites"
@@ -818,6 +841,7 @@ export interface FileRouteTypes {
     | "/_protected/settings"
     | "/_protected/stacks"
     | "/_protected/videos"
+    | "/password-reset/program"
     | "/public/$users"
     | "/_protected/"
     | "/password-reset/"
@@ -873,6 +897,7 @@ export interface RootRouteChildren {
   PublicRouteRoute: typeof PublicRouteRouteWithChildren;
   LoginRoute: typeof LoginRoute;
   SignupRoute: typeof SignupRoute;
+  PasswordResetProgramRoute: typeof PasswordResetProgramRoute;
   PasswordResetIndexRoute: typeof PasswordResetIndexRoute;
   PasswordResetConfirmUidTokenRoute: typeof PasswordResetConfirmUidTokenRoute;
 }
@@ -933,6 +958,13 @@ declare module "@tanstack/react-router" {
       path: "/deleted";
       fullPath: "/deleted";
       preLoaderRoute: typeof ProtectedDeletedRouteImport;
+      parentRoute: typeof ProtectedRouteRoute;
+    };
+    "/_protected/devices": {
+      id: "/_protected/devices";
+      path: "/devices";
+      fullPath: "/devices";
+      preLoaderRoute: typeof ProtectedDevicesRouteImport;
       parentRoute: typeof ProtectedRouteRoute;
     };
     "/_protected/documents": {
@@ -1052,6 +1084,13 @@ declare module "@tanstack/react-router" {
       path: "/password-reset";
       fullPath: "/password-reset/";
       preLoaderRoute: typeof PasswordResetIndexRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/password-reset/program": {
+      id: "/password-reset/program";
+      path: "/password-reset/program";
+      fullPath: "/password-reset/program";
+      preLoaderRoute: typeof PasswordResetProgramRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/public/": {
@@ -1397,6 +1436,7 @@ interface ProtectedRouteRouteChildren {
   ProtectedAdminRoute: typeof ProtectedAdminRouteWithChildren;
   ProtectedArchivedRoute: typeof ProtectedArchivedRoute;
   ProtectedDeletedRoute: typeof ProtectedDeletedRoute;
+  ProtectedDevicesRoute: typeof ProtectedDevicesRoute;
   ProtectedDocumentsRoute: typeof ProtectedDocumentsRoute;
   ProtectedFacesRoute: typeof ProtectedFacesRoute;
   ProtectedFavoritesRoute: typeof ProtectedFavoritesRoute;
@@ -1458,6 +1498,7 @@ const ProtectedRouteRouteChildren: ProtectedRouteRouteChildren = {
   ProtectedAdminRoute: ProtectedAdminRouteWithChildren,
   ProtectedArchivedRoute: ProtectedArchivedRoute,
   ProtectedDeletedRoute: ProtectedDeletedRoute,
+  ProtectedDevicesRoute: ProtectedDevicesRoute,
   ProtectedDocumentsRoute: ProtectedDocumentsRoute,
   ProtectedFacesRoute: ProtectedFacesRoute,
   ProtectedFavoritesRoute: ProtectedFavoritesRoute,
@@ -1538,6 +1579,7 @@ const rootRouteChildren: RootRouteChildren = {
   PublicRouteRoute: PublicRouteRouteWithChildren,
   LoginRoute: LoginRoute,
   SignupRoute: SignupRoute,
+  PasswordResetProgramRoute: PasswordResetProgramRoute,
   PasswordResetIndexRoute: PasswordResetIndexRoute,
   PasswordResetConfirmUidTokenRoute: PasswordResetConfirmUidTokenRoute,
 };

@@ -4,7 +4,7 @@ description: "Make the text on your photos searchable, select it in the photo vi
 sidebar_position: 9.5
 ---
 
-## What is text recognition?
+## What is text recognition? {#what-is-text-recognition}
 
 Text recognition (OCR, optical character recognition) reads the text it can find on your photos: receipts, letters, signs, screenshots, whiteboards, book pages. LibrePhotos stores that text with the photo, so you can [search for it](#searching-for-text) and [select and copy it](#selecting-text-in-the-photo-viewer) in the photo viewer. It also helps LibrePhotos tell [documents](#documents) apart from ordinary photos.
 

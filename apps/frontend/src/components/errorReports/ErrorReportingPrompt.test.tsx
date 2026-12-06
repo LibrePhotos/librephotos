@@ -1,9 +1,3 @@
-/**
- * #2938: the one-time question for instances from before error reporting. Admins only, once: an
- * answer, Not now and the first-time setup's step all mark it answered on the server (the site
- * settings' error_reporting_asked), so it never shows again on any device. With saved reports, it
- * offers to review them and asks about sending them like the Admin page does.
- */
 import type { ErrorReport, ProcessingStatus, SiteSettingsUpdate } from "@librephotos/api-client";
 import React from "react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,7 +5,7 @@ import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
 import { click, dialogButton, openDialog, renderInMantine, setUpMantineDom } from "../modals/confirmModal.test-utils";
 import { PromptQueueProvider } from "../prompts/PromptQueueProvider";
-import { errorReportingPromptPending } from "./askAboutErrorReporting";
+import { hasUnsentReport, mayAskAboutErrorReporting } from "./askAboutErrorReporting";
 import { ErrorReportingPrompt } from "./ErrorReportingPrompt";
 
 type Settings = {
@@ -106,13 +100,13 @@ beforeEach(() => {
   document.body.innerHTML = "";
   stubs.user = { id: 1, is_superuser: true, support_prompt_seen: true };
   stubs.settings = { error_reporting: "off", error_reporting_asked: false, error_reporting_maintainers: true };
-  stubs.reports = [];
+  stubs.reports = [report(1)];
   stubs.uploads = [];
   stubs.saved = [];
   stubs.status = READY;
 });
 
-describe("errorReportingPromptPending", () => {
+describe("mayAskAboutErrorReporting", () => {
   const admin = { is_superuser: true, support_prompt_seen: true };
   it.each([
     ["an admin who was never asked", admin, { error_reporting_asked: false }, true],
@@ -120,12 +114,26 @@ describe("errorReportingPromptPending", () => {
     ["an answered question", admin, { error_reporting_asked: true }, false],
     ["an older backend", admin, {}, false],
   ])("%s", (_name, user, settings, pending) => {
-    expect(errorReportingPromptPending(user, settings)).toBe(pending);
+    expect(mayAskAboutErrorReporting(user, settings)).toBe(pending);
+  });
+});
+
+describe("hasUnsentReport", () => {
+  it("counts only reports that were not sent", () => {
+    expect(hasUnsentReport(undefined)).toBe(false);
+    expect(hasUnsentReport([{ sent_at: "2026-12-01T10:00:00Z" }])).toBe(false);
+    expect(hasUnsentReport([{ sent_at: "2026-12-01T10:00:00Z" }, { sent_at: null }])).toBe(true);
   });
 });
 
 describe("ErrorReportingPrompt", () => {
-  it("asks an existing instance's admin, with the short explanation and the choices", async () => {
+  it("asks nothing before an error was saved", async () => {
+    stubs.reports = [];
+    await render();
+    expect(await dialogShows(500)).toBe(false);
+  });
+
+  it("asks an admin, with the short explanation and the choices", async () => {
     await render();
     expect(await dialogShows()).toBe(true);
     const dialog = defined(openDialog());
@@ -142,7 +150,7 @@ describe("ErrorReportingPrompt", () => {
     expect(await dialogShows(500)).toBe(false);
   });
 
-  it("never asks again once answered, or after the first-time setup's step", async () => {
+  it("never asks again once answered", async () => {
     stubs.settings = { ...stubs.settings, error_reporting_asked: true };
     await render();
     expect(await dialogShows(500)).toBe(false);
@@ -160,8 +168,8 @@ describe("ErrorReportingPrompt", () => {
   it("saves an answer through the site setting", async () => {
     await render();
     expect(await dialogShows()).toBe(true);
-    await click(dialogButton(i18n.t("errorreports.maintainers")));
-    expect(stubs.saved).toEqual([{ error_reporting: "maintainers" }]);
+    await click(dialogButton(i18n.t("errorreports.off")));
+    expect(stubs.saved).toEqual([{ error_reporting: "off" }]);
   });
 
   it("offers to review saved reports, and asks about sending them before sharing", async () => {

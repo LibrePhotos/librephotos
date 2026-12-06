@@ -27,6 +27,7 @@ def fake_embeddings(imgs, with_tags=False):
     return imgs_emb, magnitudes, None
 
 
+@patch("api.search.embedding_jobs.search_model_exists", new=lambda: True)
 class BatchCalculateClipEmbeddingTestCase(TestCase):
     def setUp(self):
         self.user = create_test_user()
@@ -63,6 +64,16 @@ class BatchCalculateClipEmbeddingTestCase(TestCase):
     # ------------------------------------------------------------------
     # happy path
     # ------------------------------------------------------------------
+
+    def test_without_its_model_the_job_fails_at_once(self):
+        create_test_photos(number_of_photos=2, owner=self.user)
+        with patch.object(embedding_jobs, "search_model_exists", return_value=False):
+            m_embed, m_index = self.run_job()
+
+        m_embed.assert_not_called()
+        m_index.assert_not_called()
+        job = self.latest_job()
+        self.assertTrue(job.finished and job.failed)
 
     def test_happy_path_writes_embeddings_and_completes_job(self):
         photos = create_test_photos(number_of_photos=3, owner=self.user)

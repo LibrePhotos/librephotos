@@ -61,6 +61,7 @@ class PoolSettings:
     watchdog: Callable[[], object] | None = None
     scaler: SidecarScaler | None = None
     scale_seconds: float = 5.0
+    folder_watch: Callable[[threading.Event], object] | None = None
     on_demand: bool = False
 
 
@@ -127,6 +128,20 @@ class Pool:
         self.scaling: threading.Thread | None = None
         if settings.scaler is not None:
             self.periodic.append(Every(settings.scale_seconds, self.scale_sidecars))
+
+        self.folder_watch: threading.Thread | None = None
+        if settings.folder_watch is not None:
+            self.periodic.append(Every(10, self.watch_folders))
+
+    def watch_folders(self) -> None:
+        watch = self.settings.folder_watch
+        running = self.folder_watch is not None and self.folder_watch.is_alive()
+        if watch is None or running or self.stopping.is_set():
+            return
+        self.folder_watch = threading.Thread(
+            target=watch, args=(self.stopping,), name="folder-watch", daemon=True
+        )
+        self.folder_watch.start()
 
     def scale_sidecars(self) -> None:
         scaler = self.settings.scaler
@@ -348,8 +363,10 @@ class Pool:
         for slot, process in self.processes.items():
             if process.pid is None:
                 continue
+            give_back: Callable[[str, str], object] = store.requeue_worker
             if process.is_alive():
                 logger.warning("worker %s did not stop in time; killing it", slot)
+                give_back = store.put_back_of_worker
                 kill_tree(process.pid)
                 process.join(5)
             if process.is_alive():
@@ -358,7 +375,7 @@ class Pool:
                 )
                 continue
             try:
-                store.requeue_worker(
+                give_back(
                     self.worker_name(slot, process.pid), "the workers were stopped"
                 )
             except Exception:

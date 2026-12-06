@@ -46,6 +46,7 @@ type Options = {
   isPublic?: boolean;
   faceLocation?: FaceLocationType;
   imageCacheKey?: number;
+  turnedSinceDetails?: boolean;
   drawingFace?: boolean;
 };
 
@@ -85,6 +86,7 @@ async function render({
   isPublic = false,
   faceLocation = null,
   imageCacheKey = 0,
+  turnedSinceDetails = false,
   drawingFace = false,
 }: Options) {
   await act(async () => {
@@ -101,6 +103,7 @@ async function render({
           isPublic={isPublic}
           scale={scale}
           imageCacheKey={imageCacheKey}
+          turnedSinceDetails={turnedSinceDetails}
           drawingFace={drawingFace}
         />
       </MantineProvider>
@@ -167,7 +170,7 @@ describe("MediaDisplay loads the original when zoomed", () => {
     await act(async () => defined(FakeImage.instances[0]).finish(6000, 4000));
     await imgLoaded(6000, 4000);
 
-    const box = defined(container.querySelector<HTMLElement>("img ~ div"));
+    const box = defined(container.querySelector<HTMLElement>("img ~ div > div"));
     expect(box.style.left).toBe("10%");
     expect(box.style.top).toBe("10%");
     expect(box.style.width).toBe("10%");
@@ -244,11 +247,17 @@ describe("MediaDisplay loads the original when zoomed", () => {
   });
 
   it("keeps the preview after a rotation, before the details say so", async () => {
-    await render({ scale: 2, imageCacheKey: 42 });
+    await render({ scale: 2, imageCacheKey: 42, turnedSinceDetails: true });
 
     expect(FakeImage.instances).toHaveLength(0);
     expect(photo().getAttribute("src")).toBe(`${THUMBNAIL}?v=42`);
     expect(chipText()).toContain("lightbox.original.reason.rotated");
+  });
+
+  it("loads the original of a photo turned here and back again, once the details are in", async () => {
+    await render({ scale: 2, imageCacheKey: 42 });
+
+    expect(FakeImage.instances.map(image => image.src)).toEqual([`${ORIGINAL}?v=42`]);
   });
 
   it("loads nothing for a photo no bigger than its thumbnail", async () => {

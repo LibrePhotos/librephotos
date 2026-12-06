@@ -27,7 +27,7 @@ from django.contrib.auth import get_user_model
 from rest_framework.request import Request
 from rest_framework.throttling import SimpleRateThrottle, UserRateThrottle
 
-from api.accounts.usernames import folded
+from api.accounts.usernames import sign_in_identity
 
 if TYPE_CHECKING:
     # Only for annotations: DRF imports the authentication classes, which use
@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 
 
 def account_ident(throttle: SimpleRateThrottle, request: Request, username: str) -> str:
-    account = hashlib.sha256(folded(username.strip()).encode()).hexdigest()
+    account = hashlib.sha256(sign_in_identity(username).encode()).hexdigest()
     return f"{throttle.get_ident(request)}:{account[:32]}"
 
 
@@ -50,6 +50,11 @@ class AuthRateThrottle(SimpleRateThrottle):
             "scope": self.scope,
             "ident": self.get_ident(request),
         }
+
+
+class OwnWindowRateThrottle(AuthRateThrottle):
+    scope = "own_window"
+    rate = "5/minute"
 
 
 class SignInRateThrottle(AuthRateThrottle):
@@ -220,3 +225,8 @@ class BrowserErrorReportRateThrottle(UserRateThrottle):
 
     scope = "browser_error_report"
     rate = "10/minute"
+
+
+class ShowInFolderRateThrottle(UserRateThrottle):
+    scope = "show_in_folder"
+    rate = "12/minute"

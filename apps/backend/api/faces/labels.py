@@ -25,6 +25,7 @@ import uuid
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field, replace
 from functools import partial
+from itertools import batched
 from typing import TypedDict
 
 from django.db import transaction
@@ -40,8 +41,11 @@ from api.models.person import Person, recount_people
 from api.models.photo import Photo
 from api.models.photo_search import PhotoSearch
 from api.models.user import User
+from api.photos.row_locks import lock_photos
 
 logger = logging.getLogger(__name__)
+
+INDEX_BATCH_SIZE = 500
 
 
 class PersonGoneError(Exception):
@@ -417,7 +421,11 @@ def _photos_of(faces: list[Face]) -> list[Photo]:
 def index_missing_photos(photos: list[Photo]) -> None:
     rows = PhotoSearch.objects.filter(pk__in=[photo.pk for photo in photos])
     indexed = set(rows.values_list("pk", flat=True))
-    recreate_search_captions([photo for photo in photos if photo.pk not in indexed])
+    missing = [photo for photo in photos if photo.pk not in indexed]
+    for batch in batched(missing, INDEX_BATCH_SIZE, strict=False):
+        with transaction.atomic():
+            there = set(lock_photos([photo.pk for photo in batch], no_key=True))
+            recreate_search_captions([photo for photo in batch if photo.pk in there])
 
 
 def recreate_search_captions(photos: list[Photo], create: bool = True) -> None:

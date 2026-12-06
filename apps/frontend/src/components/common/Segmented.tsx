@@ -49,4 +49,4 @@ export function Segmented<V extends string>({ value, onChange, segments, "aria-l
 }
 
 /** Segmented's capsule look for a Mantine `Tabs` (variant "pills"): `classNames={segmentedTabsClassNames}`. */
-export const segmentedTabsClassNames = { list: classes.tabsList, tab: classes.tabsTab };
+export const segmentedTabsClassNames = { root: classes.tabsRoot, list: classes.tabsList, tab: classes.tabsTab };

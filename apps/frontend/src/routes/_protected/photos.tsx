@@ -9,7 +9,7 @@ import { PhotoListView } from "../../components/photolist/PhotoListView";
 import type { EmptyStateConfig } from "../../components/photolist/PhotoListView";
 import { validatePhotoSearch } from "../../components/photolist/photoSearch";
 import { useGroupedPhotos } from "../../components/photolist/useGroupedPhotos";
-import { useHasNoScanDirectory } from "../../components/photolist/useScanEmptyStateAction";
+import { useScanEmptyStateAction } from "../../components/photolist/useScanEmptyStateAction";
 
 export const Route = createFileRoute("/_protected/photos")({
   component: OnlyPhotos,
@@ -18,9 +18,6 @@ export const Route = createFileRoute("/_protected/photos")({
 
 function OnlyPhotos() {
   const { t } = useTranslation();
-  // Only an admin can set a user's scan folder, so "Go to Library" would be a
-  // dead end; point at what others shared instead.
-  const hasNoScanDirectory = useHasNoScanDirectory();
 
   const photosQuery = useFetchDateAlbumsQuery({ photosetType: Photoset.PHOTOS });
   const { data: photosGroupedByDate, isLoading } = photosQuery;
@@ -31,24 +28,10 @@ function OnlyPhotos() {
   // Pig reports the day groups on screen; their placeholders name the pages still to load.
   const getAlbums = useDateAlbumDayPages({ photosetType: Photoset.PHOTOS });
 
+  const emptyAction = useScanEmptyStateAction(t("emptystate.photos.description"), groups.length === 0, "photos");
   const emptyStateConfig: EmptyStateConfig = useMemo(
-    () =>
-      hasNoScanDirectory
-        ? {
-            icon: <Photo size={40} />,
-            title: t("emptystate.photos.title"),
-            description: t("emptystate.photos.noscandirectory"),
-            actionLabel: t("sidemenu.sharedwithyou"),
-            actionLink: "/sharing/withme/albums",
-          }
-        : {
-            icon: <Photo size={40} />,
-            title: t("emptystate.photos.title"),
-            description: t("emptystate.photos.description"),
-            actionLabel: t("emptystate.goToLibrary"),
-            actionLink: "/library",
-          },
-    [t, hasNoScanDirectory]
+    () => ({ icon: <Photo size={40} />, title: t("emptystate.photos.title"), ...emptyAction }),
+    [t, emptyAction]
   );
 
   return (

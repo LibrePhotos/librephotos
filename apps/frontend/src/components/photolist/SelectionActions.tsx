@@ -19,11 +19,13 @@ import {
   useSetPhotosPublicMutation,
 } from "../../api_client/photos/hooks";
 import { useAuth } from "../../hooks/useAuth";
+import { notification } from "../../service/notifications";
 import { ICON_SIZE, TOOLBAR_ACTION_SIZE } from "../../uiConstants";
 import { copyToClipboard } from "../../util/util";
 import { PersonRemovePhotosModal } from "../album/PersonRemovePhotosModal";
 import { DisabledReason } from "../common/DisabledReason";
 import { ModalDownloadOptions } from "../modals/ModalDownloadOptions";
+import { shareReach } from "../sharing/shareReach";
 import { AddToMenu } from "./AddToMenu";
 import { albumPageKind, AlbumSelectionActions, type AlbumPageKind } from "./AlbumSelectionActions";
 import { SelectionFileItems } from "./FileActionItems";
@@ -102,12 +104,11 @@ export function SelectionActions(props: Readonly<Props>) {
   // ".jpg": the same link serves videos too). After Select all there are no hashes to copy.
   const setPublic = (isPublic: boolean) => {
     setPhotosPublic.mutate({ ...photoSelection(), val_public: isPublic });
-    if (isPublic && !selectAllMode) {
-      copyToClipboard(
-        getImageHashes()
-          .map(hash => shareMediaUrl.photo(hash))
-          .join("\n")
-      );
+    const links = isPublic && !selectAllMode ? getImageHashes().map(hash => shareMediaUrl.photo(hash)) : [];
+    if (links[0] !== undefined) {
+      copyToClipboard(links.join("\n"));
+      const reach = shareReach(links[0]);
+      if (reach !== "anywhere") notification.copiedLinkReach(reach, links.length);
     }
     resetSelection();
   };

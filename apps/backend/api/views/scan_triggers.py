@@ -1,7 +1,5 @@
 """Endpoints that start background jobs (through ``api.jobs.start``)."""
 
-import os
-
 from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -29,11 +27,13 @@ from api.metadata.date_rules_job import reapply_date_rules_job
 from api.models import LongRunningJob
 from api.models.user import User
 from api.photos.library_files import rescan_targets, scannable_files
+from api.photos.missing_library import missing_library
 from api.photos.outside_library import trash_photos_outside_library_job
 from api.photos.retention import empty_trash_job
 from api.runtime.features import feature_enabled
 from api.runtime.ml_models import (
     captioning_model_prerequisites,
+    download_missing_models,
     missing_models_prerequisites,
 )
 from api.serializers.job import (
@@ -51,17 +51,10 @@ from api.serializers.job import (
 from api.thumbnails.metadata import strip_thumbnail_metadata_job
 
 
-def _validate_scan_directory(user: User) -> None:
-    """A 400 unless the user's scan directory is set and exists."""
-    if not user.scan_directory or user.scan_directory.strip() == "":
-        raise ValidationError(
-            "Scan failed: No scan directory configured. Please contact your administrator to set up a scan directory for your account."
-        )
-
-    if not os.path.exists(user.scan_directory):
-        raise ValidationError(
-            f"Scan failed: Scan directory '{user.scan_directory}' does not exist. Please contact your administrator."
-        )
+def _validate_scan_directory(user: User, requester: User) -> None:
+    problem = missing_library(user, for_admin=requester.is_staff)
+    if problem is not None:
+        raise ValidationError(problem.message, code=problem.code)
 
 
 def _managed_user(user_id: int) -> User:
@@ -73,7 +66,7 @@ def _managed_user(user_id: int) -> User:
 
 
 def _start_photo_scan(user: User, directory: str, full_scan: bool = False) -> Response:
-    return start_job(
+    response = start_job(
         user,
         LongRunningJob.JOB_SCAN_PHOTOS,
         scan_photos,
@@ -81,8 +74,9 @@ def _start_photo_scan(user: User, directory: str, full_scan: bool = False) -> Re
         full_scan,
         scan_directory=directory,
         description="the photo scan",
-        prerequisites=missing_models_prerequisites(user),
     )
+    download_missing_models(user)
+    return response
 
 
 class ScanPhotosView(APIView):
@@ -102,7 +96,7 @@ class ScanPhotosView(APIView):
 
     def _scan_photos(self, request: Request) -> Response:
         user = request_user(request)
-        _validate_scan_directory(user)
+        _validate_scan_directory(user, user)
         return _start_photo_scan(user, user.scan_directory)
 
 
@@ -124,7 +118,7 @@ class ScanUserPhotosView(APIView):
         self, request: Request, user_id: int, format: str | None = None
     ) -> Response:
         owner = _managed_user(user_id)
-        _validate_scan_directory(owner)
+        _validate_scan_directory(owner, request_user(request))
         return _start_photo_scan(owner, owner.scan_directory)
 
 
@@ -172,7 +166,7 @@ class FullScanPhotosView(APIView):
 
     def _scan_photos(self, request: Request) -> Response:
         user = request_user(request)
-        _validate_scan_directory(user)
+        _validate_scan_directory(user, user)
         return _start_photo_scan(user, user.scan_directory, full_scan=True)
 
 
@@ -184,7 +178,7 @@ def _start_file_scan(
     Not a library scan, so it never becomes the change baseline of the next
     one (#2192); its follow-ups only cover what is new.
     """
-    return start_job(
+    response = start_job(
         user,
         LongRunningJob.JOB_SCAN_PHOTOS,
         scan_photos,
@@ -193,8 +187,9 @@ def _start_file_scan(
         scan_files=paths,
         force_files=force_files,
         description=description,
-        prerequisites=missing_models_prerequisites(user),
     )
+    download_missing_models(user)
+    return response
 
 
 class RescanPhotosView(APIView):

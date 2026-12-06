@@ -92,6 +92,10 @@ class ZipDownloadRequest(serializers.Serializer[None]):
     include_stacked_photos = _DownloadFlagField(
         help_text="Also archive the other photos of their stacks"
     )
+    allow_single_file = _DownloadFlagField(
+        help_text="Answer `file` and start no job when there is nothing to archive: "
+        "the selection is one photo that has one file"
+    )
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         if not attrs["select_all"] and not attrs.get("image_hashes"):
@@ -113,12 +117,28 @@ class ZipDownloadStatusQuery(serializers.Serializer[None]):
     )
 
 
+class ZipDownloadSingleFileSerializer(serializers.Serializer[None]):
+    image_hash = serializers.CharField(
+        help_text="The photo, for /media/photos/<image_hash>?original=1"
+    )
+    name = serializers.CharField(help_text="The name of its file")
+    video = serializers.BooleanField()
+
+
 class ZipDownloadStartedSerializer(serializers.Serializer[None]):
     """``POST /api/photos/download``: the archive job."""
 
-    job_id = serializers.CharField(help_text="The job to poll")
+    job_id = serializers.CharField(
+        allow_null=True, help_text="The job to poll; null with `file`"
+    )
     url = serializers.UUIDField(
-        help_text="The archive's name, for /media/zip/ and /api/delete/zip/"
+        allow_null=True,
+        help_text="The archive's name, for /media/zip/ and /api/delete/zip/; "
+        "null with `file`",
+    )
+    file = ZipDownloadSingleFileSerializer(
+        allow_null=True,
+        help_text="The only file of the only photo, with allow_single_file; else null",
     )
 
 
@@ -132,6 +152,21 @@ class ZipDownloadFinishedSerializer(serializers.Serializer[None]):
         required=False,
         allow_null=True,
         help_text="With FAILURE: the job's result, which says what went wrong",
+    )
+    files_not_found = serializers.BooleanField(
+        required=False,
+        help_text="With FAILURE: none of the files is where it was, "
+        "for example because its drive is not connected",
+    )
+    files_included = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        help_text="With SUCCESS: how many files are in the archive",
+    )
+    files_total = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        help_text="With SUCCESS: files_included and the files that could not be found",
     )
 
 

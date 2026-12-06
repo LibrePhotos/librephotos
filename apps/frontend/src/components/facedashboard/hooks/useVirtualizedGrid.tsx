@@ -25,10 +25,14 @@ export type FaceSelection = {
   face_id: number;
   /** null for a face without a crop (#2636). */
   face_url: string | null;
+  group_id?: number | null;
 };
 
-/** What a selection keeps of a face. */
-export const selectionOf = (face: FaceCell): FaceSelection => ({ face_id: face.id, face_url: face.face_url ?? null });
+export const selectionOf = (face: FaceCell): FaceSelection => ({
+  face_id: face.id,
+  face_url: face.face_url ?? null,
+  group_id: face.person ?? null,
+});
 
 /** Header cells are the people; faces have a person_name, not a name. */
 export function isPersonCell(cell: GridCell): cell is CompletePersonFace {
@@ -52,12 +56,25 @@ function pageNeededBy(cell: GridCell): { page: number; person: number } | null {
   return { page: Math.ceil((cell.id + 1) / PAGE_SIZE), person: cell.person };
 }
 
+export function groupRequestOf(person: number, tab: FacesTab, method: FaceAnalysisMethod): Omit<FaceGroupPage, "page"> {
+  return {
+    person: tab === FacesTab.enum.unknown ? 0 : person,
+    inferred: tab === FacesTab.enum.inferred || tab === FacesTab.enum.unknown,
+    method,
+    deleted: tab === FacesTab.enum.deleted,
+  };
+}
+
+export function pageRequestOf(cell: GridCell, tab: FacesTab, method: FaceAnalysisMethod): FaceGroupPage | null {
+  const needed = pageNeededBy(cell);
+  return needed && { page: needed.page, ...groupRequestOf(needed.person, tab, method) };
+}
+
 // Custom hook to manage grid functionality
 export function useVirtualizedGrid(
   activeTab: FacesTab,
   lists: Readonly<Record<FacesTab, CompletePersonFaceList>>,
   handleCellClick: (e: React.MouseEvent, cell: FaceCell) => void,
-  handleShowClick: (e: React.MouseEvent, cell: FaceCell) => void,
   onSectionChange: (visibleInfos: FaceGroupPage[]) => void,
   scrollPosition: number | undefined, // Only defined for programmatic scrolls (tab changes)
   onScroll: (params: { scrollTop: number }) => void,
@@ -131,20 +148,7 @@ export function useVirtualizedGrid(
       const cells = getCellContentsForTab(activeTab);
       const sectionCells = cells.slice(rowOverscanStartIndex, rowOverscanStopIndex + 1).flat();
 
-      const relevantInfos = sectionCells.flatMap(cell => {
-        const needed = pageNeededBy(cell);
-        return needed
-          ? [
-              {
-                page: needed.page,
-                person: activeTab === FacesTab.enum.unknown ? 0 : needed.person,
-                inferred: activeTab === FacesTab.enum.inferred || activeTab === FacesTab.enum.unknown,
-                method: analysisMethod,
-                deleted: activeTab === FacesTab.enum.deleted,
-              },
-            ]
-          : [];
-      });
+      const relevantInfos = sectionCells.flatMap(cell => pageRequestOf(cell, activeTab, analysisMethod) ?? []);
 
       onSectionChange(uniqBy(relevantInfos, e => `${e.page} ${e.person}`));
     },
@@ -189,7 +193,19 @@ export function useVirtualizedGrid(
     [activeTab, getCellContentsForTab]
   );
 
+  const scrollToFace = useCallback(
+    (faceId: number) => {
+      const row = getCellContentsForTab(activeTab).findIndex(cells =>
+        cells.some(cell => isLoadedFace(cell) && cell.id === faceId)
+      );
+      const top = rowOffsets.offsets[row];
+      if (row !== -1 && top !== undefined) gridRef.current?.scrollToPosition({ scrollTop: top });
+    },
+    [activeTab, getCellContentsForTab, rowOffsets]
+  );
+
   return {
+    scrollToFace,
     gridRef,
     layout,
     gridHeight,
@@ -201,7 +217,6 @@ export function useVirtualizedGrid(
     scrollPosition,
     onScroll,
     handleCellClick,
-    handleShowClick,
     selectMode,
     selectedFaces,
     setSelectedFaces,

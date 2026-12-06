@@ -30,6 +30,7 @@ from api.directory_watcher.file_grouping import (
     select_main_file,
 )
 from api.directory_watcher.generated_content import discard_generated_content
+from api.directory_watcher.other_drives import swapped_meanwhile
 from api.directory_watcher.utils import (
     count_left_library,
     is_job_cancelled,
@@ -459,6 +460,7 @@ def _rekey_holders(
     if verdict == NEW_PICTURE:
         _discard_embedded_media(existing)
     new_file = existing.rekey(hash_value, detect_file_type(existing.path))
+    indexed_mtimes.forget_read(holders)
     Thumbnail.objects.filter(pk__in=shown_from).update(rendered_from=new_file.hash)
     for photo in Photo.objects.filter(pk__in=holders):
         if photo.pk in main_photo_ids and photo.owner_id == user.id:
@@ -1110,6 +1112,10 @@ def handle_file_group(
     media_paths = [
         path for path in file_paths if not takeout.is_takeout_candidate(path)
     ]
+    if swapped_meanwhile(user, media_paths):
+        error = f"{media_paths[0]}: another drive took the place of your photo drive"
+        _count_group(job_id, media_paths, error, left=False)
+        return
     known = {os.path.dirname(path): takeout_names for path in media_paths}
     walked = WalkedLibrary(library, media_paths) if library else None
     with takeout.directory_listings(known):

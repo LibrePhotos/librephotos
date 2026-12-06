@@ -8,6 +8,7 @@ import { useRescanSelectedPhotosMutation } from "../../api_client/jobs/hooks/use
 import { useJobQueue } from "../../hooks/useJobQueue";
 import { ICON_SIZE } from "../../uiConstants";
 import { DisabledReason } from "../common/DisabledReason";
+import { ShowInFolderItem } from "../desktopapp/ShowInFolder";
 
 /** The most photos one rescan takes; more is a library scan (the server's cap too). */
 export const MAX_FILE_ACTION_PHOTOS = 1000;
@@ -92,9 +93,11 @@ export function SelectionFileItems({ selectedItems, selectAllMode, userId, disab
     .filter(item => !item.isTemp && (item.owner === undefined || item.owner.id === userId))
     .map(item => item.id);
   if (!selectAllMode && selectedItems.length > 0 && ownPhotoIds.length === 0) return null;
+  const onlyPhotoId = selectedItems.length === 1 ? ownPhotoIds[0] : undefined;
   return (
     <>
       <Menu.Label>{t("fileactions.files")}</Menu.Label>
+      {onlyPhotoId !== undefined && <ShowInFolderItem photoId={onlyPhotoId} />}
       <FileActionItems
         photoIds={ownPhotoIds}
         disabledReason={disabledReason || (selectAllMode && t("fileactions.selectall"))}

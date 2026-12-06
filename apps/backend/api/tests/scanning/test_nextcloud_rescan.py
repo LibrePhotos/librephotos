@@ -18,6 +18,7 @@ from django.test import TestCase, override_settings
 from api.models import FileCopy, LongRunningJob, Photo
 from api.tests.utils import create_test_user, patch_nextcloud_dns
 from nextcloud import directory_watcher
+from nextcloud.folders import folder_of
 from nextcloud.webdav import RemoteFile
 
 
@@ -144,7 +145,7 @@ class NextcloudRescanTest(TestCase):
             "/Photos/a.png", local
         )
         self._scan()
-        root = directory_watcher.user_media_root(self.user)
+        root = folder_of(self.user)
         copy_path = FileCopy.objects.get().path
 
         self.assertIn(copy_path, directory_watcher.indexed_paths(self.user, root))

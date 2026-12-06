@@ -285,7 +285,7 @@ describe("TagsSection's save", () => {
   const labelled = (container: HTMLElement, key: "lightbox.sidebar.save" | "lightbox.sidebar.cancel") =>
     defined(container.querySelector<HTMLButtonElement>(`button[aria-label="${i18n.t(key)}"]`), key);
 
-  async function addTag(container: HTMLElement, name: string) {
+  async function typeTag(container: HTMLElement, name: string) {
     const input = defined(container.querySelector<HTMLInputElement>("input"), "the tags input");
     const setter = defined(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set);
     await act(async () => {
@@ -293,6 +293,11 @@ describe("TagsSection's save", () => {
       setter.call(input, name);
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
+    return input;
+  }
+
+  async function addTag(container: HTMLElement, name: string) {
+    const input = await typeTag(container, name);
     await act(async () => {
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
@@ -329,5 +334,90 @@ describe("TagsSection's save", () => {
     expect(stubs.addPhotos).toHaveBeenCalledTimes(1);
     expect(stubs.requestFailed).not.toHaveBeenCalled();
     expect(container.querySelector(".mantine-TagsInput-root")).toBeNull();
+  });
+
+  const save = (container: HTMLElement) => act(async () => labelled(container, "lightbox.sidebar.save").click());
+  const added = () => stubs.addPhotos.mock.calls.map(([variables]) => variables.name);
+  const removePill = (container: HTMLElement, name: string) => {
+    const pill = Array.from(container.querySelectorAll(".mantine-Pill-root")).find(one => one.textContent === name);
+    return act(async () => defined(pill?.querySelector<HTMLButtonElement>(".mantine-Pill-remove"), name).click());
+  };
+
+  it("keeps the tag another tab or a scan gave the photo while the editor was open", async () => {
+    stubs.tags = [tag(1, "beach")];
+    const container = await renderTags();
+    await openEditor(container);
+    stubs.tags = [tag(1, "beach"), tag(2, "Portugal")];
+    await addTag(container, "summer");
+    await save(container);
+
+    expect(stubs.removePhotos).not.toHaveBeenCalled();
+    expect(added()).toEqual(["summer"]);
+  });
+
+  it("does not bring back a tag that was removed elsewhere while the editor was open", async () => {
+    stubs.tags = [tag(1, "beach"), tag(2, "Portugal")];
+    const container = await renderTags();
+    await openEditor(container);
+    stubs.tags = [tag(1, "beach")];
+    await addTag(container, "summer");
+    await save(container);
+
+    expect(added()).toEqual(["summer"]);
+  });
+
+  it("keeps the photo's tags when they arrive only after the editor was opened", async () => {
+    const container = await renderTags();
+    await openEditor(container);
+    stubs.tags = [tag(1, "beach"), tag(2, "Portugal")];
+    await addTag(container, "summer");
+    await save(container);
+
+    expect(stubs.removePhotos).not.toHaveBeenCalled();
+    expect(added()).toEqual(["summer"]);
+  });
+
+  it("takes back a tag its own half-failed save added, when the user removes it again", async () => {
+    stubs.tags = [tag(1, "beach")];
+    const container = await renderTags();
+    await openEditor(container);
+    await addTag(container, "summer");
+    await removePill(container, "beach");
+    stubs.removePhotos.mockRejectedValueOnce(new Error("offline"));
+    await save(container);
+    await removePill(container, "summer");
+    await save(container);
+
+    expect(stubs.removePhotos.mock.lastCall?.[0]).toEqual({ id: 99, name: "summer", photos: [expect.any(String)] });
+  });
+
+  async function saveSlowly(container: HTMLElement, meanwhile: () => Promise<unknown>) {
+    let finish: () => void = () => {};
+    stubs.addPhotos.mockImplementationOnce(() => new Promise(resolve => void (finish = () => resolve(undefined))));
+    await save(container);
+    await meanwhile();
+    await act(async () => finish());
+  }
+
+  it("keeps a tag added while the save runs as an unsaved change", async () => {
+    const container = await renderTags();
+    await openEditor(container);
+    await addTag(container, "summer");
+    await saveSlowly(container, () => addTag(container, "beach"));
+
+    expect(added()).toEqual(["summer"]);
+    expect(container.textContent).toContain("beach");
+    await save(container);
+    expect(added()).toEqual(["summer", "beach"]);
+    expect(container.querySelector(".mantine-TagsInput-root")).toBeNull();
+  });
+
+  it("keeps the text of a tag still being typed when the save is done", async () => {
+    const container = await renderTags();
+    await openEditor(container);
+    await addTag(container, "summer");
+    await saveSlowly(container, () => typeTag(container, "bea"));
+
+    expect(container.querySelector("input")?.value).toBe("bea");
   });
 });

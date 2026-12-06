@@ -142,7 +142,7 @@ class RemovingTheStackPrimaryTest(TestCase):
         with mock.patch.object(QuerySet, "select_for_update", record):
             restore_photos(Photo.objects.filter(pk=member.pk))
 
-        self.assertEqual(locked, [PhotoStack])
+        self.assertEqual(locked, [Photo, PhotoStack])
 
     def test_restoring_the_primary_keeps_it(self):
         user = create_test_user()
@@ -269,8 +269,8 @@ class StagedDeletionSweepTest(TestCase):
     def _killed_after_staging(self, photo: Photo) -> None:
         real_stage = files._stage_for_deletion
 
-        def stage_then_die(paths, journal):
-            real_stage(paths, journal)
+        def stage_then_die(*args):
+            real_stage(*args)
             raise KeyboardInterrupt
 
         with mock.patch.object(files, "_stage_for_deletion", stage_then_die):
@@ -621,4 +621,7 @@ class RemovalLockOrderTest(TestCase):
         with mock.patch.object(QuerySet, "select_for_update", record):
             self.assertTrue(files.remove_photo(Photo.objects.get(pk=photo.pk)))
 
-        self.assertEqual(locked, [StagedDeletion, PhotoStack, Duplicate, File])
+        self.assertEqual(
+            list(dict.fromkeys(locked)),
+            [StagedDeletion, Photo, PhotoStack, Duplicate, File],
+        )

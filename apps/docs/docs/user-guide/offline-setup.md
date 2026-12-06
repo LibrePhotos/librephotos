@@ -6,7 +6,7 @@ sidebar_position: 22
 
 To enable LibrePhotos to run its machine learning features offline, you can manually download and place the required models by following the steps outlined below. This guide assumes that you have access to the Internet initially to download the models and then configure LibrePhotos to run in an offline environment.
 
-### Step 1: Download the Models Manually
+### Step 1: Download the Models Manually {#step-1-download-the-models-manually}
 
 Manually download the necessary models from their respective URLs. Below is a list of models used by LibrePhotos, along with their download links. OpenCLIP is always needed. <Since version="1.4.0" /> The captioning and face recognition models are optional; skip the ones whose feature you turned off (see [Running with minimal machine learning](./feature-toggles.md#minimal-machine-learning)), and LibrePhotos does not ask for them either.
 
@@ -16,7 +16,7 @@ Manually download the necessary models from their respective URLs. Below is a li
    - `https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/tokenizer.json`
    - `https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/preprocess.json`
    - `https://huggingface.co/derneuere/librephotos_models/resolve/main/openclip_vitb32/LICENSE`
-2. **lfm2_vl_450m** (Captioning; optional, not needed with `FEATURE_IMAGE_CAPTIONING=false` or **Captioning model** `None`)
+2. **lfm2_vl_450m** (Captioning; optional, not needed with `FEATURE_IMAGE_CAPTIONING=false` or **Captioning model** **None**)
    - `https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/vision_encoder_q4.onnx`
    - `https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/vision_encoder_q4.onnx_data`
    - `https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX/resolve/main/onnx/embed_tokens_q4.onnx`
@@ -28,7 +28,7 @@ Manually download the necessary models from their respective URLs. Below is a li
    - URL: `https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_sc.zip`
    - Only download the model selected in **Site settings → Face recognition model**. The other options use the same release, e.g. `buffalo_s.zip`, `buffalo_m.zip`, `buffalo_l.zip`, `antelopev2.zip`.
 
-### Step 2: Place the Models in the Correct Location
+### Step 2: Place the Models in the Correct Location {#step-2-place-the-models-in-the-correct-location}
 
 Once the models are downloaded, place them in the following directory:
 
@@ -42,7 +42,7 @@ Once the models are downloaded, place them in the following directory:
 - **lfm2_vl_450m** files -> Place all seven in `<MEDIA_ROOT>/data_models/lfm2_vl_450m/` under their own names. The `.onnx_data` files hold the weights the small `.onnx` graphs point at, so the names must not change.
 - **buffalo_sc.zip** -> Unpack into `<MEDIA_ROOT>/data_models/face_recognition/models/buffalo_sc/` (the folder should contain the `.onnx` files)
 
-### Step 3: Verify Model Placement
+### Step 3: Verify Model Placement {#step-3-verify-model-placement}
 
 Ensure that all models are correctly placed and unpacked in their respective directories. The structure should look something like this:
 
@@ -67,7 +67,7 @@ data_models/
             └── buffalo_sc/
 ```
 
-### Step 4: Turn Off the Online Map Services
+### Step 4: Turn Off the Online Map Services {#step-4-turn-off-the-online-map-services}
 
 Even with every model stored locally, these settings still reach the Internet by default:
 
@@ -76,6 +76,6 @@ Even with every model stored locally, these settings still reach the Internet by
 
 - <Since version="1.5.0" /> **Site settings → Check for new releases** asks `api.github.com` once a day which release is the newest. Offline that request fails, and the switch only says so. To send nothing at all, set `UPDATE_CHECK=false` (`updateCheck=false` in `.env`), which also locks the switch off; see [Checking for new releases](../installation/environment-variables.md#update-check).
 
-### Step 5: Run LibrePhotos
+### Step 5: Run LibrePhotos {#step-5-run-librephotos}
 
 You can now run LibrePhotos without an active Internet connection for the machine learning features. The application will use the models you manually downloaded and placed in the `data_models` directory.
