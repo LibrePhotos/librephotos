@@ -576,10 +576,10 @@ def thumbnail_args(source: Path, output: Path, transfer: str | None) -> list[str
     args = [
         "-y",
         *ffmpeg_budget.thumbnail_threads(),
-        "-i",
-        str(source),
         "-ss",
         "00:00:00.000",
+        "-i",
+        str(source),
         "-vframes",
         "1",
         *NO_METADATA,

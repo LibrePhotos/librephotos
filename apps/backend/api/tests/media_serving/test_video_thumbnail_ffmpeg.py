@@ -52,6 +52,13 @@ class VideoThumbnailFfmpegTest(SimpleTestCase):
         # run_tool checks the exit status unless told not to.
         self.assertNotIn("check", run.call_args.kwargs)
 
+    def test_the_seek_precedes_the_input(self):
+        with mock.patch.object(render.binaries, "run_tool") as run:
+            render.create_thumbnail_for_video("/v.mov", "out", "h", ".webp")
+
+        _, command = run.call_args.args
+        self.assertLess(command.index("-ss"), command.index("-i"))
+
     def test_a_failed_run_raises_with_the_end_of_stderr(self):
         with (
             mock.patch.object(render.binaries, "run_tool", side_effect=_failed_run),

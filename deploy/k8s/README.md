@@ -22,7 +22,9 @@ your hostname to the proxy.
     HTTPRoute to the `proxy` Service on port 80. Consider installing [cert-manager](https://cert-manager.io/) and
     uncommenting the relevant portions of `ingress.yaml`.
 1. Edit the values in `config/backend.env` to suit your configuration. Set `FRONTEND_BASE_URL` and
-    `CSRF_TRUSTED_ORIGINS` to the address from `ingress.yaml`, for example `https://photos.example.com`.
+    `CSRF_TRUSTED_ORIGINS` to the address from `ingress.yaml`, for example `https://photos.example.com`. The name of
+    the database is `DB_NAME` in `config/database.env`, which both PostgreSQL and the backend read. PostgreSQL creates
+    the database under that name only on a new, empty volume, so choose it before the first `kubectl apply`.
 1. Install these manifests to your cluster with `kubectl apply -k .`.
 1. Create a secret for PostgreSQL authentication.
     ```
@@ -87,7 +89,10 @@ that still runs those images needs all three, in order. Otherwise:
     ```
     kubectl -n librephotos exec deployment/postgres -- pg_dump -U librephotos librephotos > librephotos-backup.sql
     ```
-    Replace the `librephotos` after `-U` with your `DB_USER` if you changed it, here and in the commands below.
+    Replace the `librephotos` after `-U` with your `DB_USER` and the database name after it with your `DB_NAME`
+    if you changed them, here and in the commands below. Since 1.8.0 the probes in `db.yaml` read both from the Pod's
+    environment, and `DB_NAME` moved from `config/backend.env` to `config/database.env`: if you changed it in
+    `backend.env`, set it there again.
 1. Check out the new release with `git fetch --tags` and `git checkout <tag>`, since the manifests change along with
     the images. If you edited them, run `git stash` before the checkout and `git stash pop` after it.
 1. Run `kubectl apply -k .` again and follow the rollout with `kubectl -n librephotos rollout status deployment/backend`.

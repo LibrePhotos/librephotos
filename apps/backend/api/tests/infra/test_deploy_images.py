@@ -529,3 +529,40 @@ class DeployImagesTest(SimpleTestCase):
             frontend_builder(dockerfiles[path]) for path in FRONTEND_BUILDERS
         )
         self.assertEqual(first, second)
+
+    def test_the_backend_stops_its_workers_before_docker_kills_it(self) -> None:
+        from api.jobs.pool import STOP_GRACE_SECONDS
+
+        entrypoint = BACKEND_ENTRYPOINT.read_text(encoding="utf-8")
+        self.assertNotIn("trap - TERM INT", entrypoint)
+        backend = entrypoint[entrypoint.index('echo "Running backend server..."') :]
+        trap = backend.index("trap 'stop_backend; exit 143' TERM INT")
+        self.assertLess(trap, backend.index("manage.py run_workers"))
+        self.assertLess(trap, backend.index("librephotos.web_server"))
+        web_grace = re.search(r"--timeout-graceful-shutdown (\d+)", backend)
+        assert web_grace is not None
+        self.assertLessEqual(int(web_grace.group(1)), STOP_GRACE_SECONDS)
+
+        needed = STOP_GRACE_SECONDS + 5
+        for path in (
+            "deploy/compose/docker-compose.yml",
+            "deploy/compose/docker-compose.unified.yml",
+        ):
+            with self.subTest(path=path):
+                compose = load_compose((REPO_ROOT / path).read_text(encoding="utf-8"))
+                service = (compose.get("services") or {})["backend"]
+                self.assertIs(service.get("init"), True)
+                grace = re.fullmatch(r"(\d+)s", str(service.get("stop_grace_period")))
+                assert grace is not None
+                self.assertGreaterEqual(int(grace.group(1)), needed)
+
+        manifests = yaml.safe_load_all(
+            (REPO_ROOT / "deploy/k8s/backend.yaml").read_text(encoding="utf-8")
+        )
+        deployment = next(
+            doc
+            for doc in manifests
+            if isinstance(doc, dict) and doc.get("kind") == "Deployment"
+        )
+        pod = deployment["spec"]["template"]["spec"]
+        self.assertGreaterEqual(pod.get("terminationGracePeriodSeconds", 0), needed)

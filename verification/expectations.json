@@ -2130,6 +2130,52 @@
       "expect": "ok"
     },
     {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_code.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_code_rename.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_broken_nosweep.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "LeftoversGo"
+      },
+      "mutation": "Nothing removes the .upload-*.part copy or the reserved empty file a killed completion leaves (the code before this sweep)"
+    },
+    {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_broken_agealone.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLiveSwept"
+      },
+      "mutation": "The sweep goes by age alone: after the computer slept, it removes the copy a running completion is about to publish"
+    },
+    {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_broken_checkfirst.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoLiveSwept"
+      },
+      "mutation": "The sweep asks for completing uploads before it lists the files, so a completion that starts in between loses its copy"
+    },
+    {
+      "spec": "uploads/UploadLeftovers.tla",
+      "config": "uploads/UL_broken_norecheck.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PhotoFileKept"
+      },
+      "mutation": "The sweep removes what it listed without looking again: a reserved name the completion filled and committed meanwhile is removed"
+    },
+    {
       "spec": "metadata/EditorVersions.tla",
       "config": "metadata/EditorVersions.cfg",
       "expect": "ok"
@@ -5788,6 +5834,15 @@
       "mutation": "createuser --update looks up the lower-cased name, so typing Bob sets the password of bob when both accounts exist"
     },
     {
+      "spec": "auth/UsernameCase.tla",
+      "config": "auth/UsernameCaseBrokenAdminLookup.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "AdminUpdateKeepsTheTypedAccount"
+      },
+      "mutation": "createadmin --update looks up the lower-cased name, so typing Bob sets the password of bob when both are superusers"
+    },
+    {
       "spec": "auth/TokenRevocation.tla",
       "config": "auth/TokenRevocation.cfg",
       "expect": "ok"
@@ -6628,6 +6683,20 @@
         "name": "CardShowsOnlyWhatTheAlbumShows"
       },
       "mutation": "The card checks only that the cover is in the album"
+    },
+    {
+      "spec": "organize/AdminForm.tla",
+      "config": "organize/AdminForm.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "organize/AdminForm.tla",
+      "config": "organize/AdminFormEditable.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NewerKept"
+      },
+      "mutation": "The code before 1.8.0: the Django admin saves a change form opened before the app wrote the row, and the older values replace the newer ones"
     },
     {
       "spec": "organize/ShareTombstone.tla",
