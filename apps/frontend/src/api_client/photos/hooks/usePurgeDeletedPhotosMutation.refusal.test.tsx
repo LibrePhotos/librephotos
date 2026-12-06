@@ -27,7 +27,14 @@ describe("usePurgeDeletedPhotosMutation", () => {
   it("refreshes the trash count when the server says the trash changed", async () => {
     mocks.delete.mockRejectedValue(
       new ApiError("Conflict", 409, "The trash changed", "/photosedit/delete/", {
-        errors: [{ code: "selection_changed", count: "4", snapshot_at: "2026-12-01T10:00:00Z" }],
+        errors: [
+          {
+            code: "selection_changed",
+            count: "4",
+            snapshot_at: "2026-12-01T10:00:00Z",
+            snapshot_digest: "d1",
+          },
+        ],
       })
     );
     mocks.invalidateQueries.mockResolvedValue(undefined);
@@ -53,7 +60,7 @@ describe("usePurgeDeletedPhotosMutation", () => {
         .catch(() => undefined);
     });
 
-    expect(told).toEqual([{ count: 4, snapshotAt: "2026-12-01T10:00:00Z" }]);
+    expect(told).toEqual([{ count: 4, snapshot: { at: "2026-12-01T10:00:00Z", digest: "d1" } }]);
     expect(mocks.invalidateQueries.mock.calls.map(([filters]) => filters.queryKey)).toContainEqual(
       photoGridKeys.trashCount()
     );

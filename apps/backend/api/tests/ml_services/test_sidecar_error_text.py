@@ -12,7 +12,10 @@ from service.exif import main as exif_main
 retrieval_index = importlib.import_module("image_similarity.retrieval_index")
 
 POINTS = {"points": [{"lat": 1, "lon": 2}]}
-TAGS = {"files_by_reverse_priority": ["/a.jpg"], "tags": ["T"], "struct": False}
+
+
+def tags_of(path):
+    return {"files_by_reverse_priority": [path], "tags": ["T"], "struct": False}
 
 
 class ExifErrorTextTest(SimpleTestCase):
@@ -35,7 +38,7 @@ class ExifErrorTextTest(SimpleTestCase):
     def test_an_error_without_a_message_still_names_itself(self):
         with tempfile.NamedTemporaryFile(suffix=".jpg") as photo:
             for route, body, target in (
-                ("/get-tags", TAGS, "values_with_origins"),
+                ("/get-tags", tags_of(photo.name), "values_with_origins"),
                 ("/all-tags", {"path": photo.name}, "read_all_tags"),
                 ("/geolocate", POINTS, "geolocate"),
                 ("/time-zones", POINTS, "time_zone_at"),
