@@ -8245,6 +8245,15 @@
     },
     {
       "spec": "web-ui/ChecklistSave.tla",
+      "config": "web-ui/ChecklistSaveNoTimeoutRefetch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TimeoutNoticed"
+      },
+      "mutation": "A timed-out PUT counted as refused without the warning or targeted read (the code before this fix): the checklist rolls back silently"
+    },
+    {
+      "spec": "web-ui/ChecklistSave.tla",
       "config": "web-ui/ChecklistSaveBothFail.cfg",
       "expect": {
         "status": "invariant",
@@ -8293,6 +8302,15 @@
       "spec": "web-ui/DraftSeq.tla",
       "config": "web-ui/DraftSeqLastWins.cfg",
       "expect": "ok"
+    },
+    {
+      "spec": "web-ui/DraftSeq.tla",
+      "config": "web-ui/DraftSeqNoTimeoutRefetch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TimeoutNoticed"
+      },
+      "mutation": "A timed-out save counted as refused without the warning or targeted profile read (the code before this fix)"
     },
     {
       "spec": "web-ui/DraftSeq.tla",

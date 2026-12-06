@@ -28,22 +28,23 @@
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets, Sequences
 
-CONSTANTS Coll, NewColl, MaxReq, Reorder, LatestOnly, CreateRace, CanFail, Fixed
+CONSTANTS Coll, NewColl, MaxReq, Reorder, LatestOnly, CreateRace, CanFail, Fixed, TimeoutRefetch
 
-VARIABLES checked, server, intent, reqs, latest, snap, creating, failed, dirty
+VARIABLES checked, server, intent, reqs, latest, snap, creating, failed, dirty, notice, refreshDue, changedSinceTimeout
 
-vars == <<checked, server, intent, reqs, latest, snap, creating, failed, dirty>>
+vars == <<checked, server, intent, reqs, latest, snap, creating, failed, dirty, notice, refreshDue, changedSinceTimeout>>
 
 All == Coll \cup {NewColl}
-Status == {"sent", "applied", "refused", "done"}
+Status == {"sent", "applied", "refused", "done", "timedout"}
 Toggle(s, c) == IF c \in s THEN s \ {c} ELSE s \cup {c}
 
 Init ==
   /\ checked = {} /\ server = {} /\ intent = {}
   /\ reqs = <<>> /\ latest = 0 /\ snap = {} /\ creating = "no"
   /\ failed = FALSE /\ dirty = FALSE
+  /\ notice = FALSE /\ refreshDue = FALSE /\ changedSinceTimeout = FALSE
 
-InFlight == {i \in 1..Len(reqs) : reqs[i].st # "done"}
+InFlight == {i \in 1..Len(reqs) : reqs[i].st \in {"sent", "applied", "refused"}}
 
 Send(list, before) ==
   /\ Len(reqs) < MaxReq
@@ -55,23 +56,24 @@ Tick(c) ==
   /\ Len(reqs) < MaxReq
   /\ checked' = Toggle(checked, c)
   /\ intent' = Toggle(intent, c)
+  /\ changedSinceTimeout' = TRUE
   /\ IF Fixed
        THEN /\ dirty' = TRUE /\ UNCHANGED <<reqs, latest>>
        ELSE /\ Send(checked', checked) /\ UNCHANGED dirty
-  /\ UNCHANGED <<server, snap, creating, failed>>
+  /\ UNCHANGED <<server, snap, creating, failed, notice, refreshDue>>
 
 \* Fixed only: the one PUT in flight, of the list on screen.
 Flush ==
   /\ Fixed /\ dirty /\ InFlight = {}
   /\ Send(checked, checked)
   /\ dirty' = FALSE
-  /\ UNCHANGED <<checked, server, intent, snap, creating, failed>>
+  /\ UNCHANGED <<checked, server, intent, snap, creating, failed, notice, refreshDue, changedSinceTimeout>>
 
 \* AlbumCollectionsModal.tsx:49-50: the create request goes out.
 CreateStart ==
   /\ CreateRace /\ creating = "no"
   /\ creating' = "running" /\ snap' = checked
-  /\ UNCHANGED <<checked, server, intent, reqs, latest, failed, dirty>>
+  /\ UNCHANGED <<checked, server, intent, reqs, latest, failed, dirty, notice, refreshDue, changedSinceTimeout>>
 
 \* AlbumCollectionsModal.tsx:51: save([...checked, created.id]) with the old `checked`.
 CreateDone ==
@@ -80,10 +82,11 @@ CreateDone ==
   /\ LET base == IF Fixed THEN checked ELSE snap
      IN /\ checked' = base \cup {NewColl}
         /\ intent' = intent \cup {NewColl}
+        /\ changedSinceTimeout' = TRUE
         /\ IF Fixed
              THEN /\ dirty' = TRUE /\ UNCHANGED <<reqs, latest>>
              ELSE /\ Send(base \cup {NewColl}, base) /\ UNCHANGED dirty
-  /\ UNCHANGED <<server, snap, failed>>
+  /\ UNCHANGED <<server, snap, failed, notice, refreshDue>>
 
 Oldest(i) == \A j \in InFlight : reqs[j].st = "sent" => j >= i
 
@@ -92,14 +95,14 @@ Apply(i) ==
   /\ Reorder \/ Oldest(i)
   /\ server' = reqs[i].ids
   /\ reqs' = [reqs EXCEPT ![i].st = "applied"]
-  /\ UNCHANGED <<checked, intent, latest, snap, creating, failed, dirty>>
+  /\ UNCHANGED <<checked, intent, latest, snap, creating, failed, dirty, notice, refreshDue, changedSinceTimeout>>
 
 Refuse(i) ==
   /\ CanFail /\ i \in 1..Len(reqs) /\ reqs[i].st = "sent"
   /\ Reorder \/ Oldest(i)
   /\ reqs' = [reqs EXCEPT ![i].st = "refused"]
   /\ failed' = TRUE
-  /\ UNCHANGED <<checked, server, intent, latest, snap, creating, dirty>>
+  /\ UNCHANGED <<checked, server, intent, latest, snap, creating, dirty, notice, refreshDue, changedSinceTimeout>>
 
 \* The response arrives: success changes nothing on screen (the dialog keeps its copy);
 \* a refusal runs onError -- for the newest mutate() only (LatestOnly).
@@ -110,7 +113,24 @@ Answer(i) ==
        THEN checked' = IF Fixed THEN server ELSE reqs[i].before
        ELSE UNCHANGED checked
   /\ dirty' = IF Fixed /\ reqs[i].st = "refused" THEN FALSE ELSE dirty
-  /\ UNCHANGED <<server, intent, latest, snap, creating, failed>>
+  /\ UNCHANGED <<server, intent, latest, snap, creating, failed, notice, refreshDue, changedSinceTimeout>>
+
+Timeout(i) ==
+  /\ Fixed /\ i \in 1..Len(reqs) /\ reqs[i].st = "sent"
+  /\ reqs' = [reqs EXCEPT ![i].st = "timedout"]
+  /\ dirty' = FALSE
+  /\ failed' = TRUE
+  /\ notice' = IF TimeoutRefetch THEN TRUE ELSE notice
+  /\ refreshDue' = IF TimeoutRefetch THEN TRUE ELSE refreshDue
+  /\ changedSinceTimeout' = FALSE
+  /\ checked' = IF TimeoutRefetch THEN checked ELSE server
+  /\ UNCHANGED <<server, intent, latest, snap, creating>>
+
+Refresh ==
+  /\ Fixed /\ refreshDue
+  /\ refreshDue' = FALSE
+  /\ checked' = IF changedSinceTimeout THEN checked ELSE server
+  /\ UNCHANGED <<server, intent, reqs, latest, snap, creating, failed, dirty, notice, changedSinceTimeout>>
 
 Next ==
   \/ \E c \in Coll : Tick(c)
@@ -120,6 +140,8 @@ Next ==
   \/ \E i \in 1..MaxReq : Apply(i)
   \/ \E i \in 1..MaxReq : Refuse(i)
   \/ \E i \in 1..MaxReq : Answer(i)
+  \/ \E i \in 1..MaxReq : Timeout(i)
+  \/ Refresh
 
 Spec == Init /\ [][Next]_vars
 
@@ -128,7 +150,11 @@ TypeOK ==
   /\ \A i \in 1..Len(reqs) : reqs[i].st \in Status
   /\ creating \in {"no", "running", "done"}
 
-Idle == InFlight = {} /\ ~dirty /\ creating # "running"
+TimedOut == \E i \in 1..Len(reqs) : reqs[i].st = "timedout"
+
+TimeoutNoticed == TimedOut => notice
+
+Idle == InFlight = {} /\ ~dirty /\ ~refreshDue /\ creating # "running"
 
 \* Once nothing is in flight, the dialog shows what the server stores.
 ShownIsStored == Idle => checked = server

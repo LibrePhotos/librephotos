@@ -27,23 +27,23 @@
 (***************************************************************************)
 EXTENDS Naturals, Sequences
 
-CONSTANTS Vals, MaxReq, Reorder, SeqGuard, OneInFlight, DiffPatch, DiffAtSend
+CONSTANTS Vals, MaxReq, Reorder, SeqGuard, OneInFlight, DiffPatch, DiffAtSend, TimeoutRefetch
 
-VARIABLES status, draft, stSeq, reqs, server, cache, refetchDue, failed, lastCommitted, known
+VARIABLES status, draft, stSeq, reqs, server, cache, refetchDue, failed, lastCommitted, known, notice
 
-vars == <<status, draft, stSeq, reqs, server, cache, refetchDue, failed, lastCommitted, known>>
+vars == <<status, draft, stSeq, reqs, server, cache, refetchDue, failed, lastCommitted, known, notice>>
 
 Init ==
   /\ status = "clean" /\ draft = 0 /\ stSeq = 0 /\ reqs = <<>>
   /\ server = 0 /\ cache = 0 /\ refetchDue = FALSE /\ failed = FALSE /\ lastCommitted = 0
-  /\ known = 0
+  /\ known = 0 /\ notice = FALSE
 
-InFlight == {i \in 1..Len(reqs) : reqs[i].st # "done"}
+InFlight == {i \in 1..Len(reqs) : reqs[i].st \in {"sent", "took", "refused"}}
 Shown == IF status = "clean" THEN cache ELSE draft
 
 Edit(v) ==
   /\ status' = "editing" /\ draft' = v
-  /\ UNCHANGED <<stSeq, reqs, server, cache, refetchDue, failed, lastCommitted, known>>
+  /\ UNCHANGED <<stSeq, reqs, server, cache, refetchDue, failed, lastCommitted, known, notice>>
 
 Commit ==
   /\ status # "clean" /\ Len(reqs) < MaxReq
@@ -51,11 +51,12 @@ Commit ==
        THEN /\ status' = "clean" /\ UNCHANGED <<stSeq, reqs, lastCommitted>>
        ELSE /\ reqs' = Append(reqs, [val |-> draft, base |-> cache, st |-> "sent", resp |-> 0])
             /\ stSeq' = Len(reqs) + 1 /\ status' = "saving" /\ lastCommitted' = draft
-  /\ UNCHANGED <<draft, server, cache, refetchDue, failed, known>>
+  /\ UNCHANGED <<draft, server, cache, refetchDue, failed, known, notice>>
 
 Oldest(i) == \A j \in InFlight : reqs[j].st = "sent" => j >= i
 
-Released(i) == ~OneInFlight \/ \A j \in 1..(i - 1) : reqs[j].st = "done"
+Released(i) ==
+  ~OneInFlight \/ \A j \in 1..(i - 1) : reqs[j].st \in {"done", "timedout"}
 
 Empty(i) == DiffPatch /\ reqs[i].val = (IF DiffAtSend THEN known ELSE reqs[i].base)
 
@@ -63,12 +64,13 @@ Apply(i) ==
   /\ i \in 1..Len(reqs) /\ reqs[i].st = "sent" /\ (Reorder \/ Oldest(i)) /\ Released(i)
   /\ server' = IF Empty(i) THEN server ELSE reqs[i].val
   /\ reqs' = [reqs EXCEPT ![i].st = "took", ![i].resp = IF Empty(i) THEN server ELSE reqs[i].val]
-  /\ UNCHANGED <<status, draft, stSeq, cache, refetchDue, failed, lastCommitted, known>>
+  /\ UNCHANGED <<status, draft, stSeq, cache, refetchDue, failed, lastCommitted, known, notice>>
 
 Refuse(i) ==
   /\ i \in 1..Len(reqs) /\ reqs[i].st = "sent" /\ (Reorder \/ Oldest(i)) /\ Released(i)
-  /\ reqs' = [reqs EXCEPT ![i].st = "refused"] /\ failed' = TRUE
-  /\ UNCHANGED <<status, draft, stSeq, server, cache, refetchDue, lastCommitted, known>>
+  /\ reqs' = [reqs EXCEPT ![i].st = "refused"]
+  /\ failed' = TRUE
+  /\ UNCHANGED <<status, draft, stSeq, server, cache, refetchDue, lastCommitted, known, notice>>
 
 Answer(i) ==
   /\ i \in 1..Len(reqs) /\ reqs[i].st \in {"took", "refused"}
@@ -79,12 +81,24 @@ Answer(i) ==
   /\ IF status = "saving" /\ (stSeq = i \/ ~SeqGuard)
        THEN status' = "clean"
        ELSE UNCHANGED status
-  /\ UNCHANGED <<draft, stSeq, server, failed, lastCommitted>>
+  /\ UNCHANGED <<draft, stSeq, server, failed, lastCommitted, notice>>
+
+
+Timeout(i) ==
+  /\ i \in 1..Len(reqs) /\ reqs[i].st = "sent"
+  /\ reqs' = [reqs EXCEPT ![i].st = "timedout"]
+  /\ failed' = TRUE
+  /\ notice' = IF TimeoutRefetch THEN TRUE ELSE notice
+  /\ refetchDue' = IF TimeoutRefetch THEN TRUE ELSE refetchDue
+  /\ IF status = "saving" /\ (stSeq = i \/ ~SeqGuard)
+       THEN status' = "clean"
+       ELSE UNCHANGED status
+  /\ UNCHANGED <<draft, stSeq, server, cache, lastCommitted, known>>
 
 Refetch ==
   /\ refetchDue
   /\ cache' = server /\ known' = server /\ refetchDue' = FALSE
-  /\ UNCHANGED <<status, draft, stSeq, reqs, server, failed, lastCommitted>>
+  /\ UNCHANGED <<status, draft, stSeq, reqs, server, failed, lastCommitted, notice>>
 
 Next ==
   \/ \E v \in Vals : Edit(v)
@@ -92,10 +106,15 @@ Next ==
   \/ \E i \in 1..MaxReq : Apply(i)
   \/ \E i \in 1..MaxReq : Refuse(i)
   \/ \E i \in 1..MaxReq : Answer(i)
+  \/ \E i \in 1..MaxReq : Timeout(i)
 
 Spec == Init /\ [][Next]_vars
 
 TypeOK == status \in {"clean", "editing", "saving"} /\ draft \in Vals \cup {0}
+
+TimedOut == \E i \in 1..Len(reqs) : reqs[i].st = "timedout"
+
+TimeoutNoticed == TimedOut => notice
 
 \* "Only the newest save settles it": the draft stays on screen while the newest save runs.
 NewestSettles == (stSeq \in InFlight) => status # "clean"
