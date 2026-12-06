@@ -42,6 +42,8 @@ Der Untertitel der Seite Papierkorb sagt, welche Regel gilt: **Fotos im Papierko
 
 Die rote Schaltfläche **Papierkorb leeren** im Seitenkopf der Seite Papierkorb (auf dem Handy ein rotes Symbol) löscht auf einmal jedes Foto in **deinem** Papierkorb endgültig. Die Fotos anderer Benutzer werden nie angerührt.
 
+<Since version="1.8.0" /> Die Zahl umfasst auch ein Foto, dessen Dateieintrag fehlt, obwohl die Seite Papierkorb dieses Foto nicht zeigen kann. Bis 1.7.0 fehlte so ein Foto in der Zahl, und **Papierkorb leeren** erschien nicht, wenn es das einzige Foto im Papierkorb war.
+
 1. Klicke auf **Papierkorb leeren**. Der Dialog **Papierkorb leeren?** sagt, wie viele Fotos und Videos im Papierkorb liegen. Die Zahl bezieht sich immer auf den ganzen Papierkorb. Blendet der Filter Fotos/Videos einige davon aus, nennt der Dialog zusätzlich, wie viele davon in der Zahl mitgezählt sind.
 2. Klicke im Dialog auf die rote Schaltfläche **Papierkorb leeren**, um zu beginnen. Oder klicke auf **Abbrechen**.
 

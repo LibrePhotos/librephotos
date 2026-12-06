@@ -198,6 +198,12 @@ describe("public albums", () => {
     expect(album).toMatchObject({ id: 4, title: "Berlin 2024", locked: false });
   });
 
+  it("asks for the album as the named account", async () => {
+    const { client, requests } = fakeServer({ results: publicAlbum });
+    await endpoints.fetchPublicAlbum(client, "porto", "Anna");
+    expect(defined(requests[0]).url).toBe("https://demo.example.com/api/public/albums/s/porto/?username=Anna");
+  });
+
   it("reads only the id for a slug check, and throws a ResponseParseError without one", async () => {
     await expect(endpoints.fetchPublicAlbumSlugOwner(fakeServer({ results: publicAlbum }).client, "s")).resolves.toBe(
       4
@@ -294,6 +300,28 @@ describe("user album edits", () => {
     expect(defined(all.requests[0])).toMatchObject({
       url: "https://demo.example.com/api/albums/auto/delete_all/",
       method: "POST",
+    });
+  });
+
+  it("merges and bulk-deletes user albums", async () => {
+    const merge = fakeServer({ merged: 2, photos_moved: 8, members_moved: 3 });
+    await expect(endpoints.mergeUserAlbums(merge.client, "4", [5, "6"])).resolves.toEqual({
+      merged: 2,
+      photos_moved: 8,
+      members_moved: 3,
+    });
+    expect(defined(merge.requests[0])).toEqual({
+      url: "https://demo.example.com/api/albums/user/merge/",
+      method: "POST",
+      body: { target_album_id: 4, source_album_ids: [5, 6] },
+    });
+
+    const bulk = fakeServer({ deleted: 2 });
+    await expect(endpoints.bulkDeleteUserAlbums(bulk.client, ["5", 6])).resolves.toEqual({ deleted: 2 });
+    expect(defined(bulk.requests[0])).toEqual({
+      url: "https://demo.example.com/api/albums/user/bulk-delete/",
+      method: "POST",
+      body: { album_ids: [5, 6] },
     });
   });
 });

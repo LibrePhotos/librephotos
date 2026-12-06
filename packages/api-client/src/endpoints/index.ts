@@ -657,8 +657,8 @@ export async function fetchUserAlbum(
 }
 
 /** A public album by its link slug, for a visitor without a session. A 404 is an unknown or expired link. */
-export async function fetchPublicAlbum(client: ApiClient, slug: string): Promise<S.PublicAlbum> {
-  const res = await client.get<unknown>(`/public/albums/s/${encodeURIComponent(slug)}/`);
+export async function fetchPublicAlbum(client: ApiClient, slug: string, username?: string): Promise<S.PublicAlbum> {
+  const res = await client.get<unknown>(`/public/albums/s/${encodeURIComponent(slug)}/${buildQuery({ username })}`);
   return parseResponse(S.FetchPublicAlbumResponse, res, "public album").results;
 }
 
@@ -1458,6 +1458,11 @@ export async function checkFileContents(
  */
 export async function emptyTrash(client: ApiClient): Promise<S.JobStartedResponse | S.JobAlreadyRunning> {
   return triggerJob(client, "/photosedit/empty-trash/", S.JobStartedResponse, "empty trash");
+}
+
+export async function fetchTrashCount(client: ApiClient): Promise<S.TrashCountResponse> {
+  const res = await client.get<unknown>("/photosedit/empty-trash/");
+  return parseResponse(S.TrashCountResponse, res, "trash count");
 }
 
 /**
@@ -3226,6 +3231,28 @@ export async function renameUserAlbum(
 /** Delete a user album; its photos stay. Answers 204. */
 export async function deleteUserAlbum(client: ApiClient, albumId: number | string): Promise<void> {
   await client.delete(`/albums/user/${albumId}/`);
+}
+
+export async function mergeUserAlbums(
+  client: ApiClient,
+  targetAlbumId: number | string,
+  sourceAlbumIds: Array<number | string>
+): Promise<S.AlbumUserMergeResponse> {
+  const res = await client.post<unknown>("/albums/user/merge/", {
+    target_album_id: Number(targetAlbumId),
+    source_album_ids: sourceAlbumIds.map(Number),
+  });
+  return parseResponse(S.AlbumUserMergeResponse, res, "merge user albums");
+}
+
+export async function bulkDeleteUserAlbums(
+  client: ApiClient,
+  albumIds: Array<number | string>
+): Promise<S.AlbumUserBulkDeleteResponse> {
+  const res = await client.post<unknown>("/albums/user/bulk-delete/", {
+    album_ids: albumIds.map(Number),
+  });
+  return parseResponse(S.AlbumUserBulkDeleteResponse, res, "bulk delete user albums");
 }
 
 /* ---- album collections (#1009) ----------------------------------------- */

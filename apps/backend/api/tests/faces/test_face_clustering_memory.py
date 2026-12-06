@@ -1,5 +1,6 @@
-import tracemalloc
-from collections.abc import Callable
+import subprocess
+import sys
+import threading
 from unittest.mock import patch
 
 import numpy as np
@@ -7,24 +8,12 @@ from django.db import connection
 from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 
-from api.faces import classify, hdbscan
-from api.faces.hdbscan import core_distances, hdbscan_labels
+from api.faces import classify
+from api.faces.hdbscan import core_distances
 from api.models.cluster import unit_length
+from api.tests.faces.clustering_peak import library
+from api.tests.stubs import BACKEND_ROOT
 from api.tests.utils import create_test_face, create_test_photo, create_test_user
-
-FACES = 2000
-DIMENSIONS = 512
-
-
-def library(seed: int = 5) -> np.ndarray:
-    rng = np.random.RandomState(seed)
-    people = rng.normal(size=(60, DIMENSIONS))
-    faces = people[rng.randint(0, 60, FACES)] + 0.05 * rng.normal(
-        size=(FACES, DIMENSIONS)
-    )
-    faces /= np.linalg.norm(faces, axis=1, keepdims=True)
-    faces[FACES // 2 :: 7] = faces[: len(faces[FACES // 2 :: 7])]
-    return faces
 
 
 def brute_force_core_distances(points: np.ndarray, min_samples: int) -> np.ndarray:
@@ -35,47 +24,45 @@ def brute_force_core_distances(points: np.ndarray, min_samples: int) -> np.ndarr
     return result
 
 
-def peak_bytes(work: Callable[[], object]) -> int:
-    tracemalloc.start()
-    try:
-        tracemalloc.reset_peak()
-        before = tracemalloc.get_traced_memory()[0]
-        work()
-        return tracemalloc.get_traced_memory()[1] - before
-    finally:
-        tracemalloc.stop()
-
-
-class SmallBlocks:
-    def __enter__(self) -> None:
-        self.patches = [
-            patch.object(hdbscan, "_BLOCK_ENTRIES", 1 << 16),
-            patch.object(hdbscan, "_EXACT_BLOCK", 256),
-        ]
-        for started in self.patches:
-            started.start()
-
-    def __exit__(self, *exc: object) -> None:
-        for started in self.patches:
-            started.stop()
+def peak_in_a_fresh_process(work: str) -> int:
+    done = subprocess.run(
+        [sys.executable, "-m", "api.tests.faces.clustering_peak", work],
+        cwd=BACKEND_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=True,
+    )
+    return int(done.stdout)
 
 
 class ClusteringMemoryTest(SimpleTestCase):
     def test_core_distances_allocate_less_than_half_a_copy_of_the_faces(self):
-        points = library()
+        peak = peak_in_a_fresh_process("core_distances")
 
-        with SmallBlocks():
-            peak = peak_bytes(lambda: core_distances(points, 2))
-
-        self.assertLess(peak, points.nbytes // 2)
+        self.assertLess(peak, library().nbytes // 2)
 
     def test_clustering_allocates_less_than_half_a_copy_of_the_faces(self):
-        points = library()
+        peak = peak_in_a_fresh_process("hdbscan_labels")
 
-        with SmallBlocks():
-            peak = peak_bytes(lambda: hdbscan_labels(points, 4, 2, 0.0))
+        self.assertLess(peak, library().nbytes // 2)
 
-        self.assertLess(peak, points.nbytes // 2)
+    def test_what_another_thread_allocates_meanwhile_does_not_count(self):
+        stop = threading.Event()
+
+        def allocate() -> None:
+            while not stop.is_set():
+                bytearray(3 << 20)
+
+        other = threading.Thread(target=allocate, daemon=True)
+        other.start()
+        try:
+            peak = peak_in_a_fresh_process("hdbscan_labels")
+        finally:
+            stop.set()
+            other.join()
+
+        self.assertLess(peak, library().nbytes // 2)
 
     def test_copies_of_a_face_get_the_core_distance_of_the_face(self):
         points = library()[:400]

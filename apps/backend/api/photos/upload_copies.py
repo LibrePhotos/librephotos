@@ -14,6 +14,7 @@ from api.photos.no_replace import discard, place
 
 UPLOAD_FOLDER_LOCK = 0x4C55
 NUMBERED_NAMES = 1000
+UPLOAD_DEVICE = "web"
 
 
 class LibraryCopy(NamedTuple):

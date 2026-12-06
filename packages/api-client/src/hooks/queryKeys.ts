@@ -67,7 +67,8 @@ type PhotoGridKind =
   | "sharedWithMe"
   | "sharedWithMeGroup"
   | "galleryDays"
-  | "galleryDay";
+  | "galleryDay"
+  | "trashCount";
 
 const gridRoot = ["photoGrid"] as const;
 const gridKind = <K extends PhotoGridKind>(kind: K) => [...gridRoot, kind] as const;
@@ -86,6 +87,7 @@ export const photoGridKeys = {
   dateAlbumList: (listKey: DateAlbumsListKey) => [...gridKind("dateAlbums"), ...listKey] as const,
   /** Every list of one photoset's day groups, all filters (a person's page under every media filter). */
   dateAlbumLists: (photoset: Photoset) => [...gridKind("dateAlbums"), photoset] as const,
+  trashCount: () => gridKind("trashCount"),
   /** One photoset's day groups as the server sends them, without placeholders. */
   dateAlbumListRaw: (photoset: Photoset) => [...gridKind("dateAlbums"), photoset, "raw"] as const,
   /**
@@ -117,7 +119,8 @@ export const photoGridKeys = {
   userAlbum: (id: string) => [...gridKind("userAlbum"), id] as const,
   userAlbumView: (id: string, isPublic: boolean, username: string, mediaType: MediaType) =>
     [...photoGridKeys.userAlbum(id), isPublic, username, mediaType] as const,
-  publicAlbum: (slug: string) => [...gridKind("publicAlbum"), slug] as const,
+  publicAlbum: (slug: string, username?: string) =>
+    [...gridKind("publicAlbum"), slug, ...(username === undefined ? [] : [username])] as const,
   autoAlbum: (id: string) => [...gridKind("autoAlbum"), id] as const,
   placeAlbum: (id: string, mediaType: MediaType) => [...gridKind("placeAlbum"), id, mediaType] as const,
   thingsAlbum: (id: string, mediaType: MediaType) => [...gridKind("thingsAlbum"), id, mediaType] as const,

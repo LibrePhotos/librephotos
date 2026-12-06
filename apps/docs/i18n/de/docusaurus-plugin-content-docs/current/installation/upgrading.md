@@ -17,7 +17,7 @@ Jede Version von LibrePhotos bringt eigene Datenbank-Migrationen mit. Das Backen
 - [unRAID](unraid.md)
 - [LibrePhotos für Windows](windows-standalone.md#updating): <Since version="1.5.0" /> **Update herunterladen** auf der Karte „Update verfügbar“ (oder im Menü im Infobereich der Taskleiste), dann **Neu starten und aktualisieren**. Von Hand, und bis 1.4.0: Beende LibrePhotos über den Infobereich der Taskleiste, benenne den alten Programmordner um, entpacke die neue Version daneben und starte sie.
 - [Mac-App](macos.md#updating): <Since version="1.7.0" /> **Update herunterladen** auf der Karte „Update verfügbar“ (oder im Menü in der Menüleiste), dann **Neu starten und aktualisieren**. Die vorherige Version bleibt neben der App als `LibrePhotos Server.app-old` erhalten.
-- [Kubernetes](https://github.com/LibrePhotos/librephotos/tree/dev/deploy/k8s#upgrading): Die Image-Tags in `kustomization.yaml` sind festgelegt. Wechsle also zum Tag der neuen Version, dessen Manifeste ihre Images nennen. Seit 1.3.0 betreiben die Manifeste PostgreSQL 16 statt 13. Eine ältere Installation überträgt ihre Datenbank deshalb zuerst mit einem Dump und einer Wiederherstellung.
+- [Kubernetes](https://github.com/LibrePhotos/librephotos/tree/dev/deploy/k8s#upgrading): Die Image-Tags in `kustomization.yaml` sind festgelegt. Wechsle also zum Tag der neuen Version, dessen Manifeste ihre Images nennen. Seit 1.3.0 betreiben die Manifeste PostgreSQL 16 statt 13. Eine ältere Installation überträgt ihre Datenbank deshalb zuerst mit einem Dump und einer Wiederherstellung. <Since version="1.8.0" /> `DB_NAME` steht jetzt nicht mehr in `config/backend.env`, sondern in `config/database.env`, das auch PostgreSQL liest: für den Namen der Datenbank, die es auf einem neuen Volume anlegt, und in seinen Probes. Hast du `DB_NAME` in `backend.env` geändert, setze es in der neuen Datei erneut.
 
 <Since version="1.5.0" /> LibrePhotos braucht PostgreSQL 15 oder neuer. Die mitgelieferten Compose-Dateien (18) und die Kubernetes-Manifeste (16) nutzen schon eine neuere Version. Richtest du LibrePhotos auf dein eigenes PostgreSQL 14 oder älter, aktualisiere diesen Server, bevor du LibrePhotos aktualisierst. Sonst bricht das Backend beim Start mit einem Fehler ab, der die Version nennt.
 
@@ -31,6 +31,8 @@ docker compose exec -T db pg_dump -U docker librephotos > librephotos-backup.sql
 Ersetze `docker` und `librephotos` durch `dbUser` und `dbName` aus deiner `.env`, falls du sie geändert hast.
 
 Die [LibrePhotos für Windows](windows-standalone.md) und die [Installation mit einem einzigen Container](unified-deployment.md) mit SQLite machen dieses Backup selbst, siehe unten. Bewahre unter Windows außerdem eine eigene Kopie des Ordners `db` und von `protected_media\secret.key` auf einem anderen Laufwerk auf, wie es [Sichern und Wiederherstellen](windows-standalone.md#backing-up) Schritt für Schritt zeigt.
+
+<Since version="1.8.0" /> Die mitgelieferten Docker-Compose-Dateien und Kubernetes-Manifeste geben dem Backend 35 Sekunden zum Anhalten, damit laufende Aufgaben fertig werden oder wieder in die Warteschlange kommen. Betreibst du LibrePhotos mit eigenen Einstellungen, gib dem Backend mindestens 30 Sekunden, bevor es zwangsweise angehalten wird.
 
 ## „LibrePhotos wird aktualisiert“ {#updating-screen}
 

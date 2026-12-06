@@ -15,6 +15,9 @@ configMapGenerator:
   - name: backend
     envs:
       - config/backend.env
+  - name: database
+    envs:
+      - config/database.env
 
 # Pinned by hand: Renovate skips deploy/k8s (see renovate.json). Move the three
 # LibrePhotos images to the next release's tag together on dev before that
