@@ -3,6 +3,7 @@ import { useTimeout } from "@mantine/hooks";
 import { IconAlertTriangle, IconDownload, IconPhoto } from "@tabler/icons-react";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { DriveProblem } from "../../api_client/media/mediaUrl";
 import type { OriginalZoomPlan, PixelSize, PreviewReason } from "./originalZoom";
 import classes from "./ResolutionChip.module.css";
 import type { OriginalImageStatus } from "./useOriginalImage";
@@ -11,7 +12,7 @@ import type { OriginalImageStatus } from "./useOriginalImage";
 export type ChipState =
   | { kind: "loading" }
   | { kind: "original"; size: PixelSize | null }
-  | { kind: "failed" }
+  | { kind: "failed" | DriveProblem }
   | { kind: "preview"; reason: PreviewReason };
 
 export function chipState(
@@ -26,7 +27,9 @@ export function chipState(
       return plan;
     case "load":
       if (original.status === "loaded") return { kind: "original", size: original.size };
-      return original.status === "failed" ? { kind: "failed" } : { kind: "loading" };
+      return original.status === "loading" || original.status === "idle"
+        ? { kind: "loading" }
+        : { kind: original.status };
   }
 }
 
@@ -78,6 +81,7 @@ function ChipContent({
 }: Readonly<Omit<Props, "visible"> & { compact: boolean }>) {
   const { t } = useTranslation();
   const shown = edited ? t("lightbox.original.edited.shown") : t("lightbox.original.shown");
+  const failed = edited ? t("lightbox.original.edited.failed") : t("lightbox.original.failed");
   const sizeLabel = (size: PixelSize) =>
     edited
       ? t("lightbox.original.edited.shownsize", { width: size.width, height: size.height })
@@ -98,10 +102,12 @@ function ChipContent({
         </Group>
       );
     case "failed":
+    case "driveaway":
+    case "anotherdrive":
       return (
         <Group gap={6} wrap="nowrap">
           <IconAlertTriangle size={14} className={classes.warning} aria-hidden />
-          <Text size="xs">{edited ? t("lightbox.original.edited.failed") : t("lightbox.original.failed")}</Text>
+          <Text size="xs">{state.kind === "failed" ? failed : t(`lightbox.original.${state.kind}`)}</Text>
           <UnstyledButton className={classes.action} onClick={onRetry}>
             {t("lightbox.original.retry")}
           </UnstyledButton>

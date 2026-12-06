@@ -1,17 +1,20 @@
 import type { BulkPhotoMutationResponse } from "@librephotos/api-client";
 import { useMutation } from "@tanstack/react-query";
+import { inTurn } from "../../inTurn";
 import type { PhotoSelection } from "../photoSelection";
 
 /** Puts back what a toast reports. */
 type Undo = () => Promise<unknown>;
 
 type BulkPhotoToggle<Request extends PhotoSelection> = Readonly<{
+  line: string;
   /** Sends the change. */
   send: (request: Request) => Promise<BulkPhotoMutationResponse>;
   /** Marks what the change makes stale; runs after the change and after its Undo. */
   refresh: (request: Request) => void;
   /** The request that sets `imageHashes` back to how they were before `request`. */
   invert: (request: Request, imageHashes: string[]) => Request;
+  sendBack?: (inverse: Request, changed: BulkPhotoMutationResponse) => Promise<unknown>;
   /** The toast: how many photos changed, and its Undo when the change can be undone. */
   notify: (count: number, request: Request, undo: Undo | undefined) => void;
 }>;
@@ -37,21 +40,24 @@ function undoableHashes(data: BulkPhotoMutationResponse, selection: PhotoSelecti
  * change. A change that changed nothing gets no "0 photos" toast.
  */
 export function useBulkPhotoToggle<Request extends PhotoSelection>({
+  line,
   send,
   refresh,
   invert,
+  sendBack = send,
   notify,
 }: BulkPhotoToggle<Request>) {
   const { mutateAsync: setBack } = useMutation({
-    mutationFn: send,
-    onSuccess: (_data, request) => refresh(request),
+    mutationFn: ({ inverse, changed }: { inverse: Request; changed: BulkPhotoMutationResponse }) =>
+      inTurn(line, () => sendBack(inverse, changed)),
+    onSettled: (_data, _error, { inverse }) => refresh(inverse),
   });
   return useMutation({
-    mutationFn: send,
+    mutationFn: (request: Request) => inTurn(line, () => send(request)),
     onSuccess: (data, request) => {
       const count = changedCount(data, request);
       const changed = undoableHashes(data, request);
-      const undo = changed.length > 0 ? () => setBack(invert(request, changed)) : undefined;
+      const undo = changed.length > 0 ? () => setBack({ inverse: invert(request, changed), changed: data }) : undefined;
       if (count > 0) notify(count, request, undo);
       refresh(request);
     },

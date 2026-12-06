@@ -12,8 +12,8 @@ LibrePhotos: its autovacuum analyzes tables as they change.
 
 Without statistics SQLite guesses that every index narrows a lookup to about ten rows, so it cannot
 tell `api_photo.removed` (almost every row is `false`) from `api_face.person_id`. The count behind
-`Person.face_count` (`Person._calculate_face_count`, run for every saved face that has a person) then
-starts from `api_photo` and scans the person's faces once per photo. On a library of 100,000 photos
+`Person.face_count` (`recount_people` in `apps/backend/api/models/person.py`, run whenever a person gains or loses faces)
+then starts from `api_photo` and scans the person's faces once per photo. On a library of 100,000 photos
 that is over 30 seconds for a person with 11,000 faces and still 1–2 seconds for a person with one
 face ([#3071](https://github.com/LibrePhotos/librephotos/issues/3071)). After a full `ANALYZE`, which
 takes about half a second on that 1.8 GB database, the count starts from the person's faces and

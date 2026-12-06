@@ -1,8 +1,3 @@
-/**
- * The one place localStorage is read and written. What comes back is never trusted, a
- * write that the browser refuses does not take the page down, and a value saved under a
- * key from before the rename is moved to the current key the first time it is read.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { readStored, STORAGE_KEYS, subscribeStored, writeStored } from "./storage";
@@ -62,23 +57,31 @@ describe("readStored", () => {
     expect(consoleError).toHaveBeenCalled();
   });
 
-  it("moves a value saved under the old key to the current key, once", () => {
+  it("reads a value saved under the old key without moving it", () => {
     const saved = JSON.stringify(["old"]);
     localStorage.setItem(LEGACY_KEY, saved);
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    const removeItem = vi.spyOn(Storage.prototype, "removeItem");
 
     expect(readStored(KEY, schema, [])).toEqual(["old"]);
 
-    expect(localStorage.getItem(KEY)).toBe(saved);
-    expect(localStorage.getItem(LEGACY_KEY)).toBeNull();
+    expect(setItem).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+    expect(localStorage.getItem(LEGACY_KEY)).toBe(saved);
   });
 
-  it("still reads the old value when the browser refuses the move", () => {
+  it("never overwrites a value another tab saved since its copy of the storage was read", () => {
     localStorage.setItem(LEGACY_KEY, JSON.stringify(["old"]));
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+    localStorage.setItem(KEY, JSON.stringify(["edited in another tab"]));
+    const getItem = Storage.prototype.getItem;
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, key: string) {
+      return key === KEY ? null : getItem.call(this, key);
     });
 
     expect(readStored(KEY, schema, [])).toEqual(["old"]);
+
+    vi.restoreAllMocks();
+    expect(localStorage.getItem(KEY)).toBe(JSON.stringify(["edited in another tab"]));
   });
 
   it("ignores the old key once the current key holds a value, even a corrupt one", () => {

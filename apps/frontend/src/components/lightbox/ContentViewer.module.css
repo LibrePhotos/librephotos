@@ -21,12 +21,32 @@
 /* The photo takes the whole stage, as in Immich and Google Photos: the toolbar floats over its top
    on a gradient, and the thumbnail strip shows over its bottom only while the pointer moves or the
    keys step (ThumbnailNavigation). */
+.column {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+}
+
 .stage {
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
-  height: 100%;
+  min-height: 0;
   overflow: hidden;
+  container-type: size;
+  --lightbox-media-height: 100cqh;
+}
+
+.footer {
+  flex: none;
+}
+
+@media (max-width: 61.99em) {
+  .column:has(.stage[data-info]) .footer {
+    display: none;
+  }
 }
 
 .stage[data-hidecursor] {

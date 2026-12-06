@@ -41,14 +41,14 @@ class PhotoCaptionModelTest(TestCase):
 
         # This method requires thumbnail access which isn't available in tests
         # We'll test that it returns False when no thumbnail is available
-        result = generate_photo_caption(caption, commit=False)
+        result = generate_photo_caption(caption)
         self.assertFalse(result)
 
     def test_apply_user_caption(self):
         """Test saving user captions"""
         caption = PhotoCaption.objects.create(photo=self.photo)
 
-        result = caption.apply_user_caption("My beautiful photo", commit=True)
+        result = caption.apply_user_caption("My beautiful photo")
         self.assertEqual(result, "My beautiful photo")
 
     def test_generate_tag_captions_skips_existing(self):
@@ -62,7 +62,7 @@ class PhotoCaptionModelTest(TestCase):
         caption.save()
 
         # Should return early since the active model's tags already exist
-        generate_photo_tags(caption, commit=True)
+        generate_photo_tags(caption)
         caption.refresh_from_db()
 
         self.assertIn("openclip_vitb32", caption.captions_json)
@@ -163,7 +163,7 @@ class PhotoCaptionModelTest(TestCase):
         mock_post.return_value = mock_response
 
         # Should return without crashing
-        generate_photo_tags(caption, commit=False)
+        generate_photo_tags(caption)
 
         # captions_json should remain unchanged
         self.assertIsNone(caption.captions_json)
@@ -180,7 +180,7 @@ class PhotoCaptionModelTest(TestCase):
         mock_post.return_value = mock_response
 
         # Should return without crashing
-        generate_photo_tags(caption, commit=False)
+        generate_photo_tags(caption)
 
         # captions_json should remain unchanged
         self.assertIsNone(caption.captions_json)
@@ -197,7 +197,7 @@ class PhotoCaptionModelTest(TestCase):
         mock_post.return_value = mock_response
 
         # Should return without crashing
-        generate_photo_tags(caption, commit=False)
+        generate_photo_tags(caption)
 
         # captions_json should remain unchanged
         self.assertIsNone(caption.captions_json)
@@ -217,7 +217,7 @@ class PhotoCaptionModelTest(TestCase):
         mock_post.return_value = mock_response
 
         # Should return without crashing
-        generate_photo_tags(caption, commit=False)
+        generate_photo_tags(caption)
 
         # captions_json should remain unchanged
         self.assertIsNone(caption.captions_json)

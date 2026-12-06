@@ -3,7 +3,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { defined } from "../../util/defined.test-utils";
-import { useSlideshow } from "./useSlideshow";
+import { PHOTO_MAX_WAIT_MS, useSlideshow } from "./useSlideshow";
 
 const settings = vi.hoisted(() => ({ interval: undefined as number | undefined }));
 
@@ -29,7 +29,7 @@ afterEach(() => {
   settings.interval = undefined;
 });
 
-async function renderSlideshow(overrides: Partial<Args> = {}) {
+async function renderSlideshow({ seen = true, ...overrides }: Partial<Args> & { seen?: boolean } = {}) {
   const onMoveNextRequest = vi.fn<() => void>();
   const args: Args = {
     startSlideshow: true,
@@ -48,7 +48,9 @@ async function renderSlideshow(overrides: Partial<Args> = {}) {
   const root = createRoot(document.createElement("div"));
   const rerender = (next: Partial<Args>) => act(async () => root.render(<Probe {...args} {...next} />));
   await rerender({});
-  return { current: () => defined(latest), rerender, onMoveNextRequest };
+  const current = () => defined(latest);
+  if (seen) await act(async () => current().mediaEvents.onSettled());
+  return { current, rerender, onMoveNextRequest };
 }
 
 describe("useSlideshow", () => {
@@ -88,14 +90,14 @@ describe("useSlideshow", () => {
     await act(async () => vi.advanceTimersByTime(10000));
     expect(show.onMoveNextRequest).not.toHaveBeenCalled();
 
-    await act(async () => show.current().handleVideoEnded());
+    await act(async () => show.current().mediaEvents.onEnded());
     expect(show.onMoveNextRequest).toHaveBeenCalledOnce();
   });
 
   it("stops when the last video ends", async () => {
     const show = await renderSlideshow({ type: "video", nextSrc: null });
 
-    await act(async () => show.current().handleVideoEnded());
+    await act(async () => show.current().mediaEvents.onEnded());
 
     expect(show.current().isSlideshowActive).toBe(false);
   });
@@ -103,7 +105,7 @@ describe("useSlideshow", () => {
   it("does nothing when a video ends outside a slideshow", async () => {
     const show = await renderSlideshow({ type: "video", startSlideshow: false });
 
-    await act(async () => show.current().handleVideoEnded());
+    await act(async () => show.current().mediaEvents.onEnded());
 
     expect(show.onMoveNextRequest).not.toHaveBeenCalled();
   });
@@ -149,7 +151,7 @@ describe("useSlideshow", () => {
   it("gives a video that cannot play a photo's time instead of waiting for its end", async () => {
     const show = await renderSlideshow({ type: "video" });
 
-    await act(async () => show.current().handleVideoUnplayable());
+    await act(async () => show.current().mediaEvents.onUnplayable());
     await act(async () => vi.advanceTimersByTime(5000));
 
     expect(show.onMoveNextRequest).toHaveBeenCalledOnce();
@@ -158,10 +160,87 @@ describe("useSlideshow", () => {
   it("moves on from a video that ended while it was held once it is let go", async () => {
     const show = await renderSlideshow({ type: "video", held: true });
 
-    await act(async () => show.current().handleVideoEnded());
+    await act(async () => show.current().mediaEvents.onEnded());
     expect(show.onMoveNextRequest).not.toHaveBeenCalled();
 
     await show.rerender({ held: false });
     expect(show.onMoveNextRequest).toHaveBeenCalledOnce();
+  });
+
+  it("starts a photo's time once it is on screen, so a slow one is not skipped unseen", async () => {
+    const show = await renderSlideshow({ seen: false });
+    await act(async () => vi.advanceTimersByTime(10_000));
+    expect(show.onMoveNextRequest).not.toHaveBeenCalled();
+    expect(show.current().slideshowProgress).toBe(0);
+
+    await act(async () => show.current().mediaEvents.onSettled());
+    await act(async () => vi.advanceTimersByTime(4900));
+    expect(show.onMoveNextRequest).not.toHaveBeenCalled();
+    await act(async () => vi.advanceTimersByTime(100));
+    expect(show.onMoveNextRequest).toHaveBeenCalledOnce();
+  });
+
+  it("does not wait for ever for a photo that never loads", async () => {
+    const show = await renderSlideshow({ seen: false });
+    await act(async () => vi.advanceTimersByTime(PHOTO_MAX_WAIT_MS));
+    await act(async () => vi.advanceTimersByTime(5000));
+    expect(show.onMoveNextRequest).toHaveBeenCalledOnce();
+  });
+
+  it("waits for the next page of the list instead of stopping in the middle", async () => {
+    const show = await renderSlideshow({ nextSrc: null, nextLoading: true });
+    await act(async () => vi.advanceTimersByTime(20_000));
+    expect(show.current().isSlideshowActive).toBe(true);
+    expect(show.current().slideshowProgress).toBe(100);
+
+    await show.rerender({ nextSrc: "b", nextLoading: false });
+    expect(show.onMoveNextRequest).toHaveBeenCalledOnce();
+  });
+
+  it("stops when the page it waited for turns out not to exist", async () => {
+    const show = await renderSlideshow({ type: "video", nextSrc: null, nextLoading: true });
+    await act(async () => show.current().mediaEvents.onEnded());
+    expect(show.current().isSlideshowActive).toBe(true);
+
+    await show.rerender({ type: "video", nextSrc: null, nextLoading: false });
+    expect(show.current().isSlideshowActive).toBe(false);
+  });
+
+  it("moves on when it is started on a video that has already ended", async () => {
+    const show = await renderSlideshow({ type: "video", startSlideshow: false });
+    await act(async () => show.current().mediaEvents.onEnded());
+    expect(show.onMoveNextRequest).not.toHaveBeenCalled();
+
+    await act(async () => show.current().toggleSlideshow());
+    expect(show.onMoveNextRequest).toHaveBeenCalledOnce();
+  });
+
+  it("lets a video that plays after all, or again, play to its end", async () => {
+    const show = await renderSlideshow({ type: "video" });
+    await act(async () => show.current().mediaEvents.onUnplayable());
+    await act(async () => vi.advanceTimersByTime(3000));
+    await act(async () => show.current().mediaEvents.onPlaying());
+    await act(async () => vi.advanceTimersByTime(60_000));
+    expect(show.onMoveNextRequest).not.toHaveBeenCalled();
+
+    await show.rerender({ type: "video", held: true });
+    await act(async () => show.current().mediaEvents.onEnded());
+    await act(async () => show.current().mediaEvents.onPlaying());
+    await show.rerender({ type: "video", held: false });
+    expect(show.onMoveNextRequest).not.toHaveBeenCalled();
+    await act(async () => show.current().mediaEvents.onEnded());
+    expect(show.onMoveNextRequest).toHaveBeenCalledOnce();
+  });
+
+  it("gives the last photo its time again when it is started there again", async () => {
+    const show = await renderSlideshow({ nextSrc: null });
+    await act(async () => vi.advanceTimersByTime(5000));
+    expect(show.current().isSlideshowActive).toBe(false);
+
+    await act(async () => show.current().toggleSlideshow());
+    await act(async () => vi.advanceTimersByTime(4000));
+    expect(show.current().isSlideshowActive).toBe(true);
+    await act(async () => vi.advanceTimersByTime(1000));
+    expect(show.current().isSlideshowActive).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 export * from "./common";
 export * from "./auth";
+export * from "./ownComputer";
 export * from "./user";
 export * from "./photos";
 export * from "./photoMetadata";

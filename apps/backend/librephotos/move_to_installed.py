@@ -11,6 +11,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from librephotos.app_texts import Text
 from librephotos.installation import (
     DOWNLOADS_DIR_NAME,
     MoveRecord,
@@ -31,6 +32,7 @@ from librephotos.updater import (
     Log,
     Notify,
     Started,
+    anyone_ready,
     launch_release,
     spawn_outside_job,
     stop_leftovers,
@@ -49,22 +51,10 @@ MOVE_DOCS_URL = (
     "#moving-to-the-installed-version"
 )
 
-MESSAGE_OLD_RUNNING = (
-    "LibrePhotos did not stop within five minutes, so it was not moved to the "
-    "installed version. Choose Restart to finish moving again later."
-)
-MESSAGE_SETUP_FAILED = (
-    "The LibrePhotos installer did not finish ({reason}), so LibrePhotos was "
-    "started again from {old}. Its log is {log}; see {url}"
-)
-MESSAGE_NOT_READY = (
-    "The installed version of LibrePhotos did not start, so LibrePhotos was "
-    "started again from {old}. See {url}"
-)
-MESSAGE_FAILED = (
-    "Moving LibrePhotos to the installed version failed ({error}). LibrePhotos "
-    "was started again from {old}. See {url}"
-)
+MESSAGE_OLD_RUNNING = Text("move.old_running")
+MESSAGE_SETUP_FAILED = Text("move.setup_failed")
+MESSAGE_NOT_READY = Text("move.not_ready")
+MESSAGE_FAILED = Text("move.failed")
 
 SetupRunner = Callable[[Sequence[str], float], int]
 
@@ -79,6 +69,9 @@ class MoveRequest:
     log: Path
     cwd: str
     relaunch: tuple[str, ...]
+
+    def ready(self) -> bool:
+        return anyone_ready(self.url, self.data_dir)
 
     @classmethod
     def from_arguments(cls, args: argparse.Namespace) -> MoveRequest:
@@ -234,7 +227,7 @@ def _move(request: MoveRequest, notify: Notify, log: Log, tools: MoveTools) -> i
         return 1
     process = launch_release(target, request)
     log(f"started {target / EXECUTABLE} (process {process.pid})")
-    if not wait_ready(request.url, process, READY_TIMEOUT_SECONDS):
+    if not wait_ready(request.ready, process, READY_TIMEOUT_SECONDS):
         log("the installed version did not become ready")
         _stop(process, target, log)
         _start_old(request, log)

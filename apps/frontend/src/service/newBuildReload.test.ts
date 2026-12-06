@@ -99,6 +99,23 @@ describe("reloadsForNewBuild", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
+  it("takes errors again, and reloads again, once the page outlived its reload by the guard time", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    vi.setSystemTime(Date.UTC(2026, 11, 1, 12));
+    const { NEW_BUILD_RELOAD_GUARD_MS, reloadsForNewBuild } = await freshModule();
+
+    expect(reloadsForNewBuild(cssGone())).toBe(true);
+    expect(reloadsForNewBuild(new Error("boom"))).toBe(true);
+
+    vi.setSystemTime(Date.now() + NEW_BUILD_RELOAD_GUARD_MS + 1);
+    expect(reloadsForNewBuild(new Error("boom"))).toBe(false);
+    expect(reloadsForNewBuild(cssGone())).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
   it("takes every error once the reload has started", async () => {
     const { reloadsForNewBuild } = await freshModule();
 

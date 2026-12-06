@@ -25,9 +25,11 @@ import logging
 from typing import TYPE_CHECKING
 
 from django.core.exceptions import ObjectDoesNotExist
+from django.db import transaction
 from django.db.models import Q
 
 from api.lazy_import import LazyModule
+from api.photos.loaded_picture import still_the_loaded_picture
 from api.runtime import sidecars
 from api.runtime.features import feature_enabled
 from api.runtime.http_timeouts import CLIP_EMBED
@@ -124,9 +126,7 @@ def _needs_tags(caption: PhotoCaption, force: bool = False) -> bool:
     return caption.captions_json is None or caption.captions_json.get(OPENCLIP) is None
 
 
-def generate_photo_tags(
-    caption: PhotoCaption, commit: bool = True, force: bool = False
-) -> None:
+def generate_photo_tags(caption: PhotoCaption, force: bool = False) -> None:
     """Tag the photo with OpenCLIP.
 
     The tags go to ``captions_json[OPENCLIP]`` and the photo's tag albums.
@@ -192,10 +192,16 @@ def generate_photo_tags(
             if isinstance(tags_result, dict)
             else None
         )
-        if shares_embedding and embedding:
-            caption.store_search_embedding(embedding)
-
-        caption.store_tags((tags_result or {}).get("tags", []), commit=commit)
+        with transaction.atomic():
+            if not still_the_loaded_picture(photo):
+                logger.info(
+                    "things of photo %s dropped: its picture was replaced meanwhile",
+                    photo.image_hash,
+                )
+                return
+            if shares_embedding and embedding:
+                caption.store_search_embedding(embedding)
+            caption.store_tags((tags_result or {}).get("tags", []))
         logger.info("generated %s tags for image %s.", OPENCLIP, image_path)
     except Exception as e:
         logger.exception(

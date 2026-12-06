@@ -33,3 +33,4 @@ htmlcov/
 .testtmp-*/
 # Cygwin/MSYS crash dumps
 *.stackdump
+verification/**/private/

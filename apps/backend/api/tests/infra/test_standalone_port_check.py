@@ -90,7 +90,7 @@ def in_use() -> OSError:
 class PortUnavailableMessageTest(SimpleTestCase):
     def message(self, owner, error):
         with patch("api.runtime.ports.port_owner", return_value=owner):
-            return standalone.port_unavailable_message(8000, error)
+            return str(standalone.port_unavailable_message(8000, error))
 
     def test_names_the_program_holding_the_port(self):
         message = self.message(PortOwner(1234, "python.exe"), in_use())
@@ -124,7 +124,7 @@ class PortUnavailableMessageTest(SimpleTestCase):
 
     def test_the_suggested_port_is_never_the_taken_one(self):
         with patch("api.runtime.ports.port_owner", return_value=None):
-            message = standalone.port_unavailable_message(8080, in_use())
+            message = str(standalone.port_unavailable_message(8080, in_use()))
         self.assertIn("--port 8081", message)
 
 
@@ -167,67 +167,61 @@ class PreflightTest(SimpleTestCase):
         self.assertEqual(raised.exception.code, 1)
         teed.assert_not_called()
         report.assert_called_once()
-        self.assertIn(f"Port {port}", report.call_args.args[0])
+        self.assertIn(f"Port {port}", str(report.call_args.args[0]))
 
 
 class ServerExitTest(SimpleTestCase):
-    """A bind failure uvicorn hits itself (a race after the pre-flight)."""
-
-    def serve(self, bind_error):
-        def run():
+    def serve(self, startup: standalone.Startup) -> None:
+        def run(sockets: list[socket.socket]) -> None:
             raise SystemExit(3)
 
-        server = SimpleNamespace(
-            run=run,
-            started=False,
-            config=SimpleNamespace(host="127.0.0.1", port=8000),
-        )
+        server = SimpleNamespace(run=run, started=False)
         cluster = object()
         with (
             patch.object(standalone, "_set_console_title"),
             patch.object(standalone, "_shutdown") as shutdown,
-            patch("api.runtime.ports.bind_error", return_value=bind_error),
-            patch("api.runtime.ports.port_owner", return_value=PortOwner(9, "x.exe")),
         ):
             try:
-                standalone._serve(server, cluster, "http://x/", standalone.Startup())
+                standalone._serve(server, cluster, "http://x/", startup)
             finally:
                 shutdown.assert_called_once_with(cluster)
 
-    def test_uvicorns_system_exit_becomes_the_port_message(self):
-        with self.assertRaises(standalone.StartupError) as raised:
-            self.serve(in_use())
-        self.assertIn(
-            "Port 8000 is already used by another program (x.exe", str(raised.exception)
-        )
+    def test_a_server_that_cannot_start_is_told_in_plain_words(self) -> None:
+        startup = standalone.Startup()
+        with self.assertRaisesMessage(standalone.StartupError, "could not start"):
+            self.serve(startup)
+        self.assertEqual(startup.phase()["status"], "failed")
 
-    def test_another_start_failure_is_still_an_error(self):
-        with self.assertRaisesMessage(RuntimeError, "127.0.0.1:8000"):
-            self.serve(None)
+    def test_quit_before_the_server_ran_is_no_failure(self) -> None:
+        startup = standalone.Startup()
+        startup.quit()
+        with self.assertRaises(standalone.StartupCancelledError):
+            self.serve(startup)
+        self.assertNotEqual(startup.phase()["status"], "failed")
 
-    def test_it_reaches_the_message_box(self):
-        def run_server(*args):
-            self.serve(in_use())
-
+    def test_it_reaches_the_message_box(self) -> None:
         with (
             patch.object(standalone, "prepare_environment"),
-            patch.object(standalone, "run_server", side_effect=run_server),
+            patch.object(
+                standalone, "run_server", side_effect=lambda *args: self.serve(args[4])
+            ),
             patch.object(standalone, "_report_failure") as report,
             self.assertRaises(SystemExit) as raised,
         ):
             standalone.main(["run"])
         self.assertEqual(raised.exception.code, 1)
-        self.assertIn("Port 8000 is already used", report.call_args.args[0])
+        self.assertIn("LibrePhotos could not start", str(report.call_args.args[0]))
 
-    def test_a_stop_after_a_successful_start_is_left_alone(self):
-        def run():
+    def test_a_stop_after_a_successful_start_is_left_alone(self) -> None:
+        def run(sockets: list[socket.socket]) -> None:
             server.started = True
             raise SystemExit(0)
 
-        server = SimpleNamespace(run=run, started=False, config=MagicMock())
+        server = SimpleNamespace(run=run, started=False)
         with (
             patch.object(standalone, "_set_console_title"),
             patch.object(standalone, "_shutdown"),
+            patch.object(standalone.threading, "Thread"),
             self.assertRaises(SystemExit),
         ):
             standalone._serve(server, object(), "http://x/", standalone.Startup())

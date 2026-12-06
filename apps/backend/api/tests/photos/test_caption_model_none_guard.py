@@ -37,7 +37,7 @@ class CaptionModelNoneTest(TestCase):
         """Selecting "None" in the UI stores "none" and must skip captioning."""
         mock_generate_caption.return_value = "a photo of a cat"
 
-        result = generate_photo_caption(self.caption, commit=False)
+        result = generate_photo_caption(self.caption)
 
         self.assertFalse(result)
         mock_generate_caption.assert_not_called()
@@ -50,7 +50,7 @@ class CaptionModelNoneTest(TestCase):
     ):
         mock_generate_caption.return_value = "a photo of a cat"
 
-        result = generate_photo_caption(self.caption, commit=False)
+        result = generate_photo_caption(self.caption)
 
         self.assertFalse(result)
         mock_generate_caption.assert_not_called()

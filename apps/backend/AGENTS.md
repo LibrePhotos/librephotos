@@ -29,6 +29,8 @@ test makes `--parallel` runs crash with "cannot pickle 'traceback'"; rerun that 
 
 ## Rules
 
+- A change to stateful code (models, jobs, views; listed in `verification/stateful-paths.json`) is formally
+  verified with TLA+ in the same PR: see the root `AGENTS.md` and `verification/README.md`.
 - Type everything. Every function is annotated; no `# type: ignore`, no bare `Any` in an annotation
   (ruff ANN401), `cast` only where the stubs are wrong, with the reason in the commit message. Never run
   `scripts/typecheck.py --update` to accept new errors.
@@ -119,7 +121,9 @@ test makes `--parallel` runs crash with "cannot pickle 'traceback'"; rerun that 
   one per instance, scans and moves refuse each other), `enqueue_followup` (queued by
   a job), `enqueue_chain`, `reserve_job` for a job a task runs inline, and `enqueue_task` for pieces
   of a running job, which count their item with `item=item_key(...)` so a redelivered task counts
-  once (`api/tests/jobs/test_redelivered_tasks.py`). A fan-out job lists its items once
+  once (`api/tests/jobs/test_redelivered_tasks.py`). `enqueue_task_at(func, *args, at=..., dedupe_key=...)`
+  queues a task that waits until `at`; with a key it is dropped while an open task has the same key
+  (`api/tests/jobs/test_job_queue.py`). A fan-out job lists its items once
   (`_begin_photo_scan`) and queues or walks exactly that list. A new job: a `JOB_*` type
   (with its `JOB_TYPES` entry and migration), a task taking `job_id` that starts with
   `LongRunningJob.claim` and returns when it gets `None` (cancelled while queued), started from a view
@@ -130,7 +134,7 @@ test makes `--parallel` runs crash with "cannot pickle 'traceback'"; rerun that 
   A job row is written only through its methods (`update_progress`, `complete`, `fail`, `cancel`, `set_result`):
   `LongRunningJob.save()` refuses a full-row save of an existing row, which would undo a cancel made
   while the job ran. A job ends once: `complete`/`fail`/`cancel` only move an unfinished row (return False
-  otherwise, `api/tests/jobs/test_job_terminal_states.py`), `set_result` leaves a cancelled row alone, and
+  otherwise, `api/tests/jobs/test_job_terminal_states.py`), `set_result` leaves an ended row alone, `update_progress` a completed or failed one, and
   the counters in `api/directory_watcher/utils.py` count nothing into an ended job.
   Catch `Exception`, not `BaseException`, unless the handler re-raises (`api/tests/infra/test_base_exception_handlers.py`).
 - Signals: a module with receivers exposes `register()`, listed in `SIGNAL_MODULES` (`api/apps.py`), that
@@ -143,6 +147,8 @@ test makes `--parallel` runs crash with "cannot pickle 'traceback'"; rerun that 
   `update()`/`bulk_update()` or `save(update_fields=...)` naming one bumps `last_modified` by itself, other columns
   never do. A new feed column goes into that list, a related one into `RELATED_PHOTO_COLUMNS` with the writer that
   bumps the photo (`api/tests/infra/test_sync_feed_writes.py` fails otherwise).
+  Never set `last_modified` on a row you write later: the write stamps it, and a stamp older than the feed's
+  10-minute cursor overlap when it commits can be missed (`StampAtWriteTimeTest` there fails on `.last_modified =`).
 - Logging: `logger = logging.getLogger(__name__)`, lazy `%` arguments, never f-strings; carry the job id,
   user id or `image_hash`, never usernames, paths or captions above DEBUG. No `print()` (ruff G004 and
   T20): settings modules use `librephotos.logging_bootstrap.defer(level, message)`, management commands
@@ -258,6 +264,7 @@ with `scripts/smoke_standalone.py` (server, sidecars, a scan, the shutdown; `--f
 build) and only then attaches it to the release and marks the release latest; its release path is guarded by
 `api/tests/infra/test_standalone_windows_workflow.py`. The per-user installer (`installer/librephotos.iss`, Inno Setup,
 `scripts/build_installer.py`) wraps the same build; `scripts/smoke_installer.py` installs, updates, uninstalls and
-migrates a published zip to it on the runner only (it writes to the user profile). Its `AppId`, the switches the app
+migrates a published zip to it on the runner only (it writes to the user profile). `scripts/smoke_setup_choices.py`
+(`.github/workflows/windows-installer.yml`, minutes, runner only) checks Setup's choices and photographs its pages. Its `AppId`, the switches the app
 passes and the `finish-move` arguments are pinned by `api/tests/infra/test_installation.py` and
 `test_move_to_installed.py`.

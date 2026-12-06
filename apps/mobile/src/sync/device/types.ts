@@ -69,12 +69,19 @@ export type MediaPage = {
   totalCount: number;
 };
 
+export type MediaLocation = {
+  asset: MediaAsset | null;
+  inLibrary: boolean;
+  albumIds: string[] | null;
+};
+
 /** Abstraction over expo-media-library used by the pure device sync. */
 export interface MediaProvider {
   getPermissions(): Promise<MediaPermission>;
   requestPermissions(): Promise<MediaPermission>;
   getAlbums(): Promise<MediaAlbum[]>;
   getAssets(query: MediaQuery): Promise<MediaPage>;
+  locate(assetId: string, albumIds: readonly string[]): Promise<MediaLocation | null>;
   /** Fire-on-change subscription; returns an unsubscribe handle. */
   addChangeListener(listener: () => void): { remove: () => void };
 }

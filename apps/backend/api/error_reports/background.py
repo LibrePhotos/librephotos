@@ -10,6 +10,7 @@ the thread again in a forked process (the django-q workers).
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from collections.abc import Callable
 
@@ -21,7 +22,15 @@ logger = logging.getLogger(__name__)
 # Errors queued but not handled yet; past it new ones are dropped.
 QUEUE_SIZE = 100
 
-_worker: Worker = BackgroundWorker(queue_size=QUEUE_SIZE)
+_workers: list[Worker] = [BackgroundWorker(queue_size=QUEUE_SIZE)]
+
+
+def start_empty_after_fork() -> None:
+    _workers[0] = BackgroundWorker(queue_size=QUEUE_SIZE)
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=start_empty_after_fork)
 
 
 def run_in_background(job: Callable[[], None]) -> None:
@@ -39,10 +48,10 @@ def run_in_background(job: Callable[[], None]) -> None:
                 # for this thread between them.
                 connections.close_all()
 
-    if not _worker.submit(guarded):
+    if not _workers[0].submit(guarded):
         logger.warning("Dropped an error report: too many are waiting")
 
 
 def flush(timeout: float) -> None:
     """Wait up to ``timeout`` seconds for the queued reports."""
-    _worker.flush(timeout)
+    _workers[0].flush(timeout)

@@ -1,15 +1,32 @@
-import { authKeys, endpoints, type LoginPost } from "@librephotos/api-client";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { authKeys, endpoints, type LoginPost, type LoginResponse } from "@librephotos/api-client";
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { apiClient } from "../../api";
 import { setAuthCookie } from "../../authCookies";
 import { mutationErrorMeta } from "../../mutationErrors";
+import { beginSession } from "../../session";
 
-const login = async (credentials: LoginPost) => {
-  const data = await endpoints.login(apiClient, credentials);
-  setAuthCookie("access", data.access);
-  setAuthCookie("refresh", data.refresh);
-  return data;
+function keepSession(tokens: LoginResponse): LoginResponse {
+  beginSession(tokens.refresh);
+  setAuthCookie("access", tokens.access);
+  setAuthCookie("refresh", tokens.refresh);
+  return tokens;
+}
+
+function showSignedIn(queryClient: QueryClient): void {
+  queryClient.setQueryData(authKeys.isAuthenticated(), true);
+  void queryClient.invalidateQueries();
+}
+
+const login = async (credentials: LoginPost) => keepSession(await endpoints.login(apiClient, credentials));
+
+export const useEnterOwnComputerMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (key: string) => keepSession(await endpoints.enterOwnComputer(apiClient, key)),
+    onSuccess: () => showSignedIn(queryClient),
+    meta: mutationErrorMeta({ reportsErrors: true }),
+  });
 };
 
 type UseLoginOptions = {
@@ -45,11 +62,7 @@ export const useLoginMutation = (options?: UseLoginOptions) => {
   return useMutation({
     mutationFn: login,
     onSuccess: () => {
-      // The cookies are set now. A "logged out" answer cached earlier in this
-      // tab (sign-up, for one, never observes the query) would otherwise bounce
-      // the protected shell back to /login until its refetch lands.
-      queryClient.setQueryData(authKeys.isAuthenticated(), true);
-      queryClient.invalidateQueries();
+      showSignedIn(queryClient);
       if (navigateOnSuccess && options?.redirectTo && isSameOriginPath(options.redirectTo)) {
         // As an href, so the query string of the page left behind survives
         // (`to` takes a route path only).

@@ -44,11 +44,6 @@ PHOTOS_URL = "/api/sync/photos/"
 
 
 def sync_pull(client, url, cursor=None, page_size=None):
-    """Drive the pull loop to quiescence.
-
-    Returns ``(items, tombstones, durable_cursor)`` where ``durable_cursor`` is
-    the last non-null ``next_cursor`` (safe to resume from later).
-    """
     items, tombstones = [], []
     durable = cursor
     loop_cursor = cursor
@@ -64,10 +59,10 @@ def sync_pull(client, url, cursor=None, page_size=None):
         items.extend(data["items"])
         tombstones.extend(data["tombstones"])
         nxt = data["next_cursor"]
+        durable = data["resume_cursor"]
         if nxt is None:
             break
         loop_cursor = nxt
-        durable = nxt
     return items, tombstones, durable
 
 
@@ -107,13 +102,13 @@ class SyncPhotosCursorTest(TestCase):
         create_test_photos(number_of_photos=3, owner=self.user)
         resp = self.client.get(PHOTOS_URL)
         data = resp.json()
-        self.assertEqual(data["v"], 1)
+        self.assertEqual(data["v"], 2)
         self.assertEqual(data["total"], 3)
         self.assertIn("server_time", data)
         self.assertEqual(data["tombstones"], [])
 
         # A cursored (non-seed) request omits `total`.
-        resp2 = self.client.get(PHOTOS_URL, {"cursor": data["next_cursor"]})
+        resp2 = self.client.get(PHOTOS_URL, {"cursor": data["resume_cursor"]})
         self.assertNotIn("total", resp2.json())
 
     def test_page_size_capped(self):
@@ -529,7 +524,7 @@ class SyncOtherFeedsTest(TestCase):
             resp = self.client.get(url)
             self.assertEqual(resp.status_code, 200, url)
             data = resp.json()
-            self.assertEqual(data["v"], 1, url)
+            self.assertEqual(data["v"], 2, url)
             self.assertIn("items", data)
             self.assertIn("next_cursor", data)
             self.assertIn("total", data)

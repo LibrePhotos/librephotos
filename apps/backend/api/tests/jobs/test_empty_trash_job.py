@@ -52,7 +52,14 @@ class EmptyTrashJobTest(TestCase):
         self.assertEqual((job.progress_current, job.progress_target), (3, 3))
         self.assertEqual(
             job.result,
-            {"status": "completed", "deleted": 3, "failed_count": 0, "failed": []},
+            {
+                "status": "completed",
+                "deleted": 3,
+                "failed_count": 0,
+                "failed": [],
+                "drive_away_count": 0,
+                "unrecognised_count": 0,
+            },
         )
 
     def test_only_the_users_own_trash_is_emptied(self):
@@ -77,10 +84,10 @@ class EmptyTrashJobTest(TestCase):
         broken = self.trashed[0]
         real_remove = files.remove_photo
 
-        def remove(photo):
+        def remove(photo, *args):
             if photo.pk == broken.pk:
                 raise PermissionError("read-only library")
-            return real_remove(photo)
+            return real_remove(photo, *args)
 
         with (
             mock.patch.object(files, "remove_photo", remove),

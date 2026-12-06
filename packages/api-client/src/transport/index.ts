@@ -1,8 +1,13 @@
 export {
   createApiClient,
   ApiError,
+  retryAfterMs,
+  isNetworkFailure,
+  markNetworkFailure,
   extractServerCode,
   extractServerMessage,
+  forUser,
+  withRequest,
   runningJobId,
   serverFieldErrors,
   type ServerFieldError,

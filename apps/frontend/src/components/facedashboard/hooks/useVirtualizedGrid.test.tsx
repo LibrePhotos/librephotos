@@ -39,7 +39,7 @@ const collapsed = {
   deleted: new Set<number>(),
 };
 
-let layout: { width: number; columns: number; faceSize: number } | undefined;
+let layout: { gridWidth: number; width: number; columns: number; faceSize: number } | undefined;
 
 // FaceDashboard's wiring: the container's measured width drives the grid's column count
 function Harness() {
@@ -47,7 +47,6 @@ function Harness() {
   const grid = useVirtualizedGrid(
     FacesTab.enum.labeled,
     lists,
-    noop,
     noop,
     noop,
     undefined,
@@ -59,25 +58,25 @@ function Harness() {
     width,
     collapsed
   );
-  layout = { width, ...grid.layout };
+  layout = { gridWidth: width, ...grid.layout };
   return <div ref={ref} className={classes.container} style={{ padding: "0px 15px" }} />;
 }
 
 describe("faces grid sizing", () => {
-  it("lays the tiles out in the padded container's content box, in columns of at least 220px", async () => {
+  it("lays the faces out in the padded container's content box, less a scrollbar's room", async () => {
     await act(async () => {
       root.render(<Harness />);
     });
 
     if (!layout) throw new Error("the grid did not render");
-    expect(layout.width).toBe(1170);
-    // 1154px once a scrollbar's room is left: five 221px columns, each two 108px faces wide
-    expect(layout.columns).toBe(5);
-    expect(layout.faceSize).toBe(108);
+    expect(layout.gridWidth).toBe(1170);
+    expect(layout.width).toBe(1154);
+    expect(layout.columns).toBe(10);
+    expect(layout.faceSize).toBe(109);
   });
 });
 
-type SectionInfos = Parameters<Parameters<typeof useVirtualizedGrid>[4]>[0];
+type SectionInfos = Parameters<Parameters<typeof useVirtualizedGrid>[3]>[0];
 
 // A person whose faces have not been paged in yet: placeholders with their index as the id
 const unloadedPerson = (id: number, faceCount: number) => ({
@@ -110,7 +109,6 @@ describe("paging in the faces a fold reveals", () => {
     grid = useVirtualizedGrid(
       FacesTab.enum.labeled,
       { labeled: people, inferred: [], unknown: [], deleted: [] },
-      noop,
       noop,
       onSectionChange,
       undefined,

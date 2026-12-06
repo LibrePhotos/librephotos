@@ -1,7 +1,7 @@
 import { User } from "@librephotos/api-client";
 import { Flex, Group, Radio, Switch, Title } from "@mantine/core";
 import React from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { SettingsCard } from "./SettingsCard";
 import { SectionLink } from "./SettingsSection";
 import type { UserSettingsCardProps } from "./userSettingsCard";
@@ -14,13 +14,13 @@ export function DuplicateDetectionCard({ user, onChange }: UserSettingsCardProps
   return (
     <SettingsCard>
       <Title order={4} mb={16}>
-        <Trans i18nKey="settings.duplicatedetection" />
+        {t("usersettings.photos.duplicates")}
         <SectionLink />
       </Title>
       <Flex align="flex-start" direction="column" gap="md">
         <Radio.Group
-          label={t("settings.duplicatesensitivity")}
-          description={t("settings.duplicatesensitivityhelp")}
+          label={t("usersettings.photos.alike")}
+          description={t("usersettings.photos.alikehint")}
           value={user.duplicate_sensitivity || "normal"}
           onChange={value => {
             const sensitivity = DuplicateSensitivity.safeParse(value);
@@ -34,8 +34,8 @@ export function DuplicateDetectionCard({ user, onChange }: UserSettingsCardProps
           </Group>
         </Radio.Group>
         <Switch
-          label={t("settings.duplicateclearexisting")}
-          description={t("settings.duplicateclearexistinghelp")}
+          label={t("usersettings.photos.forgetunchecked")}
+          description={t("usersettings.photos.forgetuncheckedhint")}
           checked={user.duplicate_clear_existing || false}
           onChange={event => onChange({ duplicate_clear_existing: event.currentTarget.checked })}
         />

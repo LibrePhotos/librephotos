@@ -17,6 +17,7 @@ from api.metadata.reader import (
     sidecar_files_for_photo,
 )
 from api.photos.paths import library_of, path_label
+from api.photos.right_drive import on_wrong_drive
 
 if TYPE_CHECKING:
     from api.models.photo import Photo
@@ -48,7 +49,11 @@ def raw_metadata(photo: Photo) -> RawMetadata:
     that disappears between the listing and the read is left out.
     """
     main_file = photo.main_file
-    if main_file is None or not os.path.isfile(main_file.path):
+    if (
+        main_file is None
+        or not os.path.isfile(main_file.path)
+        or on_wrong_drive(photo.owner_id, main_file.path)
+    ):
         logger.info("photo %s: no main file on disk for the raw metadata", photo.id)
         raise MainFileMissingError("the photo's file is not on disk")
     # The library folder holding the photo (#123); its sidecars sit beside it.

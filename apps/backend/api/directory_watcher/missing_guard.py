@@ -21,6 +21,7 @@ a second disk that is unplugged does not stop the scan of the rest.
 """
 
 import logging
+import math
 import os
 
 from constance import config as site_config
@@ -35,14 +36,18 @@ logger = logging.getLogger(__name__)
 MISSING_PHOTOS_FLOOR = 100
 
 _NOTHING_CHANGED = "Nothing was changed. Is the library mounted?"
-_RAISE_THE_LIMIT = (
-    "If you removed these files on purpose, ask an administrator to raise the"
-    " missing photos limit in Site settings and scan again."
+_LIMIT_OFF = (
+    "If you removed these files on purpose, ask an administrator to set the"
+    " missing photos limit in Site settings to 100%, scan again, and set it back."
 )
 
 
 def _limit() -> float:
     return float(site_config.SCAN_MISSING_MAX_FRACTION)
+
+
+def missing_photos_limit_off() -> bool:
+    return _limit() >= 1.0
 
 
 def library_root_problem(
@@ -65,7 +70,7 @@ def library_root_problem(
     except OSError as error:
         reason = error.strerror or type(error).__name__
         return f"{label} {root} cannot be read ({reason}). {_NOTHING_CHANGED}"
-    if not empty or _limit() >= 1.0:
+    if not empty or missing_photos_limit_off():
         return None
     photos_in_root = (
         Photo.objects.owned_by(user).filter(folder_path_q("main_file__path", root))
@@ -74,7 +79,7 @@ def library_root_problem(
         return None
     return (
         f"{label} {root} is empty, but {photos_in_root:,} of your"
-        f" photos are in it. {_NOTHING_CHANGED} {_RAISE_THE_LIMIT}"
+        f" photos are in it. {_NOTHING_CHANGED} {_LIMIT_OFF}"
     )
 
 
@@ -97,7 +102,10 @@ def too_many_missing(would_lose_all: int, photos_with_files: int) -> str | None:
         return None
     if would_lose_all <= _limit() * photos_with_files:
         return None
+    percent = min(100, math.ceil(100 * would_lose_all / photos_with_files))
     return (
         f"{would_lose_all:,} of {photos_with_files:,} photos would be marked"
-        f" missing. {_NOTHING_CHANGED} {_RAISE_THE_LIMIT}"
+        f" missing. {_NOTHING_CHANGED} If you removed these files on purpose, ask"
+        f" an administrator to set the missing photos limit in Site settings to"
+        f" {percent}% or more and scan again."
     )

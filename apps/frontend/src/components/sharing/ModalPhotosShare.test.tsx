@@ -108,7 +108,9 @@ describe("the photo share dialog", () => {
   });
 
   it("shares a select-all selection with its exclusions", async () => {
-    await open({ selection: { kind: "all", query: { favorite: true }, excluded: twoPhotos, total: 10 } });
+    await open({
+      selection: { kind: "all", query: { favorite: true }, excluded: twoPhotos, leftOut: twoPhotos.length, total: 10 },
+    });
 
     await act(async () => button("Share: jonas").click());
     expect(stubs.share).toHaveBeenCalledWith(

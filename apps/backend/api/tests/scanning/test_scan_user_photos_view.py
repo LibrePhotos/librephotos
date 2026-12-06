@@ -130,7 +130,9 @@ class ScanUserPhotosViewTest(TestCase):
         response = self.post(self.owner.id)
 
         self.assertEqual(response.status_code, 400)
-        self.assertIn("No scan directory", api_error(response)["message"])
+        self.assertIn(
+            "Choose the folder with your photos first.", api_error(response)["message"]
+        )
         self.assertFalse(LongRunningJob.objects.exists())
 
     def test_running_scan_of_the_user_is_409_with_its_job(self):

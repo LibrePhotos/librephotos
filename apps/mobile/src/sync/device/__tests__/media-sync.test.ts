@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { createTestDb, type TestDb, rawCount } from "@librephotos/local-db/testing";
 import { syncDeviceMedia, LIBRARY_ALBUM_ID, LIMITED_ALBUM_ID } from "../media-sync";
 import { getAlbumWatermark, getMediaAccess } from "../media-store";
-import { timelinePage } from "@librephotos/local-db";
+import { requestMediaDiff, timelinePage } from "@librephotos/local-db";
 import { FakeMedia, asset } from "./fake-media";
 
 async function assetIds(t: TestDb): Promise<string[]> {
@@ -58,7 +58,7 @@ describe("syncDeviceMedia", () => {
     expect(await getAlbumWatermark(t.db, "cam")).toBe(300);
   });
 
-  it("full diff removes assets deleted from an album (count mismatch trigger)", async () => {
+  it("a reported change runs the full diff, which removes assets deleted from an album", async () => {
     const media = new FakeMedia();
     media.setAlbum("cam", "Camera", [
       asset("a1", { creationTime: 100 }),
@@ -72,6 +72,7 @@ describe("syncDeviceMedia", () => {
       asset("a1", { creationTime: 100 }),
       asset("a3", { creationTime: 300 }),
     ]);
+    await requestMediaDiff(t.db, 2_000);
     const res = await syncDeviceMedia(t.db, media, { now: 2_000 });
 
     expect(res.removed).toBe(1);
@@ -94,6 +95,7 @@ describe("syncDeviceMedia", () => {
       asset("a1", { creationTime: 100, modificationTime: 999 }),
       asset("a2", { creationTime: 200, modificationTime: 200 }),
     ]);
+    await requestMediaDiff(t.db, 2_000);
     const res = await syncDeviceMedia(t.db, media, { now: 2_000 });
 
     expect(res.updated).toBe(1);

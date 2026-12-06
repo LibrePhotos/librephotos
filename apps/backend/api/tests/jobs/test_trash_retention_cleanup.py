@@ -150,10 +150,10 @@ class EmptyExpiredTrashTest(TestCase):
         fine = _trashed(self.user, days_ago=31)
         real_remove = files.remove_photo
 
-        def remove(photo):
+        def remove(photo, *args):
             if photo.pk == broken.pk:
                 raise PermissionError("read-only library")
-            return real_remove(photo)
+            return real_remove(photo, *args)
 
         with (
             patch.object(files, "remove_photo", remove),

@@ -1,3 +1,4 @@
+import type { ProcessingStatus } from "@librephotos/api-client";
 import { Anchor, Button, Group, Modal, SimpleGrid, Stack, Text, ThemeIcon } from "@mantine/core";
 import { IconCheck as Check } from "@tabler/icons-react";
 import { DateTime } from "luxon";
@@ -7,6 +8,7 @@ import { useFetchCountStatsQuery } from "../../api_client/stats/hooks/useFetchCo
 import { TRANSLATE_LINK } from "../../uiConstants";
 import { Panel } from "../common/surfaces/Panel";
 import { CLOUD_PRICES_CHECKED, librarySize, plansFor, planSize, usd } from "./cloudPrices";
+import { finishedWork } from "./finishedWork";
 import { SupportButtons } from "./SupportButtons";
 import classes from "./ThankYouModal.module.css";
 
@@ -20,7 +22,7 @@ function TranslateLink({ children }: Readonly<{ children?: React.ReactNode }>) {
 }
 
 type ThankYouModalProps = Readonly<{
-  /** Closed, or one of its links opened: either way it is not shown again. */
+  status: ProcessingStatus;
   onClose: () => void;
 }>;
 
@@ -78,14 +80,10 @@ function CloudPrices({ bytes }: Readonly<{ bytes: number }>) {
   );
 }
 
-/**
- * Once, for an admin, after their first library is processed: what LibrePhotos did, what the same
- * storage costs elsewhere, and a request to star or sponsor the project. Closing it, or opening any
- * of its links, remembers that it was seen.
- */
-export function ThankYouModal({ onClose }: ThankYouModalProps) {
+export function ThankYouModal({ status, onClose }: ThankYouModalProps) {
   const { t, i18n } = useTranslation();
-  const { data: stats } = useFetchCountStatsQuery();
+  const counts = useFetchCountStatsQuery({ refetchOnMount: "always" });
+  const stats = counts.isFetchedAfterMount ? counts.data : undefined;
   const number = new Intl.NumberFormat(i18n.language);
   return (
     <Modal
@@ -108,15 +106,17 @@ export function ThankYouModal({ onClose }: ThankYouModalProps) {
     >
       <Stack gap="md">
         <Text size="sm" c="dimmed">
-          {t("support.thankyou.done")}
+          {finishedWork(status, t, i18n.language)}
         </Text>
         {stats ? (
           <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="xs">
             <Stat value={number.format(stats.num_photos)} label={t("support.thankyou.photos")} />
-            <Stat value={number.format(stats.num_people)} label={t("support.thankyou.people")} />
-            {stats.num_places === undefined ? null : (
-              <Stat value={number.format(stats.num_places)} label={t("support.thankyou.places")} />
+            {stats.num_people > 0 && (
+              <Stat value={number.format(stats.num_people)} label={t("support.thankyou.people")} />
             )}
+            {stats.num_places ? (
+              <Stat value={number.format(stats.num_places)} label={t("support.thankyou.places")} />
+            ) : null}
           </SimpleGrid>
         ) : null}
         {stats?.library_bytes ? <CloudPrices bytes={stats.library_bytes} /> : null}

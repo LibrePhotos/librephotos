@@ -1,4 +1,5 @@
-import { fetchMedia } from "./mediaUrl";
+import { ApiError } from "../apiError";
+import { fetchMedia, probeMedia } from "./mediaUrl";
 
 /** The file extensions each media type is saved under; the first is the one a name gets. */
 const EXTENSIONS: Partial<Record<string, readonly string[]>> = {
@@ -45,11 +46,23 @@ export async function saveMediaFile(url: string, fileName: string, init: Request
   const response = await fetchMedia(url, init);
   const blob = await response.blob();
   const objectUrl = URL.createObjectURL(blob);
+  clickDownload(objectUrl, savedFileName(fileName, response.headers.get("Content-Type")));
+  URL.revokeObjectURL(objectUrl);
+}
+
+function clickDownload(url: string, fileName: string): void {
   const link = document.createElement("a");
-  link.href = objectUrl;
-  link.download = savedFileName(fileName, response.headers.get("Content-Type"));
+  link.href = url;
+  link.download = fileName;
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(objectUrl);
+}
+
+export async function saveLargeMediaFile(url: string, fileName: string, init: RequestInit = {}): Promise<void> {
+  const { status } = await probeMedia(url, init);
+  if (status < 200 || status > 299) {
+    throw new ApiError(`Asking for ${url} failed with HTTP ${status}`, status, null, url);
+  }
+  clickDownload(url, fileName);
 }

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import logging
 import os
 import pydoc
@@ -7,7 +8,7 @@ import socket
 import threading
 import time
 import traceback
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from multiprocessing.sharedctypes import SynchronizedArray
 from typing import Protocol
@@ -41,13 +42,22 @@ class WorkerStoppingError(BaseException):
     pass
 
 
+class LeaseLostError(BaseException):
+    pass
+
+
 class GoneFunctionError(LookupError):
+    pass
+
+
+class OtherArgumentsError(TypeError):
     pass
 
 
 @dataclass
 class _Running:
     task: QueuedTask | None = None
+    lease_lost: bool = False
     drain: str = ""
     lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -59,6 +69,8 @@ _stop: Flag | None = None
 def checkpoint() -> None:
     if _state is None:
         return
+    if _state.lease_lost:
+        raise LeaseLostError("another worker holds the task now")
     if _stop is not None and _stop.is_set():
         raise WorkerStoppingError("the workers are stopping")
     if _state.drain:
@@ -71,11 +83,21 @@ def resolve(path: str) -> Callable[..., object]:
     except pydoc.ErrorDuringImport as error:
         raise GoneFunctionError(f"{path} could not be imported: {error}") from error
     if not callable(found):
-        raise GoneFunctionError(
-            f"{path} no longer exists, so the task was removed from the queue. "
-            "An older release queued it."
-        )
+        raise GoneFunctionError(f"{path} does not exist in this release")
     return found
+
+
+def _check_arguments(
+    func: Callable[..., object], args: Sequence[object], kwargs: Mapping[str, object]
+) -> None:
+    try:
+        inspect.signature(func).bind(*args, **kwargs)
+    except ValueError:
+        return
+    except TypeError as error:
+        raise OtherArgumentsError(
+            f"it takes other arguments in this release: {error}"
+        ) from error
 
 
 def run_task(task: QueuedTask) -> None:
@@ -83,7 +105,16 @@ def run_task(task: QueuedTask) -> None:
         func = resolve(task.func)
         args = payload.decode_args(task.args)
         kwargs = payload.decode_kwargs(task.kwargs)
-    except (GoneFunctionError, payload.MissingArgumentError) as error:
+        _check_arguments(func, args, kwargs)
+    except (
+        GoneFunctionError,
+        OtherArgumentsError,
+        payload.UnknownPayloadError,
+    ) as error:
+        logger.warning("Cannot run task %s (%s): %s", task.pk, task.func, error)
+        store.leave_to_another_release(task, str(error))
+        return
+    except payload.MissingArgumentError as error:
         logger.warning("Removed queued task %s: %s", task.pk, error)
         store.fail(task, str(error))
         return
@@ -215,6 +246,9 @@ class Worker:
                 self.settings.queues or QUEUES,
                 {**store.CAPS, HEAVY_QUEUE: self.limits[1], **self.settings.caps},
             )
+            if task is not None and self.guard.database_is_newer():
+                store.release(task, count_attempt=False)
+                task = None
         except DatabaseError as error:
             self._database_failed("take a task", error)
             return None
@@ -230,11 +264,18 @@ class Worker:
             return False
         with self.running.lock:
             self.running.task = task
+            self.running.lease_lost = False
         try:
             run_task(task)
+        except LeaseLostError:
+            logger.warning(
+                "worker %s: task %s stopped, another worker holds it now",
+                self.name,
+                task.pk,
+            )
         except WorkerStoppingError as stopping:
             logger.info("worker %s: task %s paused (%s)", self.name, task.pk, stopping)
-            store.release(task, count_attempt=False)
+            store.put_back(task, str(stopping))
             self.running.drain = self.running.drain or str(stopping)
         except DatabaseError as error:
             self._database_failed(
@@ -243,6 +284,7 @@ class Worker:
         finally:
             with self.running.lock:
                 self.running.task = None
+                self.running.lease_lost = False
             _close_old_connections()
         return True
 
@@ -256,6 +298,8 @@ class Worker:
                 "started_at": timezone.now(),
                 "heartbeat_at": timezone.now(),
                 "rss_mb": rss_mb(),
+                "task_id": None,
+                "active": True,
             },
         )
         db.connections.close_all()
@@ -286,15 +330,17 @@ class Worker:
     def _renew(self) -> None:
         with self.running.lock:
             task = self.running.task
-        if task is not None:
-            store.renew(task.pk, self.name)
-        WorkerProcess.objects.filter(name=f"{socket.gethostname()}:{self.slot}").update(
-            heartbeat_at=timezone.now(),
-            rss_mb=rss_mb(),
-            pid=os.getpid(),
-            task_id=None if task is None else task.pk,
-            active=self.slot < self.limits[0],
-        )
+            if task is not None and not store.renew(task.pk, self.name):
+                self.running.lease_lost = True
+            WorkerProcess.objects.filter(
+                name=f"{socket.gethostname()}:{self.slot}"
+            ).update(
+                heartbeat_at=timezone.now(),
+                rss_mb=rss_mb(),
+                pid=os.getpid(),
+                task_id=None if task is None else task.pk,
+                active=self.slot < self.limits[0],
+            )
 
     def _watch_memory(self) -> None:
         hard = self.settings.memory_limit_mb
@@ -321,7 +367,4 @@ class Worker:
             used,
             self.settings.memory_limit_mb,
         )
-        try:
-            store.requeue_worker(self.name, f"its worker used {used} MB")
-        finally:
-            self.exit_process(EXIT_MEMORY)
+        self.exit_process(EXIT_MEMORY)

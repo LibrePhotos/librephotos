@@ -100,9 +100,9 @@ class NextcloudTokenClaimsTest(TestCase):
 
     @staticmethod
     def _token_for(user):
-        from librephotos.urls import CustomTokenObtainPairSerializer
+        from api.accounts.tokens import session_token_for
 
-        return CustomTokenObtainPairSerializer.get_token(user)
+        return session_token_for(user)
 
     def test_token_omits_nextcloud_claims_while_disabled(self):
         token = self._token_for(self.user)

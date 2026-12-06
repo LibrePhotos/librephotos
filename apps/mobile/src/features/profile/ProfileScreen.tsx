@@ -1,15 +1,16 @@
+import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { useRouter, type Href } from "expo-router";
-import { useLogoutMutation, useUserSelfDetailsQuery } from "@librephotos/api-client";
+import { useApiClient, useUserSelfDetailsQuery } from "@librephotos/api-client";
 import { StatsCard } from "./StatsCard";
 import { AccountButton } from "@/features/account/AccountButton";
 import { backupRing } from "@/features/account/backupRing";
 import { stageText, useBackupState } from "@/features/backup/backupStatus";
 import { Icon, type IconName } from "@/components/Icon";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { tokenStorage } from "@/lib/tokenStorage";
+import { tellServerLoggedOut } from "@/features/auth/session";
 import { useAuthStore } from "@/stores/auth";
 import { useSettingsStore } from "@/stores/settings";
 import { useReactiveQuery } from "@/db/provider";
@@ -26,7 +27,7 @@ export function ProfileScreen() {
   const theme = useTheme();
   const router = useRouter();
   const userId = useAuthStore((s) => s.userId);
-  const onLoggedOut = useAuthStore((s) => s.onLoggedOut);
+  const logOut = useAuthStore((s) => s.logOut);
   const serverUrl = useSettingsStore((s) => s.serverUrl);
   const user = useUserSelfDetailsQuery(userId ?? undefined);
   const { data: pending } = useReactiveQuery(["outbox-pending"], (db) => pendingOutboxCount(db), 0, { tables: ["outbox"] });
@@ -34,12 +35,12 @@ export function ProfileScreen() {
   const ring = backupRing(backup);
   const isAdmin = user.data?.is_superuser === true;
 
-  const logout = useLogoutMutation({
-    getRefreshToken: () => tokenStorage.getRefreshToken(),
-    onSuccess: () => {
-      void Promise.resolve(tokenStorage.clearTokens()).then(onLoggedOut);
-    },
-  });
+  const client = useApiClient();
+  const [loggingOut, setLoggingOut] = useState(false);
+  const logOutHere = () => {
+    setLoggingOut(true);
+    void logOut((refresh) => tellServerLoggedOut(client, refresh));
+  };
 
   const name = user.data
     ? `${user.data.first_name} ${user.data.last_name}`.trim() || user.data.username
@@ -101,7 +102,8 @@ export function ProfileScreen() {
 
         <Pressable
           testID="logout-button"
-          onPress={() => logout.mutate()}
+          disabled={loggingOut}
+          onPress={logOutHere}
           style={{ backgroundColor: theme.card, borderRadius: 14, paddingVertical: 14, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8 }}
         >
           <Icon name="logout" size={18} color="#dc2626" />

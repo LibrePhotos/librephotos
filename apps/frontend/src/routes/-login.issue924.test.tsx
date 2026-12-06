@@ -62,9 +62,14 @@ vi.mock("@tanstack/react-query", async importOriginal => ({
 vi.mock("../api_client/auth", () => ({
   useIsAuthenticatedQuery: () => ({ data: false }),
   useIsFirstTimeSetupQuery: () => ({ data: false, isLoading: false }),
+  useInstallationQuery: () => ({ data: "server" }),
+  useOwnComputerQuery: () => ({ data: undefined, isLoading: false }),
+  useEnterOwnComputerMutation: () => ({ mutate: () => {}, isPending: false }),
   useLoginMutation: () => ({ mutate: stubs.login, isPending: false }),
   useSignUpMutation: () => stubs.noopMutation,
   useSsoConfigQuery: () => ({ data: { enabled: false, providers: [] } }),
+  usePendingSetup: () => ({ step: null, isChecking: false }),
+  useSaveSetupStepMutation: () => stubs.noopMutation,
 }));
 vi.mock("../api_client/jobs", () => ({ useScanPhotosMutation: () => stubs.noopMutation }));
 vi.mock("../api_client/settings", () => ({
@@ -171,7 +176,7 @@ describe("issue #924 - browsers cannot offer to remember the login credentials",
       form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
 
-    expect(stubs.login).toHaveBeenCalledWith({ username: "alice", password: "hunter2" });
+    expect(stubs.login).toHaveBeenCalledWith({ username: "Alice", password: "hunter2" });
 
     await cleanup();
   });

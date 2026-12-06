@@ -1,3 +1,4 @@
+import threading
 from typing import Any
 
 from django.conf import settings
@@ -9,6 +10,12 @@ from api.jobs.worker_settings import WorkerSettings
 from api.runtime import capacity
 from api.runtime.sidecar_scaler import ReplicaScaler
 from api.runtime.supervisor import check_services
+
+
+def watch_folders(stopping: threading.Event) -> None:
+    from api.directory_watcher import folder_watch
+
+    folder_watch.run(stopping)
 
 
 class Command(BaseCommand):
@@ -34,6 +41,7 @@ class Command(BaseCommand):
                 sizer=parallel.Sizer(workers),
                 every_minute=parallel.FastFirstImport(),
                 watchdog=check_services,
+                folder_watch=watch_folders,
                 scaler=ReplicaScaler(
                     target=parallel.face_replica_target,
                     demand=parallel.heavy_demand,

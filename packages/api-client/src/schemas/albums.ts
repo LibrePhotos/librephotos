@@ -26,6 +26,7 @@ export type Day = z.infer<typeof Day>;
 
 export const FetchDaysResponse = z.object({
   results: Day.array(),
+  snapshot_at: z.string().optional(),
 });
 export type FetchDaysResponse = z.infer<typeof FetchDaysResponse>;
 

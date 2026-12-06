@@ -8,6 +8,7 @@ import { mediaUrl } from "../../api_client/media/mediaUrl";
 import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { AllMetadataButton } from "../allmetadata/AllMetadataButton";
 import { BreadcrumbPath } from "../common/BreadcrumbPath";
+import { ShowInFolderLink } from "../desktopapp/ShowInFolder";
 import { fileNameOf, folderOf } from "../photopage/photoPageText";
 import { CameraInfoSection } from "./CameraInfoSection";
 import { DetailsList } from "./DetailsList";
@@ -48,10 +49,12 @@ function fileFormat(fileName: string): string | null {
 function PhotoInfoSection({
   photoDetail,
   category,
+  isPublic,
   t,
 }: {
   photoDetail: PhotoType;
   category: React.ReactNode;
+  isPublic: boolean;
   t: TFunction;
 }) {
   const [showVariants, setShowVariants] = useState(false);
@@ -104,6 +107,7 @@ function PhotoInfoSection({
             {format && <span>{format}</span>}
             {category}
           </div>
+          {!isPublic && <ShowInFolderLink photoId={photoDetail.id} />}
         </Box>
       </Group>
 
@@ -218,7 +222,7 @@ export function VersionComponent(
   return (
     <div>
       <Stack align="flex-start">
-        <PhotoInfoSection photoDetail={photoDetail} category={category} t={t} />
+        <PhotoInfoSection photoDetail={photoDetail} category={category} isPublic={isPublic} t={t} />
         <CameraInfoSection photoDetail={photoDetail} />
         {location ? <Box w="100%">{location}</Box> : null}
         {/* One link ends the Details: the rest of the facts, and every tag of the file under them. On

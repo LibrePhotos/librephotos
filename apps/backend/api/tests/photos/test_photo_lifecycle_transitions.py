@@ -17,6 +17,7 @@ from rest_framework.test import APIClient
 
 from api.metadata.photo_datetime import extract_date_time
 from api.models import LongRunningJob, Person, Photo
+from api.models.person import refresh_person_face_counts
 from api.models.photo import restore_photos, trash_photos
 from api.photos import files
 from api.photos.files import remove_photo
@@ -204,13 +205,13 @@ class EmptyTrashRestoreRaceTest(TestCase):
         real_remove = files.remove_photo
         restored = []
 
-        def remove(photo):
+        def remove(photo, *args):
             # The job listed both; the user restores the other one now.
             if not restored:
                 other = next(p for p in photos if p.pk != photo.pk)
                 restore_photos(Photo.objects.filter(pk=other.pk))
                 restored.append(other)
-            return real_remove(photo)
+            return real_remove(photo, *args)
 
         job = create_test_job(user, LongRunningJob.JOB_EMPTY_TRASH)
         with (
@@ -295,7 +296,7 @@ class PersonFaceCountFollowsTheLifecycleTest(TestCase):
         self.photos = [create_test_photo(owner=self.user) for _ in range(2)]
         for photo in self.photos:
             create_test_face(photo=photo, person=self.person)
-        self.person._calculate_face_count()
+        refresh_person_face_counts([self.person.pk])
 
     def face_count(self) -> int:
         return Person.objects.get(pk=self.person.pk).face_count

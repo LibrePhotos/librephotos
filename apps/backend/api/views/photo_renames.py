@@ -90,12 +90,18 @@ class RenamePhotosView(APIView):
             )
         if len(photos) > moves.SYNC_MOVE_LIMIT:
             return self._start_job(user, photos, data["pattern"])
+        if moves.files_busy(photos):
+            raise Conflict(
+                "A photo's file is being written; rename the photos in a moment.",
+                code="file_busy",
+            )
         result = run_in_request(
             user,
             LongRunningJob.JOB_RENAME_PHOTOS,
             lambda: renames.rename_photos(photos, data["pattern"]),
             renames.RenameResult.as_dict,
         )
+        renames.requeue_busy_renames(user, result.busy, data["pattern"])
         logger.info(
             "Renamed %s photos for user %s (%s undated, %s failed).",
             result.renamed,

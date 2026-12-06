@@ -72,6 +72,7 @@ ADMIN_ENDPOINTS = [
     ("post", "/api/email-config/"),
     # site_settings.py
     ("post", "/api/sitesettings"),
+    ("patch", "/api/firsttimesetup/step/"),
 ]
 
 ANONYMOUS_ENDPOINTS = [

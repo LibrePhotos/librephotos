@@ -20,11 +20,14 @@ import {
   type MountedEditor,
 } from "./editorHarness.test-utils";
 
-type SaveOptions = { onSuccess?: () => void };
+type SaveOptions = { onSuccess?: (saved: PhotoEdit) => void };
+type SaveHookOptions = { onMovedOn?: (stored: number) => void };
+type RemoveOptions = { onSuccess?: () => void };
 const stubs = vi.hoisted(() => ({
   edit: undefined as PhotoEdit | undefined,
+  saveHook: {} as SaveHookOptions,
   save: vi.fn<(variables: { photoId: string; edit: PhotoEditUpdate }, options?: SaveOptions) => void>(),
-  remove: vi.fn<(photoId: string, options?: SaveOptions) => void>(),
+  remove: vi.fn<(photoId: string, options?: RemoveOptions) => void>(),
   toast: vi.fn<(message: string) => void>(),
 }));
 
@@ -36,7 +39,10 @@ vi.mock("../../api_client/editing/photoEdits", () => ({
     isFetching: false,
     refetch: () => Promise.resolve(),
   }),
-  useSavePhotoEditMutation: () => ({ mutate: stubs.save, isPending: false }),
+  useSavePhotoEditMutation: (options: SaveHookOptions = {}) => {
+    stubs.saveHook = options;
+    return { mutate: stubs.save, isPending: false };
+  },
   useDeletePhotoEditMutation: () => ({ mutate: stubs.remove, isPending: false }),
   fetchEditSource: () => Promise.reject(new Error("not in a test")),
 }));
@@ -168,9 +174,47 @@ describe("PhotoEditor", { timeout: 20000 }, () => {
     expect(lastSaved().edit.settings).toEqual({ version: 1, light: { exposure: 0.5 } });
     expect(lastSaved().edit.history[0]).toMatchObject({ action: "set", control: "light.exposure", value: 0.5 });
 
-    await act(async () => defined(stubs.save.mock.calls.at(-1))[1]?.onSuccess?.());
+    await act(async () => defined(stubs.save.mock.calls.at(-1))[1]?.onSuccess?.(editOf({ version: 1 })));
     expect(stubs.toast).toHaveBeenCalledWith("Edit saved");
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the version it opened on, so an edit saved elsewhere since is not overwritten", async () => {
+    await open(editOf({ version: 4 }));
+    await typeValue("Brightness", "+0,5");
+    await click(saveButton());
+    expect(lastSaved().edit.base_version).toBe(4);
+  });
+
+  it("asks before replacing an edit saved elsewhere, and replaces it only when told to", async () => {
+    const { onClose } = await open(editOf({ version: 4 }));
+    await typeValue("Brightness", "+0,5");
+    await click(saveButton());
+    await act(async () => stubs.saveHook.onMovedOn?.(5));
+
+    expect(document.body.textContent).toContain("Replace the edit saved elsewhere?");
+    expect(onClose).not.toHaveBeenCalled();
+    await click(buttonWithText("Replace with mine"));
+
+    expect(stubs.save).toHaveBeenCalledTimes(2);
+    expect(lastSaved().edit.base_version).toBe(5);
+    expect(lastSaved().edit.settings).toEqual({ version: 1, light: { exposure: 0.5 } });
+    await act(async () => defined(stubs.save.mock.calls.at(-1))[1]?.onSuccess?.(editOf({ version: 6 })));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps both edits on Keep editing, and asks again on the next Save", async () => {
+    const { onClose } = await open(editOf({ version: 4 }));
+    await typeValue("Brightness", "+0,5");
+    await click(saveButton());
+    await act(async () => stubs.saveHook.onMovedOn?.(5));
+    await click(buttonWithText("Keep editing"));
+
+    await click(saveButton());
+
+    expect(stubs.save).toHaveBeenCalledTimes(2);
+    expect(lastSaved().edit.base_version).toBe(4);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("stays open with the session as it was when a save fails", async () => {

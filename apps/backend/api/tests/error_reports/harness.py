@@ -84,7 +84,7 @@ def inline_background() -> Iterator[None]:
     """
     with (
         mock.patch.dict(scrub._cache, clear=True),
-        mock.patch.object(background, "_worker", InlineWorker()),
+        mock.patch.object(background, "_workers", [InlineWorker()]),
     ):
         yield
 

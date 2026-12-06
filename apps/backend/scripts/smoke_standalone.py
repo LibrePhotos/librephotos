@@ -77,9 +77,13 @@ READY_TIMEOUT_SECONDS = 600.0
 SERVICE_TIMEOUT_SECONDS = 120.0
 THUMBNAIL_TIMEOUT_SECONDS = 300.0
 EXIT_TIMEOUT_SECONDS = 30.0
+QUIT_TIMEOUT_SECONDS = 90.0
+START_PAGE_TIMEOUT_SECONDS = 90.0
+GERMAN_START = "LibrePhotos startet"
 POLL_SECONDS = 2.0
 REQUEST_TIMEOUT_SECONDS = 30.0
 LOG_TAIL_LINES = 200
+HIGHEST_BASE_PORT = 65535 - 700
 
 # Sidecars that need neither a feature switch nor a model choice in the site
 # settings (api.runtime.supervisor), so every build must start them. Checking
@@ -158,12 +162,16 @@ def program_folder(path: Path, work: Path) -> Path:
 def free_ports(count: int) -> list[int]:
     """``count`` distinct ports nothing listens on right now."""
     sockets: list[socket.socket] = []
+    ports: list[int] = []
     try:
-        for _ in range(count):
+        while len(ports) < count:
             probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            probe.bind(("127.0.0.1", 0))
             sockets.append(probe)
-        return [probe.getsockname()[1] for probe in sockets]
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+            if port <= HIGHEST_BASE_PORT:
+                ports.append(port)
+        return ports
     finally:
         for probe in sockets:
             probe.close()
@@ -572,6 +580,62 @@ def scan_samples(app: App, api: Api, user_id: int) -> None:
             )
 
 
+def show_in_folder(api: Api, photo: Mapping[str, Any]) -> None:
+    answer = api.json("POST", f"/api/photos/{photo['id']}/show-in-folder/")
+    if answer != {"shown": True}:
+        raise SmokeError(f"the file manager shows no file: {answer!r}")
+
+
+def check_show_in_folder(api: Api) -> None:
+    step("showing a photo's file in the file manager")
+    photos = thumbnailed_photos(api, 1) or []
+    show_in_folder(api, photos[0])
+
+
+EXPLORER_ROUNDS = 3
+EXPLORER_TIMEOUT_SECONDS = 20.0
+EXPLORER_SELECTION = """
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+foreach ($window in @((New-Object -ComObject Shell.Application).Windows())) {
+  if ($window.Document.Folder.Self.Path -eq $env:SHOWN_FOLDER) {
+    $selected = @($window.Document.SelectedItems() | ForEach-Object { $_.Path })
+    if ($selected) { $selected; $window.Quit() }
+  }
+}
+"""
+
+
+def selected_in_explorer(folder: Path) -> set[str]:
+    found = subprocess.run(
+        ["powershell", "-NoProfile", "-Command", EXPLORER_SELECTION],
+        env={**os.environ, "SHOWN_FOLDER": str(folder)},
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    lines = found.stdout.splitlines()
+    return {Path(line).name for line in lines if Path(line).parent == folder}
+
+
+def check_explorer_selects(app: App, api: Api) -> None:
+    step("File Explorer opens the folder with the photo's file selected")
+    photos = thumbnailed_photos(api, len(SAMPLE_NAMES)) or []
+    for _ in range(EXPLORER_ROUNDS):
+        shown: list[str] = []
+        for photo in photos:
+            show_in_folder(api, photo)
+            selected = wait_until(
+                lambda: selected_in_explorer(app.layout.library),
+                EXPLORER_TIMEOUT_SECONDS,
+                "File Explorer to select the file",
+                app.running,
+            )
+            shown.extend(selected)
+        if sorted(shown) != sorted(SAMPLE_NAMES):
+            raise SmokeError(f"File Explorer selected {shown!r}")
+
+
 def descendants(process: psutil.Process) -> list[psutil.Process]:
     try:
         return process.children(recursive=True)
@@ -640,6 +704,43 @@ def check_shutdown(app: App, program: Path | None) -> None:
         )
 
 
+def check_german_start(app: App, api: Api) -> None:
+    def said() -> bool:
+        try:
+            page = api.request("GET", "/", timeout=5)
+        except requests.RequestException:
+            return False
+        page.encoding = "utf-8"
+        return GERMAN_START in page.text
+
+    wait_until(
+        said,
+        START_PAGE_TIMEOUT_SECONDS,
+        f"a page that says {GERMAN_START!r}",
+        app.running,
+    )
+
+
+def check_quit(app: App, api: Api, port: int) -> None:
+    step("starting again in German, and quitting as the account menu does")
+    app.close_log()
+    app.environment["LIBREPHOTOS_LANGUAGE"] = "de"
+    app.start(port)
+    check_german_start(app, api)
+    wait_ready(app, api)
+    offered = api.json("GET", "/api/desktop-app/")
+    if not isinstance(offered, dict) or offered.get("available") is not True:
+        raise SmokeError(f"Quit LibrePhotos is not offered: {offered!r}")
+    if app.process is None:
+        raise SmokeError("the program is not running")
+    tracked = descendants(psutil.Process(app.process.pid))
+    api.json("POST", "/api/desktop-app/quit/", json={"force": True})
+    app.process.wait(timeout=QUIT_TIMEOUT_SECONDS)
+    wait_until(
+        lambda: not alive(tracked), EXIT_TIMEOUT_SECONDS, "the other processes to exit"
+    )
+
+
 def tail(path: Path, lines: int = LOG_TAIL_LINES) -> str:
     try:
         content = path.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -669,7 +770,9 @@ def clean_up(app: App) -> None:
     app.close_log()
 
 
-def run_checks(app: App, program: Path | None, tag: str | None) -> None:
+def run_checks(
+    app: App, program: Path | None, tag: str | None, explorer: bool = False
+) -> None:
     web_port, *sidecar_ports = free_ports(1 + len(SERVICES))
     ports = dict(zip(SERVICES, sidecar_ports, strict=True))
     api = Api(f"http://127.0.0.1:{web_port}")
@@ -685,7 +788,12 @@ def run_checks(app: App, program: Path | None, tag: str | None) -> None:
     if program is not None:
         check_process_names(program, services)
     scan_samples(app, api, user_id)
+    if explorer:
+        check_explorer_selects(app, api)
+    else:
+        check_show_in_folder(api)
     check_shutdown(app, program)
+    check_quit(app, api, web_port)
 
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
@@ -707,6 +815,11 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
         action="store_true",
         help="run librephotos_standalone.py with this Python instead of a build",
     )
+    parser.add_argument(
+        "--explorer",
+        action="store_true",
+        help="check what File Explorer selects (Windows, on your own desktop)",
+    )
     args = parser.parse_args(argv)
     if (args.program is None) == (not args.from_source):
         parser.error("give either a program folder or zip, or --from-source")
@@ -727,7 +840,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         launcher = [str(program / EXECUTABLE)]
     app = App(launcher, layout, dict(os.environ))
     try:
-        run_checks(app, program, args.tag)
+        run_checks(app, program, args.tag, explorer=args.explorer)
     except (
         SmokeError,
         OSError,

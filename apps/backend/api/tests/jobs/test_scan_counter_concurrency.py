@@ -1,6 +1,6 @@
 import datetime
 import uuid
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from django.test import TestCase
 from django.utils import timezone
@@ -59,7 +59,13 @@ class FinishedTransitionTest(TestCase):
             update_scan_counter(self.job.job_id)
             update_scan_counter(self.job.job_id)
             update_scan_counter(self.job.job_id, failed=True, error="x")
-        hook.assert_called_once_with(self.job.job_id)
+        hook.assert_has_calls(
+            [
+                call(self.job.job_id, utils._FINISH_HOOKS_IN_TRANSACTION),
+                call(self.job.job_id, utils._FINISH_HOOKS),
+            ]
+        )
+        self.assertEqual(2, hook.call_count)
 
     def test_unknown_job_is_ignored(self):
         update_scan_counter(str(uuid.uuid4()), failed=True, error="nobody home")

@@ -27,12 +27,15 @@ from collections import defaultdict
 from collections.abc import Callable
 from typing import TypedDict
 
+from django.db import transaction
 from django.db.models import Q
 
 from api.models import Photo
 from api.models.long_running_job import JobCancelledError, LongRunningJob
 from api.models.photo_stack import PhotoStack
+from api.models.stack_locks import lock_stacks
 from api.models.user import User
+from api.photos.right_drive import on_wrong_drive
 from api.stacks.burst_rules import (
     BurstDetectionRule,
     BurstRuleTypes,
@@ -68,17 +71,13 @@ def clear_stacks_of_type(user: User, stack_type: str) -> int:
     Returns:
         Number of stacks deleted
     """
-    stacks_to_delete = PhotoStack.objects.filter(owner=user, stack_type=stack_type)
-
-    count = stacks_to_delete.count()
-
-    # Unlink all photos from these stacks (ManyToMany)
-    for stack in stacks_to_delete:
-        for photo in stack.photos.all():
-            photo.stacks.remove(stack)
-
-    # Delete the stacks
-    stacks_to_delete.delete()
+    of_type = PhotoStack.objects.owned_by(user).filter(stack_type=stack_type)
+    count = 0
+    for pk in list(of_type.values_list("pk", flat=True)):
+        with transaction.atomic():
+            for stack in lock_stacks(of_type.filter(pk=pk)):
+                stack.delete()
+                count += 1
 
     if count > 0:
         logger.info("Cleared %s %s stacks for %s", count, stack_type, user.username)
@@ -196,6 +195,8 @@ def _detect_bursts_hard_criteria(
 
         # Get EXIF tags for this photo
         try:
+            if on_wrong_drive(photo.owner_id, photo.main_file.path):
+                raise MetadataReadError("the drive with this photo is not connected")
             exif_values = get_metadata(
                 photo.main_file.path,
                 required_tags,

@@ -1,0 +1,152 @@
+# desktop-data
+
+TLA+ models of the desktop app's own data: the folder library against the files on disk, the metadata and hash
+passes, live queries, writing edits back into files, and the outbox that replays edits on the server
+(`apps/desktop/src/{library,edits,db}`, `apps/desktop/src-tauri/src/{platform/watch.rs,xmp,jpegmeta.rs,ops.rs}`,
+`packages/local-db/src/queries/{library,outbox}.ts`).
+
+Run one model from this folder:
+
+```
+everystate -config <X>.cfg <Spec>.tla
+```
+
+`node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
+
+Last confirmed against the code at 71db3ea37.
+
+## EditOutbox
+
+Promise: no edit is sent to an account other than the one it was made for (`SentToItsAccount`), once the drain runs every queued edit of the signed-in account is sent (`MineSent`), and after an update the old edits of the stored account are sent while it stays signed in (`OldOfStoredSent`). An account is a server and a user id: two servers can each have a user 2. An entry is the account it was made with and the account its payload names; an older version's entry names no server.
+
+| Action | Code |
+|---|---|
+| `Adopt` | `adoptLegacyEdits`, once (an `app_meta` marker), when a session is first live: an old entry gets the live account's server only if that account is `folder_account`, the entry has its user id and was created at or after `folder_account`'s `updated_at` (the last account switch); the others stay parked, never claimed |
+| `Edit` | `queueServerEdit` -> `enqueueOutboxEntry`, keyed by server, md5, user id and field |
+| `Claim` | `claimOutboxEntry` with the scope `{ server, userId }`: the lowest id among the signed-in account's entries (`PerAccountClaim`; by user id alone without `SameServer`) |
+| `Check` | the check of the code before 1.8.0: an entry of another account is requeued and the drain stops |
+| `Guarded` | with `Guard` but not `GuardAtFetch`: the account check runs before the request awaits its token, a separate step |
+| `Send` | `sendEdit` then `completeOutboxEntry`; with `Guard` and `GuardAtFetch` the per-send client (`clientFor`) checks that the session is still the entry's account in its base URL, its token and the fetch that sends the request, so the check and the request are one step |
+| `Bounce` | `AccountChanged` or signed out: `requeueOutboxEntry`, the drain stops |
+| `Switch` | sign out, or sign in to another account, at any moment, also while an entry is in flight; the outbox is kept |
+
+`Upgrade` picks the old entries the update finds: none, one made with the stored account (`same`), two of another user id on either server (`otherUser`), or one of the same user id on the other server (`sameUidOtherServer`).
+
+| Config | PerAccountClaim | SameServer | Guard | Upgrade | Bounds | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| EditOutboxGuardBeforeAwait | TRUE | TRUE | TRUE, not at fetch | none | 3, 2 | mutation | SentToItsAccount |
+| EditOutboxCode | TRUE | TRUE | TRUE | none | 3 edits, 2 switches | current code | ok |
+| EditOutboxFixed | TRUE | TRUE | TRUE | none | 3 edits, 3 switches | current code, one more switch | ok |
+| EditOutboxUpgradeSame | TRUE | TRUE | TRUE | same | 2, 2 | current code after the update | ok |
+| EditOutboxUpgradeOtherUser | TRUE | TRUE | TRUE | otherUser | 2, 2 | current code after the update | ok |
+| EditOutboxUpgradeSameUid | TRUE | TRUE | TRUE | sameUidOtherServer | 2, 2 | current code after the update | ok |
+| EditOutboxForeignBlocks | FALSE | TRUE | TRUE | none | 3, 2 | mutation | liveness |
+| EditOutboxUserIdOnly | TRUE | FALSE | TRUE | none | 3, 2 | mutation | liveness |
+| EditOutboxUnguarded | TRUE | TRUE | FALSE | none | 3, 2 | mutation | SentToItsAccount |
+| EditOutboxBefore | FALSE | FALSE | FALSE | none | 3, 2 | the code before 1.8.0 | SentToItsAccount |
+| EditOutboxUpgradeBefore | FALSE | FALSE | FALSE | otherUser | 2, 2 | the code before 1.8.0 | SentToItsAccount |
+| EditOutboxUpgradeAnyLive | TRUE | TRUE | TRUE | same, live account not checked | 2, 2 | mutation | SentToItsAccount |
+
+All configs but `EditOutboxGuardBeforeAwait` set `GuardAtFetch`, and all but `EditOutboxUpgradeAnyLive` check that the live account is `folder_account` (`CheckLive`). A sign-in may come before the adoption: then nothing is adopted and the old entries stay parked until Discard, even if the stored account signs in again later; `OldOfStoredSent` holds for an adoption made while the stored account was live. An old entry made for the same user id on another server was made before the switch to the stored account, so it is parked.
+
+## LibraryIndex
+
+Promise: once the disk, the watcher and the walk are quiet, the rows of a root are the files on disk, one row per file under its name on disk (`DbMatchesDisk`); where the watcher can lose events without saying so, the rows match the disk eventually (`CatchesUp`).
+
+| Action | Code |
+|---|---|
+| `Create`, `Delete`, `CaseRename`, `FolderCaseRename` | another app or the user adds or deletes a photo, or renames a photo or its folder in case only (`a.jpg` to `A.jpg`, `Trip` to `trip`; with `Insensitive`, a volume that still finds it under the old spelling). A name is the file with the spelling of its folder and its own |
+| `AtomicSave` | `filelock::replace_file`, an editor or a download: a temp file renamed over the photo |
+| `Emit` | `platform/watch.rs` `Pending::resolve`: one `fs://changed` batch, resolved against the disk |
+| `Stat`, `Write` | `indexer.ts` `syncPaths`: with `Restat` the batch's paths are stat'ed (`stat_many`) right before the write; with `RealName = "full"` the stat answers the whole path as on disk (the OS real path), `"last"` only its last component, `"none"` the path asked; a path found under another spelling is renamed to it; with `Serial` walk batches, the gone-sweep and events go through one chain (`inLane`) |
+| `WalkKnown`, `WalkStamp`, `WalkList`, `WalkDone` | `indexer.ts` `scan`: the known rows (in the chain with `KnownInLane`), the folder's time (`walk_since`; before the listing with `StampFirst`, after it otherwise), the listing, then the batch and the gone-sweep. With `KnownInLane` and `Restat` the sweep reads the rows again in the chain and re-stats every row the walk did not see and every walked file whose row changed (`Sweep`) |
+| `Overflow` | the watcher drops its events; with `Rescan` it says so (notify's `Rescan` flag, a watcher error) and `applyChanges` watches the root again and walks it, after the walk that runs; with `Silent` it says nothing, as notify 8's Windows backend |
+| `SafetyWalk` | with `SafetyWalks` (Windows): every 15 minutes each root is watched again and walked; with `Light` the walk passes the folder time of the last walk and skips the folder when its time has not changed (`safetyWalk`) |
+| `Crash` | the app is killed; the next start walks again |
+
+| Config | Kind | Expected |
+|---|---|---|
+| LibraryIndexCode | current code: one chain, re-stat, rescan, known rows in the chain; 2 files, 3 disk changes, 1 crash, 1 overflow | ok |
+| LibraryIndexFixed | current code without overflows | ok |
+| LibraryIndexCaseInsensitive | current code on a case-insensitive volume, 1 file, 2 spellings of the file and of its folder | ok |
+| LibraryIndexWindows | current code, silent overflow, safety walk, `CatchesUp` under fairness | ok |
+| LibraryIndexWindowsStamps | as LibraryIndexWindows, the safety walk skips unchanged folders | ok |
+| LibraryIndexStampAfterList | mutation: the folder time is read after the listing | CatchesUp (liveness) |
+| LibraryIndexCaseStatAsked | mutation: stat answers the spelling it was asked | DbMatchesDisk |
+| LibraryIndexCaseLastOnly | mutation: stat corrects only the file name, not its folder | DbMatchesDisk |
+| LibraryIndexWindowsNoSafetyWalk | mutation: no safety walk where overflows are silent | CatchesUp (liveness) |
+| LibraryIndexBefore | the code before 1.8.0 | DbMatchesDisk |
+| LibraryIndexNoRescan | mutation: a reported overflow is ignored | DbMatchesDisk |
+| LibraryIndexKnownOutsideLane | mutation: the walk reads the known rows outside the chain | DbMatchesDisk |
+| LibraryIndexWalkRace | the code before, no saves | DbMatchesDisk |
+| LibraryIndexEvents | the code before, events only | DbMatchesDisk |
+| LibraryIndexRestatOnly | mutation: re-stat without the chain | DbMatchesDisk |
+| LibraryIndexSerialOnly | mutation: the chain without the re-stat | DbMatchesDisk |
+
+`LibraryIndexKnownOutsideLane` is how the first version of the fix failed: a rescan walk read the known rows while a write queued before it was still waiting. `LibraryIndexCaseStatAsked` is how the second failed: on Windows and macOS a stat of the old spelling still found the file, so its row stayed next to the new one. `LibraryIndexCaseLastOnly` is how the third failed: the stat corrected the file name but not a folder renamed in case only. `LibraryIndexStampAfterList` is how the first safety walk with folder times failed: a file added between the listing and the time read was missed, and every later walk skipped the folder. Checking the folder times also showed that a sweep against the rows read when the walk started misses a row written after that whose file is gone again, so the sweep reads the rows again in the chain.
+
+## StaleRead
+
+Promise: once quiet, the metadata (or hash) a row holds was read from the file's current version (`StoredIsCurrent`).
+
+| Action | Code |
+|---|---|
+| `Modify`, `Upsert` | another app saves the file (or its XMP sidecar); the watcher's batch marks the row pending again |
+| `Claim` | `pendingMetadata` / `pendingHashes`, which return the size and stamp they claimed |
+| `Read` | `readMetadata` / `md5File` |
+| `Apply` | `applyFileMetadata` / `setFileHashes`; with `Guard` only `WHERE size_bytes IS ? AND modified_at IS ?` of the claim |
+
+| Config | Guard | MaxVer | Kind | Expected |
+|---|---|---|---|---|
+| StaleReadCode | TRUE | 3 | current code | ok |
+| StaleReadFixed | TRUE | 5 | current code, more versions | ok |
+| StaleReadBefore | FALSE | 3 | the code before 1.8.0 | StoredIsCurrent |
+
+## LiveQuery
+
+Promise: once quiet, a live query shows the last commit (`SeesLastCommit`) and its per-key cache holds it too (`CacheHoldsLastCommit`).
+
+| Action | Code |
+|---|---|
+| `Commit`, `HubEmit` | a write, then the Rust change hub's `db://changed`, lost while no JS listener is registered |
+| `Listen` | `executor.ts` `onDbChanged`: the listener is registered; with `ResyncOnListen` it reports one change of unknown tables |
+| `JsRecv`, `FlushStart`, `FlushEnd` | the JS change hub: dirty, then `flush()` calls each watcher |
+| `LoadExec`, `LoadDone` | `live.ts` `run()`: the read, its answer shown only if it is the newest, and cached only if no later-started read is cached (`CacheOrder`) |
+
+| Config | SeqCheck | ResetFirst | CacheOrder | ResyncOnListen | Kind | Expected |
+|---|---|---|---|---|---|---|
+| LiveQuery | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| LiveQueryNoSeq | FALSE | TRUE | TRUE | TRUE | mutation | SeesLastCommit |
+| LiveQueryCacheLastAnswer | TRUE | TRUE | FALSE | TRUE | mutation | CacheHoldsLastCommit |
+| LiveQueryLateListen | TRUE | TRUE | TRUE | FALSE | mutation | SeesLastCommit |
+| LiveQueryBefore | TRUE | TRUE | FALSE | FALSE | the code before 1.8.0 | SeesLastCommit |
+| LiveQueryResetAfter | TRUE | FALSE | TRUE | TRUE | mutation | SeesLastCommit |
+
+## WriteBack
+
+Promises: the photo is always a whole file (`Intact`); no write of the app drops an edit another write of the app made after it read the file (`AppEditsKept`); and none drops an edit another app made after the read (`ExternalEditsKept`).
+
+| Action | Code |
+|---|---|
+| `Read` | `filelock::stamp` (size, mtime), then the bytes: `xmp/files.rs` `write_jpeg` / `write_sidecar`, `jpegmeta.rs` `set_file_orientation`, `ops.rs` `rotate_reencode`; with `Lock` under `filelock::lock_all` of every file the call writes, which `xmp::files::write` and `ops::rotate_file` hold until the rename |
+| `Open`, `Write1`, `Write2` | `filelock::replace_file` creates the temp file (with `Unique` one name per write: `<file>.<pid>-<n>.lpview-tmp`), writes it in two parts and syncs it |
+| `Verify` | with `Check`, the file still has the stamp that was read; otherwise the write gives up and removes its temp file |
+| `Rename` | renames the temp file over the file. With `Split` the app's `Verify` and `Rename` are two steps, as the code's two system calls are; without it they are one (an idealisation). The external editor renames without any check |
+
+| Config | Unique | Lock | Check | Split | Invariants | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| WriteBackCode | TRUE | TRUE | TRUE | TRUE | Intact, AppEditsKept | current code | ok |
+| WriteBackAtomic | TRUE | TRUE | TRUE | FALSE | all | current code with check and rename as one step | ok |
+| WriteBackExternal | TRUE | TRUE | TRUE | TRUE | Intact, ExternalEditsKept | known residual | ExternalEditsKept |
+| WriteBackNoLock | TRUE | FALSE | TRUE | TRUE | Intact, AppEditsKept | mutation | AppEditsKept |
+| WriteBackBefore | FALSE | FALSE | FALSE | FALSE | all | the code before 1.8.0 | Intact |
+| WriteBackUniqueOnly | TRUE | FALSE | FALSE | FALSE | Intact, AppEditsKept | mutation | AppEditsKept |
+| WriteBackFixedNoCheck | TRUE | TRUE | FALSE | FALSE | all | mutation | NoAppClobber |
+
+`WriteBackExternal` is the residual: another app that saves between the check and the rename loses its save, a window of two system calls instead of the whole read, edit and write. `WriteBackNoLock` shows the lock is needed once the check and the rename are separate steps.
+
+## Needs no model
+
+- **Editable fields** (`useEditable`) save one after the other, and the typed value stays on screen until the file shows it (`WriteBack` is the file).
+- **Server details, folder listings and JPEG headers** are read for the photo on screen; an answer for a photo that was left is dropped.
+- **The info cache** is keyed by the file's version, and the thumbnail queue only orders reads.

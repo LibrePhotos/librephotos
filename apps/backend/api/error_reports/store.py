@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import datetime
 import json
+import zlib
 from collections.abc import Mapping
 
+from django.db import connection, transaction
 from django.db.models import F
 from django.utils import timezone
 
@@ -26,6 +28,7 @@ MAX_AGE = datetime.timedelta(days=30)
 REPEAT_WINDOW = datetime.timedelta(days=1)
 # A saved event larger than this loses its lines of code, then frames.
 MAX_EVENT_BYTES = 64 * 1024
+ERROR_REPORT_LOCK = 0x4C45
 
 
 def _size(event: JsonObject) -> int:
@@ -75,34 +78,46 @@ def prune(now: datetime.datetime | None = None) -> None:
         ErrorReport.objects.filter(id__in=older).delete()
 
 
+def hold_fingerprint(digest: str) -> None:
+    if connection.vendor != "postgresql":
+        return
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(%s, %s)",
+            [ERROR_REPORT_LOCK, zlib.crc32(digest.encode()) & 0x7FFFFFFF],
+        )
+
+
 def save_event(event: Mapping[str, Json], source: str) -> tuple[ErrorReport, bool]:
     """Scrub ``event`` and save it; True when it is a new report, not a repeat."""
     scrubbed = fit(scrub_event(event, scrub_context(), source=source))
-    now = timezone.now()
     digest = fingerprint(scrubbed)
-    repeat = (
-        ErrorReport.objects.filter(
-            fingerprint=digest, last_seen__gte=now - REPEAT_WINDOW
+    with transaction.atomic():
+        hold_fingerprint(digest)
+        now = timezone.now()
+        repeat = (
+            ErrorReport.objects.filter(
+                fingerprint=digest, last_seen__gte=now - REPEAT_WINDOW
+            )
+            .order_by("-last_seen")
+            .first()
         )
-        .order_by("-last_seen")
-        .first()
-    )
-    if repeat is not None:
-        ErrorReport.objects.filter(id=repeat.id).update(
-            occurrences=F("occurrences") + 1, last_seen=now
+        if repeat is not None:
+            ErrorReport.objects.filter(id=repeat.id).update(
+                occurrences=F("occurrences") + 1, last_seen=now
+            )
+            repeat.refresh_from_db()
+            return repeat, False
+        level = scrubbed.get("level")
+        report = ErrorReport.objects.create(
+            source=source,
+            fingerprint=digest,
+            title=title(scrubbed),
+            level=level if isinstance(level, str) else "error",
+            release=str(scrubbed.get("release") or ""),
+            event=scrubbed,
+            first_seen=now,
+            last_seen=now,
         )
-        repeat.refresh_from_db()
-        return repeat, False
-    level = scrubbed.get("level")
-    report = ErrorReport.objects.create(
-        source=source,
-        fingerprint=digest,
-        title=title(scrubbed),
-        level=level if isinstance(level, str) else "error",
-        release=str(scrubbed.get("release") or ""),
-        event=scrubbed,
-        first_seen=now,
-        last_seen=now,
-    )
-    prune(now)
+        prune(now)
     return report, True

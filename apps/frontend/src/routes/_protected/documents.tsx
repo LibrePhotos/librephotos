@@ -28,7 +28,7 @@ function OnlyDocuments() {
   // Pig reports the day groups on screen; their placeholders name the pages still to load.
   const getAlbums = useDateAlbumDayPages({ photosetType: Photoset.DOCUMENTS });
 
-  const emptyAction = useScanEmptyStateAction(t("emptystate.documents.description"));
+  const emptyAction = useScanEmptyStateAction(t("emptystate.documents.description"), groups.length === 0, "documents");
   const emptyStateConfig: EmptyStateConfig = useMemo(
     () => ({
       icon: <FileText size={40} />,

@@ -5,14 +5,16 @@ import { fileURLToPath } from "node:url";
 import { commentViolations } from "./conventions/comments.mjs";
 import { collectChanges } from "./conventions/diff.mjs";
 import { docsViolation } from "./conventions/docs-rule.mjs";
+import { STATEFUL_PATHS_FILE, readStatefulPaths, verificationViolation } from "./conventions/verification-rule.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-const USAGE = `Usage: node scripts/check-conventions.mjs [--base <rev>] [--head <rev>] [--only comments|docs] [--json]
+const USAGE = `Usage: node scripts/check-conventions.mjs [--base <rev>] [--head <rev>] [--only comments|docs|verification] [--json]
 
 Checks the change between the merge base of <rev> (default origin/dev) and the
 working tree (or --head) against the AGENTS.md rules: no comments on added lines,
-and a docs change with every app or package source change.`;
+a docs change with every app or package source change, and a verification/ change
+with every change to stateful code (${STATEFUL_PATHS_FILE}).`;
 
 const COMMENTS_HINT =
   "AGENTS.md: new or changed code carries no comments. Say it with names, types and tests; put the why in the commit message, the PR or the docs.";
@@ -22,6 +24,13 @@ const DOCS_HINT = [
   "What users see goes in apps/docs/docs/user-guide/, deploy, settings and env vars in apps/docs/docs/installation/,",
   "internal changes in apps/docs/docs/development/. Tests, workflows, lockfiles, translations and",
   "version-only dependency bumps are exempt.",
+].join("\n");
+
+const VERIFICATION_HINT = [
+  "AGENTS.md: every change to stateful code (listed in verification/stateful-paths.json) is formally verified with TLA+.",
+  "Model the steps it changes under verification/<area>/, run node scripts/check-verification.mjs and record the",
+  "result in verification/expectations.json in the same PR. Tests, workflows, lockfiles, translations and",
+  "version-only dependency bumps are exempt. See apps/docs/docs/development/contribution/formal-verification.md.",
 ].join("\n");
 
 function annotate(path, line, message) {
@@ -57,6 +66,18 @@ function reportDocs(violation) {
   return false;
 }
 
+function reportVerification(violation) {
+  if (!violation) {
+    console.log("verification: every stateful change comes with a verification/ change, or none is needed");
+    return true;
+  }
+  console.log(`verification: ${violation.sources.length} stateful file(s) changed without a change under verification/:`);
+  for (const path of violation.sources.slice(0, 40)) console.log(`  ${path}`);
+  if (violation.sources.length > 40) console.log(`  ... and ${violation.sources.length - 40} more`);
+  console.log(VERIFICATION_HINT);
+  return false;
+}
+
 function main() {
   const { values } = parseArgs({
     options: {
@@ -71,20 +92,23 @@ function main() {
     console.log(USAGE);
     return 0;
   }
-  if (values.only && !["comments", "docs"].includes(values.only)) {
+  if (values.only && !["comments", "docs", "verification"].includes(values.only)) {
     console.error(USAGE);
     return 2;
   }
   const files = collectChanges({ cwd: repoRoot, base: values.base, head: values.head });
-  const comments = values.only === "docs" ? null : commentViolations(files.filter((file) => file.status !== "deleted"));
-  const docs = values.only === "comments" ? undefined : docsViolation(files);
+  const runs = (rule) => !values.only || values.only === rule;
+  const comments = runs("comments") ? commentViolations(files.filter((file) => file.status !== "deleted")) : null;
+  const docs = runs("docs") ? docsViolation(files) : undefined;
+  const verification = runs("verification") ? verificationViolation(files, readStatefulPaths(repoRoot)) : undefined;
   if (values.json) {
-    console.log(JSON.stringify({ comments, docs: docs ?? null }, null, 2));
-    return (comments && (comments.violations.length || comments.errors.length)) || docs ? 1 : 0;
+    console.log(JSON.stringify({ comments, docs: docs ?? null, verification: verification ?? null }, null, 2));
+    return (comments && (comments.violations.length || comments.errors.length)) || docs || verification ? 1 : 0;
   }
   const commentsOk = comments ? reportComments(comments) : true;
   const docsOk = docs === undefined ? true : reportDocs(docs);
-  return commentsOk && docsOk ? 0 : 1;
+  const verificationOk = verification === undefined ? true : reportVerification(verification);
+  return commentsOk && docsOk && verificationOk ? 0 : 1;
 }
 
 try {

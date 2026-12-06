@@ -164,8 +164,8 @@ export function ModalPersonEdit({
       <Stack>
         <Text c="dimmed">
           {prompt ??
-            t("personedit.numberselected", {
-              number: selectedFaces.length,
+            t("personedit.selected", {
+              count: selectedFaces.length,
             })}
         </Text>
         {selectedFaces.length > 0 && (

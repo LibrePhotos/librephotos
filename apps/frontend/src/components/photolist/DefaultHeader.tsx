@@ -5,7 +5,7 @@ import { DateTime } from "luxon";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useAccessToken } from "../../api_client/auth/hooks";
-import { useFetchUserListQuery, useFetchUserSelfDetailsQuery } from "../../api_client/user/hooks";
+import { useFetchUserSelfDetailsQuery } from "../../api_client/user/hooks";
 import { parseInstant } from "../../util/dateUtils";
 import { PageHeader } from "../PageHeader";
 import type { SizeSort } from "./photoSort";
@@ -207,13 +207,12 @@ export function DefaultHeader(props: Props) {
 
   // Don't fetch user data on public pages
   const { data: userSelfDetails } = useFetchUserSelfDetailsQuery(isPublic ? "" : (auth?.access?.user_id ?? ""));
-  const { data: userList } = useFetchUserListQuery(isPublic);
   const { location } = router.state;
 
   // An admin's empty timeline before a scan directory is set: the welcome instead of a header.
   const unconfigured = auth?.access?.is_admin === true && !userSelfDetails?.scan_directory;
   if (unconfigured && !loading && location.pathname === "/" && numPhotosetItems < 1) {
-    return <ScanDirectoryWelcome userSelfDetails={userSelfDetails} userList={userList} />;
+    return <ScanDirectoryWelcome />;
   }
 
   // The view switcher on the views that have one; otherwise the plain title

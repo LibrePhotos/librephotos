@@ -19,7 +19,10 @@ let reported = 0;
 let client: Promise<SentryClient> | undefined;
 
 function loadClient(): Promise<SentryClient> {
-  client ??= import("./sentryClient");
+  client ??= import("./sentryClient").catch((error: unknown) => {
+    client = undefined;
+    throw error;
+  });
   return client;
 }
 

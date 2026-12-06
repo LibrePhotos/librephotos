@@ -5,6 +5,7 @@ use std::time::UNIX_EPOCH;
 use serde::Serialize;
 
 use crate::formats::{FileKind, kind_of};
+use crate::xmp::files::{SidecarTimes, is_sidecar, sidecar_ms};
 
 #[derive(Serialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -13,6 +14,7 @@ pub struct FileEntry {
     pub name: String,
     pub size: u64,
     pub modified_ms: i64,
+    pub sidecar_ms: Option<i64>,
     pub kind: FileKind,
 }
 
@@ -53,9 +55,16 @@ pub fn list_folder(path: &str) -> Result<FolderListing, String> {
         Err(e) => return Err(e.to_string()),
     };
     let mut files = Vec::with_capacity(256);
+    let mut sidecars = SidecarTimes::default();
     for entry in entries {
         let Ok(entry) = entry else { continue };
         let name = entry.file_name();
+        if is_sidecar(Path::new(&name)) {
+            if let Ok(meta) = entry.metadata() {
+                sidecars.note(&name.to_string_lossy(), &meta);
+            }
+            continue;
+        }
         let Some(kind) = kind_of(Path::new(&name)) else {
             continue;
         };
@@ -68,8 +77,12 @@ pub fn list_folder(path: &str) -> Result<FolderListing, String> {
             path: entry.path().to_string_lossy().into_owned(),
             size: meta.len(),
             modified_ms: modified_ms(&meta),
+            sidecar_ms: None,
             kind,
         });
+    }
+    for f in &mut files {
+        f.sidecar_ms = sidecars.of(&f.name);
     }
     files.sort_unstable_by(|a, b| natural_cmp(&a.name, &b.name));
     let index = if meta.is_dir() {
@@ -110,6 +123,7 @@ pub fn only_this_file(
             name: name.to_string_lossy().into_owned(),
             size: meta.len(),
             modified_ms: modified_ms(meta),
+            sidecar_ms: sidecar_ms(given),
             kind,
         }],
         index: 0,
@@ -120,6 +134,24 @@ pub fn only_this_file(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_listing_carries_each_picture_s_sidecar_time() {
+        let dir = std::env::temp_dir().join(format!("lpview-listing-xmp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["a.jpg", "b.jpg", "a.xmp"] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        let listed = list_folder(dir.to_str().unwrap()).unwrap();
+        let got: Vec<_> = listed
+            .files
+            .iter()
+            .map(|f| (f.name.as_str(), f.sidecar_ms.is_some()))
+            .collect();
+        assert_eq!(got, [("a.jpg", true), ("b.jpg", false)]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn natural_sort_like_explorer() {

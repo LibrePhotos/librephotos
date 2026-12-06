@@ -30,6 +30,10 @@ from chunked_upload.settings import EXPIRATION_DELTA
 from chunked_upload.views import ChunkedUploadCompleteView
 
 
+class ProcessKilled(BaseException):
+    pass
+
+
 def outcome(view, request):
     """The status code ``view`` answers ``request`` with."""
     try:
@@ -113,6 +117,21 @@ class ChunkTransitionTest(ChunkedUploadViewTestBase):
 
         retry = self.chunk_request(upload, b"BBBBB")
         self.assertEqual(200, outcome(self.make_view(retry), retry))
+        self.assertEqual(b"AAAAABBBBB", staged_bytes(upload))
+
+    def test_a_request_killed_before_its_write_leaves_the_offset_for_a_retry(self):
+        upload = self.make_upload(content=b"AAAAA")
+        request = self.chunk_request(upload, b"BBBBB")
+        with patch.object(ChunkedUpload, "write_chunk", side_effect=ProcessKilled):
+            with self.assertRaises(ProcessKilled):
+                self.make_view(request)._post(request)
+        upload.refresh_from_db()
+        self.assertEqual(5, upload.offset)
+
+        retry = self.chunk_request(upload, b"BBBBB")
+        self.assertEqual(200, outcome(self.make_view(retry), retry))
+        upload.refresh_from_db()
+        self.assertEqual(10, upload.offset)
         self.assertEqual(b"AAAAABBBBB", staged_bytes(upload))
 
     def test_a_long_upload_that_keeps_sending_chunks_does_not_expire(self):

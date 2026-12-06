@@ -63,6 +63,9 @@ jobs:
       - name: Typecheck
         working-directory: apps/desktop
         run: npm run typecheck
+      - name: Test the UI code
+        working-directory: apps/desktop
+        run: npm test
       - name: Build the UI
         working-directory: apps/desktop
         run: npx vite build

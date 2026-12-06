@@ -9,10 +9,17 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
+import { NOTHING_TO_CONFIRM } from "./confirmPlan";
+import { FacesTab } from "./facesTab";
 import { HeaderButtons } from "./HeaderButtons";
 import type { FaceSelection } from "./hooks/useVirtualizedGrid";
+import { SelectionToolbar } from "./SelectionToolbar";
 
-const stubs = vi.hoisted(() => ({ tab: "labeled" as string, train: vi.fn<() => void>() }));
+const stubs = vi.hoisted(() => ({
+  tab: "labeled" as string,
+  train: vi.fn<() => void>(),
+  showGuide: vi.fn<() => void>(),
+}));
 
 vi.mock("@tanstack/react-router", () => ({
   getRouteApi: () => ({
@@ -61,6 +68,7 @@ beforeAll(async () => {
 beforeEach(() => {
   stubs.tab = "labeled";
   stubs.train.mockReset();
+  stubs.showGuide.mockReset();
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -74,24 +82,41 @@ afterEach(async () => {
 const faces = (count: number): FaceSelection[] =>
   Array.from({ length: count }, (_, i) => ({ face_id: i + 1, face_url: null }));
 
-async function renderToolbar(selectedFaces: FaceSelection[], deleteFaces = () => {}) {
+async function renderToolbar(
+  selectedFaces: FaceSelection[],
+  deleteFaces = () => {},
+  showGuide: (() => void) | null = stubs.showGuide
+) {
   await act(async () =>
     root.render(
       // env="test": no transitions or portals, so the dialog renders in place
       <MantineProvider env="test">
         <HeaderButtons
-          selectMode={selectedFaces.length > 0}
-          selectedFaces={selectedFaces}
-          changeSelectMode={() => {}}
-          addFaces={() => {}}
-          deleteFaces={deleteFaces}
-          notThisPerson={() => {}}
-          restoreFaces={() => {}}
+          selection={
+            selectedFaces.length > 0 ? (
+              <SelectionToolbar
+                tab={FacesTab.parse(stubs.tab)}
+                count={selectedFaces.length}
+                plan={NOTHING_TO_CONFIRM}
+                docked={false}
+                single={null}
+                actions={{
+                  clear: () => {},
+                  confirm: () => {},
+                  reject: () => {},
+                  name: () => {},
+                  remove: deleteFaces,
+                  restore: () => {},
+                }}
+              />
+            ) : null
+          }
           allCollapsed
           toggleAllCollapsed={() => {}}
           canCollapse
           personGroups={[]}
           groupId={undefined}
+          showGuide={showGuide ?? undefined}
         />
       </MantineProvider>
     )
@@ -110,6 +135,33 @@ describe("the faces toolbar", () => {
 
     await renderToolbar(faces(1234));
     expect(buttonWithText("1,234 selected")).toBeDefined();
+  });
+
+  it("finds more photos of the people who have a name, and explains how naming works", async () => {
+    await renderToolbar([]);
+    await act(async () => buttonLabelled("Find more photos of these people").click());
+    expect(stubs.train).toHaveBeenCalledOnce();
+
+    await act(async () => buttonLabelled(i18n.t("moreactions")).click());
+    await act(async () => buttonWithText("How naming people works").click());
+    expect(stubs.showGuide).toHaveBeenCalledOnce();
+  });
+
+  it("does not offer the explanation while there is nobody to name", async () => {
+    await renderToolbar([], undefined, null);
+    await act(async () => buttonLabelled(i18n.t("moreactions")).click());
+    expect(container.textContent).toContain("Expand all groups");
+    expect(container.textContent).not.toContain("How naming people works");
+  });
+
+  it("does not offer to move faces to the tab they are on", async () => {
+    const reject = `button[aria-label='${i18n.t("facesdashboard.rejectselected", { group: i18n.t("settings.unknown") })}']`;
+    await renderToolbar(faces(1));
+    expect(container.querySelector(reject)).not.toBeNull();
+
+    stubs.tab = "unknown";
+    await renderToolbar(faces(1));
+    expect(container.querySelector(reject)).toBeNull();
   });
 
   it("offers the analysis method and the confidence only on the Inferred tab", async () => {

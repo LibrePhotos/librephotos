@@ -12,7 +12,8 @@ export const db: AppDatabase = createDatabase(executor);
 export const hub: ChangeHub = createChangeHub({
   subscribe: listener =>
     onDbChanged(tables => {
-      for (const table of tables) listener(table);
+      if (tables === null) listener();
+      else for (const table of tables) listener(table);
     }),
   defer: () => performance.now() - lastInteraction < 200,
 });

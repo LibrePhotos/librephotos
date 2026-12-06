@@ -14,15 +14,21 @@ user's trash, deleted outside the request.
 """
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from constance import config as site_config
+from django.conf import settings
+from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
 from api.models import DeletionLog, LongRunningJob, Photo, User
 from api.models.long_running_job import JobCancelledError
+from api.photos.file_cleanup import remove_abandoned_staged_thumbnails
 from api.photos.files import Removal, remove_photos
+from api.photos.row_locks import lock_edits_and_photos
+from api.sharing.copies import remove_orphaned_copies
+from api.thumbnails.metadata import remove_abandoned_copies
 
 logger = logging.getLogger(__name__)
 
@@ -42,11 +48,20 @@ def cleanup_deleted_photos() -> None:
     )
     for photo in deleted_photos:
         try:
-            photo.delete()
+            _delete_locked(photo)
         except Exception:
             logger.exception(
                 "Could not delete removed photo %s, skipping it.", photo.image_hash
             )
+    remove_abandoned_staged_thumbnails()
+    remove_abandoned_copies(settings.MEDIA_ROOT)
+    remove_orphaned_copies()
+
+
+def _delete_locked(photo: Photo) -> None:
+    with transaction.atomic():
+        lock_edits_and_photos([photo.pk])
+        photo.delete()
 
 
 def trash_retention_days() -> int:
@@ -60,11 +75,11 @@ def expired_trash(days: int) -> QuerySet[Photo]:
     Every photo in the trash has a ``trashed_at``: ``trash_photos`` sets it,
     and migrations 0173 and 0234 gave one to the rows that had none.
     """
-    return Photo.objects.filter(
-        in_trashcan=True,
-        removed=False,
-        trashed_at__lte=timezone.now() - timedelta(days=days),
-    )
+    return _trashed_before(timezone.now() - timedelta(days=days))
+
+
+def _trashed_before(cutoff: datetime) -> QuerySet[Photo]:
+    return Photo.objects.filter(in_trashcan=True, removed=False, trashed_at__lte=cutoff)
 
 
 def expired_trash_counts(days: int) -> tuple[int, int]:
@@ -88,12 +103,16 @@ def empty_expired_trash() -> int:
     days = trash_retention_days()
     if days == 0:
         return 0
-    removal = remove_photos(expired_trash(days))
+    cutoff = timezone.now() - timedelta(days=days)
+    removal = remove_photos(_trashed_before(cutoff), trashed_before=cutoff)
     logger.info(
-        "Trash retention (%s days): deleted %s photos, %s failed.",
+        "Trash retention (%s days): deleted %s photos, %s failed, %s kept because"
+        " their drive is not connected, %s because their files were not recognised.",
         days,
         removal.removed,
         len(removal.failed),
+        len(removal.drive_away),
+        len(removal.unrecognised),
     )
     return removal.removed
 
@@ -104,6 +123,8 @@ def _job_details(removal: Removal) -> dict[str, object]:
         "deleted": removal.removed,
         "failed_count": len(removal.failed),
         "failed": [photo.image_hash for photo in removal.failed[:MAX_JOB_ERRORS]],
+        "drive_away_count": len(removal.drive_away),
+        "unrecognised_count": len(removal.unrecognised),
     }
 
 

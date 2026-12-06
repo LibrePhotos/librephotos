@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from "react";
-import { Photo, usePhotoDetailsQuery } from "@librephotos/api-client";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { endpoints, Photo, photoKeys, useApiClient, type ApiClient } from "@librephotos/api-client";
 import { useDb, useReactiveQuery } from "@/db/provider";
 import { parseJson } from "@/lib/guards";
-import { getPhotoDetail, putPhotoDetail, remotePhotoIdByHash } from "@librephotos/local-db";
+import { getPhotoDetail, putPhotoDetail, remotePhotoIdByHash, type AppDatabase } from "@librephotos/local-db";
 
 export type PhotoDetailState = {
   detail: Photo | null;
@@ -11,40 +12,52 @@ export type PhotoDetailState = {
   fromCache: boolean;
 };
 
-/**
- * Cache-then-network photo detail. Reads the cached payload from
- * remote_photo_detail first (instant), fires the network fetch via api-client,
- * and writes the fresh payload back to the cache on success.
- */
+const OVERTAKEN_ANSWERS = 3;
+
+async function keepDetail(db: AppDatabase, imageHash: string, photo: Photo, requestedAt: number): Promise<boolean> {
+  const photoId = await remotePhotoIdByHash(db, imageHash);
+  return photoId === null || (await putPhotoDetail(db, photoId, JSON.stringify(photo), requestedAt));
+}
+
+export async function fetchIntoCache(client: ApiClient, db: AppDatabase, imageHash: string): Promise<Photo> {
+  for (let overtaken = 0; overtaken < OVERTAKEN_ANSWERS; overtaken += 1) {
+    const requestedAt = Date.now();
+    const photo = await endpoints.fetchPhotoDetails(client, imageHash);
+    if (await keepDetail(db, imageHash, photo, requestedAt).catch(() => true)) return photo;
+  }
+  throw new Error("the photo kept changing while its details were loaded");
+}
+
 export function usePhotoDetail(imageHash: string | undefined): PhotoDetailState {
   const db = useDb();
-  const { data: cachedRow } = useReactiveQuery(
+  const client = useApiClient();
+  const { data: payload } = useReactiveQuery(
     ["photo-detail-cache", imageHash ?? null],
     async (d) => {
       const photoId = imageHash ? await remotePhotoIdByHash(d, imageHash) : null;
-      const row = photoId ? await getPhotoDetail(d, photoId) : null;
-      return photoId ? { photoId, payload: row?.payload ?? null } : null;
+      return photoId ? ((await getPhotoDetail(d, photoId))?.payload ?? null) : null;
     },
     null,
     { tables: ["remote_photo", "remote_photo_detail"] }
   );
-  const photoId = cachedRow?.photoId ?? null;
 
   const cached = useMemo<Photo | null>(() => {
-    if (!cachedRow?.payload) return null;
-    const parsed = Photo.safeParse(parseJson(cachedRow.payload));
+    if (!payload) return null;
+    const parsed = Photo.safeParse(parseJson(payload));
     return parsed.success ? parsed.data : null;
-  }, [cachedRow]);
+  }, [payload]);
 
-  const query = usePhotoDetailsQuery(imageHash);
+  const query = useQuery({
+    queryKey: photoKeys.detail(imageHash ?? ""),
+    queryFn: () => {
+      if (!imageHash) throw new Error("no photo");
+      return fetchIntoCache(client, db, imageHash);
+    },
+    enabled: !!imageHash,
+  });
 
-  useEffect(() => {
-    if (query.data && photoId) void putPhotoDetail(db, photoId, JSON.stringify(query.data), Date.now());
-  }, [db, photoId, query.data]);
-
-  const detail = query.data ?? cached;
   return {
-    detail: detail ?? null,
+    detail: cached ?? query.data ?? null,
     isLoading: query.isLoading && !cached,
     isError: query.isError && !cached,
     fromCache: !query.data && !!cached,
