@@ -41,6 +41,7 @@ from api.models.photo_ocr import PhotoOcr
 from api.models.photo_search import PhotoSearch
 from api.models.photo_stack import PhotoStack
 from api.models.thumbnail import Thumbnail
+from api.photos.turn_state import turn_state
 from api.search.similarity import search_similar_image
 from api.serializers.fields import (
     ShareExpiryField,
@@ -722,6 +723,9 @@ class PhotoSerializer(serializers.ModelSerializer):
     ocr = serializers.SerializerMethodField()
     # The edited picture (``api.editing``): its version and size, owner only.
     edit = serializers.SerializerMethodField()
+    turn_state = serializers.SerializerMethodField(
+        help_text="Owner only: what a rotation names as from_turn_state"
+    )
     # What the video is, in the form the browser's canPlayType() takes, so the
     # frontend asks for a conversion only when this browser cannot play it.
     video_playback_type = serializers.SerializerMethodField()
@@ -828,6 +832,7 @@ class PhotoSerializer(serializers.ModelSerializer):
             "metadata",
             "ocr",
             "edit",
+            "turn_state",
             "local_orientation",
             "original_mime_type",
             # "equirectangular" for a 360° photo sphere the lightbox can open
@@ -1055,6 +1060,13 @@ class PhotoSerializer(serializers.ModelSerializer):
         if request is None or request.user != obj.owner:
             return None
         return edit_summary(_edit_of(obj))
+
+    def get_turn_state(self, obj: Photo) -> str | None:
+        request = self.context.get("request")
+        if request is None or request.user != obj.owner:
+            return None
+        thumbnail = thumbnail_of(obj)
+        return turn_state(_edit_of(obj), thumbnail.render_version if thumbnail else 0)
 
     def get_similar_photos(self, obj: Photo) -> list:
         if self._visitor_grant(obj) is not None or self._album_grant(obj) is not None:
@@ -1723,6 +1735,17 @@ class RotatePhotoRequest(serializers.Serializer[None]):
         ),
     )
     flip_horizontal = serializers.BooleanField(default=False)
+    from_turn_state = serializers.CharField(
+        default=None,
+        allow_null=True,
+        max_length=64,
+        help_text=(
+            "The photo's turn_state as the client saw it. When the photo was "
+            "turned, edited or rendered again since, nothing is turned and the "
+            "answer is 409 turn_moved_on, so a request sent again after a lost "
+            "answer does not turn the photo twice. Without it every request turns"
+        ),
+    )
 
 
 class RotatePhotoResponse(serializers.Serializer[None]):
@@ -1735,6 +1758,19 @@ class RotatePhotoResponse(serializers.Serializer[None]):
             "The new orientation code, 1 to 8. Numbered like EXIF Orientation, "
             "but 6 and 8 render swapped: 6 is a quarter turn counter-clockwise, "
             "8 clockwise"
+        )
+    )
+    turn_state = serializers.CharField(
+        help_text="The photo's turn_state now, for the next from_turn_state"
+    )
+    thumbnail_revision = serializers.IntegerField(
+        help_text="The thumbnail_revision of the picture published now"
+    )
+    picture_pending = serializers.BooleanField(
+        help_text=(
+            "Whether a newer picture is still being rendered, for example for a "
+            "turn made elsewhere meanwhile: thumbnail_revision moves on once it is "
+            "there"
         )
     )
     last_modified = serializers.DateTimeField()

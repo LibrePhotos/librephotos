@@ -874,7 +874,10 @@ def _write_capture_time(photo: Photo, use_sidecar: bool) -> None:
 
 
 def rotate_photo(
-    photo: Photo, angle: int = 0, flip_horizontal: bool = False
+    photo: Photo,
+    angle: int = 0,
+    flip_horizontal: bool = False,
+    from_turn: str | None = None,
 ) -> str | None:
     """Rotate the photo non-destructively.
 
@@ -912,14 +915,14 @@ def rotate_photo(
     # local_orientation gives; its original is not touched.
     from api.editing.renditions import rotate_edit
 
-    if rotate_edit(photo, angle, flip_horizontal):
+    if rotate_edit(photo, angle, flip_horizontal, from_turn):
         return None
 
-    turned = _turn(photo, angle, flip_horizontal)
+    turned = _turn(photo, angle, flip_horizontal, from_turn)
     if turned is None:
         from api.editing.renditions import EditMovedOnError
 
-        if rotate_edit(photo, angle, flip_horizontal):
+        if rotate_edit(photo, angle, flip_horizontal, from_turn):
             return None
         raise EditMovedOnError(photo.image_hash)
     try:
@@ -950,8 +953,12 @@ def _render_turn(photo: Photo, turned: _Turned) -> None:
         )
 
 
-def _turn(photo: Photo, angle: int, flip_horizontal: bool) -> _Turned | None:
+def _turn(
+    photo: Photo, angle: int, flip_horizontal: bool, from_turn: str | None = None
+) -> _Turned | None:
     from api.models.photo_edit import PhotoEdit
+    from api.models.thumbnail import Thumbnail
+    from api.photos.turn_state import check_turn_state, turn_state
     from api.thumbnails import render
     from api.thumbnails.face_turns import record_turn
 
@@ -966,6 +973,14 @@ def _turn(photo: Photo, angle: int, flip_horizontal: bool) -> _Turned | None:
             .only("local_orientation")
             .get(pk=photo.pk)
         )
+        if from_turn is not None:
+            render_version = (
+                Thumbnail.objects.select_for_update()
+                .filter(pk=photo.pk)
+                .values_list("render_version", flat=True)
+                .first()
+            )
+            check_turn_state(from_turn, turn_state(edit, render_version or 0))
         photo.local_orientation = compose_orientation(
             locked.local_orientation,
             delta_angle_cw=angle,

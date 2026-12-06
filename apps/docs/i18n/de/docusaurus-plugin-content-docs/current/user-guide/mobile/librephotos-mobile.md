@@ -132,6 +132,12 @@ Originale in voller Auflösung werden bei Bedarf geholt, wenn du ein Foto öffne
 Ansehen eines Originals braucht also eine Verbindung, außer es ist ein Foto, das schon auf
 deinem Gerät liegt.
 
+<Since version="1.8.0" /> Zum Drehen eines Fotos braucht die App eine Verbindung. Geht die Antwort
+auf eine Drehung verloren und du drehst das Foto noch einmal, oder wurde das Foto seit dem Öffnen auf
+einem anderen Gerät gedreht, dreht die App es nicht ein zweites Mal: Sie sagt, dass das Foto schon
+gedreht oder geändert wurde, und zeigt es so, wie es auf dem Server ist. Bis 1.7.0 drehte der zweite
+Versuch das Foto um 180°.
+
 <Since version="1.8.0" /> Die Vorschaubilder für das Raster bleiben innerhalb der Cachegröße, die in den
 Einstellungen festgelegt ist, und wenn der Cache voll ist, entfernt die App die Vorschaubilder, die du am längsten
 nicht angesehen hast. **Clear cache** (Cache leeren) in den Einstellungen löscht die

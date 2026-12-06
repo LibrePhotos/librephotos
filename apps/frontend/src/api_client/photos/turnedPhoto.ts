@@ -22,6 +22,8 @@ export function useTurnedPhoto(imageHash: string | undefined) {
     () => ({
       knownRevision: (hash: string) =>
         queryClient.getQueryData<Photo | null>(photoKeys.detail(hash))?.thumbnail_revision,
+      knownTurnState: (hash: string) =>
+        queryClient.getQueryData<Photo | null>(photoKeys.detail(hash))?.turn_state ?? undefined,
       askRevision: async (hash: string) => (await endpoints.fetchPhotoDetails(apiClient, hash)).thumbnail_revision,
       refresh: (hash: string) => {
         invalidatePhotoLists(queryClient);

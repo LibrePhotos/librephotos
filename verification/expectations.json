@@ -136,6 +136,29 @@
       "mutation": "Move the public ?v= with the turn instead of the publish: browsers fetch the new ?v= before the new bytes exist and keep the old picture under it"
     },
     {
+      "spec": "derived/RotateRepeat.tla",
+      "config": "derived/RotateRepeat.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "derived/RotateRepeat.tla",
+      "config": "derived/RotateRepeatNoGuard.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TurnedOnce"
+      },
+      "mutation": "Turn whatever the photo shows (the code before 1.8.0): a request sent again after a lost answer turns the photo twice (#3267)"
+    },
+    {
+      "spec": "derived/RotateRepeat.tla",
+      "config": "derived/RotateRepeatOrientation.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "TurnedOnce"
+      },
+      "mutation": "Compare local_orientation instead of turn_state: once media-file write-back has folded the turn into the file, local_orientation is 1 again and the request sent again turns the photo a second time"
+    },
+    {
       "spec": "derived/RowLockOrder.tla",
       "config": "derived/RowLockOrder.cfg",
       "expect": "ok"
@@ -8556,6 +8579,15 @@
         "finding": null,
         "description": "Known residual: the answer to a turn is lost, and the server makes the turn, or can be reached again, only after the minute in which the app asks for it. The viewer then shows the photo as it was until it is loaded again"
       }
+    },
+    {
+      "spec": "web-ui/RotationPreview.tla",
+      "config": "web-ui/RotationPreviewNoPendingWatch.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "ShowsEveryTurn"
+      },
+      "mutation": "Load the picture as soon as the answer comes, although it says a newer picture is still being rendered: the viewer keeps an older picture without the user's turn (#3297)"
     },
     {
       "spec": "web-ui/TagDraft.tla",

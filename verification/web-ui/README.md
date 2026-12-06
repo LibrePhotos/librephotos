@@ -363,7 +363,8 @@ user's own.
 |---|---|
 | `Click` | `rotate` in `usePhotoRotation.ts`, `photoTurns.turn` in `lightbox/photoTurns.ts`: a turn in step `"sent"`, one request, and the newest `thumbnail_revision` the app knows |
 | `Turn(i)`, `Refuse(i)`, `OtherTab` | `POST /api/photosedit/rotate/`. Every new picture raises the photo's `thumbnail_revision` |
-| `Accepted(i)` | `send()` resolved: step `"taken"`; `load` asks for a new version of the picture (`imageCacheKey`) once no turn is `"sent"` |
+| `Rendered(i)`, `OtherRendered` | with `Lag`: the render after the turn (`render.rotate_thumbnails`), published only while no turn came since (`render_version`); the answer to a turn comes after its render |
+| `Accepted(i)` | `send()` resolved: step `"taken"`; `load` asks for a new version of the picture (`imageCacheKey`) once no turn is `"sent"`. With `WaitPending`, an answer with `picture_pending` keeps the turn `"sent"` and asks for the photo as after `Lost` |
 | `Refused(i)` | `turnFailure` says `refused` (a 4xx) or `failed` (a 5xx): the turn ends. After `failed` the app also asks for the photo, as after `Lost` |
 | `Lost(i)` | no answer: the turn stays on screen, and `watch` asks for the photo at once and then after 1, 2, 4, 8, 15 and 30 seconds (`ASK_AGAIN_AFTER_MS`) |
 | `AskNew(i)` | the answer has another `thumbnail_revision`: the turn ends and the picture loads again |
@@ -371,18 +372,21 @@ user's own.
 | `Fetch`, `Show` | the browser reads the address of the newest version once, and `onImageLoad` ends the turns in step `"loading"` |
 | `Leave`, `Back` | the arrows of the viewer. The store is per photo and outlives the viewer |
 
-RotationPreview and TagDraft were last confirmed against the code at 05d4bca5f (#3281).
+RotationPreview was last confirmed against the code of #3297, TagDraft at 05d4bca5f (#3281). `Lag` FALSE is the server
+with the picture of each turn ready at once; the configs other than `RotationPreview` and
+`RotationPreviewNoPendingWatch` keep it so.
 
-| Config | Watch | OnlyLoaded | LatestOnly | Remember | TooLate | Kind | Expected |
-|---|---|---|---|---|---|---|---|
-| RotationPreview (2 clicks, another tab, a step away and back) | "minute" | TRUE | FALSE | TRUE | FALSE | current code | ok |
-| RotationPreviewThree (3 clicks) | "minute" | TRUE | FALSE | TRUE | FALSE | current code | ok |
-| RotationPreviewNoAsk | "no" | TRUE | FALSE | TRUE | FALSE | mutation (the code before 1.8.0) | ShowsEveryTurn |
-| RotationPreviewAskOnce | "once" | TRUE | FALSE | TRUE | FALSE | mutation | ShowsEveryTurn |
-| RotationPreviewEndsAll | "minute" | FALSE | FALSE | TRUE | FALSE | mutation (the code before 1.8.0) | TurnsLast |
-| RotationPreviewLatestOnly | "minute" | TRUE | TRUE | TRUE | FALSE | mutation (the code before 1.8.0) | ShowsEveryTurn |
-| RotationPreviewForgets | "minute" | TRUE | FALSE | FALSE | FALSE | mutation (the code before 1.8.0) | ShowsEveryTurn |
-| RotationPreviewTooLate | "minute" | TRUE | FALSE | TRUE | TRUE | known residual | ShowsEveryTurn |
+| Config | Watch | OnlyLoaded | LatestOnly | Remember | TooLate | Lag | WaitPending | Kind | Expected |
+|---|---|---|---|---|---|---|---|---|---|
+| RotationPreview (2 clicks, another tab, a step away and back) | "minute" | TRUE | FALSE | TRUE | FALSE | TRUE | TRUE | current code | ok |
+| RotationPreviewThree (3 clicks) | "minute" | TRUE | FALSE | TRUE | FALSE | FALSE | TRUE | current code | ok |
+| RotationPreviewNoAsk | "no" | TRUE | FALSE | TRUE | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | ShowsEveryTurn |
+| RotationPreviewAskOnce | "once" | TRUE | FALSE | TRUE | FALSE | FALSE | TRUE | mutation | ShowsEveryTurn |
+| RotationPreviewEndsAll | "minute" | FALSE | FALSE | TRUE | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | TurnsLast |
+| RotationPreviewLatestOnly | "minute" | TRUE | TRUE | TRUE | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | ShowsEveryTurn |
+| RotationPreviewForgets | "minute" | TRUE | FALSE | FALSE | FALSE | FALSE | TRUE | mutation (the code before 1.8.0) | ShowsEveryTurn |
+| RotationPreviewTooLate | "minute" | TRUE | FALSE | TRUE | TRUE | FALSE | TRUE | known residual | ShowsEveryTurn |
+| RotationPreviewNoPendingWatch | "minute" | TRUE | FALSE | TRUE | FALSE | TRUE | FALSE | mutation (the code before #3297) | ShowsEveryTurn |
 
 `RotationPreviewTooLate` is the residual: the answer to a turn is lost, and the server makes the turn, or can be reached
 again, only after the minute of asking. The viewer then shows the photo as it was, until it is turned again or the page
@@ -393,11 +397,12 @@ the browser still had.
 Not covered, and only for a moment: `ShowsEveryTurn` looks at rest, so a photo with an edit, whose turn is made in the
 edit, can show one turn too many between two answers.
 
-Not covered, and it can last: a turn made on another device while the picture of the user's own turn is still being
-rendered. With a 54 MP photo that a second device turned back 150 to 700 ms later, the viewer still showed the wrong
-picture 5 seconds later, and in one of three runs also after a step to the next photo and back. It stays until the photo
-is turned again or the page is loaded again; the file on the server is right. The model cannot see this, because the
-server there has the picture of each turn ready at once.
+`RotationPreviewNoPendingWatch` is #3297: a turn made on another device while the picture of the user's own turn is
+still being rendered. The server drops the user's picture, because a newer turn came, and answers before the newer one
+is published; the viewer loaded the picture at once and kept the older one, without the user's turn. With a 54 MP photo
+that a second device turned back 150 to 700 ms later, the viewer still showed the wrong picture 5 seconds later. Since
+the fix the answer says `picture_pending`, and the viewer waits for the newer `thumbnail_revision` as after a lost
+answer. A turn made elsewhere after the answer is still shown only when the picture is loaded again.
 
 The slides beside the photo take the same version (`NeighbourMedia.tsx`), so a photo turned a moment ago swipes in as it
 is. A thumbnail the server fails to render after a turn is rendered by a queued
