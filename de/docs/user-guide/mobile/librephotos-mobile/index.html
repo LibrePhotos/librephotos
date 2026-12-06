@@ -10,7 +10,7 @@
 
 
 <script>!function(e,t){try{const a=window.localStorage,r=e({...t,path:window.location.pathname,search:window.location.search,hash:window.location.hash,languages:navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""],stored:a.getItem(t.storageKey),userAgent:navigator.userAgent,webdriver:!0===navigator.webdriver});if(r.store&&a.setItem(t.storageKey,r.store),r.replace&&window.history.replaceState(window.history.state,"",r.replace),r.redirect){const e=document.documentElement;e.style.visibility="hidden",window.setTimeout(()=>{e.style.visibility=""},t.revealAfterMs),window.location.replace(r.redirect)}}catch{return}}(function(e){const t=new URLSearchParams(e.search);if(t.get(e.choiceParam)===e.choiceValue){t.delete(e.choiceParam);const a=t.toString();return{store:e.locale,replace:`${e.path}${a?`?${a}`:""}${e.hash}`}}if(e.locale!==e.defaultLocale||!e.path.startsWith(e.baseUrl))return{};const a=e.path.slice(e.baseUrl.length),r=e=>a===e||a.startsWith(`${e}/`);if(e.locales.some(r)||e.englishOnly.some(r))return{};if(e.webdriver||/bot|crawl|spider|slurp|archiver|facebookexternalhit|embedly|lighthouse|headless|prerender/i.test(e.userAgent))return{};const o=t=>`${e.baseUrl}${t}/${a}${e.search}${e.hash}`;if(e.stored)return e.stored!==e.defaultLocale&&e.locales.includes(e.stored)?{redirect:o(e.stored)}:{};const s=e.languages.map(e=>e.toLowerCase().split("-")[0]).find(t=>e.locales.includes(t));return s&&s!==e.defaultLocale?{store:s,redirect:o(s)}:{}},{locale:"de",defaultLocale:"en",locales:["en","de"],baseUrl:"/de/",englishOnly:["docs/development"],storageKey:"librephotos-docs-locale",choiceParam:"locale",choiceValue:"chosen",revealAfterMs:3e3})</script><link rel="stylesheet" href="/de/assets/css/styles.7486551b.css">
-<script src="/de/assets/js/runtime~main.f03bba0a.js" defer="defer"></script>
+<script src="/de/assets/js/runtime~main.d512898a.js" defer="defer"></script>
 <script src="/de/assets/js/main.e3216d57.js" defer="defer"></script>
 </head>
 <body>
@@ -278,6 +278,10 @@ vor dem Rest dieser Synchronisierung gesendet, sie wartet also nicht auf eine la
 Wenn der Server eine Änderung an einem Album oder einer Person ablehnt, liest die App die
 Alben oder Personen sofort noch einmal vom Server, sodass das Handy zeigt, was der
 Server hat.</p>
+<p><span class="since_Hom5" data-since="1.8.0" data-released="false">Noch nicht erschienen (kommt nach 1.7.0)</span> Wenn Fotos nach einer erneuten Synchronisierung zurückkommen, zeigen sie
+Änderungen an Favoriten, Ausblenden, Archiv, Papierkorb oder Bewertung, die noch auf das Senden warten.
+Lehnt der Server eine Änderung ab, stellt die App den Wert des Servers wieder her, sobald keine
+andere wartende Änderung diesen Wert betrifft.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="memories-reminder">Erinnerung an Erinnerungen<a href="#memories-reminder" class="hash-link" aria-label="Direkter Link zur Erinnerung an Erinnerungen" title="Direkter Link zur Erinnerung an Erinnerungen" translate="no">​</a></h2>
 <p>Die App kann dich an deine <strong>Erinnerungen</strong> erinnern: Fotos von diesem Tag in
 früheren Jahren. Schalte <strong>Memories reminder</strong> (Erinnerungs-Hinweis) in den Einstellungen ein und wähle eine Uhrzeit: An
