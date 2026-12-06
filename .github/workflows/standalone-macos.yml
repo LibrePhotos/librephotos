@@ -389,6 +389,7 @@ jobs:
           path: |
             ${{ runner.temp }}/librephotos-macos-smoke/logs
             ~/Library/Application Support/LibrePhotos/logs
+            ~/Library/Logs/DiagnosticReports
           if-no-files-found: warn
 
   release:

@@ -24,8 +24,8 @@ from librephotos.app_window import (
 )
 from librephotos.macos_window import MacWindow
 
-EDGE = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
-CHROME = Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+EDGE = Path(r"C:\Program Files (x86)", "Microsoft", "Edge", "Application", "msedge.exe")
+CHROME = Path(r"C:\Program Files", "Google", "Chrome", "Application", "chrome.exe")
 KEY_URL = "http://127.0.0.1:8000/#open=1.abc.def"
 APP_URL = "http://127.0.0.1:8000/"
 
