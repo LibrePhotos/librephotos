@@ -819,12 +819,12 @@ def _try_download(model: MlModel, failures: list[str]) -> None:
         )
         failures.append(f"{model['name']}: {error}")
     except OSError as error:
-        if error.errno != errno.ENOSPC:
-            logger.exception("Failed to download model %s", model["name"])
-        else:
+        if error.errno == errno.ENOSPC:
             logger.warning(
                 "Could not download model %s: the disk is full", model["name"]
             )
+        else:
+            logger.exception("Failed to download model %s", model["name"])
         failures.append(f"{model['name']}: {error}")
     except Exception as error:
         logger.exception("Failed to download model %s", model["name"])

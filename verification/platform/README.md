@@ -60,10 +60,12 @@ Promises (`apps/backend/api/error_reports/capture.py` `_drop_noise`, `api/runtim
 | `DbDown` | a request or a worker's lease renewal fails in `get_new_connection` and logs the `OperationalError` |
 | `QueryFails` | a query on an open connection raises `OperationalError` |
 | `Attempt` | one try of `_fetch`, resumed with a `Range` header after a cut |
-| `Exhausted` | the last try failed: `_try_download` records the failure for the job's message; with `ExhaustedAsWarning` it logs a warning, as it does since 1.8.0 for a full disk (`ENOSPC`) |
+| `Exhausted` | the last try failed: `_try_download` records the failure for the job's message; with `ExhaustedAsWarning` it logs a warning |
 | `HttpError` | the model server answers with an error status: logged with `logger.exception` |
 | `SsoLogin` | `openid_config` raises `requests.ConnectionError` or `requests.Timeout`; with `SsoRedirect` the view answers a redirect to `/login?sso_error=provider_unreachable` (any other `requests.RequestException`, an error answer of the provider, goes to `provider_error`, also with a warning) |
 | `Report` | the Sentry SDK hands an ERROR record to `_drop_noise` |
+
+Left out: a model download that stops because the disk is full (`ENOSPC`). It is not retried, and since 1.8.0 `_try_download` logs it as a warning too.
 
 Constants: `Attempts`, `FilterConnect` (drop an `OperationalError` raised in `get_new_connection`, anywhere in the exception chain), `FilterAllOperational` (drop every `OperationalError`), `ExhaustedAsWarning`, `SsoRedirect`.
 
