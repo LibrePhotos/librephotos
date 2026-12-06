@@ -150,7 +150,7 @@ def is_valid_media(path: str, user: User | None, name: str | None = None) -> boo
     """
     if is_staged_for_deletion(path) or is_staged_for_deletion(name or ""):
         return False
-    if _is_empty(path):
+    if extension(name or path) in AUDIO_EXTENSIONS or _is_empty(path):
         return False
     if is_video(path=path):
         # Once per file of a scan: feature_enabled caches the site switches.

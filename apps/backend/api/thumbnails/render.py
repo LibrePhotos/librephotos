@@ -453,6 +453,7 @@ def log_media_failure(
 # reports "Cannot allocate memory").
 _NO_FRAME = "Output file is empty, nothing was encoded"
 _NO_PACKETS = "streams received no packets"
+_NO_DECODED_FRAME = "Cannot determine format of input"
 _NO_VIDEO_STREAM = "Output file does not contain any stream"
 
 
@@ -503,10 +504,10 @@ def _video_error(error: binaries.ToolError) -> VideoThumbnailError:
 
 
 def _decoded_no_frame(error: binaries.ToolError) -> bool:
-    return isinstance(error, binaries.ToolFailedError) and (
-        error.returncode is not None
-        and (_NO_FRAME in error.stderr_tail or _NO_PACKETS in error.stderr_tail)
-    )
+    if not isinstance(error, binaries.ToolFailedError) or error.returncode is None:
+        return False
+    tail = error.stderr_tail
+    return _NO_FRAME in tail or (_NO_PACKETS in tail and _NO_DECODED_FRAME in tail)
 
 
 def _remove_partial(output: str) -> None:

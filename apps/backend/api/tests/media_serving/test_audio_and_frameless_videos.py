@@ -11,12 +11,18 @@ from django.test import SimpleTestCase, TestCase, override_settings
 
 from api.directory_watcher.file_handlers import handle_file_group
 from api.models import LongRunningJob, Photo
-from api.photos.media_files import is_video, looks_like_media
+from api.photos.media_files import is_valid_media, is_video, looks_like_media
 from api.runtime import binaries
 from api.tests.utils import create_test_job, create_test_user
 from api.thumbnails import render
 
 NO_PACKETS = (
+    "[vf#0:0] Cannot determine format of input 0:0 after EOF\n"
+    "[out#0/webp] Nothing was written into output file, because at least one "
+    "of its streams received no packets.\nConversion failed!"
+)
+FILTER_FAILED = (
+    "[vf#0:0] Error reinitializing filters!\n"
     "[out#0/webp] Nothing was written into output file, because at least one "
     "of its streams received no packets.\nConversion failed!"
 )
@@ -128,6 +134,19 @@ class NoPacketsIsNoFrameTest(SimpleTestCase):
         self.assertEqual(run.call_count, 2)
         self.assertEqual(run.call_args.args[1][:2], ["-ignore_editlist", "1"])
 
+    def test_a_run_whose_filter_failed_is_a_reported_error(self) -> None:
+        run = mock.Mock(
+            side_effect=binaries.ToolFailedError("ffmpeg", 234, FILTER_FAILED)
+        )
+        with (
+            mock.patch.object(render.binaries, "run_tool", run),
+            self.assertRaises(render.VideoThumbnailError) as raised,
+        ):
+            render.create_thumbnail_for_video("/v.mp4", "thumbnails_big", "h", ".webp")
+
+        self.assertNotIsInstance(raised.exception, render.UnreadableVideoError)
+        self.assertEqual(run.call_count, 1)
+
 
 @unittest.skipUnless(_ffmpeg(), "no ffmpeg")
 class AudioAndFramelessVideoTest(SimpleTestCase):
@@ -158,6 +177,28 @@ class AudioAndFramelessVideoTest(SimpleTestCase):
                 self.assertRaises(render.UnreadableVideoError),
             ):
                 make()
+
+    def test_a_filter_that_fails_on_a_good_video_is_a_reported_error(self) -> None:
+        clip = os.path.join(self.media, "clip.mp4")
+        _run(
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=64x64:duration=1",
+            "-c:v",
+            "libx264",
+            clip,
+        )
+
+        with (
+            mock.patch.object(
+                render.color, "video_filter", return_value="crop=2000:2000"
+            ),
+            self.assertRaises(render.VideoThumbnailError) as raised,
+        ):
+            render.create_thumbnail_for_video(clip, "thumbnails_big", "h", ".webp")
+
+        self.assertNotIsInstance(raised.exception, render.UnreadableVideoError)
 
     def test_music_in_an_mp4_container_is_not_a_video(self) -> None:
         song = _song_with_cover(self.media)
@@ -190,3 +231,10 @@ class MusicInTheLibraryTest(TestCase):
         self.assertEqual(job.progress_current, 1)
         self.assertFalse((job.result or {}).get("error_count"))
         self.assertFalse(Photo.objects.filter(owner=user).exists())
+
+    def test_an_uploaded_song_is_refused(self) -> None:
+        media = _media_root(self)
+        staged = os.path.join(media, "0b1c.part")
+        shutil.copyfile(_song_with_cover(media), staged)
+
+        self.assertFalse(is_valid_media(staged, create_test_user(), name="song.m4a"))

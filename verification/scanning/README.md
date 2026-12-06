@@ -12,7 +12,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 Last confirmed against the code at a03479725 (GroupRace: #3198; ScanMissing: #3276; PhotoLinks: migration 0273); RawMerge and ContentCheck at 05d4bca5f (#3281).
 
-GroupRace was compared again when sound files (`AUDIO_EXTENSIONS`) stopped counting as videos or media (`is_video`, `looks_like_media`, 1.8.0) and when a Motion Photo whose video cannot be copied out logs a warning: both decide only whether a file of a group becomes a File row or variant before the grouping the model covers, so no step of the model changed.
+GroupRace was compared again when sound files (`AUDIO_EXTENSIONS`) stopped counting as videos or media (`is_video`, `looks_like_media`, and `is_valid_media` for an upload, 1.8.0) and when a Motion Photo whose video cannot be copied out logs a warning: both decide only whether a file of a group becomes a File row or variant before the grouping the model covers, so no step of the model changed.
 
 ## GroupRace
 
