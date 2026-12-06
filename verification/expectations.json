@@ -4829,6 +4829,74 @@
       "mutation": "a question the phone does not answer counts as a failed upload, so the photo is given up and not uploaded once the phone answers"
     },
     {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeVanish.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeVanishKeepsLinks.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "IdleIsExact"
+      },
+      "mutation": "an excluded album that is gone from the phone keeps its photos linked, so they stay excluded for good"
+    },
+    {
+      "spec": "mobile-device/ScanResume.tla",
+      "config": "mobile-device/ScanResumeVanishNotBackedUp.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "the photos of an excluded album that is gone from the phone are never backed up, although they are in an album the user backs up"
+    },
+    {
+      "spec": "mobile-device/BackupSetup.tla",
+      "config": "mobile-device/BackupSetup.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/BackupSetup.tla",
+      "config": "mobile-device/BackupSetupOn.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/BackupSetup.tla",
+      "config": "mobile-device/BackupSetupListLate.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverUploadsExcluded"
+      },
+      "mutation": "an album gets its row only when the scan reaches it, so on the first scan the user backs up All photos and turns the backup on before the album to exclude is listed, and its photos are sent"
+    },
+    {
+      "spec": "mobile-device/BackupSetup.tla",
+      "config": "mobile-device/BackupSetupCycle.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverUploadsExcluded"
+      },
+      "mutation": "a tap cycles Off, Backed up, Excluded and Backed up turns the backup on, so excluding an album passes through Backed up and its photos are sent"
+    },
+    {
+      "spec": "mobile-device/BackupSetup.tla",
+      "config": "mobile-device/BackupSetupAutoEnable.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NothingWhileChoosing"
+      },
+      "mutation": "choosing Backed up for an album turns the backup on before the user has finished choosing"
+    },
+    {
+      "spec": "mobile-device/BackupSetup.tla",
+      "config": "mobile-device/BackupSetupOnCycle.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverUploadsExcluded"
+      },
+      "mutation": "with the backup on, excluding an album by cycling passes through Backed up and its photos are sent"
+    },
+    {
       "spec": "mobile-device/ServerAddress.tla",
       "config": "mobile-device/ServerAddress.cfg",
       "expect": "ok"
@@ -4950,6 +5018,46 @@
         "name": "StaysDeleted"
       },
       "mutation": "the uploaded hash is not remembered, so an iCloud-only photo deleted on the server is uploaded again after it was fetched to look at it"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerVideo.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerVideoSkipped.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EditsAreBackedUp"
+      },
+      "mutation": "the hash pass skips videos and nothing else hashes them, so a video is never uploaded"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerReinstall.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerReinstallKept.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "EditsAreBackedUp"
+      },
+      "mutation": "the phone keeps its done rows when the server has a new database, so the photos the new server lacks are never sent"
+    },
+    {
+      "spec": "mobile-device/DeletedOnServer.tla",
+      "config": "mobile-device/DeletedOnServerReinstallLimit.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "StaysDeleted"
+      },
+      "bug": {
+        "finding": null,
+        "description": "Known limit: a photo deleted on the new server before the app's first count check after the reinstall is sent again by that check, which cannot tell it from a photo the new server never had"
+      }
     },
     {
       "spec": "mobile-device/UploadItem.tla",

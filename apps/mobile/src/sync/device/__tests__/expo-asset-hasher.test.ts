@@ -12,7 +12,8 @@
  * suite mocks the native modules and asserts on the arguments.
  */
 import type { AssetHashResult } from "../types";
-import { createExpoAssetHasher } from "../expo-asset-hasher";
+import { createHash } from "node:crypto";
+import { createExpoAssetHasher, HashStoppedError, MD5_CHUNK_BYTES } from "../expo-asset-hasher";
 
 // `mock`-prefixed so jest's hoisted factories may reference them.
 const mockGetAssetInfoAsync = jest.fn<Promise<unknown>, [id: string, options: { shouldDownloadFromNetwork: boolean }]>();
@@ -27,6 +28,49 @@ jest.mock("expo-media-library/legacy", () => ({
 jest.mock("expo-file-system/legacy", () => ({
   getInfoAsync: (uri: string, options: { md5: boolean }) => mockGetInfoAsync(uri, options),
 }));
+const mockPlatform = { OS: "ios" };
+jest.mock("react-native", () => ({
+  Platform: {
+    get OS() {
+      return mockPlatform.OS;
+    },
+  },
+}));
+const mockStreamed = {
+  opened: [] as string[],
+  bytes: new Uint8Array(0) as Uint8Array | null,
+  reads: [] as number[],
+  closed: 0,
+  onRead: (): void => undefined,
+};
+jest.mock("expo-file-system", () => ({
+  File: class {
+    exists: boolean;
+    constructor(uri: string) {
+      mockStreamed.opened.push(uri);
+      this.exists = mockStreamed.bytes != null;
+    }
+    get md5(): never {
+      throw new Error("the synchronous md5 blocks the JS thread");
+    }
+    open() {
+      const bytes = mockStreamed.bytes ?? new Uint8Array(0);
+      let offset = 0;
+      return {
+        readBytes(length: number): Uint8Array {
+          mockStreamed.reads.push(length);
+          mockStreamed.onRead();
+          const chunk = bytes.subarray(offset, offset + length);
+          offset += chunk.length;
+          return chunk;
+        },
+        close() {
+          mockStreamed.closed += 1;
+        },
+      };
+    }
+  },
+}));
 
 const photo = (id = "a1", uri = `ph://${id}`) => ({ id, uri, type: "image" as const });
 
@@ -36,6 +80,12 @@ const NO_NETWORK = { shouldDownloadFromNetwork: false };
 beforeEach(() => {
   mockGetAssetInfoAsync.mockReset();
   mockGetInfoAsync.mockReset();
+  mockPlatform.OS = "ios";
+  mockStreamed.opened = [];
+  mockStreamed.bytes = new Uint8Array(0);
+  mockStreamed.reads = [];
+  mockStreamed.closed = 0;
+  mockStreamed.onRead = () => undefined;
 });
 
 describe("createExpoAssetHasher().hash", () => {
@@ -111,5 +161,69 @@ describe("createExpoAssetHasher().materialize", () => {
     mockGetAssetInfoAsync.mockResolvedValue({});
     expect(await createExpoAssetHasher().materialize(photo())).toBeNull();
     expect(mockGetInfoAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe("createExpoAssetHasher().materialize for a video", () => {
+  const video = { id: "v1", uri: "ph://v1", type: "video" as const };
+
+  it("checksums a video on iOS chunk by chunk, never by loading the whole file", async () => {
+    mockGetAssetInfoAsync.mockResolvedValue({ localUri: "file:///DCIM/v1.mov" });
+    const bytes = new Uint8Array(MD5_CHUNK_BYTES * 2 + 123).map((_, i) => (i * 31) & 0xff);
+    mockStreamed.bytes = bytes;
+
+    const result = await createExpoAssetHasher().materialize(video);
+
+    expect(mockStreamed.opened).toEqual(["file:///DCIM/v1.mov"]);
+    expect(mockStreamed.reads).toEqual([MD5_CHUNK_BYTES, MD5_CHUNK_BYTES, MD5_CHUNK_BYTES, MD5_CHUNK_BYTES]);
+    expect(mockStreamed.closed).toBe(1);
+    expect(mockGetInfoAsync).not.toHaveBeenCalled();
+    expect(result).toEqual({ uri: "file:///DCIM/v1.mov", md5: createHash("md5").update(bytes).digest("hex") });
+  });
+
+  it("gives the JS thread back between chunks", async () => {
+    mockGetAssetInfoAsync.mockResolvedValue({ localUri: "file:///DCIM/v1.mov" });
+    mockStreamed.bytes = new Uint8Array(MD5_CHUNK_BYTES * 3);
+    let timersRun = 0;
+    let readsBeforeTimer = -1;
+    setTimeout(() => {
+      timersRun += 1;
+      readsBeforeTimer = mockStreamed.reads.length;
+    }, 0);
+
+    await createExpoAssetHasher().materialize(video);
+
+    expect(timersRun).toBe(1);
+    expect(readsBeforeTimer).toBeLessThan(mockStreamed.reads.length);
+  });
+
+  it("stops between chunks once the upload is stopped, and closes the file", async () => {
+    mockGetAssetInfoAsync.mockResolvedValue({ localUri: "file:///DCIM/v1.mov" });
+    mockStreamed.bytes = new Uint8Array(MD5_CHUNK_BYTES * 5);
+    const stop = new AbortController();
+    mockStreamed.onRead = () => {
+      if (mockStreamed.reads.length === 2) stop.abort();
+    };
+
+    await expect(createExpoAssetHasher().materialize(video, stop.signal)).rejects.toBeInstanceOf(HashStoppedError);
+    expect(mockStreamed.reads).toHaveLength(2);
+    expect(mockStreamed.closed).toBe(1);
+  });
+
+  it("returns null when the video is gone", async () => {
+    mockGetAssetInfoAsync.mockResolvedValue({ localUri: "file:///DCIM/v1.mov" });
+    mockStreamed.bytes = null;
+
+    expect(await createExpoAssetHasher().materialize(video)).toBeNull();
+  });
+
+  it("keeps the asynchronous checksum on Android, which already streams", async () => {
+    mockPlatform.OS = "android";
+    mockGetInfoAsync.mockResolvedValue({ exists: true, md5: "async" });
+
+    const result = await createExpoAssetHasher().materialize({ id: "v1", uri: "file:///v1.mp4", type: "video" });
+
+    expect(mockStreamed.opened).toEqual([]);
+    expect(result).toEqual({ uri: "file:///v1.mp4", md5: "async" });
   });
 });

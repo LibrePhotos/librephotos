@@ -33957,10 +33957,14 @@
           "server_time": {
             "type": "string",
             "format": "date-time"
+          },
+          "database_id": {
+            "type": "string"
           }
         },
         "required": [
           "auto_albums",
+          "database_id",
           "persons",
           "photos",
           "place_albums",
