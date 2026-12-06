@@ -5,16 +5,15 @@ import { IconTrashX } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useFetchDateAlbumsQuery } from "../../api_client/albums/hooks";
-import { useEmptyTrashMutation, useFollowEmptyTrashJob } from "../../api_client/photos/hooks";
+import { useEmptyTrashMutation, useFollowEmptyTrashJob, useTrashCountQuery } from "../../api_client/photos/hooks";
 import { ICON_SIZE, TOOLBAR_ACTION_SIZE, TOOLBAR_CONTROL_HEIGHT } from "../../uiConstants";
 import { DisabledReason } from "../common/DisabledReason";
 import { useCompactToolbar } from "../common/useCompactToolbar";
 import { ConfirmModal } from "../modals/ConfirmModal";
 
 type Props = Readonly<{
-  /** Every photo and video in the trash, whatever the media filter shows; undefined while it loads. */
   total: number | undefined;
-  /** What the page shows: fewer than the trash holds while a media filter is on. */
+  listedTotal: number | undefined;
   shownCount: number;
 }>;
 
@@ -24,7 +23,7 @@ type Props = Readonly<{
  * the count and the files on disk, a background job deletes every photo in the trash; the button
  * waits for that job, which says how it went.
  */
-export function EmptyTrashButton({ total, shownCount }: Props): React.JSX.Element | null {
+export function EmptyTrashButton({ total, listedTotal, shownCount }: Props): React.JSX.Element | null {
   const { t } = useTranslation();
   const compact = useCompactToolbar();
   const [confirmOpen, { open, close }] = useDisclosure(false);
@@ -35,7 +34,7 @@ export function EmptyTrashButton({ total, shownCount }: Props): React.JSX.Elemen
     return null;
   }
   const running = jobId !== null || emptyTrash.isPending;
-  const hidden = total - shownCount;
+  const hidden = Math.max(0, (listedTotal ?? shownCount) - shownCount);
   const label = running ? t("trash.emptying") : t("trash.emptyTrash");
   const icon = running ? <Loader size={ICON_SIZE.toolbar} color="red" /> : <IconTrashX size={ICON_SIZE.toolbar} />;
 
@@ -80,10 +79,20 @@ export function EmptyTrashButton({ total, shownCount }: Props): React.JSX.Elemen
 }
 
 /** How many photos and how many videos the whole trash holds, whatever the page's media filter shows. */
-export function useTrashCounts(): { total: number | undefined; videos: number | undefined } {
+export function useTrashCounts(): {
+  total: number | undefined;
+  listedTotal: number | undefined;
+  videos: number | undefined;
+} {
   const sum = (groups: { numberOfItems: number }[] | undefined) =>
     groups?.reduce((count, group) => count + group.numberOfItems, 0);
+  const trashCount = useTrashCountQuery();
   const all = useFetchDateAlbumsQuery({ photosetType: Photoset.IN_TRASHCAN, mediaType: "all" });
   const videos = useFetchDateAlbumsQuery({ photosetType: Photoset.IN_TRASHCAN, mediaType: "videos" });
-  return { total: sum(all.data), videos: sum(videos.data) };
+  const listedTotal = sum(all.data);
+  return {
+    total: trashCount.data ?? (trashCount.isError ? listedTotal : undefined),
+    listedTotal,
+    videos: sum(videos.data),
+  };
 }
