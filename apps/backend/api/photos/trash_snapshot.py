@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from django.db import connection, transaction
-from django.db.models import QuerySet
+from django.db.models import Count, QuerySet, StringAgg, TextField, Value
+from django.db.models.functions import Cast, Collate
 from rest_framework.fields import DateTimeField
 
 from api.models import Photo
@@ -23,9 +24,12 @@ class TrashSnapshot:
         return str(DateTimeField().to_representation(self.at))
 
 
-def digest_of(photo_ids: Iterable[object]) -> str:
-    listed = "\n".join(sorted(str(photo_id) for photo_id in photo_ids))
+def _digest(listed: str) -> str:
     return hashlib.sha256(listed.encode()).hexdigest()
+
+
+def digest_of(photo_ids: Iterable[object]) -> str:
+    return _digest("\n".join(sorted(str(photo_id) for photo_id in photo_ids)))
 
 
 def trashed_by(photos: QuerySet[Photo], at: datetime) -> QuerySet[Photo]:
@@ -42,12 +46,23 @@ def one_read() -> Iterator[None]:
         yield
 
 
+def _digest_and_count(photos: QuerySet[Photo]) -> tuple[str, int]:
+    if connection.vendor != "postgresql":
+        photo_ids = list(photos.values_list("pk", flat=True))
+        return digest_of(photo_ids), len(photo_ids)
+    photo_id = Cast("pk", output_field=TextField())
+    found = photos.aggregate(
+        listed=StringAgg(photo_id, Value("\n"), order_by=Collate(photo_id, "C")),
+        count=Count("pk"),
+    )
+    return _digest(found["listed"] or ""), int(found["count"])
+
+
 def snapshot_of(photos: QuerySet[Photo], excluded: Iterable[str] = ()) -> TrashSnapshot:
     at = database_now()
-    rows = list(trashed_by(photos, at).values_list("pk", "image_hash"))
+    trashed = trashed_by(photos, at)
+    digest, count = _digest_and_count(trashed)
     left_out = set(excluded)
-    return TrashSnapshot(
-        at,
-        digest_of(pk for pk, _ in rows),
-        sum(1 for _, image_hash in rows if image_hash not in left_out),
-    )
+    if left_out:
+        count = trashed.exclude(image_hash__in=left_out).count()
+    return TrashSnapshot(at, digest, count)

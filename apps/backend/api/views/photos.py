@@ -110,6 +110,7 @@ from api.serializers.photos import (
     with_photo_summary_relations,
 )
 from api.sharing.indirect import photos_seen_indirectly
+from api.timeline.photos import listed_q
 from api.views.custom_api_view import ListViewSet
 
 logger = logging.getLogger(__name__)
@@ -1138,7 +1139,7 @@ class DeletePhotos(APIView):
             # Override query to filter for trashcan photos only
             query_params["in_trashcan"] = True
 
-            photos_qs = build_photo_queryset(user, query_params)
+            photos_qs = build_photo_queryset(user, query_params).filter(listed_q())
             left_out = set(excluded_hashes)
 
             trashed_before = data.get("trashed_before")

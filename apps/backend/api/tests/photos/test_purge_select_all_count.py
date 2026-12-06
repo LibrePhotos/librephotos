@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.utils.dateparse import parse_datetime
 from rest_framework.test import APIClient
 
-from api.models import Photo
+from api.models import Photo, Thumbnail
 from api.models.photo import restore_photos, trash_photos
 from api.photos import files
 from api.photos.selection import build_photo_queryset
@@ -172,6 +172,36 @@ class PurgeSelectAllCountTest(TestCase):
                     listing["snapshot_digest"],
                     digest_of(purged.values_list("pk", flat=True)),
                 )
+
+    def test_a_photo_the_listing_leaves_out_is_neither_compared_nor_purged(self):
+        def without_aspect_ratio(photo):
+            Thumbnail.objects.filter(photo=photo).update(aspect_ratio=None)
+
+        def without_main_file(photo):
+            photo.main_file.delete()
+
+        for unlisted, query in (
+            (without_aspect_ratio, {}),
+            (without_main_file, {"show_all_stack_photos": True}),
+        ):
+            with self.subTest(unlisted=unlisted.__name__):
+                hidden = create_test_photo(owner=self.user, in_trashcan=True)
+                unlisted(hidden)
+                listing = self.listing(**query)
+
+                response = self.purge(
+                    query=query,
+                    expected_count=sum(
+                        day["numberOfItems"] for day in listing["results"]
+                    ),
+                    trashed_before=listing["snapshot_at"],
+                    expected_digest=listing["snapshot_digest"],
+                )
+
+                self.assertEqual(response.status_code, 200, response.content)
+                hidden.refresh_from_db()
+                self.assertFalse(hidden.removed)
+                Photo.objects.filter(pk=hidden.pk).update(in_trashcan=False)
 
     def test_a_photo_restored_and_trashed_again_after_the_listing_survives(self):
         snapshot = self.snapshot()
