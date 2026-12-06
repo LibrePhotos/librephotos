@@ -175,8 +175,8 @@ The design is in the developer docs:
 
 ### Prerequisites
 
-- **Node 24** (what CI uses) via [`fnm`](https://github.com/Schniz/fnm). All
-  commands below assume `fnm exec --using=24 -- <cmd>`.
+- **Node 26** (what CI uses) via [`fnm`](https://github.com/Schniz/fnm). All
+  commands below assume `fnm exec --using=26 -- <cmd>`.
 - On **Windows**, invoke the `.cmd` shims: `npm.cmd` / `npx.cmd` (bare `npm` /
   `npx` may not resolve under some shells).
 - **Android**: Android Studio + an emulator or a device. **iOS**: a Mac with
@@ -198,7 +198,7 @@ This app is an npm **workspace**. Install from the **repo root** so the root
 
 ```bash
 cd <repo-root>
-fnm exec --using=24 -- npm.cmd ci        # or: npm install
+fnm exec --using=26 -- npm.cmd ci        # or: npm install
 ```
 
 ### Run it
@@ -211,7 +211,7 @@ interactive prompt) for Expo Go:
 
 ```bash
 cd apps/mobile
-fnm exec --using=24 -- npx.cmd expo start --go   # scan the QR with Expo Go
+fnm exec --using=26 -- npx.cmd expo start --go   # scan the QR with Expo Go
 ```
 
 A [dev build](https://docs.expo.dev/develop/development-builds/introduction/)
@@ -220,8 +220,8 @@ share extension, background tasks under load) — on Android it needs nothing
 but a device or emulator; on iOS it needs a paid Apple Developer account:
 
 ```bash
-fnm exec --using=24 -- npx.cmd expo run:android   # builds + installs a dev build
-fnm exec --using=24 -- npx.cmd expo start --dev-client
+fnm exec --using=26 -- npx.cmd expo run:android   # builds + installs a dev build
+fnm exec --using=26 -- npx.cmd expo start --dev-client
 ```
 
 > **Note:** no `expo start` / Metro run happens in CI — CI only typechecks,
@@ -241,17 +241,17 @@ Jest runs **two projects** (configured in `jest.config.js`):
 
 ```bash
 cd apps/mobile
-fnm exec --using=24 -- npm.cmd run test        # both projects
-fnm exec --using=24 -- npm.cmd run typecheck   # tsc --noEmit
-fnm exec --using=24 -- npm.cmd run lint         # eslint (flat config)
-fnm exec --using=24 -- npm.cmd run check        # typecheck + lint + test
+fnm exec --using=26 -- npm.cmd run test        # both projects
+fnm exec --using=26 -- npm.cmd run typecheck   # tsc --noEmit
+fnm exec --using=26 -- npm.cmd run lint         # eslint (flat config)
+fnm exec --using=26 -- npm.cmd run check        # typecheck + lint + test
 ```
 
 The shared API package has its own suite:
 
 ```bash
 cd packages/api-client
-fnm exec --using=24 -- npx.cmd vitest run       # zod schema + endpoint contract tests
+fnm exec --using=26 -- npx.cmd vitest run       # zod schema + endpoint contract tests
 ```
 
 ## Regenerating migrations
@@ -259,7 +259,7 @@ fnm exec --using=24 -- npx.cmd vitest run       # zod schema + endpoint contract
 The schema lives in `packages/local-db/src/schema.ts`. After changing it:
 
 ```bash
-fnm exec --using=24 -- npm.cmd run db:generate --workspace packages/local-db
+fnm exec --using=26 -- npm.cmd run db:generate --workspace packages/local-db
 ```
 
 That writes the SQL migration and `packages/local-db/migrations/migrations.json`,

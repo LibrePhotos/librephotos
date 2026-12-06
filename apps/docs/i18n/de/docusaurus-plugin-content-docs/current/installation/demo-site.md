@@ -27,7 +27,7 @@ Verwende nur Fotos, die du veröffentlichen darfst. Verwende niemals deine eigen
 Starte zuerst das Image normal, ohne `DEMO_SITE`, damit die Dienste für maschinelles Lernen Gesichter, Dinge und Orte finden. Ein Desktop-Rechner schafft das in wenigen Minuten. Auf einem kleinen Arm-Server braucht allein das Modell für Dinge bis zu einer halben Stunde, um seine Tag-Einbettungen aufzubauen. Fotos, die in dieser Zeit gescannt werden, bekommen ihre Dinge erst beim nächsten Scan. Bereite die Demo deshalb nach Möglichkeit auf einem schnelleren Rechner vor und kopiere die Ordner danach auf den Server.
 
 ```bash
-docker run -d --name demo-prep \
+docker run -d --name demo-prep --stop-timeout 35 \
   -v /srv/demo/photos:/data \
   -v /srv/demo/db:/db \
   -v /srv/demo/protected_media:/protected_media \
@@ -55,7 +55,7 @@ Mache das Demo-Konto zu einem normalen Benutzer und nicht zu einem Administrator
 Starte dasselbe Image mit denselben Volumes, diesmal mit eingeschaltetem Demo-Modus:
 
 ```bash
-docker run -d --name demo --restart unless-stopped \
+docker run -d --name demo --restart unless-stopped --stop-timeout 35 \
   --memory 1500m \
   -v /srv/demo/photos:/data:ro \
   -v /srv/demo/db:/db \

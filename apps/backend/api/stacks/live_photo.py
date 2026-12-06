@@ -109,6 +109,9 @@ def extract_embedded_motion_video(path: str, output_hash: str) -> str | None:
                 logger.info("Extracted motion video to %s", output_path)
                 return str(output_path)
 
-    except Exception as e:
-        logger.error("Error extracting embedded video from %s: %s", path, e)
+    except OSError as e:
+        logger.warning("could not extract the embedded video of %s: %s", path, e)
+        return None
+    except Exception:
+        logger.exception("Error extracting embedded video from %s", path)
         return None

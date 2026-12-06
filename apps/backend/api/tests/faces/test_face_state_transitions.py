@@ -21,6 +21,7 @@ from api.models import Face, Person, PhotoSearch
 from api.models import person as person_module
 from api.models.cluster import Cluster, get_unknown_cluster
 from api.models.person import get_or_create_person, recount_people
+from api.models.user import User
 from api.tests.utils import (
     create_test_face,
     create_test_person,
@@ -164,8 +165,8 @@ class ClusterRebuildTest(TestCase):
     ) -> None:
         real_plan = classify.plan_clusters
 
-        def plan_then_let_another_rebuild_run(user: object) -> object:
-            plan = real_plan(user)
+        def plan_then_let_another_rebuild_run(user: User, watermark: int) -> object:
+            plan = real_plan(user, watermark)
             with patch.object(classify, "plan_clusters", real_plan):
                 self.rebuild()
             return plan

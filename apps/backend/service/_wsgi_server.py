@@ -60,6 +60,13 @@ IDLE_TIMEOUT_SECONDS = 300
 POLL_SECONDS = 1.0
 
 
+QUIET_PATHS = frozenset({"/health", "/health/"})
+
+
+def _access_log_level(path: str) -> int:
+    return logging.DEBUG if path.partition("?")[0] in QUIET_PATHS else logging.INFO
+
+
 class _Connection(BaseHTTPRequestHandler):
     """One client connection; ``handle_one_request`` answers its next request.
 
@@ -156,7 +163,8 @@ class _Connection(BaseHTTPRequestHandler):
             close = getattr(result, "close", None)
             if close is not None:
                 close()  # Flask's teardown_request runs here
-        self.wsgi_server.log.info(
+        self.wsgi_server.log.log(
+            _access_log_level(self.path),
             '%s "%s" %s %s %.6f',
             self.client_address[0],
             self.requestline,

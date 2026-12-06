@@ -1,6 +1,6 @@
 # platform
 
-TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, which failures of the environment become error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, starting an upgrade task, model downloads, the sidecar watchdog, quitting the standalone app, its port, what a failed start leaves behind, two releases on one queue, the format of the stored passwords across releases, what follows from the site settings, and the update check's server id.
+TLA+ models of the runtime platform: the SQLite backup before `migrate`, saving error reports, which failures of the environment become error reports, the standalone app's data-folder lock, preparing and swapping an update of the standalone app, the secret key, starting an upgrade task, model downloads, the sidecar watchdog, the face service's replicas, quitting the standalone app, its port, what a failed start leaves behind, two releases on one queue, the format of the stored passwords across releases, what follows from the site settings, and the update check's server id.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it; EncryptedFieldFormat at b910fd554 plus the PR that added it; UpdateCheckId at 120aeb708 plus the PR that added it; ReplicaScale at b910fd554 plus the PR that added it; ReportNoise at fa7a8c8e7 plus the PR that added it.
 
 ## BackupPrune
 
@@ -409,6 +409,26 @@ Promise (`apps/backend/api/runtime/supervisor.py`): one process serves a sidecar
 | SidecarSupervisorBrokenHungIsHealthy | mutation: a running process counts as healthy | liveness FollowsSwitch |
 
 A restart has no growing backoff: the watchdog's minute is the pause, and a sidecar that exits at once is started again every minute. The replicas of the face service (`sidecar_scaler.py`) take the same steps, each with a port and a lease of its own, and two hosts have ports of their own.
+
+## ReplicaScale
+
+Promise (`apps/backend/api/runtime/sidecar_scaler.py`, `supervisor.py`): once the demand for the face service holds still, every extra replica it wants serves and is seen by the sweep (`ServesDemand`; one that serves unseen gets a duplicate started every round) and none it does not want is left running (`RetiresIdle`), whatever name the binary runs under.
+
+| Action | Code |
+|---|---|
+| `Round` | `ReplicaScaler.scale`: one sweep (`replica_processes` through `sidecar_processes`, command lines read only of processes named like an interpreter, a `librephotos-*` link or the binary itself), `start_replicas` for what it missed, `stop_replica` for what is not wanted |
+| `Bind` | the started process parses `service <name> --replica <n>` (`librephotos/standalone.py` `build_parser`) and serves its port, or exits with code 2 |
+| `Crash` | a replica process dies |
+| `Demand` | heavy tasks queued or done (`parallel.heavy_demand`) |
+
+| Config | Kind | Expected |
+|---|---|---|
+| ReplicaScale | code | ok |
+| ReplicaScaleBrokenNoReplicaFlag | the code before 1.8.0 | liveness ServesDemand |
+| ReplicaScaleBrokenUsualNamesOnly | mutation: the sweep misses a renamed binary | liveness RetiresIdle |
+| ReplicaScaleBrokenUsualNamesOnlyServes | mutation: the sweep misses a renamed binary | liveness ServesDemand |
+
+Bounds: two extra replicas, two demand changes, one crash. The wait before an unwanted replica stops (`IDLE_EXIT_SECONDS`), the memory ceiling and the leases are left out: they delay a step, and the watchdog's own checks are in SidecarSupervisor.
 
 ## AppQuit
 

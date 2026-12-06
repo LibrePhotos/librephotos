@@ -463,6 +463,8 @@ replicas; the mechanism is generic (`REPLICA_KINDS`), only `face_recognition` op
   answers its `replica` and, once a model is loaded, its `device` (`cpu`, `webgpu`, `cuda`). A port that
   answers as another program, or as another replica, is FOREIGN for that replica alone. Replica 0 is the
   sidecar as before: `start_service` starts it and the minute watchdog keeps it.
+  <Since version="1.8.0" /> Up to 1.7.0 the standalone build's `service` command did not take
+  `--replica`, so replicas 1.. exited with code 2 while starting and were started again every round.
 - **Owner.** The `run_workers` supervisor of each host runs the scaler every 5 s in a thread of its own
   (one run at a time). It starts replicas 1.. while the heavy queue has queued or running tasks, at most
   `min(plan, heavy width, open heavy tasks)`, waits until each answers as itself, and writes the live
@@ -473,6 +475,13 @@ replicas; the mechanism is generic (`REPLICA_KINDS`), only `face_recognition` op
   supervisor stops them after the workers; a replica left from a killed supervisor is adopted by the
   next one. Start, stop and restart of a replica happen under a `SidecarWatchLease` keyed by host,
   service and replica.
+- **Finding the processes.** <Since version="1.8.0" /> A round lists the sidecar processes once
+  (`supervisor.sidecar_processes`): it reads the command line only of processes whose name is an
+  interpreter (`python`), a `librephotos-*` link or the standalone binary's own name, and the memory only of
+  the sidecars it found. Up to 1.7.0 every round read the command line of every process on the machine two
+  or three times, and the sizer and the plan once more with its memory. On Windows, reading another
+  program's memory or command line costs milliseconds per process, so an idle LibrePhotos spent up to half
+  a core on it (#3342).
 - **Routing.** `api.runtime.sidecars.post/get` read the live list (cached for 1 s, ignored when older
   than 2 minutes, so a dead supervisor falls back to replica 0). A worker starts at replica
   `slot % live` (`set_lane` in `worker_entry`), the web process at `pid % live`; it takes a

@@ -256,7 +256,7 @@ golden tests at a local bundle.
 
 ## Windows standalone build
 
-`scripts/build_standalone.py --zip` (needs `requirements.standalone.txt`, MSVC and Node 24) compiles
+`scripts/build_standalone.py --zip` (needs `requirements.standalone.txt`, MSVC and Node 26) compiles
 `librephotos_standalone.py` with Nuitka into one `librephotos.exe` that runs the server, the workers (`run_workers`) and
 every sidecar (`librephotos/standalone.py` dispatches on `run`/`manage`/`service`) with
 `librephotos.settings.standalone`. `.github/workflows/standalone-windows.yml` builds it in CI, runs the zip

@@ -148,6 +148,19 @@ REGEXP_GROUP_MAPPINGS = {
 }
 
 
+class UnusableDatePartsError(ValueError):
+    pass
+
+
+def _whole_numbers(parts: Sequence[int | str | None]) -> list[int | None]:
+    try:
+        return [None if part is None else int(part) for part in parts]
+    except ValueError as error:
+        raise UnusableDatePartsError(
+            f"datetime arguments are not numbers: {parts}"
+        ) from error
+
+
 def _datetime_from_parts(parts: list[int | None]) -> datetime:
     """datetime() of the parsed parts, year first; the time parts default to zero.
 
@@ -157,10 +170,10 @@ def _datetime_from_parts(parts: list[int | None]) -> datetime:
     aborting the photo's scan.
     """
     if not 3 <= len(parts) <= 7:
-        raise ValueError(f"datetime takes 3 to 7 arguments: {parts}")
+        raise UnusableDatePartsError(f"datetime takes 3 to 7 arguments: {parts}")
     year, month, day = parts[0], parts[1], parts[2]
     if year is None or month is None or day is None:
-        raise ValueError(f"datetime arguments are missing: {parts}")
+        raise UnusableDatePartsError(f"datetime arguments are missing: {parts}")
     time_parts = [0 if part is None else part for part in parts[3:]] + [0, 0, 0, 0]
     hour, minute, second, microsecond = time_parts[:4]
     return datetime(year, month, day, hour, minute, second, microsecond)
@@ -206,9 +219,7 @@ def _extract_no_tz_datetime_from_str(
                 datetime_args[ind] = int(value)
 
     try:
-        parsed_datetime = _datetime_from_parts(
-            [None if part is None else int(part) for part in datetime_args]
-        )
+        parsed_datetime = _datetime_from_parts(_whole_numbers(datetime_args))
         delta = parsed_datetime - datetime.now()
         if delta.days > 30:
             # A wrong camera clock or a number in a file name: the rule skips it.
@@ -220,9 +231,16 @@ def _extract_no_tz_datetime_from_str(
             return None
 
         return parsed_datetime
+    except UnusableDatePartsError:
+        logger.warning(
+            "a date rule's regexp %s gives no usable date parts: %s",
+            regexp,
+            datetime_args,
+        )
+        return None
     except ValueError:
-        logger.error(
-            "Error while trying to create datetime using '%s': datetime arguments %s. Regexp used: '%s'",
+        logger.debug(
+            "no date in '%s': datetime arguments %s. Regexp used: '%s'",
             x,
             datetime_args,
             regexp,

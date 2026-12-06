@@ -141,6 +141,12 @@ function Backup({ status }: { status: ServerStatus }) {
             </div>
           </>
         )}
+        {c.refused > 0 && (
+          <Alert tone="red" icon={IconAlertTriangle}>
+            {host} refused {c.refused.toLocaleString()} {c.refused === 1 ? "file" : "files"} as too large (HTTP 413). Raise
+            the limit of its reverse proxy (client_max_body_size in nginx), for example to 2m, then retry the failed files.
+          </Alert>
+        )}
         {(status.backup || c.wanted > 0 || c.failed > 0) && (
           <div className="row-actions">
             {(status.backup || c.wanted > 0) && (

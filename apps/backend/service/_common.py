@@ -27,6 +27,10 @@ def logger(name: str) -> logging.Logger:
     return configure_standalone(name)
 
 
+def error_text(error: BaseException) -> str:
+    return str(error) or type(error).__name__
+
+
 class BackgroundLoad:
     def __init__(self, work: Callable[[], object], log: logging.Logger) -> None:
         self._work = work

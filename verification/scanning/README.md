@@ -12,6 +12,8 @@ everystate -config <X>.cfg <Spec>.tla
 
 Last confirmed against the code at a03479725 (GroupRace: #3198; ScanMissing: #3276; PhotoLinks: migration 0273); RawMerge and ContentCheck at 05d4bca5f (#3281).
 
+GroupRace was compared again when sound files (`AUDIO_EXTENSIONS`) stopped counting as videos or media (`is_video`, `looks_like_media`, and `is_valid_media` for an upload, 1.8.0) and when a Motion Photo whose video cannot be copied out logs a warning: both decide only whether a file of a group becomes a File row or variant before the grouping the model covers, so no step of the model changed.
+
 ## GroupRace
 
 Promise: a file on disk maps to at most one Photo of a user, and once every task for it has finished, the Photo holding it has it as its main file (so it gets thumbnails and metadata and shows up). Two scan tasks process two file groups whose files are exact copies (`IMG_1.jpg` and `IMG_1 (1).jpg`): both get the same File row and both group it into a Photo. A worker can be killed between any two statements; the task then runs again from the start.
@@ -420,3 +422,5 @@ Promise: a file that another program gave new contents under its old modificatio
 - **The date rules job** and **refreshing exposure times** write one column of a photo from what the photo has at that moment, and a second run writes the same.
 - **The import of the old task list** (`legacy_import`) moves each task in one transaction that also deletes its old row, so two of them carry a task over once.
 - **Renaming the log files of an old release** is a rename per file, and a second start finds nothing to do.
+
+GroupRace was compared again when a file group whose file is gone after a failure logs a warning instead of an error (`_gone_during_scan` in `api/directory_watcher/file_handlers.py`, 1.8.0): the group is counted failed with the same error as before and nothing else is written, so no step of the model changed.
