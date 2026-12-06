@@ -8,8 +8,9 @@ import { defined } from "../../util/defined.test-utils";
 import type { Selected } from "./photoListSelection";
 import { TrashcanActions } from "./TrashcanActions";
 
-type Purge = { selection: unknown; bound?: { expectedCount: number; trashedBefore?: string } };
-type PurgeOptions = { onSelectionChanged?: (now: { count: number; snapshotAt: string | null }) => void };
+type Snapshot = { at: string; digest: string | null };
+type Purge = { selection: unknown; bound?: { expectedCount: number; trashedBefore?: string; expectedDigest?: string } };
+type PurgeOptions = { onSelectionChanged?: (now: { count: number; snapshot: Snapshot | null }) => void };
 
 const stubs = vi.hoisted(() => ({
   purge: vi.fn<(request: Purge, callbacks?: { onSuccess?: () => void }) => void>(),
@@ -49,8 +50,8 @@ afterEach(() => {
 
 const allOfTwo: Selected = { kind: "all", query: { in_trashcan: true }, excluded: [], leftOut: 0, total: 2 };
 
-const LISTED = "2026-12-01T10:00:00.000000Z";
-const NOW = "2026-12-01T10:05:00.000000Z";
+const LISTED = { at: "2026-12-01T10:00:00.000000Z", digest: "listed" };
+const NOW = { at: "2026-12-01T10:05:00.000000Z", digest: "now" };
 
 async function render(selected: Selected) {
   const container = document.createElement("div");
@@ -59,7 +60,7 @@ async function render(selected: Selected) {
   await act(async () =>
     root.render(
       <MantineProvider env="test">
-        <TrashcanActions selected={selected} snapshotAt={LISTED} onDone={() => undefined} />
+        <TrashcanActions selected={selected} snapshot={LISTED} onDone={() => undefined} />
       </MantineProvider>
     )
   );
@@ -81,13 +82,17 @@ async function confirmDelete() {
 }
 
 describe("TrashcanActions' Delete permanently", () => {
-  it("sends the number of photos the user confirmed and the listing's snapshot with a select all", async () => {
+  it("sends the number of photos the user confirmed and the listing's snapshot and digest with a select all", async () => {
     await render(allOfTwo);
     await act(async () => button("Delete 2 photos permanently").click());
     await confirmDelete();
 
     expect(stubs.purge).toHaveBeenCalledTimes(1);
-    expect(defined(stubs.purge.mock.calls[0])[0].bound).toEqual({ expectedCount: 2, trashedBefore: LISTED });
+    expect(defined(stubs.purge.mock.calls[0])[0].bound).toEqual({
+      expectedCount: 2,
+      trashedBefore: LISTED.at,
+      expectedDigest: LISTED.digest,
+    });
   });
 
   it("asks again with the count the server holds when the trash changed, and sends that count and snapshot", async () => {
@@ -95,13 +100,17 @@ describe("TrashcanActions' Delete permanently", () => {
     await act(async () => button("Delete 2 photos permanently").click());
     await confirmDelete();
 
-    await act(async () => stubs.options.onSelectionChanged?.({ count: 3, snapshotAt: NOW }));
+    await act(async () => stubs.options.onSelectionChanged?.({ count: 3, snapshot: NOW }));
 
     expect(document.body.textContent).toContain("Delete 3 photos permanently?");
     expect(document.body.textContent).toContain("3 photos match the selection now");
     await confirmDelete();
     expect(stubs.purge).toHaveBeenCalledTimes(2);
-    expect(defined(stubs.purge.mock.calls[1])[0].bound).toEqual({ expectedCount: 3, trashedBefore: NOW });
+    expect(defined(stubs.purge.mock.calls[1])[0].bound).toEqual({
+      expectedCount: 3,
+      trashedBefore: NOW.at,
+      expectedDigest: NOW.digest,
+    });
   });
 
   it("sends no count for photos picked one by one", async () => {

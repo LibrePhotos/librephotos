@@ -3581,6 +3581,15 @@
       "mutation": "The count without the snapshot cutoff (the first version of this fix): a restore and a trash elsewhere that keep the number the same purge the newly trashed photo"
     },
     {
+      "spec": "trash/PurgeSelectAll.tla",
+      "config": "trash/PurgeSelectAllNoDigest.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "PurgeOnlySeen"
+      },
+      "mutation": "The count and the snapshot cutoff without the digest (the code before #3220): a trash stamped before the listing but committed after it, plus a restore elsewhere, keeps the count and purges a photo the user never saw"
+    },
+    {
       "spec": "trash/DerivedFiles.tla",
       "config": "trash/DerivedFiles.cfg",
       "expect": "ok"

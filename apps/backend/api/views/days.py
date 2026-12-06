@@ -19,7 +19,6 @@ from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, ValidationError
-from rest_framework.fields import DateTimeField
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -28,7 +27,7 @@ from api.accounts.usernames import active_account_named
 from api.drf.params import parse_query
 from api.drf.request_user import request_user
 from api.models import Photo, User
-from api.models.photo import database_now
+from api.photos.trash_snapshot import one_read, snapshot_of
 from api.serializers.days import (
     DayLayoutQuery,
     DayLayoutSerializer,
@@ -141,11 +140,19 @@ class DayViewSet(DayViewMixin):
     def list(self, request: Request) -> Response:
         """The days of the view, newest (or oldest) first, then the undated group."""
         params = self._params(DayQuery)
-        snapshot_at = database_now() if params.get("in_trashcan") else None
-        answer: dict[str, object] = {"results": day_rows(self._view(params))}
-        if snapshot_at is not None:
-            answer["snapshot_at"] = DateTimeField().to_representation(snapshot_at)
-        return Response(answer)
+        view = self._view(params)
+        if not params.get("in_trashcan"):
+            return Response({"results": day_rows(view)})
+        with one_read():
+            snapshot = snapshot_of(view.photos)
+            results = day_rows(view)
+        return Response(
+            {
+                "results": results,
+                "snapshot_at": snapshot.at_text,
+                "snapshot_digest": snapshot.digest,
+            }
+        )
 
     @extend_schema(parameters=[DAY_ID, DayPhotosQuery], responses=DayPhotosSerializer)
     @action(detail=True)

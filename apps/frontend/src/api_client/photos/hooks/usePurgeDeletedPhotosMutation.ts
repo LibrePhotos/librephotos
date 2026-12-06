@@ -8,6 +8,7 @@ import {
   statsKeys,
   type DeletePhotosResponse,
   type PurgeBound,
+  type TrashSnapshot,
 } from "@librephotos/api-client";
 import { useMutation } from "@tanstack/react-query";
 import { notification } from "../../../service/notifications";
@@ -16,7 +17,7 @@ import { selectionArgs, type PhotoSelection } from "../photoSelection";
 
 type PurgeRequest = Readonly<{ selection: PhotoSelection; bound?: PurgeBound }>;
 
-export type TrashNow = Readonly<{ count: number; snapshotAt: string | null }>;
+export type TrashNow = Readonly<{ count: number; snapshot: TrashSnapshot | null }>;
 
 type PurgeOptions = Readonly<{ onSelectionChanged?: (now: TrashNow) => void }>;
 
@@ -32,8 +33,9 @@ export function trashNowOf(error: unknown): TrashNow | null {
   if (typeof entry !== "object" || entry === null) return null;
   const count = "count" in entry ? Number(entry.count) : NaN;
   if (!Number.isInteger(count) || count < 0) return null;
-  const snapshotAt = "snapshot_at" in entry && typeof entry.snapshot_at === "string" ? entry.snapshot_at : null;
-  return { count, snapshotAt };
+  const at = "snapshot_at" in entry && typeof entry.snapshot_at === "string" ? entry.snapshot_at : null;
+  const digest = "snapshot_digest" in entry && typeof entry.snapshot_digest === "string" ? entry.snapshot_digest : null;
+  return { count, snapshot: at === null ? null : { at, digest } };
 }
 
 function reportedByTransport(error: unknown): boolean {
