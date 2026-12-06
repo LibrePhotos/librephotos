@@ -201,3 +201,7 @@ A page that loaded an empty library takes any finished scan as news (`firstMark`
 | ScanRefreshBrokenNever | 0 | TRUE | the code before 1.8.0: nothing reads the list again | liveness AllShown |
 | ScanRefreshBrokenSawRunning | 0 | TRUE | mutation: only a scan seen running counts | liveness AllShown |
 | ScanRefreshUnwatched | 1 | FALSE | mutation: the cadence before `watch` with scans the watch starts | liveness AllShown |
+
+## Needs no model
+
+- **The message of a failed upload** (`errorMessage` in `apps/frontend/src/components/upload/useUploadQueue.ts`): the row shows the server's message of an `ApiError` (`serverMessage`) instead of its status line. It is text on an item that is already in the `error` state; what moves the queue (UploadQueue) is unchanged.

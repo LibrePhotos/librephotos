@@ -136,13 +136,22 @@ describe("a user's public page with ?album=", () => {
     expect(container.querySelector("h1")?.textContent).not.toBe("Porto 2025");
   });
 
-  it("names the page as yours when the address differs only in case", async () => {
-    stubs.users = "anna";
+  it("names the page as yours when the address is your username", async () => {
+    stubs.users = "Anna";
     stubs.currentUsername = "Anna";
     const container = await renderPage("");
     const heading = container.querySelector("h1");
     expect(heading?.textContent).toBe("My public photos");
     expect(heading?.getAttribute("data-visitor")).toBe("false");
+  });
+
+  it("keeps the visitor's view when the address names another case of your username", async () => {
+    stubs.users = "anna";
+    stubs.currentUsername = "Anna";
+    const container = await renderPage("");
+    const heading = container.querySelector("h1");
+    expect(heading?.textContent).toBe("Public photos of anna");
+    expect(heading?.getAttribute("data-visitor")).toBe("true");
   });
 
   it("names someone else's page after the address", async () => {

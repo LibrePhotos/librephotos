@@ -101,7 +101,7 @@ env:
 jobs:
   ffmpeg:
     if: github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
@@ -111,7 +111,7 @@ jobs:
         with:
           python-version: "3.14"
       - id: cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: out/wheels
           key: ffmpeg-bin-macos-arm64-${{ hashFiles('apps/backend/scripts/ffmpeg/**', 'apps/backend/scripts/build_ffmpeg_wheel.py') }}
@@ -137,7 +137,7 @@ jobs:
 
   from-source:
     needs: ffmpeg
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -185,7 +185,7 @@ jobs:
 
   build:
     needs: ffmpeg
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 300
     env:
       GH_TOKEN: ${{ github.token }}
@@ -338,7 +338,7 @@ jobs:
 
   smoke:
     needs: build
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 120
     env:
       GH_TOKEN: ${{ github.token }}
@@ -390,7 +390,7 @@ jobs:
   release:
     needs: [build, smoke]
     if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -410,7 +410,7 @@ jobs:
   failure-alert:
     needs: [ffmpeg, build, smoke, release]
     if: failure() && (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != ''))
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}

@@ -1,4 +1,4 @@
-import yaml from "js-yaml";
+import { loadFrontMatter } from "./front-matter.mjs";
 import ts from "typescript";
 
 const EM_DASH = String.fromCharCode(0x2014);
@@ -32,7 +32,7 @@ export function splitFrontMatter(text) {
     return { data: {}, body: normalized, offset: 0 };
   }
   return {
-    data: yaml.load(match[1]) ?? {},
+    data: loadFrontMatter(match[1]),
     body: normalized.slice(match[0].length),
     offset: match[0].split("\n").length - 1,
   };

@@ -128,7 +128,7 @@ def create_test_person(
 ) -> Person:
     """Create a test Person object with random data using Faker."""
     return Person.objects.create(
-        name=name or fake.name(),
+        name=name or f"{fake.name()} {uuid.uuid4().hex[:8]}",
         kind=kind,
         cover_photo=cover_photo,
         cover_face=cover_face,

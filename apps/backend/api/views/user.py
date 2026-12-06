@@ -19,6 +19,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
 
+from api.accounts.deletion import delete_account
 from api.accounts.first_setup import (
     advance_setup,
     installation_kind,
@@ -367,9 +368,9 @@ class DeleteUserViewSet(mixins.DestroyModelMixin, viewsets.GenericViewSet):
 
     def perform_destroy(self, instance: User) -> None:
         try:
-            instance.delete()
+            delete_account(instance)
         except IntegrityError:
-            instance.delete()
+            delete_account(instance)
 
 
 # PATCH only: the admin user editor (scan directory, quotas, roles). Users are

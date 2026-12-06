@@ -67,6 +67,7 @@ from api.models.photo_edit import default_recipe_json
 from api.models.thumbnail import thumbnail_file_paths
 from api.photos.file_removal import lock_shown_edits, remove_files_named_after
 from api.photos.right_drive import on_wrong_drive
+from api.photos.turn_state import check_turn_state, turn_state
 from api.sharing.copies import delete_copies
 from api.thumbnails import render as thumbnails
 
@@ -564,7 +565,9 @@ def _rotation_step(recipe: Recipe, quarter_turns: int) -> HistoryStep:
     }
 
 
-def rotate_edit(photo: Photo, angle: int, flip_horizontal: bool) -> bool:
+def rotate_edit(
+    photo: Photo, angle: int, flip_horizontal: bool, from_turn: str | None = None
+) -> bool:
     """Turn an edited photo inside its recipe; False when it shows no edit.
 
     ``angle`` is counter-clockwise, a multiple of 90, as ``rotate_photo``
@@ -576,6 +579,7 @@ def rotate_edit(photo: Photo, angle: int, flip_horizontal: bool) -> bool:
         edit = PhotoEdit.objects.filter(pk=photo.pk).first()
         if edit is None or not edit.shown:
             return False
+        check_turn_state(from_turn, turn_state(edit, 0))
         turned, history = _turned_edit(edit, angle, flip_horizontal)
         if _save_on(photo, edit.version, turned, history, len(history) - 1):
             return True
@@ -753,15 +757,13 @@ def edited_picture(photo: Photo) -> EditedPicture | None:
     edit = PhotoEdit.objects.filter(pk=photo.pk).first()
     if edit is None or not edit.shown:
         return None
-    rendition = files.rendition_path(photo.image_hash)
-    preview = files.preview_path(photo.image_hash)
-    version = f"edit{edit.version}"
-    if edit.rendition == PhotoEdit.Rendition.READY and os.path.exists(rendition):
-        return EditedPicture(rendition, version)
-    if os.path.exists(preview):
-        return EditedPicture(preview, f"{version}-preview")
-    if os.path.exists(rendition):
-        return EditedPicture(rendition, f"{version}-earlier")
+    found = files.picture_on_disk(
+        photo.image_hash, edit.version, edit.rendition == PhotoEdit.Rendition.READY
+    )
+    if found is not None:
+        return EditedPicture(*found)
     if restore_preview(photo, edit):
-        return EditedPicture(preview, f"{version}-preview")
+        return EditedPicture(
+            files.preview_path(photo.image_hash), f"edit{edit.version}-preview"
+        )
     raise NoEditedFileError(photo.image_hash)

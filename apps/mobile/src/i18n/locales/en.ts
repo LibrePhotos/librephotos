@@ -193,6 +193,7 @@ export const en = {
     rotateRight: "Rotate right",
     rotated: "Photo rotated",
     rotateError: "Could not rotate the photo",
+    rotateMovedOn: "This photo was already turned or changed. It now shows how it is on the server.",
     editLocation: "Edit location",
     // Date and time picker
     // Location editing
@@ -236,6 +237,16 @@ export const en = {
     pause: "Pause",
     resume: "Resume",
     retryFailed: "Retry failed",
+    checkAgain: "Check all photos again",
+    checkAgainTitle: "Check all photos again?",
+    checkAgainBody:
+      "LibrePhotos asks the server about every photo this phone has backed up and sends the ones it doesn't have, for example after the server was restored from an older backup. Photos you deleted for good on the server are sent again too.",
+    checkAgainConfirm: "Check",
+    startAllTitle: "Back up every album?",
+    startAllBody:
+      "“All photos” includes every album on this phone. Exclude the albums that should stay off the server before the backup starts.",
+    startAllChoose: "Choose albums",
+    startAllConfirm: "Start backup",
     wifiOnly: "Wi‑Fi only",
     chargingOnly: "Charging only",
     limitedAccess: "Limited photo access — only the photos you selected are backed up. Tap to change in Settings.",
@@ -283,6 +294,10 @@ export const en = {
     blockerAlbumUnknown_other:
       "{{count}} photos wait: the phone did not say which album they are in, and you excluded one. Tap “Back up now” to ask again.",
     blockerJobFailed: "Backup stopped: {{message}}. Tap “Retry failed” to try again.",
+    blockerTooLarge:
+      "The server refused {{count}} upload as too large (HTTP 413). Raise the limit of its reverse proxy (client_max_body_size in nginx), for example to 2m, then tap “Retry failed”.",
+    blockerTooLarge_other:
+      "The server refused {{count}} uploads as too large (HTTP 413). Raise the limit of its reverse proxy (client_max_body_size in nginx), for example to 2m, then tap “Retry failed”.",
     // Per-stage detail lines, each against its own denominator.
     scanProgress: "Found {{done}} of {{total}}",
     hashProgress: "Prepared {{done}} of {{total}}",

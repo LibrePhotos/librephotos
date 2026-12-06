@@ -213,6 +213,7 @@ export const Photo = z.object({
   // The edited picture (photo editing), null for a photo without a rendition. Optional: older
   // servers do not send it.
   edit: PhotoEditSummary.nullable().optional(),
+  turn_state: z.string().nullable().optional(),
 });
 export type Photo = z.infer<typeof Photo>;
 

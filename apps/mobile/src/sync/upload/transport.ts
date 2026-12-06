@@ -30,8 +30,32 @@ export type UploadFileInput = {
    * skip a second full read of the same file; absent, it measures its own.
    */
   md5?: string;
+  resume?: UploadResume | null;
+  onChunk?: (saved: UploadResume) => Promise<void>;
   signal?: AbortSignal;
 };
+
+export type UploadResume = { uploadId: string; offset: number };
+
+export class HttpError extends Error {
+  readonly status: number;
+  readonly detail: string;
+
+  constructor(message: string, status: number, detail = "") {
+    super(message);
+    this.name = "HttpError";
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+const STALE_UPLOAD_DETAILS = ["md5 checksum does not match", "already been marked as complete"];
+
+export function uploadIsStale(err: unknown): boolean {
+  if (!(err instanceof HttpError)) return false;
+  if (err.status === 404 || err.status === 410) return true;
+  return err.status === 400 && STALE_UPLOAD_DETAILS.some((detail) => err.detail.includes(detail));
+}
 
 export type UploadCompleteInput = {
   uploadId: string;

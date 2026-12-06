@@ -15,6 +15,10 @@ const LOCAL_ON_ERROR = new Map<string, string>([
   ["/src/components/facedashboard/hooks/useFaceActions.ts", "undims the face it acted on; the toast reports"],
   ["/src/components/lightbox/Description.tsx", "reopens the caption editor with the draft; the toast reports"],
   [
+    "/src/components/lightbox/PersonDetailComponent.tsx",
+    "shows the answer buttons of a suggested face again; the toast reports",
+  ],
+  [
     "/src/components/movephotos/MovePhotosModal.tsx",
     "opens the name clash dialog on a 409; the hook's own onError reports every other failure",
   ],

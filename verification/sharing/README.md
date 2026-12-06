@@ -151,20 +151,21 @@ owner may have no library share at all. That the photo is still there is checked
 
 Promise: the copy a recipient gets is of the photo's main file as the last scan read it when they asked, or newer, and
 turned as the photo is, also after another of its files became the main file; each picture is copied once, also on a
-mount with changing file times; a photo keeps one copy, and none once it is purged.
+mount with changing file times; a photo keeps one copy, and none once it is purged. A copy that could not be deleted is
+never served once the photo is turned, and the daily cleanup removes it (`NoStaleCopy`).
 
 | Action | Backend (`apps/backend/api/sharing/copies.py`) |
 |---|---|
-| `Ask(r)` | `ensure_copy` -> `content_tag`: the name has the content hash of the main File row; a copy of that name is served |
+| `Ask(r)` | `ensure_copy` -> `content_tag`: the name has the content hash of the main File row and, with `TagTurn`, the photo's orientation (`copy_tag`); a copy of that name is served |
 | `Enter(r)` | `_copy_lock` of the photo (held: a 503); a copy of that name made meanwhile is served, an offline original has no new one (404); `_make_counted`: `_source`, then the count |
 | `Read(r)`, `Place(r)` | `_make`: reads the file as it is by then, `os.replace`; `_remove_copies` of the other names |
 | `Check(r)` | `_source` again: the copy goes when the row went, or has another file or orientation |
 | `Change`, `Scan` | the file is replaced, and `rekey_replaced_file` (`directory_watcher/file_handlers.py`) gives its row the new hash while the photo keeps its `image_hash` |
 | `Switch` | another file of the photo becomes its main file: `SetMainFileView` (`views/photos.py`), `stand_in_for_main_file` (`photos/files.py`), an image that takes the place of its RAW |
-| `Turn`, `Adopt`, `Drop` | a rotation written into the file, `_adopt_written_orientation` (`metadata/photo_writer.py`) and its `delete_copies` after the commit; the File row keeps its hash |
+| `Turn`, `Adopt`, `Drop` | a rotation written into the file, `_adopt_written_orientation` (`metadata/photo_writer.py`) and its `delete_copies` after the commit; the File row keeps its hash. `DropOnTurn` = FALSE: the delete fails (`_remove` ignores the `OSError`, a copy being streamed on Windows) |
 | `Drift`, `Mount` | the mount gives another time for the same file; the drive goes offline and comes back |
 | `Purge`, `DelCopies` | the photo's row goes or is re-keyed and commits, then `delete_copies` (`api/photos/file_cleanup.py`) |
-| `Kill(r)`, `Sweep` | the process dies under the lock; `remove_orphaned_copies` in the daily cleanup (`api/photos/retention.py`) |
+| `Kill(r)`, `Sweep` | the process dies under the lock; `remove_orphaned_copies` in the daily cleanup (`api/photos/retention.py`). With `SweepStale` it removes every copy whose tag is not the photo's current one (`_current_tags`); without it, as up to 1.7.0, only the copies of photos that are gone and the plain names of 1.7.0 |
 
 It starts with no copy, or with one 1.7.0 made of either file.
 
@@ -179,7 +180,9 @@ It starts with no copy, or with one 1.7.0 made of either file.
 | CopyFollowsFileBrokenTimeName | time | mutation, with changing file times | MadeOnceAPicture |
 | CopyFollowsFileBrokenNoRecheck | hash | mutation, `Recheck` = FALSE (the code up to 1.7.0) | NothingLeftOfAPurgedPhoto |
 | CopyFollowsFileBrokenUntidy | hash | mutation, `Tidy` = FALSE | OneCopyAPhoto |
-| CopyFollowsFileBrokenTurnKept | hash | mutation, `DropOnTurn` = FALSE | ServesTheFile |
+| CopyFollowsFileStuckCopy | hash | current code, the copy cannot be deleted after a turn (`DropOnTurn` = FALSE); also `NoStaleCopy` | ok |
+| CopyFollowsFileBrokenTurnKept | hash | mutation, `TagTurn` = FALSE and `SweepStale` = FALSE (the code up to 1.7.0), the copy cannot be deleted after a turn | ServesTheFile |
+| CopyFollowsFileBrokenStaleKept | hash | mutation, `SweepStale` = FALSE, the copy cannot be deleted after a turn | NoStaleCopy |
 | CopyFollowsFileBrokenNoCleanUp | hash | mutation, `CleanUp` = FALSE, a process is killed | LeftoversGo |
 
 Left out: between `Place` and `Check`, and for good when a process is killed right there, a copy read before a turn can
@@ -411,11 +414,11 @@ their ids (`lock_users` in `apps/backend/api/accounts/user_locks.py`, `FOR NO KE
 | `people` | `set_recipients` (`api/faces/person_shares.py`): on the first share the photos, then the person, then the rows of the share |
 | `remove` | `delete_people` (`api/faces/people.py`) of both people, and the part of `merge_people` (`api/faces/merge.py`) that deletes one: the people `FOR UPDATE`, their faces, and the rows of the share with the cascade |
 | `rekey` | `rekey_replaced_file` (`api/directory_watcher/file_handlers.py`): the photo `FOR UPDATE`, its people, its faces |
-| `cluster` | `create_all_clusters` (`api/faces/classify.py`): the clustering lock, the people, the faces |
+| `cluster` | `create_all_clusters` (`api/faces/classify.py`): the account (`lock_account`), the clustering lock, the people, the faces |
 | `report` | `ScanFilesView` (`api/views/scan_triggers.py`): `detach_removed`, then the start of the scan of the other files (`_lock_starts`, `FOR UPDATE`) |
 | `all` | `lock_all_starts` (`api/jobs/queue.py`) |
 
-`Old` names the transactions that take the accounts as before, `Late` those that take the rows of the library as before:
+`GoingMode` is the lock the delete takes on the accounts it deletes (`n`), `StartMode` the lock of a job start (`_lock_starts`, `lock_all_starts`: `x`), `ClusterMode` the account lock of the clustering (`lock_account`: `n`). The two mutations with other modes show why a long clustering still holds up a job start of its account: an account lock the clustering shares with job starts deadlocks with a delete one way or the other. `Old` names the transactions that take the accounts as before, `Late` those that take the rows of the library as before:
 the deletion writes the people as they lie in the table, and `set_recipients` writes the person last. The lock of a foreign
 key is taken at the commit. The order of the transactions that change people and faces among themselves is
 faces/PersonLocks and faces/FaceLockOrder.
@@ -436,6 +439,8 @@ faces/PersonLocks and faces/FaceLockOrder.
 | AccountLocksBrokenDeletionAll | owner, all | owner | mutation (the code before this fix) | deadlock |
 | AccountLocksBrokenReportSwitch | switch, report | report | mutation (the code before this fix) | deadlock |
 | AccountLocksBrokenReportDeletion | owner, report | report | mutation (the code before this fix) | deadlock |
+| AccountLocksBrokenDeleteForUpdate | owner, people, remove, rekey, cluster | none (`GoingMode` x, `ClusterMode` k, `StartMode` n) | mutation | deadlock |
+| AccountLocksBrokenClusterKeyShare | owner, people, remove, rekey, cluster | none (`ClusterMode` k, `StartMode` n) | mutation | deadlock |
 
 Left out: a library share committed between the read of the owners and their lock in the delete of its recipient. The
 delete then fails on the foreign key, and `DeleteUserViewSet` runs it once more.
@@ -455,6 +460,26 @@ Promise: no public link of a deleted account's photos and albums is left on.
 | DeletedOwnerLinks | post | TRUE | current code | ok |
 | DeletedOwnerLinksBrokenBefore | pre | TRUE | mutation (the code before this fix) | NoLinkWithoutAnOwner |
 | DeletedOwnerLinksBrokenNoRecheck | post | FALSE | mutation | NoLinkWithoutAnOwner |
+
+## DeletedAccountWrites
+
+Promise: a request of an account that is being deleted gets a 4xx, never a 500, and the delete of the account works the
+first time. PostgreSQL; on SQLite the transactions run one after the other.
+
+| Process | Backend |
+|---|---|
+| `deleter` | `DeleteUserViewSet.perform_destroy` (`api/views/user.py`) -> `delete_account` (`api/accounts/deletion.py`): the accounts of `_lock_accounts` (`LockBeforeCollect`), Django's collector, `prepare_user_deletion`, the delete of the account row, the commit with the deferred foreign keys; the view runs a failed delete once more |
+| `writer` | a request that adds a row the account owns: `CreateManualStackView` (`api/views/stacks.py`), `person_named` (`api/faces/people.py`) and `AddFaceView` (`api/views/faces.py`), `create_all_clusters` (`api/faces/classify.py`); with `WriterLocks` it takes `lock_account` (`api/accounts/user_locks.py`) first and answers 401 when the account is gone |
+
+| Config | WriterLocks | LockBeforeCollect | Kind | Expected |
+|---|---|---|---|---|
+| DeletedAccountWrites | TRUE | TRUE | current code | ok |
+| DeletedAccountWritesBefore | FALSE | FALSE | mutation (the code before this fix) | NoServerError |
+| DeletedAccountWritesBrokenNoWriterLock | FALSE | TRUE | mutation | NoServerError |
+| DeletedAccountWritesBrokenCollectFirst | TRUE | FALSE | mutation | DeletedTheFirstTime |
+
+Left out: writers that do not lock the account (a scan, an upload). Their row can still make the delete fail on the
+foreign key, and the view runs it once more. The lock order of the new account locks is AccountLocks (`cluster`).
 
 ## DeletedLibraries
 
@@ -501,7 +526,8 @@ Left out: the albums, tags and the import of uploads, which have rules of their 
 
 - **A shared photo that is hidden, trashed or removed, a share that ends**: every read asks for the photo and the
   share as they are (`Photo.visible`, `visible_to`, `received_library_shares`); nothing about it is stored on the
-  share.
+  share. `VisiblePhotoManager.get_queryset` builds its `PhotoQuerySet` directly and filters it with
+  `visible_photo_q`, the same query as before.
 - **A library share while the owner's library is scanned**: a scan writes photos and never a share, and the recipient
   sees what is there. `api/sharing/{gallery,grants,library_photos,library_search,indirect}.py` only read.
 - **The expiry of a link**: each request compares it with the clock (`active_q`, `is_active`); no job ends a link.

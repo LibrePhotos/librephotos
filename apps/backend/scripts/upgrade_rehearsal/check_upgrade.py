@@ -114,11 +114,19 @@ def check_secrets() -> None:
     )
     with connection.cursor() as cursor:
         cursor.execute("SELECT secret FROM api_emailconfig WHERE id = 1")
-        row = cursor.fetchone()
-    expect(
-        row is not None and is_legacy_token(stored_bytes(row[0])),
-        "the stored email secret is still in django-cryptography's format",
-    )
+        email_row = cursor.fetchone()
+        cursor.execute(
+            "SELECT nextcloud_app_password FROM api_user WHERE id = %s", [owner.pk]
+        )
+        owner_row = cursor.fetchone()
+    for row, what in (
+        (email_row, "email secret"),
+        (owner_row, "Nextcloud app password"),
+    ):
+        expect(
+            row is not None and not is_legacy_token(stored_bytes(row[0])),
+            f"0277 stored the {what} as a Fernet token",
+        )
     config.secret = data.EMAIL_SECRET[::-1]
     config.save()
     expect(

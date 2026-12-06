@@ -132,6 +132,12 @@ Originale in voller Auflösung werden bei Bedarf geholt, wenn du ein Foto öffne
 Ansehen eines Originals braucht also eine Verbindung, außer es ist ein Foto, das schon auf
 deinem Gerät liegt.
 
+<Since version="1.8.0" /> Zum Drehen eines Fotos braucht die App eine Verbindung. Geht die Antwort
+auf eine Drehung verloren und du drehst das Foto noch einmal, oder wurde das Foto seit dem Öffnen auf
+einem anderen Gerät gedreht, dreht die App es nicht ein zweites Mal: Sie sagt, dass das Foto schon
+gedreht oder geändert wurde, und zeigt es so, wie es auf dem Server ist. Bis 1.7.0 drehte der zweite
+Versuch das Foto um 180°.
+
 <Since version="1.8.0" /> Die Vorschaubilder für das Raster bleiben innerhalb der Cachegröße, die in den
 Einstellungen festgelegt ist, und wenn der Cache voll ist, entfernt die App die Vorschaubilder, die du am längsten
 nicht angesehen hast. **Clear cache** (Cache leeren) in den Einstellungen löscht die
@@ -149,6 +155,27 @@ LibrePhotos-Server sichern.
    Fotos oder auf eine begrenzte Auswahl erteilen: Die App sichert, was sie sehen darf.
 3. Wähle, **welche Alben** gesichert werden sollen (zum Beispiel nur deine Kamerarolle).
 4. Lege die Bedingungen mit **Wi-Fi only** (nur über WLAN) und/oder **Charging only** (nur beim Laden) fest.
+5. Schalte **Back up my photos** (Meine Fotos sichern) ein.
+
+<Since version="1.8.0" /> Jedes Album hat drei Möglichkeiten: **Off** (Aus),
+**Backed up** (Gesichert) und **Excluded** (Ausgeschlossen). Ein Tippen setzt die,
+die du willst. Ein Foto in einem ausgeschlossenen Album wird nie gesichert, auch
+wenn es in **All photos** (Alle Fotos) oder in einem anderen Album ist, das du
+sicherst. Alben zu wählen schaltet die Sicherung nie ein. Schaltest du sie ein,
+während **All photos** gesichert wird und kein Album ausgeschlossen ist, fragt die
+App zuerst, ob du Alben ausschließen willst, damit private Alben nicht gesendet
+werden, bevor du bei ihnen ankommst. Jedes Album auf dem Handy steht in der Liste,
+sobald der erste Scan beginnt, sodass du eines ausschließen kannst, bevor der Scan
+bei seinen Fotos angekommen ist. Ist die Sicherung schon an, wartet die App
+fünf Sekunden, nachdem du für ein Album **Backed up** gewählt hast, bevor sie
+startet, und jede weitere Wahl in dieser Zeit startet das Warten neu. Der nächste
+Lauf im Hintergrund kann trotzdem früher starten, schließe Alben also aus, bevor du
+ein Album sicherst, in dem sie liegen.
+
+<Since version="1.8.0" /> Auf Android fragt die App zusammen mit dem Zugriff auf
+die Fotos nach dem Zugriff auf den Ort, der in deinen Fotos gespeichert ist. Ohne
+ihn entfernt Android den GPS-Ort aus jedem Foto, das die App liest, und gesicherte
+Fotos erschienen auf dem Server ohne Ort.
 
 Die Sicherung braucht zwei Dinge, die ein Admin auf dem Server einrichtet:
 
@@ -163,6 +190,11 @@ Die Sicherung braucht zwei Dinge, die ein Admin auf dem Server einrichtet:
   [Den Fotoordner einer Person ändern](../first-steps.md#how-to-change-your-scan-directory).
 
 Fehlt eines von beiden, lehnt der Server den Upload ab.
+
+<Since version="1.8.0" /> Videos werden wie Fotos gesichert. Die App liest ein
+Video erst direkt vor seinem Upload, wenn **Wi-Fi only** und **Charging only** es
+erlauben, um zu sehen, ob der Server es schon hat. So bremst ein langes Video den
+Scan deiner Kamerarolle nicht.
 
 Der Tab Backup zeigt den Fortschritt und eine Warteschlange pro Element. Fotos, die schon auf dem Server sind
 (nach Inhalt abgeglichen, sodass Duplikate nie noch einmal hochgeladen werden), werden übersprungen. Die Markierung eines gesicherten
@@ -201,10 +233,12 @@ hochgeladen.
 
 <Since version="1.8.0" /> Ein Foto, das die App gesichert hat und das du dann auf dem Server gelöscht hast,
 bleibt gelöscht: Die App lädt es erst wieder hoch, nachdem du das Foto
-selbst auf dem Handy bearbeitet oder es mit LibrePhotos geteilt hast. Wenn du den Server neu installiert oder
-aus einem alten Backup wiederhergestellt hast, melde dich in der App ab und wieder an, schalte dann
-die Sicherung ein und wähle deine Alben noch einmal: Das Handy prüft dann alle seine Fotos
-gegen den Server.
+selbst auf dem Handy bearbeitet oder es mit LibrePhotos geteilt hast. Bemerkt die App, dass der
+Server eine neue Datenbank hat, zum Beispiel weil du ihn neu installiert hast, prüft sie von selbst
+alle ihre Fotos noch einmal gegen den Server und sendet die, die der Server nicht hat. Nachdem du
+den Server aus einem älteren Backup wiederhergestellt hast, tippe im Tab Backup auf **Check all
+photos again** (Alle Fotos noch einmal prüfen): Die App prüft dann genauso. Beides sendet auch
+Fotos, die du auf dem Server gelöscht hast.
 
 <Since version="1.8.0" /> Direkt vor jedem Upload prüft die App deine Albumauswahl noch einmal und fragt das Handy, ob das Foto in einem Album ist, das du ausgeschlossen hast.
 Ein Foto, auf das das zutrifft oder das in keinem gewählten Album mehr ist, verlässt die Warteschlange,
@@ -217,11 +251,19 @@ ein Foto nicht auf, das schon gesendet wird. Und solange die App auf iOS nur die
 Fotos sehen darf, die du für sie ausgewählt hast, kann sie nicht sehen, in welchen Alben ein Foto ist, sodass
 nur Ausschlüsse zählen, von denen sie vorher erfahren hat.
 
+<Since version="1.8.0" /> Verschwindet ein ausgeschlossenes Album vom Handy, zum
+Beispiel weil du es gelöscht oder seine Fotos woandershin verschoben hast, werden
+seine Fotos nicht mehr zurückgehalten: Sie werden gesichert, wenn sie in einem
+Album sind, das du sicherst. Die App vergisst die Fotos des Albums erst nach einem
+vollständigen Vergleich mit Zugriff auf alle Fotos und nur, wenn das Handy sagt,
+dass das Album weg ist. Kommt dasselbe Album zurück, zum Beispiel ein Ordner auf
+einer Speicherkarte, die du wieder einsteckst, ist es wieder ausgeschlossen.
+
 <Since version="1.8.0" /> **Wi-Fi only** gilt für den ganzen Upload: Die App
 prüft direkt vor dem Senden eines Fotos noch einmal und beendet den Upload, wenn das Handy
 das WLAN verlässt (oder das Ladegerät, bei **Charging only**). Der Tab Backup sagt
-*„Waiting for Wi-Fi“* (Warten auf WLAN), das Foto wird von vorn noch einmal gesendet, und ein
-so beendeter Upload zählt nicht als fehlgeschlagener Versuch. Ist das Handy wieder im
+*„Waiting for Wi-Fi“* (Warten auf WLAN), das Foto geht später ab dem letzten Teil weiter, den der Server
+bestätigt hat, und ein so beendeter Upload zählt nicht als fehlgeschlagener Versuch. Ist das Handy wieder im
 WLAN, während die App offen ist, starten die wartenden Uploads innerhalb einer Minute, ohne
 die Fotobibliothek noch einmal zu scannen. Vorher warteten sie, bis die App das nächste Mal
 geöffnet wurde. Zwei Grenzen: Die App bemerkt den Wechsel aus dem WLAN einen Moment nachdem er
@@ -232,6 +274,19 @@ App wieder läuft.
 <Since version="1.8.0" /> Ein Foto, das der Server fünf Mal abgelehnt hat (zum Beispiel
 weil dein Konto kein Scan-Verzeichnis hat), wird nicht mehr bei jeder
 Synchronisierung noch einmal gesendet. Es bleibt als fehlgeschlagen in der Warteschlange, bis du im Tab Backup auf **Retry failed** (Fehlgeschlagene erneut versuchen) tippst.
+
+<Since version="1.8.0" /> Die App sendet jedes Foto und Video in Teilen von höchstens
+1 MB, damit Uploads durch einen Reverse Proxy mit der Standardgrenze von nginx
+(`client_max_body_size 1m`) kommen, die auch der Proxy der LibrePhotos-Docker-Installation
+behält. Wenn ein Upload abbricht (die App wird geschlossen, das Handy verlässt das WLAN,
+die Verbindung reißt ab), macht der nächste Versuch beim letzten Teil weiter, den der Server
+bestätigt hat, statt von vorn zu beginnen. Einen Upload, den der Server nach einem Tag verworfen hat,
+beginnt die App von vorn, ebenso ein Foto, das sich auf dem Handy dazwischen geändert hat.
+Auf iOS ist jeder Teil eine eigene Übertragung im Hintergrund: Hält iOS die App an, kann der
+laufende Teil noch fertig werden, und der nächste Teil geht hinaus, wenn die App wieder läuft.
+Lehnt der Proxy schon einen Teil als zu groß ab (HTTP 413), versucht die App dieses Foto nicht
+weiter, und der Tab Backup sagt das. Erhöhe die Grenze des Proxys (`client_max_body_size` in nginx),
+zum Beispiel auf `2m`, und tippe dann auf **Retry failed**.
 
 ## Synchronisierungsstatus und Reparatur {#sync-status-and-repair}
 

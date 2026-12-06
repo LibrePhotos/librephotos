@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import yaml from "js-yaml";
+import { loadFrontMatter } from "./front-matter.mjs";
 import { z } from "zod";
 import { compareVersions, isPatchRelease, sinceState } from "../../src/data/releases.ts";
 
@@ -97,7 +97,7 @@ export function parseFrontMatter(source) {
   if (!match) {
     return { data: {}, body: text };
   }
-  return { data: yaml.load(match[1]) ?? {}, body: text.slice(match[0].length) };
+  return { data: loadFrontMatter(match[1]), body: text.slice(match[0].length) };
 }
 
 /** Every blog post with `release:` in its front matter. The weekly posts before 1.0.0 have none. */

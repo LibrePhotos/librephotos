@@ -247,7 +247,7 @@ jobs:
           node-version: '26'
       - name: Test the packaging script
         run: node --test "apps/desktop/scripts/msix/*.test.mjs"
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: librephotos-viewer-exe
           path: dist-exe
@@ -321,7 +321,7 @@ jobs:
 
   macos:
     if: github.event_name != 'release' || (!github.event.release.prerelease && !github.event.release.draft)
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -564,7 +564,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: librephotos-desktop-macos-universal-adhoc
           path: dist-macos
@@ -589,7 +589,7 @@ jobs:
   macos-release:
     needs: [macos, macos-smoke]
     if: inputs.tag != '' || github.event_name == 'release'
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
@@ -608,7 +608,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: ${{ needs.macos.outputs.developer-id == 'true' && 'librephotos-desktop-macos-universal-signed' || 'librephotos-desktop-macos-universal-adhoc' }}
           path: downloaded

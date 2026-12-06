@@ -21,6 +21,7 @@
  */
 import { sql } from "drizzle-orm";
 import {
+  adoptServerInstance,
   clearMirror,
   scheduleReseed,
   getMetaNumber,
@@ -140,11 +141,6 @@ export type JobSeams = {
  * eligible, up to the window size. Deliberately reads `upload_queue` rather than
  * taking ids from the caller: that table already owns eligibility, attempts and
  * backoff, and duplicating the rule here is how the two would drift apart.
- *
- * An unhashed row is an iCloud-only asset (`hash_state = 'icloud'`) whose bytes
- * the worker will fetch and hash in one go, so it is eligible — but it sorts
- * behind everything already on disk, so a network fetch never holds up photos
- * that are ready to go.
  */
 export async function enqueueUploadWindow(
   db: AppDatabase,
@@ -414,8 +410,10 @@ export function createJobHandlers(seams: JobSeams): JobHandlers {
     integrity_check: async (ctx): Promise<JobOutcome> => {
       if (seams.skipIntegrity) return;
       let report: IntegrityReport | null = null;
+      let instance: string | undefined;
       try {
         const server = await seams.source.counts();
+        instance = server.database_id;
         report = await checkIntegrity(ctx.db, server);
       } catch {
         // A failed counts fetch is non-fatal — the next run retries. Swallowed
@@ -425,11 +423,16 @@ export function createJobHandlers(seams: JobSeams): JobHandlers {
       }
       seams.onIntegrity?.(report);
       await setMeta(ctx.db, META_LAST_INTEGRITY, JSON.stringify({ at: ctx.now, ok: report.ok }), ctx.now);
+      const recheck: JobSpec[] = [];
+      if (instance && (await adoptServerInstance(ctx.db, instance, ctx.now))) {
+        recheck.push({ kind: "hash_batch" });
+        ctx.log({ op: "integrity", level: "warn", message: "the server has a new database: every photo is checked again" });
+      }
       if (report.ok) {
         ctx.log({ op: "integrity", level: "info", message: "ok" });
-        return;
+        return recheck.length > 0 ? { enqueue: recheck } : undefined;
       }
-      const drifted: JobSpec[] = [];
+      const drifted: JobSpec[] = [...recheck];
       for (const drift of report.drifts) {
         await scheduleReseed(ctx.db, drift.entity);
         drifted.push({ kind: "remote_delta", payload: { entity: drift.entity, page: 0 } });

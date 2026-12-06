@@ -4919,7 +4919,7 @@
               "type": "string",
               "default": ""
             },
-            "description": "date sorts by photo date first"
+            "description": "date: oldest photo first; newest: newest photo first, undated photos last"
           },
           {
             "name": "page",
@@ -12355,6 +12355,33 @@
       }
     },
     "/api/photosedit/empty-trash/": {
+      "get": {
+        "operationId": "api_photosedit_empty_trash_retrieve",
+        "description": "How many photos emptying the requester's trash would delete.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashCountResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
       "post": {
         "operationId": "api_photosedit_empty_trash_create",
         "description": "Permanently delete every photo in the requester's trash, as a job (#2203).\n\nDelete permanently on a select-all deletes in the request and runs into\nthe gateway timeout on a large trash. This answers at once with the job;\nthe job deletes the photos and their files. Only the requester's own\nphotos; a second start while one runs is a 409.",
@@ -12771,7 +12798,7 @@
             "description": ""
           },
           "409": {
-            "description": "edit_moved_on: the photo's edit was saved again every time the rotation tried to store it"
+            "description": "edit_moved_on: the photo's edit was saved again every time the rotation tried to store it; turn_moved_on: from_turn_state is no longer the photo's turn_state, nothing was turned, and the entry carries the current turn_state and local_orientation"
           }
         }
       }
@@ -27912,6 +27939,12 @@
             "nullable": true,
             "readOnly": true
           },
+          "turn_state": {
+            "type": "string",
+            "nullable": true,
+            "readOnly": true,
+            "description": "Owner only: what a rotation names as from_turn_state"
+          },
           "local_orientation": {
             "type": "integer",
             "maximum": 9223372036854775807,
@@ -28005,6 +28038,7 @@
           "subjectDistance",
           "thumbnail_revision",
           "trashed_at",
+          "turn_state",
           "video",
           "video_codec",
           "video_length",
@@ -31152,6 +31186,13 @@
           "flip_horizontal": {
             "type": "boolean",
             "default": false
+          },
+          "from_turn_state": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "description": "The photo's turn_state as the client saw it. When the photo was turned, edited or rendered again since, nothing is turned and the answer is 409 turn_moved_on, so a request sent again after a lost answer does not turn the photo twice. Without it every request turns",
+            "maxLength": 64
           }
         },
         "required": [
@@ -31172,6 +31213,18 @@
             "type": "integer",
             "description": "The new orientation code, 1 to 8. Numbered like EXIF Orientation, but 6 and 8 render swapped: 6 is a quarter turn counter-clockwise, 8 clockwise"
           },
+          "turn_state": {
+            "type": "string",
+            "description": "The photo's turn_state now, for the next from_turn_state"
+          },
+          "thumbnail_revision": {
+            "type": "integer",
+            "description": "The thumbnail_revision of the picture published now"
+          },
+          "picture_pending": {
+            "type": "boolean",
+            "description": "Whether a newer picture is still being rendered, for example for a turn made elsewhere meanwhile: thumbnail_revision moves on once it is there"
+          },
           "last_modified": {
             "type": "string",
             "format": "date-time"
@@ -31186,7 +31239,10 @@
           "image_hash",
           "last_modified",
           "local_orientation",
+          "picture_pending",
           "status",
+          "thumbnail_revision",
+          "turn_state",
           "write_error"
         ]
       },
@@ -33930,10 +33986,14 @@
           "server_time": {
             "type": "string",
             "format": "date-time"
+          },
+          "database_id": {
+            "type": "string"
           }
         },
         "required": [
           "auto_albums",
+          "database_id",
           "persons",
           "photos",
           "place_albums",
@@ -34778,6 +34838,18 @@
         },
         "required": [
           "refresh"
+        ]
+      },
+      "TrashCountResponse": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "description": "Every photo of the requester's trash, including one whose file is gone"
+          }
+        },
+        "required": [
+          "count"
         ]
       },
       "TrashRetentionPreview": {

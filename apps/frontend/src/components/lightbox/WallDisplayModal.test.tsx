@@ -2,7 +2,7 @@ import React from "react";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import i18n from "../../i18n";
 import { defined } from "../../util/defined.test-utils";
-import { openDialog, renderInMantine, setUpMantineDom } from "../modals/confirmModal.test-utils";
+import { click, openDialog, renderInMantine, setUpMantineDom } from "../modals/confirmModal.test-utils";
 import { DEFAULT_WALL_DISPLAY_SETTINGS, type WallDisplaySettings } from "./wallDisplay";
 import { WallDisplayModal } from "./WallDisplayModal";
 
@@ -21,13 +21,15 @@ function pointer(fine: boolean) {
   });
 }
 
-async function renderModal(settings: Partial<WallDisplaySettings> = {}) {
+type OnChange = React.ComponentProps<typeof WallDisplayModal>["onChange"];
+
+async function renderModal(settings: Partial<WallDisplaySettings> = {}, onChange: OnChange = () => {}) {
   await renderInMantine(
     <WallDisplayModal
       opened
       onClose={() => {}}
       settings={{ ...DEFAULT_WALL_DISPLAY_SETTINGS, ...settings }}
-      onChange={() => {}}
+      onChange={onChange}
     />
   );
   return defined(openDialog());
@@ -44,6 +46,22 @@ beforeEach(() => {
 });
 
 describe("WallDisplayModal", () => {
+  it("turns on the photo QR code from its switch", async () => {
+    let change: Parameters<OnChange>[0] | undefined;
+    const dialog = await renderModal({}, next => {
+      change = next;
+    });
+    const qrSwitch = defined(
+      [...dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find(input =>
+        input.closest(".mantine-Switch-root")?.textContent?.includes("Show a QR code")
+      )
+    );
+
+    await click(qrSwitch);
+
+    expect(defined(change)(DEFAULT_WALL_DISPLAY_SETTINGS).showQrCode).toBe(true);
+  });
+
   it("offers Hide the cursor only where there is a mouse", async () => {
     expect((await renderModal()).textContent).toContain("Hide the cursor");
 

@@ -412,11 +412,13 @@ export async function updatePhoto(
 export async function rotatePhoto(
   client: ApiClient,
   imageHash: string,
-  counterClockwiseDegrees: number
+  counterClockwiseDegrees: number,
+  fromTurnState?: string | null
 ): Promise<S.RotatePhotoResponse> {
   const res = await client.post<unknown>("/photosedit/rotate/", {
     image_hash: imageHash,
     angle: counterClockwiseDegrees,
+    ...(fromTurnState ? { from_turn_state: fromTurnState } : {}),
   });
   return parseResponse(S.RotatePhotoResponse, res, "rotate photo");
 }
@@ -1458,6 +1460,11 @@ export async function checkFileContents(
  */
 export async function emptyTrash(client: ApiClient): Promise<S.JobStartedResponse | S.JobAlreadyRunning> {
   return triggerJob(client, "/photosedit/empty-trash/", S.JobStartedResponse, "empty trash");
+}
+
+export async function fetchTrashCount(client: ApiClient): Promise<S.TrashCountResponse> {
+  const res = await client.get<unknown>("/photosedit/empty-trash/");
+  return parseResponse(S.TrashCountResponse, res, "trash count");
 }
 
 /**

@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { runWrite } from "../database";
 import type { AppDatabase } from "../types";
-import { HASH_STATE_ICLOUD } from "../schema";
+import { HASH_STATE_ICLOUD, HASH_STATE_ON_UPLOAD } from "../schema";
 import { PROCESSING_ON_SERVER } from "./upload-processing";
 
 export type UploadState =
@@ -25,7 +25,7 @@ export async function enqueueBackups(db: AppDatabase, now = Date.now()): Promise
     sql`INSERT INTO upload_queue (asset_id, state, progress, attempts, enqueued_at)
         SELECT la.id, 'pending', 0, 0, ${now}
         FROM local_asset la
-        WHERE (la.hash IS NOT NULL OR la.hash_state = ${HASH_STATE_ICLOUD})
+        WHERE (la.hash IS NOT NULL OR la.hash_state IN (${HASH_STATE_ICLOUD}, ${HASH_STATE_ON_UPLOAD}))
           AND EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
                       WHERE laa.asset_id = la.id AND l.backup_selection = 1)
           AND NOT EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
@@ -313,6 +313,36 @@ export async function setUploadProgress(
           progress = COALESCE(${progress.fraction ?? null}, progress)
         WHERE ${rowOf(row)}`
   );
+}
+
+export type UploadResume = { uploadId: string; offset: number };
+
+export async function uploadResumeOf(db: AppDatabase, assetId: string): Promise<UploadResume | null> {
+  const row = await db.get<{ upload_id: string | null; upload_offset: number } | undefined>(
+    sql`SELECT upload_id, upload_offset FROM upload_queue WHERE asset_id = ${assetId}`
+  );
+  return row?.upload_id ? { uploadId: row.upload_id, offset: row.upload_offset } : null;
+}
+
+export async function forgetUploadProgress(db: AppDatabase, row: QueueRow): Promise<void> {
+  await db.run(sql`UPDATE upload_queue SET upload_id = NULL, upload_offset = 0 WHERE ${rowOf(row)}`);
+}
+
+export const UPLOAD_TOO_LARGE = "upload_too_large";
+
+export async function refuseUpload(db: AppDatabase, row: QueueRow): Promise<void> {
+  await db.run(
+    sql`UPDATE upload_queue SET state = 'failed', attempts = ${MAX_ATTEMPTS}, last_error = ${UPLOAD_TOO_LARGE},
+          next_attempt_at = NULL, upload_id = NULL, upload_offset = 0
+        WHERE ${rowOf(row)}`
+  );
+}
+
+export async function refusedUploadCount(db: AppDatabase): Promise<number> {
+  const row = await db.get<{ c: number }>(
+    sql`SELECT COUNT(*) AS c FROM upload_queue WHERE state = 'failed' AND last_error = ${UPLOAD_TOO_LARGE}`
+  );
+  return row.c;
 }
 
 export async function resetInFlightUploads(db: AppDatabase): Promise<number> {
