@@ -14,7 +14,8 @@
 (* requests before it claims each job (takeRequests), so their jobs compete   *)
 (* by priority with a backup of thousands of photos.                          *)
 (* SkipPending: since 1.8.0, the photo upsert keeps the columns of a photo    *)
-(* with a live outbox row (photoEditKept).                                   *)
+(* with a live outbox row (photoEditKept). The page is one statement that     *)
+(* reads the live rows once (liveEditsOf), so Apply reads ob once per page.   *)
 EXTENDS Naturals, Sequences
 CONSTANTS MaxEdits, MaxPages, MaxUploads, FixMode, SkipPending
 VARIABLES inFlight, jobs, wpc, snap, server, mirror, last, ob, notify, dirty, edits, pages,

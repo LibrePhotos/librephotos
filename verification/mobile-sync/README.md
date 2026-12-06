@@ -296,7 +296,7 @@ Promise: an edit with a live outbox row is never overwritten in the mirror by a 
 | `Claim`, `End` | `apps/mobile/src/sync/jobs/worker.ts` `runWorker` (`takeRequests`, then priority order; `hasEligibleJob`, `pruneJobs`); at the end `drain` in `orchestrator.ts` takes the recorded requests and runs again, or closes the run in the same step |
 | `OutboxStep` | `drainOutbox` |
 | `Upload` | one batch of the backup (`hash_batch`, `upload_asset`), which queues the next |
-| `Fetch`, `Apply` | `pullEntityStep` and `applyPhotosPage`; since 1.8.0 `upsertRemotePhotosSql` keeps each column a live outbox row of the photo writes (`photoEditKept`) |
+| `Fetch`, `Apply` | `pullEntityStep` and `applyPhotosPage`; since 1.8.0 `upsertRemotePhotosSql` keeps each column a live outbox row of the photo writes (`photoEditKept`), and writes the page in one statement that reads the live rows once (`liveEditsOf`), as `Apply` reads `ob` once per page |
 
 Constants: `MaxEdits`, `MaxPages`, `MaxUploads`, `FixMode` (`"none"`: code; `"enqueue"`: a trigger enqueues `outbox_replay` into the running drain; `"rerun"`: a trigger makes the drain run again once it is done; `"intake"`: the code, the worker also takes it before its next job), `SkipPending` (fix: the applier leaves photos with a live outbox row alone).
 
