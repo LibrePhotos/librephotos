@@ -545,7 +545,9 @@ class DeployImagesTest(SimpleTestCase):
                 self.assertIs(backend.get("init"), True)
                 grace = str(backend.get("stop_grace_period", ""))
                 match = re.fullmatch(r"(\d+)s", grace)
-                self.assertIsNotNone(match, f"{path}: unexpected stop_grace_period {grace!r}")
+                self.assertIsNotNone(
+                    match, f"{path}: unexpected stop_grace_period {grace!r}"
+                )
                 assert match is not None
                 self.assertGreaterEqual(int(match.group(1)), 30)
 

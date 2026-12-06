@@ -171,7 +171,20 @@ fi
 
 echo "Running backend server..."
 
+web_pid=""
 workers_pid=""
+shutdown_backend() {
+    if [[ -n "$web_pid" ]]; then
+        kill -TERM "$web_pid" 2>/dev/null
+    fi
+    if [[ -n "$workers_pid" ]]; then
+        kill -TERM "$workers_pid" 2>/dev/null
+    fi
+    wait ${web_pid:+"$web_pid"} ${workers_pid:+"$workers_pid"} 2>/dev/null
+    exit 0
+}
+trap shutdown_backend TERM INT
+
 if [[ "$demo_site" == false ]]; then
     python manage.py run_workers > >(tee "$logs_dir/workers.log") 2>&1 &
     workers_pid=$!
@@ -192,19 +205,6 @@ fi
 # shows "not answering" for a 502 or no answer, and reloads once ready.
 stop_startup_page
 rm -f "$startup_status_file"
-
-web_pid=""
-shutdown_backend() {
-    if [[ -n "$web_pid" ]]; then
-        kill -TERM "$web_pid" 2>/dev/null
-    fi
-    if [[ -n "$workers_pid" ]]; then
-        kill -TERM "$workers_pid" 2>/dev/null
-    fi
-    wait ${web_pid:+"$web_pid"} ${workers_pid:+"$workers_pid"} 2>/dev/null
-    exit 0
-}
-trap shutdown_backend TERM INT
 
 python -m librephotos.web_server "${args[@]}" > >(tee "$logs_dir/uvicorn_django.log") 2>&1 &
 web_pid=$!
