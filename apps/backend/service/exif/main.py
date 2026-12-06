@@ -270,6 +270,9 @@ def get_tags() -> ResponseReturnValue:
         try:
             found = values_with_origins(et, safe_tags, files_by_reverse_priority)
         except Exception as exc:
+            if not all(os.path.exists(file) for file in files_by_reverse_priority):
+                log.info("a file to read tags from is gone")
+                return {"error": "file not found"}, 404
             # Not an empty answer: that reads as "no tags", and the photo would be
             # stored without a date or location that a rescan never comes back for.
             log.error("error reading tags from %s: %s", files_by_reverse_priority, exc)

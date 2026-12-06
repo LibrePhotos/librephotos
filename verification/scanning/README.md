@@ -12,6 +12,8 @@ everystate -config <X>.cfg <Spec>.tla
 
 Last confirmed against the code at a03479725 (GroupRace: #3198; ScanMissing: #3276; PhotoLinks: migration 0273); RawMerge and ContentCheck at 05d4bca5f (#3281).
 
+GroupRace was compared again when a file group whose file is gone after a failure logs a warning instead of an error (`_gone_during_scan` in `api/directory_watcher/file_handlers.py`, 1.8.0): the group is counted failed with the same error as before and nothing else is written, so no step of the model changed.
+
 ## GroupRace
 
 Promise: a file on disk maps to at most one Photo of a user, and once every task for it has finished, the Photo holding it has it as its main file (so it gets thumbnails and metadata and shows up). Two scan tasks process two file groups whose files are exact copies (`IMG_1.jpg` and `IMG_1 (1).jpg`): both get the same File row and both group it into a Photo. A worker can be killed between any two statements; the task then runs again from the start.
