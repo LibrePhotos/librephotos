@@ -19,7 +19,9 @@ class DesktopAppSerializer(serializers.Serializer[DesktopAppInfo]):
         " from a browser on the same computer."
     )
     platform = serializers.CharField(
-        allow_null=True, help_text="windows or macos; null when not available."
+        allow_null=True,
+        help_text="windows or macos, which names the file manager; null when not"
+        " available.",
     )
     opens_with = serializers.CharField(
         allow_null=True,
@@ -45,6 +47,13 @@ class StartWithComputerRequest(serializers.Serializer[None]):
         allow_null=True,
         help_text="Whether LibrePhotos opens by itself when the computer starts;"
         " null leaves it as it is. Every answer ends ask_to_start_with_computer.",
+    )
+
+
+class ShownInFolderSerializer(serializers.Serializer[dict[str, bool]]):
+    shown = serializers.BooleanField(
+        help_text="The file manager shows the photo's file. false: the drive has"
+        " not answered yet; the folder opens if it answers within half a minute."
     )
 
 

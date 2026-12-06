@@ -1,44 +1,54 @@
 ---
 title: "Introduction"
-description: "A self-hosted open source photo management service."
+description: "LibrePhotos keeps your photos on your own computer and finds them by what is in them. Where to start."
 sidebar_position: 1
 ---
 
 <Screenshot id="timeline" />
 <sub>Sample photos from Unsplash and others, see the [credits](https://github.com/LibrePhotos/librephotos/blob/dev/apps/docs/static/img/shots/CREDITS.md).</sub>
 
-Unlike commercial service that store your photos in the cloud and scan/index them to train their machine learning models and collect ad targeting data on you, LibrePhotos keeps all your photos and metadata on your local machine. Your data is never sent to or stored on a 3rd party server. Get the same power as those commercial services without giving up your personal data and privacy.
+LibrePhotos keeps all your photos in one place, on your own computer. You can find a photo by typing what is
+in it, such as "dog" or "beach". Your photos stay where they are, on your computer or your own server.
+LibrePhotos does not upload them anywhere and needs no account with any company.
 
-## Get started
+## How do I start? {#get-started}
 
-- **[Try the demo](https://demo.librephotos.app/)**: look around a view-only LibrePhotos with sample photos, no install needed.
-- **[Which program do I need?](/download)**: two or three short questions, then the right download for your computer.
-- **[Installation](installation/index.md)**: every way to install LibrePhotos, with and without Docker.
-- **[First steps](user-guide/first-steps.md)** — what to do right after your first login.
-- **[Development setup](development/index.md)** — build LibrePhotos locally and contribute.
+1. Find out which program you need. [**Which program do I need?**](/download) asks two or three short
+   questions and gives you the right download.
+2. Install it: [LibrePhotos for Windows](installation/windows-standalone.md) or [LibrePhotos for
+   Mac](installation/macos.md). Each page goes through it step by step.
+3. <Since version="1.8.0" /> Open LibrePhotos and answer three short questions. Then [First steps](user-guide/first-steps.md) shows what
+   to do next.
 
-## Features
+## Can I look at it first? {#demo}
 
-- Support for all types of photos, including raw photos
-- Support for videos
-- Live Photos and RAW+JPEG file variant support
-- Timeline view
-- Scans pictures on the file system
-- Multiuser support
-- Generate albums based on events like "Thursday in Berlin"
-- Face recognition / Face classification
-- Reverse geocoding
-- Object / Scene detection
-- Semantic image search
-- Search by metadata (person, file type, lens, camera, path)
-- Duplicate detection with perceptual hashing
-- Public album sharing via link with fine-grained privacy controls
-- Photo details sidebar showing location, people, albums, and similar photos
-- Slideshow mode and fullscreen lightbox
-- Memories: the photos you took on this day in earlier years
-- Spotlight search with keyboard navigation
+Yes. [The demo](https://demo.librephotos.app/) is a LibrePhotos with sample photos. You can look around, but not
+change anything. You do not have to install anything for it.
 
-## What does it use?
+## Where do I get help? {#help}
+
+- [Questions and answers](user-guide/faq.md): answers to the questions people ask most.
+- [User guide](user-guide/index.md): everything you can do with LibrePhotos, page by page.
+
+## For administrators and developers {#administrators}
+
+- [Installation](installation/index.md) also covers Docker, for a NAS or a server that several people use.
+- [Development setup](development/index.md): build LibrePhotos yourself and help to make it better.
+
+## What can it do? {#features}
+
+- Shows all your photos and videos by date, newest first, also RAW photos and Live Photos.
+- Finds photos by what is in them, by a person's name, by a place or by a date.
+- Recognises faces: name a person once, and LibrePhotos suggests the other photos of them.
+- Puts your photos on a map and makes albums of days out, like "Thursday in Berlin".
+- Shows the photos you took on this day in earlier years.
+- Finds duplicates, and keeps a RAW photo and its JPEG together as one photo.
+- Several people can have their own library, and you can share albums with a link.
+- A slideshow, and an info panel with the place, the people, the albums and similar photos of each photo.
+
+## What does it use? {#technology}
+
+This part is for technical readers.
 
 - **Image Conversion:** [libvips](https://github.com/libvips/libvips)
 - **RAW Conversion:** [LibRaw](https://www.libraw.org/) via [rawpy](https://github.com/letmaik/rawpy)

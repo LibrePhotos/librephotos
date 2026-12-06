@@ -1,0 +1,39 @@
+---
+title: "Einstellungen"
+description: "Die Einstellungen der Desktop-App: wo Änderungen gespeichert werden (XMP-Sidecar-Datei, die Datei oder nur die App), die OpenStreetMap-Karte und Änderungen, die auf den Server warten."
+sidebar_position: 5
+---
+
+Öffne **Settings** (Einstellungen) in der Seitenleiste der Bibliothek. Die Einstellungen werden in der Datenbank der App auf diesem Computer gespeichert.
+
+## Wo Änderungen gespeichert werden {#where-edits-are-saved}
+
+Wo Favoriten, Bewertungen, Bildbeschreibungen, Schlagwörter und Datumsangaben gespeichert werden, die du im Betrachter änderst:
+
+- **Next to the photo (XMP sidecar)** (neben dem Foto, in einer XMP-Sidecar-Datei), die Voreinstellung: in einer kleinen `.xmp`-Datei neben dem Bild. Das Bild wird nie geändert. LibrePhotos, digiKam und darktable lesen dieselbe Datei, und eine Lightroom-Sidecar-Datei (`IMG_1234.xmp`), die schon da ist, wird aktualisiert.
+- **Into the photo file** (in die Foto-Datei): im Bild selbst, ohne es erneut zu komprimieren. Nur JPEG-Dateien lassen sich so ändern. Bei anderen Formaten wird das Speichern abgelehnt. Eine Sidecar-Datei, die das Bild schon hat, wird auch aktualisiert, weil Apps zuerst die Sidecar-Datei lesen. Eine geänderte Datei ist für eine Sicherung eine neue Datei: Eine gesicherte Bibliothek lädt sie noch einmal hoch.
+- **Only in this app** (nur in dieser App): nur in der Datenbank der App. Dateien und andere Apps sehen diese Änderungen nie.
+
+Die Einzelheiten stehen unter [Wo Änderungen gespeichert werden](./editing.md#where-edits-are-saved).
+
+## Karten {#maps}
+
+**Show a map from OpenStreetMap** (eine Karte von OpenStreetMap anzeigen) fügt dem Ort eines Bilds im Infobereich eine kleine Karte hinzu. Sie ist zuerst aus: Die Karte wird von `tile.openstreetmap.org` geladen, und dieser Server erfährt dann ungefähr, wo deine Bilder aufgenommen wurden. Ist sie aus, zeigt der Bereich die Koordinaten und **Open in map** (in Karte öffnen). Das öffnet den Ort in deinem Browser.
+
+## Änderungen für den Server {#changes-for-the-server}
+
+Wie viele deiner Änderungen darauf warten, an deinen LibrePhotos-Server gesendet zu werden, für Bilder, die dort liegen (siehe [Bilder auf deinem LibrePhotos-Server](./editing.md#pictures-on-your-librephotos-server)). **Everything is sent** (alles gesendet) steht dort, wenn keine warten. Änderungen, die der Server abgelehnt hat, bleiben hier. **Try again** (erneut versuchen) sendet sie noch einmal.
+
+<Since version="1.8.0" /> Eine Änderung, an der der Server immer wieder scheitert (acht Serverfehler hintereinander), und Änderungen aus der Zeit vor dem Update auf 1.8.0, die die App dem Konto, bei dem du angemeldet bist, nicht zuordnen kann, werden als nicht gesendet aufgelistet. Die App sendet Letztere nie. **Discard** (verwerfen) entfernt jede Änderung, die nicht mehr gesendet wird. Wenn du offline bist oder der Server ausgefallen oder überlastet ist, zählt das nie zu diesen Fehlern: Diese Änderungen warten weiter und werden immer seltener erneut versucht, mindestens alle 16 Minuten.
+
+## Über die App und Lizenzen {#about-and-licences}
+
+<Since version="1.7.0" />
+
+Die letzte Karte, **About LibrePhotos Viewer** (über LibrePhotos Viewer), zeigt die Version der App und verweist auf ihren **Source code** (Quellcode) und auf ihre [Datenschutzerklärung](./privacy.md).
+
+![Die Karte „About LibrePhotos Viewer“ am Ende der Einstellungen: die Version, die MIT-Lizenz, die Hinweise zu Adobe DNG und Independent JPEG Group und die Knöpfe „Open-source licences“, „Source code“ und „Privacy policy“](/img/shots/desktop/about-card.webp)
+
+**Open-source licences** (Open-Source-Lizenzen) listet jeden Open-Source-Bestandteil auf, aus dem die App gebaut ist, jeweils mit seinem Lizenztext. Dieselbe Liste ist die Datei `THIRD-PARTY-NOTICES.txt` im Installationsordner der App (auf einem Mac in der App: Klicke sie in „Programme“ mit der rechten Maustaste an und wähle **Paketinhalt zeigen**, dann `Contents/Resources`).
+
+![Der Dialog „Open-source licences“ mit den Bestandteilen, ihren Lizenzen und dem Ort ihres Quellcodes](/img/shots/desktop/open-source-licences.webp)

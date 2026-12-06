@@ -455,6 +455,17 @@ describe("the desktop program", () => {
     expect(request.method).toBe("POST");
     expect(request.body).toEqual({ on });
   });
+
+  it.each([
+    [true, 200],
+    [false, 202],
+  ])("shows a photo in its folder (shown: %s)", async (shown, status) => {
+    const { client, requests } = fakeServer({ shown }, status);
+    expect(await endpoints.showInFolder(client, "a1")).toEqual({ shown });
+    const request = defined(requests[0]);
+    expect(request.url).toBe(`${API}/photos/a1/show-in-folder/`);
+    expect(request.method).toBe("POST");
+  });
 });
 
 describe("parallel workers (#3073)", () => {

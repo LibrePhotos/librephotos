@@ -603,6 +603,7 @@ class CrossTenantWriteTest(TestCase):
                 },
             ),
             ("delete", f"/api/photos/{self.v_pub.pk}/edit/", None),
+            ("post", f"/api/photos/{self.v_pub.pk}/show-in-folder/", {}),
             ("post", f"/api/photos/{self.v_pub.pk}/metadata/revert/{uuid.uuid4()}", {}),
             (
                 "patch",

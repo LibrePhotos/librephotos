@@ -1,10 +1,14 @@
 ---
 title: "Upgrading"
 description: "How LibrePhotos upgrades its database, the automatic SQLite backups and how to restore one, going back to an older release, and the two-step upgrade for installs older than 2026w10."
-sidebar_position: 6
+sidebar_position: 13
 ---
 
 # Upgrading LibrePhotos
+
+:::info On Windows or a Mac
+LibrePhotos tells you when there is a new version, and updates itself with two clicks: see [Updating on Windows](windows-standalone.md#updating) or [Updating on a Mac](macos.md#updating). Most of this page is for administrators who run LibrePhotos with Docker.
+:::
 
 Every LibrePhotos release brings its own database migrations. The backend applies them by itself each time it starts, so upgrading is normally just pulling the new images and starting them again. The exact commands depend on how you installed LibrePhotos:
 
@@ -283,7 +287,7 @@ If you skip the intermediate step, nothing is changed: the backend stops before 
 	HINT: Upgrade in two steps. First run any release from 2026w10 up to 1.1.0 ...
 ```
 
-### Two-step upgrade with Docker Compose
+### Two-step upgrade with Docker Compose {#two-step-upgrade-with-docker-compose}
 
 1. Back up the database as shown above.
 2. In your `.env`, pin the intermediate release by setting `tag=1.1.0`. Then pull and start it:
@@ -304,7 +308,7 @@ If you skip the intermediate step, nothing is changed: the backend stops before 
 
 For the single container deployment the steps are the same: run `reallibrephotos/librephotos-unified:1.1.0` once with your existing data, wait for it to finish starting, then switch back to `reallibrephotos/librephotos-unified:latest`.
 
-### Not sure which release you are on?
+### Not sure which release you are on? {#not-sure-which-release-you-are-on}
 
 If you run 1.2.0 or newer, you can always upgrade directly. Otherwise, before upgrading, ask the backend you are running now:
 

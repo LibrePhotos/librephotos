@@ -89,7 +89,8 @@ A self-hosted photo manager. This is a monorepo; each app has its own stack and 
   An app only provides an executor (`apps/mobile/src/db/client.ts`); everything is async, and atomic writes are
   `db.batch([...])`, never `db.transaction()` (lint in both). Change the schema, then `npm run db:generate --workspace
   packages/local-db`; CI fails when `migrations/migrations.json` is stale.
-- Docs (`apps/docs`): `yarn install --frozen-lockfile`, `yarn build`.
+- Docs (`apps/docs`): `yarn install --frozen-lockfile`, `yarn build`. Every heading below a page title has an explicit
+  `{#id}` and a German page under `i18n/de/` changes only words: `node scripts/check-translation.mjs` (CI: `docs.yml`).
 - Formal verification (repo root): `node scripts/check-verification.mjs` (`--only <area>/`; `EVERYSTATE=<binary>`
   instead of `npx everystate@0.4.1`) and `node --test scripts/check-verification.test.mjs`. Method and layout:
   `verification/README.md`.

@@ -1,4 +1,4 @@
-import { photoGridKeys, POLL_ACTIVE_MS, type LibraryPreparation } from "@librephotos/api-client";
+import { photoGridKeys, POLL_ACTIVE_MS, POLL_IDLE_MS, type LibraryPreparation } from "@librephotos/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -18,8 +18,12 @@ vi.mock("../../api_client/user/hooks/useCurrentUserSelfDetailsQuery", () => ({
 }));
 vi.mock("../../hooks/useJobQueue", () => ({ useJobQueue: () => ({ busy: stubs.job !== null, job: stubs.job }) }));
 
-function preparation(scan: Partial<LibraryPreparation["scan"]>): LibraryPreparation {
+function preparation(
+  scan: Partial<LibraryPreparation["scan"]>,
+  watch?: LibraryPreparation["watch"]
+): LibraryPreparation {
   return {
+    watch,
     scan: { state: "idle", current: 0, target: 0, last_finished_job: null, ...scan },
     folder_problem: null,
     recognition: { state: "ready", current: 0, target: 0 },
@@ -102,6 +106,18 @@ it("asks nothing more once the scan is over", async () => {
 
   expect(stubs.get).toHaveBeenCalledTimes(1);
   expect(refreshes).toBe(0);
+});
+
+it("shows what the watch of the library folders read, without a reload", async () => {
+  stubs.user = { photo_count: 40 };
+  const watched = { on: true, network: false, limited: false, looked_at: null };
+  stubs.get.mockResolvedValue(preparation({ last_finished_job: "a" }, watched));
+  await render();
+
+  stubs.get.mockResolvedValue(preparation({ last_finished_job: "b" }, watched));
+  await advance(POLL_IDLE_MS);
+
+  expect(refreshes).toBe(1);
 });
 
 it("notices a scan another device started by the job queue", async () => {

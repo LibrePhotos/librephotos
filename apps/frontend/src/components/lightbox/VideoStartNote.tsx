@@ -44,7 +44,7 @@ function Note({ notice, onPlayFromStart }: Readonly<{ notice: VideoStartNotice; 
         {text}
       </Text>
       {notice.kind === "started" && (
-        <Button size="compact-xs" variant="white" color="dark" className={classes.button} onClick={onPlayFromStart}>
+        <Button size="compact-sm" radius="xl" variant="default" className={classes.button} onClick={onPlayFromStart}>
           {t("lightbox.videostart.fromstart")}
         </Button>
       )}

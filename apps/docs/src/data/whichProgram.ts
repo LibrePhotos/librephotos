@@ -49,6 +49,10 @@ export function answersToSearch(answers: Answers): string {
   return search ? `?${search}` : "";
 }
 
+export function chooserFor(goal: Goal): string {
+  return `${CHOOSER_PATH}${answersToSearch({ goal, computer: null, chip: null })}`;
+}
+
 export function needsChip({ goal, computer }: Pick<Answers, "goal" | "computer">): boolean {
   return computer === "mac" && (goal === "find" || goal === "share");
 }

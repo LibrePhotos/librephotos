@@ -16,11 +16,17 @@
 (* after that list was read and before the first poll. An empty library      *)
 (* takes any finished scan as news (firstMark); one with photos does not, so *)
 (* what such a scan added shows with the next refresh.                       *)
-(* Left out: when a poll happens (every two seconds while a scan is open, 15 *)
-(* on an empty timeline, else when the job queue changes or the window gets  *)
-(* the focus); that there is one is the fairness of Poll.                    *)
+(* Cadence "queue": a poll comes for every scan, because the page started   *)
+(* it or the job queue showed it (fairness of Poll). "scan": the code before *)
+(* the folder watch's texts with scans the watch starts by itself: after the *)
+(* first answer, polls only follow a scan a poll has seen open, so a short   *)
+(* scan between two polls of the job queue is never seen. "watch": the code  *)
+(* since then: while watch.on the query asks every 15 seconds.               *)
+(* Left out: the exact times of the polls (every two seconds while a scan is *)
+(* open, 15 on an empty timeline or while watch.on, else when the job queue  *)
+(* changes or the window gets the focus).                                    *)
 EXTENDS Naturals
-CONSTANTS MaxPhotos, MaxScans, Design, AtLoad, EarlyEnd
+CONSTANTS MaxPhotos, MaxScans, Design, AtLoad, EarlyEnd, Cadence
 VARIABLES photos, scanning, finished, polled, mark, shown, saw, want, sent, list
 vars == <<photos, scanning, finished, polled, mark, shown, saw, want, sent, list>>
 None == MaxPhotos + 1
@@ -58,8 +64,9 @@ Receive == /\ sent # None /\ ~want /\ list' = sent /\ sent' = None
            /\ UNCHANGED <<photos, scanning, finished, polled, mark, shown, saw, want>>
 
 Next == Begin \/ Add \/ End \/ Poll \/ Send \/ Receive
-Spec == /\ Init /\ [][Next]_vars /\ WF_vars(End) /\ WF_vars(Poll) /\ WF_vars(Send)
-        /\ WF_vars(Receive)
+Asked == IF Cadence = "scan" THEN ~polled \/ scanning \/ saw ELSE TRUE
+Spec == /\ Init /\ [][Next]_vars /\ WF_vars(End) /\ WF_vars(Asked /\ Poll)
+        /\ WF_vars(Send) /\ WF_vars(Receive)
 
 (* Without a reload the timeline shows every photo.                          *)
 AllShown == <>[](list = photos)

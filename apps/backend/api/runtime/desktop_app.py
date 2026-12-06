@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import datetime
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -16,6 +16,7 @@ class DesktopApp:
     is_closing: Callable[[], bool]
     opens_with: Callable[[], str]
     started_at: datetime.datetime
+    show_files: Callable[[Sequence[str]], None]
     autostart: Autostart | None = None
 
 

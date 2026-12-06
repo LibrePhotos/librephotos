@@ -1,10 +1,12 @@
 import React, { type ReactNode } from "react";
+import { translate } from "@docusaurus/Translate";
 
 export type GroupSlug = "photographers" | "archivists" | "families" | "self-hosters";
 
 export type Group = {
   slug: GroupSlug;
   name: string;
+  audience: string;
   summary: string;
   points: string[];
   icon: ReactNode;
@@ -48,13 +50,23 @@ export function ChevronIcon({ className }: { className?: string }): ReactNode {
 export const GROUPS: Group[] = [
   {
     slug: "photographers",
-    name: "Photographers",
-    summary:
-      "Hobby and semi-pro photographers who shoot RAW, rate and keyword in digiKam, darktable or Lightroom, and want the library on a server of their own.",
+    name: translate({ id: "useCases.photographers.name", message: "Photographers" }),
+    audience: translate({ id: "useCases.photographers.audience", message: "photographers" }),
+    summary: translate({
+      id: "useCases.photographers.summary",
+      message:
+        "Hobby and semi-pro photographers who shoot RAW, rate and keyword in digiKam, darktable or Lightroom, and want the library on a server of their own.",
+    }),
     points: [
-      "RAW+JPEG pairs shown as one photo",
-      "Ratings, keywords and captions read from XMP sidecars, and written back if you choose",
-      "Search by camera, lens, aperture, ISO and focal length",
+      translate({ id: "useCases.photographers.point1", message: "RAW+JPEG pairs shown as one photo" }),
+      translate({
+        id: "useCases.photographers.point2",
+        message: "Ratings, keywords and captions read from XMP sidecars, and written back if you choose",
+      }),
+      translate({
+        id: "useCases.photographers.point3",
+        message: "Search by camera, lens, aperture, ISO and focal length",
+      }),
     ],
     icon: (
       <Icon>
@@ -65,13 +77,23 @@ export const GROUPS: Group[] = [
   },
   {
     slug: "archivists",
-    name: "Archivists and family historians",
-    summary:
-      "People who keep a family archive, a local history collection or a club's photos, and need the files to stay where they are and the knowledge to stay in the files.",
+    name: translate({ id: "useCases.archivists.name", message: "Archivists and family historians" }),
+    audience: translate({ id: "useCases.archivists.audience", message: "archivists and family historians" }),
+    summary: translate({
+      id: "useCases.archivists.summary",
+      message:
+        "People who keep a family archive, a local history collection or a club's photos, and need the files to stay where they are and the knowledge to stay in the files.",
+    }),
     points: [
-      "Folders indexed in place, nothing reorganised",
-      "Dates, captions, locations, rights and named faces in standard XMP",
-      "Faces, places and the text on scanned documents made searchable",
+      translate({ id: "useCases.archivists.point1", message: "Folders indexed in place, nothing reorganised" }),
+      translate({
+        id: "useCases.archivists.point2",
+        message: "Dates, captions, locations, rights and named faces in standard XMP",
+      }),
+      translate({
+        id: "useCases.archivists.point3",
+        message: "Faces, places and the text on scanned documents made searchable",
+      }),
     ],
     icon: (
       <Icon>
@@ -82,13 +104,20 @@ export const GROUPS: Group[] = [
   },
   {
     slug: "families",
-    name: "Families",
-    summary:
-      "Households that want one place for everyone's photos at home, with an account for each person and sharing they decide on themselves.",
+    name: translate({ id: "useCases.families.name", message: "Families" }),
+    audience: translate({ id: "useCases.families.audience", message: "families" }),
+    summary: translate({
+      id: "useCases.families.summary",
+      message:
+        "Households that want one place for everyone's photos at home, with an account for each person and sharing they decide on themselves.",
+    }),
     points: [
-      "An account and a library for each person",
-      "Share an album, a person or a whole library with each other",
-      "Faces, places, events and memories made for you",
+      translate({ id: "useCases.families.point1", message: "An account and a library for each person" }),
+      translate({
+        id: "useCases.families.point2",
+        message: "Share an album, a person or a whole library with each other",
+      }),
+      translate({ id: "useCases.families.point3", message: "Faces, places, events and memories made for you" }),
     ],
     icon: (
       <Icon>
@@ -99,13 +128,26 @@ export const GROUPS: Group[] = [
   },
   {
     slug: "self-hosters",
-    name: "Self-hosters and homelab users",
-    summary:
-      "People who run their own services and want a photo server that keeps photos, faces and search on their own hardware.",
+    name: translate({ id: "useCases.selfHosters.name", message: "Self-hosters and homelab users" }),
+    audience: translate({ id: "useCases.selfHosters.audience", message: "self-hosters and homelab users" }),
+    summary: translate({
+      id: "useCases.selfHosters.summary",
+      message:
+        "People who run their own services and want a photo server that keeps photos, faces and search on their own hardware.",
+    }),
     points: [
-      "Machine learning runs on your server, place names offline by default",
-      "Docker, Kubernetes, Unraid or a Windows program; SQLite or PostgreSQL",
-      "Single sign-on with OpenID Connect, a REST API and management commands",
+      translate({
+        id: "useCases.selfHosters.point1",
+        message: "Machine learning runs on your server, place names offline by default",
+      }),
+      translate({
+        id: "useCases.selfHosters.point2",
+        message: "Docker, Kubernetes, Unraid or a Windows program; SQLite or PostgreSQL",
+      }),
+      translate({
+        id: "useCases.selfHosters.point3",
+        message: "Single sign-on with OpenID Connect, a REST API and management commands",
+      }),
     ],
     icon: (
       <Icon>

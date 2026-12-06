@@ -1585,6 +1585,170 @@
       "mutation": "The code before 1.8.0: only the job's memory knows which photos to read again, so a kill leaves a replaced file unread for good"
     },
     {
+      "spec": "scanning/LibraryWatch.tla",
+      "config": "scanning/LibraryWatch.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LibraryWatch.tla",
+      "config": "scanning/LibraryWatchAbsent.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "InTheEnd"
+      },
+      "mutation": "What a scan did not find on an unplugged drive is given up like a broken file: a new photo never comes in after the drive is back"
+    },
+    {
+      "spec": "scanning/LibraryWatch.tla",
+      "config": "scanning/LibraryWatchBlocking.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "InTheEnd"
+      },
+      "mutation": "The first version of the code: the checks of a file that is still being written count as waiting checks, so a recording that is never done holds up every new photo in all other folders"
+    },
+    {
+      "spec": "scanning/LibraryWatch.tla",
+      "config": "scanning/LibraryWatchCounted.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "InTheEnd"
+      },
+      "mutation": "A check asks for no check of a folder whose check is already at work: that one may have listed the folder before the last write, and the file is never checked again"
+    },
+    {
+      "spec": "scanning/LibraryWatch.tla",
+      "config": "scanning/LibraryWatchHog.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LibraryWatch.tla",
+      "config": "scanning/LibraryWatchHasty.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "InTheEnd"
+      },
+      "mutation": "A file that is still being written is left out and not checked again: no event follows the end of the copy, so it never comes in"
+    },
+    {
+      "spec": "scanning/LibraryWatch.tla",
+      "config": "scanning/LibraryWatchLate.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "InTheEnd"
+      },
+      "mutation": "A check that overlaps the return of the drive still stores what it gives up: the photo is given up right after the return cleared that"
+    },
+    {
+      "spec": "scanning/LibraryWatch.tla",
+      "config": "scanning/LibraryWatchLookFirst.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "InTheEnd"
+      },
+      "mutation": "The folder is looked at before its events start: a file written in between is in neither"
+    },
+    {
+      "spec": "scanning/LibraryWatch.tla",
+      "config": "scanning/LibraryWatchLossy.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "InTheEnd"
+      },
+      "mutation": "The notice that the system lost events is ignored: the files of a large copy are missed"
+    },
+    {
+      "spec": "scanning/LibraryWatch.tla",
+      "config": "scanning/LibraryWatchStubborn.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AtRest"
+      },
+      "mutation": "A file that cannot be read is never given up: every check after a scan starts the next scan"
+    },
+    {
+      "spec": "scanning/LibraryWatch.tla",
+      "config": "scanning/LibraryWatchUnnoted.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AtRest"
+      },
+      "mutation": "The own writes after a scan are not recorded: each one is a change, and starts the next scan and the next write"
+    },
+    {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGone.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGoneBlind.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "InTheEnd"
+      },
+      "mutation": "A file that is gone from its folder is never looked for: the deleted photo is never marked missing"
+    },
+    {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGoneHurried.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverWhileMoved"
+      },
+      "mutation": "What is gone is marked before what is new is scanned: a moved photo is marked missing although its file is at the new place"
+    },
+    {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGoneListless.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverWhileMoved"
+      },
+      "mutation": "What is gone is asked for although a folder could not be listed: the drive leaves during the listing, so the new place of a moved photo is not seen and the photo is marked missing"
+    },
+    {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGoneTrusting.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverWhileThere"
+      },
+      "mutation": "Nobody asks for the drive: another drive under the same letter lists empty, and photos whose files are on the unplugged drive are marked missing"
+    },
+    {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGoneUnsure.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverWhileMoved"
+      },
+      "mutation": "Nobody asks after the listing whether the folder is still there on its own drive: another drive was listed, the own one is back before the photo is asked for, and a moved photo is marked missing"
+    },
+    {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGoneSplit.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverWhileMoved"
+      },
+      "mutation": "A check that waits for a copy being written checks the folder of what is gone again by itself: that folder alone shows the file gone, and a photo moved by copying is marked missing before its copy is written"
+    },
+    {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGoneEndless.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "scanning/LibraryWatchGone.tla",
+      "config": "scanning/LibraryWatchGoneUnbounded.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "Marked"
+      },
+      "mutation": "A check that finds a file being written and a file gone waits without a limit: while a recording runs for hours, or a camera folder writes all the time, a deleted photo is never marked missing"
+    },
+    {
       "spec": "scanning/PhotosBeforeModels.tla",
       "config": "scanning/PhotosBeforeModels.cfg",
       "expect": "ok"
@@ -5173,6 +5337,20 @@
       "expect": "ok"
     },
     {
+      "spec": "web-core/ScanRefresh.tla",
+      "config": "web-core/ScanRefreshWatched.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "web-core/ScanRefresh.tla",
+      "config": "web-core/ScanRefreshUnwatched.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "AllShown"
+      },
+      "mutation": "The cadence before the folder watch's texts: a scan the watch starts by itself and ends between two polls of the job queue is never seen, so a page with photos does not show what it added until a reload"
+    },
+    {
       "spec": "mobile-sync/DeltaHorizon.tla",
       "config": "mobile-sync/DeltaHorizonCode.cfg",
       "expect": "ok"
@@ -7737,6 +7915,15 @@
         "name": "AnswersLiveFaces"
       },
       "mutation": "Confirm all sends every face it loaded, also the ones answered since the click whose answer the server took after the pages were read"
+    },
+    {
+      "spec": "web-ui/FaceAnswers.tla",
+      "config": "web-ui/FaceAnswersNextPending.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "MovesToLiveFace"
+      },
+      "mutation": "after Confirm or Not in the lightbox, the next face it shows may be one whose answer is still on its way"
     },
     {
       "spec": "web-ui/ListSelection.tla",
