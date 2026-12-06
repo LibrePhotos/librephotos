@@ -9,6 +9,15 @@ export type DeleteUserAlbumParams = {
   albumTitle: string;
 };
 
+export type BulkDeleteUserAlbumsParams = {
+  ids: string[];
+};
+
+export type MergeUserAlbumsParams = {
+  targetId: string;
+  sourceIds: string[];
+};
+
 export type RenameUserAlbumParams = {
   id: string;
   title: string;
