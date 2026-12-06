@@ -116,6 +116,15 @@ def symlinks_in(folder: Path) -> list[Path]:
     return sorted(path for path in folder.rglob("*") if path.is_symlink())
 
 
+def materialize_symlinks(folder: Path) -> list[Path]:
+    for link in symlinks_in(folder):
+        target = link.resolve()
+        if target.is_file():
+            link.unlink()
+            shutil.copy2(target, link)
+    return symlinks_in(folder)
+
+
 @dataclass(frozen=True)
 class Signing:
     identity: str = AD_HOC
@@ -256,7 +265,7 @@ def assemble(dist: Path, output_dir: Path, version: str) -> Path:
     binary_folder = layout.binary_folder(app)
     binary_folder.parent.mkdir(parents=True)
     shutil.move(str(dist), str(binary_folder))
-    links = symlinks_in(binary_folder)
+    links = materialize_symlinks(binary_folder)
     if links:
         sys.exit(
             f"the build has symbolic links, which the updater refuses: {links[:5]}"

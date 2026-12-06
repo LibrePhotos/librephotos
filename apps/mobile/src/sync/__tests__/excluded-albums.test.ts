@@ -127,6 +127,57 @@ describe("photos of an album excluded from backup", () => {
     await expectOnlyCameraBackedUp();
   });
 
+  const privateGone = () => {
+    const moved = media.albums.get("priv")?.assets ?? [];
+    media.albums.delete("priv");
+    media.setAlbum("cam", "Camera", [...(media.albums.get("cam")?.assets ?? []), ...moved]);
+  };
+
+  it("follow the albums they are in now once the excluded album is gone from the phone", async () => {
+    privateGone();
+    await requestMediaDiff(t.db);
+    await scanAll(2);
+
+    expect(await links(t, "priv")).toEqual([]);
+    const kept = await t.db.get<{ backup_selection: number }>(sql`SELECT backup_selection FROM local_album WHERE id = 'priv'`);
+    expect(kept.backup_selection).toBe(2);
+    await backUpEverythingQueued();
+    expect(server.uploads).toHaveLength(320);
+  });
+
+  it("stay excluded while the phone cannot say whether the album is gone", async () => {
+    privateGone();
+    media.albumLookupError = new Error("busy");
+    await requestMediaDiff(t.db);
+    await scanAll(2);
+
+    expect(await links(t, "priv")).toHaveLength(300);
+    await expectOnlyCameraBackedUp();
+  });
+
+  it("stay excluded when access shrank to selected photos", async () => {
+    privateGone();
+    media.permission = { granted: true, canAskAgain: true, accessPrivileges: "limited" };
+    await requestMediaDiff(t.db);
+    await scanAll(2);
+
+    expect(await links(t, "priv")).toHaveLength(300);
+  });
+
+  it("are excluded again when an album with the same id comes back", async () => {
+    privateGone();
+    await requestMediaDiff(t.db);
+    await scanAll(2);
+    media.setAlbum("priv", "Private", [asset("p999", { creationTime: 20_000, modificationTime: 1 })]);
+    await requestMediaDiff(t.db);
+    await scanAll(3);
+
+    await backUpEverythingQueued();
+    expect(await links(t, "priv")).toEqual(["p999"]);
+    expect(server.uploads).not.toContain("p999");
+    expect(server.uploads).toHaveLength(320);
+  });
+
   it("stay linked to it after a single delete between two pages of one job", async () => {
     let privatePages = 0;
     media.afterQuery = (query) => {

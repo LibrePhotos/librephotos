@@ -154,6 +154,25 @@ LibrePhotos server.
    see.
 3. Choose **which albums** to back up (for example only your Camera roll).
 4. Set the conditions with **Wi-Fi only** and/or **Charging only**.
+5. Turn on **Back up my photos**.
+
+<Since version="1.8.0" /> Each album has three choices: **Off**, **Backed up**
+and **Excluded**. One tap sets the one you want; a photo in an excluded album is
+never backed up, also when it is in **All photos** or in another album you back
+up. Choosing albums never turns the backup on. When you turn it on with **All
+photos** backed up and no album excluded, the app asks first whether you want to
+exclude albums, so private albums are not sent before you get to them. Every album
+on the phone is listed as soon as the first scan starts, so you can exclude one
+before the scan has reached its photos. While the
+backup is already on, the app waits five seconds after you choose **Backed up**
+for an album before it starts, and every further choice in that time restarts the
+wait; the next background run can still start sooner, so exclude albums before
+you back up an album that holds them.
+
+<Since version="1.8.0" /> On Android the app asks for access to the location
+stored in your photos together with access to the photos. Without it, Android
+removes the GPS location from every photo the app reads, and backed-up photos
+showed up on the server without a place.
 
 Backup needs two things an admin sets up on the server:
 
@@ -168,6 +187,11 @@ Backup needs two things an admin sets up on the server:
   [How to Change Your Scan Directory](../first-steps.md#how-to-change-your-scan-directory).
 
 If either is missing, the server rejects the upload.
+
+<Since version="1.8.0" /> Videos are backed up like photos. The app reads a
+video only right before its upload, when **Wi-Fi only** and **Charging only**
+allow it, to see whether the server has it already, so a long video does not slow
+down the scan of your camera roll.
 
 The Backup tab shows progress and a per-item queue. Photos already on the server
 (matched by content, so duplicates are never re-uploaded) are skipped. A backed-
@@ -208,10 +232,12 @@ second time.
 
 <Since version="1.8.0" /> A photo the app backed up and you then deleted on the
 server stays deleted: the app uploads it again only after you edit the photo
-itself on the phone, or share it to LibrePhotos. If you reinstalled the server or
-restored it from an old backup, log out in the app and log in again, then turn
-backup on and choose your albums again: the phone then checks all its photos
-against the server.
+itself on the phone, or share it to LibrePhotos. When the app notices that the
+server has a new database, for example because you reinstalled it, it checks all
+its photos against the server again on its own and sends the ones the server does
+not have. After you restored the server from an older backup, tap **Check all
+photos again** on the Backup tab: the app does the same check. Both also send
+photos you deleted on the server.
 
 <Since version="1.8.0" /> Right before each upload the app checks your album
 choices again, and asks the phone whether the photo is in an album you excluded.
@@ -224,6 +250,13 @@ next sync, or when you tap **Back up now**. Excluding an album does not
 stop a photo that is already being sent, and while the app may only see the
 photos you selected for it on iOS, it cannot see which albums a photo is in, so
 only exclusions it learned about before count.
+
+<Since version="1.8.0" /> When an excluded album disappears from the phone, for
+example because you deleted it or moved its photos elsewhere, its photos are no
+longer held back: they are backed up if they are in an album you back up. The
+app forgets the album's photos only after a full comparison with access to all
+photos, and only when the phone says the album is gone. If the same album comes
+back, for example a folder on a memory card you put back in, it is excluded again.
 
 <Since version="1.8.0" /> **Wi-Fi only** holds for the whole upload: the app
 checks again right before a photo is sent and stops the upload when the phone

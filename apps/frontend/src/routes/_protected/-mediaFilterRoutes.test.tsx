@@ -54,6 +54,11 @@ vi.mock("../../api_client/albums/hooks", () => ({
 vi.mock("../../api_client/settings/hooks", () => ({
   useGetSettingsQuery: () => ({ data: { trash_retention_days: stubs.retentionDays } }),
 }));
+vi.mock("../../api_client/photos/hooks", () => ({
+  useTrashCountQuery: () => ({ data: undefined, isError: false }),
+  useEmptyTrashMutation: () => ({ mutate: () => undefined, isPending: false }),
+  useFollowEmptyTrashJob: () => null,
+}));
 vi.mock("../../components/photolist/useMediaTypeFilter", () => ({ useMediaTypeFilter: () => stubs.media }));
 vi.mock("../../components/photolist/useScanEmptyStateAction", () => ({
   useScanEmptyStateAction: (description: string) => ({ description }),

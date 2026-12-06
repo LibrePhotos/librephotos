@@ -236,6 +236,16 @@ export const en = {
     pause: "Pause",
     resume: "Resume",
     retryFailed: "Retry failed",
+    checkAgain: "Check all photos again",
+    checkAgainTitle: "Check all photos again?",
+    checkAgainBody:
+      "LibrePhotos asks the server about every photo this phone has backed up and sends the ones it doesn't have, for example after the server was restored from an older backup. Photos you deleted for good on the server are sent again too.",
+    checkAgainConfirm: "Check",
+    startAllTitle: "Back up every album?",
+    startAllBody:
+      "“All photos” includes every album on this phone. Exclude the albums that should stay off the server before the backup starts.",
+    startAllChoose: "Choose albums",
+    startAllConfirm: "Start backup",
     wifiOnly: "Wi‑Fi only",
     chargingOnly: "Charging only",
     limitedAccess: "Limited photo access — only the photos you selected are backed up. Tap to change in Settings.",

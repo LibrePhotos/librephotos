@@ -108,6 +108,7 @@ export const CONTRACT_MAP: Readonly<Record<string, ContractEntry>> = {
   JobsResponse: { schema: S.JobsResponse, components: ["PaginatedLongRunningJobList"] },
   CancelJobResponse: { schema: S.CancelJobResponse, components: ["CancelJobResponse"] },
   JobStartedResponse: { schema: S.JobStartedResponse, components: ["JobStartedResponse"] },
+  TrashCountResponse: { schema: S.TrashCountResponse, components: ["TrashCountResponse"] },
   JobTriggerResponse: { schema: S.JobTriggerResponse, components: ["JobStartedResponse"] },
   CaptionsJobStartedResponse: { schema: S.CaptionsJobStartedResponse, components: ["CaptionsJobStartedResponse"] },
   WriteMetadataStarted: { schema: S.WriteMetadataStarted, components: ["WriteMetadataStarted"] },

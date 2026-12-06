@@ -1,23 +1,27 @@
-import type { PhotoPerson } from "@librephotos/api-client";
-import { ActionIcon, Avatar, Badge, Indicator, Menu, Text, UnstyledButton } from "@mantine/core";
+import { UNKNOWN_PERSON_NAME, type PhotoPerson } from "@librephotos/api-client";
+import { ActionIcon, Avatar, Badge, Group, Menu, Text, Tooltip, UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import {
+  IconCheck,
   IconDotsVertical,
   IconEdit,
   IconTrash,
   IconUserCheck,
   IconUserOff,
   IconUserQuestion,
+  IconX,
 } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import React from "react";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDeleteFacesMutation, useSetFacesPersonLabelMutation } from "../../api_client/faces";
 import { serverAddress } from "../../api_client/urls";
+import { useFormatLocale } from "../../hooks/useFormatLocale";
 import { ICON_SIZE } from "../../uiConstants";
+import { formatPercent } from "../../util/formatCount";
+import { ageNote, type Age } from "../album/personAge";
 import { calculateProbabiltyColor } from "../facedashboard/FaceComponent";
-import { FaceTooltip } from "../facedashboard/FaceTooltip";
 import { unnamedPersonName } from "../facedashboard/groupName";
 import { ConfirmModal } from "../modals/ConfirmModal";
 import type { FaceLocationType } from "./lightbox.types";
@@ -33,6 +37,7 @@ type Props = {
   notThisPerson: (faceId: number) => void;
   /** Found by the Detect faces again just run on this photo (#1117). */
   isNew?: boolean;
+  age?: Age | null;
 };
 
 type FaceActionsProps = Readonly<{
@@ -109,13 +114,61 @@ function FaceActionsMenu({
 const shownName = (t: TFunction, person: PhotoPerson) =>
   person.type === "cluster" ? unnamedPersonName(t, person.name) : person.name;
 
+type DecideProps = Readonly<{
+  name: string;
+  onConfirm: () => void;
+  onNotThisPerson: () => void;
+}>;
+
+function DecideButtons({ name, onConfirm, onNotThisPerson }: DecideProps) {
+  const { t } = useTranslation();
+  const confirmLabel = t("facesdashboard.confirmface", { name });
+  const rejectLabel = t("facesdashboard.notperson", { name });
+  return (
+    <Group gap={6} wrap="nowrap" className={classes.faceDecide}>
+      <Tooltip label={confirmLabel} withArrow position="bottom">
+        <ActionIcon
+          variant="default"
+          size="sm"
+          radius="xl"
+          className={classes.faceConfirm}
+          aria-label={confirmLabel}
+          onClick={onConfirm}
+        >
+          <IconCheck size={FACE_ACTION_ICON} stroke={2.5} />
+        </ActionIcon>
+      </Tooltip>
+      <Tooltip label={rejectLabel} withArrow position="bottom">
+        <ActionIcon
+          variant="default"
+          size="sm"
+          radius="xl"
+          className={classes.faceReject}
+          aria-label={rejectLabel}
+          onClick={onNotThisPerson}
+        >
+          <IconX size={FACE_ACTION_ICON} stroke={2.5} />
+        </ActionIcon>
+      </Tooltip>
+    </Group>
+  );
+}
+
 const FACE_ACTION_ICON = 14;
 /** The face crop: a rounded square, as Immich shows the faces of a photo. */
 const FACE_SIZE = 64;
 
-export function PersonDetail({ person, isPublic, setFaceLocation, onPersonEdit, notThisPerson, isNew = false }: Props) {
+export function PersonDetail({
+  person,
+  isPublic,
+  setFaceLocation,
+  onPersonEdit,
+  notThisPerson,
+  isNew = false,
+  age = null,
+}: Props) {
   const { t } = useTranslation();
-  const [tooltipOpened, { open: openTooltip, close: closeTooltip }] = useDisclosure(false);
+  const locale = useFormatLocale();
   const { mutate: setFacesPersonLabel } = useSetFacesPersonLabelMutation();
   const { mutate: deleteFaces, isPending: isDeleting } = useDeleteFacesMutation();
   const [deleteOpened, { open: openDelete, close: closeDelete }] = useDisclosure(false);
@@ -134,41 +187,63 @@ export function PersonDetail({ person, isPublic, setFaceLocation, onPersonEdit, 
   // CLUSTER and UNKNOWN kinds; this is the same row seen from the photo.
   const isClusterLabel = person.type === "cluster";
 
+  const isSuggestion = person.type !== "user" && !isUnnamed;
+  const canDecide = !isPublic && isSuggestion && !isClusterLabel;
+  const confirm = () => setFacesPersonLabel({ faceIds: [person.face_id], personName: person.name });
+  const answerKey = `${person.face_id}:${person.type}:${person.name}`;
+  const [answeredKey, setAnsweredKey] = useState<string | null>(null);
+  const answer = (personName: string) => {
+    setAnsweredKey(answerKey);
+    setFacesPersonLabel({ faceIds: [person.face_id], personName }, { onError: () => setAnsweredKey(null) });
+  };
+
   const openPersonPicker = () => onPersonEdit(person.face_id, person.face_url);
 
   // The hook says "deleted" once the server confirmed; the dialog closes then too.
   const deleteFace = () => deleteFaces({ faceIds: [person.face_id] }, { onSuccess: closeDelete });
 
   const face = (
-    <FaceTooltip tooltipOpened={tooltipOpened} probability={person.probability}>
-      <Indicator
-        color={calculateProbabiltyColor(person.probability)}
-        disabled={person.type === "user" || isUnnamed}
-        onMouseEnter={() => person.type !== "user" && !isUnnamed && openTooltip()}
-        onMouseLeave={() => closeTooltip()}
-        size={12}
-        offset={4}
-      >
-        {/* The name is right under it */}
-        <Avatar
-          size={FACE_SIZE}
-          radius={12}
-          src={`${serverAddress}${person.face_url}`}
-          alt=""
-          classNames={{ image: classes.faceImage }}
-        />
-      </Indicator>
-    </FaceTooltip>
+    <Avatar
+      size={FACE_SIZE}
+      radius={12}
+      src={`${serverAddress}${person.face_url}`}
+      alt=""
+      classNames={{ image: classes.faceImage }}
+    />
+  );
+
+  const confidenceDot = isSuggestion && (
+    <Tooltip
+      label={t("lightbox.sidebar.suggestionconfidence", { percent: formatPercent(person.probability, locale, 0) })}
+      withArrow
+      position="bottom"
+    >
+      <span
+        className={classes.faceDot}
+        data-confidence={calculateProbabiltyColor(person.probability)}
+        aria-hidden="true"
+      />
+    </Tooltip>
   );
 
   const label = (
-    <Text
-      className={classes.faceName}
-      title={isUnnamed ? undefined : shownName(t, person)}
-      c={isUnnamed ? "dimmed" : undefined}
-      fs={isUnnamed ? "italic" : undefined}
-    >
-      {isUnnamed ? t("lightbox.sidebar.unnamedface") : shownName(t, person)}
+    <span className={classes.faceNameRow}>
+      {confidenceDot}
+      <Text
+        component="span"
+        className={classes.faceName}
+        title={isUnnamed ? undefined : shownName(t, person)}
+        c={isUnnamed ? "dimmed" : undefined}
+        fs={isUnnamed ? "italic" : undefined}
+      >
+        {isUnnamed ? t("lightbox.sidebar.unnamedface") : shownName(t, person)}
+      </Text>
+    </span>
+  );
+
+  const ageLine = age && (
+    <Text className={classes.faceName} c="dimmed">
+      {ageNote(t, age)}
     </Text>
   );
 
@@ -185,6 +260,7 @@ export function PersonDetail({ person, isPublic, setFaceLocation, onPersonEdit, 
         <div className={classes.faceButton}>
           {face}
           {label}
+          {ageLine}
         </div>
       ) : (
         <UnstyledButton
@@ -201,7 +277,15 @@ export function PersonDetail({ person, isPublic, setFaceLocation, onPersonEdit, 
         >
           {face}
           {label}
+          {ageLine}
         </UnstyledButton>
+      )}
+      {canDecide && answeredKey !== answerKey && (
+        <DecideButtons
+          name={person.name}
+          onConfirm={() => answer(person.name)}
+          onNotThisPerson={() => answer(UNKNOWN_PERSON_NAME)}
+        />
       )}
       {isNew && (
         <Badge size="xs" color="green" variant="filled" className={classes.faceNew}>
@@ -216,7 +300,7 @@ export function PersonDetail({ person, isPublic, setFaceLocation, onPersonEdit, 
             person={person}
             isUnnamed={isUnnamed}
             isClusterLabel={isClusterLabel}
-            onConfirm={() => setFacesPersonLabel({ faceIds: [person.face_id], personName: person.name })}
+            onConfirm={confirm}
             onRename={openPersonPicker}
             onNotThisPerson={() => notThisPerson(person.face_id)}
             onDelete={openDelete}
