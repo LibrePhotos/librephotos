@@ -56,7 +56,7 @@ TypeOK ==
   /\ name \in [C -> {"none", "empty", "full"}]
   /\ held \in [C -> BOOLEAN]
   /\ partOld \in [C -> BOOLEAN] /\ nameOld \in [C -> BOOLEAN]
-  /\ sp \in {"idle", "listed", "checked"} /\ listed \subseteq Files
+  /\ sp \in {"idle", "listed", "removing", "checked"} /\ listed \subseteq Files
   /\ sweptLive \in BOOLEAN
   /\ kills \in 0..MaxKills /\ sleeps \in 0..MaxSleeps
 
@@ -170,12 +170,27 @@ List ==
   /\ sp' = "listed" /\ listed' = Leftovers
   /\ UNCHANGED <<pc, row, fileVars, sweptLive, kills, sleeps>>
 
-Remove ==
-  /\ sp = "listed" /\ sp' = "idle" /\ listed' = {}
+(* _completing, after the listing: a COMPLETE upload leaves the folder.    *)
+Ask ==
+  /\ sp = "listed"
   /\ IF Completing
-       THEN UNCHANGED <<part, name, sweptLive>>
-       ELSE RemoveAll(IF Recheck THEN listed \cap Leftovers ELSE listed)
-  /\ UNCHANGED <<pc, row, held, partOld, nameOld, kills, sleeps>>
+       THEN sp' = "idle" /\ listed' = {}
+       ELSE sp' = "removing" /\ UNCHANGED listed
+  /\ UNCHANGED <<pc, row, fileVars, sweptLive, kills, sleeps>>
+
+(* _remove, one listed file at a time: completions run on in between.      *)
+Remove ==
+  /\ sp = "removing" /\ listed # {}
+  /\ \E f \in listed :
+       /\ listed' = listed \ {f}
+       /\ IF ~Recheck \/ Leftover(f)
+            THEN RemoveAll({f})
+            ELSE UNCHANGED <<part, name, sweptLive>>
+  /\ UNCHANGED <<sp, pc, row, held, partOld, nameOld, kills, sleeps>>
+
+Removed ==
+  /\ sp = "removing" /\ listed = {} /\ sp' = "idle"
+  /\ UNCHANGED <<pc, row, fileVars, listed, sweptLive, kills, sleeps>>
 
 Check ==
   /\ Sweeps /\ CheckFirst /\ sp = "idle" /\ ~Completing
@@ -189,7 +204,7 @@ ListRemove ==
 
 Step(c) == Claim(c) \/ Stage(c) \/ Link(c) \/ Reserve(c) \/ Replace(c)
            \/ Lost(c) \/ Commit(c) \/ Discard(c) \/ Finish(c)
-SweepStep == List \/ Remove \/ Check \/ ListRemove
+SweepStep == List \/ Ask \/ Remove \/ Removed \/ Check \/ ListRemove
 Next == \/ \E c \in C : Step(c) \/ Kill(c) \/ Expire(c)
         \/ Age \/ Sleep \/ SweepStep
 Spec == /\ Init /\ [][Next]_vars
