@@ -29,7 +29,6 @@ POLICY_CANCEL = 0
 POLICY_ALLOW = 1
 POLICY_DOWNLOAD = 2
 FIRST_BUTTON = 1000
-PROTOCOLS = ("WKNavigationDelegate", "WKUIDelegate", "WKDownloadDelegate")
 BLOCK_TYPE = b"@?"
 BUTTON_OK = Text("window.ok")
 BUTTON_CANCEL = Text("button.cancel")
@@ -290,7 +289,7 @@ class CocoaScreen:
         self.downloads: dict[ObjC, Path] = {}
         register_block_arguments(objc)
         self.install_main_menu()
-        self.delegate: ObjC = self.make_delegate(objc).alloc().init()
+        self.delegate: ObjC = self.make_delegate().alloc().init()
         self.window: ObjC = self.make_window()
         self.web_view: ObjC = self.make_web_view()
         self.window.setContentView_(self.web_view)
@@ -546,7 +545,7 @@ class CocoaScreen:
         if error.code() == TRANSPORT_SECURITY_REFUSED and self.controller.home:
             self.controller.refused(self.controller.home)
 
-    def make_delegate(self, objc: ObjC) -> ObjC:
+    def make_delegate(self) -> ObjC:
         screen = self
 
         def window_will_close(delegate: object, notification: object) -> None:
@@ -672,6 +671,5 @@ class CocoaScreen:
             "downloadDidFinish_": download_finished,
             "download_didFailWithError_resumeData_": download_failed,
         }
-        protocols = [objc.protocolNamed(name) for name in PROTOCOLS]
         base = self.foundation.NSObject
-        return type(base)(DELEGATE_CLASS, (base,), methods, protocols=protocols)
+        return type(base)(DELEGATE_CLASS, (base,), methods)

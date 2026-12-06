@@ -161,8 +161,9 @@ and `prompt` (`NSAlert`). `Info.plist` sets `NSAllowsLocalNetworking`; a load re
 
 PyObjC can call a WebKit completion handler only when it knows the block's signature, and the WebKit bindings do not
 name them for delegate methods written in Python: `register_block_arguments` registers them (`BLOCK_ARGUMENTS`) before
-the delegate class is made. Without that, the first navigation raised `cannot call block without a signature`, which
-AppKit turned into an uncaught exception that ended the app. Every delegate method runs through `CocoaScreen.safely`,
+the delegate class is made, and the class is a plain `NSObject` subclass: declared with the WebKit protocols, PyObjC
+took the handler's type from the protocol and dropped the block signature. Either way, the first navigation raised
+`cannot call block without a signature`, which AppKit turned into an uncaught exception that ended the app. Every delegate method runs through `CocoaScreen.safely`,
 so an exception there is logged and falls back to the browser instead of crossing into AppKit. A new delegate method
 with a handler gets its entry in `BLOCK_ARGUMENTS`.
 
