@@ -233,7 +233,10 @@ describe("apiClient token refresh", () => {
     setCookie("access", fakeJwt(300));
     setCookie("refresh", "refresh-token");
     const calls = stubFetch([
-      [endsWith("/auth/token/refresh/"), () => later(json({ detail: "invalid" }, 401))],
+      [
+        endsWith("/auth/token/refresh/"),
+        () => later(json({ errors: [{ field: "detail", message: "invalid", code: "token_not_valid" }] }, 401)),
+      ],
       [endsWith("/auth/token/blacklist/"), () => later(json({}))],
       [url => url.includes("/photos/"), () => json({ detail: "expired" }, 401)],
     ]);
@@ -257,7 +260,10 @@ describe("apiClient token refresh", () => {
     setCookie("access", fakeJwt(300));
     setCookie("refresh", "refresh-token");
     stubFetch([
-      [endsWith("/auth/token/refresh/"), () => later(json({ detail: "invalid" }, 401))],
+      [
+        endsWith("/auth/token/refresh/"),
+        () => later(json({ errors: [{ field: "detail", message: "invalid", code: "token_not_valid" }] }, 401)),
+      ],
       [url => url.includes("/photos/"), () => json({ detail: "expired" }, 401)],
     ]);
 
@@ -273,7 +279,10 @@ describe("apiClient token refresh", () => {
     window.history.pushState({}, "", "/login");
     setCookie("refresh", "stale-refresh-token");
     const calls = stubFetch([
-      [endsWith("/auth/token/refresh/"), () => later(json({ detail: "invalid" }, 401))],
+      [
+        endsWith("/auth/token/refresh/"),
+        () => later(json({ errors: [{ field: "detail", message: "invalid", code: "token_not_valid" }] }, 401)),
+      ],
       [endsWith("/auth/token/blacklist/"), () => later(json({}))],
       [url => url.includes("/sitesettings/"), () => json({ detail: "expired" }, 401)],
     ]);
@@ -481,7 +490,10 @@ describe("apiClient session end", () => {
   it("loads the login page once for a session however many of its requests fail", async () => {
     const { apiClient: client } = await freshClient();
     stubFetch([
-      [endsWith("/auth/token/refresh/"), () => json({ detail: "expired" }, 401)],
+      [
+        endsWith("/auth/token/refresh/"),
+        () => json({ errors: [{ field: "detail", message: "expired", code: "token_not_valid" }] }, 401),
+      ],
       [url => url.includes("/jobs/"), () => json({ detail: "expired" }, 401)],
     ]);
     setCookie("access", "first-session");
@@ -496,7 +508,10 @@ describe("apiClient session end", () => {
   it("sends a session signed in after a login page load that did not happen to the login page when it ends", async () => {
     const { apiClient: client } = await freshClient();
     stubFetch([
-      [endsWith("/auth/token/refresh/"), () => json({ detail: "expired" }, 401)],
+      [
+        endsWith("/auth/token/refresh/"),
+        () => json({ errors: [{ field: "detail", message: "expired", code: "token_not_valid" }] }, 401),
+      ],
       [url => url.includes("/jobs/"), () => json({ detail: "expired" }, 401)],
     ]);
     setCookie("access", "first-session");
@@ -516,7 +531,10 @@ describe("apiClient session end", () => {
     const { clearAuthCookies } = await import("./authCookies");
     let jobs = 0;
     stubFetch([
-      [endsWith("/auth/token/refresh/"), () => json({ detail: "expired" }, 401)],
+      [
+        endsWith("/auth/token/refresh/"),
+        () => json({ errors: [{ field: "detail", message: "expired", code: "token_not_valid" }] }, 401),
+      ],
       [
         url => url.includes("/jobs/"),
         () => {
@@ -542,7 +560,10 @@ describe("apiClient session end", () => {
     const { beginLogout, redirectToLogin } = await import("./session");
     const { clearAuthCookies } = await import("./authCookies");
     stubFetch([
-      [endsWith("/auth/token/refresh/"), () => json({ detail: "expired" }, 401)],
+      [
+        endsWith("/auth/token/refresh/"),
+        () => json({ errors: [{ field: "detail", message: "expired", code: "token_not_valid" }] }, 401),
+      ],
       [url => url.includes("/jobs/"), () => json({ detail: "expired" }, 401)],
     ]);
     setCookie("access", "first-session");

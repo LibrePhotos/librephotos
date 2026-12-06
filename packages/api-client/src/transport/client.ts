@@ -66,6 +66,15 @@ function errorEntries(body: unknown): unknown[] {
   return Array.isArray(errors) ? errors : [];
 }
 
+function isErrorEntry(entry: unknown): boolean {
+  return typeof entry === "object" && entry !== null && "message" in entry && typeof entry.message === "string";
+}
+
+export function isServerErrorList(body: unknown): boolean {
+  const entries = errorEntries(body);
+  return entries.length > 0 && entries.every(isErrorEntry);
+}
+
 /**
  * Pull a human readable message out of a DRF error body: the first
  * `errors[].message` (the backend's custom exception handler; in DEBUG it
@@ -290,7 +299,10 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         }),
         signal
       );
-      if (REFUSED_REFRESH.has(res.status)) return { kind: "signedOut" };
+      if (REFUSED_REFRESH.has(res.status)) {
+        const refusal: unknown = await untilAborted(res.json(), signal).catch(() => undefined);
+        return isServerErrorList(refusal) ? { kind: "signedOut" } : { kind: "unavailable", status: res.status };
+      }
       if (!res.ok) return { kind: "unavailable", status: res.status };
       data = await untilAborted(res.json(), signal);
     } catch (error) {

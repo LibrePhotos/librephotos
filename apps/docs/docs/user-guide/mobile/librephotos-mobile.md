@@ -280,6 +280,16 @@ app runs again.
 because your account has no Scan Directory) is no longer sent again on every
 sync. It stays in the queue as failed until you tap **Retry failed** on the Backup tab.
 
+<Since version="1.8.0" /> Only answers of your server count as a failed attempt.
+When the server cannot be reached, or the sign-in page of a hotel or train
+Wi-Fi answers instead of it, the photo waits and is sent when the server is back.
+If the connection drops again and again for the same photo while the server
+answers, each try counts, so the photo ends up in the failed list instead of
+waiting forever. Such a page does not sign you out either: only your server's own
+refusal does, or your sign-in running out while the server stays out of reach.
+**Share** in the viewer says *Could not share this item* instead of handing the
+page to another app.
+
 <Since version="1.8.0" /> The app sends each photo and video in parts of at most
 1 MB, so uploads get through a reverse proxy with the default limit of nginx
 (`client_max_body_size 1m`), which the proxy of the LibrePhotos Docker setup

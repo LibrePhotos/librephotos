@@ -6,6 +6,7 @@ export {
   markNetworkFailure,
   extractServerCode,
   extractServerMessage,
+  isServerErrorList,
   forUser,
   withRequest,
   runningJobId,

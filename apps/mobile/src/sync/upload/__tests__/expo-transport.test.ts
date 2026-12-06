@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
+import { ForeignAnswerError, isForeignAnswer, isNetworkFailure, isOutage } from "@librephotos/api-client";
 import { createExpoUploadTransport, UPLOAD_CHUNK_BYTES } from "../expo-transport";
-import { HttpError, type UploadFileInput, type UploadResume } from "../transport";
+import { HttpError, uploadIsStale, type UploadFileInput, type UploadResume } from "../transport";
 
 type Sent = { url: string; uri: string; bytes: Uint8Array; headers: Record<string, string>; parameters: Record<string, string> };
 type Answer = { status: number; body: string };
@@ -66,13 +67,13 @@ jest.mock("expo-file-system/legacy", () => ({
     options: UploadOptions,
     progress?: (p: { totalBytesSent: number; totalBytesExpectedToSend: number }) => void
   ) => ({
-    uploadAsync: () => {
+    uploadAsync: async () => {
       const bytes = (mockDisk.files.get(uri) ?? new Uint8Array(0)).slice();
       mockDisk.files.set(`file:///cache/uploads/${uri.split("/").pop() ?? ""}`, bytes);
       const req = { url, uri, bytes, headers: options.headers, parameters: options.parameters };
       mockDisk.sent.push(req);
       progress?.({ totalBytesSent: bytes.length, totalBytesExpectedToSend: bytes.length });
-      return Promise.resolve(mockDisk.answer(req));
+      return mockDisk.answer(req);
     },
     cancelAsync: () => Promise.resolve(),
   }),
@@ -258,9 +259,9 @@ describe("expo upload transport", () => {
     server.dropAnswers = 1;
     const saved: UploadResume[] = [];
 
-    await expect(
-      transport().uploadFile(input({ onChunk: (s) => Promise.resolve(void saved.push(s)) }))
-    ).rejects.toThrow("the connection dropped");
+    const error = await failureOf(transport().uploadFile(input({ onChunk: (s) => Promise.resolve(void saved.push(s)) })));
+    expect(String(error)).toContain("the connection dropped");
+    expect(isNetworkFailure(error)).toBe(true);
     expect(saved).toEqual([]);
     expect(server.uploads.get("u1")?.bytes).toHaveLength(1_000_000);
   });
@@ -285,5 +286,115 @@ describe("expo upload transport", () => {
 
     await expect(transport().uploadFile(input())).rejects.toThrow("the file is empty");
     expect(mockDisk.sent).toHaveLength(0);
+  });
+});
+
+const PORTAL = "<html><body>Sign in to the hotel Wi-Fi</body></html>";
+
+async function failureOf(work: Promise<unknown>): Promise<unknown> {
+  try {
+    await work;
+  } catch (error) {
+    return error;
+  }
+  throw new Error("expected a failure");
+}
+
+function answerFetch(status: number, body: string, type = "application/json") {
+  global.fetch = jest.fn(async () => new Response(body, { status, headers: { "content-type": type } }));
+}
+
+const completion = { uploadId: "u1", filename: "IMG_1.MOV", md5: "abc", userId: 1, deviceCreatedAt: null, deviceModifiedAt: null };
+
+describe("the upload transport tells the server's answers from others (#3277)", () => {
+  const realFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  it("takes a portal's 200 page to the exists check for a foreign answer", async () => {
+    answerFetch(200, PORTAL, "text/html");
+    expect(await failureOf(transport().exists("h1"))).toBeInstanceOf(ForeignAnswerError);
+  });
+
+  it("takes a proxy's 403 page to the exists check for a foreign answer", async () => {
+    answerFetch(403, PORTAL, "text/html");
+    expect(isForeignAnswer(await failureOf(transport().exists("h1")))).toBe(true);
+  });
+
+  it("takes the server's own refusal of the exists check as its answer", async () => {
+    answerFetch(403, JSON.stringify({ errors: [{ field: "detail", message: "You do not have permission." }] }));
+    const error = await failureOf(transport().exists("h1"));
+    expect(isForeignAnswer(error)).toBe(false);
+    expect(error).toMatchObject({ status: 403 });
+  });
+
+  it.each([true, false])("reads whether the server has the photo (%s)", async (known) => {
+    answerFetch(200, JSON.stringify({ exists: known }));
+    await expect(transport().exists("h1")).resolves.toBe(known);
+  });
+
+  it("marks a dropped connection to the exists check as one", async () => {
+    global.fetch = jest.fn(async () => Promise.reject(new TypeError("Network request failed")));
+    const error = await failureOf(transport().exists("h1"));
+    expect(isNetworkFailure(error)).toBe(true);
+    expect(isOutage(error)).toBe(true);
+  });
+
+  it.each([
+    ["a portal's page", PORTAL],
+    ["an answer without an upload id", JSON.stringify({ offset: 1_000_000 })],
+    ["an answer without an offset", JSON.stringify({ upload_id: "u1" })],
+  ])("takes %s to a part for a foreign answer", async (_label, body) => {
+    place(fileOf(1_500_000));
+    mockDisk.answer = () => ({ status: 200, body });
+    expect(await failureOf(transport().uploadFile(input()))).toBeInstanceOf(ForeignAnswerError);
+  });
+
+  it("takes a proxy's 403 page to a part for a foreign answer", async () => {
+    place(fileOf(1_500_000));
+    mockDisk.answer = () => ({ status: 403, body: PORTAL });
+    const error = await failureOf(transport().uploadFile(input()));
+    expect(isForeignAnswer(error)).toBe(true);
+    expect(String(error)).toContain("HTTP 403");
+  });
+
+  it("takes the server's own refusal of a part as its answer and keeps its reason", async () => {
+    place(fileOf(1_500_000));
+    mockDisk.answer = () => ({ status: 403, body: '{"detail": "No scan directory configured"}' });
+    const error = await failureOf(transport().uploadFile(input()));
+    expect(error).toBeInstanceOf(HttpError);
+    expect(isForeignAnswer(error)).toBe(false);
+    expect(String(error)).toContain("No scan directory configured");
+  });
+
+  it("keeps a proxy's 413 a refusal, not an outage", async () => {
+    place(fileOf(1_500_000));
+    mockDisk.answer = () => ({ status: 413, body: PORTAL });
+    const error = await failureOf(transport().uploadFile(input()));
+    expect(error).toMatchObject({ status: 413 });
+    expect(isOutage(error)).toBe(false);
+    expect(isNetworkFailure(error)).toBe(false);
+  });
+
+  it("marks a part whose connection dropped as a network failure", async () => {
+    place(fileOf(1_500_000));
+    mockDisk.answer = () => {
+      throw new Error("The network connection was lost.");
+    };
+    expect(isNetworkFailure(await failureOf(transport().uploadFile(input())))).toBe(true);
+  });
+
+  it("still forgets a stale upload the server refused at completion", async () => {
+    answerFetch(400, '{"detail": "md5 checksum does not match"}');
+    const error = await failureOf(transport().complete(completion));
+    expect(uploadIsStale(error)).toBe(true);
+    expect(isForeignAnswer(error)).toBe(false);
+    expect(String(error)).toContain("md5 checksum does not match");
+  });
+
+  it("takes a portal's page to the completion for a foreign answer", async () => {
+    answerFetch(200, PORTAL, "text/html");
+    expect(await failureOf(transport().complete(completion))).toBeInstanceOf(ForeignAnswerError);
   });
 });
