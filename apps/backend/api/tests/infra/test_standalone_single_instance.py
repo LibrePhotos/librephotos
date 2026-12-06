@@ -780,6 +780,7 @@ class TrayTest(SimpleTestCase):
             top,
             [
                 "Open my photos",
+                "Open in browser",
                 "Start when the computer starts",
                 "Help",
                 "More",

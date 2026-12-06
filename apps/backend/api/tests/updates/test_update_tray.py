@@ -228,7 +228,7 @@ class CheckAnswerTest(TestCase):
 class TrayMenuTest(TestCase):
     def test_the_update_items_are_hidden_until_there_is_something(self):
         tray = make_tray(self)
-        update = tray.icon.menu[3]
+        update = tray.icon.menu[4]
         check = menu_item(tray, MENU_CHECK_UPDATES)
         self.assertFalse(update.visible(update))
         self.assertFalse(check.visible(check))
@@ -237,7 +237,7 @@ class TrayMenuTest(TestCase):
         tray = make_tray(self)
         done = threading.Event()
         tray.set_update(MENU_RESTART.format(version="1.5.0"), done.set)
-        update = tray.icon.menu[3]
+        update = tray.icon.menu[4]
         self.assertTrue(update.visible(update))
         self.assertTrue(update.enabled(update))
         self.assertEqual(update.text(update), "Restart to update to 1.5.0")
