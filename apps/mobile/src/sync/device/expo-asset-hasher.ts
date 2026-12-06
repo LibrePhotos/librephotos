@@ -30,6 +30,7 @@ import { Platform } from "react-native";
 import { File } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library/legacy";
+import { Md5 } from "./md5";
 import type {
   AssetHasher,
   AssetHashResult,
@@ -65,14 +66,40 @@ async function resolveLocal(id: string, uri: string): Promise<Resolved> {
   return info.isNetworkAsset === false ? { kind: "unavailable" } : { kind: "remote" };
 }
 
-function streamedMd5(uri: string): string | null {
+export const MD5_CHUNK_BYTES = 1 << 20;
+
+export class HashStoppedError extends Error {
+  constructor() {
+    super("hashing stopped");
+    this.name = "HashStoppedError";
+  }
+}
+
+function nextTick(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+async function chunkedMd5(uri: string, signal?: AbortSignal): Promise<string | null> {
   const file = new File(uri);
-  return file.exists ? file.md5 : null;
+  if (!file.exists) return null;
+  const handle = file.open();
+  try {
+    const md5 = new Md5();
+    for (;;) {
+      if (signal?.aborted) throw new HashStoppedError();
+      const bytes = handle.readBytes(MD5_CHUNK_BYTES);
+      if (bytes.length === 0) return md5.digest();
+      md5.update(bytes);
+      await nextTick();
+    }
+  } finally {
+    handle.close();
+  }
 }
 
 /** md5 the file at `uri`, or null when it isn't there. */
-async function md5Of(uri: string, type: LocalMediaType = "image"): Promise<string | null> {
-  if (type === "video" && Platform.OS === "ios") return streamedMd5(uri);
+async function md5Of(uri: string, type: LocalMediaType = "image", signal?: AbortSignal): Promise<string | null> {
+  if (type === "video" && Platform.OS === "ios") return chunkedMd5(uri, signal);
   const info = await FileSystem.getInfoAsync(uri, { md5: true });
   if (!info.exists) return null;
   return info.md5 ?? null;
@@ -93,7 +120,7 @@ export function createExpoAssetHasher(): AssetHasher & AssetMaterializer {
      * bytes over the network for hashing purposes, and it only runs from the
      * upload path — i.e. behind the backup toggle and the Wi-Fi/charging gate.
      */
-    async materialize(asset: HashableAsset): Promise<MaterializedAsset | null> {
+    async materialize(asset: HashableAsset, signal?: AbortSignal): Promise<MaterializedAsset | null> {
       let uri = asset.uri;
       if (uri.startsWith("ph://")) {
         const info = await MediaLibrary.getAssetInfoAsync(asset.id, {
@@ -102,7 +129,7 @@ export function createExpoAssetHasher(): AssetHasher & AssetMaterializer {
         if (!info.localUri) return null;
         uri = info.localUri;
       }
-      const md5 = await md5Of(uri, asset.type);
+      const md5 = await md5Of(uri, asset.type, signal);
       return md5 ? { uri, md5 } : null;
     },
   };

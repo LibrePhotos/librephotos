@@ -161,7 +161,9 @@ and **Excluded**. One tap sets the one you want; a photo in an excluded album is
 never backed up, also when it is in **All photos** or in another album you back
 up. Choosing albums never turns the backup on. When you turn it on with **All
 photos** backed up and no album excluded, the app asks first whether you want to
-exclude albums, so private albums are not sent before you get to them. While the
+exclude albums, so private albums are not sent before you get to them. Every album
+on the phone is listed as soon as the first scan starts, so you can exclude one
+before the scan has reached its photos. While the
 backup is already on, the app waits five seconds after you choose **Backed up**
 for an album before it starts, and every further choice in that time restarts the
 wait; the next background run can still start sooner, so exclude albums before

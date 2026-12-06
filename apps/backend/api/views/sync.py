@@ -588,7 +588,10 @@ def database_instance() -> str:
     if first is None:
         return ""
     pk, applied = first
-    return hashlib.sha256(f"{pk}:{applied.isoformat()}".encode()).hexdigest()[:16]
+    if timezone.is_naive(applied):
+        applied = applied.replace(tzinfo=UTC)
+    stamp = applied.astimezone(UTC).isoformat()
+    return hashlib.sha256(f"{pk}:{stamp}".encode()).hexdigest()[:16]
 
 
 class SyncCountsView(APIView):

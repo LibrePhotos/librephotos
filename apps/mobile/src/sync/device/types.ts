@@ -132,5 +132,5 @@ export type MaterializedAsset = {
  * downloading again to upload.
  */
 export interface AssetMaterializer {
-  materialize(asset: HashableAsset): Promise<MaterializedAsset | null>;
+  materialize(asset: HashableAsset, signal?: AbortSignal): Promise<MaterializedAsset | null>;
 }

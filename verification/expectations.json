@@ -4784,6 +4784,15 @@
     },
     {
       "spec": "mobile-device/BackupSetup.tla",
+      "config": "mobile-device/BackupSetupListLate.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NeverUploadsExcluded"
+      },
+      "mutation": "an album gets its row only when the scan reaches it, so on the first scan the user backs up All photos and turns the backup on before the album to exclude is listed, and its photos are sent"
+    },
+    {
+      "spec": "mobile-device/BackupSetup.tla",
       "config": "mobile-device/BackupSetupCycle.cfg",
       "expect": {
         "status": "invariant",

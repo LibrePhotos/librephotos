@@ -495,7 +495,9 @@ class SyncCountsTest(TestCase):
     def test_counts_name_the_database_so_a_reinstall_is_noticed(self):
         first = self.client.get("/api/sync/counts/").json()["database_id"]
         self.assertRegex(first, r"^[0-9a-f]{16}$")
-        self.assertEqual(self.client.get("/api/sync/counts/").json()["database_id"], first)
+        self.assertEqual(
+            self.client.get("/api/sync/counts/").json()["database_id"], first
+        )
 
         recorder = MigrationRecorder(connection).migration_qs
         oldest = recorder.order_by("id").first()

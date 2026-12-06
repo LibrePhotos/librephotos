@@ -251,8 +251,8 @@ async function processItem(
       }
       await setQueueState(db, assetId, "checking");
       const { materialize } = opts;
-      const fetched = await untilStopped(opts.signal, () =>
-        materialize({ id: assetId, uri, type: item.type === "video" ? "video" : "image" })
+      const fetched = await untilStopped(opts.signal, (signal) =>
+        materialize({ id: assetId, uri, type: item.type === "video" ? "video" : "image" }, signal)
       );
       if (!fetched) {
         const error =

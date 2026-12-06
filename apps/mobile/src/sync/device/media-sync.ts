@@ -586,6 +586,12 @@ async function resolveAlbums(
   return [library, ...userAlbums];
 }
 
+async function listAlbums(db: AppDatabase, albums: MediaAlbum[], now: number): Promise<void> {
+  for (const album of albums) {
+    await upsertLocalAlbum(db, { id: album.id, title: album.title, assetCount: album.assetCount, modifiedAt: now });
+  }
+}
+
 /**
  * Run one device-media sync pass. Returns counts; a `none` access result is a
  * no-op (nothing to sync, no error). Idempotent + cancellable.
@@ -627,6 +633,7 @@ export async function syncDeviceMedia(
       access: perm.accessPrivileges,
       albums: await resolveAlbums(provider, perm.accessPrivileges, opts.libraryTitle ?? "All Photos"),
     };
+    await listAlbums(db, cached.albums, now);
     passAlbums.set(db, cached);
   }
   acc.access = cached.access;

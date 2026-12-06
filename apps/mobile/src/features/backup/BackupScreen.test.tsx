@@ -152,6 +152,21 @@ describe("BackupScreen", () => {
     alert.mockRestore();
   });
 
+  it("asks before backing up every album also while the first scan has listed only the library", async () => {
+    const alert: AlertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    await insertLocalAlbum(t.db, { id: "__library__", backupSelection: 1, assetIds: [] });
+    const { getByTestId } = await renderWithDb(<BackupScreen />, t.db);
+    await waitFor(() => expect(getByTestId("backup-album-__library__")).toBeTruthy());
+
+    fireEvent(getByTestId("backup-enabled-toggle"), "valueChange", true);
+    await settleDb();
+
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect((await getBackupConfig(t.db)).enabled).toBe(false);
+    expect(mockRunBackupNow).not.toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
   it("starts at once when an album is already excluded", async () => {
     const alert: AlertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
     await insertLocalAlbum(t.db, { id: "__library__", backupSelection: 1, assetIds: [] });

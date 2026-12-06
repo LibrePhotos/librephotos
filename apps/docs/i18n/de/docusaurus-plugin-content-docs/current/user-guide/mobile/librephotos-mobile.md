@@ -158,7 +158,9 @@ wenn es in **All photos** (Alle Fotos) oder in einem anderen Album ist, das du
 sicherst. Alben zu wählen schaltet die Sicherung nie ein. Schaltest du sie ein,
 während **All photos** gesichert wird und kein Album ausgeschlossen ist, fragt die
 App zuerst, ob du Alben ausschließen willst, damit private Alben nicht gesendet
-werden, bevor du bei ihnen ankommst. Ist die Sicherung schon an, wartet die App
+werden, bevor du bei ihnen ankommst. Jedes Album auf dem Handy steht in der Liste,
+sobald der erste Scan beginnt, sodass du eines ausschließen kannst, bevor der Scan
+bei seinen Fotos angekommen ist. Ist die Sicherung schon an, wartet die App
 fünf Sekunden, nachdem du für ein Album **Backed up** gewählt hast, bevor sie
 startet, und jede weitere Wahl in dieser Zeit startet das Warten neu. Der nächste
 Lauf im Hintergrund kann trotzdem früher starten, schließe Alben also aus, bevor du

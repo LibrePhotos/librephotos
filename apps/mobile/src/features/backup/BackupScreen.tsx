@@ -1,11 +1,3 @@
-/**
- * Backup tab (doc 03 §5). All state is read from SQLite via live queries so the
- * screen updates as the sync engine writes: overall queue status, the global
- * toggles (enable / wifi-only / charging-only), the per-album selection list
- * with counts, and the live upload queue. Actions lazily import sync/run (which
- * pulls expo native modules) on press, keeping the static module graph
- * test-friendly — same pattern as the Sync status screen.
- */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -101,7 +93,6 @@ export function BackupScreen() {
       }
       const everyAlbum =
         albums.some((a) => a.id === LIBRARY_ALBUM_ID && a.backup_selection === 1) &&
-        albums.some((a) => a.id !== LIBRARY_ALBUM_ID) &&
         !albums.some((a) => a.backup_selection === 2);
       if (!everyAlbum) return await startBackup();
       Alert.alert(t("backup.startAllTitle"), t("backup.startAllBody"), [

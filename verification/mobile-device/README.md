@@ -261,23 +261,25 @@ A photo that the phone found in the mirror and never queued has no remembered ha
 
 ## BackupSetup
 
-Promise: setting the backup up on the Backup tab (`features/backup/BackupScreen.tsx`) never sends a photo of the album the user excludes, sends nothing before the user has finished choosing, and then backs up the library.
+Promise: setting the backup up on the Backup tab (`features/backup/BackupScreen.tsx`) never sends a photo of the album the user excludes, sends nothing before the user turned the backup on, and then backs up the library. The user taps in any order, but only albums the tab lists.
 
 | Action | Code |
 |---|---|
+| `List` | the scan reaches the user album and gives it a row. With `ListEarly`, `listAlbums` (`sync/device/media-sync.ts`) gives every album its row when a pass starts, before any photo is read |
 | `Choose` | a tap on an album's choice (`onChooseAlbum`): `setAlbumBackupSelection` sets the choice tapped. With `Cycle` a tap moves Off, Backed up, Excluded as before; with `AutoEnable` choosing Backed up turned the backup on |
-| `Enable` | the backup switch (`onToggleEnabled`) |
-| `Upload` | the uploader, whenever the backup is on and the choices allow the photo (`enqueueBackups`, `processItem`) |
+| `Enable` | the backup switch (`onToggleEnabled`), once All photos is backed up and every listed album has the user's choice. The dialog before backing up every album (now shown whenever All photos is backed up and nothing is excluded) can only point at listed albums, so the model lets the user confirm it |
+| `Upload` | the uploader, whenever the backup is on and the choices allow the photo (`enqueueBackups`, `processItem`, `createExcludedAlbumCheck`) |
 
-The user wants the library backed up and the user album excluded and taps in that order; `AlreadyOn` starts with the backup on. Left out: the five-second wait before the screen starts a run and the dialog before backing up every album, which only make the window smaller; a background run while the backup is on and the user is still choosing is modelled by `Upload` at any time.
+`AlreadyOn` starts with the backup on, and the user excludes the user album before backing up All photos. Left out: the five-second wait before the screen starts a run, which only makes the window smaller; with the backup on, backing up All photos before excluding an album sends its photos, which the guide warns about.
 
-| Config | Cycle | AutoEnable | AlreadyOn | Kind | Expected |
-|---|---|---|---|---|---|
-| BackupSetup | FALSE | FALSE | FALSE | current code | ok |
-| BackupSetupOn | FALSE | FALSE | TRUE | current code | ok |
-| BackupSetupCycle | TRUE | TRUE | FALSE | mutation (the code before: excluding takes two taps through Backed up, which turns the backup on) | NeverUploadsExcluded |
-| BackupSetupAutoEnable | FALSE | TRUE | FALSE | mutation (choosing Backed up turns the backup on) | NothingWhileChoosing |
-| BackupSetupOnCycle | TRUE | FALSE | TRUE | mutation (the backup is on and excluding passes through Backed up) | NeverUploadsExcluded |
+| Config | Cycle | AutoEnable | AlreadyOn | ListEarly | Kind | Expected |
+|---|---|---|---|---|---|---|
+| BackupSetup | FALSE | FALSE | FALSE | TRUE | current code | ok |
+| BackupSetupOn | FALSE | FALSE | TRUE | TRUE | current code | ok |
+| BackupSetupListLate | FALSE | FALSE | FALSE | FALSE | mutation (the code before: an album is listed only when the scan reaches it, so the user turns the backup on before the album to exclude is listed) | NeverUploadsExcluded |
+| BackupSetupCycle | TRUE | TRUE | FALSE | TRUE | mutation (the code before: excluding takes two taps through Backed up, which turns the backup on) | NeverUploadsExcluded |
+| BackupSetupAutoEnable | FALSE | TRUE | FALSE | TRUE | mutation (choosing Backed up turns the backup on) | NothingWhileChoosing |
+| BackupSetupOnCycle | TRUE | FALSE | TRUE | TRUE | mutation (the backup is on and excluding passes through Backed up) | NeverUploadsExcluded |
 
 ## UploadItem
 
