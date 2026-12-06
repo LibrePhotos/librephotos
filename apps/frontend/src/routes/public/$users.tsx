@@ -39,11 +39,11 @@ function UserPublicPage() {
   // album's id alone opens nothing for a visitor.
   const params = new URLSearchParams(window.location.search);
   const albumSlug = params.get("album") ?? "";
-  const { data: publicAlbum } = usePublicAlbumQuery(albumSlug);
-  const userAlbum = publicAlbum && publicAlbum.owner.username === users ? publicAlbum : undefined;
+  const { data: publicAlbum } = usePublicAlbumQuery(albumSlug, users);
+  const userAlbum = publicAlbum ?? undefined;
 
-  const pageTitle =
-    currentUser?.username === users ? t("sidemenu.mypublicphotos") : t("sharing.publicPhotosOf", { name: users });
+  const mine = currentUser?.username === users;
+  const pageTitle = mine ? t("sidemenu.mypublicphotos") : t("sharing.publicPhotosOf", { name: users });
   usePublicPageTitle(albumSlug && userAlbum ? userAlbum.title : pageTitle);
 
   // If a specific album is requested and loaded, render it directly
@@ -69,7 +69,7 @@ function UserPublicPage() {
       loading={isLoading}
       photoset={groups}
       idx2hash={photosFlat}
-      isPublic={currentUser?.username !== users}
+      isPublic={!mine}
       updateGroups={getAlbums}
       selectable
     />

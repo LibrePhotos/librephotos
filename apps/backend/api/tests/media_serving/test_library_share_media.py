@@ -498,6 +498,77 @@ class LibraryMediaTest(TestCase):
         self.assertEqual(503, response.status_code)
         self.assertEqual([], self.copies_on_disk())
 
+    def test_a_turn_whose_copy_could_not_be_deleted_serves_a_new_copy(self):
+        PhotoMetadata.objects.create(photo=self.photo, orientation=1)
+        first = self.get_the_copy()
+        self.assertEqual(200, first.status_code)
+        with patch.object(copies, "_remove"):
+            self.turn_in_the_file()
+        self.assertEqual(1, len(self.copies_on_disk()))
+        self.photo.refresh_from_db()
+
+        response = self.get_the_copy()
+
+        self.assertEqual(200, response.status_code)
+        turned = library_copy_name(self.photo)
+        self.assertNotEqual(first["X-Accel-Redirect"], response["X-Accel-Redirect"])
+        self.assertTrue(response["X-Accel-Redirect"].endswith(turned))
+        self.assertTrue(os.path.exists(self.copy_path(turned)))
+
+    def test_a_copy_that_could_not_be_deleted_goes_with_the_next_cleanup(self):
+        PhotoMetadata.objects.create(photo=self.photo, orientation=1)
+        self.assertEqual(200, self.get_the_copy().status_code)
+        stale = self.copies_on_disk()
+        with patch.object(copies, "_remove"):
+            self.turn_in_the_file()
+        self.photo.refresh_from_db()
+        self.replace_the_file(80, 40)
+        with patch.object(copies, "_remove"):
+            self.assertEqual(200, self.get_the_copy().status_code)
+        current = library_copy_name(self.photo)
+        self.assertEqual(2, len(self.copies_on_disk()))
+        long_ago = time.time() - 2 * copies.ABANDONED_AFTER_SECONDS
+        for name in self.copies_on_disk():
+            os.utime(self.copy_path(name), (long_ago, long_ago))
+
+        cleanup_deleted_photos()
+
+        self.assertEqual([current], self.copies_on_disk())
+        self.assertNotIn(current, stale)
+
+    def test_the_cleanup_keeps_only_the_copy_of_the_shown_edit(self):
+        create_test_photo_edit(self.photo, rendition=PhotoEdit.Rendition.READY)
+        edited = os.path.join(self.media_root, "edits", "rendition.jpg")
+        os.makedirs(os.path.dirname(edited), exist_ok=True)
+        pyvips.Image.black(32, 24).write_to_file(edited)
+        with patch("api.editing.files.rendition_path", return_value=edited):
+            self.assertEqual(200, self.get_the_copy().status_code)
+            names = self.copies_on_disk()
+            self.assertEqual(1, len(names))
+            unedited = f"{self.photo.image_hash}.{copies.content_tag(self.photo)}.jpg"
+            open(self.copy_path(unedited), "w").close()
+            long_ago = time.time() - 2 * copies.ABANDONED_AFTER_SECONDS
+            for name in self.copies_on_disk():
+                os.utime(self.copy_path(name), (long_ago, long_ago))
+
+            cleanup_deleted_photos()
+
+        self.assertEqual(names, self.copies_on_disk())
+
+    def test_a_folder_that_cannot_be_made_answers_like_a_full_disk(self):
+        full = OSError(28, "No space left on device")
+        read_only = OSError(30, "Read-only file system")
+        with patch.object(copies, "_write_still", side_effect=full):
+            on_a_full_disk = self.get_the_copy()
+        with patch.object(copies.os, "makedirs", side_effect=read_only):
+            on_a_read_only_disk = self.get_the_copy()
+        with patch.object(copies, "_copy_lock", side_effect=PermissionError(13, "")):
+            without_permission = self.get_the_copy()
+
+        self.assertEqual(404, on_a_full_disk.status_code)
+        self.assertEqual(404, on_a_read_only_disk.status_code)
+        self.assertEqual(404, without_permission.status_code)
+
     def test_the_daily_cleanup_removes_what_belongs_to_no_photo(self):
         self.assertEqual(200, self.get_the_copy().status_code)
         kept = library_copy_name(self.photo)

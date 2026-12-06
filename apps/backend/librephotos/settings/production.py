@@ -179,6 +179,7 @@ INSTALL_TYPE = "docker" if IMAGE_TAG else "source"
 # The daily check for a newer release (#2311). UPDATE_CHECK=false turns it off
 # for good, whatever the site setting says: nothing is sent to github.com.
 UPDATE_CHECK_ALLOWED = env_flag("UPDATE_CHECK", default=True)
+UPDATE_CHECK_COUNT_ALLOWED = env_flag("UPDATE_CHECK_COUNT", default=True)
 UPDATE_RELEASE_SOURCE = env_str("UPDATE_RELEASE_SOURCE")
 
 # Error reporting (#2938, api/error_reports). The backend and the web app keep
@@ -461,15 +462,22 @@ CONSTANCE_CONFIG = {
     # UPDATE_CHECK environment variable) is a hard off above this switch.
     "UPDATE_CHECK": (
         True,
-        "Ask github.com once a day which LibrePhotos release is the newest, and"
-        " tell admins when it is newer than this server. Nothing about this"
-        " server is sent.",
+        "Ask stats.librephotos.app once a day which LibrePhotos release is the"
+        " newest (github.com when it fails), and tell admins when it is newer"
+        " than this server. The request carries a random id, this server's"
+        " version and install type, so the project can count active servers.",
         bool,
     ),
     "UPDATE_CHECK_RESULT": (
         "",
         "Written by the update check, not a setting: the newest release it"
         " found, when it checked, and why the check failed (JSON).",
+        str,
+    ),
+    "UPDATE_CHECK_ID": (
+        "",
+        "Written by the update check, not a setting: the random id it sends to"
+        " stats.librephotos.app, so this server is counted once a day.",
         str,
     ),
     "UPDATE_CHECK_SKIPPED_RELEASE": (

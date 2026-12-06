@@ -29,6 +29,7 @@ export function FacesSortMenu({ orderBy, personOrder, onOrderBy, onPersonOrder, 
   const faceOrders = [
     { value: FaceOrderBy.enum.confidence, label: t("facesdashboard.sortbyconfidence") },
     { value: FaceOrderBy.enum.date, label: t("facesdashboard.sortbydate") },
+    { value: FaceOrderBy.enum.newest, label: t("facesdashboard.sortbynewest") },
   ];
   const personOrders = [
     { value: FacesPersonOrder.enum.name, label: t("facesdashboard.personorderbyname") },

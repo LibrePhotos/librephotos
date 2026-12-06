@@ -1,4 +1,4 @@
-import { ApiError, duplicateKeys } from "@librephotos/api-client";
+import { ApiError, duplicateKeys, photoGridKeys } from "@librephotos/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -11,7 +11,7 @@ const stubs = vi.hoisted(() => ({
 
 vi.mock("../api", () => ({ apiClient: { post: stubs.post } }));
 
-const { useResolveDuplicateMutation } = await import("./hooks");
+const { useResolveDuplicateMutation, useRevertDuplicateMutation } = await import("./hooks");
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -21,10 +21,10 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-async function renderResolve(client: QueryClient) {
-  const result: { current?: ReturnType<typeof useResolveDuplicateMutation> } = {};
+async function renderHook<T>(client: QueryClient, useHook: () => T) {
+  const result: { current?: T } = {};
   function Probe() {
-    result.current = useResolveDuplicateMutation();
+    result.current = useHook();
     return null;
   }
   const root = createRoot(document.createElement("div"));
@@ -47,7 +47,7 @@ describe("useResolveDuplicateMutation", () => {
     );
     const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     const invalidate = vi.spyOn(client, "invalidateQueries");
-    const { result, unmount } = await renderResolve(client);
+    const { result, unmount } = await renderHook(client, useResolveDuplicateMutation);
 
     await act(async () => {
       await defined(result.current)
@@ -56,6 +56,36 @@ describe("useResolveDuplicateMutation", () => {
     });
 
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([duplicateKeys.detail("d1")]);
+    await unmount();
+  });
+
+  it("refreshes the trash count after trashing the other copies", async () => {
+    stubs.post.mockResolvedValue({ status: "resolved", kept_photo: "p1", trashed_count: 2 });
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const { result, unmount } = await renderHook(client, useResolveDuplicateMutation);
+
+    await act(async () => {
+      await defined(result.current).mutateAsync({ id: "d1", keep_photo_id: "p1", trash_others: true });
+    });
+
+    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toContainEqual(photoGridKeys.trashCount());
+    await unmount();
+  });
+});
+
+describe("useRevertDuplicateMutation", () => {
+  it("refreshes the trash count after restoring the trashed copies", async () => {
+    stubs.post.mockResolvedValue({ status: "reverted", restored_count: 2 });
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const { result, unmount } = await renderHook(client, useRevertDuplicateMutation);
+
+    await act(async () => {
+      await defined(result.current).mutateAsync("d1");
+    });
+
+    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toContainEqual(photoGridKeys.trashCount());
     await unmount();
   });
 });

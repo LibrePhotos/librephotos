@@ -162,3 +162,33 @@ describe("where a photo is, on iOS", () => {
     expect((await provider.getAssets({ albumId: "trip", first: 100 })).assets).toHaveLength(2);
   });
 });
+
+describe("whether an album is gone", () => {
+  const provider = createExpoMediaProvider(nextObjects);
+
+  it("asks iOS for the album itself and its list before calling it gone", async () => {
+    mockPlatform.OS = "ios";
+    mockAlbumTitle.mockResolvedValue("Private");
+    expect(await provider.albumGone("private")).toBe(false);
+
+    mockAlbumTitle.mockRejectedValue(new Error("not found"));
+    mockGetAlbums.mockResolvedValue([{ id: "trip" }]);
+    expect(await provider.albumGone("private")).toBe(true);
+
+    mockGetAlbums.mockRejectedValue(new Error("photo library busy"));
+    await expect(provider.albumGone("private")).rejects.toThrow("busy");
+  });
+
+  it("calls an Android album gone once it holds no photo or video", async () => {
+    mockPlatform.OS = "android";
+    mockGetAssets.mockResolvedValue(page([photo("12")]));
+    expect(await provider.albumGone("-77")).toBe(false);
+    expect(mockGetAssets).toHaveBeenLastCalledWith(expect.objectContaining({ album: "-77", first: 1 }));
+
+    mockGetAssets.mockResolvedValue(page([]));
+    expect(await provider.albumGone("-77")).toBe(true);
+
+    mockGetAssets.mockRejectedValue(new Error("query failed"));
+    await expect(provider.albumGone("-77")).rejects.toThrow("query failed");
+  });
+});

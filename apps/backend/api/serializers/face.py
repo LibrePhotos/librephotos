@@ -123,7 +123,10 @@ class FaceListQuery(serializers.Serializer[None]):
         help_text="false lists the person's confirmed faces only",
     )
     order_by = serializers.CharField(
-        default="", allow_blank=True, help_text="date sorts by photo date first"
+        default="",
+        allow_blank=True,
+        help_text="date: oldest photo first; newest: newest photo first, "
+        "undated photos last",
     )
     deleted = QueryFlagField(
         true_values={"true"},

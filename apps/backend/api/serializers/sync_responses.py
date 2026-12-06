@@ -256,3 +256,4 @@ class SyncCountsSerializer(serializers.Serializer[None]):
     place_albums = serializers.IntegerField()
     tags = serializers.IntegerField()
     server_time = serializers.DateTimeField()
+    database_id = serializers.CharField()

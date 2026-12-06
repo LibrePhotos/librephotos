@@ -39,6 +39,8 @@ services:
     image: reallibrephotos/librephotos-unified:${tag}
     container_name: backend
     restart: unless-stopped
+    init: true
+    stop_grace_period: 35s
     volumes:
       - ${scanDirectory}:/data
       - ${data}/protected_media:/protected_media
@@ -100,6 +102,7 @@ services:
       - CURRENT_PASSWORD_ACCOUNT_THROTTLE_RATE=${currentPasswordAccountThrottleRate:-30/hour}
       - PUBLIC_GALLERY_THROTTLE_RATE=${publicGalleryThrottleRate:-300/minute}
       - UPDATE_CHECK=${updateCheck:-true}
+      - UPDATE_CHECK_COUNT=${updateCheckCount:-true}
       - SENTRY_DSN=${sentryDsn:-}
       - SERVE_FRONTEND=true
       - DEBUG=0

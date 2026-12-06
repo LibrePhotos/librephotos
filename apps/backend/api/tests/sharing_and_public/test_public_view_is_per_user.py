@@ -212,3 +212,34 @@ class PublicViewNameCaseTest(TestCase):
             for typed in ("Anna", "anna")
         }
         self.assertEqual(statuses, {"Anna": 404, "anna": 200})
+
+    def test_an_album_on_a_public_page_opens_under_either_case(self):
+        owner, _ = self.account("Anna")
+        album = create_test_album_user(owner)
+        share = create_test_album_share(album)
+        self.assertEqual(
+            self.anonymous.get(f"/api/public/albums/s/{share.slug}/").status_code,
+            200,
+        )
+        for typed in ("Anna", "anna"):
+            with self.subTest(typed=typed):
+                response = self.anonymous.get(
+                    f"/api/public/albums/s/{share.slug}/", {"username": typed}
+                )
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertEqual(
+                    response.json()["results"]["owner"]["username"], "Anna"
+                )
+
+    def test_an_album_on_a_public_page_stays_with_its_own_account(self):
+        upper, _ = self.account("Anna")
+        self.account("anna")
+        album = create_test_album_user(upper)
+        share = create_test_album_share(album)
+        statuses = {
+            typed: self.anonymous.get(
+                f"/api/public/albums/s/{share.slug}/", {"username": typed}
+            ).status_code
+            for typed in ("Anna", "anna")
+        }
+        self.assertEqual(statuses, {"Anna": 200, "anna": 404})

@@ -151,20 +151,21 @@ owner may have no library share at all. That the photo is still there is checked
 
 Promise: the copy a recipient gets is of the photo's main file as the last scan read it when they asked, or newer, and
 turned as the photo is, also after another of its files became the main file; each picture is copied once, also on a
-mount with changing file times; a photo keeps one copy, and none once it is purged.
+mount with changing file times; a photo keeps one copy, and none once it is purged. A copy that could not be deleted is
+never served once the photo is turned, and the daily cleanup removes it (`NoStaleCopy`).
 
 | Action | Backend (`apps/backend/api/sharing/copies.py`) |
 |---|---|
-| `Ask(r)` | `ensure_copy` -> `content_tag`: the name has the content hash of the main File row; a copy of that name is served |
+| `Ask(r)` | `ensure_copy` -> `content_tag`: the name has the content hash of the main File row and, with `TagTurn`, the photo's orientation (`copy_tag`); a copy of that name is served |
 | `Enter(r)` | `_copy_lock` of the photo (held: a 503); a copy of that name made meanwhile is served, an offline original has no new one (404); `_make_counted`: `_source`, then the count |
 | `Read(r)`, `Place(r)` | `_make`: reads the file as it is by then, `os.replace`; `_remove_copies` of the other names |
 | `Check(r)` | `_source` again: the copy goes when the row went, or has another file or orientation |
 | `Change`, `Scan` | the file is replaced, and `rekey_replaced_file` (`directory_watcher/file_handlers.py`) gives its row the new hash while the photo keeps its `image_hash` |
 | `Switch` | another file of the photo becomes its main file: `SetMainFileView` (`views/photos.py`), `stand_in_for_main_file` (`photos/files.py`), an image that takes the place of its RAW |
-| `Turn`, `Adopt`, `Drop` | a rotation written into the file, `_adopt_written_orientation` (`metadata/photo_writer.py`) and its `delete_copies` after the commit; the File row keeps its hash |
+| `Turn`, `Adopt`, `Drop` | a rotation written into the file, `_adopt_written_orientation` (`metadata/photo_writer.py`) and its `delete_copies` after the commit; the File row keeps its hash. `DropOnTurn` = FALSE: the delete fails (`_remove` ignores the `OSError`, a copy being streamed on Windows) |
 | `Drift`, `Mount` | the mount gives another time for the same file; the drive goes offline and comes back |
 | `Purge`, `DelCopies` | the photo's row goes or is re-keyed and commits, then `delete_copies` (`api/photos/file_cleanup.py`) |
-| `Kill(r)`, `Sweep` | the process dies under the lock; `remove_orphaned_copies` in the daily cleanup (`api/photos/retention.py`) |
+| `Kill(r)`, `Sweep` | the process dies under the lock; `remove_orphaned_copies` in the daily cleanup (`api/photos/retention.py`). With `SweepStale` it removes every copy whose tag is not the photo's current one (`_current_tags`); without it, as up to 1.7.0, only the copies of photos that are gone and the plain names of 1.7.0 |
 
 It starts with no copy, or with one 1.7.0 made of either file.
 
@@ -179,7 +180,9 @@ It starts with no copy, or with one 1.7.0 made of either file.
 | CopyFollowsFileBrokenTimeName | time | mutation, with changing file times | MadeOnceAPicture |
 | CopyFollowsFileBrokenNoRecheck | hash | mutation, `Recheck` = FALSE (the code up to 1.7.0) | NothingLeftOfAPurgedPhoto |
 | CopyFollowsFileBrokenUntidy | hash | mutation, `Tidy` = FALSE | OneCopyAPhoto |
-| CopyFollowsFileBrokenTurnKept | hash | mutation, `DropOnTurn` = FALSE | ServesTheFile |
+| CopyFollowsFileStuckCopy | hash | current code, the copy cannot be deleted after a turn (`DropOnTurn` = FALSE); also `NoStaleCopy` | ok |
+| CopyFollowsFileBrokenTurnKept | hash | mutation, `TagTurn` = FALSE and `SweepStale` = FALSE (the code up to 1.7.0), the copy cannot be deleted after a turn | ServesTheFile |
+| CopyFollowsFileBrokenStaleKept | hash | mutation, `SweepStale` = FALSE, the copy cannot be deleted after a turn | NoStaleCopy |
 | CopyFollowsFileBrokenNoCleanUp | hash | mutation, `CleanUp` = FALSE, a process is killed | LeftoversGo |
 
 Left out: between `Place` and `Check`, and for good when a process is killed right there, a copy read before a turn can
@@ -308,6 +311,32 @@ off the phone of someone it is shared with.
 
 PostgreSQL only: on SQLite the transactions run one after the other. A contributor's photos against a change of role
 are faces/AlbumMembers.
+
+## AlbumMerge
+
+Promises (`apps/backend/api/albums/merging.py` `merge_user_albums`, `delete_user_albums`; user guide `albums.md`): merging or deleting albums in bulk never deadlocks with another bulk action, a contributor adding photos or a change of role (`CHECK_DEADLOCK`); a photo link only vouches in the target when its contributor's role in the album it came from let it vouch, so a link left behind by a viewer never shows again (`NoRevivedLink`); a photo a contributor added stays in the album it was merged into unless it was taken out or deleted on purpose (`AddKept`).
+
+| Action | Backend |
+|---|---|
+| `MemStep(m)` | `_lock_owned_albums`: `select_for_update` of the member rows of every album of the request, in album order (`MembersFirst`) |
+| `AlbStep(m)` | `_lock_owned_albums`: `select_for_update` of the albums in id order (`OneLock`; the first version locked the target, then the sources); an album gone meanwhile answers 404 |
+| `Move(m)` | `_merge_members` (the target's member rows; `take_out_contributions` of a viewer who becomes a contributor, `FreshUpgrade`), `_merge_photos` (with `VouchedOnly` the owner's photos and those a current contributor of that source added), `source.delete()` (the source's member rows); `del` deletes B |
+| `MergeCommit(m)` | the commit of the atomic block |
+| `AddLockMember`, `AddCheck`, `AddInsert`, `AddCommit` | `_add_photos` into A: `role_of(lock=True)`, the role check, the link insert (FOR KEY SHARE on the album row), the commit |
+| `RoleLockMember`, `RoleLockAlbum`, `RoleTakeOut` | `_set_role` from contributor to viewer in A: the member row lock, `take_out` (`lock_album`) of X's photos, the commit |
+
+Constants: `TwoMerges` (m2 merges B into A while m1 merges A into B), `WithDelete` (del deletes B), `WithAdd`, `WithRole`, and the switches above. X starts as nobody, a viewer or a contributor of each album, with a photo link in each album it is a member of (a viewer's is a link left behind).
+
+| Config | Kind | Expected |
+|---|---|---|
+| AlbumMerge | current code: two merges, a delete, an add and a change of role | ok |
+| AlbumMergeBrokenAlbumFirst | the first version's lock order, against an add | deadlock |
+| AlbumMergeBrokenAlbumFirstRole | the first version's lock order, against a change of role | deadlock |
+| AlbumMergeBrokenLockOrder | mutation `OneLock = FALSE` (the first version): two merges in opposite directions | deadlock |
+| AlbumMergeBrokenStale | mutation `VouchedOnly = FALSE` (the first version) | NoRevivedLink |
+| AlbumMergeBrokenUpgrade | mutation `FreshUpgrade = FALSE` (the first version) | NoRevivedLink |
+
+PostgreSQL only: on SQLite the transactions run one after the other. Comments and likes go with the album they were made in, so a merge drops those of the sources (user guide).
 
 ## PersonRecipients
 
@@ -475,7 +504,8 @@ Left out: the albums, tags and the import of uploads, which have rules of their 
 
 - **A shared photo that is hidden, trashed or removed, a share that ends**: every read asks for the photo and the
   share as they are (`Photo.visible`, `visible_to`, `received_library_shares`); nothing about it is stored on the
-  share.
+  share. `VisiblePhotoManager.get_queryset` builds its `PhotoQuerySet` directly and filters it with
+  `visible_photo_q`, the same query as before.
 - **A library share while the owner's library is scanned**: a scan writes photos and never a share, and the recipient
   sees what is there. `api/sharing/{gallery,grants,library_photos,library_search,indirect}.py` only read.
 - **The expiry of a link**: each request compares it with the clock (`active_q`, `is_active`); no job ends a link.

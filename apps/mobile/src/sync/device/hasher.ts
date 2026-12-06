@@ -4,12 +4,6 @@
  * server-side, apps/backend/api/models/file.py) — and store it on
  * `local_asset.hash`.
  *
- * Ordering: backup-selected albums first (those are what will actually upload),
- * newest-modified first. Batches of ~50 with a yield between batches so the UI
- * thread stays responsive; cancellable via an AbortSignal. Videos are hashed
- * lazily — only when `includeVideos` is set (the upload top-up passes it for
- * selected videos), since hashing GB-scale files eagerly wastes battery.
- *
  * ## Hashing never downloads
  *
  * The hasher is asked for a *local* md5 only. An asset whose bytes live in
@@ -29,6 +23,7 @@ import { sql } from "drizzle-orm";
 import {
   deferAssetHash,
   HASH_STATE_ICLOUD,
+  HASH_STATE_ON_UPLOAD,
   storeAssetHash,
   type AppDatabase,
   type SyncLogEntry,
@@ -61,8 +56,6 @@ export type HashOptions = {
   userId: number;
   signal?: AbortSignal;
   batchSize?: number;
-  /** Include videos (lazy hashing — used by the upload top-up). Default false. */
-  includeVideos?: boolean;
   /** Restrict to assets in backup-selected (not excluded) albums. Default false. */
   selectedOnly?: boolean;
   now?: number;
@@ -99,6 +92,7 @@ export type HashResult = {
   failed: number;
   /** Assets whose bytes are only in iCloud — deferred to the upload path. */
   deferred: number;
+  videos?: number;
   /** True when the pass stopped on its budget with work still outstanding. */
   more?: boolean;
   /** Wall-clock ms spent in {@link AssetHasher.hash}, for the sync log. */
@@ -111,16 +105,10 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** How long to idle between "is there anything to hash yet?" polls. */
 const IDLE_DELAY_MS = 150;
 
-/**
- * Select un-hashed candidates. Backup-selected assets sort first (they gate the
- * upload queue); within that, most-recently-modified first. Excluded albums are
- * never returned. Videos only when `includeVideos`.
- */
 export async function selectUnhashed(
   db: AppDatabase,
-  opts: { includeVideos?: boolean; selectedOnly?: boolean; limit: number }
+  opts: { selectedOnly?: boolean; limit: number }
 ): Promise<Candidate[]> {
-  const videoClause = opts.includeVideos ? sql`` : sql`AND la.type <> 'video'`;
   const selectedExpr = sql`EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
                                    WHERE laa.asset_id = la.id AND l.backup_selection = 1)`;
   const excludedExpr = sql`EXISTS (SELECT 1 FROM local_album_asset laa JOIN local_album l ON l.id = laa.album_id
@@ -139,7 +127,7 @@ export async function selectUnhashed(
     sql`SELECT la.id AS id, la.uri AS uri, la.type AS type
         FROM local_asset la
         WHERE la.hash IS NULL AND la.hashed_at IS NULL AND la.hash_state IS NULL
-          AND la.uri IS NOT NULL ${videoClause} ${selectedFilter}
+          AND la.uri IS NOT NULL ${selectedFilter}
         ORDER BY (CASE WHEN ${selectedExpr} THEN 0 ELSE 1 END) ASC, la.modified_at DESC
         LIMIT ${opts.limit}`
   );
@@ -202,9 +190,10 @@ export async function runHashPass(
   let hashed = 0;
   let failed = 0;
   let deferred = 0;
+  let videos = 0;
   let more = false;
   let elapsedMs = 0;
-  const attempted = () => hashed + failed + deferred;
+  const attempted = () => hashed + failed + deferred + videos;
 
   for (;;) {
     if (opts.signal?.aborted) throw new HashAbortedError();
@@ -213,14 +202,12 @@ export async function runHashPass(
       // (a `hash_batch` job) knows to enqueue its continuation.
       more =
         (await selectUnhashed(db, {
-          includeVideos: opts.includeVideos,
           selectedOnly: opts.selectedOnly,
           limit: 1,
         })).length > 0;
       break;
     }
     const batch = await selectUnhashed(db, {
-      includeVideos: opts.includeVideos,
       selectedOnly: opts.selectedOnly,
       limit: Math.min(batchSize, maxAssets - attempted()),
     });
@@ -236,6 +223,11 @@ export async function runHashPass(
 
     for (const asset of batch) {
       if (opts.signal?.aborted) throw new HashAbortedError();
+      if (asset.type === "video") {
+        await deferAssetHash(db, asset.id, HASH_STATE_ON_UPLOAD);
+        videos += 1;
+        continue;
+      }
       let result: AssetHashResult;
       const startedAt = Date.now();
       try {
@@ -261,7 +253,7 @@ export async function runHashPass(
         await db.run(sql`UPDATE local_asset SET hashed_at = ${now} WHERE id = ${asset.id}`);
       }
     }
-    opts.onBatch?.({ hashed, failed, deferred });
+    opts.onBatch?.({ hashed, failed, deferred, videos });
     await yieldFn();
   }
 
@@ -274,8 +266,8 @@ export async function runHashPass(
     level: "info",
     applied: hashed,
     message:
-      `hashed ${hashed}, failed ${failed}, iCloud-deferred ${deferred}` +
+      `hashed ${hashed}, failed ${failed}, iCloud-deferred ${deferred}, videos for upload ${videos}` +
       ` — ${elapsedMs}ms (${perAsset}ms/photo)`,
   });
-  return { hashed, failed, deferred, more, elapsedMs };
+  return { hashed, failed, deferred, videos, more, elapsedMs };
 }
