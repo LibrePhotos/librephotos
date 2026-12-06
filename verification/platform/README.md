@@ -342,7 +342,7 @@ A restart has no growing backoff: the watchdog's minute is the pause, and a side
 
 ## ReplicaScale
 
-Promise (`apps/backend/api/runtime/sidecar_scaler.py`, `supervisor.py`): once the demand for the face service holds still, every extra replica it wants serves (`ServesDemand`) and none it does not want is left running (`RetiresIdle`), whatever name the binary runs under.
+Promise (`apps/backend/api/runtime/sidecar_scaler.py`, `supervisor.py`): once the demand for the face service holds still, every extra replica it wants serves and is seen by the sweep (`ServesDemand`; one that serves unseen gets a duplicate started every round) and none it does not want is left running (`RetiresIdle`), whatever name the binary runs under.
 
 | Action | Code |
 |---|---|
@@ -356,6 +356,7 @@ Promise (`apps/backend/api/runtime/sidecar_scaler.py`, `supervisor.py`): once th
 | ReplicaScale | code | ok |
 | ReplicaScaleBrokenNoReplicaFlag | the code before 1.8.0 | liveness ServesDemand |
 | ReplicaScaleBrokenUsualNamesOnly | mutation: the sweep misses a renamed binary | liveness RetiresIdle |
+| ReplicaScaleBrokenUsualNamesOnlyServes | mutation: the sweep misses a renamed binary | liveness ServesDemand |
 
 Bounds: two extra replicas, two demand changes, one crash. The wait before an unwanted replica stops (`IDLE_EXIT_SECONDS`), the memory ceiling and the leases are left out: they delay a step, and the watchdog's own checks are in SidecarSupervisor.
 

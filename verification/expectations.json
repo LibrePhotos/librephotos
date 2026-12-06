@@ -8807,6 +8807,15 @@
       "mutation": "The sweep reads command lines only of processes with the usual names, so a replica of a renamed binary is never seen and never retired"
     },
     {
+      "spec": "platform/ReplicaScale.tla",
+      "config": "platform/ReplicaScaleBrokenUsualNamesOnlyServes.cfg",
+      "expect": {
+        "status": "liveness",
+        "name": "ServesDemand"
+      },
+      "mutation": "The sweep reads command lines only of processes with the usual names, so a serving replica of a renamed binary is never seen and every round starts a duplicate of it that exits on the taken port"
+    },
+    {
       "spec": "platform/SetupResume.tla",
       "config": "platform/SetupResume.cfg",
       "expect": "ok"
