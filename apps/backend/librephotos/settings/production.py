@@ -28,6 +28,7 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = protected_media_root(BASE_DATA)
 STATIC_ROOT = os.path.join(BASE_DIR, "static")
 DATA_ROOT = PHOTOS
+LIBRARY_ON_ANY_DRIVE = False
 
 # Serving an original file is nginx's job: the backend authorizes the request
 # and hands off with X-Accel-Redirect. nginx's workers run as uid/gid 101 in the
@@ -426,6 +427,12 @@ CONSTANCE_CONFIG = {
         " has: gentle, balanced, or fast until the first import is done.",
         "parallel_workers",
     ),
+    "LIBRARY_WATCH": (
+        False,
+        "New photos appear by themselves: LibrePhotos notices photos that are"
+        " added, changed or moved in the library folders.",
+        bool,
+    ),
     "AUTO_SCAN": (
         "off",
         "Scan every user's library for new and changed files automatically:"
@@ -541,6 +548,34 @@ CONSTANCE_CONFIG = {
         "Written by the first-time setup and the one-time question to admins,"
         " not a setting: whether an admin answered where error reports go (or"
         " chose Not now), so nobody is asked again.",
+        bool,
+    ),
+    "START_WITH_COMPUTER_ASKED": (
+        False,
+        "Written by the one-time question of the Windows and Mac apps, not a"
+        " setting: whether an admin answered if LibrePhotos opens by itself when"
+        " the computer starts, so nobody is asked again.",
+        bool,
+    ),
+    "FIRST_SETUP_STEP": (
+        "",
+        "Written by the first-time setup, not a setting: the step the first admin"
+        " continues with. Empty once it is finished, and on every installation"
+        " that was set up without it.",
+        str,
+    ),
+    "OTHER_DEVICES": (
+        False,
+        "Written by Phone and other devices in the Windows and Mac programs, not a"
+        " setting: whether other devices in the home network may connect. Docker"
+        " never reads it.",
+        bool,
+    ),
+    "ASK_EACH_TIME": (
+        False,
+        "Written by the first-time setup and the profile in the Windows and Mac"
+        " programs, not a setting: whether Windows or the Mac asks who it is when"
+        " an account without a password is opened. Docker never reads it.",
         bool,
     ),
     "MAP_API_PROVIDER": (

@@ -9,6 +9,7 @@ import { useFetchServerStatsQuery, useMoveNotice, useUpdateNotice } from "../../
 import { useCurrentUserSelfDetailsQuery } from "../../api_client/user/hooks/useCurrentUserSelfDetailsQuery";
 import { EmptyState } from "../common/EmptyState";
 import { PageLoader } from "../common/PageLoader";
+import { OtherDevicesCard } from "../devices/OtherDevicesCard";
 import { ErrorReportingCard } from "../errorReports/ErrorReportingCard";
 import { JobList } from "../job/JobList";
 import { PageHeader } from "../PageHeader";
@@ -157,6 +158,7 @@ export function AdminPage() {
     ...(update ? [{ id: ADMIN_SECTIONS.update, label: t("updates.header") }] : []),
     ...(move ? [{ id: ADMIN_SECTIONS.move, label: t("updates.move.header") }] : []),
     ...(upgradeTasks.length ? [{ id: ADMIN_SECTIONS.upgrade, label: t("upgradetasks.header") }] : []),
+    { id: ADMIN_SECTIONS.devices, label: t("devices.title") },
     { id: ADMIN_SECTIONS.site, label: t("adminarea.sitesettings") },
     { id: ADMIN_SECTIONS.gallery, label: t("sitesettings.publicGallery") },
     { id: ADMIN_SECTIONS.errors, label: t("errorreports.setting") },
@@ -188,6 +190,9 @@ export function AdminPage() {
               <FinishUpgradeCard tasks={upgradeTasks} />
             </SettingsSection>
           ) : null}
+          <SettingsSection id={ADMIN_SECTIONS.devices}>
+            <OtherDevicesCard />
+          </SettingsSection>
           <SettingsSection id={ADMIN_SECTIONS.site}>
             <SiteSettings />
           </SettingsSection>

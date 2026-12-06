@@ -26,6 +26,8 @@ from api.runtime.replicas import MAX_REPLICAS, replica_port
 from api.runtime.sidecars import HIGHEST_PORT, SERVICES
 from api.tests.infra.deploy_files import repository_present
 from api.tests.stubs import load_backend_file, unique_module_name
+from librephotos import app_texts
+from librephotos.app_texts import LANGUAGE_ENV, Text
 from librephotos.standalone import PROCESS_NAMES
 
 smoke = load_backend_file(
@@ -502,6 +504,100 @@ class ShutdownTest(SimpleTestCase):
         survivor.kill.assert_called_once_with()
 
 
+class QuitTest(SimpleTestCase):
+    def api(self, available=True):
+        api = FakeApi(
+            {
+                ("GET", "/api/desktop-app/"): {"available": available},
+                ("POST", "/api/desktop-app/quit/"): {"available": True},
+            }
+        )
+        api.request = MagicMock(return_value=MagicMock(text=self.start_page()))
+        return api
+
+    def start_page(self):
+        with patch.object(app_texts._chosen, "language", "de"):
+            return Text("page.starting.title").shown
+
+    def quit(self, api):
+        app = MagicMock(environment={})
+        with (
+            patch.object(smoke.psutil, "Process") as process,
+            patch.object(smoke, "wait_ready"),
+        ):
+            process.return_value.children.return_value = []
+            smoke.check_quit(app, api, 8123)
+        return app
+
+    def test_it_starts_in_german_and_quits_from_the_web(self):
+        api = self.api()
+        app = self.quit(api)
+        app.start.assert_called_once_with(8123)
+        self.assertEqual(app.environment, {LANGUAGE_ENV: "de"})
+        self.assertEqual(
+            api.calls[-1], ("POST", "/api/desktop-app/quit/", {"json": {"force": True}})
+        )
+        app.process.wait.assert_called_once_with(timeout=smoke.QUIT_TIMEOUT_SECONDS)
+
+    def test_a_program_that_cannot_be_quit_fails(self):
+        with self.assertRaisesRegex(smoke.SmokeError, "not offered"):
+            self.quit(self.api(available=False))
+
+
+class ShowInFolderTest(SimpleTestCase):
+    def ask(self, answer):
+        api = FakeApi(
+            {
+                ("GET", "/api/photos/recentlyadded/"): {"results": [{"id": "a1"}]},
+                ("POST", "/api/photos/a1/show-in-folder/"): answer,
+            }
+        )
+        smoke.check_show_in_folder(api)
+
+    def test_the_file_manager_shows_the_first_photo(self):
+        self.ask({"shown": True})
+
+    def test_a_folder_that_does_not_open_fails(self):
+        with self.assertRaisesRegex(smoke.SmokeError, "shows no file"):
+            self.ask({"shown": False})
+
+    def explorer_selects(self, names):
+        folder = Path(tempfile.gettempdir()).resolve()
+        photos = [{"id": name} for name in smoke.SAMPLE_NAMES]
+        app = MagicMock()
+        app.layout.library = folder
+        windows = [
+            subprocess.CompletedProcess([], 0, stdout=str(folder / name), stderr="")
+            for name in names
+        ]
+        with (
+            patch.object(smoke, "thumbnailed_photos", return_value=photos),
+            patch.object(smoke, "show_in_folder") as show,
+            patch.object(smoke.subprocess, "run", side_effect=windows),
+        ):
+            smoke.check_explorer_selects(app, MagicMock())
+        return [call.args[1]["id"] for call in show.call_args_list]
+
+    def test_only_asked_for_it_checks_what_explorer_selects(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with (
+                patch.object(smoke, "run_checks") as run_checks,
+                patch.object(smoke, "clean_up"),
+                patch("sys.stdout"),
+            ):
+                smoke.main(["--from-source", "--work-dir", tmp, "--explorer"])
+
+        self.assertEqual({"explorer": True}, run_checks.call_args.kwargs)
+
+    def test_explorer_selects_each_photo_every_time(self):
+        names = [*smoke.SAMPLE_NAMES] * smoke.EXPLORER_ROUNDS
+        self.assertEqual(self.explorer_selects(names), names)
+
+    def test_explorer_that_selects_another_file_fails(self):
+        with self.assertRaisesRegex(smoke.SmokeError, "selected"):
+            self.explorer_selects([smoke.SAMPLE_NAMES[0]] * len(smoke.SAMPLE_NAMES))
+
+
 class LogsTest(SimpleTestCase):
     def test_every_log_is_printed_in_a_group(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -633,6 +729,7 @@ class MainTest(SimpleTestCase):
         app, program, tag = run_checks.call_args.args
         self.assertIsNone(program)
         self.assertIsNone(tag)
+        self.assertEqual({"explorer": False}, run_checks.call_args.kwargs)
         self.assertEqual(str(smoke.ENTRY_SCRIPT), app.launcher[-1])
 
     def test_a_manage_command_that_fails_says_why(self):

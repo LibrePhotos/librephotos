@@ -7,10 +7,10 @@ import { FOLDER_SORT } from "../../../components/album/albumSortConfigs";
 import { AlbumSortMenu } from "../../../components/album/AlbumSortMenu";
 import { FolderCoverTile } from "../../../components/album/FolderCoverTile";
 import { useAlbumSort } from "../../../components/album/useAlbumSort";
-import { EmptyState } from "../../../components/common/EmptyState";
 import { ErrorState } from "../../../components/common/ErrorState";
 import { useListFailure } from "../../../components/common/useListFailure";
 import { PageHeader } from "../../../components/PageHeader";
+import { LibraryEmptyState } from "../../../components/preparation/LibraryEmptyState";
 import { TileGrid } from "../../../components/virtual/TileGrid";
 import { useAlbumListGridConfig } from "../../../hooks/useAlbumListGridConfig";
 
@@ -38,7 +38,7 @@ function AlbumFolder() {
       {listFailure ? (
         <ErrorState failure={listFailure} />
       ) : !isLoading && subfolders.length === 0 ? (
-        <EmptyState
+        <LibraryEmptyState
           icon={<Folder size={40} />}
           title={t("emptystate.folders.title")}
           description={t("emptystate.folders.description")}

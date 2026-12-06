@@ -159,6 +159,7 @@ class NameThatDiffersInCaseTest(TestCase):
         self.assertEqual(response.status_code, 400, response.content)
         self.assertEqual(response.json()["errors"][0]["field"], "username")
         self.assertIn("already exists", str(response.json()))
+        self.assertEqual(response.json()["errors"][0]["code"], "unique")
 
     @contextmanager
     def taken_while_waiting(self, module: str, username: str) -> Iterator[None]:

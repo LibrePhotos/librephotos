@@ -56,11 +56,14 @@ def disable(home: Path) -> bool:
     path = agent_path(home)
     if not path.exists():
         return False
-    subprocess.run(
-        [LAUNCHCTL, "bootout", f"gui/{os.getuid()}/{LABEL}"],
-        capture_output=True,
-        check=False,
-        timeout=LAUNCHCTL_TIMEOUT_SECONDS,
-    )
+    try:
+        subprocess.run(
+            [LAUNCHCTL, "bootout", f"gui/{os.getuid()}/{LABEL}"],
+            capture_output=True,
+            check=False,
+            timeout=LAUNCHCTL_TIMEOUT_SECONDS,
+        )
+    except subprocess.SubprocessError as error:
+        raise TimeoutError("launchctl did not answer") from error
     path.unlink(missing_ok=True)
     return True

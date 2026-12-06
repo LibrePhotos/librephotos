@@ -1,0 +1,19 @@
+.content {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 8px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 400ms ease-out;
+}
+
+.content[data-shown] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content {
+    transition: none;
+  }
+}

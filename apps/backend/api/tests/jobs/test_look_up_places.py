@@ -35,6 +35,7 @@ from api.tests.utils import (
     create_test_job,
     create_test_photo,
     create_test_user,
+    queued_pieces,
 )
 
 URL = "/api/look-up-places/"
@@ -118,7 +119,7 @@ class LookUpPlacesJobTest(TestCase):
         theirs = _geocoded_photo(self.other)
         create_test_photo(owner=self.other)  # no position
 
-        with mock.patch.object(processing_jobs, "enqueue_task") as enqueue:
+        with queued_pieces() as enqueue:
             look_up_places(self.admin, self.job_id)
 
         queued = {call.args[1] for call in enqueue.call_args_list}
@@ -134,7 +135,7 @@ class LookUpPlacesJobTest(TestCase):
     def test_no_photo_with_a_position_completes_at_once(self):
         create_test_photo(owner=self.admin)
 
-        with mock.patch.object(processing_jobs, "enqueue_task") as enqueue:
+        with queued_pieces() as enqueue:
             look_up_places(self.admin, self.job_id)
 
         enqueue.assert_not_called()
@@ -146,7 +147,7 @@ class LookUpPlacesJobTest(TestCase):
             cancelled=True, finished=True
         )
 
-        with mock.patch.object(processing_jobs, "enqueue_task") as enqueue:
+        with queued_pieces() as enqueue:
             look_up_places(self.admin, self.job_id)
 
         enqueue.assert_not_called()
@@ -170,7 +171,7 @@ class LookUpPlacesJobTest(TestCase):
         _geocoded_photo(self.admin)
         job_id = uuid.uuid4()
 
-        with mock.patch.object(processing_jobs, "enqueue_task") as enqueue:
+        with queued_pieces() as enqueue:
             add_geolocation(self.admin, job_id, full_scan=True)
 
         self.assertEqual(enqueue.call_args.kwargs, {})

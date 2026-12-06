@@ -3,6 +3,7 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
+from constance import config as site_config
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import (
@@ -34,8 +35,19 @@ from api.accounts.directories import (
     claim_directories,
     normalize_scan_directory,
 )
+from api.accounts.first_setup import INSTALLATION_KINDS, SETUP_STEPS, begin_setup
+from api.accounts.own_computer import (
+    ask_before_first_account,
+    may_go_without_password,
+    owns_without_password,
+    refuse_second_account,
+)
 from api.accounts.permissions import may_create_account
-from api.accounts.sessions import save_user_fields, set_new_password
+from api.accounts.sessions import (
+    MIN_PASSWORD_LENGTH,
+    save_user_fields,
+    set_new_password,
+)
 from api.accounts.signup_lock import hold_signups
 from api.accounts.throttling import (
     current_password_throttles,
@@ -43,9 +55,16 @@ from api.accounts.throttling import (
     reserve_attempt,
 )
 from api.accounts.tokens import SIGNED_IN_CLAIM, sign_in_of
-from api.accounts.usernames import accounts_named, is_taken, new_username, taken_message
+from api.accounts.usernames import (
+    accounts_named,
+    is_taken,
+    new_username,
+    taken_error,
+    username_for,
+)
 from api.albums.timeline_filter import validate_default_timeline_filter
 from api.drf.exceptions import JobAlreadyRunning
+from api.drf.params import JsonBooleanField
 from api.jobs.queue import enqueue_job
 from api.metadata.date_rule_checks import changed_rule_problem
 from api.models import LongRunningJob, Photo, User
@@ -56,6 +75,7 @@ from api.models.user import (
     public_sharing_settings,
 )
 from api.runtime.ml_models import missing_models_prerequisites
+from api.runtime.own_computer import Reason
 from api.search.embedding_jobs import batch_calculate_clip_embedding
 from api.serializers.fields import declare_fields, loaded, loaded_count, loaded_list
 from api.serializers.simple import PhotoSuperSimpleSerializer
@@ -298,7 +318,9 @@ def require_current_password(
     if instance.has_usable_password():
         check_current_password(instance, current, request)
     else:
-        require_recent_sign_in(request)
+        reason: Reason = "first_password" if validated_data.get("password") else "email"
+        if not owns_without_password(request, instance, reason):
+            require_recent_sign_in(request)
     signed_in = request.user
     return signed_in.password if isinstance(signed_in, User) else instance.password
 
@@ -603,9 +625,6 @@ class UserSerializer(serializers.ModelSerializer):
             ):
                 validated_data.pop("scan_directory")
             else:
-                # Creation must apply the same guard rails as an update,
-                # otherwise a user can be created pointing outside DATA_ROOT
-                # or at a directory that does not exist. See issue #492.
                 abs_scan_directory = normalize_scan_directory(
                     validated_data["scan_directory"], spell=spell
                 )
@@ -622,6 +641,7 @@ class UserSerializer(serializers.ModelSerializer):
         )
         with transaction.atomic():
             hold_signups()
+            refuse_second_account()
             refuse_taken(validated_data["username"])
             if "scan_directory" in validated_data:
                 claim_directories(
@@ -713,6 +733,35 @@ class UserSerializer(serializers.ModelSerializer):
             return None
 
 
+class UserSettingDefaultsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = (
+            "confidence",
+            "semantic_search_topk",
+            "favorite_min_rating",
+            "rating_mode",
+            "save_metadata_to_disk",
+            "default_timezone",
+            "default_license",
+            "default_creator",
+            "default_copyright",
+            "datetime_rules",
+            "burst_detection_rules",
+            "duplicate_sensitivity",
+            "duplicate_clear_existing",
+            "transcode_videos",
+            "min_face_size",
+            "min_cluster_size",
+            "min_samples",
+            "cluster_selection_epsilon",
+            "save_face_tags_to_disk",
+            "llm_settings",
+            "public_sharing_defaults",
+        )
+        read_only_fields = fields
+
+
 class PublicUserSerializer(serializers.ModelSerializer):
     public_photo_count = serializers.SerializerMethodField()
     public_photo_samples = serializers.SerializerMethodField()
@@ -757,7 +806,7 @@ class PublicUserSerializer(serializers.ModelSerializer):
 
 def refuse_taken(username: str, besides: User | None = None) -> None:
     if is_taken(username, besides):
-        raise ValidationError({"username": [taken_message()]})
+        raise ValidationError({"username": [taken_error()]})
 
 
 def is_abandoned_signup(user: User) -> bool:
@@ -780,24 +829,46 @@ def is_abandoned_signup(user: User) -> bool:
     return False
 
 
+def is_free_for_signup(username: str) -> bool:
+    return all(map(is_abandoned_signup, accounts_named(username)))
+
+
 class SignupUserSerializer(serializers.ModelSerializer):
+    _asks_each_time = False
+
+    open_key = serializers.CharField(
+        write_only=True,
+        required=False,
+        max_length=200,
+        help_text="From the address of the window the Windows or Mac program opened",
+    )
+    ask_each_time = JsonBooleanField(
+        write_only=True,
+        required=False,
+        help_text="Without a password: Windows or the Mac asks who it is now, and"
+        " each time LibrePhotos is opened. 409 not_confirmed, cannot_ask or"
+        " already_asking make no account",
+    )
+
     class Meta:
         model = User
         extra_kwargs = {
-            # Uniqueness is checked in validate_username(), which knows about
-            # abandoned sign-ups; the model's own validator does not.
             "username": {
-                "required": True,
+                "required": False,
                 "validators": [UnicodeUsernameValidator()],
+                "help_text": "Left out: made from first_name and last_name and sent"
+                " back, so Heinz Müller gets heinz",
             },
             "password": {
                 "write_only": True,
-                "required": True,
-                "min_length": 3,  # configurable min password length?
+                "required": False,
+                "min_length": MIN_PASSWORD_LENGTH,
+                "help_text": "Left out: an account without a password, only for the"
+                " first account of the Windows or Mac program and with open_key",
             },
-            "email": {"required": True},
+            "email": {"required": False},
             "first_name": {"required": True},
-            "last_name": {"required": True},
+            "last_name": {"required": False},
             "is_superuser": {"write_only": True},
         }
         fields = (
@@ -807,13 +878,32 @@ class SignupUserSerializer(serializers.ModelSerializer):
             "first_name",
             "last_name",
             "is_superuser",
+            "open_key",
+            "ask_each_time",
         )
 
     def validate_username(self, value: str) -> str:
         username = new_username(value)
-        if not all(map(is_abandoned_signup, accounts_named(username))):
-            raise ValidationError(taken_message())
+        if not is_free_for_signup(username):
+            raise ValidationError(taken_error())
         return username
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if "username" not in attrs and not attrs["first_name"]:
+            raise ValidationError({"first_name": "Enter a name."}, code="blank")
+        key = attrs.pop("open_key", "")
+        asks = attrs.pop("ask_each_time", False)
+        if "password" in attrs:
+            return attrs
+        request = self.context.get("request")
+        if request is None or not may_go_without_password(request, key):
+            raise ValidationError(
+                {"password": "Choose a password."}, code="password_needed"
+            )
+        if asks:
+            ask_before_first_account(request, key)
+        self._asks_each_time = asks
+        return attrs
 
     def create(self, validated_data: dict[str, Any]) -> User:
         # One INSERT, with the password already hashed. The row used to be
@@ -823,11 +913,24 @@ class SignupUserSerializer(serializers.ModelSerializer):
         # first-time setup then answered every attempt with "already exists".
         with transaction.atomic():
             hold_signups()
+            if "username" not in validated_data:
+                first, last = (
+                    validated_data.get(field, "")
+                    for field in ("first_name", "last_name")
+                )
+                validated_data["username"] = username_for(
+                    f"{first} {last}", is_free_for_signup
+                )
             user = self._account_to_write(validated_data["username"])
             # The first account is the admin. Asked under the lock: two first
             # sign-ups at once both saw no admin and both became one.
             should_be_superuser = not User.objects.filter(is_superuser=True).exists()
-            password = validated_data.pop("password")
+            password = validated_data.pop("password", None)
+            if password is None and not should_be_superuser:
+                raise ValidationError(
+                    {"password": "Choose a password."}, code="password_needed"
+                )
+            refuse_second_account()
             for field, value in validated_data.items():
                 setattr(user, field, value)
             user.set_password(password)
@@ -837,6 +940,9 @@ class SignupUserSerializer(serializers.ModelSerializer):
                 should_be_superuser or vouches_for_email(self.context.get("request"))
             )
             user.save()
+            if should_be_superuser:
+                begin_setup()
+                site_config.ASK_EACH_TIME = self._asks_each_time
         auto_create_user_directory(user)
         return user
 
@@ -855,8 +961,8 @@ class SignupUserSerializer(serializers.ModelSerializer):
                 "This server has been set up already.", code="setup_done"
             )
         existing = accounts_named(username)
-        if not all(map(is_abandoned_signup, existing)):
-            raise ValidationError({"username": [taken_message()]})
+        if not is_free_for_signup(username):
+            raise ValidationError({"username": [taken_error()]})
         return existing[0] if existing else User()
 
 
@@ -968,11 +1074,16 @@ class ManageUserSerializer(serializers.ModelSerializer):
     def apply_scan_directory(
         self, instance: User, new_scan_directory: str, spell: ResolvedPaths
     ) -> None:
+        if new_scan_directory == instance.scan_directory:
+            return
+        if not new_scan_directory:
+            instance.scan_directory = ""
+            logger.info("Removed the scan directory of user %s", instance.username)
+            return
         abs_new_scan_directory = normalize_scan_directory(
             new_scan_directory, user=instance, spell=spell
         )
-        if abs_new_scan_directory is None:
-            return
+        assert abs_new_scan_directory is not None
 
         instance.scan_directory = abs_new_scan_directory
         logger.info("Updated scan directory for user %s", instance.scan_directory)
@@ -980,12 +1091,6 @@ class ManageUserSerializer(serializers.ModelSerializer):
     def apply_upload_directory(
         self, instance: User, new_upload_directory: str, spell: ResolvedPaths
     ) -> None:
-        """Set where web uploads go; an empty value restores the default.
-
-        The folder passes the same checks as a scan directory: it must exist
-        inside ``DATA_ROOT`` and must not reach into another user's library
-        or upload folder.
-        """
         if not new_upload_directory:
             instance.upload_directory = ""
             return
@@ -1025,6 +1130,10 @@ class PasswordResetResponseSerializer(serializers.Serializer[None]):
     message = serializers.CharField()
 
 
+class PasswordResetDoneSerializer(PasswordResetResponseSerializer):
+    username = serializers.CharField(help_text="The name to sign in with")
+
+
 def _reset_field(help_text: str) -> serializers.CharField:
     return serializers.CharField(
         default="",
@@ -1058,6 +1167,12 @@ class FirstTimeSetupSerializer(serializers.Serializer[None]):
     """``GET /api/firsttimesetup/``: whether the instance still has no admin
     (the login page then offers to create one)."""
 
+    installation = serializers.ChoiceField(
+        choices=list(INSTALLATION_KINDS),
+        help_text="What runs here: the installed Windows program, the unzipped one, "
+        "the Mac app, or a server (Docker and source)",
+    )
+
 
 # A camelCase key from before the snake_case rule, kept for the clients (see
 # LEGACY_CAMEL_CASE_DICT_KEYS in api/tests/infra/test_api_naming.py).
@@ -1067,6 +1182,16 @@ declare_fields(
         help_text="True while no superuser exists"
     ),
 )
+
+
+class SetupStepSerializer(serializers.Serializer[None]):
+    next_step = serializers.ChoiceField(
+        choices=list(SETUP_STEPS),
+        allow_null=True,
+        help_text="The question of the first-time setup that the first admin still "
+        "has to answer; null once it is finished, for every other admin, and on an installation "
+        "set up without it",
+    )
 
 
 class ScanDirectoryImpactQuery(serializers.Serializer[None]):

@@ -1,16 +1,66 @@
 ---
-title: "Auto scan all folders"
-description: "Scan every library automatically, on a schedule set in Site settings or from a cron job on the host, or let a folder watcher name the new files"
+title: "New photos by themselves"
+description: "New photos in your folders appear by themselves. How this works on network drives and in Docker, how to switch it off, and how to scan on a schedule or from a script"
 sidebar_position: 12
 ---
 
-## Auto scan all folders
+## New photos appear by themselves {#by-themselves}
 
-LibrePhotos can scan every library by itself, so new photos show up without anyone clicking **Scan**. Admins set the schedule in the app ([below](#scan-on-a-schedule)); a cron job on the host [still works too](#with-a-cron-job-on-the-host).
+<Since version="1.8.0" /> Copy photos into your photo folder. After about half a minute LibrePhotos starts to read them. You do not have to click anything. This also works for:
 
-## Scan on a schedule
+- new folders, with everything in them,
+- photos you move or rename. They keep their albums, people and ratings,
+- photos you change in another program,
+- a RAW file, a sidecar (`.xmp`) or the video of a Live Photo that comes later than its picture.
+
+LibrePhotos waits until a copy is finished. Thousands of photos from a camera card become a few scans, not thousands. A scan that is already running is never disturbed: LibrePhotos remembers what is new and goes on after it.
+
+<Since version="1.8.0" /> The **Scan library** row in **Library** says that new and changed photos appear by themselves, whether a folder is on a network drive, whether LibrePhotos can only look once an hour (see [below](#too-few-folders)), and when it last looked through your folders by itself. Its button is then called **Look for new photos now**: it starts the same scan as **Scan**, for when you do not want to wait. The empty timeline and the empty **Photos**, **Videos**, **Screenshots**, **Documents** and **Recently added** pages say that what you copy into your photo folder appears there by itself, and how long it can take when your folders are only looked at now and then. A user who is not an admin and can upload is told that what they upload appears there. A page you have open shows new photos without a reload.
+
+**While LibrePhotos was closed** it cannot notice anything. So it compares your folders with your library once after every start, when your computer is not busy, and once a day while it runs. It reads only names, sizes and dates for this, not your photos.
+
+**When you delete photos** in a folder, LibrePhotos marks them as [missing](./missing-photos.md) a little later. Nothing is removed from your library by itself: the photos stay with their albums and people until you remove them. A photo you moved to another folder of your library is found at its new place and is not missing, also while it is still being copied for up to 2 minutes; a longer copy can show it as missing until the copy is done. While a drive is unplugged or another drive took its place, nothing on it is marked missing. When most of your photos look deleted at once, nothing is marked either; **Look for new photos now** then says why.
+
+**Photos that are only in the cloud** (OneDrive, iCloud Drive, Dropbox) stay there. LibrePhotos does not download them by itself. They appear once they are on your computer, for example after "Always keep on this device". The button **Look for new photos now** does read them, and so downloads them.
+
+### How fast it is {#by-themselves-places}
+
+| Where your photos are | What LibrePhotos does |
+| --- | --- |
+| A disk in your computer, or a USB drive | Notices them at once |
+| A network drive (NAS, SMB, NFS) | Looks every 6 hours, and after a start |
+| Docker on a Linux computer, photos on its own disk | Notices them at once |
+| Docker Desktop on Windows or a Mac, and some other special mounts | Notices them at once when the system tells it, and looks every hour as well |
+| A library with linked folders (symbolic links) | Notices the folders that are not linked at once, and looks at all of them every hour |
+
+A network drive does not tell LibrePhotos about changes that another computer makes. So LibrePhotos looks by itself, and leaves the drive alone in between so that it can sleep. Is 6 hours too long for you? Click **Look for new photos now**, or set a [schedule](#scan-on-a-schedule).
+
+A USB drive can be ejected at any time. LibrePhotos lets go of it when Windows asks. When you plug it in again, LibrePhotos looks for new photos on it.
+
+### Switch it on or off {#switch-it-on-or-off}
+
+An admin finds the switch **New photos appear by themselves** in **Account menu > Admin area > Site settings**. It applies to everybody.
+
+- It is on in the Windows and Mac program, also after an update.
+- It is on in a new Docker installation.
+- It is off in a Docker installation you update to 1.8.0. Switch it on when you like.
+
+### "New photos appear only once an hour" {#too-few-folders}
+
+This message is under the switch when a Linux system allows too few watched folders. LibrePhotos needs one watch for each folder, also for a new folder long after the start, such as one a camera import makes. Until then it looks at your folders every hour. Folders you never open count too: on a Synology NAS every photo folder has an `@eaDir` folder with one more folder for each photo, so it can need more watches than your photos. Raise the limit on the computer that runs LibrePhotos (for Docker: on the host, not in the container):
+
+```bash
+echo fs.inotify.max_user_watches=524288 | sudo tee /etc/sysctl.d/90-inotify.conf
+sudo sysctl --system
+```
+
+LibrePhotos tries again every 5 minutes, so new photos appear by themselves a few minutes after you raised the limit.
+
+## Scan on a schedule {#scan-on-a-schedule}
 
 <Since version="1.4.0" />
+
+You need this only when photos do [not appear by themselves](#by-themselves) fast enough, for example on a network drive. The schedule works whether that switch is on or off.
 
 Open **Account menu > Admin area > Site settings** and pick a schedule under **Scan libraries automatically**:
 
@@ -21,7 +71,7 @@ Open **Account menu > Admin area > Site settings** and pick a schedule under **S
 
 The setting is saved as you change it, like the other site settings. Nothing needs a restart.
 
-### What a run does
+### What a run does {#what-a-run-does}
 
 Each run starts, for every user with a scan directory, the same scan the **Scan** button on the Library page starts: an incremental scan of their scan directory, followed by the usual face detection, things and places. While the [Nextcloud integration](./library.md#nextcloud-integration) is on, a user's Nextcloud folder is scanned too, right after their scan directory. The scans show up in the job list like any other **Scan photos** job, started by the user whose library they scan.
 
@@ -29,13 +79,13 @@ A run never stacks a scan on top of another one. A user whose scan is still queu
 
 A user whose scan directory does not exist, or whose Nextcloud address is not allowed, is counted as failed for that run, and no job is started for them.
 
-### Times and time zones
+### Times and time zones {#times-and-time-zones}
 
 The time you enter is in the server's time zone, which the row names. The Docker images run on UTC, so **Every day** at `03:00` is 03:00 UTC: 05:00 in Berlin in summer, 23:00 the evening before in New York. The status line shows the next run in your own time zone, so you can check what you set.
 
 A **Custom** run that had to wait in a busy queue past midnight still counts as a run for the day it was due.
 
-### The status line
+### The status line {#the-status-line}
 
 Under the setting, one line says what the last run did and when the next one is, for example:
 
@@ -44,7 +94,7 @@ Under the setting, one line says what the last run did and when the next one is,
 - _Skipped bob: a scan was still running._
 - _Could not scan carla; see Worker logs._ Her library could not be scanned, or her scan failed. The job in **Worker logs** says why, for example that the scan directory looks unmounted (see [Missing Photos](./missing-photos.md#when-a-scan-asks-is-the-library-mounted)).
 
-### Why a scan every hour is cheap
+### Why a scan every hour is cheap {#why-a-scan-every-hour-is-cheap}
 
 An incremental scan only reads files that are new or changed since a scan last read them. A file LibrePhotos wrote metadata into itself does not count as changed (see [How a rescan treats your edits](./exif-data.md#how-a-rescan-treats-your-edits)). On a library where nothing changed, a run walks the folders, compares each file's modification time with the one it recorded, and finishes.
 
@@ -52,11 +102,11 @@ Only a scan that went through the whole library is what the next scan compares a
 
 A scan that stops making progress, for example because a worker died, is marked failed after a while ([`STUCK_JOB_HOURS`](../installation/environment-variables.md#stuck-jobs), 24 hours by default) and no longer counts as running, so the schedule picks that library up again. A long scan that is still making progress is left alone.
 
-## Tell LibrePhotos about new files
+## Tell LibrePhotos about new files {#tell-librephotos-about-new-files}
 
 <Since version="1.4.0" />
 
-A scheduled scan walks every folder. When something outside LibrePhotos already knows which files are new, such as a sync tool, a camera upload script or a folder watcher, it can name them instead, and they show up within seconds of the call:
+On most computers new files [appear by themselves](#by-themselves), and you need none of this. When something outside LibrePhotos already knows which files are new, such as a sync tool, a camera upload script or a folder watcher, it can name them instead, and they show up within seconds of the call:
 
 ```bash
 curl -u myuser:mypassword -H 'Content-Type: application/json' \
@@ -78,7 +128,7 @@ The call starts a **Scan photos** job for those files and answers at once:
 - While a scan of yours runs, the answer is a 409 (`job_already_running`) with that job's `job_id`. Nothing is queued or changed then: send the paths again later. The next scheduled scan picks the files up too.
 - Such a scan never counts as the scan of the whole library that the next **Scan** compares against, so it cannot make a later scan miss a file.
 
-### Tell LibrePhotos about deleted files
+### Tell LibrePhotos about deleted files {#tell-librephotos-about-deleted-files}
 
 <Since version="1.5.0" />
 
@@ -96,7 +146,7 @@ curl -u myuser:mypassword -H 'Content-Type: application/json' \
 - The checks of the scan's missing-file check apply. When your scan directory looks unmounted, or more photos than the missing photos limit in Site settings allows would lose all their files, the answer is a 409 with the code `library_unavailable`, its message says why, and nothing is changed. Send the paths again once the library is back. <Since version="1.8.0" /> This includes a removed file that cannot be read, or one on a disk or share in your library that looks unmounted (see [When a share in your library drops](./missing-photos.md#when-a-share-in-your-library-drops)).
 - `paths` and `removed_paths` are separate lists on purpose: a typo in `paths` is ignored, never read as "this file is gone".
 
-### A folder watcher
+### A folder watcher {#a-folder-watcher}
 
 This script watches the library on the host with `inotifywait` (package `inotify-tools`, plus `curl` and `jq`). It collects what changed and sends it once nothing has changed for 30 seconds, so a burst of uploads is one call. New and changed files and folders go into `paths`, deleted and moved-away ones into `removed_paths`. A batch is kept when the answer is a 409 and sent again with the next one.
 
@@ -140,7 +190,7 @@ inotifywait -m -r -q -e close_write -e moved_to -e create -e delete -e moved_fro
 
 To keep a quiet library from being called every 30 seconds, the script only sends when it has something.
 
-#### Run it as a service
+#### Run it as a service {#run-it-as-a-service}
 
 Save the script as `/usr/local/bin/librephotos-watcher` and make it executable (`chmod +x`). Put your credentials into `/etc/librephotos-watcher.env`, readable by root only (`chmod 600`):
 
@@ -169,7 +219,7 @@ WantedBy=multi-user.target
 
 Start it with `sudo systemctl enable --now librephotos-watcher`, and read what it reports with `journalctl -u librephotos-watcher`.
 
-#### Limits
+#### Limits {#limits}
 
 <Since version="1.5.0" />
 
@@ -187,7 +237,7 @@ A folder watcher only hears about the changes its own machine sees. Keep the [sc
 - **Containers.** Run the watcher on the host, not in a container with the library bind-mounted into it. With Docker Desktop on macOS or Windows, and for a library on a Windows drive under WSL (`/mnt/c/...`), changes made on the host often produce no events inside the container.
 - **Downtime.** Nothing is reported while the watcher is not running, for example during a reboot.
 
-## With a cron job on the host
+## With a cron job on the host {#with-a-cron-job-on-the-host}
 
 You can also start a scan from the host, for example when you want a different schedule per user or already manage your jobs with cron:
 

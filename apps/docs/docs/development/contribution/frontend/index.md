@@ -61,6 +61,16 @@ really is not a role, such as the histogram's red, green and blue channels or th
 Their props leave out `radius`, `shadow` and `withBorder`, so a page cannot restyle one. A new kind of surface is a
 new component in that folder.
 
+## Settings page {#settings-page}
+
+<Since version="1.8.0" /> The user's settings (`components/settings/Settings.tsx`) are five areas, each a `SettingsArea`. An area shows
+what an ordinary person changes. Everything else goes into its `advanced` part, which is closed at first and not rendered until it opens.
+
+- **A new option** goes into the `advanced` part unless most people would look for it. Its label says in plain words what it does, and one sentence says what changes for the photos.
+- **Deep links**: give the card a `SettingsSection` with an id from `sectionIds.ts` and list the id in the area's `sections`. `useAdvancedPart` opens the part when the address points at one of them. Ids are never renamed, people have saved links to them.
+- **Search**: add the card to `components/spotlight/settingsActions.ts`, with the same section.
+- **"Different from the standard"**: add the field to `UserSettingDefaultsSerializer` (`GET /api/user-setting-defaults/`), to `UserSettingDefaults` in the API client and to `changedSettings.ts`. The server's model defaults are the only list of standards, so the line cannot disagree with them.
+
 ## 🧪 End-to-end tests {#end-to-end-tests}
 
 `apps/frontend/e2e` holds a [Playwright](https://playwright.dev/) smoke suite: log in, the timeline
@@ -132,6 +142,14 @@ yarn screens:unit                      # the helpers, without a running LibrePho
 - The e2e stack has the eight sample photos and no machine learning, so it has no faces, places or
   events: take `timeline`, `lightbox`, `timeline-filter` and `category-badge` there. The committed
   landing page shots come from a bigger sample library.
+- <Since version="1.8.0" /> Every shot gets the same Storage card: `openShot` in `screens.spec.ts` answers
+  `/api/storagestats/` with `STORAGE` (120 GB of 500 GB used), so no shot shows the disk of the machine
+  that took it. Shots taken before 1.8.0 can still show the real disk; take them again to change that.
+- <Since version="1.8.0" /> `search-results` and `account-menu` need the Windows or Mac program, not the e2e
+  stack: `account-menu` waits for **Quit LibrePhotos**, which only the programs show, and `search-results`
+  needs search by what is in a photo, which needs the models. Run the program, or
+  `python librephotos_standalone.py run` in `apps/backend`, with a library of free sample photos and a user
+  with a password, and point `E2E_BASE_URL`, `E2E_USERNAME` and `E2E_PASSWORD` at it.
 
 Commit only shots made inside the Playwright Linux container (`mcr.microsoft.com/playwright`, the
 version of `@playwright/test` in `e2e/package.json`): fonts and rendering differ between operating

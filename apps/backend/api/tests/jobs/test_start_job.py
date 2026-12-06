@@ -196,14 +196,16 @@ class FullScanValidatesScanDirectoryTest(TestCase):
     def test_rejects_a_missing_scan_directory(self):
         response, async_task = self._full_scan("")
         self.assertEqual(response.status_code, 400)
-        self.assertIn("No scan directory", api_error(response)["message"])
+        self.assertIn(
+            "Ask your administrator to choose one.", api_error(response)["message"]
+        )
         async_task.assert_not_called()
         self.assertFalse(LongRunningJob.objects.exists())
 
     def test_rejects_a_scan_directory_that_does_not_exist(self):
         response, async_task = self._full_scan("/definitely/not/a/real/dir")
         self.assertEqual(response.status_code, 400)
-        self.assertIn("does not exist", api_error(response)["message"])
+        self.assertIn("was not found", api_error(response)["message"])
         async_task.assert_not_called()
 
     def test_starts_a_full_scan_of_a_valid_directory(self):

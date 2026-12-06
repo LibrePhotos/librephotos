@@ -109,9 +109,16 @@ main thread to `macos_app.MainThread`: it runs queued work until the icon starts
 and every later change to the icon goes there with `AppHelper.callAfter`. uvicorn skips its signal handlers
 off the main thread, and Python runs a signal handler only once the main thread runs Python again, which
 it does not while AppKit's run loop waits. `macos_app.quit_on_signal` therefore lets the C-level handler
-write SIGTERM and SIGINT to a wakeup pipe (`signal.set_wakeup_fd`) that a thread reads.
+write SIGTERM and SIGINT to a wakeup pipe (`signal.set_wakeup_fd`) that a thread reads. Only that thread
+quits. The Python handler does nothing: it runs on the main thread at some point of whatever that does next,
+such as the click handler that holds the lock quitting needs.
 `macos_app.install_quit_handlers` answers the quit Apple Event (`applicationShouldTerminate:` answers
-`NSTerminateLater` and replies once the server stopped). Both work like **Quit LibrePhotos**. Dialogs and
+`NSTerminateLater` and replies once the server stopped). Both work like **Quit LibrePhotos**.
+<Since version="1.8.0" /> `macos_app.install_app_handlers` adds `applicationShouldHandleReopen:hasVisibleWindows:`, which
+macOS calls when someone opens the app that already runs. It calls `Startup.open`: the browser opens at the
+address in use, or as soon as there is one, or, while the app quits or after a failed start, the app starts
+again once everything stopped. The icon stays with **Quitting...** until then, because AppKit has to run to
+receive that event. Dialogs and
 notifications are `osascript`, started without waiting so a failure never stops the server.
 
 Windows ends the children with a job object. macOS has none, so the root exports `LIBREPHOTOS_ROOT_PID`
@@ -152,7 +159,7 @@ quit between the two left a prepared app without a marker, which every later try
 
 The move to an installed version is a Windows matter (`Moves` stays off on macOS).
 
-## Open at Login
+## Start when the computer starts
 
 `librephotos/login_item.py` writes `~/Library/LaunchAgents/com.librephotos.server.plist`, which runs
 `open -g -a <app> --args run --no-browser` at login and names the bundle in `AssociatedBundleIdentifiers`
@@ -169,14 +176,24 @@ framework, works with an ad hoc signature, and `launchctl` can prove it in CI.
   checks the root was started by launchd, the data folder is `~/Library/Application Support/LibrePhotos`,
   every migration ran, creates the admin, checks every always-on service through the API and on its port,
   computes a perceptual hash, scans the three sample photos in `deploy/e2e/photos`, waits for their
-  thumbnails, lists them through the API, and verifies the signature again after running;
+  thumbnails, lists them through the API, shows one of them in Finder <Since version="1.8.0" /> (the runner's
+  screenshot `show-in-finder` is in the artifact), and verifies the signature again after running;
 - **update**: offers 98.0.1 with `UPDATE_RELEASE_SOURCE`, downloads it through `POST /api/updates/install/`,
   checks the prepared app's signature, restarts through `POST /api/updates/restart/`, and checks 98.0.1
   runs from the same path, `LibrePhotos Server.app-old` holds 98.0.0, both pass `codesign --verify --deep
   --strict`, the photos are unchanged and `update.log` ends with "the update is done";
 - **autostart**: off by default, `start-at-login on` writes the launch agent, `launchctl bootstrap` loads it
   without a second instance, `off` removes it;
-- **quit**: SIGTERM ends every process and uvicorn shuts down cleanly; the quit Apple Event (where the
+- **reopen** <Since version="1.8.0" />: opens the app again while it starts, while it runs and while it quits, and checks
+  with a recorded `BROWSER` which address each click opened and that one copy runs; then starts it through the
+  launch agent, checks that no browser came, clicks, and waits for a real browser to load the page;
+- **port** <Since version="1.8.0" />: another program holds port 8000, so the app must start, open and reopen on 8020, and
+  answer on both once 8000 is free;
+- **failure** <Since version="1.8.0" />: a start that fails shows the failure on its page, ends once the page was read, and
+  does not block the next start;
+- **quit**: SIGTERM ends every process and uvicorn shuts down cleanly; <Since version="1.8.0" /> so does **Quit
+  LibrePhotos** of the web app, which must know that the app is in the Applications folder and can turn the login item
+  on and off; the quit Apple Event (where the
   runner lets `osascript` send it); `kill -9` of the root ends its children;
 - **uninstall**: `uninstall.sh` quits the app and removes it, its rollback and the login item, and keeps the
   library;
@@ -200,6 +217,6 @@ on `dev` (`api/tests/infra/test_macos_app.py` checks).
   ExifTool's Perl, ffmpeg), and the GPL ffmpeg build cannot be distributed there. A sandboxed server is
   possible in principle (`com.apple.security.network.server`), but it would be a different product. The
   Viewer is the app that fits the store.
-- **Homebrew**: the cask is in the repository; publishing it needs a tap (or homebrew/cask, which wants
-  notarized apps) once the releases are notarized.
+- **Homebrew**: the cask is in the repository; publishing it needs a tap or homebrew/cask, which wants
+  notarized apps. The releases are notarized since 1.7.0.
 - **Docker data**: no importer; see [Coming from Docker](../../../installation/macos.md#coming-from-docker).

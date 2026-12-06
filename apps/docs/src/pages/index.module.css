@@ -101,59 +101,8 @@
   background: var(--app-surface-tonal-hover);
 }
 
-.downloads {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  width: fit-content;
-  margin: 0 0 1.5rem;
-  padding: 0;
-  list-style: none;
-}
-
-.downloadLink {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.45rem 1rem 0.45rem 0.45rem;
-  border: 1px solid var(--app-border);
-  border-radius: var(--app-radius-card);
-  color: var(--app-text);
-  line-height: 1.3;
-  font-size: 0.9375rem;
-  text-decoration: none;
-  transition: background-color 0.15s ease;
-}
-
-.downloadLink:hover {
-  background: var(--app-chrome);
-  color: var(--app-text);
-  text-decoration: none;
-}
-
-.downloadIcon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: var(--app-radius-control);
-  background: var(--app-surface-tonal);
-  color: var(--app-nav-icon);
-}
-
-.downloadIcon svg {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-
-.downloadLink > span:last-child {
-  display: flex;
-  flex-direction: column;
-}
-
-.downloadSub {
-  font-size: 0.8125rem;
+.goalsLabel {
+  margin: 0 0 0.5rem;
   color: var(--app-dimmed);
 }
 
@@ -162,10 +111,6 @@
   font-size: 0.875rem;
   line-height: 1.6;
   color: var(--app-dimmed);
-}
-
-.heroNote + .heroNote {
-  margin-top: 0.75rem;
 }
 
 .heroArt {
@@ -436,10 +381,6 @@
     flex: 1 1 100%;
   }
 
-  .downloads {
-    width: 100%;
-  }
-
   .shotFrame {
     border-radius: var(--app-radius-card);
   }
@@ -447,7 +388,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .button,
-  .downloadLink,
   .pathCard,
   .tool,
   .communityLink {

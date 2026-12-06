@@ -143,7 +143,9 @@ class RestartToUpdateView(APIView):
         job = None if force else running_job()
         if job is not None:
             raise Conflict(
-                f"A job is running ({job}). Restarting stops it.", code="job_running"
+                f"LibrePhotos is still working on your photos ({job}). "
+                "If you restart now, it goes on afterwards.",
+                code="job_running",
             )
         try:
             updater.restart()

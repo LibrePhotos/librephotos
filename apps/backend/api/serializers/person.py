@@ -211,12 +211,13 @@ class PersonSerializer(serializers.ModelSerializer):
             instance.name = validated_data["newPersonName"]
             fields.append("name")
         elif "cover_photo" in validated_data:
-            self._set_cover(instance, validated_data["cover_photo"])
             fields += ["cover_photo", "cover_face"]
         if not fields:
             return instance
         try:
             with transaction.atomic():
+                if "cover_photo" in fields:
+                    self._set_cover(instance, validated_data["cover_photo"])
                 instance.save(update_fields=fields)
         except IntegrityError:
             raise _name_taken_error(instance.name) from None
@@ -225,7 +226,9 @@ class PersonSerializer(serializers.ModelSerializer):
     def _set_cover(self, instance: Person, photo_ref: str) -> None:
         # Backward compatibility:
         # older frontend paths send image_hash, newer paths send Photo UUID.
-        own_photos = Photo.objects.owned_by(self._requester())
+        own_photos = Photo.objects.owned_by(self._requester()).select_for_update(
+            no_key=True
+        )
         photo = own_photos.filter(image_hash=photo_ref).first()
 
         if photo is None:

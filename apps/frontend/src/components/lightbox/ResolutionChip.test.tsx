@@ -86,6 +86,12 @@ describe("ResolutionChip", () => {
     expect(container.querySelector("a")).toBeNull();
   });
 
+  it.each(["driveaway", "anotherdrive"] as const)("asks for the drive with the original (%s)", async kind => {
+    await render({ kind });
+    expect(chipText()).toBe(`lightbox.original.${kind}`);
+    expect(container.querySelector("button")?.textContent).toBe("lightbox.original.retry");
+  });
+
   it("says Original without a size it does not know", async () => {
     await render({ kind: "original", size: null });
     expect(chipText()).toBe("lightbox.original.shown");
@@ -103,6 +109,7 @@ describe("chipState", () => {
     expect(chipState({ kind: "load" }, idle)).toEqual({ kind: "loading" });
     expect(chipState({ kind: "load" }, { status: "loading", size: null })).toEqual({ kind: "loading" });
     expect(chipState({ kind: "load" }, { status: "failed", size: null })).toEqual({ kind: "failed" });
+    expect(chipState({ kind: "load" }, { status: "driveaway", size: null })).toEqual({ kind: "driveaway" });
     expect(chipState({ kind: "load" }, { status: "loaded", size: { width: 2, height: 1 } })).toEqual({
       kind: "original",
       size: { width: 2, height: 1 },

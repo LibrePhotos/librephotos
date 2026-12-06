@@ -284,7 +284,10 @@ export const authKeys = {
   /** Whether the web has a session (its cookie, or a login in this tab). */
   isAuthenticated: () => [...authRoot, "isAuthenticated"] as const,
   firstTimeSetup: () => [...authRoot, "firstTimeSetup"] as const,
+  setupStep: () => [...authRoot, "setupStep"] as const,
   ssoConfig: () => [...authRoot, "ssoConfig"] as const,
+  ownComputer: () => [...authRoot, "ownComputer"] as const,
+  otherDevices: () => [...authRoot, "otherDevices"] as const,
 };
 
 const duplicateRoot = ["duplicates"] as const;
@@ -353,6 +356,9 @@ const folderRoot = ["folders"] as const;
 export const folderKeys = {
   all: folderRoot,
   dirTree: (path: string) => [...folderRoot, "dirTree", path] as const,
+  openedDirTrees: [...folderRoot, "openedDirTree"] as const,
+  dirTreeOpenedTo: (path: string) => [...folderRoot, "openedDirTree", "to", path] as const,
+  folderListing: (path: string) => [...folderRoot, "openedDirTree", "in", path] as const,
   nextcloudDirs: () => [...folderRoot, "nextcloudDirs"] as const,
   /** One level of the folders a move can go to (#352); null: the library folders themselves. */
   moveTargets: (path: string | null) => [...folderRoot, "moveTargets", path] as const,
@@ -382,6 +388,7 @@ export const jobKeys = {
   lookup: (jobId: string) => ["jobLookup", jobId] as const,
   /** The Library page's processing status (#2741): under `all`, so a job change refreshes it. */
   processingStatus: () => [...jobRoot, "processingStatus"] as const,
+  preparation: () => [...jobRoot, "preparation"] as const,
   /** The Finish the upgrade card's tasks (#2322): under `all`, so a job change refreshes them. */
   upgradeTasks: () => [...jobRoot, "upgradeTasks"] as const,
   /** The caller's upload imports and follow-ups (#2739), with the jobs and photos the upload card follows. */
@@ -422,9 +429,11 @@ export const serverKeys = {
   logs: (lines: number) => [...serverRoot, "logs", lines] as const,
   stats: () => [...serverRoot, "stats"] as const,
   storageStats: () => [...serverRoot, "storageStats"] as const,
+  photoDrive: () => [...serverRoot, "photoDrive"] as const,
   /** The update check's result (admins, #2311). */
   updates: () => [...serverRoot, "updates"] as const,
   parallelWorkers: () => [...serverRoot, "parallelWorkers"] as const,
+  desktopApp: () => [...serverRoot, "desktopApp"] as const,
 };
 
 const errorReportRoot = ["errorReports"] as const;
@@ -453,6 +462,7 @@ export const settingsKeys = {
   emailConfig: () => [...settingsRoot, "emailConfig"] as const,
   predefinedBurstRules: () => [...settingsRoot, "predefinedBurstRules"] as const,
   predefinedRules: () => [...settingsRoot, "predefinedRules"] as const,
+  userSettingDefaults: () => [...settingsRoot, "userSettingDefaults"] as const,
   dateRuleOptions: () => [...settingsRoot, "dateRuleOptions"] as const,
   /** What the saved date rules read from one photo ("Why this date?"). */
   dateRulesTest: (photoId: string) => [...settingsRoot, "dateRulesTest", photoId] as const,

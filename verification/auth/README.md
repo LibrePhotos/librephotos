@@ -216,6 +216,32 @@ junction onto its target) before the lock and compares those spellings under it,
 is the same folder here. The same lock and check guard a scan directory given on user creation and the folder
 `auto_create_user_directory` assigns; `sharing/LibraryFolderOverlap.tla` models library folder adds against scan directory changes.
 
+## MainFolderRemoved
+
+Promise: an admin can take the photo folder out of a library (`RemovedWhenToldSo`), is refused only while the library
+has further folders (`RefusedOnlyForAFolder`), and no further folder is left in a library without a photo folder, which
+no scan would read (`NoFolderWithoutMain`).
+
+| Action | Backend |
+|---|---|
+| `Load(r)` | `ManageUserViewSet.get_object()`; `ManageLibraryFoldersView` and the checks before the lock |
+| `Lock(r)` | `hold_library_folders` (`apps/backend/api/accounts/library_lock.py`); with `ReadAgain`, `add_library_folder` reads the photo folder again (`apps/backend/api/photos/library_folders.py`) |
+| `Remove` | `ManageUserSerializer.update` with an empty `scan_directory`: `claim_directories` -> `refuse_to_leave_folders` (`apps/backend/api/accounts/directories.py`), then `save_user_fields` |
+| `Add` | `reject_library_folder_claim` -> `_require_room`, then `LibraryFolder.objects.create` |
+| `Kill(r)` | the request dies; its transaction and lock go with it |
+
+| Config | CheckFolders | ReadAgain | Kind | Expected |
+|---|---|---|---|---|
+| MainFolderRemoved | TRUE | TRUE | current code | ok |
+| MainFolderRemovedBrokenNoCheck | FALSE | TRUE | mutation | NoFolderWithoutMain |
+| MainFolderRemovedBrokenStaleAdd | TRUE | FALSE | mutation | NoFolderWithoutMain |
+
+A scan that runs while the folder is removed imports nothing more from it: that is `ScanDirChange`, whose `Move` is any
+change of the library, an emptied one included.
+
+`GET /api/user-setting-defaults/` needs no model: it reads no row and writes none, it answers with the field defaults
+of a new `User`.
+
 ## ScanDirChange
 
 Promise: a scan imports a file into a user's library only while the file lies in it: not after the library moved,

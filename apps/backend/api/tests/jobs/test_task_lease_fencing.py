@@ -61,7 +61,7 @@ def _make_claimable(task: QueuedTask) -> None:
 class StaleWorkerTest(TestCase):
     def setUp(self) -> None:
         RUNS.clear()
-        enqueue_group([Task(noop), Task(noop)], then=Task(noop))
+        enqueue_group("", [Task(noop), Task(noop)], then=Task(noop))
         self.group = TaskGroup.objects.get()
         self.stale = store.claim(W1, ["default"])
         _expire(self.stale)

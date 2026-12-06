@@ -22,11 +22,15 @@
 (* Fail stay enabled for a stalled worker here.                            *)
 (* AtomicClaim = FALSE is a mutation: claim as read-then-unconditional-    *)
 (* write.                                                                  *)
+(* LeaseFromWrite: the lease counts from the moment the transaction holds  *)
+(* its lock. FALSE is the code up to 1.7.0: the clock was read before the  *)
+(* wait for the lock, so a wait longer than the lease wrote a lease that   *)
+(* had run out already.                                                    *)
 (***************************************************************************)
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS Workers, Tasks, MaxAttempts, MaxCrashes, Cap,
-          AllowStall, Fenced, AtomicClaim, SinglePool, NoTask, NoHolder
+          AllowStall, Fenced, AtomicClaim, LeaseFromWrite, SinglePool, NoTask, NoHolder
 
 VARIABLES status, holder, attempts, lease, pc, cur, inc, crashes,
           reapList, ended, fired
@@ -38,6 +42,7 @@ Holders == Workers \X (0..MaxCrashes)
 Me(w) == <<w, inc[w]>>
 Total == Cardinality(Tasks)
 Running == {t \in Tasks : status[t] = "running"}
+NewLeases == IF LeaseFromWrite THEN {"fresh"} ELSE {"fresh", "expired"}
 Executing(t) == {w \in Workers : pc[w] = "busy" /\ cur[w] = t}
 
 TypeOK ==
@@ -80,7 +85,7 @@ Claim(w, t) ==
   /\ status' = [status EXCEPT ![t] = "running"]
   /\ holder' = [holder EXCEPT ![t] = Me(w)]
   /\ attempts' = [attempts EXCEPT ![t] = @ + 1]
-  /\ lease' = [lease EXCEPT ![t] = "fresh"]
+  /\ \E l \in NewLeases : lease' = [lease EXCEPT ![t] = l]
   /\ pc' = [pc EXCEPT ![w] = "busy"]
   /\ cur' = [cur EXCEPT ![w] = t]
   /\ UNCHANGED <<inc, crashes, reapList, ended, fired>>

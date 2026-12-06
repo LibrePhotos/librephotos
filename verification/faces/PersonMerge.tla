@@ -114,12 +114,13 @@ MUpdate ==
   /\ LET moved == IF Fix THEN {f \in mLoaded : MView[f] = "S"} ELSE mLoaded
      IN /\ mPerson' = [f \in Faces |-> IF f \in moved THEN "T" ELSE mPerson[f]]
         /\ mFaceLock' = mFaceLock \cup moved
-  /\ pcM' = "countS"
+  /\ pcM' = IF Fix THEN "delete" ELSE "countS"
   /\ UNCHANGED <<person, count, alive, mCount, mDel, mUpdLock, mLoaded,
                  mRead, mCommitted>>
   /\ MUnchangedL
 
-\* _refresh_people: affected._calculate_face_count(): COUNT then save().
+\* Without Fix, relabel_faces refreshes both people here: COUNT then save().
+\* With Fix the merge counts T once, at its end (MRecountT).
 MCount(p, next) ==
   /\ mRead' = [mRead EXCEPT ![p] = Cnt(MView, p)]
   /\ pcM' = next
@@ -175,8 +176,8 @@ MCommit ==
   /\ UNCHANGED <<mLoaded, mRead>>
   /\ MUnchangedL
 
-\* Fix: the second relabel_faces recounts T inside the transaction, under the
-\* T lock held since MBegin: _calculate_face_count counts and saves.
+\* Fix: recount_people counts and saves T once, after both relabel_faces,
+\* inside the transaction and under the T lock held since MBegin.
 MRecountT ==
   /\ pcM = "recountT"
   /\ mCount' = [mCount EXCEPT !["T"] = Cnt(MView, "T")]
@@ -232,7 +233,7 @@ LUpdate ==
   /\ UNCHANGED <<count, alive, X, P, lOld, lRead>>
   /\ LUnchangedM
 
-\* _refresh_people: affected._calculate_face_count() for each person.
+\* _refresh_people: the count and the save of each person.
 \* Person.objects.filter(id__in=...) skips a person deleted meanwhile.
 LCount ==
   /\ pcL = "count"

@@ -8,6 +8,7 @@ import io
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -58,9 +59,12 @@ from librephotos.installation import (
     SETUP_SWITCHES,
     UNINSTALL_KEY,
 )
+from librephotos.standalone import CONSOLE_LOG_NAME, PREVIOUS_CONSOLE_LOG_NAME
 from librephotos.updater import LOG_NAME
+from librephotos.web_port import DEFAULT_PORT, OTHER_PORTS
 
 ZIP_NAME = "librephotos-windows-x64.zip"
+VIEWER_EXECUTABLE = "librephotos-viewer.exe"
 CHECKSUMS_NAME = "SHA256SUMS"
 UPDATE_MARKER = ".librephotos-update.json"
 FEED_PATH = "releases/download"
@@ -73,7 +77,7 @@ FORWARD_TIMEOUT_SECONDS = 120.0
 OFFER_ATTEMPTS = 12
 FINISHER_DONE = "the update is done"
 RUN_KEY = "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
-SCENARIOS = ("fresh", "update", "uninstall", "migrate")
+SCENARIOS = ("fresh", "start", "update", "uninstall", "migrate")
 
 
 def local_appdata() -> Path:
@@ -133,21 +137,31 @@ def autostart_value() -> object:
         return None
 
 
-def shortcut(path: Path) -> tuple[str, str]:
+def shortcut_properties(path: Path) -> list[str]:
     quoted = str(path).replace("'", "''")
     script = (
+        "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
         "$s = (New-Object -ComObject WScript.Shell).CreateShortcut('"
         + quoted
-        + "'); $s.TargetPath; $s.Arguments"
+        + "'); $s.TargetPath; $s.Arguments; $s.Description"
     )
     completed = subprocess.run(
         ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=True,
     )
-    lines = [*completed.stdout.splitlines(), "", ""]
-    return lines[0].strip(), lines[1].strip()
+    lines = [line.strip() for line in completed.stdout.splitlines()]
+    return [*lines, "", "", ""][:3]
+
+
+def shortcut(path: Path) -> tuple[str, str]:
+    target, arguments, _ = shortcut_properties(path)
+    return target, arguments
+
+
+def shortcut_comment(path: Path) -> str:
+    return shortcut_properties(path)[2]
 
 
 def check(condition: object, message: str) -> None:
@@ -243,6 +257,157 @@ def run_setup(setup: Path, log: Path, *extra: str) -> None:
     check(completed.returncode == 0, f"Setup exited with {completed.returncode}")
 
 
+class OtherProgramHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.end_headers()
+        self.wfile.write(b"<!doctype html><title>Another program</title>")
+
+    def log_message(self, format: str, *args: object) -> None:
+        return
+
+
+class OtherProgram(http.server.ThreadingHTTPServer):
+    allow_reuse_address = sys.platform != "win32"
+
+    def server_bind(self) -> None:
+        if self.allow_reuse_address:
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.socket.bind(self.server_address)
+        self.server_address = self.socket.getsockname()
+        self.server_name = "localhost"
+        self.server_port = self.server_address[1]
+
+
+@contextmanager
+def port_taken(port: int) -> Iterator[None]:
+    server = OtherProgram(("127.0.0.1", port), OtherProgramHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    step(f"another program answers on port {port}")
+    try:
+        yield
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def ready_at(port: int) -> bool:
+    try:
+        response = requests.get(
+            f"http://127.0.0.1:{port}/api/healthz/ready/", timeout=5
+        )
+        return response.status_code == 200 and response.json().get("status") == "ok"
+    except requests.RequestException:
+        return False
+
+
+def log_text(layout: Layout, name: str) -> str:
+    try:
+        return (layout.logs / name).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+START_WITHOUT_CONSOLE = (
+    "import subprocess, sys; started = subprocess.Popen(sys.argv[1:]); "
+    "print(started.pid, flush=True); started.wait()"
+)
+
+
+def double_click(app: App, extra: dict[str, str] | None = None) -> psutil.Process:
+    starter = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            START_WITHOUT_CONSOLE,
+            *app.command("run", "--no-browser", "--no-tray"),
+        ],
+        env={**app.environment, **(extra or {})},
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        creationflags=getattr(subprocess, "DETACHED_PROCESS", 0),
+        text=True,
+    )
+    if starter.stdout is None:
+        raise SmokeError("the starter has no output")
+    return psutil.Process(int(starter.stdout.readline()))
+
+
+def check_failed_start(app: App, layout: Layout) -> None:
+    step("a start that fails shows its box and leaves the way free")
+    failed = double_click(app, {"DB_BACKEND": "broken"})
+    wait_until(
+        lambda: "so it did not start" in log_text(layout, CONSOLE_LOG_NAME),
+        READY_TIMEOUT_SECONDS,
+        "the failed start to say why",
+    )
+    time.sleep(5)
+    check(failed.is_running(), "the failed start has no box")
+    started = double_click(app)
+    wait_until(
+        lambda: ready_at(DEFAULT_PORT),
+        READY_TIMEOUT_SECONDS,
+        "the next start while the box is still open",
+        started.is_running,
+    )
+    check(failed.is_running(), "the box of the failed start closed by itself")
+    check(
+        "so it did not start" in log_text(layout, PREVIOUS_CONSOLE_LOG_NAME),
+        "the reason of the failed start is lost",
+    )
+    failed.kill()
+
+
+def start_like_a_user(context: Context) -> None:
+    instance, app = context.fresh_instance()
+    stop_from(installed_program())
+    app.close_log()
+    with port_taken(DEFAULT_PORT):
+        started = double_click(app)
+        other = OTHER_PORTS[0]
+        wait_until(
+            lambda: ready_at(other),
+            READY_TIMEOUT_SECONDS,
+            f"LibrePhotos on port {other}",
+            started.is_running,
+        )
+        step(f"LibrePhotos moved to port {other} by itself")
+        stop_from(installed_program())
+    check_failed_start(app, instance.layout)
+    check(ready_at(OTHER_PORTS[0]), "the address from before no longer works")
+    step("both addresses work once the usual port is free again")
+    stop_from(installed_program())
+    app.start(instance.port)
+    instance.wait_ready(app.running)
+    instance.log_in()
+
+
+def check_refused_while_running(setup: Path, log: Path) -> None:
+    command = [str(setup), *SETUP_SWITCHES, f"/LOG={log}"]
+    step("Setup refuses to replace a LibrePhotos that runs")
+    completed = subprocess.run(command, timeout=INSTALL_TIMEOUT_SECONDS, check=False)
+    check(completed.returncode != 0, "Setup replaced a LibrePhotos that runs")
+
+
+@contextmanager
+def viewer_open(folder: Path) -> Iterator[None]:
+    folder.mkdir(parents=True, exist_ok=True)
+    viewer = folder / VIEWER_EXECUTABLE
+    shutil.copy2(shutil.which("ping.exe") or "ping.exe", viewer)
+    step(f"a program named {VIEWER_EXECUTABLE} is open the whole time")
+    process = subprocess.Popen(
+        [str(viewer), "-n", "86400", "127.0.0.1"], stdout=subprocess.DEVNULL
+    )
+    try:
+        yield
+        check(process.poll() is None, f"{VIEWER_EXECUTABLE} did not stay open")
+    finally:
+        process.kill()
+        process.wait()
+
+
 def check_per_user(setup: Path) -> None:
     check(
         b'level="asInvoker"' in setup.read_bytes(),
@@ -283,16 +448,15 @@ def check_installed(version: str, where: str = "") -> None:
     )
     check(values["QuietUninstallString"], "no QuietUninstallString")
     check(not machine_wide_entry(), "an uninstall entry for all users was written")
-    check_shortcut(program, where)
+    for path in (start_menu_shortcut(), desktop_shortcut()):
+        check_shortcut(path, program, where)
     check(autostart_value() is None, "autostart is on although nobody chose it")
-    check(not desktop_shortcut().exists(), "a desktop shortcut nobody chose")
 
 
-def check_shortcut(program: Path, where: str) -> None:
-    path = start_menu_shortcut()
-    check(path.is_file(), f"no Start menu shortcut at {path}")
+def check_shortcut(path: Path, program: Path, where: str) -> None:
+    check(path.is_file(), f"no shortcut at {path}")
     target, arguments = shortcut(path)
-    step(f"Start menu shortcut: {target} {arguments}")
+    step(f"{path}: {target} {arguments}")
     check(
         os.path.normcase(target) == os.path.normcase(str(program / EXECUTABLE)),
         f"the shortcut starts {target}",
@@ -471,6 +635,21 @@ def ports_environment(base: dict[str, str], source: str) -> tuple[dict[str, str]
     return environment, web_port
 
 
+def check_start_with_computer(instance: Instance) -> None:
+    step("opening by itself when the computer starts, from the web app")
+    program = str(installed_program() / EXECUTABLE).lower()
+    for on in (True, False):
+        changed = instance.api.json(
+            "POST", "/api/desktop-app/start-with-computer/", json={"on": on}
+        )
+        check(
+            isinstance(changed, dict) and changed.get("starts_with_computer") is on,
+            f"the web app says {changed!r}",
+        )
+        command = str(autostart_value() or "").lower()
+        check((program in command) == on, f"the computer starts {command!r}")
+
+
 def fresh_install(context: Context) -> None:
     setup = context.feed.folder(context.version) / SETUP_NAME.format(
         version=context.version
@@ -495,6 +674,9 @@ def fresh_install(context: Context) -> None:
     )
     scan_samples(app, instance.api, user_id)
     check(len(instance.photos()) >= 3, "the scanned photos are missing")
+    check_start_with_computer(instance)
+    check_refused_while_running(setup, context.logs / "setup-refused.log")
+    check(instance.ready(), "the refused Setup stopped LibrePhotos")
     context.fresh = (instance, app)
 
 
@@ -568,6 +750,7 @@ def uninstall(context: Context, data: Path) -> None:
         "the uninstaller to finish",
     )
     check(not start_menu_shortcut().exists(), "the Start menu shortcut is left")
+    check(not desktop_shortcut().exists(), "the icon on the desktop is left")
     check(autostart_value() is None, "the autostart entry is left")
     check(not install_dir().exists(), f"{install_dir()} is left")
     check((data / "db").is_dir(), f"the data folder {data} was deleted")
@@ -735,6 +918,8 @@ def run(context: Context, scenarios: Sequence[str], dist: Path, iscc: Path) -> N
         publish(context.feed, dist, context.next_version, None, context.work)
     if "fresh" in scenarios:
         fresh_install(context)
+    if "start" in scenarios:
+        start_like_a_user(context)
     if "update" in scenarios:
         update_in_place(context)
     if "uninstall" in scenarios:
@@ -773,7 +958,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         try:
             dist = program_folder(args.dist.resolve(), work)
-            run(context, scenarios, dist, find_iscc(args.iscc))
+            with viewer_open(work / "viewer"):
+                run(context, scenarios, dist, find_iscc(args.iscc))
         except (
             SmokeError,
             OSError,

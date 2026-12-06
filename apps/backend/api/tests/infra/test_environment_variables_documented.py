@@ -79,6 +79,7 @@ INTERNAL_ENV_VARS = {
     "APPLE_API_KEY_ID": "The App Store Connect API key's ID for notarization, a secret of standalone-macos.yml.",
     "APPLE_API_ISSUER": "The App Store Connect API key's issuer for notarization, a secret of standalone-macos.yml.",
     "UPDATE_RELEASE_SOURCE": "Points the standalone app's updater at a local release feed in scripts/smoke_installer.py and scripts/smoke_macos.py; plain http only to this machine.",
+    "CI": "Set by GitHub Actions; scripts/smoke_home_network.py opens a port on every address only there.",
     "GITHUB_SHA": "Read by scripts/build_standalone.py in CI to name the build, not by the server.",
     "IMAGE_TAG": "Build argument of the images, reported as the running version (api/views/server_info.py).",
     "LIBREPHOTOS_CONSOLE_LOG": "Set by the Windows standalone launcher to point its console log at a file.",

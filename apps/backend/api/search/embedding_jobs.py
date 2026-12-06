@@ -9,6 +9,7 @@ from django.db.models import Q, QuerySet
 from django.utils import timezone
 
 from api.jobs.queue import enqueue_followup
+from api.jobs.worker import LeaseLostError, WorkerStoppingError, checkpoint
 from api.models.long_running_job import (
     JobCancelledError,
     JobSupersededError,
@@ -16,6 +17,7 @@ from api.models.long_running_job import (
 )
 from api.models.photo import Photo
 from api.models.user import User
+from api.runtime.ml_models import SEARCH_MODEL_MISSING, search_model_exists
 from api.search.semantic import (
     OPENCLIP,
     create_clip_embeddings,
@@ -216,6 +218,9 @@ def batch_calculate_clip_embedding(
     missing = missing.select_related("thumbnail").order_by("pk")
     count = missing.count()
     lrj.update_progress(current=0, target=count)
+    if count and not search_model_exists():
+        lrj.fail(error=SEARCH_MODEL_MISSING)
+        return
 
     # Converting from an earlier model: the live index still holds its
     # embeddings, which OpenCLIP's queries cannot be compared with. Rebuild it
@@ -239,6 +244,10 @@ def batch_calculate_clip_embedding(
         return
     except JobSupersededError:
         lrj.cancel()
+        raise
+    except WorkerStoppingError, LeaseLostError:
+        if job_id is None:
+            lrj.cancel()
         raise
     except Exception as error:
         lrj.fail(error)
@@ -300,6 +309,8 @@ def _embed_batches(
         lrj.update_progress(current=done_count, target=count)
         if options.heartbeat is not None:
             options.heartbeat()
+        if done_count < count:
+            checkpoint()
         since_rebuild += len(objs)
         if options.converting and since_rebuild >= rebuild_after and done_count < count:
             _rebuild_index_while_converting(user, options.heartbeat)

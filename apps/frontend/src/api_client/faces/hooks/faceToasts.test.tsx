@@ -185,7 +185,7 @@ describe("moving faces back to unknown", () => {
       mutation.mutate({ faceIds: [3], personName: "Unknown - Other" })
     );
 
-    expect(messages()).toEqual(["Moved 1 face to 'Unknown - Other'"]);
+    expect(messages()).toEqual(['1 face moved to "Not recognised yet"']);
   });
 
   it("names who will not be suggested for the face again (#2747)", async () => {
@@ -199,7 +199,7 @@ describe("moving faces back to unknown", () => {
     );
 
     expect(toasts.success.mock.calls[0]?.[0]).toBe(
-      "The face was moved to 'Unknown - Other'. Anna won't be suggested for this face again."
+      `Anna won't be suggested for this face again. It is under "Not recognised yet" now.`
     );
   });
 
@@ -212,7 +212,7 @@ describe("moving faces back to unknown", () => {
     await run(useSetFacesPersonLabelMutation, mutation => mutation.mutate({ faceIds: [3], personName: "Dave" }));
 
     expect(toasts.success.mock.calls[0]?.[0]).toBe(
-      "Labeled 1 face as Dave. Also labeled 2 matching faces in the same burst or duplicate group"
+      "1 face named Dave. The same face on 2 almost identical photos has the name too"
     );
   });
 });
@@ -276,7 +276,7 @@ describe("the Undo of a face toast (#127)", () => {
 
     expect(lastRequest().body).toEqual({ faces: previous, labelled_as: null });
     expect(messages().at(-1)).toBe("1 face is back as it was");
-    expect(toasts.info.mock.calls[0]?.[0]).toBe("1 face was labeled again since and stays as it is");
+    expect(toasts.info.mock.calls[0]?.[0]).toBe("1 face was named again since and stays as it is");
 
     toasts.success.mockReset();
     answer(200, { restored_ids: [], write_error: null });
@@ -284,7 +284,7 @@ describe("the Undo of a face toast (#127)", () => {
       await undo();
     });
     expect(toasts.success).not.toHaveBeenCalled();
-    expect(toasts.info.mock.calls[1]?.[0]).toBe("2 faces were labeled again since and stay as they are");
+    expect(toasts.info.mock.calls[1]?.[0]).toBe("2 faces were named again since and stay as they are");
   });
 
   it("offers no Undo for a labelling an older server sent no previous people for", async () => {

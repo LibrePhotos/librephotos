@@ -89,12 +89,17 @@ NOT_PHOTO_SCOPED = {
     "api/user/": "sign-up creates a new account; touches no existing rows",
     "api/user/(?P<pk>[^/.]+)/": "PATCH is IsAdminOrSelf: staff or the account itself",
     "api/manage/user/(?P<pk>[^/.]+)/": "admin-only user management",
+    "api/own-computer/open/": "the desktop program opens a window; no rows",
+    "api/own-computer/enter/": "signs in the only account of the desktop program",
+    "api/own-computer/devices/": "the requester's own password and who can connect",
+    "api/own-computer/asking/": "whether the computer asks its only account; no photos",
     "api/delete/user/(?P<pk>[^/.]+)/": "admin and superuser only: user deletion",
     "api/jobs/(?P<pk>[^/.]+)/": "the requester's own job rows (get_queryset)",
     "api/jobs/(?P<pk>[^/.]+)/cancel/": "the requester's own job rows (get_queryset)",
     "api/services/(?P<pk>[^/.]+)/start/": "admin-only service control",
     "api/services/(?P<pk>[^/.]+)/stop/": "admin-only service control",
     "api/sitesettings/": "admin-only site config",
+    "api/photo-drive/": "admin-only, moves whole library folders to their drive",
     "api/email-config/": "admin-only mail config",
     "api/email-config/test/": "admin-only mail config",
     "api/upload/": "chunked upload into the requester's library",
@@ -115,6 +120,8 @@ NOT_PHOTO_SCOPED = {
     "api/generate-captions/": "queues a job on the requester's own photos",
     "api/find-things/": "queues a job on the requester's own photos",
     "api/library/processing-status/run/": "queues a job on the requester's own photos",
+    "api/library/preparation/": "queues jobs on the requester's own photos",
+    "api/firsttimesetup/step/": "admin-only, the step of the instance's own setup",
     "api/library/processing-status/retry-unmatched-faces/": (
         "clears the mark of the requester's own faces only and queues a job on "
         "them (RetryUnmatchedFacesTest)"
@@ -134,6 +141,8 @@ NOT_PHOTO_SCOPED = {
         "saves the requester's browser error, scrubbed, in the admins' list; "
         "reads no rows and takes no ids"
     ),
+    "api/desktop-app/quit/": "admin-only, stops the desktop program",
+    "api/desktop-app/start-with-computer/": "admin-only, changes this computer's start",
     "api/updates/skip/": "admin-only, instance-wide update check state",
     "api/updates/snooze/": "admin-only, instance-wide update check state",
     "api/updates/install/": "admin-only, downloads the newest release (#2788)",
@@ -594,6 +603,7 @@ class CrossTenantWriteTest(TestCase):
                 },
             ),
             ("delete", f"/api/photos/{self.v_pub.pk}/edit/", None),
+            ("post", f"/api/photos/{self.v_pub.pk}/show-in-folder/", {}),
             ("post", f"/api/photos/{self.v_pub.pk}/metadata/revert/{uuid.uuid4()}", {}),
             (
                 "patch",

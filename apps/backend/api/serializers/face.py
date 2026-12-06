@@ -353,6 +353,15 @@ class AddFaceRequest(serializers.Serializer[None]):
             "it as drawn. With the face service off or failing, the box is kept"
         ),
     )
+    thumbnail_revision = serializers.IntegerField(
+        required=False,
+        min_value=0,
+        help_text=(
+            "The photo's thumbnail_revision when the box was drawn. A photo turned, "
+            "edited or replaced since is a 409 with code picture_changed; left out, "
+            "the box is taken as drawn on the picture as it is now"
+        ),
+    )
 
 
 class FaceBoxPixels(serializers.Serializer[None]):

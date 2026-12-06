@@ -23,8 +23,8 @@ class MediaQuery(serializers.Serializer[None]):
     )
     original = QueryFlagField(
         true_values={"1"},
-        help_text="1 asks for an edited photo's original file instead of its edit; "
-        "only its owner gets it, anyone else gets the edit",
+        help_text="1 asks for the original file instead of an edited photo's edit or "
+        "a video's conversion; only its owner gets it, anyone else gets those",
     )
     v = serializers.CharField(
         required=False,

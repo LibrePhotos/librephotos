@@ -230,15 +230,16 @@ class Duplicate(models.Model):
         Two requests (a double click, two tabs) may hold a copy of the group
         loaded before the other's review; each review starts from the row.
         """
-        from api.models.photo import Photo
+        from api.models.photo_stack import PhotoStack
+        from api.models.stack_locks import lock_stacks
 
-        members = Photo.objects.filter(pk__in=self.photos.values("pk"))
-        list(
-            members.select_for_update(no_key=True)
-            .order_by("pk")
-            .values_list("pk", flat=True)
+        photos = self.photos.all()
+        lock_stacks(
+            PhotoStack.objects.filter(photos__in=photos),
+            photos,
+            groups=Duplicate.objects.filter(pk=self.pk),
         )
-        self.refresh_from_db(from_queryset=Duplicate.objects.select_for_update())
+        self.refresh_from_db()
 
     def _trash(self, photo_ids: list[uuid.UUID]) -> int:
         """Trash ``photo_ids`` and remember them as this group's doing."""

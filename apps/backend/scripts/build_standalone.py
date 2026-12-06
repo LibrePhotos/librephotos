@@ -76,6 +76,7 @@ INCLUDE_PACKAGES = [
 ]
 
 THING_NAMES = BACKEND / "api" / "search" / "thing_names.json"
+APP_TEXTS = BACKEND / "app_texts"
 
 # Non-Python files those packages read: templates, locale, static files, data.
 INCLUDE_PACKAGE_DATA = [
@@ -131,6 +132,8 @@ MACOS_BYTECODE_MODULES = [
     "AppKit",
     "Foundation",
     "CoreFoundation",
+    "LocalAuthentication",
+    "Security",
     "objc",
     "PyObjCTools",
 ]
@@ -239,7 +242,7 @@ def nuitka_command(output_dir, jobs, version, cache=True):
         command.append(f"--jobs={jobs}")
     if not cache:
         command.append("--disable-cache=all")
-    icon = FRONTEND / "public" / "favicon.ico"
+    icon = BACKEND / "installer" / "librephotos.ico"
     if sys.platform == "win32" and icon.exists():
         command.append(f"--windows-icon-from-ico={icon}")
     command += [f"--include-package={name}" for name in INCLUDE_PACKAGES]
@@ -261,6 +264,7 @@ def nuitka_command(output_dir, jobs, version, cache=True):
         f"--include-data-files={BACKEND / 'service' / 'tags' / 'tags.txt'}=tags.txt"
     )
     command.append(f"--include-data-files={THING_NAMES}=api/search/thing_names.json")
+    command.append(f"--include-data-dir={APP_TEXTS}={APP_TEXTS.name}")
     command.append(str(ENTRY))
     return command
 
@@ -272,7 +276,7 @@ def platform_options(version):
         "--company-name=LibrePhotos",
         "--product-name=LibrePhotos",
         f"--product-version={version}",
-        "--file-description=LibrePhotos standalone server",
+        "--file-description=LibrePhotos",
         "--windows-console-mode=attach",
     ]
 
@@ -372,13 +376,14 @@ Starting
 
 Where your library is
   Your photos stay where they are. The database, thumbnails, models and
-  logs are in %LOCALAPPDATA%\\LibrePhotos (tray menu: Open data folder;
+  logs are in %LOCALAPPDATA%\\LibrePhotos (tray menu: More, Open data folder;
   --data-dir chooses another place), not in this program folder.
 
 Updating, backing up, uninstalling
   LibrePhotos updates itself: when a new release is out, right-click its
   tray icon and choose Download LibrePhotos <version>, then Restart to update.
-  By hand, and for the steps below, quit it first (tray: Quit LibrePhotos).
+  By hand, and for the steps below, quit it first: choose Quit LibrePhotos in
+  the account menu (top right) or in the tray menu.
   Updating:     {WINDOWS_DOCS_URL}#updating
   Backing up:   {WINDOWS_DOCS_URL}#backing-up
   Uninstalling: {WINDOWS_DOCS_URL}#uninstalling

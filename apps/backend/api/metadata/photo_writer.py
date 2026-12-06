@@ -14,6 +14,7 @@ import os
 import uuid
 from collections.abc import Callable, Collection, Sequence
 from datetime import datetime
+from functools import partial
 from typing import TYPE_CHECKING, NamedTuple
 
 from django.db import transaction
@@ -56,6 +57,13 @@ from api.metadata.reader import (
 from api.metadata.rights import single_line
 from api.metadata.tags import Tags
 from api.metadata.takeout import takeout_metadata_of
+from api.metadata.waiting_writes import (
+    DriveNotConnectedError,
+    after_the_write,
+    noticing_a_drive_pulled_out,
+    refuse_wrong_drive,
+    write_when_back,
+)
 from api.metadata.writer import (
     MetadataWriteError,
     TagValue,
@@ -101,6 +109,10 @@ def write_target(user: User) -> bool | None:
     return None
 
 
+def face_tags_target(user: User) -> bool | None:
+    return write_target(user) if user.save_face_tags_to_disk else None
+
+
 def keeps_edits(photo: Photo) -> bool:
     """Whether an edit written into ``photo``'s file would stay there.
 
@@ -135,12 +147,20 @@ def write_photo_metadata_on_commit(
 
     def write() -> None:
         try:
-            write_holding_file(
-                photo,
-                use_sidecar,
-                lambda: write_photo_metadata(photo, modified_fields, use_sidecar),
-                retry,
-            )
+            with noticing_a_drive_pulled_out(photo):
+                write_holding_file(
+                    photo,
+                    use_sidecar,
+                    lambda: write_photo_metadata(photo, modified_fields, use_sidecar),
+                    retry,
+                )
+        except DriveNotConnectedError as error:
+            for column in modified_fields:
+                if column == "rating":
+                    mark_rating_pending(photo)
+                elif column in FIELD_OF_PHOTO_COLUMN:
+                    write_when_back(photo, FIELD_OF_PHOTO_COLUMN[column])
+            logger.info("The edit of photo %s waits: %s", photo.image_hash, error)
         except MetadataWriteError as error:
             logger.warning(
                 "The edit of photo %s was not written to disk: %s",
@@ -190,10 +210,13 @@ def write_photo_metadata(
     if write_face_tags:
         from api.metadata.face_regions import get_face_region_tags
 
+        if keeps_edits(photo):
+            refuse_wrong_drive(photo)
         tags_to_write.update(get_face_region_tags(photo, use_sidecar))
 
     if not tags_to_write or not keeps_edits(photo):
         return False
+    refuse_wrong_drive(photo)
     assert photo.main_file is not None
     indexed = _indexed_files(photo)
     write_metadata(photo.main_file.path, tags_to_write, use_sidecar=use_sidecar)
@@ -409,6 +432,7 @@ def _write_edit(
     """
     if not keeps_edits(photo):
         return False
+    refuse_wrong_drive(photo)
     assert photo.main_file is not None
     path = photo.main_file.path
     removes_only = all(value == "" for value in tags.values())
@@ -548,7 +572,10 @@ def write_unwritten_keywords(photo: Photo, use_sidecar: bool) -> None:
         _queue_keyword_retry(photo, file_claim_ends(photo))
         return
     try:
-        _write_keywords_until_stable(photo, use_sidecar, claim)
+        with noticing_a_drive_pulled_out(photo):
+            _write_keywords_until_stable(photo, use_sidecar, claim)
+    except DriveNotConnectedError:
+        raise
     except Exception:
         count_keyword_write_failure(photo)
         raise
@@ -593,6 +620,8 @@ def _write_split(
     split: tuple[list[str], list[str]],
     claim: uuid.UUID,
 ) -> None:
+    if keeps_edits(photo):
+        refuse_wrong_drive(photo)
     wanted, unwanted = split
     if unwanted:
         faces = set(_face_names_in_file(photo))
@@ -778,7 +807,10 @@ def _write_rating(photo: Photo, use_sidecar: bool) -> None:
         return
     try:
         mark_rating_pending(photo)
-        _write_rating_until_stable(photo, use_sidecar, claim)
+        with noticing_a_drive_pulled_out(photo):
+            _write_rating_until_stable(photo, use_sidecar, claim)
+    except DriveNotConnectedError:
+        raise
     except Exception:
         count_rating_write_failure(photo)
         raise
@@ -921,6 +953,7 @@ def _render_turn(photo: Photo, turned: _Turned) -> None:
 def _turn(photo: Photo, angle: int, flip_horizontal: bool) -> _Turned | None:
     from api.models.photo_edit import PhotoEdit
     from api.thumbnails import render
+    from api.thumbnails.face_turns import record_turn
 
     thumbnail = getattr(photo, "thumbnail", None)
     with transaction.atomic():
@@ -944,6 +977,9 @@ def _turn(photo: Photo, angle: int, flip_horizontal: bool) -> _Turned | None:
             if thumbnail is None
             else render.request_thumbnails(photo, thumbnail.pk)
         )
+        if thumbnail is not None:
+            shown_size = render.big_thumbnail_size(photo.image_hash)
+            record_turn(photo, angle, flip_horizontal, shown_size)
         if angle % 180 == 90:
             _swap_shown_size(photo)
     return _Turned(photo.local_orientation, revision)
@@ -995,6 +1031,7 @@ def write_rotation(photo: Photo, use_sidecar: bool) -> None:
     """
     if not keeps_edits(photo):
         return
+    refuse_wrong_drive(photo)
     photo.refresh_from_db(fields=["local_orientation"])
     if use_sidecar:
         _write_sidecar_orientation(photo)
@@ -1091,19 +1128,20 @@ def _fold_rotation_into_file(photo: Photo) -> None:
     indexed = _indexed_files(photo)
     write_metadata(path, {Tags.ORIENTATION: combined}, use_sidecar=False)
 
-    written = read_orientation(path)
-    if written != combined:
-        logger.warning(
-            "orientation %s was not written to %s "
-            "(the file says %s); keeping the rotation in the database",
-            combined,
-            path,
-            written,
-        )
-        return
+    with after_the_write(photo):
+        written = read_orientation(path)
+        if written != combined:
+            logger.warning(
+                "orientation %s was not written to %s "
+                "(the file says %s); keeping the rotation in the database",
+                combined,
+                path,
+                written,
+            )
+            return
 
-    indexed_mtimes.record_own_write(indexed)
-    _adopt_written_orientation(photo, folded, combined)
+        indexed_mtimes.record_own_write(indexed)
+        _adopt_written_orientation(photo, folded, combined)
 
 
 def _adopt_written_orientation(photo: Photo, folded: int, combined: int) -> None:
@@ -1113,11 +1151,13 @@ def _adopt_written_orientation(photo: Photo, folded: int, combined: int) -> None
     goes back to 1 so the renderer does not apply it twice, and
     ``PhotoMetadata.orientation`` records what the file says.
     """
+    from api.sharing.copies import delete_copies
     from api.thumbnails import render
 
     thumbnail = getattr(photo, "thumbnail", None)
     revision = None
     with transaction.atomic():
+        transaction.on_commit(partial(delete_copies, photo.image_hash))
         current = (
             type(photo)
             .objects.select_for_update()
@@ -1175,15 +1215,22 @@ def _holding_file(
     field: str, write: Callable[[Photo, bool], object]
 ) -> Callable[[Photo, bool], None]:
     def write_held(photo: Photo, use_sidecar: bool) -> None:
-        write_holding_file(
-            photo,
-            use_sidecar,
-            lambda: write(photo, use_sidecar),
-            _queue_field_retry(field, photo, use_sidecar),
-        )
+        try:
+            with noticing_a_drive_pulled_out(photo):
+                write_holding_file(
+                    photo,
+                    use_sidecar,
+                    lambda: write(photo, use_sidecar),
+                    _queue_field_retry(field, photo, use_sidecar),
+                )
+        except DriveNotConnectedError:
+            write_when_back(photo, field)
+            raise
 
     return write_held
 
+
+FACE_TAGS = "face_tags"
 
 FIELD_WRITERS: dict[str, Callable[[Photo, bool], None]] = {
     "rating": _write_rating,
@@ -1192,7 +1239,12 @@ FIELD_WRITERS: dict[str, Callable[[Photo, bool], None]] = {
     "location": _holding_file("location", write_location),
     "rights": _holding_file("rights", write_rights),
     "rotation": _holding_file("rotation", write_rotation),
-    "face_tags": _holding_file("face_tags", _write_face_regions),
+    FACE_TAGS: _holding_file(FACE_TAGS, _write_face_regions),
 }
+
+
+def repeatable(field: str, use_sidecar: bool) -> bool:
+    return field != "rotation" or use_sidecar
+
 
 FIELD_OF_PHOTO_COLUMN = {"timestamp": "date_taken", "rating": "rating"}

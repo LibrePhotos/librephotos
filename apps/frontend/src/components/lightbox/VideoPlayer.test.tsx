@@ -301,6 +301,8 @@ describe("classifyVideoFailure", () => {
 
   it("distinguishes a genuinely absent file", () => {
     expect(classifyVideoFailure(404, null)).toBe("missing");
+    expect(classifyVideoFailure(404, "drive_not_connected")).toBe("driveaway");
+    expect(classifyVideoFailure(404, "another_drive")).toBe("anotherdrive");
   });
 
   it("treats anything else as a server failure", () => {
@@ -397,6 +399,20 @@ describe("VideoPlayer error reporting", () => {
     await unmount();
   });
 
+  it.each([
+    ["drive_not_connected", "driveaway"],
+    ["another_drive", "anotherdrive"],
+  ])("asks for the drive instead of calling the file gone (%s)", async (code, kind) => {
+    stubProbe(404, code);
+    const { container, fail, unmount } = await renderPlayer();
+
+    await fail();
+
+    expect(container.textContent).toContain(`lightbox.videoerror.${kind}title`);
+    expect(container.textContent).not.toContain("lightbox.videoerror.missing");
+    await unmount();
+  });
+
   it("blames the codec only when the server delivered the file", async () => {
     stubProbe(200);
     const { container, fail, unmount } = await renderPlayer();
@@ -469,7 +485,7 @@ describe("VideoPlayer conversion fallback", () => {
 
     await fail();
 
-    expect(container.textContent).toContain("lightbox.videoerror.format");
+    expect(container.textContent).toContain("lightbox.videoerror.formatconvert");
     expect(container.textContent).not.toContain("lightbox.videoerror.formatconverted");
     await unmount();
   });

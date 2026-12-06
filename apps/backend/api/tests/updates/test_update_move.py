@@ -9,7 +9,7 @@ from api.tests.infra.test_declared_responses import DeclaredResponseTestCase
 from api.tests.updates.release_fixtures import checksums_for, release_session
 from api.tests.updates.test_update_check import session_answering
 from api.tests.updates.test_update_install import Settled
-from api.tests.updates.test_update_tray import install_state
+from api.tests.updates.test_update_tray import as_english, install_state
 from api.tests.utils import create_test_user
 from api.updates import install
 from api.updates.check import check_for_updates
@@ -39,6 +39,7 @@ from api.updates.tray import (
     MENU_MOVE,
     MENU_MOVE_RESTART,
     NOTICE_MOVE_READY,
+    NOTICE_MOVING,
     START_MOVE,
     TrayUpdates,
     install_notice,
@@ -274,11 +275,11 @@ class MoveApiTest(DeclaredResponseTestCase):
 class TrayMoveTest(SimpleTestCase):
     def entry(self, install, available=False):
         status = {"update_available": available, "latest": "1.4.0", "install": install}
-        return menu_entry(status)
+        return as_english(menu_entry(status))
 
     def test_a_portable_copy_offers_the_move_while_no_update_is_known(self):
         movable = install_state("idle", move_supported=True)
-        self.assertEqual(self.entry(movable), (MENU_MOVE, START_MOVE))
+        self.assertEqual(self.entry(movable), (str(MENU_MOVE), START_MOVE))
         self.assertEqual(self.entry(install_state("idle")), (None, None))
         self.assertEqual(
             self.entry(movable, available=True),
@@ -300,7 +301,7 @@ class TrayMoveTest(SimpleTestCase):
             self.entry(moving("verifying")), ("Checking the installer...", None)
         )
         self.assertEqual(
-            self.entry(moving("ready"), True), (MENU_MOVE_RESTART, "restart")
+            self.entry(moving("ready"), True), (str(MENU_MOVE_RESTART), "restart")
         )
         self.assertEqual(
             self.entry(moving("restarting")),
@@ -314,18 +315,21 @@ class TrayMoveTest(SimpleTestCase):
         title, text = install_notice(
             install_state("failed", kind=MOVE, error="checksum_mismatch")
         )
-        self.assertIn("could not move", title)
-        self.assertIn("damaged", text)
+        self.assertIn("could not move", str(title))
+        self.assertIn("damaged", str(text))
 
     def test_choosing_it_starts_the_move(self):
         tray, updater = MagicMock(), MagicMock()
         updates = TrayUpdates(tray, updater)
         with patch("api.updates.tray.current_version", return_value=CURRENT):
             updates.move()
-        updater.start_move.assert_called_once_with(CURRENT)
-        tray.notify.assert_called_once()
+        version, say_so = updater.start_move.call_args.args
+        self.assertEqual(version, CURRENT)
+        tray.notify.assert_not_called()
+        say_so()
+        tray.notify.assert_called_once_with(*NOTICE_MOVING)
         updater.start_move.side_effect = InstallError(ALREADY_INSTALLED)
         with patch("api.updates.tray.current_version", return_value=CURRENT):
             updates.move()
-        self.assertIn("already runs", tray.notify.call_args.args[1])
+        self.assertIn("already runs", str(tray.notify.call_args.args[1]))
         self.assertIsNone(TrayUpdates(tray).move())

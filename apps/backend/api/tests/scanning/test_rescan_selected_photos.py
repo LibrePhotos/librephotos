@@ -98,8 +98,8 @@ class ForcedFileScanTest(ScanPhotosCharacterizationBase):
             scan_files=["/p/b.xmp"], walk_result=["/p/b.xmp"], force_files=True
         )
 
-        [call] = res["photo_scanner"].call_args_list
-        self.assertIs(call.args[2], True)
+        [(_, args, _)] = res["tasks"].find(scan_jobs.handle_new_image)
+        self.assertEqual(args[1], "/p/b.xmp")
 
     def test_its_follow_ups_only_cover_what_is_new(self):
         res = self.scan(

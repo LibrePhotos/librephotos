@@ -23,12 +23,23 @@ const handBuilt: Record<Kind, (server: string, key: string) => string> = {
   squarePoster: (s: string, h: string) => `${s}/media/square_thumbnails/${h}.webp`,
   bigThumbnail: (s: string, h: string) => `${s}/media/thumbnails_big/${h}`,
   photo: (s: string, h: string) => `${s}/media/photos/${h}`,
+  originalPhoto: (s: string, h: string) => `${s}/media/photos/${h}?original=1`,
   video: (s: string, h: string) => `${s}/media/photos/${h}.mp4`,
   embedded: (s: string, h: string) => `${s}/media/embedded_media/${h}`,
   face: (s: string, h: string) => `${s}/media/faces/${h}`,
   zip: (s: string, h: string) => `${s}/media/zip/${h}`,
 };
-const kinds: Kind[] = ["squareThumbnail", "squarePoster", "bigThumbnail", "photo", "video", "embedded", "face", "zip"];
+const kinds: Kind[] = [
+  "squareThumbnail",
+  "squarePoster",
+  "bigThumbnail",
+  "photo",
+  "originalPhoto",
+  "video",
+  "embedded",
+  "face",
+  "zip",
+];
 
 describe("mediaUrl", () => {
   it.each(["", "/librephotos"])(

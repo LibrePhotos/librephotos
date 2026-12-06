@@ -18,8 +18,10 @@ import shutil
 import sys
 import tempfile
 import uuid
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from typing import Any
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 from django.db import connection
@@ -27,6 +29,7 @@ from django.http import HttpResponseBase
 from django.utils import timezone
 from faker import Faker
 
+from api.jobs import store
 from api.models import Cluster, Face, File, Person, Photo, User
 from api.models.album_auto import AlbumAuto
 from api.models.album_collection import AlbumCollection
@@ -37,6 +40,7 @@ from api.models.album_user import AlbumUser
 from api.models.album_user_share import AlbumUserShare
 from api.models.duplicate import Duplicate
 from api.models.error_report import ErrorReport
+from api.models.library_drive import LibraryDrive
 from api.models.library_folder import LibraryFolder
 from api.models.library_mount import LibraryMount
 from api.models.library_share import LibraryShare
@@ -55,6 +59,7 @@ from api.models.upload_followup_state import UploadFollowupState
 from api.models.user import get_default_public_sharing_settings
 from api.models.user_place import UserPlace
 from api.photos.media_files import get_or_create_file
+from api.sharing.copies import content_tag, copy_name
 
 fake = Faker()
 
@@ -179,6 +184,18 @@ def create_test_library_mount(
     )
 
 
+def create_test_library_drive(
+    owner: User, folder: str, volume: str, label: str = ""
+) -> LibraryDrive:
+    return LibraryDrive.objects.create(
+        owner=owner,
+        folder=os.path.normpath(folder),
+        volume=volume,
+        label=label,
+        seen_at=timezone.now(),
+    )
+
+
 def create_test_person_group(
     owner: User,
     name: str | None = None,
@@ -295,6 +312,12 @@ def create_test_tag(owner: User, name: str | None = None, **kwargs: Any) -> Tag:
     """A tag for ``owner``. Names are unique per owner, so the default is random."""
     name = name or f"{fake.word()}-{uuid.uuid4().hex[:8]}"
     return Tag.objects.create(owner=owner, name=name, **kwargs)
+
+
+def library_copy_name(photo: Photo) -> str:
+    assert photo.main_file is not None
+    path = photo.main_file.path
+    return copy_name(photo, path, content_tag(photo))
 
 
 def create_test_library_share(
@@ -821,3 +844,39 @@ def write_hanging_tool(directory: str, seconds: int = 60) -> str:
         handle.write(f"#!/bin/sh\nsleep {seconds}\n")
     os.chmod(path, 0o755)
     return path
+
+
+@contextmanager
+def pieces_added_by(add: Callable[..., object]) -> Iterator[None]:
+    def add_pieces(job_id: str, calls: Iterable[Any]) -> int:
+        pieces = list(calls)
+        if LongRunningJob.objects.filter(job_id=job_id, finished=True).exists():
+            return 0
+        for piece in pieces:
+            add(*piece)
+        return len(pieces)
+
+    with patch("api.jobs.store.add_pieces", add_pieces):
+        yield
+
+
+@contextmanager
+def cancelled_while_queuing(job: LongRunningJob) -> Iterator[None]:
+    stage = store._stage_pieces
+
+    def stage_and_cancel(*args: Any) -> int:
+        staged = stage(*args)
+        LongRunningJob.objects.get(pk=job.pk).cancel()
+        return staged
+
+    with patch("api.jobs.store._stage_pieces", stage_and_cancel):
+        yield
+
+
+@contextmanager
+def queued_pieces(
+    run: Callable[..., object] | Exception | None = None,
+) -> Iterator[MagicMock]:
+    each = MagicMock(side_effect=run)
+    with pieces_added_by(lambda func, args, kwargs: each(func, *args, **kwargs)):
+        yield each

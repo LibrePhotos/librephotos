@@ -108,25 +108,28 @@ class InstanceLock:
     def __init__(self, handle: IO[bytes]) -> None:
         self._handle = handle
 
+    def publish(self, url: str) -> None:
+        self._handle.seek(0)
+        self._handle.truncate()
+        record = {"url": url, "pid": os.getpid()}
+        self._handle.write(json.dumps(record).encode("utf-8"))
+        self._handle.flush()
+
     def release(self) -> None:
         # Closing the handle drops the lock on every platform.
         self._handle.close()
 
 
-def acquire(data_dir: str, url: str) -> InstanceLock | None:
-    """Take the data folder's lock and record ``url`` in it, or return None
-    when another process holds it. Writes nothing in that case."""
+def acquire(data_dir: str) -> InstanceLock | None:
     os.makedirs(data_dir, exist_ok=True)
     # "a+b": opening must not truncate what the holder wrote.
     handle = open(lock_path(data_dir), "a+b")  # noqa: SIM115 - held for the process's life
     if not try_lock(handle) or not no_members_left(data_dir):
         handle.close()
         return None
-    handle.seek(0)
-    handle.truncate()
-    handle.write(json.dumps({"url": url, "pid": os.getpid()}).encode("utf-8"))
-    handle.flush()
-    return InstanceLock(handle)
+    lock = InstanceLock(handle)
+    lock.publish("")
+    return lock
 
 
 def holder_url(data_dir: str) -> str | None:

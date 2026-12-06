@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import functools
 import inspect
+import itertools
 import logging
 import zlib
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from django.db import IntegrityError, connection, transaction
+from django.db.backends.utils import CursorWrapper
 from django.db.models import Count, Exists, F, OuterRef, QuerySet
 from django.utils import timezone
 
@@ -40,8 +42,11 @@ RENEW_EVERY = timedelta(minutes=1)
 RETRY_DELAY = timedelta(seconds=5)
 UNKNOWN_FUNCTION_DELAY = timedelta(minutes=2)
 KEEP_ENDED = timedelta(days=7)
+ROWS_PER_INSERT = 5000
+STAGED = "staged_pieces"
 
 TaskFunc = Callable[..., object]
+Call = tuple[TaskFunc, Sequence[object], Mapping[str, object]]
 
 
 def func_path(func: TaskFunc | str) -> str:
@@ -94,19 +99,17 @@ class Placement:
     run_after: datetime | None = None
 
 
-def add(
+def _row(
     func: TaskFunc | str,
-    args: Sequence[object] = (),
-    kwargs: Mapping[str, object] | None = None,
-    placement: Placement | None = None,
-) -> QueuedTask | None:
-    kwargs = dict(kwargs or {})
-    where = placement or Placement()
+    args: Sequence[object],
+    kwargs: Mapping[str, object],
+    where: Placement,
+) -> QueuedTask:
     path = func_path(func)
     queue = (
         where.queue if where.queue != DEFAULT_QUEUE else ROUTES.get(path, DEFAULT_QUEUE)
     )
-    task = QueuedTask(
+    return QueuedTask(
         func=path,
         args=payload.encode_args(args),
         kwargs=payload.encode_kwargs(kwargs),
@@ -121,6 +124,16 @@ def add(
         job_id=job_id_of(func, args, kwargs) or "",
         run_after=where.run_after or timezone.now(),
     )
+
+
+def add(
+    func: TaskFunc | str,
+    args: Sequence[object] = (),
+    kwargs: Mapping[str, object] | None = None,
+    placement: Placement | None = None,
+) -> QueuedTask | None:
+    where = placement or Placement()
+    task = _row(func, args, kwargs or {}, where)
     if not where.dedupe_key:
         task.save()
         return task
@@ -131,6 +144,76 @@ def add(
         logger.info("a task with key %s is queued or running already", where.dedupe_key)
         return None
     return task
+
+
+def _stage_pieces(cursor: CursorWrapper, calls: Iterable[Call]) -> int:
+    cursor.execute(f"DROP TABLE IF EXISTS {STAGED}")
+    cursor.execute(
+        f"CREATE TEMPORARY TABLE {STAGED} AS SELECT id, func, queue, args, kwargs"
+        f" FROM {QueuedTask._meta.db_table} WHERE 1 = 0"
+    )
+    encoded = QueuedTask._meta.get_field("args").get_db_prep_save
+    staged = 0
+    for chunk in itertools.batched(calls, ROWS_PER_INSERT, strict=False):
+        rows = [
+            (
+                staged + index,
+                func_path(func),
+                ROUTES.get(func_path(func), DEFAULT_QUEUE),
+                encoded(payload.encode_args(args), connection),
+                encoded(payload.encode_kwargs(kwargs), connection),
+            )
+            for index, (func, args, kwargs) in enumerate(chunk)
+        ]
+        cursor.executemany(f"INSERT INTO {STAGED} VALUES (%s, %s, %s, %s, %s)", rows)
+        staged += len(rows)
+    return staged
+
+
+def _queue_staged(cursor: CursorWrapper, job_id: str) -> None:
+    same_for_all = {
+        field.column: field.get_db_prep_save(
+            field.pre_save(QueuedTask(job_id=job_id), True), connection
+        )
+        for field in QueuedTask._meta.local_concrete_fields
+        if field.name not in {"id", "func", "queue", "args", "kwargs"}
+    }
+    columns = ", ".join(connection.ops.quote_name(str(name)) for name in same_for_all)
+    values = ", ".join(["%s"] * len(same_for_all))
+    cursor.execute(
+        f"INSERT INTO {QueuedTask._meta.db_table}"
+        f" (func, queue, args, kwargs, {columns})"
+        f" SELECT func, queue, args, kwargs, {values} FROM {STAGED} ORDER BY id",
+        list(same_for_all.values()),
+    )
+
+
+def leave_to_pieces(job_id: str) -> None:
+    LongRunningJob.objects.filter(job_id=job_id).update(claimed_by_task=None)
+
+
+def add_pieces(job_id: str, calls: Iterable[Call]) -> int:
+    with connection.cursor() as cursor:
+        staged = _stage_pieces(cursor, calls)
+        with transaction.atomic():
+            job = LongRunningJob.objects.filter(job_id=job_id)
+            if True in job.select_for_update().values_list("finished", flat=True):
+                staged = 0
+            if staged:
+                _queue_staged(cursor, job_id)
+                leave_to_pieces(job_id)
+        cursor.execute(f"DROP TABLE {STAGED}")
+    return staged
+
+
+def lock_open(func: TaskFunc) -> QueuedTask | None:
+    return (
+        QueuedTask.objects.select_for_update()
+        .open()
+        .filter(func=func_path(func))
+        .order_by("-pk")
+        .first()
+    )
 
 
 def new_group(total: int) -> TaskGroup:
@@ -161,11 +244,11 @@ def _allowed(queues: Sequence[str], caps: Mapping[str, int]) -> list[str]:
 def claim(
     worker: str, queues: Sequence[str], caps: Mapping[str, int] | None = None
 ) -> QueuedTask | None:
-    now = timezone.now()
     with transaction.atomic():
         allowed = _allowed(queues, caps or {})
         if not allowed:
             return None
+        now = timezone.now()
         task = (
             QueuedTask.objects.select_for_update(skip_locked=True)
             .filter(status=QUEUED, run_after__lte=now, queue__in=allowed)
@@ -237,11 +320,16 @@ def _settle_job(
         job.fail(error=reason)
 
 
+def _extend_lease(rows: QuerySet[QueuedTask]) -> bool:
+    with transaction.atomic():
+        if rows.select_for_update().values_list("pk", flat=True).first() is None:
+            return False
+        return bool(rows.update(lease_until=timezone.now() + LEASE))
+
+
 def renew(task_id: int, worker: str) -> bool:
-    return bool(
-        QueuedTask.objects.filter(pk=task_id, worker=worker, status=RUNNING).update(
-            lease_until=timezone.now() + LEASE
-        )
+    return _extend_lease(
+        QueuedTask.objects.filter(pk=task_id, worker=worker, status=RUNNING)
     )
 
 
@@ -425,7 +513,7 @@ def requeue_expired(still_running: Callable[[QueuedTask], bool] | None = None) -
     for task in expired:
         lapsed = _held(task).filter(lease_until__lt=timezone.now())
         if still_running is not None and still_running(task):
-            lapsed.update(lease_until=timezone.now() + LEASE)
+            _extend_lease(lapsed)
             continue
         requeued += _lost(task, reason, lapsed, worker_gone=False)
     return requeued
@@ -442,6 +530,20 @@ def demand(host: str, caps: Mapping[str, int]) -> int:
     )
     running = QueuedTask.objects.filter(status=RUNNING, worker__startswith=f"{host}:")
     return claimable + running.count()
+
+
+def put_back(task: QueuedTask, reason: str) -> bool:
+    with transaction.atomic():
+        _held(task).update(attempts=F("attempts") - 1)
+        task.attempts -= 1
+        return _lost(
+            task, reason, _held(task), worker_gone=True, delay=timedelta(seconds=0)
+        )
+
+
+def put_back_of_worker(worker: str, reason: str) -> None:
+    for task in QueuedTask.objects.filter(status=RUNNING, worker=worker):
+        put_back(task, reason)
 
 
 def requeue_worker(worker: str, reason: str) -> list[QueuedTask]:
@@ -465,6 +567,11 @@ def cancel_job_tasks(job_id: str) -> int:
         for task in waiting.filter(status__in=(WAITING, QUEUED)):
             _end(task, CANCELLED, "cancelled")
             removed += 1
+        joined = QueuedTask.objects.of_job(job_id).filter(
+            status=CANCELLED, next__status=WAITING
+        )
+        for task in joined.distinct():
+            _release_successors(task, ok=False)
     return removed
 
 

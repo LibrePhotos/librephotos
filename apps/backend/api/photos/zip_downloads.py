@@ -9,10 +9,11 @@ import time
 import uuid
 import zipfile
 from collections.abc import Collection, Sequence
+from dataclasses import dataclass, field
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import DatabaseError
+from django.db import DatabaseError, transaction
 from django.utils import timezone
 
 from api.jobs.queue import enqueue_job, schedule_once
@@ -21,8 +22,42 @@ from api.models.file import File
 from api.models.long_running_job import LongRunningJob
 from api.models.photo import Photo
 from api.models.user import User
+from api.photos.right_drive import on_wrong_drive
 
 logger = logging.getLogger(__name__)
+
+FILES_NOT_FOUND = "files_not_found"
+MAX_REPORTED_FILES = 100
+
+
+@dataclass
+class ArchiveContents:
+    names_by_path: dict[str, str] = field(default_factory=dict)
+    missing_paths: set[str] = field(default_factory=set)
+    photos_without_files: int = 0
+    media_files: int = 0
+
+    @property
+    def missing(self) -> int:
+        return len(self.missing_paths) + self.photos_without_files
+
+    def counts(self) -> dict[str, int]:
+        included = len(self.names_by_path)
+        return {
+            "files_included": included,
+            "files_total": included + self.missing,
+        }
+
+    def report(self) -> dict[str, object]:
+        if not self.missing:
+            return dict(self.counts())
+        errors = [f"{path}: not found" for path in sorted(self.missing_paths)]
+        return {
+            **self.counts(),
+            "status": "partial_failure",
+            "error_count": self.missing,
+            "errors": errors[:MAX_REPORTED_FILES],
+        }
 
 
 def zip_file_name(file_uuid: uuid.UUID | str, user_id: int) -> str | None:
@@ -115,15 +150,32 @@ def _unique_arcname(file_name: str, taken_names: Collection[str]) -> str:
     return f"{base_name}_{counter}{ext}"
 
 
-def _zippable_path(file_obj: File | None, files_added: dict[str, str]) -> str | None:
-    if not file_obj or not file_obj.path:
+def _recorded_files(photo: Photo) -> list[File]:
+    files: list[File | None] = [
+        *_photo_own_files(photo),
+        *_stacked_variant_files(photo),
+    ]
+    files.extend(_embedded_media_files(list(files)))
+    by_path: dict[str, File] = {}
+    for file_obj in files:
+        if file_obj and file_obj.path:
+            by_path.setdefault(file_obj.path, file_obj)
+    return sorted(by_path.values(), key=_is_metadata_file)
+
+
+def only_file(photo: Photo) -> File | None:
+    recorded = _recorded_files(photo)
+    if len(recorded) != 1 or photo.main_file is None:
         return None
-    if not os.path.exists(file_obj.path):
-        logger.warning("File not found, skipping: %s", file_obj.path)
+    (file_obj,) = recorded
+    if (
+        file_obj.path != photo.main_file.path
+        or not os.path.isfile(file_obj.path)
+        or on_wrong_drive(photo.owner_id, file_obj.path)
+        or existing_sidecars(file_obj.path)
+    ):
         return None
-    if file_obj.path in files_added:
-        return None
-    return file_obj.path
+    return file_obj
 
 
 def _is_metadata_file(file_obj: File | None) -> bool:
@@ -185,27 +237,33 @@ def _is_added_sidecar(path: str, sidecars_added: Sequence[str]) -> bool:
 
 
 def _add_photo_files_to_zip(
-    photo: Photo, zf: zipfile.ZipFile, files_added: dict[str, str]
+    photo: Photo, zf: zipfile.ZipFile, contents: ArchiveContents
 ) -> None:
-    all_files = _photo_own_files(photo) + _stacked_variant_files(photo)
-    all_files.extend(_embedded_media_files(list(all_files)))
-    # The sidecars the scan attached go last: one named after a media file is
-    # added with that file, under a name that pairs it with the file's.
-    all_files.sort(key=_is_metadata_file)
+    recorded = _recorded_files(photo)
+    if not recorded:
+        contents.photos_without_files += 1
+        return
 
+    files_added = contents.names_by_path
     sidecars_added: list[str] = []
-    for file_obj in all_files:
-        path = _zippable_path(file_obj, files_added)
-        if path is None:
+    for file_obj in recorded:
+        path = file_obj.path
+        if path in files_added:
             continue
-        if _is_metadata_file(file_obj) and _is_added_sidecar(path, sidecars_added):
+        if not os.path.exists(path) or on_wrong_drive(photo.owner_id, path):
+            logger.warning("File not found, skipping one of photo %s", photo.image_hash)
+            contents.missing_paths.add(path)
+            continue
+        is_metadata = _is_metadata_file(file_obj)
+        if is_metadata and _is_added_sidecar(path, sidecars_added):
             continue
 
         file_name = _unique_arcname(os.path.basename(path), files_added.values())
-        files_added[path] = file_name
-
         zf.write(path, arcname=file_name)
-        if not _is_metadata_file(file_obj):
+        files_added[path] = file_name
+        contents.missing_paths.discard(path)
+        if not is_metadata:
+            contents.media_files += 1
             sidecars_added.extend(
                 _add_sidecars_to_zip(path, file_name, zf, files_added)
             )
@@ -260,14 +318,23 @@ def zip_photos_task(
         if not os.path.exists(output_directory):
             os.mkdir(output_directory)
         _remove_abandoned_zips(output_directory)
-        files_added: dict[str, str] = {}  # Track files by path to avoid duplicates
+        contents = ArchiveContents()
 
         with zipfile.ZipFile(
             partial_path, mode="w", compression=zipfile.ZIP_DEFLATED
         ) as zf:
             for done_count, photo in enumerate(photos, start=1):
-                _add_photo_files_to_zip(photo, zf, files_added)
+                _add_photo_files_to_zip(photo, zf, contents)
                 lrj.update_progress(current=done_count, target=count)
+        if not contents.media_files:
+            logger.warning("Download job %s found none of its files", job_id)
+            _remove_partial_zip(partial_path)
+            with transaction.atomic():
+                lrj.fail(
+                    error="None of the files could be found.",
+                    details={"reason": FILES_NOT_FOUND, **contents.report()},
+                )
+            return None
         os.replace(partial_path, output_path)
 
     except Exception as e:
@@ -280,7 +347,7 @@ def zip_photos_task(
         lrj.fail(error=e)
         return None
 
-    lrj.complete()
+    lrj.complete(result=contents.report())
     # scheduling a task to delete the zip file after a day
     execution_time = timezone.now() + timedelta(days=1)
     schedule_once(

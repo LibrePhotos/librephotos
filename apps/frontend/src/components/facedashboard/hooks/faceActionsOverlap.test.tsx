@@ -1,3 +1,4 @@
+import { UNKNOWN_PERSON_NAME } from "@librephotos/api-client";
 import { QueryClient, QueryClientProvider, useMutation } from "@tanstack/react-query";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -43,7 +44,7 @@ const click = { shiftKey: false };
 function useDashboard() {
   const faceActions = useFaceActions();
   const selection = useFaceSelection(noRange, "unknown");
-  const actions = useSelectedFaceActions(selection.selectedFaces, selection.dropFaces, faceActions.track);
+  const actions = useSelectedFaceActions(selection.selectedFaces, selection.dropFaces, faceActions);
   return { faceActions, selection, actions };
 }
 
@@ -110,5 +111,22 @@ describe("two face actions in flight from one mutation", () => {
     expect(current().selection.selectedFaces).toEqual([]);
     await act(async () => current().actions.deleteSelected());
     expect(calls).toHaveLength(2);
+  });
+
+  it("leave a pending face out of Not this person, Delete and Confirm all, so it is not answered twice", async () => {
+    const current = await mount();
+    await act(async () => current().selection.handleCellClick(click, face(51)));
+    await act(async () => current().selection.handleCellClick(click, face(52)));
+    await act(async () => current().faceActions.actions.confirm(face(51), "Alice"));
+
+    await act(async () => current().actions.rejectSelected());
+    await act(async () => current().actions.confirmFaces([51, 52, 53], "Alice"));
+    await act(async () => current().actions.deleteSelected());
+
+    expect(calls.map(call => call.request)).toEqual([
+      { faceIds: [51], personName: "Alice" },
+      { faceIds: [52], personName: UNKNOWN_PERSON_NAME },
+      { faceIds: [53], personName: "Alice" },
+    ]);
   });
 });

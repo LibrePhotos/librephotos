@@ -1,10 +1,11 @@
 import { useIsFetching, type QueryFilters } from "@tanstack/react-query";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notification } from "../../service/notifications";
 import { copyText } from "../../util/util";
 import { revealSection, sectionElement, type SectionNavActions } from "./sectionNavigation";
+import { useArrival } from "./useArrival";
 
 /**
  * How long a deep link waits for the page's first loads before it scrolls anyway. Some admin queries
@@ -39,25 +40,32 @@ function usePageSettled(): boolean {
 export function useSectionLinks(): SectionNavActions {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const hash = useLocation({ select: location => location.hash });
+  const arrival = useArrival();
   const settled = usePageSettled();
-  // The hash this page already scrolled to, so a refetch or a re-render does not scroll again.
-  const revealed = useRef("");
+  const revealed = useRef<typeof arrival>(undefined);
+  const goingTo = useRef<string>(undefined);
 
   useEffect(() => {
-    if (!hash || hash === revealed.current || !settled) {
-      return;
+    if (arrival.hash && arrival.hash === goingTo.current) {
+      revealed.current = arrival;
     }
-    const element = sectionElement(hash);
-    if (element) {
-      revealed.current = hash;
-      revealSection(element);
+    goingTo.current = undefined;
+    if (!arrival.hash || arrival === revealed.current || !settled) {
+      return undefined;
     }
-  }, [hash, settled]);
+    const frame = window.requestAnimationFrame(() => {
+      const element = sectionElement(arrival.hash);
+      if (element) {
+        revealed.current = arrival;
+        revealSection(element);
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [arrival, settled]);
 
   const goTo = useCallback(
     (id: string) => {
-      revealed.current = id;
+      goingTo.current = id;
       const element = sectionElement(id);
       if (element) {
         revealSection(element);

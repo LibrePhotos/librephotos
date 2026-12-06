@@ -49,6 +49,7 @@ import {
   type SyncLogEntry,
 } from "@librephotos/local-db";
 import { sql } from "drizzle-orm";
+import { untilStopped } from "@/lib/requests";
 import { storeHash } from "@/sync/device/hasher";
 import type { AssetMaterializer } from "@/sync/device/types";
 import type { UploadGate } from "./gate";
@@ -248,11 +249,10 @@ async function processItem(
         return;
       }
       await setQueueState(db, assetId, "checking");
-      const fetched = await opts.materialize({
-        id: assetId,
-        uri,
-        type: item.type === "video" ? "video" : "image",
-      });
+      const { materialize } = opts;
+      const fetched = await untilStopped(opts.signal, () =>
+        materialize({ id: assetId, uri, type: item.type === "video" ? "video" : "image" })
+      );
       if (!fetched) {
         await markFailed(db, assetId, "could not download the original from iCloud", now(), base);
         res.failed += 1;
@@ -275,7 +275,8 @@ async function processItem(
 
     // 1. Dedup check — a server row will arrive via delta; the join absorbs it.
     await setQueueState(db, assetId, "checking");
-    if (await opts.transport.exists(hash)) {
+    const checked = hash;
+    if (await untilStopped(opts.signal, (signal) => opts.transport.exists(checked, signal))) {
       await rememberUploadedHash(db, assetId, hash);
       await markSkipped(db, assetId);
       res.skipped += 1;
@@ -302,23 +303,26 @@ async function processItem(
     });
     let uploaded: UploadResult | undefined;
     try {
-      uploaded = await opts.transport.uploadFile(
-        {
-          assetId,
-          uri: readableUri,
-          filename,
-          type: item.type,
-          hash,
-          userId: opts.userId,
-          md5: fetchedMd5,
-          signal: transfer.signal,
-        },
-        (p) => {
+      const input = {
+        assetId,
+        uri: readableUri,
+        filename,
+        type: item.type,
+        hash,
+        userId: opts.userId,
+        md5: fetchedMd5,
+        signal: transfer.signal,
+      };
+      uploaded = await untilStopped(opts.signal, (stop) => {
+        stop.addEventListener("abort", () => transfer.abort(), { once: true });
+        return opts.transport.uploadFile(input, (p) => {
+          if (stop.aborted) return;
           if (p.total > 0) setQueueState(db, assetId, "uploading", p.sent / p.total).catch(() => undefined);
           opts.onProgress?.(assetId, p.sent, p.total);
-        }
-      );
+        });
+      });
     } catch (err) {
+      if (opts.signal?.aborted) throw err;
       if (blockedBy === undefined && opts.gate) {
         const decision = await opts.gate.check();
         if (!decision.allowed) blockedBy = decision.reason;
@@ -340,21 +344,27 @@ async function processItem(
     // stale by the time the bytes go out and the server rejects the mismatch
     // with a permanent 400 (see UploadResult.md5).
     const sentMd5 = uploadedMd5 ?? fetchedMd5 ?? rawMd5(hash, opts.userId);
-    const completed = await opts.transport.complete({
-      uploadId,
-      filename,
-      md5: sentMd5,
-      userId: opts.userId,
-      deviceCreatedAt: item.created_at ?? null,
-      deviceModifiedAt: item.modified_at ?? null,
-    });
+    const completed = await untilStopped(opts.signal, (signal) =>
+      opts.transport.complete({
+        uploadId,
+        filename,
+        md5: sentMd5,
+        userId: opts.userId,
+        deviceCreatedAt: item.created_at ?? null,
+        deviceModifiedAt: item.modified_at ?? null,
+        signal,
+      })
+    );
 
     await rememberUploadedHash(db, assetId, sentMd5 + String(opts.userId));
     await markDone(db, assetId, completed.photoId);
     res.uploaded += 1;
     opts.onUploaded?.(assetId);
   } catch (err) {
-    if (opts.signal?.aborted) throw new UploadAbortedError();
+    if (opts.signal?.aborted) {
+      await setQueueState(db, assetId, "pending", 0);
+      throw new UploadAbortedError();
+    }
     if (err instanceof AlbumUnknownError) {
       await holdUploadForAlbum(db, assetId, now());
       opts.log?.({ op: "upload", level: "warn", message: `held ${assetId}: album unknown (${err.message})` });
