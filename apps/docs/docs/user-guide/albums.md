@@ -47,7 +47,7 @@ Only you see a birth date: it is not part of shared albums, public links or what
 
 Groups gather people, for example "Family", "Work" or "Climbing club", so you can look at one circle at a time. A person can be in several groups, and only you see your groups.
 
-- To put a person in groups, open the **⋮** on their tile on the People page (or on their page) and choose **Groups…**. Tick the groups they belong to; every tick is saved at once. Type a name under the list and click **Add** to make a new group with this person in it.
+- To put a person in groups, open the **⋮** on their tile on the People page (or on their page) and choose **Groups…**. Tick the groups they belong to; every tick is saved at once. Type a name under the list and click **Add** to make a new group with this person in it. <Since version="1.8.0" /> If a save does not answer within 30 seconds, LibrePhotos says so and reads the person again; a tick you make meanwhile stays.
 - To show only one group, use the group button in the People header (it says **All people** until you pick one). On a phone it is in the header's **⋮**, under **Groups**. The list shows each group with how many people are in it. The page keeps the choice in its address, so **Back** from a person returns to the same group.
 - **Manage groups…** at the bottom of that list renames and deletes groups and adds new ones. Deleting a group keeps its people.
 
@@ -263,7 +263,7 @@ Once you have a collection, **My albums** shows a row of chips under its header:
 
 1. Open the album card's **⋮** menu on **My albums**, or the **⋮** (**Album actions**) at the right of the album's own header.
 2. Choose **Collections…**.
-3. Tick the collections the album belongs in, and untick the ones it does not. Each tick is saved right away.
+3. Tick the collections the album belongs in, and untick the ones it does not. Each tick is saved right away. <Since version="1.8.0" /> If a save does not answer within 30 seconds, LibrePhotos says so and reads the album again; a tick you make meanwhile stays.
 4. To make a new collection, type its name in **New collection** and click **Add**: it is created and the album is put in it.
 5. Click **Done**.
 

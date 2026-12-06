@@ -46,6 +46,8 @@ Die Scroll-Leiste erscheint, wenn du mit der Maus an den rechten Rand gehst oder
 
 Klicke auf eine Jahres- oder Monatsbezeichnung, um dorthin zu springen.
 
+<Since version="1.8.0" /> Die Ansichtsoptionen werden gespeichert, sobald du sie änderst. Bekommt so ein Speichern innerhalb von 30 Sekunden keine Antwort, sagt LibrePhotos das und liest deine gespeicherten Einstellungen erneut. Eine Wahl, die du inzwischen triffst, bleibt.
+
 #### Die Zeitleiste filtern {#filtering-the-timeline}
 
 <Since version="1.3.0" />
