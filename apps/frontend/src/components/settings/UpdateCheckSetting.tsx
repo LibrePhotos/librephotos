@@ -51,11 +51,6 @@ function StatusLine({ status }: Readonly<{ status: UpdateStatus }>) {
   );
 }
 
-/**
- * Check for new releases (#2311), in the Site Settings card: the daily update check's switch, what
- * it sends (nothing about the server), and what the last check found. Locked off when the server
- * environment says UPDATE_CHECK=false. Hidden for an older backend that does not send the switch.
- */
 export function UpdateCheckSetting() {
   const { t } = useTranslation();
   const { data: settings } = useGetSettingsQuery();
@@ -94,7 +89,7 @@ export function UpdateCheckSetting() {
             {locked ? (
               <Trans i18nKey="sitesettings.updatecheck_locked" components={{ code: <Code fz="xs" /> }} />
             ) : (
-              t("sitesettings.updatecheck_description")
+              t("sitesettings.updatecheck_count_description")
             )}
           </Text>
           {status && !locked ? <StatusLine status={status} /> : null}

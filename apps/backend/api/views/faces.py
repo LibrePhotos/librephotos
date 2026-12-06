@@ -8,12 +8,14 @@ from django.db.models import (
     Case,
     CharField,
     Count,
+    F,
     IntegerField,
     Q,
     QuerySet,
     Value,
     When,
 )
+from django.db.models.expressions import OrderBy
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
@@ -229,15 +231,18 @@ class FaceListView(ListViewSet):
         if not analysis_method:
             conditional_filter = Q(person=personid)
             order_by = ["-id"]
+        sort: list[str | OrderBy] = list(order_by)
         if params["order_by"].lower() == "date":
-            order_by = ["photo__exif_timestamp", *order_by]
+            sort = ["photo__exif_timestamp", *order_by]
+        if params["order_by"].lower() == "newest":
+            sort = [F("photo__exif_timestamp").desc(nulls_last=True), *order_by]
         return (
             Face.objects.owned_by(self.request.user)
             .on_shown_photos()
             .filter(Q(deleted=deleted), conditional_filter)
             .annotate(analysis_method=Value(analysis_method, output_field=CharField()))
             .prefetch_related("photo")
-            .order_by(*order_by)
+            .order_by(*sort)
         )
 
     @extend_schema(parameters=[FaceListQuery])

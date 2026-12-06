@@ -75,6 +75,12 @@ class JobStartedResponseSerializer(serializers.Serializer[None]):
     )
 
 
+class TrashCountResponseSerializer(serializers.Serializer[None]):
+    count = serializers.IntegerField(
+        help_text="Every photo of the requester's trash, including one whose file is gone"
+    )
+
+
 class QueueAvailabilitySerializer(serializers.Serializer[None]):
     """``GET /api/rqavailable/``: whether the job queue is free."""
 

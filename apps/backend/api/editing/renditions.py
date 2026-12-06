@@ -753,15 +753,13 @@ def edited_picture(photo: Photo) -> EditedPicture | None:
     edit = PhotoEdit.objects.filter(pk=photo.pk).first()
     if edit is None or not edit.shown:
         return None
-    rendition = files.rendition_path(photo.image_hash)
-    preview = files.preview_path(photo.image_hash)
-    version = f"edit{edit.version}"
-    if edit.rendition == PhotoEdit.Rendition.READY and os.path.exists(rendition):
-        return EditedPicture(rendition, version)
-    if os.path.exists(preview):
-        return EditedPicture(preview, f"{version}-preview")
-    if os.path.exists(rendition):
-        return EditedPicture(rendition, f"{version}-earlier")
+    found = files.picture_on_disk(
+        photo.image_hash, edit.version, edit.rendition == PhotoEdit.Rendition.READY
+    )
+    if found is not None:
+        return EditedPicture(*found)
     if restore_preview(photo, edit):
-        return EditedPicture(preview, f"{version}-preview")
+        return EditedPicture(
+            files.preview_path(photo.image_hash), f"edit{edit.version}-preview"
+        )
     raise NoEditedFileError(photo.image_hash)

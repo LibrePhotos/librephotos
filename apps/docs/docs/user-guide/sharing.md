@@ -174,6 +174,8 @@ Every person you share your library with is listed under **Your library**, with 
 
 <Since version="1.8.0" /> When you replace a photo's or video's file on the server, their next download after the scan that reads it is a copy of the new file. Up to 1.7.0, they kept getting a copy of the file before, until you stopped sharing with everyone.
 
+<Since version="1.8.0" /> After you rotate a photo and the rotation is written into its file, people get a turned copy, also when the server could not delete the copy before (on Windows, while someone was downloading it). Copies the server could not delete are removed by the daily cleanup. When the server may not write to its media folder, a download without original files answers "not found" instead of a server error.
+
 ### A library shared with you {#a-library-shared-with-you}
 
 When someone shares their library with you, **Sharing** shows it under **Libraries shared with you**. Click it to open the library, read-only, as a timeline of its days. The page says what the owner shares; a day shows no place when they do not share locations.
@@ -250,6 +252,7 @@ Under the album link, the dialog also shows a **Slideshow link**: the same addre
 - The slideshow link is the album link with a different start: it shows the same photos and the same Photo details, expires with the album link, and stops working when you turn public sharing off. There is no separate link to revoke.
 - Visitors have no LibrePhotos settings, so a photo stays on screen for 5 seconds. They can change the interval in the lightbox, pause with the play button or `s`, and step through with the arrow keys.
 - The slideshow stops at the last photo. Closing the lightbox shows the album's photo grid, and the address goes back to the plain album link.
+- <Since version="1.8.0" /> **Wall display** in the ⋮ menu has **Show a QR code**, off by default. It puts a changing QR code in the corner; scanning it opens the current photo of the album on a phone.
 - When the visitor's device asks for reduced motion, photos cross-fade instead of zooming in.
 
 Only whole albums can be shared as a slideshow: there is no slideshow link for a hand-picked selection of photos. Put the photos in an album and share that.

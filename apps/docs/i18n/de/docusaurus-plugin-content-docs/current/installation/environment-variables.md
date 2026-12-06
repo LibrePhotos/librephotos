@@ -55,6 +55,8 @@ services:
 
 Prüfe, ob der Treiber im Container angekommen ist: `docker compose exec backend ls /usr/share/vulkan/icd.d /etc/vulkan/icd.d` listet neben der von Mesa eine Datei `nvidia_icd` auf.
 
+<Since version="1.8.0" /> Das Image enthält jetzt `libXext`, eine Bibliothek, die der Vulkan-Treiber von NVIDIA (`libGLX_nvidia.so.0`) braucht. Bis 1.7.0 fehlte sie, sodass Vulkan den Treiber von NVIDIA nicht laden konnte, auch wenn das Toolkit ihn eingebunden hatte, und die Modelle liefen auf der CPU. Mit `VK_LOADER_DEBUG=error` am Dienst `backend` meldet der Vulkan-Loader dieser Versionen `libXext.so.6: cannot open shared object file` ([#3112](https://github.com/LibrePhotos/librephotos/issues/3112)).
+
 **Docker Desktop und WSL2 unter Windows:** Die Modelle laufen dort auf der CPU. Der Treiber von NVIDIA für WSL2 bringt CUDA in Linux-Container, aber keinen Vulkan-Treiber, und Vulkan von Mesa auf Direct3D 12 (Dozen) sieht die GPU, aber WebGPU akzeptiert sie nicht. LibrePhotos, das direkt unter Windows läuft, außerhalb von Docker, erreicht die GPU stattdessen über Direct3D 12.
 
 **Prüfe, ob es funktioniert:** Wenn ein Dienst für maschinelles Lernen sein erstes Modell auf der GPU gestartet hat, sagt das Backend-Protokoll das, einmal pro Dienst. Unter Linux meldet ONNX Runtime den Namen der GPU nicht, deshalb zeigt die Zeile den Hersteller, die PCI-IDs und den Steckplatz:
@@ -356,15 +358,24 @@ Einmal pro Stunde markiert LibrePhotos einen Auftrag als fehlgeschlagen, wenn er
 
 ### Nach neuen Versionen suchen {#update-check}
 
-<Since version="1.5.0" /> Einmal am Tag und direkt nach dem ersten Start fragt das Backend bei GitHub nach, welche LibrePhotos-Version die neueste ist, und sagt Admins Bescheid, wenn sie neuer ist als die, die sie benutzen: eine Karte **Update verfügbar** in der Administration, ein Punkt neben der Version in der Seitenleiste und in der [Windows-App](windows-standalone.md#update-notifications) ein Menüpunkt im Infobereich der Taskleiste und eine Benachrichtigung. Benutzer, die keine Admins sind, sehen nichts.
+<Since version="1.5.0" /> Einmal am Tag und direkt nach dem ersten Start fragt das Backend nach, welche LibrePhotos-Version die neueste ist, und sagt Admins Bescheid, wenn sie neuer ist als die, die sie benutzen: eine Karte **Update verfügbar** in der Administration, ein Punkt neben der Version in der Seitenleiste und in der [Windows-App](windows-standalone.md#update-notifications) ein Menüpunkt im Infobereich der Taskleiste und eine Benachrichtigung. Benutzer, die keine Admins sind, sehen nichts.
 
-Was gesendet wird: eine einfache Anfrage `GET https://api.github.com/repos/LibrePhotos/librephotos/releases`, ohne Anmeldung, Cookie oder irgendetwas über deinen Server, seine Benutzer oder seine Fotos. GitHub sieht die IP-Adresse deines Servers, wie bei jeder Anfrage. Die Antwort wird in der Datenbank gehalten, die Seiten, die sie zeigen, kontaktieren GitHub also nie. Entwicklungs-Builds (`dev`, ein Checkout des Quellcodes) haben keine Version zum Vergleichen und fragen nie.
+Was gesendet wird: eine einfache Anfrage `GET https://stats.librephotos.app/api/releases` mit drei Werten, damit das Projekt zählen kann, wie viele Server LibrePhotos benutzen:
 
-Admins können die Suche unter **Administration > Seiteneinstellungen > Nach neuen Versionen suchen** ausschalten. Um sie dauerhaft auszuschalten, zum Beispiel auf einem Server ohne Internetzugang, setze die Variable unten. Der Schalter ist dann auf aus gesperrt.
+- `instance`: eine zufällige Kennung, die dein Server bei seiner ersten Prüfung für sich erzeugt und in der Datenbank behält. Sie wird aus nichts über den Server abgeleitet.
+- `version`: die Version, die dein Server benutzt, zum Beispiel `1.8.0`.
+- `install`: `docker`, `windows`, `macos` oder `source`.
+
+Sonst nichts: keine Anmeldung, kein Cookie, kein Benutzer, kein Foto, keine Einstellung und keine Adresse deines Servers. stats.librephotos.app antwortet mit der Versionsliste von GitHub, speichert nur einen Hashwert der Kennung mit Tag, Version und Installationsart für 40 Tage und veröffentlicht die Summen auf [stats.librephotos.app](https://stats.librephotos.app); siehe die [Datenschutzerklärung](/datenschutz). Ist die Seite nicht erreichbar, fragt das Backend stattdessen bei `https://api.github.com/repos/LibrePhotos/librephotos/releases` nach, ohne die drei Werte. Beide Seiten sehen die IP-Adresse deines Servers, wie bei jeder Anfrage. Die Antwort wird in der Datenbank gehalten, die Seiten, die sie zeigen, kontaktieren also keine der beiden. Entwicklungs-Builds (`dev`, ein Checkout des Quellcodes) haben keine Version zum Vergleichen und fragen nie.
+
+<Since version="1.8.0" /> Bis 1.7.0 fragte die Prüfung direkt bei GitHub nach und sendete keine Kennung.
+
+Admins können die Suche unter **Administration > Seiteneinstellungen > Nach neuen Versionen suchen** ausschalten. Um sie dauerhaft auszuschalten, zum Beispiel auf einem Server ohne Internetzugang, setze `UPDATE_CHECK` unten. Der Schalter ist dann auf aus gesperrt. Um die Suche zu behalten, aber nicht gezählt zu werden, setze `UPDATE_CHECK_COUNT`.
 
 | Variable | `.env`-Schlüssel | Standard | Was sie macht |
 | --- | --- | --- | --- |
-| `UPDATE_CHECK` | `updateCheck` | `true` | `false` sendet überhaupt keine Anfrage an GitHub und sperrt **Nach neuen Versionen suchen** auf aus. Setze sie in der Windows-App in einer kleinen `.cmd`-Datei, die LibrePhotos startet, wie [Einen anderen Port benutzen](windows-standalone.md#using-another-port) es für die Ports der Dienste zeigt. |
+| `UPDATE_CHECK` | `updateCheck` | `true` | `false` sendet überhaupt keine Anfrage und sperrt **Nach neuen Versionen suchen** auf aus. Setze sie in der Windows-App in einer kleinen `.cmd`-Datei, die LibrePhotos startet, wie [Einen anderen Port benutzen](windows-standalone.md#using-another-port) es für die Ports der Dienste zeigt. |
+| `UPDATE_CHECK_COUNT` | `updateCheckCount` | `true` | <Since version="1.8.0" /> `false` behält die Suche, fragt aber direkt bei GitHub nach, ohne Kennung, Version und Installationsart, sodass dein Server nicht gezählt wird. |
 
 ### Fehlerberichte senden {#error-reporting}
 

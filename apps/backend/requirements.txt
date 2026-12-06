@@ -1,7 +1,7 @@
-Django==6.1.3
+Django==6.1.4
 # socialaccount: the OIDC provider (allauth.socialaccount.providers.openid_connect)
 # needs requests and PyJWT with its crypto extra.
-django-allauth[socialaccount]==65.21.1
+django-allauth[socialaccount]==65.23.1
 django-constance==4.5.0
 django-cors-headers==4.9.0
 djangorestframework==3.18.3
@@ -10,12 +10,12 @@ drf-spectacular==0.30.0
 geopy==2.5.0
 # uvicorn picks httptools and uvloop up when they are installed. watchfiles (--reload with
 # DEBUG=1) is in requirements.dev.txt; without it --reload polls the files.
-uvicorn==0.54.0
+uvicorn==0.55.0
 httptools==0.9.0
 uvloop==0.23.0; sys_platform == "linux"
 # Runs the WSGI app under uvicorn with real streaming; Django's ASGI handler would buffer
 # every sync StreamingHttpResponse/FileResponse.
-a2wsgi==1.10.10
+a2wsgi==1.10.11
 Pillow==13.0.0
 # ExifTool wrapped by scripts/build_exiftool_wheel.py: the official .exe on Windows,
 # the Perl distribution elsewhere (needs a perl on PATH).
@@ -27,7 +27,7 @@ exiftool-bin @ https://github.com/LibrePhotos/librephotos/releases/download/wind
 ffmpeg-bin @ https://github.com/LibrePhotos/librephotos/releases/download/ffmpeg-bin-9.0.2/ffmpeg_bin-9.0.2-py3-none-win_amd64.whl ; sys_platform == "win32"
 ffmpeg-bin @ https://github.com/LibrePhotos/librephotos/releases/download/ffmpeg-bin-9.0.2/ffmpeg_bin-9.0.2-py3-none-manylinux_2_28_x86_64.whl ; sys_platform == "linux" and platform_machine == "x86_64"
 ffmpeg-bin @ https://github.com/LibrePhotos/librephotos/releases/download/ffmpeg-bin-9.0.2/ffmpeg_bin-9.0.2-py3-none-manylinux_2_28_aarch64.whl ; sys_platform == "linux" and platform_machine == "aarch64"
-psycopg[binary]==3.3.8
+psycopg[binary]==3.3.9
 # Imported directly, so declared here instead of left to other packages: requests
 # (sidecars, geocoders, the Nextcloud client, updates), urllib3
 # (api/runtime/sidecars.py, nextcloud/server_address.py) through requests and
@@ -36,30 +36,30 @@ psycopg[binary]==3.3.8
 requests==2.34.2
 urllib3==2.8.0
 cryptography==50.0.2
-numpy==2.5.4
+numpy==2.5.5
 tzdata==2026.6
 # Indirect dependencies, pinned to releases without known vulnerabilities so no
 # resolver picks an older one: certifi and idna through requests, h11 through
 # uvicorn, PyJWT through django-allauth[socialaccount] and djangorestframework-simplejwt.
 certifi==2026.11.20
 h11==0.16.0
-idna==3.20
+idna==3.21
 PyJWT==2.15.1
 # pyvips-binary bundles libvips, but without HEVC (HEIC), JPEG XL, BMP and JPEG 2000
 # loaders; api/thumbnails/decoding.py falls back to Pillow with these two plugins.
 pyvips[binary]==3.2.0
-pyvips-binary==8.18.7
-pillow-heif==1.8.1
+pyvips-binary==8.18.8
+pillow-heif==1.9.0
 pillow-jxl-plugin==1.3.8
 rawpy==0.28.0
 # The editor develops RAW files with FlashRaw (api/editing/source.py), 5 to 9 times
 # faster than LibRaw; rawpy stays for what it cannot read and for embedded thumbnails.
-flashraw==0.3.1
+flashraw==0.6.0
 psutil==7.2.2
 concurrent-log-handler==0.9.31
 watchdog==7.1.1
 # Error reporting (#2938): captures errors into the saved error reports (api/error_reports).
-sentry-sdk==2.74.0
+sentry-sdk==2.77.0
 
 # tokenizers is in requirements.nodeps.txt, installed after this file with --no-deps.
 argon2-cffi==25.1.0
@@ -67,8 +67,8 @@ argon2-cffi==25.1.0
 # GPU with a Vulkan (Linux), Direct3D 12 (Windows) or Metal (macOS) driver
 # (service/onnx_session.py). The plugin needs onnxruntime >= 1.24.4 and, on Linux,
 # libvulkan.so.1 (the backend base image installs it); without a GPU it stays idle.
-onnxruntime==1.31.1
-onnxruntime-ep-webgpu==0.5.0
+onnxruntime==1.32.0
+onnxruntime-ep-webgpu==0.6.0
 # pyclipper: polygon offsetting for the PP-OCRv6 detector's DBPostProcess
 # (unclip step).
 pyclipper==1.4.0
