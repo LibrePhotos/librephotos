@@ -14,6 +14,7 @@ const SSO_ERROR_MESSAGE_KEYS: Record<string, ParseKeys> = {
   account_inactive: "login.sso.erroraccountinactive",
   provider_cancelled: "login.sso.errorprovidercancelled",
   provider_error: "login.sso.errorprovider",
+  provider_unreachable: "login.sso.errorproviderunreachable",
 };
 
 /**

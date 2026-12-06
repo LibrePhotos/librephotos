@@ -22,6 +22,7 @@ from collections.abc import Callable, Mapping
 from urllib.parse import urlsplit
 
 import sentry_sdk
+from django.db import OperationalError as DatabaseOperationalError
 from sentry_sdk.envelope import Envelope
 from sentry_sdk.integrations.atexit import AtexitIntegration
 from sentry_sdk.integrations.dedupe import DedupeIntegration
@@ -97,8 +98,36 @@ def _client_disconnect(hint: Hint) -> bool:
     )
 
 
+CONNECTING = "get_new_connection"
+
+
+def _raised_while_connecting(error: BaseException) -> bool:
+    frame = error.__traceback__
+    while frame is not None:
+        if frame.tb_frame.f_code.co_name == CONNECTING:
+            return True
+        frame = frame.tb_next
+    return False
+
+
+def _database_unreachable(hint: Hint) -> bool:
+    exc_info = hint.get("exc_info")
+    error: BaseException | None = exc_info[1] if exc_info else None
+    seen: set[int] = set()
+    while error is not None and id(error) not in seen:
+        seen.add(id(error))
+        if isinstance(error, DatabaseOperationalError) and _raised_while_connecting(
+            error
+        ):
+            return True
+        error = error.__cause__
+    return False
+
+
 def _drop_noise(event: Event, hint: Hint) -> Event | None:
-    return None if _client_disconnect(hint) else event
+    if _client_disconnect(hint) or _database_unreachable(hint):
+        return None
+    return event
 
 
 def _events(envelope: Envelope) -> list[dict[str, Json]]:

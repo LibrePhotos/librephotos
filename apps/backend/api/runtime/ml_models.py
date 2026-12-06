@@ -809,6 +809,14 @@ def _next_selected(tried: set[str]) -> MlModel | None:
 def _try_download(model: MlModel, failures: list[str]) -> None:
     try:
         download_model(model)
+    except _TRANSIENT_ERRORS as error:
+        logger.warning(
+            "Could not download model %s: the server did not answer after %s attempts (%s)",
+            model["name"],
+            DOWNLOAD_ATTEMPTS,
+            type(error).__name__,
+        )
+        failures.append(f"{model['name']}: {error}")
     except Exception as error:
         logger.exception("Failed to download model %s", model["name"])
         failures.append(f"{model['name']}: {error}")

@@ -214,3 +214,14 @@ A failed attempt returns to the login page with an explanation. The usual causes
 | This LibrePhotos account is turned off. Ask an administrator to turn it back on. | The matching account is deactivated: turn it back on |
 | Single sign-on is not fully configured: the administrator needs to set this server's public URL (FRONTEND_BASE_URL). | Set `FRONTEND_BASE_URL` |
 | Provider-side "invalid redirect URI" | The redirect URI at your provider must match the callback URL above exactly, including the trailing slash |
+
+<Since version="1.8.0" /> When LibrePhotos cannot reach the identity provider at
+all (it is down, or its address does not resolve from the LibrePhotos server),
+the login page says "LibrePhotos could not reach your identity provider. Try
+again later, or sign in with your password." The server log has a warning
+starting `SSO provider`. Check that the server reaches the provider's address.
+Up to 1.7.0 the browser showed a server error instead.
+If the provider answers its discovery address with an error instead, for
+example a 404 for a wrong realm in the server URL, the login page shows the
+general provider error and the server log has a warning naming the answer.
+Check the server URL.

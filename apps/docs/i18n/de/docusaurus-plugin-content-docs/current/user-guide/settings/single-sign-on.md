@@ -212,3 +212,16 @@ Ein fehlgeschlagener Versuch führt mit einer Erklärung zur Anmeldeseite zurüc
 | Dieses LibrePhotos-Konto ist ausgeschaltet. Bitte einen Administrator, es wieder einzuschalten. | Das passende Konto ist deaktiviert: Schalte es wieder ein |
 | Single Sign-On ist nicht vollständig eingerichtet: Der Administrator muss die öffentliche URL dieses Servers festlegen (FRONTEND_BASE_URL). | Lege `FRONTEND_BASE_URL` fest |
 | Anbieterseitig „invalid redirect URI“ (ungültige Weiterleitungs-URI) | Die Weiterleitungs-URI bei deinem Anbieter muss genau der Callback-URL oben entsprechen, auch mit dem Schrägstrich am Ende |
+
+<Since version="1.8.0" /> Wenn LibrePhotos den Identitätsanbieter gar nicht
+erreicht (er ist ausgefallen, oder seine Adresse lässt sich vom LibrePhotos-Server
+aus nicht auflösen), sagt die Anmeldeseite „LibrePhotos could not reach your
+identity provider. Try again later, or sign in with your password.“ (LibrePhotos
+konnte deinen Identitätsanbieter nicht erreichen. Versuche es später erneut oder
+melde dich mit deinem Passwort an.) Das Serverprotokoll zeigt eine Warnung, die mit
+`SSO provider` beginnt. Prüfe, ob der Server die Adresse des Anbieters erreicht.
+Bis 1.7.0 zeigte der Browser stattdessen einen Serverfehler.
+Antwortet der Anbieter auf seine Discovery-Adresse dagegen mit einem Fehler,
+zum Beispiel mit 404 wegen eines falschen Realms in der Server-URL, zeigt die
+Anmeldeseite den allgemeinen Anbieterfehler, und das Serverprotokoll hat eine
+Warnung mit der Antwort. Prüfe die Server-URL.

@@ -10,6 +10,7 @@ login is indistinguishable from a password login everywhere downstream.
 
 import logging
 
+import requests
 from allauth.socialaccount.models import SocialApp
 from allauth.socialaccount.providers.oauth2.views import (
     OAuth2CallbackView,
@@ -95,6 +96,20 @@ def _oidc_view(
         # the call has to be inside the try (allauth's own view wraps only the
         # construction and lets this escape as a 500).
         raise Http404
+    except (requests.ConnectionError, requests.Timeout) as error:
+        logger.warning(
+            "SSO provider %s could not be reached: %s",
+            provider_id,
+            error,
+        )
+        return HttpResponseRedirect("/login?sso_error=provider_unreachable")
+    except requests.RequestException as error:
+        logger.warning(
+            "SSO provider %s answered its discovery request with an error: %s",
+            provider_id,
+            error,
+        )
+        return HttpResponseRedirect("/login?sso_error=provider_error")
 
 
 @login_not_required
