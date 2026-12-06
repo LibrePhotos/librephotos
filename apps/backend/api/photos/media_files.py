@@ -14,6 +14,7 @@ import logging
 import os
 
 from api.mime import (
+    AUDIO_EXTENSIONS,
     IMAGE_EXTENSIONS,
     METADATA_EXTENSIONS,
     RAW_EXTENSIONS,
@@ -99,6 +100,8 @@ def detect_file_type(path: str) -> int:
 
 
 def is_video(path: str) -> bool:
+    if extension(path) in AUDIO_EXTENSIONS:
+        return False
     try:
         # Sniffed only: a corrupt file with a video extension must not become a video.
         return (sniffed_mime_type(path) or "").find("video") != -1
@@ -128,6 +131,8 @@ def looks_like_media(path: str) -> bool:
         return True
     if is_raw(path) or is_metadata(path):
         return True
+    if extension(path) in AUDIO_EXTENSIONS:
+        return False
     return (sniffed_mime_type(path) or "").startswith(("image/", "video/"))
 
 
@@ -145,7 +150,7 @@ def is_valid_media(path: str, user: User | None, name: str | None = None) -> boo
     """
     if is_staged_for_deletion(path) or is_staged_for_deletion(name or ""):
         return False
-    if _is_empty(path):
+    if extension(name or path) in AUDIO_EXTENSIONS or _is_empty(path):
         return False
     if is_video(path=path):
         # Once per file of a scan: feature_enabled caches the site switches.
