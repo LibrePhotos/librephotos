@@ -6,11 +6,14 @@ import {
   useSetFacesPersonLabelMutation,
 } from "../../../api_client/faces";
 import { useSettleEach } from "../../../api_client/useSettleEach";
+import type { ConfirmPlan } from "../confirmPlan";
 import type { FaceActionsState } from "./useFaceActions";
 import type { FaceSelection } from "./useVirtualizedGrid";
 
 /** What `track` hands back: the request's callbacks, which only end the faces' pending state. */
 type Callbacks = ReturnType<FaceActionsState["track"]>;
+
+const idOf = (face: FaceSelection) => face.face_id;
 
 /**
  * Delete, Restore, Not this person and Label faces on the selected faces: the faces are pending
@@ -20,40 +23,39 @@ type Callbacks = ReturnType<FaceActionsState["track"]>;
 export function useSelectedFaceActions(
   selectedFaces: readonly FaceSelection[],
   dropFaces: (faceIds: readonly number[]) => void,
-  track: FaceActionsState["track"]
+  faceActions: Pick<FaceActionsState, "track" | "pendingFaceIds">
 ) {
+  const { track, pendingFaceIds } = faceActions;
   const settleEach = useSettleEach();
   const { mutateAsync: deleteFaces } = useDeleteFacesMutation();
   const { mutateAsync: setFacesPersonLabel } = useSetFacesPersonLabelMutation();
   const { mutateAsync: restoreFaces } = useRestoreFacesMutation();
 
   const send = useCallback(
-    (faces: readonly FaceSelection[], request: (faceIds: number[], callbacks: Callbacks) => void) => {
-      if (faces.length === 0) return;
-      const faceIds = faces.map(face => face.face_id);
+    (faceIds: readonly number[], request: (faceIds: number[], callbacks: Callbacks) => void) => {
+      const free = faceIds.filter(id => !pendingFaceIds.has(id));
+      if (free.length === 0) return;
       request(
-        faceIds,
-        track(faceIds, () => dropFaces(faceIds))
+        free,
+        track(free, () => dropFaces(free))
       );
     },
-    [track, dropFaces]
+    [track, dropFaces, pendingFaceIds]
   );
 
-  return useMemo(
-    () => ({
-      deleteSelected: () =>
-        send(selectedFaces, (faceIds, callbacks) => settleEach(deleteFaces, { faceIds }, callbacks)),
+  return useMemo(() => {
+    const selected = selectedFaces.map(idOf);
+    const labelAs = (faceIds: readonly number[], personName: string) =>
+      send(faceIds, (ids, callbacks) => settleEach(setFacesPersonLabel, { faceIds: ids, personName }, callbacks));
+    return {
+      deleteSelected: () => send(selected, (faceIds, callbacks) => settleEach(deleteFaces, { faceIds }, callbacks)),
       // The Deleted tab's Restore (#127)
-      restoreSelected: () =>
-        send(selectedFaces, (faceIds, callbacks) => settleEach(restoreFaces, { faceIds }, callbacks)),
-      rejectSelected: () =>
-        send(selectedFaces, (faceIds, callbacks) =>
-          settleEach(setFacesPersonLabel, { faceIds, personName: UNKNOWN_PERSON_NAME }, callbacks)
-        ),
+      restoreSelected: () => send(selected, (faceIds, callbacks) => settleEach(restoreFaces, { faceIds }, callbacks)),
+      rejectSelected: () => labelAs(selected, UNKNOWN_PERSON_NAME),
+      confirm: (plan: ConfirmPlan) => plan.people.forEach(person => labelAs(person.faceIds, person.name)),
+      confirmFaces: labelAs,
       /** The Label faces dialog: the selection, or a cluster's faces ("Add a name"). */
-      label: (faces: readonly FaceSelection[], personName: string) =>
-        send(faces, (faceIds, callbacks) => settleEach(setFacesPersonLabel, { faceIds, personName }, callbacks)),
-    }),
-    [send, selectedFaces, deleteFaces, restoreFaces, setFacesPersonLabel, settleEach]
-  );
+      label: (faces: readonly FaceSelection[], personName: string) => labelAs(faces.map(idOf), personName),
+    };
+  }, [send, selectedFaces, deleteFaces, restoreFaces, setFacesPersonLabel, settleEach]);
 }

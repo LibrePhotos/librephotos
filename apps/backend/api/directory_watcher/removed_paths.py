@@ -117,7 +117,13 @@ def _named_file_paths(user: User, candidates: list[str]) -> tuple[set[str], list
     to a photo count: one detached before is not named again.
     """
     files = File.objects.filter(photo__in=Photo.objects.owned_by(user))
-    named = set(files.filter(path__in=candidates).values_list("path", flat=True))
+    named = {
+        path
+        for start in range(0, len(candidates), _BATCH)
+        for path in files.filter(
+            path__in=candidates[start : start + _BATCH]
+        ).values_list("path", flat=True)
+    }
     unmatched: list[str] = []
     for path in candidates:
         if path in named:

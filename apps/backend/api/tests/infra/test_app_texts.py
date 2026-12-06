@@ -12,6 +12,7 @@ from librephotos import app_texts
 from librephotos.app_texts import ENGLISH, Text, best_match, catalog, languages
 
 SOURCES = ("librephotos", "api/updates", "api/views")
+INSTALLER = "installer."
 KEY_MAKERS = ("Text", "notice")
 WEB_LOCALES = REPO_ROOT / "apps" / "frontend" / "src" / "locales"
 FORMAL = (" Sie ", " Ihr ", " Ihre ", " Ihnen ")
@@ -34,7 +35,7 @@ def literal_keys(call):
 
 
 def used_keys():
-    keys, prefixes = set(), set()
+    keys, prefixes = set(), {INSTALLER}
     for folder in SOURCES:
         for path in (BACKEND_ROOT / folder).rglob("*.py"):
             tree = ast.parse(path.read_text(encoding="utf-8"))

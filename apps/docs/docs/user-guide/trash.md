@@ -4,7 +4,7 @@ description: "A overview on how Trash works"
 sidebar_position: 17
 ---
 
-### Deleting images
+### Deleting images {#deleting-images}
 
 1. Mark file as "deleted". Select the image you want to delete, open the selection actions menu (⋮) and click **Move to trash** (on a wide screen, the trash button in the selection bar does the same).
 2. Open **Trash** in the sidebar. On a phone it is in the account menu: tap your picture at the right end of the bar at the bottom of the screen.
@@ -15,7 +15,7 @@ sidebar_position: 17
 
 You can also restore a photo instead of deleting it: select it in Trash and click the blue undo-arrow icon (tooltip *Restore photo*) to remove the "deleted" status.
 
-<Since version="1.5.0" /> While a photo is in the trash, its faces are not on the [face dashboard](./face-recognition.md#train-faces) and face training does not use them. Restoring the photo brings them back.
+<Since version="1.5.0" /> While a photo is in the trash, its faces are not on the [Faces page](./face-recognition.md#train-faces) and face training does not use them. Restoring the photo brings them back.
 
 Deleting the images from the file system only works, if LibrePhotos has the access to the images. If it is read only, files will not be deleted.
 
@@ -30,7 +30,7 @@ Deleting a photo permanently keeps its exact copies in other folders: LibrePhoto
 
 :::
 
-### When a photo was moved to the trash
+### When a photo was moved to the trash {#when-a-photo-was-moved-to-the-trash}
 
 LibrePhotos records the moment a photo goes to the trash, whether you moved it there yourself or resolving a [duplicate](./duplicate-detection.md) did. Restoring the photo clears that date, so moving it to the trash again starts over. Photos that were already in the trash when you updated count as trashed on the date they were last changed.
 
@@ -38,7 +38,7 @@ Open a trashed photo and its details say **Moved to the trash on** that date: in
 
 The subtitle of the Trash page says which rule applies: **Photos in the trash are deleted for good after N days**, or **Photos stay in the trash until you empty it** while automatic deletion is off.
 
-### Emptying the trash
+### Emptying the trash {#emptying-the-trash}
 
 The red **Empty trash** button in the header of the Trash page (a red icon on a phone) permanently deletes every photo in **your** trash in one go. The photos of other users are never touched.
 
@@ -49,7 +49,7 @@ The red **Empty trash** button in the header of the Trash page (a red icon on a 
 
 Like **Delete permanently**, it deletes the original files from disk, and it cannot be undone. It runs as a background job, so a large trash no longer runs into a timeout the way selecting everything and deleting it does. While it runs the button says **Emptying the trash**; the job shows up in the [job list](./job-system.md#empty-trash) with how far it got. When it is done, a message says how many photos were deleted. A photo that cannot be deleted (for example on a read-only library) is skipped and stays in the trash; the job then ends as failed, and the message says how many photos are left.
 
-### When the drive with the photos is not connected
+### When the drive with the photos is not connected {#when-the-drive-with-the-photos-is-not-connected}
 
 <Since version="1.8.0" /> In the [Windows](../installation/windows-standalone.md) and [Mac](../installation/macos.md) program a photo is only deleted for good together with its file. When the drive with the file is not connected, or another drive has its letter or name, **Empty trash** and **Delete permanently** keep the photo in the trash. A message says how many photos stay, for example "3 photos stay in the trash. The drive with their files is not connected. Plug it in and try again." Photos on your other drives are deleted as usual. When you pull the drive out while the trash is being emptied, the photos that are left stay in the trash too. Up to 1.7.0 these photos left the trash while their files stayed on the drive, and the next scan added them again.
 
@@ -57,7 +57,7 @@ For a drive that LibrePhotos has not remembered, it also reads the file before i
 
 Is the drive gone for good? Then follow [the steps for a lost drive](./missing-photos.md#when-an-external-drive-is-unplugged). After them you can empty the trash.
 
-### Deleting photos from the trash automatically
+### Deleting photos from the trash automatically {#deleting-photos-from-the-trash-automatically}
 
 An administrator can have LibrePhotos empty the trash on its own: in **Admin area > Site settings**, **Delete photos from the trash after** takes a number of days. A daily task then permanently deletes every photo that has been in the trash for longer than that, for all users.
 
@@ -75,7 +75,7 @@ A photo the cleanup cannot delete is skipped and tried again the next day. Apps 
 
 <Since version="1.8.0" /> A photo you restore and move to the trash again while the cleanup runs is not deleted: its time in the trash starts over.
 
-### Deleting missing images
+### Deleting missing images {#deleting-missing-images}
 
 Missing images can happen, when you moved files outside of the LibrePhotos photo folder or if you deleted them with a third party tool like the filesystem. In this case the metadata, thumbnail and faces still exist, but the actual file is not known to LibrePhotos.
 

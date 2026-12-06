@@ -62,7 +62,7 @@ export function fenceFor(store: QueueStore, signedIn: () => number | null = curr
     const user = signedIn();
     if (owner === null || owner.user === user) return true;
     store.endSession();
-    sessionChangedElsewhere(user);
+    sessionChangedElsewhere({ user, loggedOut: user === null });
     return false;
   };
   return {

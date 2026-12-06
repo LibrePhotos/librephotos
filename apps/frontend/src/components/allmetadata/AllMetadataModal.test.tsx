@@ -153,15 +153,18 @@ describe("AllMetadataModal", () => {
     expect(stubs.refetch).toHaveBeenCalledOnce();
   });
 
-  it("asks for the drive when it is not connected", async () => {
+  it.each([
+    ["drive_not_connected", "The drive with this photo is not connected. Plug it in and try again."],
+    ["another_drive", "If you copied them to a new drive, scan your photos once."],
+  ])("asks for the drive (%s)", async (code, text) => {
     stubs.state = {
       error: new ApiError(404, "/photos/p1/metadata/raw/", "Not Found", {
-        errors: [{ field: null, message: "The drive is away.", code: "drive_not_connected" }],
+        errors: [{ field: null, message: "The drive is away.", code }],
       }),
       isFetching: false,
     };
     await renderModal();
-    expect(dialog().textContent).toContain("The drive with this photo is not connected. Plug it in and try again.");
+    expect(dialog().textContent).toContain(text);
   });
 
   it("says when ExifTool failed", async () => {

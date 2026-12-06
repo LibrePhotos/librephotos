@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them.
+Last confirmed against the code at e9df8bdc9 plus the fix of 1.8.0 (`fix/race-platform`); ModelInstall, ModelPick, RollingDeploy, SidecarSupervisor, AppQuit, SettingsSync, SettingDefault and SwitchCache at 2b0bc57f1 plus the fixes of the PR that added them; PortChoice, StartFailure and QuitSignal at d01d7ec55 plus the fixes of the PR that added them; QuitFromPage and UpdateNotice at a7b501203 plus the fixes of the PR that added them; StartWithComputer at 4dd75e1a2 plus the PR that added it.
 
 ## BackupPrune
 
@@ -256,6 +256,42 @@ Two tabs, because the second one may sign up or save a folder in between. Left o
 | SetupResumeBrokenOldStep | mutation: the old steps are unknown values | NotLost |
 | SetupResumeBrokenScanLast | mutation: the setup ends before the scan starts | action-property ReadFirst |
 
+## OwnComputer
+
+Promise (`apps/backend/api/accounts/own_computer.py`, `librephotos/open_key.py`, `librephotos/home_network.py`, `librephotos/owner_check.py`): the address for other devices is never open while there is no password (`PasswordFirst`). Without a password nobody but the browser the program opened gets in, and nobody chooses a new password without the confirmation of Windows or the Mac (`NobodyElse`), and its owner always does (`OwnerGetsIn`). Where the computer asks each time, nobody else sees the photos after a pause or a new start (`OnlyAsked`). The last choice holds, also after a crash and at the next start (`ChoiceHolds`).
+
+| Action | Code |
+|---|---|
+| `Start` | `standalone.main`: the server for this computer, and a new secret for the keys (`OpenKeys.begin`) |
+| `GiveKey` | the address the program opens (`OpenKeys.issue`), at a start or for `POST /api/own-computer/open/` |
+| `SignUp` | `SignupUserSerializer`: the first account without a password needs a key |
+| `Enter` | `POST /api/own-computer/enter/`: the key is redeemed once, only while nothing but this computer can connect |
+| `Type` | `POST /api/auth/token/obtain/` |
+| `Other`, `OtherUsed` | another account of the computer, another website, a tunnel or a proxy; they never get a key, at most one that was used |
+| `On`, `OnNext` | `POST /api/own-computer/devices/`: password and `OTHER_DEVICES` in one transaction, then `HomeNetwork.open` |
+| `Off`, `OffNext` | the same request the other way: the choice, then `HomeNetwork.close` |
+| `Reopen` | after a start: `HomeNetwork` opens again when the choice is stored and there is a password |
+| `AskNew`, `Confirm`, `Cancel` | `open_password_window`: `owner_check.confirm_owner` asks, one prompt at a time, and the token is made after "confirmed" only |
+| `NewPassword` | `POST /api/auth/password/reset/confirm/` with that token |
+| `TurnOn`, `TurnOff` | `POST /api/own-computer/asking/`, or `ask_each_time` of the first account: `ASK_EACH_TIME` |
+| `Pause` | `Presence` forgets a sign-in 15 minutes after its last request, and `is_still_here` refuses its tokens. Only a window that is closed or hidden pauses: a visible one asks for the running jobs every 15 seconds |
+| `SitDown` | somebody else at the desktop, without the PIN or password of the computer |
+| `Crash` | the program ends, also inside a request |
+
+Left out: an explicit `--host` and a second account (keys do not work then, and the sign-in page asks for a password), and that a key ends after an hour. Constants: `MaxCrashes`, `MaxSwitches`, `AutoSignIn`, `KeyTwice`, `Order`, `AsksPassword`, `Stores`, `Confirms`, `Asks`.
+
+| Config | Kind | Expected |
+|---|---|---|
+| OwnComputer | code | ok |
+| OwnComputerBrokenAutoSignIn | mutation: everybody on this computer is signed in | NobodyElse |
+| OwnComputerBrokenKeyTwice | mutation: a used key works again | NobodyElse |
+| OwnComputerBrokenAddressFirst | mutation: the address opens before the password is stored | PasswordFirst |
+| OwnComputerBrokenChoiceAlone | mutation: the choice is stored first, and a start trusts it alone | PasswordFirst |
+| OwnComputerBrokenNotStored | the code before 1.8.0: the choice is an option of one start | liveness ChoiceHolds |
+| OwnComputerBrokenUnasked | mutation: the reset token is made without asking who it is | NobodyElse |
+| OwnComputerBrokenOldSignIn | mutation: only a new window asks, an old sign-in goes on | OnlyAsked |
+| OwnComputerBrokenKeyAlone | mutation: the key signs in without asking | OnlyAsked |
+
 ## RollingDeploy
 
 Promise (`apps/backend/api/jobs/worker.py`, `release_guard.py`, `store.py`): while two releases share one queue, old code runs no task of a release that migrated the database (`NoOldCodeOnNewTasks`), a task the new release queued is not lost to an old worker (`NewTaskNotLost`), and the job ends (`JobEnds`).
@@ -386,6 +422,45 @@ Promises (`apps/backend/api/views/desktop_app.py`, `librephotos/standalone.py` `
 | QuitFromPageBrokenLostAnswer | mutation: only the answer to the quit counts | liveness SaysClosed |
 | QuitFromPageBrokenNoQuestion | mutation: a running job is not asked about | StopsWorkOnlyAfterYes |
 
+## WindowKey
+
+Promises (`apps/frontend/src/api_client/session.ts`, `ownWindow.ts`, `components/auth/useOpenKeyEntry.ts`): the window LibrePhotos opens with a key shows the photos (`WindowOpens`), and so does a tab from before that waited on **LibrePhotos is closed** and loads again at the same moment (`TabGoesOn`). After **Log out** no unused key signs anybody in again (`LoggedOutStaysOut`).
+
+| Action | Code |
+|---|---|
+| `Load` | the page starts: `takeWindowAddress`, `followOtherTabs`, and the app or the sign-in page by the cookies |
+| `RanOut` | `expireSession`: where the computer asks each time, the sign-in from before this start is refused |
+| `LogOut` | `beginLogout`, `useLogoutMutation` |
+| `Enter` | `useOpenKeyEntry`, `POST /api/own-computer/enter/`, `beginSession` |
+| `Hear` | `sessionChangedElsewhere`: only `loggedOut` takes the key; a change of the person shown loads the page again |
+
+Simplified: a tab hears the other before it uses its key.
+
+| Config | Kind | Expected |
+|---|---|---|
+| WindowKey | code | ok |
+| WindowKeyBrokenRanOutForgets | mutation: a sign-in that ran out takes the key too | liveness WindowOpens |
+| WindowKeyBrokenLogoutKeeps | mutation: Log out leaves the key | LoggedOutStaysOut |
+
+## StartWithComputer
+
+Promises (`apps/backend/api/runtime/start_with_computer.py`, `api/views/desktop_app.py`; `apps/frontend/src/components/desktopapp`): whether LibrePhotos opens by itself when the computer starts is asked once, whatever the answer is (`AskedOnce`); what was turned on stays on until somebody turns it off, also when the same question is still open in another tab (`StaysOn`); a Yes is not taken as answered before it is done (`YesNotLost`).
+
+| Action | Code |
+|---|---|
+| `Open` | `should_ask` in `GET /api/desktop-app/`; `DesktopAppExtras`, one dialog at a time through the prompt queue |
+| `Yes`, `Set`, `Mark` | `POST /api/desktop-app/start-with-computer/` with `on: true`: `answer` writes the entry, then `START_WITH_COMPUTER_ASKED`, also when the computer refuses the entry |
+| `No` | the same request with `on: null`, for No and for closing the dialog: the entry stays as it is |
+| `Toggle` | `Tray._toggle_autostart`; `StartWithComputerSetting` with `on: true` or `on: false` |
+| `Crash` | LibrePhotos ends between the two writes |
+
+| Config | Kind | Expected |
+|---|---|---|
+| StartWithComputer | code | ok |
+| StartWithComputerBrokenMarkFirst | mutation: stored before it is done | YesNotLost |
+| StartWithComputerBrokenNoForgotten | mutation: No is not stored | AskedOnce |
+| StartWithComputerBrokenNoTurnsOff | mutation: No turns the entry off | StaysOn |
+
 ## UpdateNotice
 
 Promise (`apps/backend/api/updates/install.py` `Installer._begin`, `api/updates/tray.py` `download`, `move`): the last notification of a download is how it ended (`EndIsLast`, `HearsTheEnd`).
@@ -434,3 +509,5 @@ Promises (`apps/backend/librephotos/macos_app.py` `quit_on_signal`, `standalone.
 Email settings are not modelled: each save is one `UPDATE` of the columns it was sent (`save(update_fields=...)` in `api/serializers/email_config.py`), and since 1.8.0 the card sends only the fields the admin changed (`changedSettings` in `apps/frontend/src/components/settings/EmailSettings.tsx`, rebased on the server's values when they change), so two admins saving different fields keep both. Every email reads the row when it is sent (`DynamicEmailBackend`). The other site settings are one row each, written by one `UPDATE` and read from the database on every use; only the feature switches have a copy per process (SwitchCache), and only a setting's first read writes (SettingDefault).
 
 The commands `clear_cache`, `createadmin` and `createuser` are one statement each on data nobody else writes at that moment. The record of a moved standalone install is written once, whole, and read at the next start.
+
+**Show in Finder** / **Show in File Explorer** (`apps/backend/api/photos/show_in_folder.py`, `librephotos/file_manager.py`, `ShowInFolderView`): nothing is saved, the files are only read, and no request depends on another one. The only shared state is the semaphore that counts the threads waiting for a drive, which each thread gives back in `finally`. The tests cover it (`test_show_in_folder`).

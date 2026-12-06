@@ -22,6 +22,7 @@ import { useTranslation } from "react-i18next";
 import { ICON_SIZE } from "../../uiConstants";
 import { DisabledReason } from "../common/DisabledReason";
 import { menuShortcut } from "../common/menuShortcut";
+import { ShowInFolderItem } from "../desktopapp/ShowInFolder";
 import { FileActionItems } from "../photolist/FileActionItems";
 import { DownloadItems } from "./DownloadItems";
 import { FindSimilarPhotosItem } from "./FindSimilarPhotosItem";
@@ -133,6 +134,7 @@ export function LightboxMoreMenu(props: MoreMenuProps) {
         {ownPhoto && actions.isOwner && (
           <>
             <DownloadItems photo={ownPhoto} />
+            <ShowInFolderItem photoId={ownPhoto.id} />
             <Menu.Divider />
           </>
         )}

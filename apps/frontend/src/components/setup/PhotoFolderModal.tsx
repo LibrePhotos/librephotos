@@ -9,14 +9,16 @@ import { usePhotoFolder } from "./usePhotoFolder";
 type Props = Readonly<{
   opened: boolean;
   onClose: () => void;
+  isReplacing?: boolean;
 }>;
 
-function PhotoFolderForm({ onClose }: Pick<Props, "onClose">) {
+function PhotoFolderForm({ onClose, isReplacing }: Omit<Props, "opened">) {
   const { t } = useTranslation();
   const photoFolder = usePhotoFolder(onClose);
   return (
     <Stack gap="md">
       <Text size="sm">{t("setup.folder_text")}</Text>
+      {isReplacing && <Text size="sm">{t("usersettings.account.otherfolderkeeps")}</Text>}
       <PhotoFolderPicker photoFolder={photoFolder} />
       <Group justify="flex-end">
         <Button variant="light" onClick={onClose}>
@@ -30,7 +32,7 @@ function PhotoFolderForm({ onClose }: Pick<Props, "onClose">) {
   );
 }
 
-export function PhotoFolderModal({ opened, onClose }: Props) {
+export function PhotoFolderModal({ opened, onClose, isReplacing = false }: Props) {
   const { t } = useTranslation();
   return (
     <Modal
@@ -40,7 +42,7 @@ export function PhotoFolderModal({ opened, onClose }: Props) {
       size={DIALOG_SIZE.lg}
       styles={modalTitleStyles}
     >
-      <PhotoFolderForm onClose={onClose} />
+      <PhotoFolderForm onClose={onClose} isReplacing={isReplacing} />
     </Modal>
   );
 }

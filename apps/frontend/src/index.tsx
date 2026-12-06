@@ -8,6 +8,7 @@ import React from "react";
 // css
 import { createRoot } from "react-dom/client";
 import { apiClient, queryClient } from "./api_client/api";
+import { takeWindowAddress } from "./api_client/ownWindow";
 import { followOtherTabs } from "./api_client/session";
 import { App } from "./App";
 import { askBeforeLeavingWhileUploading, clearAtSessionBoundary } from "./components/upload/uploadQueueStore";
@@ -19,6 +20,7 @@ const container = document.getElementById("root");
 if (!container) {
   throw new Error("index.html has no #root element to render into");
 }
+takeWindowAddress();
 // Uncaught errors go to the server's saved error reports (#2938), which sends nothing on its own.
 installErrorReporting();
 installNewBuildReload();

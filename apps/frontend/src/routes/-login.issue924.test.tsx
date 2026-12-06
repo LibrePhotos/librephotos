@@ -62,6 +62,9 @@ vi.mock("@tanstack/react-query", async importOriginal => ({
 vi.mock("../api_client/auth", () => ({
   useIsAuthenticatedQuery: () => ({ data: false }),
   useIsFirstTimeSetupQuery: () => ({ data: false, isLoading: false }),
+  useInstallationQuery: () => ({ data: "server" }),
+  useOwnComputerQuery: () => ({ data: undefined, isLoading: false }),
+  useEnterOwnComputerMutation: () => ({ mutate: () => {}, isPending: false }),
   useLoginMutation: () => ({ mutate: stubs.login, isPending: false }),
   useSignUpMutation: () => stubs.noopMutation,
   useSsoConfigQuery: () => ({ data: { enabled: false, providers: [] } }),

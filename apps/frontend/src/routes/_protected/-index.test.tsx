@@ -81,6 +81,7 @@ vi.mock("../../api_client/albums/hooks", () => ({
 vi.mock("../../components/preparation/useTimelinePreparation", () => ({
   useTimelinePreparation: () => ({ preparing: undefined, firstScan: null, isChecking: false }),
 }));
+vi.mock("../../components/photolist/useWatchedEmptyText", () => ({ useWatchedEmptyText: () => undefined }));
 vi.mock("../../components/photolist/useScanEmptyStateAction", () => ({
   useHasNoScanDirectory: () => stubs.noScanDirectory,
 }));

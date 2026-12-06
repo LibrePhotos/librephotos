@@ -1,6 +1,7 @@
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
+from django.conf import settings
 from rest_framework import permissions
 from rest_framework.request import Request
 from rest_framework.views import APIView
@@ -36,9 +37,16 @@ def _names_this_computer(netloc: str) -> bool:
     return name == LOCALHOST or _is_loopback(name)
 
 
+def _netloc(origin: str) -> str | None:
+    try:
+        return urlsplit(origin).netloc
+    except ValueError:
+        return None
+
+
 def _from_our_own_page(request: Request, host: str) -> bool:
     origin = request.META.get("HTTP_ORIGIN")
-    if origin is not None and urlsplit(origin).netloc != host:
+    if origin is not None and _netloc(origin) != host:
         return False
     return request.META.get("HTTP_SEC_FETCH_SITE", SAME_ORIGIN) == SAME_ORIGIN
 
@@ -46,7 +54,8 @@ def _from_our_own_page(request: Request, host: str) -> bool:
 def from_this_computer(request: Request) -> bool:
     host = request.META.get("HTTP_HOST", "")
     return (
-        _is_loopback(request.META.get("REMOTE_ADDR"))
+        not settings.DEMO_SITE
+        and _is_loopback(request.META.get("REMOTE_ADDR"))
         and not any(name in request.META for name in FORWARDING_HEADERS)
         and _names_this_computer(host)
         and _from_our_own_page(request, host)

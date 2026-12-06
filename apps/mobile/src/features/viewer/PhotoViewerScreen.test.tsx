@@ -331,8 +331,10 @@ describe("PhotoViewerScreen", () => {
         if (!url.includes("/photos/hashA/")) return jsonResponse({}, 404);
         asked += 1;
         if (asked > 1) return jsonResponse(kept("Potsdam", "New"));
-        const { outboxId } = await captionPhoto(t.db, { imageHash: "hashA", caption: "New" }, Date.now() + 1);
-        await deleteOutboxRow(t.db, outboxId, Date.now() + 1);
+        const sentAt = Date.now() + 1;
+        const { outboxId } = await captionPhoto(t.db, { imageHash: "hashA", caption: "New" }, sentAt);
+        await deleteOutboxRow(t.db, outboxId, sentAt);
+        while (Date.now() <= sentAt) await new Promise((resolve) => setTimeout(resolve, 1));
         return jsonResponse(kept("Berlin", "Old"));
       });
 

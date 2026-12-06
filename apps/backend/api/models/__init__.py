@@ -22,6 +22,7 @@ from api.models.face import Face
 from api.models.file import File, FileCopy
 from api.models.library_drive import LibraryDrive
 from api.models.library_folder import LibraryFolder
+from api.models.library_look import LibraryLook
 from api.models.library_mount import LibraryMount
 from api.models.library_share import LibraryShare
 from api.models.long_running_job import LongRunningJob
@@ -53,6 +54,7 @@ from api.models.upgrade_task_state import UpgradeTaskState
 from api.models.upload_followup_state import UploadFollowupState
 from api.models.user import User
 from api.models.user_place import UserPlace
+from api.models.waiting_write import WaitingWrite
 
 __all__ = [
     "AlbumAuto",
@@ -77,6 +79,7 @@ __all__ = [
     "Face",
     "LibraryDrive",
     "LibraryFolder",
+    "LibraryLook",
     "NextcloudFolder",
     "LibraryMount",
     "LibraryShare",
@@ -107,6 +110,7 @@ __all__ = [
     "UpgradeTaskState",
     "UploadFollowupState",
     "User",
+    "WaitingWrite",
     "UserPlace",
     "WorkerProcess",
     "File",

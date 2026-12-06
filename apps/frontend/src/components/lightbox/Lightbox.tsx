@@ -63,6 +63,7 @@ function LightboxViewer(props: ExtendedLightBoxProps) {
     onChangedIndex,
     onImageChange,
     startSlideshow,
+    extrasOf,
   } = props;
   const [lightboxImageId, setLightboxImageId] = useState(selectedImage);
   // The address names another photo (Back, a link, the grid): show that one. Compared while
@@ -200,6 +201,7 @@ function LightboxViewer(props: ExtendedLightBoxProps) {
 
   // A viewer who is not the owner gets no photo details, only what the grid knows.
   const gridItem = readOnly ? currentItem : undefined;
+  const extras = currentItem && extrasOf ? extrasOf(currentItem, photoDetails) : null;
 
   return (
     <UnsavedDraftsContext.Provider value={drafts}>
@@ -229,12 +231,16 @@ function LightboxViewer(props: ExtendedLightBoxProps) {
                 beforeTrash={guard}
                 startSlideshow={startSlideshow && !editorClosed}
                 gridItem={gridItem}
+                region={extras?.region}
+                regionSeconds={extras?.regionSeconds}
+                footer={extras?.footer}
                 toolbarTitle={
                   <LightboxTitle
                     // A viewer who is not the owner has no details: the grid's date and place
                     timestamp={photoDetails?.exif_timestamp ?? currentItem?.date}
                     place={photoDetails?.search_location ?? currentItem?.location}
-                    position={position}
+                    group={extras?.group?.name}
+                    position={extras?.group ?? position}
                   />
                 }
               />

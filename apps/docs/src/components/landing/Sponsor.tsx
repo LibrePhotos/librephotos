@@ -1,5 +1,6 @@
 import React, { type ReactNode } from "react";
 import Link from "@docusaurus/Link";
+import Translate from "@docusaurus/Translate";
 import useBaseUrl from "@docusaurus/useBaseUrl";
 import landing from "@site/src/components/landing/landing.module.css";
 import styles from "@site/src/pages/index.module.css";
@@ -33,7 +34,12 @@ function Maintainer() {
       <figcaption>
         <strong>Niaz Faridani-Rad</strong>
         <span>
-          Maintainer of LibrePhotos and <Link href="https://github.com/savvasdalkitsis/uhuruphotos-android">UhuruPhotos</Link>
+          <Translate
+            id="sponsor.maintainer"
+            values={{ uhuru: <Link href="https://github.com/savvasdalkitsis/uhuruphotos-android">UhuruPhotos</Link> }}
+          >
+            {"Maintainer of LibrePhotos and {uhuru}"}
+          </Translate>
           {" · "}
           <Link href={MAINTAINER_URL}>@derneuere</Link>
         </span>
@@ -48,28 +54,39 @@ export function Sponsor() {
       <div className="container">
         <div className={landing.sponsor}>
           <div>
-            <p className={styles.eyebrow}>Support the project</p>
-            <h2 className={styles.h2}>Independent, and funded by the people who use it.</h2>
+            <p className={styles.eyebrow}>
+              <Translate id="sponsor.eyebrow">Support the project</Translate>
+            </p>
+            <h2 className={styles.h2}>
+              <Translate id="sponsor.title">Independent, and funded by the people who use it.</Translate>
+            </h2>
             <Maintainer />
             <p className={styles.sectionLead}>
-              Hi, I'm Niaz. Since 2025 I've written more than half of everything that went into LibrePhotos, and I
-              cut every release since 1.0. There are no investors and no ads behind it, and nothing sells your data:
-              LibrePhotos is paid for by the people who use it, and it answers only to them.
+              <Translate id="sponsor.lead.who">
+                Hi, I'm Niaz. Since 2025 I've written more than half of everything that went into LibrePhotos, and I
+                cut every release since 1.0. There are no investors and no ads behind it, and nothing sells your data:
+                LibrePhotos is paid for by the people who use it, and it answers only to them.
+              </Translate>
             </p>
             <p className={styles.sectionLead}>
-              Sponsoring pays for my time on releases, the hardware the models are tested on and the servers behind
-              the demo and these docs. If LibrePhotos replaces a cloud subscription for you, putting a part of that
-              toward it keeps it independent.
+              <Translate id="sponsor.lead.why">
+                Sponsoring pays for my time on releases, the hardware the models are tested on and the servers behind
+                the demo and these docs. If LibrePhotos replaces a cloud subscription for you, putting a part of that
+                toward it keeps it independent.
+              </Translate>
             </p>
             <ul className={landing.sponsorFacts}>
               <li>
-                <strong>MIT</strong>licensed, forever
+                <strong>MIT</strong>
+                <Translate id="sponsor.fact.mit">licensed, forever</Translate>
               </li>
               <li>
-                <strong>0</strong>trackers or phone-home
+                <strong>0</strong>
+                <Translate id="sponsor.fact.trackers">trackers or phone-home</Translate>
               </li>
               <li>
-                <strong>0</strong>investors
+                <strong>0</strong>
+                <Translate id="sponsor.fact.investors">investors</Translate>
               </li>
             </ul>
           </div>
@@ -81,8 +98,12 @@ export function Sponsor() {
                 </Icon>
               </span>
               <span>
-                <strong>Sponsor me on GitHub</strong>
-                <span>Monthly, from a few euros. Your name goes in the release notes.</span>
+                <strong>
+                  <Translate id="sponsor.github">Sponsor me on GitHub</Translate>
+                </strong>
+                <span>
+                  <Translate id="sponsor.github.body">Monthly, from a few euros. Your name goes in the release notes.</Translate>
+                </span>
               </span>
             </Link>
             <Link href={PAYPAL_URL} className={landing.sponsorCard}>
@@ -92,8 +113,12 @@ export function Sponsor() {
                 </Icon>
               </span>
               <span>
-                <strong>Donate with PayPal</strong>
-                <span>A one-time thank you, no GitHub account needed.</span>
+                <strong>
+                  <Translate id="sponsor.paypal">Donate with PayPal</Translate>
+                </strong>
+                <span>
+                  <Translate id="sponsor.paypal.body">A one-time thank you, no GitHub account needed.</Translate>
+                </span>
               </span>
             </Link>
             <Link to="/docs/development" className={landing.sponsorCard}>
@@ -103,8 +128,12 @@ export function Sponsor() {
                 </Icon>
               </span>
               <span>
-                <strong>Contribute code or translations</strong>
-                <span>Every pull request and Weblate string helps just as much.</span>
+                <strong>
+                  <Translate id="sponsor.contribute">Contribute code or translations</Translate>
+                </strong>
+                <span>
+                  <Translate id="sponsor.contribute.body">Every pull request and Weblate string helps just as much.</Translate>
+                </span>
               </span>
             </Link>
           </div>

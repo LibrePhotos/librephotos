@@ -132,6 +132,8 @@ MACOS_BYTECODE_MODULES = [
     "AppKit",
     "Foundation",
     "CoreFoundation",
+    "LocalAuthentication",
+    "Security",
     "objc",
     "PyObjCTools",
 ]
@@ -240,7 +242,7 @@ def nuitka_command(output_dir, jobs, version, cache=True):
         command.append(f"--jobs={jobs}")
     if not cache:
         command.append("--disable-cache=all")
-    icon = FRONTEND / "public" / "favicon.ico"
+    icon = BACKEND / "installer" / "librephotos.ico"
     if sys.platform == "win32" and icon.exists():
         command.append(f"--windows-icon-from-ico={icon}")
     command += [f"--include-package={name}" for name in INCLUDE_PACKAGES]
@@ -274,7 +276,7 @@ def platform_options(version):
         "--company-name=LibrePhotos",
         "--product-name=LibrePhotos",
         f"--product-version={version}",
-        "--file-description=LibrePhotos standalone server",
+        "--file-description=LibrePhotos",
         "--windows-console-mode=attach",
     ]
 

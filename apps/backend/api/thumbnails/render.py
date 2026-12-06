@@ -31,6 +31,7 @@ from api.models.thumbnail import (
 )
 from api.photos.file_cleanup import remove_abandoned_staged_thumbnails
 from api.photos.media_files import is_raw
+from api.photos.right_drive import WrongDriveError, on_wrong_drive
 from api.runtime import binaries, sidecars
 from api.runtime.features import feature_enabled
 from api.thumbnails import thumbhash
@@ -682,11 +683,18 @@ def _try_still(thumbnail: Thumbnail, targets: Mapping[Output, str]) -> bool:
     return True
 
 
+def _original_of(thumbnail: Thumbnail) -> str:
+    path = thumbnail.main_file_path()
+    if on_wrong_drive(thumbnail.photo.owner_id, path):
+        raise WrongDriveError("the drive with this photo is not connected")
+    return path
+
+
 def _try_clip(thumbnail: Thumbnail, path: str, has_still: bool) -> bool:
     photo = thumbnail.photo
     try:
         create_animated_thumbnail(
-            input_path=thumbnail.main_file_path(),
+            input_path=_original_of(thumbnail),
             output_height=SQUARE_THUMBNAIL_HEIGHTS[CLIP[0]],
             output_path=STAGED_THUMBNAIL_DIR,
             hash=_staged_stem(path),
@@ -710,7 +718,7 @@ def _render_video(
     photo = thumbnail.photo
     if BIG in targets:
         create_thumbnail_for_video(
-            input_path=thumbnail.main_file_path(),
+            input_path=_original_of(thumbnail),
             output_path=STAGED_THUMBNAIL_DIR,
             hash=_staged_stem(targets[BIG]),
             file_type=BIG[1],
@@ -741,6 +749,8 @@ def _render_outputs(
     input_path, orientation = thumbnail_source(
         thumbnail.photo, thumbnail.main_file_path()
     )
+    if input_path == thumbnail.main_file_path():
+        input_path = _original_of(thumbnail)
     files = {directory: path for (directory, _), path in targets.items()}
     _write_static_thumbnails(input_path, files, targets[BIG], orientation)
     return list(targets)

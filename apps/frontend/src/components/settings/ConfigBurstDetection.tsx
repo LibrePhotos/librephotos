@@ -137,7 +137,7 @@ export function ConfigBurstDetection({ value, onChange }: ConfigBurstDetectionPr
         <Group gap="xs">
           <strong>{rule.name}</strong>
           <Badge size="xs" color={isHardRule(rule) ? "brand" : "orange"}>
-            {isHardRule(rule) ? t("settings.burst.hard_criterion") : t("settings.burst.soft_criterion")}
+            {isHardRule(rule) ? t("usersettings.photos.seriessure") : t("usersettings.photos.seriesguess")}
           </Badge>
         </Group>
         {rule.description && (
@@ -165,12 +165,12 @@ export function ConfigBurstDetection({ value, onChange }: ConfigBurstDetectionPr
   return (
     <>
       <Title order={4} mb="xs">
-        {t("settings.burst.title")}
+        {t("usersettings.photos.series")}
         <SectionLink />
       </Title>
 
       <Text size="sm" c="dimmed" mb="md">
-        {t("settings.burst.description")}
+        {t("usersettings.photos.serieshint")}
       </Text>
 
       <Group mb="md">

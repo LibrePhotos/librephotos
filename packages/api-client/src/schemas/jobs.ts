@@ -246,6 +246,9 @@ export const LibraryPreparation = z.object({
     target: z.number(),
   }),
   download: z.object({ received_bytes: z.number(), total_bytes: z.number() }).nullable(),
+  watch: z
+    .object({ on: z.boolean(), network: z.boolean(), limited: z.boolean(), looked_at: z.string().nullable() })
+    .optional(),
 });
 export type LibraryPreparation = z.infer<typeof LibraryPreparation>;
 
