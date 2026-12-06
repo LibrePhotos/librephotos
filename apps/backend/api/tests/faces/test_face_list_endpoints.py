@@ -1,4 +1,6 @@
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -292,3 +294,48 @@ class FaceListViewTest(TestCase):
             response.data["results"][0]["timestamp"],
             response.data["results"][1]["timestamp"],
         )
+
+    def test_face_list_order_by_newest(self):
+        person = create_test_person(cluster_owner=self.user)
+        undated = create_test_photo(owner=self.user)
+        undated.exif_timestamp = None
+        undated.save(update_fields=["exif_timestamp"])
+        older = create_test_photo(
+            owner=self.user, exif_timestamp="2021-01-01T00:00:00Z"
+        )
+        newer = create_test_photo(
+            owner=self.user, exif_timestamp="2024-06-01T00:00:00Z"
+        )
+        create_test_face(photo=newer, person=person)
+        create_test_face(photo=undated, person=person)
+        create_test_face(photo=older, person=person)
+
+        response = self.client.get(
+            reverse("faces-list"),
+            {"person": person.id, "inferred": False, "order_by": "newest"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [face["photo_image_hash"] for face in response.data["results"]],
+            [newer.image_hash, older.image_hash, undated.image_hash],
+        )
+
+    def test_face_list_order_by_newest_asks_the_database_for_undated_photos_last(self):
+        person = create_test_person(cluster_owner=self.user)
+        create_test_face(photo=create_test_photo(owner=self.user), person=person)
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(
+                reverse("faces-list"),
+                {"person": person.id, "inferred": False, "order_by": "newest"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        face_queries = [
+            query["sql"]
+            for query in queries.captured_queries
+            if 'FROM "api_face"' in query["sql"] and "ORDER BY" in query["sql"]
+        ]
+        self.assertTrue(face_queries)
+        self.assertIn('"exif_timestamp" DESC NULLS LAST', face_queries[-1])

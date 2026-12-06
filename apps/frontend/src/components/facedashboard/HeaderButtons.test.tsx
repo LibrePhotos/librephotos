@@ -203,6 +203,14 @@ describe("the faces toolbar", () => {
     expect(orders).toEqual(expect.arrayContaining(["A–Z", "Most faces", "Similar faces together"]));
   });
 
+  it("sorts the faces surest, oldest or newest first (#3000)", async () => {
+    await renderToolbar([]);
+    await act(async () => buttonWithText(i18n.t("facesdashboard.sort")).click());
+
+    const orders = [...container.querySelectorAll('[role="menuitemradio"]')].map(item => item.textContent);
+    expect(orders).toEqual(expect.arrayContaining(["Surest first", "Oldest first", "Newest first"]));
+  });
+
   it("trains the faces", async () => {
     await renderToolbar([]);
     await act(async () => buttonWithText(i18n.t("facesdashboard.train")).click());
