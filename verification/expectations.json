@@ -5176,6 +5176,15 @@
     },
     {
       "spec": "mobile-device/ChunkedUpload.tla",
+      "config": "mobile-device/ChunkedUploadForgetAny.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "NoWastedUpload"
+      },
+      "mutation": "forgetting the stored upload on any 4xx answer to the completion: a 400 for a missing scan directory or a 403 leaves the server's upload intact, but the next attempt sends the whole file again"
+    },
+    {
+      "spec": "mobile-device/ChunkedUpload.tla",
       "config": "mobile-device/ChunkedUploadNoChangeCheck.cfg",
       "expect": {
         "status": "invariant",

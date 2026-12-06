@@ -17,28 +17,35 @@
 (*   Save     setUploadProgress stores the upload id and offset.           *)
 (*   Finish   the file must be unchanged since Begin, then                 *)
 (*            /api/upload/complete/ checks the md5 of what the server      *)
-(*            holds; a 4xx answer forgets the resume point                 *)
-(*            (forgetUploadProgress).                                      *)
+(*            holds; an answer that says the server's upload is gone or    *)
+(*            wrong (404, 410, md5 mismatch, already complete) forgets the *)
+(*            resume point (uploadIsStale, forgetUploadProgress).          *)
+(*   Other    the completion is refused for a reason of the server's own   *)
+(*            (400 no scan directory, 403, 408, 429): the server keeps the *)
+(*            upload, so the app keeps the resume point.                   *)
 (*                                                                         *)
-(* GiveUpOnRefusal, AdoptServerOffset, ForgetOnRejected and CheckUnchanged *)
-(* are TRUE in the code. Chunk = Size with GiveUpOnRefusal FALSE is the    *)
+(* GiveUpOnRefusal, AdoptServerOffset and CheckUnchanged are TRUE and      *)
+(* ForgetOn is "stale" in the code. ForgetOn = "any" forgets on every 4xx; *)
+(* "none" never forgets. Chunk = Size with GiveUpOnRefusal FALSE is the    *)
 (* transport before this fix: the whole file as one part, a 413 retried    *)
 (* like any other failure.                                                 *)
 (***************************************************************************)
 EXTENDS Naturals
 
-CONSTANTS Size, Chunk, Limit, MaxKills, MaxLosses, MaxChanges, MaxExpiries, MaxAttempts,
-          GiveUpOnRefusal, AdoptServerOffset, ForgetOnRejected, CheckUnchanged
+CONSTANTS Size, Chunk, Limit, MaxKills, MaxLosses, MaxChanges, MaxExpiries, MaxOthers, MaxAttempts,
+          GiveUpOnRefusal, AdoptServerOffset, ForgetOn, CheckUnchanged
 
-MaxIds == 1 + MaxKills + MaxLosses + MaxChanges + MaxExpiries + MaxAttempts
+ASSUME ForgetOn \in {"none", "stale", "any"}
+
+MaxIds == 1 + MaxKills + MaxLosses + MaxChanges + MaxExpiries + MaxOthers + MaxAttempts
 Ids == 1..MaxIds
 Versions == 0..MaxChanges
 
 VARIABLES ver, sid, off, vers, exp, rid, roff, pc, cid, coff, cv, sent,
-          attempts, refusals, kills, losses, changes, expiries, photo
+          attempts, refusals, kills, losses, changes, expiries, others, wasted, photo
 
 vars == <<ver, sid, off, vers, exp, rid, roff, pc, cid, coff, cv, sent,
-          attempts, refusals, kills, losses, changes, expiries, photo>>
+          attempts, refusals, kills, losses, changes, expiries, others, wasted, photo>>
 
 TypeOK ==
   /\ ver \in Versions
@@ -52,6 +59,7 @@ TypeOK ==
   /\ cv \in Versions /\ sent \subseteq Versions
   /\ attempts \in 0..MaxAttempts
   /\ refusals \in Nat
+  /\ others \in 0..MaxOthers /\ wasted \in BOOLEAN
   /\ photo \in {"none", "ok", "mixed"}
 
 Init ==
@@ -61,6 +69,7 @@ Init ==
   /\ pc = "idle" /\ cid = 0 /\ coff = 0 /\ cv = 0 /\ sent = {}
   /\ attempts = 0 /\ refusals = 0
   /\ kills = 0 /\ losses = 0 /\ changes = 0 /\ expiries = 0
+  /\ others = 0 /\ wasted = FALSE
   /\ photo = "none"
 
 Min(a, b) == IF a < b THEN a ELSE b
@@ -76,7 +85,7 @@ Begin ==
   /\ coff' = IF rid = 0 THEN 0 ELSE roff
   /\ cv' = ver
   /\ sent' = {}
-  /\ UNCHANGED <<ver, sid, off, vers, exp, rid, roff, attempts, refusals, kills, losses, changes, expiries, photo>>
+  /\ UNCHANGED <<ver, sid, off, vers, exp, rid, roff, attempts, refusals, kills, losses, changes, expiries, others, wasted, photo>>
 
 Refused ==
   /\ refusals' = refusals + 1
@@ -84,17 +93,17 @@ Refused ==
        THEN /\ pc' = "failed" /\ attempts' = MaxAttempts
             /\ rid' = 0 /\ roff' = 0
        ELSE /\ Fail /\ UNCHANGED <<rid, roff>>
-  /\ UNCHANGED <<ver, sid, off, vers, exp, cid, coff, cv, sent, kills, losses, changes, expiries, photo>>
+  /\ UNCHANGED <<ver, sid, off, vers, exp, cid, coff, cv, sent, kills, losses, changes, expiries, others, wasted, photo>>
 
 Restart ==
   /\ cid' = 0 /\ coff' = 0
-  /\ UNCHANGED <<ver, sid, off, vers, exp, rid, roff, pc, cv, sent, attempts, refusals, kills, losses, changes, expiries, photo>>
+  /\ UNCHANGED <<ver, sid, off, vers, exp, rid, roff, pc, cv, sent, attempts, refusals, kills, losses, changes, expiries, others, wasted, photo>>
 
 Mismatch ==
   /\ IF AdoptServerOffset
        THEN /\ coff' = off[cid] /\ UNCHANGED <<pc, attempts>>
        ELSE /\ Fail /\ UNCHANGED coff
-  /\ UNCHANGED <<ver, sid, off, vers, exp, rid, roff, cid, cv, sent, refusals, kills, losses, changes, expiries, photo>>
+  /\ UNCHANGED <<ver, sid, off, vers, exp, rid, roff, cid, cv, sent, refusals, kills, losses, changes, expiries, others, wasted, photo>>
 
 Apply(len) ==
   LET id == IF cid = 0 THEN sid + 1 ELSE cid
@@ -107,7 +116,7 @@ Apply(len) ==
            /\ UNCHANGED <<attempts, losses>>
         \/ /\ losses < MaxLosses /\ losses' = losses + 1
            /\ Fail /\ UNCHANGED <<cid, coff>>
-     /\ UNCHANGED <<ver, exp, rid, roff, cv, refusals, kills, changes, expiries, photo>>
+     /\ UNCHANGED <<ver, exp, rid, roff, cv, refusals, kills, changes, expiries, others, wasted, photo>>
 
 Send ==
   /\ pc = "send" /\ coff < Size
@@ -120,7 +129,7 @@ Send ==
 Save ==
   /\ pc = "save"
   /\ rid' = cid /\ roff' = coff /\ pc' = "send"
-  /\ UNCHANGED <<ver, sid, off, vers, exp, cid, coff, cv, sent, attempts, refusals, kills, losses, changes, expiries, photo>>
+  /\ UNCHANGED <<ver, sid, off, vers, exp, cid, coff, cv, sent, attempts, refusals, kills, losses, changes, expiries, others, wasted, photo>>
 
 Accepted == ~exp[cid] /\ off[cid] = Size /\ vers[cid] = {cv} \cup sent
 
@@ -133,18 +142,28 @@ Finish ==
                    /\ photo' = IF vers[cid] = {cv} THEN "ok" ELSE "mixed"
                    /\ UNCHANGED attempts
               ELSE /\ Fail /\ UNCHANGED photo
-                   /\ IF ForgetOnRejected THEN rid' = 0 /\ roff' = 0 ELSE UNCHANGED <<rid, roff>>
-  /\ UNCHANGED <<ver, sid, off, vers, exp, cid, coff, cv, sent, refusals, kills, losses, changes, expiries>>
+                   /\ IF ForgetOn # "none" THEN rid' = 0 /\ roff' = 0 ELSE UNCHANGED <<rid, roff>>
+  /\ UNCHANGED <<ver, sid, off, vers, exp, cid, coff, cv, sent, refusals, kills, losses, changes, expiries, others, wasted>>
+
+Other ==
+  /\ pc = "send" /\ coff = Size /\ others < MaxOthers
+  /\ others' = others + 1
+  /\ Fail
+  /\ IF ForgetOn = "any"
+       THEN /\ rid' = 0 /\ roff' = 0
+            /\ wasted' = (wasted \/ (~exp[cid] /\ off[cid] = Size))
+       ELSE UNCHANGED <<rid, roff, wasted>>
+  /\ UNCHANGED <<ver, sid, off, vers, exp, cid, coff, cv, sent, refusals, kills, losses, changes, expiries, photo>>
 
 Kill ==
   /\ pc \in {"send", "save"} /\ kills < MaxKills
   /\ kills' = kills + 1 /\ pc' = "idle"
-  /\ UNCHANGED <<ver, sid, off, vers, exp, rid, roff, cid, coff, cv, sent, attempts, refusals, losses, changes, expiries, photo>>
+  /\ UNCHANGED <<ver, sid, off, vers, exp, rid, roff, cid, coff, cv, sent, attempts, refusals, losses, changes, expiries, others, wasted, photo>>
 
 Change ==
   /\ pc \notin {"done", "failed"} /\ changes < MaxChanges
   /\ changes' = changes + 1 /\ ver' = ver + 1
-  /\ UNCHANGED <<sid, off, vers, exp, rid, roff, pc, cid, coff, cv, sent, attempts, refusals, kills, losses, expiries, photo>>
+  /\ UNCHANGED <<sid, off, vers, exp, rid, roff, pc, cid, coff, cv, sent, attempts, refusals, kills, losses, expiries, others, wasted, photo>>
 
 Expire ==
   /\ expiries < MaxExpiries
@@ -152,9 +171,9 @@ Expire ==
        /\ ~exp[i]
        /\ exp' = [exp EXCEPT ![i] = TRUE]
   /\ expiries' = expiries + 1
-  /\ UNCHANGED <<ver, sid, off, vers, rid, roff, pc, cid, coff, cv, sent, attempts, refusals, kills, losses, changes, photo>>
+  /\ UNCHANGED <<ver, sid, off, vers, rid, roff, pc, cid, coff, cv, sent, attempts, refusals, kills, losses, changes, others, wasted, photo>>
 
-Next == Begin \/ Send \/ Save \/ Finish \/ Kill \/ Change \/ Expire
+Next == Begin \/ Send \/ Save \/ Finish \/ Other \/ Kill \/ Change \/ Expire
 
 Spec == Init /\ [][Next]_vars
         /\ WF_vars(Begin) /\ WF_vars(Send) /\ WF_vars(Save) /\ WF_vars(Finish)
@@ -164,6 +183,9 @@ NoMixedPhoto == photo # "mixed"
 
 \* A part the proxy refused is not sent again by itself.
 RefusedOnce == refusals <= 1
+
+\* A whole, valid upload on the server is not thrown away.
+NoWastedUpload == ~wasted
 
 \* The photo reaches the server.
 Uploaded == <>(pc = "done")
