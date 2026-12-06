@@ -67,6 +67,17 @@ class FilesGoneDuringScanTest(TestCase):
 
         self.assertEqual(levels, ["WARNING"])
 
+    def test_a_bug_while_the_file_vanished_is_still_an_error(self) -> None:
+        with (
+            mock.patch.object(
+                file_handlers,
+                "_read_metadata",
+                self._delete_then_raise(KeyError("missing")),
+            ),
+            self.assertLogs("api", "ERROR"),
+        ):
+            file_handlers.handle_file_group(self.user, [self.photo], self.job_id)
+
     def test_a_failure_of_a_file_still_there_is_an_error(self) -> None:
         unread = MetadataReadError("exif service could not read the metadata")
         with (

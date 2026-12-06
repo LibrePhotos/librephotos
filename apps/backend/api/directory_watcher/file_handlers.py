@@ -48,6 +48,7 @@ from api.faces.people import lock_people_and_faces
 from api.metadata import edits, photo_reader, takeout
 from api.metadata.datetime_rules import CaptureTime
 from api.metadata.photo_datetime import extract_date_time
+from api.metadata.reader import MetadataReadError
 from api.models import File, LongRunningJob, Person, Photo, Thumbnail, User
 from api.models.file import (
     content_hash,
@@ -1068,6 +1069,8 @@ def _describe_failure(path: str, error: Exception) -> str:
 def _gone_during_scan(
     job_id: UUID | str, file_paths: list[str], error: Exception
 ) -> bool:
+    if not isinstance(error, (OSError, MetadataReadError)):
+        return False
     if all(os.path.lexists(path) for path in file_paths):
         return False
     logger.warning(
