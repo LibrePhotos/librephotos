@@ -152,7 +152,7 @@ describe("locked album selection actions", () => {
   it("says removal does not work with Select all", async () => {
     hooks.remove.mockClear();
     const { menuItem, cleanup } = await openActionsMenu({
-      selected: { kind: "all", query: { favorite: true }, excluded: [], total: 1 },
+      selected: { kind: "all", query: { favorite: true }, excluded: [], leftOut: 0, total: 1 },
     });
     try {
       const remove = defined(menuItem("selectionactions.removephotos"), "remove");

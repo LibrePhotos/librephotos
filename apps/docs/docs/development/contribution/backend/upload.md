@@ -51,7 +51,7 @@ Assembles the uploaded chunks into a single file and imports it.
 - `album_id` (optional) - <Since version="1.4.0" /> One of your own albums to add the photo to. It is checked before the file is saved: an id that is not one of your albums (someone else's, or deleted) answers `400` with code `album_not_found`, a locked album `400` with code `album_locked`, and a value that is not an id `400` with code `invalid`, in the API's [error format](../../../user-guide/api-authentication.md#error-responses) (`field` is `album_id`). The staged upload is kept after such a refusal, so the same `upload_id` can be completed again without `album_id` to put the file in the library only.
 - `device_tz_offset` (optional) - The device's UTC offset in minutes east of UTC at that moment (`-420` for UTC-7; the opposite sign of JavaScript's `getTimezoneOffset()`). Epoch milliseconds carry no time zone: they are shown at this offset, or in the owner's default time zone when it is not sent.
 
-A shorter number or a value that does not parse is ignored. <Since version="1.4.0" /> Up to 1.3.0, epoch milliseconds were stored as UTC time and ISO values as their UTC instant, so these photos could land on the wrong day.
+A shorter number or a value that does not parse is ignored. <Since version="1.4.0" /> Up to 1.3.0, epoch milliseconds were stored as UTC time and ISO values as their UTC instant, so these photos could land on the wrong day. <Since version="1.8.0" /> In 1.7.0 every completion that sent one of these dates answered `500`, because the parsed date could not be put in the task queue. The desktop app's backup always sends one, so it could not upload to a 1.7.0 server.
 
 #### Headers:
 

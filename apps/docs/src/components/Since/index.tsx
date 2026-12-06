@@ -1,12 +1,22 @@
 import React, { type ReactNode } from "react";
 import Link from "@docusaurus/Link";
+import { translate } from "@docusaurus/Translate";
 import releases from "@site/src/data/releases.json";
-import { sinceLabel, sinceState, type SinceIndex } from "@site/src/data/releases";
+import { sinceState, type SinceIndex, type SinceState } from "@site/src/data/releases";
 import styles from "./styles.module.css";
 
 const INDEX: SinceIndex = releases;
 
 type Props = { version: string };
+
+function sinceText(state: SinceState): string {
+  return state.released
+    ? translate({ id: "since.released", message: "New in {version}" }, { version: state.version })
+    : translate(
+        { id: "since.unreleased", message: "Not released yet (comes after {latest})" },
+        { latest: state.latest },
+      );
+}
 
 /**
  * `<Since version="1.4.0" />` marks a feature with the release it ships in. It reads
@@ -15,7 +25,7 @@ type Props = { version: string };
  */
 export default function Since({ version }: Props): ReactNode {
   const state = sinceState(version, INDEX);
-  const label = sinceLabel(state);
+  const label = sinceText(state);
   if (state.released) {
     return (
       <Link to={state.permalink} className={styles.since} data-since={version} data-released="true">

@@ -472,7 +472,7 @@ class ManageUserSerializerUpdateTest(TestCase):
         other = create_test_user()
         with self.assertRaises(ValidationError) as ctx:
             self._update(username=other.username)
-        self.assertIn("User name is already taken", str(ctx.exception))
+        self.assertIn("already exists", str(ctx.exception))
         self.assertNotEqual(User.objects.get(id=self.user.id).username, other.username)
 
     def test_empty_username_bypasses_uniqueness_check_and_is_assigned(self):

@@ -7,6 +7,7 @@ export {
   extractServerCode,
   extractServerMessage,
   forUser,
+  withRequest,
   runningJobId,
   serverFieldErrors,
   type ServerFieldError,

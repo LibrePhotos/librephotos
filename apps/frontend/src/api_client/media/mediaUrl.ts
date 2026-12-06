@@ -31,6 +31,7 @@ export const mediaUrl = {
   bigThumbnail: (imageHash: string) => bigThumbnailUrl(serverAddress, imageHash),
   /** The original file. */
   photo: (imageHash: string) => photoUrl(serverAddress, imageHash),
+  originalPhoto: (imageHash: string) => `${photoUrl(serverAddress, imageHash)}?original=1`,
   /** A video's stream (`.mp4` only tells the browser the type; the server ignores it). */
   video: (imageHash: string) => videoUrl(serverAddress, imageHash),
   /** A motion photo's embedded clip. */
@@ -58,6 +59,17 @@ export async function fetchMedia(url: string, init: RequestInit = {}): Promise<R
   return response;
 }
 
+export type DriveProblem = "driveaway" | "anotherdrive";
+
+const DRIVE_PROBLEMS: Partial<Record<string, DriveProblem>> = {
+  drive_not_connected: "driveaway",
+  another_drive: "anotherdrive",
+};
+
+export function driveProblem(code: string | null): DriveProblem | null {
+  return (code !== null && DRIVE_PROBLEMS[code]) || null;
+}
+
 /** What a HEAD request for a media file answered: its status and the server's `X-Media-Error` reason. */
 export type MediaProbe = { status: number; mediaError: string | null };
 
@@ -66,7 +78,7 @@ export type MediaProbe = { status: number; mediaError: string | null };
  * resolves, since telling them apart is the point; only a request that never
  * got an answer rejects.
  */
-export async function probeMedia(url: string): Promise<MediaProbe> {
-  const response = await fetch(url, { method: "HEAD", credentials: "include" });
+export async function probeMedia(url: string, init: RequestInit = {}): Promise<MediaProbe> {
+  const response = await fetch(url, { ...init, method: "HEAD", credentials: "include" });
   return { status: response.status, mediaError: response.headers.get("X-Media-Error") };
 }

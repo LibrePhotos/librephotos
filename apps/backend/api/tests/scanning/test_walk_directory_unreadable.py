@@ -31,7 +31,7 @@ from api.models import LongRunningJob
 from api.tests.scanning.test_scan_photos_orchestration import (
     TaskRecorder,
 )
-from api.tests.utils import create_test_user
+from api.tests.utils import create_test_user, pieces_added_by
 
 _real_scandir = os.scandir
 
@@ -154,7 +154,7 @@ class ScanWithUnreadableDirectoryTest(TestCase):
             ),
             patch("api.jobs.store.add", tasks),
             self.captureOnCommitCallbacks(execute=True),
-            patch.object(scan_jobs, "photo_scanner"),
+            pieces_added_by(tasks),
             patch.object(scan_jobs, "backfill_missing_aspect_ratios"),
             patch.object(scan_jobs.db.connections, "close_all"),
             _unreadable(unreadable),

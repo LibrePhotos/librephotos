@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 import numpy as np
 from django.db import connection, transaction
+from django.db.models import F
 from django.test import TransactionTestCase
 
 from api.directory_watcher import file_handlers
@@ -13,11 +14,12 @@ from api.metadata.orientation import compose_orientation
 from api.metadata.photo_writer import rotate_photo
 from api.models import File, Photo, PhotoEdit
 from api.models.thumbnail import Thumbnail
+from api.photos import retention
+from api.photos.row_locks import lock_edits_and_photos
 from api.tests.derived_race_threads import HOLDER, WAITER, HeldRace
 from api.tests.editing.edited_photo import EXPOSURE
 from api.tests.photos.rotate_race_support import fake_rendering, fresh, on_disk
 from api.tests.utils import create_test_photo, create_test_photo_edit, create_test_user
-from api.thumbnails import render
 
 
 class RotateRacePostgresTest(TransactionTestCase):
@@ -61,7 +63,7 @@ class RotateRacePostgresTest(TransactionTestCase):
             return renditions._Preview(part, 6, 4, 6, 4)
 
         def show(photo, edit, before, after, disk):
-            render.bump_revision(photo.pk)
+            Thumbnail.objects.filter(pk=photo.pk).update(revision=F("revision") + 1)
 
         def hold_then_touch(photo):
             race.hold_once()
@@ -99,7 +101,7 @@ class RotateRacePostgresTest(TransactionTestCase):
 
         def rekey():
             with transaction.atomic():
-                file_handlers._lock_photos_for_rekey([self.photo.pk])
+                lock_edits_and_photos([self.photo.pk])
                 existing = File.objects.get(pk=old_hash)
                 existing.rekey(uuid.uuid4().hex, existing.type)
                 race.hold_once()
@@ -116,3 +118,41 @@ class RotateRacePostgresTest(TransactionTestCase):
         self.assertTrue(race.blocked)
         self.assertNotEqual(1, Photo.objects.get(pk=self.photo.pk).local_orientation)
         self.assertGreater(Thumbnail.objects.get(pk=self.photo.pk).render_version, 0)
+
+    def test_an_edit_waits_for_the_purge_of_its_photo_instead_of_deadlocking(self):
+        create_test_photo_edit(self.photo)
+        Photo.objects.filter(pk=self.photo.pk).update(removed=True)
+        photo = Photo.objects.get(pk=self.photo.pk)
+        race = HeldRace()
+        real_delete = photo.delete
+
+        def hold_then_delete():
+            race.hold_once()
+            return real_delete()
+
+        def edit():
+            with transaction.atomic():
+                return lock_edits_and_photos([self.photo.pk])
+
+        with patch.object(photo, "delete", hold_then_delete):
+            race.run(hold=lambda: retention._delete_locked(photo), wait=edit)
+
+        self.assertEqual({HOLDER, WAITER}, race.finished)
+        self.assertTrue(race.blocked)
+        self.assertEqual([], race.answers[WAITER])
+        self.assertFalse(Photo.objects.filter(pk=self.photo.pk).exists())
+
+    def test_a_photo_attached_to_a_replaced_file_waits_for_the_rekey(self):
+        file = self.photo.main_file
+        other = create_test_photo(owner=create_test_user())
+        race = HeldRace()
+
+        def rekey():
+            with transaction.atomic():
+                file_handlers._lock_holders(file, {self.photo.pk})
+                race.hold_once()
+
+        race.run(hold=rekey, wait=lambda: other.files.add(file))
+
+        self.assertEqual({HOLDER, WAITER}, race.finished)
+        self.assertTrue(race.blocked)

@@ -130,6 +130,8 @@ Constants: `Tabs`, `SharedView` (every tab sees every write at once), `ReadOnlyM
 | StorageMigrationSharedView | TRUE | TRUE | current code, shared view | ok | |
 | StorageMigrationMoveOnRead | FALSE | FALSE | mutation (the code before 1.8.0) | MigrationNeverOverwritesAnEdit | #6, fixed |
 
+The key `lp:faces.guideRead.v1` (whether this browser closed the guide on the Faces page) needs no model of its own: it has no legacy key, and one boolean is written by a click and read when the page opens. Two tabs can only differ in whether the guide is shown once more.
+
 ## NewBuildReload
 
 Promise: a page that outlived its new-build reload (the user stayed on "Leave site?") reports errors again once the guard time passed, and a failed load of the Sentry client does not drop every later report.
@@ -178,3 +180,24 @@ The model checks and sends in one step. In the code the transport compares the u
 | UploadQueueOwnerKept | FALSE | FALSE | FALSE | FALSE | FALSE | TRUE | 0 | 0 | mutation (the first version of the module store) | NoForeignSend | |
 | UploadQueueOwnerKeptShown | FALSE | FALSE | FALSE | FALSE | FALSE | TRUE | 0 | 0 | mutation (the first version of the module store), card only | NoForeignItemShown | |
 | UploadQueueOwnerUnfenced | TRUE | FALSE | FALSE | FALSE | FALSE | TRUE | 0 | 0 | mutation | NoForeignSend | |
+
+## ScanRefresh
+
+Promise (`apps/frontend/src/components/preparation/`): the timeline shows every photo a scan added without a reload (`AllShown`), also when the whole scan ran between two questions to the server.
+
+| Action | Code |
+|---|---|
+| `Begin`, `Add`, `End` | the scan; `GET /api/library/preparation/` names the newest finished one (`last_finished_job`) |
+| `Poll` | `LibraryRefresher`: `nextRefresh` compares the answer with its mark and invalidates the photo lists for another finished scan, and during one when the number of photos has grown by half |
+| `Send`, `Receive` | TanStack Query reads the list again; an invalidation meanwhile starts it over |
+
+A page that loaded an empty library takes any finished scan as news (`firstMark`), so one that ended between the empty list and the first answer is not lost. A page that loaded photos does not, or every visit would read the timeline twice: `EarlyEnd = FALSE` leaves that moment out, and what such a scan added shows with the next refresh. `Cadence` says which questions are sure to come. `queue`: one for every scan, because the page started it or the job queue showed it. `scan`: after the first answer only while a scan is open or was seen open, which is all a page with photos has for a scan the folder watch starts by itself and that begins and ends between two polls of the job queue. `watch`: every 15 seconds while `watch.on` (`useLibraryPreparationQuery`). The exact times are left out: every two seconds while a scan is open, every 15 on an empty timeline or while `watch.on`, else when the job queue changes or the window gets the focus. Constants: `MaxPhotos`, `MaxScans`, `Design`, `AtLoad` (photos at the page load), `EarlyEnd`, `Cadence`.
+
+| Config | AtLoad | EarlyEnd | Kind | Expected |
+|---|---|---|---|---|
+| ScanRefresh | 0 | TRUE | code, `queue` | ok |
+| ScanRefreshLibrary | 1 | FALSE | code, `queue` | ok |
+| ScanRefreshWatched | 1 | FALSE | code, `watch` | ok |
+| ScanRefreshBrokenNever | 0 | TRUE | the code before 1.8.0: nothing reads the list again | liveness AllShown |
+| ScanRefreshBrokenSawRunning | 0 | TRUE | mutation: only a scan seen running counts | liveness AllShown |
+| ScanRefreshUnwatched | 1 | FALSE | mutation: the cadence before `watch` with scans the watch starts | liveness AllShown |

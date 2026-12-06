@@ -12,18 +12,25 @@ import i18n from "../../../i18n";
 import { notification } from "../../../service/notifications";
 import { recordRecentlyTaggedPerson } from "../../../util/recentlyTaggedPeople";
 import { apiClient, ApiError, queryClient } from "../../api";
+import { invalidatePhotoLists } from "../../photos/invalidatePhotoLists";
 import { drawnFaceResults, type AddFaceRequest } from "../drawnFaceResults";
 
 const addFace = (data: AddFaceRequest) =>
-  endpoints.addFace(apiClient, data.photo, data.personName, data.box, data.fit).then(payload => {
-    if (payload.fitted) notification.faceFoundInBox(payload.face.person_name);
-    else notification.addFacesToPerson(payload.face.person_name, 1);
-    return payload;
-  });
+  endpoints
+    .addFace(apiClient, data.photo, data.personName, data.box, data.fit, data.thumbnailRevision)
+    .then(payload => {
+      if (payload.fitted) notification.faceFoundInBox(payload.face.person_name);
+      else notification.addFacesToPerson(payload.face.person_name, 1);
+      return payload;
+    });
 
 /** The server looked inside the drawn box and found no face there (#1117). */
 function isNoFaceInBox(error: unknown): boolean {
   return error instanceof ApiError && error.serverCode === "no_face_in_box";
+}
+
+function hasPictureChanged(error: unknown): boolean {
+  return error instanceof ApiError && error.serverCode === "picture_changed";
 }
 
 /**
@@ -38,7 +45,8 @@ export function reportAddFaceError(error: unknown) {
   if (isNoFaceInBox(error)) return;
   const status = error instanceof ApiError ? error.status : undefined;
   let message = i18n.t("toasts.addfacefailed");
-  if (status === 409) message = i18n.t("toasts.addfaceoverlap");
+  if (hasPictureChanged(error)) message = i18n.t("toasts.addfacepicturechanged");
+  else if (status === 409) message = i18n.t("toasts.addfaceoverlap");
   else if (status === 404) message = i18n.t("toasts.addfacenotowner");
   notification.requestFailed(i18n.t("toasts.addfacefailedtitle"), message);
 }
@@ -59,6 +67,9 @@ export const useAddFaceMutation = () =>
       if (isNoFaceInBox(error)) drawnFaceResults.set({ state: "notfound", request });
       else drawnFaceResults.clear(request.photo);
       reportAddFaceError(error);
+      if (!hasPictureChanged(error)) return;
+      void queryClient.invalidateQueries({ queryKey: photoKeys.details() });
+      invalidatePhotoLists(queryClient);
     },
     onSuccess: (data, request) => {
       drawnFaceResults.clear(request.photo);

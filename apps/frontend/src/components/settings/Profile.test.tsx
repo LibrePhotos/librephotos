@@ -40,6 +40,7 @@ vi.mock("../../api_client/user/hooks", () => ({
 }));
 // Leaving the page is covered in SaveChangesDialog.leaving.test.tsx, under a real router.
 vi.mock("./useUnsavedChangesGuard", () => ({ useUnsavedChangesGuard: () => ({ status: "idle" }) }));
+vi.mock("./AskEachTimeCard", () => ({ AskEachTimeCard: () => null }));
 vi.mock("react-avatar-editor", () => ({ default: () => null }));
 vi.mock("react-dropzone", () => ({ default: () => null }));
 

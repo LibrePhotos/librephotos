@@ -209,6 +209,21 @@ class MakeThumbhashesTest(_MediaRootTestCase):
         self.assertEqual(done.thumbhash, "kept")
         self.assertEqual((result.made, result.skipped), (0, 0))
 
+    def test_a_thumbhash_stored_while_it_reads_stays(self):
+        turned = self._photo()
+        sample = render.thumbhash_of
+
+        def sample_then_turn(thumbnail):
+            answer = sample(thumbnail)
+            Thumbnail.objects.filter(pk=turned.pk).update(thumbhash="turned")
+            return answer
+
+        with mock.patch.object(render, "thumbhash_of", sample_then_turn):
+            placeholders.make_thumbhashes()
+
+        turned.refresh_from_db()
+        self.assertEqual(turned.thumbhash, "turned")
+
     def test_the_job_completes_with_its_counts(self):
         self._photo()
         self._photo(readable=False)

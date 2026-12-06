@@ -202,6 +202,7 @@ CLIENT_PATHS = {
     "/api/faces/": "api.views.faces.FaceListView get=list",
     "/api/faces/incomplete/": "api.views.faces.FaceIncompleteListViewSet get=list",
     "/api/firsttimesetup/": "api.views.user.IsFirstTimeSetupView",
+    "/api/firsttimesetup/step/": "api.views.user.SetupStepView",
     "/api/folders/subfolders/": "api.views.album_folder.FolderNavigationViewSet get=subfolders",
     "/api/fullscanphotos/": "api.views.scan_triggers.FullScanPhotosView",
     "/api/generate-captions/": "api.views.scan_triggers.GenerateCaptionsView",
@@ -216,6 +217,7 @@ CLIENT_PATHS = {
     "/api/library/processing-status/": (
         "api.views.processing_status.ProcessingStatusView"
     ),
+    "/api/library/preparation/": "api.views.processing_status.LibraryPreparationView",
     "/api/library/processing-status/run/": (
         "api.views.processing_status.RunProcessingStageView"
     ),
@@ -275,6 +277,7 @@ CLIENT_PATHS = {
     "/api/photosedit/location/": "api.views.photo_locations.SetPhotosLocationView",
     "/api/photosedit/makepublic/": "api.views.photos.SetPhotosPublic",
     "/api/photosedit/rating/": "api.views.photos.SetPhotosRating",
+    "/api/photosedit/restore-ratings/": "api.views.photos.RestorePhotoRatings",
     "/api/photosedit/rotate/": "api.views.photos.RotatePhotoView",
     "/api/photosedit/savecaption/": "api.views.photos.SavePhotoCaption",
     "/api/photosedit/setdeleted/": "api.views.photos.SetPhotosDeleted",
@@ -306,6 +309,7 @@ CLIENT_PATHS = {
     "/api/stacks/merge/": "api.views.stacks.MergeStacksView",
     "/api/stacks/stats/": "api.views.stacks.PhotoStackStatsView",
     "/api/stats/": "api.views.dataviz.StatsView",
+    "/api/photo-drive/": "api.views.photo_drive.PhotoDriveView",
     "/api/storagestats/": "api.views.server_info.StorageStatsView",
     "/api/sync/counts/": "api.views.sync.SyncCountsView",
     "/api/tags/": "api.views.tags.TagViewSet get=list,post=create",

@@ -51,7 +51,7 @@ function forgetTokens(): Promise<void> {
 }
 
 export const tokenStorage: TokenSupplier & {
-  setTokens(access: string, refresh: string): Promise<void>;
+  setTokens(access: string, refresh: string, moveToServer?: () => Promise<void>): Promise<void>;
   setAccessTokenFor(refresh: string, token: string): Promise<boolean>;
   logOutTokens(): Promise<void>;
 } = {
@@ -64,9 +64,12 @@ export const tokenStorage: TokenSupplier & {
       await SecureStore.setItemAsync(ACCESS_KEY, token);
       return true;
     }),
-  setTokens: (access: string, refresh: string) =>
+  setTokens: (access: string, refresh: string, moveToServer?: () => Promise<void>) =>
     holdSessionWhile((hold) =>
       oneAtATime(async () => {
+        await SecureStore.deleteItemAsync(REFRESH_KEY);
+        await SecureStore.deleteItemAsync(ACCESS_KEY);
+        await moveToServer?.();
         await SecureStore.setItemAsync(ACCESS_KEY, access);
         await SecureStore.setItemAsync(REFRESH_KEY, refresh);
         if (!hold.abandoned) return;

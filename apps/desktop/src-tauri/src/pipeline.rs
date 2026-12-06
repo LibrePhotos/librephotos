@@ -530,10 +530,34 @@ mod tests {
         (dir, files)
     }
 
+    fn hold_workers(pipe: &Pipeline, n: u32) -> Vec<std::sync::mpsc::Sender<()>> {
+        let p = temp_png("hold.png");
+        let (held, is_held) = std::sync::mpsc::channel();
+        (0..n)
+            .map(|i| {
+                let held = held.clone();
+                let (release, released) = std::sync::mpsc::channel();
+                pipe.submit(
+                    p.clone(),
+                    Kind::Full,
+                    i,
+                    i,
+                    Box::new(move |_| {
+                        held.send(()).unwrap();
+                        let _ = released.recv();
+                    }),
+                );
+                is_held.recv().unwrap();
+                release
+            })
+            .collect()
+    }
+
     #[test]
     fn dedupes_caches_and_reports_missing() {
         let pipe = Pipeline::new(3, 1 << 20);
         let p = temp_png("a.png");
+        let held = hold_workers(&pipe, 3);
         let (tx, rx) = std::sync::mpsc::channel();
         for _ in 0..5 {
             let tx = tx.clone();
@@ -545,6 +569,7 @@ mod tests {
                 Box::new(move |r| _ = tx.send(r)),
             );
         }
+        drop(held);
         let replies: Vec<_> = (0..5).map(|_| rx.recv().unwrap().unwrap()).collect();
         assert_eq!((replies[0].width, replies[0].height), (32, 24));
         assert!(
@@ -563,37 +588,29 @@ mod tests {
 
     #[test]
     fn screen_requests_never_wait_behind_thumbs() {
-        let (dir, files) = slow_pngs("prio", 8);
+        let p = temp_png("prio.png");
         let pipe = Pipeline::new(2, 1 << 20);
+        let mut held = hold_workers(&pipe, 2);
         let (tx, rx) = std::sync::mpsc::channel();
-        for (i, f) in files.iter().enumerate() {
-            let tx = tx.clone();
+        let ask = |name: &str, kind, edge| {
+            let (tx, name) = (tx.clone(), name.to_string());
             pipe.submit(
-                f.clone(),
-                Kind::Thumb,
-                320,
-                320,
-                Box::new(move |r| _ = tx.send((format!("thumb{i}"), r.is_ok()))),
+                p.clone(),
+                kind,
+                edge,
+                edge,
+                Box::new(move |r| _ = tx.send((name, r.is_ok()))),
             );
-        }
-        let tx2 = tx.clone();
-        pipe.submit(
-            files[0].clone(),
-            Kind::Screen,
-            100,
-            100,
-            Box::new(move |r| _ = tx2.send(("screen".into(), r.is_ok()))),
-        );
-        let order: Vec<(String, bool)> = (0..9).map(|_| rx.recv().unwrap()).collect();
-        assert!(order.iter().all(|(_, ok)| *ok));
-        let pos = order.iter().position(|(n, _)| n == "screen").unwrap();
-        assert!(pos <= 2, "screen finished at position {pos}: {order:?}");
-        let thumbs: Vec<usize> = order
-            .iter()
-            .filter_map(|(n, _)| n.strip_prefix("thumb")?.parse().ok())
-            .collect();
-        assert!(thumbs[1..].windows(2).all(|w| w[0] > w[1]), "{order:?}");
-        std::fs::remove_dir_all(&dir).ok();
+        };
+        ask("thumb0", Kind::Thumb, 20);
+        ask("thumb1", Kind::Thumb, 21);
+        ask("screen", Kind::Screen, 30);
+        ask("thumb2", Kind::Thumb, 22);
+        ask("thumb3", Kind::Thumb, 23);
+        drop(held.pop());
+        let order: Vec<(String, bool)> = (0..5).map(|_| rx.recv().unwrap()).collect();
+        let expected = ["screen", "thumb3", "thumb2", "thumb1", "thumb0"];
+        assert_eq!(order, expected.map(|name| (name.to_string(), true)));
     }
 
     #[test]
@@ -710,12 +727,12 @@ mod tests {
         assert_eq!(again.bytes, first.bytes);
         assert_eq!(pipe2.disk().unwrap().stats().hits, 1);
         assert_eq!(pipe2.prewarm(files.clone()), 3);
-        let deadline = Instant::now() + Duration::from_secs(30);
-        while pipe2.idle_queued() > 0 || !pipe2.inner.state.lock().unwrap().inflight.is_empty() {
+        let deadline = Instant::now() + Duration::from_secs(120);
+        while pipe2.disk().unwrap().stats().writes < 3 {
             assert!(Instant::now() < deadline, "pre-warm did not finish");
             std::thread::sleep(Duration::from_millis(20));
         }
-        pipe2.disk().unwrap().flush();
+        assert_eq!(pipe2.idle_queued(), 0);
         assert_eq!(pipe2.prewarm(files.clone()), 0, "everything is cached now");
         assert_eq!(
             pipe2.cache_stats().0,

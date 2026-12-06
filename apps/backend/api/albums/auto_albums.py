@@ -26,6 +26,7 @@ from api.models.long_running_job import JobCancelledError
 from api.models.tag import refresh_tag_photo_counts, tag_ids_for_photos
 from api.photos.files import on_disk, stand_in_for_gone_main_files
 from api.photos.paths import library_roots
+from api.photos.row_locks import lock_edits_and_photos
 
 if TYPE_CHECKING:
     import numpy as np
@@ -280,12 +281,7 @@ def generate_event_albums(user: User, job_id: uuid.UUID | str) -> int:
 
 
 def _lock_still_missing(user: User, pks: list[uuid.UUID]) -> QuerySet[Photo]:
-    locked = list(
-        Photo.objects.select_for_update()
-        .filter(pk__in=pks)
-        .order_by("pk")
-        .values_list("pk", flat=True)
-    )
+    locked = lock_edits_and_photos(pks)
     still_missing = list(
         Photo.objects.owned_by(user)
         .filter(pk__in=locked)

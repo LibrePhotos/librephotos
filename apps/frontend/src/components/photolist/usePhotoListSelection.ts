@@ -3,6 +3,14 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { nextSelection, selectedTiles, SELECTION_OFF } from "./photoListSelection";
 import type { ListSelection, SelectionEvent } from "./photoListSelection";
 
+type SelectionState = Readonly<{ scope: string; list: readonly PigPhoto[]; selection: ListSelection }>;
+
+function followList(state: SelectionState, scope: string, list: readonly PigPhoto[]): SelectionState {
+  if (state.scope !== scope) return { scope, list, selection: SELECTION_OFF };
+  if (state.list === list) return state;
+  return { scope, list, selection: nextSelection(state.selection, { type: "listChanged", items: list }) };
+}
+
 /**
  * The selection of a photo list (`ListSelection`), changed only through `dispatch`. A change of
  * the media-type or timeline filter ends it: the photos on screen change, so a carried-over
@@ -11,28 +19,25 @@ import type { ListSelection, SelectionEvent } from "./photoListSelection";
 export const usePhotoListSelection = (
   idx2hash: PigPhoto[],
   mediaType: MediaType | undefined,
-  photosetQuery: BulkPhotoQuery | undefined
+  photosetQuery: BulkPhotoQuery | undefined,
+  ready: boolean
 ) => {
   // Callers pass photosetQuery as a fresh literal, so compare it by value.
   const scope = `${mediaType ?? ""}|${JSON.stringify(photosetQuery ?? null)}`;
-  const [state, setState] = useState<{ scope: string; selection: ListSelection }>({
-    scope,
-    selection: SELECTION_OFF,
-  });
+  const [state, setState] = useState<SelectionState>({ scope, list: idx2hash, selection: SELECTION_OFF });
   // Pig's stored callbacks may fire twice before a re-render (shift-click), and the click handler
   // reads the selection outside a render: both go through the ref, which always holds the latest.
   const selectionRef = useRef(state);
-  if (state.scope !== scope) {
-    // Adjusted while rendering, not in an effect, so no render shows the old selection.
-    const cleared = { scope, selection: SELECTION_OFF };
-    selectionRef.current = cleared;
-    setState(cleared);
+  const current = followList(state, scope, ready ? idx2hash : state.list);
+  if (current !== state) {
+    selectionRef.current = current;
+    setState(current);
   }
-  const selection = state.scope === scope ? state.selection : SELECTION_OFF;
+  const { selection } = current;
 
   const dispatch = useCallback((event: SelectionEvent) => {
-    const current = selectionRef.current;
-    const next = { scope: current.scope, selection: nextSelection(current.selection, event) };
+    const latest = selectionRef.current;
+    const next = { ...latest, selection: nextSelection(latest.selection, event) };
     selectionRef.current = next;
     setState(next);
   }, []);

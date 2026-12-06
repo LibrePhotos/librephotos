@@ -108,9 +108,9 @@ describe("UpdateInstallPanel", () => {
   });
 
   it("asks before stopping a running job", async () => {
-    stubs.restartError.current = refusal("job_running", "A job is running (Scan Photos). Restarting stops it.");
+    stubs.restartError.current = refusal("job_running", "LibrePhotos is still working on your photos (Scan Photos).");
     const { container } = await render(install({ state: "ready", version: "1.5.0" }));
-    expect(container.textContent).toContain("A job is running (Scan Photos). Restarting stops it.");
+    expect(container.textContent).toContain("LibrePhotos is still working on your photos (Scan Photos).");
     await click(button(container, "Restart anyway"));
     expect(stubs.restart).toHaveBeenCalledWith(true);
   });

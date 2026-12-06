@@ -24,19 +24,25 @@ from collections.abc import (
 from datetime import datetime
 from typing import TYPE_CHECKING, Literal, NamedTuple
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 
 from api.metadata.file_claim import claim_file, file_claim_ends, release_file
 from api.metadata.reader import existing_sidecars
-from api.models.file import File, FileCopy
+from api.models.file import File, FileCopy, hash_owner_part
 from api.models.photo_search import PhotoSearch
 from api.models.staged_deletion import StagedDeletion
+from api.models.user import User
 from api.photos import indexed_mtimes, pending_moves
+from api.photos.allowed_folders import UnpluggedDrives
+from api.photos.known_files import UnknownFileError, recognise
+from api.photos.known_photos import FileState, state_of
+from api.photos.library_drives import DriveAwayError, LibraryDrives, library_drives
 from api.photos.no_replace import NotHeldError, move_without_replacing
 from api.photos.paths import STAGED_FOR_DELETION_SUFFIX
-from api.video import transcode_cache
+from api.photos.right_drive import on_wrong_drive
 
 if TYPE_CHECKING:
     from api.models.duplicate import Duplicate
@@ -50,13 +56,17 @@ GONE_ERRNOS = frozenset({errno.ENOENT, errno.ENOTDIR})
 UNREACHABLE_SHARE_WINERRORS = frozenset({53, 67})
 
 
+def says_gone(error: OSError) -> bool:
+    if getattr(error, "winerror", None) in UNREACHABLE_SHARE_WINERRORS:
+        return False
+    return error.errno in GONE_ERRNOS
+
+
 def on_disk(path: str) -> bool | None:
     try:
         os.stat(path)
     except OSError as error:
-        if getattr(error, "winerror", None) in UNREACHABLE_SHARE_WINERRORS:
-            return None
-        return False if error.errno in GONE_ERRNOS else None
+        return False if says_gone(error) else None
     except ValueError:
         return False
     return True
@@ -168,7 +178,36 @@ def stand_in_for_gone_main_files(photos: QuerySet[Photo]) -> int:
     return sum(stand_in_for_main_file(photo) for photo in flagged.iterator())
 
 
-def remove_photo(photo: Photo, trashed_before: datetime | None = None) -> bool:
+class FirstLook(NamedTuple):
+    drives: LibraryDrives
+    recognised: Mapping[str, FileState]
+
+
+class _DrivesOfOwners:
+    def __init__(self) -> None:
+        self._drives: dict[int | None, LibraryDrives | None] = {}
+
+    def of(self, photo: Photo) -> LibraryDrives | None:
+        return self._of_user(photo.owner)
+
+    def of_entry(self, entry: StagedDeletion) -> LibraryDrives | None:
+        if not settings.LIBRARY_ON_ANY_DRIVE:
+            return None
+        return self._of_user(_owner_of(entry))
+
+    def _of_user(self, owner: User | None) -> LibraryDrives | None:
+        if owner is None:
+            return None
+        if owner.pk not in self._drives:
+            self._drives[owner.pk] = library_drives(owner)
+        return self._drives[owner.pk]
+
+
+def remove_photo(
+    photo: Photo,
+    trashed_before: datetime | None = None,
+    look: FirstLook | None = None,
+) -> bool:
     """Delete the photo's unshared files from disk and mark it removed.
 
     Only a photo still in the trash and not removed yet: the row is re-read,
@@ -181,22 +220,31 @@ def remove_photo(photo: Photo, trashed_before: datetime | None = None) -> bool:
     so the photo stays in the trash whole. The renamed files are deleted
     once the removal is committed.
     """
+    from api.models.photo import Photo
+    from api.models.photo_stack import PhotoStack
+    from api.models.stack_locks import lock_stacks
+    from api.photos.file_removal import remove_files_named_after
+
     token = uuid.uuid4()
     journal = _journal_staging(photo, token)
     staged: list[tuple[str, str]] = []
     try:
         with transaction.atomic():
             _claim_journal(token, len(journal))
+            lock_stacks(
+                PhotoStack.objects.filter(photos=photo),
+                Photo.objects.filter(pk=photo.pk),
+            )
             if not _mark_removed(photo, trashed_before):
                 StagedDeletion.objects.filter(token=token).delete()
                 return False
-            _dissolve_groups(photo)
-            staged = _stage_for_deletion(_unlink_files(photo), journal)
-            image_hash = photo.image_hash
-            transaction.on_commit(lambda: _delete_staged(staged, image_hash, token))
+            dissolve_groups(photo)
+            staged = _stage_for_deletion(_unlink_files(photo), journal, look)
+            remove_files_named_after(photo.image_hash)
+            transaction.on_commit(lambda: _delete_staged(staged, token, look))
     except Exception:
         _put_back(staged)
-        _forget_settled(token)
+        _forget_settled(token, look)
         raise
     return True
 
@@ -226,13 +274,30 @@ def _claim_journal(token: uuid.UUID, rows: int) -> None:
         raise StagingNotJournaledError("a sweep settled the removal's journal rows")
 
 
-def _forget_settled(token: uuid.UUID) -> None:
+def _forget_settled(token: uuid.UUID, look: FirstLook | None = None) -> None:
+    owners = _DrivesOfOwners()
     settled = [
         entry.pk
         for entry in StagedDeletion.objects.filter(token=token)
         if not os.path.lexists(entry.staged_path)
+        and _drive_is_here(entry, look.drives if look else owners.of_entry(entry))
     ]
     StagedDeletion.objects.filter(pk__in=settled).delete()
+
+
+def _drive_is_here(entry: StagedDeletion, drives: LibraryDrives | None) -> bool:
+    if drives is None:
+        return UnpluggedDrives().holding(entry.staged_path) is None
+    drives.refresh()
+    return drives.away(entry.staged_path) is None
+
+
+def _owner_of(entry: StagedDeletion) -> User | None:
+    owner = User.objects.filter(photo__pk=entry.photo_id).first()
+    salt = hash_owner_part(entry.file_hash)
+    if owner is None and salt.isdigit():
+        owner = User.objects.filter(pk=int(salt)).first()
+    return owner
 
 
 def _mark_removed(photo: Photo, trashed_before: datetime | None = None) -> bool:
@@ -271,7 +336,9 @@ def _unlink_files(photo: Photo) -> list[str]:
 
 
 def _stage_for_deletion(
-    paths: Iterable[str], journal: Mapping[str, str]
+    paths: Iterable[str],
+    journal: Mapping[str, str],
+    look: FirstLook | None = None,
 ) -> list[tuple[str, str]]:
     """Rename each file on disk aside; on a failure put the renamed ones back."""
     paths = list(paths)
@@ -283,12 +350,34 @@ def _stage_for_deletion(
     try:
         for path in paths:
             if os.path.isfile(path):
+                _refuse_unrecognised(path, look)
                 os.replace(path, journal[path])
                 staged.append((path, journal[path]))
-    except OSError:
+            elif look is not None:
+                _refuse_vanished(path, look)
+                look.drives.refresh()
+                _refuse_away(path, look.drives)
+    except OSError, DriveAwayError:
         _put_back(staged)
         raise
     return staged
+
+
+def _refuse_away(path: str, drives: LibraryDrives) -> None:
+    if drives.away(path) is not None:
+        raise DriveAwayError("the drive with the photo's file is not connected")
+
+
+def _refuse_unrecognised(path: str, look: FirstLook | None) -> None:
+    if look is None or not look.drives.undecided(path):
+        return
+    if look.recognised.get(path) != state_of(path):
+        raise UnknownFileError("the file is not the one that was looked at")
+
+
+def _refuse_vanished(path: str, look: FirstLook) -> None:
+    if path in look.recognised:
+        raise DriveAwayError("the file was there a moment ago")
 
 
 def _put_back(staged: list[tuple[str, str]]) -> None:
@@ -303,23 +392,21 @@ def _put_back(staged: list[tuple[str, str]]) -> None:
 
 
 def _delete_staged(
-    staged: list[tuple[str, str]], image_hash: str, token: uuid.UUID
+    staged: list[tuple[str, str]], token: uuid.UUID, look: FirstLook | None = None
 ) -> None:
-    """After the commit: delete the renamed files and the cached transcode.
-
-    A cached transcode is named after the image hash, which no longer belongs
-    to anything, so nothing would ever serve it or reclaim it.
-    """
-    transcode_cache.discard(image_hash)
+    deleted = []
     for _path, aside in staged:
         try:
             os.remove(aside)
         except OSError:
             logger.exception("Could not delete the removed file %s", aside)
-    _forget_settled(token)
+        else:
+            deleted.append(aside)
+    StagedDeletion.objects.filter(token=token, staged_path__in=deleted).delete()
+    _forget_settled(token, look)
 
 
-def _dissolve_groups(photo: Photo) -> None:
+def dissolve_groups(photo: Photo) -> None:
     """Drop the photo from its stacks and duplicate groups, and dissolve a
     group left with one photo or none."""
     from api.models.photo_stack import PhotoStack
@@ -359,7 +446,10 @@ SweepOutcome = Literal["restored", "deleted", "kept", "failed", "settled", "busy
 
 def sweep_staged_deletions() -> StagedSweep:
     expired = StagedDeletion.objects.lease_expired().order_by("pk")
-    outcomes = [_settle_staged(pk) for pk in expired.values_list("pk", flat=True)]
+    owners = _DrivesOfOwners()
+    outcomes = [
+        _settle_staged(pk, owners) for pk in expired.values_list("pk", flat=True)
+    ]
     sweep = StagedSweep(
         outcomes.count("restored"),
         outcomes.count("deleted"),
@@ -374,14 +464,14 @@ def sweep_staged_deletions() -> StagedSweep:
     return sweep
 
 
-def _settle_staged(pk: int) -> SweepOutcome:
+def _settle_staged(pk: int, owners: _DrivesOfOwners) -> SweepOutcome:
     with transaction.atomic():
         entry = (
             StagedDeletion.objects.select_for_update(skip_locked=True)
             .filter(pk=pk)
             .first()
         )
-        if entry is None:
+        if entry is None or not _drive_is_here(entry, owners.of_entry(entry)):
             return "busy"
         outcome = _settle_by_references(entry, _referenced_paths(entry))
         if outcome != "failed":
@@ -459,12 +549,30 @@ def _discard_staged(entry: StagedDeletion) -> SweepOutcome:
 
 
 class Removal(NamedTuple):
-    """What ``remove_photos`` did: how many photos went, which ones failed,
-    and which were no longer in the trash (restored meanwhile)."""
-
     removed: int
     failed: list[Photo]
     skipped: list[Photo]
+    drive_away: list[Photo]
+    unrecognised: list[Photo]
+
+
+def _first_look(photo: Photo, drives: LibraryDrives | None) -> FirstLook | None:
+    if drives is None:
+        return None
+    files = list(photo.files.all())
+    _refuse_any_away(files, drives)
+    unsure = [file for file in files if drives.undecided(file.path)]
+    try:
+        return FirstLook(drives, recognise(photo, unsure))
+    except OSError:
+        _refuse_any_away(files, drives)
+        raise
+
+
+def _refuse_any_away(files: Iterable[File], drives: LibraryDrives) -> None:
+    drives.refresh()
+    for file in files:
+        _refuse_away(file.path, drives)
 
 
 def remove_photos(
@@ -482,12 +590,22 @@ def remove_photos(
     removed = 0
     failed: list[Photo] = []
     skipped: list[Photo] = []
+    drive_away: list[Photo] = []
+    unrecognised: list[Photo] = []
+    owners = _DrivesOfOwners()
     for done, photo in enumerate(photos, start=1):
         try:
-            if remove_photo(photo, trashed_before):
+            look = _first_look(photo, owners.of(photo))
+            if remove_photo(photo, trashed_before, look):
                 removed += 1
+                if look is not None:
+                    look.drives.forget(look.recognised)
             else:
                 skipped.append(photo)
+        except UnknownFileError:
+            unrecognised.append(photo)
+        except DriveAwayError:
+            drive_away.append(photo)
         except Exception:
             logger.exception(
                 "Could not delete photo %s, skipping it.", photo.image_hash
@@ -495,7 +613,7 @@ def remove_photos(
             failed.append(photo)
         if progress is not None:
             progress(done)
-    return Removal(removed, failed, skipped)
+    return Removal(removed, failed, skipped, drive_away, unrecognised)
 
 
 # ------------------------------------------------------------------ moving
@@ -577,6 +695,8 @@ def files_to_move(photo: Photo) -> list[str]:
     into ``protected_media``, is not part of the library folder and stays.
     """
     assert photo.main_file is not None
+    if on_wrong_drive(photo.owner_id, photo.main_file.path):
+        return []
     folder = path_key(photo_folder(photo))
     found: dict[str, str] = {}
     for file in [photo.main_file, *photo.files.all()]:
@@ -731,15 +851,11 @@ def _move_on_disk(journal: pending_moves.Journal, moved: dict[str, str]) -> None
 def record_new_paths(
     photo: Photo, moved: Mapping[str, str], indexed: Collection[str]
 ) -> None:
-    """Point the rows of the moved files at their new paths.
+    from api.photos.row_locks import lock_photos
 
-    A media file whose record matched the disk before the move (``indexed``,
-    #2296) gets the times seen at its new path, so the next incremental scan
-    does not read it again: a move is not an outside edit. Its sidecars'
-    keys follow a rename too. One whose record did not match keeps it, and
-    the scan reads it as it would have.
-    """
-    for file in File.objects.filter(path__in=list(moved)):
+    lock_photos([photo.pk], no_key=True)
+    files = File.objects.select_for_update(no_key=True)
+    for file in files.filter(path__in=list(moved)).order_by("pk"):
         source = file.path
         file.path = moved[source]
         fields = ["path"]
@@ -777,6 +893,8 @@ def move_photo_files(
             raise MoveError(f"the files of photo {photo.image_hash} are not on disk")
         if path_key(photo_folder(photo)) == path_key(target_dir):
             return MoveOutcome.UNCHANGED
+        if on_wrong_drive(photo.owner_id, target_dir):
+            raise MoveError("the drive with the target folder is not connected")
         journal = _begin(
             photo,
             sources,

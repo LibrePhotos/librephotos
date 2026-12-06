@@ -1,0 +1,70 @@
+{
+  "title": {
+    "message": "LibrePhotos",
+    "description": "The title in the navbar"
+  },
+  "logo.alt": {
+    "message": "LibrePhotos-Logo",
+    "description": "The alt text of navbar logo"
+  },
+  "item.label.Download": {
+    "message": "Herunterladen",
+    "description": "Navbar item with label Download"
+  },
+  "item.label.Docs": {
+    "message": "Anleitung",
+    "description": "Navbar item with label Docs"
+  },
+  "item.label.Development": {
+    "message": "Entwicklung (Englisch)",
+    "description": "Navbar item with label Development"
+  },
+  "item.label.Use cases": {
+    "message": "Für wen",
+    "description": "Navbar item with label Use cases"
+  },
+  "item.label.Roadmap": {
+    "message": "Fahrplan",
+    "description": "Navbar item with label Roadmap"
+  },
+  "item.label.Blog": {
+    "message": "Blog",
+    "description": "Navbar item with label Blog"
+  },
+  "item.label.Demo": {
+    "message": "Demo",
+    "description": "Navbar item with label Demo"
+  },
+  "item.label.GitHub": {
+    "message": "GitHub",
+    "description": "Navbar item with label GitHub"
+  },
+  "item.label.Sponsor": {
+    "message": "Unterstützen",
+    "description": "Navbar item with label Sponsor"
+  },
+  "item.label.All use cases": {
+    "message": "Übersicht",
+    "description": "Navbar item with label All use cases"
+  },
+  "item.label.Photographers": {
+    "message": "Fotografen",
+    "description": "Navbar item with label Photographers"
+  },
+  "item.label.Archivists and family historians": {
+    "message": "Archive und Familienforschung",
+    "description": "Navbar item with label Archivists and family historians"
+  },
+  "item.label.Families": {
+    "message": "Familien",
+    "description": "Navbar item with label Families"
+  },
+  "item.label.Self-hosters and homelab users": {
+    "message": "Selbst-Hoster und Homelab",
+    "description": "Navbar item with label Self-hosters and homelab users"
+  },
+  "item.label.LibrePhotos Viewer (desktop app)": {
+    "message": "LibrePhotos Viewer (Programm für den Computer)",
+    "description": "Navbar item with label LibrePhotos Viewer (desktop app)"
+  }
+}

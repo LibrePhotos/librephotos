@@ -74,6 +74,7 @@ export function useViewerEdits() {
     async (hash: string, makePublic: boolean) => {
       try {
         await endpoints.setPhotosPublic(client, [hash], makePublic);
+        refresh(hash);
         if (makePublic) {
           await Clipboard.setStringAsync(bigThumbnailUrl(serverAddress(), hash));
           pushToast({ level: "info", message: t("sharing.linkCopied") });
@@ -84,7 +85,7 @@ export function useViewerEdits() {
         pushToast({ level: "error", message: t("sharing.shareError") });
       }
     },
-    [client, pushToast, t]
+    [client, pushToast, t, refresh]
   );
 
   const rotate = useCallback(

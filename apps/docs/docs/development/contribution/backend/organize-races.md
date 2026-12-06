@@ -46,3 +46,17 @@ A user album's card (`AlbumUserListSerializer.get_cover_photo`, `api/serializers
 `SetPhotosShared` (`api/views/photos.py`, `POST /api/photosedit/share/`) writes the `Photo.shared_to` rows and the recipient's `DeletionLog` tombstones in one `transaction.atomic()` that first locks the selected photos in primary key order (`select_for_update(no_key=True)`). On PostgreSQL a share and an un-share of the same photo then run one after the other; on SQLite the transaction begins `IMMEDIATE`. Up to 1.7.0 every statement committed on its own, and a share whose tombstone delete ran after an un-share's tombstone left the photo un-shared with no tombstone, so the recipient's device kept it. The tombstones are scoped through `DeletionLog.objects.owned_by(recipient)`, and an unknown `target_user_id` is a 404 instead of a server error. Tests: `api/tests/sharing_and_public/test_photo_share_tombstone_order.py` and, on PostgreSQL, `test_photo_share_tombstone_postgres.py` (the un-share waits for the share, `pg_blocking_pids`, and its tombstone stays).
 
 The models are `verification/organize/AutoAlbumCover.tla`, `PlaceMembership.tla`, `CommentThread.tla`, `TagMerge.tla`, `TagCount.tla`, `UserAlbumCover.tla` and `ShareTombstone.tla`.
+
+## Manual stacks
+
+Every request that changes a stack is one transaction that starts with `lock_stacks` (`api/models/stack_locks.py`):
+
+1. the rows of the photos it names and of every photo in its stacks, in the order of their ids;
+2. the rows of the stacks, in the order of their ids;
+3. a second look. When a photo joined one of the stacks meanwhile, the locks are given back and it starts over.
+
+The photos named and the photos of the stacks come from one `UNION`. With an `OR` of two subqueries PostgreSQL read the whole photo table for every call (about 80 ms with 150,000 photos, 0.3 ms with the `UNION`), and a permanent delete calls it once for each photo.
+
+Use it for any new code that puts photos into a stack, takes them out, or chooses a cover. The permanent delete of a photo, the repair that merges a RAW photo and the detection of bursts use it too. `restore_photos` uses it because a photo that comes back may become the cover of its stack, and `Duplicate._lock` because resolving or reverting a duplicate group restores photos. `trash_photos` locks its photos in the same order before it writes: a plain `UPDATE` locks rows in no order and deadlocks with a stack request. An account comes before its photos (see [Sharing writes](./share-writes.md)).
+
+The models are `verification/organize/StackChanges.tla` (what can get lost) and `StackLocks.tla` (who waits for whom), and the tests `api/tests/stacks/test_stack_races_postgres.py`.

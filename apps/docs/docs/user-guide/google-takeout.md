@@ -16,7 +16,7 @@ date you changed in Google Photos lives only in the JSON.
 LibrePhotos reads these JSON files during the scan. It never changes your photos: the JSON is one
 more, lowest-priority source next to the file's own metadata.
 
-## Importing an export
+## Importing an export {#importing-an-export}
 
 1. Export **Google Photos** from [Google Takeout](https://takeout.google.com) and download every zip
    file of the export.
@@ -27,11 +27,11 @@ more, lowest-priority source next to the file's own metadata.
 
 You do not need to run a tool that copies the JSON values into the files first.
 
-## What is read
+## What is read {#what-is-read}
 
 | In LibrePhotos | From the JSON | When |
 | --- | --- | --- |
-| Date and time | `photoTakenTime` | When none of the file's own tags has a date. The JSON's time is in UTC and is shown in the time zone of the photo's position, or in your **Default timezone** when it has none (see [Date rules](#the-date-rules)). It wins over a date in the file name. |
+| Date and time | `photoTakenTime` | When none of the file's own tags has a date. The JSON's time is in UTC and is shown in the time zone of the photo's position, or in your **Time zone** when it has none (see [Date rules](#the-date-rules)). It wins over a date in the file name. |
 | Location | `geoData`, else `geoDataExif` | When the file has no GPS position. A position of `0, 0`, which Google writes for "no location", is ignored. The place name is then looked up as for any photo. |
 | Altitude | the altitude of the same position | With the location from the JSON. |
 | Caption | `description` | When the file has no description of its own (XMP, IPTC and EXIF come first). It becomes the caption as a description in the file does, see [How a rescan treats your edits](./exif-data.md#how-a-rescan-treats-your-edits). |
@@ -41,7 +41,7 @@ and the other fields of the JSON are not read. A JSON file larger than 512 KB or
 valid JSON is skipped with a warning in the logs, and the scan goes on. A JSON without
 `photoTakenTime`, such as an album's `metadata.json`, is not a photo's JSON and is ignored.
 
-## How the JSON is found
+## How the JSON is found {#how-the-json-is-found}
 
 Google names the JSON after the file, and LibrePhotos follows its naming:
 
@@ -55,14 +55,14 @@ Google names the JSON after the file, and LibrePhotos follows its naming:
 A file whose JSON cannot be told apart from another file's (two long names that Google cut to the
 same text) gets none, so no photo takes the date of another.
 
-## Changing the JSON later
+## Changing the JSON later {#changing-the-json-later}
 
 A scan reads a photo again when its JSON was changed or added after the last scan (by its
 modified time), as it does for an XMP sidecar. Unzipping keeps the times the files had in the
 export, so a JSON unzipped later can look older than that scan. To read every JSON again, use **Rescan** (the arrow next to **Scan**). The JSON
 files are not photos: they do not show in your library and do not count as errors.
 
-## The date rules
+## The date rules {#the-date-rules}
 
 The JSON's date is read by two [date rules](./settings/date-rules.md#the-different-rule-types),
 right before the file name rule:

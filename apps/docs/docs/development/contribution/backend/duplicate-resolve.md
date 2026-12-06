@@ -10,8 +10,12 @@ sidebar_position: 13
 
 `resolve`, `dismiss` and `revert` start with `_lock`, inside one `transaction.atomic()`:
 
-1. the group's photo rows, `select_for_update(no_key=True)` in pk order;
-2. the group row, `select_for_update()`.
+1. the group's photos and the other photos of their stacks, `select_for_update(no_key=True)` in pk order;
+2. those stacks, in pk order;
+3. the group row, `select_for_update()`;
+4. a second look. When a photo joined the group or one of the stacks meanwhile, the locks are given back and it starts over. With the group row held, no photo can join the group any more.
+
+This is `lock_stacks` (`api/models/stack_locks.py`, see [Manual stacks](./organize-races.md#manual-stacks)): a resolve or a revert takes photos out of the trash, and that may choose the cover of their stacks again. Up to 1.7.0 it asked for the stacks after it had the group, and could deadlock with a change of one of them.
 
 The same order everywhere means two reviews never wait on each other in a circle. With the photos locked, `resolve` checks that the kept photo is still out of the trash (`_is_live`) and raises `KeptPhotoInTrashError` (a `409` `kept_photo_in_trash` from the view) otherwise. A second resolve of an overlapping group waits for the first to commit and then sees what it trashed.
 

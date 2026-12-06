@@ -320,6 +320,7 @@ def _lose_the_lease():
     raise FollowupLeaseLostError("another run holds the lease")
 
 
+@mock.patch("api.search.embedding_jobs.search_model_exists", new=lambda: True)
 class SupersededJobTest(TestCase):
     def setUp(self):
         self.user = create_test_user()

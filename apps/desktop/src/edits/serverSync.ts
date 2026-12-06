@@ -1,4 +1,13 @@
-import { ApiError, createApiClient, endpoints, forUser, type ApiClient } from "@librephotos/api-client/core";
+import {
+  ApiError,
+  createApiClient,
+  endpoints,
+  forUser,
+  judgeFailure,
+  serverAnswers,
+  type ApiClient,
+  type Failure,
+} from "@librephotos/api-client/core";
 import {
   claimOutboxEntry,
   completeOutboxEntry,
@@ -27,7 +36,7 @@ import { z } from "zod";
 import { db } from "../db/database";
 import { createLiveStore } from "../db/live";
 import { inTauri } from "../ipc";
-import { ContractError, errorMessage, isTransient, serverCall } from "../server/errors";
+import { ContractError, errorMessage, NotSignedIn, serverCall } from "../server/errors";
 import { accessToken, client, loadSession, onSessionChange, serverUrl, signedInUser } from "../server/session";
 import { nativeFetch } from "../server/transport";
 
@@ -86,16 +95,11 @@ export async function queueServerEdit(target: EditTarget, edit: ServerEdit, keyw
   return queued;
 }
 
-function permanent(error: unknown): boolean {
-  if (error instanceof ContractError) return true;
-  return error instanceof ApiError && !isTransient(error);
-}
-
-const NOT_COUNTED_STATUSES = new Set([401, 408, 429, 502, 503, 504]);
-
-export function countsAsAttempt(error: unknown): boolean {
-  if (error instanceof ApiError) return !NOT_COUNTED_STATUSES.has(error.status);
-  return !isTransient(error);
+async function judge(error: unknown, account: Account): Promise<Failure> {
+  if (error instanceof ContractError || error instanceof UnsendableEdit) return "refused";
+  if (error instanceof NotSignedIn || error instanceof TypeError) return "outage";
+  if (error instanceof ApiError && error.status === 401) return "outage";
+  return judgeFailure(error, () => serverAnswers(clientFor(account)));
 }
 
 export class AccountChanged extends Error {
@@ -231,11 +235,12 @@ async function drain(): Promise<void> {
             break;
           }
           report.lastError = errorMessage(error);
-          if (permanent(error) || error instanceof UnsendableEdit) {
+          const failure = await judge(error, parsed.data);
+          if (failure === "refused") {
             await rejectOutboxEntry(db, entry.id, errorMessage(error));
             continue;
           }
-          await retryOutboxEntry(db, entry.id, errorMessage(error), Date.now(), undefined, { countAttempt: countsAsAttempt(error) });
+          await retryOutboxEntry(db, entry.id, errorMessage(error), Date.now(), undefined, { countAttempt: failure === "counted" });
           break;
         }
       }

@@ -113,6 +113,7 @@ describe("the Videos page sort", () => {
     expect(stubs.dayOptions.at(-1)).toEqual([{ photosetType: Photoset.VIDEOS, order: "oldest" }, { skip: false }]);
     expect(props.sort).toBe("oldest");
     expect(props.sortTotal).toBeUndefined();
+    expect(props.photosetQuery).toEqual({ video: true });
     expect(props.updateGroups).toBeDefined();
   });
 
@@ -128,6 +129,7 @@ describe("the Videos page sort", () => {
     expect(props.idx2hash).toEqual([video]);
     expect(props.sort).toBe("largest");
     expect(props.sortTotal).toBe(4200);
+    expect(props.photosetQuery).toEqual({ video: true, show_all_stack_photos: true });
     expect(props.updateGroups).toBeUndefined();
     expect(props.headerActions).toBeDefined();
   });

@@ -1,5 +1,4 @@
 /* eslint no-plusplus: ["error", { "allowForLoopAfterthoughts": true }] -- no ++ outside for-loop updates */
-import type { DirTree } from "@librephotos/api-client";
 import { Media, type DatePhotosGroup, type IncompleteDatePhotosGroup, type PigPhoto } from "@librephotos/api-client";
 import { DateTime } from "luxon";
 import i18n from "../i18n";
@@ -177,19 +176,6 @@ export function fuzzyMatch(query: string, value: string): boolean {
     .join(".*")
     .concat(".*");
   return new RegExp(expression).test(foldText(value));
-}
-
-export function mergeDirTree(tree: DirTree[], branch: DirTree): DirTree[] {
-  return tree.map(folder => {
-    if (branch.absolute_path === folder.absolute_path) {
-      return { ...folder, children: branch.children };
-    }
-    if (branch.absolute_path.startsWith(folder.absolute_path)) {
-      const newTreeData = mergeDirTree(folder.children, branch);
-      return { ...folder, children: newTreeData };
-    }
-    return folder;
-  });
 }
 
 export type PartialPhotoWithLocation = {

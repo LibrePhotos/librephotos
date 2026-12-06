@@ -4,7 +4,7 @@ description: "Photo views, the lightbox, the photo details sidebar and the photo
 sidebar_position: 2
 ---
 
-## Photo Views
+## Photo Views {#photo-views}
 
 LibrePhotos provides several ways to browse your photo library. You can switch between views using the sidebar (the tabs at the bottom of the screen on a phone) or the dropdown in the title of the **Photos** page, which also holds Favorites, Videos, Hidden, Archive and the other views below.
 
@@ -14,7 +14,7 @@ The buttons at the right of a page's header, such as the media type, **Sort**, *
 
 <Since version="1.7.0" /> They also turn into icons on a wider screen when their names would leave the page's title too little room, for example on a tablet or in a narrow window with the sidebar open, so a long title such as a search for several words stays readable. Up to 1.6.0 the title was squeezed to a few letters per line there.
 
-### Timeline (Home)
+### Timeline (Home) {#timeline-home}
 
 The default view showing all your photos grouped by date, from newest to oldest. A **scroll scrubber** on the right edge lets you quickly jump to any date — click or drag it to navigate through large libraries.
 
@@ -35,7 +35,7 @@ Events always read oldest first, as they happened: on an event the **Order** con
 
 <Since version="1.7.0" /> The Videos view and search results have a **Sort** button of their own: they start in this order until you pick another there, and their view options have no **Order**.
 
-#### Scroll bar style
+#### Scroll bar style {#scroll-bar-style}
 
 <Since version="1.5.0" />
 
@@ -46,7 +46,7 @@ The scroll scrubber appears when you point at the right edge or scroll a long wa
 
 Click a year or month label to jump there.
 
-#### Filtering the timeline
+#### Filtering the timeline {#filtering-the-timeline}
 
 <Since version="1.3.0" />
 
@@ -64,23 +64,25 @@ While a filter is active the button is highlighted with the number of active fil
 
 Selecting all photos on a filtered timeline selects only what it shows, so **Select all** followed by **Move to trash** never reaches the screenshots or documents the filter hides.
 
-### Favorites
+### Favorites {#favorites}
 
-Photos you've marked as favorites. To favorite a photo, click the star icon in the lightbox toolbar (or press `f`), or use the selection actions menu. The star turns yellow once the photo's rating reaches the **Minimum image rating to interpret as favorite** value in your user settings.
+Photos you've marked as favorites. To favorite a photo, click the star icon in the lightbox toolbar (or press `f`), or use the selection actions menu. The star turns yellow once the photo's rating reaches the **Stars that make a favorite** value in your user settings.
 
 Removing a favorite sets the photo's rating to 0, which also clears a star rating it had (for example a 5-star rating imported from Lightroom or digiKam). If you rate with stars, switch to stars mode instead.
 
-#### Rating photos with stars
+The message after a change (favorites, hiding, archiving, making photos public) has an **Undo** button for 8 seconds. <Since version="1.8.0" /> Undoing a change to the favorites puts back the star ratings the photos had, also a rating that only another program gives, such as "rejected" (-1) from Adobe Bridge or darktable. A photo you rated again since keeps its new rating, and a message says so. When the server does not answer an undo within 30 seconds, a message says that it is not confirmed yet. Star ratings and favorites are saved one after the other, so while the server does not answer one, the next waits for up to 30 seconds. Up to 1.7.0, a 5-star photo came back with just enough stars to be a favorite.
 
-<Since version="1.4.0" /> Set **Rating style** to **Stars** in [Settings](./settings/index.md#metadata-options) to rate photos from 1 to 5 stars instead of marking favorites:
+#### Rating photos with stars {#rating-photos-with-stars}
+
+<Since version="1.4.0" /> Set **How you mark your best photos** to **Stars** in [Settings](./settings/index.md#metadata-options) to rate photos from 1 to 5 stars instead of marking favorites:
 
 - In the photo viewer, five stars replace the favorite star in the toolbar, and on the [photo page](#photo-page) a **Rating** tile replaces **Favorite**. Click a star to set the rating, click the current rating again to clear it, or press `1` to `5` (`0` clears it). On a photo someone shared with you, the stars show the owner's rating and cannot be changed.
 - In the grid, a rated photo shows its rating, such as **4 ★**, in the top-right corner. Unrated photos show nothing.
 - To rate several photos, select them and choose **Set rating** from the selection actions menu. **Set rating** is not available after **Select all**: select the photos one by one instead.
 
-The rating is the same 0-5 rating that is read from and written to the file's metadata, so it matches what the mobile app and other photo tools show. Photos at or above **Minimum image rating to interpret as favorite** still appear on the Favorites page.
+The rating is the same 0-5 rating that is read from and written to the file's metadata, so it matches what the mobile app and other photo tools show. Photos at or above **Stars that make a favorite** still appear on the Favorites page.
 
-### Hidden
+### Hidden {#hidden}
 
 Photos you've hidden. Hiding a photo takes it out of every view (the timeline, albums, people, places, search and folders) without deleting it; this page is the only place it still shows. To hide photos, select them and choose **"Hide"** from the selection actions menu. To keep a photo in your albums but off the timeline, archive it instead (see [Hidden or archived?](#hidden-or-archived)).
 
@@ -110,21 +112,21 @@ Photos you've archived. Archiving takes a photo off the main timeline and out of
 
 A photo can be hidden and archived at the same time; then it is hidden, and shows only on the Hidden page until you unhide it. Neither one deletes the photo or changes its file.
 
-### Recently Added
+### Recently Added {#recently-added}
 
 Shows only your most recent batch of imports — the photos whose *added* date falls on the same calendar day as the most recently added photo in your library. They appear in a single flat grid under one **"Added on …"** line in the page header; there is no per-day grouping. Older imports are not listed here — use the Timeline to browse your whole library. With a [media filter](#media-filter), the page shows the latest day a matching photo was added, for example the last day you imported videos.
 
-### Photos Only
+### Photos Only {#photos-only}
 
 Shows only still photos, filtering out all videos.
 
-### Videos Only
+### Videos Only {#videos-only}
 
 Shows only video files, filtering out all still photos.
 
-<Since version="1.7.0" /> The header's **Sort** button picks the order: **Newest first** or **Oldest first** for the days, which start in your [photo order](#photo-order), or **Largest files first** and **Smallest files first**. The size orders list the videos by file size as one flat list instead of day groups, and each tile shows the file's size, handy for finding the videos that take the most space. At most the 1,000 largest or smallest videos are listed, and when there are more the count under the title says so (*4,250 videos · 1,000 largest shown*). While there are no videos, the page shows no **Sort** button. Since the Sort button decides, the view options of the Videos view have no **Order**.
+<Since version="1.7.0" /> The header's **Sort** button picks the order: **Newest first** or **Oldest first** for the days, which start in your [photo order](#photo-order), or **Largest files first** and **Smallest files first**. The size orders list the videos by file size as one flat list instead of day groups, and each tile shows the file's size, handy for finding the videos that take the most space. At most the 1,000 largest or smallest videos are listed, and when there are more the count under the title says so (*4,250 videos · 1,000 largest shown*). <Since version="1.8.0" /> **Select the loaded photos** then selects the listed videos only, and the selection bar says *1,000 of 4,250 selected*. While there are no videos, the page shows no **Sort** button. Since the Sort button decides, the view options of the Videos view have no **Order**.
 
-### Screenshots and Documents
+### Screenshots and Documents {#screenshots-and-documents}
 
 **Screenshots** lists the photos detected or marked as screenshots. **Documents** lists the photos of receipts, letters, forms and other paper (see [Documents](./text-recognition.md#documents)). Both are in the Photos view switcher in the page header and in the command palette (`Ctrl+K`). When a photo is in the wrong one, change its [Category](#category).
 
@@ -144,13 +146,13 @@ The choice is part of the page address (for example `?media=videos`), so it surv
 
 Selecting all photos on a filtered list selects only what it shows. In Trash, filter to **Videos only**, then **Select all** and **Delete permanently** removes the trashed videos and leaves every other photo in the trash.
 
-### Without Timestamp
+### Without Timestamp {#without-timestamp}
 
 Photos that don't have a date/time in their EXIF metadata. Useful for finding and fixing photos with missing timestamps.
 
 <Since version="1.4.0" /> To give them a date, select them and choose **Edit info → Change date and time…** from the selection actions menu, then **Set** (see [Changing the date of many photos](#changing-the-date-of-many-photos)).
 
-### Without Location
+### Without Location {#without-location}
 
 <Since version="1.4.0" />
 
@@ -166,21 +168,21 @@ Your photos that are in none of your own albums, newest first, so you can see wh
 
 Open it from the Photos view switcher in the page header (under **Without Timestamp** and **Without Location**) or from the command palette (`Ctrl+K`, "not in an album"). Select photos and add them to an album from the selection actions; they leave the list once it refreshes. **Select all** reaches every photo on the page, not only the ones loaded so far, and the page has the [media filter](#media-filter).
 
-### My Public Photos
+### My Public Photos {#my-public-photos}
 
 Photos you've marked as publicly visible, accessible at your public profile URL.
 
-### Folders
+### Folders {#folders}
 
 Browse your photos by filesystem directory structure. The root view shows the subfolders of your scan directory, each with a count of the photos inside it (including photos in nested subfolders). Click into any folder to see its photos and subfolders. Only folders that contain indexed photos are listed — folders that are empty, hidden (names starting with `.`), or not yet scanned will not appear.
 
 ---
 
-## Photo Viewer (Lightbox)
+## Photo Viewer (Lightbox) {#photo-viewer-lightbox}
 
 When you click on any photo in LibrePhotos, it opens in the photo viewer (also known as the lightbox). This provides a full-screen view of your photo with navigation controls and a details sidebar. The photo sits on a plain black background in light and dark mode, so nothing of the page behind it changes how its colours and exposure look. <Since version="1.4.0" /> Up to 1.3.0, the page showed through a dimmed, blurred layer around the photo.
 
-### Navigation
+### Navigation {#navigation}
 
 - **Arrow keys** or **swipe** to navigate between photos
 - **Thumbnail bar** at the bottom shows nearby photos for quick navigation
@@ -206,7 +208,7 @@ The open photo is part of the page's address, as `?photo=<id>` (for example `/fa
 
 On a [public album](./sharing.md#the-public-album-experience) the same works for visitors, as long as the photo is in the album. The [photo page](#photo-page) at `/photo/<id>` is a separate page for one photo, without the list around it.
 
-### Toolbar
+### Toolbar {#toolbar}
 
 The toolbar at the top starts with the back arrow (**Close**), which returns to the gallery, followed by the photo's date and place. On the right, from left to right:
 
@@ -218,8 +220,10 @@ The toolbar at the top starts with the back arrow (**Close**), which returns to 
 - **Show info panel** / **Hide info panel** - Show or hide the photo details sidebar.
 - **Delete photo** (trash icon) - Move the photo to trash. On a photo in the trash it is **Restore photo**.
 - **More actions** (⋮) - A menu with the rest:
+  - **Download** - <Since version="1.8.0" /> Save the photo's file to your computer, under its own name. Your own photos only. See [Downloading photos](#downloading-photos).
+  - **Show in File Explorer** (Windows) / **Show in Finder** (Mac) - <Since version="1.8.0" /> Open the folder with the photo's file, with the file selected. See [Showing a photo's file in its folder](#show-in-folder).
   - **Zoom in** / **Zoom out** - Magnify the image. Still photos only, not videos. See [Zooming into the original](#zooming-into-the-original).
-  - **Slideshow** / **Stop slideshow** - Start or stop an automatic slideshow. While it runs, the toolbar shows its controls, with a dropdown to choose the interval (3, 5, 10, 15 or 30 seconds).
+  - **Slideshow** / **Stop slideshow** - Start or stop an automatic slideshow. While it runs, the toolbar shows its controls, with a dropdown to choose the interval (3, 5, 10, 15 or 30 seconds). Photos are shown for that long, videos and Live Photos to their end, and it stops after the last one. <Since version="1.8.0" /> A photo's time starts when it is on screen (after 15 seconds at the latest), a long timeline goes on while its next photos are loading, and a video that the browser does not start by itself, as browsers do for a page opened from a link, is shown for as long as a photo unless you press play. Opening the photo editor ends the slideshow. Up to 1.7.0, a slow photo could be skipped before you saw it, and the slideshow could stop in the middle of a timeline or stand still at a video.
   - **Wall display** - <Since version="1.7.0" /> Settings for a screen that runs the slideshow for a long time, like a wall display or a tablet. They apply only while the slideshow plays, and they are saved in the browser, so every display keeps its own:
     - **Keep the screen awake** (on by default) - Keeps the screen on while the slideshow plays, also during sleep hours, so it can wake on time.
     - **Sleep on a schedule** (off by default) - Between **Sleep from** and **Wake at** the screen goes black and the slideshow pauses, so no photos load and no video plays during the night. A window that runs past midnight, like 23:00 to 07:00, works. When the two times are the same, the screen does not sleep, and an orange note under the times says so. While it sleeps, moving the mouse or touching the screen shows *Sleeping until 7:00 AM · Click or tap to wake* for a few seconds, then the screen is black again. To wake it early, tap or click the black screen, or press `s`: that stops the slideshow.
@@ -239,11 +243,25 @@ Each item in the menu shows its keyboard shortcut (see [Keyboard Shortcuts](#key
 
 The share link, favorite, delete, hide, archive and rotate controls are only shown when you are signed in. On a public or shared album page the toolbar shows just the zoom, slideshow, wall display, copy and fullscreen items in the ⋮, the info panel button and the back arrow.
 
-There is no download button in the lightbox itself (only the **Original** link on the zoom label of a RAW or other preview). To download photos, select them in the gallery grid and choose **Download** from the selection actions menu; the download dialog can also include the other photos from each selected photo's stack. To share photos with other users, select them in the grid and choose **Sharing** from the same menu. <Since version="1.7.0" /> On a photo you [edited](./editing-photos.md#downloads-and-sharing), the ⋮ also has **Download edited** and **Download original**.
+To share photos with other users, select them in the grid and choose **Sharing** from the ⋮ (**Photo actions**) there.
 
 To put a single photo on the clipboard, open it and press the **Copy to clipboard** button or `Ctrl` + `c` (`⌘` + `c` on macOS). The browser's own right-click menu on the picture offers **Copy image** as well.
 
-### Zooming into the original
+### Downloading photos {#downloading-photos}
+
+A download is the way to give a photo to someone: save it, then send it, for example by email.
+
+- **One photo, open**: choose **Download** in the ⋮. You get the photo's main file, unchanged: the same file LibrePhotos shows, with its own name. On a photo you [edited](./editing-photos.md#downloads-and-sharing), the ⋮ has **Download edited** and **Download original** instead. The [photo page](#photo-page) has the same **Download**. The original still has everything the camera wrote into it, also the place where the photo was taken.
+- **From a selection**: select photos in the grid and choose **Download** in the ⋮ there. The dialog can also include the other photos from each selected photo's stack.
+  - One photo with one file comes as that file.
+  - One photo with several files (a RAW next to its JPEG, the video of a Live Photo, an XMP sidecar) comes as a ZIP file with all of them.
+  - More than one photo always comes as a ZIP file.
+
+<Since version="1.8.0" /> LibrePhotos tells you when a file is missing, for example because the drive with your photos is not connected. When some files are missing, it says how many files the ZIP file has: *The ZIP file has 18 of 20 files.* When none can be found, nothing is downloaded, and it asks whether the drive is connected. The job list names the files.
+
+Up to 1.7.0, the open photo had no **Download** unless you had edited it, one selected photo came as a ZIP file too, and missing files were left out without a word.
+
+### Zooming into the original {#zooming-into-the-original}
 
 <Since version="1.5.0" /> The viewer shows a display-size version of each photo, 1080 pixels high by default. When you zoom in (**Zoom in** in the viewer's ⋮, a double-click, `z` or a pinch), it loads the original file in the background and switches to it once it is there, so the details stay sharp. Up to 1.4.0, zooming only enlarged the display-size version.
 
@@ -253,6 +271,7 @@ A small label in the photo's lower-left corner says what you are looking at whil
 - **Original · 6000 × 4000** once the original is shown, which shrinks to **Original** after two seconds. The viewer keeps the original until you move to another photo.
 - **Preview** with the reason when the browser cannot show the original: RAW, HEIC, TIFF and JPEG XL files, and photos you turned with the rotate buttons (the file itself is not turned). The **Original** link next to it downloads the file.
 - **The original did not load** with **Try again** when loading it failed.
+- <Since version="1.8.0" /> **The drive with this photo is not connected** with **Try again** when the photo is on an external drive that is not plugged in. Plug it in and click **Try again**.
 
 <Since version="1.7.0" /> On a photo you [edited](./editing-photos.md), zooming in loads the edited picture at full size, and the label says so: **Loading the edited photo**, then **Edited · 3000 × 2000**, which shrinks to **Edited**. While the server is still making it, the label says **Preview** with *The edited photo is still being prepared at full size*, without an **Original** link: the original file is **Download original** in the viewer's ⋮.
 
@@ -274,7 +293,7 @@ The 360° view needs WebGL. In a browser without it, the button stays visible, g
 
 Photo spheres you added before 1.5.0 are found when they are scanned again: run a **Rescan** once after updating (on the [Library page](./library.md#library-actions), in the dropdown next to **Scan**).
 
-### Rotating Photos
+### Rotating Photos {#rotating-photos}
 
 **Rotate 90° counter-clockwise** and **Rotate 90° clockwise** in the viewer's ⋮ (**More actions**) let you reorient a photo in 90° steps — useful for images that were captured at the wrong angle or whose EXIF Orientation tag is missing or incorrect.
 
@@ -285,8 +304,9 @@ Rotation in LibrePhotos is **non-destructive**:
 - The change applies to the photo for every viewer, not just your own session.
 - Rotation is only available for still images. Videos cannot be rotated from the lightbox.
 - <Since version="1.7.0" /> On a photo you [edited](./editing-photos.md), the rotation turns the edit, crop included, and is added to the edit's history.
+- <Since version="1.8.0" /> Quick clicks add up, and the viewer keeps showing the photo turned when you step to another one and back. Up to 1.7.0 one of two quick turns could disappear from the screen, and a photo you came back to was shown as it was before the turn until you reloaded the page. Only the screen was wrong: the server had made every turn.
 
-Your **Write edits to files** setting (Settings → Metadata) controls whether the rotation also reaches the filesystem. This is a three-way choice, not an on/off toggle:
+Your **Write edits to files** setting (Settings → Photos → Advanced) controls whether the rotation also reaches the filesystem. This is a three-way choice, not an on/off toggle:
 
 - **Off**, the default: only the LibrePhotos database and thumbnails are updated, and the file on disk stays byte-for-byte identical.
 - **Save to sidecar**: the original stays untouched and the new orientation is written to the photo's XMP sidecar as `XMP-tiff:Orientation`, for every image format. Apps that take the orientation from a sidecar, such as digiKam, show the photo turned the same way (darktable ignores it). The value is relative to the image as stored in the file: for a HEIC or AVIF photo it starts from the file's own rotation (its `irot` and `imir`), not from its EXIF Orientation, which can disagree.
@@ -294,7 +314,7 @@ Your **Write edits to files** setting (Settings → Metadata) controls whether t
 
 <Since version="1.4.0" /> Up to 1.3.0, a rotation never reached the sidecar, and **Save to media file** wrote a wrong EXIF Orientation into HEIC, AVIF and RAW originals (often the opposite turn), replacing the camera's own value. LibrePhotos' own thumbnails were not affected. If another app shows such a file turned the wrong way, set its orientation there or with `exiftool -Orientation=...`.
 
-## Photo Details Sidebar
+## Photo Details Sidebar {#photo-details-sidebar}
 
 The sidebar displays detailed information about the current photo and provides quick access to related content.
 
@@ -308,13 +328,13 @@ The sidebar displays detailed information about the current photo and provides q
 
 <Since version="1.8.0" /> When the caption changes somewhere else while you edit it, in another tab, another device, or by a caption job, the editor keeps what you typed and says **The caption was changed somewhere else while you edited it.** Click **Use that caption** to replace your text with it, or save yours to keep yours. An editor you opened but did not change shows the new caption straight away. Up to 1.7.0 the new caption replaced what you were typing without a word.
 
-### Timestamp
+### Timestamp {#timestamp}
 
 Shows when the photo was taken. You can click the edit button to modify the date and time if needed. <Since version="1.7.0" /> The editor has a **Day** and a **Time** field (with seconds), which use your browser's own date and time controls, so they follow your browser's language and date format; Firefox on a computer offers no clock for the time, so type it there. Up to 1.6.0 the editor showed its own calendar. **Save** stays greyed out while the time field is empty or incomplete, and the editor stays open until the date is saved; if the save fails, LibrePhotos says so and your input is kept. After a save, an **Undo timestamp modification** button next to the date puts the previous date back.
 
 <Since version="1.4.0" /> A date you set this way wins over the [date rules](./settings/date-rules.md) and is marked **Set by you**. To drop it, edit the date and click **Remove timestamp**: the date rules decide the photo's date again, so it keeps a date read from its file if it has one.
 
-### Changing the date of many photos
+### Changing the date of many photos {#changing-the-date-of-many-photos}
 
 <Since version="1.4.0" /> A camera with a wrong clock, or one left on summer time, puts a whole trip off by the same amount. To fix it, select the photos in the grid (or **Select all**), open the selection actions menu (⋮) and choose **Edit info → Change date and time…**. The dialog has three tabs:
 
@@ -324,7 +344,28 @@ Shows when the photo was taken. You can click the edit button to modify the date
 
 When you save, a message says how many photos got their new date, how many a shift or conversion skipped because they have no date, and how many a conversion skipped because they are already in another time zone. The new dates count as set by you: they win over the [date rules](./settings/date-rules.md), a rescan keeps them, and **Remove timestamp** in a photo's [Timestamp](#timestamp) editor hands that photo back to the rules. With [Write edits to files](./settings/index.md#metadata-options) on, LibrePhotos writes them to the photos' files or sidecars in the background, as `XMP:DateCreated`; a converted date carries its new UTC offset there (`2025:10:09 21:14:02+09:00`), so a rescan reads it in the To zone while the camera's own `EXIF:DateTimeOriginal` and `EXIF:OffsetTimeOriginal` stay as they were.
 
-### File & Camera Info
+### Showing a photo's file in its folder {#show-in-folder}
+
+<Since version="1.8.0" /> When LibrePhotos runs as the [Windows](../installation/windows-standalone.md) or [Mac](../installation/macos.md) program, you can go from a photo straight to its file: choose **Show in File Explorer** on Windows, or **Show in Finder** on a Mac. The folder opens with the file selected, so you can copy it, send it or open it with another program. You find it
+
+- in the ⋮ of the open photo,
+- in the photo's info panel, under the file name, and on its [photo page](#photo-page), under the folder,
+- in the ⋮ of the grid, under **Files**, when exactly one photo is selected.
+
+Good to know:
+
+- It is only there in a browser on the computer LibrePhotos runs on, and only for your own photos. A phone, another computer, a shared page and LibrePhotos in Docker do not have it. Use **Download** there.
+- A photo you [edited](./editing-photos.md) shows its original. The edit is not a file of its own; save it with **Download edited**.
+- When a photo has several files in that folder, such as a RAW next to its JPEG, they are all selected.
+- It also works for a photo in the trash: its file stays in its folder until the trash is emptied.
+- When the photo is on a drive that is not connected, LibrePhotos says so. Plug the drive in and try again (see [The drive with your photos is not connected](#drive-not-connected)). When another drive is there in its place, even one with a file of the same name, LibrePhotos says *This looks like another drive, not the one with your photos.*
+- When the file is not where it was and you moved it to another folder of your library, scan your photos. LibrePhotos then finds it again.
+- When LibrePhotos may not read the folder, it says so, and on a Mac where to allow it.
+- A photo from your [Nextcloud](./library.md#nextcloud-integration) shows the copy LibrePhotos downloaded.
+
+Nothing in the folder is changed, and the file is not opened.
+
+### File & Camera Info {#file--camera-info}
 
 Near the top of the sidebar, LibrePhotos shows a summary of the current file: the filename (a link that opens the original file in a new tab), the image dimensions, megapixels and file size (for a video: its dimensions, duration, codec and size), and, when the photo has more than one file, the **+N formats** toggle described under [File Variants](#file-variants) below.
 
@@ -337,29 +378,29 @@ A row the photo has nothing for is left out; without a lens name, the aperture a
 
 **Show more** reveals the rest, with labels: whether the flash fired, the white balance, the metering mode, the subject distance and the digital zoom, then the folder of the file and any duplicate file copies. The button is not shown when there is nothing more. For the full list of EXIF fields, see [EXIF Data](./exif-data.md). <Since version="1.4.0" /> Up to 1.3.0 the camera and lens shared one line, without the exposure bias, the megapixels, the flash, white balance or metering mode.
 
-### File Variants
+### File Variants {#file-variants}
 
-If a photo has multiple file variants (e.g., RAW+JPEG pairs, Live Photos with embedded video, or edited copies), the file info row shows a **+N formats** toggle that lists them with type badges (JPG, RAW, VIDEO, META). Downloading a photo always includes every one of its file variants in the zip — there is no separate option for that. The download dialog's only checkbox, **"Include all photos from stacks"**, controls whether the other photos from the same *stack* (bursts, brackets, manual stacks) are added as well. A RAW badge overlay is shown on photos that have RAW file variants.
+If a photo has multiple file variants (e.g., RAW+JPEG pairs, Live Photos with embedded video, or edited copies), the file info row shows a **+N formats** toggle that lists them with type badges (JPG, RAW, VIDEO, META). A download from the grid always includes every one of its file variants, in a ZIP file. There is no separate option for that (see [Downloading photos](#downloading-photos)). The download dialog's only checkbox, **"Include all photos from stacks"**, controls whether the other photos from the same *stack* (bursts, brackets, manual stacks) are added as well. A RAW badge overlay is shown on photos that have RAW file variants.
 
 For more details on how file variants and stacks work, see [Stacks & File Variants](./stacks-and-file-variants.md).
 
-### Category
+### Category {#category}
 
 <Since version="1.3.0" />
 
-LibrePhotos detects screenshots while scanning and documents (receipts, letters, forms) from their text, and the **Classify media categories** job (listed on the Jobs page) re-runs both over the library. The category is the badge at the end of the filename row in [File & Camera Info](#file--camera-info). When it is wrong, click the badge and pick **Photo**, **Screenshot** or **Document**. The menu also says whether the category was **Detected automatically** or **Set by you**, and where the item appears with your saved [timeline filter](#filtering-the-timeline). A notification with **Undo** confirms the change; undoing a correction of a detected category hands the item back to the detectors. Videos get the badge only when they were wrongly flagged, and can only be set back to **Photo**.
+LibrePhotos detects screenshots while scanning and documents (receipts, letters, forms) from their text, and the **Classify media categories** job (listed on the Jobs page) re-runs both over the library. The category is the badge at the end of the filename row in [File & Camera Info](#file--camera-info). When it is wrong, click the badge and pick **Photo**, **Screenshot** or **Document**. The menu also says whether the category was **Detected automatically** or **Set by you**, and where the item appears with your saved [timeline filter](#filtering-the-timeline). A notification with **Undo** confirms the change, also when you closed the viewer or went on to another photo meanwhile; undoing a correction of a detected category hands the item back to the detectors. Videos get the badge only when they were wrongly flagged, and can only be set back to **Photo**.
 
 A category you set is kept: rescanning the library or running Classify media categories again never overwrites it. The control is shown on your own photos only.
 
 To fix many items at once, select them in the grid, open the selection actions menu (⋮) and choose **Mark as**, then **Photo**, **Screenshot** or **Document**.
 
-### Location
+### Location {#location}
 
 Displays the location where the photo was taken (if GPS data is available). An interactive map shows where the shot was made — you can pan and zoom it with the on-map navigation controls, and clicking the marker opens a small popup with the photo's thumbnail. To set or correct a location, click the pencil icon next to the place name to open the **Pick location** dialog. (The pencil is hidden on publicly shared photos.)
 
 <Since version="1.4.0" /> On your own photos, the coordinates are shown under the place name (`37.08990, -8.41280`), with a button that copies them in that form for a map or a search box, and the altitude when the photo has one (`31 m above sea level`). The copy button needs HTTPS, like copying an image. People you share a photo with, and visitors of a public album, never see this line.
 
-### People
+### People {#people}
 
 Shows faces detected in the photo. You can:
 
@@ -367,7 +408,7 @@ Shows faces detected in the photo. You can:
 - Edit the person's name by clicking the edit button
 - Mark a face as "Not this person" if incorrectly identified
 
-### Caption
+### Caption {#caption}
 
 The AI-generated or manually entered caption for the photo. You can:
 
@@ -376,19 +417,21 @@ The AI-generated or manually entered caption for the photo. You can:
 - Generate a new AI caption using the suggestion button
 - Use the **AI suggestion button** to quickly fill in a machine-generated caption
 
-### Tags
+### Tags {#tags}
 
-Your own tags for the photo, shown as teal badges. This section always appears in the sidebar when you are signed in, showing **No tags** when none are set. Click the pencil button to open an editor where you can add or remove tags — separate entries with a comma, and existing tags are offered as autocomplete suggestions, the ones beginning with what you typed first — then use the check to save or the X to cancel. Click a tag badge to open that tag's album.
+Your own tags for the photo, shown as teal badges. This section always appears in the sidebar when you are signed in, showing **Add tags** when none are set. Click the pencil button to open an editor where you can add or remove tags — separate entries with a comma, and existing tags are offered as autocomplete suggestions, the ones beginning with what you typed first — then use the check to save or the X to cancel. Click a tag badge to open that tag's album.
 
-Tags also come from the photo file: a scan turns each keyword stored in it (XMP `Subject`, IPTC `Keywords`, the `PersonInImage` names and the last level of each `HierarchicalSubject` keyword, including `.xmp` sidecars) into a tag. Those tags carry a small file icon, and hovering or focusing one says **From the file's keywords**. You edit them like any other tag. With [Write edits to files](./settings/index.md#metadata-options) set to `Off`, removing one here does not change the file, so a rescan adds it back, and the editor says so. With a sidecar or the media file chosen, your tag changes are written to the file's keywords (see [EXIF Data](./exif-data.md#what-librephotos-writes)). <Since version="1.4.0" /> A removed tag stays removed. Up to 1.3.0, the file's keywords showed in a separate **Keywords** section below the tags.
+Tags also come from the photo file: a scan turns each keyword stored in it (XMP `Subject`, IPTC `Keywords`, the `PersonInImage` names and the last level of each `HierarchicalSubject` keyword, including `.xmp` sidecars) into a tag. Those tags carry a small file icon, and hovering or focusing one says **From the file's keywords**. You edit them like any other tag. With [Write edits to files](./settings/index.md#metadata-options) set to **Off**, removing one here does not change the file, so a rescan adds it back, and the editor says so. With a sidecar or the media file chosen, your tag changes are written to the file's keywords (see [EXIF Data](./exif-data.md#what-librephotos-writes)). <Since version="1.4.0" /> A removed tag stays removed. Up to 1.3.0, the file's keywords showed in a separate **Keywords** section below the tags.
 
 These are not the same as the **Things** list under the caption: those come from OpenCLIP and are not editable here.
 
 To tag many photos in one go, select them in the grid and press **`t`** instead — see [Tagging photos](./albums.md#tagging-photos).
 
+<Since version="1.8.0" /> Saving changes only the tags you added or removed. Up to 1.7.0 a tag that a scan or another device added while the editor was open was removed again by the save.
+
 Tags are not shown on public or shared album pages.
 
-### Albums
+### Albums {#albums}
 
 Shows which user albums contain this photo. Each album is displayed with:
 
@@ -398,7 +441,7 @@ Shows which user albums contain this photo. Each album is displayed with:
 
 This makes it easy to see the context of a photo and quickly jump to related albums without leaving the photo viewer.
 
-### Similar Photos
+### Similar Photos {#similar-photos}
 
 Displays photos that are visually similar to the current one. This is useful for:
 
@@ -408,7 +451,7 @@ Displays photos that are visually similar to the current one. This is useful for
 
 Click on any similar photo to view it directly. To list all the photos like it, best match first, use **Find similar photos** in the ⋮ (see [Find similar photos](./search.md#find-similar-photos)).
 
-## Photo Page
+## Photo Page {#photo-page}
 
 Every photo also has a page of its own at `/photo/<id>`. You get there from a link to the photo, by `Ctrl` + clicking (`⌘` + click on macOS) a photo in a grid, and from a similar photo in the details.
 
@@ -446,7 +489,7 @@ Details a photo does not have yet are not listed as empty cards: they are button
 
 On a photo someone shared with you, the page shows the photo, its date and the name of its place, **Open in viewer** and **Copy image**, and says who shared it. Everything else stays with the owner, as in the lightbox.
 
-## Going to a page with the keyboard
+## Going to a page with the keyboard {#going-to-a-page-with-the-keyboard}
 
 <Since version="1.5.0" /> Anywhere in the app, press `g` and then a letter to go to a page. After `g`, a hint at the bottom of the window lists the letters; it goes away after a moment or on any other key.
 
@@ -459,9 +502,9 @@ On a photo someone shared with you, the page shows the photo, its date and the n
 | `g` then `j` | My jobs |
 | `?` | The list of keyboard shortcuts |
 
-The account menu shows the same keys next to its pages, and **Keyboard shortcuts** in it opens the list. The keys do nothing while you type in a field or while a dialog or the photo viewer is open: the viewer has its own keys, listed below, where `g` toggles fullscreen.
+The account menu shows the same keys next to its pages, and **Keyboard shortcuts** in it opens the list. <Since version="1.8.0" /> The list also has the [keys on a face](./face-recognition.md#keys-on-a-face) of the Faces page. The keys do nothing while you type in a field or while a dialog or the photo viewer is open: the viewer has its own keys, listed below, where `g` toggles fullscreen.
 
-## Keyboard Shortcuts
+## Keyboard Shortcuts {#keyboard-shortcuts}
 
 | Key | Action |
 |-----|--------|
@@ -485,29 +528,37 @@ The account menu shows the same keys next to its pages, and **Keyboard shortcuts
 | `t` | Select text in the photo / stop selecting it (only on your own photos where [text was recognised](./text-recognition.md#selecting-text-in-the-photo-viewer)) |
 | `Ctrl` + `c` (`⌘` + `c` on macOS) | Copy the photo to the clipboard (still images only; when text is selected, the browser copies the text instead) |
 
+<Since version="1.8.0" /> Opened from a face on the Faces page, `c` and `x` answer for that face: see [Check a face on its photo](./face-recognition.md#check-a-face-on-its-photo).
+
 The `f`, `0`-`5`, `h`, `a`, `p` and `d` shortcuts act on the current photo and are disabled on public (unauthenticated) album pages. `f` does nothing in stars mode and `0`-`5` do nothing in favorites mode.
 
-### Seeking in Videos
+### Seeking in Videos {#seeking-in-videos}
 
 `Space` starts and pauses a video. Holding `Shift` with the arrow keys jumps ten seconds back or forward, and holding `Ctrl` instead jumps a full minute — the same split VLC makes between a short and a long jump. The plain arrow keys keep moving between photos even while a video is playing, so skipping through a clip never costs you your place in the album. Each jump is confirmed on screen — the player's own control bar stays hidden when you drive it from the keyboard, so there would otherwise be nothing to see.
 
 On macOS, `Ctrl` with the arrow keys is claimed by Mission Control for switching between desktops, so the one-minute jump may not reach the page there; `Shift` is unaffected.
 
-Seeking is unavailable while a video is still being converted for playback: the first time you play a video your browser cannot play as it is, or any video when you have **Always transcode videos** turned on in your settings. For as long as that conversion is running the browser is never told how long the video is or how to jump within it, so the player says so rather than ignoring the key.
+Seeking is unavailable while a video is still being converted for playback: the first time you play a video your browser cannot play as it is, or any video when you have **Convert every video before it plays** turned on in your settings. For as long as that conversion is running the browser is never told how long the video is or how to jump within it, so the player says so rather than ignoring the key.
 
-### Videos your browser cannot play
+### Videos your browser cannot play {#videos-your-browser-cannot-play}
 
 Not every browser plays every video. H.265 (HEVC), which most phones record in, plays in Safari, and in Chrome and Edge on a machine with a hardware decoder for it, but not in Firefox or in Chrome without one. Older cameras' formats, such as MPEG-2 or Motion JPEG, play nowhere.
 
-LibrePhotos asks your browser, for each video, whether it can play it. If it can, you get the original at full resolution. If it cannot, the video is converted to H.264 for you as it plays, capped at 720 lines, and kept for the next time you watch it (see [Experimental options](./settings/index.md#experimental-options) for how converted copies are stored). A video your browser says it can play but then fails to decode is converted the same way, automatically. You do not need **Always transcode videos** for any of this.
+LibrePhotos asks your browser, for each video, whether it can play it. If it can, you get the original at full resolution. If it cannot, the video is converted to H.264 for you as it plays, capped at 720 lines, and kept for the next time you watch it (see [Videos in the settings](./settings/index.md#experimental-options) for how converted copies are stored). A video your browser says it can play but then fails to decode is converted the same way, automatically. You do not need **Convert every video before it plays** for any of this.
 
 This applies to you and to anyone you share a video with who signs in. Visitors to a public album without an account are never served a conversion: they get the original, or a copy without its metadata unless every [Photo details](./sharing.md#photo-details) setting of the link is on.
 
 :::note
-<Since version="1.3.0" /> On 1.2.1 and older, a video your browser could not play needed **Always transcode videos**.
+<Since version="1.3.0" /> On 1.2.1 and older, a video your browser could not play needed **Convert every video before it plays**.
 :::
 
-### HDR Videos
+### The drive with your photos is not connected {#drive-not-connected}
+
+<Since version="1.8.0" /> When you plug the drive in again, [LibrePhotos finds it by itself](./library.md#external-drive). LibrePhotos keeps smaller copies of your photos on your computer. So you can look through them and search them while your external drive is unplugged. The original files are only on the drive. Without the drive you cannot play a video, zoom into the original, edit a photo or see all its metadata. LibrePhotos then says that the drive is not connected. Plug it in and click **Try again** or **Retry**. Nothing was deleted.
+
+When another drive is there in its place, LibrePhotos says *This looks like another drive, not the one with your photos.* Plug in the drive with your photos. If you copied your photos to a new drive, [scan your photos](./library.md#scan-photos-file-system) once. When all of them are on the new drive, LibrePhotos uses it from then on.
+
+### HDR Videos {#hdr-videos}
 
 Most phones record video in HDR by default: iPhones in Dolby Vision, most Android phones in HLG. Wherever LibrePhotos converts such a video — the gallery thumbnails, and playback whenever it is converted (see [Videos your browser cannot play](#videos-your-browser-cannot-play)) — it maps the picture down to ordinary SDR colours, so it looks like itself instead of washed out and grey.
 

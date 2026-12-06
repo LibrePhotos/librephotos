@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ForeignAnswerError } from "../util/parse";
 import { decodeJwtExp, isExpiryClose, userIdFromAccessToken } from "./jwt";
 import type { ApiClient, ApiClientConfig, RequestOptions, ResponseType, TokenSupplier } from "./types";
 
@@ -125,13 +126,13 @@ export function serverFieldErrors(error: unknown): ServerFieldError[] {
  * A successful response's body, read the way `responseType` asks: "auto" picks
  * by Content-Type (JSON, a file as a Blob, else text).
  */
-async function readBody(response: Response, responseType: ResponseType): Promise<unknown> {
+async function readBody(response: Response, responseType: ResponseType, endpoint: string): Promise<unknown> {
   if (responseType === "blob") return response.blob();
   if (responseType === "text") return response.text();
 
   const contentType = response.headers.get("content-type") ?? "";
   if (contentType.includes("application/json")) {
-    return response.json();
+    return parsedJson(await response.text(), endpoint);
   }
   if (
     contentType.includes("application/octet-stream") ||
@@ -140,7 +141,17 @@ async function readBody(response: Response, responseType: ResponseType): Promise
   ) {
     return response.blob();
   }
-  return response.text();
+  const text = await response.text();
+  if (text.trim() !== "") throw new ForeignAnswerError(endpoint, `answered with ${contentType || "no content type"}`);
+  return text;
+}
+
+function parsedJson(text: string, endpoint: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new ForeignAnswerError(endpoint, "answered with JSON that does not parse");
+  }
 }
 
 function isFormData(value: unknown): value is FormData {
@@ -156,6 +167,19 @@ function isBinary(value: unknown): value is Blob | ArrayBuffer | ArrayBufferView
 }
 
 const REFRESH_ENDPOINT = "/auth/token/refresh/";
+
+const SENT_WITHOUT_A_SESSION = new Set([
+  REFRESH_ENDPOINT,
+  "/auth/token/obtain/",
+  "/auth/password/reset/",
+  "/auth/password/reset/confirm/",
+  "/auth/sso/config/",
+  "/firsttimesetup/",
+]);
+
+function needsNoSession(endpoint: string): boolean {
+  return SENT_WITHOUT_A_SESSION.has(endpoint.replace(/\?.*$/, ""));
+}
 
 const REFUSED_REFRESH = new Set([400, 401]);
 
@@ -207,8 +231,10 @@ function userMoved(endpoint: string): ApiError {
 }
 
 export function forUser(client: ApiClient, userId: number): ApiClient {
-  const request = <T>(endpoint: string, options: RequestOptions = {}) =>
-    client.request<T>(endpoint, { ...options, onlyForUser: userId });
+  return withRequest(client, (endpoint, options) => client.request(endpoint, { ...options, onlyForUser: userId }));
+}
+
+export function withRequest(client: ApiClient, request: ApiClient["request"]): ApiClient {
   return {
     ...client,
     request,
@@ -325,8 +351,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     endpoint: string,
     session: string | null
   ): Promise<{ token: string | null; refreshed?: Refreshed }> => {
-    // Never attach (or refresh) a token on the refresh endpoint itself.
-    if (endpoint.includes(REFRESH_ENDPOINT)) return { token: null };
+    if (needsNoSession(endpoint)) return { token: null };
     const access = await tokens.getAccessToken();
     if (!access) return { token: null };
     const exp = decodeJwtExp(access);
@@ -398,6 +423,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     if (
       response.status === 401 &&
       !endpoint.includes("/auth/token/") &&
+      !needsNoSession(endpoint) &&
       session !== null &&
       !(await sessionNow(session))
     ) {
@@ -422,7 +448,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       if (response.status === 401 && !(await ownedByAnotherSession(session))) {
         if (config.onUnauthorized) {
           await config.onUnauthorized(endpoint, response.clone(), session);
-        } else if (!endpoint.includes("/auth/token/obtain/")) {
+        } else if (!needsNoSession(endpoint)) {
           await tokens.clearTokens();
           config.onAuthError?.();
         }
@@ -434,7 +460,10 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         parsedBody,
         // A 500 is an unhandled exception; whatever its body says is not for users.
         response.status === 500 ? null : extractServerMessage(parsedBody),
-        response.status === 401 && !freshTokenRefused && !endpoint.includes("/auth/token/"),
+        response.status === 401 &&
+          !freshTokenRefused &&
+          !endpoint.includes("/auth/token/") &&
+          !needsNoSession(endpoint),
         retryAfterMs(response.headers.get("retry-after"))
       );
     }
@@ -443,7 +472,9 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     // validate with the endpoint's schema (see util/parse.ts). Leave T out (it
     // is then unknown) unless the caller deliberately trusts the endpoint.
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the one unchecked boundary, see above
-    return (await readBody(response, responseType)) as T;
+    return (await readBody(response, responseType, endpoint).catch((error: unknown) => {
+      throw error instanceof ForeignAnswerError ? error : markNetworkFailure(error);
+    })) as T;
   };
 
   return {

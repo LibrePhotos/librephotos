@@ -101,8 +101,8 @@ class TrashRacesPostgresTest(TransactionTestCase):
     def held_after_staging(self, pause):
         real_stage = files._stage_for_deletion
 
-        def stage_then_hold(paths, journal):
-            staged = real_stage(paths, journal)
+        def stage_then_hold(*args):
+            staged = real_stage(*args)
             pause.hold()
             return staged
 

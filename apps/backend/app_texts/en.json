@@ -1,0 +1,286 @@
+{
+  "status": {
+    "starting": "Starting...",
+    "database_update": "Updating the database ({done} of {total})",
+    "database_updating": "Updating the database",
+    "database_setup": "Setting up the database ({done} steps done)",
+    "services": "Starting services...",
+    "running": "LibrePhotos is running",
+    "waiting": "Opens in a moment...",
+    "failed": "Could not start",
+    "closing": "Closing...",
+    "restarting": "Restarting..."
+  },
+  "menu": {
+    "open": "Open my photos",
+    "start_with_computer": "Start when the computer starts",
+    "help": "Help",
+    "more": "More",
+    "check_updates": "Check for updates",
+    "data_folder": "Open data folder",
+    "logs": "Open logs",
+    "quit": "Quit LibrePhotos"
+  },
+  "button": {
+    "restart": "Restart",
+    "cancel": "Cancel"
+  },
+  "owner_check": {
+    "windows": "LibrePhotos: {reason}. Cancel this if you did not ask for it.",
+    "reason": {
+      "new_password": "choose a new password",
+      "first_password": "choose a password",
+      "email": "change your e-mail address",
+      "photos": "open your photos",
+      "other_devices": "let other devices in",
+      "ask_each_time": "ask you each time it opens",
+      "stop_asking": "stop asking you each time it opens"
+    }
+  },
+  "notice": {
+    "update": {
+      "title": "Updating the database",
+      "text": "LibrePhotos is updating its database after the update. This can take a few minutes."
+    },
+    "setup": {
+      "title": "Setting up the database",
+      "text": "LibrePhotos is setting up its database. The first start takes a minute or two."
+    },
+    "opens_soon": {
+      "title": "One moment, please",
+      "text": "LibrePhotos opens in your browser as soon as it is ready."
+    },
+    "new_address": {
+      "title": "LibrePhotos has a new address",
+      "text": "Another program uses the usual one. LibrePhotos is now at {url}. If you saved LibrePhotos as a bookmark, save it again."
+    },
+    "moved": {
+      "title": "LibrePhotos now runs from the installed version",
+      "text": "The folder you unzipped it into, {old}, is no longer used. Delete it once everything works."
+    }
+  },
+  "message": {
+    "details": "{message}\n\nDetails: {log}\nThe start before this one: {previous}",
+    "because": "{message}\n\n{reason}",
+    "no_free_port": "LibrePhotos found no free address on this computer to show its pages. Your photos are safe.\n\nRestart the computer, then open LibrePhotos again.",
+    "other_silent": "LibrePhotos is already open, but it does not answer. Your photos are safe.\n\nRestart the computer, then open LibrePhotos again.",
+    "step_failed": "LibrePhotos could not start. Your photos are safe.\n\nOpen LibrePhotos again. If the same thing happens again, restart the computer and try once more.",
+    "unexpected": "{message}\n\nWhat went wrong: {error}",
+    "backup_failed": "LibrePhotos could not back up your database before updating it, so it did not start.",
+    "migrate_failed": "LibrePhotos could not update its database, so it did not start.",
+    "port_used": "Port {port} is already used by another program. LibrePhotos needs it to show its pages.\n\nClose that program and start LibrePhotos again, or {another_port}",
+    "port_used_by": "Port {port} is already used by another program ({name}, process ID {pid}). LibrePhotos needs it to show its pages.\n\nClose that program and start LibrePhotos again, or {another_port}",
+    "port_refused": "LibrePhotos cannot use port {port}: {error}.\n\n{system} keeps some ports for itself or for other programs; {another_port}",
+    "another_port": "start LibrePhotos on another port, for example with \"{command} run --port {port}\" (see \"Using another port\" in the LibrePhotos documentation for {system}).",
+    "unknown_program": "unknown name",
+    "service_port": "Port {port} ({service}): another program",
+    "service_port_by": "Port {port} ({service}): {name}, process ID {pid}",
+    "service_ports": "Ports LibrePhotos needs for its background services are already used by other programs:\n\n{listing}\n\nClose those programs and start LibrePhotos again, or move the services to free ports, for example with {example} (see \"Using another port\" in the LibrePhotos documentation for {system})."
+  },
+  "update": {
+    "menu": {
+      "available": "Update to {version} available...",
+      "download": "Download LibrePhotos {version}",
+      "downloading": "Downloading {version} ({percent} %)",
+      "downloading_unsized": "Downloading {version}...",
+      "preparing": "Preparing {version}...",
+      "restart": "Restart to update to {version}",
+      "restarting": "Restarting to update...",
+      "move": "Move to the installed version",
+      "move_downloading": "Downloading the installer ({percent} %)",
+      "move_downloading_unsized": "Downloading the installer...",
+      "move_preparing": "Checking the installer...",
+      "move_restart": "Restart to finish moving",
+      "moving": "Moving to the installed version..."
+    },
+    "notice": {
+      "available": {
+        "title": "LibrePhotos {version} is available",
+        "text": "Right-click the LibrePhotos icon to update."
+      },
+      "downloading": {
+        "title": "Downloading LibrePhotos {version}",
+        "text": "LibrePhotos keeps running meanwhile. You are told when the update is ready."
+      },
+      "ready": {
+        "title": "LibrePhotos {version} is ready",
+        "text": "Right-click the LibrePhotos icon and choose Restart to update to {version}."
+      },
+      "move_ready": {
+        "title": "The installed version is ready",
+        "text": "Right-click the LibrePhotos icon and choose Restart to finish moving."
+      },
+      "moving": {
+        "title": "Downloading the installer",
+        "text": "LibrePhotos keeps running meanwhile. You are told when it is ready."
+      },
+      "confirm_restart": {
+        "title": "Restart to update?",
+        "text": "LibrePhotos is still working on your photos ({job}). If you restart now, it goes on afterwards. Restart now?"
+      }
+    },
+    "failed": {
+      "move": "LibrePhotos could not move to the installed version",
+      "version": "LibrePhotos {version} could not be installed",
+      "unnamed": "The update could not be installed"
+    },
+    "failure": {
+      "checksum_mismatch": "The download was damaged and was deleted. Try again.",
+      "missing_sha256sums": "This release has no checksums to check the download against. Update by hand instead.",
+      "no_checksum": "This release has no checksum for the Windows download. Update by hand instead.",
+      "bad_signature": "The download is not signed by LibrePhotos, so it was not installed.",
+      "disk_full": "There is not enough free disk space next to the program folder: LibrePhotos needs 3 GB.",
+      "disk_error": "LibrePhotos could not write next to its program folder.",
+      "folder_in_the_way": "A folder with the new release's name is already next to the program folder. Move it away and try again.",
+      "restart_failed": "LibrePhotos could not start the new release. Try again, or update by hand.",
+      "already_installed": "LibrePhotos already runs from the installed version.",
+      "not_a_release": "Only a release of LibrePhotos can move to the installed version.",
+      "other": "Try again later, or update by hand (see the documentation)."
+    },
+    "check": {
+      "up_to_date": {
+        "title": "LibrePhotos is up to date",
+        "text": "You have {current}, the newest release."
+      },
+      "failed": {
+        "title": "Could not check for updates",
+        "text": "github.com did not answer. LibrePhotos tries again tomorrow."
+      },
+      "off": {
+        "title": "Update checks are off",
+        "text": "Turn on Check for new releases in the site settings of the Admin Area."
+      },
+      "locked": {
+        "title": "Update checks are off",
+        "text": "UPDATE_CHECK is turned off in the environment LibrePhotos runs in."
+      },
+      "development": {
+        "title": "Update checks are off",
+        "text": "This is a development build, which has no release to compare."
+      }
+    },
+    "message": {
+      "old_running": "LibrePhotos did not stop within five minutes, so the update was not installed. The new release is ready in {staged}; choose Restart to update again later.",
+      "swap_failed": "LibrePhotos could not replace its program folder ({error}), so the update was not installed and the release you had was started again. The new release is ready in {staged}.",
+      "failed": "Updating LibrePhotos failed ({error}). LibrePhotos was started again. If it does not work, the release you had is in {rollback}; to go back to it, see {url}",
+      "not_ready": "The new release of LibrePhotos did not start. The release you had is in {rollback}. To go back to it, see {url}"
+    }
+  },
+  "move": {
+    "old_running": "LibrePhotos did not stop within five minutes, so it was not moved to the installed version. Choose Restart to finish moving again later.",
+    "setup_failed": "The LibrePhotos installer did not finish ({reason}), so LibrePhotos was started again from {old}. Its log is {log}; see {url}",
+    "not_ready": "The installed version of LibrePhotos did not start, so LibrePhotos was started again from {old}. See {url}",
+    "failed": "Moving LibrePhotos to the installed version failed ({error}). LibrePhotos was started again from {old}. See {url}"
+  },
+  "page": {
+    "updating": {
+      "title": "LibrePhotos is updating",
+      "text": "Your photos are safe. This can take a few minutes on large libraries. This page reloads by itself.",
+      "tab": "Updating · LibrePhotos"
+    },
+    "starting": {
+      "title": "LibrePhotos is starting",
+      "text": "LibrePhotos is starting its services. This usually takes a few seconds, and this page reloads by itself.",
+      "tab": "Starting · LibrePhotos"
+    },
+    "setup": {
+      "title": "LibrePhotos is getting ready",
+      "text": "This is the first start. It takes a minute or two. LibrePhotos then opens here by itself.",
+      "tab": "Getting ready · LibrePhotos"
+    },
+    "E001": {
+      "title": "This LibrePhotos is too old to update in one step",
+      "text": "Your photos and settings are unchanged. Install version 1.1.0 first, start it once, then update again.",
+      "details": "The database is older than LibrePhotos 2026w10, the oldest release this version can update from (reason code E001)."
+    },
+    "E002": {
+      "title": "This database belongs to a newer LibrePhotos",
+      "text": "Your photos and settings are unchanged. The database was already updated by a newer release. Install that release or a newer one again.",
+      "details": "A newer LibrePhotos release has already updated this database, and this older release cannot run on it (reason code E002)."
+    },
+    "unknown": {
+      "title": "The update could not finish",
+      "text": "LibrePhotos did not start. Your photos are unchanged. The reason is in the logs folder: command_migrate.log (Docker) or console.log (Windows app).",
+      "details": "The database update stopped with an error. The log named above says which step failed and why."
+    },
+    "update_failed_tab": "Update failed · LibrePhotos",
+    "gone": {
+      "title": "LibrePhotos does not answer",
+      "text": "It may be restarting. This page goes on by itself as soon as LibrePhotos answers again. If nothing changes for a few minutes, ask the person who set up LibrePhotos to look at it.",
+      "tab": "No answer · LibrePhotos"
+    },
+    "slow": "Still working? Large libraries can take longer. If nothing changes for an hour, ask the person who set up LibrePhotos to look at the log.",
+    "app_unknown": {
+      "title": "LibrePhotos could not start",
+      "text": "Your photos are safe. {open_again} If the same thing happens again, restart the computer and try once more."
+    },
+    "app_disk_full": {
+      "title": "There is not enough free space on this computer",
+      "text": "Your photos are safe. LibrePhotos needs more free space to start. Delete things you no longer need and empty the {bin}. {open_again}"
+    },
+    "app_ports": {
+      "title": "Another program is in the way",
+      "text": "Your photos are safe. Another program on this computer uses something that LibrePhotos needs. Restart the computer. Then open LibrePhotos before you open other programs."
+    },
+    "app_gone": {
+      "title": "LibrePhotos is not open any more",
+      "text": "It was closed, or it stopped by itself. Your photos are safe. {open_again} If it stops by itself again, restart the computer and try once more.",
+      "tab": "Not open · LibrePhotos"
+    },
+    "app_failed_tab": "Did not start · LibrePhotos",
+    "open_again": "Open LibrePhotos again, the same way you opened it before. This page then goes on by itself.",
+    "bin_windows": "Recycle Bin",
+    "bin_macos": "Trash",
+    "log_hint": "What went wrong is written in the file console.log, {folder}. If you have opened LibrePhotos again since then, look at console.previous.log in the same folder.",
+    "log_usual": "in this folder: {path}",
+    "log_moved": "in the folder named logs, inside your LibrePhotos data folder",
+    "upgrade_guide": "Open the upgrade guide",
+    "get_help": "Get help",
+    "server_details": "For the person who runs this server",
+    "app_details": "More details",
+    "reason_code": "Reason code:",
+    "updating_for": "Updating for {time}",
+    "waiting_for": "Waiting for {time}",
+    "under_a_minute": "less than a minute",
+    "minutes": "{count} min"
+  },
+  "installer": {
+    "about": "Your photos on this computer, in your browser",
+    "task_desktop_icon": "Put a LibrePhotos icon on the desktop",
+    "task_start_with_computer": "Open LibrePhotos by itself when the computer starts",
+    "open_now": "Open LibrePhotos now",
+    "done_desktop_icon": "LibrePhotos is on this computer now.\n\nTo open your photos, double-click the LibrePhotos icon on your desktop. The same icon also works when LibrePhotos is already open.",
+    "done_start_menu": "LibrePhotos is on this computer now.\n\nTo open your photos, open the Start menu, type LibrePhotos and press Enter. The same way also works when LibrePhotos is already open.",
+    "closing_title": "LibrePhotos is closing",
+    "closing_text": "One moment, please. Setup goes on by itself.",
+    "still_open": "LibrePhotos is still open. Please close it first.\n\nIn LibrePhotos, click the round button at the top right and choose Quit LibrePhotos. If it is not there, right-click the LibrePhotos icon at the bottom right of the screen, next to the clock (maybe behind the arrow), and choose Quit LibrePhotos.\n\nThen start this setup again.",
+    "still_open_uninstall": "LibrePhotos is still open. Please close it first.\n\nIn LibrePhotos, click the round button at the top right and choose Quit LibrePhotos. If it is not there, right-click the LibrePhotos icon at the bottom right of the screen, next to the clock (maybe behind the arrow), and choose Quit LibrePhotos.\n\nThen remove it again.",
+    "keep_failed": "Windows is still using files of LibrePhotos in {folder}. Nothing was changed.\n\nRestart the computer, then start this setup again.",
+    "delete_data": "Also delete the LibrePhotos library in {folder}?\n\nThese are your albums, people, settings and previews. The photos in your own folders stay where they are.\n\nChoose No to keep it. If you install LibrePhotos again, everything is there again.",
+    "page": {
+      "WizardSelectTasks": "How do you want to open LibrePhotos?",
+      "SelectTasksDesc": "You find it in the Start menu in any case.",
+      "SelectTasksLabel2": "Choose what you like, then click Install.",
+      "WizardReady": "LibrePhotos is already on this computer",
+      "ReadyLabel1": "Setup replaces the program with this version. Your photos, albums and settings stay as they are.",
+      "ReadyLabel2b": "Click Install to go on.",
+      "WizardPreparing": "One moment, please",
+      "PreparingDesc": "Setup looks at what is already on this computer.",
+      "CannotContinue": "Click Cancel to close Setup.",
+      "WizardInstalling": "LibrePhotos is being installed",
+      "InstallingLabel": "This takes a few minutes.",
+      "FinishedHeadingLabel": "Done",
+      "ClickFinish": "Click Finish to close this window.",
+      "ConfirmUninstall": "Remove %1 from this computer?\n\nYour photos stay where they are.",
+      "UninstallStatusLabel": "%1 is being removed from this computer.",
+      "UninstalledAll": "%1 was removed from this computer.",
+      "ExitSetupTitle": "Close Setup?",
+      "ExitSetupMessage": "Setup is not finished. Close it anyway?\n\nYou can start it again at any time.",
+      "SetupAborted": "LibrePhotos could not be installed.\n\nRestart the computer, then start this setup again.",
+      "SetupFileCorrupt": "This file is damaged. Download LibrePhotos again, then start the new file.",
+      "PreviousInstallNotCompleted": "Windows has to finish something first.\n\nRestart the computer, then start this setup again.",
+      "WindowsVersionNotSupported": "LibrePhotos does not work with the Windows on this computer.",
+      "UninstalledMost": "%1 was removed from this computer.\n\nA few files could not be deleted. They do no harm."
+    }
+  }
+}

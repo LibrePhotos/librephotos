@@ -16,10 +16,17 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from api.tests.sharing_and_public.gallery_fixtures import gallery
-from api.tests.utils import create_test_photo, create_test_user, every_public_switch_on
+from api.tests.utils import (
+    create_test_album_share,
+    create_test_album_user,
+    create_test_photo,
+    create_test_user,
+    every_public_switch_on,
+)
 from api.timeline.days import UNDATED_DAY_ID, day_id
 
 TAKEN = datetime.datetime(2024, 7, 14, 12, 0, tzinfo=datetime.UTC)
+OTHER_DAY = datetime.datetime(2023, 3, 2, 12, 0, tzinfo=datetime.UTC)
 
 
 class PublicViewIsPerUserTest(TestCase):
@@ -108,3 +115,100 @@ class PublicViewIsPerUserTest(TestCase):
                 self.assertEqual(
                     self.list_status(self.anonymous, username=username).status_code, 404
                 )
+
+
+class PublicViewNameCaseTest(TestCase):
+    def setUp(self):
+        self.anonymous = APIClient()
+
+    def account(self, username, taken=TAKEN, **fields):
+        user = create_test_user(
+            username=username,
+            public_sharing=True,
+            public_sharing_defaults=every_public_switch_on(),
+            **fields,
+        )
+        photo = create_test_photo(owner=user, public=True, exif_timestamp=taken)
+        create_test_photo(owner=user, public=False, exif_timestamp=taken)
+        return user, photo
+
+    def days(self, username):
+        response = self.anonymous.get(
+            "/api/days/", {"public": "true", "username": username}
+        )
+        return response.status_code, response
+
+    def photo_ids(self, username, day=None):
+        response = self.anonymous.get(
+            f"/api/days/{day or day_id(TAKEN.date())}/photos/",
+            {"public": "true", "username": username},
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        return {item["image_hash"] for item in response.json()["items"]}
+
+    def test_an_account_with_capitals_opens_under_either_case(self):
+        _, photo = self.account("Anna")
+        for typed in ("Anna", "anna", "ANNA"):
+            with self.subTest(typed=typed):
+                status, response = self.days(typed)
+                self.assertEqual(status, 200, response.content)
+                self.assertEqual(len(response.json()["results"]), 1)
+                self.assertEqual(self.photo_ids(typed), {photo.image_hash})
+
+    def test_each_exact_name_shows_its_own_photos(self):
+        upper, upper_photo = self.account("Anna")
+        lower, lower_photo = self.account("anna", taken=OTHER_DAY)
+        status, response = self.days("Anna")
+        self.assertEqual(status, 200, response.content)
+        self.assertEqual(
+            [day["id"] for day in response.json()["results"]], [day_id(TAKEN.date())]
+        )
+        status, response = self.days("anna")
+        self.assertEqual(status, 200, response.content)
+        self.assertEqual(
+            [day["id"] for day in response.json()["results"]],
+            [day_id(OTHER_DAY.date())],
+        )
+        self.assertEqual(self.photo_ids("Anna"), {upper_photo.image_hash})
+        self.assertEqual(
+            self.photo_ids("anna", day_id(OTHER_DAY.date())), {lower_photo.image_hash}
+        )
+
+    def test_a_deactivated_account_is_skipped(self):
+        upper, _ = self.account("Anna")
+        _, lower_photo = self.account("anna")
+        upper.is_active = False
+        upper.save()
+        self.assertEqual(self.photo_ids("Anna"), {lower_photo.image_hash})
+
+    def test_only_a_deactivated_account_is_not_found(self):
+        upper, _ = self.account("Anna")
+        upper.is_active = False
+        upper.save()
+        self.assertEqual(self.days("anna")[0], 404)
+
+    def test_an_album_link_opens_under_either_case(self):
+        owner, _ = self.account("Anna")
+        album = create_test_album_user(owner)
+        share = create_test_album_share(album)
+        for typed in ("Anna", "anna"):
+            with self.subTest(typed=typed):
+                response = self.anonymous.get(
+                    f"/api/albums/user/{album.pk}/",
+                    {"public": "true", "username": typed, "slug": share.slug},
+                )
+                self.assertEqual(response.status_code, 200, response.content)
+
+    def test_an_album_link_stays_with_its_own_account(self):
+        upper, _ = self.account("Anna")
+        lower, _ = self.account("anna")
+        album = create_test_album_user(lower)
+        share = create_test_album_share(album)
+        statuses = {
+            typed: self.anonymous.get(
+                f"/api/albums/user/{album.pk}/",
+                {"public": "true", "username": typed, "slug": share.slug},
+            ).status_code
+            for typed in ("Anna", "anna")
+        }
+        self.assertEqual(statuses, {"Anna": 404, "anna": 200})

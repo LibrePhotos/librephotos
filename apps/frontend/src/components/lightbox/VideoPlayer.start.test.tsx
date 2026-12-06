@@ -105,6 +105,19 @@ describe("VideoPlayer start time", () => {
     await unmount();
   });
 
+  it("stops on the face's own second when the faces review holds it there", async () => {
+    const { container, video, unmount } = await renderPlayer({ seconds: 42, name: "Anna", hold: true });
+    const media = stubMedia(video, [[0, 151]], 0);
+
+    await media.loadMetadata();
+
+    expect(media.at()).toBe(42);
+    expect(defined(container.querySelector('[role="status"]')).textContent).toContain(
+      "lightbox.videostart.startednamed"
+    );
+    await unmount();
+  });
+
   it("plays from the start when asked, and the note goes", async () => {
     const { container, video, unmount } = await renderPlayer({ seconds: 42 });
     const media = stubMedia(video, [[0, 151]], 0);

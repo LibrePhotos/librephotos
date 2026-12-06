@@ -9,6 +9,8 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { defined } from "../../../util/defined.test-utils";
 import { queryClient } from "../../api";
+import { inTurn } from "../../inTurn";
+import { RATING_LINE } from "./ratingLine";
 import { useSetPhotosRatingMutation } from "./useSetPhotosRatingMutation";
 
 const stubs = vi.hoisted(() => ({
@@ -67,6 +69,21 @@ describe("useSetPhotosRatingMutation", () => {
     expect(stubs.setPhotosRating).toHaveBeenCalledWith(1, 4);
     expect(isStale(timeline)).toBe(true);
     expect(isStale(detail)).toBe(true);
+  });
+
+  it("waits for a change of favorites that is still out, so the newer rating stays", async () => {
+    stubs.post.mockResolvedValue({ status: true, count: 1 });
+    let answer: () => void = () => {};
+    const favorite = new Promise<void>(resolve => void (answer = resolve));
+    void inTurn(RATING_LINE, () => favorite);
+
+    const rated = rate({ image_hashes: ["a"], rating: 2 });
+    await new Promise(resolve => void setTimeout(resolve, 20));
+    expect(stubs.post).not.toHaveBeenCalled();
+
+    answer();
+    await rated;
+    expect(stubs.post).toHaveBeenCalledOnce();
   });
 
   it("rates several photos in one request", async () => {

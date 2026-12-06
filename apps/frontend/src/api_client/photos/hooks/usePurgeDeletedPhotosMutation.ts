@@ -6,6 +6,7 @@ import {
   ResponseParseError,
   serverKeys,
   statsKeys,
+  type DeletePhotosResponse,
   type PurgeBound,
 } from "@librephotos/api-client";
 import { useMutation } from "@tanstack/react-query";
@@ -39,18 +40,22 @@ function reportedByTransport(error: unknown): boolean {
   return error instanceof ResponseParseError || (error instanceof ApiError && [401, 500].includes(error.status));
 }
 
+export function reportPurge(data: DeletePhotosResponse, selection: PhotoSelection) {
+  const deleted = selection.select_all ? (data.count ?? 0) : (data.deleted?.length ?? selection.image_hashes.length);
+  const driveAway = data.drive_away_count ?? 0;
+  const unrecognised = data.unrecognised_count ?? 0;
+  if (deleted || !(driveAway || unrecognised)) notification.removePhotos(deleted);
+  if (driveAway) notification.trashKeptDriveAway(driveAway);
+  if (unrecognised) notification.trashKeptUnrecognised(unrecognised);
+}
+
 export const usePurgeDeletedPhotosMutation = ({ onSelectionChanged }: PurgeOptions = {}) =>
   useMutation({
     mutationFn: async ({ selection, bound }: PurgeRequest) => {
       const [imageHashes, selectAll] = selectionArgs(selection);
       const data = await endpoints.deletePhotos(apiClient, imageHashes, selectAll, bound);
 
-      if (selection.select_all) {
-        notification.removePhotos(data.count ?? 0);
-      } else {
-        notification.removePhotos(data.deleted?.length ?? selection.image_hashes.length);
-      }
-
+      reportPurge(data, selection);
       return data;
     },
     onSuccess: () => {

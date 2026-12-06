@@ -23,7 +23,7 @@ from django.test import TestCase, override_settings
 
 from api.directory_watcher import create_new_image
 from api.models import LongRunningJob, Photo
-from api.tests.utils import create_test_user
+from api.tests.utils import create_test_user, pieces_added_by
 
 
 def create_unique_png(seed=0):
@@ -223,6 +223,7 @@ class SidecarsSurviveSlowIngestTest(TestCase):
             with override_settings(MEDIA_ROOT=media_root):
                 with (
                     patch("api.jobs.store.add", queue),
+                    pieces_added_by(queue),
                     patch(
                         "api.directory_watcher.scan_jobs._queue_followup_jobs"
                     ) as followups,

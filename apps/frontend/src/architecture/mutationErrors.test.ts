@@ -13,14 +13,13 @@ import { describe, expect, it } from "vitest";
 
 const LOCAL_ON_ERROR = new Map<string, string>([
   ["/src/components/facedashboard/hooks/useFaceActions.ts", "undims the face it acted on; the toast reports"],
-  ["/src/components/lightbox/CategoryBadge.tsx", "drops the optimistic badge; the hook reports"],
   ["/src/components/lightbox/Description.tsx", "reopens the caption editor with the draft; the toast reports"],
-  ["/src/components/lightbox/usePhotoRotation.ts", "undoes the preview rotation; the toast reports"],
   [
     "/src/components/movephotos/MovePhotosModal.tsx",
     "opens the name clash dialog on a 409; the hook's own onError reports every other failure",
   ],
   ["/src/hooks/useCopyPhotoToClipboard.ts", "its own useMutation onError, which the cache sees"],
+  ["/src/routes/password-reset.program.tsx", "goes to the sign-in page; the sign-in hook never toasts"],
 ]);
 
 const PER_CALL_ON_ERROR = /\bonError:/;

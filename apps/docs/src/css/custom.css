@@ -272,6 +272,12 @@ a {
   }
 }
 
+@media (min-width: 997px) and (max-width: 1160px) {
+  .navbar__item.navbar__wide {
+    display: none;
+  }
+}
+
 .navbar__item.navbar__link:hover {
   background: var(--app-hover);
 }

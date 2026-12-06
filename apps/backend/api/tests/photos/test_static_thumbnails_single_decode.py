@@ -9,8 +9,8 @@ import pyvips
 from django.test import SimpleTestCase, override_settings
 from PIL import Image
 
+from api.tests.photos.static_thumbnails import create_static_thumbnails
 from api.thumbnails import decoding
-from api.thumbnails.render import create_static_thumbnails
 
 ALL_SIZES = ["thumbnails_big", "square_thumbnails"]
 

@@ -1,12 +1,16 @@
 ---
 title: "Advanced docker-compose usage"
 description: "Here are a couple of advanced tips"
-sidebar_position: 4
+sidebar_position: 14
 ---
+
+:::info For administrators
+The Windows and Mac programs work without any of these settings. This page is for people who run LibrePhotos with Docker or change how it starts.
+:::
 
 This page is the reference for the environment variables LibrePhotos reads and what each one does. The bundled `.env` file names most of them in lowerCamelCase (the `.env` key); with the Compose setup you set the `.env` key, and the variable is the name the backend container receives. Where a variable has no `.env` key, pass it to the container directly, as the examples below show.
 
-### PostgreSQL v18+ Volume Mount Change
+### PostgreSQL v18+ Volume Mount Change {#postgresql-v18-volume-mount-change}
 
 The bundled Compose files run `pgautoupgrade/pgautoupgrade:18-alpine`, PostgreSQL 18. Releases up to 1.3.0 used the `latest` tag, which moves to a new PostgreSQL major as soon as one comes out, so any `docker compose pull` could upgrade your database. The major is now pinned, and moving to the next one is a LibrePhotos release with its own upgrade note. Back up the database directory (`${data}/db`, or `${data}/dbcursor` with `docker-compose.unified.yml`) before such an upgrade.
 
@@ -16,7 +20,7 @@ With Postgres v18+, mounting a volume to `/var/lib/postgresql/data` can fail in 
 **Action required:** Mount your volume to `/var/lib/postgresql` instead of `/var/lib/postgresql/data`. `pgautoupgrade` will detect any existing data there and migrate it to the new structure.
 :::
 
-### Utilizing GPU Acceleration
+### Utilizing GPU Acceleration {#utilizing-gpu-acceleration}
 
 <Since version="1.5.0" /> The regular backend image, `reallibrephotos/librephotos`, runs the machine learning models (face recognition, semantic search, scene tags, captions, OCR) on a GPU from any vendor: Intel, AMD and NVIDIA. It uses the WebGPU plugin of ONNX Runtime, which talks to the GPU through Vulkan. There is no separate GPU image anymore: releases up to 1.4.0 published `reallibrephotos/librephotos-gpu` (NVIDIA only, CUDA), which is no longer built. If you use it, switch the `backend` service back to `reallibrephotos/librephotos:${tag}` and follow the steps below for your GPU.
 
@@ -74,7 +78,7 @@ The results are the same as on the CPU. On a GTX 1660 Ti, the models ran about 1
 GPUs in Docker on Linux have not been tested on every setup yet (see [#2445](https://github.com/LibrePhotos/librephotos/issues/2445)). If the log says WebGPU failed although you passed a GPU, check the Vulkan driver files above on the host and in the container. Report what you see on the issue. To keep the models off the GPU, set `ONNX_PROVIDERS=CPUExecutionProvider`.
 :::
 
-#### Which device the models run on
+#### Which device the models run on {#which-device-the-models-run-on}
 
 Every machine learning model runs on ONNX Runtime. The models use CUDA when the installed ONNX Runtime is a CUDA build (`onnxruntime-gpu`, which the images do not ship), then WebGPU when it found a GPU, then the CPU.
 
@@ -95,7 +99,7 @@ services:
 
 *Before 1.2.0, every model ran on the CPU, even in the GPU image.*
 
-### Limiting CPU and memory usage
+### Limiting CPU and memory usage {#limiting-cpu-and-memory-usage}
 
 The backend container runs two things: **uvicorn**, which answers API requests, and a pool of **background workers**, which scan your library — thumbnails, face detection, captioning. Almost all of the CPU and memory LibrePhotos uses goes to the background workers.
 
@@ -105,7 +109,7 @@ The backend container runs two things: **uvicorn**, which answers API requests, 
 - **Balanced** (the default): half the cores, at most 4.
 - **Fast first import**: all cores but one, at most 8, until the first import is done; then it switches back to Balanced by itself.
 
-Each choice is then held to the memory it may use, out of 60 % of the available memory (80 % for Fast), counting what LibrePhotos itself already holds as available to it. The budget adds up what runs: about 300 MB for the web server, the helper services that are switched on (metadata 150 MB, RAW thumbnails 150 MB, similar photos 120 MB, tags and search 700 MB, captions 1.1 GB, text recognition 600 MB), the face services (see [Faces in parallel](#faces-in-parallel)) and 600 MB per worker. On SQLite at most 4 workers run, since SQLite has one writer. At least one always runs; when even that does not fit, the admin area says so. Only the workers of the current choice run, so an idle Balanced server holds the memory of 4 workers, not of the 8 that Fast first import may start. When the container runs low on memory, LibrePhotos stops one idle worker at a time, which gives its memory back, and starts them again once a whole worker fits again (600 MB above the low-memory mark), without a restart. A worker above 1.5 GB is stopped and replaced, and its task runs again. Up to 1.6.0 there was one worker per *host* core, whatever the container limit.
+Each choice is then held to the memory it may use, out of 60 % of the available memory (80 % for Fast), counting what LibrePhotos itself already holds as available to it. The budget adds up what runs: about 300 MB for the web server, the helper services that are switched on (metadata 150 MB, RAW thumbnails 150 MB, similar photos 120 MB, tags and search 700 MB, captions 1.1 GB, text recognition 400, 550 or 950 MB for PP-OCRv6 Tiny, Small or Medium), the face services (see [Faces in parallel](#faces-in-parallel)) and 600 MB per worker. On SQLite at most 4 workers run, since SQLite has one writer. At least one always runs; when even that does not fit, the admin area says so. Only the workers of the current choice run, so an idle Balanced server holds the memory of 4 workers, not of the 8 that Fast first import may start. When the container runs low on memory, LibrePhotos stops one idle worker at a time, which gives its memory back, and starts them again once a whole worker fits again (600 MB above the low-memory mark), without a restart. A worker above 1.5 GB is stopped and replaced, and its task runs again. Up to 1.6.0 there was one worker per *host* core, whatever the container limit.
 
 To set the number yourself, use `workerConcurrency` in your `.env` (the variable it fills in is `WORKER_CONCURRENCY`); it wins over the choice in the admin area:
 
@@ -114,7 +118,7 @@ To set the number yourself, use `workerConcurrency` in your `.env` (the variable
 workerConcurrency=1
 ```
 
-#### Faces in parallel
+#### Faces in parallel {#faces-in-parallel}
 
 <Since version="1.7.0" /> Scan Faces runs on the heavy workers, and each heavy worker gets a face service of its own, so the workers do not wait for each other's photos. Up to 1.6.0 there was one face service, and every worker queued on it. How many run is not a number you set: LibrePhotos works it out with the workers, from the memory budget above and, on a GPU, the GPU's memory:
 
@@ -144,7 +148,7 @@ faceSidecarReplicas=2
 
 With a container memory limit (`mem_limit:` in Compose), all of this is held to the limit, not to the host's memory: on a 4 GB limit one worker and one face service run, whatever the model; on 8 GB with 4 cores, Balanced gives two workers with a face service each and Fast three, with `buffalo_sc` as with `buffalo_l`. On a Raspberry Pi or another small ARM64 board the CPU is the limit before memory is: each face service uses all cores for one photo, so a second one helps less than on a PC. Choose Gentle there if the board does other things. The costs above were not measured on ARM64.
 
-#### If you also want a hard cap
+#### If you also want a hard cap {#if-you-also-want-a-hard-cap}
 
 Once the worker count is sensible, a container limit is a reasonable backstop:
 
@@ -179,11 +183,11 @@ services:
 `cpu_shares` only sets a *relative* priority between containers and has no visible effect when nothing else is competing for the CPU, which is why it often looks like it does nothing.
 :::
 
-#### Threads per model
+#### Threads per model {#threads-per-model}
 
 Each machine learning service is a separate process, and by default each model in it may use one thread per physical core. With several of them busy during a scan they compete for the same cores. `ONNX_INTRA_OP_THREADS` caps every model at that many threads (`0` or unset keeps the default), which pairs well with a `cpus:` limit: set it to the number of cores you give the container, or fewer. <Since version="1.5.0" /> The face recognition models follow it too; up to 1.4.0 the library that loads them did not pass the setting through.
 
-#### Memory the models keep between photos
+#### Memory the models keep between photos {#memory-the-models-keep-between-photos}
 
 ONNX Runtime keeps a memory arena per model: once a model has needed a buffer, it holds on to it for as long as the model stays loaded. For text recognition (OCR) and captioning, whose input sizes change from photo to photo, that kept the memory of the largest photo they ever saw, several hundred MB each. Since 1.3.0 those two run without the arena, which costs a few percent of their speed; the other models keep it. `ONNX_CPU_ARENA=1` gives every model the arena again, `ONNX_CPU_ARENA=0` takes it from every model. <Since version="1.5.0" /> That includes the face recognition models, which kept their default up to 1.4.0.
 
@@ -195,7 +199,7 @@ The services also start with `OPENBLAS_NUM_THREADS=1` unless you set it: they do
 Do not cap the container so hard that the first scan cannot finish. Face detection and captioning load sizeable models; below roughly 2 GB of memory the backend will be killed by the kernel — and *that* really is an out-of-memory kill.
 :::
 
-#### Requests at the same time
+#### Requests at the same time {#requests-at-the-same-time}
 
 Two settings size the web API, separately from the background workers. `WEB_CONCURRENCY` is the number of uvicorn worker processes that answer requests. The bundled `.env` sets it through `gunniWorkers` (default `2`); the backend image defaults to `1` and the single-container image to `4`. `WEB_THREADS` (default `16`) is how many requests each worker serves at once, each holding a thread while it runs. With more than one worker, each is restarted after `WEB_MAX_REQUESTS` requests.
 
@@ -207,7 +211,7 @@ Two settings size the web API, separately from the background workers. `WEB_CONC
 | `WEB_MAX_REQUESTS` | _(none)_ | `10000` | With more than one worker, the requests a worker answers before it is restarted, plus a random extra of up to a tenth, so the workers do not restart at the same moment. <Since version="1.7.0" /> Up to 1.6.0 the default was `50` in the backend image and `2000` in the single-container image, and all workers restarted together: opening the web app alone is about 70 requests, and a busy server spent much of its CPU starting workers again and answered some requests with 502 meanwhile. |
 | `WEB_THREADS` | _(none)_ | `16` | Requests one uvicorn worker serves at the same time; further requests wait for a free thread. |
 
-### Turning features off
+### Turning features off {#turning-features-off}
 
 Every part of the library scan that costs real CPU, memory or network can be switched off at deploy time with a `FEATURE_*` environment variable. All of them default to **on**, so an upgrade changes nothing until you set one.
 
@@ -220,7 +224,7 @@ Number variables (worker counts, the `TRANSCODE_*` limits, `REFRESH_TOKEN_DAYS` 
 | `FEATURE_VIDEO` | `featureVideo` | Video files are no longer imported. A scan skips them the same way it skips a file it cannot read, so no `Photo` is created and no video thumbnail is generated. The motion video inside a "live photo" is not extracted either, so those stay ordinary still images. |
 | `FEATURE_FACE_DETECTION` | `featureFaceDetection` | No faces are extracted from photos, neither during a scan nor when you upload one. The face scan is left out of the scan pipeline and **Scan faces** in the UI reports an error instead of starting a job. The face recognition service is not started, so its model is never loaded. <Since version="1.4.0" /> The model is not downloaded either. |
 | `FEATURE_FACE_DETECTION_IN_VIDEOS` | `featureFaceDetectionInVideos` | <Since version="1.5.0" /> Videos are read for faces on their first frame only, as up to 1.4.0, instead of on up to 8 more frames across the video (see [Faces in videos](../user-guide/face-recognition.md#faces-in-videos)). The face scan of a video then takes one face recognition call instead of up to nine. `FEATURE_FACE_DETECTION` has to be on as well. |
-| `FEATURE_FACE_CLUSTER` | `featureFaceCluster` | Faces are still detected, but never grouped into people to label. Clustering is skipped at the end of a face scan and **Train faces** reports an error. |
+| `FEATURE_FACE_CLUSTER` | `featureFaceCluster` | Faces are still detected, but never grouped into people to label. Clustering is skipped at the end of a face scan and **Find more photos of these people** reports an error. |
 | `FEATURE_IMAGE_CAPTIONING` | `featureImageCaptioning` | No automatic captions are generated, neither during a scan nor from the "Generate caption" button on a photo. Captions you typed yourself are unaffected. The captioning service is not started. <Since version="1.4.0" /> The captioning model is not downloaded either. |
 | `FEATURE_REVERSE_GEOCODING` | `featureReverseGeocoding` | GPS coordinates are no longer turned into place names, so no lookups run, offline or at an online map provider. Photos keep their coordinates and still show up on the map of an album and of a single photo, but without a place name they do not appear on the Places page, get no Places album, and cannot be searched by place. Searching for a place in the search bar still works. |
 | `FEATURE_SCENE_CLASSIFICATION` | `featureSceneClassification` | Photos are no longer tagged by what is in them (beach, kitchen, sunset, ...), so the "Things" albums stay empty for new photos. The tags service keeps running: the same model makes the semantic-search embeddings. |
@@ -254,7 +258,7 @@ services:
 `FEATURE_PROCESS_EMBEDDED_MEDIA` is checked only at the moment a file is first imported. Turning it on for a library that has already been scanned extracts nothing for the photos already there — not even with **Rescan all photos** — so only files added afterwards are affected.
 :::
 
-#### The machine learning services follow the switches
+#### The machine learning services follow the switches {#the-machine-learning-services-follow-the-switches}
 
 :::note
 <Since version="1.2.0" /> On 1.1.0 the switches stop the processing, but the services still start.
@@ -273,17 +277,17 @@ The backend runs its heavy models in separate sidecar processes, and a watchdog 
 
 The remaining services — `exif`, `thumbnail`, `tags` and `image_similarity` — carry the scanning and search that the rest of LibrePhotos is built on, so they have no switch and always run. `tags` runs OpenCLIP, which makes the tags and the semantic-search embeddings alike, so `FEATURE_SCENE_CLASSIFICATION` stops the tagging but not the service (since 1.3.0). The other feature flags (`FEATURE_VIDEO`, `FEATURE_VIDEO_PREVIEWS`, `FEATURE_FACE_DETECTION_IN_VIDEOS`, `FEATURE_FACE_CLUSTER`, `FEATURE_REVERSE_GEOCODING`, `FEATURE_PROCESS_EMBEDDED_MEDIA`) gate work that happens inside the backend itself and have no service of their own to stop.
 
-`ocr` has no environment variable either, but it is not always on: it follows the **OCR model** choice in Site settings, which ships with nothing selected. The service starts once a model is picked, and stops being started if the choice is set back to none — the watchdog re-reads the setting every minute, so neither direction needs a restart. A configuration the backend cannot read counts as a model being selected, so a database that is still starting can never take the service away.
+`ocr` has no environment variable either, but it is not always on: it follows the **Text recognition (OCR) model** choice in Site settings, which ships with nothing selected. The service starts once a model is picked, and stops being started if the choice is set back to none — the watchdog re-reads the setting every minute, so neither direction needs a restart. A configuration the backend cannot read counts as a model being selected, so a database that is still starting can never take the service away.
 
-<Since version="1.4.0" /> `image_captioning` follows the **Captioning model** choice the same way: with `None` selected the service is not started and the model is not downloaded, even while `FEATURE_IMAGE_CAPTIONING` allows captioning.
+<Since version="1.4.0" /> `image_captioning` follows the **Captioning model** choice the same way: with **None** selected the service is not started and the model is not downloaded, even while `FEATURE_IMAGE_CAPTIONING` allows captioning.
 
 A skipped service is named once in the backend log at startup, so `docker logs backend` tells you why something is not running. The Admin area's **Services** list shows one as **Disabled** rather than as unhealthy, and offers no Start button for it.
 
-### Cached video conversions
+### Cached video conversions {#cached-video-conversions}
 
-A video is converted as it plays when the viewer's browser says it cannot play it, or when it turns out not to decode (see [Videos your browser cannot play](../user-guide/viewing-photos.md#videos-your-browser-cannot-play)). A user who turns on **Always transcode videos** (Settings → Experimental) has every video converted. A conversion happening live has no known length, so it carries no `Content-Length` and no `Accept-Ranges`, and it cannot be sought at all — no duration, no scrub bar, no skipping. The same conversion is therefore written to a file once, and every later play of that video is served from the file instead, as an ordinary seekable mp4. The first play still streams live and starts exactly as quickly as it does today: the copy never starts alongside a live conversion that has only just begun or is struggling to keep ahead of playback, because that conversion would lose a share of the machine to a second ffmpeg. It starts once the live conversion has finished, or, while that conversion is held to `TRANSCODE_LIVE_READRATE`, once it is a minute ahead of anything the viewer can have reached, which at the default settings is about half a minute in. Otherwise (a host too slow to get that far ahead, the readrate at `0`, or an ffmpeg without `-readrate`) it waits until the live conversion has finished, or the viewer closes the video, whichever comes first. The copy is also niced and limited to half the cores, so playback, thumbnails and a running scan all outrank it.
+A video is converted as it plays when the viewer's browser says it cannot play it, or when it turns out not to decode (see [Videos your browser cannot play](../user-guide/viewing-photos.md#videos-your-browser-cannot-play)). A user who turns on **Convert every video before it plays** (Settings → Experimental) has every video converted. A conversion happening live has no known length, so it carries no `Content-Length` and no `Accept-Ranges`, and it cannot be sought at all — no duration, no scrub bar, no skipping. The same conversion is therefore written to a file once, and every later play of that video is served from the file instead, as an ordinary seekable mp4. The first play still streams live and starts exactly as quickly as it does today: the copy never starts alongside a live conversion that has only just begun or is struggling to keep ahead of playback, because that conversion would lose a share of the machine to a second ffmpeg. It starts once the live conversion has finished, or, while that conversion is held to `TRANSCODE_LIVE_READRATE`, once it is a minute ahead of anything the viewer can have reached, which at the default settings is about half a minute in. Otherwise (a host too slow to get that far ahead, the readrate at `0`, or an ffmpeg without `-readrate`) it waits until the live conversion has finished, or the viewer closes the video, whichever comes first. The copy is also niced and limited to half the cores, so playback, thumbnails and a running scan all outrank it.
 
-The cache costs somewhere between 10 and 20 MB per minute of video — how much movement there is in the footage decides where in that range it lands — and only for the converted videos somebody actually opens. No setting has to be on for this: since 1.3.0, a library of HEVC phone videos watched in Firefox fills the cache on its own. A library whose videos all play in your users' browsers, with nobody using **Always transcode videos**, writes nothing.
+The cache costs somewhere between 10 and 20 MB per minute of video — how much movement there is in the footage decides where in that range it lands — and only for the converted videos somebody actually opens. No setting has to be on for this: since 1.3.0, a library of HEVC phone videos watched in Firefox fills the cache on its own. A library whose videos all play in your users' browsers, with nobody using **Convert every video before it plays**, writes nothing.
 
 | Variable | `.env` key | Default | What it does |
 | --- | --- | --- | --- |
@@ -298,7 +302,7 @@ The files live under `protected_media/transcoded/`, named by image hash, and are
 
 <Since version="1.8.0" /> A conversion in progress writes to its own `<image hash>.mp4.<token>.part` next to a `<image hash>.mp4.claim` marker, and the folder holds a `.transcode-cache.lock` file that the web processes take while they start, finish or discard a conversion. `TRANSCODE_CACHE_MAX_CONCURRENT` counts the `.part` files. Up to 1.7.0 two conversions of one video could share a `.part` file, so a video deleted or rescanned while it converted could leave a half-written copy in the cache, and two plays at the same moment could both pass the concurrency limit.
 
-### What a live conversion may take
+### What a live conversion may take {#what-a-live-conversion-may-take}
 
 The conversion a viewer is waiting on is bounded too, and for a different reason than the cached copy. Left to itself ffmpeg uses every core and converts as fast as the hardware allows, so one person opening one video can starve the web UI, a running scan and every other user — while playback needs output only a little faster than real time. The extra throughput buys nothing: on a fast host it races through footage the viewer may never reach.
 
@@ -314,7 +318,7 @@ Unlike the cached copy, the live conversion is **not** niced: somebody is watchi
 
 `TRANSCODE_LIVE_CPU_FRACTION` is a divisor, so a **larger** number means fewer cores: `4` is stricter than `2`. Raising it, or lowering the readrate, makes a busy server more responsive while a video is playing; going the other way favours the person watching. If a video stutters on a slow machine, set `TRANSCODE_LIVE_CPU_FRACTION` to `1` first: a stutter means the conversion cannot keep ahead of playback, and it is the core cap that decides how fast it can go — the readrate is a ceiling it never reached. For scale, one core converts 1080p to 720p at about 1.5x real time, and two at about 2x, so a machine with few cores has little margin at 1080p and none to spare for a second viewer.
 
-### Thumbnail size and quality
+### Thumbnail size and quality {#thumbnail-size-and-quality}
 
 Every photo gets three WebP thumbnails: a big one, 1080 px high by default, which the lightbox shows and the duplicate detection, face detection and search read, and two squares of 500 and 250 px, which the timeline and album grids show by the hundreds. The big one is encoded at quality 95. The squares are encoded at 80 since 1.3.0 (95 before): they come out 60–70 % smaller and encode a third faster, so a grid loads fewer bytes and the server sends more of them per second, for a difference that is hard to see at their size. A video gets a still big thumbnail and, instead of the squares, two short silent mp4 previews of its first seconds, 500 and 250 px high, which the grids play. <Since version="1.4.0" /> With the animated previews turned off (`FEATURE_VIDEO_PREVIEWS` above, or **Animated previews** in the Features card), a video gets two WebP squares of its first frame instead.
 
@@ -332,7 +336,7 @@ A larger or higher-quality big thumbnail looks sharper in the lightbox, especial
 
 These settings apply to thumbnails rendered from then on: those of newly scanned photos, and of a photo you rotate or whose file changed on disk. Existing thumbnails keep their size and quality until they are rendered again; there is no job that renders every thumbnail again. When a big thumbnail is rendered again at a new height, the face boxes found on the old one are scaled with it. Do not delete thumbnail files by hand to have them rendered again: a face box is stored in pixels of the big thumbnail its face was found on, and it would no longer line up with the face.
 
-### Your own words for Things
+### Your own words for Things {#your-own-words-for-things}
 
 <Since version="1.5.0" /> The words LibrePhotos can find in a photo for the Things albums come from a list that ships with it. An admin can add more in a text file, one word or short phrase per line; see [Teaching LibrePhotos new things](../user-guide/albums.md#teaching-librephotos-new-things).
 
@@ -340,7 +344,7 @@ These settings apply to thumbnails rendered from then on: those of newly scanned
 | --- | --- | --- |
 | `OPENCLIP_CUSTOM_TAGS` | `$BASE_DATA/protected_media/data_models/openclip_vitb32/custom_tags.txt` | Where that file is. Without the variable LibrePhotos reads `custom_tags.txt` in the OpenCLIP model folder; in the Docker images that is `/protected_media/data_models/openclip_vitb32/custom_tags.txt`. A missing file adds nothing. |
 
-### Stuck jobs
+### Stuck jobs {#stuck-jobs}
 
 Once an hour, LibrePhotos marks a job failed when it has made no progress for a day, so a job whose worker was killed (out of memory, a restart) does not keep the queue busy forever. The day counts from the job's last progress, not from its start: a first scan of a large library on slow hardware can take several days and is left alone as long as it keeps importing photos. <Since version="1.4.0" /> Up to 1.3.0, every job was marked failed 24 hours after it started.
 
@@ -381,7 +385,7 @@ LibrePhotos 1.5.0 and 1.5.1 shipped ONNX Runtime 1.31 without this, so their Doc
 | --- | --- | --- |
 | `ORT_DISABLE_TELEMETRY` | `1` | `0` lets ONNX Runtime send its telemetry to Microsoft again. |
 
-### Internal service address
+### Internal service address {#internal-service-address}
 
 The backend talks to its helper services (thumbnails, metadata, faces, tags, captions, OCR, search) over HTTP inside the container. They have no authentication, so they listen on `127.0.0.1` only and cannot be reached from outside the container.
 
@@ -405,7 +409,7 @@ The backend talks to its helper services (thumbnails, metadata, faces, tags, cap
 
 A value that is not a port number between 1 and 65535 stops the backend with a message naming the variable. <Since version="1.7.0" /> The extra face services listen on `SIDECAR_PORT_FACE_RECOGNITION` plus 100, 200, ... up to 700 (see [Faces in parallel](#faces-in-parallel)); a port of another service among them stops the backend with a message naming both.
 
-### Which Nextcloud servers may be contacted
+### Which Nextcloud servers may be contacted {#which-nextcloud-servers-may-be-contacted}
 
 With the Nextcloud integration switched on, every user enters their own Nextcloud server address, and it is the backend that connects to it. So that this cannot be used to make the backend reach things only it can reach, LibrePhotos looks up the address before each connection and before saving it, and refuses it if the host name resolves to any of these:
 
@@ -424,7 +428,7 @@ Addresses on a private network - your LAN (`192.168.x.x`, `10.x.x.x`), a Docker 
 
 A Nextcloud on the same machine as LibrePhotos cannot be reached as `localhost`; use its Docker service name, or `host.docker.internal` for one running directly on the host.
 
-### Logging
+### Logging {#logging}
 
 The backend writes its log files into the directory named by `BASE_LOGS`. `librephotos.log` is the one to look at first (`ownphotos.log` in 1.3.0 and older, see [Upgrading](upgrading.md#log-file-renamed)); it is also downloadable from the Admin area (see [Internal files](../user-guide/internal-files.md) and [Library](../user-guide/library.md)).
 
@@ -454,7 +458,7 @@ In 1.3.0 and older, `secret.key` lives in `BASE_LOGS`, next to the log files. Zi
 Releases after 1.3.0 keep the key in `protected_media` instead and move an existing `BASE_LOGS/secret.key` there on their first start; see [Internal files](../user-guide/internal-files.md).
 :::
 
-### Debug mode
+### Debug mode {#debug-mode}
 
 | Variable | Default | What it does |
 | --- | --- | --- |
@@ -462,20 +466,26 @@ Releases after 1.3.0 keep the key in `protected_media` instead and move an exist
 
 This is for working on LibrePhotos, not for a server other people use.
 
-### Data directory
+### Data directory {#data-directory}
 
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `BASE_DATA` | `/` | The root of the data LibrePhotos keeps: `protected_media/` (thumbnails, converted videos and the machine learning models) and, with SQLite, `db/`. The containers use `/`; the Windows standalone app points it at its data folder. |
-| `PHOTOS` | `$BASE_DATA/data` | The top folder a library may be scanned from: scan directories must be inside it. The Windows standalone app uses your home folder unless you pass `--photos`. |
+| `PHOTOS` | `$BASE_DATA/data` | The top folder a library may be scanned from: scan directories must be inside it. <Since version="1.8.0" /> The Windows and Mac apps set none: there, folders in your home folder and on every other drive can be chosen (see [Windows](windows-standalone.md#photo-folder) and [Mac](macos.md#photo-folder)) unless you set it or pass `--photos`. Up to 1.7.0 they used your home folder. |
 
-### Secret key
+### Windows and Mac app {#desktop-app}
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `LIBREPHOTOS_LANGUAGE` | _(the computer's language)_ | <Since version="1.8.0" /> The language of the tray menu or menu bar, the notifications, the message boxes and the start-up pages of the [Windows](windows-standalone.md#language) and [Mac](macos.md) apps: `en` or `de`. Any other value gets English. The language of LibrePhotos itself is in **Settings**. |
+
+### Secret key {#secret-key}
 
 | Variable | `.env` key | Default | What it does |
 | --- | --- | --- | --- |
 | `SECRET_KEY` | `shhhhKey` | _(generated)_ | The Django secret key that signs sessions and tokens. Set it and LibrePhotos uses it. Leave it unset and the backend generates one and keeps it in `secret.key` in `protected_media` (in the logs directory in 1.3.0 and older; a newer release moves it on its first start, see [Internal files](../user-guide/internal-files.md)). Changing the key signs every user out. |
 
-### Telling LibrePhotos its own public address
+### Telling LibrePhotos its own public address {#telling-librephotos-its-own-public-address}
 
 `FRONTEND_BASE_URL` is the URL your users actually browse to, for example `https://photos.example.com` (no trailing slash). Leave it unset and LibrePhotos falls back to the origin each request appears to have arrived on.
 
@@ -486,7 +496,7 @@ So set this whenever LibrePhotos has to hand a URL to something outside the cont
 - **Password-reset emails** — the link in the email. Without it the fallback can produce a link pointing at `http://backend/...`, which no mail recipient can open. The unified and standalone images accept any `Host` header, so there the request's origin is only used when it is listed in `CSRF_TRUSTED_ORIGINS`; otherwise no reset email is sent and the backend log asks for `FRONTEND_BASE_URL`. A link built from a `Host` header the requester chose would hand the reset token to whatever site they named.
 - **Single sign-on** — the OAuth `redirect_uri` sent to your identity provider, which the browser has to follow and the provider has to recognise. SSO refuses to start rather than send a broken one, so this is effectively required for [OIDC](../user-guide/settings/single-sign-on.md).
 
-### Outgoing email
+### Outgoing email {#outgoing-email}
 
 The mail server itself is set in the app, under Admin area → Site settings → Email. The variable here only supplies a default. The password-reset rate limit is under [Sign-in rate limits](#sign-in-rate-limits).
 
@@ -494,7 +504,7 @@ The mail server itself is set in the app, under Admin area → Site settings →
 | --- | --- | --- |
 | `DEFAULT_FROM_EMAIL` | `LibrePhotos <no-reply@localhost>` | The sender address for mail when the Email settings have no From address. A From address saved there takes precedence. |
 
-### Sign-in rate limits
+### Sign-in rate limits {#sign-in-rate-limits}
 
 <Since version="1.4.0" /> Up to 1.3.0, only the password-reset request was rate limited.
 
@@ -527,7 +537,7 @@ The counters are kept in the memory of each backend process. With `WEB_CONCURREN
 
 <Since version="1.8.0" /> Password checks are counted when they start, not when they fail: sign-ins to the Django admin, Basic auth requests and current-password checks each take one attempt from the budget first, and a check whose password was right gives it back. Sign-in at `/api/auth/token/obtain/` counts every attempt, right or wrong, as before. So guesses sent all at once cannot run more checks than the budget allows. These budgets run from the first counted attempt for the length of the rate's window (a minute for `10/minute`), then start again. A script that sends more Basic auth requests at the same moment than the budget allows gets `429` for the extra ones, even with the right password. With `WEB_CONCURRENCY` set to N, each of the N backend processes has its own counters, so the real limit is N times the rate.
 
-### Trusted origins for the Django admin
+### Trusted origins for the Django admin {#trusted-origins-for-the-django-admin}
 
 `CSRF_TRUSTED_ORIGINS` (`csrfTrustedOrigins` in `.env`) lists the addresses the Django admin at `/api/django-admin/` accepts logins from. Set it to the URL your users browse to, including the scheme, for example `https://photos.example.com`. Several origins are separated by commas:
 
@@ -541,7 +551,7 @@ Each entry must match the address in the browser exactly, scheme and port includ
 Releases before 1.2.0 treated the whole value as a single origin, so a comma-separated list only worked with the [unified image](unified-deployment.md).
 :::
 
-### Secure auth cookies
+### Secure auth cookies {#secure-auth-cookies}
 
 <Since version="1.4.0" /> Up to 1.3.0, the auth cookies were never `Secure`.
 
@@ -556,7 +566,7 @@ The backend already marks the cookies `Secure` when a request reaches it over HT
 
 The other flags are fixed: see [Cookie flags](../user-guide/api-authentication.md#cookie-flags).
 
-### Sign-in sessions
+### Sign-in sessions {#sign-in-sessions}
 
 How long a sign-in lasts. Every sign-in uses an access token that expires after 5 minutes and is renewed in the background with a refresh token; when the refresh token expires, the user has to sign in again.
 
@@ -569,11 +579,11 @@ How long a sign-in lasts. Every sign-in uses an access token that expires after 
 
 Single sign-on always signs in like a normal sign-in. A sign-in does not get longer by being used: after `REMEMBER_ME_DAYS` the user signs in again. Logging out ends a remembered sign-in on that browser at once.
 
-### Database password
+### Database password {#database-password}
 
 `DB_PASS` (`dbPass` in `.env`) is the password of the PostgreSQL user in `DB_USER`. The bundled Compose file, the unified image instructions and the Kubernetes manifests all pass it. If it is missing, the backend still falls back to the old built-in default password so existing installs keep starting, but it now logs a `librephotos.W001` warning on every start (in the `migrate` output). Set `DB_PASS` explicitly to silence it; the fallback may be removed in a future release.
 
-### Database connection
+### Database connection {#database-connection}
 
 These describe the PostgreSQL server. The bundled `.env` sets the first three; `DB_PORT` is not in it.
 
@@ -586,7 +596,7 @@ These describe the PostgreSQL server. The bundled `.env` sets the first three; `
 
 <Since version="1.7.0" /> The backend turns off PostgreSQL's JIT compiler for its own connections (`-c jit=off`). The queries LibrePhotos runs take milliseconds, and JIT spent up to a second compiling some of them: on a library of 19,000 photos the library counts the web app asks for when it opens took 1.1 s instead of 0.1 s. Other clients of the same PostgreSQL server keep the server's setting. PgBouncer in front of PostgreSQL refuses a startup parameter it does not handle unless `ignore_startup_parameters` lists it; with `options` listed there the backend connects and JIT stays at the server's setting.
 
-### Single-container image
+### Single-container image {#single-container-image}
 
 The single-container image (see [Unified deployment](unified-deployment.md)) has three variables of its own. The Compose stack sets `DB_BACKEND=postgresql` and leaves the others unset.
 
@@ -596,7 +606,7 @@ The single-container image (see [Unified deployment](unified-deployment.md)) has
 | `DB_BACKEND` | `sqlite` | `sqlite` keeps the database in `BASE_DATA/db`; `postgresql` connects with the `DB_*` variables above. The Compose stack always uses PostgreSQL. |
 | `DB_BACKUP_KEEP` | `3` | <Since version="1.4.0" /> With SQLite, how many of the database backups made before a migration stay in `BASE_DATA/db/backups`; older ones are deleted. Applies to the [Windows standalone](windows-standalone.md) build too. See [Automatic backups](upgrading.md#sqlite-backups). |
 
-### Demo mode
+### Demo mode {#demo-mode}
 
 `DEMO_SITE=true` runs LibrePhotos as a public, view-only demo. It is off unless set to `true`, `1`, `yes` or `on`. (Before 1.2.0, any value other than exactly `False` - including `false`, `0` or an empty value - switched demo mode on.) See [Running a public demo](demo-site.md) for a complete setup.
 
@@ -608,7 +618,7 @@ The single-container image (see [Unified deployment](unified-deployment.md)) has
 | `DEMO_PASSWORD` | _(empty)_ | <Since version="1.7.0" /> With `DEMO_SITE`, that account's password. The login page shows it, and so does `/api/sitesettings` to anyone, so never reuse a real password. |
 | `DEMO_SERVICES` | `image_similarity` | <Since version="1.7.0" /> With `DEMO_SITE`, the services the entrypoint still starts, separated by spaces or commas. The default keeps Similar photos working; add `tags` for search by meaning (about 1 GB more memory). Set it empty to start none. |
 
-### Hosting under a sub-path (subdirectory)
+### Hosting under a sub-path (subdirectory) {#hosting-under-a-sub-path-subdirectory}
 
 By default LibrePhotos is served from the root of a domain (e.g. `https://photos.example.com/`). If you need to host it under a sub-path instead (e.g. `https://example.com/photos/`), the frontend has to know that base path.
 
@@ -640,7 +650,7 @@ Alternatively, re-anchor the location blocks in `deploy/docker/proxy/nginx.conf`
 Sub-path hosting is not fully working today. `VITE_PUBLIC_URL` re-bases the assets and the API calls, but the client-side router (`apps/frontend/src/App.tsx`) is created without a matching base path, so once the app has loaded its in-browser routes are still matched against root-relative paths and navigation breaks. Fixing this needs a change in the frontend, not just the build variable.
 :::
 
-### Changing the container names
+### Changing the container names {#changing-the-container-names}
 
 Container names are set directly in `docker-compose.yml` through the `container_name` keys (`proxy`, `db`, `frontend` and `backend`). Edit those values if you want different names, for example when running more than one LibrePhotos stack on the same host:
 
@@ -658,7 +668,7 @@ They are separate from the **service** names — the `proxy:`, `db:`, `frontend:
 Older guides mention a `make rename` helper that rewrote these names from your `.env` file. It was removed together with `deploy/Makefile`; edit `docker-compose.yml` directly instead.
 :::
 
-### Backend host name and proxy user IDs
+### Backend host name and proxy user IDs {#backend-host-name-and-proxy-user-ids}
 
 | Variable | Default | What it does |
 | --- | --- | --- |
@@ -666,7 +676,7 @@ Older guides mention a `make rename` helper that rewrote these names from your `
 | `WEBSERVER_UID` | `101` | The user ID the proxy's nginx runs as inside its container. The media diagnostics use it to explain why a file cannot be served. |
 | `WEBSERVER_GID` | `101` | The group ID, as `WEBSERVER_UID`. Set both only if you rebuilt the proxy to run as another user. The Kubernetes config sets `65534`, the user the Pod runs as. |
 
-### Old environment variables
+### Old environment variables {#old-environment-variables}
 
 These are now site settings: setting them here only supplies the default used on the first set-up, after which the value lives in the site settings and any change you make there takes precedence.
 
@@ -695,11 +705,11 @@ The same settings have environment variables, which set the first-run default in
 | `MAP_TILE_PROVIDER` | _(none)_ | `photoprism` | The map background behind the photo pins. You can change it afterwards in Site settings, without a restart. |
 | `GEOCODE_LANGUAGE` | _(none)_ | _(empty)_ | <Since version="1.5.0" /> The language online map providers name places in: a code such as `de` or `pt-BR`, or for Nominatim a list in order of preference such as `de,en`. Empty asks for the provider's default, as before. Mapbox and ExifTool ignore it. You can change it afterwards in Site settings, as **Place name language**; see [Place names in your language](../user-guide/places.md#place-names-in-your-language). |
 
-### Removed variables
+### Removed variables {#removed-variables}
 
-<Since version="1.4.0" /> `DEFAULT_FAVORITE_MIN_RATING` no longer exists as a variable. Up to 1.3.0 it set the rating a photo needs to count as a favourite for users created afterwards (default `4`). It is now always `4`, and a value you set is ignored. Users who already exist keep their own value, which they change under Settings, in **Minimum image rating to interpret as favorite** (see [Settings](../user-guide/settings/index.md)). If your `.env` sets it, you can remove the line. A value other than `4` also made the models disagree with the database migrations; that no longer happens.
+<Since version="1.4.0" /> `DEFAULT_FAVORITE_MIN_RATING` no longer exists as a variable. Up to 1.3.0 it set the rating a photo needs to count as a favourite for users created afterwards (default `4`). It is now always `4`, and a value you set is ignored. Users who already exist keep their own value, which they change under Settings, in **Stars that make a favorite** (see [Settings](../user-guide/settings/index.md)). If your `.env` sets it, you can remove the line. A value other than `4` also made the models disagree with the database migrations; that no longer happens.
 
-### Admin account variables
+### Admin account variables {#admin-account-variables}
 
 `userName`, `userPass` and `adminEmail` are **not** site settings. They are still live environment variables, wired to `ADMIN_USERNAME`, `ADMIN_PASSWORD` and `ADMIN_EMAIL` in `docker-compose.yml`:
 
@@ -715,7 +725,7 @@ adminEmail=admin@example.com
 Whenever both `userName` and `userPass` are set, the entrypoint runs `createadmin` on **every** container start. All images do this the same way, including the single-container image:
 
 - On the first start it creates the superuser. The username is lower-cased, and `adminEmail` is used for the account. A blank `adminEmail` creates the account without an address; you can add one in the UI later.
-- On every later start the existing user's password is overwritten with `userPass`. Leaving `userPass` set therefore resets the admin password on each restart — a password you changed in the UI will not survive a `docker compose restart`. This is the same behaviour described under [How to change the admin password, when you can't log in](../user-guide/managing-users.md#how-to-change-the-admin-password-when-you-cant-log-in).
+- On every later start the existing user's password is overwritten with `userPass`. Leaving `userPass` set therefore resets the admin password on each restart: a password you changed in the UI will not survive a `docker compose restart`. This is the same behaviour described under [How to change the admin password, when you can't log in](../user-guide/managing-users.md#change-admin-password). <Since version="1.8.0" /> If several accounts have that name in different cases, it is the superuser's password that is set.
 - `adminEmail` is only applied when the account is first created; on later starts `createadmin` ignores it (and says so in the log when it differs), so the address you set in the UI stays. Releases up to 1.3.0 had the single-container image write `adminEmail` to the account on every start, clearing the address when `adminEmail` was blank.
 
 To stop the password from being reset, clear `userPass` (or `userName`): the entrypoint then skips `createadmin`. Releases up to 1.3.0 still ran it with only `userName` set, and it aborted on each start with "Admin password cannot be empty".

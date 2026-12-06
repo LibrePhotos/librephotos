@@ -7,12 +7,14 @@ from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, TypedDict
 
 import PIL.Image
+from django.db import transaction
 
 from api.editing.faces import to_original_box
 from api.editing.geometry import Box
 from api.metadata.orientation import (
     SHOWN_ORIENTATION_TAGS,
     region_to_stored,
+    region_turned,
     shown_orientation,
 )
 from api.metadata.reader import (
@@ -26,6 +28,8 @@ from api.models.face import Face
 from api.models.person import Person
 from api.models.photo_metadata import merged_keywords_of
 from api.models.tag import Tag
+from api.photos.row_locks import lock_photos
+from api.thumbnails.face_turns import UnrenderedTurn, unrendered_turn
 from api.thumbnails.render import exif_orientation_showing
 
 if TYPE_CHECKING:
@@ -251,11 +255,15 @@ def get_face_region_tags(photo: Photo, use_sidecar: bool) -> dict[str, TagValue]
     Returns:
         dict: e.g. {"XMP-mwg-rs:RegionInfo": "{RegionList=[...]}"}  or {}
     """
-    faces = list(_region_faces(photo).filter(deleted=False).select_related("person"))
+    with transaction.atomic():
+        lock_photos([photo.pk], no_key=True)
+        photo.refresh_from_db(fields=["local_orientation"])
+        live = _region_faces(photo).filter(deleted=False)
+        faces = list(live.select_related("person", "photo__thumbnail"))
+        thumbnail_size = _thumbnail_size(photo, faces)
+        to_original = to_original_box(photo)
     if not faces:
         return _cleared_region_tags(photo, use_sidecar)
-
-    thumbnail_size = _thumbnail_size(photo)
     if thumbnail_size is None:
         return {}
 
@@ -269,7 +277,6 @@ def get_face_region_tags(photo: Photo, use_sidecar: bool) -> dict[str, TagValue]
         sidecar_files=sidecar_files,
     )
     region_info = _region_info(photo, sidecar_files)
-    to_original = to_original_box(photo)
     # The thumbnail shows the file under its own orientation (#2615) with the
     # user's LibrePhotos rotation on top (#2606).
     orientation = exif_orientation_showing(
@@ -335,8 +342,19 @@ def _region_info(photo: Photo, sidecar_files: list[str]) -> object:
     return region_info
 
 
-def _thumbnail_size(photo: Photo) -> tuple[int, int] | None:
+def _turn_of(face: Face) -> UnrenderedTurn | None:
+    if face.photo is None:
+        return None
+    return unrendered_turn(face.photo.thumbnail.unrendered_turn)
+
+
+def _thumbnail_size(photo: Photo, faces: list[Face]) -> tuple[int, int] | None:
     """The width and height of the big thumbnail the face boxes are in, or None."""
+    if not faces:
+        return None
+    turn = _turn_of(faces[0])
+    if turn is not None and turn.size is not None:
+        return turn.size
     try:
         thumb_path = photo.thumbnail.thumbnail_big.path
         thumb_image = PIL.Image.open(thumb_path)
@@ -369,6 +387,9 @@ def _face_region(
         ),
     )
     x, y, w, h = thumbnail_coords_to_normalized(top, right, bottom, left, 1, 1)
+    turn = _turn_of(face)
+    if turn is not None:
+        x, y, w, h = region_turned((x, y, w, h), turn.orientation)
     x, y, w, h = region_to_stored((x, y, w, h), orientation)
     person = face.person
     name = person.name if person and person.kind == Person.KIND_USER else ""

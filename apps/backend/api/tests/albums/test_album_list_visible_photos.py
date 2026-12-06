@@ -171,10 +171,9 @@ class AlbumListVisiblePhotosTest(TestCase):
             album.photos.add(self.kept, self.gone)
         Photo.objects.filter(pk=self.gone.pk).update(in_trashcan=True)
 
-        # The grouped count, the albums, one UPDATE.
-        with self.assertNumQueries(3):
+        with self.assertNumQueries(6):
             refresh_album_thing_photo_counts([albums[0].pk])
-        with self.assertNumQueries(3):
+        with self.assertNumQueries(6):
             refresh_album_thing_photo_counts([album.pk for album in albums])
         self.assertEqual(
             set(

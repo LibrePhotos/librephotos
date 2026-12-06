@@ -161,10 +161,10 @@ class RotateRaceTest(TestCase):
         photo = fresh(create_test_photo(owner=self.user))
         thumbnail = photo.thumbnail
         revision = render.request_thumbnails(photo, thumbnail.pk)
-        staged = render.stage_static_thumbnails(thumbnail, 3, revision)
+        staged = render.stage_thumbnails(thumbnail, render.RenderTicket(3, revision))
         render.request_thumbnails(photo, thumbnail.pk)
 
-        self.assertFalse(render.publish_static_thumbnails(thumbnail, staged))
+        self.assertFalse(render.publish_thumbnails(thumbnail, staged))
         self.assertEqual([], staged_files(photo))
         self.assertIsNone(on_disk(photo)["thumbnails_big"])
 

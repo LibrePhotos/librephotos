@@ -14,13 +14,13 @@ import {
   type ClaimedCheck,
   type ClaimedUpload,
 } from "@librephotos/local-db";
-import { ApiError, endpoints, forUser, nativeFilePart, type ApiClient, type RequestOptions } from "@librephotos/api-client/core";
+import { ApiError, endpoints, forUser, nativeFilePart, withRequest, type ApiClient } from "@librephotos/api-client/core";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { db, hub } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
 import { inTauri } from "../ipc";
-import { errorMessage, isTransient, NotSignedIn, serverCall } from "./errors";
+import { errorMessage, isUnreachable, NotSignedIn, serverCall } from "./errors";
 import { client, isSignedIn, loadSession, onSessionChange, serverUrl, signedInUser } from "./session";
 
 export type Upload = { name: string; sent: number; total: number };
@@ -124,19 +124,10 @@ async function readPaused(): Promise<void> {
 }
 
 function stoppable(api: ApiClient, signal: AbortSignal): ApiClient {
-  const request = <T>(endpoint: string, options: RequestOptions = {}) => {
+  return withRequest(api, async (endpoint, options) => {
     signal.throwIfAborted();
-    return api.request<T>(endpoint, { ...options, signal });
-  };
-  return {
-    ...api,
-    request,
-    get: <T>(endpoint: string) => request<T>(endpoint, { method: "GET" }),
-    post: <T>(endpoint: string, data?: unknown) => request<T>(endpoint, { method: "POST", body: data }),
-    patch: <T>(endpoint: string, data?: unknown) => request<T>(endpoint, { method: "PATCH", body: data }),
-    delete: <T>(endpoint: string, data?: unknown) => request<T>(endpoint, { method: "DELETE", body: data }),
-    getBlob: (endpoint: string) => request<Blob>(endpoint, { method: "GET", responseType: "blob" }),
-  };
+    return await api.request(endpoint, { ...options, signal });
+  });
 }
 
 function idle(ms: number): Promise<void> {
@@ -183,9 +174,11 @@ export async function runCheck(item: ClaimedCheck): Promise<void> {
     else if (answer.exists) await markSkipped(db, claim);
     else await markAbsent(db, claim);
   } catch (error) {
-    if (isTransient(error)) await setQueueState(db, claim, "pending");
-    else await markFailed(db, claim, errorMessage(error));
-    throw error;
+    if (await isUnreachable(error, client)) {
+      await setQueueState(db, claim, "pending");
+      throw error;
+    }
+    await markFailed(db, claim, errorMessage(error));
   }
 }
 
@@ -203,7 +196,7 @@ async function checkLoop(): Promise<void> {
     let offline: unknown = null;
     await pool(items, CHECK_CONCURRENCY, item =>
       runCheck(item).catch((error: unknown) => {
-        if (isTransient(error)) offline = error;
+        offline = error;
       }),
     );
     wakeBackup();
@@ -327,7 +320,7 @@ export async function runUpload(job: ClaimedUpload): Promise<{ offline: boolean 
     else await markSkipped(db, claim);
     setError(null);
   } catch (error) {
-    offline = !stop.signal.aborted && isTransient(error);
+    offline = !stop.signal.aborted && (await isUnreachable(error, client));
     if (stop.signal.aborted || offline) {
       await setQueueState(db, claim, "pending").catch(() => undefined);
       if (offline) setError(errorMessage(error));

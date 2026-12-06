@@ -25,7 +25,7 @@ from api.tests.scanning.test_sidecar_association_on_scan import (
     SlowIngestQueue,
     create_unique_png,
 )
-from api.tests.utils import create_test_job, create_test_user
+from api.tests.utils import create_test_job, create_test_user, pieces_added_by
 
 
 def _ready_thumbnail(thumbnail: Thumbnail) -> None:
@@ -91,6 +91,7 @@ class FailedMetadataReadIsRetriedTest(TestCase):
             ):
                 stack.enter_context(patch(target, self.fake_get_metadata))
             stack.enter_context(patch("api.jobs.store.add", queue))
+            stack.enter_context(pieces_added_by(queue))
             stack.enter_context(override_settings(MEDIA_ROOT=self.media_root))
             yield queue
 

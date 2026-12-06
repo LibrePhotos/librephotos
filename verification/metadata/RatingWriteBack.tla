@@ -3,6 +3,9 @@
    file", "Write metadata to files", and a rescan of the same file.
 
    SetRating   edits.set_rating: UPDATE photo.rating and rating_edits + 1,
+               also for a revert of a rating edit in the edit history
+               (edits.revert_to), which puts back any rating the scan stored,
+               -1 included (Ratings = {0, 2, -1}),
                queue_rating_write -> enqueue_task(write_photo_ratings), one job
                per edit. Any free worker runs a job (PARALLEL_WORKERS > 1).
    JobLoad     jobs._write_each: Photo.objects.filter(id__in=...) loads the
@@ -130,7 +133,7 @@
    The file is never changed by another app in this model, so any move of
    photo.rating away from the user's last choice is a revert. A restore is
    that choice from its start until a rating edit comes. *)
-EXTENDS Naturals
+EXTENDS Integers
 
 CONSTANTS Ratings, MaxEdits, Fix, CanLose, Workers, KeepsEdits, Tries,
           LiveExpiry, Stall, MaxExpiries, Restores, MaxLost, LibraryWrites

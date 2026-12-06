@@ -22,6 +22,8 @@ const stubs = vi.hoisted(() => ({
     trashEmptied: vi.fn<(count: number) => void>(),
     trashEmptiedWithErrors: vi.fn<(deleted: number, failed: number) => void>(),
     trashEmptyFailed: vi.fn<() => void>(),
+    trashKeptDriveAway: vi.fn<(count: number) => void>(),
+    trashKeptUnrecognised: vi.fn<(count: number) => void>(),
   },
 }));
 
@@ -138,6 +140,22 @@ describe("reportEmptyTrash", () => {
   it("names the photos left behind", () => {
     reportEmptyTrash(job({ failed: true, result: { status: "failed", deleted: 9, failed_count: 3 } }));
     expect(stubs.notification.trashEmptiedWithErrors).toHaveBeenCalledWith(9, 3);
+  });
+
+  it("says how many photos stay because their drive is away, and never that nothing was deleted", () => {
+    reportEmptyTrash(job({ result: { status: "completed", deleted: 0, failed_count: 0, drive_away_count: 7 } }));
+    expect(stubs.notification.trashKeptDriveAway).toHaveBeenCalledWith(7);
+    expect(stubs.notification.trashEmptied).not.toHaveBeenCalled();
+
+    reportEmptyTrash(job({ result: { status: "completed", deleted: 5, failed_count: 0, drive_away_count: 2 } }));
+    expect(stubs.notification.trashEmptied).toHaveBeenCalledWith(5);
+    expect(stubs.notification.trashKeptDriveAway).toHaveBeenLastCalledWith(2);
+  });
+
+  it("says how many photos stay because their files were not recognised", () => {
+    reportEmptyTrash(job({ result: { status: "completed", deleted: 0, failed_count: 0, unrecognised_count: 3 } }));
+    expect(stubs.notification.trashKeptUnrecognised).toHaveBeenCalledWith(3);
+    expect(stubs.notification.trashEmptied).not.toHaveBeenCalled();
   });
 
   it("says it failed when the job has no counts", () => {

@@ -5941,8 +5941,8 @@
    "category": "apps",
    "cells": {
     "librephotos": {
-     "s": "no",
-     "n": "Web app plus unpublished Expo mobile app; the Windows build is a server, not a desktop client"
+     "s": "yes",
+     "n": "LibrePhotos Viewer for Windows and macOS, a preview: views and searches local folders, backs them up to the server"
     },
     "immich": {
      "s": "no",
