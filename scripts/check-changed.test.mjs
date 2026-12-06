@@ -25,6 +25,27 @@ describe("check-changed plan", () => {
     assert.deepEqual(tests?.command.slice(-2), ["api.tests", "nextcloud"]);
   });
 
+  it("runs only the web tests related to the changed sources unless --full", () => {
+    const paths = ["packages/api-client/src/endpoints/index.ts", "apps/frontend/src/locales/en/translation.json"];
+    const commands = (options) => plan(paths, { base: "origin/dev", ...options }).filter((step) => step.area === "web").map((step) => step.command.join(" "));
+    assert.ok(commands().includes("yarn vitest related --run --passWithNoTests ../../packages/api-client/src/endpoints/index.ts"));
+    assert.ok(!commands().includes("yarn test"));
+    assert.ok(commands({ full: true }).includes("yarn test"));
+  });
+
+  it("typechecks mobile for a shared package change and runs its whole check for a mobile change", () => {
+    const mobile = (paths, options) => plan(paths, { base: "origin/dev", ...options }).filter((step) => step.area === "mobile").map((step) => step.command[2]);
+    assert.deepEqual(mobile(["packages/api-client/src/endpoints/index.ts"]), ["typecheck"]);
+    assert.deepEqual(mobile(["packages/api-client/src/endpoints/index.ts"], { full: true }), ["check"]);
+    assert.deepEqual(mobile(["apps/mobile/src/app.tsx"]), ["check"]);
+  });
+
+  it("builds the docs only with --full", () => {
+    const docs = (options) => plan(["apps/docs/docs/index.md"], { base: "origin/dev", ...options }).filter((step) => step.area === "docs").map((step) => step.command.join(" "));
+    assert.deepEqual(docs(), ["node scripts/check-translation.mjs"]);
+    assert.deepEqual(docs({ full: true }), ["node scripts/check-translation.mjs", "yarn build"]);
+  });
+
   it("diffs the conventions check against the given base", () => {
     const last = plan([], { base: "main" }).at(-1);
     assert.deepEqual(last?.command, ["node", "scripts/check-conventions.mjs", "--base", "main"]);

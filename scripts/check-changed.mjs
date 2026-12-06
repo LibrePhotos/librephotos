@@ -12,9 +12,11 @@ const USAGE = `Usage: node scripts/check-changed.mjs [--base <rev>] [--list] [--
 
 Runs the checks CI runs for every area the working tree changes against --base
 (default origin/dev): CI is path-filtered, so a PR only runs the pipelines of the
-areas it touches. --list prints the commands without running them; --full runs the
-whole backend suite instead of api.tests.infra plus the changed test modules.
-PYTHON names the backend's Python (default python).`;
+areas it touches. By default it runs the backend's infra tests plus the changed test
+modules, the web tests related to the changed files, only the mobile typecheck when
+just a shared package changed, and no docs build; --full runs what CI runs instead.
+--list prints the commands without running them. PYTHON names the backend's Python
+(default python).`;
 
 const python = process.env.PYTHON ?? "python";
 
@@ -28,19 +30,34 @@ const BACKEND_STATIC = [
   [python, "scripts/openapi_schema.py", "--check"],
 ];
 
-const WEB = [
+const WEB_STATIC = [
   ["yarn", "lint:error"],
   ["yarn", "format:check"],
   ["yarn", "typecheck"],
   ["yarn", "knip"],
-  ["yarn", "test"],
 ];
+
+const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
+
+function webTests(paths, full) {
+  if (full) return [["yarn", "test"]];
+  const sources = paths.filter((path) => SOURCE.test(path) && (path.startsWith("apps/frontend/") || path.startsWith("packages/api-client/")));
+  if (!sources.length) return [];
+  return [["yarn", "vitest", "related", "--run", "--passWithNoTests", ...sources.map((path) => `../../${path}`)]];
+}
+
+const touches = (paths, prefix) => paths.some((path) => path.startsWith(prefix));
 
 const workspace = (name, ...scripts) => scripts.map((script) => ["npm", "run", script, "--workspace", name]);
 
 export const AREAS = [
   { name: "backend", match: (path) => path.startsWith("apps/backend/"), cwd: "apps/backend", commands: BACKEND_STATIC, tests: true },
-  { name: "web", match: (path) => path.startsWith("apps/frontend/") || path.startsWith("packages/api-client/"), cwd: "apps/frontend", commands: WEB },
+  {
+    name: "web",
+    match: (path) => path.startsWith("apps/frontend/") || path.startsWith("packages/api-client/"),
+    cwd: "apps/frontend",
+    commands: (paths, full) => [...WEB_STATIC, ...webTests(paths, full)],
+  },
   {
     name: "api-client",
     match: (path) => path.startsWith("packages/api-client/"),
@@ -51,10 +68,15 @@ export const AREAS = [
     name: "mobile",
     match: (path) => path.startsWith("apps/mobile/") || path.startsWith("packages/api-client/") || path.startsWith("packages/local-db/"),
     cwd: ".",
-    commands: workspace("apps/mobile", "check"),
+    commands: (paths, full) => workspace("apps/mobile", full || touches(paths, "apps/mobile/") ? "check" : "typecheck"),
   },
   { name: "local-db", match: (path) => path.startsWith("packages/local-db/"), cwd: ".", commands: workspace("packages/local-db", "typecheck", "lint", "test", "db:check") },
-  { name: "docs", match: (path) => path.startsWith("apps/docs/"), cwd: "apps/docs", commands: [["node", "scripts/check-translation.mjs"], ["yarn", "build"]] },
+  {
+    name: "docs",
+    match: (path) => path.startsWith("apps/docs/"),
+    cwd: "apps/docs",
+    commands: (paths, full) => [["node", "scripts/check-translation.mjs"], ...(full ? [["yarn", "build"]] : [])],
+  },
   { name: "verification", match: (path) => path.startsWith("verification/"), cwd: ".", commands: [["node", "scripts/check-verification.mjs"]] },
   { name: "scripts", match: (path) => path.startsWith("scripts/"), cwd: ".", commands: [["node", "--test", "scripts/"]] },
 ];
@@ -69,7 +91,8 @@ export function plan(paths, { base, full = false }) {
   const steps = [];
   for (const area of AREAS) {
     if (!paths.some(area.match)) continue;
-    for (const command of area.commands) steps.push({ area: area.name, cwd: area.cwd, command });
+    const commands = typeof area.commands === "function" ? area.commands(paths, full) : area.commands;
+    for (const command of commands) steps.push({ area: area.name, cwd: area.cwd, command });
     if (area.tests) {
       const modules = full ? ["api.tests", "nextcloud"] : ["api.tests.infra", ...backendTestModules(paths)];
       steps.push({ area: area.name, cwd: area.cwd, command: [python, "manage.py", "test", ...new Set(modules)], django: true });
@@ -106,16 +129,19 @@ function main() {
     const shown = `[${step.area}] (${step.cwd}) ${step.command.join(" ")}`;
     console.log(shown);
     if (values.list) continue;
+    const started = Date.now();
     const result = spawnSync(step.command[0], step.command.slice(1), {
       cwd: join(repoRoot, step.cwd),
       stdio: "inherit",
       shell: process.platform === "win32",
       env: step.django ? djangoEnv() : process.env,
     });
+    console.log(`[${step.area}] ${result.status === 0 ? "passed" : "FAILED"} in ${Math.round((Date.now() - started) / 1000)} s`);
     if (result.status !== 0) failed.push(shown);
   }
   if (values.list) return 0;
   console.log(failed.length ? `\n${failed.length} check(s) failed:\n${failed.join("\n")}` : `\nAll ${steps.length} check(s) passed.`);
+  if (!values.full) console.log("CI also runs the whole web and backend suites, the mobile tests and the docs build; --full runs them here.");
   return failed.length ? 1 : 0;
 }
 
