@@ -11,6 +11,8 @@ from collections.abc import Callable, Mapping
 logger = logging.getLogger(__name__)
 
 COPY_CHUNK = 16 * 1024 * 1024
+STAGED_PREFIX = ".upload-"
+STAGED_SUFFIX = ".part"
 
 _CANNOT_LINK = frozenset(
     {errno.EPERM, errno.EOPNOTSUPP, errno.ENOTSUP, errno.EMLINK, errno.ENOSYS}
@@ -159,8 +161,8 @@ def _same_bytes(first: str, second: str, held: Callable[[], bool]) -> bool:
     return True
 
 
-def stage_beside(source: str, folder: str, prefix: str = ".upload-") -> str:
-    temporary = os.path.join(folder, f"{prefix}{uuid.uuid4().hex}.part")
+def stage_beside(source: str, folder: str, prefix: str = STAGED_PREFIX) -> str:
+    temporary = os.path.join(folder, f"{prefix}{uuid.uuid4().hex}{STAGED_SUFFIX}")
     stage_at(source, temporary)
     return temporary
 

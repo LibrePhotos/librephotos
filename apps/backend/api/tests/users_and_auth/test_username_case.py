@@ -338,6 +338,26 @@ class CommandTest(TestCase):
             call_command("createadmin", "JÜRGEN", "")
         self.assertEqual(User.objects.count(), 1)
 
+    def test_createadmin_update_with_both_superusers_changes_the_typed_one(self):
+        upper = create_test_user(username="Anna", password=PASSWORD, is_admin=True)
+        lower = create_test_user(username="anna", password=PASSWORD, is_admin=True)
+
+        with admin_password_env("new"):
+            call_command("createadmin", "-u", "Anna", "")
+
+        upper.refresh_from_db()
+        lower.refresh_from_db()
+        self.assertTrue(upper.check_password("new"))
+        self.assertTrue(lower.check_password(PASSWORD))
+
+        with admin_password_env("newer"):
+            call_command("createadmin", "-u", "anna", "")
+
+        upper.refresh_from_db()
+        lower.refresh_from_db()
+        self.assertTrue(lower.check_password("newer"))
+        self.assertTrue(upper.check_password("new"))
+
     def test_createuser_finds_an_account_with_capitals(self):
         carol = create_test_user(username="Carol", password=PASSWORD)
         arguments = ("createuser", "carol", "c@example.com", "--password", "new")

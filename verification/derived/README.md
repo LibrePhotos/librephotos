@@ -12,6 +12,8 @@ everystate -config <X>.cfg <Spec>.tla
 
 Last confirmed against the code at 2b0bc57f1 with the staged video rebuilds and the re-key of every photo of a file; ThumbnailCleanup and TagCache at 4e8b6ee96 with their fixes applied.
 
+VideoRebuild was compared again when the video still started to seek before opening the input (`create_thumbnail_for_video`, 1.8.0): only ffmpeg's argument order changed, inside `RenderBig`, which still renders to `thumbnails_staged/` and publishes as before, so no step of the model changed.
+
 ## RotateRegen
 
 Promise: two rotations of one photo at once keep both turns; folding the rotation into the file's own EXIF Orientation (media-file write-back) never changes what is shown; once everything is done the thumbnails show the photo as it is shown; and the public `?v=` of the grid moves only with new thumbnail bytes, so what a browser keeps for a year under the current `?v=` is what is on disk. The web lightbox sends one POST per click without waiting, each request in its own thread or web process. A Write Metadata job or a queued retry folds a photo outside any rotation (process 3), a rescan rebuild, probe repair or editor save rebuilds its thumbnails (process 4), and the repair task renders what a failed or killed render left stale (process 5). Quarter turns 0..3 stand for the orientations; the photo is shown at file orientation + `local_orientation`.
