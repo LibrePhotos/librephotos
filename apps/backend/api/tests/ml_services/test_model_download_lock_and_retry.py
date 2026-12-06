@@ -6,6 +6,7 @@ Windows), and the Hugging Face CDN timing out mid-file failed the whole
 model, hundreds of megabytes in, with nothing kept for the next try.
 """
 
+import errno
 import hashlib
 import logging
 import tempfile
@@ -253,3 +254,24 @@ class ExhaustedDownloadReportTest(SimpleTestCase):
         self.assertEqual(len(failures), 1)
         self.assertEqual(records[-1].levelno, logging.ERROR)
         self.assertIsNotNone(records[-1].exc_info)
+
+    def test_a_full_disk_fails_the_model_with_a_warning(self, sleep):
+        full = OSError(errno.ENOSPC, "No space left on device")
+        with patch("api.runtime.ml_models._stream_to_partial", side_effect=full):
+            failures, records = self._try(return_value=_Response([b"model"]))
+
+        self.assertEqual(len(failures), 1)
+        self.assertIn("No space left on device", failures[0])
+        self.assertEqual(
+            [record.levelno for record in records if record.levelno >= logging.ERROR],
+            [],
+        )
+        self.assertIn("the disk is full", records[-1].getMessage())
+
+    def test_another_os_error_is_still_reported(self, sleep):
+        denied = PermissionError(errno.EACCES, "Permission denied")
+        with patch("api.runtime.ml_models._stream_to_partial", side_effect=denied):
+            failures, records = self._try(return_value=_Response([b"model"]))
+
+        self.assertEqual(len(failures), 1)
+        self.assertEqual(records[-1].levelno, logging.ERROR)
