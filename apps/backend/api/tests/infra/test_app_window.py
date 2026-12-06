@@ -585,6 +585,7 @@ class MacWindowRulesTest(SimpleTestCase):
             self.assertTrue(selector.endswith(b"Handler:"))
             ((place, argument),) = metadata["arguments"].items()
             self.assertEqual(place, selector.count(b":") + 1)
+            self.assertEqual(argument["type"], b"@?")
             block = argument["callable"]
             self.assertEqual(block["retval"], {"type": b"v"})
             self.assertEqual(block["arguments"][0], {"type": b"^v"})
