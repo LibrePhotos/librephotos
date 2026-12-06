@@ -30,8 +30,22 @@ export type UploadFileInput = {
    * skip a second full read of the same file; absent, it measures its own.
    */
   md5?: string;
+  resume?: UploadResume | null;
+  onChunk?: (saved: UploadResume) => Promise<void>;
   signal?: AbortSignal;
 };
+
+export type UploadResume = { uploadId: string; offset: number };
+
+export class HttpError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "HttpError";
+    this.status = status;
+  }
+}
 
 export type UploadCompleteInput = {
   uploadId: string;

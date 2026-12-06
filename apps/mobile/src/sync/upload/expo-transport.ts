@@ -10,27 +10,30 @@
  * *are* passed verbatim — answered 200. The backend now accepts the header on
  * both views; the cookie is still sent alongside so this client keeps working
  * against a server that has not been updated yet.
- *
- * The bytes go through `expo-file-system` `uploadAsync` (streams from disk,
- * background URLSession on iOS). v1 sends the whole file as a single chunk
- * (offset 0, full Content-Range) — valid against the chunked endpoint; true
- * multi-chunk resume is a Phase 4 enhancement (see handoff).
  */
+import { File, Paths, type FileHandle } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { isRecord, parseJson } from "@/lib/guards";
 import { limited } from "@/lib/requests";
+import { Md5 } from "@/sync/device/md5";
 import {
+  HttpError,
   parseCompleteResponse,
   type UploadCompleteInput,
   type UploadCompleteResult,
   type UploadFileInput,
   type UploadProgress,
   type UploadResult,
+  type UploadResume,
   type UploadTransport,
 } from "./transport";
 
 const COMPLETE_LIMIT_MS = 10 * 60_000;
+export const UPLOAD_CHUNK_BYTES = 1_000_000;
+const MAX_RESTARTS = 3;
+const CHANGED = "the file changed while it was being uploaded";
+const TOO_LARGE = "upload failed: HTTP 413, the server or its reverse proxy refused a 1 MB part as too large";
 
 export type TransportDeps = {
   /** Bare server origin, no trailing slash, no `/api`. */
@@ -60,23 +63,142 @@ async function resolveReadableUri(id: string, uri: string): Promise<string> {
   return info.localUri;
 }
 
-/**
- * Fold the server's own explanation into the thrown message.
- *
- * A bare "HTTP 400" in the sync log is exactly why the stuck-upload bug took a
- * device export to diagnose: the server always said *why* ("md5 checksum does
- * not match", "No scan directory configured"), and the client threw that away.
- */
-function httpError(what: string, status: number, body: string): Error {
-  let detail = (body ?? "").trim();
-  try {
-    const parsed = parseJson(detail);
-    if (isRecord(parsed) && typeof parsed.detail === "string" && parsed.detail) detail = parsed.detail;
-  } catch {
-    // not JSON — keep the raw text
-  }
+function httpError(what: string, status: number, body: string): HttpError {
+  const parsed = parseBody(body ?? "");
+  let detail = typeof parsed?.detail === "string" && parsed.detail ? parsed.detail : (body ?? "").trim();
   if (detail.length > 300) detail = `${detail.slice(0, 300)}…`;
-  return new Error(detail ? `${what} failed: HTTP ${status} — ${detail}` : `${what} failed: HTTP ${status}`);
+  return new HttpError(detail ? `${what} failed: HTTP ${status}: ${detail}` : `${what} failed: HTTP ${status}`, status);
+}
+
+function nextTick(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+class SourceReader {
+  private md5: Md5 | null;
+  private position = 0;
+
+  constructor(
+    private readonly handle: FileHandle,
+    measure: boolean
+  ) {
+    this.md5 = measure ? new Md5() : null;
+  }
+
+  async seek(target: number): Promise<void> {
+    if (target < this.position) {
+      this.handle.offset = 0;
+      this.position = 0;
+      if (this.md5) this.md5 = new Md5();
+    }
+    if (!this.md5) {
+      this.handle.offset = target;
+      this.position = target;
+      return;
+    }
+    while (this.position < target) {
+      this.read(Math.min(UPLOAD_CHUNK_BYTES, target - this.position));
+      await nextTick();
+    }
+  }
+
+  read(length: number): Uint8Array {
+    const bytes = this.handle.readBytes(length);
+    if (bytes.length !== length) throw new Error(CHANGED);
+    this.md5?.update(bytes);
+    this.position += bytes.length;
+    return bytes;
+  }
+
+  digest(): string | undefined {
+    return this.md5?.digest();
+  }
+
+  close(): void {
+    this.handle.close();
+  }
+}
+
+function partFileFor(assetId: string): File {
+  return new File(Paths.cache, `upload-${assetId.replace(/[^A-Za-z0-9_-]/g, "_")}.part`);
+}
+
+function parseBody(body: string): Record<string, unknown> | null {
+  try {
+    const parsed = parseJson(body);
+    return isRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function parseChunkAnswer(body: string): UploadResume {
+  const parsed = parseBody(body);
+  if (!parsed) throw new Error("upload response was not valid JSON");
+  if (typeof parsed.upload_id !== "string" || !parsed.upload_id) throw new Error("upload response missing upload_id");
+  if (typeof parsed.offset !== "number") throw new Error("upload response missing offset");
+  return { uploadId: parsed.upload_id, offset: parsed.offset };
+}
+
+function recover(status: number, body: string, uploadId: string): UploadResume | null {
+  const parsed = parseBody(body);
+  if (status === 400 && typeof parsed?.offset === "number") return { uploadId, offset: parsed.offset };
+  const finished = status === 400 && typeof parsed?.detail === "string" && parsed.detail.includes("complete");
+  if (status === 404 || status === 410 || finished) return { uploadId: "", offset: 0 };
+  return null;
+}
+
+type PartRequest = {
+  url: string;
+  part: File;
+  length: number;
+  input: UploadFileInput;
+  token: string | null;
+  uploadId: string;
+  offset: number;
+  size: number;
+};
+
+async function sendPart(
+  req: PartRequest,
+  onProgress?: (p: UploadProgress) => void
+): Promise<{ status: number; body: string }> {
+  const { input, offset, size, length } = req;
+  const parameters: Record<string, string> = { offset: String(offset), user: String(input.userId) };
+  if (req.uploadId) parameters.upload_id = req.uploadId;
+  const task = FileSystem.createUploadTask(
+    req.url,
+    req.part.uri,
+    {
+      httpMethod: "POST",
+      sessionType: FileSystem.FileSystemSessionType.BACKGROUND,
+      uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+      fieldName: "file",
+      mimeType: input.type === "video" ? "video/mp4" : "application/octet-stream",
+      parameters,
+      headers: {
+        "Content-Range": `bytes ${offset}-${offset + length - 1}/${size}`,
+        ...authHeaders(req.token, true),
+      },
+    },
+    (data) => {
+      onProgress?.({ sent: offset + Math.min(data.totalBytesSent, length), total: size });
+    }
+  );
+  const cancel = () => {
+    void task.cancelAsync().catch(() => undefined);
+  };
+  if (input.signal?.aborted) throw new Error("upload stopped");
+  input.signal?.addEventListener("abort", cancel, { once: true });
+  let result: Awaited<ReturnType<typeof task.uploadAsync>>;
+  try {
+    result = await task.uploadAsync();
+  } finally {
+    input.signal?.removeEventListener("abort", cancel);
+  }
+  if (input.signal?.aborted) throw new Error("upload stopped");
+  if (!result) throw new Error("upload failed: no response");
+  return { status: result.status, body: result.body };
 }
 
 export function createExpoUploadTransport(deps: TransportDeps): UploadTransport {
@@ -103,60 +225,49 @@ export function createExpoUploadTransport(deps: TransportDeps): UploadTransport 
     ): Promise<UploadResult> {
       const token = await deps.getAccessToken();
       const uri = await resolveReadableUri(input.assetId, input.uri);
-      // Checksum the bytes we are about to send, in the same stat call that
-      // sizes them — the completion call must not checksum a stale hash from
-      // the hash pass (see UploadResult.md5). When the caller already measured
-      // these exact bytes (the iCloud path checksums the original as it lands),
-      // take its answer and stat for the size only: re-reading a just-downloaded
-      // original to learn what we were told is the second half of paying twice.
-      const stat = await FileSystem.getInfoAsync(uri, { md5: input.md5 == null });
-      if (!stat.exists) throw new Error("asset file not found on disk");
-      const size = stat.size ?? 0;
-      const md5 = input.md5 ?? stat.md5 ?? undefined;
-
-      const task = FileSystem.createUploadTask(
-        `${base()}/api/upload/`,
-        uri,
-        {
-          httpMethod: "POST",
-          sessionType: FileSystem.FileSystemSessionType.BACKGROUND,
-          uploadType: FileSystem.FileSystemUploadType.MULTIPART,
-          fieldName: "file",
-          mimeType: input.type === "video" ? "video/mp4" : "application/octet-stream",
-          parameters: { offset: "0", user: String(input.userId) },
-          headers: {
-            // Whole file as a single chunk: 0..size-1 / size.
-            "Content-Range": `bytes 0-${Math.max(0, size - 1)}/${size}`,
-            ...authHeaders(token, true),
-          },
-        },
-        (data) => {
-          onProgress?.({ sent: data.totalBytesSent, total: data.totalBytesExpectedToSend });
+      const source = new File(uri);
+      if (!source.exists) throw new Error("asset file not found on disk");
+      const size = source.size;
+      const modified = source.modificationTime;
+      if (size === 0) throw new Error("the file is empty");
+      const part = partFileFor(input.assetId);
+      const reader = new SourceReader(source.open(), input.md5 == null);
+      try {
+        let uploadId = input.resume?.uploadId ?? "";
+        let offset = uploadId ? Math.min(Math.max(input.resume?.offset ?? 0, 0), size) : 0;
+        let restarts = 0;
+        await reader.seek(offset);
+        while (offset < size) {
+          if (input.signal?.aborted) throw new Error("upload stopped");
+          const bytes = reader.read(Math.min(UPLOAD_CHUNK_BYTES, size - offset));
+          if (!part.exists) part.create();
+          part.write(bytes);
+          const sent = await sendPart({ url: `${base()}/api/upload/`, part, length: bytes.length, input, token, uploadId, offset, size }, onProgress);
+          if (sent.status === 413) throw new HttpError(TOO_LARGE, 413);
+          if (sent.status >= 300) {
+            const next = uploadId && restarts < MAX_RESTARTS ? recover(sent.status, sent.body, uploadId) : null;
+            if (!next) throw httpError("upload", sent.status, sent.body);
+            restarts += 1;
+            uploadId = next.uploadId;
+            offset = Math.min(next.offset, size);
+            await reader.seek(offset);
+            continue;
+          }
+          const answer = parseChunkAnswer(sent.body);
+          if (answer.offset <= offset) throw new Error(`the server kept ${answer.offset} of ${offset + bytes.length} bytes`);
+          uploadId = answer.uploadId;
+          offset = Math.min(answer.offset, size);
+          await reader.seek(offset);
+          await input.onChunk?.({ uploadId, offset });
         }
-      );
-      const cancel = () => {
-        void task.cancelAsync().catch(() => undefined);
-      };
-      if (input.signal?.aborted) throw new Error("upload stopped");
-      input.signal?.addEventListener("abort", cancel, { once: true });
-      let result: Awaited<ReturnType<typeof task.uploadAsync>>;
-      try {
-        result = await task.uploadAsync();
+        await reader.seek(size);
+        const after = new File(uri);
+        if (after.size !== size || after.modificationTime !== modified) throw new Error(CHANGED);
+        return { uploadId, md5: input.md5 ?? reader.digest() };
       } finally {
-        input.signal?.removeEventListener("abort", cancel);
+        reader.close();
+        if (part.exists) part.delete();
       }
-      if (input.signal?.aborted) throw new Error("upload stopped");
-      if (!result) throw new Error("upload failed: no response");
-      if (result.status >= 300) throw httpError("upload", result.status, result.body);
-      let uploadId = "";
-      try {
-        const parsed = parseJson(result.body);
-        uploadId = isRecord(parsed) && typeof parsed.upload_id === "string" ? parsed.upload_id : "";
-      } catch {
-        throw new Error("upload response was not valid JSON");
-      }
-      if (!uploadId) throw new Error("upload response missing upload_id");
-      return { uploadId, md5 };
     },
 
     async complete(input: UploadCompleteInput): Promise<UploadCompleteResult> {

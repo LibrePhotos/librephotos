@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; CameraRollBackup, ScanResume, DeletedOnServer, UploadItem and GateResume against 2b0bc57f1 with fix/race-mobile-device applied; ServerAddress against e0729769b with verify/mobile-actions-settings applied. ScanResume, DeletedOnServer and BackupSetup against b910fd554 with fix/mobile-backup-completeness applied.
+Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; CameraRollBackup, ScanResume, DeletedOnServer, UploadItem and GateResume against 2b0bc57f1 with fix/race-mobile-device applied; ServerAddress against e0729769b with verify/mobile-actions-settings applied. ScanResume, DeletedOnServer and BackupSetup against b910fd554 with fix/mobile-backup-completeness applied. ChunkedUpload against 99ec36825 with fix/mobile-upload-chunks applied.
 
 ## ThumbCache
 
@@ -309,6 +309,29 @@ Promise: no transfer starts on cellular while the user asked for Wi-Fi only, a t
 | UploadItemCrashBrokenNoExists | 2 | TRUE | FALSE | TRUE | TRUE | mutation (no existence check) | AtMostOnce |
 
 `MaxKills` and `MaxFails` are 2. Known limit (`UploadItemSplitBytes`): between the move off Wi-Fi and the listener's cancel the transfer goes on, so some bytes can cross cellular. On iOS the upload runs in a background URLSession, which keeps sending while the app is suspended and its JavaScript cannot cancel it; expo-file-system has no option to forbid cellular for that session.
+
+## ChunkedUpload
+
+Promise: a photo reaches the server through a reverse proxy that refuses large requests, across kills, lost answers, uploads that expire on the server and edits on the phone; a server photo is made of one version of the file; and a part the proxy refused is not sent again by itself.
+
+| Action | Code |
+|---|---|
+| `Begin` | `processItem` reads the stored upload id and offset (`uploadResumeOf`); `uploadFile` (`expo-transport.ts`) hashes the bytes before the offset |
+| `Send` | `POST /api/upload/` with one part of at most `UPLOAD_CHUNK_BYTES`; a 413 gives the photo up (`refuseUpload`), a 404 or 410 starts a new upload, "Offsets do not match" continues from the server's offset, a lost answer fails the attempt |
+| `Save` | `onChunk`: `setUploadProgress` stores the upload id and offset |
+| `Finish` | the file must have the size and modification time it had at `Begin`; `/api/upload/complete/` checks the md5; a 4xx answer forgets the stored upload (`forgetUploadProgress`) |
+| `Kill`, `Change`, `Expire` | the OS kills the app; the file is edited on the phone; the server drops an upload after a day |
+
+| Config | Chunk | GiveUpOnRefusal | AdoptServerOffset | ForgetOnRejected | CheckUnchanged | Kind | Expected |
+|---|---|---|---|---|---|---|---|
+| ChunkedUpload | 1 | TRUE | TRUE | TRUE | TRUE | current code | ok |
+| ChunkedUploadWholeFile | 3 | FALSE | TRUE | TRUE | TRUE | the code before this fix: the whole file in one request, a 413 retried | RefusedOnce |
+| ChunkedUploadWholeFileGivesUp | 3 | TRUE | TRUE | TRUE | TRUE | mutation (the whole file with the new 413 handling) | Uploaded (liveness) |
+| ChunkedUploadNoAdopt | 1 | TRUE | FALSE | TRUE | TRUE | mutation | Uploaded (liveness) |
+| ChunkedUploadKeepRejected | 1 | TRUE | TRUE | FALSE | TRUE | mutation | Uploaded (liveness) |
+| ChunkedUploadNoChangeCheck | 1 | TRUE | TRUE | TRUE | FALSE | mutation | NoMixedPhoto |
+
+`Size` is 3 and `Limit` 1; one kill, one lost answer, one edit and one expiry; `MaxAttempts` is the code's 5.
 
 ## GateResume
 
