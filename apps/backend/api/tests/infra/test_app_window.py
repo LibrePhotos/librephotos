@@ -575,6 +575,39 @@ class MacWindowTest(SimpleTestCase):
 
 
 class MacWindowRulesTest(SimpleTestCase):
+    def test_every_completion_handler_has_a_block_signature(self):
+        objc = MagicMock()
+        macos_window.register_block_arguments(objc)
+        calls = objc.registerMetaDataForSelector.call_args_list
+        self.assertEqual(len(calls), len(macos_window.BLOCK_ARGUMENTS))
+        for (owner, selector, metadata), _ in calls:
+            self.assertIn(owner, (b"NSObject", b"WKWebView"))
+            self.assertTrue(selector.endswith(b"Handler:"))
+            ((place, argument),) = metadata["arguments"].items()
+            self.assertEqual(place, selector.count(b":") + 1)
+            block = argument["callable"]
+            self.assertEqual(block["retval"], {"type": b"v"})
+            self.assertEqual(block["arguments"][0], {"type": b"^v"})
+        decide = macos_window.block_metadata(b"a:b:decisionHandler:", (b"q",))
+        self.assertEqual(
+            decide["arguments"][4]["callable"]["arguments"],
+            {0: {"type": b"^v"}, 1: {"type": b"q"}},
+        )
+
+    def test_a_failing_callback_falls_back_instead_of_ending_the_app(self):
+        controller = MacWindow(MagicMock(), MagicMock(), lambda window: MagicMock())
+        controller.show(KEY_URL)
+        controller.main_thread.submit.call_args.args[0]()
+        controller.refused = MagicMock()
+        screen = types.SimpleNamespace(controller=controller)
+
+        def broken(handler):
+            raise TypeError("cannot call block without a signature")
+
+        with self.assertLogs("librephotos.macos_window", "ERROR"):
+            macos_window.CocoaScreen.safely(screen, broken, print)
+        controller.refused.assert_called_once_with(KEY_URL)
+
     def test_what_needs_a_load(self):
         self.assertTrue(macos_window.needs_load(None, KEY_URL))
         self.assertTrue(macos_window.needs_load("about:blank", KEY_URL))

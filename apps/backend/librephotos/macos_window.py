@@ -32,6 +32,40 @@ FIRST_BUTTON = 1000
 PROTOCOLS = ("WKNavigationDelegate", "WKUIDelegate", "WKDownloadDelegate")
 BUTTON_OK = Text("window.ok")
 BUTTON_CANCEL = Text("button.cancel")
+BLOCK_ARGUMENTS: tuple[tuple[bytes, bytes, tuple[bytes, ...]], ...] = (
+    (b"NSObject", b"webView:decidePolicyForNavigationAction:decisionHandler:", (b"q",)),
+    (
+        b"NSObject",
+        b"webView:decidePolicyForNavigationResponse:decisionHandler:",
+        (b"q",),
+    ),
+    (
+        b"NSObject",
+        b"webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:",
+        (),
+    ),
+    (
+        b"NSObject",
+        b"webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:",
+        (b"Z",),
+    ),
+    (
+        b"NSObject",
+        b"webView:runJavaScriptTextInputPanelWithPrompt:defaultText:initiatedByFrame:completionHandler:",
+        (b"@",),
+    ),
+    (
+        b"NSObject",
+        b"webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:",
+        (b"@",),
+    ),
+    (
+        b"NSObject",
+        b"download:decideDestinationUsingResponse:suggestedFilename:completionHandler:",
+        (b"@",),
+    ),
+    (b"WKWebView", b"startDownloadUsingRequest:completionHandler:", (b"@",)),
+)
 
 
 class ObjC:
@@ -215,6 +249,25 @@ class MacWindow:
         ).start()
 
 
+def block_metadata(selector: bytes, arguments: tuple[bytes, ...]) -> dict[str, object]:
+    block = {0: {"type": b"^v"}} | {
+        number: {"type": kind} for number, kind in enumerate(arguments, start=1)
+    }
+    last = selector.count(b":") + 1
+    return {
+        "arguments": {
+            last: {"callable": {"retval": {"type": b"v"}, "arguments": block}}
+        }
+    }
+
+
+def register_block_arguments(objc: ObjC) -> None:
+    for owner, selector, arguments in BLOCK_ARGUMENTS:
+        objc.registerMetaDataForSelector(
+            owner, selector, block_metadata(selector, arguments)
+        )
+
+
 def cocoa_screen(controller: MacWindow) -> Screen:
     return CocoaScreen(controller)
 
@@ -231,6 +284,7 @@ class CocoaScreen:
         self.webkit = WebKit
         self.controller = controller
         self.downloads: dict[ObjC, Path] = {}
+        register_block_arguments(objc)
         self.install_main_menu()
         self.delegate: ObjC = self.make_delegate(objc).alloc().init()
         self.window: ObjC = self.make_window()
@@ -434,6 +488,31 @@ class CocoaScreen:
             return panel.URLs()
         return None
 
+    def answer_alert(self, message: str, handler: Callable[[], None]) -> None:
+        self.ask(message, (BUTTON_OK,), None)
+        handler()
+
+    def answer_confirm(self, message: str, handler: Callable[[bool], None]) -> None:
+        handler(self.ask(message, (BUTTON_OK, BUTTON_CANCEL), None))
+
+    def answer_prompt(
+        self,
+        message: str,
+        default: str | None,
+        handler: Callable[[str | None], None],
+    ) -> None:
+        handler(self.prompt(message, default))
+
+    def answer_files(
+        self, parameters: ObjC, handler: Callable[[ObjC | None], None]
+    ) -> None:
+        handler(self.choose_files(parameters))
+
+    def answer_destination(
+        self, download: ObjC, suggested: str, handler: Callable[[ObjC], None]
+    ) -> None:
+        handler(self.download_target(download, suggested))
+
     def download_target(self, download: ObjC, suggested: str) -> ObjC:
         target = download_path(Path.home() / "Downloads", suggested)
         self.downloads[download] = target
@@ -451,6 +530,14 @@ class CocoaScreen:
         self.downloads.pop(download, None)
         logger.warning("A download from the LibrePhotos window failed")
 
+    def safely(self, task: Callable[..., object], *arguments: object) -> None:
+        try:
+            task(*arguments)
+        except Exception:
+            logger.exception("The LibrePhotos window failed")
+            if self.controller.home and not self.controller.broken:
+                self.controller.refused(self.controller.home)
+
     def load_failed(self, error: ObjC) -> None:
         if error.code() == TRANSPORT_SECURITY_REFUSED and self.controller.home:
             self.controller.refused(self.controller.home)
@@ -459,7 +546,7 @@ class CocoaScreen:
         screen = self
 
         def window_will_close(delegate: object, notification: object) -> None:
-            screen.window_closed()
+            screen.safely(screen.window_closed)
 
         def observe(
             delegate: object,
@@ -468,7 +555,7 @@ class CocoaScreen:
             change: object,
             context: object,
         ) -> None:
-            screen.show_title()
+            screen.safely(screen.show_title)
 
         def decide_action(
             delegate: object,
@@ -476,7 +563,7 @@ class CocoaScreen:
             action: ObjC,
             handler: Callable[[int], None],
         ) -> None:
-            screen.decide_action(action, handler)
+            screen.safely(screen.decide_action, action, handler)
 
         def decide_response(
             delegate: object,
@@ -484,12 +571,12 @@ class CocoaScreen:
             answer: ObjC,
             handler: Callable[[int], None],
         ) -> None:
-            screen.decide_response(answer, handler)
+            screen.safely(screen.decide_response, answer, handler)
 
         def became_download(
             delegate: object, web_view: object, cause: object, download: ObjC
         ) -> None:
-            download.setDelegate_(screen.delegate)
+            screen.safely(download.setDelegate_, screen.delegate)
 
         def create_web_view(
             delegate: object,
@@ -498,7 +585,7 @@ class CocoaScreen:
             action: ObjC,
             features: object,
         ) -> None:
-            screen.new_window(action.request())
+            screen.safely(screen.new_window, action.request())
 
         def alert(
             delegate: object,
@@ -507,8 +594,7 @@ class CocoaScreen:
             frame: object,
             handler: Callable[[], None],
         ) -> None:
-            screen.ask(str(message), (BUTTON_OK,), None)
-            handler()
+            screen.safely(screen.answer_alert, str(message), handler)
 
         def confirm(
             delegate: object,
@@ -517,7 +603,7 @@ class CocoaScreen:
             frame: object,
             handler: Callable[[bool], None],
         ) -> None:
-            handler(screen.ask(str(message), (BUTTON_OK, BUTTON_CANCEL), None))
+            screen.safely(screen.answer_confirm, str(message), handler)
 
         def prompt(
             delegate: object,
@@ -527,8 +613,11 @@ class CocoaScreen:
             frame: object,
             handler: Callable[[str | None], None],
         ) -> None:
-            handler(
-                screen.prompt(str(message), None if default is None else str(default))
+            screen.safely(
+                screen.answer_prompt,
+                str(message),
+                None if default is None else str(default),
+                handler,
             )
 
         def open_panel(
@@ -538,12 +627,12 @@ class CocoaScreen:
             frame: object,
             handler: Callable[[ObjC | None], None],
         ) -> None:
-            handler(screen.choose_files(parameters))
+            screen.safely(screen.answer_files, parameters, handler)
 
         def failed(
             delegate: object, web_view: object, navigation: object, error: ObjC
         ) -> None:
-            screen.load_failed(error)
+            screen.safely(screen.load_failed, error)
 
         def destination(
             delegate: object,
@@ -552,15 +641,15 @@ class CocoaScreen:
             suggested: object,
             handler: Callable[[ObjC], None],
         ) -> None:
-            handler(screen.download_target(download, str(suggested)))
+            screen.safely(screen.answer_destination, download, str(suggested), handler)
 
         def download_finished(delegate: object, download: ObjC) -> None:
-            screen.download_done(download)
+            screen.safely(screen.download_done, download)
 
         def download_failed(
             delegate: object, download: ObjC, error: object, resume: object
         ) -> None:
-            screen.download_failed(download)
+            screen.safely(screen.download_failed, download)
 
         methods = {
             "windowWillClose_": window_will_close,
