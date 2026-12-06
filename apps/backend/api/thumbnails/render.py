@@ -492,12 +492,12 @@ def _wrote_a_frame(args: list[str], output: str, quiet: bool = False) -> bool:
 
 
 def _video_error(error: binaries.ToolError) -> VideoThumbnailError:
-    failed = isinstance(error, binaries.ToolFailedError)
-    returncode = error.returncode if failed else 0
-    if returncode is None:
+    if not isinstance(error, binaries.ToolFailedError):
+        return VideoThumbnailError(str(error))
+    if error.returncode is None:
         return VideoThumbnailTimeoutError(str(error))
-    no_stream = failed and _NO_VIDEO_STREAM in error.stderr_tail
-    if returncode in INVALID_DATA_EXITS or no_stream:
+    no_stream = _NO_VIDEO_STREAM in error.stderr_tail
+    if error.returncode in INVALID_DATA_EXITS or no_stream:
         return UnreadableVideoError(str(error))
     return VideoThumbnailError(str(error))
 
