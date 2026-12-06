@@ -3,7 +3,7 @@ from typing import Any
 
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import AccessToken
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from api.tests.utils import create_test_user
 
@@ -68,3 +68,18 @@ class RefusalBodiesTest(TestCase):
         )
         self.assertEqual(response.status_code, 404)
         self.assertIn("text/html", response["Content-Type"])
+
+    def test_a_refused_token_refresh_answers_the_error_envelope(self) -> None:
+        refresh = RefreshToken.for_user(self.user)
+        refresh.blacklist()
+        cases = [
+            ({"refresh": "not-a-token"}, 401),
+            ({"refresh": str(refresh)}, 401),
+            ({}, 400),
+        ]
+        for body, status in cases:
+            with self.subTest(body=body):
+                response = APIClient().post(
+                    "/api/auth/token/refresh/", body, format="json"
+                )
+                self.assert_own_refusal(response, status)

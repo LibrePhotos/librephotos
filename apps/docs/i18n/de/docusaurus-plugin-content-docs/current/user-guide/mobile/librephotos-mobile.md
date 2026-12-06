@@ -275,6 +275,15 @@ App wieder läuft.
 weil dein Konto kein Scan-Verzeichnis hat), wird nicht mehr bei jeder
 Synchronisierung noch einmal gesendet. Es bleibt als fehlgeschlagen in der Warteschlange, bis du im Tab Backup auf **Retry failed** (Fehlgeschlagene erneut versuchen) tippst.
 
+<Since version="1.8.0" /> Nur Antworten deines Servers zählen als fehlgeschlagener Versuch.
+Ist der Server nicht erreichbar, oder antwortet statt ihm die Anmeldeseite eines Hotel- oder
+Zug-WLANs, wartet das Foto und wird gesendet, sobald der Server wieder da ist.
+Reißt die Verbindung für dasselbe Foto immer wieder ab, während der Server antwortet,
+zählt jeder Versuch, damit das Foto in der Liste der fehlgeschlagenen landet, statt ewig zu warten.
+Eine solche Seite meldet dich auch nicht ab: Das tut nur die Ablehnung deines eigenen Servers,
+oder deine Anmeldung läuft ab, während der Server nicht erreichbar bleibt.
+**Share** im Viewer sagt *Could not share this item*, statt die Seite an eine andere App zu geben.
+
 <Since version="1.8.0" /> Die App sendet jedes Foto und Video in Teilen von höchstens
 1 MB, damit Uploads durch einen Reverse Proxy mit der Standardgrenze von nginx
 (`client_max_body_size 1m`) kommen, die auch der Proxy der LibrePhotos-Docker-Installation

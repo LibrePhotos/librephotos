@@ -4,9 +4,10 @@
 import { sql } from "drizzle-orm";
 import { createTestDb, insertLocalAlbum, insertLocalAsset, type TestDb } from "@librephotos/local-db/testing";
 import { enqueueBackups, nextEligible } from "@librephotos/local-db";
-import { runUploadItem, runUploadQueue } from "../worker";
+import { ApiError, ForeignAnswerError, markNetworkFailure } from "@librephotos/api-client";
+import { runUploadItem, runUploadQueue, SERVER_UNREACHABLE } from "../worker";
 import { evaluateGate, makeUploadGate, type DeviceProbe } from "../gate";
-import type { UploadCompleteInput, UploadFileInput, UploadTransport } from "../transport";
+import { HttpError, type UploadCompleteInput, type UploadFileInput, type UploadTransport } from "../transport";
 
 /** A scriptable transport recording calls + completion payloads. */
 class FakeTransport implements UploadTransport {
@@ -338,5 +339,143 @@ describe("a stopped run", () => {
     await expect(run).rejects.toThrow("upload worker aborted");
     expect(transport.uploads).toEqual([]);
     t.close();
+  });
+});
+
+describe("an upload that fails while the server cannot be reached (#3277)", () => {
+  let t: TestDb;
+  beforeEach(() => (t = createTestDb()));
+  afterEach(() => t.close());
+
+  class RefusingTransport extends FakeTransport {
+    constructor(private readonly refusal: () => unknown) {
+      super();
+    }
+    override async uploadFile(input: UploadFileInput): Promise<{ uploadId: string }> {
+      this.uploads.push(input);
+      throw this.refusal();
+    }
+  }
+
+  const portalPage = () => new ApiError(403, "/upload/", "upload failed: HTTP 403 — <html>Sign in</html>", undefined);
+  const serverRefusal = () =>
+    new ApiError(403, "/upload/", "upload failed: HTTP 403 — No scan directory configured", {
+      detail: "No scan directory configured",
+    });
+
+  async function queueRow(id: string) {
+    return await t.db.get<{ state: string; attempts: number; next_attempt_at: number | null }>(
+      sql`SELECT state, attempts, next_attempt_at FROM upload_queue WHERE asset_id = ${id}`
+    );
+  }
+
+  async function run(refusal: () => unknown, serverAnswers: () => Promise<boolean>) {
+    await seedQueued(t, "a1", "h1");
+    await enqueueBackups(t.db);
+    const transport = new RefusingTransport(refusal);
+    const result = await runUploadQueue(t.db, { userId: 1, transport, now: () => 1_000, serverAnswers });
+    return { result, transport };
+  }
+
+  it.each([
+    ["the connection drops", () => markNetworkFailure(new TypeError("Network request failed"))],
+    ["a gateway says the server is down", () => new ApiError(502, "/upload/", "upload failed: HTTP 502")],
+  ])("does not count a try when %s, and stops the run", async (_name, refusal) => {
+    const { result, transport } = await run(refusal, async () => false);
+
+    expect(result).toMatchObject({ failed: 0, stoppedReason: "outage" });
+    expect(transport.uploads).toHaveLength(1);
+    expect(await queueRow("a1")).toEqual({ state: "pending", attempts: 0, next_attempt_at: null });
+  });
+
+  it("counts a try when the connection to the same photo drops again while the server answers", async () => {
+    let asked = 0;
+    const { result } = await run(
+      () => markNetworkFailure(new TypeError("Connection reset")),
+      async () => {
+        asked += 1;
+        return true;
+      }
+    );
+
+    expect(asked).toBe(1);
+    expect(result.failed).toBe(1);
+    expect(result.stoppedReason).not.toBe("outage");
+    expect(await queueRow("a1")).toMatchObject({ state: "failed", attempts: 1 });
+  });
+
+  it("does not ask the server when the exists check itself lost the connection", async () => {
+    await seedQueued(t, "a1", "h1");
+    await enqueueBackups(t.db);
+    const transport = new FakeTransport();
+    transport.exists = async () => {
+      throw markNetworkFailure(new TypeError("Network request failed"));
+    };
+    let asked = 0;
+    const result = await runUploadQueue(t.db, {
+      userId: 1,
+      transport,
+      now: () => 1_000,
+      serverAnswers: async () => {
+        asked += 1;
+        return true;
+      },
+    });
+
+    expect(asked).toBe(0);
+    expect(result).toMatchObject({ failed: 0, stoppedReason: "outage" });
+    expect(await queueRow("a1")).toMatchObject({ state: "pending", attempts: 0 });
+  });
+
+  it("refuses a photo whose part the proxy finds too large, even while the server is away", async () => {
+    const { result } = await run(() => new HttpError("upload failed: HTTP 413", 413), async () => false);
+
+    expect(result.failed).toBe(1);
+    expect(result.stoppedReason).not.toBe("outage");
+    expect((await queueRow("a1"))?.state).not.toBe("pending");
+  });
+
+  it("does not count a try when a captive portal's page answers and the server does not", async () => {
+    const { result } = await run(portalPage, async () => false);
+
+    expect(result.failed).toBe(0);
+    expect(await queueRow("a1")).toMatchObject({ state: "pending", attempts: 0 });
+  });
+
+  it("does not count a try when a portal's page answers the upload with a 200", async () => {
+    const { result } = await run(() => new ForeignAnswerError("upload", "the answer names no upload_id"), async () => false);
+
+    expect(result.failed).toBe(0);
+    expect(await queueRow("a1")).toMatchObject({ state: "pending", attempts: 0 });
+  });
+
+  it("counts a try when a page answers but the server is up", async () => {
+    const { result } = await run(portalPage, async () => true);
+
+    expect(result.failed).toBe(1);
+    expect(await queueRow("a1")).toMatchObject({ state: "failed", attempts: 1 });
+  });
+
+  it("counts a try the server refused itself, without asking it again", async () => {
+    let asked = 0;
+    const { result } = await run(serverRefusal, async () => {
+      asked += 1;
+      return false;
+    });
+
+    expect(result.failed).toBe(1);
+    expect(asked).toBe(0);
+    expect(await queueRow("a1")).toMatchObject({ state: "failed", attempts: 1 });
+  });
+
+  it("says the server is unreachable for a single upload, as a wait and not a failure", async () => {
+    await seedQueued(t, "a1", "h1");
+    await enqueueBackups(t.db);
+    const transport = new RefusingTransport(() => markNetworkFailure(new TypeError("Network request failed")));
+
+    const result = await runUploadItem(t.db, "a1", { userId: 1, transport, now: () => 1_000 });
+
+    expect(result).toEqual({ uploaded: false, skipped: false, failed: false, gated: SERVER_UNREACHABLE });
+    expect(await queueRow("a1")).toMatchObject({ state: "pending", attempts: 0 });
   });
 });
