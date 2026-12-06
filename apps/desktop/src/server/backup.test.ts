@@ -1,4 +1,4 @@
-import { claimExistenceChecks, claimNextUpload, enqueueBackups, switchFolderAccount } from "@librephotos/local-db";
+import { claimExistenceChecks, claimNextUpload, enqueueBackups, MAX_ATTEMPTS, switchFolderAccount, UPLOAD_TOO_LARGE } from "@librephotos/local-db";
 import { ApiError, type ApiClient, type RequestOptions } from "@librephotos/api-client/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createNodeDb, type NodeDb } from "../test/nodeDb";
@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   url: "https://photos.example" as string | null,
   user: 1 as number | null,
   sent: [] as string[],
+  headers: [] as (Headers | undefined)[],
   answer: (_endpoint: string, _options: RequestOptions): Promise<unknown> => Promise.resolve({}),
 }));
 
@@ -28,6 +29,7 @@ vi.mock("../db/seams", () => ({
 vi.mock("./session", () => {
   const request = <T>(endpoint: string, options: RequestOptions = {}): Promise<T> => {
     state.sent.push(endpoint);
+    state.headers.push(options.headers instanceof Headers ? options.headers : undefined);
     const signal = options.signal ?? null;
     if (signal?.aborted) return Promise.reject(signal.reason);
     return new Promise<T>((resolve, reject) => {
@@ -55,7 +57,7 @@ vi.mock("./session", () => {
 });
 
 const MD5 = "0123456789abcdef0123456789abcdef";
-const CHUNK = 8 * 1024 * 1024;
+const CHUNK = 1_000_000;
 const SIZE = CHUNK * 3;
 
 const { runCheck, runUpload, setUploadsPaused, stopJobsOfOtherAccounts } = await import("./backup");
@@ -98,6 +100,7 @@ describe("the backup engine", () => {
     state.url = "https://photos.example";
     state.user = 1;
     state.sent = [];
+    state.headers = [];
     setUploadsPaused(false);
     seed(t);
   });
@@ -188,6 +191,136 @@ describe("the backup engine", () => {
     };
     expect(await runUpload(job)).toEqual({ offline });
     expect(queued()).toEqual(left);
+  });
+
+  const ranges = () =>
+    state.sent.flatMap((endpoint, i) => (endpoint === "/upload/" ? [state.headers[i]?.get("Content-Range")?.split("/")[0] ?? null] : []));
+
+  it("sends a file in parts under the 1 MB default of an nginx proxy", async () => {
+    let offset = 0;
+    state.answer = endpoint => {
+      if (endpoint.startsWith("/exists/")) return Promise.resolve({ exists: false });
+      if (endpoint === "/upload/") {
+        offset += CHUNK;
+        return Promise.resolve({ upload_id: "u1", offset });
+      }
+      return Promise.resolve({ job_id: "j1", photo_id: "p1" });
+    };
+    const job = await claimNextUpload(t.db);
+    if (!job) throw new Error("nothing claimed");
+    await runUpload(job);
+    expect(CHUNK).toBeLessThan(1024 * 1024);
+    expect(ranges()).toEqual(["bytes 0-999999", "bytes 1000000-1999999", "bytes 2000000-2999999"]);
+    expect(row(t)).toMatchObject({ state: "done" });
+  });
+
+  it("gives a file up at once when the proxy refuses a part as too large", async () => {
+    const tooLarge = new ApiError(413, "/upload/", "API error: 413", "<html><title>413 Request Entity Too Large</title></html>");
+    state.answer = endpoint => {
+      if (endpoint.startsWith("/exists/")) return Promise.resolve({ exists: false });
+      if (endpoint === "/imagetag/") return serverUp(true);
+      return Promise.reject(tooLarge);
+    };
+    const job = await claimNextUpload(t.db);
+    if (!job) throw new Error("nothing claimed");
+    expect(await runUpload(job)).toEqual({ offline: false });
+    expect(state.sent.filter(e => e === "/upload/")).toHaveLength(1);
+    expect(t.rows("SELECT state, attempts, last_error FROM upload_queue WHERE asset_id = 'x'")[0]).toEqual({
+      state: "failed",
+      attempts: MAX_ATTEMPTS,
+      last_error: UPLOAD_TOO_LARGE,
+    });
+    expect(await claimNextUpload(t.db, Number.MAX_SAFE_INTEGER)).toBeNull();
+  });
+
+  it("continues from the server's offset when its answer to a part was lost", async () => {
+    t.sqlite.exec("UPDATE upload_queue SET upload_id = 'u1', upload_offset = 1000000 WHERE asset_id = 'x'");
+    const mismatch = new ApiError(400, "/upload/", "API error: 400", { detail: "Offsets do not match", offset: 2 * CHUNK }, "Offsets do not match");
+    let first = true;
+    state.answer = endpoint => {
+      if (endpoint.startsWith("/exists/")) return Promise.resolve({ exists: false });
+      if (endpoint === "/upload/") {
+        if (first) {
+          first = false;
+          return Promise.reject(mismatch);
+        }
+        return Promise.resolve({ upload_id: "u1", offset: SIZE });
+      }
+      return Promise.resolve({ job_id: "j1", photo_id: "p1" });
+    };
+    const job = await claimNextUpload(t.db);
+    if (!job) throw new Error("nothing claimed");
+    await runUpload(job);
+    expect(ranges()).toEqual(["bytes 1000000-1999999", "bytes 2000000-2999999"]);
+    expect(row(t)).toMatchObject({ state: "done" });
+  });
+
+  it("starts a file again when its upload expired on the server after the last part", async () => {
+    t.sqlite.exec(`UPDATE upload_queue SET upload_id = 'u1', upload_offset = ${SIZE} WHERE asset_id = 'x'`);
+    const expired = new ApiError(410, "/upload/complete/", "API error: 410", { detail: "Upload has expired" }, "Upload has expired");
+    let offset = 0;
+    let expire = true;
+    state.answer = endpoint => {
+      if (endpoint.startsWith("/exists/")) return Promise.resolve({ exists: false });
+      if (endpoint === "/imagetag/") return serverUp(true);
+      if (endpoint === "/upload/") {
+        offset += CHUNK;
+        return Promise.resolve({ upload_id: "u2", offset });
+      }
+      if (expire) {
+        expire = false;
+        return Promise.reject(expired);
+      }
+      return Promise.resolve({ job_id: "j1", photo_id: "p1" });
+    };
+    const job = await claimNextUpload(t.db);
+    if (!job) throw new Error("nothing claimed");
+    await runUpload(job);
+    expect(state.sent.filter(e => e === "/upload/")).toHaveLength(0);
+    expect(row(t)).toMatchObject({ state: "failed", upload_id: null, upload_offset: 0 });
+
+    const again = await claimNextUpload(t.db, Number.MAX_SAFE_INTEGER);
+    if (!again) throw new Error("nothing claimed");
+    await runUpload(again);
+    expect(ranges()).toEqual(["bytes 0-999999", "bytes 1000000-1999999", "bytes 2000000-2999999"]);
+    expect(row(t)).toMatchObject({ state: "done" });
+  });
+
+  it.each([
+    [400, "No scan directory configured"],
+    [403, "Token has expired"],
+  ])("keeps the stored upload when the completion answers %i %s", async (status, detail) => {
+    t.sqlite.exec(`UPDATE upload_queue SET upload_id = 'u1', upload_offset = ${SIZE} WHERE asset_id = 'x'`);
+    const refused = new ApiError(status, "/upload/complete/", `API error: ${status}`, { detail }, detail);
+    state.answer = endpoint => {
+      if (endpoint.startsWith("/exists/")) return Promise.resolve({ exists: false });
+      if (endpoint === "/imagetag/") return serverUp(true);
+      if (endpoint === "/upload/") return Promise.resolve({ upload_id: "u2", offset: CHUNK });
+      return Promise.reject(refused);
+    };
+    const job = await claimNextUpload(t.db);
+    if (!job) throw new Error("nothing claimed");
+    await runUpload(job);
+    expect(state.sent.filter(e => e === "/upload/")).toHaveLength(0);
+    expect(row(t)).toMatchObject({ upload_id: "u1", upload_offset: SIZE });
+  });
+
+  it.each([
+    [400, "md5 checksum does not match"],
+    [400, "Upload has already been marked as complete"],
+    [404, "Not found."],
+  ])("forgets the stored upload when the completion answers %i %s", async (status, detail) => {
+    t.sqlite.exec(`UPDATE upload_queue SET upload_id = 'u1', upload_offset = ${SIZE} WHERE asset_id = 'x'`);
+    const stale = new ApiError(status, "/upload/complete/", `API error: ${status}`, { detail }, detail);
+    state.answer = endpoint => {
+      if (endpoint.startsWith("/exists/")) return Promise.resolve({ exists: false });
+      if (endpoint === "/imagetag/") return serverUp(true);
+      return Promise.reject(stale);
+    };
+    const job = await claimNextUpload(t.db);
+    if (!job) throw new Error("nothing claimed");
+    await runUpload(job);
+    expect(row(t)).toMatchObject({ state: "failed", upload_id: null, upload_offset: 0 });
   });
 
   it("asks again later whether the server has a photo when a page answers for the server", async () => {
