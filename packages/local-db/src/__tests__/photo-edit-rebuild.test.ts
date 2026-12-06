@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { runBatch } from "../batch";
 import { META_FAVORITE_MIN_RATING, setMetaNumber } from "../queries/app-meta";
-import { revertPhotoEditSql } from "../queries/photo-edits";
+import { reapplyPhotoEditsSql, refreshPhotoEditBaseSql, revertPhotoEditSql } from "../queries/photo-edits";
 import { clearEntity, clearMirror } from "../reset";
 import { createTestDb, remotePhoto, type TestDb } from "../testing";
 import { upsertRemotePhotos } from "../writers";
@@ -63,5 +63,22 @@ describe("pending photo edits during a mirror rebuild", () => {
 
     await upsertRemotePhotos(t.db, [photo]);
     expect(await editedFields(photo.id)).toMatchObject({ rating: 5, is_favorite: 1 });
+  });
+
+  it("reads a large queued edit once per page instead of once per photo", async () => {
+    const photos = Array.from({ length: 1000 }, (_, i) => remotePhoto({ imageHash: `page${i}` }));
+    const elsewhere = Array.from({ length: 2000 }, (_, i) => `elsewhere${i}`);
+    await queue("trash", { imageHashes: [...photos.map((p) => p.imageHash), ...elsewhere], deleted: true });
+
+    await upsertRemotePhotos(t.db, photos);
+    expect(await t.db.get(sql`SELECT COUNT(*) AS trashed FROM remote_photo WHERE in_trashcan = 1`)).toEqual({
+      trashed: 1000,
+    });
+    expect(await t.db.get(sql`SELECT COUNT(*) AS saved FROM photo_edit_base`)).toEqual({ saved: 1000 });
+
+    for (const statement of [...reapplyPhotoEditsSql(photos), ...refreshPhotoEditBaseSql(photos)]) {
+      const plan = await t.db.all<{ detail: string }>(sql`EXPLAIN QUERY PLAN ${statement}`);
+      expect(plan.map((step) => step.detail)).not.toContainEqual(expect.stringContaining("CORRELATED"));
+    }
   });
 });
