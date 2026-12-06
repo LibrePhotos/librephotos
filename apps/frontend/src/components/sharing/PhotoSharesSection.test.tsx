@@ -126,7 +126,7 @@ describe("PhotoSharesSection", () => {
     }
   });
 
-  it("opens the share dialog of that photo to change or renew its expiry", async () => {
+  it("opens the share dialog of that photo with its link, without opening a link again (#3296)", async () => {
     const expired: PhotoShare = { ...link("closed", DateTime.now().minus({ days: 2 }).toISO()) };
     state.shares = [link("closed", expired.expires_at ?? null)];
     mutation.mutateAsync.mockResolvedValue(expired);
@@ -137,7 +137,10 @@ describe("PhotoSharesSection", () => {
     );
     await act(async () => change?.click());
 
-    expect(mutation.mutateAsync).toHaveBeenCalledWith({ photoId: "photo-closed", action: "enable" });
+    expect(mutation.mutateAsync).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="dialog"] input')?.getAttribute("value")).toBe(
+      "https://photos.example/public/p/closed"
+    );
     expect(document.querySelector('input[type="datetime-local"]')).not.toBeNull();
     expect(document.body.textContent).toContain("Visitors are told the link has expired");
   });

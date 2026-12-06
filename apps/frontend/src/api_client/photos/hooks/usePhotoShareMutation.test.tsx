@@ -8,7 +8,7 @@ import { usePhotoShareMutation } from "./usePhotoShareMutation";
 
 vi.mock("../../../service/notifications", () => ({ notification: { error: () => {}, saveFailed: () => {} } }));
 
-type Body = { action?: string; expires_at?: string | null; val_public?: boolean };
+type Body = { action?: string; expires_at?: string | null; val_public?: boolean; only_if_open?: boolean };
 
 const isBody = (value: unknown): value is Body => typeof value === "object" && value !== null;
 
@@ -16,12 +16,21 @@ let open = true;
 let held: Array<() => void> = [];
 let hold = false;
 let bodies: Body[] = [];
+let asked: string[] = [];
 let root: ReturnType<typeof createRoot>;
 let photoShare: ReturnType<typeof usePhotoShareMutation>;
 let albumLink: ReturnType<typeof useToggleUserAlbumPublicMutation>;
 
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+
+const linkClosed = () =>
+  new Response(
+    JSON.stringify({
+      errors: [{ field: null, message: "The link was revoked; nothing was changed.", code: "link_closed" }],
+    }),
+    { status: 409, headers: { "Content-Type": "application/json" } }
+  );
 
 const share = () => ({
   enabled: open,
@@ -32,6 +41,7 @@ const share = () => ({
 
 async function server(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = input instanceof Request ? input.url : String(input);
+  asked.push(url);
   if (url.includes("share/list")) {
     return json({
       results: open ? [{ ...share(), created_at: "2026-12-04T00:00:00Z", photo_id: "p", image_hash: "h" }] : [],
@@ -42,6 +52,7 @@ async function server(input: RequestInfo | URL, init?: RequestInit): Promise<Res
   if (!isBody(body)) throw new Error("no body");
   bodies.push(body);
   if (hold) await new Promise<void>(resolve => held.push(resolve));
+  if (body.only_if_open && !open) return linkClosed();
   open = body.val_public ?? body.action !== "disable";
   return json(body.action ? { status: true, share: share() } : { status: true, album: { ...ALBUM, public: open } });
 }
@@ -62,6 +73,7 @@ beforeEach(async () => {
   hold = false;
   held = [];
   bodies = [];
+  asked = [];
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("fetch", server);
   function Host() {
@@ -123,7 +135,21 @@ describe("a photo's public link", () => {
     await expect(photoShare.mutateAsync(request)).rejects.toThrow(LinkClosedError);
 
     expect(open).toBe(false);
-    expect(bodies).toEqual([]);
+    expect(bodies).toEqual([expect.objectContaining({ only_if_open: true })]);
+  });
+
+  it("stays revoked when it is revoked elsewhere while a change is on its way (#3296)", async () => {
+    hold = true;
+    const change = photoShare.mutateAsync({ photoId: "p", action: "enable", expiresAt: IN_A_WEEK });
+    const refused = expect(change).rejects.toThrow(LinkClosedError);
+    await settle();
+    expect(bodies).toHaveLength(1);
+
+    open = false;
+    await answerAll();
+    await refused;
+
+    expect(open).toBe(false);
   });
 
   it("is made when the dialog opens on a photo without one", async () => {
@@ -152,6 +178,26 @@ describe("an album's public link", () => {
     const save = albumLink.mutateAsync({ albumId: "7", public: true, expires_at: IN_A_WEEK });
 
     await expect(save).rejects.toThrow(LinkClosedError);
+    expect(open).toBe(false);
+  });
+
+  it("is saved without loading the list of albums first (#3296)", async () => {
+    await albumLink.mutateAsync({ albumId: "7", public: true, slug: "trip" });
+
+    expect(asked.filter(url => url.includes("user/list"))).toEqual([]);
+    expect(bodies).toEqual([expect.objectContaining({ slug: "trip", only_if_open: true })]);
+  });
+
+  it("stays off when it is turned off elsewhere while a save is on its way (#3296)", async () => {
+    hold = true;
+    const save = albumLink.mutateAsync({ albumId: "7", public: true, expires_at: IN_A_WEEK });
+    const refused = expect(save).rejects.toThrow(LinkClosedError);
+    await settle();
+
+    open = false;
+    await answerAll();
+    await refused;
+
     expect(open).toBe(false);
   });
 

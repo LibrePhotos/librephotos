@@ -922,3 +922,10 @@ class SetUserAlbumPublicRequest(serializers.Serializer[None]):
         help_text="When the link expires; null or blank clears it, absent keeps it",
     )
     sharing_options = AlbumSharingOptionsRequest(required=False, allow_null=True)
+    only_if_open = serializers.BooleanField(
+        default=False,
+        help_text=(
+            "Change the link only while the album is public: a link revoked "
+            "meanwhile stays revoked and the answer is 409 link_closed"
+        ),
+    )

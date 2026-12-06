@@ -176,6 +176,15 @@ describe("user album sharing", () => {
     const off = fakeServer({ status: true, album: { ...card, public: false } });
     await endpoints.setUserAlbumPublic(off.client, { albumId: 4, isPublic: false });
     expect(defined(off.requests[0]).body).toEqual({ album_id: "4", val_public: false });
+
+    const changed = fakeServer({ status: true, album: card });
+    await endpoints.setUserAlbumPublic(changed.client, { albumId: 4, isPublic: true, slug: "x", onlyIfOpen: true });
+    expect(defined(changed.requests[0]).body).toEqual({
+      album_id: "4",
+      val_public: true,
+      slug: "x",
+      only_if_open: true,
+    });
   });
 });
 

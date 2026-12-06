@@ -98,6 +98,7 @@ type Props = Readonly<{
   isPublic: boolean;
   showSettings: boolean;
   refetch: () => void;
+  onLinkClosed?: () => void;
 }>;
 
 type LinkValues = { slug: string; expires_at: string; sharing_options: PublicSharingOptions };
@@ -108,7 +109,7 @@ const serverValues = (album: UserAlbum | undefined): LinkValues => ({
   sharing_options: album?.public_sharing_options ?? {},
 });
 
-export function AlbumSlugSection({ albumID, album, isPublic, showSettings, refetch }: Props) {
+export function AlbumSlugSection({ albumID, album, isPublic, showSettings, refetch, onLinkClosed }: Props) {
   const { t } = useTranslation();
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -189,6 +190,7 @@ export function AlbumSlugSection({ albumID, album, isPublic, showSettings, refet
             setErrorMsg(t("sharing.customUrlError"));
           } else if (error instanceof LinkClosedError) {
             setErrorMsg(t("sharing.linkRevokedElsewhere"));
+            onLinkClosed?.();
             refetch();
           } else {
             setErrorMsg(t("sharing.saveLinkError"));
