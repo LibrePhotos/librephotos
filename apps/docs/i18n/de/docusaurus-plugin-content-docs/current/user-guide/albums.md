@@ -39,6 +39,8 @@ Ein Foto, das unter der falschen Person erscheint, kannst du von der Seite diese
 
 Mit einem Geburtsdatum zeigt die Seite der Person unter ihrem Namen „Geboren am _Datum_ · _N_ Jahre alt“. Bei jedem Tag steht neben dem Datum ihr Alter, zum Beispiel „6 Jahre“, „4 Monate“ oder „Neugeboren“. Fotos ohne Datum oder von vor der Geburt zeigen kein Alter. Eine Person ohne Geburtsdatum sieht wie bisher aus.
 
+<Since version="1.8.0" /> Dasselbe Alter steht auch im Bereich **Personen** eines Fotos, unter dem Namen jedes Gesichts, so wie es am Tag der Aufnahme war („6 Jahre“, „4 Monate“, „Neugeboren“). Es gelten dieselben Regeln: kein Alter bei einer Person ohne Geburtsdatum, bei einem Foto ohne Datum oder bei einem Foto von vor der Geburt. Öffentliche Links, geteilte Alben und Fotos, die ein anderer Benutzer mit dir teilt, zeigen es nie. Bis 1.7.0 stand das Alter nur auf der Seite der Person.
+
 Nur du siehst ein Geburtsdatum. Es gehört nicht zu geteilten Alben, öffentlichen Links oder dem, was andere Benutzer an einem Foto sehen. Auch das [Training der Gesichter](./face-recognition.md#train-faces) nutzt es: Eine Person wird nie für ein Gesicht auf einem Foto vorgeschlagen, das vor ihrem Geburtsdatum aufgenommen wurde.
 
 #### Gruppen von Personen {#groups-of-people}
