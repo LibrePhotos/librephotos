@@ -2735,7 +2735,12 @@
     "withoutname_other": "{{count, number}} selected faces have no suggested name. They are not confirmed and stay selected.",
     "selectiontools": "Selected faces",
     "answerbar": "This face",
-    "alreadyanswered": "This face is answered already."
+    "alreadyanswered": "This face is answered already.",
+    "isthis": "Is this {{name}}?",
+    "isthisreally": "Is this really {{name}}?",
+    "whoisthis": "Who is this?",
+    "restoreto": "Give this face back to {{name}}?",
+    "restorethis": "Restore this face?"
   },
   "scan": "Scan",
   "socialgraph": "Social graph",

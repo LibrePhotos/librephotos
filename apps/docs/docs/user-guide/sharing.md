@@ -194,7 +194,7 @@ When you share an album or a photo with another user, they see each shared photo
 
 The people on a photo are different, because a name is personal. The users you share with see people only if you allow it:
 
-- Open **Settings** and, under **Sharing with users**, turn on **Show the names of people on photos you share**. It is off by default.
+- Open **Settings** and, under **Sharing**, turn on **Show the names of people on photos you share**. It is off by default.
 - Even then, they only see the people you named. Faces you have not named, face groups such as *Unnamed person 12* and the suggestions face recognition makes are never shown to them.
 - The setting applies to everything you share with other users, albums and single photos alike.
 
