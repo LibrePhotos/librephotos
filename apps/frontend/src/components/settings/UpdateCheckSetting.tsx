@@ -89,7 +89,7 @@ export function UpdateCheckSetting() {
             {locked ? (
               <Trans i18nKey="sitesettings.updatecheck_locked" components={{ code: <Code fz="xs" /> }} />
             ) : (
-              t("sitesettings.updatecheck_count_description")
+              t("sitesettings.updatecheck_release_description")
             )}
           </Text>
           {status && !locked ? <StatusLine status={status} /> : null}

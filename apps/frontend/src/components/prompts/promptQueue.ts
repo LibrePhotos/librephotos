@@ -9,6 +9,7 @@ export type PromptId =
   | "thankYou"
   | "startWithComputer"
   | "errorReporting"
+  | "serverCount"
   | "rewind"
   | "whatsNewCard"
   | "photoDriveCard"
@@ -22,6 +23,7 @@ const DIALOG_ORDER: readonly PromptId[] = [
   "startWithComputer",
   "thankYou",
   "errorReporting",
+  "serverCount",
   "rewind",
 ];
 

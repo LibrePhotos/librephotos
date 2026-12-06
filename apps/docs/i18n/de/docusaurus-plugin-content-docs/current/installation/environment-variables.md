@@ -360,22 +360,26 @@ Einmal pro Stunde markiert LibrePhotos einen Auftrag als fehlgeschlagen, wenn er
 
 <Since version="1.5.0" /> Einmal am Tag und direkt nach dem ersten Start fragt das Backend nach, welche LibrePhotos-Version die neueste ist, und sagt Admins Bescheid, wenn sie neuer ist als die, die sie benutzen: eine Karte **Update verfügbar** in der Administration, ein Punkt neben der Version in der Seitenleiste und in der [Windows-App](windows-standalone.md#update-notifications) ein Menüpunkt im Infobereich der Taskleiste und eine Benachrichtigung. Benutzer, die keine Admins sind, sehen nichts.
 
-Was gesendet wird: eine einfache Anfrage `GET https://stats.librephotos.app/api/releases` mit drei Werten, damit das Projekt zählen kann, wie viele Server LibrePhotos benutzen:
+Was gesendet wird: eine einfache Anfrage `GET https://api.github.com/repos/LibrePhotos/librephotos/releases` ohne etwas über deinen Server: keine Anmeldung, kein Cookie, kein Benutzer, kein Foto, keine Einstellung und keine Adresse. GitHub sieht die IP-Adresse deines Servers, wie bei jeder Anfrage. Die Antwort wird in der Datenbank gehalten, die Seiten, die sie zeigen, kontaktieren GitHub also nie. Entwicklungs-Builds (`dev`, ein Checkout des Quellcodes) haben keine Version zum Vergleichen und fragen nie.
 
-- `instance`: eine zufällige Kennung, die dein Server bei seiner ersten Prüfung für sich erzeugt und in der Datenbank behält. Sie wird aus nichts über den Server abgeleitet.
+Admins können die Suche unter **Administration > Seiteneinstellungen > Nach neuen Versionen suchen** ausschalten. Um sie dauerhaft auszuschalten, zum Beispiel auf einem Server ohne Internetzugang, setze `UPDATE_CHECK` unten. Der Schalter ist dann auf aus gesperrt.
+
+#### Diesen Server zählen {#update-check-count}
+
+<Since version="1.8.0" /> LibrePhotos fragt einen Admin einmal, nach dem Update oder auf einem neuen Server, ob das Projekt diesen Server zählen darf. Erst nach **Ja, zählen** fragt die tägliche Suche bei `https://stats.librephotos.app/api/releases` statt bei GitHub nach, mit drei Werten:
+
+- `instance`: eine zufällige Kennung, die dein Server bei seiner ersten gezählten Suche für sich erzeugt und in der Datenbank behält. Sie wird aus nichts über den Server abgeleitet.
 - `version`: die Version, die dein Server benutzt, zum Beispiel `1.8.0`.
 - `install`: `docker`, `windows`, `macos` oder `source`.
 
-Sonst nichts: keine Anmeldung, kein Cookie, kein Benutzer, kein Foto, keine Einstellung und keine Adresse deines Servers. stats.librephotos.app antwortet mit der Versionsliste von GitHub, speichert nur einen Hashwert der Kennung mit Tag, Version und Installationsart für 40 Tage und veröffentlicht die Summen auf [stats.librephotos.app](https://stats.librephotos.app); siehe die [Datenschutzerklärung](/datenschutz). Ist die Seite nicht erreichbar, fragt das Backend stattdessen bei `https://api.github.com/repos/LibrePhotos/librephotos/releases` nach, ohne die drei Werte. Beide Seiten sehen die IP-Adresse deines Servers, wie bei jeder Anfrage. Die Antwort wird in der Datenbank gehalten, die Seiten, die sie zeigen, kontaktieren also keine der beiden. Entwicklungs-Builds (`dev`, ein Checkout des Quellcodes) haben keine Version zum Vergleichen und fragen nie.
+Sonst nichts. stats.librephotos.app antwortet mit der Versionsliste von GitHub, speichert nur einen Hashwert der Kennung mit Tag, Version und Installationsart für 40 Tage und veröffentlicht die Summen auf [stats.librephotos.app](https://stats.librephotos.app); siehe die [Datenschutzerklärung](/datenschutz). Ist die Seite nicht erreichbar, fragt das Backend wie oben bei GitHub nach, ohne die drei Werte.
 
-<Since version="1.8.0" /> Bis 1.7.0 fragte die Prüfung direkt bei GitHub nach und sendete keine Kennung.
-
-Admins können die Suche unter **Administration > Seiteneinstellungen > Nach neuen Versionen suchen** ausschalten. Um sie dauerhaft auszuschalten, zum Beispiel auf einem Server ohne Internetzugang, setze `UPDATE_CHECK` unten. Der Schalter ist dann auf aus gesperrt. Um die Suche zu behalten, aber nicht gezählt zu werden, setze `UPDATE_CHECK_COUNT`.
+**Nein, danke** oder das Schließen der Frage lässt die Suche bei GitHub, und niemand wird noch einmal gefragt. Admins ändern die Antwort jederzeit unter **Administration > Seiteneinstellungen > Diesen Server zählen**. Das geht nur, solange **Nach neuen Versionen suchen** an ist.
 
 | Variable | `.env`-Schlüssel | Standard | Was sie macht |
 | --- | --- | --- | --- |
 | `UPDATE_CHECK` | `updateCheck` | `true` | `false` sendet überhaupt keine Anfrage und sperrt **Nach neuen Versionen suchen** auf aus. Setze sie in der Windows-App in einer kleinen `.cmd`-Datei, die LibrePhotos startet, wie [Einen anderen Port benutzen](windows-standalone.md#using-another-port) es für die Ports der Dienste zeigt. |
-| `UPDATE_CHECK_COUNT` | `updateCheckCount` | `true` | <Since version="1.8.0" /> `false` behält die Suche, fragt aber direkt bei GitHub nach, ohne Kennung, Version und Installationsart, sodass dein Server nicht gezählt wird. |
+| `UPDATE_CHECK_COUNT` | `updateCheckCount` | `true` | <Since version="1.8.0" /> `false` zählt diesen Server nie: Niemand wird gefragt, und **Diesen Server zählen** ist auf aus gesperrt. |
 
 ### Fehlerberichte senden {#error-reporting}
 

@@ -55,7 +55,9 @@ const USE_CASE: UseCase = {
           </li>
           <li>
             Eine tägliche Prüfung auf github.com, ob es eine neue Version gibt. Sie sendet nichts über deinen Server.
-            Schalte sie in den Seiteneinstellungen aus oder mit <code>UPDATE_CHECK=false</code>.
+            Schalte sie in den Seiteneinstellungen aus oder mit <code>UPDATE_CHECK=false</code>. Nur wenn ein Admin
+            zustimmt, fragt sie stattdessen bei stats.librephotos.app nach, mit einer zufälligen Server-Kennung, damit das
+            Projekt Server zählen kann.
           </li>
           <li>
             Kartenkacheln, standardmäßig vom Kachelserver von PhotoPrism. Wähle OpenStreetMap oder <strong>Keine</strong>,
@@ -275,7 +277,11 @@ const USE_CASE: UseCase = {
       q: "Sendet LibrePhotos Telemetrie?",
       a: (
         <p>
-          LibrePhotos selbst sendet keine. ONNX Runtime, das die Modelle ausführt, sendet ab seiner Version 1.29
+          Nur wenn ein Admin zustimmt: LibrePhotos fragt einmal, ob die tägliche Versionsprüfung eine zufällige
+          Server-Kennung, die Version und die Installationsart an stats.librephotos.app senden darf, das Server zählt.
+          Bis ein Admin Ja sagt, wird nichts gesendet, und der Schalter <strong>Diesen Server zählen</strong> nimmt es
+          jederzeit zurück; siehe{" "}
+          <Link to="/docs/installation/environment-variables#update-check-count">Diesen Server zählen</Link>. ONNX Runtime, das die Modelle ausführt, sendet ab seiner Version 1.29
           Nutzungsdaten an Microsoft. LibrePhotos schaltet das ab 1.6.0 standardmäßig mit{" "}
           <code>ORT_DISABLE_TELEMETRY</code> aus. Siehe{" "}
           <Link to="/docs/installation/environment-variables#onnx-runtime-telemetry">Telemetrie von ONNX Runtime</Link>.

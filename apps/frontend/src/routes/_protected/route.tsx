@@ -12,6 +12,7 @@ import { SideMenuNarrow } from "../../components/menubars/SideMenuNarrow";
 import { TopMenu } from "../../components/menubars/TopMenu";
 import { LibraryRefresher } from "../../components/preparation/LibraryRefresher";
 import { PromptQueueProvider } from "../../components/prompts/PromptQueueProvider";
+import { ServerCountPrompt } from "../../components/servercount/ServerCountPrompt";
 import { KeyboardShortcuts } from "../../components/shortcuts/KeyboardShortcuts";
 import { SpotlightProvider } from "../../components/spotlight";
 import { SupportProvider } from "../../components/support/SupportProvider";
@@ -50,6 +51,7 @@ function AppShellProtected() {
         <DesktopAppExtras />
         {/* Asks an admin once about error reporting (#2938). */}
         <ErrorReportingPrompt />
+        <ServerCountPrompt />
         <PhotoDriveNotice />
         {/* The What's new card after an update, and the dialog the account menu opens (#2305). */}
         <WhatsNewProvider>
