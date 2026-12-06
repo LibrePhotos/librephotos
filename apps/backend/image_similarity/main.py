@@ -34,7 +34,13 @@ from retrieval_index import (
 )
 
 from librephotos.env import protected_media_root
-from service._common import create_app, json_fields, logger, serve_forever
+from service._common import (
+    create_app,
+    error_text,
+    json_fields,
+    logger,
+    serve_forever,
+)
 from service._web import ResponseReturnValue
 
 INDEX_ROOT = os.path.join(protected_media_root(), "similarity")
@@ -156,7 +162,7 @@ def search_index() -> ResponseReturnValue:
         )
     except Exception as e:
         log.error("search for user %s failed: %s", user_id, e)
-        return {"status": False, "result": [], "error": str(e)}, 500
+        return {"status": False, "result": [], "error": error_text(e)}, 500
     return {
         "status": True,
         "result": [image_hash for image_hash, _ in scored],
