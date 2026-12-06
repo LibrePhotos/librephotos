@@ -61,6 +61,7 @@ Rules for new code:
 - No bare `# type: ignore`. An ignore needs an error code, and an ignore that no longer suppresses anything is itself an error. Fix the type instead of ignoring it.
 - `typing.cast` only where the value really is narrower than the stubs say; say why in the commit message, since new code carries no comments ([Conventions](../conventions.md)).
 - Never run `--update` to accept new errors.
+- A manager made with `Manager.from_queryset` that narrows its rows builds its own queryset class in `get_queryset` (as `VisiblePhotoManager` does with `PhotoQuerySet`) instead of filtering `super().get_queryset()`, whose return type changed between django-stubs releases.
 
 The second `[[tool.mypy.overrides]]` table lists the strict modules, which additionally forbid explicit `Any`, untyped calls and bare generics such as `dict`. The list only grows: when you add a new module or package, add it there in the same pull request, and when you move or rename a listed module, rename its entry.
 
