@@ -2,10 +2,12 @@ import {
   checkClaim,
   claimExistenceChecks,
   claimNextUpload,
+  forgetUploadProgress,
   markAbsent,
   markDone,
   markFailed,
   markSkipped,
+  refuseUpload,
   resetInFlightUploads,
   setFileHashes,
   setQueueState,
@@ -20,7 +22,7 @@ import { listen } from "@tauri-apps/api/event";
 import { db, hub } from "../db/database";
 import { md5File, statPaths } from "../db/seams";
 import { inTauri } from "../ipc";
-import { errorMessage, isUnreachable, NotSignedIn, serverCall } from "./errors";
+import { errorMessage, isTransient, isUnreachable, NotSignedIn, serverCall } from "./errors";
 import { client, isSignedIn, loadSession, onSessionChange, serverUrl, signedInUser } from "./session";
 
 export type Upload = { name: string; sent: number; total: number };
@@ -32,7 +34,7 @@ export type BackupStats = {
   error: string | null;
 };
 
-export const CHUNK_BYTES = 8 * 1024 * 1024;
+export const CHUNK_BYTES = 1_000_000;
 const CHECK_BATCH = 32;
 const CHECK_CONCURRENCY = 4;
 const UPLOAD_CONCURRENCY = 2;
@@ -288,7 +290,10 @@ async function upload(job: ClaimedUpload, account: Account, signal: AbortSignal)
   form.append("md5", prep.md5);
   form.append("filename", name);
   form.append("device_modified_at", localIso(prep.mtime));
-  const done = await serverCall(() => endpoints.completeUpload(api, form));
+  const done = await serverCall(() => endpoints.completeUpload(api, form)).catch(async (error: unknown) => {
+    if (error instanceof ApiError && error.status >= 400 && error.status < 500 && !isTransient(error)) await forgetUploadProgress(db, uploadClaim(job));
+    throw error;
+  });
   if (done.job_id) jobIds.push(done.job_id);
   uploadedFiles++;
   if (!done.photo_id) throw new Error("the server made no photo from this file");
@@ -320,6 +325,11 @@ export async function runUpload(job: ClaimedUpload): Promise<{ offline: boolean 
     else await markSkipped(db, claim);
     setError(null);
   } catch (error) {
+    if (!stop.signal.aborted && error instanceof ApiError && error.status === 413) {
+      console.warn(`[backup] ${job.uri ?? job.asset_id}: the server refused a part as too large (HTTP 413)`);
+      await refuseUpload(db, claim).catch(() => undefined);
+      return { offline };
+    }
     offline = !stop.signal.aborted && (await isUnreachable(error, client));
     if (stop.signal.aborted || offline) {
       await setQueueState(db, claim, "pending").catch(() => undefined);

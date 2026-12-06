@@ -18,6 +18,8 @@ Die Seite zeigt, wie viele Dateien auf dem Server liegen, wie viele **Only on th
 
 <Since version="1.8.0" /> **Pause uploads** hält auch die Datei an, die in diesem Moment hochgeladen wird, mitten in der Datei. **Resume uploads** (Uploads fortsetzen) setzt sie dort fort, wo sie stehen geblieben ist. Wenn du dich an einem anderen Konto anmeldest, stoppen die Uploads des vorherigen. Eine Antwort, die der Server des vorherigen Kontos verspätet sendet, markiert eine Datei für das neue Konto nicht mehr als gesichert.
 
+<Since version="1.8.0" /> Die App sendet jede Datei in Teilen von höchstens 1 MB, damit Uploads durch einen Reverse Proxy mit der Standardgrenze von nginx (`client_max_body_size 1m`) kommen, die auch der Proxy der LibrePhotos-Docker-Installation behält. Vorher sendete sie Teile von 8 MB, und ein solcher Proxy lehnte jede Datei über 1 MB ab. Lehnt der Proxy schon einen Teil als zu groß ab (HTTP 413), versucht die App diese Datei nicht weiter, und die Karte **Backup** sagt das: Erhöhe die Grenze des Proxys, zum Beispiel `client_max_body_size 2m` in nginx, und versuche die fehlgeschlagenen Dateien dann erneut. Einen Upload, den der Server nach einem Tag verworfen hat, auch einen, dessen letzter Teil schon angekommen war, beginnt die App von vorn, statt bei jedem Versuch zu scheitern.
+
 Um ein einzelnes Bild hochzuladen, auch eines außerhalb der Bibliothek, wähle **Upload to LibrePhotos** (zu LibrePhotos hochladen) im Menü **⋮** des Betrachters oder im Infobereich.
 
 Auf dem Server muss das Hochladen erlaubt sein (**Uploads erlauben** in den Einstellungen der Administration), und dein Benutzer braucht einen Fotoordner.

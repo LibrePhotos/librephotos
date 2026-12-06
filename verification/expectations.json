@@ -4152,6 +4152,41 @@
       "mutation": "the pause aborts the request in flight, but the next request does not check the signal, so a job paused between two chunks sends the next one"
     },
     {
+      "spec": "desktop-io/BackupParts.tla",
+      "config": "desktop-io/BackupParts.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/BackupParts.tla",
+      "config": "desktop-io/BackupPartsBig.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "desktop-io/BackupParts.tla",
+      "config": "desktop-io/BackupPartsBefore.cfg",
+      "expect": {
+        "status": "invariant",
+        "name": "RefusedOnce"
+      },
+      "mutation": "the code before this fix: 8 MiB parts, which the 1 MB default of an nginx proxy refuses with a 413, and the 413 counted like any failure, so the same part is sent again and refused again"
+    },
+    {
+      "spec": "desktop-io/BackupParts.tla",
+      "config": "desktop-io/BackupPartsWholeGivesUp.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "parts larger than the proxy accepts with the new 413 handling: the file is given up at once but never reaches the server, so the parts must be smaller"
+    },
+    {
+      "spec": "desktop-io/BackupParts.tla",
+      "config": "desktop-io/BackupPartsKeepRejected.cfg",
+      "expect": {
+        "status": "liveness"
+      },
+      "mutation": "the code before this fix keeps the stored upload when the completion is refused: an upload that expired on the server after its last part arrived (the app quit before completing) fails the completion on every try until the attempts run out"
+    },
+    {
       "spec": "desktop-io/BackupSwitch.tla",
       "config": "desktop-io/BackupSwitch.cfg",
       "expect": "ok"

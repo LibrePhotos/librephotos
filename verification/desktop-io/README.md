@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied.
+Last confirmed against the code at 002f132c5 with the session-end fix (fix/race-session-end) applied; BackupParts against 9d44f8811 with fix/desktop-upload-chunks applied.
 
 ## BackupSwitch
 
@@ -57,6 +57,28 @@ Promise: once the app has seen the pause, the server takes no further chunk and 
 | BackupPauseBefore | 3 | FALSE | FALSE | mutation (the code before) | NoChunkAfterPauseSeen |
 | BackupPauseNoAbort | 3 | FALSE | TRUE | mutation | NoChunkAfterPauseSeen |
 | BackupPauseNoCheck | 3 | TRUE | FALSE | mutation | NoChunkAfterPauseSeen |
+
+## BackupParts
+
+Promise: a file reaches the server through a reverse proxy that refuses large requests, across quits, lost answers and uploads that expire on the server, and a part the proxy refused is not sent again by itself.
+
+| Action | Code |
+|---|---|
+| `Begin` | `prepare` (`server/backup.ts`) resumes from the stored upload id and offset |
+| `Send` | `POST /api/upload/` with one part of at most `CHUNK_BYTES`; a 413 gives the file up (`refuseUpload` in `runUpload`), a 404 or 410 starts a new upload, "Offsets do not match" continues from the server's offset, a lost answer puts the row back to pending without an attempt |
+| `Save` | `setUploadProgress` after each acknowledged part |
+| `Finish` | `completeUpload`; with `ForgetOnRejected` a 4xx answer forgets the stored upload (`forgetUploadProgress`) |
+| `Kill`, `Expire` | the app quits at any await; the server drops an upload after a day |
+
+| Config | Size | Chunk | GiveUpOnRefusal | ForgetOnRejected | Kind | Expected |
+|---|---|---|---|---|---|---|
+| BackupParts | 3 | 1 | TRUE | TRUE | current code | ok |
+| BackupPartsBig | 4 | 1 | TRUE | TRUE | current code, two quits and two expiries | ok |
+| BackupPartsBefore | 3 | 3 | FALSE | FALSE | the code before this fix (8 MiB parts, a 413 counted as a failure) | RefusedOnce |
+| BackupPartsWholeGivesUp | 3 | 3 | TRUE | TRUE | mutation | Uploaded (liveness) |
+| BackupPartsKeepRejected | 3 | 1 | TRUE | FALSE | the code before this fix, completion side | Uploaded (liveness) |
+
+`Limit` is 1 (the 1 MB default of nginx); one quit, one lost answer and one expiry unless noted; `MaxAttempts` is the queue's 5.
 
 ## DesktopSession
 

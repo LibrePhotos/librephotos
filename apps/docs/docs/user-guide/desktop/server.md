@@ -18,6 +18,8 @@ The page shows how many files are on the server, how many are **Only on this com
 
 <Since version="1.8.0" /> **Pause uploads** also stops the file that is being uploaded at that moment, mid-file; **Resume uploads** continues it from where it stopped. Signing in to another account stops the uploads of the previous one, and an answer the previous account's server sends late no longer marks a file as backed up for the new account.
 
+<Since version="1.8.0" /> The app sends each file in parts of at most 1 MB, so uploads get through a reverse proxy with the default limit of nginx (`client_max_body_size 1m`), which the proxy of the LibrePhotos Docker setup keeps. Before, it sent 8 MB parts, and such a proxy refused every file over 1 MB. If the proxy refuses even one part as too large (HTTP 413), the app stops trying that file and the **Backup** card says so: raise the proxy's limit, for example `client_max_body_size 2m` in nginx, then retry the failed files. An upload the server dropped after a day, also one whose last part had already arrived, starts again from the beginning instead of failing on every try.
+
 To upload one picture, also one outside the library, choose **Upload to LibrePhotos** in the viewer's **⋮** menu or in the info panel.
 
 Uploading must be allowed on the server (**Allow uploads** in the admin settings), and your user needs a scan directory.
