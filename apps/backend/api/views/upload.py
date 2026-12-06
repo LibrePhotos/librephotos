@@ -199,17 +199,24 @@ WRITE_REFUSED = frozenset({errno.EACCES, errno.EPERM, errno.EROFS})
 def _write_problem(
     user: User, folder: str, error: OSError
 ) -> ChunkedUploadError | None:
+    another_folder = (
+        "choose another Upload folder for this user in the Admin area under Users."
+    )
     if error.errno == errno.ENOSPC:
+        message = (
+            f"There is no space left in {folder}. Free some space, or {another_folder}"
+            if user.is_staff
+            else "There is no space left in the folder with your photos. Free some"
+            " space, or ask your administrator."
+        )
         return _library_error(
-            http_status.HTTP_507_INSUFFICIENT_STORAGE,
-            "insufficient_storage",
-            "There is no space left in the folder with your photos.",
+            http_status.HTTP_507_INSUFFICIENT_STORAGE, "insufficient_storage", message
         )
     if error.errno not in WRITE_REFUSED:
         return None
     message = (
         f"LibrePhotos may not write to {folder}. Make it writable for LibrePhotos,"
-        " or choose another Upload folder for this user in the Admin area under Users."
+        f" or {another_folder}"
         if user.is_staff
         else "LibrePhotos may not write to the folder with your photos. Ask your"
         " administrator to look at it."

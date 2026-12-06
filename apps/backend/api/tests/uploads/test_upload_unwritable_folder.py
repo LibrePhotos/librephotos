@@ -58,8 +58,26 @@ class UnwritableLibraryFolderTest(UploadIntoAlbumTestBase):
             response = self.complete(upload_id)
 
         self.assertEqual(507, response.status_code, response.content)
-        self.assertEqual("insufficient_storage", self.error_of(response)["code"])
+        error = self.error_of(response)
+        self.assertEqual("insufficient_storage", error["code"])
+        self.assertIn("Free some space, or ask your administrator.", error["message"])
+        self.assertNotIn(self.scan_dir.name, error["message"])
         self.assert_kept_for_a_retry(upload_id)
+
+    def test_a_full_disk_is_named_to_an_administrator(self):
+        User.objects.filter(pk=self.user.pk).update(is_staff=True)
+        upload_id = self.stage()
+        full = OSError(errno.ENOSPC, "No space left on device")
+
+        with patch("api.photos.no_replace.shutil.copyfile", side_effect=full):
+            response = self.complete(upload_id)
+
+        self.assertEqual(507, response.status_code, response.content)
+        error = self.error_of(response)
+        self.assertIn(
+            os.path.join(self.scan_dir.name, "uploads", "web"), error["message"]
+        )
+        self.assertIn("Free some space", error["message"])
 
     def test_the_retry_after_the_folder_is_fixed_imports_the_file(self):
         upload_id = self.stage()
