@@ -48,7 +48,8 @@ const USE_CASE: UseCase = {
           <li>Model downloads from Hugging Face, or none if you copy the models in by hand.</li>
           <li>
             A daily check on github.com for the newest release, which sends nothing about your server. Switch it off in
-            the site settings or with <code>UPDATE_CHECK=false</code>.
+            the site settings or with <code>UPDATE_CHECK=false</code>. Only if an admin agrees does it ask
+            stats.librephotos.app instead, with a random server id, so the project can count servers.
           </li>
           <li>
             Map tiles, from PhotoPrism&apos;s tile server by default. Choose OpenStreetMap, or <strong>None</strong> to
@@ -264,7 +265,10 @@ const USE_CASE: UseCase = {
       q: "Does LibrePhotos send telemetry?",
       a: (
         <p>
-          LibrePhotos itself has none. ONNX Runtime, which runs the models, sends usage data to Microsoft from its
+          Only if an admin agrees: LibrePhotos asks once whether the daily release check may send a random server id,
+          the version and the install type to stats.librephotos.app, which counts servers. Nothing is sent until an
+          admin says yes, and the <strong>Count this server</strong> switch takes it back at any time; see{" "}
+          <Link to="/docs/installation/environment-variables#update-check-count">Counting this server</Link>. ONNX Runtime, which runs the models, sends usage data to Microsoft from its
           version 1.29 on; LibrePhotos switches that off by default from 1.6.0 with <code>ORT_DISABLE_TELEMETRY</code>.
           See <Link to="/docs/installation/environment-variables#onnx-runtime-telemetry">ONNX Runtime telemetry</Link>.
         </p>

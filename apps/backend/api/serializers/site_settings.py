@@ -26,7 +26,9 @@ from api.runtime.features import (
     feature_locked,
     site_setting_key,
 )
-from api.updates.check import update_check_locked
+from api.updates.check import update_check_count_locked, update_check_locked
+
+ASKED_FIELDS = ("error_reporting_asked", "update_check_count_asked")
 
 
 def feature_field(feature: Feature) -> str:
@@ -148,6 +150,17 @@ class SiteSettingsRequest(serializers.Serializer[None]):
         help_text="Ask github.com once a day for the newest release and tell admins"
         " about a newer one; turning it on checks at once.",
     )
+    update_check_count = JsonBooleanField(
+        required=False,
+        help_text="Let the update check ask stats.librephotos.app with a random id,"
+        " this server's version and install type, so the project can count"
+        " active servers. Setting it answers update_check_count_asked too.",
+    )
+    update_check_count_asked = JsonBooleanField(
+        required=False,
+        help_text="true: an admin answered whether this server is counted, or"
+        " closed the question; it is not asked again. false changes nothing.",
+    )
 
     # The What's new card after an update (#2305).
     whats_new_enabled = JsonBooleanField(
@@ -209,6 +222,15 @@ class SiteSettingsRequest(serializers.Serializer[None]):
             )
         return value
 
+    def validate_update_check_count(self, value: bool) -> bool:
+        if value and update_check_count_locked():
+            raise serializers.ValidationError(
+                "UPDATE_CHECK or UPDATE_CHECK_COUNT is turned off in the server"
+                " environment. Change it there and restart the server.",
+                code="update_check_count_locked",
+            )
+        return value
+
     def validate_oidc_button_label(self, value: str) -> str:
         label = value.strip()
         if len(label) > MAX_OIDC_BUTTON_LABEL:
@@ -248,13 +270,9 @@ class SiteSettingsRequest(serializers.Serializer[None]):
         return stored_days(value)
 
     def validate(self, attrs: Mapping[str, object]) -> Mapping[str, object]:
-        if attrs.get("error_reporting_asked") is False:
-            # A client posting back what GET answered must not ask again.
-            attrs = {
-                key: value
-                for key, value in attrs.items()
-                if key != "error_reporting_asked"
-            }
+        unasked = {key for key in ASKED_FIELDS if attrs.get(key) is False}
+        if unasked:
+            attrs = {key: value for key, value in attrs.items() if key not in unasked}
             if not attrs:
                 return attrs
         if not attrs:
@@ -448,6 +466,21 @@ class SiteSettingsSerializer(serializers.Serializer[None]):
         required=False,
         help_text="The update check's site switch (GET /api/updates/ has its"
         " state). Staff only.",
+    )
+    update_check_count = serializers.BooleanField(
+        required=False,
+        help_text="Whether an admin agreed that the update check counts this"
+        " server at stats.librephotos.app. Staff only.",
+    )
+    update_check_count_asked = serializers.BooleanField(
+        required=False,
+        help_text="Whether an admin answered if this server is counted, or closed"
+        " the question. Staff only.",
+    )
+    update_check_count_locked = serializers.BooleanField(
+        required=False,
+        help_text="UPDATE_CHECK=false or UPDATE_CHECK_COUNT=false in the"
+        " environment: the server is never counted and nobody is asked. Staff only.",
     )
     model_download = SiteModelDownloadSerializer(required=False, allow_null=True)
     error_reporting = serializers.CharField(

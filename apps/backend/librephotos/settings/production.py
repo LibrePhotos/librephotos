@@ -462,10 +462,23 @@ CONSTANCE_CONFIG = {
     # UPDATE_CHECK environment variable) is a hard off above this switch.
     "UPDATE_CHECK": (
         True,
-        "Ask stats.librephotos.app once a day which LibrePhotos release is the"
-        " newest (github.com when it fails), and tell admins when it is newer"
-        " than this server. The request carries a random id, this server's"
-        " version and install type, so the project can count active servers.",
+        "Ask github.com once a day which LibrePhotos release is the newest, and"
+        " tell admins when it is newer than this server. With UPDATE_CHECK_COUNT"
+        " on, stats.librephotos.app is asked instead.",
+        bool,
+    ),
+    "UPDATE_CHECK_COUNT": (
+        False,
+        "An admin agreed that the update check asks stats.librephotos.app with a"
+        " random id, this server's version and install type, so the project can"
+        " count active servers. Off until an admin says yes.",
+        bool,
+    ),
+    "UPDATE_CHECK_COUNT_ASKED": (
+        False,
+        "Written by the one-time question to admins and the Site settings switch,"
+        " not a setting: whether an admin answered if this server is counted, so"
+        " nobody is asked again.",
         bool,
     ),
     "UPDATE_CHECK_RESULT": (
