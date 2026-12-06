@@ -39,6 +39,9 @@ A transaction that needs the row of an account and other rows locks the accounts
 | Transaction | Accounts it locks first |
 |---|---|
 | Deleting accounts (`_lock_accounts` in `accounts/deletion.py`) | every account deleted together, `deleted`, and the owners of the libraries shared with them |
+| Making a manual stack (`CreateManualStackView`) | the owner |
+| Naming a face or drawing one (`person_named` in `faces/people.py`, `AddFaceView`) | the owner |
+| Rebuilding the face clusters (`create_all_clusters`) | the owner |
 | Changing or ending a library share | the owner |
 | Starting a library share | the owner and the recipient |
 | `set_recipients` | the owner, the people on the list before and on the new one |
@@ -46,13 +49,15 @@ A transaction that needs the row of an account and other rows locks the accounts
 | A place (`places/membership.py`) | the owner |
 | A job for everyone (`lock_all_starts`) | every account |
 
-`lock_users` takes `FOR NO KEY UPDATE`, so other requests can still write rows that point at the account, whose foreign key takes a key lock, while a large deletion runs. A job start waits for it.
+`lock_users` takes `FOR NO KEY UPDATE`, so other requests can still write rows that point at the account, whose foreign key takes a key lock, while a large deletion runs. A job start waits for it, and so do the writers of the table above.
 
 After the accounts, a deletion locks the user's library (`_lock_library`): the photos in pk order, the clustering lock and the people in pk order, as every change of people and faces does. Django's own updates take the rows as they lie in the table. A person delete or a merge that had locked one person and waited for the next could then wait for the deletion, and the deletion for it.
 
 Without this order PostgreSQL ended one of the two with a deadlock: a deletion met a switch of a library share, a report of removed files met a change of a library share, or a person shared with an account of a lower id met the start of a job for everyone.
 
-What a delete removes is read before its transaction begins. A library share or a job that another request commits in between points at the account, and the delete fails on the foreign key with everything as it was. `DeleteUserViewSet` then runs it once more, with the new row.
+<Since version="1.8.0" /> Django's collector reads what a delete removes before the `pre_delete` receivers run, and a row it did not read points at the account when the delete commits. `delete_account` and `delete_accounts` (`accounts/deletion.py`, used by `DeleteUserViewSet` and the Django admin) therefore take the accounts of `_lock_accounts` before Django collects. A writer that locks the account itself with `lock_account` (`accounts/user_locks.py`) then either commits first, and its row is collected, or waits for the delete and finds the account gone: `lock_account` raises `AccountGoneError`, a 401 with the code `user_not_found`, as for a token of an account deleted earlier. `cluster_all_faces` ends its job as cancelled on it.
+
+A row written by code that does not lock the account, such as a scan, can still come in between. The delete then fails on the foreign key with everything as it was, and `DeleteUserViewSet` runs it once more, with the new row. The model is `verification/sharing/DeletedAccountWrites.tla`.
 
 ## Rows `deleted` can only have once
 

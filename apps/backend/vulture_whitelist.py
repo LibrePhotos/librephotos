@@ -69,6 +69,8 @@ _.save_model  # method in api/admin.py (UserAdmin)
 _.get_readonly_fields  # method in api/admin.py (UserAdmin)
 _.has_view_permission  # method in api/admin.py (UserAdmin)
 _.has_delete_permission  # method in api/admin.py (UserAdmin, SuperuserGroupAdmin)
+_.delete_model  # method in api/admin.py (UserAdmin)
+_.delete_queryset  # method in api/admin.py (UserAdmin)
 _.megapixels  # property in api/models/photo_metadata.py (serializer ReadOnlyField)
 
 # http.server's BaseHTTPRequestHandler calls "do_" + the request's method by

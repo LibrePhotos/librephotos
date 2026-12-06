@@ -105,6 +105,8 @@ Deleting a user removes the account, so it can no longer sign in, but it does no
 
 Since 1.3.0, deleting a user also turns off everything of theirs that people without an account could open: public album links, photo links and public photos. Those links stop working for anyone who opens them. Nobody can sign in as `deleted`, so nobody could turn them off later. Links left on by users deleted with an older version are turned off when you upgrade to 1.3.0. <Since version="1.8.0" /> That includes a link the user turns on while the deletion is still running.
 
+<Since version="1.8.0" /> Deleting a user with many photos takes a while. A request the user makes meanwhile, on another device for example, waits for the deletion and then signs them out, instead of failing with a server error. A stack they were making or a face they were naming in that moment either goes to `deleted` with the rest of the library or is not saved. A face clustering of theirs that ends after the deletion stops as cancelled, not failed.
+
 Albums and photos the user shared with other users of the instance stay shared. Those users keep seeing them, now owned by `deleted`. Photos that other users shared with the deleted user are taken out of the deleted user's albums, so the people those albums are shared with cannot open them later. The photos stay in their owners' libraries.
 
 A user deleted after another one can have an album or a tag with the same name as one that `deleted` already holds. Two albums are never mixed into one, so nobody gets to see one user's photos through the other user's shares:

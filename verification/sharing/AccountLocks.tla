@@ -28,8 +28,9 @@
 \*              faces, then the rows of the share.
 \*   rekey      directory_watcher/file_handlers.py: a replaced file, with the
 \*              photo, its people and its faces.
-\*   cluster    faces/classify.py create_all_clusters: the clustering lock, the
-\*              people, the faces, and the owner of the new rows at the commit.
+\*   cluster    faces/classify.py create_all_clusters: the account, the
+\*              clustering lock, the people, the faces, and the owner of the new
+\*              rows at the commit.
 \*   report     views/scan_triggers.py ScanFilesView: files reported removed are
 \*              detached from the photos, then the job for the others starts
 \*              (_lock_starts).
@@ -84,7 +85,7 @@ Work(t) ==
 First(t) ==
   CASE t = "owner" -> Lock({"owner", "deleted"}, "n")
     [] t = "recipient" -> Lock(Accounts, "n")
-    [] t \in {"switch", "end", "report"} -> Lock({"owner"}, "n")
+    [] t \in {"switch", "end", "report", "cluster"} -> Lock({"owner"}, "n")
     [] t \in {"create", "people"} -> Lock({"owner", "recipient"}, "n")
     [] t = "all" -> Lock(Accounts, "x")
     [] OTHER -> <<>>

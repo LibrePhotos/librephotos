@@ -385,7 +385,7 @@ their ids (`lock_users` in `apps/backend/api/accounts/user_locks.py`, `FOR NO KE
 | `people` | `set_recipients` (`api/faces/person_shares.py`): on the first share the photos, then the person, then the rows of the share |
 | `remove` | `delete_people` (`api/faces/people.py`) of both people, and the part of `merge_people` (`api/faces/merge.py`) that deletes one: the people `FOR UPDATE`, their faces, and the rows of the share with the cascade |
 | `rekey` | `rekey_replaced_file` (`api/directory_watcher/file_handlers.py`): the photo `FOR UPDATE`, its people, its faces |
-| `cluster` | `create_all_clusters` (`api/faces/classify.py`): the clustering lock, the people, the faces |
+| `cluster` | `create_all_clusters` (`api/faces/classify.py`): the account (`lock_account`), the clustering lock, the people, the faces |
 | `report` | `ScanFilesView` (`api/views/scan_triggers.py`): `detach_removed`, then the start of the scan of the other files (`_lock_starts`, `FOR UPDATE`) |
 | `all` | `lock_all_starts` (`api/jobs/queue.py`) |
 
@@ -429,6 +429,26 @@ Promise: no public link of a deleted account's photos and albums is left on.
 | DeletedOwnerLinks | post | TRUE | current code | ok |
 | DeletedOwnerLinksBrokenBefore | pre | TRUE | mutation (the code before this fix) | NoLinkWithoutAnOwner |
 | DeletedOwnerLinksBrokenNoRecheck | post | FALSE | mutation | NoLinkWithoutAnOwner |
+
+## DeletedAccountWrites
+
+Promise: a request of an account that is being deleted gets a 4xx, never a 500, and the delete of the account works the
+first time. PostgreSQL; on SQLite the transactions run one after the other.
+
+| Process | Backend |
+|---|---|
+| `deleter` | `DeleteUserViewSet.perform_destroy` (`api/views/user.py`) -> `delete_account` (`api/accounts/deletion.py`): the accounts of `_lock_accounts` (`LockBeforeCollect`), Django's collector, `prepare_user_deletion`, the delete of the account row, the commit with the deferred foreign keys; the view runs a failed delete once more |
+| `writer` | a request that adds a row the account owns: `CreateManualStackView` (`api/views/stacks.py`), `person_named` (`api/faces/people.py`) and `AddFaceView` (`api/views/faces.py`), `create_all_clusters` (`api/faces/classify.py`); with `WriterLocks` it takes `lock_account` (`api/accounts/user_locks.py`) first and answers 401 when the account is gone |
+
+| Config | WriterLocks | LockBeforeCollect | Kind | Expected |
+|---|---|---|---|---|
+| DeletedAccountWrites | TRUE | TRUE | current code | ok |
+| DeletedAccountWritesBefore | FALSE | FALSE | mutation (the code before this fix) | NoServerError |
+| DeletedAccountWritesBrokenNoWriterLock | FALSE | TRUE | mutation | NoServerError |
+| DeletedAccountWritesBrokenCollectFirst | TRUE | FALSE | mutation | DeletedTheFirstTime |
+
+Left out: writers that do not lock the account (a scan, an upload). Their row can still make the delete fail on the
+foreign key, and the view runs it once more. The lock order of the new account locks is AccountLocks (`cluster`).
 
 ## DeletedLibraries
 

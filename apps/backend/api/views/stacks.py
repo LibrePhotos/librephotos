@@ -26,6 +26,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from api.accounts.user_locks import lock_account
 from api.drf.pagination import PAGE_PARAMETERS, PaginatedViewMixin
 from api.drf.params import parse_body, parse_query
 from api.drf.request_user import request_user
@@ -444,6 +445,7 @@ class CreateManualStackView(APIView):
         if photos.count() != len(unique_hashes):
             raise ValidationError("Some photos not found")
 
+        lock_account(user)
         stack = PhotoStack.create_or_merge(user, PhotoStack.StackType.MANUAL, photos)
         if stack is None:
             raise ValidationError("Some photos not found")

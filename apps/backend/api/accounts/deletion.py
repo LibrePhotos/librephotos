@@ -12,6 +12,7 @@ Registered from :meth:`api.apps.ApiConfig.ready`.
 
 from typing import Any
 
+from django.db import transaction
 from django.db.models import Exists, Model, OuterRef, Q, QuerySet
 from django.db.models.signals import post_delete, pre_delete
 from django.utils import timezone
@@ -216,7 +217,10 @@ def _going(user: User, origin: Model | QuerySet[Any] | None) -> set[int]:
 
 
 def _lock_accounts(user: User, origin: Model | QuerySet[Any] | None) -> None:
-    going = _going(user, origin)
+    _lock_going(_going(user, origin))
+
+
+def _lock_going(going: set[int]) -> None:
     shared_with_them = LibraryShare.objects.filter(recipient__in=going)
     owners = shared_with_them.values_list("owner_id", flat=True)
     lock_users({*going, *owners, get_deleted_user().pk})
@@ -242,6 +246,18 @@ def prepare_user_deletion(
     for other in User.objects.filter(pk__in=others):
         _share_main_files(instance, other)
     enqueue_task(forget_similarity_index, instance.id)
+
+
+def delete_account(user: User) -> None:
+    with transaction.atomic():
+        _lock_going({user.pk})
+        user.delete()
+
+
+def delete_accounts(users: QuerySet[User]) -> None:
+    with transaction.atomic():
+        _lock_going(set(users.values_list("pk", flat=True)))
+        users.delete()
 
 
 def register() -> None:

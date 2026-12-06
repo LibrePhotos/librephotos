@@ -26,6 +26,7 @@ from rest_framework_simplejwt.token_blacklist.models import (
     OutstandingToken,
 )
 
+from api.accounts.deletion import delete_account, delete_accounts
 from api.accounts.permissions import outranks_or_equals
 from api.accounts.sessions import save_user_fields, set_new_password
 from api.accounts.signup_lock import hold_signups
@@ -209,6 +210,12 @@ class UserAdmin(admin.ModelAdmin):
             save_user_fields(obj, changed)
         except NotFound as error:
             raise Http404(str(error.detail)) from error
+
+    def delete_model(self, request: HttpRequest, obj: User) -> None:
+        delete_account(obj)
+
+    def delete_queryset(self, request: HttpRequest, queryset: QuerySet[User]) -> None:
+        delete_accounts(queryset)
 
 
 if admin.site.is_registered(Group):
