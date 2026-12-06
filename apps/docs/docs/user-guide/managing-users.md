@@ -125,6 +125,9 @@ Since 1.3.0, you can put a user's uploads somewhere else: pick a folder in the *
 
 Uploaded photos always belong to the user who uploaded them. If the upload folder is outside the user's scan directory, the photos still show up in their library, but a scan of the scan directory does not look in that folder and the folder view does not list it.
 
+<Since version="1.8.0" /> When LibrePhotos may not write to the upload folder, because it is read-only or belongs to another system user, an upload ends with a message that says so: an administrator sees the folder and what to do, other users are asked to tell their administrator. A full disk ends with "There is no space left in the folder with your photos." The uploaded file stays on the server until the upload is finished again, so a retry after you fix the folder imports it. Up to 1.7.0 both answered with a server error.
+
+
 ## Giving each user their own folder automatically {#giving-each-user-their-own-folder-automatically}
 
 Admin area → Site settings has a **Create a folder for each new user** switch, off by default. With it on, creating a user — from the admin panel, from self registration, or through single sign-on — also creates `/data/<username>` and assigns it as that user's scan directory, so you no longer have to make the folder on the host and assign it by hand for every account.
