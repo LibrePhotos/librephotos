@@ -35,6 +35,7 @@ from api.photos.right_drive import WrongDriveError, on_wrong_drive
 from api.runtime import binaries, sidecars
 from api.runtime.features import feature_enabled
 from api.thumbnails import thumbhash
+from api.thumbnails.unreadable import UnreadableImageError, undecodable
 from api.video import color
 from api.video.ffmpeg_budget import thumbnail_threads
 from api.video.no_metadata import NO_METADATA
@@ -439,10 +440,13 @@ INVALID_DATA_EXITS = frozenset(
 )
 
 
+UNREADABLE_MEDIA = (UnreadableVideoError, UnreadableImageError)
+
+
 def log_media_failure(
     log: logging.Logger, error: Exception, message: str, *args: object
 ) -> None:
-    if isinstance(error, UnreadableVideoError):
+    if isinstance(error, UNREADABLE_MEDIA):
         log.warning(message, *args)
         return
     log.exception(message, *args)
@@ -888,7 +892,7 @@ def repair_thumbnails(photo_id: uuid.UUID, version: int) -> None:
         color.record(thumbnail.photo)
     try:
         staged = stage_thumbnails(thumbnail, ticket)
-    except UnreadableVideoError as error:
+    except UNREADABLE_MEDIA as error:
         logger.warning("could not repair the thumbnails of %s: %s", photo_id, error)
         return
     publish_thumbnails(thumbnail, staged)
@@ -1194,10 +1198,17 @@ def calculate_aspect_ratio(thumbnail: Thumbnail) -> None:
             "the big thumbnail of photo %s is not on disk; no aspect ratio",
             thumbnail.photo_id,
         )
-    except Exception:
-        logger.exception(
-            "could not calculate aspect ratio for image %s",
-            thumbnail.thumbnail_big.path,
+    except Exception as error:
+        if not undecodable(error):
+            logger.exception(
+                "could not calculate aspect ratio for image %s",
+                thumbnail.thumbnail_big.path,
+            )
+            return
+        logger.warning(
+            "the big thumbnail of photo %s cannot be read; no aspect ratio: %s",
+            thumbnail.photo_id,
+            error,
         )
 
 

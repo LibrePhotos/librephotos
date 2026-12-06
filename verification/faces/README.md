@@ -12,6 +12,8 @@ everystate -config <X>.cfg <Spec>.tla
 
 Last confirmed against the code at a1779aa48; DuplicateResolve at 94bd69a5e plus the fix of 1.8.0 (`fix/race-dup-resolve`); PersonGetOrCreate at a03479725 plus the unique constraint of 1.8.0 (`fix/race-people`); PersonLocks at a03479725 plus the lock order of 1.8.0 (`fix/race-people-locks`); PersonMerge, FaceScan, FaceRegions, FaceLabels, FaceCrops and FaceLockOrder at d01d7ec55 plus the fixes of 1.8.0 they describe.
 
+FaceScan was compared again when a face scan whose thumbnail cannot be decoded started to log a warning instead of an error (`_record_photo_error` in `api/directory_watcher/processing_jobs.py`, 1.8.0): the photo is counted failed and marked as before, so no step of the model changed.
+
 ## AlbumMembers
 
 Promise (`apps/backend/api/albums/members.py` module doc): once someone stops being a contributor, no photo they added stays linked; becoming a contributor again starts from none. A contributor adds photos to a shared album while the owner demotes or removes them.

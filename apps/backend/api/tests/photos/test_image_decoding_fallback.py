@@ -9,6 +9,7 @@ from PIL import Image
 
 from api.photos.media_files import is_valid_media
 from api.thumbnails import decoding
+from api.thumbnails.unreadable import UnreadableImageError
 
 FIXTURE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fixtures", "niaz.jpg"
@@ -63,8 +64,9 @@ class ImageDecodingFallbackTests(unittest.TestCase):
         header += struct.pack("<IiiHHIIiiII", 40, 30000, 30000, 1, 24, 0, 0, 0, 0, 0, 0)
         with open(path, "wb") as handle:
             handle.write(header)
-        with self.assertRaises(Image.DecompressionBombError):
+        with self.assertRaises(UnreadableImageError) as raised:
             decoding.thumbnail(path, 100)
+        self.assertIsInstance(raised.exception.__cause__, Image.DecompressionBombError)
         self.assertFalse(decoding.can_decode(path))
 
     def test_text_that_libvips_reads_as_a_matrix_is_not_an_image(self):

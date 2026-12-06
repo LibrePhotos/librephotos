@@ -108,7 +108,9 @@ def calculate_perceptual_hash(image_path: str, hash_size: int = 8) -> str | None
     # OSError covers a missing, unreadable or unidentified file; ValueError a
     # mode or size the conversion or the DCT cannot take.
     except (OSError, ValueError, Image.DecompressionBombError) as e:
-        logger.error("Failed to calculate perceptual hash for %s: %s", image_path, e)
+        logger.warning(
+            "could not calculate the perceptual hash of %s: %s", image_path, e
+        )
         return None
 
 
