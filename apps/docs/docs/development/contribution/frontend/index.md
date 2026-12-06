@@ -204,6 +204,8 @@ Everything below is relative to
   require a logged-in user, routes under `public` do not, and `__root.tsx` is the shell they all
   render into. `routeTree.gen.ts` is generated from this folder by the TanStack Router plugin —
   never edit it by hand.
+  <Since version="1.8.0" /> It is committed exactly as the plugin writes it and Prettier skips it,
+  so running the tests or the dev server no longer leaves it changed.
 - Pages should be split up into React components, which you can find in
   [components](https://github.com/LibrePhotos/librephotos/tree/dev/apps/frontend/src/components),
   grouped by feature.
