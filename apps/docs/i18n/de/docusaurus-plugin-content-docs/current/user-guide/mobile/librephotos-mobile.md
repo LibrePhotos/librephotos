@@ -256,8 +256,8 @@ einer Speicherkarte, die du wieder einsteckst, ist es wieder ausgeschlossen.
 <Since version="1.8.0" /> **Wi-Fi only** gilt für den ganzen Upload: Die App
 prüft direkt vor dem Senden eines Fotos noch einmal und beendet den Upload, wenn das Handy
 das WLAN verlässt (oder das Ladegerät, bei **Charging only**). Der Tab Backup sagt
-*„Waiting for Wi-Fi“* (Warten auf WLAN), das Foto wird von vorn noch einmal gesendet, und ein
-so beendeter Upload zählt nicht als fehlgeschlagener Versuch. Ist das Handy wieder im
+*„Waiting for Wi-Fi“* (Warten auf WLAN), das Foto geht später ab dem letzten Teil weiter, den der Server
+bestätigt hat, und ein so beendeter Upload zählt nicht als fehlgeschlagener Versuch. Ist das Handy wieder im
 WLAN, während die App offen ist, starten die wartenden Uploads innerhalb einer Minute, ohne
 die Fotobibliothek noch einmal zu scannen. Vorher warteten sie, bis die App das nächste Mal
 geöffnet wurde. Zwei Grenzen: Die App bemerkt den Wechsel aus dem WLAN einen Moment nachdem er
@@ -268,6 +268,19 @@ App wieder läuft.
 <Since version="1.8.0" /> Ein Foto, das der Server fünf Mal abgelehnt hat (zum Beispiel
 weil dein Konto kein Scan-Verzeichnis hat), wird nicht mehr bei jeder
 Synchronisierung noch einmal gesendet. Es bleibt als fehlgeschlagen in der Warteschlange, bis du im Tab Backup auf **Retry failed** (Fehlgeschlagene erneut versuchen) tippst.
+
+<Since version="1.8.0" /> Die App sendet jedes Foto und Video in Teilen von höchstens
+1 MB, damit Uploads durch einen Reverse Proxy mit der Standardgrenze von nginx
+(`client_max_body_size 1m`) kommen, die auch der Proxy der LibrePhotos-Docker-Installation
+behält. Wenn ein Upload abbricht (die App wird geschlossen, das Handy verlässt das WLAN,
+die Verbindung reißt ab), macht der nächste Versuch beim letzten Teil weiter, den der Server
+bestätigt hat, statt von vorn zu beginnen. Einen Upload, den der Server nach einem Tag verworfen hat,
+beginnt die App von vorn, ebenso ein Foto, das sich auf dem Handy dazwischen geändert hat.
+Auf iOS ist jeder Teil eine eigene Übertragung im Hintergrund: Hält iOS die App an, kann der
+laufende Teil noch fertig werden, und der nächste Teil geht hinaus, wenn die App wieder läuft.
+Lehnt der Proxy schon einen Teil als zu groß ab (HTTP 413), versucht die App dieses Foto nicht
+weiter, und der Tab Backup sagt das. Erhöhe die Grenze des Proxys (`client_max_body_size` in nginx),
+zum Beispiel auf `2m`, und tippe dann auf **Retry failed**.
 
 ## Synchronisierungsstatus und Reparatur {#sync-status-and-repair}
 

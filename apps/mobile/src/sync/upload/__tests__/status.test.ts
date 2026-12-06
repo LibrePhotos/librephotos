@@ -22,6 +22,8 @@ import {
   holdUploadForAlbum,
   markDone,
   queueList,
+  refuseUpload,
+  retryFailed,
   setBackupConfig,
 } from "@librephotos/local-db";
 import { photoItem } from "@/sync/__tests__/fake-source";
@@ -159,6 +161,16 @@ describe("backupState", () => {
     );
     const state = await stateOf(t);
     expect(state.blocker).toEqual({ kind: "failed", count: 1 });
+  });
+
+  it("names uploads the server refused as too large until they are retried", async () => {
+    const ids = await seedSelected(t, 3, 3);
+    await enqueueBackups(t.db);
+    await refuseUpload(t.db, ids[0]);
+    await refuseUpload(t.db, ids[1]);
+    expect((await stateOf(t)).blocker).toEqual({ kind: "too_large", count: 2 });
+    await retryFailed(t.db);
+    expect((await stateOf(t)).blocker).toBeNull();
   });
 
   it("says how many photos wait because the phone did not name their album", async () => {

@@ -31,6 +31,7 @@
 import {
   BACKOFF_BASE_MS,
   beginSelectedUpload,
+  forgetUploadProgress,
   HASH_STATE_ICLOUD,
   holdUploadForAlbum,
   isUploadSelected,
@@ -40,10 +41,13 @@ import {
   MAX_ATTEMPTS,
   nextEligible,
   QUEUE_ITEM_COLUMNS,
+  refuseUpload,
   rememberUploadedHash,
   setQueueState,
+  setUploadProgress,
   settleUnchangedUpload,
   uploadedHashOf,
+  uploadResumeOf,
   withdrawUnselectedUpload,
   type AppDatabase,
   type QueueItem,
@@ -55,7 +59,7 @@ import { storeHash } from "@/sync/device/hasher";
 import type { AssetMaterializer } from "@/sync/device/types";
 import type { UploadGate } from "./gate";
 import type { ExcludedAlbumCheck } from "./selection";
-import { rawMd5, type UploadResult, type UploadTransport } from "./transport";
+import { HttpError, rawMd5, uploadIsStale, type UploadResult, type UploadResume, type UploadTransport } from "./transport";
 
 export class UploadAbortedError extends Error {
   constructor() {
@@ -314,6 +318,8 @@ async function processItem(
         hash,
         userId: opts.userId,
         md5: fetchedMd5,
+        resume: await uploadResumeOf(db, assetId),
+        onChunk: (saved: UploadResume) => setUploadProgress(db, assetId, saved),
         signal: transfer.signal,
       };
       uploaded = await untilStopped(opts.signal, (stop) => {
@@ -341,11 +347,6 @@ async function processItem(
     }
     const { uploadId, md5: uploadedMd5 } = uploaded;
 
-    // 3. Finalize with device-timestamp fallback (issue #614). The checksum is
-    // the one the transport measured on the bytes it just sent; the stored hash
-    // is only a fallback, because a hash recorded during the hash pass can be
-    // stale by the time the bytes go out and the server rejects the mismatch
-    // with a permanent 400 (see UploadResult.md5).
     const sentMd5 = uploadedMd5 ?? fetchedMd5 ?? rawMd5(hash, opts.userId);
     const completed = await untilStopped(opts.signal, (signal) =>
       opts.transport.complete({
@@ -357,7 +358,10 @@ async function processItem(
         deviceModifiedAt: item.modified_at ?? null,
         signal,
       })
-    );
+    ).catch(async (err: unknown) => {
+      if (uploadIsStale(err)) await forgetUploadProgress(db, assetId);
+      throw err;
+    });
 
     await rememberUploadedHash(db, assetId, sentMd5 + String(opts.userId));
     await markDone(db, assetId, completed.photoId);
@@ -375,6 +379,12 @@ async function processItem(
       return;
     }
     const message = err instanceof Error ? err.message : String(err);
+    if (err instanceof HttpError && err.status === 413) {
+      await refuseUpload(db, assetId);
+      res.failed += 1;
+      res.lastError = message;
+      return;
+    }
     await markFailed(db, assetId, message, now(), base);
     res.failed += 1;
     res.lastError = message;

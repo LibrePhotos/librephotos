@@ -315,6 +315,36 @@ export async function setUploadProgress(
   );
 }
 
+export type UploadResume = { uploadId: string; offset: number };
+
+export async function uploadResumeOf(db: AppDatabase, assetId: string): Promise<UploadResume | null> {
+  const row = await db.get<{ upload_id: string | null; upload_offset: number } | undefined>(
+    sql`SELECT upload_id, upload_offset FROM upload_queue WHERE asset_id = ${assetId}`
+  );
+  return row?.upload_id ? { uploadId: row.upload_id, offset: row.upload_offset } : null;
+}
+
+export async function forgetUploadProgress(db: AppDatabase, row: QueueRow): Promise<void> {
+  await db.run(sql`UPDATE upload_queue SET upload_id = NULL, upload_offset = 0 WHERE ${rowOf(row)}`);
+}
+
+export const UPLOAD_TOO_LARGE = "upload_too_large";
+
+export async function refuseUpload(db: AppDatabase, row: QueueRow): Promise<void> {
+  await db.run(
+    sql`UPDATE upload_queue SET state = 'failed', attempts = ${MAX_ATTEMPTS}, last_error = ${UPLOAD_TOO_LARGE},
+          next_attempt_at = NULL, upload_id = NULL, upload_offset = 0
+        WHERE ${rowOf(row)}`
+  );
+}
+
+export async function refusedUploadCount(db: AppDatabase): Promise<number> {
+  const row = await db.get<{ c: number }>(
+    sql`SELECT COUNT(*) AS c FROM upload_queue WHERE state = 'failed' AND last_error = ${UPLOAD_TOO_LARGE}`
+  );
+  return row.c;
+}
+
 export async function resetInFlightUploads(db: AppDatabase): Promise<number> {
   const { changes } = await runWrite(
     db,
