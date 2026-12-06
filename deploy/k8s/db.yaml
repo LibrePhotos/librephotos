@@ -34,7 +34,7 @@ spec:
           valueFrom:
             configMapKeyRef:
               key: DB_NAME
-              name: backend
+              name: database
         # On a fresh volume the image first runs a temporary server that only
         # listens on the Unix socket. Checking over TCP keeps the Pod NotReady
         # until the real server is up, so a restore (README.md) cannot start

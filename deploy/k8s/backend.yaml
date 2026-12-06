@@ -24,6 +24,8 @@ spec:
         envFrom:
         - configMapRef:
             name: backend
+        - configMapRef:
+            name: database
         - secretRef:
             name: backend
         - secretRef:
