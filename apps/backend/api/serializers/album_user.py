@@ -866,6 +866,15 @@ class AlbumUserListQuery(serializers.Serializer[None]):
     )
 
 
+class PublicAlbumBySlugQuery(serializers.Serializer[None]):
+    username = serializers.CharField(
+        default="",
+        allow_blank=True,
+        trim_whitespace=False,
+        help_text="When set, the album must belong to this account",
+    )
+
+
 class AlbumUserQuery(PublicViewQuery):
     """Opening a user album, also through its public link."""
 
