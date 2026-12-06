@@ -7468,14 +7468,16 @@
     {
       "spec": "sharing/LinkWrites.tla",
       "config": "sharing/LinkWritesRace.cfg",
+      "expect": "ok"
+    },
+    {
+      "spec": "sharing/LinkWrites.tla",
+      "config": "sharing/LinkWritesClientCheck.cfg",
       "expect": {
         "status": "invariant",
         "name": "RevokedIsClosed"
       },
-      "bug": {
-        "finding": null,
-        "description": "Known residual: the link is revoked in another window between the question whether it is open and the change. Only the server can refuse that change"
-      }
+      "mutation": "The code before #3296: the app asks whether the link is open and then sends the change, so a revoke in another window in between opens it again"
     },
     {
       "spec": "sharing/AlbumSave.tla",

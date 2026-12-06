@@ -12,26 +12,22 @@ type ToggleUserAlbumPublicParams = {
   sharing_options?: PublicSharingOptions;
 };
 
-async function isAlbumPublic(albumId: string): Promise<boolean> {
-  const albums = await endpoints.fetchUserAlbumsList(apiClient);
-  return albums.some(album => String(album.id) === albumId && album.public);
-}
-
 async function writeAlbumLink(params: ToggleUserAlbumPublicParams): Promise<void> {
   const { albumId, public: isPublic, slug, expires_at, sharing_options } = params;
   const line = `album:${albumId}`;
-  const send = () =>
+  const send = (onlyIfOpen: boolean) => () =>
     endpoints.setUserAlbumPublic(apiClient, {
       albumId,
       isPublic,
       slug,
       expiresAt: expires_at,
       sharingOptions: sharing_options,
+      onlyIfOpen,
     });
   const changesLink = slug !== undefined || expires_at !== undefined || sharing_options !== undefined;
-  if (!isPublic) await linkWrites.close(line, send);
-  else if (changesLink) await linkWrites.change(line, () => isAlbumPublic(albumId), send);
-  else await linkWrites.open(line, send);
+  if (!isPublic) await linkWrites.close(line, send(false));
+  else if (changesLink) await linkWrites.change(line, send(true));
+  else await linkWrites.open(line, send(false));
 }
 
 export const useToggleUserAlbumPublicMutation = (options: MutationErrorOptions = {}) =>

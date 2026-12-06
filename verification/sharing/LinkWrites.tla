@@ -8,6 +8,8 @@
 (* Ask, Asked  its turn: with Check the app first asks the server whether  *)
 (*             the link is still open, and drops the change if it is not.  *)
 (* Land        the server makes the change, which also opens the link.     *)
+(*             With ServerChecks the change says "only if still open"      *)
+(*             (only_if_open), and the server refuses it on a closed link. *)
 (* Revoke      the user revokes the link in this window. The request goes  *)
 (*             out at once (LandNow). After = "again": what waits is       *)
 (*             dropped, and when a change was on its way, a second request *)
@@ -19,7 +21,7 @@
 (***************************************************************************)
 EXTENDS Naturals
 
-CONSTANTS MaxPicks, After, Check, Race
+CONSTANTS MaxPicks, After, Check, Race, ServerChecks
 
 VARIABLES open, meant, window, picks, waiting, change, now, again
 
@@ -50,9 +52,11 @@ Asked ==
   /\ UNCHANGED <<open, meant, picks, now, again>>
 
 Land ==
-  /\ change = "sent"
-  /\ open' = TRUE /\ change' = "idle"
-  /\ UNCHANGED <<meant, window, picks, waiting, now, again>>
+  /\ change = "sent" /\ change' = "idle"
+  /\ IF ServerChecks /\ ~open
+       THEN window' = "revoked" /\ waiting' = 0 /\ UNCHANGED open
+       ELSE open' = TRUE /\ UNCHANGED <<window, waiting>>
+  /\ UNCHANGED <<meant, picks, now, again>>
 
 Revoke ==
   /\ window = "shown" /\ now = "idle"

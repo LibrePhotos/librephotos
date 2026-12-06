@@ -31876,6 +31876,11 @@
             "format": "date-time",
             "nullable": true,
             "description": "When the link expires; null or blank clears it, absent keeps it"
+          },
+          "only_if_open": {
+            "type": "boolean",
+            "default": false,
+            "description": "Change the link only while it is open: a link revoked meanwhile stays revoked and the answer is 409 link_closed"
           }
         },
         "required": [
@@ -32486,6 +32491,11 @@
               }
             ],
             "nullable": true
+          },
+          "only_if_open": {
+            "type": "boolean",
+            "default": false,
+            "description": "Change the link only while the album is public: a link revoked meanwhile stays revoked and the answer is 409 link_closed"
           }
         },
         "required": [
