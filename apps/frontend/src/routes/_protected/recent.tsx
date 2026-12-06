@@ -27,7 +27,7 @@ function RecentlyAddedPhotos() {
   // photo's capture date; null while the user has no photos.
   const recentlyAddedPhotosDate = data?.date ?? undefined;
 
-  const emptyAction = useScanEmptyStateAction(t("emptystate.recent.description"));
+  const emptyAction = useScanEmptyStateAction(t("emptystate.recent.description"), photosFlat.length === 0, "photos");
   const emptyStateConfig: EmptyStateConfig = useMemo(
     () => ({
       icon: <Clock size={40} />,

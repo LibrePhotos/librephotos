@@ -2,12 +2,14 @@
  * A rough box: the server looks for the face in it (#1117). While it does, and when there is no face
  * in the box, the photo's People section says so and offers to keep the box as drawn.
  */
+import { photoGridKeys, photoKeys } from "@librephotos/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { defined } from "../../../util/defined.test-utils";
 import { settledMutationWith } from "../../../util/hookHarness.test-utils";
+import { queryClient } from "../../api";
 import { drawnFaceResults } from "../drawnFaceResults";
 import { useAddFaceMutation } from "./useAddFaceMutation";
 import { useDrawnFaceResult, type DrawnFaceOutcome } from "./useDrawnFaceResult";
@@ -86,6 +88,17 @@ describe("useAddFaceMutation with a rough box", () => {
 
     expect(drawnFaceResults.get("h1")).toBeUndefined();
     expect(toasts.requestFailed).toHaveBeenCalledOnce();
+  });
+
+  it("loads the photo again when its picture changed after the box was drawn", async () => {
+    respond(409, { errors: [{ message: "the picture changed", code: "picture_changed" }] });
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+
+    await settledMutationWith(useAddFaceMutation, request);
+
+    expect(toasts.requestFailed).toHaveBeenCalledOnce();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: photoKeys.details() });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: photoGridKeys.all });
   });
 });
 

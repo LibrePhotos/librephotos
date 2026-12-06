@@ -147,7 +147,7 @@ describe("ConfigBurstDetection", () => {
 
     expect(rows()).toHaveLength(2);
     expect(enabledSwitch("Sequence via API").checked).toBe(false);
-    expect(row(7).textContent).toContain(i18n.t("settings.burst.soft_criterion"));
+    expect(row(7).textContent).toContain(i18n.t("usersettings.photos.seriesguess"));
   });
 
   it("keeps such a rule, and every key of the others, when a rule is switched on", async () => {

@@ -36,7 +36,9 @@ const settle = () =>
 
 describe("useSignUpMutation", () => {
   it("refreshes the first-time-setup answer", async () => {
-    stubs.get.mockResolvedValueOnce({ isFirstTimeSetup: true }).mockResolvedValue({ isFirstTimeSetup: false });
+    stubs.get
+      .mockResolvedValueOnce({ isFirstTimeSetup: true, installation: "server" })
+      .mockResolvedValue({ isFirstTimeSetup: false, installation: "server" });
     stubs.post.mockResolvedValue({ username: "admin", email: "", first_name: "", last_name: "" });
 
     let firstTimeSetup: boolean | undefined;

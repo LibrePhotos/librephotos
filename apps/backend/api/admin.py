@@ -35,7 +35,12 @@ from api.accounts.throttling import (
     release_attempt,
     reserve_attempt,
 )
-from api.accounts.usernames import is_taken, new_username, taken_message
+from api.accounts.usernames import (
+    is_only_one_called,
+    is_taken,
+    new_username,
+    taken_message,
+)
 from api.faces.deduplicate import (
     DEDUPLICATE_FACES_CHUNK_SIZE,
     deduplicate_faces_of_photos,
@@ -348,7 +353,9 @@ class ThrottledAdminAuthenticationForm(AdminAuthenticationForm):
                 code="throttled",
             )
         cleaned = super().clean()
-        throttle.release()
+        checked = username and self.cleaned_data.get("password")
+        if not checked or is_only_one_called(username, self.get_user()):
+            throttle.release()
         return cleaned
 
 

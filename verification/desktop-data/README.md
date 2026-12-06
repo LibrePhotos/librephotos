@@ -144,3 +144,9 @@ Promises: the photo is always a whole file (`Intact`); no write of the app drops
 | WriteBackFixedNoCheck | TRUE | TRUE | FALSE | FALSE | all | mutation | NoAppClobber |
 
 `WriteBackExternal` is the residual: another app that saves between the check and the rename loses its save, a window of two system calls instead of the whole read, edit and write. `WriteBackNoLock` shows the lock is needed once the check and the rename are separate steps.
+
+## Needs no model
+
+- **Editable fields** (`useEditable`) save one after the other, and the typed value stays on screen until the file shows it (`WriteBack` is the file).
+- **Server details, folder listings and JPEG headers** are read for the photo on screen; an answer for a photo that was left is dropped.
+- **The info cache** is keyed by the file's version, and the thumbnail queue only orders reads.

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { ApiError, markNetworkFailure } from "@librephotos/api-client";
+import { markNetworkFailure } from "@librephotos/api-client";
 import { recentSyncLog, type AppDatabase } from "@librephotos/local-db";
 import { createTestDb, type TestDb } from "@librephotos/local-db/testing";
 import { createAlbum, deleteAlbum, favoritePhotos, renamePerson } from "@/mutations/actions";
@@ -8,14 +8,14 @@ import { createDrainWake, OVERDUE_WAKE_MS } from "../drain-wake";
 import { resetBootReclaimForTests } from "../jobs/worker";
 import { syncAll, syncDueJobs, type SyncAllOptions } from "../orchestrator";
 import { drainOutbox, type OutboxExecutor } from "../outbox/replay";
-import { FakeSource, emptyStore, personItem, photoItem, userAlbumItem } from "./fake-source";
+import { FakeSource, emptyStore, personItem, photoItem, refusal, userAlbumItem } from "./fake-source";
 
 type Wire = { online: boolean; refuses?: boolean; sent: string[] };
 
 function executorOver(wire: Wire): OutboxExecutor {
   const send = (kind: string) => async (): Promise<void> => {
     if (!wire.online) throw markNetworkFailure(new TypeError("Network request failed"));
-    if (wire.refuses) throw new ApiError(403, `/${kind}/`, "refused");
+    if (wire.refuses) throw refusal(403, `/${kind}/`, "refused");
     wire.sent.push(kind);
   };
   return {
@@ -35,6 +35,7 @@ function executorOver(wire: Wire): OutboxExecutor {
     albumDelete: send("albumDelete"),
     albumCover: send("albumCover"),
     personRename: send("personRename"),
+    serverAnswers: async () => wire.online,
   };
 }
 

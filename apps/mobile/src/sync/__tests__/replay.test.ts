@@ -29,7 +29,7 @@ import {
 } from "@/mutations/outbox";
 import { drainOutbox, reconcileTempAlbum, type OutboxExecutor } from "../outbox/replay";
 import { syncAll } from "../orchestrator";
-import { FakeSource, emptyStore, photoItem, userAlbumItem } from "./fake-source";
+import { FakeSource, emptyStore, photoItem, refusal, userAlbumItem } from "./fake-source";
 
 /** Executor that records calls and can be told to fail specific kinds. */
 function makeExecutor(over: Partial<OutboxExecutor> = {}): OutboxExecutor & { calls: string[] } {
@@ -57,6 +57,7 @@ function makeExecutor(over: Partial<OutboxExecutor> = {}): OutboxExecutor & { ca
     albumDelete: rec("albumDelete"),
     albumCover: rec("albumCover"),
     personRename: rec("personRename"),
+    serverAnswers: async () => true,
     ...over,
   };
 }
@@ -112,7 +113,7 @@ describe("drainOutbox", () => {
     const logs: unknown[] = [];
     const exec = makeExecutor({
       favorite: async () => {
-        throw new ApiError(400, "/photosedit/favorite/", "bad request");
+        throw refusal(400, "/photosedit/favorite/", "bad request");
       },
     });
     const res = await drainOutbox(t.db, exec, {
@@ -426,7 +427,7 @@ describe("drainOutbox", () => {
     const { tempId } = await createAlbum(t.db, { title: "offline", photoIds: ["p1"] });
     const exec = makeExecutor({
       albumCreate: async () => {
-        throw new ApiError(400, "/albums/user/", "bad request");
+        throw refusal(400, "/albums/user/", "bad request");
       },
     });
     expect((await drainOutbox(t.db, exec)).dropped).toBe(1);
@@ -460,7 +461,7 @@ describe("drainOutbox", () => {
     await hidePhotos(t.db, { imageHashes: ["hA"], hidden: true });
     const exec = makeExecutor({
       rating: async () => {
-        throw new ApiError(403, "/photosedit/rating/", "forbidden");
+        throw refusal(403, "/photosedit/rating/", "forbidden");
       },
     });
     expect(await drainOutbox(t.db, exec)).toEqual({ replayed: 1, dropped: 1, remaining: 0 });
@@ -479,7 +480,7 @@ describe("drainOutbox", () => {
 
     const exec = makeExecutor({
       favorite: async () => {
-        throw new ApiError(404, "/photosedit/favorite/", "not found");
+        throw refusal(404, "/photosedit/favorite/", "not found");
       },
     });
     await drainOutbox(t.db, exec);
@@ -507,10 +508,10 @@ describe("a refused album or person edit", () => {
 
     const refused = makeExecutor({
       albumAdd: async () => {
-        throw new ApiError(403, "/albums/user/edit/5/", "forbidden");
+        throw refusal(403, "/albums/user/edit/5/", "forbidden");
       },
       albumCreate: async () => {
-        throw new ApiError(400, "/albums/user/", "bad request");
+        throw refusal(400, "/albums/user/", "bad request");
       },
     });
     await syncAll(t.db, source, {
@@ -617,7 +618,7 @@ describe("album delete + cover replay", () => {
     const toasts: { kind: string }[] = [];
     const exec = makeExecutor({
       albumDelete: async () => {
-        throw new ApiError(404, "/albums/user/9/", "not found");
+        throw refusal(404, "/albums/user/9/", "not found");
       },
     });
     const res = await drainOutbox(t.db, exec, { onToast: (x) => toasts.push(x) });

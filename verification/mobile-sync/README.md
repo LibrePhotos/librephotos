@@ -1,6 +1,6 @@
 # mobile-sync
 
-TLA+ models of the mobile app's sync: the switch of accounts against a running drain, the delta pull against the server's 410 rule, the local database migrations at boot, the offline outbox replay and what starts it, album edits and captions against what the server sends, and the single-flight sync drain.
+TLA+ models of the mobile app's sync: the switch of accounts against a running drain, the delta pull against the server's 410 rule, the local database migrations at boot, the offline outbox replay and what starts it, answers that did not come from LibrePhotos, requests that are never answered, album edits and captions against what the server sends, and the single-flight sync drain.
 
 Run one model from this folder:
 
@@ -10,7 +10,7 @@ everystate -config <X>.cfg <Spec>.tla
 
 `node scripts/check-verification.mjs` at the repo root runs every model and checks each result against the tables below.
 
-Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against e0729769b with verify/mobile-actions-settings applied.
+Last confirmed against the code at 94bd69a5e (AccountSwitch, MigrationBoot, OutboxReplay with the session-end fix of #3177); DeltaHorizon also against the 1.8.0 cursor (`SyncCursor` in `apps/backend/api/views/sync.py`, `remote_delta` in `apps/mobile/src/sync/jobs/handlers.ts`); AlbumEdits, CaptionDetail, OutboxWake and SyncDrain against e0729769b with verify/mobile-actions-settings applied; ForeignAnswer and HungRequest against d01d7ec55 with fix/foreign-answers applied.
 
 The findings are numbered as in the maintainers' mobile-sync verification report. #1 is fixed; #2, #3, #4, #5 and #7 are fixed in 1.8.0 (MigrationBoot, OutboxReplay and SyncDrain last confirmed against the code of those fixes), and every configuration that recorded one of them is now a mutation of the code before it.
 
@@ -130,6 +130,63 @@ Every config uses `N = 5`, so the last page is short, except DeltaHorizonEvenPag
 
 - #1 (fixed in 1.8.0): the server answered 410 when the cursor row's `last_modified` was older than 90 days, so the second seed page of a library untouched for 90 days, and the next pass of a quiet entity, were refused; the handler never passed `allowReseed`, so the client cleared and reseeded until `maxJobs` ran out.
 
+## ForeignAnswer
+
+A few queued changes and a server that stops and starts. While it is down, something else answers for it: a proxy with a 404 or 403 page, or a captive portal with a 200 page. The queue holds a change the server takes, one it refuses itself, and one that gets a page every time although the server is up (a route an older server does not have, a filter in front of it).
+
+Promises:
+
+- `OutageRefusesNothing`: only the server's own refusal ends a change.
+- `DoneIsThere`: a change that left the queue as done is on the server.
+- `OutageParksNothing`: the app does not give up on a change the server would take.
+- `Ends` (liveness): once the server stays up, every change is sent, refused or parked, so one that is never taken holds back the others only for its tries.
+
+The rule is shared by the phone's outbox, the desktop app's edits and its backup.
+
+| Action | Code |
+|---|---|
+| `Claim`, `Window` | `nextOutboxRow` (phone, `HeadBlocks`), `claimOutboxEntry` and `claimNextUpload` (desktop), and the wait after a try |
+| `OwnAnswer` | a 2xx that parses, or a 4xx with the server's own error body |
+| `ForeignAnswer` | `isForeignAnswer` in `packages/api-client/src/answers.ts`, called by `judgeFailure` and `isUnreachable` |
+| `Asked` | `serverAnswers`: the try counts only when LibrePhotos answers `/api/imagetag/` |
+| `PortalTaken` | a 200 page for a request whose answer has no body; `readBody` in `transport/client.ts` throws a `ForeignAnswerError` for it |
+| `Flip` | the server stops or starts, also between the answer and the question |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| ForeignAnswer | | current code, phone | ok |
+| ForeignAnswerDesktop | `HeadBlocks = FALSE` | current code, desktop app | ok |
+| ForeignAnswerFinal | `Rule = "final"` | mutation: any 4xx refuses the change (before 1.8.0) | OutageRefusesNothing |
+| ForeignAnswerPortalDeletes | `ReadBody = FALSE` | mutation: a portal's 200 deletes the album (before 1.8.0) | DoneIsThere |
+| ForeignAnswerCounted | `Rule = "count"` | mutation: every foreign answer counts | OutageParksNothing |
+| ForeignAnswerNeverCounted | `Rule = "never"` | mutation: none counts | Ends (liveness) |
+
+The server stops and starts at most four times, so that at most two of the three tries can be counted wrongly. In the code it takes eight: each time the server has to come back between the page and the question. The change is then parked, not lost.
+
+Left out: an answer that looks like the server's own. JSON that another service gives with a 200 completes a favourite, a rating, a caption, an album's deletion or an upload, and an empty 200 or a 204 completes a deletion.
+
+## HungRequest
+
+One request of a sync run that may never be answered, the triggers that come after it, and a logout. No timer fires while no screen is open.
+
+Promises: a logout or a sign-in never waits for a request (`StopEnds`, liveness), and what a trigger asks for is done, unless the account is left (`Served`, liveness).
+
+| Action | Code |
+|---|---|
+| `Trigger` | `startRun` in `apps/mobile/src/sync/orchestrator.ts`, which first calls `expireRequests`; `runBackgroundPass` calls it too |
+| `Send`, `Answer` | `runClient` and `limited` in `apps/mobile/src/lib/requests.ts` |
+| `Grow`, `Timer` | the limit of `limited` and its `setTimeout` |
+| `Stop`, `Stopped` | `stopSync`; the signal ends the wait in `limited`, and `runWorker` hands the job back |
+
+| Config | Differs from the code | Kind | Expected |
+|---|---|---|---|
+| HungRequest | | current code | ok |
+| HungRequestNoSignal | `PassSignal = FALSE` | mutation: the signal is read between jobs only (before 1.8.0) | StopEnds (liveness) |
+| HungRequestNoLimit | `Limit = "none"` | mutation: before 1.8.0 | Served (liveness) |
+| HungRequestTimerOnly | `Limit = "timer"` | mutation: only the timer ends a request | Served (liveness) |
+
+Left out: a request that hangs in a background pass holds that pass until the system ends it or the next trigger comes. The transfer of a file and the download of an original from iCloud (`untilStopped` in `apps/mobile/src/sync/upload/worker.ts`) have the signal but no limit, so `Served` does not hold for them: on iOS a stuck one holds the run until a logout or a sign-in.
+
 ## MigrationBoot
 
 Promise: a healthy database is never wiped (`NoSpuriousWipe`), a wipe keeps the outbox and upload queue (`OutboxKept`), and it keeps the `PRESERVED_META_KEYS` rows of `app_meta`, the recorded account and the logout marker (`MetaKept`).
@@ -167,7 +224,7 @@ Promises:
 |---|---|
 | `Edit` | `apps/mobile/src/mutations/actions.ts` `mutate()`: mirror write, `photo_edit_base` copy and outbox row in one batch |
 | `Claim` | `apps/mobile/src/mutations/outbox.ts` `nextOutboxRow` and `markInflight`. The claim walks the live rows in id order, skips a held row and every later row that overlaps a skipped one, and stops at the first other row: it claims that row, or nothing while it waits out its backoff |
-| `SendOk`, `SendTransient`, `SendServerError`, `SendReject` | `apps/mobile/src/sync/outbox/replay.ts` `drainOutbox`. `SendOk` is `deleteOutboxRow`. `failOutboxRow` is uncounted for a network failure (`isNetworkFailure`), 408, 429, 502, 503 and 504, honouring a `Retry-After` of at most 16 minutes. It is counted for any other 5xx, for a 401 a fresh token got too and for any other error, and it holds the row at `MAX_ATTEMPTS`. `dropOutboxRow` for a 4xx restores the columns of the edit from `photo_edit_base` |
+| `SendOk`, `SendTransient`, `SendServerError`, `SendReject` | `apps/mobile/src/sync/outbox/replay.ts` `drainOutbox`. `SendOk` is `deleteOutboxRow`. `failOutboxRow` is uncounted for a network failure (`isNetworkFailure`), 408, 429, 502, 503, 504, 520 to 524 and 530, and for an answer that something else gave while the server was away (ForeignAnswer), honouring a `Retry-After` of at most 16 minutes. It is counted for any other 5xx, for a 401 a fresh token got too and for any other error, and it holds the row at `MAX_ATTEMPTS`. `dropOutboxRow` for a 4xx of the server's own restores the columns of the edit from `photo_edit_base` |
 | `Retry` | `retryParkedOutbox` (Retry in Sync status, and `DatabaseGate` at every app start) sets the row's counted attempts to `MAX_ATTEMPTS - 1`: one more try, and the next server error holds it again |
 | `Discard` | `discardParkedOutbox`: one batch deletes every held row, restores the photo of each, and only then deletes the `photo_edit_base` copies no live row needs |
 | `Window` | a row's backoff window passes |

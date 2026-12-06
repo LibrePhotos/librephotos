@@ -332,7 +332,7 @@ class SetUserAlbumShared(APIView):
             user_album_id,
             role,
         )
-        user_album_to_share.save()
+        members.save_album(user_album_to_share)
         return Response(album_user_card(user_album_to_share, request))
 
 

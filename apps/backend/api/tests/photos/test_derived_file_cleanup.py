@@ -10,6 +10,8 @@ from django.db import transaction
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from api.directory_watcher import file_handlers
+from api.editing import renditions
 from api.editing.files import preview_path, rendition_path
 from api.models import DerivedFileRemoval, Face, File, Photo, PhotoEdit, Thumbnail
 from api.models.task_queue import TaskSchedule
@@ -335,6 +337,66 @@ class EditFilesOfAReaddedPhotoTest(DerivedFilesTestCase):
             self.delete(self.gone)
 
         self.assertEqual([1], depths[:1])
+
+
+class EditFilesOfAReplacedPhotoTest(DerivedFilesTestCase):
+    def setUp(self):
+        super().setUp()
+        self.photos = [self.edited_photo(), self.edited_photo()]
+        self.rendition = self.write(rendition_path(self.hash))
+        self.preview = self.write(preview_path(self.hash))
+
+    def edited_photo(self):
+        photo = self.photo()
+        create_test_photo_edit(photo, rendition=PhotoEdit.Rendition.READY)
+        return photo
+
+    def replace(self, photo):
+        replaced = Photo.objects.get(pk=photo.pk)
+        with self.captureOnCommitCallbacks(execute=True), transaction.atomic():
+            file_handlers._become_new_picture(replaced, uuid.uuid4().hex)
+
+    def become_a_video(self, photo):
+        Photo.objects.filter(pk=photo.pk).update(video=True)
+        with self.captureOnCommitCallbacks(execute=True):
+            with mock.patch.object(renditions.thumbnails, "regenerate_thumbnails"):
+                renditions.follow_main_file(Photo.objects.get(pk=photo.pk))
+
+    def revert(self, photo):
+        with self.captureOnCommitCallbacks(execute=True):
+            with mock.patch.object(renditions, "_show"):
+                renditions.reset_edit(Photo.objects.get(pk=photo.pk))
+
+    def assert_edit_files(self, there):
+        paths = [self.rendition, self.preview]
+        self.assertEqual([there, there], [os.path.exists(path) for path in paths])
+
+    def test_the_other_edited_photo_keeps_them_until_it_is_replaced_too(self):
+        first, second = self.photos
+
+        self.replace(first)
+        self.assert_edit_files(True)
+
+        self.replace(second)
+        self.assert_edit_files(False)
+
+    def test_the_other_edited_photo_keeps_them_until_it_is_reverted_too(self):
+        first, second = self.photos
+
+        self.revert(first)
+        self.assert_edit_files(True)
+
+        self.revert(second)
+        self.assert_edit_files(False)
+
+    def test_the_other_edited_photo_keeps_them_until_both_are_videos(self):
+        first, second = self.photos
+
+        self.become_a_video(first)
+        self.assert_edit_files(True)
+
+        self.become_a_video(second)
+        self.assert_edit_files(False)
 
 
 class MediaFolderTest(DerivedFilesTestCase):

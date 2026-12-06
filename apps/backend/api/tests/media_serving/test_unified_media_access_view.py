@@ -11,13 +11,17 @@ caller can observe, so a refactor that preserves behaviour keeps them green.
 
 import datetime
 import os
+from urllib.parse import quote, unquote
 
+from django.conf import settings
 from django.test import TestCase, override_settings
-from rest_framework.test import APIRequestFactory
+from rest_framework.test import APIClient, APIRequestFactory
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from api.mime import RAW_MIME_TYPE
 from api.models.album_user_share import AlbumUserShare
+from api.models.file import File
+from api.models.photo import Photo
 from api.photos.media_files import get_or_create_file
 from api.tests.utils import (
     ONE_PIXEL_PNG,
@@ -469,6 +473,76 @@ class UnifiedThumbnailAccessTest(TestCase):
     def test_direct_mode_404s_when_the_thumbnail_file_is_missing(self):
         response = _unified("thumbnails_big", self.photo.image_hash, user=self.owner)
         self.assertEqual(response.status_code, 404)
+
+
+NAMES_A_URL_CHANGES = (
+    "Foto%20Urlaub.jpg",
+    "100% x.jpg",
+    "Was?.jpg",
+    "Grüße aus Köln.jpg",
+    "Bild #1.jpg",
+)
+
+
+class ProxyAddressOfOriginalsTest(TestCase):
+    def setUp(self):
+        self.owner = create_test_user()
+
+    def _photo_at(self, path, **fields):
+        photo = create_test_photo(owner=self.owner, **fields)
+        File.objects.filter(pk=photo.main_file.pk).update(path=path)
+        return photo
+
+    def _assert_leads_to(self, response, path):
+        address = response["X-Accel-Redirect"]
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(unquote(address), path)
+        self.assertEqual(address, quote(path))
+        self.assertNotIn("?", address)
+        self.assertNotIn("#", address)
+
+    def test_photos_in_the_library(self):
+        for name in NAMES_A_URL_CHANGES:
+            with self.subTest(name=name):
+                photo = self._photo_at(f"{settings.PHOTOS}/50% Reise?/{name}")
+                response = _unified("photos", photo.image_hash, user=self.owner)
+                self._assert_leads_to(response, f"/original/50% Reise?/{name}")
+
+    def test_photos_outside_the_library(self):
+        for name in NAMES_A_URL_CHANGES:
+            with self.subTest(name=name):
+                photo = self._photo_at(f"/mnt/stick/{name}")
+                response = _unified("photos", photo.image_hash, user=self.owner)
+                self._assert_leads_to(response, f"/mnt/stick/{name}")
+
+    def test_videos_on_both_addresses(self):
+        for name in [n.replace(".jpg", ".mp4") for n in NAMES_A_URL_CHANGES]:
+            photo = self._photo_at(f"{settings.PHOTOS}/{name}", video=True)
+            for path in ("photos", "video"):
+                with self.subTest(name=name, path=path):
+                    response = _unified(path, photo.image_hash, user=self.owner)
+                    self._assert_leads_to(response, f"/original/{name}")
+
+    def test_the_file_name_is_readable_for_the_browser(self):
+        for name, disposition in (
+            ("IMG_1.jpg", 'inline; filename="IMG_1.jpg"'),
+            ("Köln.jpg", "inline; filename*=utf-8''K%C3%B6ln.jpg"),
+            ('Das "Haus".jpg', r'inline; filename="Das \"Haus\".jpg"'),
+        ):
+            with self.subTest(name=name):
+                photo = self._photo_at(f"{settings.PHOTOS}/{name}")
+                response = _unified("photos", photo.image_hash, user=self.owner)
+                self.assertEqual(response["Content-Disposition"], disposition)
+
+    def test_a_photo_without_a_file_is_not_found(self):
+        photo = create_test_photo(owner=self.owner)
+        Photo.objects.filter(pk=photo.pk).update(main_file=None)
+        for address in (photo.image_hash, f"{photo.image_hash}?original=1"):
+            with self.subTest(address=address):
+                client = APIClient()
+                client.cookies["jwt"] = _token_for(self.owner)
+                response = client.get(f"/media/photos/{address}")
+                self.assertEqual(response.status_code, 404)
 
 
 class UnifiedOriginalPhotoTest(TestCase):

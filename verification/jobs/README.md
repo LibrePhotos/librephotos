@@ -30,26 +30,28 @@ Promise: each member of a task group (`enqueue_group`) runs on at most one worke
 | `Renew` | `Worker._renew` -> `store.renew` (a `False` result marks the lease lost: `Worker._lose`, then `LeaseLostError` at the next `checkpoint()`, which the model leaves out) |
 | `ReaperRead`, `ReaperLost` | `store.requeue_expired` (run by `Pool.tick` every 30 s): the read of expired rows, then `_lost` per row |
 
-Constants: `Workers`, `Tasks`, `MaxAttempts`, `MaxCrashes`, `Cap`; switches `AtomicClaim` (FALSE is the mutation), `AllowStall` (a live worker misses renewing for a whole lease: host suspend, DB outage, SQLite write lock held over 10 min), `Fenced` (the code since #3170: every write after the claim matches the attempt, `store._held` = pk, `status=RUNNING`, `worker` and the claim's `started_at`, the holder `<<w, inc>>` here, and `_lost` from the reaper also `lease_until < now`; FALSE is the code before it), `SinglePool` (FALSE: several hosts, each with its pool and reaper).
+Constants: `Workers`, `Tasks`, `MaxAttempts`, `MaxCrashes`, `Cap`; switches `AtomicClaim` (FALSE is the mutation), `LeaseFromWrite` (the lease counts from the moment the claim holds its lock; FALSE is the code up to 1.7.0, which read the clock before it waited for the lock), `AllowStall` (a live worker misses renewing for a whole lease: host suspend, DB outage, SQLite write lock held over 10 min), `Fenced` (the code since #3170: every write after the claim matches the attempt, `store._held` = pk, `status=RUNNING`, `worker` and the claim's `started_at`, the holder `<<w, inc>>` here, and `_lost` from the reaper also `lease_until < now`; FALSE is the code before it), `SinglePool` (FALSE: several hosts, each with its pool and reaper).
 
-| Config | Workers | Tasks | MaxAttempts | MaxCrashes | Cap | AtomicClaim | AllowStall | Fenced | SinglePool | Kind | Expected | Finding |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| QueueLease | 2 | 2 | 2 | 1 | 2 | TRUE | FALSE | TRUE | TRUE | current code, crashes only | ok | |
-| QueueLeaseBig | 3 | 2 | 2 | 2 | 2 | TRUE | FALSE | TRUE | TRUE | current code, crashes only | ok | |
-| QueueLeaseBroken | 2 | 2 | 2 | 1 | 2 | FALSE | FALSE | TRUE | TRUE | mutation | NoDoubleExecution | |
-| QueueLeaseStall | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | TRUE | TRUE | current code | ok | #4, fixed in #3170 |
-| QueueLeaseUnfenced | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | FALSE | TRUE | mutation (code before #3170) | EndedCountExact | |
-| QueueLeaseStallCap | 2 | 2 | 2 | 1 | 1 | TRUE | TRUE | TRUE | TRUE | current code, limit of the fence | CapRespected | #4 |
-| QueueLeaseMultiPool | 2 | 2 | 2 | 1 | 2 | TRUE | FALSE | TRUE | FALSE | current code | ok | multi-pool requeue, fixed in #3170 |
-| QueueLeaseMultiPoolUnfenced | 2 | 2 | 2 | 1 | 2 | TRUE | FALSE | FALSE | FALSE | mutation (code before #3170) | NoDoubleExecution | |
-| QueueLeaseFenced | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | TRUE | TRUE | current code (also checks `EveryTaskEnds`) | ok | |
-| QueueLeaseFencedBig | 2 | 2 | 2 | 2 | 2 | TRUE | TRUE | TRUE | TRUE | current code | ok | |
-| QueueLeaseFencedDouble | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | TRUE | TRUE | limit of the fix | NoDoubleExecution | #4 |
+| Config | Workers | Tasks | MaxAttempts | MaxCrashes | Cap | AtomicClaim | LeaseFromWrite | AllowStall | Fenced | SinglePool | Kind | Expected | Finding |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| QueueLease | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | FALSE | TRUE | TRUE | current code, crashes only | ok | |
+| QueueLeaseBig | 3 | 2 | 2 | 2 | 2 | TRUE | TRUE | FALSE | TRUE | TRUE | current code, crashes only | ok | |
+| QueueLeaseBroken | 2 | 2 | 2 | 1 | 2 | FALSE | TRUE | FALSE | TRUE | TRUE | mutation | NoDoubleExecution | |
+| QueueLeaseStall | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok | #4, fixed in #3170 |
+| QueueLeaseStaleClock | 2 | 2 | 2 | 1 | 2 | TRUE | FALSE | FALSE | TRUE | TRUE | mutation (code up to 1.7.0) | NoDoubleExecution | lease from a clock read before the lock |
+| QueueLeaseUnfenced | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | TRUE | FALSE | TRUE | mutation (code before #3170) | EndedCountExact | |
+| QueueLeaseStallCap | 2 | 2 | 2 | 1 | 1 | TRUE | TRUE | TRUE | TRUE | TRUE | current code, limit of the fence | CapRespected | #4 |
+| QueueLeaseMultiPool | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | FALSE | TRUE | FALSE | current code | ok | multi-pool requeue, fixed in #3170 |
+| QueueLeaseMultiPoolUnfenced | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | FALSE | FALSE | FALSE | mutation (code before #3170) | NoDoubleExecution | |
+| QueueLeaseFenced | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | TRUE | TRUE | TRUE | current code (also checks `EveryTaskEnds`) | ok | |
+| QueueLeaseFencedBig | 2 | 2 | 2 | 2 | 2 | TRUE | TRUE | TRUE | TRUE | TRUE | current code | ok | |
+| QueueLeaseFencedDouble | 2 | 2 | 2 | 1 | 2 | TRUE | TRUE | TRUE | TRUE | TRUE | limit of the fix | NoDoubleExecution | #4 |
 
-QueueLease last confirmed against `fix/race-queue-lease` (#3170) on 002f132c5.
+QueueLease last confirmed against the code at 4dd75e1a2 (#3291).
 
 - #4: up to #3170 a worker that lost its lease still ended the row another worker held, so the group follow-up fired before a member ran. The fence fixes the counts; what stays (QueueLeaseStallCap, QueueLeaseFencedDouble) is that a stalled worker keeps running the body until it reaches a checkpoint or finishes, so a member can run twice and the heavy cap can be exceeded meanwhile.
 - Multi-pool requeue: up to #3170, with several hosts, one reaper's `_lost` could requeue a task that another host's `Pool.replace` already requeued and a worker claimed again; `_lost` matched on pk and `status=RUNNING` only.
+- Lease from a clock read before the lock (QueueLeaseStaleClock): `claim` and `renew` took `timezone.now()`, then waited for the lock (on SQLite the write lock, up to `SQLITE_TIMEOUT_SECONDS`, 300 s), then wrote `lease_until` from that old time. A wait longer than the lease gave the task a lease that had run out, and the next reaper handed it to a second worker while the first ran it. With the 10-minute lease this only cost up to five of the ten minutes; `test_every_task_runs_once_across_processes`, with a lease of 2 s up to then, ran tasks twice on a loaded machine. Both now read the clock once they hold the lock.
 - QueueLeaseFencedDouble checks only `NoDoubleExecution` under the fix: fencing guards the writes, but a stalled worker still runs the task body while a second worker runs it again. Task bodies have to tolerate that.
 - QueueLeaseFenced and QueueLeaseFencedBig leave `NoDoubleExecution` out for that reason.
 
@@ -62,12 +64,15 @@ Promise: when the queue runs a job's head task (`scan_photos`, `cluster_all_face
 | `ClaimTask` | `apps/backend/api/jobs/store.py` `claim` -> `_hand_job_to` (hands the unstarted job row to the head: `LongRunningJob.claimed_by_task`, `held`) |
 | `ClaimJob` | `apps/backend/api/models/long_running_job.py` `LongRunningJob.claim` (UPDATE where `finished=False` and `started_at IS NULL`; None makes the task return) |
 | `Work` | an inline head's work, then `LongRunningJob.complete` (refused once the job ended) |
-| `Enqueue` | one step of a fan-out, each its own commit: `update_progress(current=0, target=N)` before the first item (refused once the job ended, as `set_result` is), then `enqueue_task` of the next item (`scan_jobs.scan_photos` / `_queue_scan_work`, `processing_jobs._queue_per_photo_tasks`, `date_rules_job.reapply_date_rules`, `library_write.write_photos`) |
+| `Target` | `update_progress(current=0, target=N)` (refused once the job ended, as `set_result` is) |
+| `QueueAll` | `store.add_pieces` (`queue.enqueue_pieces`: `scan_jobs._queue_scan_work`, `processing_jobs._queue_per_photo_tasks`, `date_rules_job.reapply_date_rules_job`, `library_write.write_library_metadata`) and `queue.enqueue_group` (`scan_faces`): one transaction queues every piece and lets go of the job (`leave_to_pieces`); `add_pieces` queues nothing once the job has ended |
+| `Enqueue` | `Atomic = FALSE`: one step of the fan-out up to 1.7.0, each its own commit: the progress before the first item, then `enqueue_task` of the next item |
 | `Return` | the fan-out head returns |
 | `Piece` | `apps/backend/api/directory_watcher/utils.py` `update_scan_counter(job_id, item=...)`: counts once per `CountedJobItem`, finishes the job at its target; the piece's row is then deleted |
 | `Raise` | the head raises (`MaxRaises`): `run_task` -> `store.fail`, which ends the head row and the chained step and, with `SettleRaise` (the code since 1.8.0), settles the job the head holds |
 | `LetGo`, `Succeed` | `store.succeed`: first commit `_let_go_of_job` (`claimed_by_task = NULL`), then the fenced end of the head row (#3170) and `_job_went_through` |
 | `Crash`, `Lost(TRUE, a)` | a hard kill, then `apps/backend/api/jobs/pool.py` `Pool.replace` (also after the memory watchdog's `EXIT_MEMORY`) or `Pool.shutdown` (also for a worker that exited during its grace) -> `store.requeue_worker` -> `store._lost(..., worker_gone=True)` -> `_settle_job` |
+| `Stop`, `Lose` with `counts = FALSE` | LibrePhotos is closed: the attempt ends at a checkpoint (`Worker.run_one` -> `store.put_back`), or `Pool.shutdown` kills it after its grace (`store.put_back_of_worker`); the attempt is not counted |
 | `Vanish`, `Expire` | the host goes away with the attempt (a Docker kill: `Pool.shutdown` never runs) and nobody renews the lease |
 | `Abandon` | `apps/backend/api/jobs/worker.py` `Worker.run_one` catches a `DatabaseError` while recording the end and claims the next task; the head row stays running |
 | `Stall`, `Renew` | a live attempt misses renewing its lease (laptop or VM suspend, a long database outage), and renews later (`Worker._renew`) |
@@ -75,9 +80,9 @@ Promise: when the queue runs a job's head task (`scan_photos`, `cluster_all_face
 | `Reaper`, `Lost(FALSE, holder)` | `store.requeue_expired` for any other holder (gone, moved on, or another host's) -> `store._lost(..., worker_gone=False)` -> `_settle_job` |
 | `FailStuck` | `apps/backend/api/jobs/cleanup.py` `fail_stuck_jobs` |
 
-Constants: `MaxAttempts`, `MaxCrashes`, `FanOut` (the head fans out to two pieces), `AllowStall` (one lapsed lease of a live head), `CrossPool` (the reaper that finds it is another host's), `Design` (`"fixed"` the code; `"old"` the code before #3171; `"reclaim"` the first version of #3171, which reopened the job row at every later claim of the head; `"traced"` the second, which left any job with a trace to its pieces and checked no liveness), and the mutations of `"fixed"`: `TraceCheck = FALSE` (only task rows count as a trace), `FailOnExpiry = FALSE` and `VouchByTask = FALSE` (the reaper renews whenever the holder's process is alive, as round 3 of #3171 did). The invariant `NoIdleVouch` says the reaper renews a lapsed lease only while its holder still runs the task.
+Constants: `MaxAttempts`, `MaxCrashes`, `MaxStops` (how often LibrePhotos is closed during an attempt), `StopCounts` (TRUE: a worker killed because LibrePhotos closes uses up an attempt, the code up to 1.7.0), `FanOut` (the head fans out to two pieces), `Atomic` (both pieces and the let-go are one commit, the code; FALSE is the code up to 1.7.0), `AllowStall` (one lapsed lease of a live head), `CrossPool` (the reaper that finds it is another host's), `Design` (`"fixed"` the code; `"old"` the code before #3171; `"reclaim"` the first version of #3171, which reopened the job row at every later claim of the head; `"traced"` the second, which left any job with a trace to its pieces and checked no liveness), and the mutations of `"fixed"`: `TraceCheck = FALSE` (only task rows count as a trace), `FailOnExpiry = FALSE` and `VouchByTask = FALSE` (the reaper renews whenever the holder's process is alive, as round 3 of #3171 did). The invariant `NoIdleVouch` says the reaper renews a lapsed lease only while its holder still runs the task.
 
-The code (`_settle_job`, in `_lost`'s transaction) acts only on a job its head still holds, that is one whose head has not returned: when the worker is gone and the job left no trace (no other task with its `job_id`, no `CountedJobItem`), the row gets `started_at = NULL` and the retry takes it over; in every other case (a trace: the head was killed part way through its fan-out or its inline counting; a lease expired; the last attempt) the job is failed. A head that returned has let go of its job, so its pieces finish it.
+The code (`_settle_job`, in `_lost`'s transaction) acts only on a job its head still holds, that is one whose head has not returned: when the worker is gone and the job left no trace (no other task with its `job_id`, no `CountedJobItem`), the row gets `started_at = NULL` and the retry takes it over; in every other case (a trace: the head was killed part way through its inline counting, or through a fan-out with `Atomic = FALSE`; a lease expired; the last attempt) the job is failed. A head that returned, or that queued all its pieces, has let go of its job, so its pieces finish it (`QueuedWorkGoesOn`).
 
 | Config | Design | TraceCheck | FailOnExpiry | FanOut | AllowStall | CrossPool | Kind | Expected | Finding |
 |---|---|---|---|---|---|---|---|---|---|
@@ -93,10 +98,14 @@ The code (`_settle_job`, in `_lost`'s transaction) acts only on a job its head s
 | JobRetryNoExpiryFail | fixed | TRUE | FALSE | FALSE | TRUE | FALSE | mutation | SucceededMeansWorked | |
 | JobRetryRaiseUnsettled | fixed (`SettleRaise = FALSE`) | TRUE | TRUE | FALSE | TRUE | FALSE | mutation (the code before 1.8.0), checks only `TypeOK` and `NoStuckJob` | NoStuckJob | 13 in `../platform` |
 | JobRetryVouchByProcess | fixed (`VouchByTask = FALSE`) | TRUE | TRUE | TRUE | FALSE | FALSE | mutation (round 3 of #3171), checks only `TypeOK` and `ChainEnds` | liveness ChainEnds | |
+| JobRetryQuit | fixed (`MaxStops = 4`) | TRUE | TRUE | FALSE | FALSE | FALSE | current code, closed again and again, no crash; also checks `QuitKeepsJob` | ok | |
+| JobRetryQuitFanOut | fixed (`MaxStops = 4`) | TRUE | TRUE | TRUE | FALSE | FALSE | current code, closed again and again while the head queues its pieces; also checks `QuitKeepsJob` and `QueuedWorkGoesOn` | ok | |
+| JobRetryQuitOneByOne | fixed (`MaxStops = 4`, `Atomic = FALSE`) | TRUE | TRUE | TRUE | FALSE | FALSE | mutation (the code up to 1.7.0) | QuitKeepsJob | |
+| JobRetryQuitCounts | fixed (`MaxStops = 4`, `StopCounts = TRUE`) | TRUE | TRUE | FALSE | FALSE | FALSE | mutation (the code up to 1.7.0) | QuitKeepsJob | |
 
-All run with `MaxAttempts = 3`, `MaxCrashes = 2` (kills and vanished hosts together), at most one lapsed lease and one abandoned head (JobRetry and JobRetryFanOut also one head that raises), and check `JobEnds` and `ChainEnds` (the chained step is eventually queued or cancelled) besides the invariants.
+All run with `MaxAttempts = 3`, `MaxCrashes = 2` (kills and vanished hosts together), at most one lapsed lease and one abandoned head (JobRetry and JobRetryFanOut also one head that raises and one that LibrePhotos is closed on; the JobRetryQuit ones no kill), and check `JobEnds` and `ChainEnds` (the chained step is eventually queued or cancelled) besides the invariants.
 
-JobRetry last confirmed against the head of `fix/race-job-retry-takeover` (#3171), including `Worker._register` clearing `task_id` and `Worker._renew` writing it under the running lock, which `NoIdleVouch` relies on. Not modelled: a stalled head on another host whose job was failed still does its domain work and may queue pieces, which count nothing into the ended job; the cap on the reaper's renewals (`Pool.VOUCH_LIMIT`, three leases without the worker's own heartbeat moving) for a process that is alive but hung. A head killed or abandoned after its fan-out's last commit and before its let-go is treated as cut short: Scan Faces queues its chunks in one `enqueue_group` transaction, so a kill in that window fails a job whose work was all queued.
+JobRetry last confirmed against the head of `fix/race-job-retry-takeover` (#3171), including `Worker._register` clearing `task_id` and `Worker._renew` writing it under the running lock, which `NoIdleVouch` relies on. `Stop` was added with Quit LibrePhotos (1.8.0). `Atomic` came with it; the mutations of older designs and JobRetryNoTraceCheck keep `Atomic = FALSE`. Not modelled: a stalled head on another host whose job was failed still does its domain work and may queue pieces, which count nothing into the ended job; the cap on the reaper's renewals (`Pool.VOUCH_LIMIT`, three leases without the worker's own heartbeat moving) for a process that is alive but hung.
 
 - #6: up to #3171, after a kill, the retried head task got None from `LongRunningJob.claim`, "succeeded" without working, the next chain step ran, and the job counted as running for 24 h. What stays (JobRetryCrossPool): with several hosts, another host's reaper cannot see that a head whose lease lapsed is alive, so it fails the job; a new start is then accepted while that head still works.
 

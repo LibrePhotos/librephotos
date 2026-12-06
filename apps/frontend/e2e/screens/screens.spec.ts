@@ -44,6 +44,13 @@ async function pinMemoriesDay(route: Route) {
   await route.continue({ url: url.toString() });
 }
 
+const GIGABYTE = 1_000_000_000;
+const STORAGE = { total_storage: 500 * GIGABYTE, used_storage: 120 * GIGABYTE, free_storage: 380 * GIGABYTE };
+
+async function answerStorage(route: Route) {
+  await route.fulfill({ json: STORAGE });
+}
+
 /**
  * Waits until every image inside the viewport has loaded real pixels, and the photo grid shows no
  * placeholder there: a tile labelled just "Photo" without a picture, whose page has not arrived.
@@ -68,6 +75,7 @@ async function openShot(page: Page, shot: ShotSpec) {
   // throttled handlers, and the grid then never loads the photos of a row that is half in view.
   await page.clock.setSystemTime(`${SHOTS_DAY}T10:00:00Z`);
   await page.route("**/api/memories**", pinMemoriesDay);
+  await page.route("**/api/storagestats/**", answerStorage);
   await page.goto(shot.route);
   await shot.prepare?.(page);
   await expect(shot.waitFor(page)).toBeVisible();

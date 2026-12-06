@@ -13,8 +13,11 @@ import i18n from "../../i18n";
 import { calculateFaceGridCells } from "../../util/gridUtils";
 import type { VirtualGridHandle } from "../virtual/VirtualGrid";
 import type { FaceActionHandlers } from "./faceActionRules";
+import { faceGridLayout } from "./faceGridRows";
 import type { GridRows } from "./hooks/useVirtualizedGrid";
 import { VirtualizedGridComponent } from "./VirtualizedGridComponent";
+
+const TEST_LAYOUT = { ...faceGridLayout(1184), columns: 4, faceSize: 96 };
 
 const noopMutation = vi.hoisted(() => ({ mutate: () => {} }));
 
@@ -101,7 +104,7 @@ beforeEach(async () => {
         <VirtualizedGridComponent
           containerRef={null}
           gridRef={createRef<VirtualGridHandle>()}
-          layout={{ columns: 4, faceSize: 96 }}
+          layout={TEST_LAYOUT}
           gridHeight={ROWS.length * 131}
           getCellContentsForTab={() => ROWS}
           getScrollPositions={() => []}
@@ -119,6 +122,7 @@ beforeEach(async () => {
           faceActions={actions}
           pendingFaceIds={new Set([21])}
           showScrubber
+          onKey={() => {}}
         />
       </MantineProvider>
     )
@@ -134,21 +138,32 @@ const labels = (selector: string) =>
   Array.from(container.querySelectorAll(selector)).map(element => element.getAttribute("aria-label"));
 
 describe("issue 599 - the faces grid's per-face buttons", () => {
-  it("gives every loaded face a button and a menu named after its group, and placeholders none", () => {
+  it("gives every loaded face a button named after its group, and placeholders none", () => {
     expect(labels("button[aria-label^='Face in']")).toEqual([
       "Face in Anna",
-      "Face in Unknown 001",
-      `Face in ${UNKNOWN_PERSON_NAME}`,
+      "Face in Unnamed person 1",
+      "Face in Not recognised yet",
     ]);
-    expect(labels("button[aria-label^='Face actions']")).toHaveLength(3);
+    expect(labels("button[aria-label^='Face actions']")).toEqual([]);
   });
 
-  it("offers Confirm only on the named person's face", () => {
-    expect(labels("button[aria-label^='Confirm as']")).toEqual(["Confirm as Anna"]);
+  it("draws the buttons of the focused face only, and Confirm only on the named person's face", async () => {
+    const shown: Record<string, (string | null)[]> = {};
+    for (const face of Array.from(container.querySelectorAll<HTMLButtonElement>("button[data-face-id]"))) {
+      await act(async () => face.focus());
+      shown[face.getAttribute("aria-label") ?? ""] = labels("button[aria-label^='Face actions']").concat(
+        labels("button[aria-label^='Confirm as']")
+      );
+    }
+    expect(shown).toEqual({
+      "Face in Anna": ["Face actions (Anna)", "Confirm as Anna"],
+      "Face in Unnamed person 1": ["Face actions (Unnamed person 1)"],
+      "Face in Not recognised yet": ["Face actions (Not recognised yet)"],
+    });
   });
 
   it("marks the faces an action was sent for", () => {
     expect(container.querySelectorAll("[data-pending]")).toHaveLength(1);
-    expect(container.querySelector("[data-pending] button[aria-label='Face in Unknown 001']")).not.toBeNull();
+    expect(container.querySelector("[data-pending] button[aria-label='Face in Unnamed person 1']")).not.toBeNull();
   });
 });

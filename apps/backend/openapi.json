@@ -51,6 +51,9 @@
               }
             },
             "description": ""
+          },
+          "409": {
+            "description": "picture_changed: the photo was turned, edited or replaced since the box was drawn; conflict: there is a face there already"
           }
         }
       }
@@ -2341,7 +2344,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PasswordResetResponse"
+                  "$ref": "#/components/schemas/PasswordResetDone"
                 }
               }
             },
@@ -3793,17 +3796,144 @@
         }
       }
     },
+    "/api/desktop-app/": {
+      "get": {
+        "operationId": "api_desktop_app_retrieve",
+        "description": "Whether LibrePhotos runs as the desktop program on the computer this request comes from, where its user opens it again, and which file manager shows the files. Never available through a proxy or from another device.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopApp"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/desktop-app/quit/": {
+      "post": {
+        "operationId": "api_desktop_app_quit_create",
+        "description": "**Quit LibrePhotos** in the account menu of the desktop program. Only for an admin, only with a bearer token, and only from a browser on the same computer (403 otherwise). 409 job_running while a job runs, unless force; 409 not_supported outside the desktop program.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuitDesktopAppRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/QuitDesktopAppRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/QuitDesktopAppRequestRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopApp"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/desktop-app/start-with-computer/": {
+      "post": {
+        "operationId": "api_desktop_app_start_with_computer_create",
+        "description": "Whether the desktop program opens by itself when the computer starts, and the answer to the question asked once. Only for an admin, only with a bearer token, and only from a browser on the same computer (403 otherwise). 409 not_supported outside the installed desktop program; 503 not_changed when the computer refuses it.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartWithComputerRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/StartWithComputerRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/StartWithComputerRequestRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesktopApp"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/dirtree/": {
       "get": {
         "operationId": "api_dirtree_list",
         "parameters": [
           {
             "in": "query",
+            "name": "open",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Without a path: also list the folders on the way down to this one"
+          },
+          {
+            "in": "query",
             "name": "path",
             "schema": {
               "type": "string"
             },
-            "description": "Absolute folder path; the default depends on the view"
+            "description": "The folder to list; without it, the top of the tree"
           }
         ],
         "tags": [
@@ -3837,7 +3967,7 @@
     "/api/dirtree/folders/": {
       "post": {
         "operationId": "api_dirtree_folders_create",
-        "description": "Make a folder for the folder picker, inside the data root (#2035).\n\nFor an admin giving a user a fresh, empty library without a shell on the\nhost. One folder, in an existing folder inside ``DATA_ROOT``; its name may\nnot hold a separator, ``..`` or anything Windows refuses. Answers the new\nfolder and its parent listed again (one level), for the picker's tree.\n400 for a bad name or parent, or a folder the server cannot write to; 409\nwhen the name is taken.",
+        "description": "Make a folder in one the folder tree may list. Admins only; 400 for a bad name or parent, or a folder the server cannot write to; 409 when the name is taken.",
         "tags": [
           "api"
         ],
@@ -4969,6 +5099,80 @@
         }
       }
     },
+    "/api/firsttimesetup/step/": {
+      "get": {
+        "operationId": "api_firsttimesetup_step_retrieve",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStep"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "patch": {
+        "operationId": "api_firsttimesetup_step_partial_update",
+        "description": "Null finishes the first-time setup. It stays finished, so the answer is what counts, also when another tab is further.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedSetupStepRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedSetupStepRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedSetupStepRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStep"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/folders/subfolders/": {
       "get": {
         "operationId": "api_folders_subfolders_retrieve",
@@ -5666,7 +5870,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthCheck"
+                  "$ref": "#/components/schemas/Healthz"
                 }
               }
             },
@@ -6373,6 +6577,62 @@
         }
       }
     },
+    "/api/library/preparation/": {
+      "get": {
+        "operationId": "api_library_preparation_retrieve",
+        "description": "What is still being done before the caller's photos can be seen and found: reading the library, downloading the models once, recognising the photos, and whether new photos appear by themselves. Reads job rows and one record of the watch only, so it can be polled.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryPreparation"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "api_library_preparation_create",
+        "description": "Download the missing models again, then recognise the caller's photos that are left: what a scan queues at its end. 409 ``job_already_running`` while one of these jobs runs.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStartedResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/library/processing-status/": {
       "get": {
         "operationId": "api_library_processing_status_retrieve",
@@ -6849,7 +7109,7 @@
     "/api/manage/user/{user_id}/scan-directory-impact/": {
       "get": {
         "operationId": "api_manage_user_scan_directory_impact_retrieve",
-        "description": "How many of a user's photos another scan directory leaves outside (#2036).\n\nAsked by the user edit dialog while the admin picks a folder, before Save:\nphotos whose files are outside the library the user would have stay the\nuser's, unless the admin moves them to the user's trash\n(``POST /api/manage/user/<id>/trash-photos-outside-library/``). Read only.\nAdmins only; 404 for an unknown user, 400 for a folder outside the data\nroot.",
+        "description": "How many of a user's photos another scan directory leaves outside (#2036).\n\nAsked by the user edit dialog while the admin picks a folder, before Save:\nphotos whose files are outside the library the user would have stay the\nuser's, unless the admin moves them to the user's trash\n(``POST /api/manage/user/<id>/trash-photos-outside-library/``). Read only.",
         "parameters": [
           {
             "in": "query",
@@ -7140,6 +7400,227 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/JobStartedResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/own-computer/": {
+      "get": {
+        "operationId": "api_own_computer_retrieve",
+        "description": "What the sign-in page offers on the computer that runs the Windows or Mac program.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnComputer"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/own-computer/asking/": {
+      "post": {
+        "operationId": "api_own_computer_asking_create",
+        "description": "Whether Windows or the Mac asks who it is each time LibrePhotos opens, for the only account while it has no password (409 has_password). It asks once before either change: 409 not_confirmed, cannot_ask or already_asking change nothing.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskingRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AskingRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AskingRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
+    "/api/own-computer/devices/": {
+      "get": {
+        "operationId": "api_own_computer_devices_retrieve",
+        "description": "Whether other devices in the home network can connect to the Windows or Mac program.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Devices"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "api_own_computer_devices_create",
+        "description": "Let other devices connect, or only this computer again. Only on the computer that runs LibrePhotos (403 not_this_computer). The password is stored before the address opens; 409 password_first without one, 409 address_given when the program was started with --host. When the address is not free, the state stays this_computer.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevicesRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/DevicesRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/DevicesRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Devices"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/own-computer/enter/": {
+      "post": {
+        "operationId": "api_own_computer_enter_create",
+        "description": "A sign-in for the window the program opened: only with its key, once, on the same computer, while no other device can connect and the only account has no password. 403 key_refused otherwise. With ask_each_time, Windows or the Mac asks who it is first (409 not_confirmed, cannot_ask or already_asking), and the sign-in ends after 15 minutes without a request and with the program.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionTokens"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/own-computer/open/": {
+      "post": {
+        "operationId": "api_own_computer_open_create",
+        "description": "The program opens a window in the browser of the person whose desktop it runs on. The answer holds nothing to sign in with. Before the window for a new password, Windows or the Mac asks that person who they are, and the answer comes after that. 403 not_this_computer for every other device, proxy or website.",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenWindowRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenWindowRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenWindowRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenedWindow"
                 }
               }
             },
@@ -8019,6 +8500,99 @@
         }
       }
     },
+    "/api/photo-drive/": {
+      "get": {
+        "operationId": "api_photo_drive_retrieve",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoDrive"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "post": {
+        "operationId": "api_photo_drive_create",
+        "tags": [
+          "api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseDriveRequestRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/UseDriveRequestRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UseDriveRequestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoDrive"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      },
+      "delete": {
+        "operationId": "api_photo_drive_destroy",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          }
+        }
+      }
+    },
     "/api/photo/share/": {
       "post": {
         "operationId": "api_photo_share_create",
@@ -8392,7 +8966,7 @@
       },
       "put": {
         "operationId": "photo_edit_update",
-        "description": "Save the photo's recipe and history. The thumbnails show the edit when this answers; the full-size rendition is rendered afterwards (rendition pending). 400 not_editable for a video, not_decodable for a file that is not a picture; 404 file_missing when the file is not on disk; 409 edit_moved_on when base_version is not the stored version.",
+        "description": "Save the photo's recipe and history. The thumbnails show the edit when this answers; the full-size rendition is rendered afterwards (rendition pending). 400 not_editable for a video, not_decodable for a file that is not a picture; 404 file_missing when the file is not on disk, drive_not_connected when its drive is not connected, another_drive when another drive is there in its place; 409 edit_moved_on when base_version is not the stored version.",
         "parameters": [
           {
             "in": "path",
@@ -8486,7 +9060,7 @@
     "/api/photos/{photo_id}/edit/source/": {
       "get": {
         "operationId": "photo_edit_source_retrieve",
-        "description": "The photo's edit source file (LPES, see the photo editing docs): the upright picture reduced for the editor's preview. Revalidated by ETag. 400 not_editable for a video, not_decodable for a file that is not a picture; 404 file_missing when the file is not on disk.",
+        "description": "The photo's edit source file (LPES, see the photo editing docs): the upright picture reduced for the editor's preview. Revalidated by ETag. 400 not_editable for a video, not_decodable for a file that is not a picture; 404 file_missing when the file is not on disk, drive_not_connected when its drive is not connected, another_drive when another drive is there in its place.",
         "parameters": [
           {
             "in": "path",
@@ -8683,7 +9257,7 @@
     "/api/photos/{photo_id}/metadata/raw/": {
       "get": {
         "operationId": "api_photos_metadata_raw_retrieve",
-        "description": "Every tag of the photo's main file and of each XMP sidecar, grouped by ExifTool group, read now with ExifTool (print conversion on). Owner only (404 otherwise). 404 file_missing when the file is not on disk, 502 when ExifTool cannot read it.",
+        "description": "Every tag of the photo's main file and of each XMP sidecar, grouped by ExifTool group, read now with ExifTool (print conversion on). Owner only (404 otherwise). 404 file_missing when the file is not on disk, drive_not_connected when its drive is not connected, another_drive when another drive is there in its place, 502 when ExifTool cannot read it.",
         "parameters": [
           {
             "in": "path",
@@ -8810,6 +9384,53 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PhotoMetadata"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/photos/{photo_id}/show-in-folder/": {
+      "post": {
+        "operationId": "api_photos_show_in_folder_create",
+        "description": "**Show in Finder** and **Show in File Explorer** of the desktop program: opens the folder of the photo's original file with the file selected, together with the photo's other files in that folder. Only for the photo's owner, with a bearer token, and from a browser on the same computer (403 otherwise). 202 while the drive has not answered. 404 drive_not_connected, another_drive or file_missing; 403 folder_unreadable or folder_blocked_by_macos when LibrePhotos may not read the folder; 409 not_in_library, not_opened, or not_supported outside the desktop program; 429 also while several drives have not answered yet.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photo_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShownInFolder"
+                }
+              }
+            },
+            "description": ""
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShownInFolder"
                 }
               }
             },
@@ -15998,6 +16619,34 @@
         }
       }
     },
+    "/api/user-setting-defaults/": {
+      "get": {
+        "operationId": "api_user_setting_defaults_retrieve",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "jwtAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSettingDefaults"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/user/{id}/": {
       "get": {
         "operationId": "api_user_retrieve",
@@ -16282,7 +16931,7 @@
               "type": "boolean",
               "default": false
             },
-            "description": "1 asks for an edited photo's original file instead of its edit; only its owner gets it, anyone else gets the edit"
+            "description": "1 asks for the original file instead of an edited photo's edit or a video's conversion; only its owner gets it, anyone else gets those"
           },
           {
             "in": "path",
@@ -16375,6 +17024,11 @@
             "type": "boolean",
             "default": false,
             "description": "Look for the face inside the box and save the face found there, with its own box and encoding (#1117). No face in the box is a 400 with code no_face_in_box; send the box again without fit to keep it as drawn. With the face service off or failing, the box is kept"
+          },
+          "thumbnail_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The photo's thumbnail_revision when the box was drawn. A photo turned, edited or replaced since is a 409 with code picture_changed; left out, the box is taken as drawn on the picture as it is now"
           }
         },
         "required": [
@@ -17509,6 +18163,17 @@
           "title"
         ]
       },
+      "AnswerEnum": {
+        "enum": [
+          "opened",
+          "not_opened",
+          "cancelled",
+          "unavailable",
+          "busy"
+        ],
+        "type": "string",
+        "description": "* `opened` - opened\n* `not_opened` - not_opened\n* `cancelled` - cancelled\n* `unavailable` - unavailable\n* `busy` - busy"
+      },
       "ApiHelp": {
         "type": "object",
         "description": "``GET /api/help``: how to sign in to the API, with absolute URLs.",
@@ -17667,6 +18332,18 @@
             "description": "What the change leaves alone: 'any' value a photo has (only empty fields are filled), the values its 'file' gives, or 'none'\n\n* `any` - any\n* `file` - file\n* `none` - none"
           }
         }
+      },
+      "AskingRequestRequest": {
+        "type": "object",
+        "properties": {
+          "ask": {
+            "type": "boolean",
+            "description": "Let Windows or the Mac ask who it is each time LibrePhotos opens."
+          }
+        },
+        "required": [
+          "ask"
+        ]
       },
       "AutoScanEnum": {
         "enum": [
@@ -18261,7 +18938,7 @@
           "parent_path": {
             "type": "string",
             "minLength": 1,
-            "description": "Absolute path of an existing folder inside the data root"
+            "description": "Absolute path of an existing folder the folder tree may list"
           },
           "name": {
             "type": "string",
@@ -19352,10 +20029,55 @@
           "failed_count": {
             "type": "integer",
             "description": "select_all only: the photos whose files could not be removed"
+          },
+          "drive_away_count": {
+            "type": "integer",
+            "description": "The photos kept in the trash because the drive with their files is not connected"
+          },
+          "unrecognised_count": {
+            "type": "integer",
+            "description": "The photos kept in the trash because the files at their paths are not the ones LibrePhotos knows"
           }
         },
         "required": [
-          "status"
+          "drive_away_count",
+          "status",
+          "unrecognised_count"
+        ]
+      },
+      "DesktopApp": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "LibrePhotos runs as the desktop program, and this request comes from a browser on the same computer."
+          },
+          "platform": {
+            "type": "string",
+            "nullable": true,
+            "description": "windows or macos, which names the file manager; null when not available."
+          },
+          "opens_with": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where the user finds LibrePhotos to open it again: desktop_icon, start_menu, dock, applications or same_way (none of them is known); null when not available."
+          },
+          "starts_with_computer": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "LibrePhotos opens by itself when the computer starts; null when this program cannot change it."
+          },
+          "ask_to_start_with_computer": {
+            "type": "boolean",
+            "description": "Ask this admin once whether LibrePhotos should open by itself when the computer starts: nobody answered yet, it is off, they have photos, and this is not the start they created their account in."
+          }
+        },
+        "required": [
+          "ask_to_start_with_computer",
+          "available",
+          "opens_with",
+          "platform",
+          "starts_with_computer"
         ]
       },
       "DetectDuplicatesQueued": {
@@ -19498,9 +20220,76 @@
           }
         }
       },
+      "Devices": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DevicesStateEnum"
+              }
+            ],
+            "description": "Who can connect. this_computer and home_network can be changed here; given: the program was started with --host; server: not the Windows or Mac program.\n\n* `this_computer` - this_computer\n* `home_network` - home_network\n* `given` - given\n* `server` - server"
+          },
+          "can_change": {
+            "type": "boolean",
+            "description": "This request comes from the computer that runs LibrePhotos."
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "description": "What other devices open in a browser; null when it is not known or nobody else can connect."
+          },
+          "needs_password": {
+            "type": "boolean",
+            "description": "Letting other devices in needs a new password for your account."
+          }
+        },
+        "required": [
+          "address",
+          "can_change",
+          "needs_password",
+          "state"
+        ]
+      },
+      "DevicesRequestRequest": {
+        "type": "object",
+        "properties": {
+          "allow": {
+            "type": "boolean",
+            "description": "Let other devices in the home network connect."
+          },
+          "password": {
+            "description": "Needed once, when your account has none. Ignored otherwise.",
+            "oneOf": [
+              {
+                "type": "string",
+                "default": "",
+                "minLength": 3
+              },
+              {
+                "type": "string",
+                "maxLength": 0
+              }
+            ]
+          }
+        },
+        "required": [
+          "allow"
+        ]
+      },
+      "DevicesStateEnum": {
+        "enum": [
+          "this_computer",
+          "home_network",
+          "given",
+          "server"
+        ],
+        "type": "string",
+        "description": "* `this_computer` - this_computer\n* `home_network` - home_network\n* `given` - given\n* `server` - server"
+      },
       "DirTree": {
         "type": "object",
-        "description": "A folder of a directory tree (``api.serving.directory_tree.PathNode``):\n``GET /api/dirtree/`` (two levels below the path) and\n``GET /api/nextcloud/listdir/`` (one level, without children).",
         "properties": {
           "title": {
             "type": "string",
@@ -19508,6 +20297,14 @@
           },
           "absolute_path": {
             "type": "string"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DirTreeKindEnum"
+              }
+            ],
+            "description": "What a folder at the top of the tree is; missing below it\n\n* `folder` - folder\n* `home` - home\n* `drive` - drive\n* `pictures` - pictures\n* `desktop` - desktop\n* `documents` - documents\n* `downloads` - downloads"
           },
           "children": {
             "type": "array",
@@ -19522,6 +20319,19 @@
           "children",
           "title"
         ]
+      },
+      "DirTreeKindEnum": {
+        "enum": [
+          "folder",
+          "home",
+          "drive",
+          "pictures",
+          "desktop",
+          "documents",
+          "downloads"
+        ],
+        "type": "string",
+        "description": "* `folder` - folder\n* `home` - home\n* `drive` - drive\n* `pictures` - pictures\n* `desktop` - desktop\n* `documents` - documents\n* `downloads` - downloads"
       },
       "DismissDuplicateResponse": {
         "type": "object",
@@ -21398,6 +22208,29 @@
           "status"
         ]
       },
+      "EnterRequestRequest": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "From the address of the window the program opened.",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "key"
+        ]
+      },
+      "EntryEnum": {
+        "enum": [
+          "password",
+          "window",
+          "password_first"
+        ],
+        "type": "string",
+        "description": "* `password` - password\n* `window` - window\n* `password_first` - password_first"
+      },
       "ErrorReport": {
         "type": "object",
         "description": "One saved report as the list shows it; Download has the whole event.",
@@ -21827,12 +22660,21 @@
         "type": "object",
         "description": "``GET /api/firsttimesetup/``: whether the instance still has no admin\n(the login page then offers to create one).",
         "properties": {
+          "installation": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InstallationEnum"
+              }
+            ],
+            "description": "What runs here: the installed Windows program, the unzipped one, the Mac app, or a server (Docker and source)\n\n* `windows_installed` - windows_installed\n* `windows_zip` - windows_zip\n* `macos` - macos\n* `server` - server"
+          },
           "isFirstTimeSetup": {
             "type": "boolean",
             "description": "True while no superuser exists"
           }
         },
         "required": [
+          "installation",
           "isFirstTimeSetup"
         ]
       },
@@ -21873,6 +22715,18 @@
           "path",
           "photo_count"
         ]
+      },
+      "FolderProblemEnum": {
+        "enum": [
+          "folder_missing",
+          "folder_not_allowed",
+          "folder_unreadable",
+          "folder_blocked_by_macos",
+          "drive_not_connected",
+          "not_a_folder"
+        ],
+        "type": "string",
+        "description": "* `folder_missing` - folder_missing\n* `folder_not_allowed` - folder_not_allowed\n* `folder_unreadable` - folder_unreadable\n* `folder_blocked_by_macos` - folder_blocked_by_macos\n* `drive_not_connected` - drive_not_connected\n* `not_a_folder` - not_a_folder"
       },
       "FolderSubfoldersPage": {
         "type": "object",
@@ -22377,6 +23231,28 @@
         "type": "string",
         "description": "* `ok` - ok\n* `error` - error"
       },
+      "Healthz": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/HealthzStatusEnum"
+          },
+          "closing": {
+            "type": "boolean",
+            "description": "The desktop program was asked to quit and is about to stop."
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "HealthzStatusEnum": {
+        "enum": [
+          "ok"
+        ],
+        "type": "string",
+        "description": "* `ok` - ok"
+      },
       "ImageTag": {
         "type": "object",
         "description": "``GET /api/imagetag/``: the build the server runs.",
@@ -22514,6 +23390,16 @@
         "required": [
           "version"
         ]
+      },
+      "InstallationEnum": {
+        "enum": [
+          "windows_installed",
+          "windows_zip",
+          "macos",
+          "server"
+        ],
+        "type": "string",
+        "description": "* `windows_installed` - windows_installed\n* `windows_zip` - windows_zip\n* `macos` - macos\n* `server` - server"
       },
       "IntentionEnum": {
         "enum": [
@@ -22858,6 +23744,48 @@
           "location",
           "originals",
           "people"
+        ]
+      },
+      "LibraryPreparation": {
+        "type": "object",
+        "properties": {
+          "scan": {
+            "$ref": "#/components/schemas/ScanPreparation"
+          },
+          "folder_problem": {
+            "nullable": true,
+            "description": "Why the scan directory cannot be read; only looked for while the caller has no photos. A folder that does not answer, such as one on a network drive that is off, counts as drive_not_connected after a while\n\n* `folder_missing` - folder_missing\n* `folder_not_allowed` - folder_not_allowed\n* `folder_unreadable` - folder_unreadable\n* `folder_blocked_by_macos` - folder_blocked_by_macos\n* `drive_not_connected` - drive_not_connected\n* `not_a_folder` - not_a_folder",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FolderProblemEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
+          },
+          "recognition": {
+            "$ref": "#/components/schemas/RecognitionPreparation"
+          },
+          "download": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModelDownload"
+              }
+            ],
+            "nullable": true,
+            "description": "The model download that is queued or running"
+          },
+          "watch": {
+            "$ref": "#/components/schemas/WatchPreparation"
+          }
+        },
+        "required": [
+          "download",
+          "folder_problem",
+          "recognition",
+          "scan",
+          "watch"
         ]
       },
       "LibraryShare": {
@@ -23674,6 +24602,22 @@
         "type": "string",
         "description": "* `shift` - shift\n* `set` - set\n* `convert_timezone` - convert_timezone"
       },
+      "ModelDownload": {
+        "type": "object",
+        "properties": {
+          "received_bytes": {
+            "type": "integer"
+          },
+          "total_bytes": {
+            "type": "integer",
+            "description": "Every model the turned-on features need, installed ones included"
+          }
+        },
+        "required": [
+          "received_bytes",
+          "total_bytes"
+        ]
+      },
       "MountSummary": {
         "type": "object",
         "description": "The mount backing the path (``MountSummary``).",
@@ -24013,9 +24957,74 @@
         "type": "string",
         "description": "* `owner` - owner\n* `contributor` - contributor\n* `viewer` - viewer\n* `none` - none"
       },
+      "NextStepEnum": {
+        "enum": [
+          "library"
+        ],
+        "type": "string",
+        "description": "* `library` - library"
+      },
       "NullEnum": {
         "enum": [
           null
+        ]
+      },
+      "OfferedDrive": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "The drive letter or the name of the drive"
+          },
+          "another_drive": {
+            "type": "boolean",
+            "description": "Whether this is another drive with a copy of the photos"
+          },
+          "photos_not_there": {
+            "type": "integer",
+            "description": "How many of the known photos are not on it"
+          }
+        },
+        "required": [
+          "another_drive",
+          "name",
+          "path",
+          "photos_not_there"
+        ]
+      },
+      "OpenWindowRequestRequest": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PageEnum"
+              }
+            ],
+            "description": "photos: a window that is signed in if the only account has no password. password: a window where the first admin chooses a new one.\n\n* `photos` - photos\n* `password` - password"
+          }
+        },
+        "required": [
+          "page"
+        ]
+      },
+      "OpenedWindow": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnswerEnum"
+              }
+            ],
+            "description": "not_opened: the program found no browser to open. cancelled: the person did not confirm who they are. unavailable: the computer cannot check that, for example because the account has no password in Windows. busy: it already asks.\n\n* `opened` - opened\n* `not_opened` - not_opened\n* `cancelled` - cancelled\n* `unavailable` - unavailable\n* `busy` - busy"
+          }
+        },
+        "required": [
+          "answer"
         ]
       },
       "OutcomeEnum": {
@@ -24026,6 +25035,40 @@
         ],
         "type": "string",
         "description": "* `applies` - applies\n* `not_applicable` - not_applicable\n* `error` - error"
+      },
+      "OwnComputer": {
+        "type": "object",
+        "properties": {
+          "here": {
+            "type": "boolean",
+            "description": "LibrePhotos runs as the Windows or Mac program, and this request comes from a browser on the same computer."
+          },
+          "entry": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EntryEnum"
+              }
+            ],
+            "description": "How to get in: with a name and a password; with a window the program opens, because the only account has no password; or only after a password was chosen. Always password for another device.\n\n* `password` - password\n* `window` - window\n* `password_first` - password_first"
+          },
+          "asks": {
+            "type": "boolean",
+            "description": "Windows or the Mac asks who it is before the window shows the photos."
+          }
+        },
+        "required": [
+          "asks",
+          "entry",
+          "here"
+        ]
+      },
+      "PageEnum": {
+        "enum": [
+          "photos",
+          "password"
+        ],
+        "type": "string",
+        "description": "* `photos` - photos\n* `password` - password"
       },
       "PaginatedAlbumAutoListList": {
         "type": "object",
@@ -25201,6 +26244,28 @@
           }
         }
       },
+      "PasswordResetDone": {
+        "type": "object",
+        "description": "Both password-reset steps; a failure is an error, not this.",
+        "properties": {
+          "status": {
+            "type": "boolean",
+            "description": "Always true"
+          },
+          "message": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string",
+            "description": "The name to sign in with"
+          }
+        },
+        "required": [
+          "message",
+          "status",
+          "username"
+        ]
+      },
       "PasswordResetRequestRequest": {
         "type": "object",
         "properties": {
@@ -25696,6 +26761,23 @@
             "maximum": 9223372036854775807,
             "minimum": -9223372036854775808,
             "format": "int64"
+          }
+        }
+      },
+      "PatchedSetupStepRequest": {
+        "type": "object",
+        "properties": {
+          "next_step": {
+            "nullable": true,
+            "description": "The question of the first-time setup that the first admin still has to answer; null once it is finished, for every other admin, and on an installation set up without it\n\n* `library` - library",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NextStepEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
           }
         }
       },
@@ -26407,6 +27489,11 @@
             "type": "string",
             "readOnly": true
           },
+          "thumbnail_revision": {
+            "type": "integer",
+            "readOnly": true,
+            "description": "How often the thumbnails were made again (a rotation, an edit, a rebuild): what the big thumbnail shows changed when it did"
+          },
           "square_thumbnail_url": {
             "type": "string",
             "readOnly": true
@@ -26744,6 +27831,7 @@
           "square_thumbnail_url",
           "stacks",
           "subjectDistance",
+          "thumbnail_revision",
           "trashed_at",
           "video",
           "video_codec",
@@ -26812,6 +27900,30 @@
           "day_id",
           "photo_summary",
           "processing"
+        ]
+      },
+      "PhotoDrive": {
+        "type": "object",
+        "properties": {
+          "watching": {
+            "type": "boolean",
+            "description": "Whether the program looks for the drive with the photos"
+          },
+          "switched_to": {
+            "type": "string",
+            "description": "The drive the library was switched to; empty when it was not"
+          },
+          "offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferedDrive"
+            }
+          }
+        },
+        "required": [
+          "offers",
+          "switched_to",
+          "watching"
         ]
       },
       "PhotoEdit": {
@@ -28975,6 +30087,16 @@
           "status"
         ]
       },
+      "QuitDesktopAppRequestRequest": {
+        "type": "object",
+        "properties": {
+          "force": {
+            "type": "boolean",
+            "default": false,
+            "description": "Quit although photos are being read right now."
+          }
+        }
+      },
       "RangeBucket": {
         "type": "object",
         "properties": {
@@ -29123,6 +30245,43 @@
           "date",
           "results"
         ]
+      },
+      "RecognitionPreparation": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RecognitionPreparationStateEnum"
+              }
+            ],
+            "description": "Whether search can find every photo the scan read. waiting: for the download or for another job. models_missing: the models are not there and nothing downloads them. download_failed: the same, and the newest download failed\n\n* `ready` - ready\n* `waiting` - waiting\n* `running` - running\n* `models_missing` - models_missing\n* `download_failed` - download_failed"
+          },
+          "current": {
+            "type": "integer",
+            "description": "Photos recognised by this run"
+          },
+          "target": {
+            "type": "integer",
+            "description": "Photos this run recognises"
+          }
+        },
+        "required": [
+          "current",
+          "state",
+          "target"
+        ]
+      },
+      "RecognitionPreparationStateEnum": {
+        "enum": [
+          "ready",
+          "waiting",
+          "running",
+          "models_missing",
+          "download_failed"
+        ],
+        "type": "string",
+        "description": "* `ready` - ready\n* `waiting` - waiting\n* `running` - running\n* `models_missing` - models_missing\n* `download_failed` - download_failed"
       },
       "RefusedCount": {
         "type": "object",
@@ -30145,6 +31304,48 @@
           "status"
         ]
       },
+      "ScanPreparation": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ScanPreparationStateEnum"
+              }
+            ],
+            "description": "waiting: queued, not started. failed: no scan is open and the newest one failed\n\n* `idle` - idle\n* `waiting` - waiting\n* `running` - running\n* `failed` - failed"
+          },
+          "current": {
+            "type": "integer",
+            "description": "Files read so far"
+          },
+          "target": {
+            "type": "integer",
+            "description": "Files to read; 0 while the scan still looks for them"
+          },
+          "last_finished_job": {
+            "type": "string",
+            "nullable": true,
+            "description": "The newest scan that ended, however it ended"
+          }
+        },
+        "required": [
+          "current",
+          "last_finished_job",
+          "state",
+          "target"
+        ]
+      },
+      "ScanPreparationStateEnum": {
+        "enum": [
+          "idle",
+          "waiting",
+          "running",
+          "failed"
+        ],
+        "type": "string",
+        "description": "* `idle` - idle\n* `waiting` - waiting\n* `running` - running\n* `failed` - failed"
+      },
       "ScrubberStyleEnum": {
         "enum": [
           "thumb",
@@ -30329,6 +31530,21 @@
         },
         "required": [
           "services"
+        ]
+      },
+      "SessionTokens": {
+        "type": "object",
+        "properties": {
+          "refresh": {
+            "type": "string"
+          },
+          "access": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "access",
+          "refresh"
         ]
       },
       "SetFacePersonLabelRequestRequest": {
@@ -31123,6 +32339,26 @@
           "target_user_id"
         ]
       },
+      "SetupStep": {
+        "type": "object",
+        "properties": {
+          "next_step": {
+            "nullable": true,
+            "description": "The question of the first-time setup that the first admin still has to answer; null once it is finished, for every other admin, and on an installation set up without it\n\n* `library` - library",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NextStepEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
+          }
+        },
+        "required": [
+          "next_step"
+        ]
+      },
       "SharedFromMePhotoThrough": {
         "type": "object",
         "properties": {
@@ -31396,12 +32632,24 @@
           "sharing_settings"
         ]
       },
+      "ShownInFolder": {
+        "type": "object",
+        "properties": {
+          "shown": {
+            "type": "boolean",
+            "description": "The file manager shows the photo's file. false: the drive has not answered yet; the folder opens if it answers within half a minute."
+          }
+        },
+        "required": [
+          "shown"
+        ]
+      },
       "SignupUser": {
         "type": "object",
         "properties": {
           "username": {
             "type": "string",
-            "description": "Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.",
+            "description": "Left out: made from first_name and last_name and sent back, so Heinz Müller gets heinz",
             "pattern": "^[\\w.@+-]+$",
             "maxLength": 150
           },
@@ -31441,7 +32689,7 @@
           "username": {
             "type": "string",
             "minLength": 1,
-            "description": "Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.",
+            "description": "Left out: made from first_name and last_name and sent back, so Heinz Müller gets heinz",
             "pattern": "^[\\w.@+-]+$",
             "maxLength": 150
           },
@@ -31449,6 +32697,7 @@
             "type": "string",
             "writeOnly": true,
             "minLength": 3,
+            "description": "Left out: an account without a password, only for the first account of the Windows or Mac program and with open_key",
             "maxLength": 128
           },
           "email": {
@@ -31478,14 +32727,22 @@
             "writeOnly": true,
             "title": "Superuser status",
             "description": "Designates that this user has all permissions without explicitly assigning them."
+          },
+          "open_key": {
+            "type": "string",
+            "writeOnly": true,
+            "minLength": 1,
+            "description": "From the address of the window the Windows or Mac program opened",
+            "maxLength": 200
+          },
+          "ask_each_time": {
+            "type": "boolean",
+            "writeOnly": true,
+            "description": "Without a password: Windows or the Mac asks who it is now, and each time LibrePhotos is opened. 409 not_confirmed, cannot_ask or already_asking make no account"
           }
         },
         "required": [
-          "email",
-          "first_name",
-          "last_name",
-          "password",
-          "username"
+          "first_name"
         ]
       },
       "SimpleUser": {
@@ -31797,6 +33054,14 @@
           "features": {
             "$ref": "#/components/schemas/SiteFeatures"
           },
+          "library_watch": {
+            "type": "boolean",
+            "description": "Whether new photos appear by themselves. Staff only."
+          },
+          "library_watch_limited": {
+            "type": "boolean",
+            "description": "The system lets too few folders be watched (fs.inotify.max_user_watches), so new photos are looked for every hour. Staff only."
+          },
           "auto_scan": {
             "type": "string",
             "description": "off, hourly, daily or custom. Staff only."
@@ -31952,6 +33217,10 @@
             "maximum": 36500,
             "minimum": 0,
             "description": "Days a photo stays in the trash before it and its files are deleted for good; 0 keeps it until its owner empties the trash."
+          },
+          "library_watch": {
+            "type": "boolean",
+            "description": "New photos appear by themselves: photos added, changed or moved in the library folders are noticed without a scan."
           },
           "auto_scan": {
             "allOf": [
@@ -32320,6 +33589,16 @@
         ],
         "type": "string",
         "description": "* `burst` - Burst Sequence\n* `bracket` - Exposure Bracket\n* `manual` - Manual Stack\n* `raw_jpeg` - RAW + JPEG Pair (Deprecated)\n* `live_photo` - Live Photo (Deprecated)"
+      },
+      "StartWithComputerRequestRequest": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Whether LibrePhotos opens by itself when the computer starts; null leaves it as it is. Every answer ends ask_to_start_with_computer."
+          }
+        }
       },
       "StatusResponse": {
         "type": "object",
@@ -33693,6 +34972,19 @@
           "ready_photo_ids"
         ]
       },
+      "UseDriveRequestRequest": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The path of an offered drive"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
       "User": {
         "type": "object",
         "properties": {
@@ -34196,6 +35488,133 @@
           "radius_m"
         ]
       },
+      "UserSettingDefaults": {
+        "type": "object",
+        "properties": {
+          "confidence": {
+            "type": "number",
+            "format": "double",
+            "readOnly": true
+          },
+          "semantic_search_topk": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "favorite_min_rating": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "rating_mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RatingModeEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "save_metadata_to_disk": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SaveMetadataToDiskEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "default_timezone": {
+            "type": "string",
+            "readOnly": true
+          },
+          "default_license": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PhotoLicenseEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "default_creator": {
+            "type": "string",
+            "readOnly": true
+          },
+          "default_copyright": {
+            "type": "string",
+            "readOnly": true
+          },
+          "datetime_rules": {
+            "readOnly": true
+          },
+          "burst_detection_rules": {
+            "readOnly": true
+          },
+          "duplicate_sensitivity": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DuplicateSensitivityEnum"
+              }
+            ],
+            "readOnly": true
+          },
+          "duplicate_clear_existing": {
+            "type": "boolean",
+            "readOnly": true
+          },
+          "transcode_videos": {
+            "type": "boolean",
+            "readOnly": true
+          },
+          "min_face_size": {
+            "type": "number",
+            "format": "double",
+            "readOnly": true
+          },
+          "min_cluster_size": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "min_samples": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "cluster_selection_epsilon": {
+            "type": "number",
+            "format": "double",
+            "readOnly": true
+          },
+          "save_face_tags_to_disk": {
+            "type": "boolean",
+            "readOnly": true
+          },
+          "llm_settings": {
+            "readOnly": true
+          },
+          "public_sharing_defaults": {
+            "readOnly": true
+          }
+        },
+        "required": [
+          "burst_detection_rules",
+          "cluster_selection_epsilon",
+          "confidence",
+          "datetime_rules",
+          "default_copyright",
+          "default_creator",
+          "default_license",
+          "default_timezone",
+          "duplicate_clear_existing",
+          "duplicate_sensitivity",
+          "favorite_min_rating",
+          "llm_settings",
+          "min_cluster_size",
+          "min_face_size",
+          "min_samples",
+          "public_sharing_defaults",
+          "rating_mode",
+          "save_face_tags_to_disk",
+          "save_metadata_to_disk",
+          "semantic_search_topk",
+          "transcode_videos"
+        ]
+      },
       "UserStats": {
         "type": "object",
         "description": "One user's library (``api.dataviz.stats._get_user_stats``).",
@@ -34276,6 +35695,35 @@
           "places",
           "things",
           "total_file_size_in_mb"
+        ]
+      },
+      "WatchPreparation": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "New photos in the caller's folders appear by themselves: the switch in Site settings is on and the caller has a scan directory"
+          },
+          "network": {
+            "type": "boolean",
+            "description": "A folder of the caller's library is on a network drive, which is looked at every 6 hours instead"
+          },
+          "limited": {
+            "type": "boolean",
+            "description": "The system allows too few watched folders, so the caller's folders are looked at every hour instead"
+          },
+          "looked_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the watch last compared the whole library with the folders by itself; a scan started by hand does not count"
+          }
+        },
+        "required": [
+          "limited",
+          "looked_at",
+          "network",
+          "on"
         ]
       },
       "WebServerIds": {
@@ -34498,6 +35946,20 @@
           "result": {
             "nullable": true,
             "description": "With FAILURE: the job's result, which says what went wrong"
+          },
+          "files_not_found": {
+            "type": "boolean",
+            "description": "With FAILURE: none of the files is where it was, for example because its drive is not connected"
+          },
+          "files_included": {
+            "type": "integer",
+            "nullable": true,
+            "description": "With SUCCESS: how many files are in the archive"
+          },
+          "files_total": {
+            "type": "integer",
+            "nullable": true,
+            "description": "With SUCCESS: files_included and the files that could not be found"
           }
         },
         "required": [
@@ -34559,8 +36021,35 @@
             "nullable": true,
             "default": false,
             "description": "Also archive the other photos of their stacks"
+          },
+          "allow_single_file": {
+            "type": "boolean",
+            "nullable": true,
+            "default": false,
+            "description": "Answer `file` and start no job when there is nothing to archive: the selection is one photo that has one file"
           }
         }
+      },
+      "ZipDownloadSingleFile": {
+        "type": "object",
+        "properties": {
+          "image_hash": {
+            "type": "string",
+            "description": "The photo, for /media/photos/<image_hash>?original=1"
+          },
+          "name": {
+            "type": "string",
+            "description": "The name of its file"
+          },
+          "video": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "image_hash",
+          "name",
+          "video"
+        ]
       },
       "ZipDownloadStarted": {
         "type": "object",
@@ -34568,15 +36057,27 @@
         "properties": {
           "job_id": {
             "type": "string",
-            "description": "The job to poll"
+            "nullable": true,
+            "description": "The job to poll; null with `file`"
           },
           "url": {
             "type": "string",
             "format": "uuid",
-            "description": "The archive's name, for /media/zip/ and /api/delete/zip/"
+            "nullable": true,
+            "description": "The archive's name, for /media/zip/ and /api/delete/zip/; null with `file`"
+          },
+          "file": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ZipDownloadSingleFile"
+              }
+            ],
+            "nullable": true,
+            "description": "The only file of the only photo, with allow_single_file; else null"
           }
         },
         "required": [
+          "file",
           "job_id",
           "url"
         ]

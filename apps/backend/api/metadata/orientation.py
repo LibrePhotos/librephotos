@@ -63,9 +63,7 @@ def compose_orientation(
     n_b = int(round(delta_angle_cw / 90.0)) % 4
     m_b = 1 if flip_h else 0
 
-    # D4 multiplication: (H^m_b ∘ R^n_b) ∘ (H^m_a ∘ R^n_a)
-    #   = H^m_b ∘ R^(n_b + (-1)^m_b * n_a) ∘ H^(m_a + m_b)
-    result_n = (n_b + (1 if m_b == 0 else -1) * n_a) % 4
+    result_n = (n_a + (1 if m_a == 0 else -1) * n_b) % 4
     result_m = (m_b + m_a) % 2
 
     return _PARAMS_TO_ORIENTATION.get((result_n, result_m), 1)
@@ -205,3 +203,7 @@ def region_to_display(region: Region, orientation: int) -> Region:
 def region_to_stored(region: Region, orientation: int) -> Region:
     """The inverse of ``region_to_display``: a displayed region, as stored."""
     return region_to_display(region, _INVERSE.get(orientation, orientation))
+
+
+def region_turned(region: Region, local_orientation: int) -> Region:
+    return region_to_display(region, _INVERSE.get(local_orientation, local_orientation))

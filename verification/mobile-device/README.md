@@ -300,3 +300,10 @@ Promise (liveness): once the phone stays on Wi-Fi, a photo waiting for Wi-Fi is 
 | GateResumeWakeFullSync | FALSE | TRUE | TRUE | TRUE | 2 | 2 | mutation (the wake ran a full sync every minute while uploads waited for Wi-Fi) | NoScanWithoutChange |
 | GateResumeDropDiff | FALSE | TRUE | FALSE | FALSE | 2 | 2 | mutation (the change gate drops a request inside the window) | EveryChangeDiffed (liveness) |
 | GateResumeStranded | FALSE | TRUE | FALSE | TRUE | 2 | 2 | mutation (a diff requested during a pass waits for some later trigger) | EveryChangeDiffed (liveness) |
+
+## Needs no model
+
+- **Reading a thumbnail or the original** (`useThumbSource`, `originalSource`) picks a file that is there and stores nothing; which file the cache keeps is `ThumbCache`.
+- **The tags of a photo** (`usePhotoTags`, `useTagEdits`) are one request per tag added or removed, then read again. There is no draft to compare.
+- **The reminders** plan all notifications in a queue of one, and the next trigger plans them afresh.
+- **The dialog for a photo's place** saves one value once.

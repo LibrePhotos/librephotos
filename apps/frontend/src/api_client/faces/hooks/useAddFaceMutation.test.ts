@@ -27,6 +27,14 @@ describe("reportAddFaceError", () => {
     expect(requestFailed).toHaveBeenCalledWith(i18n.t("toasts.addfacefailedtitle"), i18n.t(key));
   });
 
+  it("says that the picture changed instead of sending the user to a face that is not there", () => {
+    reportAddFaceError(new ApiError("x", 409, "the picture changed", "", { errors: [{ code: "picture_changed" }] }));
+    expect(requestFailed).toHaveBeenCalledWith(
+      i18n.t("toasts.addfacefailedtitle"),
+      i18n.t("toasts.addfacepicturechanged")
+    );
+  });
+
   it("explains a request that never reached the server", () => {
     reportAddFaceError(new TypeError("Failed to fetch"));
     expect(requestFailed).toHaveBeenCalledWith(i18n.t("toasts.addfacefailedtitle"), i18n.t("toasts.addfacefailed"));

@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import inspect
 import logging
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import NamedTuple
+from uuid import UUID
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -113,6 +114,10 @@ def _add_in_order(
 ) -> None:
     previous: QueuedTask | None = None
     for prerequisite in prerequisites:
+        already_open = store.lock_open(prerequisite.func)
+        if already_open is not None:
+            previous = already_open
+            continue
         job = LongRunningJob.create_job(user=user, job_type=prerequisite.job_type)
         previous = store.add(
             prerequisite.func,
@@ -203,7 +208,11 @@ def enqueue_followup(
 
 
 def enqueue_group(
-    tasks: Sequence[Task], *, then: Task, queue: str = DEFAULT_QUEUE
+    job_id: UUID | str,
+    tasks: Sequence[Task],
+    *,
+    then: Task,
+    queue: str = DEFAULT_QUEUE,
 ) -> None:
     with transaction.atomic():
         group = store.new_group(len(tasks))
@@ -220,6 +229,7 @@ def enqueue_group(
             then.kwargs,
             store.Placement(status=WAITING, group=group, is_group_followup=True),
         )
+        store.leave_to_pieces(str(job_id))
 
 
 def followup_key(user: User, job_type: int) -> str:
@@ -274,6 +284,12 @@ def enqueue_task(func: TaskFunc, *args: Queueable, **kwargs: Queueable) -> None:
     store.add(func, args, kwargs)
 
 
+def enqueue_pieces(job_id: UUID | str, pieces: Iterable[Task]) -> int:
+    return store.add_pieces(
+        str(job_id), ((piece.func, piece.args, piece.kwargs or {}) for piece in pieces)
+    )
+
+
 def enqueue_task_at(
     func: TaskFunc, *args: Queueable, at: datetime, dedupe_key: str = ""
 ) -> None:
@@ -293,6 +309,14 @@ def has_open_tasks(func: TaskFunc) -> bool:
 def open_dedupe_keys(prefix: str) -> set[str]:
     return set(
         QueuedTask.objects.open()
+        .filter(dedupe_key__startswith=prefix)
+        .values_list("dedupe_key", flat=True)
+    )
+
+
+def waiting_dedupe_keys(prefix: str) -> set[str]:
+    return set(
+        QueuedTask.objects.filter(status__in=(WAITING, QUEUED))
         .filter(dedupe_key__startswith=prefix)
         .values_list("dedupe_key", flat=True)
     )

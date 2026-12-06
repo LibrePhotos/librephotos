@@ -18,6 +18,7 @@ from api.faces.merge import merge_people
 from api.faces.photo_faces import DetectedFace, save_detected_face
 from api.models import Face, LongRunningJob, Person, UploadFollowupState
 from api.models.cluster import get_unknown_cluster
+from api.models.person import refresh_person_face_counts
 from api.models.user import User
 from api.tests.faces.test_face_prediction_writes import stub_classifier
 from api.tests.utils import (
@@ -45,7 +46,7 @@ class PeopleTestCase(TransactionTestCase):
         self.zoe = create_test_person(name="Zoe", cluster_owner=self.user)
         self.first = create_test_face(photo=self.photo, person=self.sam)
         self.second = create_test_face(photo=self.photo, person=self.sam)
-        self.sam._calculate_face_count()
+        refresh_person_face_counts([self.sam.pk])
 
     def person_of(self, face: Face) -> int | None:
         return Face.objects.get(pk=face.pk).person_id

@@ -10,6 +10,8 @@ import * as FileSystem from "expo-file-system/legacy";
 import { sql } from "drizzle-orm";
 import { mediaHeaders, squareThumbnailUrl } from "@librephotos/api-client";
 import type { AppDatabase } from "@librephotos/local-db";
+import { contentType, isMedia } from "@/lib/download";
+import { limited } from "@/lib/requests";
 import {
   clearThumbs,
   createThumbLock,
@@ -84,6 +86,7 @@ async function fetchThumb(
     serverAddress: string;
     accessToken: string | null;
     capBytes?: number;
+    signal?: AbortSignal;
   }
 ): Promise<string | null> {
   const now = Date.now();
@@ -93,8 +96,12 @@ async function fetchThumb(
   await ensureDir();
   const dest = pathFor(args.photoId);
   const url = squareThumbnailUrl(args.serverAddress, args.imageHash);
-  const result = await FileSystem.downloadAsync(url, dest, { headers: mediaHeaders(args.accessToken) });
-  if (result.status !== 200) {
+  const download = FileSystem.createDownloadResumable(url, dest, { headers: mediaHeaders(args.accessToken) });
+  const result = await limited(args.signal, (signal) => {
+    signal.addEventListener("abort", () => void download.cancelAsync().catch(() => undefined), { once: true });
+    return download.downloadAsync();
+  });
+  if (result?.status !== 200 || !isMedia(contentType(result))) {
     await FileSystem.deleteAsync(dest, { idempotent: true });
     return null;
   }
@@ -150,6 +157,7 @@ export async function prefetchNewThumbs(
         serverAddress: args.serverAddress,
         accessToken: args.accessToken,
         capBytes: args.capBytes,
+        signal: args.signal,
       });
       if (uri) fetched += 1;
     } catch {

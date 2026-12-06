@@ -1,10 +1,14 @@
 ---
 title: "Upgrading"
 description: "How LibrePhotos upgrades its database, the automatic SQLite backups and how to restore one, going back to an older release, and the two-step upgrade for installs older than 2026w10."
-sidebar_position: 6
+sidebar_position: 13
 ---
 
 # Upgrading LibrePhotos
+
+:::info On Windows or a Mac
+LibrePhotos tells you when there is a new version, and updates itself with two clicks: see [Updating on Windows](windows-standalone.md#updating) or [Updating on a Mac](macos.md#updating). Most of this page is for administrators who run LibrePhotos with Docker.
+:::
 
 Every LibrePhotos release brings its own database migrations. The backend applies them by itself each time it starts, so upgrading is normally just pulling the new images and starting them again. The exact commands depend on how you installed LibrePhotos:
 
@@ -35,8 +39,10 @@ The [Windows standalone](windows-standalone.md) build and the [single container 
 While the backend updates the database or starts up, the web app shows a page that says so instead of the login or your photos. It checks every 5 seconds and goes back to where you were by itself when LibrePhotos answers again; **Check now** asks at once.
 
 - **LibrePhotos is updating**: the database update is running. A few minutes is normal; a large library can take longer. Do not stop the containers or quit the Windows app in the meantime. After 15 minutes the page adds a hint; if nothing changes for an hour, look at `command_migrate.log` in the logs folder.
+- **LibrePhotos is getting ready**: <Since version="1.8.0" /> the first start of a new Windows or Mac app. It sets up the database, which takes a minute or two.
 - **LibrePhotos is starting**: the update is done and the backend is starting its services.
 - **LibrePhotos is not answering**: the browser gets no answer from the backend at all, for example while its container restarts. If this lasts, check that the backend container (`docker compose ps`) or the Windows app is running.
+- **LibrePhotos is not open any more**, **LibrePhotos could not start**: <Since version="1.8.0" /> the Windows or Mac app stopped. See [If it does not start](windows-standalone.md#if-it-does-not-start).
 - **The update could not finish**: the database update stopped with an error, and LibrePhotos did not start. Your photos are unchanged. The reason is in the logs folder, in `command_migrate.log` (Docker) or `console.log` (Windows app).
 - **This LibrePhotos is too old to update in one step** (reason code E001): see [Upgrading from a release older than 2026w10](#old-releases).
 - **This database belongs to a newer LibrePhotos** (reason code E002): see [Going back to an older release](#downgrade).
@@ -45,12 +51,14 @@ On a failure page, **For the person who runs this server** shows the reason code
 
 ### Where the page comes from {#startup-page}
 
-From the moment the backend container or the Windows app starts until LibrePhotos serves, a small start-up page answers on the backend's port and says what is going on. With the [standard Docker setup](standard-install.md) the web app shows it as described above. The [single container](unified-deployment.md) and the [Windows app](windows-standalone.md) also show it as a plain page of its own, so opening LibrePhotos during an update shows **LibrePhotos is updating** instead of "connection refused". The Windows app opens your browser on it right away.
+From the moment the backend container or the Windows app starts until LibrePhotos serves, a small start-up page answers on the backend's port and says what is going on. With the [standard Docker setup](standard-install.md) the web app shows it as described above. The [single container](unified-deployment.md) and the [Windows app](windows-standalone.md) also show it as a plain page of its own, so opening LibrePhotos during an update shows **LibrePhotos is updating** instead of "connection refused". The Windows app and the Mac app open your browser on it right away.
+
+<Since version="1.8.0" /> The plain page notices by itself when nothing answers any more and says so, instead of saying "LibrePhotos is starting" for ever: after about 15 seconds for the Windows and Mac app, after two minutes for the single container, which may be restarting. It keeps asking and goes on by itself as soon as LibrePhotos answers again.
 
 After a failed update the backend no longer exits and restarts in a loop. It stays up and keeps showing the failure page:
 
 - **Too old** (E001) or **newer database** (E002): nothing is tried again, because the fix needs you (see the linked sections). Restart the container, or start the Windows app again, after you fixed it.
-- **Any other reason**: Docker tries the backup and the update again after 30 seconds, 1, 2 and 5 minutes, then every 5 minutes, so a database that came up late still gets there by itself. The Windows app shows the failure page until you close its message box.
+- **Any other reason**: Docker tries the backup and the update again after 30 seconds, 1, 2 and 5 minutes, then every 5 minutes, so a database that came up late still gets there by itself. The Windows and Mac apps show the failure on the open page and then end, so the next start is not blocked; without an open page, a message says it.
 
 The page never shows error messages or file paths, only the reason code; the details are in the logs folder: `command_migrate.log`, or `command_backup_database.log` when the backup before the update failed (Docker), and `console.log` on Windows.
 
@@ -85,7 +93,7 @@ Only admins see it. The card comes from a daily check that can be turned off; se
 
 Closing the card or opening **See what's new** counts as seen, on every browser and device of that user, so the card does not come back until the next update. **Account menu > What's new** and the version line at the bottom of the sidebar show the highlights again at any time (while a newer release is out, the version line takes admins to the [Update available card](#update-available) instead). Admins also see how many tasks the [Finish the upgrade card](#finish-the-upgrade) still has.
 
-The highlights are part of the app, so nothing is downloaded and nothing about your server is sent. They are in English for now. Someone who joins after an update does not get the card for that version, and installs that run the `dev` image never show it. Each user can turn the card off under **Settings** > **Interface**, and admins can turn it off for everyone under **Site settings** with **Show users what's new after an update**.
+The highlights are part of the app, so nothing is downloaded and nothing about your server is sent. They are in English for now. Someone who joins after an update does not get the card for that version, and installs that run the `dev` image never show it. Each user can turn the card off under **Settings** > **Language and look**, and admins can turn it off for everyone under **Site settings** with **Show users what's new after an update**.
 
 ## The Finish the upgrade card {#finish-the-upgrade}
 
@@ -279,7 +287,7 @@ If you skip the intermediate step, nothing is changed: the backend stops before 
 	HINT: Upgrade in two steps. First run any release from 2026w10 up to 1.1.0 ...
 ```
 
-### Two-step upgrade with Docker Compose
+### Two-step upgrade with Docker Compose {#two-step-upgrade-with-docker-compose}
 
 1. Back up the database as shown above.
 2. In your `.env`, pin the intermediate release by setting `tag=1.1.0`. Then pull and start it:
@@ -300,7 +308,7 @@ If you skip the intermediate step, nothing is changed: the backend stops before 
 
 For the single container deployment the steps are the same: run `reallibrephotos/librephotos-unified:1.1.0` once with your existing data, wait for it to finish starting, then switch back to `reallibrephotos/librephotos-unified:latest`.
 
-### Not sure which release you are on?
+### Not sure which release you are on? {#not-sure-which-release-you-are-on}
 
 If you run 1.2.0 or newer, you can always upgrade directly. Otherwise, before upgrading, ask the backend you are running now:
 

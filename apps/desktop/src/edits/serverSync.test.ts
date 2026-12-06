@@ -12,6 +12,7 @@ const fake = vi.hoisted(() => ({
   fileMd5: "a".repeat(32),
   real: new Map<string, string>(),
   failWith: null as number | null,
+  answer: null as ((url: string) => Response) | null,
 }));
 
 function jwtFor(userId: number): string {
@@ -46,7 +47,10 @@ vi.mock("../server/session", () => ({
   accessToken: () => (fake.user === null ? null : jwtFor(fake.user)),
   loadSession: async () => undefined,
 }));
-vi.mock("../server/transport", () => ({ nativeFetch: async () => new Response("{}", { status: 200 }) }));
+vi.mock("../server/transport", () => ({
+  nativeFetch: async (url: string) =>
+    fake.answer?.(url) ?? new Response("{}", { status: 200, headers: { "content-type": "application/json" } }),
+}));
 vi.mock("@librephotos/api-client/core", async importOriginal => {
   const real = await importOriginal<typeof import("@librephotos/api-client/core")>();
   const net = async (api: unknown) => {
@@ -122,6 +126,7 @@ beforeEach(() => {
     serverTags: [],
     fileMd5: md5A,
     failWith: null,
+    answer: null,
     real: new Map<string, string>(),
   });
 });
@@ -226,6 +231,51 @@ describe("server edit sync", { timeout: 60_000 }, () => {
     await drainRounds(1);
     expect(outbox()).toEqual([{ state: "failed", attempts: 1, last_error: "HTTP 500" }]);
     fake.failWith = null;
+  });
+
+  const page = (status: number) => () =>
+    new Response("<html>Sign in</html>", { status, headers: { "content-type": "text/html" } });
+
+  async function tryTimes(n: number): Promise<void> {
+    for (let i = 0; i < n; i++) {
+      testDb.sqlite.exec("UPDATE outbox SET next_attempt_at = NULL");
+      await drainRounds(1);
+    }
+  }
+
+  it.each([
+    ["a proxy's 404", page(404)],
+    ["a proxy's 403", page(403)],
+    ["a captive portal's 200", page(200)],
+  ])("keeps an edit through %s, however long it lasts, and sends it afterwards", async (_name, answer) => {
+    fake.known.add(`${X}|${md5A}2`);
+    fake.answer = answer;
+    await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, { rating: 4 });
+    await tryTimes(20);
+    expect(outbox()).toMatchObject([{ state: "failed", attempts: 0 }]);
+    fake.answer = null;
+    await tryTimes(1);
+    expect(fake.sent).toMatchObject([{ value: 4 }]);
+    expect(outbox()).toEqual([]);
+  });
+
+  it("stops after eight tries when the running server answers one edit with a page every time", async () => {
+    fake.known.add(`${X}|${md5A}2`);
+    const imageTag = () =>
+      new Response('{"image_tag":"1.3.0","git_hash":"abc"}', { headers: { "content-type": "application/json" } });
+    fake.answer = url => (url.endsWith("/imagetag/") ? imageTag() : page(404)());
+    await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, { rating: 4 });
+    await tryTimes(20);
+    expect(outbox()).toEqual([{ state: "failed", attempts: 8, last_error: "HTTP 404" }]);
+  });
+
+  it("refuses an edit at once when the server itself does", async () => {
+    fake.known.add(`${X}|${md5A}2`);
+    const body = JSON.stringify({ errors: [{ field: "detail", message: "Not found.", code: "not_found" }] });
+    fake.answer = () => new Response(body, { status: 404, headers: { "content-type": "application/json" } });
+    await queueServerEdit({ server: X, userId: 2, md5s: [md5A] }, { rating: 4 });
+    await tryTimes(1);
+    expect(outbox()).toMatchObject([{ state: "rejected", last_error: "HTTP 404: Not found." }]);
   });
 
   it("remembers a photo's MD5 before saving into it even while signed out", async () => {

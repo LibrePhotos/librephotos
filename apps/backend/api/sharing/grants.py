@@ -284,6 +284,7 @@ DETAIL_FIELDS: FieldRules = {
     "search_captions": (NEVER, ""),
     "search_location": ("location", ""),
     "big_thumbnail_url": (ALWAYS, None),
+    "thumbnail_revision": (ALWAYS, None),
     "square_thumbnail_url": (ALWAYS, None),
     "small_square_thumbnail_url": (ALWAYS, None),
     "geolocation_json": ("location", None),

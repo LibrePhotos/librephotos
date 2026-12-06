@@ -27,6 +27,7 @@ import { runSync } from "../run";
 import { activeAccount } from "../account";
 import { resumeStoredSession, tellServerLoggedOut } from "@/features/auth/session";
 import { apiClient } from "@/lib/apiClient";
+import { expireRequests } from "@/lib/requests";
 import { useSettingsStore } from "@/stores/settings";
 
 /** BGTaskScheduler identifier (iOS) / WorkManager unique name (Android). */
@@ -84,6 +85,7 @@ export async function unregisterBackgroundTasks(): Promise<void> {
  * React), and bails early when signed out.
  */
 export async function runBackgroundPass(): Promise<void> {
+  expireRequests();
   const refresh = await tokenStorage.getRefreshToken();
   if (!refresh) return; // signed out — nothing to do
 

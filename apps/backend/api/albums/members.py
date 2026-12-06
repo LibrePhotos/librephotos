@@ -15,15 +15,17 @@ they come back.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from typing import Any
 from uuid import UUID
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
+from api.drf.exceptions import Conflict
 from api.models import (
     AlbumComment,
     AlbumLike,
@@ -74,6 +76,30 @@ def _touch(album: AlbumUser) -> None:
     AlbumUser.objects.filter(pk=album.pk).update(last_modified=timezone.now())
 
 
+def save_album(album: AlbumUser, changed: Iterable[str] = ()) -> None:
+    try:
+        with transaction.atomic():
+            album.save(update_fields=[*changed, "created_on"])
+            album.refresh_from_db()
+    except AlbumUser.NotUpdated, AlbumUser.DoesNotExist:
+        raise NotFound("No such album")
+
+
+@contextmanager
+def while_the_album_stays(album: AlbumUser) -> Iterator[None]:
+    try:
+        yield
+    except IntegrityError, AlbumUser.NotUpdated:
+        if AlbumUser.objects.filter(pk=album.pk).exists():
+            raise Conflict("The album changed meanwhile. Try again.")
+        raise NotFound("No such album")
+
+
+def link_photos(album: AlbumUser, photo_ids: Iterable[Any]) -> None:
+    with while_the_album_stays(album):
+        album.photos.add(*photo_ids)
+
+
 def take_out_contributions(album: AlbumUser, user: User) -> int:
     """Take the photos ``user`` added out of ``album``; returns how many.
 
@@ -100,7 +126,15 @@ def take_out_contributions(album: AlbumUser, user: User) -> int:
     return len(photo_ids)
 
 
-@transaction.atomic
+def _joined(album: AlbumUser, user: User, role: str) -> bool:
+    try:
+        with transaction.atomic():
+            album.shared_to.add(user, through_defaults={"role": role})
+    except IntegrityError:
+        return False
+    return True
+
+
 def set_member_role(album: AlbumUser, user: User, role: str | None) -> int:
     """Share ``album`` with ``user`` as ``role``, or remove them (None).
 
@@ -111,17 +145,24 @@ def set_member_role(album: AlbumUser, user: User, role: str | None) -> int:
     """
     if user.pk == album.owner_id:
         raise ValidationError("You cannot share an album with yourself")
+    with while_the_album_stays(album):
+        return _set_role(album, user, role)
+
+
+@transaction.atomic
+def _set_role(album: AlbumUser, user: User, role: str | None) -> int:
     member = _membership(album, user, lock=True)
-    was_contributor = member is not None and member.role == AlbumRole.CONTRIBUTOR
+    while member is None:
+        if role is None or _joined(album, user, role):
+            return 0
+        member = _membership(album, user, lock=True)
     taken_out = 0
-    if member is not None and was_contributor != (role == AlbumRole.CONTRIBUTOR):
+    if (member.role == AlbumRole.CONTRIBUTOR) != (role == AlbumRole.CONTRIBUTOR):
         taken_out = take_out_contributions(album, user)
     if role is None:
         # Through the related manager: the m2m_changed receiver writes the
         # tombstone that takes the album off the user's phone.
         album.shared_to.remove(user)
-    elif member is None:
-        album.shared_to.add(user, through_defaults={"role": role})
     elif member.role != role:
         member.role = role
         member.save(update_fields=["role"])
@@ -148,7 +189,11 @@ def update_switches(member: AlbumUserMember, values: dict[str, Any]) -> None:
     for name in changed:
         setattr(member, name, bool(values[name]))
     if changed:
-        member.save(update_fields=changed)
+        try:
+            with transaction.atomic():
+                member.save(update_fields=changed)
+        except AlbumUserMember.NotUpdated:
+            raise NotFound("No such album shared with you")
         _touch(member.albumuser)
 
 
@@ -160,7 +205,6 @@ def album_for_member(album_id: int, user: User) -> AlbumUser:
     return album
 
 
-@transaction.atomic
 def add_photos(album: AlbumUser, user: User, photos: QuerySet[Photo]) -> int:
     """Add ``user``'s own ``photos`` to ``album``; returns how many were new.
 
@@ -170,6 +214,12 @@ def add_photos(album: AlbumUser, user: User, photos: QuerySet[Photo]) -> int:
     is never shown through an album. The membership row stays locked until
     the links are written, so a change of role waits for the add.
     """
+    with while_the_album_stays(album):
+        return _add_photos(album, user, photos)
+
+
+@transaction.atomic
+def _add_photos(album: AlbumUser, user: User, photos: QuerySet[Photo]) -> int:
     role = role_of(album, user, lock=True)
     if role not in (OWNER, AlbumRole.CONTRIBUTOR):
         raise PermissionDenied("You cannot add photos to this album")
@@ -217,7 +267,7 @@ def lock_album(album: AlbumUser) -> None:
 
 
 def take_out(album: AlbumUser, photo_ids: list[Any]) -> None:
-    with transaction.atomic():
+    with while_the_album_stays(album), transaction.atomic():
         lock_album(album)
         album.photos.remove(*photo_ids)
         drop_threads(album, photo_ids)

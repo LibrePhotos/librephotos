@@ -1,4 +1,4 @@
-import { Group, Radio, Stack, Switch, Title } from "@mantine/core";
+import { Group, Radio, Stack, Switch, Text, Title } from "@mantine/core";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { MinFaceSizeField } from "./MinFaceSizeField";
@@ -14,7 +14,7 @@ export function FaceOptionsCard({ user, onChange }: UserSettingsCardProps) {
   return (
     <SettingsCard>
       <Title order={4} mb={16}>
-        {t("settings.face_options")}
+        {t("usersettings.recognition.people")}
         <SectionLink />
       </Title>
       <Stack gap="md">
@@ -25,9 +25,10 @@ export function FaceOptionsCard({ user, onChange }: UserSettingsCardProps) {
             onChange={minFaceSize => onChange({ min_face_size: minFaceSize })}
           />
         )}
+        <Text size="sm">{t("usersettings.recognition.groupshint")}</Text>
         <Radio.Group
-          label={t("settings.min_cluster_size")}
-          description={t("settings.min_cluster_size_help")}
+          label={t("usersettings.recognition.groupsize")}
+          description={t("usersettings.recognition.groupsizehint")}
           value={choiceOf(user.min_cluster_size, "0")}
           onChange={value => onChange({ min_cluster_size: parseInt(value, 10) || 0 })}
         >
@@ -40,8 +41,8 @@ export function FaceOptionsCard({ user, onChange }: UserSettingsCardProps) {
           </Group>
         </Radio.Group>
         <Radio.Group
-          label={t("settings.min_samples")}
-          description={t("settings.min_samples_help")}
+          label={t("usersettings.recognition.strictness")}
+          description={t("usersettings.recognition.strictnesshint")}
           value={choiceOf(user.min_samples, "1")}
           onChange={value => onChange({ min_samples: parseInt(value, 10) || 0 })}
         >
@@ -54,8 +55,8 @@ export function FaceOptionsCard({ user, onChange }: UserSettingsCardProps) {
           </Group>
         </Radio.Group>
         <Radio.Group
-          label={t("settings.cluster_selection_epsilon")}
-          description={t("settings.cluster_selection_epsilon_help")}
+          label={t("usersettings.recognition.joining")}
+          description={t("usersettings.recognition.joininghint")}
           // Off is 0, a real choice here: not choiceOf, which reads 0 as unset.
           value={user.cluster_selection_epsilon.toString()}
           onChange={value => onChange({ cluster_selection_epsilon: parseFloat(value) || 0 })}
@@ -71,11 +72,11 @@ export function FaceOptionsCard({ user, onChange }: UserSettingsCardProps) {
           </Group>
         </Radio.Group>
         <Switch
-          label={t("settings.save_face_tags_to_disk")}
+          label={t("usersettings.recognition.nametags")}
           description={
             metadataSyncOff
-              ? t("settings.save_face_tags_to_disk_needs_sync")
-              : t("settings.save_face_tags_to_disk_help")
+              ? t("usersettings.recognition.nametagsneedfiles")
+              : t("usersettings.recognition.nametagshint")
           }
           checked={user.save_face_tags_to_disk || false}
           disabled={metadataSyncOff}

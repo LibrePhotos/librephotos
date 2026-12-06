@@ -31,6 +31,7 @@ from api.models.thumbnail import (
 )
 from api.photos.file_cleanup import remove_abandoned_staged_thumbnails
 from api.photos.media_files import is_raw
+from api.photos.right_drive import WrongDriveError, on_wrong_drive
 from api.runtime import binaries, sidecars
 from api.runtime.features import feature_enabled
 from api.thumbnails import thumbhash
@@ -682,11 +683,18 @@ def _try_still(thumbnail: Thumbnail, targets: Mapping[Output, str]) -> bool:
     return True
 
 
+def _original_of(thumbnail: Thumbnail) -> str:
+    path = thumbnail.main_file_path()
+    if on_wrong_drive(thumbnail.photo.owner_id, path):
+        raise WrongDriveError("the drive with this photo is not connected")
+    return path
+
+
 def _try_clip(thumbnail: Thumbnail, path: str, has_still: bool) -> bool:
     photo = thumbnail.photo
     try:
         create_animated_thumbnail(
-            input_path=thumbnail.main_file_path(),
+            input_path=_original_of(thumbnail),
             output_height=SQUARE_THUMBNAIL_HEIGHTS[CLIP[0]],
             output_path=STAGED_THUMBNAIL_DIR,
             hash=_staged_stem(path),
@@ -710,7 +718,7 @@ def _render_video(
     photo = thumbnail.photo
     if BIG in targets:
         create_thumbnail_for_video(
-            input_path=thumbnail.main_file_path(),
+            input_path=_original_of(thumbnail),
             output_path=STAGED_THUMBNAIL_DIR,
             hash=_staged_stem(targets[BIG]),
             file_type=BIG[1],
@@ -741,6 +749,8 @@ def _render_outputs(
     input_path, orientation = thumbnail_source(
         thumbnail.photo, thumbnail.main_file_path()
     )
+    if input_path == thumbnail.main_file_path():
+        input_path = _original_of(thumbnail)
     files = {directory: path for (directory, _), path in targets.items()}
     _write_static_thumbnails(input_path, files, targets[BIG], orientation)
     return list(targets)
@@ -822,9 +832,22 @@ def request_thumbnails(photo: Photo, thumbnail_id: uuid.UUID) -> int:
         photo.pk,
         version,
         at=timezone.now() + REPAIR_DELAY,
-        dedupe_key=f"{REPAIR_KEY_PREFIX}:{photo.pk}:{version}",
+        dedupe_key=_repair_key(photo.pk, version),
     )
     return version
+
+
+def _repair_key(photo_id: uuid.UUID, version: int) -> str:
+    return f"{REPAIR_KEY_PREFIX}:{photo_id}:{version}"
+
+
+def is_being_rendered(thumbnail: Thumbnail) -> bool:
+    from api.jobs.queue import open_dedupe_keys
+
+    if thumbnail.rendered_version >= thumbnail.render_version:
+        return False
+    key = _repair_key(thumbnail.pk, thumbnail.render_version)
+    return key in open_dedupe_keys(key)
 
 
 def want_thumbnails(thumbnail: Thumbnail, request: bool = True) -> RenderTicket:
@@ -932,27 +955,37 @@ def publish_thumbnails(
     photo_hash = photo.image_hash
     with transaction.atomic():
         Photo.objects.select_for_update().filter(pk=photo.pk).first()
-        version = (
+        versions = (
             Thumbnail.objects.select_for_update()
             .filter(pk=thumbnail.pk)
-            .values_list("render_version", flat=True)
+            .values_list("render_version", "rendered_version")
             .first()
         )
-        if version != staged.revision:
+        if versions is None or versions[0] != staged.revision:
             discard_staged(staged)
             return False
+        has_big = _has_big(staged, photo_hash)
         size_before = big_thumbnail_size(photo_hash)
         _replace_all(staged)
-        _record_published(thumbnail, staged, first_build)
+        _record_published(
+            thumbnail,
+            staged,
+            first_build,
+            new_picture=not first_build or (has_big and versions[1] < versions[0]),
+        )
+        if rescale_faces and has_big:
+            place_after_regeneration(photo, size_before, big_thumbnail_size(photo_hash))
         if first_build:
             return True
         photo.local_orientation = staged.local_orientation
         refresh_thumbhash(thumbnail)
         calculate_aspect_ratio(thumbnail)
         refresh_perceptual_hash(thumbnail)
-        if rescale_faces:
-            place_after_regeneration(photo, size_before, big_thumbnail_size(photo_hash))
     return True
+
+
+def _has_big(staged: StagedThumbnails, photo_hash: str) -> bool:
+    return _output_path(photo_hash, BIG) in {final for _, final in staged.files}
 
 
 PUBLISHED_FIELDS: Final = (
@@ -970,7 +1003,10 @@ PUBLISHED_FIELDS: Final = (
 
 
 def _record_published(
-    thumbnail: Thumbnail, staged: StagedThumbnails, first_build: bool
+    thumbnail: Thumbnail,
+    staged: StagedThumbnails,
+    first_build: bool,
+    new_picture: bool,
 ) -> None:
     photo = thumbnail.photo
     if not first_build:
@@ -987,7 +1023,7 @@ def _record_published(
         fields["rendered_version"] = staged.revision
         if not shows_edit(photo):
             fields["rendered_from"] = staged.source
-    if not first_build:
+    if new_picture:
         fields["revision"] = F("revision") + 1
     Thumbnail.objects.filter(pk=thumbnail.pk).update(**fields)
     thumbnail.refresh_from_db(fields=PUBLISHED_FIELDS)

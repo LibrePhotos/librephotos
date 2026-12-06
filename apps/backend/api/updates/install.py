@@ -163,6 +163,18 @@ class Moves:
     move: RestartHook
 
 
+def _nothing() -> None:
+    return
+
+
+@dataclasses.dataclass(frozen=True)
+class _Work:
+    kind: str
+    version: str
+    run: Callable[[str], None]
+    on_started: Callable[[], None]
+
+
 class Installer:
     """One program folder's updater. Every method is safe from any thread."""
 
@@ -261,29 +273,38 @@ class Installer:
             )
         return _as_state(now, self._offer())
 
-    def start(self, version: str) -> InstallState:
-        """Download, check and unpack ``version`` in the background."""
-        return self._begin(UPDATE, version, self._download)
-
-    def start_move(self, version: str) -> InstallState:
-        self._current = version
-        return self._begin(MOVE, version, self._download_setup)
-
-    def _begin(
-        self, kind: str, version: str, work: Callable[[str], None]
+    def start(
+        self, version: str, on_started: Callable[[], None] = _nothing
     ) -> InstallState:
-        self._check_allowed(kind, version)
+        return self._begin(_Work(UPDATE, version, self._download, on_started))
+
+    def start_move(
+        self, version: str, on_started: Callable[[], None] = _nothing
+    ) -> InstallState:
+        self._current = version
+        return self._begin(_Work(MOVE, version, self._download_setup, on_started))
+
+    def _begin(self, work: _Work) -> InstallState:
+        self._check_allowed(work.kind, work.version)
         with self._lock:
             now = self._now
-            same = now.kind == kind and now.version == version
+            same = now.kind == work.kind and now.version == work.version
             if same and (now.state in BUSY or now.state == READY):
                 return _as_state(now, self._offer())
             if now.state in BUSY:
                 raise InstallError("update_in_progress")
-            self._now = _Progress(state=DOWNLOADING, version=version, kind=kind)
+            self._now = _Progress(
+                state=DOWNLOADING, version=work.version, kind=work.kind
+            )
             started = self._now
-        threading.Thread(target=work, args=(version,), daemon=True, name=kind).start()
-        return self._publish(started)
+        try:
+            state = self._publish(started)
+            work.on_started()
+        finally:
+            threading.Thread(
+                target=work.run, args=(work.version,), daemon=True, name=work.kind
+            ).start()
+        return state
 
     def _progress(self, received: int, total: int | None) -> None:
         self._change(

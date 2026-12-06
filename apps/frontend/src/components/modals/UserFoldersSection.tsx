@@ -1,5 +1,6 @@
-import { Space, Text, Title } from "@mantine/core";
+import { Alert, Button, Space, Text, Title } from "@mantine/core";
 import type { UseFormReturnType } from "@mantine/form";
+import { IconInfoCircle } from "@tabler/icons-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { LibraryFolderList } from "../libraryfolders/LibraryFolderList";
@@ -12,10 +13,10 @@ import type { ScanDirectoryChange } from "./useScanDirectoryChange";
 
 type Props = Readonly<{
   form: UseFormReturnType<UserEditValues>;
-  firstTimeSetup: boolean;
   /** The upload folder only matters while uploads are allowed on this server. */
   uploadsAllowed: boolean;
-  scanDirectoryPlaceholder: string;
+  savedScanDirectory: string | undefined;
+  savedUploadDirectory: string | undefined;
   isPathValid: boolean;
   isUploadPathValid: boolean;
   onPathValidity: (valid: boolean) => void;
@@ -28,7 +29,7 @@ type Props = Readonly<{
 
 /** The user dialog's library folders: the scan directory, what a change does (#2036), the upload folder. */
 export function UserFoldersSection(props: Props) {
-  const { form, firstTimeSetup, uploadsAllowed, scanDirectoryPlaceholder, change } = props;
+  const { form, uploadsAllowed, change } = props;
   const { t } = useTranslation();
   const username = form.values.username || "…";
   // Null without a scan directory: the backend refuses uploads then.
@@ -37,29 +38,44 @@ export function UserFoldersSection(props: Props) {
 
   return (
     <>
-      <Title order={5}>{t("modalscandirectoryedit.header")} </Title>
+      <Title order={5}>{t("modalscandirectoryedit.title", { username })}</Title>
       <Text size="sm" c="dimmed">
-        {t("modalscandirectoryedit.explanation1")} &quot;{username}&quot; {t("modalscandirectoryedit.explanation2")}
+        {t("modalscandirectoryedit.text", { username })}
       </Text>
       <Space h="md" />
       <DirectoryPicker
         value={form.values.scan_directory}
         onChange={next => form.setFieldValue("scan_directory", next)}
         onValidityChange={props.onPathValidity}
-        required={firstTimeSetup}
-        placeholder={scanDirectoryPlaceholder}
+        savedValue={props.savedScanDirectory}
+        placeholder={t("modalscandirectoryedit.nofolder")}
         label={
           <Text fw="bold" span>
-            {t("modalscandirectoryedit.currentdirectory")}
+            {t("directorypicker.photofolder")}
           </Text>
         }
         description={
           <Text size="sm" c="dimmed" mt="xs">
-            {t("modalscandirectoryedit.explanation3")}
+            {t("directorypicker.description")}
           </Text>
         }
-        missingPathError={t("modalscandirectoryedit.pathdoesnotexist")}
       />
+      {props.savedScanDirectory && form.values.scan_directory === props.savedScanDirectory ? (
+        <Button
+          variant="subtle"
+          color="gray"
+          size="compact-sm"
+          mt="xs"
+          onClick={() => form.setFieldValue("scan_directory", "")}
+        >
+          {t("usersettings.account.removefolder")}
+        </Button>
+      ) : null}
+      {props.savedScanDirectory && !form.values.scan_directory ? (
+        <Alert variant="light" mt="sm" icon={<IconInfoCircle size={18} />}>
+          <Text size="sm">{t("modalscandirectoryedit.removed", { username })}</Text>
+        </Alert>
+      ) : null}
       {change.changed && !change.countFailed && (
         <ScanDirectoryChangeNotice
           username={username}
@@ -94,6 +110,7 @@ export function UserFoldersSection(props: Props) {
             value={form.values.upload_directory}
             onChange={next => form.setFieldValue("upload_directory", next)}
             onValidityChange={props.onUploadPathValidity}
+            savedValue={props.savedUploadDirectory}
             placeholder={t("modalscandirectoryedit.uploadfolderdefault")}
             label={
               <Text fw="bold" span>
@@ -114,7 +131,6 @@ export function UserFoldersSection(props: Props) {
                 {t("modalscandirectoryedit.uploadfolderexplanation")}
               </Text>
             }
-            missingPathError={t("modalscandirectoryedit.pathdoesnotexist")}
           />
         </>
       )}

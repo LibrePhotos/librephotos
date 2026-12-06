@@ -6,10 +6,11 @@ two-phase scan architecture to avoid race conditions with RAW+JPEG grouping.
 """
 
 import datetime
+import itertools
 import logging
 import os
 from collections import defaultdict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from typing import Any, NamedTuple
 from uuid import UUID
 
@@ -29,9 +30,11 @@ from api.directory_watcher.missing_guard import (
     unavailable_folders,
 )
 from api.directory_watcher.mount_watch import MountWatch
+from api.directory_watcher.other_drives import OtherDrives, remember_drives
 from api.directory_watcher.processing_jobs import (
     THUMBNAIL_NOT_READY,
     add_geolocation,
+    generate_ocr,
     generate_tags,
     ocr_has_work,
     probe_videos,
@@ -43,6 +46,7 @@ from api.directory_watcher.repair_jobs import repair_ungrouped_file_variants
 from api.directory_watcher.utils import (
     CANCELLATION_CHECK_INTERVAL,
     SkippedDirectory,
+    arrived_at,
     finish_job_if_complete,
     is_job_cancelled,
     record_held_back,
@@ -53,12 +57,20 @@ from api.directory_watcher.utils import (
     walk_files,
 )
 from api.jobs.payload import Queueable
-from api.jobs.queue import JobStep, enqueue_chain, enqueue_followup, enqueue_task
+from api.jobs.queue import (
+    JobStep,
+    Task,
+    enqueue_chain,
+    enqueue_followup,
+    enqueue_pieces,
+)
+from api.jobs.worker import checkpoint
 from api.metadata import takeout
 from api.metadata.reader import existing_sidecars
 from api.mime import IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, extension
 from api.models import File, FileCopy, LongRunningJob, Photo, Thumbnail, User
 from api.photos import indexed_mtimes
+from api.photos.allowed_folders import own_data_folders
 from api.photos.files import (
     detach_missing_files,
     missing_files,
@@ -74,6 +86,7 @@ from api.photos.paths import (
     nextcloud_media_root,
 )
 from api.runtime.features import feature_enabled
+from api.runtime.ml_models import missing_models_prerequisites
 from api.search.embedding_jobs import batch_calculate_clip_embedding
 from api.search.semantic import semantic_shares_tagger
 from api.thumbnails import render
@@ -103,6 +116,7 @@ class KnownFile(NamedTuple):
 
     hash: str | None = None
     indexed: indexed_mtimes.Observed | None = None
+    read_at: datetime.datetime | None = None
 
 
 # The known paths among a batch of scanned paths.
@@ -131,7 +145,22 @@ def _file_was_modified_after(filepath: str, time: datetime.datetime | None) -> b
     return _modified_after(modified, time)
 
 
-def _changed_since_read(path: str, known: KnownFile, last_scan: LongRunningJob) -> bool:
+def _takeout_json_changed(
+    path: str, read_at: datetime.datetime | None, last_scan: LongRunningJob | None
+) -> bool:
+    if read_at is None:
+        return last_scan is not None and _file_was_modified_after(
+            path, last_scan.started_at
+        )
+    try:
+        return _modified_after(arrived_at(os.stat(path)), read_at)
+    except OSError:
+        return False
+
+
+def _changed_since_read(
+    path: str, known: KnownFile, last_scan: LongRunningJob | None
+) -> bool:
     """Whether the known file ``path`` or one of its sidecars changed since it was read.
 
     With a record (#2296), what is on disk now is compared with it: another
@@ -144,6 +173,8 @@ def _changed_since_read(path: str, known: KnownFile, last_scan: LongRunningJob) 
     if known.indexed is not None:
         seen = indexed_mtimes.observe(path)
         return seen.mtime_ns is not None and seen != known.indexed
+    if last_scan is None:
+        return False
     files_to_check = [path, *existing_sidecars(path)]
     return any(
         _file_was_modified_after(p, last_scan.started_at) for p in files_to_check
@@ -191,6 +222,12 @@ def _group_needs_processing(
     """
     if full_scan or not last_scan:
         return bool(paths)
+    return _group_changed(paths, known, last_scan)
+
+
+def _group_changed(
+    paths: list[str], known: KnownPaths, last_scan: LongRunningJob | None
+) -> bool:
     recorded_sidecars = _recorded_sidecars(paths, known)
     takeout_json = [path for path in paths if takeout.is_takeout_candidate(path)]
     for path in paths:
@@ -202,9 +239,9 @@ def _group_needs_processing(
             return True
         if _changed_since_read(path, known[path], last_scan):
             return True
-    return any(
-        _file_was_modified_after(path, last_scan.started_at) for path in takeout_json
-    )
+    entries = [known[path] for path in paths if path in known]
+    read_at = min((entry.read_at for entry in entries if entry.read_at), default=None)
+    return any(_takeout_json_changed(path, read_at, last_scan) for path in takeout_json)
 
 
 def _unrecorded_and_unchanged(
@@ -292,35 +329,51 @@ def _select_groups_to_process(
     return groups_to_process
 
 
-def photo_scanner(
-    user: User,
+def changed_groups(
+    paths: list[str],
     last_scan: LongRunningJob | None,
-    full_scan: bool,
-    path: str,
-    job_id: UUID | str,
-) -> None:
-    """
-    Check if a single file needs processing and queue it.
+    looks_unchanged: Callable[[list[str], KnownPaths], bool],
+) -> Iterator[list[str]]:
+    groups = list(_partition_scan_paths(paths)[0].values())
+    for start in range(0, len(groups), _PATH_PREFETCH_BATCH):
+        batch = groups[start : start + _PATH_PREFETCH_BATCH]
+        known = _known_paths([path for group in batch for path in group])
+        for group in batch:
+            if not looks_unchanged(group, known) and _group_changed(
+                group, known, last_scan
+            ):
+                yield group
 
-    Used primarily for metadata files after the main scan.
-    """
-    if is_job_cancelled(job_id):
-        return
-    files_to_check = [path]
-    files_to_check.extend(existing_sidecars(path))
-    if (
-        not Photo.objects.filter(files__path=path).exists()
-        or full_scan
-        or not last_scan
-        or any(
-            [_file_was_modified_after(p, last_scan.started_at) for p in files_to_check]
+
+def _sidecar_needs_reading(
+    path: str, full_scan: bool, last_scan: LongRunningJob | None
+) -> bool:
+    if full_scan or last_scan is None:
+        return True
+    return (
+        any(
+            _file_was_modified_after(p, last_scan.started_at)
+            for p in [path, *existing_sidecars(path)]
         )
-    ):
-        # Queue processing for this file. Metadata is queued here without grouping on purpose,
-        # because grouping is managed at the higher-level scan phase to ensure images complete first.
-        enqueue_task(handle_new_image, user, path, job_id)
-    else:
-        update_scan_counter(job_id)
+        or not Photo.objects.filter(files__path=path).exists()
+    )
+
+
+def _sidecars_to_read(
+    paths: list[str],
+    full_scan: bool,
+    last_scan: LongRunningJob | None,
+    job_id: UUID | str,
+) -> list[str]:
+    found: list[str] = []
+    for index, path in enumerate(paths):
+        if index % CANCELLATION_CHECK_INTERVAL == 0:
+            checkpoint()
+            if is_job_cancelled(job_id):
+                return []
+        if _sidecar_needs_reading(path, full_scan, last_scan):
+            found.append(path)
+    return found
 
 
 def backfill_missing_aspect_ratios(user: User) -> int:
@@ -426,9 +479,17 @@ def _discover_scan_paths(
         return photo_list, walk_files(scan_files, photo_list, excluded=excluded)
     skipped: list[SkippedDirectory] = []
     for root in roots:
-        left_out = [*excluded, *_other_downloads(root)]
+        left_out = [*excluded, *left_out_folders(root)]
         skipped += walk_directory(root, photo_list, excluded=left_out)
     return photo_list, skipped
+
+
+def left_out_folders(root: str) -> list[str]:
+    return [*_other_downloads(root), *_own_data_in(root)]
+
+
+def _own_data_in(root: str) -> list[str]:
+    return [folder for folder in own_data_folders() if not is_valid_path(root, folder)]
 
 
 def _other_downloads(root: str) -> list[str]:
@@ -541,8 +602,8 @@ def _known_paths(batch_paths: list[str]) -> dict[str, KnownFile]:
     one is gone, the scan reads the copy again and it takes the file over.
     """
     known = {
-        path: KnownFile(file_hash, indexed_mtimes.recorded(mtime_ns, sidecars))
-        for path, file_hash, mtime_ns, sidecars in Photo.objects.filter(
+        path: KnownFile(file_hash, indexed_mtimes.recorded(mtime_ns, sidecars), read_at)
+        for path, file_hash, mtime_ns, sidecars, read_at in Photo.objects.filter(
             files__path__in=batch_paths, metadata_read_at__isnull=False
         )
         .exclude(THUMBNAIL_NOT_READY)
@@ -551,6 +612,7 @@ def _known_paths(batch_paths: list[str]) -> dict[str, KnownFile]:
             "files__hash",
             "files__indexed_mtime_ns",
             "files__indexed_sidecar_mtimes",
+            "metadata_read_at",
         )
     }
     copies = (
@@ -587,8 +649,6 @@ def _queue_scan_work(
     user: User,
     groups_to_process: list[_FileGroup],
     metadata_paths: list[str],
-    full_scan: bool,
-    last_scan: LongRunningJob | None,
     job_id: UUID | str,
     force_files: bool = False,
     library: str = "",
@@ -603,34 +663,17 @@ def _queue_scan_work(
     group_options: dict[str, Queueable] = {"library": library} if library else {}
     if force_files:
         group_options["rebuild_thumbnails"] = True
-    for idx, (_, paths) in enumerate(_videos_first(groups_to_process)):
-        if _queuing_cancelled(idx, job_id):
-            return
-        enqueue_task(
-            handle_file_group,
-            user,
-            paths,
-            job_id,
-            **group_options,
-        )
-
+    groups = (
+        Task(handle_file_group, (user, paths, job_id), group_options)
+        for _, paths in _videos_first(groups_to_process)
+    )
     if metadata_paths:
         logger.info(
             "Processing %s metadata files for photos outside this scan",
             len(metadata_paths),
         )
-    for idx, path in enumerate(metadata_paths):
-        if _queuing_cancelled(idx, job_id):
-            return
-        photo_scanner(user, last_scan, full_scan or force_files, path, job_id)
-
-
-def _queuing_cancelled(idx: int, job_id: UUID | str) -> bool:
-    """Whether the scan was cancelled, checked every so many queued items."""
-    if idx % CANCELLATION_CHECK_INTERVAL == 0 and is_job_cancelled(job_id):
-        logger.info("job %s was cancelled, not queuing the rest of the scan", job_id)
-        return True
-    return False
+    sidecars = (Task(handle_new_image, (user, path, job_id)) for path in metadata_paths)
+    enqueue_pieces(job_id, itertools.chain(groups, sidecars))
 
 
 # Key in the scan job's ``result`` holding what its follow-ups need. The scan
@@ -645,6 +688,7 @@ def _remember_followups(
     full_scan: bool,
     library_scan: bool,
     skipped_directories: bool = False,
+    left_out: bool = False,
 ) -> None:
     """Store what the follow-up jobs and later scans need.
 
@@ -666,7 +710,7 @@ def _remember_followups(
             )
         scan_missing = False
         library_scan = False
-    if library_scan:
+    if library_scan and not left_out:
         result[LongRunningJob.LIBRARY_SCAN] = True
     _store_followups(lrj, user, result, bool(full_scan), scan_missing)
 
@@ -750,17 +794,10 @@ def _queue_followup_jobs(user: User, full_scan: bool, scan_missing: bool) -> Non
     if color.can_probe() and videos_to_probe(user).exists():
         enqueue_followup(user, LongRunningJob.JOB_PROBE_VIDEOS, probe_videos, user)
 
-    # Read once: whether the tags job runs and whether the embedding job leaves
-    # photos to it have to agree, or a switch flipped between two reads leaves
-    # photos with neither tags nor search embeddings.
-    tags_on = semantic_shares_tagger()
-    if tags_on:
-        enqueue_followup(
-            user,
-            LongRunningJob.JOB_GENERATE_TAGS,
-            generate_tags,
-            user,
-        )
+    downloads = missing_models_prerequisites(user)
+    tags = tag_steps(user)
+    if tags and not downloads:
+        enqueue_chain(user, tags, exclusive=False)
     if feature_enabled("REVERSE_GEOCODING"):
         enqueue_followup(
             user,
@@ -769,16 +806,35 @@ def _queue_followup_jobs(user: User, full_scan: bool, scan_missing: bool) -> Non
             user,
             full_scan=full_scan,
         )
+    if downloads:
+        enqueue_chain(
+            user,
+            recognition_steps(user, tags, full_scan),
+            prerequisites=downloads,
+            exclusive=False,
+            continue_on_error=True,
+        )
+        return
+    enqueue_chain(user, _search_and_face_steps(user, tags, full_scan), exclusive=False)
+    if ocr_has_work(user):
+        queue_ocr_followup(user)
 
-    # The scan faces job will have issues if the embeddings haven't been generated before it runs.
-    # When the tags job stores the search embeddings too, this run leaves the
-    # photos it is about to tag to it (its end queues the rest).
+
+def tag_steps(user: User) -> list[JobStep]:
+    if not semantic_shares_tagger():
+        return []
+    return [JobStep(LongRunningJob.JOB_GENERATE_TAGS, generate_tags, (user,))]
+
+
+def _search_and_face_steps(
+    user: User, tags: list[JobStep], full_scan: bool
+) -> list[JobStep]:
     steps = [
         JobStep(
             LongRunningJob.JOB_CALCULATE_CLIP_EMBEDDINGS,
             batch_calculate_clip_embedding,
             (user,),
-            {"wait_for_tags": tags_on},
+            {"wait_for_tags": bool(tags)},
         )
     ]
     if feature_enabled("FACE_DETECTION"):
@@ -790,12 +846,16 @@ def _queue_followup_jobs(user: User, full_scan: bool, scan_missing: bool) -> Non
                 {"full_scan": full_scan},
             )
         )
-    enqueue_chain(user, steps, exclusive=False)
+    return steps
 
-    # While a model is selected, the photos still without text (#2736). A
-    # run already queued or running covers them.
+
+def recognition_steps(
+    user: User, tags: list[JobStep], full_scan: bool = False
+) -> list[JobStep]:
+    steps = tags + _search_and_face_steps(user, tags, full_scan)
     if ocr_has_work(user):
-        queue_ocr_followup(user)
+        steps.append(JobStep(LongRunningJob.JOB_GENERATE_OCR, generate_ocr, (user,)))
+    return steps
 
 
 def scan_photos(
@@ -862,8 +922,12 @@ def scan_photos(
             )
             lrj.fail(error=scan_roots.problem)
             return
+        others = OtherDrives(user)
+        roots = [root for root in scan_roots.roots if not others.hold(root)]
+        files_here = [path for path in scan_files if not others.hold(path)]
+        remember_drives(user, roots)
         photo_list, skipped = _discover_scan_paths(
-            scan_roots.roots, scan_files, excluded_folders(user)
+            roots, files_here, excluded_folders(user)
         )
         files_found = len(photo_list)
         last_scan = LongRunningJob.baseline_for(user, LongRunningJob.JOB_SCAN_PHOTOS)
@@ -890,17 +954,29 @@ def scan_photos(
             list(file_groups.items()), _known_paths, full_scan or force_files, last_scan
         )
 
+        metadata_paths = _sidecars_to_read(
+            metadata_paths, full_scan or force_files, last_scan, job_id
+        )
+
         # Progress target is number of groups (not individual files)
         # Each group = one Photo with potentially multiple file variants
         total_groups = len(groups_to_process) + len(metadata_paths)
         _remember_followups(
-            lrj, user, full_scan, scan_roots.library_scan, bool(skipped)
+            lrj,
+            user,
+            full_scan,
+            scan_roots.library_scan,
+            bool(skipped),
+            left_out=bool(others.places),
         )
         lrj.update_progress(current=0, target=total_groups)
         # A library folder that cannot be read is listed like a folder the
         # walk skipped, but does not stop the missing-file check: that check
         # leaves the photos in it alone (``scan_missing_photos``).
         record_skipped_directories(job_id, skipped + scan_roots.unavailable)
+        record_held_back(
+            job_id, others.notices([*scan_roots.roots, *scan_files], "scanned")
+        )
         db.connections.close_all()
 
         logger.info(
@@ -917,8 +993,6 @@ def scan_photos(
             user,
             groups_to_process,
             metadata_paths,
-            full_scan,
-            last_scan,
             job_id,
             force_files,
             library,
@@ -972,7 +1046,9 @@ class _MissingTally:
         for file in files:
             if file in unreadable:
                 self.watch.saw_unreadable(file.path)
-            elif file not in gone:
+                continue
+            self.watch.counted(file.path, file not in gone, photo.added_on)
+            if file not in gone:
                 self.watch.saw_on_disk(file.path, photo.added_on)
         checked = {file.pk: file.path for file in gone if self._checked(file)}
         if checked:
@@ -1038,8 +1114,9 @@ def scan_missing_photos(user: User, job_id: UUID) -> None:
         # A step per page checked, and one for detaching what is missing.
         lrj.update_progress(current=0, target=paginator.num_pages + 1)
         unavailable = unavailable_folders(user)
+        others = OtherDrives(user)
         watch = MountWatch(user, library_roots(user))
-        tally = _MissingTally(unavailable, watch)
+        tally = _MissingTally([*unavailable, *others.places], watch)
         for page in range(1, paginator.num_pages + 1):
             if is_job_cancelled(job_id):
                 logger.info("Scan missing photos job cancelled")
@@ -1069,6 +1146,7 @@ def scan_missing_photos(user: User, job_id: UUID) -> None:
                     f"{folder} looks unmounted; nothing was marked missing there"
                     for folder in unavailable
                 ),
+                *others.notices(library_roots(user), "marked missing"),
                 *watch.notices("marked missing"),
             ],
         )

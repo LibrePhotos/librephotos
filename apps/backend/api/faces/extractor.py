@@ -22,6 +22,7 @@ from api.thumbnails.render import exif_orientation_showing
 
 if TYPE_CHECKING:
     from api.editing.faces import RegionFrame
+    from api.thumbnails.face_turns import TurnFrame
 
     # (top, right, bottom, left, person name or None, *optional encoding).
     type FaceLocation = tuple[int, int, int, int, str | None, *tuple[object, ...]]
@@ -195,7 +196,7 @@ def extract_from_exif(
 
 
 def extract_through_edit(
-    region_frame: RegionFrame,
+    region_frame: RegionFrame | TurnFrame,
     image_path: str,
     sidecar_files: list[str] | None,
     local_orientation: int,
